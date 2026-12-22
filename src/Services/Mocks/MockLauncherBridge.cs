@@ -4,7 +4,7 @@ namespace Resurgence.Services.Mocks;
 
 /// <param name="mock">Development states of the "Game folder" window: "folder:two" (a second install seen), "folder:manual" (chosen by the player), "folder:gone" (the chosen folder lost the game), "folder:none" (no game; a start says so),
 /// "folder:refuse" (the picker refuses the folder). "licence:owned", "licence:not_owned" and "licence:unknown" (no game, and the Steam licence the server reports for the account), "licence:nosteam" (no game, no Steam). States of the game check (docs/website.md#the-game-check): "check:old", "check:updating", "check:newer", "check:files", "check:path", "check:steam",
-/// "check:windows", "check:disk", "check:systemdisk" (the system drive is low: the warning, and a dialog with "Start anyway" at Play), "check:running", "check:dlls" (one problem each) and "check:many" (an old game, a path and a disk warning). Opening Steam "fixes" the problem, as the player would in Steam.
+/// "check:windows", "check:disk", "check:systemdisk" (the system drive is low: the warning, and a dialog with "Start anyway" at Play), "check:running", "check:dlls", "check:runtime" (one problem each) and "check:many" (an old game, a path and a disk warning). Opening Steam "fixes" the problem, as the player would in Steam.
 /// Steam states of a start (docs/website.md#starting-without-steam): "steam:none" (Steam is not installed: the start goes on without it at once) and "steam:wait" (Steam is not signed in: the start waits for it 20 seconds or until "Start without Steam"); "check:steam" is the first one.
 /// "launch:nodirect", "launch:unknown" and "launch:refused": the starts the direct connection refuses (no name announced, a copy of the game the launcher does not know, the host patch refused).
 /// States of a game that is closing (docs/website.md#the-game-check): "leftover:wait" (a start waits 10 seconds for the previous game, "Closing the previous game…", then goes on, without Steam as "steam:none"; Close the game works as slowly), and with the game running "close:slow" (Close the game
@@ -51,6 +51,7 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
             check == "display" ? Problem("display", "warn", "Check.Display.Mode", "fix-display", ("mode", "1366x768 60 Hz")) : check == "virtual" ? Problem("display", "warn", "Check.Display.Virtual", null, ("adapter", "Remote Display Adapter")) : Ok("display"),
             check == "running" ? Problem("running", "block", "Check.Running") : Ok("running"),
             check == "dlls" ? Problem("dlls", "warn", "Check.Dlls.Extra", "open-folder", ("files", "d3d9.dll")) : Ok("dlls"),
+            check == "runtime" ? Problem("runtime", "warn", "Check.Runtime.Missing", "install-runtimes", ("components", "Microsoft Visual C++ 2010 Redistributable (x86)"), ("files", "msvcr100.dll")) : Ok("runtime"),
             Ok("content"),
         ];
         return all;
@@ -146,7 +147,7 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
     public void FinishDownload() => downloadDone.Set();
     public event Action? StartStateChanged;
     public string? LastStartMode { get; private set; }
-    /// <summary>No game runs here: after the old five seconds a normal hunt ("legacy" and "legacy:refused": one that proved the direct connection, so the removal of the old connection setup follows); "exit:steam|blocked|runtime|noruntime|dll|closed|clock|display|router|cut|crash|session|connect|launch|running|settings|graphics|mods|modsone|modslocked" ends the start within seconds for that cause instead ("noruntime": the runtimes button fails, as with no runtimes in the game folder; "display": a closed-right-away exit after a start where the display check warned; "mods": an abort with a mod's five files in the game folder, "modsone": with d3d9.dll alone, "modslocked": the five, and their move is refused for a file in use).</summary>
+    /// <summary>No game runs here: after the old five seconds a normal hunt ("legacy" and "legacy:refused": one that proved the direct connection, so the removal of the old connection setup follows); "exit:steam|blocked|blockedchanged|denied|deniedfile|deniedmod|deniedsystem|runtime|noruntime|dll|dllfile|closed|clock|display|router|cut|crash|session|connect|launch|running|settings|graphics|mods|modsone|modslocked" ends the start within seconds for that cause instead ("noruntime": the runtimes button fails, as with no runtimes in the game folder; "dllfile": a refused start of a game with a changed steam_api.dll; "blockedchanged": app control with a changed steam_api.dll; "denied", "deniedfile", "deniedmod", "deniedsystem": access denied with no file found, a refused game file, a mod's file, one outside the game folder; "display": a closed-right-away exit after a start where the display check warned; "mods": an abort with a mod's five files in the game folder, "modsone": with d3d9.dll alone, "modslocked": the five, and their move is refused for a file in use).</summary>
     public async Task<GameExit?> WhenGameExitsAsync()
     {
         var cause = mock is { } m && m.StartsWith("exit:") ? m[5..] : null;
@@ -163,13 +164,22 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
             return new(0, 5, LastStartMode ?? "steam", false, null, LegacyCleanup: mock is "legacy" or "legacy:refused");
         }
         await Task.Delay(1500);
-        var code = cause switch { "steam" => 16010, "blocked" => unchecked((int)3236495362), "runtime" or "noruntime" => unchecked((int)3221225781), "closed" or "clock" or "display" or "router" => 0, "dll" => unchecked((int)3221225785), "session" => 16001, "connect" => 16002, "launch" => 16004, "running" => 16007, "settings" => 16008, "graphics" => 16009, _ => unchecked((int)3221226505) };
+        var code = cause switch { "steam" => 16010, "blocked" => unchecked((int)3236495362), "runtime" or "noruntime" => unchecked((int)3221225781), "closed" or "clock" or "display" or "router" => 0, "dll" => unchecked((int)3221225785), "dllfile" => unchecked((int)3221225781), "blockedchanged" => unchecked((int)3236495362), "session" => 16001, "denied" or "deniedfile" or "deniedmod" or "deniedsystem" => unchecked((int)3221225506), "connect" => 16002, "launch" => 16004, "running" => 16007, "settings" => 16008, "graphics" => 16009, _ => unchecked((int)3221226505) };
         LastRun = new(DateTimeOffset.Now.AddSeconds(-4), TimeSpan.FromSeconds(4), code, cause != "steam", LastStartMode ?? "steam");
-        return new(code, 4, LastStartMode ?? "steam", cause != "cut", cause == "noruntime" ? "runtime" : cause is "clock" or "display" or "router" ? "closed" : cause is "modslocked" or "modsone" ? "mods" : cause == "cut" ? null : cause, cause == "clock" ? TimeSpan.FromHours(3) : null,
+        return new(code, 4, LastStartMode ?? "steam", cause != "cut", cause == "noruntime" ? "runtime" : cause is "clock" or "display" or "router" ? "closed" : cause is "modslocked" or "modsone" ? "mods" : cause == "dllfile" ? "dll" : cause.StartsWith("denied") ? "denied" : cause == "blockedchanged" ? "blocked" : cause == "cut" ? null : cause, cause == "clock" ? TimeSpan.FromHours(3) : null,
             cause == "display" ? new InstallCheck("display", "warn", "Check.Display.Mode", new Dictionary<string, string> { ["mode"] = "1366x768 60 Hz" }, "fix-display") : null, Direct: cause == "cut" ? "cut" : null, Router: cause == "router",
-            Mods: cause is "mods" or "modslocked" or "modsone" ? new(ModFilesHere, []) : null);
+            Mods: cause is "mods" or "modslocked" or "modsone" ? new(ModFilesHere, []) : null,
+            File: cause switch { "dllfile" or "blockedchanged" => "steam_api.dll", "deniedfile" => @"C:\Games\Hunter\PhysXLoader.dll", "deniedmod" => @"C:\Games\Hunter\d3d9.dll", "deniedsystem" => @"C:\Windows\SysWOW64\msvcr100.dll", _ => null }, Refused: cause == "dllfile", FileKind: cause switch { "deniedmod" => RefusedFileKind.Mod, "deniedsystem" => RefusedFileKind.Outside, _ => RefusedFileKind.Game });
     }
-    public Result RunGameRuntimes() { log.LogInformation("run game runtimes"); return mock == "exit:noruntime" ? Result.Fail("Launch.NoRuntimes") : Result.Success; }
+    public event Action? RuntimesInstalled;
+    public Result RunGameRuntimes()
+    {
+        log.LogInformation("run game runtimes");
+        if (mock == "exit:noruntime") return Result.Fail("Launch.NoRuntimes");
+        if (check == "runtime") check = null; // installed: the check is ok again
+        RuntimesInstalled?.Invoke();
+        return Result.Success;
+    }
 
     // files moved out of the game folder (#1253): "exit:mods" moves the mod's five files, "mods:moved" starts with them moved (Settings offers them back)
     static readonly string[] ModPack = ["d3d9.dll", "winmm.dll", "thlocal.asi", "thnetlog.asi", "thpatch.asi"];

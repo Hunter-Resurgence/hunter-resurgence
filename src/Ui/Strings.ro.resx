@@ -1736,6 +1736,7 @@
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>În folderul jocului sunt fișiere care nu fac parte din joc: {0}. Instrumentele grafice și modurile puse acolo pot împiedica pornirea jocului. Mutați-le din folder și porniți din nou.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Fișierele jocului au fost modificate: {0}. Asta poate împiedica pornirea jocului. În Steam, Proprietăți, Fișiere instalate, Verifică integritatea fișierelor jocului.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>Jocul rulează deja: închideți-l, apoi porniți-l de aici.</value></data>
+  <data name="Check.Runtime.Missing" xml:space="preserve"><value>Jocul are nevoie de o componentă pe care acest PC nu o are: {0} (lipsește {1}).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>Conținutul evenimentului nu a putut fi încărcat: numele tău de utilizator Windows conține litere pe care jocul nu le poate citi.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Deschideți Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Arătați tot</value></data>
@@ -1749,6 +1750,7 @@
   <data name="Check.Name.disk" xml:space="preserve"><value>Spațiu pe disc</value></data>
   <data name="Check.Name.running" xml:space="preserve"><value>Jocul nu rulează</value></data>
   <data name="Check.Name.dlls" xml:space="preserve"><value>Fișierele din folderul jocului</value></data>
+  <data name="Check.Name.runtime" xml:space="preserve"><value>Componentele jocului</value></data>
   <data name="Check.Name.exe" xml:space="preserve"><value>Fișierul program al jocului</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Ecran</value></data>
   <data name="Check.Name.content" xml:space="preserve"><value>Conținutul evenimentului</value></data>
@@ -1852,8 +1854,18 @@
   <data name="Exit.Title" xml:space="preserve"><value>Jocul s-a închis imediat</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Jocul nu a putut porni, nici cu Steam, nici fără.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows a blocat jocul.</value></data>
-  <data name="Exit.BlockedHow" xml:space="preserve"><value>Permiteți-l în Securitate Windows (Smart App Control sau programul dvs. de securitate).</value></data>
-  <data name="Exit.Runtime" xml:space="preserve"><value>Lipsește o componentă Windows de care jocul are nevoie.</value></data>
+  <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control sau altă regulă de control al aplicațiilor din Windows nu a lăsat un fișier al jocului să ruleze. Windows verifică online astfel de fișiere și poate permite mai târziu același fișier, așa că încercați din nou peste puțin timp. Securitate Windows, Control aplicații și browser, arată dacă Smart App Control este pornit. Nu are excepții pentru un singur program: blocarea se ridică doar oprindu-l pentru tot PC-ul, ceea ce scade protecția PC-ului.</value></data>
+  <data name="Exit.BlockedChanged" xml:space="preserve"><value>Verificați mai întâi fișierele jocului în Steam: acestea au fost modificate și poate Windows blochează unul dintre ele: {0}</value></data>
+  <data name="Exit.Denied" xml:space="preserve"><value>Windows sau un program de securitate a refuzat chiar jocul (acces refuzat).</value></data>
+  <data name="Exit.DeniedSteps" xml:space="preserve"><value>1. Porniți o dată jocul ca administrator: dacă așa pornește, este o problemă de permisiuni.
+2. Securitate Windows, Control aplicații și browser, Smart App Control: notați dacă este pornit.
+3. Vizualizator evenimente, Microsoft, Windows, CodeIntegrity, Operational: uitați-vă la ora acestei porniri.
+4. Altfel, Process Monitor indică fișierul (filtru: executabilul jocului, rezultat ACCESS DENIED).</value></data>
+  <data name="Exit.DeniedFile" xml:space="preserve"><value>Windows a refuzat jocului accesul la un fișier de care are nevoie: {0}</value></data>
+  <data name="Exit.DeniedGame" xml:space="preserve"><value>Ștergeți doar acel fișier din folderul jocului, niciodată un fișier cu același nume dintr-un folder Windows. Apoi verificați fișierele jocului în Steam: copia nouă primește permisiunile obișnuite ale folderului.</value></data>
+  <data name="Exit.DeniedMod" xml:space="preserve"><value>Nu este un fișier al jocului, așa că verificarea în Steam nu îl aduce înapoi. Eliminați modul din care face parte sau restaurați fișierul din mod. Este vorba doar de copia din folderul jocului, niciodată de un fișier cu același nume dintr-un folder Windows.</value></data>
+  <data name="Exit.DeniedSystem" xml:space="preserve"><value>Nu îl ștergeți. Resetați-i permisiunile sau instalați din nou componentele jocului.</value></data>
+  <data name="Exit.Runtime" xml:space="preserve"><value>Lipsește o componentă de care jocul are nevoie sau este de tipul greșit.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Instalați componentele jocului</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Jocul s-a închis de la sine înainte de începerea vânătorii.</value></data>
   <data name="Exit.DxvkOff" xml:space="preserve"><value>Jocul s-a închis la pornire cu randarea pentru performanță, așa că a fost dezactivată pentru acest PC. O puteți activa din nou în Setările de joc.</value></data>
@@ -1897,7 +1909,7 @@
   <data name="Mods.AskAgain" xml:space="preserve"><value>Întrebați din nou</value></data>
   <data name="Help.Faq.Mods.Title" xml:space="preserve"><value>Jocul afișează „Error!” pe paginile sale sau se închide la pornire</value></data>
   <data name="Help.Faq.Mods.Text" xml:space="preserve"><value>Modurile și instrumentele grafice pun fișiere lângă joc (de exemplu d3d9.dll, winmm.dll sau pluginuri .asi). Pe unele PC-uri împiedică pornirea jocului sau fac ca inventarul, harta și meniul Esc să eșueze cu „Error!” după câteva secunde. Când folderul jocului are astfel de fișiere, pornirea jocului le numește și oferă „{2}”: ajung într-un folder de copie de siguranță separat, nu se șterge nimic și jocul pornește. „{3}” îl pornește cu ele. Pentru a le pune înapoi: {0}, „{1}”.</value></data>
-  <data name="Launch.NoRuntimes" xml:space="preserve"><value>Folderul jocului nu are componente de instalat: verificați jocul în Steam.</value></data>
+  <data name="Launch.NoRuntimes" xml:space="preserve"><value>Folderul jocului nu are componente de instalat: verificați jocul în Steam sau instalați singur Microsoft Visual C++ 2010 Redistributable (x86) și DirectX End-User Runtime (June 2010).</value></data>
   <data name="Prof.AchDone" xml:space="preserve"><value>Terminat</value></data>
   <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>Porniți jocul folosind Steam</value></data>
   <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Minimizați launcherul cât timp rulează jocul</value></data>

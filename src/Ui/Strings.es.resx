@@ -1736,6 +1736,7 @@
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>En la carpeta del juego hay archivos que no forman parte de él: {0}. Las herramientas gráficas y los mods colocados allí pueden impedir que el juego se inicie. Muévelos fuera de la carpeta e inicia de nuevo.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Se modificaron archivos del juego: {0}. Esto puede impedir que el juego se inicie. En Steam, Propiedades, Archivos instalados, Verificar la integridad de los archivos de juego.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>El juego ya se está ejecutando: ciérralo y luego inícialo desde aquí.</value></data>
+  <data name="Check.Runtime.Missing" xml:space="preserve"><value>El juego necesita un componente que este PC no tiene: {0} (falta {1}).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>No se pudo cargar el contenido del evento: tu nombre de usuario de Windows tiene letras que el juego no puede leer.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Abrir Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Ver todo</value></data>
@@ -1749,6 +1750,7 @@
   <data name="Check.Name.disk" xml:space="preserve"><value>Espacio en disco</value></data>
   <data name="Check.Name.running" xml:space="preserve"><value>Juego cerrado</value></data>
   <data name="Check.Name.dlls" xml:space="preserve"><value>Archivos de la carpeta del juego</value></data>
+  <data name="Check.Name.runtime" xml:space="preserve"><value>Componentes del juego</value></data>
   <data name="Check.Name.exe" xml:space="preserve"><value>Archivo de programa del juego</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Pantalla</value></data>
   <data name="Check.Name.content" xml:space="preserve"><value>Contenido del evento</value></data>
@@ -1852,8 +1854,18 @@
   <data name="Exit.Title" xml:space="preserve"><value>El juego se cerró enseguida</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>El juego no pudo iniciarse, ni con Steam ni sin él.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows bloqueó el juego.</value></data>
-  <data name="Exit.BlockedHow" xml:space="preserve"><value>Permítelo en Seguridad de Windows (Smart App Control o tu programa de seguridad).</value></data>
-  <data name="Exit.Runtime" xml:space="preserve"><value>Falta un componente de Windows que el juego necesita.</value></data>
+  <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control u otra regla de control de aplicaciones de Windows no ha dejado ejecutar un archivo del juego. Windows comprueba estos archivos en línea y puede permitir el mismo archivo más tarde, así que vuelve a intentarlo pasado un rato. Seguridad de Windows, Control de aplicaciones y navegador, muestra si Smart App Control está activado. No admite excepciones para un solo programa: solo se levanta desactivándolo para todo el PC, y eso reduce la protección del PC.</value></data>
+  <data name="Exit.BlockedChanged" xml:space="preserve"><value>Verifica primero los archivos del juego en Steam: estos se han modificado y puede que Windows esté bloqueando uno de ellos: {0}</value></data>
+  <data name="Exit.Denied" xml:space="preserve"><value>Windows o un programa de seguridad ha rechazado el propio juego (acceso denegado).</value></data>
+  <data name="Exit.DeniedSteps" xml:space="preserve"><value>1. Ejecuta el juego como administrador una vez: si así arranca, es cuestión de permisos.
+2. Seguridad de Windows, Control de aplicaciones y navegador, Smart App Control: anota si está activado.
+3. Visor de eventos, Microsoft, Windows, CodeIntegrity, Operational: mira la hora de este inicio.
+4. Si no, Process Monitor indica el archivo (filtro: el ejecutable del juego, resultado ACCESS DENIED).</value></data>
+  <data name="Exit.DeniedFile" xml:space="preserve"><value>Windows ha denegado al juego el acceso a un archivo que necesita: {0}</value></data>
+  <data name="Exit.DeniedGame" xml:space="preserve"><value>Borra solo ese archivo de la carpeta del juego, nunca un archivo del mismo nombre en una carpeta de Windows. Después verifica los archivos del juego en Steam: la copia nueva recibe los permisos habituales de la carpeta.</value></data>
+  <data name="Exit.DeniedMod" xml:space="preserve"><value>No es un archivo del propio juego, así que la verificación en Steam no lo recupera. Quita el mod al que pertenece o restaura ese archivo desde el mod. Se trata solo de la copia de la carpeta del juego, nunca de un archivo del mismo nombre en una carpeta de Windows.</value></data>
+  <data name="Exit.DeniedSystem" xml:space="preserve"><value>No lo borres. Restablece sus permisos o vuelve a instalar los componentes del juego.</value></data>
+  <data name="Exit.Runtime" xml:space="preserve"><value>Falta un componente que el juego necesita, o es del tipo equivocado.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Instalar los componentes del juego</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>El juego se cerró solo antes de que empezara la caza.</value></data>
   <data name="Exit.DxvkOff" xml:space="preserve"><value>El juego se cerró al iniciarse con el renderizador de rendimiento, así que se desactivó en este PC. Puedes volver a activarlo en Configuración del juego.</value></data>
@@ -1897,7 +1909,7 @@
   <data name="Mods.AskAgain" xml:space="preserve"><value>Preguntar de nuevo</value></data>
   <data name="Help.Faq.Mods.Title" xml:space="preserve"><value>El juego muestra “Error!” en sus páginas o se cierra al iniciar</value></data>
   <data name="Help.Faq.Mods.Text" xml:space="preserve"><value>Los mods y las herramientas gráficas colocan archivos junto al juego (por ejemplo d3d9.dll, winmm.dll o complementos .asi). En algunos PC impiden que el juego se inicie o hacen que el inventario, el mapa y el menú Esc fallen con “Error!” a los pocos segundos. Cuando la carpeta del juego tiene archivos así, al iniciar el juego se nombran y se ofrece “{2}”: pasan a una carpeta de copia de seguridad propia, no se borra nada y el juego se inicia. “{3}” lo inicia con ellos. Para devolverlos: {0}, “{1}”.</value></data>
-  <data name="Launch.NoRuntimes" xml:space="preserve"><value>La carpeta del juego no tiene componentes que instalar: verifica el juego en Steam.</value></data>
+  <data name="Launch.NoRuntimes" xml:space="preserve"><value>La carpeta del juego no tiene componentes que instalar: verifica el juego en Steam o instala tú mismo Microsoft Visual C++ 2010 Redistributable (x86) y DirectX End-User Runtime (June 2010).</value></data>
   <data name="Prof.AchDone" xml:space="preserve"><value>Hecho</value></data>
   <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>Iniciar el juego con Steam</value></data>
   <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Minimizar el launcher mientras el juego se ejecuta</value></data>

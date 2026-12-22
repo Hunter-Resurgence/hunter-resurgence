@@ -153,8 +153,8 @@ public sealed class GameCheckTests : UiContext
         Assert.Equal(typeof(GameCheckModal), modal.Type);
 
         var all = Render<GameCheckModal>(p => p.Add(a => a.Results, (IReadOnlyList<InstallCheck>)modal.Parameters![nameof(GameCheckModal.Results)]!));
-        Assert.Equal(["game", "version", "files", "exe", "path", "steam", "windows", "disk", "display", "running", "dlls", "content"], all.FindAll("li").Select(li => li.GetAttribute("data-check")));
-        Assert.Equal(["OK", "Blocks the start", "OK", "OK", "Warning", "OK", "OK", "Warning", "OK", "OK", "OK", "OK"], all.FindAll("li .level").Select(l => l.TextContent));
+        Assert.Equal(["game", "version", "files", "exe", "path", "steam", "windows", "disk", "display", "running", "dlls", "runtime", "content"], all.FindAll("li").Select(li => li.GetAttribute("data-check")));
+        Assert.Equal(["OK", "Blocks the start", "OK", "OK", "Warning", "OK", "OK", "Warning", "OK", "OK", "OK", "OK", "OK"], all.FindAll("li .level").Select(l => l.TextContent));
         Assert.Contains("Low disk space on C:", all.Find("li[data-check=disk] .text").TextContent);
         Assert.Empty(all.FindAll("li.ok .text"));
         Assert.Equal(["Open Steam", "Choose folder…"], all.FindAll("li .fix").Select(b => b.TextContent)); // the old game and the odd path
@@ -333,4 +333,13 @@ public sealed class GameCheckTests : UiContext
     }
 
     static ILogger<MockLauncherBridge> NullLogger() => Microsoft.Extensions.Logging.Abstractions.NullLogger<MockLauncherBridge>.Instance;
+
+    // #2092: the line turns ok once the game's components are installed, without the page being opened again
+    [Fact]
+    public void TheRuntimeWarningGoesAfterTheInstall()
+    {
+        var cut = Line("check:runtime", out _);
+        cut.Find("#game-check-fix").Click();
+        cut.WaitForAssertion(() => Assert.Contains("ok", cut.Find("#game-check").ClassList));
+    }
 }

@@ -1736,6 +1736,7 @@
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>Det ligger filer i spelets mapp som inte hör till spelet: {0}. Grafikverktyg och moddar som lagts där kan hindra spelet från att starta. Flytta ut dem ur mappen och starta igen.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Spelfiler har ändrats: {0}. Det kan hindra spelet från att starta. I Steam, Egenskaper, Installerade filer, Verifiera spelfilernas integritet.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>Spelet körs redan: stäng det och starta det sedan härifrån.</value></data>
+  <data name="Check.Runtime.Missing" xml:space="preserve"><value>Spelet behöver en komponent som den här datorn inte har: {0} ({1} saknas).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>Evenemangets innehåll kunde inte läsas in: ditt Windows-användarnamn har bokstäver som spelet inte kan läsa.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Öppna Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Visa alla</value></data>
@@ -1749,6 +1750,7 @@
   <data name="Check.Name.disk" xml:space="preserve"><value>Diskutrymme</value></data>
   <data name="Check.Name.running" xml:space="preserve"><value>Spelet körs inte</value></data>
   <data name="Check.Name.dlls" xml:space="preserve"><value>Filer i spelmappen</value></data>
+  <data name="Check.Name.runtime" xml:space="preserve"><value>Spelets komponenter</value></data>
   <data name="Check.Name.exe" xml:space="preserve"><value>Spelets programfil</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Skärm</value></data>
   <data name="Check.Name.content" xml:space="preserve"><value>Evenemangsinnehåll</value></data>
@@ -1852,8 +1854,18 @@
   <data name="Exit.Title" xml:space="preserve"><value>Spelet stängdes direkt</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Spelet kunde inte starta, varken med eller utan Steam.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows blockerade spelet.</value></data>
-  <data name="Exit.BlockedHow" xml:space="preserve"><value>Tillåt det i Windows-säkerhet (Smart App Control eller ditt säkerhetsprogram).</value></data>
-  <data name="Exit.Runtime" xml:space="preserve"><value>En Windows-komponent som spelet behöver saknas.</value></data>
+  <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control eller en annan appkontrollregel i Windows lät inte en av spelets filer köras. Windows kontrollerar sådana filer online och kan tillåta samma fil senare, så försök igen om en stund. Windows-säkerhet, App- och webbläsarkontroll, visar om Smart App Control är på. Det finns inget undantag för ett enskilt program: det hävs bara genom att stänga av det för hela datorn, och det försämrar datorns skydd.</value></data>
+  <data name="Exit.BlockedChanged" xml:space="preserve"><value>Verifiera spelfilerna i Steam först: de här har ändrats och Windows kanske blockerar en av dem: {0}</value></data>
+  <data name="Exit.Denied" xml:space="preserve"><value>Windows eller ett säkerhetsprogram nekade själva spelet (åtkomst nekad).</value></data>
+  <data name="Exit.DeniedSteps" xml:space="preserve"><value>1. Kör spelet som administratör en gång: startar det då handlar det om behörigheter.
+2. Windows-säkerhet, App- och webbläsarkontroll, Smart App Control: notera om det är på.
+3. Loggboken, Microsoft, Windows, CodeIntegrity, Operational: titta vid tiden för den här starten.
+4. Annars visar Process Monitor filen (filter: spelets programfil, resultat ACCESS DENIED).</value></data>
+  <data name="Exit.DeniedFile" xml:space="preserve"><value>Windows nekade spelet åtkomst till en fil det behöver: {0}</value></data>
+  <data name="Exit.DeniedGame" xml:space="preserve"><value>Ta bara bort den filen i spelmappen, aldrig en fil med samma namn i en Windows-mapp. Verifiera sedan spelfilerna i Steam: den nya kopian får mappens vanliga behörigheter.</value></data>
+  <data name="Exit.DeniedMod" xml:space="preserve"><value>Det är inte en av spelets egna filer, så verifiering i Steam hämtar inte tillbaka den. Ta bort modden den hör till eller återställ filen från modden. Det gäller bara kopian i spelmappen, aldrig en fil med samma namn i en Windows-mapp.</value></data>
+  <data name="Exit.DeniedSystem" xml:space="preserve"><value>Ta inte bort den. Återställ dess behörigheter eller installera spelets komponenter igen.</value></data>
+  <data name="Exit.Runtime" xml:space="preserve"><value>En komponent som spelet behöver saknas eller är av fel slag.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Installera spelets komponenter</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Spelet stängdes av sig självt innan jakten började.</value></data>
   <data name="Exit.DxvkOff" xml:space="preserve"><value>Spelet stängdes under start med prestandarenderaren, så den stängdes av på den här datorn. Du kan slå på den igen i Spelinställningar.</value></data>
@@ -1897,7 +1909,7 @@
   <data name="Mods.AskAgain" xml:space="preserve"><value>Fråga igen</value></data>
   <data name="Help.Faq.Mods.Title" xml:space="preserve"><value>Spelet visar ”Error!” på sina sidor eller stängs vid start</value></data>
   <data name="Help.Faq.Mods.Text" xml:space="preserve"><value>Moddar och grafikverktyg lägger filer bredvid spelet (till exempel d3d9.dll, winmm.dll eller .asi-insticksmoduler). På vissa datorer hindrar de spelet från att starta, eller får inventarie, karta och Esc-menyn att misslyckas med ”Error!” efter några sekunder. När spelets mapp har sådana filer nämner spelstarten dem och erbjuder ”{2}”: de hamnar i en egen säkerhetsmapp, inget raderas och spelet startar. ”{3}” startar det med dem. Så lägger du tillbaka dem: {0}, ”{1}”.</value></data>
-  <data name="Launch.NoRuntimes" xml:space="preserve"><value>Spelmappen har inga komponenter att installera: verifiera spelet i Steam.</value></data>
+  <data name="Launch.NoRuntimes" xml:space="preserve"><value>Spelmappen har inga komponenter att installera: verifiera spelet i Steam, eller installera Microsoft Visual C++ 2010 Redistributable (x86) och DirectX End-User Runtime (June 2010) själv.</value></data>
   <data name="Prof.AchDone" xml:space="preserve"><value>Klart</value></data>
   <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>Starta spelet via Steam</value></data>
   <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Minimera startprogrammet medan spelet körs</value></data>

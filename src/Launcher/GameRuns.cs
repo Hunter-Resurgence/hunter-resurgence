@@ -91,9 +91,9 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
             return StartUnpatched(info, log);
         }
         if (SuspendedProcess.Create(info, log) is not { } game) return null;
-        var (resumed, refused, _) = Patch(game, null, log, launch: launch, now: now);
-        if (refused is not null) log?.LogWarning("The game was ended before it ran: {Why}", refused);
-        return resumed ? game.Started() : null;
+        var outcome = Patch(game, null, log, launch: launch, now: now);
+        if (outcome.Refused is { } refused) log?.LogWarning("The game was ended before it ran: {Why}", refused);
+        return outcome.Resumed ? game.Started() : null;
     }
 
     /// <summary>A direct start (docs/launcher.md#direct-connection) of the known exe (the caller checked its SHA-256): started suspended, pointed at <paramref name="host"/> instead of <paramref name="canonical"/> by the host patch, then patched as <see cref="Start"/>
@@ -104,8 +104,8 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
         var off = info.Arguments.Contains(LauncherBridge.NoCrashReports, StringComparison.Ordinal);
         var clean = off && Path.GetDirectoryName(info.FileName) is { } folder && HrCore.ReporterDlls.All(d => CleanDlls.Clean(Path.Combine(folder, d)));
         if (SuspendedProcess.Create(info, log) is not { } game) return new(null);
-        var (resumed, refused, redirected) = Patch(game, (canonical, host), log, off, clean, compression, launch, now);
-        return new(resumed ? game.Started() : null, refused, redirected, Tampered);
+        var outcome = Patch(game, (canonical, host), log, off, clean, compression, launch, now);
+        return new(outcome.Resumed ? game.Started() : null, outcome.Refused, outcome.CrashRedirected, Tampered, outcome.ExitCode, outcome.Ran);
     }
 
     /// <summary>Whether the last <see cref="Patch"/> applied all three lodge patches (the join, the mark and the far one): the game then loads a lodge another player's host allows, so a join may say so to the server (<see cref="ILauncherBridge.JoinsLodges"/>). The start that wants the answer (<see cref="LauncherBridge"/>) clears it first and reads it after, on its own thread: a start that does not call <see cref="Patch"/> (another exe) leaves it false.</summary>
@@ -129,16 +129,16 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
     /// (<paramref name="compression"/>: its remote switch; when off the log says so and its places are not even read) and, when the start's arguments turn the crash reporter off (<paramref name="reporterOff"/>), its redirect
     /// (<paramref name="dllsClean"/>: the reporter's two DLLs are the clean files, <see cref="HrCore.ReporterDlls"/>), and, whatever the start, the content folder patch only when the profile's content folder (<see cref="LauncherProfile.Folder"/>, hr_core is told the profile with <see cref="HrCore.Flag.Staging"/>) holds an archive (otherwise it reports off and the game starts as it is), each on its own: one that does not apply is logged and the game starts without it.
     /// Only the host patch's refusal, hr_core missing or silent, a payload that finds the game's memory changed and, for a game with a content folder, the species report (<see cref="GameLaunch.SpeciesReport"/>: a join whose species fixes are not applied or whose report the server did not take, or any report answered 409) end the game on purpose; every other patch that does not apply is logged and the game starts as it is, or with a harmless part of it (the joint guard's remove jump alone changes nothing that works today).
-    /// A game that is not resumed, whatever the reason (a refusal, a failed resume, an exception), is ended: it is never left suspended. Redirected: whether the crash reporter's call was retargeted (written and read back); null when the redirect was not tried.
+    /// A game that is not resumed, whatever the reason (a refusal, a failed resume, an exception), is ended: it is never left suspended.
     /// </summary>
-    internal static (bool Resumed, string? Refused, bool? Redirected) Patch(ISuspendedGame game, (string Canonical, string Host)? direct, ILogger? log, bool reporterOff = false, bool dllsClean = false, bool compression = true,
+    internal static HrCore.Outcome Patch(ISuspendedGame game, (string Canonical, string Host)? direct, ILogger? log, bool reporterOff = false, bool dllsClean = false, bool compression = true,
         GameLaunch? launch = null, long now = 0, string? dll = null)
     {
         LodgePatches = Tampered = false;
         var flags = Flags(direct is not null, Frameless, compression, reporterOff, dllsClean, launch?.NoDayEnd == true, LauncherProfile.Current);
         var outcome = HrCore.Start(game, new(flags, direct?.Canonical, direct?.Host, launch, now), log, dll);
         (LodgePatches, Tampered) = (outcome.LodgePatches, outcome.Tampered);
-        return (outcome.Resumed, outcome.Refused, outcome.CrashRedirected);
+        return outcome;
     }
 
     static GameProcess? StartUnpatched(ProcessStartInfo info, ILogger? log)
@@ -211,8 +211,8 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
 }
 
 /// <summary>A direct start: the game, null when it did not start; <paramref name="Refused"/> is why the host patch refused (that game was ended, never resumed); <paramref name="CrashRedirected"/> whether the crash reporter's call was retargeted, null when not tried;
-/// <paramref name="Tampered"/>: the payload found the game's memory changed while it started, and that game was ended.</summary>
-public sealed record GameStart(GameProcess? Game, string? Refused = null, bool? CrashRedirected = null, bool Tampered = false);
+/// <paramref name="Tampered"/>: the payload found the game's memory changed while it started, and that game was ended. <paramref name="ExitCode"/> and <paramref name="Ran"/>: of a refused start whose game ended by itself (<see cref="HrCore.Outcome"/>).</summary>
+public sealed record GameStart(GameProcess? Game, string? Refused = null, bool? CrashRedirected = null, bool Tampered = false, int? ExitCode = null, TimeSpan Ran = default);
 
 /// <summary>The last game starts the launcher watched, in runs.json next to launcher.json (at most <see cref="Keep"/>). A missing or damaged file is no history.</summary>
 public sealed class RunHistory(string path, ILogger? log = null)

@@ -1736,6 +1736,7 @@
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>Oyunun klasöründe oyunun parçası olmayan dosyalar var: {0}. Oraya konan grafik araçları ve modlar oyunun başlamasını engelleyebilir. Bunları klasörün dışına taşıyın ve yeniden başlatın.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Oyun dosyaları değiştirilmiş: {0}. Bu, oyunun başlamasını engelleyebilir. Steam'de Özellikler, Yüklü dosyalar, Oyun dosyalarının bütünlüğünü doğrula.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>Oyun zaten çalışıyor: kapatın, sonra buradan başlatın.</value></data>
+  <data name="Check.Runtime.Missing" xml:space="preserve"><value>Oyunun bu bilgisayarda bulunmayan bir bileşene ihtiyacı var: {0} ({1} eksik).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>Etkinlik içeriği yüklenemedi: Windows kullanıcı adınızda oyunun okuyamadığı harfler var.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Steam'i aç</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Tümünü gör</value></data>
@@ -1749,6 +1750,7 @@
   <data name="Check.Name.disk" xml:space="preserve"><value>Disk alanı</value></data>
   <data name="Check.Name.running" xml:space="preserve"><value>Oyun çalışmıyor</value></data>
   <data name="Check.Name.dlls" xml:space="preserve"><value>Oyun klasöründeki dosyalar</value></data>
+  <data name="Check.Name.runtime" xml:space="preserve"><value>Oyun bileşenleri</value></data>
   <data name="Check.Name.exe" xml:space="preserve"><value>Oyunun program dosyası</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Ekran</value></data>
   <data name="Check.Name.content" xml:space="preserve"><value>Etkinlik içeriği</value></data>
@@ -1852,8 +1854,18 @@
   <data name="Exit.Title" xml:space="preserve"><value>Oyun hemen kapandı</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Oyun Steam ile de Steam olmadan da başlatılamadı.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows oyunu engelledi.</value></data>
-  <data name="Exit.BlockedHow" xml:space="preserve"><value>Windows Güvenliği'nde izin verin (Smart App Control veya güvenlik programınız).</value></data>
-  <data name="Exit.Runtime" xml:space="preserve"><value>Oyunun ihtiyaç duyduğu bir Windows bileşeni eksik.</value></data>
+  <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control veya Windows'un başka bir uygulama denetimi kuralı, oyunun bir dosyasının çalışmasına izin vermedi. Windows bu tür dosyaları çevrimiçi denetler ve aynı dosyaya daha sonra izin verebilir; bu yüzden bir süre sonra yeniden deneyin. Windows Güvenliği'ndeki Uygulama ve tarayıcı denetimi, Smart App Control'ün açık olup olmadığını gösterir. Tek bir program için istisnası yoktur: engel yalnızca tüm bilgisayar için kapatılarak kalkar ve bu, bilgisayarın korumasını azaltır.</value></data>
+  <data name="Exit.BlockedChanged" xml:space="preserve"><value>Önce Steam'de oyun dosyalarını doğrulayın: bunlar değiştirilmiş ve Windows bunlardan birini engelliyor olabilir: {0}</value></data>
+  <data name="Exit.Denied" xml:space="preserve"><value>Windows veya bir güvenlik programı oyunun kendisini reddetti (erişim engellendi).</value></data>
+  <data name="Exit.DeniedSteps" xml:space="preserve"><value>1. Oyunu bir kez yönetici olarak çalıştırın: o zaman açılıyorsa sorun izinlerdedir.
+2. Windows Güvenliği, Uygulama ve tarayıcı denetimi, Smart App Control: açık olup olmadığına bakın.
+3. Olay Görüntüleyicisi, Microsoft, Windows, CodeIntegrity, Operational: bu başlatmanın saatine bakın.
+4. Aksi halde dosyayı Process Monitor gösterir (filtre: oyunun program dosyası, sonuç ACCESS DENIED).</value></data>
+  <data name="Exit.DeniedFile" xml:space="preserve"><value>Windows, oyunun ihtiyaç duyduğu bir dosyaya erişmesini engelledi: {0}</value></data>
+  <data name="Exit.DeniedGame" xml:space="preserve"><value>Yalnızca oyun klasöründeki o dosyayı silin; bir Windows klasöründeki aynı adlı dosyayı asla silmeyin. Ardından Steam'de oyun dosyalarını doğrulayın: yeni kopya klasörün olağan izinlerini alır.</value></data>
+  <data name="Exit.DeniedMod" xml:space="preserve"><value>Bu dosya oyunun kendi dosyalarından değil, bu yüzden Steam'deki doğrulama onu geri getirmez. Ait olduğu modu kaldırın veya dosyayı moddan geri yükleyin. Yalnızca oyun klasöründeki kopya kastedilir, asla bir Windows klasöründeki aynı adlı dosya değil.</value></data>
+  <data name="Exit.DeniedSystem" xml:space="preserve"><value>Onu silmeyin. İzinlerini sıfırlayın veya oyunun bileşenlerini yeniden yükleyin.</value></data>
+  <data name="Exit.Runtime" xml:space="preserve"><value>Oyunun ihtiyaç duyduğu bir bileşen eksik veya yanlış türde.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Oyunun bileşenlerini yükle</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Oyun, av başlamadan kendiliğinden kapandı.</value></data>
   <data name="Exit.DxvkOff" xml:space="preserve"><value>Oyun, performans oluşturucu ile başlarken kapandı; bu yüzden bu bilgisayarda kapatıldı. Oyun ayarları bölümünden yeniden açabilirsiniz.</value></data>
@@ -1897,7 +1909,7 @@
   <data name="Mods.AskAgain" xml:space="preserve"><value>Yeniden sor</value></data>
   <data name="Help.Faq.Mods.Title" xml:space="preserve"><value>Oyun sayfalarında “Error!” gösteriyor ya da başlarken kapanıyor</value></data>
   <data name="Help.Faq.Mods.Text" xml:space="preserve"><value>Modlar ve grafik araçları dosyaları oyunun yanına koyar (örneğin d3d9.dll, winmm.dll veya .asi eklentileri). Bazı bilgisayarlarda oyunun başlamasını engellerler ya da birkaç saniye sonra envanterin, haritanın ve Esc menüsünün “Error!” ile başarısız olmasına yol açarlar. Oyun klasöründe böyle dosyalar olduğunda oyunun başlatılması bunları adlarıyla gösterir ve “{2}” seçeneğini sunar: dosyalar ayrı bir yedek klasörüne gider, hiçbir şey silinmez ve oyun başlar. “{3}” oyunu bu dosyalarla başlatır. Geri koymak için: {0}, “{1}”.</value></data>
-  <data name="Launch.NoRuntimes" xml:space="preserve"><value>Oyun klasöründe yüklenecek bileşen yok: oyunu Steam'de doğrulayın.</value></data>
+  <data name="Launch.NoRuntimes" xml:space="preserve"><value>Oyun klasöründe yüklenecek bileşen yok: oyunu Steam'de doğrulayın veya Microsoft Visual C++ 2010 Redistributable (x86) ile DirectX End-User Runtime (June 2010) bileşenlerini kendiniz yükleyin.</value></data>
   <data name="Prof.AchDone" xml:space="preserve"><value>Tamamlandı</value></data>
   <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>Oyunu Steam ile başlat</value></data>
   <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Oyun çalışırken başlatıcıyı simge durumuna küçült</value></data>

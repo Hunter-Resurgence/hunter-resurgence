@@ -13,4 +13,10 @@ namespace Resurgence.Services;
 /// <param name="LegacyCleanup">A direct session over 5 minutes that connected proved the direct connection on this PC and the old connection setup is still on it: its removal runs now (<see cref="ILegacyCleanupService"/>).</param>
 /// <param name="Mods">Only for cause mods: the files the game folder has that a clean install does not (#1253).</param>
 /// <param name="DxvkOff">The game closed within its start (or showed no window) while it ran on the Vulkan renderer (DXVK, #1637): the launcher turned the renderer off for this PC and the dialog says so, once. Only for a crash, a graphics code or no window; never for an exit the player or another cause explains.</param>
-public sealed record GameExit(int ExitCode, int Seconds, string Mode, bool Early, string? Cause, TimeSpan? ClockAhead = null, InstallCheck? Display = null, string? Direct = null, bool Router = false, ModFiles? Mods = null, bool LegacyCleanup = false, bool DxvkOff = false);
+/// <param name="File">The file the cause is about: for causes dll and blocked the changed game DLLs (names); for cause denied the full path of the file Windows refuses, null when every start file opens.</param>
+/// <param name="FileKind">Only for cause denied with a <paramref name="File"/>: where it lies.</param>
+/// <param name="Refused">The start was refused because the game ended while hr_core ran (#1930): its report went out with the refusal, and the dialog offers one where it did not.</param>
+public sealed record GameExit(int ExitCode, int Seconds, string Mode, bool Early, string? Cause, TimeSpan? ClockAhead = null, InstallCheck? Display = null, string? Direct = null, bool Router = false, ModFiles? Mods = null, bool LegacyCleanup = false, bool DxvkOff = false, string? File = null, bool Refused = false, RefusedFileKind FileKind = RefusedFileKind.Game);
+
+/// <summary>Where the file Windows refuses a start lies: a file of the game (Steam's verify brings it back), a file in the game folder that a clean install does not have, or a file elsewhere (never to be deleted).</summary>
+public enum RefusedFileKind { Game, Mod, Outside }

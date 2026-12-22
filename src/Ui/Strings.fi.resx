@@ -1736,6 +1736,7 @@
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>Pelin kansiossa on tiedostoja, jotka eivät kuulu peliin: {0}. Siellä olevat grafiikkatyökalut ja modit voivat estää pelin käynnistymisen. Siirrä ne pois kansiosta ja käynnistä uudelleen.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Pelin tiedostoja on muutettu: {0}. Tämä voi estää pelin käynnistymisen. Steamissä Ominaisuudet, Asennetut tiedostot, Tarkista pelitiedostojen eheys.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>Peli on jo käynnissä: sulje se ja käynnistä se sitten täältä.</value></data>
+  <data name="Check.Runtime.Missing" xml:space="preserve"><value>Peli tarvitsee osan, jota tässä tietokoneessa ei ole: {0} ({1} puuttuu).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>Tapahtuman sisältöä ei voitu ladata: Windows-käyttäjänimessäsi on kirjaimia, joita peli ei pysty lukemaan.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Avaa Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Näytä kaikki</value></data>
@@ -1749,6 +1750,7 @@
   <data name="Check.Name.disk" xml:space="preserve"><value>Levytila</value></data>
   <data name="Check.Name.running" xml:space="preserve"><value>Peli ei ole käynnissä</value></data>
   <data name="Check.Name.dlls" xml:space="preserve"><value>Pelikansion tiedostot</value></data>
+  <data name="Check.Name.runtime" xml:space="preserve"><value>Pelin osat</value></data>
   <data name="Check.Name.exe" xml:space="preserve"><value>Pelin ohjelmatiedosto</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Näyttö</value></data>
   <data name="Check.Name.content" xml:space="preserve"><value>Tapahtuman sisältö</value></data>
@@ -1852,8 +1854,18 @@
   <data name="Exit.Title" xml:space="preserve"><value>Peli sulkeutui heti</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Peliä ei voitu käynnistää, ei Steamin kanssa eikä ilman sitä.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows esti pelin.</value></data>
-  <data name="Exit.BlockedHow" xml:space="preserve"><value>Salli se Windows-suojauksessa (Smart App Control tai tietoturvaohjelmasi).</value></data>
-  <data name="Exit.Runtime" xml:space="preserve"><value>Pelin tarvitsema Windows-osa puuttuu.</value></data>
+  <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control tai jokin muu Windowsin sovellustenhallinnan sääntö ei sallinut pelin tiedoston suorittamista. Windows tarkistaa tällaiset tiedostot verkossa ja voi sallia saman tiedoston myöhemmin, joten yritä hetken kuluttua uudelleen. Windows-suojaus, Sovellusten ja selaimen hallinta, näyttää, onko Smart App Control käytössä. Siinä ei ole poikkeusta yksittäiselle ohjelmalle: esto poistuu vain kytkemällä se pois koko tietokoneelta, mikä heikentää tietokoneen suojausta.</value></data>
+  <data name="Exit.BlockedChanged" xml:space="preserve"><value>Tarkista ensin pelin tiedostot Steamissä: näitä on muutettu, ja Windows saattaa estää jonkin niistä: {0}</value></data>
+  <data name="Exit.Denied" xml:space="preserve"><value>Windows tai tietoturvaohjelma esti itse pelin (käyttö estetty).</value></data>
+  <data name="Exit.DeniedSteps" xml:space="preserve"><value>1. Käynnistä peli kerran järjestelmänvalvojana: jos se silloin käynnistyy, kyse on käyttöoikeuksista.
+2. Windows-suojaus, Sovellusten ja selaimen hallinta, Smart App Control: katso, onko se käytössä.
+3. Tapahtumienvalvonta, Microsoft, Windows, CodeIntegrity, Operational: katso tämän käynnistyksen ajankohta.
+4. Muuten Process Monitor näyttää tiedoston (suodatin: pelin ohjelmatiedosto, tulos ACCESS DENIED).</value></data>
+  <data name="Exit.DeniedFile" xml:space="preserve"><value>Windows esti peliltä pääsyn tiedostoon, jonka se tarvitsee: {0}</value></data>
+  <data name="Exit.DeniedGame" xml:space="preserve"><value>Poista vain tämä tiedosto pelin kansiosta, älä koskaan samannimistä tiedostoa Windows-kansiosta. Tarkista sitten pelin tiedostot Steamissä: uusi kopio saa kansion tavalliset käyttöoikeudet.</value></data>
+  <data name="Exit.DeniedMod" xml:space="preserve"><value>Se ei ole pelin oma tiedosto, joten tarkistus Steamissä ei palauta sitä. Poista modi, johon se kuuluu, tai palauta tiedosto modista. Tarkoitetaan vain pelin kansiossa olevaa kopiota, ei koskaan samannimistä tiedostoa Windows-kansiossa.</value></data>
+  <data name="Exit.DeniedSystem" xml:space="preserve"><value>Älä poista sitä. Palauta sen käyttöoikeudet tai asenna pelin osat uudelleen.</value></data>
+  <data name="Exit.Runtime" xml:space="preserve"><value>Pelin tarvitsema osa puuttuu tai on vääränlainen.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Asenna pelin osat</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Peli sulkeutui itsestään ennen kuin metsästys alkoi.</value></data>
   <data name="Exit.DxvkOff" xml:space="preserve"><value>Peli sulkeutui käynnistyessään suorituskykyrenderöijällä, joten se poistettiin käytöstä tällä tietokoneella. Voit ottaa sen uudelleen käyttöön Pelin asetuksissa.</value></data>
@@ -1897,7 +1909,7 @@
   <data name="Mods.AskAgain" xml:space="preserve"><value>Kysy uudelleen</value></data>
   <data name="Help.Faq.Mods.Title" xml:space="preserve"><value>Peli näyttää sivuillaan ”Error!” tai sulkeutuu käynnistyessä</value></data>
   <data name="Help.Faq.Mods.Text" xml:space="preserve"><value>Modit ja grafiikkatyökalut asettavat tiedostoja pelin viereen (esimerkiksi d3d9.dll, winmm.dll tai .asi-liitännäisiä). Joillakin tietokoneilla ne estävät pelin käynnistymisen tai saavat varusteet, kartan ja Esc-valikon epäonnistumaan virheellä ”Error!” muutaman sekunnin kuluttua. Kun pelin kansiossa on tällaisia tiedostoja, pelin käynnistys nimeää ne ja tarjoaa kohdan ”{2}”: ne siirtyvät omaan varmuuskopiokansioonsa, mitään ei poisteta ja peli käynnistyy. ”{3}” käynnistää pelin niiden kanssa. Palauttaminen: {0}, ”{1}”.</value></data>
-  <data name="Launch.NoRuntimes" xml:space="preserve"><value>Pelin kansiossa ei ole asennettavia osia: tarkista pelin tiedostot Steamissä.</value></data>
+  <data name="Launch.NoRuntimes" xml:space="preserve"><value>Pelin kansiossa ei ole asennettavia osia: tarkista pelin tiedostot Steamissä tai asenna itse Microsoft Visual C++ 2010 Redistributable (x86) ja DirectX End-User Runtime (June 2010).</value></data>
   <data name="Prof.AchDone" xml:space="preserve"><value>Valmis</value></data>
   <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>Käynnistä peli Steamin kautta</value></data>
   <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Pienennä käynnistin pelin ollessa käynnissä</value></data>
