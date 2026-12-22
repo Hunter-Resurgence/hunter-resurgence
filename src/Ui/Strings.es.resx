@@ -693,6 +693,7 @@
   <data name="Mis.Description" xml:space="preserve"><value>Descripción</value></data>
   <data name="Mis.Objectives" xml:space="preserve"><value>Objetivos</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Armas que cuentan:</value></data>
+  <data name="Mis.Placed" xml:space="preserve"><value>El animal de esta misión está en {0}. Aparece cuando empieza una cacería allí con la misión activa.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>Debes completar las siguientes misiones para desbloquear {0}:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Reservas</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Recompensas</value></data>

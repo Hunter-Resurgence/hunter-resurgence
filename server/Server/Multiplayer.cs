@@ -326,6 +326,16 @@ public sealed class Games
         Save();
     }
 
+    /// <summary>Takes back the join that made `session` (its launch was refused or threw): that membership only, so a later join stays, and no failed join of the host.</summary>
+    public void Unjoin(long account, string session)
+    {
+        lock (gate)
+        {
+            var token = Store.Hash(session);
+            if (Of(account)?.Members.RemoveAll(m => m.Account == account && m.Session == token) > 0) Save();
+        }
+    }
+
     /// <summary>The account is in no session any more; its own ends with it.</summary>
     public void Leave(double now, long account)
     {
@@ -395,6 +405,7 @@ public sealed class Games
         lock (gate)
             if ((error = Refused(out var g)) is null)
             {
+                g.Members.RemoveAll(m => m.Account == account);  // a second join of this session replaces the first: no failed join of the host, even when the first never connected
                 LeaveLocked(now, account);
                 g.Members.Add(new(account, Store.Hash(token), now) { HostTent = hostTent, ContentDeclared = g.Content && declared });
                 Save();
@@ -548,8 +559,9 @@ public sealed partial class State
     }
 
     /// <summary>Launch/join: the account joins session `network_id` (form as at <see cref="HostGame"/>: `start` and `loctype` or `lodge_id`, `loadout_id`, `password`) and a hunt opens in the
-    /// session's reserve, at its time unless the form has one. Error: see <see cref="Games.Join"/>, or <see cref="SignedOut"/> when <paramref name="under"/> (the credential of the request, <see cref="Store.AddTokenUnder"/>) ended meanwhile; else the session token the game will connect with.</summary>
-    public (string? Error, string? Session) JoinGame(long account, byte[] formBody, Req? from = null, Store.Credential? under = null)
+    /// session's reserve, at its time unless the form has one. Error: see <see cref="Games.Join"/>, or <see cref="SignedOut"/> when <paramref name="under"/> (the credential of the request, <see cref="Store.AddTokenUnder"/>) ended meanwhile; else the session token the game will connect with.
+    /// <paramref name="opening"/> (the session token) runs once the join is accepted, before the hunt opens; false: the launch is refused, <see cref="SignedOut"/>, no hunt opens. Refused, or anything from there on thrown, the join is taken back (<see cref="Games.Unjoin"/>).</summary>
+    public (string? Error, string? Session) JoinGame(long account, byte[] formBody, Req? from = null, Store.Credential? under = null, Func<string, bool>? opening = null)
     {
         var form = Py.ParseQs(Encoding.UTF8.GetString(formBody));
         if (Num(Form1(form, "network_id")) is not { } id) return ("gone", null);
@@ -571,15 +583,21 @@ public sealed partial class State
         if (joined is null) return (error, null);
         form["reserve"] = [joined.Reserve.ToString()];
         if (Form1(form, "time") == "") form["time"] = [joined.Time];
-        NoteLaunch(account, form, hostTent is not null, from);
-        return (null, session);
+        var opened = false;
+        try
+        {
+            if (opening?.Invoke(session!) != false)
+            {
+                NoteLaunch(account, form, hostTent is not null, from);
+                opened = true;
+            }
+        }
+        finally { if (!opened) games.Unjoin(account, session!); }
+        return opened ? (null, session) : (SignedOut, null);
     }
 
     /// <summary>The error of <see cref="JoinGame"/> when the credential of the join ended meanwhile (Sign out everywhere).</summary>
     public const string SignedOut = "signed_out";
-
-    /// <summary>The account leaves the session it is in (a join whose launch lost to a Sign out everywhere).</summary>
-    public void LeaveGame(long account) => games.Leave(Clock(), account);
 
     /// <summary>The connect reply's `network` for a player of a session: the host's own, or a joiner's with the host as its one client (its address as the server saw its connect, its port and network id from event 29).</summary>
     static JsonObject Network(Games.Game g, Games.Member me, string? handle, string? hostHandle)
@@ -810,13 +828,13 @@ public sealed partial class State
     public bool HarvestScreenOwn(long account) => !creditedAway.ContainsKey(account) && !LatestHarvestDone(account);
 
     /// <summary>`GET /v1/harvest/screen` (#1441): <see cref="HarvestScreenOwn"/> as `taxidermy`; `credited_to`, the shooter's handle, when the harvest counts for him (the page's "Shot by" line); `bonus` `{multiplier, name}` while a harvest gm$ bonus runs
-    /// (<see cref="BonusAt"/>; `name` is the setting's, null when it has none). Each of the two is absent otherwise.</summary>
+    /// (<see cref="BonusAt"/>; `name` is the setting's in the account's launch language, null when it has none). Each of the two is absent otherwise.</summary>
     public JsonObject HarvestScreen(long account)
     {
         var screen = new JsonObject { ["taxidermy"] = HarvestScreenOwn(account) };
         if (creditedAway.TryGetValue(account, out var shooter) && !Store.Hidden(shooter) && Store.HandleOf(shooter) is { } handle)  // his handle now, after a rename too; none once he is banned or locked
             screen["credited_to"] = handle;
-        if (BonusAt(Clock()) is { } bonus)
+        if (BonusAt(Clock(), LaunchLanguageOf(account)) is { } bonus)
             screen["bonus"] = new JsonObject { ["multiplier"] = bonus.Multiplier, ["name"] = bonus.Name };
         return screen;
     }

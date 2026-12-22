@@ -808,6 +808,7 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
                 if (f != null) return new(200, [("Content-Type", ContentType(System.IO.Path.GetFileName(f)))], File.ReadAllBytes(f), "mirror");
                 data = ArchiveFile(Cfg, r.Host, archived, exact: false);
                 if (data != null) return new(200, [("Content-Type", ContentType(r.Path))], data, "archive");
+                if (r.Host == GameWeb && archived == GameAssets.PawIcon) return new(200, [("Content-Type", "image/png")], GameAssets.Paw, "image");
             }
             if (State is { Online: true } && r.Method != "OPTIONS" && EmptyReplies.Find(this, r) is { } rule)
             {

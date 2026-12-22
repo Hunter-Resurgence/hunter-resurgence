@@ -57,6 +57,15 @@ public sealed class MissionNeeds
 
     public NeedMission? Mission(int id) => missionById.GetValueOrDefault(id);
 
+    /// <summary>The same without the missions that have ended by <paramref name="now"/> (an event's own) and the packs left empty; this one when none has.</summary>
+    public MissionNeeds Without(DateTimeOffset now)
+    {
+        if (!Missions.Any(m => m.Until <= now)) return this;
+        var left = Missions.Where(m => !(m.Until <= now)).ToList();
+        var ids = left.Select(m => m.Id).ToHashSet();
+        return new([.. Packs.Select(p => p with { Missions = [.. p.Missions.Where(ids.Contains)] }).Where(p => p.Missions.Count > 0)], left, [.. byId.Values]);
+    }
+
     /// <summary>The items one need accepts (its exact finishes and variants).</summary>
     public IEnumerable<NeedItem> Of(Need n) => n.Ids.Select(i => byId.GetValueOrDefault(i)).OfType<NeedItem>();
 

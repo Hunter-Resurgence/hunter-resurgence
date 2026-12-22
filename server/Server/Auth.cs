@@ -783,12 +783,13 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         // the launch URL of the session (null: a new one); `then` registers the game it starts, only once every token is issued
         Reply Url(string? session = null, Action<string>? then = null, bool? hostContent = null, bool evening = false)
         {
-            state.NoteLanguage(account, F("lang"));  // the toasts of this launch speak it
             if (tokens.LaunchUrl(account, session, F("lang"), under) is not { } url)
             {
                 if (session is not null) Store.DeleteToken(session);
                 return signedOut;
             }
+            // the launch's one note of its language: after the tokens (a refused launch stores nothing) and before `then`, whose toasts speak it
+            state.NoteLanguage(account, F("lang"));
             then?.Invoke(session!);
             var reply = hostContent is { } content ? new JsonObject { ["url"] = url, ["host_content"] = content } : new JsonObject { ["url"] = url };
             if (evening) reply["day_end"] = false;  // the launcher has the game's end of day moved past midnight
@@ -817,20 +818,19 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         if (mp == "")
         {
             fields.Add(("reserve", reserve));
-            state.NoteLaunch(account, Encoding.UTF8.GetBytes(string.Join("&", fields.Select(f => $"{f.Item1}={Uri.EscapeDataString(f.Item2)}"))), r);
-            return Url(evening: evening);
+            return Url(then: _ => state.NoteLaunch(account, Encoding.UTF8.GetBytes(string.Join("&", fields.Select(f => $"{f.Item1}={Uri.EscapeDataString(f.Item2)}"))), r), evening: evening);
         }
         foreach (var key in join ? new[] { "network_id", "password", "host_tent", "species_content" } : ["reserve", "name", "description", "language", "public_game", "free_players", "hs_min", "hs_max", "password", "max_players"])
             fields.Add((key, F(key)));
         var body = Encoding.UTF8.GetBytes(string.Join("&", fields.Select(f => $"{f.Item1}={Uri.EscapeDataString(f.Item2)}")));
         if (!join)
             return Store.CreateTokenUnder(under, account, Lifetimes.Session) is { } session ? Url(session, s => state.HostGame(account, s, body, r), evening: evening) : signedOut;
-        var (error, joined) = state.JoinGame(account, body, r, under);
+        Reply? reply = null;
+        // `host_content`: the host's game has the event's content, the joiner's launcher stops a game whose report failed
+        var (error, _) = state.JoinGame(account, body, r, under, joined => (reply = Url(joined, hostContent: state.GameHasContent(joined))).Status == 200);
         if (error == State.SignedOut) return signedOut;
         if (error is not null) return Json(400, new JsonObject { ["error"] = error });
-        var reply = Url(joined, hostContent: state.GameHasContent(joined!));  // `host_content`: the host's game has the event's content, the joiner's launcher stops a game whose report failed
-        if (reply.Status != 200) state.LeaveGame(account);  // the launch lost to a Sign out everywhere: the player leaves the host's list too
-        return reply;
+        return reply!;
     }
 
     /// <summary>POST /auth/lodge_join: the launcher of a joiner says whether the game it started for a join has every lodge patch applied (<see cref="State.SetLodgeJoin"/>): a form with `session` (the join's session token of the launch URL) and `ok` (1 or 0). `{lodge_join}`: true when the report was taken (the cookie's account is a joiner of a game and `session` is its current join's), false otherwise; 400 from outside this server's pages, 401 signed out.</summary>

@@ -133,7 +133,7 @@ public sealed record ServerMissionItems(ServerNeedPack[]? Packs, ServerNeedMissi
 
 public sealed record ServerNeedPack(int Id, string Title, int[] Missions);
 
-public sealed record ServerNeedMission(int Id, string Title, long Gms, long Ems, string[] Reserves, ServerNeedObjective[] Objectives);
+public sealed record ServerNeedMission(int Id, string Title, long Gms, long Ems, string[] Reserves, ServerNeedObjective[] Objectives, DateTimeOffset? Until = null);
 
 public sealed record ServerNeedObjective(int Id, string Title, ServerNeed[] Needs, string[]? Reserves = null, string? Species = null);
 

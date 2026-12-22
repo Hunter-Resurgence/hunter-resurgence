@@ -945,6 +945,9 @@ public sealed class Store
         // additive column (#938), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: the profile header picture the player chose ('' keeps the default one)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'header_picture'")! == 0)
             con.Script("ALTER TABLE accounts ADD COLUMN header_picture TEXT NOT NULL DEFAULT ''");
+        // additive column (#2127), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: the game's language of the account's latest launch (NULL: none noted)
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'launch_language'")! == 0)
+            con.Script("ALTER TABLE accounts ADD COLUMN launch_language TEXT");
         // additive column (#1497), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: how the pages write a date (NULL is the default, year-month-day)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'date_format'")! == 0)
             con.Script("ALTER TABLE accounts ADD COLUMN date_format TEXT");
@@ -1339,6 +1342,19 @@ public sealed class Store
     /// <summary>Whether <paramref name="zone"/> can be kept as the account's time zone: empty (the browser's) or the shape of a tz database name (<c>Europe/Paris</c>, <c>America/Argentina/Buenos_Aires</c>, <c>UTC</c>, <c>Etc/GMT+5</c>).
     /// The pages look the name up themselves and show UTC for one they do not know, so the shape is all that is checked.</summary>
     public static bool ValidTimeZone(string zone) => zone.Length == 0 || zone.Length <= 64 && System.Text.RegularExpressions.Regex.IsMatch(zone, @"\A[A-Za-z0-9_+\-]+(/[A-Za-z0-9_+\-]+){0,2}\z");
+
+    /// <summary>The game's language of the account's latest launch (<see cref="State.NoteLanguage"/>); null when none was noted.</summary>
+    public string? LaunchLanguageOf(long id)
+    {
+        using var con = Open();
+        return con.Scalar("SELECT launch_language FROM accounts WHERE id = ?", id) as string;
+    }
+
+    public void SetLaunchLanguage(long id, string code)
+    {
+        using var con = Open();
+        con.Exec("UPDATE accounts SET launch_language = ?1 WHERE id = ?2 AND launch_language IS NOT ?1", code, id);
+    }
 
     /// <summary>The time zone the account chose for the times of the pages (a tz database name); empty to follow the browser's (<see cref="SetTimeZone"/>).</summary>
     public string TimeZoneOf(long id)
