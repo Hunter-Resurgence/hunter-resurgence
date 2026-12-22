@@ -154,7 +154,7 @@ public sealed class GameCheckTests : UiContext
 
         var all = Render<GameCheckModal>(p => p.Add(a => a.Results, (IReadOnlyList<InstallCheck>)modal.Parameters![nameof(GameCheckModal.Results)]!));
         Assert.Equal(["game", "version", "files", "exe", "path", "steam", "windows", "disk", "display", "running", "dlls", "content"], all.FindAll("li").Select(li => li.GetAttribute("data-check")));
-        Assert.Equal(["OK", "Blocks the start", "OK", "OK", "Warning", "OK", "OK", "Warning", "OK", "OK", "OK"], all.FindAll("li .level").Select(l => l.TextContent));
+        Assert.Equal(["OK", "Blocks the start", "OK", "OK", "Warning", "OK", "OK", "Warning", "OK", "OK", "OK", "OK"], all.FindAll("li .level").Select(l => l.TextContent));
         Assert.Contains("Low disk space on C:", all.Find("li[data-check=disk] .text").TextContent);
         Assert.Empty(all.FindAll("li.ok .text"));
         Assert.Equal(["Open Steam", "Choose folder…"], all.FindAll("li .fix").Select(b => b.TextContent)); // the old game and the odd path

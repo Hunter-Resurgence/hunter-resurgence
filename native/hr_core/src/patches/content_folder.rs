@@ -757,7 +757,10 @@ mod tests {
         );
         // the limit counts bytes: 101 characters that are 199 bytes, then 102 that are 201
         let long = |n| format!(r"C:\{}", "\u{3042}".repeat(n));
-        assert_eq!(199, spell(Path::new(&long(98)), 932, |_| None).unwrap().len());
+        assert_eq!(
+            199,
+            spell(Path::new(&long(98)), 932, |_| None).unwrap().len()
+        );
         assert!(spell(Path::new(&long(99)), 932, |_| None).is_err());
     }
 
