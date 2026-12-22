@@ -39,6 +39,8 @@ public class NoticeLanguageTests : MissionTestBase, IAsyncLifetime
     [InlineData("en_US", State.TOAST_TEXT, "Test Deer Spotting: level 2 reached", "Test Rifle: level 2 reached")]
     public async Task TheGameHearsTheWelcomeAndTheLevelUpsInTheLaunchLanguage(string lang, string welcome, string species, string weapon)
     {
+        using (var con = state.Store.Open(ME))  // a real account starts with a skill per species; this fixture's connect has none
+            con.Exec("INSERT INTO skills (account_id, kind, key, xp) VALUES ($a, 'spotting', 1, ?)", Skills.FRESH_XP);
         var session = await Launch(lang);
         (string, string)[] game = [("Authorization", "Bearer " + state.Store.CreateToken(ME)), ("X-Hun-Session", session)];
         async Task<string> Beat(params JsonNode[] events) => Texts(JsonNode.Parse((await server.SendAsync("POST", "gameserver.test", Replay.HEARTBEAT, game,
