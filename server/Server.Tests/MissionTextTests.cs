@@ -104,6 +104,9 @@ public class MissionTextTests : StateTestBase, IAsyncLifetime
     [InlineData("klingon", null)]
     [InlineData("", null)]
     [InlineData(null, null)]
+    [InlineData("se_SV", "sv")]
+    [InlineData("no_NO", "nb")]
+    [InlineData("si_si", "sl")]
     public void TestTheLanguageIsTheLaunchersCodeOrTheGamesLocale(string? asked, string? code) => Assert.Equal(code, MissionTexts.Code(asked));
 
     [Fact]

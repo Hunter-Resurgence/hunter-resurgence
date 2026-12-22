@@ -809,10 +809,11 @@ public sealed partial class State
     // ponytail: a lock per account if that queue ever shows
     readonly Lock languageNote = new();
 
-    /// <summary>The game's language of a launch (#1320), as the launch URL carries it (en_US when missing or unknown): what the game starts in. The toasts and the game's pages (Me/me and the connect's `locale`, which the in-game pages take over the game's own language) speak it until the next launch.</summary>
+    /// <summary>The game's language of a launch (#1320), in our code whichever spelling `lang` has (en_US when missing or unknown): what the game starts in. The toasts and the game's pages (Me/me and the connect's `locale`, which the in-game pages take over the game's own language) speak it until the next launch.</summary>
     public void NoteLanguage(long account, string? lang)
     {
-        var code = lang is not null && GameTokens.GameLanguages.Contains(lang) ? lang : "en_US";
+        var code = GameTokens.Ours(lang ?? "");
+        if (!GameTokens.GameLanguages.Contains(code)) code = "en_US";
         lock (languageNote)
         {
             launchLanguage[account] = code;

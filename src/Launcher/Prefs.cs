@@ -37,7 +37,7 @@ public sealed class Prefs
     public bool Compression { get; set; } = true;
     /// <summary>The Game settings were saved once: the first game start no longer asks for them.</summary>
     public bool GameSettingsSaved { get; set; }
-    /// <summary>The game's language (a code of <see cref="GameLanguages"/>, the launch URL's <c>lang</c>); null until the player chooses or switches the launcher's language to one the game has (<see cref="LauncherLanguageSwitcher"/>), then the launcher's language when the game has it (<see cref="GameSettingsService.LanguageAsync"/>).</summary>
+    /// <summary>The game's language (a code of <see cref="GameLanguages"/>, sent as the launch's <c>lang</c>); null until the player chooses or switches the launcher's language to one the game has (<see cref="LauncherLanguageSwitcher"/>), then the launcher's language when the game has it (<see cref="GameSettingsService.LanguageAsync"/>).</summary>
     public string? GameLanguage { get; set; }
     /// <summary>The language the player chose last for the games it hosts, a launcher language code (<c>fr</c>, <c>pt-BR</c>; <see cref="Resurgence.Ui.Languages"/>); null until it has chosen one (the host form then preselects the launcher's language).</summary>
     public string? HostLanguage { get; set; }

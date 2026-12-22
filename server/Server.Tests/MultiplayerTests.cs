@@ -22,6 +22,7 @@ public class MultiplayerTests : StateTestBase, IAsyncLifetime
     {
         var connect = CONNECT;
         connect["network"] = O("""{"singleplayer": true, "host": 7, "user_id": 7, "handle": "x", "ip": "203.0.113.9", "max_players": 8, "clients": null}""");
+        connect["localization"] = O("""{"url": "x", "crc32": -1, "languages": [{"name": "en_US", "index": 0}, {"name": "sv_SE", "index": 12}, {"name": "nb_NO", "index": 15}, {"name": "sl_SI", "index": 19}]}""");
         var app = APP;  // two items that can be placed: a tent and a stand
         foreach (var (id, define) in new[] { (901, "TENT02"), (902, "TREE_STAND01") })
             app["items"]!.AsArray().Add(JsonNode.Parse($$"""
@@ -195,6 +196,13 @@ public class MultiplayerTests : StateTestBase, IAsyncLifetime
         Eq($$"""{"singleplayer": false, "host": {{HOST}}, "user_id": {{HOST}}, "handle": "host", "ip": "127.0.0.1", "max_players": 3, "clients": null}""", (await Connect(session, HOST))["network"]);
         using var con = state.Store.Open(HOST);
         Assert.Equal("2:101", string.Join(",", con.Rows("SELECT reserve, location_id FROM expeditions WHERE account_id = $a AND end_ts IS NULL").Select(r => $"{r[0]}:{r[1]}")));  // the host's hunt is open at the start
+    }
+
+    [Fact]
+    public async Task TheConnectsLanguageListIsSpelledAsTheGameSpellsIt()  // #2173: the game looks its launch language up in it
+    {
+        var languages = (await Connect(await Host(), HOST))["localization"]!["languages"]!.AsArray();
+        Assert.Equal(["en_US 0", "se_SV 12", "no_NO 15", "si_SI 19"], languages.Select(l => $"{(string)l!["name"]!} {(int)l["index"]!}"));
     }
 
     [Fact]

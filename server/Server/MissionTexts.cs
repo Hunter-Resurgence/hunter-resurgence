@@ -73,7 +73,7 @@ public sealed class MissionTexts
             return null;
         if (Array.IndexOf(Languages, tag) >= 0)  // already a code: a caller that read it once asks again for each text
             return tag;
-        tag = tag.Trim().Replace('_', '-');
+        tag = GameTokens.Ours(tag.Trim()).Replace('_', '-');
         var code = Games.LanguageOf(tag);
         if (code.Length == 0)
         {
