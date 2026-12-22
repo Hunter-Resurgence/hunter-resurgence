@@ -181,6 +181,43 @@ static class GameLog
         await Task.Run(() => Tidy(folder, log));
     }
 
+    /// <summary>
+    /// Follows the running game's netlog for the server's messages to the player. A mission or an objective the server has stored comes to the game as a message (<c>"update": 3</c>) in a heartbeat reply, which the game writes
+    /// to its netlog as it reads it; community and daily missions use the same message.
+    /// </summary>
+    public sealed class Messages(string folder, DateTimeOffset since)
+    {
+        string? path;
+        long read;
+
+        /// <summary>True when lines written since the last call hold such a reply. False also when the netlog is not there yet or cannot be read.</summary>
+        public bool Arrived()
+        {
+            try
+            {
+                path ??= new DirectoryInfo(folder).EnumerateFiles("*.netlog").Where(f => f.LastWriteTimeUtc >= since.UtcDateTime).MaxBy(f => f.LastWriteTimeUtc)?.FullName;
+                if (path is null) return false;
+                using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                if (file.Length <= read) return false;
+                file.Position = read;
+                var bytes = new byte[file.Length - read];
+                file.ReadExactly(bytes);
+                var found = false;
+                ReadOnlySpan<byte> rest = bytes;
+                // whole lines only: a line the game is still writing is read again with its end
+                while (rest.IndexOf((byte)'\n') is var end and >= 0)
+                {
+                    var line = rest[..end];
+                    found |= line.IndexOf("/heartbeat | body: "u8) >= 0 && line.IndexOf("\"update\": 3,"u8) >= 0;
+                    rest = rest[(end + 1)..];
+                }
+                read += bytes.Length - rest.Length;
+                return found;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return false; }
+        }
+    }
+
     /// <summary>The text of the newest <c>*.netlog</c> (<see cref="NetLogs"/>) of <paramref name="folder"/> when it was written since <paramref name="since"/>, from its last <see cref="SessionStart"/> line (the last session's); null otherwise or when it cannot be read.</summary>
     static string? Read(string folder, DateTimeOffset since)
     {

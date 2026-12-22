@@ -3,7 +3,13 @@ export function setLang(code) {
     document.documentElement.lang = code;
 }
 
+// True while nobody can see the page: a background tab, or the launcher minimized (it hides its page control).
+export function hidden() {
+    return document.hidden;
+}
+
 // #1171: true while a game the launcher started runs (Routes.razor); theme.css then stops every CSS animation of the page.
+
 export function gameRunning(on) {
     document.documentElement.classList.toggle('game-running', on);
 }

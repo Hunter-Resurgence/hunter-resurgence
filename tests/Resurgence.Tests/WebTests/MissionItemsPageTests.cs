@@ -430,11 +430,12 @@ public sealed class MissionItemsPageTests : UiContext
     sealed class Counting(IMissionsService inner) : IMissionsService
     {
         public int Reads;
+        public Func<RegularMissions, RegularMissions>? Change;  // what happened on the server since
         public bool Fail;  // the server does not answer: the services give no missions
         public Task Hold = Task.CompletedTask;  // the answer waits for this
         public Task<IReadOnlyList<Mission>> ActiveAsync() => inner.ActiveAsync();
         public Task<DailyCalendar> DailyAsync() => inner.DailyAsync();
-        public async Task<RegularMissions> RegularAsync() { Interlocked.Increment(ref Reads); await Hold; return Fail ? new RegularMissions([], [], 0, 0, 0, 0, false, false, false) : await inner.RegularAsync(); }
+        public async Task<RegularMissions> RegularAsync() { Interlocked.Increment(ref Reads); await Hold; if (Fail) return new([], [], 0, 0, 0, 0, false, false, false); var read = await inner.RegularAsync(); return Change?.Invoke(read) ?? read; }
         public Task<Result> ActivateAsync(int id) => inner.ActivateAsync(id);
         public Task<Result> SetFavouriteAsync(int pack, bool favourite) => inner.SetFavouriteAsync(pack, favourite);
         public Task<Result> SetAutomaticAsync(string setting, bool on) => inner.SetAutomaticAsync(setting, on);
@@ -494,20 +495,54 @@ public sealed class MissionItemsPageTests : UiContext
     }
 
     [Fact]
-    public async Task AGameTheLauncherStartedKeepsThePageStillAndItsEndReadsAgain()
+    public async Task WhileAGameRunsEverySecondPeriodReadsAndTheGamesEndReadsAtOnce()
     {
         var (cut, counting, _) = Open();
         var game = Services.GetRequiredService<RunningGame>();
-        var before = counting.Reads;
 
         var run = game.Started();
-        await cut.InvokeAsync(cut.Instance.Tick);  // a period while the game runs reads nothing
-        Assert.Equal(before, counting.Reads);
+        foreach (var reads in new[] { 1, 2, 2, 3 })  // every second period: a minute of the 30 s ones
+        {
+            await cut.InvokeAsync(cut.Instance.Tick);
+            Assert.Equal(reads, counting.Reads);
+        }
 
         game.Ended(run);  // the end reads once
-        Until(() => counting.Reads == before + 1, "the game's end read the progress");
-        await cut.InvokeAsync(cut.Instance.Tick);  // and the periods are back
-        Assert.Equal(before + 2, counting.Reads);
+        Until(() => counting.Reads == 4, "the game's end read the progress");
+        await cut.InvokeAsync(cut.Instance.Tick);  // and every period reads again
+        Assert.Equal(5, counting.Reads);
+    }
+
+    [Fact]
+    public void AMissionMessageDuringAHuntShowsTheCompletionAndKeepsWhatThePlayerChose()
+    {
+        var (cut, counting, _) = Open();
+        cut.FindAll(".reserves input[type=radio]").Single(r => r.ParentElement!.TextContent.Contains("Reserve 04")).Change(true);
+        OpenAgenda(cut);
+        var game = Services.GetRequiredService<RunningGame>();
+        game.Started();
+        counting.Change = r => r with { Packs = [.. r.Packs.Select(p => p with { Missions = [.. p.Missions.Select(m => m.State == "active" ? m with { State = "completed" } : m)] })] };
+
+        game.NoteMissions();
+
+        cut.WaitForAssertion(() => Assert.Contains("done", Box(cut, "Test Deer 02").ClassList));
+        Assert.Contains("Reserve 04", cut.Find(".reserves input:checked").ParentElement!.TextContent);
+        Assert.Equal("true", cut.FindAll("button.btn").Single(b => b.GetAttribute("aria-expanded") is not null).GetAttribute("aria-expanded"));  // the agenda stays open
+    }
+
+    [Fact]
+    public async Task APageNobodySeesAsksNothingWhileAGameRuns()
+    {
+        JSInterop.SetupModule("./_content/Resurgence.Ui/shell.js").Setup<bool>("hidden").SetResult(true);  // the launcher is minimized
+        var (cut, counting, _) = Open();
+        var game = Services.GetRequiredService<RunningGame>();
+        game.Started();
+
+        game.NoteMissions();
+        await cut.InvokeAsync(cut.Instance.Tick);
+        await cut.InvokeAsync(cut.Instance.Tick);
+
+        Assert.Equal(1, counting.Reads);  // the page's own, before the game
     }
 
     [Fact]

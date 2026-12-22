@@ -1,6 +1,7 @@
 @page "/missions/items"
 @page "/missions/items/agenda"
 @inject IMissionItemsService Service
+@inject IJSRuntime JS
 @inject NavigationManager Nav
 @inject HostMode Mode
 @inject IInventoryService Inventory
@@ -165,6 +166,7 @@ else
     HashSet<int> owned = [], done = [], hidden = [];
     Dictionary<int, Mission> live = [];
     PeriodicTimer? timer;
+    int quiet;  // the periods of a running game since the last read
     readonly HashSet<string> selected = [];
 
     /// <summary>How often the player's items and missions are read again while the page is open.</summary>
@@ -183,6 +185,7 @@ else
         loaded = true;
         ApplyQuery();
         Modal.GameChanged += GameChanged;
+        Modal.MissionsChanged += MissionsChanged;
     }
 
     // the address is the state of the agenda page: its route (the panel or the page alone), ?reserve=<name> and ?hide=<pack ids>; read on every location change, as the launcher's links keep this one instance
@@ -205,7 +208,8 @@ else
         Recalc();
     }
 
-    // the player's own items and mission progress, read again every half minute while the page is open and when a game he started ends (a running game keeps the page still, #1171)
+    // the player's own items and mission progress, read again every half minute while the page is open and when a game he started ends.
+    // While a game runs (#1171: the page shares its GPU): only when the game showed a mission message (MissionsChanged) or each minute, and only when the page is seen
     // the services answer nothing at all when the server does not (a restart, a time-out): an empty reply keeps what the page has, so a failed read never wipes the ticks and bars
     async Task ReadPlayer()
     {
@@ -229,10 +233,14 @@ else
         while (await timer.WaitForNextTickAsync()) await Tick();
     }
 
-    /// <summary>One period: the player's items and missions are read again, unless a game the launcher started is running.</summary>
+    /// <summary>One period: the player's items and missions are read again; while a game the launcher started runs, every second period and without the list.</summary>
     public async Task Tick()
     {
-        if (Modal.GameRunning) return;
+        if (Modal.GameRunning)
+        {
+            if (++quiet == 2) await ReadInGame();
+            return;
+        }
         // the list too (the service keeps it until it changes, at most 5 minutes): an event's mission leaves a page that stays open
         // the PC's clock decides only when the list cannot be read: the server's answer is right, the clock may not be
         var next = await Service.ItemsAsync() ?? data!.Without((Clock ?? TimeProvider.System).GetUtcNow());
@@ -247,16 +255,30 @@ else
         StateHasChanged();
     }
 
+    // a minimized launcher hides its page (document.hidden): nothing is asked of the server for a page nobody sees
+    async Task ReadInGame()
+    {
+        quiet = 0;
+        await using var shell = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Resurgence.Ui/shell.js");
+        if (await shell.InvokeAsync<bool>("hidden")) return;
+        await ReadPlayer();
+        StateHasChanged();
+    }
+
     void GameChanged()
     {
+        quiet = 0;
         if (!Modal.GameRunning) _ = InvokeAsync(async () => { await ReadPlayer(); StateHasChanged(); });
     }
+
+    void MissionsChanged() => _ = InvokeAsync(ReadInGame);
 
     public void Dispose()
     {
         timer?.Dispose();
         Nav.LocationChanged -= LocationChanged;
         Modal.GameChanged -= GameChanged;
+        Modal.MissionsChanged -= MissionsChanged;
     }
 
     Mission? Live(int id) => live.GetValueOrDefault(id);

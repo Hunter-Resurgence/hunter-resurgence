@@ -21,6 +21,24 @@ public sealed class NetLogTests : IDisposable
     }
 
     [Fact]
+    public void AServerMessageInTheRunningGamesNetlogIsSeenOnce()
+    {
+        const string Reply = "V1 <- 200: https://example.invalid/v1/heartbeat | body: ";
+        const string Message = Reply + "{\"updates\": [{\"text\": \"done\", \"update\": 3, \"timer\": -1}], \"err\": 0}\n";
+        Make(Root, "before.netlog", TimeSpan.FromHours(1), Message);  // an earlier run's
+        var run = new GameLog.Messages(Root, DateTimeOffset.UtcNow - TimeSpan.FromMinutes(1));
+        Assert.False(run.Arrived());
+
+        var log = Make(Root, "now.netlog", TimeSpan.Zero, Reply + "{\"updates\": [], \"err\": 0}\n" + Message[..80]);
+        Assert.False(run.Arrived());  // the game is still writing the line
+        File.AppendAllText(log, Message[80..]);
+        Assert.True(run.Arrived());
+        Assert.False(run.Arrived());
+        File.AppendAllText(log, Reply + "{\"updates\": [{\"amount\": 5, \"update\": 15}]}\n");
+        Assert.False(run.Arrived());
+    }
+
+    [Fact]
     public void SettledNetlogsMoveAndOnlyNetlogsAreTouched()
     {
         var old = Make(Root, "a_20261201_1200.netlog", TimeSpan.FromHours(2));

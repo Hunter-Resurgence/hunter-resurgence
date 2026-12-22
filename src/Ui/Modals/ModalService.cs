@@ -27,6 +27,9 @@ public sealed class ModalService(RunningGame? game = null, ILegacyCleanupService
     /// <summary>Raised when a run starts or ends (<see cref="RunningGame.Changed"/>, any thread): a page built again in the middle of a start redraws its start panel.</summary>
     public event Action GameChanged { add => game.Changed += value; remove => game.Changed -= value; }
 
+    /// <summary>Raised when the running game showed a mission message (<see cref="RunningGame.MissionsChanged"/>, any thread).</summary>
+    public event Action MissionsChanged { add => game.MissionsChanged += value; remove => game.MissionsChanged -= value; }
+
     // a click on the backdrop closes these (as in the old app); the language and alert dialogs do not (D-SHELL-5), nor the game settings.
     // The join map has a full-window layer of its own inside the dialog.
     static readonly Type[] CloseOnBackdrop = [typeof(BankModal), typeof(BuyModal), typeof(VideoModal), typeof(GameStartedModal), typeof(EventModal), typeof(ModsAtPlayDialog)];
