@@ -361,6 +361,33 @@ public class InstallTests : IDisposable
         Assert.StartsWith("mission_rules.json \"9/0\": ", Assert.Throws<InvalidDataException>(() => LoadState(cfg, Directory.CreateDirectory(Path.Combine(tmp, "c")).FullName)).Message);
     }
 
+    /// <summary>#2122: the shapes of the game's places. The warning is only for a server with a rule that asks for a place.</summary>
+    [Fact]
+    public void ACommunityServerReadsTheMissionAreasAndWarnsOnceWithoutThem()
+    {
+        cfg["offline_mode"] = false;
+        cfg["data_dir"] = DataDir();
+        File.WriteAllText(Path.Combine(DataDir(), "catalogue.json"), Missions);
+        (State State, string[] Lines) Load(string folder)
+        {
+            var log = new StringWriter();
+            var state = LoadState(cfg, Directory.CreateDirectory(Path.Combine(tmp, folder)).FullName, log)!;
+            return (state, [.. log.ToString().Split('\n').Where(l => l.StartsWith(State.MissionAreasFile, StringComparison.Ordinal))]);
+        }
+        Assert.Empty(Load("a").Lines);  // no objective asks for a place
+        File.WriteAllText(Path.Combine(DataDir(), State.MissionRulesFile), """{"1/0": "harvest; place: TEST_MARSH"}""");
+        Assert.StartsWith("mission_areas.json: WARNING not found in data_dir, ", Assert.Single(Load("b").Lines));
+        var file = Path.Combine(DataDir(), State.MissionAreasFile);
+        File.WriteAllText(file, """[{"define": "TEST_MARSH", "type": "polygon", "points": [{"x": 0, "z": 0}, {"x": 9, "z": 0}, {"x": 9, "z": 9}]}]""");
+        var (loaded, lines) = Load("c");
+        Assert.Equal(1, loaded.MissionAreas);
+        Assert.Empty(lines);
+        File.WriteAllText(file, $"[{File.ReadAllText(file)[1..^1]}, {File.ReadAllText(file)[1..^1].Replace("TEST_MARSH", "TEST_MRASH")}]");
+        Assert.StartsWith("mission_areas.json: WARNING no harvest, spot or clue objective asks for TEST_MRASH: ", Assert.Single(Load("e").Lines));
+        File.WriteAllText(file, """[{"define": "TEST_MARSH", "type": "circle"}]""");
+        Assert.StartsWith("mission_areas.json shape 1: ", Assert.Throws<InvalidDataException>(() => Load("d")).Message);
+    }
+
     /// <summary>The three reply files the game gets as they are on disk: an operator's formatting and a non-ASCII text stay byte for byte.</summary>
     [Fact]
     public async Task TheDataFilesAreTheRepliesOfThreeEndpointsByteForByte()

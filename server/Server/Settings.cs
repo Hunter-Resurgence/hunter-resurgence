@@ -205,7 +205,7 @@ public sealed class Settings
         var hostHeader = Text(root, "host_header") ?? DefaultHostHeader;
         var maxBody = root["max_body_bytes"] is JsonValue m ? (m.TryGetValue<long>(out var bytes) && bytes > 0 ? bytes : throw new InvalidDataException("max_body_bytes: a positive number")) : DefaultMaxBodyBytes;
         var dataDir = Path_("data_dir", "data");
-        cfg["data_dir"] = dataDir;  // the operator's data files: `catalogue.json`, `avatars.json`, `challenges.json`, `mission_rules.json` (Replay.LoadState)
+        cfg["data_dir"] = dataDir;  // the operator's data files: `catalogue.json`, `avatars.json`, `challenges.json`, `mission_rules.json`, `mission_areas.json` (Replay.LoadState)
         cfg["archive_db"] = Path_("archive_db", Path.Combine(dataDir, "archive.db"));  // the operator's archive of public profiles (Archive.cs); a missing file turns claims off
         cfg["avatar_uploads_dir"] = Path_("avatar_uploads_dir", "avatar-uploads");  // the saved copies of the players' uploaded avatars, `242/<uid>.jpg`: a restore reads one before it asks `avatar_uploads` (PictureLinks.LocalAvatar)
         cfg["mission_texts_dir"] = Path_("mission_texts_dir", Path.Combine(dataDir, "mission-texts"));  // the missions' texts per language: game text, so not in the repository (MissionTexts.Load); a missing folder or file means English

@@ -31,11 +31,11 @@ public class ProgramServeTests : IDisposable
         Json((await server.SendAsync("GET", "web.test", $"/hunters/{handle}{area}", [Cookie(cookie)])).Body);
 
     /// <summary>A hunt as the game sends it: the launch URL's start, the connect, a heartbeat with a rabbit's kill, a second one that brings the replies, the disconnect. The updates the replies carry.</summary>
-    static async Task<List<JsonNode>> Hunt(ProgramHost.Serving server, string token, int individual, int ammo = 14)
+    static async Task<List<JsonNode>> Hunt(ProgramHost.Serving server, string token, int individual, int ammo = 14, string[]? kill = null)
     {
         Assert.Equal(200, (await server.SendAsync("POST", "api.test", Replay.LAUNCH_START, FormHeader, Encoding.ASCII.GetBytes($"start=0&reserve=1&loctype=LODGE&oauth_access_token={token}"))).Status);
         Assert.Equal(200, (await Game(server, Replay.CONNECT, token)).Status);
-        var updates = Json((await Game(server, Replay.HEARTBEAT, token, ProgramHost.Events(ProgramHost.RabbitKill(individual, ammo)))).Body)["updates"]!.AsArray().ToList();
+        var updates = Json((await Game(server, Replay.HEARTBEAT, token, ProgramHost.Events(kill ?? ProgramHost.RabbitKill(individual, ammo)))).Body)["updates"]!.AsArray().ToList();
         updates.AddRange(Json((await Game(server, Replay.HEARTBEAT, token, ProgramHost.Events())).Body)["updates"]!.AsArray());
         Eq("""{"err": 0}""", Json((await Game(server, Replay.DISCONNECT, token, """{"distance_travelled": 466}"""u8.ToArray())).Body));
         return updates;
@@ -221,6 +221,43 @@ public class ProgramServeTests : IDisposable
         Assert.Contains(updates, u => Py.Eq(u["update"], 3) && (string?)u["text"] == "Mission Harvest a Test Rabbit completed.");
         Eq("""[[], [], [1]]""", T((await Missions())["available"], (await Missions())["active"], (await Missions())["completed"]));
         Eq("15034.0", (await Api(server, Replay.ME, token))["gms"]);  // the kill's 24 and the mission's 10
+    }
+
+    /// <summary>#2122: the game never tells of the marsh, so the hunt there finishes nothing until the operator installs the place's shape: the next start then finishes it, and a new hunter's hunt there counts at once.</summary>
+    [Fact]
+    [Trait("Category", "E2E")]
+    public async Task AHarvestInAnAreaTheGameNeverTellsOfCountsOnceTheOperatorInstallsItsShape()
+    {
+        host.WriteMissions("Harvest a Test Rabbit in the marsh");
+        File.WriteAllText(Path.Combine(host.Data, State.MissionRulesFile), """{"1/0": "harvest; species: Test Rabbit; place: TEST_MARSH"}""");
+        string[] Kill(int individual, int x) => [.. ProgramHost.RabbitKill(individual).Select(e => e.Replace("\"player_x\": -9593", $"\"player_x\": {x}, \"player_y\": 230"))];
+        static async Task<JsonNode> Missions(ProgramHost.Serving server, string token, string path = Replay.MISSIONS, string form = "") => await Api(server, path, token, form);
+
+        string token;
+        await using (var first = await host.ServeAsync())
+        {
+            Assert.Contains("mission_areas.json: WARNING not found in data_dir", first.Out);
+            (_, _, token) = host.SignedIn("hunter1", ProgramHost.Steam);
+            Eq("true", await Missions(first, token, Replay.MISSION_ACTIVATE, "mission_id=1"));
+            await Hunt(first, token, 81, kill: Kill(81, -9593));
+            Eq("[1]", (await Missions(first, token))["active"]);
+            Assert.Equal(0, await first.StopAsync());
+        }
+        File.WriteAllText(Path.Combine(host.Data, State.MissionAreasFile), """[{"define": "TEST_MARSH", "type": "cube", "p1": {"x": -9600, "y": 200, "z": 8000}, "p2": {"x": -9000, "y": 400, "z": 8200}}]""");
+        Assert.Contains("would finish 1 objectives in 1 accounts, complete 1 missions and pay 10 gm$", host.Run(["admin", "missions-recheck"]).Out);
+
+        await using var second = await host.ServeAsync();
+        Assert.Contains("missions: 1 shapes from mission_areas.json", second.Out);
+        for (var waited = 0; waited < 60_000 && !second.Out.Contains("start passes: missions checked", StringComparison.Ordinal); waited += 20)
+            await Task.Delay(20);
+        Eq("[1]", (await Missions(second, token))["completed"]);
+
+        var (_, _, other) = host.SignedIn("hunter2", "76561190000000002");
+        Eq("true", await Missions(second, other, Replay.MISSION_ACTIVATE, "mission_id=1"));
+        await Hunt(second, other, 82, kill: Kill(82, -8999));  // a metre outside
+        Eq("[1]", (await Missions(second, other))["active"]);
+        await Hunt(second, other, 83, kill: Kill(83, -9001));
+        Eq("[1]", (await Missions(second, other))["completed"]);
     }
 
     /// <summary>The website's upload of a backup zip, as the player's browser sends it: it waits for the operator.</summary>

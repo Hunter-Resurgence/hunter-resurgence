@@ -1103,13 +1103,13 @@ public sealed partial class State
     /// false: it is refused (a community server). connectBody is the neutral connect (Install.Connect) every new account
     /// starts from. facts: the facts file (its rank table scores the hunterscore).
     /// seasonal: the event the connect reply announces while its window runs, to the players who play events. missionRules: the operator's `mission_rules.json` (ReadMissionRules),
-    /// which replaces the rules of single objectives; a bad entry throws. spawnNamedAnimals: settings.json `spawn_named_animals`, the hunt's reply places the animals named objectives ask for
+    /// which replaces the rules of single objectives; a bad entry throws. missionAreas: the operator's `mission_areas.json` (ReadMissionAreas), the shapes of the game's places; a bad entry throws. spawnNamedAnimals: settings.json `spawn_named_animals`, the hunt's reply places the animals named objectives ask for
     /// (<see cref="PlaceNamedAnimals"/>); off, the 1000 m guess meets them.</summary>
     public State(string dbPath, byte[] connectBody, string baseUrl, string iconUrl, JsonObject application, JsonObject locale,
                  Dictionary<long, string> textures, JsonArray? sampleInfos = null,
                  Dictionary<int, byte[]>? reserveConnects = null, JsonArray? itemDefs = null, bool offline = true,
                  Facts? facts = null, JsonArray? avatars = null, JsonArray? challenges = null, SeasonalEvent? seasonal = null, JsonObject? missionRules = null, bool spawnNamedAnimals = false, bool writeNamedAnimals = true, bool upkeep = true,
-                 bool recount = true, bool migrate = true)
+                 bool recount = true, bool migrate = true, JsonArray? missionAreas = null)
     {
         this.facts = facts ?? Facts.Default;
         this.seasonal = seasonal;
@@ -1143,6 +1143,7 @@ public sealed partial class State
             MissionTexts.FixTitles(application);
             LoadMissions();
             OverrideMissionRules(missionRules);
+            LoadMissionAreas(missionAreas);
             placesNamedAnimals = spawnNamedAnimals;
             if (spawnNamedAnimals)
                 PlaceNamedAnimals(Path.Combine(Path.GetDirectoryName(dbPath) ?? "", "named_animals.json"), writeNamedAnimals);

@@ -47,12 +47,14 @@ public sealed partial class State
 
     /// <summary>The file's object of `"<mission id>/<objective id>": "<rule in words>"` entries and `"<mission id>": {"finish_all": true}` ones; `//` comments and trailing commas are allowed, a key twice is not. Not JSON or not an
     /// object: the start stops.</summary>
-    public static JsonObject ReadMissionRules(string path)
+    public static JsonObject ReadMissionRules(string path) => ReadRulesFile<JsonObject>(path, "an object of \"<mission id>/<objective id>\": \"<rule>\" entries");
+
+    static T ReadRulesFile<T>(string path, string shape) where T : JsonNode
     {
         try
         {
             return JsonNode.Parse(File.ReadAllText(path), documentOptions: new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true, AllowDuplicateProperties = false })
-                as JsonObject ?? throw new InvalidDataException($"{path}: an object of \"<mission id>/<objective id>\": \"<rule>\" entries");
+                as T ?? throw new InvalidDataException($"{path}: {shape}");
         }
         catch (JsonException e)
         {
