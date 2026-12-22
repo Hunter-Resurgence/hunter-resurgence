@@ -88,6 +88,7 @@ public sealed partial class State
             return null;
         lang = MissionTexts.Code(lang);
         var kinds = new SortedDictionary<long, string>();
+        var weaponNeeds = new List<long[]>();
         var list = new JsonArray();
         var running = Seasonal is { } s && s.Running(Clock()) ? s : null;
         var eventMissions = new List<MissionDef>();
@@ -115,6 +116,8 @@ public sealed partial class State
                     {
                         foreach (var id in n.Ids)
                             kinds[id] = n.Kind;
+                        if (n.Kind == "weapon")
+                            weaponNeeds.Add(n.Ids);
                         return (JsonNode?)new JsonObject { ["kind"] = n.Kind, ["ids"] = new JsonArray([.. n.Ids.Select(i => (JsonNode?)i)]) };
                     })]),
                 })]),
@@ -133,6 +136,14 @@ public sealed partial class State
         foreach (var m in eventMissions)
             if (!packs.Any(p => p!["missions"]!.AsArray().Any(i => (long)i! == m.Id)))
                 packs.Add((JsonNode)new JsonObject { ["id"] = -m.Id, ["title"] = Texts.Text(lang, $"m{m.Id}.title", m.Title), ["missions"] = new JsonArray((JsonNode)m.Id) });
+        var listed = kinds.Where(k => k.Value == "weapon").Select(k => ItemName(k.Key)).ToHashSet();
+        // the English name an item is grouped by: `.44 Magnum Revolver` is one with `.44 Revolver` while no weapon need takes one and not the other (#2088)
+        string Group(long id)
+        {
+            var name = ItemName(id);
+            var plain = name.Replace(" Magnum ", " ");
+            return plain != name && listed.Contains(plain) && weaponNeeds.All(n => n.Any(i => ItemName(i) == name) == n.Any(i => ItemName(i) == plain)) ? plain : name;
+        }
         var now = Clock();
         var ends = kinds.Keys.SelectMany(i => new[] { "price", "silver_price" }.Select(k => SaleOn(items[i], k, now)?.Until)).Where(u => u is not null).ToList();
         if (eventMissions.Count > 0)
@@ -148,7 +159,7 @@ public sealed partial class State
                 var item = items[k.Key];
                 return (JsonNode?)new JsonObject
                 {
-                    ["id"] = k.Key, ["name"] = ItemTexts.Name(lang, item), ["group"] = C(item["name"]), ["variant"] = ItemTexts.Variant(lang, item) ?? "", ["kind"] = k.Value,
+                    ["id"] = k.Key, ["name"] = ItemTexts.Name(lang, item), ["group"] = Group(k.Key), ["variant"] = ItemTexts.Variant(lang, item) ?? "", ["kind"] = k.Value,
                     ["ems"] = Price(item, "price"), ["gms"] = Price(item, "silver_price"), ["buyable"] = Buyable(item), ["unlimited"] = IsUnlimitedAmmo(item),
                 };
             })]),

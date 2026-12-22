@@ -342,7 +342,7 @@ else
 
     long TotalCost() => data!.Groups.Where(g => selected.Contains(g.Key) && !Owned(g)).Sum(g => g.Gms ?? 0);
 
-    static string Variants(ItemGroup g) => string.Join(", ", g.Items.Select(i => i.Variant.Length > 0 ? $"{g.Name} ({i.Variant})" : g.Name).Distinct());
+    static string Variants(ItemGroup g) => string.Join(", ", g.Items.Select(i => i.Variant.Length > 0 ? $"{i.Name} ({i.Variant})" : i.Name).Distinct());
 
     string KeyText(MissionState s) => s switch { MissionState.Ready => L["MI.KeyReady"], MissionState.Blocked => L["MI.KeyBlocked"], MissionState.Done => L["MI.KeyDone"], MissionState.Locked => L["MI.Locked"], _ => L["MI.KeyPartly"] };
 

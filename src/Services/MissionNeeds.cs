@@ -42,7 +42,8 @@ public sealed class MissionNeeds
         groups = items.GroupBy(i => (i.Kind, i.GroupKey)).ToDictionary(g => g.Key, g =>
         {
             var sold = g.Where(i => i.Buyable).ToList();
-            return new ItemGroup(g.Key.Kind, g.OrderBy(i => i.Id).First().Name, [.. g.Alphabetical(i => i.Variant)], sold.Count > 0 ? sold.Min(i => i.Ems) : null, sold.Count > 0 ? sold.Min(i => i.Gms) : null);
+            // the card is named after the shortest name: the plain gun's, not its magnum's
+            return new ItemGroup(g.Key.Kind, g.OrderBy(i => i.Name.Length).ThenBy(i => i.Id).First().Name, [.. g.Alphabetical(i => i.Variant)], sold.Count > 0 ? sold.Min(i => i.Ems) : null, sold.Count > 0 ? sold.Min(i => i.Gms) : null);
         });
         Groups = [.. groups.Values.Alphabetical(g => g.Name)];
         needGroups = missions.ToDictionary(m => m.Id, m => Needs(m).Select(n => GroupsOf(n).ToArray()).ToArray());
