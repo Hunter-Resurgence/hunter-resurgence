@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Resurgence.Server;
 using SkiaSharp;
+using static Resurgence.Server.Tests.Fixtures;
 
 namespace Resurgence.Server.Tests;
 
@@ -483,6 +484,21 @@ public class TrophyFeedTests : SeasonTestBase
         Hunter(20, 1, Deer, "50.0000", coat: 2);
         using (var con = state.Store.Open()) con.Exec("DROP TABLE trophy_posts");
         Shot(20, 1);  // asserts the upload's 200
+    }
+
+    // #2168: the regular Yule Cat wears a coat the game already had (14, "Mythical"), so no table of added coats names it: the shipped facts must
+    [Fact]
+    public async Task TheRegularYuleCatIsARareCoat()
+    {
+        var app = APP;
+        app["species"]!.AsArray().Add(JsonNode.Parse("""{"id": 49, "name": "Test Lynx", "define": "LYNX"}"""));
+        var facts = Facts.Default;
+        state = new State(Path.Combine(tmp, "lynx.db"), Py.DumpBytes(CONNECT), BASE, ICON, app, facts.Labels, facts.Textures, offline: false, facts: facts);
+        Feed(top: 0);
+        Hunter(20, 1, 49, "50.0000", coat: 14);
+        Shot(20, 1);
+        await Drain();
+        Assert.Contains("Rare coat: Mythical", (string)Only()["content"]!);
     }
 
     [Theory]
