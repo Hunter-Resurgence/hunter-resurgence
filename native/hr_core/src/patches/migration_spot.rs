@@ -109,6 +109,35 @@ mod tests {
     }
 
     #[test]
+    fn one_place_is_taken_and_more_are_picked_as_before() {
+        let code = MigrationSpot::KNOWN.now;
+        // states of both signs, with each end of the bits the old instructions took
+        let states = [
+            0,
+            1,
+            0xFFFF,
+            0x1_0000,
+            0x2_0000,
+            0x7FFF_0000,
+            0x7FFF_FFFF,
+            0x8000_0000,
+            0x8001_0000,
+            0xFFFE_FFFF,
+            0xFFFF_FFFF,
+            0x1234_5678,
+            0x9ABC_DEF0,
+        ];
+        for state in states {
+            // the divisor is the number of places - 1
+            assert_eq!(0, pick(code, state, 0));
+            for ecx in [1, 2, 3, 95, 40_000] {
+                let before = ((state as i32 >> 16) & 0x7FFF) % ecx;
+                assert_eq!(before, pick(code, state, ecx), "{state:#x} % {ecx}");
+            }
+        }
+    }
+
+    #[test]
     fn on_the_expected_bytes_only_the_one_write_changes() {
         let known = MigrationSpot::KNOWN;
         let mut game = game();
