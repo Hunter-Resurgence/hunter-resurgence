@@ -435,7 +435,7 @@ public class ErrorTrackingTests : StateTestBase
         }
 
         var events = sent.Events;
-        var failure = Assert.Single(events, e => e["exception"] is not null);
+        var failure = Assert.Single(events, e => e["exception"] is not null && e["request"]?["url"] is not null);  // the SDK is process-wide: another test's unobserved task failure is an event too, without an address
         Assert.EndsWith("/admin/misses", (string)failure["request"]!["url"]!);
         Assert.Null(failure["request"]!["headers"]);
         Assert.Null(failure["exception"]!["values"]![0]!["value"]);  // the exception's text never leaves
