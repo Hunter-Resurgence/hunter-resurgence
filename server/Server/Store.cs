@@ -528,7 +528,7 @@ public sealed class Store
 
     // #2138, the launchers' reports of whether the game of a launch has the client-side species (State.SetSpeciesContent): one row per launch that reported, kept while the launch has a token (PurgeExpired), so a restart of the server
     // keeps what a running game is told. Shared, not in PlayerTables; every start and guarded by IF NOT EXISTS (`Version` unchanged). NO foreign key, like `present_hunts`; `DeleteAccount` drops the account's, `Restorer.Adopt` moves them.
-    const string SpeciesReports = "CREATE TABLE IF NOT EXISTS species_reports (account_id INTEGER NOT NULL, launch TEXT NOT NULL, ok INTEGER NOT NULL, ts REAL NOT NULL, PRIMARY KEY (account_id, launch)) WITHOUT ROWID";
+    const string SpeciesReports = "CREATE TABLE IF NOT EXISTS species_reports (account_id INTEGER NOT NULL, launch TEXT NOT NULL, ok INTEGER NOT NULL, PRIMARY KEY (account_id, launch)) WITHOUT ROWID";
 
     // #1729: `bundle_shares` is one row: `since`, when this server first started with the rule that a bundle's copies are tied to their share of the price in `purchases` (State.Charge). `admin backfill-bundle-shares` reads only the
     // payments before it, a later one wrote its own rows. Shared, not in PlayerTables.

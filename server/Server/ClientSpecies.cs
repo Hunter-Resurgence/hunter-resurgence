@@ -18,8 +18,8 @@ public sealed partial class State
         if (Store.ResolveToken(session) != account || Store.LaunchOf(session) is not { } launch)
             return SpeciesReport.Unknown;
         using var con = Store.Open();
-        var taken = con.Exec("INSERT INTO species_reports VALUES (?1, ?2, ?3, ?4) ON CONFLICT (account_id, launch) DO UPDATE SET ts = excluded.ts WHERE ok = excluded.ok", account, launch, ok ? 1 : 0, Clock()) > 0;
-        return taken ? SpeciesReport.Taken : SpeciesReport.Exists;
+        con.Exec("INSERT OR IGNORE INTO species_reports VALUES (?1, ?2, ?3)", account, launch, ok ? 1 : 0);
+        return ReportOf(account, launch) == ok ? SpeciesReport.Taken : SpeciesReport.Exists;
     }
 
     /// <summary>The report of a launch; null when it has none.</summary>
@@ -37,17 +37,20 @@ public sealed partial class State
     // ponytail: dead 7 days (Lifetimes.Refresh) after the deploy that brought the table, when no such launch can live; remove it and its mark's insert then
     bool LaunchPredatesReports(long account, string? session)
     {
-        if (session is null || Store.LaunchOf(session) is not { } launch || ReportOf(account, launch) is not null || Store.LaunchDeadline(account, launch) is not { } end)
+        if (session is null || Store.LaunchOf(session) is not { } launch || Store.LaunchDeadline(account, launch) is not { } end)
             return false;
         using var con = Store.Open();
-        return end - (long)Lifetimes.Refresh.TotalSeconds < (long)con.Scalar("SELECT ts FROM schema_marks WHERE version = 2138")!;
+        return con.Scalar("SELECT 1 FROM schema_marks WHERE version = 2138 AND ts > ?3 AND NOT EXISTS (SELECT 1 FROM species_reports WHERE account_id = ?1 AND launch = ?2)",
+            account, launch, end - (long)Lifetimes.Refresh.TotalSeconds) is not null;
     }
 
-    /// <summary>Whether the account's newest launch report says its game has the client-side species: what a page that belongs to no launch (the daily mission's pick) can ask.</summary>
+    /// <summary>Whether the game of the account's newest launch (the one begun last of those with a token) reported the client-side species: what belongs to no launch asks it (the daily mission's pick, a host's event before his game has
+    /// connected). An older launch's report never speaks for a later start: a game without the content (withdrawn since, or on another PC) sends no report.</summary>
     public bool AccountHasSpeciesContent(long account)
     {
         using var con = Store.Open();
-        return con.Scalar("SELECT ok FROM species_reports WHERE account_id = ?1 ORDER BY ts DESC LIMIT 1", account) is long ok && ok != 0;
+        return con.Scalar("SELECT r.ok FROM (SELECT launch FROM tokens WHERE account_id = ?1 AND launch IS NOT NULL GROUP BY launch ORDER BY MIN(created_ts) DESC, MIN(rowid) DESC LIMIT 1) n"
+            + " JOIN species_reports r ON r.account_id = ?1 AND r.launch = n.launch", account) is long ok && ok != 0;
     }
 
     /// <summary>The content packages' folder (`<data_dir>/content`), where <see cref="ContentRecord"/> reads the list the server published; null where the server has none.</summary>

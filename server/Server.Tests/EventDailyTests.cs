@@ -231,6 +231,11 @@ public class EventDailyTests : StateTestBase
         state.SetSpeciesContent(ME, state.Store.CreateToken(ME, launch: Store.NewLaunch()), true);
         state.Store.SetPlaysEvents(ME, false);
         Assert.Null(Today()["mission"]);  // a game with the content, a player who does not play events
+        New(FactsOf("[1]", CoatEasy));
+        At(new DateOnly(2031, 3, 16), 43200);
+        state.SetSpeciesContent(ME, state.Store.CreateToken(ME, launch: Store.NewLaunch()), true);
+        state.Store.CreateToken(ME, launch: Store.NewLaunch());  // a later start that reports nothing: the content was withdrawn, or it is a second PC without it
+        Assert.Null(Today()["mission"]);  // the older report offers nothing that needs the content
     }
 
     [Fact]

@@ -543,15 +543,44 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     {
         MountLodge();
         if (ok is { } said) state.SetSpeciesContent(ACC, Session(L1), said);
-        var other = Session(L2);
         await Restart();
         long[] plain = [18, 18, 18, 14], content = [62, 62, 62, 1014];
         Assert.Equal(ok == true ? content : plain, Shown(Encoding.UTF8.GetBytes(Lodges(bearer).ToJsonString())));
-        Assert.Equal(plain, Shown(Encoding.UTF8.GetBytes(Lodges(other).ToJsonString())));  // another launch of the account inherits nothing
         Assert.Equal(ok == true, state.AccountHasSpeciesContent(ACC));  // the daily mission's pick and a host's event
+        Assert.Equal(plain, Shown(Encoding.UTF8.GetBytes(Lodges(Session(L2)).ToJsonString())));  // another launch of the account inherits nothing
         if (ok is { } first)  // the first answer still stands
             Assert.Equal(State.SpeciesReport.Exists, state.SetSpeciesContent(ACC, Session(L1), !first));
         Assert.Equal(ok == true, Connect(Session(L1))["ingame_event"] is not null);
+    }
+
+    [Fact]
+    public void AReportMovesWithItsAccountAndGoesWithIt()
+    {
+        state.SetSpeciesContent(ACC, Session(L1), true);
+        using (var con = state.Store.Open(ACC))
+        {
+            con.Begin();
+            Restorer.Adopt(con, ACC, 99);  // a restore gives the account another user id
+            con.Commit();
+        }
+        Assert.True(state.HasSpeciesContent(99, L1));
+        state.Store.DeleteAccount(99);
+        Assert.False(state.HasSpeciesContent(99, L1));
+    }
+
+    [Fact]
+    public async Task AnOlderLaunchsReportNeverSpeaksForALaterStartWithoutTheContent()
+    {
+        state.SetSpeciesContent(ACC, Session(L1), true);
+        var later = Session(L2);  // the next start reports nothing: the content was withdrawn, or it is a second PC without it
+        await Restart();
+        Assert.True(state.HasSpeciesContent(ACC, L1));  // the older game, if it still runs, keeps its own
+        Assert.False(state.AccountHasSpeciesContent(ACC));
+        state.HostGame(ACC, later, Encoding.UTF8.GetBytes($"{Camp}&name=Camp&max_players=3"));  // hosted from the later start, whose game has not connected yet
+        state.HeartbeatReply(ACC, Events(O("""{"event": 29, "port": 32303, "guid": "9007199254740993", "color": "c73378"}""")));
+        var list = Reply(state.NetworkListReply(MATE, website: true))[0]!;
+        Assert.Null(list["event"]);  // as the host's own connect will decide
+        Assert.False((bool)list["event_differs"]!);
     }
 
     [Fact]
