@@ -230,6 +230,10 @@ public sealed class MissionTexts
         return sb.ToString();
     }
 
+    /// <summary>A translated name to insert into a toast's sentence (an item's, a species', a competition's), or <paramref name="english"/> when the toast font cannot draw it: the sentence then stays in the player's
+    /// language. Not for mission titles: a toast with one the font lacks is English whole (<see cref="ForToast"/>).</summary>
+    public static string ToastName(string translated, string english) => ToastCanDraw(ToastLetters(translated)) ? translated : english;
+
     /// <summary>The text of a toast <paramref name="say"/> builds in the language (<see cref="ToastLetters"/> applied), or all of it in English (titles too) when the toast font cannot draw a character of it
     /// (<see cref="ToastCanDraw"/>): a mixed toast would lose its translated words.</summary>
     public static string ForToast(Func<string?, string> say, string? lang)

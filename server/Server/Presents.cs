@@ -203,13 +203,13 @@ public sealed partial class State
                 }
             }
             if (got.Count > 0)
-                Toast(con, lang => Texts.Say(lang, "toast.gift", "{0} gift {1}: {2}.", Texts.Text(lang, $"label.{p.Label}", p.Label), $"{tier.Level}", string.Join(", ", got.Select(g => g(lang)))));
+                Toast(con, lang => Texts.Say(lang, "toast.gift", "{0} gift {1}: {2}.", MissionTexts.ToastName(Texts.Text(lang, $"label.{p.Label}", p.Label), p.Label), $"{tier.Level}", string.Join(", ", got.Select(g => g(lang)))));
         }
         con.Commit();
     }
 
-    /// <summary>The item's name in the language, without its parenthesis as the toast always had it.</summary>
-    string ItemName(string? lang, JsonObject item, string english) => ItemTexts.Name(lang, item) is { } n ? Py.Str(n).Split(" (")[0] : english;
+    /// <summary>The item's name in the language for a toast (<see cref="MissionTexts.ToastName"/>), without its parenthesis as the toast always had it.</summary>
+    string ItemName(string? lang, JsonObject item, string english) => ItemTexts.Name(lang, item) is { } n ? MissionTexts.ToastName(Py.Str(n).Split(" (")[0], english) : english;
 
     /// <summary>The panel's `presents` (null for an event without): `label`, `reserves` (where they are placed: the facts' list, else the event's reserves; empty for every reserve), `qualify`, `own` and `qualified` (the player's pickups), `community` (all accounts'), the `types` the connect places (`colour`, the `gm` and `em` a pickup
     /// pays, cheapest first) and the gift `tiers` (level, the divided `min`, the `items` with their names, `reached`, `given`: the player has had it).</summary>
