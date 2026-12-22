@@ -1439,6 +1439,8 @@ A **staging** server serves `/content/*` only when its Caddy site has the path: 
 
 No restart: the server reads the folder per request. Check what players get: `curl -s https://<site-domain>/content/list | openssl dgst -sha256 -verify content-key.pub -signature <(curl -s https://<site-domain>/content/list.sig)` prints `Verified OK`. An empty list (`{"packages": []}`, signed) empties the folder on every PC; removing `list.json` instead only stops the launchers from changing anything. The `content/` folder is in the data volume, which the `backup` does not copy: keep the source folder.
 
+**Withdrawing content a running event needs:** the server cannot tell which package is an event's, so a player whose last start reported the content can still be picked a [daily mission](server.md#event-dailies) that needs it until his next start (7 days at most); that day's pick stays and cannot be completed.
+
 ## The pinned Setup
 
 The download page's button links `HunterResurgence-win-Setup.exe` of one release, the **pinned** one, so every player downloads the same file for weeks instead of a new file after every release. Windows SmartScreen builds a file's reputation from its downloads, and each Setup of the latest release got only a few dozen before the next one replaced it ([#1609](https://github.com/hunter-resurgence/hunter-resurgence/issues/1609)). Whether the publisher's reputation from [code signing](#code-signing) is enough alone is not known; the pin is the second step. It is set to `v0.64.1`, the first signed release (2026-12-11).

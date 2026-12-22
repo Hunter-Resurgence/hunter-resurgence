@@ -44,13 +44,13 @@ public sealed partial class State
             account, launch, end - (long)Lifetimes.Refresh.TotalSeconds) is not null;
     }
 
-    /// <summary>Whether the game of the account's newest launch (the one begun last of those with a token) reported the client-side species: what belongs to no launch asks it (the daily mission's pick, a host's event before his game has
+    /// <summary>Whether the game of the account's newest launch (the one begun last of those with a token that has not expired) reported the client-side species: what belongs to no launch asks it (the daily mission's pick, a host's event before his game has
     /// connected). An older launch's report never speaks for a later start: a game without the content (withdrawn since, or on another PC) sends no report.</summary>
     public bool AccountHasSpeciesContent(long account)
     {
         using var con = Store.Open();
-        return con.Scalar("SELECT r.ok FROM (SELECT launch FROM tokens WHERE account_id = ?1 AND launch IS NOT NULL GROUP BY launch ORDER BY MIN(created_ts) DESC, MIN(rowid) DESC LIMIT 1) n"
-            + " JOIN species_reports r ON r.account_id = ?1 AND r.launch = n.launch", account) is long ok && ok != 0;
+        return con.Scalar("SELECT r.ok FROM (SELECT launch FROM tokens WHERE account_id = ?1 AND launch IS NOT NULL AND (expires_ts IS NULL OR expires_ts > ?2) GROUP BY launch ORDER BY MIN(created_ts) DESC, MIN(rowid) DESC LIMIT 1) n"
+            + " JOIN species_reports r ON r.account_id = ?1 AND r.launch = n.launch", account, Store.Now()) is long ok && ok != 0;
     }
 
     /// <summary>The content packages' folder (`<data_dir>/content`), where <see cref="ContentRecord"/> reads the list the server published; null where the server has none.</summary>

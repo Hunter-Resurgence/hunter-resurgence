@@ -584,6 +584,16 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public void ALaunchWithNoLiveTokenSpeaksForTheAccountNoMore()
+    {
+        state.SetSpeciesContent(ACC, Session(L2), true);  // begun after L1, which reported nothing
+        Assert.True(state.AccountHasSpeciesContent(ACC));
+        using (var con = state.Store.Open())
+            con.Exec("UPDATE tokens SET expires_ts = 1 WHERE launch = ?", L2);  // ended, not yet purged
+        Assert.False(state.AccountHasSpeciesContent(ACC));
+    }
+
+    [Fact]
     public void ALaunchMadeBeforeTheReportsWereKeptKeepsItsEventUnlessItReportedNone()
     {
         var (old, failed) = (Session(L2), Session(L1));
