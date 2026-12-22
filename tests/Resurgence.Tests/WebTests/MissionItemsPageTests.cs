@@ -231,12 +231,13 @@ public sealed class MissionItemsPageTests : UiContext
     [Fact]
     public void ItemsOfOneGroupAreOneCardWhoseTooltipNamesEach()
     {
-        NeedItem[] items = [new(101, "Test Revolver", "Silver", "weapon", 400, 7000, true, false, "Test Revolver"), new(102, "Test Magnum Revolver", "Custom", "weapon", 500, 8000, true, false, "Test Revolver")];
+        NeedItem[] items = [new(102, "Test Revolver", "Silver", "weapon", 400, 7000, true, false, "Test Revolver"), new(101, "Test Magnum Revolver", "Custom", "weapon", 500, 8000, true, false, "Test Revolver")];
         var mission = new NeedMission(1082, "Test Duck 02", 200, 0, [], [new(0, "Harvest a Duck animal", [new("weapon", [101, 102])])]);
         Services.AddSingleton<IMissionItemsService>(new Fixed(new MissionNeeds([new(4, "Test Duck", [1082])], [mission], items)));
 
         var card = Assert.Single(Render<MissionItems>().FindAll("button.item"));
 
+        Assert.Equal("Test Revolver", card.QuerySelector(".name")!.TextContent.Trim().TrimStart('*', ' '));  // the plain gun's, though the magnum has the lower id
         Assert.Equal("Test Magnum Revolver (Custom), Test Revolver (Silver)", card.GetAttribute("title"));
         Assert.Equal(["1", "7000", "200"], card.QuerySelectorAll(".num").Select(n => n.TextContent.Trim()));  // uses, the cheaper price, what either earns
     }

@@ -211,23 +211,35 @@ public class MissionItemsTests : MissionTestBase
     }
 }
 
-/// <summary>The merge over a whole catalogue: the invented sample, and privately the real one (MISSION_CATALOGUE and MISSION_RULES, as for the real mission cases).</summary>
+/// <summary>The merge over a whole catalogue: the invented sample, and privately the real one as the live server loads it (<see cref="LiveCatalogue"/>: without the install's item definitions the rules accept other weapons).</summary>
 public class MissionItemsGroupCatalogueTests(MissionCaseSources sources) : IClassFixture<MissionCaseSources>
 {
     [Theory]
     [InlineData("sample")]
     [InlineData("real")]
-    public void TestNoWeaponNeedTellsTheNamesOfOneItemApartByTheMagnumWord(string source)
+    public void TestOnlyTheTwoRevolversAreMergedByTheMagnumWord(string source)
     {
-        if (source == "real" && MissionCaseSources.RealMissing is { } why)
-            Assert.Skip(why);
-        var page = sources[source].Engine.WebMissionItems()!;
-        var names = sources[source].App["items"]!.AsArray().ToDictionary(i => (long)i!["id"]!, i => (string)i!["name"]!);
-        var groups = page["items"]!.AsArray().Where(i => (string)i!["kind"]! == "weapon").ToDictionary(i => (long)i!["id"]!, i => (string)i!["group"]!);
-        var needs = page["missions"]!.AsArray().SelectMany(m => m!["objectives"]!.AsArray()).SelectMany(o => o!["needs"]!.AsArray())
-            .Where(n => (string)n!["kind"]! == "weapon").Select(n => n!["ids"]!.AsArray().Select(i => (long)i!).ToHashSet()).ToList();
+        var dir = Directory.CreateTempSubdirectory("mission-items").FullName;
+        State state;
+        JsonObject app;
+        if (source == "real")
+        {
+            if (LiveCatalogue.Load(dir) is not { } live)
+            {
+                Assert.Skip(LiveCatalogue.Missing);
+                return;
+            }
+            (state, app) = live;
+        }
+        else
+            (state, app) = (sources[source].Engine, sources[source].App);
+        var page = state.WebMissionItems()!;
+        var names = app["items"]!.AsArray().ToDictionary(i => (long)i!["id"]!, i => (string)i!["name"]!);
 
-        foreach (var group in groups.GroupBy(g => g.Value).Where(g => g.Select(x => names[x.Key]).Distinct().Count() > 1))
-            Assert.All(needs, need => Assert.Single(group.GroupBy(x => names[x.Key]).Select(n => n.Any(x => need.Contains(x.Key))).Distinct()));
+        var merged = page["items"]!.AsArray().GroupBy(i => ((string)i!["kind"]!, (string)i!["group"]!))
+            .Select(g => string.Join(" + ", g.Select(i => names[(long)i!["id"]!]).Distinct().Order(StringComparer.Ordinal)))
+            .Where(n => n.Contains(" + ", StringComparison.Ordinal));
+
+        Assert.Equal(source == "real" ? [".44 Magnum Revolver + .44 Revolver"] : ["Test Magnum Revolver + Test Revolver"], merged);
     }
 }
