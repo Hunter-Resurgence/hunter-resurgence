@@ -230,6 +230,9 @@ public class ReplayTests : IAsyncLifetime
     [InlineData("return Promise.resolve('fr_fr')", "fr_FR")]                 // the game answers in lower case, a promise, as the current build does: the list's own code is written
     [InlineData("return Promise.resolve('PT_br')", "pt_BR")]
     [InlineData("return 'nb_no'", "nb_NO")]
+    [InlineData("return Promise.resolve('se_sv')", "sv_SE")]  // the game's own spellings (#2173)
+    [InlineData("return 'no_NO'", "nb_NO")]
+    [InlineData("return 'si_si'", "sl_SI")]
     [InlineData("return 'et_EE'", null)]                                     // the game has it, the page has no text file for it
     [InlineData("return 'fr_fr/../x'", null)]                                // never a path into the page's script address
     [InlineData("return 42", null)]
@@ -800,6 +803,21 @@ public class ReplayTests : IAsyncLifetime
             if (lang is "cs_cz" or "da_dk" or "nl_nl" or "ro_ro" or "sl_si" or "tr_tr") Assert.Equal("Players Lodges", label);
             else Assert.NotEqual("Players Lodges", label);
         }
+    }
+
+    [Theory]
+    [InlineData("se_sv", "sv_se")]
+    [InlineData("no_NO", "nb_no")]
+    [InlineData("si_si", "sl_si")]
+    [InlineData("sl_si", "sl_si")]
+    public async Task ALocaleScriptAskedForInTheGamesSpellingIsServed(string asked, string file)  // #2173
+    {
+        var f = Path.Combine(mirror, "game_web.test", "static/app/9.9.9/locale", file + ".js");
+        Directory.CreateDirectory(Path.GetDirectoryName(f)!);
+        File.WriteAllText(f, "hunterSetLocale({\n\"hr_marker\": \"" + file + "\"\n});\n");
+        var reply = await R("GET", "game_web.test", $"/static/app/9.9.9/locale/{asked}.js");
+        Assert.Equal(200, reply.Status);
+        Assert.Contains($"\"hr_marker\": \"{file}\"", Encoding.UTF8.GetString(reply.Body));
     }
 
     [Fact]

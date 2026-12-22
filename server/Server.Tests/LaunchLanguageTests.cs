@@ -83,6 +83,22 @@ public class LaunchLanguageTests : MissionTestBase, IAsyncLifetime
         _ => "reserve=2&lodge=101&loadout=0",
     };
 
+    // #2173: the game reads its own spelling of three codes; the server keeps ours, whichever spelling the launcher sends
+    [Theory]
+    [InlineData("sv_SE", "se_SV", "sv_SE")]
+    [InlineData("se_SV", "se_SV", "sv_SE")]
+    [InlineData("nb_NO", "no_NO", "nb_NO")]
+    [InlineData("no_NO", "no_NO", "nb_NO")]
+    [InlineData("sl_SI", "si_SI", "sl_SI")]
+    [InlineData("si_SI", "si_SI", "sl_SI")]
+    [InlineData("cs_CZ", "cs_CZ", "cs_CZ")]
+    public async Task TheLaunchUrlCarriesTheGamesSpellingAndTheAccountKeepsOurs(string sent, string inUrl, string stored)
+    {
+        var reply = await Launch(ME, "lang=" + sent);
+        Assert.Contains($"/lang/{inUrl}/", (string)JsonNode.Parse(reply.Body)!["url"]!);
+        Assert.Equal(stored, state.Store.LaunchLanguageOf(ME));
+    }
+
     // a newer launch stores its language while this one is under way: this one must not write its own over it afterwards
     [Theory]
     [InlineData("single")]

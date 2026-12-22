@@ -1450,6 +1450,8 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
     [InlineData("pt-PT", "pt_PT")]
     [InlineData("pt", "pt_BR")]
     [InlineData("nn,en", "nb_NO")]
+    [InlineData("se_SV", "sv_SE")]                // the game's own spellings
+    [InlineData("si-si", "sl_SI")]
     [InlineData("et-EE", "et_EE")]                // the game has Estonian, the launcher does not
     [InlineData("ja,de-AT;q=0.8", "de_DE")]       // the first language the game has
     [InlineData("ja,zh", "en_US")]

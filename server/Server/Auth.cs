@@ -101,8 +101,9 @@ public sealed class GameTokens(Store store, string webHost)
     public string? LaunchUrl(long account, string? session, string? lang, Store.Credential? under)
     {
         var launch = LaunchFor(session, under);
+        var code = Ours(lang ?? "");
         return SessionOf(account, session, launch, under) is { } s && Sign(account, "access", GameScope, Lifetimes.AccessJwt, launch, under) is { } access && Sign(account, "refresh", GameScope, Lifetimes.Refresh, launch, under) is { } refresh
-            ? $"{ProtocolLiterals.LaunchScheme}://{webHost}/{s}/lang/{(lang is not null && GameLanguages.Contains(lang) ? lang : "en_US")}/access_token/{access}/refresh_token/{refresh}"
+            ? $"{ProtocolLiterals.LaunchScheme}://{webHost}/{s}/lang/{Spelled(GameLanguages.Contains(code) ? code : "en_US")}/access_token/{access}/refresh_token/{refresh}"
             : null;
     }
 
@@ -123,10 +124,19 @@ public sealed class GameTokens(Store store, string webHost)
     /// <summary>The languages the in-game page has text files for (the mirror's `locale/<code>.js`: the launcher's 19), a subset of <see cref="GameLanguages"/>: Estonian, Croatian and Georgian have none. `Me/me` and the connect only name one of these as the player's language (#1320).</summary>
     public static readonly string[] PageLanguages = [.. GameLanguages.Where(c => c is not ("et_EE" or "hr_HR" or "ka_KA"))];
 
+    /// <summary>The three languages the game's own list (`settings\locator.bin`) spells differently: ours, then the game's. The server keeps ours everywhere; only what the game reads (the launch URL, the connect's language list) is spelled its way, and what it sends back is read as ours (#2173).</summary>
+    public static readonly (string Ours, string Game)[] GameSpellings = [("sv_SE", "se_SV"), ("nb_NO", "no_NO"), ("sl_SI", "si_SI")];
+
+    /// <summary>The game's spelling of one of our codes.</summary>
+    public static string Spelled(string code) => GameSpellings.FirstOrDefault(s => s.Ours == code).Game ?? code;
+
+    /// <summary>Our code for the game's spelling (any case, `_` or `-`); any other tag as it is.</summary>
+    public static string Ours(string tag) => GameSpellings.FirstOrDefault(s => s.Game.Equals(tag.Replace('-', '_'), StringComparison.OrdinalIgnoreCase)).Ours ?? tag;
+
     /// <summary>The game's language of a language tag ("fr", "pt-BR", "de_AT"): its own code, else the first code of its language ("pt" is Brazilian, "no" and "nn" Norwegian bokmål); null when the game lacks it. As the launcher's `GameLanguages.Match`.</summary>
     public static string? GameLanguageOf(string? tag)
     {
-        var code = (tag ?? "").Trim().Replace('-', '_');
+        var code = Ours((tag ?? "").Trim()).Replace('-', '_');
         var language = code.Split('_')[0].ToLowerInvariant() is "no" or "nn" ? "nb" : code.Split('_')[0].ToLowerInvariant();
         return GameLanguages.FirstOrDefault(c => c.Equals(code, StringComparison.OrdinalIgnoreCase)) ?? GameLanguages.FirstOrDefault(c => c.StartsWith(language + "_", StringComparison.OrdinalIgnoreCase));
     }

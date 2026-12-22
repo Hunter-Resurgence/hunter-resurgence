@@ -2071,6 +2071,9 @@ public sealed partial class State
                 reply[k] = C(v);
         reply["inventory"] = inventory;
         reply["expedition"] = expedition;
+        if (reply["localization"]?["languages"] is JsonArray languages)  // the game finds its language in this list by the launch URL's spelling (#2173)
+            foreach (var language in languages)
+                if (language?["name"] is { } name) language["name"] = GameTokens.Spelled(Py.Str(name));
         var gameLanguage = LaunchLanguageOf(account);  // the item texts the game shows in its inventory and when it places an item, in the language it started in
         ItemTexts.ApplyInfos(reply["items_locale"], gameLanguage);
         ItemTexts.ApplyInfos(inventory["infos"], gameLanguage);
