@@ -90,9 +90,9 @@ public class CommunityMissionTests : StateTestBase
         Assert.Equal(1, state.WalletPage(ME, "gm", 0).Count(r => (string)r!["summary"]! == "gm$ community reward"));
     }
 
-    // #1395: the community mission toast goes through the same font rule as the others: Czech "splněna" cannot be drawn (English), Russian can
+    // #1395: each contributor's community mission toast is in his own language
     [Fact]
-    public void TestTheCommunityMissionToastIsEnglishWhenTheFontCannotDrawItsLanguageAndTranslatedWhenItCan()
+    public void TestTheCommunityMissionToastIsInEachPlayersLanguage()
     {
         state = New();
         state.NoteLanguage(ME, "cs_CZ");
@@ -101,9 +101,9 @@ public class CommunityMissionTests : StateTestBase
         Hb(ME, Kill(1));
         Hb(B, Kill(2));
         Hb(ME, Kill(3));  // 3/3: the heartbeat that completes it pays and queues the toast for the next one
-        Assert.Equal("Community mission \"Harvest a Test Deer\" completed.", Toast(ME));
+        Assert.Equal(MissionTexts.CommunityDone("cs", "Harvest a Test Deer"), Toast(ME));
         Hb(B);  // the other contributor is paid at their next heartbeat
-        Assert.Equal("\u041C\u0438\u0441\u0441\u0438\u044F \u0441\u043E\u043E\u0431\u0449\u0435\u0441\u0442\u0432\u0430 \"Harvest a Test Deer\" \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0430.", Toast(B));
+        Assert.Equal(MissionTexts.CommunityDone("ru", "Harvest a Test Deer"), Toast(B));
     }
 
     [Fact]

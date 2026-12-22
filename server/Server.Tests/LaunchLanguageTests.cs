@@ -59,7 +59,7 @@ public class LaunchLanguageTests : MissionTestBase, IAsyncLifetime
         ActivateAll();
         Assert.Equal(200, (await Launch(ME, form + "&lang=cs_CZ")).Status);
         var toast = Assert.Single(Hb(ME).Where(u => (long)u!["update"]! == 3 && ((string)u["text"]!).Contains("Start at Test Lodge")))!;
-        Assert.StartsWith("Mission", (string)toast["text"]!);  // the Czech rule: the toast font lacks letters, so English, not Russian
+        Assert.Equal(MissionTexts.ObjectiveDone("cs", "Travel", "Start at Test Lodge."), (string)toast["text"]!);  // Czech, not the Russian of the launch before
     }
 
     void Sql(string script)
