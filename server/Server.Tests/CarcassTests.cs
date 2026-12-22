@@ -96,10 +96,11 @@ public class CarcassTests : MissionTestBase
         const string Achievement = "SELECT value FROM achievements WHERE account_id = $a AND id = 25";
         Assert.Equal((2L, 2L, 2L), (Kills(0), Hunterscore(), Count(Achievement)));
 
-        var changes = State.CarcassChanges.Order().ToArray();
-        Assert.Equal(changes, state.CorrectCarcasses(apply: false).Select(l => (string)l["change"]!).Order());
+        static string Text(IEnumerable<JsonObject> lines) => string.Join("\n", lines.Select(l => l.ToJsonString()));
+        var dry = state.CorrectCarcasses(apply: false);
+        Assert.Equal(State.CarcassChanges.Order(), dry.Select(l => (string)l["change"]!).Order());
         Assert.Equal((2L, 2L, 2L), (Kills(0), Hunterscore(), Count(Achievement)));
-        Assert.Equal(changes, state.CorrectCarcasses(apply: true).Select(l => (string)l["change"]!).Order());
+        Assert.Equal(Text(dry), Text(state.CorrectCarcasses(apply: true)));
         Assert.Equal((1L, 1L, 1L), (Kills(0), Hunterscore(), Count(Achievement)));
         Assert.Empty(state.CorrectCarcasses(apply: true));
     }

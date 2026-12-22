@@ -128,17 +128,17 @@ public sealed partial class State
 
     /// <summary>The account's statistics (Statistics/total: `duration`, `distance`, `data`); only its hunts when the
     /// restored ones cannot be read back (logged).</summary>
-    static JsonObject StoredStats(Db con, long account, bool withOpen = true)
+    static JsonObject StoredStats(Db con, long account, bool withOpen = true, IReadOnlyDictionary<long, string>? recounted = null)
     {
         try
         {
-            return (JsonObject)RestoredReads.StatisticsTotal(con, withOpen);
+            return (JsonObject)RestoredReads.StatisticsTotal(con, withOpen, recounted: recounted);
         }
         catch (Exception e) when (e is JsonException or InvalidCastException or InvalidOperationException)
         {
             Console.WriteLine($"hunterscore of account {account}: the restored statistics are not counted: {e.Message}");
             var hunts = new JsonObject();
-            var (distance, duration) = RestoredReads.AddHunts(con, hunts, withOpen);
+            var (distance, duration) = RestoredReads.AddHunts(con, hunts, withOpen, recounted);
             return new JsonObject { ["duration"] = duration, ["distance"] = distance, ["data"] = hunts };
         }
     }
