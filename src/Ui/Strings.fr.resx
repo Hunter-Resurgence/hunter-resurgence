@@ -21,9 +21,9 @@
   <data name="Online.Hunters" xml:space="preserve"><value>{0} chasseurs en ligne</value></data>
   <data name="Online.MpGame" xml:space="preserve"><value>{0} partie multijoueur</value></data>
   <data name="Online.MpGames" xml:space="preserve"><value>{0} parties multijoueur</value></data>
-  <data name="Maintenance.Banner" xml:space="preserve"><value>Maintenance du serveur prévue : {0}. Termine ta chasse avant.</value></data>
+  <data name="Maintenance.Banner" xml:space="preserve"><value>Maintenance du serveur prévue : {0}. Terminez votre chasse avant.</value></data>
   <data name="Maintenance.Length" xml:space="preserve"><value>Durée prévue : environ {0} min.</value></data>
-  <data name="Maintenance.Soon" xml:space="preserve"><value>Maintenance du serveur dans {0} min : ta chasse sera coupée. Commencer quand même ?</value></data>
+  <data name="Maintenance.Soon" xml:space="preserve"><value>Maintenance du serveur dans {0} min : votre chasse sera coupée. Commencer quand même ?</value></data>
   <data name="Maintenance.StartAnyway" xml:space="preserve"><value>Commencer quand même</value></data>
   <data name="Maintenance.Wait" xml:space="preserve"><value>Attendre</value></data>
   <data name="Menu.GetEms" xml:space="preserve"><value>OBTENEZ DES EM$</value></data>
@@ -576,16 +576,16 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>Aucun résultat à afficher</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Compétitions en cours et à venir</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>Aucune compétition pour le moment.</value></data>
-  <data name="Comp.OpenEntry" xml:space="preserve"><value>Participation illimitée : chaque récolte qui respecte les règles compte d'elle-même.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Participation illimitée : chaque prélèvement qui respecte les règles compte de lui-même.</value></data>
   <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Participation libre</value></data>
   <data name="Comp.NonePrevious" xml:space="preserve"><value>Aucune compétition n'est encore terminée.</value></data>
   <data name="Comp.NotRanked" xml:space="preserve"><value>Non classé</value></data>
-  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Vous n'êtes pas encore classé. Une récolte qui respecte les règles vous place au classement.</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Vous n'êtes pas encore classé. Un prélèvement qui respecte les règles vous place au classement.</value></data>
   <data name="Comp.DidNotTake" xml:space="preserve"><value>Vous n'avez pas participé.</value></data>
   <data name="Comp.OnPodium" xml:space="preserve"><value>Vous êtes sur le podium.</value></data>
   <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Vous avez terminé sur le podium.</value></data>
   <data name="Comp.PodiumAt" xml:space="preserve"><value>Le podium commence à {0} (place 3).</value></data>
-  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Personne n'a encore de résultat. La première récolte qui respecte les règles prend la première place.</value></data>
+  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Personne n'a encore de résultat. Le premier prélèvement qui respecte les règles prend la première place.</value></data>
   <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Personne n'a participé.</value></data>
   <data name="Comp.You" xml:space="preserve"><value>Toi</value></data>
   <data name="Comp.ShowMine" xml:space="preserve"><value>Voir ma place ({0})</value></data>
@@ -613,7 +613,7 @@
   <data name="Comp.Scoring.weight.lowest" xml:space="preserve"><value>Animal le plus léger</value></data>
   <data name="Comp.Scoring.distance.highest" xml:space="preserve"><value>Tir le plus lointain</value></data>
   <data name="Comp.Scoring.distance.lowest" xml:space="preserve"><value>Tir le plus proche</value></data>
-  <data name="Comp.Sum" xml:space="preserve"><value>La somme de vos {0} meilleures récoltes.</value></data>
+  <data name="Comp.Sum" xml:space="preserve"><value>La somme de vos {0} meilleurs prélèvements.</value></data>
   <data name="League.Title" xml:space="preserve"><value>LIGUE COMMUNAUTAIRE</value></data>
   <data name="League.P1" xml:space="preserve"><value>Bienvenue dans la Ligue communautaire de Hunter Resurgence, qui remplace notre format actuel de compétitions du week-end.</value></data>
   <data name="League.P2" xml:space="preserve"><value>Chaque vendredi, chassez un animal différent dans la réserve désignée (les animaux chassés en dehors de cette réserve ne comptent pas). Vous disposez d’une semaine entière et de 7 tentatives pour participer. La compétition s’active et se désactive comme d’habitude. Pendant la semaine où un animal est à l’honneur, toutes les compétitions régulières consacrées à cet animal sont suspendues. Et oui, les promotions durent désormais une semaine entière. Les récompenses de chaque compétition de la Ligue correspondent à celles des compétitions du week-end qu’elles remplacent.</value></data>
@@ -1264,7 +1264,7 @@
   <data name="Prof.ShareHeading" xml:space="preserve"><value>Partager cette photo de trophée</value></data>
   <data name="Prof.ShareDesc" xml:space="preserve"><value>Copiez l’URL ou le BBCode pour partager cette photo de trophée avec vos amis sur un forum ou sur les réseaux sociaux.</value></data>
   <data name="Prof.ImageUrl" xml:space="preserve"><value>URL de l’image</value></data>
-  <data name="Prof.ShareCard" xml:space="preserve"><value>Afficher ma carte de récolte sur l’image</value></data>
+  <data name="Prof.ShareCard" xml:space="preserve"><value>Afficher la carte de mon prélèvement sur l’image</value></data>
   <data name="Prof.ImageBbcode" xml:space="preserve"><value>BBCode de l'image</value></data>
   <data name="Browser.LoginProgress" xml:space="preserve"><value>Connexion en cours…</value></data>
   <data name="Browser.LoginDone" xml:space="preserve"><value>Connexion terminée !</value></data>
@@ -1682,7 +1682,7 @@
   <data name="Data.Title" xml:space="preserve"><value>Vos données</value></data>
   <data name="Data.Intro" xml:space="preserve"><value>Ce que ce serveur conserve à votre sujet, et comment s’en débarrasser.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Ce qui est conservé</value></data>
-  <data name="Data.Stored.Text" xml:space="preserve"><value>Votre compte et vos données de jeu (chasses, scores, messages), vos images (et leurs copies avec votre carte de récolte pour les liens de partage, supprimées de notre stockage avec l’image ; les aperçus que d’autres sites ont mis en cache y expirent d’eux-mêmes), les zips de sauvegarde et les rapports de problème que vous envoyez, votre id Discord si vous le liez, et des données de connexion. Les autres chasseurs voient votre pseudo, vos chasses, scores et images.</value></data>
+  <data name="Data.Stored.Text" xml:space="preserve"><value>Votre compte et vos données de jeu (chasses, scores, messages), vos images (et leurs copies avec la carte de votre prélèvement pour les liens de partage, supprimées de notre stockage avec l’image ; les aperçus que d’autres sites ont mis en cache y expirent d’eux-mêmes), les zips de sauvegarde et les rapports de problème que vous envoyez, votre id Discord si vous le liez, et des données de connexion. Les autres chasseurs voient votre pseudo, vos chasses, scores et images.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Supprimer vos données</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Connectez-vous, ouvrez « Restaurer votre sauvegarde » et utilisez « Supprimer mes données ». Cela supprime votre compte, vos données de jeu, vos images et vos zips, et vous déconnecte. Quelques enregistrements restent peu de temps ou par sécurité (par exemple un bannissement), et vos données quittent nos sauvegardes quand les anciennes sont supprimées.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Conditions d’utilisation</value></data>

@@ -242,7 +242,7 @@ public class MissionTextTests : StateTestBase, IAsyncLifetime
                 ["ru"] = new() { ["m11.title"] = "Охота на оленя" },
                 ["ro"] = new() { ["m11.title"] = "Vânătoare de cerb" },
                 ["tr"] = new() { ["m11.title"] = "Geyik avı" },
-                ["cs"] = new() { ["m11.title"] = "Lov jelena", ["m12.title"] = "Stopy a lov", ["m12.o0"] = "Najdi stopy." },
+                ["cs"] = new() { ["m11.title"] = "Lov jelena", ["m12.title"] = "Stopy ve sněhu", ["m12.o0"] = "Najdi stopy." },
             }, []);
 
         string Finish(string launch, string db)
@@ -256,16 +256,30 @@ public class MissionTextTests : StateTestBase, IAsyncLifetime
             return string.Join("|", Toasts(reply));
         }
 
-        Assert.Equal("Миссия Охота на оленя завершена.", Finish("ru_RU", "ru.db"));
-        Assert.Equal("Misiunea Vânătoare de cerb a fost finalizată.", Finish("ro_RO", "ro.db"));
-        Assert.Equal("Mission Harvest a Test Deer completed.", Finish("tr_TR", "tr.db"));  // "görevi tamamlandı": ı
+        Assert.Equal(MissionTexts.MissionDone("ru", "Охота на оленя"), Finish("ru_RU", "ru.db"));
+        Assert.Equal(MissionTexts.MissionDone("ro", "Vânătoare de cerb"), Finish("ro_RO", "ro.db"));
+        Assert.Equal("Mission Harvest a Test Deer completed.", Finish("tr_TR", "tr.db"));  // the title's ı: the whole toast is English
 
-        // Czech: "splněna" has ě, so the mission's toast and the objective's are English, the titles too
-        Assert.Equal("Mission Harvest a Test Deer completed.", Finish("cs_CZ", "cs.db"));
+        // Czech: the fixed words and this title can be drawn; the second mission's title has ě, so its objective's toast is English, the titles too
+        Assert.Equal(MissionTexts.MissionDone("cs", "Lov jelena"), Finish("cs_CZ", "cs.db"));
         Assert.True(state.MissionCall(ME, "activate", Encoding.ASCII.GetBytes("mission_id=12")));
         state.HeartbeatReply(ME, Events());
         state.HeartbeatReply(ME, Events(O("""{"event": 7, "individual": 72, "species": 1, "gender": 0, "weight_grams": 50000, "texture": 0}"""), O("""{"event": 12, "individual": 72, "track_type": 2}""")));
         Assert.Equal("Mission \"Track and Harvest\", objective \"Locate Test Deer tracks.\" completed.", string.Join("|", Toasts(state.HeartbeatReply(ME, Events()))));
+    }
+
+    // #2153: no notice may turn English by its own fixed words: with plain ASCII values, every language's notices can be drawn (after the look-alikes, as the game gets them)
+    [Fact]
+    public void TestTheFixedWordingOfEveryNoticeCanBeDrawnInEveryLanguage()
+    {
+        foreach (var language in MissionTexts.Languages)
+            foreach (var text in new[]
+            {
+                MissionTexts.Notice(language).Welcome, Skills.LevelUpText("tracking", "Deer", 2, language), Skills.LevelUpText("spotting", "Deer", 2, language),
+                MissionTexts.MissionDone(language, "T"), MissionTexts.ObjectiveDone(language, "T", "O"), MissionTexts.CommunityDone(language, "T"), MissionTexts.DailyDone(language, "T"),
+                Maintenance.ToastText(language, 600, 0),  // the planned-downtime notice
+            })
+                Assert.True(MissionTexts.ToastCanDraw(MissionTexts.ToastLetters(text)), $"{language}: {text}");
     }
 
     [Fact]

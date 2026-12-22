@@ -59,7 +59,7 @@ public class NoticeLanguageTests : MissionTestBase, IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("de_DE", "Hunter Resurgence Community-Server\nFortschritt wird auf dem Community-Server gespeichert", "Testhirsch (Sichtung): Stufe 2 erreicht", "Testb\u00FCchse: Stufe 2 erreicht")]
+    [InlineData("de_DE", "Community-Server Hunter Resurgence\nFortschritt wird auf dem Community-Server gespeichert", "Testhirsch (Sichtungen): Level 2 erreicht", "Testb\u00FCchse: Level 2 erreicht")]
     [InlineData("en_US", State.TOAST_TEXT, "Test Deer Spotting: level 2 reached", "Test Rifle: level 2 reached")]
     public async Task TheGameHearsTheWelcomeAndTheLevelUpsInTheLaunchLanguage(string lang, string welcome, string species, string weapon)
     {
