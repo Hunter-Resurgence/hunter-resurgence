@@ -133,12 +133,14 @@ public sealed class BankModalFlowTests : UiPageContext
 
         cut.WaitForAssertion(() => Assert.Equal(T("Bank.Active") + " SAVE20 " + T("Bank.Deactivate"), cut.Find("span.active").TextContent.Trim()), Wait);
         var price = cut.Find(".pack .price");
+        Assert.Matches(@"\d [A-Z]{3}\s*$", price.TextContent);  // a space before the currency
         Assert.Equal(4.99m.ToString("0.00"), price.QuerySelector("s")!.TextContent);
         Assert.Equal(3.99m.ToString("0.00"), price.QuerySelector("b")!.TextContent);
         Assert.Empty(cut.FindAll("form.code"));
 
         Click(cut, "#remove-code");
         Assert.Empty(cut.FindAll(".pack .price s"));
+        Assert.Matches(@"\d [A-Z]{3}\s*$", cut.Find(".pack .price").TextContent);
         Assert.Single(cut.FindAll("#redeem-code"));
     }
 

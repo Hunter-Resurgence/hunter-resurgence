@@ -751,12 +751,24 @@ public sealed class EventPanelTests : UiContext
         var cut = Window(new Fake(done with { Missions = [done.Missions[0] with { Mission = done.Missions[0].Mission with { State = "completed" } }] }));
         Assert.Equal("/missions/daily", cut.Find(".dailies a").GetAttribute("href"));
         Assert.Empty(cut.FindAll(".upnext .objs, .upnext .btn-primary"));
+        Assert.EndsWith(" Completed", cut.Find("#event-next + h3").TextContent);  // a space before the badge
 
         Open(cut, "Missions");
 
         Assert.Equal("Completed", cut.Find(".mission .state").TextContent);
         Assert.Empty(cut.FindAll(".mission .objectives, .mission .rw4, .mission .btn"));
         Assert.Equal("/missions/daily", cut.Find(".dailies a").GetAttribute("href"));
+    }
+
+    [Fact]
+    public async Task AnActiveEventMissionsTitleStandsApartFromItsBadge()
+    {
+        using var _ = new Culture("en-US").Set();
+        var data = await Data("events:running");
+        var cut = Window(new Fake(data with { Missions = [data.Missions[0] with { Mission = data.Missions[0].Mission with { State = "active" } }] }));
+        Open(cut, "Missions");
+
+        Assert.EndsWith(" Active", cut.Find(".mission h3").TextContent);
     }
 
     [Fact]

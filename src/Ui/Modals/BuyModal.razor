@@ -17,7 +17,7 @@
             <ul class="lines">
                 @foreach (var g in Lines.GroupBy(l => l.ItemId))
                 {
-                    <li>@g.Sum(l => l.Count) x @if (!Mode.Live) { <span class="own">@L["Store.Own"] @g.First().Owned</span> } @g.First().Name</li>
+                    <li>@($"{g.Sum(l => l.Count)} x ")@if (!Mode.Live) { <span class="own">@L["Store.Own"] @g.First().Owned</span>@(" ") }@g.First().Name</li>
                 }
             </ul>
         }
