@@ -622,6 +622,28 @@ public class ReplayTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TestTheMissionsPagesPawsAreAnsweredWhereTheMirrorAndTheInstallLackThem()
+    {
+        var cfg = (JsonObject)Cfg.DeepClone();
+        cfg["install_dir"] = tmp;  // no archives here
+        await using var own = await Loopback.StartAsync(new Game(cfg, null, mirror));
+        string[] paths = ["/content/img/missions/paw_icon.png", "/static/img/missions/paw_icon.png"];  // the moved in-game sheet, and the website's web.css as it is
+        foreach (var path in paths)
+        {
+            var paws = await own.SendAsync("GET", "game_web.test", path);
+            Assert.Equal(200, paws.Status);
+            Assert.Contains(("Content-Type", "image/png"), paws.Headers);
+            Assert.Equal(GameAssets.Paw, paws.Body);
+        }
+        Assert.Equal<byte>([0x89, (byte)'P', (byte)'N', (byte)'G'], GameAssets.Paw[..4]);
+        Assert.Equal((30, 15), (GameAssets.Paw[19], GameAssets.Paw[23]));  // the sheet's sprite: two 15 px paws
+        Assert.Equal(404, (await own.SendAsync("GET", "static.test", paths[0])).Status);
+        PutMirror("game_web.test", "static/img/missions/paw_icon.png", "original");  // the operator's copy comes first
+        foreach (var path in paths)
+            Same(("original"u8.ToArray(), "mirror"), await own.SendAsync("GET", "game_web.test", path));
+    }
+
+    [Fact]
     public async Task TestTheStyleSheetsPicturesUnderStaticImgAreAskedForUnderContentImgAndAnswered()
     {
         const string Sheet = "a{background:url('/static/img/slots/rifle_sil.png')}\nb{background:url(\"//static.example.test/static/img/dog_sil.png?v=3\")}\nc{background:url(https://static.example.test/static/img/character/male.png)}\n"

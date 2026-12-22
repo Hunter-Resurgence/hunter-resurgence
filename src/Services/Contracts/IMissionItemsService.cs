@@ -16,7 +16,7 @@ public sealed record Need(string Kind, IReadOnlyList<int> Ids);
 public sealed record NeedObjective(int Id, string Title, IReadOnlyList<Need> Needs, IReadOnlyList<string>? Reserves = null, string? Species = null);
 
 /// <summary>A regular mission; <paramref name="Gms"/> and <paramref name="Ems"/> are what it pays, <paramref name="Reserves"/> the names of the reserves it lists, <paramref name="Objectives"/> all its objectives (the needs empty for one that names no item).</summary>
-public sealed record NeedMission(int Id, string Title, long Gms, long Ems, IReadOnlyList<string> Reserves, IReadOnlyList<NeedObjective> Objectives);
+public sealed record NeedMission(int Id, string Title, long Gms, long Ems, IReadOnlyList<string> Reserves, IReadOnlyList<NeedObjective> Objectives, DateTimeOffset? Until = null);
 
 /// <summary>A mission pack: its missions' ids in the pack's order.</summary>
 public sealed record NeedPack(int Id, string Title, IReadOnlyList<int> Missions);

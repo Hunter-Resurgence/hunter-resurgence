@@ -20,8 +20,9 @@ public sealed class ServerMissionsService(HttpClient http, ServerCookie cookie, 
             var list = g.Missions.Where(all.ContainsKey).Select(i => all[i]).ToList();
             return new MissionPack(g.Id, g.Title, list.Count(m => m.State == "completed"), list.Count, g.Favourite, g.Desc, list);
         }).ToList();
+        var packed = s.Groups.SelectMany(g => g.Missions).ToHashSet();
         return new([.. all.Values.Where(m => m.State is "active" or "available")], packs, s.Completed, all.Count, packs.Count(p => p.Total > 0 && p.Done == p.Total), packs.Count,
-            s.Auto, s.OnlyFavourite, s.HideCompletedFavourite);
+            s.Auto, s.OnlyFavourite, s.HideCompletedFavourite, [.. all.Values.Where(m => m.State == "completed" && !packed.Contains(m.Id))]);
     }
 
     public Task<Result> ActivateAsync(int id) => id switch

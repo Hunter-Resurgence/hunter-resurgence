@@ -20,7 +20,7 @@ public sealed partial class State
     }
 
     /// <summary>A mission's reward texts, one line per distinct reward: gm$ and em$ first, the trophy last, the others in the order each first appears in the catalogue. `N gm$` and `N em$` are currency (the lines' sum); a text that is
-    /// an item the event's `mission_items` (facts: reward text to item id) names is that item, else the first catalogue item of that name (without its parenthesis; Camping Supplies is the 10 pack) (slot `item-&lt;id&gt;`); the text that is the <paramref name="eventName"/>'s `mission_trophy` (facts) is its trophy (slot `trophy-&lt;event&gt;-mission`, the event's underscores as hyphens);
+    /// an item the event's `mission_items` (facts: reward text to item id) names is that item, else the first catalogue item of that name (without its parenthesis; Camping Supplies is the 10 pack) (slot `item-&lt;id&gt;`); the text that is the <paramref name="eventName"/>'s `mission_trophy` (facts) is its trophy (slot `trophy-` + <see cref="TrophyImage"/>, its underscores as hyphens);
     /// anything else an item with no id and no picture. The subscription of <see cref="AmmoSubscription"/> is left out while `unlimited_ammo` is on.</summary>
     List<RewardLine> RewardLines(JsonNode? rewards, string? eventName, bool boosted = false)
     {
@@ -36,7 +36,7 @@ public sealed partial class State
             else if (ItemOf(eventName, text) is { } itemId)
                 line = new("item", null, itemId, text, $"item-{itemId}", 1);
             else if (string.Equals(text, trophyText, StringComparison.OrdinalIgnoreCase))
-                line = new("trophy", null, null, text, $"trophy-{eventName!.Replace('_', '-')}-mission", 1);
+                line = new("trophy", null, null, text, $"trophy-{TrophyImage(eventName!).Replace('_', '-')}", 1);
             else
                 line = new("item", null, null, text, null, 1);
             var at = lines.FindIndex(l => l.Kind == line.Kind && (l.Kind is "gm" or "em" || string.Equals(l.Name, line.Name, StringComparison.OrdinalIgnoreCase)));
@@ -52,6 +52,10 @@ public sealed partial class State
         return [.. lines.Select(l => boosted && l.Kind is "gm" or "em" && Boosted(l.Amount!.Value, now) is var (amount, mark) && mark.Length > 0 ? l with { Amount = amount, Name = $"{amount} {l.Kind}${mark}" } : l)
                         .OrderBy(l => l.Kind switch { "gm" => 0, "em" => 1, "trophy" => 3, _ => 2 })];
     }
+
+    /// <summary>The event mission trophy's picture file, without extension: the event's `mission_trophy_image` (facts; an event key with no year, `christmas`, names one there so that a later year's trophy has a file of its own), else
+    /// `&lt;event&gt;_mission`. A trophy already given keeps the address its row was written with.</summary>
+    string TrophyImage(string eventName) => (string?)facts.EventOf(eventName)?["mission_trophy_image"] ?? $"{eventName}_mission";
 
     /// <summary>The catalogue item of a reward text: the one the event's `mission_items` names (the variant the mission means, where several items share the name), else the first of that name in the catalogue; null for neither.</summary>
     long? ItemOf(string? eventName, string text)
@@ -88,7 +92,7 @@ public sealed partial class State
         if (ids.Count > 0)
             Give(con, ids);
         foreach (var l in lines.Where(l => l.Kind == "trophy"))
-            AddEventTrophy(con, l.Name, $"{eventName}_mission", null);
+            AddEventTrophy(con, l.Name, TrophyImage(eventName), null);
         return true;
     }
 
