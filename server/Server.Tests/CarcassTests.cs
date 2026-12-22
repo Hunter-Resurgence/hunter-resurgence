@@ -65,7 +65,9 @@ public class CarcassTests : MissionTestBase
         Play([.. Doe(1), .. Animal(2, 38, 6, 250_000, 1, "rocky_mountains_elk_tset5_dif.dds"), .. Animal(3, 1, 6, 60_000, 1, "mule_deer_dif.dds")]);
         Assert.Equal("1", Completed(B));
         End();
-        Assert.Equal((1L, 1L, 2L), (Kills(0), Kills(38), Hunterscore()));
+        Assert.Equal((1L, 1L, 1L, 2L), (Kills(0), Kills(1), Kills(38), Hunterscore()));
+        using var con = state.Store.Open(B);
+        Assert.Equal("38,0,38,1", con.Scalar("SELECT group_concat(json_extract(body, '$.species') ORDER BY id) FROM events WHERE account_id = $a AND event = 7"));
     }
 
     [Fact]
