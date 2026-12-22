@@ -80,6 +80,15 @@ public class ServerMissionsServiceTests
         Assert.Null(data.Missions[1].Objectives[0].Weapons);
     }
 
+    [Fact]
+    public async Task TheReservesOfThePlacedAnimalsAreTheServersAndAnEarlierServerHasNone()
+    {
+        var page = Page.Replace("\"state\": \"active\",", "\"state\": \"active\", \"placed\": [\"Test Reserve\"],");
+        var data = await Make(new Fake(_ => Json(HttpStatusCode.OK, page))).RegularAsync();
+        Assert.Equal(["Test Reserve"], data.Missions[0].Placed!);
+        Assert.Null(data.Missions[1].Placed);  // no `placed` in the reply
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.Unauthorized, """{"status":"signed_out"}""")]
     [InlineData(HttpStatusCode.NotFound, """{"status":"invalid"}""")]
