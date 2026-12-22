@@ -780,10 +780,12 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         // every token of the launch is issued under this cookie session (Sign out everywhere ends it and every token of the account in one step: a launch that loses the race gets the 401 and keeps nothing)
         var under = Store.Credential.OfCookie(CookieOf(r, SessionCookie)!);
         var signedOut = Json(401, new JsonObject { ["error"] = "signed out" });
+        // the toasts of this launch speak it, so it is noted before anything that queues one (the hunt, the hosted or joined session, the tutorial) and never by a refused launch
+        void NoteLanguage() => state.NoteLanguage(account, F("lang"));
         // the launch URL of the session (null: a new one); `then` registers the game it starts, only once every token is issued
         Reply Url(string? session = null, Action<string>? then = null, bool? hostContent = null, bool evening = false)
         {
-            state.NoteLanguage(account, F("lang"));  // the toasts of this launch speak it
+            NoteLanguage();
             if (tokens.LaunchUrl(account, session, F("lang"), under) is not { } url)
             {
                 if (session is not null) Store.DeleteToken(session);
@@ -817,6 +819,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         if (mp == "")
         {
             fields.Add(("reserve", reserve));
+            NoteLanguage();
             state.NoteLaunch(account, Encoding.UTF8.GetBytes(string.Join("&", fields.Select(f => $"{f.Item1}={Uri.EscapeDataString(f.Item2)}"))), r);
             return Url(evening: evening);
         }
@@ -825,7 +828,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         var body = Encoding.UTF8.GetBytes(string.Join("&", fields.Select(f => $"{f.Item1}={Uri.EscapeDataString(f.Item2)}")));
         if (!join)
             return Store.CreateTokenUnder(under, account, Lifetimes.Session) is { } session ? Url(session, s => state.HostGame(account, s, body, r), evening: evening) : signedOut;
-        var (error, joined) = state.JoinGame(account, body, r, under);
+        var (error, joined) = state.JoinGame(account, body, r, under, NoteLanguage);
         if (error == State.SignedOut) return signedOut;
         if (error is not null) return Json(400, new JsonObject { ["error"] = error });
         var reply = Url(joined, hostContent: state.GameHasContent(joined!));  // `host_content`: the host's game has the event's content, the joiner's launcher stops a game whose report failed
