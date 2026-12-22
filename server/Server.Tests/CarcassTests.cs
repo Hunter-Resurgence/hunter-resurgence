@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json.Nodes;
 using Resurgence.Server;
 using static Resurgence.Server.Tests.Fixtures;
@@ -74,7 +75,12 @@ public class CarcassTests : MissionTestBase
         var page = state.PublicHunt(B, null)!["kills"]!.AsArray();
         var first = Count("SELECT MIN(kill_id) FROM kills WHERE account_id = $a");
         Assert.Equal([first], page.Where(k => k!["carcass"] is not null).Select(k => Py.L(k!["id"])));
-        Assert.All(page, k => Assert.Equal("common", (string)k!["texture"]!));
+        // the carcass has no coat, the real cow of the same coat number keeps its own; the carcass is drawn and its sheet says what it is
+        var shown = page.Single(k => Py.L(k!["id"]) == first)!;
+        Assert.Equal(("common", "rocky_mountain_elk", "female"), ((string)shown["texture"]!, (string)shown["define"]!, (string)shown["gender"]!));
+        Assert.Contains(page, k => (string)k!["texture"]! == "tset6_blonde");
+        Assert.True((bool)state.PublicSheet(B, first)!["carcass"]!);
+        Assert.Contains("Carcass left by wolves", Encoding.UTF8.GetString(state.ScorePageReply(B, first)!));
         // no mount for the carcass; one bought before the server knew it stays
         Assert.DoesNotContain(first, state.TaxidermyOffers(B).Keys);
         Assert.Equal((403, "disqualified"), state.Taxidermize(B, first, State.TAXIDERMY, "em"));
@@ -130,6 +136,24 @@ public class CarcassTests : MissionTestBase
         Assert.NotEqual(0, Count(Xp));
         Assert.Equal("1,2", Completed(B));
         Assert.True(DailyDone());
+    }
+
+    [Fact]
+    public void AnAnimalOfALaterHuntWithACarcasssNumberIsARealOne()
+    {
+        state = New("hunts.db", Catalogue([]), facts: Ranks);
+        Join();
+        Play(Carcass(0));
+        End();
+        state.ConnectReply(B);
+        using (var skills = state.Store.Open(B))
+            skills.Exec("INSERT OR IGNORE INTO skills (account_id, kind, key, xp) VALUES ($a, 'tracking', 38, 0)");
+        Play(O("""{"event": 12, "individual": 0, "track_type": 2}"""));  // no sighting of this hunt says what it is
+        End();
+        Assert.Equal(1, Stat(38, "tracks"));
+        Assert.NotEqual(0, Count("SELECT SUM(xp) FROM skills WHERE account_id = $a AND kind = 'tracking' AND key = 38"));
+        Assert.Equal(1, Count("SELECT COUNT(*) FROM harvest_flags WHERE account_id = $a"));  // the pick-up's alone
+        Assert.Empty(state.CorrectCarcasses(apply: false));
     }
 
     [Fact]
@@ -220,9 +244,17 @@ public class CarcassTests : MissionTestBase
         Assert.False(state.HarvestFlagDecide($"{B}", Count("SELECT MIN(kill_id) FROM kills WHERE account_id = $a"), clear: true).Ok);
         Assert.Single(state.HarvestFlagList());
 
+        // the next hunts reuse the number 0: one stores no sighting of it, one sees a real animal. Neither is the carcass
+        state.ConnectReply(B);
+        Play(O("""{"event": 12, "individual": 0, "track_type": 2}"""));
+        End();
+        state.ConnectReply(B);
+        Play([.. SpottedAndTracked(Animal(0, 0, 0, 60_000, 1, "white_tailed_deer_dif.dds"))]);
+        End();
+
         (long, long, long, long, long) Stored() => (Kills(0), Stat(0, "spots"), Stat(0, "tracks"), Hunterscore(), Count(Achievement));
         var before = Stored();
-        Assert.Equal((3L, 2L, 1L, 3L), (before.Item1, before.Item2, before.Item3, before.Item5));
+        Assert.Equal((4L, 3L, 3L, 4L), (before.Item1, before.Item2, before.Item3, before.Item5));
 
         static string Text(IEnumerable<JsonObject> lines) => string.Join("\n", lines.Select(l => l.ToJsonString()));
         var dry = state.CorrectCarcasses(apply: false).ToList();
@@ -230,9 +262,19 @@ public class CarcassTests : MissionTestBase
         Assert.Equal("achievement:1 flag:4 harvestEvent:2 harvestPage:2 huntStatistics:1 hunterscore:1 kill:2 sighting:1",
                      string.Join(" ", dry.GroupBy(l => (string)l["change"]!).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key}:{g.Count()}")));
         Assert.Equal(Text(dry), Text(state.CorrectCarcasses(apply: true)));
-        Assert.Equal((1L, 1L, 0L, before.Item4 - 2, 1L), Stored());
+        Assert.Equal((2L, 2L, 2L, before.Item4 - 2, 2L), Stored());  // the later hunts' clue, spot and kill stay
         Assert.Equal(5, Kills(1));
         Assert.Empty(state.HarvestFlagList());
+        Assert.Equal(2, Count("SELECT COUNT(DISTINCT kill_id) FROM harvest_flags WHERE account_id = $a AND state = 'carcass' AND kill_id IS NOT NULL"));
+        Assert.Empty(state.CorrectCarcasses(apply: true));
+
+        // a rolled-back server counted the first hunt again, carcasses and all; after rolling forward the command takes them out again
+        using (var con = state.Store.Open(B))
+            con.Exec("UPDATE expeditions SET stats = json_set(stats, '$.data.animal.\"38\"', json('{\"kills\": 2, \"ethical_kills\": 2, \"spots\": 1, \"tracks\": 1}'))"
+                     + " WHERE account_id = $a AND id = (SELECT MIN(id) FROM expeditions WHERE account_id = $a AND stats IS NOT NULL)");
+        Assert.Equal(2, Kills(38));
+        Assert.NotEmpty(state.CorrectCarcasses(apply: true).ToList());
+        Assert.Equal((0L, 0L, 0L), (Kills(38), Stat(38, "spots"), Stat(38, "tracks")));
         Assert.Empty(state.CorrectCarcasses(apply: true));
     }
 }

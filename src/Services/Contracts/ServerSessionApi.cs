@@ -214,7 +214,7 @@ public sealed record ServerTaxidermized(string Done, int Ems, int Gms);
 /// <summary>A kill's score sheet of <see cref="ServerSessionApi.ScoreSuffix"/>, <see cref="ScoreSheet"/> on the wire; <c>When</c> is Unix seconds.</summary>
 public sealed record ServerSheet(string Kind, string Species, SheetFact[] Facts, SheetRow[] Rows, ServerAbnormal[] Abnormal, SheetFact[] Sums, string Weapon, bool Scope, string Ammo, double DistanceM,
     string State, string BodyPart, string Stance, string Platform, double WeightKg, string Type, double WoundTime, int Integrity, string ShotLocation, int Shots, long When, long ExpeditionId, double Score, double HarvestValue, string? Gender = null, int? Reserve = null, SheetHit[]? Hits = null, string? Photo = null,
-    SheetShot[]? ShotRows = null, SheetSponsor[]? Sponsors = null, bool? Ethical = null, bool? HasScore = null, double? IntegrityExact = null, string? Texture = null, ServerAbnormal[]? Crown = null, ServerWorked? Worked = null);
+    SheetShot[]? ShotRows = null, SheetSponsor[]? Sponsors = null, bool? Ethical = null, bool? HasScore = null, double? IntegrityExact = null, string? Texture = null, ServerAbnormal[]? Crown = null, ServerWorked? Worked = null, bool Carcass = false);
 
 /// <summary>The worked sheet of a species whose sheet an older launcher did not have (the elk, the non-typical racks, the moose, the bison): <see cref="ServerSheet.Worked"/> holds it, and the sheet's own <c>kind</c> stays "antler" with no rows, which that launcher draws as before.</summary>
 public sealed record ServerWorked(string Kind, SheetFact[] Facts, SheetRow[] Rows, ServerAbnormal[] Abnormal, SheetFact[] Sums, ServerAbnormal[]? Crown = null);

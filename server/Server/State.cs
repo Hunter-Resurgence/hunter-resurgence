@@ -231,7 +231,9 @@ public sealed partial class State
             JsonNode? species = null;
             long? killed = null;  // the kill this event made: its missions are recorded in its context (CountedBy)
             var eventId = con.Insert("INSERT INTO events (account_id, event, body, ts) VALUES ($a, ?, ?, ?)", e["event"], Py.Dumps(e), now);
-            var carcass = Is(e["event"], 3) && Facts.IsCarcass(e);  // a picked-up carcass: on the hunt page, and counted nowhere
+            // a picked-up carcass, or a spot or clue of one seen in this hunt: on the hunt page, and counted nowhere. Without a sighting in this hunt the animal is a real one
+            var carcass = Is(e["event"], 3) ? Facts.IsCarcass(e)
+                : (Is(e["event"], 11) || Is(e["event"], 12)) && Facts.IsCarcassSighting(SpawnBefore(con, e["individual"], eventId));
             if (Is(e["event"], 3) && !carcass && credit?.Invoke(con, e, eventId, updates) == true)
             {
                 con.Exec("DELETE FROM events WHERE account_id = $a AND id = ?", eventId);  // not this account's harvest: nothing of it stays here
@@ -243,7 +245,7 @@ public sealed partial class State
                                    + " ORDER BY id DESC LIMIT 1", e["individual"]).FirstOrDefault();
                 var sighting = row is null ? null : Parse(row[0]);
                 species = sighting?["species"];
-                var (toasts, hitXp) = skillUpdates(con, e, sighting);
+                var (toasts, hitXp) = carcass ? ([], null) : skillUpdates(con, e, sighting);
                 foreach (var toast in toasts)
                     con.Exec("INSERT INTO pending (account_id, body) VALUES ($a, ?)", Py.Dumps(toast));
                 var warning = Is(e["event"], 1) ? ammoCheck(e, species, sighting?["texture"], huntEvent) : null;
@@ -381,7 +383,7 @@ public sealed partial class State
                 updates.Add(new JsonObject { ["collectable_id"] = C(e["collectable_id"]), ["score"] = text, ["update"] = 7 });
                 checkPickup?.Invoke(con, e, eventId);
             }
-            if (carcass || (Is(e["event"], 11) || Is(e["event"], 12)) && Facts.IsCarcassSighting(SpawnBefore(con, e["individual"], eventId)))
+            if (carcass)
             {
                 // no mission, daily mission, challenge or community goal hears of it, its spot and clues included; the flag keeps it out of a rolled-back server's missions and boards too
                 FlagCarcass(con, eventId, killed, now);
@@ -744,9 +746,10 @@ public sealed partial class State
                 Inc(Ammo(e), "misses");
             else if (seen.Add(Py.Str(ev) + "\n" + Py.Dumps(e["individual"])))
             {
-                var row = con.Rows("SELECT body FROM events WHERE account_id = $a AND event = 7 AND individual = ? AND id < ? ORDER BY id DESC LIMIT 1",
+                var row = con.Rows("SELECT body, id FROM events WHERE account_id = $a AND event = 7 AND individual = ? AND id < ? ORDER BY id DESC LIMIT 1",
                                    e["individual"], eventId).FirstOrDefault();
-                if (row is not null && Parse(row[0]) is JsonObject sighting && !Facts.IsCarcassSighting(sighting))  // a carcass spotted or tracked counts nowhere
+                // a carcass spotted or tracked counts nowhere; a carcass of an earlier hunt says nothing of this hunt's animal, whose number it had
+                if (row is not null && Parse(row[0]) is JsonObject sighting && !((long)row[1] > Py.L(firstEvent) && Facts.IsCarcassSighting(sighting)))
                     Inc(Species(sighting["species"]), Is(ev, 11) ? "spots" : "tracks");
             }
         }
@@ -1487,8 +1490,6 @@ public sealed partial class State
         var sp = sighting?["species"];
         string kind;
         double gain;
-        if ((Is(e["event"], 11) || Is(e["event"], 12)) && sighting is not null && Facts.IsCarcassSighting(sighting))
-            return ([], null);  // a carcass spotted or tracked teaches nothing (#2175)
         if (Is(e["event"], 11) && sp is not null)
             (kind, gain) = ("spotting", Skills.SPOT_XP);
         else if (Is(e["event"], 12) && sp is not null)
@@ -3527,12 +3528,12 @@ public sealed partial class State
         if (LoadKill(account, killId) is not { } k)
             return null;
         var sheet = k.Features is not null ? Scoring.SheetHtml((int)Py.L(k.Sp), k.Define, k.SpeciesName, k.Features, k.Weight, k.Gender) : null;
-        return Encoding.UTF8.GetBytes(ScorePage.Render(k.Kill, k.Handle, k.SpeciesName, k.Define.ToLowerInvariant(), k.ReserveName, items, locale, textures, sheet));
+        return Encoding.UTF8.GetBytes(ScorePage.Render(k.Kill, k.Handle, k.SpeciesName, k.Define.ToLowerInvariant(), k.ReserveName, items, locale, textures, sheet, k.Carcass));
     }
 
     /// <summary>What a kill's score sheet (the page and the website's JSON) is made of: the page's `killData`, the owner's handle, the species' name and define, the reserve's name (and its web number, null without one),
     /// the species id, the antler features (null without), and the weight (grams) and gender of the spawn.</summary>
-    sealed record KillSheet(JsonObject Kill, string Handle, string SpeciesName, string Define, string ReserveName, JsonNode? Sp, JsonNode? Features, JsonNode? Weight, JsonNode? Gender, long? ReserveId);
+    sealed record KillSheet(JsonObject Kill, string Handle, string SpeciesName, string Define, string ReserveName, JsonNode? Sp, JsonNode? Features, JsonNode? Weight, JsonNode? Gender, long? ReserveId, bool Carcass);
 
     /// <summary>The kill of an account that has a harvest on this server; null for an unknown kill.</summary>
     KillSheet? LoadKill(long account, long killId)
@@ -3564,6 +3565,7 @@ public sealed partial class State
         var f = Features(e3, e7, e22);
         var owner = Account(account);
         var entry = KillEntry(owner["user_id"], killId, e3, page, hits, page["expedition_id"], huntEvent, photo);
+        var carcass = Facts.IsCarcass(page);
         var handle = Py.Str(G(owner, "handle", ""));
         var last = hits.Count > 0 ? hits[^1] : e3;
         var (x, y, z) = StartPosition(expedition is null ? null : Py.FromSql(expedition[2]));
@@ -3604,7 +3606,7 @@ public sealed partial class State
         var speciesName = (string?)entry["speciesName"] ?? "";
         var reserveKey = expedition is not null && TryKey(Py.FromSql(expedition[1]), out var rid) ? rid : (long?)null;
         var reserveName = reserveKey is { } rk && reserves.TryGetValue(rk, out var rn) ? rn ?? "" : "";
-        return new(kill, handle, speciesName, define, reserveName, sp, f, G(e7, "weight_grams", 0), entry["gender"], reserveKey);
+        return new(kill, handle, speciesName, define, reserveName, sp, f, G(e7, "weight_grams", 0), entry["gender"], reserveKey, carcass);
     }
 
     /// <summary>Expedition/list: the server expeditions (newest first), then the hunts a restore saved, paged by offset and limit.</summary>

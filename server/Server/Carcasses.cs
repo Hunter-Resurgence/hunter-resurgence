@@ -25,13 +25,13 @@ public sealed partial class State
                                 + " WHERE account_id = $a AND event = 7 AND json_extract(body, '$.texture') = ? AND json_extract(body, '$.population') = 0 LIMIT 1", Facts.CarcassTexture, Facts.CarcassCoat) is null)
                     continue;
             var lines = new List<JsonObject>();
-            StartPasses.Retry(() =>
+            void Pass(bool write) => StartPasses.Retry(() =>
             {
                 lines.Clear();
                 using var con = Con(id);  // closing it ends a transaction left open
-                con.Begin(writes: apply);
-                CorrectCarcasses(con, id, apply, lines);
-                if (!apply)
+                con.Begin(writes: write);
+                CorrectCarcasses(con, id, write, lines);
+                if (!write)
                     return;
                 if (lines.Count > 0)
                 {
@@ -40,6 +40,9 @@ public sealed partial class State
                 }
                 con.Commit();
             });
+            Pass(write: false);  // the write lock only for an account with something to change
+            if (apply && lines.Count > 0)
+                Pass(write: true);
             if (apply && lines.Count > 0 && TrySweepCards(id) is { } sweepFailure)
                 Console.Error.WriteLine(sweepFailure);
             foreach (var line in lines)
@@ -57,7 +60,7 @@ public sealed partial class State
                 con.Exec(sql, args);
         }
 
-        // by hunt, each counter a carcass not yet corrected added one to, and where in the statistics' data it is
+        // by hunt, each counter a carcass added one to, and where in the statistics' data it is. Corrected ones too: a rolled-back server counts them again when it counts a hunt
         var hunts = new SortedDictionary<long, List<(string[] Path, string Counter)>>();
         void Counted(long hunt, string[] path, string counter)
         {
@@ -74,9 +77,11 @@ public sealed partial class State
                 FlagCarcass(con, id, kill, Clock());
             Line("flag", "event", id, had, "carcass");
         }
-        var seen = new HashSet<long>();  // two kills with one harvest text have the same events
-        foreach (var k in con.Rows("SELECT k.kill_id, k.species, k.harvest, h.body, k.individual FROM kills k LEFT JOIN harvests h ON h.account_id = $a AND h.kill_id = k.kill_id"
-                                   + " WHERE k.account_id = $a AND json_extract(k.harvest, '$.base_texture') = ? ORDER BY k.kill_id", Facts.CarcassTexture))
+        var seen = new HashSet<long>();  // two kills with one harvest text share its events: one each, in order
+        var kills = con.Rows("SELECT k.kill_id, k.species, k.harvest, h.body, k.individual FROM kills k LEFT JOIN harvests h ON h.account_id = $a AND h.kill_id = k.kill_id"
+                             + " WHERE k.account_id = $a AND json_extract(k.harvest, '$.base_texture') = ? ORDER BY k.kill_id", Facts.CarcassTexture).ToList();
+        var left = kills.GroupBy(k => (string)k[2]).ToDictionary(g => g.Key, g => g.Count());
+        foreach (var k in kills)
         {
             var kill = (long)k[0];
             var page = k[3] is string ? Parse(k[3]) as JsonObject : null;
@@ -84,7 +89,7 @@ public sealed partial class State
             var harvest = (JsonObject)Parse(old)!;
             var was = C(harvest["extended_species"]);
             var uncorrected = !Is(was, Facts.CarcassSpecies) || !Is(Py.FromSql(k[1]), Facts.CarcassSpecies);
-            if (uncorrected && page is not null && Py.IsNum(page["expedition_id"]))
+            if (page is not null && Py.IsNum(page["expedition_id"]))
             {
                 var hits = KillHits(con, Py.FromSql(k[4]), old);
                 var ethical = Ethical(was, page["texture_id"], hits, HarvestEvent(con, old));
@@ -96,7 +101,10 @@ public sealed partial class State
                         Counted(Py.L(page["expedition_id"]), path, "ethical_kills");
                 }
             }
-            var events = con.Rows("SELECT id FROM events WHERE account_id = $a AND event = 3 AND body = ?", old).Select(r => (long)r[0]).Where(seen.Add).ToList();
+            var events = con.Rows("SELECT id FROM events WHERE account_id = $a AND event = 3 AND body = ? ORDER BY id", old).Select(r => (long)r[0]).Where(id => !seen.Contains(id)).ToList();
+            if (--left[old] > 0 && events.Count > 1)
+                events.RemoveRange(1, events.Count - 1);  // the last kill of the text takes what is left
+            seen.UnionWith(events);
             var body = old;
             if (uncorrected)
             {
@@ -130,14 +138,15 @@ public sealed partial class State
                 continue;
             var was = C(sighting["species"]);
             var uncorrected = !Is(was, Facts.CarcassSpecies);
-            // its spots and clues: those of its individual until the individual is seen again
+            // its spots and clues: those of its individual in its hunt, until the individual is seen again (numbers are reused by the next hunt)
             foreach (var c in con.Rows("SELECT id, event, COALESCE((SELECT id FROM expeditions WHERE account_id = $a AND COALESCE(first_event, 0) < c.id ORDER BY id DESC LIMIT 1), 0) FROM events c"
                                        + " WHERE account_id = $a AND event IN (11, 12) AND individual = ?1 AND id > ?2 AND id < COALESCE((SELECT MIN(id) FROM events WHERE account_id = $a AND event = 7"
-                                       + " AND individual = ?1 AND id > ?2), 9223372036854775807) ORDER BY id", Py.FromSql(r[2]), r[0]))
+                                       + " AND individual = ?1 AND id > ?2), 9223372036854775807) AND id <= COALESCE((SELECT MIN(first_event) FROM expeditions WHERE account_id = $a AND first_event >= ?2), 9223372036854775807)"
+                                       + " ORDER BY id", Py.FromSql(r[2]), r[0]))
             {
                 Flag((long)c[0], null);
                 var counter = (long)c[1] == 11 ? "spots" : "tracks";
-                if (uncorrected && spotted.Add(((long)c[2], (long)c[1], Convert.ToString(r[2], System.Globalization.CultureInfo.InvariantCulture)!)))
+                if (spotted.Add(((long)c[2], (long)c[1], Convert.ToString(r[2], System.Globalization.CultureInfo.InvariantCulture)!)))
                     Counted((long)c[2], ["animal", Py.Str(was)], counter);
             }
             if (!uncorrected)
@@ -202,7 +211,8 @@ public sealed partial class State
     {
         var (from, to) = (new JsonObject(), new JsonObject());
         static long Number(JsonNode? n) => Py.IsNum(n) ? Py.L(n) : 0;
-        // the ethical kills after the kills: they never end above them
+        // the ethical kills after the kills: no more of them go than kills went (today's rules may judge a real animal otherwise than the stored count did), and they never end above them
+        var gone = new Dictionary<string, long>();
         foreach (var group in counted.GroupBy(c => (Name: string.Join('.', c.Path), c.Counter)).OrderBy(g => g.Key.Counter == "ethical_kills"))
         {
             var (path, counter) = (group.First().Path, group.Key.Counter);
@@ -217,7 +227,10 @@ public sealed partial class State
             if (entry is null)
                 continue;
             var had = Number(entry[counter]);
-            var left = had - Math.Clamp(had - Number(reference?[counter]), 0, group.Count());
+            var most = counter == "ethical_kills" ? Math.Min(group.Count(), gone.GetValueOrDefault(group.Key.Name)) : group.Count();
+            var left = had - Math.Clamp(had - Number(reference?[counter]), 0, most);
+            if (counter == "kills")
+                gone[group.Key.Name] = had - left;
             if (counter == "ethical_kills")
                 left = Math.Min(left, Number(entry["kills"]));
             if (left == had)

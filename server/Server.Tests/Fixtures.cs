@@ -161,7 +161,7 @@ public static class Fixtures
          "animal_texture_albino": "Albino", "animal_texture_tset13_evergreen": "Cross Evergreen"}
         """);
 
-    public static Dictionary<long, string> TEXTURES => new() { [2] = "albino", [4] = "tset13_evergreen" };
+    public static Dictionary<long, string> TEXTURES => new() { [2] = "albino", [4] = "tset13_evergreen", [6] = "tset6_blonde" };
 
     public static JsonObject CONNECT
     {

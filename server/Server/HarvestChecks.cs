@@ -229,7 +229,7 @@ public sealed partial class State
             return (false, $"account {account} kill {kill} is voided: a void is final");
         }
         var now = clear ? "cleared" : "voided";
-        con.Exec("UPDATE harvest_flags SET state = ?, decided = ? WHERE account_id = $a AND kill_id = ?", now, (long)Clock(), kill);
+        con.Exec("UPDATE harvest_flags SET state = ?, decided = ? WHERE account_id = $a AND kill_id = ? AND state <> 'carcass'", now, (long)Clock(), kill);
         Aggregates.Rebuild(con, account);
         if (clear)
         {

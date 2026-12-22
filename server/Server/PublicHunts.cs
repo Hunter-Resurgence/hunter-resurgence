@@ -235,8 +235,10 @@ public sealed partial class State
         JsonObject sheet, kill;
         string species, reserve;
         long? reserveId;
+        var carcass = false;
         if (LoadKill(account, killId) is { } k)
         {
+            carcass = k.Carcass;
             sheet = Scoring.SheetData(k.Features is null ? -1 : (int)Py.L(k.Sp), k.Features, k.Kill["weight"]);
             (kill, species, reserve, reserveId) = (k.Kill, k.SpeciesName, k.ReserveName, k.ReserveId);
         }
@@ -256,6 +258,8 @@ public sealed partial class State
         string At(string axis) => info["pos"] is JsonObject pos && pos[axis] is JsonValue ? Py.Str(pos[axis]) : "";
         var texture = ScorePage.Texture(kill["texture"], textures);
         sheet["species"] = species;
+        if (carcass)
+            sheet["carcass"] = true;  // the sheet says so, as the hunt page does (#2175)
         sheet["weapon"] = ItemName(shot?["weapon_id"]);
         sheet["scope"] = ItemName(shot?["scope_id"]) != "";
         sheet["ammo"] = ItemName(shot?["ammo_id"]);

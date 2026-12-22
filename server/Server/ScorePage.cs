@@ -94,7 +94,7 @@ public static class ScorePage
     /// textures: the facts file's texture names (ids 0, 1 and unknown ones are "common", as on the site);
     /// sheet: the worked score sheet markup (Scoring.SheetHtml), null for the "no data" block.</summary>
     public static string Render(JsonObject kill, string handle, string speciesName, string cssClass, string reserveName,
-                                Dictionary<long, JsonObject> items, JsonObject locale, Dictionary<long, string> textures, string? sheet)
+                                Dictionary<long, JsonObject> items, JsonObject locale, Dictionary<long, string> textures, string? sheet, bool carcass = false)
     {
         var texture = Texture(kill["texture"], textures);
 
@@ -175,7 +175,7 @@ public static class ScorePage
             $"\t</tr>\n" +
             $"\t<tr>\n" +
             $"\t\t<td class=\"value\">{Py.Fixed(w, 3)} kg ({Py.Fixed(w * 2.20462, 1)} lbs)</td>\n" +
-            $"\t\t<td class=\"value\">{textureText} ({genderLetter})</td>\n" +
+            $"\t\t<td class=\"value\">{(carcass ? "Carcass left by wolves: does not count as a harvest." : $"{textureText} ({genderLetter})")}</td>\n" +
             $"\t</tr>\n" +
             $"\t\t   <tr>\n" +
             $"\t\t\t <td class=\"empty\">Wound time</td>\n" +
