@@ -277,6 +277,7 @@ public class MissionTextTests : StateTestBase, IAsyncLifetime
             {
                 MissionTexts.Notice(language).Welcome, Skills.LevelUpText("tracking", "Deer", 2, language), Skills.LevelUpText("spotting", "Deer", 2, language),
                 MissionTexts.MissionDone(language, "T"), MissionTexts.ObjectiveDone(language, "T", "O"), MissionTexts.CommunityDone(language, "T"), MissionTexts.DailyDone(language, "T"),
+                Maintenance.ToastText(language, 600, 0),  // the planned-downtime notice
             })
                 Assert.True(MissionTexts.ToastCanDraw(MissionTexts.ToastLetters(text)), $"{language}: {text}");
     }

@@ -21,9 +21,9 @@
   <data name="Online.Hunters" xml:space="preserve"><value>{0} chasseurs en ligne</value></data>
   <data name="Online.MpGame" xml:space="preserve"><value>{0} partie multijoueur</value></data>
   <data name="Online.MpGames" xml:space="preserve"><value>{0} parties multijoueur</value></data>
-  <data name="Maintenance.Banner" xml:space="preserve"><value>Maintenance du serveur prévue : {0}. Termine ta chasse avant.</value></data>
+  <data name="Maintenance.Banner" xml:space="preserve"><value>Maintenance du serveur prévue : {0}. Terminez votre chasse avant.</value></data>
   <data name="Maintenance.Length" xml:space="preserve"><value>Durée prévue : environ {0} min.</value></data>
-  <data name="Maintenance.Soon" xml:space="preserve"><value>Maintenance du serveur dans {0} min : ta chasse sera coupée. Commencer quand même ?</value></data>
+  <data name="Maintenance.Soon" xml:space="preserve"><value>Maintenance du serveur dans {0} min : votre chasse sera coupée. Commencer quand même ?</value></data>
   <data name="Maintenance.StartAnyway" xml:space="preserve"><value>Commencer quand même</value></data>
   <data name="Maintenance.Wait" xml:space="preserve"><value>Attendre</value></data>
   <data name="Menu.GetEms" xml:space="preserve"><value>OBTENEZ DES EM$</value></data>
