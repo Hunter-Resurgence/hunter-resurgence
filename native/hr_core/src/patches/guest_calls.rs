@@ -180,6 +180,22 @@ mod tests {
     }
 
     #[test]
+    fn the_places_the_routine_uses_are_checked() {
+        assert_eq!(9, K.checks.len());
+        // the test of who runs an animal is checked from its first byte
+        assert_eq!(K.owned, K.checks[7].0);
+        // the characters' pointer is the one the hearing test loads (mov eax, [characters] after its first 6 bytes), and that test is the function the arrival calls
+        for image in [IMAGE, 134217728] {
+            let hearing = expect(K.checks[8].1, image);
+            assert_eq!(hearing[6], 0xA1);
+            assert_eq!(hearing[7..11], d(image + K.characters));
+        }
+        let arrival = h(K.checks[0].1);
+        assert_eq!(arrival[31], 0xE8);
+        assert_eq!(target(&arrival, 32, K.checks[0].0 + 36), K.checks[8].0);
+    }
+
+    #[test]
     fn on_the_expected_bytes_only_the_jumps_target_changes() {
         for image in [IMAGE, 134217728] {
             let mut g = game(image);
