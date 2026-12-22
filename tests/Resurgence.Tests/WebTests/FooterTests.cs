@@ -18,7 +18,7 @@ public sealed class FooterTests : UiContext
             CultureInfo.CurrentUICulture = new(language);
             var credit = Render<Footer>().Find("a.credit");
             Assert.Equal("Hunter Resurgence © yinyin99", credit.TextContent);
-            Assert.Equal("https://github.com/yinyin99/hunter-resurgence", credit.GetAttribute("href"));
+            Assert.Equal("https://github.com/hunter-resurgence/hunter-resurgence", credit.GetAttribute("href"));
         }
         finally { CultureInfo.CurrentUICulture = ui; }
     }

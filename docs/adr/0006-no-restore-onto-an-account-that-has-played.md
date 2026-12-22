@@ -2,7 +2,7 @@
 
 Status: superseded by [ADR 0009](0009-restore-a-zip-onto-an-account-that-has-played.md)
 
-Spec: [#244](https://github.com/yinyin99/hunter-resurgence/issues/244)
+Spec: [#244](https://github.com/hunter-resurgence/hunter-resurgence/issues/244)
 
 A restore on the community server replaces an account's profile rows and gives the account the backup's user id and, when it is a plain name of at most 32 characters that nobody else has, its handle. It is **refused** for an account that has played (a hunt was opened or an event came in; only its starting rows otherwise) when it would have to change the account's user id: the account keeps what it played, and the zip stays kept until the operator rejects it ([Upload a backup zip](../server/restore.md#upload-a-backup-zip)). A backup is also restored once per game user id, and never with a user id another account holds.
 
