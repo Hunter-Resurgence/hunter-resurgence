@@ -110,11 +110,11 @@ public sealed class MissionTexts
     static readonly (string Mission, string Objective, string Community, string Daily) English = ("Mission {0} completed.", "Mission \"{0}\", objective \"{1}\" completed.", "Community mission \"{0}\" completed.", "Daily mission {0} completed.");
     static readonly Dictionary<string, (string Mission, string Objective, string Community, string Daily)> Toasts = new()
     {
-        ["cs"] = ("Mise {0} splněna.", "Mise \"{0}\", cíl \"{1}\" splněn.", "Komunitní mise \"{0}\" splněna.", "Denní mise {0} splněna."),
+        ["cs"] = ("Mise {0} dokončena.", "Mise \"{0}\", cíl \"{1}\" dosažen.", "Komunitní mise \"{0}\" dokončena.", "Denní mise {0} dokončena."),
         ["da"] = ("Mission {0} gennemført.", "Mission \"{0}\", mål \"{1}\" gennemført.", "Fællesskabsmission \"{0}\" gennemført.", "Daglig mission {0} gennemført."),
         ["de"] = ("Mission {0} abgeschlossen.", "Mission \"{0}\", Ziel \"{1}\" abgeschlossen.", "Community-Mission \"{0}\" abgeschlossen.", "Tägliche Mission {0} abgeschlossen."),
         ["es"] = ("Misión {0} completada.", "Misión \"{0}\", objetivo \"{1}\" completado.", "Misión de la comunidad \"{0}\" completada.", "Misión diaria {0} completada."),
-        ["fi"] = ("Tehtävä {0} suoritettu.", "Tehtävä \"{0}\", tavoite \"{1}\" suoritettu.", "Yhteisötehtävä \"{0}\" suoritettu.", "Päivittäinen tehtävä {0} suoritettu."),
+        ["fi"] = ("Tehtävä {0} suoritettu.", "Tehtävä \"{0}\", tavoite \"{1}\" suoritettu.", "Yhteisötehtävä \"{0}\" suoritettu.", "Päivittäistehtävä {0} suoritettu."),
         ["fr"] = ("Mission {0} accomplie.", "Mission \"{0}\", objectif \"{1}\" accompli.", "Mission communautaire \"{0}\" accomplie.", "Mission quotidienne {0} accomplie."),
         ["hu"] = ("{0} küldetés teljesítve.", "\"{0}\" küldetés, \"{1}\" feladat teljesítve.", "\"{0}\" közösségi küldetés teljesítve.", "{0} napi küldetés teljesítve."),
         ["it"] = ("Missione {0} completata.", "Missione \"{0}\", obiettivo \"{1}\" completato.", "Missione della comunità \"{0}\" completata.", "Missione giornaliera {0} completata."),
@@ -124,10 +124,10 @@ public sealed class MissionTexts
         ["pt-BR"] = ("Missão {0} concluída.", "Missão \"{0}\", objetivo \"{1}\" concluído.", "Missão da comunidade \"{0}\" concluída.", "Missão diária {0} concluída."),
         ["pt-PT"] = ("Missão {0} concluída.", "Missão \"{0}\", objetivo \"{1}\" concluído.", "Missão da comunidade \"{0}\" concluída.", "Missão diária {0} concluída."),
         ["ro"] = ("Misiunea {0} a fost finalizată.", "Misiunea \"{0}\", obiectivul \"{1}\" a fost finalizat.", "Misiunea comunității \"{0}\" a fost finalizată.", "Misiunea zilnică {0} a fost finalizată."),
-        ["ru"] = ("Миссия {0} завершена.", "Миссия \"{0}\", задача \"{1}\" выполнена.", "Миссия сообщества \"{0}\" завершена.", "Ежедневная миссия {0} завершена."),
+        ["ru"] = ("Миссия {0} выполнена.", "Миссия \"{0}\", задача \"{1}\" выполнена.", "Миссия сообщества \"{0}\" выполнена.", "Ежедневная миссия {0} выполнена."),
         ["sl"] = ("Misija {0} dokončana.", "Misija \"{0}\", naloga \"{1}\" dokončana.", "Skupnostna misija \"{0}\" dokončana.", "Dnevna misija {0} dokončana."),
         ["sv"] = ("Uppdrag {0} slutfört.", "Uppdrag \"{0}\", mål \"{1}\" slutfört.", "Communityuppdrag \"{0}\" slutfört.", "Dagligt uppdrag {0} slutfört."),
-        ["tr"] = ("{0} görevi tamamlandı.", "\"{0}\" görevi, \"{1}\" hedefi tamamlandı.", "\"{0}\" topluluk görevi tamamlandı.", "{0} günlük görevi tamamlandı."),
+        ["tr"] = ("{0} görevi yerine getirildi.", "\"{0}\" görevi, \"{1}\" hedefi yerine getirildi.", "\"{0}\" topluluk görevi yerine getirildi.", "{0} günlük görevi yerine getirildi."),
     };
 
     static (string Mission, string Objective, string Community, string Daily) Toast(string? lang) => Code(lang) is { } code ? Toasts[code] : English;
@@ -137,23 +137,23 @@ public sealed class MissionTexts
     static readonly Dictionary<string, (string Welcome, string LevelUp, string Tracking, string Spotting)> Notices = new()
     {
         ["cs"] = ("Komunitní server Hunter Resurgence\nPostup se ukládá na komunitním serveru", "{0}: dosažena úroveň {1}", "{0} (stopování)", "{0} (pozorování)"),
-        ["da"] = ("Hunter Resurgence fællesskabsserver\nDine fremskridt gemmes på fællesskabsserveren", "{0}: niveau {1} nået", "{0} (sporing)", "{0} (observation)"),
-        ["de"] = ("Hunter Resurgence Community-Server\nFortschritt wird auf dem Community-Server gespeichert", "{0}: Stufe {1} erreicht", "{0} (Fährtensuche)", "{0} (Sichtung)"),
-        ["es"] = ("Servidor de la comunidad Hunter Resurgence\nEl progreso se guarda en el servidor de la comunidad", "{0}: nivel {1} alcanzado", "{0} (rastreo)", "{0} (avistamiento)"),
-        ["fi"] = ("Hunter Resurgence -yhteisöpalvelin\nEdistyminen tallennetaan yhteisöpalvelimelle", "{0}: taso {1} saavutettu", "{0} (jäljitys)", "{0} (tähystys)"),
+        ["da"] = ("Fællesskabsserveren Hunter Resurgence\nDine fremskridt gemmes på fællesskabsserveren", "{0}: niveau {1} nået", "{0} (sporing)", "{0} (observation)"),
+        ["de"] = ("Community-Server Hunter Resurgence\nFortschritt wird auf dem Community-Server gespeichert", "{0}: Level {1} erreicht", "{0} (Spurensuche)", "{0} (Sichtungen)"),
+        ["es"] = ("Servidor de la comunidad Hunter Resurgence\nEl progreso se guarda en el servidor de la comunidad", "{0}: nivel {1} alcanzado", "{0} (seguimiento)", "{0} (marcar)"),
+        ["fi"] = ("Hunter Resurgence -yhteisöpalvelin\nEdistyminen tallennetaan yhteisöpalvelimelle", "{0}: taso {1} saavutettu", "{0} (jäljitys)", "{0} (havainnointi)"),
         ["fr"] = ("Serveur communautaire Hunter Resurgence\nProgression enregistrée sur le serveur communautaire", "{0} : niveau {1} atteint", "{0} (pistage)", "{0} (repérage)"),
-        ["hu"] = ("Hunter Resurgence közösségi szerver\nAz előrehaladás a közösségi szerveren mentődik", "{0}: {1}. szint elérve", "{0} (nyomkövetés)", "{0} (észlelés)"),
-        ["it"] = ("Server della comunità Hunter Resurgence\nI progressi vengono salvati sul server della comunità", "{0}: livello {1} raggiunto", "{0} (tracciamento)", "{0} (avvistamento)"),
-        ["nb"] = ("Hunter Resurgence fellesskapsserver\nFremgangen lagres på fellesskapsserveren", "{0}: nivå {1} nådd", "{0} (sporing)", "{0} (observasjon)"),
-        ["nl"] = ("Hunter Resurgence communityserver\nJe voortgang wordt op de communityserver opgeslagen", "{0}: niveau {1} bereikt", "{0} (spoorzoeken)", "{0} (waarnemen)"),
+        ["hu"] = ("Hunter Resurgence közösségi szerver\nAz előrehaladásodat a közösségi szerver menti", "{0}: {1}. szint elérve", "{0} (nyomkövetés)", "{0} (megfigyelés)"),
+        ["it"] = ("Server della comunità Hunter Resurgence\nI progressi vengono salvati sul server della comunità", "{0}: livello {1} raggiunto", "{0} (rilevamento)", "{0} (avvistamento)"),
+        ["nb"] = ("Fellesskapsserveren Hunter Resurgence\nFremgangen lagres på fellesskapsserveren", "{0}: nivå {1} nådd", "{0} (sporing)", "{0} (observering)"),
+        ["nl"] = ("Communityserver Hunter Resurgence\nJe voortgang wordt op de communityserver opgeslagen", "{0}: niveau {1} bereikt", "{0} (volgen)", "{0} (spotten)"),
         ["pl"] = ("Serwer społeczności Hunter Resurgence\nPostępy są zapisywane na serwerze społeczności", "{0}: osiągnięto poziom {1}", "{0} (tropienie)", "{0} (wypatrywanie)"),
-        ["pt-BR"] = ("Servidor da comunidade Hunter Resurgence\nO progresso é salvo no servidor da comunidade", "{0}: nível {1} alcançado", "{0} (rastreamento)", "{0} (observação)"),
-        ["pt-PT"] = ("Servidor da comunidade Hunter Resurgence\nO progresso é guardado no servidor da comunidade", "{0}: nível {1} alcançado", "{0} (rastreio)", "{0} (observação)"),
+        ["pt-BR"] = ("Servidor da comunidade Hunter Resurgence\nO progresso é salvo no servidor da comunidade", "{0}: nível {1} alcançado", "{0} (rastreamento)", "{0} (focalização)"),
+        ["pt-PT"] = ("Servidor da comunidade Hunter Resurgence\nO progresso é guardado no servidor da comunidade", "{0}: nível {1} alcançado", "{0} (rastreamento)", "{0} (focalização)"),
         ["ro"] = ("Serverul comunității Hunter Resurgence\nProgresul este salvat pe serverul comunității", "{0}: nivelul {1} atins", "{0} (urmărire)", "{0} (observare)"),
-        ["ru"] = ("Сервер сообщества Hunter Resurgence\nПрогресс сохраняется на сервере сообщества", "{0}: достигнут уровень {1}", "{0} (выслеживание)", "{0} (наблюдение)"),
+        ["ru"] = ("Сервер сообщества Hunter Resurgence\nПрогресс сохраняется на сервере сообщества", "{0}: достигнут уровень {1}", "{0} (тропление)", "{0} (обнаружение)"),
         ["sl"] = ("Skupnostni strežnik Hunter Resurgence\nNapredek se shranjuje na skupnostnem strežniku", "{0}: dosežena stopnja {1}", "{0} (sledenje)", "{0} (opazovanje)"),
-        ["sv"] = ("Hunter Resurgence communityserver\nDina framsteg sparas på communityservern", "{0}: nivå {1} uppnådd", "{0} (spårning)", "{0} (observation)"),
-        ["tr"] = ("Hunter Resurgence topluluk sunucusu\nİlerlemeniz topluluk sunucusunda kaydedilir", "{0}: {1}. seviyeye ulaşıldı", "{0} (iz sürme)", "{0} (gözlem)"),
+        ["sv"] = ("Communityservern Hunter Resurgence\nDina framsteg sparas på communityservern", "{0}: nivå {1} uppnådd", "{0} (spårning)", "{0} (identifiering)"),
+        ["tr"] = ("Hunter Resurgence topluluk sunucusu\nOyun ilerlemeniz topluluk sunucusuna kaydedilir", "{0}: {1}. seviyeye eriştiniz", "{0} (iz sürme)", "{0} (tespit etme)"),
     };
 
     /// <summary>The welcome and level-up texts of the language.</summary>
@@ -173,13 +173,13 @@ public sealed class MissionTexts
 
     /// <summary>Whether the game's in-game toast can draw every character of <paramref name="text"/> (#1395). Its font has Basic Latin, the Latin-1 letters, Latin Extended-A except U+011A to U+0140 and the Cyrillic
     /// letters of Russian: Polish, Hungarian, Slovene, Nordic, German, French, Spanish, Portuguese, Italian, Dutch and Russian texts are drawn; Czech "ě", Turkish "ğ", "ı" and "İ", Romanian "ș" and "ț" (the
-    /// cedilla "ş" and "ţ" are drawn) are not: a character it lacks is drawn as nothing. A line break is the toast's own.</summary>
+    /// cedilla "ş" and "ţ" are drawn) are not: a character it lacks is drawn as nothing. A line break is the toast's own. The Czech and Turkish notices are worded without those letters.</summary>
     public static bool ToastCanDraw(string text) =>
         text.All(c => c is '\n' or >= ' ' and <= '~' or >= '\u00A0' and <= '\u00BE' or >= '\u00C0' and <= '\u0119' or >= '\u0141' and <= '\u017F' or >= '\u0401' and <= '\u0451');
 
     /// <summary>The characters the toast font lacks that it has a look-alike for (#1395): typographic quotes and apostrophes, dashes, the ellipsis and the wide or thin spaces as their ASCII forms, Romanian comma-below
     /// "ș" and "ț" as the cedilla "ş" and "ţ" it draws, and the Spanish inverted question mark dropped (the "?" at the end stays). Without this a French or Russian text with an apostrophe from the original's translation
-    /// would fall back to English for one character. No letter is stripped of its diacritic: Czech and Turkish keep falling back.</summary>
+    /// would fall back to English for one character. No letter is stripped of its diacritic: a Czech or Turkish title with such a letter keeps falling back.</summary>
     public static string ToastLetters(string text)
     {
         var sb = new System.Text.StringBuilder(text.Length);

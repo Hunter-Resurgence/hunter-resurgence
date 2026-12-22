@@ -171,7 +171,7 @@
   <data name="Events.Colour.Silver" xml:space="preserve"><value>Gümüş</value></data>
   <data name="Events.Colour.Purple" xml:space="preserve"><value>Mor</value></data>
   <data name="Events.Colour.Golden" xml:space="preserve"><value>Altın</value></data>
-  <data name="Events.christmas.Rule" xml:space="preserve"><value>Hemmeldal'de Christmas Reindeer'ları tek başına ya da arkadaşlarınla avla. Her ren geyiği tüm topluluk için sayılır. Etkinlik bittiğinde verilecek topluluk ödüllerine hak kazanmak için {0} ren geyiğine ulaş.</value></data>
+  <data name="Events.christmas.Rule" xml:space="preserve"><value>Hemmeldal'da Christmas Reindeer'ları tek başına ya da arkadaşlarınla avla. Her ren geyiği tüm topluluk için sayılır. Etkinlik bittiğinde verilecek topluluk ödüllerine hak kazanmak için {0} ren geyiğine ulaş.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Topluluk: {0} ren geyiği · sonraki seviyeye {1} kaldı</value></data>
   <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Skorun: {0} ren geyiği · hak kazanmak için {1} kaldı</value></data>
   <data name="Events.christmas.TierTip" xml:space="preserve"><value>{0}. seviye ödülü: {1} ren geyiği, {2} em$, kupa</value></data>
