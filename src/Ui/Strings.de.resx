@@ -21,9 +21,9 @@
   <data name="Online.Hunters" xml:space="preserve"><value>{0} Jäger online</value></data>
   <data name="Online.MpGame" xml:space="preserve"><value>{0} Multiplayer-Spiel</value></data>
   <data name="Online.MpGames" xml:space="preserve"><value>{0} Multiplayer-Spiele</value></data>
-  <data name="Maintenance.Banner" xml:space="preserve"><value>Serverwartung geplant: {0}. Beende deine Jagd bis dahin.</value></data>
+  <data name="Maintenance.Banner" xml:space="preserve"><value>Serverwartung geplant: {0}. Beenden Sie Ihre Jagd bis dahin.</value></data>
   <data name="Maintenance.Length" xml:space="preserve"><value>Erwartete Dauer: etwa {0} Min.</value></data>
-  <data name="Maintenance.Soon" xml:space="preserve"><value>Serverwartung in {0} Min.: Deine Jagd wird unterbrochen. Trotzdem starten?</value></data>
+  <data name="Maintenance.Soon" xml:space="preserve"><value>Serverwartung in {0} Min.: Ihre Jagd wird unterbrochen. Trotzdem starten?</value></data>
   <data name="Maintenance.StartAnyway" xml:space="preserve"><value>Trotzdem starten</value></data>
   <data name="Maintenance.Wait" xml:space="preserve"><value>Warten</value></data>
   <data name="Menu.GetEms" xml:space="preserve"><value>EM$ KAUFEN</value></data>
@@ -131,13 +131,13 @@
   <data name="Events.TierTip" xml:space="preserve"><value>Belohnung Stufe {0}: {1} Abschüsse, {2} em$, Trophäe</value></data>
   <data name="Events.TierReplaced" xml:space="preserve"><value>Preis wird nicht vergeben: eine höhere Stufe ist erreicht</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} Abschüsse</value></data>
-  <data name="Events.PresentsTitle" xml:space="preserve"><value>Finde die Geschenke!</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>Auf jeder Karte liegen Geschenke herum. Heb eines auf, und es zahlt sofort, je nach Farbe.</value></data>
+  <data name="Events.PresentsTitle" xml:space="preserve"><value>Finden Sie die Geschenke!</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Auf jeder Karte liegen Geschenke herum. Heben Sie eines auf, und es zahlt sofort, je nach Farbe.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Community: {0} Geschenke gefunden · noch {1} bis zum nächsten Geschenk</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Alle Geschenke sind freigeschaltet!</value></data>
-  <data name="Events.PresentsOwn" xml:space="preserve"><value>Deine Geschenke: {0} von {1} · noch {2}, um an den Geschenken teilzuhaben</value></data>
-  <data name="Events.PresentsQualified" xml:space="preserve"><value>Deine Geschenke: {0} · du erhältst jedes Geschenk, das die Community freischaltet!</value></data>
-  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Freigeschaltete Geschenke landen in deinem Inventar, während du jagst; das Spiel zeigt eine Nachricht, wenn eines ankommt.</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Ihre Geschenke: {0} von {1} · noch {2}, um an den Geschenken teilzuhaben</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Ihre Geschenke: {0} · Sie erhalten jedes Geschenk, das die Community freischaltet!</value></data>
+  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Freigeschaltete Geschenke landen in Ihrem Inventar, während Sie jagen; das Spiel zeigt eine Nachricht, wenn eines ankommt.</value></data>
   <data name="Events.GiftLocked" xml:space="preserve"><value>Gesperrt</value></data>
   <data name="Events.GiftNext" xml:space="preserve"><value>Nächstes</value></data>
   <data name="Events.GiftUnlocked" xml:space="preserve"><value>Freigeschaltet</value></data>

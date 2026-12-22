@@ -35,7 +35,7 @@ public static class Maintenance
     {
         ["cs"] = "Údržba serveru za {0} min\nDokonči lov: v {1} UTC bude přerušen",
         ["da"] = "Servervedligeholdelse om {0} min\nAfslut din jagt: den afbrydes kl. {1} UTC",
-        ["de"] = "Serverwartung in {0} Min.\nBeende deine Jagd: Sie wird um {1} UTC unterbrochen",
+        ["de"] = "Serverwartung in {0} Min.\nBeenden Sie Ihre Jagd: Um {1} UTC wird sie unterbrochen",
         ["es"] = "Mantenimiento del servidor en {0} min\nTermina tu caza: se cortará a las {1} UTC",
         ["fi"] = "Palvelinhuolto {0} min kuluttua\nLopeta metsästys: se katkeaa klo {1} UTC",
         ["fr"] = "Maintenance du serveur dans {0} min\nTerminez votre chasse : elle sera coupée à {1} UTC",
