@@ -177,14 +177,16 @@ public static class GameApi
                .Body<StartMpForm>(Form).Produces(200, contentType: "application/json");
             api.MapExactPost(game, LAUNCH_JOIN, r => !s.Online ? null : Own(game, r, (a, under) =>
                 {
-                    var (error, session) = s.JoinGame(a, r.Body, r, under);
-                    if (error is null && game.Tokens!.Launch(a, session, under) is { } launched) return new(200, JsonAnyOrigin(), Py.DumpBytes(launched), "state");
-                    if (error is null)  // the launch lost to a Sign out everywhere: the player leaves the host's list, the session goes
+                    // no launch language is noted: the game that sends this is already running, in the language of its own launch (POST /auth/launch), and sends none
+                    JsonObject? launched = null;
+                    var (error, _) = s.JoinGame(a, r.Body, r, under, session =>
                     {
-                        s.LeaveGame(a);
-                        s.Store.DeleteToken(session!);
-                    }
-                    return error is null or State.SignedOut ? Denied(game, r) : new(200, JsonAnyOrigin(), Py.DumpBytes(new JsonObject { ["errorCode"] = 23, ["message"] = "USER_CANT_JOIN" }), "state");
+                        launched = game.Tokens!.Launch(a, session, under);
+                        if (launched is null) s.Store.DeleteToken(session);  // the launch lost to a Sign out everywhere
+                        return launched is not null;
+                    });
+                    if (error is null) return new(200, JsonAnyOrigin(), Py.DumpBytes(launched!), "state");
+                    return error == State.SignedOut ? Denied(game, r) : new(200, JsonAnyOrigin(), Py.DumpBytes(new JsonObject { ["errorCode"] = 23, ["message"] = "USER_CANT_JOIN" }), "state");
                 }))
                .WithName("LaunchJoin").WithSummary("Join a multiplayer hunt")
                .WithDescription("Adds the caller to the session `network_id` of Network/list and opens a hunt in its reserve (at the session's time unless `time` is sent). Reply as LaunchStart; the connect of the "
@@ -545,7 +547,7 @@ public static class GameApi
                 r.Method != "GET" ? null : Own(game, r, a => new(200, JsonAnyOrigin(), Py.DumpBytes(s.HarvestScreen(a)), "state"))))
                .WithName("HarvestScreen").WithSummary("Whether the harvest on the confirm-kill screen is the player's to taxidermize")
                .WithDescription("`{taxidermy}`: false when the player's latest harvest counts for the session member who shot the animal or is already taxidermized, else true (also after a restart: the answer is kept in memory). "
-                                + "`credited_to` (his handle) is added in the first case, and `bonus` `{multiplier, name}` (`name` null when the bonus has none) while a harvest gm$ bonus runs. "
+                                + "`credited_to` (his handle) is added in the first case, and `bonus` `{multiplier, name}` (`name` in the launch language when the period has one in `names`, else its `name`; null when it has none) while a harvest gm$ bonus runs. "
                                 + "The served in-game page asks it to enable its Taxidermize button and to show those two lines. Needs the player's token (`Authorization: Bearer`); without one, or with an unknown or expired one, the expired-token reply "
                                 + "(HTTP 200 `{\"errorCode\": 5}`), which the page takes as yes.")
                .Produces(200, contentType: "application/json");

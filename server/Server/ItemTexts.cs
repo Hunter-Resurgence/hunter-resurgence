@@ -35,6 +35,9 @@ public sealed class ItemTexts(MissionTexts texts)
                     s["title"] = System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(System.Text.RegularExpressions.Regex.Replace(define, "^EVENT_ITEMS_|_ITEMS$", "").Replace('_', ' ').ToLowerInvariant());
     }
 
+    /// <summary>A species' name in the language (key `s&lt;species id&gt;.name`), else <paramref name="english"/>.</summary>
+    public string Species(string? lang, long id, string english) => texts.Text(lang, $"s{id}.name", english);
+
     /// <summary>The item's `name` in the language, as a new node (the English one, or null, when there is no text).</summary>
     public JsonNode? Name(string? lang, JsonObject item) => Node(lang, item, "i", "name", item["name"]);
 

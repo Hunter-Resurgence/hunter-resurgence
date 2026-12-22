@@ -803,14 +803,27 @@ public sealed partial class State
     }
 
     /// <summary>The game's language of each account's latest launch (`POST /auth/launch`'s `lang`, <see cref="NoteLanguage"/>), a code of <see cref="GameTokens.GameLanguages"/>: what the game started in.</summary>
-    // ponytail: in memory, a restart forgets it (the game's pages and toasts fall back to the profile's language and English until the next launch, and an admin command run in its own process has none); a column of the hunt if that matters
-    readonly System.Collections.Concurrent.ConcurrentDictionary<long, string> launchLanguage = new();
+    // a cache of the account's `launch_language` column, so that a restart keeps it (#2127); filled on first use
+    readonly System.Collections.Concurrent.ConcurrentDictionary<long, string?> launchLanguage = new();
+    // two launches at once: the cache and the column end with the same language. One lock for all accounts, held over the write: while the database is busy, other players' launches wait here too
+    // ponytail: a lock per account if that queue ever shows
+    readonly Lock languageNote = new();
 
     /// <summary>The game's language of a launch (#1320), as the launch URL carries it (en_US when missing or unknown): what the game starts in. The toasts and the game's pages (Me/me and the connect's `locale`, which the in-game pages take over the game's own language) speak it until the next launch.</summary>
-    public void NoteLanguage(long account, string? lang) => launchLanguage[account] = lang is not null && GameTokens.GameLanguages.Contains(lang) ? lang : "en_US";
+    public void NoteLanguage(long account, string? lang)
+    {
+        var code = lang is not null && GameTokens.GameLanguages.Contains(lang) ? lang : "en_US";
+        lock (languageNote)
+        {
+            launchLanguage[account] = code;
+            // a launch must not fail for it (a join has already entered the host's game): unstored, only a restart forgets it
+            try { Store.SetLaunchLanguage(account, code); }
+            catch (Microsoft.Data.Sqlite.SqliteException e) { Console.WriteLine($"launch language: not stored: {e.Message}"); }
+        }
+    }
 
-    /// <summary>The game's language of the account's latest launch; null: none noted since the server started.</summary>
-    public string? LaunchLanguageOf(long account) => launchLanguage.GetValueOrDefault(account);
+    /// <summary>The game's language of the account's latest launch; null: none ever noted for the account.</summary>
+    public string? LaunchLanguageOf(long account) => launchLanguage.GetOrAdd(account, Store.LaunchLanguageOf);
 
     /// <summary>The game's language of the latest launch when the in-game page has texts for it (<see cref="GameTokens.PageLanguages"/>), else null: the profile's own stays (a page asked for a language it has no file for keeps the texts it has).</summary>
     public string? PageLanguageOf(long account) => LaunchLanguageOf(account) is { } code && GameTokens.PageLanguages.Contains(code) ? code : null;

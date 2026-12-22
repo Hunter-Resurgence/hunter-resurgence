@@ -132,6 +132,33 @@ public sealed class MissionTexts
 
     static (string Mission, string Objective, string Community, string Daily) Toast(string? lang) => Code(lang) is { } code ? Toasts[code] : English;
 
+    // The welcome notice of the connect and the level-up notices (#2127), in the same 18 languages: the welcome, then "{0}: level {1} reached" and the skill's name for tracking and spotting a species.
+    static readonly (string Welcome, string LevelUp, string Tracking, string Spotting) EnglishNotice = (State.TOAST_TEXT, "{0}: level {1} reached", "{0} Tracking", "{0} Spotting");
+    static readonly Dictionary<string, (string Welcome, string LevelUp, string Tracking, string Spotting)> Notices = new()
+    {
+        ["cs"] = ("Komunitní server Hunter Resurgence\nPostup se ukládá na komunitním serveru", "{0}: dosažena úroveň {1}", "{0} (stopování)", "{0} (pozorování)"),
+        ["da"] = ("Hunter Resurgence fællesskabsserver\nDine fremskridt gemmes på fællesskabsserveren", "{0}: niveau {1} nået", "{0} (sporing)", "{0} (observation)"),
+        ["de"] = ("Hunter Resurgence Community-Server\nFortschritt wird auf dem Community-Server gespeichert", "{0}: Stufe {1} erreicht", "{0} (Fährtensuche)", "{0} (Sichtung)"),
+        ["es"] = ("Servidor de la comunidad Hunter Resurgence\nEl progreso se guarda en el servidor de la comunidad", "{0}: nivel {1} alcanzado", "{0} (rastreo)", "{0} (avistamiento)"),
+        ["fi"] = ("Hunter Resurgence -yhteisöpalvelin\nEdistyminen tallennetaan yhteisöpalvelimelle", "{0}: taso {1} saavutettu", "{0} (jäljitys)", "{0} (tähystys)"),
+        ["fr"] = ("Serveur communautaire Hunter Resurgence\nProgression enregistrée sur le serveur communautaire", "{0} : niveau {1} atteint", "{0} (pistage)", "{0} (repérage)"),
+        ["hu"] = ("Hunter Resurgence közösségi szerver\nAz előrehaladás a közösségi szerveren mentődik", "{0}: {1}. szint elérve", "{0} (nyomkövetés)", "{0} (észlelés)"),
+        ["it"] = ("Server della comunità Hunter Resurgence\nI progressi vengono salvati sul server della comunità", "{0}: livello {1} raggiunto", "{0} (tracciamento)", "{0} (avvistamento)"),
+        ["nb"] = ("Hunter Resurgence fellesskapsserver\nFremgangen lagres på fellesskapsserveren", "{0}: nivå {1} nådd", "{0} (sporing)", "{0} (observasjon)"),
+        ["nl"] = ("Hunter Resurgence communityserver\nJe voortgang wordt op de communityserver opgeslagen", "{0}: niveau {1} bereikt", "{0} (spoorzoeken)", "{0} (waarnemen)"),
+        ["pl"] = ("Serwer społeczności Hunter Resurgence\nPostępy są zapisywane na serwerze społeczności", "{0}: osiągnięto poziom {1}", "{0} (tropienie)", "{0} (wypatrywanie)"),
+        ["pt-BR"] = ("Servidor da comunidade Hunter Resurgence\nO progresso é salvo no servidor da comunidade", "{0}: nível {1} alcançado", "{0} (rastreamento)", "{0} (observação)"),
+        ["pt-PT"] = ("Servidor da comunidade Hunter Resurgence\nO progresso é guardado no servidor da comunidade", "{0}: nível {1} alcançado", "{0} (rastreio)", "{0} (observação)"),
+        ["ro"] = ("Serverul comunității Hunter Resurgence\nProgresul este salvat pe serverul comunității", "{0}: nivelul {1} atins", "{0} (urmărire)", "{0} (observare)"),
+        ["ru"] = ("Сервер сообщества Hunter Resurgence\nПрогресс сохраняется на сервере сообщества", "{0}: достигнут уровень {1}", "{0} (выслеживание)", "{0} (наблюдение)"),
+        ["sl"] = ("Skupnostni strežnik Hunter Resurgence\nNapredek se shranjuje na skupnostnem strežniku", "{0}: dosežena stopnja {1}", "{0} (sledenje)", "{0} (opazovanje)"),
+        ["sv"] = ("Hunter Resurgence communityserver\nDina framsteg sparas på communityservern", "{0}: nivå {1} uppnådd", "{0} (spårning)", "{0} (observation)"),
+        ["tr"] = ("Hunter Resurgence topluluk sunucusu\nİlerlemeniz topluluk sunucusunda kaydedilir", "{0}: {1}. seviyeye ulaşıldı", "{0} (iz sürme)", "{0} (gözlem)"),
+    };
+
+    /// <summary>The welcome and level-up texts of the language.</summary>
+    public static (string Welcome, string LevelUp, string Tracking, string Spotting) Notice(string? lang) => Code(lang) is { } code ? Notices[code] : EnglishNotice;
+
     /// <summary>"Mission {title} completed." in the language; the titles are the caller's (<see cref="Text"/>).</summary>
     public static string MissionDone(string? lang, string title) => string.Format(System.Globalization.CultureInfo.InvariantCulture, Toast(lang).Mission, title);
 
