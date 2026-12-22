@@ -545,7 +545,7 @@ public static class GameApi
                 r.Method != "GET" ? null : Own(game, r, a => new(200, JsonAnyOrigin(), Py.DumpBytes(s.HarvestScreen(a)), "state"))))
                .WithName("HarvestScreen").WithSummary("Whether the harvest on the confirm-kill screen is the player's to taxidermize")
                .WithDescription("`{taxidermy}`: false when the player's latest harvest counts for the session member who shot the animal or is already taxidermized, else true (also after a restart: the answer is kept in memory). "
-                                + "`credited_to` (his handle) is added in the first case, and `bonus` `{multiplier, name}` (`name` null when the bonus has none) while a harvest gm$ bonus runs. "
+                                + "`credited_to` (his handle) is added in the first case, and `bonus` `{multiplier, name}` (`name` in the launch language when the period has one in `names`, else its `name`; null when it has none) while a harvest gm$ bonus runs. "
                                 + "The served in-game page asks it to enable its Taxidermize button and to show those two lines. Needs the player's token (`Authorization: Bearer`); without one, or with an unknown or expired one, the expired-token reply "
                                 + "(HTTP 200 `{\"errorCode\": 5}`), which the page takes as yes.")
                .Produces(200, contentType: "application/json");

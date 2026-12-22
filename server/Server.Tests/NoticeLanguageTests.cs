@@ -1,0 +1,102 @@
+using System.Text;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Resurgence.Server;
+using static Resurgence.Server.Tests.Fixtures;
+
+namespace Resurgence.Server.Tests;
+
+/// <summary>The welcome and level-up notices, the launch language across a restart and the bonus period's names by language (#2127).</summary>
+public class NoticeLanguageTests : MissionTestBase, IAsyncLifetime
+{
+    static readonly JsonObject Cfg = new(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
+    static readonly ItemTexts Names = new(new MissionTexts(new() { ["de"] = new() { ["s1.name"] = "Testhirsch (Typisch)", ["i5.name"] = "Testb\u00FCchse" } }, []));
+    static string Missions => Catalogue(["Harvest a Test Deer"]);
+    Loopback server = null!;
+
+    public async ValueTask InitializeAsync()
+    {
+        state = New("notices.db", Missions, itemTexts: Names);
+        server = await Loopback.StartAsync(new Replay.Game(Cfg, state, tmp), tmp);
+    }
+
+    protected override ValueTask StopServersAsync() => server.DisposeAsync();
+
+    /// <summary>`POST /auth/launch` of the start page; returns the launch URL's session token.</summary>
+    async Task<string> Launch(string lang)
+    {
+        var reply = await server.SendAsync("POST", "web.test", "/auth/launch",
+            [("Content-Type", "application/x-www-form-urlencoded"), ("X-Requested-With", "XMLHttpRequest"), ("Cookie", $"{SignIn.SessionCookie}={state.Store.CreateWebSession(ME, TimeSpan.FromHours(1))}")],
+            Encoding.UTF8.GetBytes("lang=" + lang));
+        Assert.Equal(200, reply.Status);
+        return Regex.Match((string)JsonNode.Parse(reply.Body)!["url"]!, "/([0-9a-f]{40})/lang/").Groups[1].Value;
+    }
+
+    static string Texts(IEnumerable<JsonNode?> updates) => string.Join("|", updates.Where(u => (long)u!["update"]! == 3).Select(u => (string)u!["text"]!));
+
+    [Theory]
+    [InlineData("de_DE", "Hunter Resurgence Community-Server\nDer Fortschritt wird auf dem Community-Server gespeichert", "Testhirsch (Sichtung): Stufe 2 erreicht", "Testb\u00FCchse: Stufe 2 erreicht")]
+    [InlineData("en_US", State.TOAST_TEXT, "Test Deer Spotting: level 2 reached", "Test Rifle: level 2 reached")]
+    public async Task TheGameHearsTheWelcomeAndTheLevelUpsInTheLaunchLanguage(string lang, string welcome, string species, string weapon)
+    {
+        var session = await Launch(lang);
+        (string, string)[] game = [("Authorization", "Bearer " + state.Store.CreateToken(ME)), ("X-Hun-Session", session)];
+        async Task<string> Beat(params JsonNode[] events) => Texts(JsonNode.Parse((await server.SendAsync("POST", "gameserver.test", Replay.HEARTBEAT, game,
+            Encoding.UTF8.GetBytes(new JsonObject { ["events"] = new JsonArray(events.Select(e => (JsonNode?)e.DeepClone()).ToArray()) }.ToJsonString()))).Body)!["updates"]!.AsArray());
+        await server.SendAsync("POST", "gameserver.test", Replay.CONNECT, game, "{}"u8.ToArray());
+        await server.SendAsync("POST", "gameserver.test", Replay.CONNECT, game, "{}"u8.ToArray());  // one welcome however often the game connects
+        var hit = O("""{"event": 1, "individual": 9, "weapon_id": 5, "ammunition_id": 10, "animal_state": 3}""");
+        var first = await Beat([O("""{"event": 7, "individual": 9, "species": 1}"""), .. Enumerable.Repeat(hit, 8), .. Enumerable.Repeat(O("""{"event": 11, "individual": 9}"""), 8)]);
+        var all = first + "|" + await Beat();
+        Assert.Single(Regex.Matches(all, Regex.Escape(welcome)));
+        Assert.Contains(species, all);
+        Assert.Contains(weapon, all);
+    }
+
+    [Fact]
+    public async Task AHuntStartedInGermanStillHearsGermanAfterARestart()
+    {
+        ActivateAll();
+        await Launch("de_DE");
+        state = New("notices.db", Missions);  // the restart: a new State on the same database
+        var kill = AccountIsolationTests.Harvest(71, 72270);
+        (kill[0]["species"], kill[0]["gender"], kill[^1]["extended_species"]) = (1, 0, 1);  // a male Test Deer
+        var texts = Texts(Hb(kill)) + Texts(Hb());
+        Assert.Contains("Mission Harvest a Test Deer abgeschlossen.", texts);
+    }
+
+    [Fact]
+    public async Task TheConfirmKillScreenNamesTheBonusInTheLaunchLanguage()
+    {
+        state.LoadHarvestGmBonuses(Settings.ParseHarvestGmBonus(JsonNode.Parse(
+            """{"multiplier": 2, "until": "2099-01-01T00:00:00Z", "name": "Holiday weekend", "names": {"de": "Feiertagswochenende"}}"""), (long)state.Clock()));
+        foreach (var (lang, name) in new[] { ("de_DE", "Feiertagswochenende"), ("fr_FR", "Holiday weekend"), ("en_US", "Holiday weekend") })
+        {
+            await Launch(lang);
+            var screen = await server.SendAsync("GET", "game_web.test", "/v1/harvest/screen", [("Authorization", "Bearer " + state.Store.CreateToken(ME))]);
+            Assert.Equal(name, (string?)JsonNode.Parse(screen.Body)!["bonus"]!["name"]);
+        }
+    }
+
+    [Theory]
+    [InlineData("""{"xx": "Name"}""")]
+    [InlineData("""{"en": "Name"}""")]
+    [InlineData("""{"de": " "}""")]
+    [InlineData("""{"de": 2}""")]
+    [InlineData("""["Name"]""")]
+    public void NamesThatAreNotByLanguageRefuseTheSettings(string names) =>
+        Assert.Throws<InvalidDataException>(() => Settings.ParseHarvestGmBonus(JsonNode.Parse($$"""{"multiplier": 2, "until": "2099-01-01T00:00:00Z", "names": {{names}}}"""), 0));
+
+    [Fact]
+    public void EveryLauncherLanguageHasItsOwnNotices()
+    {
+        var english = MissionTexts.Notice(null);
+        foreach (var language in MissionTexts.Languages)
+        {
+            var notice = MissionTexts.Notice(language);
+            Assert.True(notice.Welcome != english.Welcome && notice.Welcome.Contains("Hunter Resurgence") && notice.Welcome.Count(c => c == '\n') == 1, language);
+            Assert.True(notice.LevelUp != english.LevelUp && notice.LevelUp.Contains("{0}") && notice.LevelUp.Contains("{1}"), language);
+            Assert.True(notice.Tracking.Contains("{0}") && notice.Spotting.Contains("{0}") && notice.Tracking != notice.Spotting, language);
+        }
+    }
+}

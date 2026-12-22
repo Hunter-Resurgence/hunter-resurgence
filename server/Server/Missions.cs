@@ -802,14 +802,19 @@ public sealed partial class State
     }
 
     /// <summary>The game's language of each account's latest launch (`POST /auth/launch`'s `lang`, <see cref="NoteLanguage"/>), a code of <see cref="GameTokens.GameLanguages"/>: what the game started in.</summary>
-    // ponytail: in memory, a restart forgets it (the game's pages and toasts fall back to the profile's language and English until the next launch, and an admin command run in its own process has none); a column of the hunt if that matters
-    readonly System.Collections.Concurrent.ConcurrentDictionary<long, string> launchLanguage = new();
+    // a cache of the account's `launch_language` column, so that a restart keeps it (#2127); filled on first use
+    readonly System.Collections.Concurrent.ConcurrentDictionary<long, string?> launchLanguage = new();
 
     /// <summary>The game's language of a launch (#1320), as the launch URL carries it (en_US when missing or unknown): what the game starts in. The toasts and the game's pages (Me/me and the connect's `locale`, which the in-game pages take over the game's own language) speak it until the next launch.</summary>
-    public void NoteLanguage(long account, string? lang) => launchLanguage[account] = lang is not null && GameTokens.GameLanguages.Contains(lang) ? lang : "en_US";
+    public void NoteLanguage(long account, string? lang)
+    {
+        var code = lang is not null && GameTokens.GameLanguages.Contains(lang) ? lang : "en_US";
+        Store.SetLaunchLanguage(account, code);
+        launchLanguage[account] = code;
+    }
 
     /// <summary>The game's language of the account's latest launch; null: none noted since the server started.</summary>
-    public string? LaunchLanguageOf(long account) => launchLanguage.GetValueOrDefault(account);
+    public string? LaunchLanguageOf(long account) => launchLanguage.GetOrAdd(account, Store.LaunchLanguageOf);
 
     /// <summary>The game's language of the latest launch when the in-game page has texts for it (<see cref="GameTokens.PageLanguages"/>), else null: the profile's own stays (a page asked for a language it has no file for keeps the texts it has).</summary>
     public string? PageLanguageOf(long account) => LaunchLanguageOf(account) is { } code && GameTokens.PageLanguages.Contains(code) ? code : null;

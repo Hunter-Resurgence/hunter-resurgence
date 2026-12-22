@@ -409,7 +409,7 @@ public sealed class Settings
         if (node is null) return null;
         var shape = $"{key}: a list of {{\"multiplier\": a number above 0, \"from\": an ISO time, \"until\": an ISO time after it, \"name\": optional{(withCommunity ? ", \"community\": true or false, optional, \"dailies_only\": true or false, optional" : "")}}}; times look like \"2026-11-23T05:00:00Z\"";
         var rows = node as JsonArray ?? (node is JsonObject ? [node.DeepClone()] : throw new InvalidDataException(shape));
-        var found = new List<(double Multiplier, long? From, long Until, string? Name, bool Community, bool DailiesOnly)>();
+        var found = new List<(double Multiplier, long? From, long Until, string? Name, bool Community, bool DailiesOnly, JsonObject? Names)>();
         foreach (var row in rows)
         {
             if (row is not JsonObject b || b["multiplier"] is not JsonValue factor || !factor.TryGetValue<double>(out var times) || !(times > 0) || !double.IsFinite(times)
@@ -428,12 +428,16 @@ public sealed class Settings
             if (withCommunity && b["dailies_only"] is { } d)
                 dailiesOnly = d is JsonValue dv && dv.TryGetValue<bool>(out var only) ? only : throw new InvalidDataException(shape);
             if (community && dailiesOnly) throw new InvalidDataException($"{key}: community and dailies_only cannot both be true (dailies_only multiplies the daily missions alone)");
+            JsonObject? names = null;
+            if (!withCommunity && b["names"] is { } byLanguage)
+                names = byLanguage is JsonObject o && o.All(p => MissionTexts.Languages.Contains(p.Key) && p.Value is JsonValue v && v.TryGetValue<string>(out var s) && s.Trim().Length > 0)
+                    ? (JsonObject)o.DeepClone() : throw new InvalidDataException($"{key}: names: an object of names by language code ({string.Join(", ", MissionTexts.Languages)})");
             if (from >= until) throw new InvalidDataException($"{key}: until must be after from ({untilText})");
-            found.Add((times, from, until, name, community, dailiesOnly));
+            found.Add((times, from, until, name, community, dailiesOnly, names));
         }
         // an entry without `from` starts when the file is read, so it is checked from `now`, and not at all once it is over
         var running = found.Where(b => (b.From ?? now) < b.Until).OrderBy(b => b.From ?? now).ToList();
-        string Span((double Multiplier, long? From, long Until, string? Name, bool Community, bool DailiesOnly) b) =>
+        string Span((double Multiplier, long? From, long Until, string? Name, bool Community, bool DailiesOnly, JsonObject? Names) b) =>
             $"x{b.Multiplier.ToString(CultureInfo.InvariantCulture)} from {(b.From is { } s ? RewardEvents.Iso(s) : "the time the file is read (no from)")} until {RewardEvents.Iso(b.Until)}";
         for (var i = 1; i < running.Count; i++)
             if (running[i - 1].Until > (running[i].From ?? now))
@@ -442,6 +446,7 @@ public sealed class Settings
         {
             var period = new JsonObject { ["multiplier"] = b.Multiplier, ["from"] = b.From, ["until"] = b.Until, ["name"] = b.Name };
             if (withCommunity) { period["community"] = b.Community; period["dailies_only"] = b.DailiesOnly; }
+            if (b.Names is not null) period["names"] = b.Names;
             return period;
         })];
     }

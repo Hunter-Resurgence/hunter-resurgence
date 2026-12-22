@@ -810,13 +810,13 @@ public sealed partial class State
     public bool HarvestScreenOwn(long account) => !creditedAway.ContainsKey(account) && !LatestHarvestDone(account);
 
     /// <summary>`GET /v1/harvest/screen` (#1441): <see cref="HarvestScreenOwn"/> as `taxidermy`; `credited_to`, the shooter's handle, when the harvest counts for him (the page's "Shot by" line); `bonus` `{multiplier, name}` while a harvest gm$ bonus runs
-    /// (<see cref="BonusAt"/>; `name` is the setting's, null when it has none). Each of the two is absent otherwise.</summary>
+    /// (<see cref="BonusAt"/>; `name` is the setting's in the account's launch language, null when it has none). Each of the two is absent otherwise.</summary>
     public JsonObject HarvestScreen(long account)
     {
         var screen = new JsonObject { ["taxidermy"] = HarvestScreenOwn(account) };
         if (creditedAway.TryGetValue(account, out var shooter) && !Store.Hidden(shooter) && Store.HandleOf(shooter) is { } handle)  // his handle now, after a rename too; none once he is banned or locked
             screen["credited_to"] = handle;
-        if (BonusAt(Clock()) is { } bonus)
+        if (BonusAt(Clock(), LaunchLanguageOf(account)) is { } bonus)
             screen["bonus"] = new JsonObject { ["multiplier"] = bonus.Multiplier, ["name"] = bonus.Name };
         return screen;
     }
