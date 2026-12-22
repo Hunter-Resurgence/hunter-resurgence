@@ -1397,12 +1397,14 @@ public sealed partial class State
         var name = SpeciesName(sp) ?? "None";
         var item = Lookup(items, hit["ammunition_id"]) as JsonObject;
         var ammo = Py.Str(item?["name"]);
+        // a translated name the toast font cannot draw goes in English into the sentence, which stays in the player's language (this notice only: over half of the Turkish ammunition names have such a letter)
+        static string Drawn(string translated, string english) => MissionTexts.ToastCanDraw(MissionTexts.ToastLetters(translated)) ? translated : english;
         var toast = new JsonObject
         {
             // the names as the level-up notice has them: the species' without its antler-type suffix
             ["text"] = MissionTexts.ForToast(l => MissionTexts.WrongAmmunition(l,
-                item?["name"] is null ? ammo : Py.Str(ItemTexts.Name(l, item)!),
-                SpeciesName(sp) is { } english ? ItemTexts.Species(l, Py.L(sp), english).Split(" (")[0] : name), lang),
+                item?["name"] is null ? ammo : Drawn(Py.Str(ItemTexts.Name(l, item)!), ammo),
+                SpeciesName(sp) is { } english ? Drawn(ItemTexts.Species(l, Py.L(sp), english).Split(" (")[0], name) : name), lang),
             ["colour"] = COLOUR, ["destination"] = MediaUrl("doc_64.jpg"), ["update"] = 3, ["timer"] = -1, ["type"] = 100,
         };
         // ponytail: one message template for every species
