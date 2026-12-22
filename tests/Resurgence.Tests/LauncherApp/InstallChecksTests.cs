@@ -185,6 +185,7 @@ public class InstallChecksTests
         var g = Game(t);
         var clean = CleanSet(g);
         var folder = Path.GetDirectoryName(g.ClientExe)!;
+        var original = File.ReadAllText(Path.Combine(folder, "steam_api.dll"));
         Task<InstallCheck> Dlls(string? manifest = null) => Check(Make(g, manifest, clean: clean), "dlls");
         // the hashes are remembered by path, size and write time, and a clock tick is longer than a rewrite: every rewrite gets a write time of its own
         var stamp = 0;
@@ -211,6 +212,10 @@ public class InstallChecksTests
             var changed = await Dlls();
             Assert.Equal(("warn", "Check.Dlls.Changed", "verify-files", "steam_api.dll"), (changed.Level, changed.Text, changed.Fix, changed.Args!["files"]));
         }
+
+        Files.Write(Path.Combine(folder, "steam_api_o.dll"), original); // the clean original, renamed aside: never "move it out"
+        Assert.Equal("Check.Dlls.Changed", (await Dlls()).Text);
+        File.Delete(Path.Combine(folder, "steam_api_o.dll"));
 
         Files.Write(Path.Combine(folder, "d3d9.dll"), "wrapper"); // both: the one the player can fix first
         Assert.Equal("Check.Dlls.Extra", (await Dlls()).Text);
