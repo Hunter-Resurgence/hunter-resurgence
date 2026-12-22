@@ -9,24 +9,41 @@ public sealed partial class State
 {
     /// <summary>The items one objective asks for, each a kind (`weapon`, `ammo`, `sight`) and the ids of which the player needs one: the weapons of a rule that names weapons or a class of one calibre or model (<see cref="OneCalibreOrModel"/>; a broad class,
     /// `any weapon but` and `no sight` name none), else, for each ammunition it names, the weapons that fire it (those of the weapon condition among them, when it has a broad one) when they are one calibre or model too, then the ammunition and the sights
-    /// it names. Only items the store shows; a requirement with none is left out.</summary>
-    IEnumerable<(string Kind, long[] Ids)> Needs(Rule r)
+    /// it names. Of the ammunition, only what can finish the objective: what the kills on its animals are judged as permitting (<paramref name="eventName"/>: the event whose mission it is), and, when there is a weapon
+    /// need, what one of those weapons fires. Only items the store shows; a requirement with none is left out.</summary>
+    IEnumerable<(string Kind, long[] Ids)> Needs(Rule r, string? eventName)
     {
+        var animals = r.Tests?.FirstOrDefault(t => t.Check == Check.Species)?.Ids ?? (r.Species is { } one ? new[] { one } : []);
+        // a species with no list (the dogs) has no rule; an objective that names no animal with a list is not filtered
+        JsonArray[] lists = [.. animals.Select(s => JsonValue.Create(s)).Select(s => Allowed(s, KindOf(s, null, new HuntRule(eventName)).Event)).OfType<JsonArray>()];
+        long[] Judged(long[] ammunition) => lists.Length == 0 ? ammunition : [.. ammunition.Where(a => lists.Any(l => Permits(l, JsonValue.Create(a))))];
         long[] Shown(IEnumerable<long> ids) => [.. ids.Where(i => items.TryGetValue(i, out var item) && !Py.Truthy(G(item, "hidden", null))).Distinct().Order()];
         var w = WeaponsOf(r);
         var named = w is { } && Shown(w.Value.Ids) is var shown && (w.Value.Basis is WeaponBasis.Name or WeaponBasis.NameAndClass or WeaponBasis.Finish || w.Value.Basis == WeaponBasis.Class && OneCalibreOrModel(shown));
+        var needed = new HashSet<long>();  // the weapons of the objective's weapon needs
         if (named)
         {
             if (Shown(w!.Value.Ids) is { Length: > 0 } weapons)
+            {
+                needed.UnionWith(weapons);
                 yield return ("weapon", weapons);
+            }
         }
         else
             foreach (var t in (r.Tests ?? []).Where(t => t.Check == Check.Ammo))
-                if (Shown(t.Ids!.SelectMany(FiringWeapons).Where(i => w is null || w.Value.Ids.Contains(i))) is { Length: > 0 } firing && OneCalibreOrModel(firing))
+                if (Shown(Judged(t.Ids!).SelectMany(FiringWeapons).Where(i => w is null || w.Value.Ids.Contains(i))) is { Length: > 0 } firing && OneCalibreOrModel(firing))
+                {
+                    needed.UnionWith(firing);
                     yield return ("weapon", firing);
+                }
         foreach (var t in r.Tests ?? [])
-            if ((t.Check == Check.Ammo || t.Check == Check.Scope && t.Ids is not null) && Shown(t.Ids!) is { Length: > 0 } ids)
-                yield return (t.Check == Check.Ammo ? "ammo" : "sight", ids);
+            if (t.Check == Check.Ammo)
+            {
+                if (Shown(Judged(t.Ids!)).Where(a => needed.Count == 0 || FiringWeapons(a).Any(needed.Contains)).ToArray() is { Length: > 0 } ammo)
+                    yield return ("ammo", ammo);
+            }
+            else if (t.Check == Check.Scope && t.Ids is not null && Shown(t.Ids) is { Length: > 0 } sights)
+                yield return ("sight", sights);
     }
 
     /// <summary>The weapons the catalogue lists as firing an ammunition: the weapons of its `fit` list, as the item's page shows them.</summary>
@@ -77,7 +94,7 @@ public sealed partial class State
                     ["id"] = o.Id, ["title"] = Texts.Text(lang, $"m{m.Id}.o{o.Id}", o.Title),
                     ["reserves"] = new JsonArray([.. ObjectiveReserves(o.Rule).Select(n => (JsonNode?)n)]),
                     ["species"] = o.Rule.Species is { } sp && species.ContainsKey(sp) ? SpeciesName(sp) : null,
-                    ["needs"] = new JsonArray([.. Needs(o.Rule).Select(n =>
+                    ["needs"] = new JsonArray([.. Needs(o.Rule, EventOfMission(m.Id)).Select(n =>
                     {
                         foreach (var id in n.Ids)
                             kinds[id] = n.Kind;

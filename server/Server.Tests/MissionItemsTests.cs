@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Resurgence.Server;
+using static Resurgence.Server.Tests.Fixtures;
 
 namespace Resurgence.Server.Tests;
 
@@ -22,6 +23,7 @@ public class MissionItemsTests : MissionTestBase
 
     static readonly string[] Extra =
     [
+        """{"id": 52, "name": "Test Round", "cat": 3, "fit": {"1": [{"id": 50}, {"id": 51}]}}""",  // fired by a rifle and a shotgun: a broad class
         """{"id": 400, "name": "Test Priced Rifle", "variationname": "Wood", "cat": 1, "subcat": {"id": 0, "name": "Rifles"}, "price": 10, "silver_price": 170}""",
         """{"id": 401, "name": "Test Priced Rifle", "variationname": "Camo", "cat": 1, "subcat": {"id": 0, "name": "Rifles"}, "price": 12, "silver_price": 200}""",
         """{"id": 402, "name": "Test Hidden ammunition", "cat": 3, "hidden": 1, "price": 1}""",
@@ -130,7 +132,7 @@ public class MissionItemsTests : MissionTestBase
         Assert.Equal([], Needs(page, 2));
         Assert.Equal(["weapon:414,415", "ammo:413"], Needs(page, 3));
         Assert.Equal(["ammo:416"], Needs(page, 4));
-        Assert.Equal(["weapon:50", "ammo:413"], Needs(page, 5));
+        Assert.Equal(["weapon:50"], Needs(page, 5));  // the carbine does not fire the HMR round: no purchase of it finishes the objective
         Assert.Contains("422 .338 Test Hidden Lever Rifle", state.WeaponLines().Single(l => l.StartsWith("mission 6 ", StringComparison.Ordinal)));  // the rule accepts the hidden one, the page does not list it
         Assert.Equal(["weapon:420,421"], Needs(page, 6));
         Assert.Equal([], Needs(page, 7));
@@ -173,6 +175,58 @@ public class MissionItemsTests : MissionTestBase
         Assert.Equal("Test Round", (string)state.PermittedAmmo()["ammo"]!.AsArray().Single(a => (long)a!["id"]! == 52)!["name"]!);
     }
 
+    // 430, 431 and 433: slug shells of two gauges and a silver one; 424 (WeaponItems) fires the 12 GA ones, 432 the 16 GA one
+    static readonly string[] SlugItems =
+    [
+        """{"id": 430, "name": "12 GA Test Slug Shells", "cat": 3, "price": 1, "fit": {"1": [{"id": 424}]}}""",
+        """{"id": 431, "name": "16 GA Test Slug Shells", "cat": 3, "price": 1, "fit": {"1": [{"id": 432}]}}""",
+        """{"id": 432, "name": "16 GA Test Upright Shotgun", "cat": 1, "subcat": {"id": 1, "name": "Shotguns"}, "price": 12}""",
+        """{"id": 433, "name": "Silver 12 GA Test Slug Shells", "cat": 3, "price": 1, "fit": {"1": [{"id": 424}]}}""",
+    ];
+
+    static readonly string[] SlugTitles =
+    [
+        "Harvest a Test Deer with the 12 GA Test Side Shotgun using slugs",
+        "Harvest a Test Deer with any shotgun using slugs",
+    ];
+
+    void SlugState(string file, int[]? permitted) =>
+        state = New(file, WithPacks(Catalogue(SlugTitles)), permitted: permitted, items: [.. Extra, .. WeaponItems, .. SlugItems]);
+
+    /// <summary>A named weapon keeps only the ammunition it fires (#1932); a broad class keeps every one (53, the fixture's slug with no weapon to fire it, too). The deer permits them all here, the silver one as well.</summary>
+    [Fact]
+    public void TestOnlyAmmunitionTheNamedWeaponFiresIsNeeded()
+    {
+        SlugState("fit.db", [53, 430, 431, 433]);
+        var page = state.WebMissionItems()!;
+        Assert.Equal(["weapon:424", "ammo:430,433"], Needs(page, 1));
+        Assert.Equal(["ammo:53,430,431,433"], Needs(page, 2));
+    }
+
+    /// <summary>Ammunition the kills on the objective's animal are judged as not permitting is left out (#2095), the silver one here; the items list follows.</summary>
+    [Fact]
+    public void TestAmmunitionNotPermittedOnTheAnimalIsNotNeeded()
+    {
+        SlugState("species.db", [430, 431]);
+        var page = state.WebMissionItems()!;
+        Assert.Equal(["weapon:424", "ammo:430"], Needs(page, 1));
+        Assert.Equal(["ammo:430,431"], Needs(page, 2));
+        Assert.DoesNotContain(page["items"]!.AsArray(), i => (long)i!["id"]! is 53 or 433);
+    }
+
+    [Fact]
+    public async Task TestTheSignedInPlayerGetsTheFilteredAmmunition()
+    {
+        SlugState("http.db", [430, 431]);
+        var cfg = new JsonObject(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
+        await using var server = await Loopback.StartAsync(new Replay.Game(cfg, state, tmp), tmp);
+
+        var reply = await server.SendAsync("GET", "web.test", "/catalog/mission-items", [("Cookie", $"{SignIn.SessionCookie}={state.Store.CreateWebSession(ME, TimeSpan.FromHours(1))}")]);
+
+        Assert.Equal(200, reply.Status);
+        Assert.Equal(["weapon:424", "ammo:430"], Needs(JsonNode.Parse(reply.Body)!, 1));
+    }
+
     [Fact]
     public void TestTheReplyEndsWhenTheEarliestSaleOnAListedItemEnds()
     {
@@ -184,5 +238,38 @@ public class MissionItemsTests : MissionTestBase
 
         Assert.Equal("2999-01-01T00:00:00Z", (string?)page["until"]);
         Assert.Equal((85L, 200L), ((long)page["items"]!.AsArray().Single(i => (long)i!["id"]! == 400)!["gms"]!, (long)page["items"]!.AsArray().Single(i => (long)i!["id"]! == 401)!["gms"]!));  // the sale is in the price, for the rifle in it only
+    }
+}
+
+/// <summary>The same over a whole catalogue: the invented sample, and privately the real one (MISSION_CATALOGUE and MISSION_RULES, as for the real mission cases).</summary>
+public class MissionItemsCatalogueTests(MissionCaseSources sources) : IClassFixture<MissionCaseSources>
+{
+    [Theory]
+    [InlineData("sample")]
+    [InlineData("real")]
+    public void TestNoListedAmmunitionIsRefusedOnItsAnimalOrUnfiredByItsWeapon(string source)
+    {
+        if (source == "real" && MissionCaseSources.RealMissing is { } why)
+            Assert.Skip(why);
+        var c = sources[source];
+        var page = c.Engine.WebMissionItems()!;
+        static string Animal(JsonNode? name) => ((string)name!).Split(" (")[0];
+        var permitted = c.Engine.PermittedAmmo()["species"]!.AsArray().GroupBy(s => Animal(s!["name"]))
+            .ToDictionary(g => g.Key, g => g.SelectMany(s => s!["ammo"]!.AsArray()).Select(a => (long)a!).ToHashSet());
+        var fit = c.App["items"]!.AsArray().ToDictionary(i => (long)i!["id"]!,
+            i => (i!["fit"]?["1"] as JsonArray ?? []).Select(f => (long)f!["id"]!).ToArray());
+
+        var wrong = new List<string>();
+        foreach (var mission in page["missions"]!.AsArray())
+            foreach (var objective in mission!["objectives"]!.AsArray())
+            {
+                var needs = objective!["needs"]!.AsArray().Select(n => (Kind: (string)n!["kind"]!, Ids: n["ids"]!.AsArray().Select(i => (long)i!).ToArray())).ToList();
+                var weapons = needs.Where(n => n.Kind == "weapon").SelectMany(n => n.Ids).ToHashSet();
+                foreach (var id in needs.Where(n => n.Kind == "ammo").SelectMany(n => n.Ids))
+                    if (weapons.Count > 0 && !fit[id].Any(weapons.Contains)
+                        || objective["species"] is { } species && permitted.TryGetValue(Animal(species), out var list) && !list.Contains(id))
+                        wrong.Add($"mission {mission["id"]} objective {objective["id"]}: ammunition {id}");
+            }
+        Assert.Empty(wrong);
     }
 }
