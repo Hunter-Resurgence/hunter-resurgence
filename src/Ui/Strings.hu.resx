@@ -1736,6 +1736,7 @@
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>A játék mappájában olyan fájlok vannak, amelyek nem tartoznak a játékhoz: {0}. Az ide tett grafikai eszközök és modok megakadályozhatják a játék indulását. Vidd ki őket a mappából, és indítsd újra.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Játékfájlok megváltoztak: {0}. Ez megakadályozhatja a játék indulását. A Steamben Tulajdonságok, Telepített fájlok, Játékfájlok épségének ellenőrzése.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>A játék már fut: zárd be, majd innen indítsd el.</value></data>
+  <data name="Check.Content.UserName" xml:space="preserve"><value>Az esemény tartalmát nem sikerült betölteni: a Windows-felhasználóneved olyan betűket tartalmaz, amelyeket a játék nem tud elolvasni.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Steam megnyitása</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Összes megtekintése</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Játékellenőrzés</value></data>
@@ -1750,6 +1751,7 @@
   <data name="Check.Name.dlls" xml:space="preserve"><value>A játék mappájának fájljai</value></data>
   <data name="Check.Name.exe" xml:space="preserve"><value>A játék programfájlja</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Kijelző</value></data>
+  <data name="Check.Name.content" xml:space="preserve"><value>Esemény tartalma</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Figyelmeztetés</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Megakadályozza az indítást</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Régebbi beállítás található</value></data>

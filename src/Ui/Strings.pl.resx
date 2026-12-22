@@ -1736,6 +1736,7 @@
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>W folderze gry są pliki, które nie należą do gry: {0}. Narzędzia graficzne i mody umieszczone w nim mogą uniemożliwić uruchomienie gry. Przenieś je poza folder i uruchom ponownie.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Pliki gry zostały zmienione: {0}. Może to uniemożliwić uruchomienie gry. W Steam, Właściwości, Zainstalowane pliki, Sprawdź spójność plików gry.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>Gra jest już uruchomiona: zamknij ją, a potem uruchom stąd.</value></data>
+  <data name="Check.Content.UserName" xml:space="preserve"><value>Nie udało się wczytać zawartości wydarzenia: nazwa użytkownika systemu Windows zawiera litery, których gra nie potrafi odczytać.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Otwórz Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Pokaż wszystko</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Kontrola gry</value></data>
@@ -1750,6 +1751,7 @@
   <data name="Check.Name.dlls" xml:space="preserve"><value>Pliki w folderze gry</value></data>
   <data name="Check.Name.exe" xml:space="preserve"><value>Plik programu gry</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Ekran</value></data>
+  <data name="Check.Name.content" xml:space="preserve"><value>Zawartość wydarzenia</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Ostrzeżenie</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Blokuje start</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Znaleziono starszą konfigurację</value></data>

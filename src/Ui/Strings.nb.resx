@@ -1736,6 +1736,7 @@
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>Det ligger filer i spillmappen som ikke hører til spillet: {0}. Grafikkverktøy og modifikasjoner som er lagt der, kan hindre spillet i å starte. Flytt dem ut av mappen og start på nytt.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Spillfiler er endret: {0}. Det kan hindre spillet i å starte. I Steam, Egenskaper, Installerte filer, Verifiser integriteten til spillfilene.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>Spillet kjører allerede: lukk det, og start det så herfra.</value></data>
+  <data name="Check.Content.UserName" xml:space="preserve"><value>Innholdet til arrangementet kunne ikke lastes inn: Windows-brukernavnet ditt har bokstaver spillet ikke kan lese.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Åpne Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Se alle</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Spillsjekk</value></data>
@@ -1750,6 +1751,7 @@
   <data name="Check.Name.dlls" xml:space="preserve"><value>Filer i spillmappen</value></data>
   <data name="Check.Name.exe" xml:space="preserve"><value>Spillets programfil</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Skjerm</value></data>
+  <data name="Check.Name.content" xml:space="preserve"><value>Arrangementsinnhold</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Advarsel</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Hindrer start</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Eldre oppsett funnet</value></data>

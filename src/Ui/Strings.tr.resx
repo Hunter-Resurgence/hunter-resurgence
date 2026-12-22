@@ -1736,6 +1736,7 @@
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>Oyunun klasöründe oyunun parçası olmayan dosyalar var: {0}. Oraya konan grafik araçları ve modlar oyunun başlamasını engelleyebilir. Bunları klasörün dışına taşıyın ve yeniden başlatın.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Oyun dosyaları değiştirilmiş: {0}. Bu, oyunun başlamasını engelleyebilir. Steam'de Özellikler, Yüklü dosyalar, Oyun dosyalarının bütünlüğünü doğrula.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>Oyun zaten çalışıyor: kapatın, sonra buradan başlatın.</value></data>
+  <data name="Check.Content.UserName" xml:space="preserve"><value>Etkinlik içeriği yüklenemedi: Windows kullanıcı adınızda oyunun okuyamadığı harfler var.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Steam'i aç</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Tümünü gör</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Oyun denetimi</value></data>
@@ -1750,6 +1751,7 @@
   <data name="Check.Name.dlls" xml:space="preserve"><value>Oyun klasöründeki dosyalar</value></data>
   <data name="Check.Name.exe" xml:space="preserve"><value>Oyunun program dosyası</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Ekran</value></data>
+  <data name="Check.Name.content" xml:space="preserve"><value>Etkinlik içeriği</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Uyarı</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Başlatmayı engeller</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Eski bir kurulum bulundu</value></data>

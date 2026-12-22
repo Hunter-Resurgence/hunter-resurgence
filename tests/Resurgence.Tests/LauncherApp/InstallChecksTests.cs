@@ -14,7 +14,7 @@ public class InstallChecksTests
 {
     const long Gb = 1L << 30;
 
-    static readonly string[] Ids = ["game", "version", "files", "exe", "path", "steam", "windows", "disk", "display", "running", "dlls"];
+    static readonly string[] Ids = ["game", "version", "files", "exe", "path", "steam", "windows", "disk", "display", "running", "dlls", "content"];
 
     /// <summary>A fictional install: the exe in a subfolder and the archive set under game\archives.</summary>
     static GameInstall Game(TempDir t, bool archives = true)

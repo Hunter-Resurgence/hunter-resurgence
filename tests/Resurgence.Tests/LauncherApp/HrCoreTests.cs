@@ -184,6 +184,39 @@ public class HrCoreTests
         game.Poke(block + HrCore.StatusAt, BitConverter.GetBytes(status));
     };
 
+    // the spellings hr_core's content_folder::spell is tested on too: the two must give the server the same answer (#2186)
+    [Fact]
+    public void TheContentFoldersPathIsSpelledAsHrCoreSpellsItOnTheSharedCases()
+    {
+        var file = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "content_walk.json"))).RootElement;
+        foreach (var c in file.GetProperty("spellings").EnumerateArray())
+        {
+            var (path, page) = (c.GetProperty("path").GetString()!, c.GetProperty("page").GetUInt32());
+            var want = c.GetProperty("bytes") is { ValueKind: System.Text.Json.JsonValueKind.Array } b ? b.EnumerateArray().Select(x => x.GetByte()).ToArray() : null;
+            Assert.Equal(want, HrCore.Spell(path, page, _ => null));
+        }
+        Assert.Equal("C:\\a"u8.ToArray(), HrCore.Spell(@"C:\a", 1252, _ => throw new InvalidOperationException()));
+        Assert.Equal("C:\\USER~1"u8.ToArray(), HrCore.Spell("C:\\\u00e9", 1252, _ => @"C:\USER~1"));
+    }
+
+    [Theory]
+    [InlineData(null, "PathUnreadable")]
+    [InlineData(199, "Refused")] // fits the folder, not with "\pack.arc" below it
+    [InlineData(150, "Found")]
+    [InlineData(200, "Refused")]
+    public void TheContentsAnswerFollowsTheBytesOfTheFoldersSpelling(int? bytes, string want)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "hr-spell-" + Guid.NewGuid().ToString("N"));
+        var content = Directory.CreateDirectory(Path.Combine(root, "hunter-resurgence", "content")).FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(content, new string('p', 60) + ".arc"), "x");
+            File.WriteAllText(Path.Combine(content, new string('p', 60) + ".tab"), "x");
+            Assert.Equal(want, HrCore.ContentIn(root, new LauncherProfile(false), _ => bytes is { } n ? new byte[n] : null).ToString());
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
     // the cases hr_core's content folder module is tested on too (native/hr_core/tests_data/vectors/content_walk.json, linked into this project): the launcher's check and hr_core's cannot disagree
     [Fact]
     public void TheContentFoldersCheckGivesWhatHrCoresWalkGivesOnTheSharedCases()

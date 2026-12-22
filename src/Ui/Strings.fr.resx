@@ -1736,6 +1736,7 @@
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>Des fichiers qui ne font pas partie du jeu se trouvent dans son dossier : {0}. Les outils graphiques et les mods placés là peuvent empêcher le jeu de démarrer. Déplacez-les hors du dossier et relancez.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Des fichiers du jeu ont été modifiés : {0}. Cela peut empêcher le jeu de démarrer. Dans Steam, Propriétés, Fichiers installés, Vérifier l'intégrité des fichiers du jeu.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>Le jeu est déjà lancé : fermez-le, puis démarrez-le d'ici.</value></data>
+  <data name="Check.Content.UserName" xml:space="preserve"><value>Le contenu de l'événement n'a pas pu être chargé : votre nom d'utilisateur Windows contient des lettres que le jeu ne peut pas lire.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Ouvrir Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Tout voir</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Vérification du jeu</value></data>
@@ -1750,6 +1751,7 @@
   <data name="Check.Name.dlls" xml:space="preserve"><value>Fichiers du dossier du jeu</value></data>
   <data name="Check.Name.exe" xml:space="preserve"><value>Fichier programme du jeu</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Écran</value></data>
+  <data name="Check.Name.content" xml:space="preserve"><value>Contenu de l'événement</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Avertissement</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Bloque le démarrage</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Ancienne configuration trouvée</value></data>

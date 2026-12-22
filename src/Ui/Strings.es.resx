@@ -1736,6 +1736,7 @@
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>En la carpeta del juego hay archivos que no forman parte de él: {0}. Las herramientas gráficas y los mods colocados allí pueden impedir que el juego se inicie. Muévelos fuera de la carpeta e inicia de nuevo.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Se modificaron archivos del juego: {0}. Esto puede impedir que el juego se inicie. En Steam, Propiedades, Archivos instalados, Verificar la integridad de los archivos de juego.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>El juego ya se está ejecutando: ciérralo y luego inícialo desde aquí.</value></data>
+  <data name="Check.Content.UserName" xml:space="preserve"><value>No se pudo cargar el contenido del evento: tu nombre de usuario de Windows tiene letras que el juego no puede leer.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Abrir Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Ver todo</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Comprobación del juego</value></data>
@@ -1750,6 +1751,7 @@
   <data name="Check.Name.dlls" xml:space="preserve"><value>Archivos de la carpeta del juego</value></data>
   <data name="Check.Name.exe" xml:space="preserve"><value>Archivo de programa del juego</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Pantalla</value></data>
+  <data name="Check.Name.content" xml:space="preserve"><value>Contenido del evento</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Aviso</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Impide el inicio</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Configuración anterior encontrada</value></data>

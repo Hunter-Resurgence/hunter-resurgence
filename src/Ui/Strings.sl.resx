@@ -1736,6 +1736,7 @@
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>V mapi igre so datoteke, ki niso del igre: {0}. Grafična orodja in modifikacije, postavljeni tja, lahko preprečijo zagon igre. Premakni jih iz mape in znova zaženi.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Datoteke igre so bile spremenjene: {0}. To lahko prepreči zagon igre. V Steamu Lastnosti, Nameščene datoteke, Preveri celovitost datotek igre.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>Igra že teče: zapri jo in jo nato zaženi od tukaj.</value></data>
+  <data name="Check.Content.UserName" xml:space="preserve"><value>Vsebine dogodka ni bilo mogoče naložiti: vaše uporabniško ime v sistemu Windows vsebuje črke, ki jih igra ne more prebrati.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Odpri Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Prikaži vse</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Preverjanje igre</value></data>
@@ -1750,6 +1751,7 @@
   <data name="Check.Name.dlls" xml:space="preserve"><value>Datoteke v mapi igre</value></data>
   <data name="Check.Name.exe" xml:space="preserve"><value>Programska datoteka igre</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Zaslon</value></data>
+  <data name="Check.Name.content" xml:space="preserve"><value>Vsebina dogodka</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Opozorilo</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Prepreči zagon</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Najdena starejša nastavitev</value></data>

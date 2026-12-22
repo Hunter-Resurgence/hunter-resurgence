@@ -1736,6 +1736,7 @@
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>В папке игры лежат файлы, которые не относятся к игре: {0}. Графические утилиты и моды, помещённые туда, могут помешать запуску игры. Уберите их из папки и запустите игру снова.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Файлы игры были изменены: {0}. Это может помешать запуску игры. В Steam откройте Свойства, Установленные файлы, Проверить целостность файлов игры.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>Игра уже запущена: закройте её, затем запустите отсюда.</value></data>
+  <data name="Check.Content.UserName" xml:space="preserve"><value>Не удалось загрузить контент события: в имени пользователя Windows есть буквы, которые игра не может прочитать.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Открыть Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Показать все</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Проверка игры</value></data>
@@ -1750,6 +1751,7 @@
   <data name="Check.Name.dlls" xml:space="preserve"><value>Файлы в папке игры</value></data>
   <data name="Check.Name.exe" xml:space="preserve"><value>Программный файл игры</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Экран</value></data>
+  <data name="Check.Name.content" xml:space="preserve"><value>Контент события</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Предупреждение</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Мешает запуску</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Найдена прежняя настройка</value></data>

@@ -1736,6 +1736,7 @@
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>Der ligger filer i spillets mappe, som ikke hører til spillet: {0}. Grafikværktøjer og mods, der er lagt der, kan forhindre spillet i at starte. Flyt dem ud af mappen, og start igen.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Spilfiler er blevet ændret: {0}. Det kan forhindre spillet i at starte. I Steam, Egenskaber, Installerede filer, Bekræft spilfilernes integritet.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>Spillet kører allerede: luk det, og start det så herfra.</value></data>
+  <data name="Check.Content.UserName" xml:space="preserve"><value>Eventets indhold kunne ikke indlæses: dit Windows-brugernavn har bogstaver, som spillet ikke kan læse.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Åbn Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Se alle</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Spiltjek</value></data>
@@ -1750,6 +1751,7 @@
   <data name="Check.Name.dlls" xml:space="preserve"><value>Filer i spilmappen</value></data>
   <data name="Check.Name.exe" xml:space="preserve"><value>Spillets programfil</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Skærm</value></data>
+  <data name="Check.Name.content" xml:space="preserve"><value>Eventindhold</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Advarsel</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Blokerer starten</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Ældre opsætning fundet</value></data>

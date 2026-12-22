@@ -1736,6 +1736,7 @@
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>Ve složce hry jsou soubory, které k ní nepatří: {0}. Grafické nástroje a modifikace tam umístěné mohou hře zabránit ve spuštění. Přesuňte je ze složky pryč a spusťte hru znovu.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Herní soubory byly změněny: {0}. To může hře zabránit ve spuštění. Ve Steamu Vlastnosti, Nainstalované soubory, Ověřit integritu herních souborů.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>Hra už běží: zavřete ji a spusťte ji odsud.</value></data>
+  <data name="Check.Content.UserName" xml:space="preserve"><value>Obsah události se nepodařilo načíst: vaše uživatelské jméno ve Windows obsahuje znaky, které hra nedokáže přečíst.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Otevřít Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Zobrazit vše</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Kontrola hry</value></data>
@@ -1750,6 +1751,7 @@
   <data name="Check.Name.dlls" xml:space="preserve"><value>Soubory ve složce hry</value></data>
   <data name="Check.Name.exe" xml:space="preserve"><value>Programový soubor hry</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Obrazovka</value></data>
+  <data name="Check.Name.content" xml:space="preserve"><value>Obsah události</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Varování</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Blokuje spuštění</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Nalezeno starší nastavení</value></data>

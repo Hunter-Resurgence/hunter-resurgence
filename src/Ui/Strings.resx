@@ -1736,6 +1736,7 @@
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>Files that are not part of the game are in its folder: {0}. Graphics tools and mods placed there can stop the game from starting. Move them out of the folder and start again.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Game files were changed: {0}. This can stop the game from starting. In Steam, Properties, Installed files, Verify integrity of game files.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>The game is already running: close it, then start it from here.</value></data>
+  <data name="Check.Content.UserName" xml:space="preserve"><value>The event's content could not be loaded: your Windows user name has letters the game cannot read.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Open Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>See all</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Game check</value></data>
@@ -1750,6 +1751,7 @@
   <data name="Check.Name.dlls" xml:space="preserve"><value>Game folder files</value></data>
   <data name="Check.Name.exe" xml:space="preserve"><value>Game program file</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Screen</value></data>
+  <data name="Check.Name.content" xml:space="preserve"><value>Event content</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Warning</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Blocks the start</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Older setup found</value></data>

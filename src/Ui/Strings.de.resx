@@ -1736,6 +1736,7 @@
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>Im Spielordner liegen Dateien, die nicht zum Spiel gehören: {0}. Grafiktools und Mods an dieser Stelle können verhindern, dass das Spiel startet. Verschieben Sie sie aus dem Ordner und starten Sie erneut.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Spieldateien wurden verändert: {0}. Das kann verhindern, dass das Spiel startet. In Steam Eigenschaften, Installierte Dateien, Integrität der Spieldateien überprüfen.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>Das Spiel läuft schon: schließen Sie es und starten Sie es dann von hier aus.</value></data>
+  <data name="Check.Content.UserName" xml:space="preserve"><value>Die Inhalte des Events konnten nicht geladen werden: Ihr Windows-Benutzername enthält Buchstaben, die das Spiel nicht lesen kann.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Steam öffnen</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Alle anzeigen</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Spielprüfung</value></data>
@@ -1750,6 +1751,7 @@
   <data name="Check.Name.dlls" xml:space="preserve"><value>Dateien im Spielordner</value></data>
   <data name="Check.Name.exe" xml:space="preserve"><value>Programmdatei des Spiels</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Bildschirm</value></data>
+  <data name="Check.Name.content" xml:space="preserve"><value>Event-Inhalte</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Warnung</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Verhindert den Start</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Ältere Einrichtung gefunden</value></data>

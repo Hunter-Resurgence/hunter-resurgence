@@ -1736,6 +1736,7 @@
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>În folderul jocului sunt fișiere care nu fac parte din joc: {0}. Instrumentele grafice și modurile puse acolo pot împiedica pornirea jocului. Mutați-le din folder și porniți din nou.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Fișierele jocului au fost modificate: {0}. Asta poate împiedica pornirea jocului. În Steam, Proprietăți, Fișiere instalate, Verifică integritatea fișierelor jocului.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>Jocul rulează deja: închideți-l, apoi porniți-l de aici.</value></data>
+  <data name="Check.Content.UserName" xml:space="preserve"><value>Conținutul evenimentului nu a putut fi încărcat: numele tău de utilizator Windows conține litere pe care jocul nu le poate citi.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Deschideți Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Arătați tot</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Verificarea jocului</value></data>
@@ -1750,6 +1751,7 @@
   <data name="Check.Name.dlls" xml:space="preserve"><value>Fișierele din folderul jocului</value></data>
   <data name="Check.Name.exe" xml:space="preserve"><value>Fișierul program al jocului</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Ecran</value></data>
+  <data name="Check.Name.content" xml:space="preserve"><value>Conținutul evenimentului</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Avertisment</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Blochează pornirea</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>S-a găsit o configurare mai veche</value></data>
