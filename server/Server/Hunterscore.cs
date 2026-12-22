@@ -121,7 +121,7 @@ public sealed partial class State
         try
         {
             var counted = HuntStats(con, Py.FromSql(e[3]), e[5] is long until ? until : long.MaxValue, kills,
-                             Math.Max(0, (long)((e[2] is DBNull ? Clock() : Convert.ToDouble(e[2])) - Convert.ToDouble(e[1]))), Py.Truthy(distance) ? distance : 0);
+                                    Math.Max(0, (long)((e[2] is DBNull ? Clock() : Convert.ToDouble(e[2])) - Convert.ToDouble(e[1]))), Py.Truthy(distance) ? distance : 0);
             counted[CarcassesLeftOut] = true;
             return counted;
         }
