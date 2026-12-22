@@ -148,10 +148,10 @@ public class CarcassTests : MissionTestBase
         state.ConnectReply(B);
         using (var skills = state.Store.Open(B))
             skills.Exec("INSERT OR IGNORE INTO skills (account_id, kind, key, xp) VALUES ($a, 'tracking', 38, 0)");
-        Play(O("""{"event": 12, "individual": 0, "track_type": 2}"""));  // no sighting of this hunt says what it is
+        Play(O("""{"event": 12, "individual": 0, "track_type": 2}"""));  // no sighting of this hunt says what it is: not the carcass, and no elk either
         End();
-        Assert.Equal(1, Stat(38, "tracks"));
-        Assert.NotEqual(0, Count("SELECT SUM(xp) FROM skills WHERE account_id = $a AND kind = 'tracking' AND key = 38"));
+        Assert.Equal(0, Stat(38, "tracks"));
+        Assert.Equal(0, Count("SELECT SUM(xp) FROM skills WHERE account_id = $a AND kind = 'tracking' AND key = 38"));
         Assert.Equal(1, Count("SELECT COUNT(*) FROM harvest_flags WHERE account_id = $a"));  // the pick-up's alone
         Assert.Empty(state.CorrectCarcasses(apply: false));
     }
@@ -255,7 +255,7 @@ public class CarcassTests : MissionTestBase
 
         (long, long, long, long, long) Stored() => (Kills(0), Stat(0, "spots"), Stat(0, "tracks"), Hunterscore(), Count(Achievement));
         var before = Stored();
-        Assert.Equal((4L, 3L, 3L, 4L), (before.Item1, before.Item2, before.Item3, before.Item5));
+        Assert.Equal((4L, 3L, 2L, 4L), (before.Item1, before.Item2, before.Item3, before.Item5));
 
         static string Text(IEnumerable<JsonObject> lines) => string.Join("\n", lines.Select(l => l.ToJsonString()));
         var dry = state.CorrectCarcasses(apply: false).ToList();
@@ -263,7 +263,7 @@ public class CarcassTests : MissionTestBase
         Assert.Equal("achievement:1 flag:4 harvestEvent:2 harvestPage:2 huntStatistics:1 hunterscore:1 kill:2 sighting:1",
                      string.Join(" ", dry.GroupBy(l => (string)l["change"]!).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key}:{g.Count()}")));
         Assert.Equal(Text(dry), Text(state.CorrectCarcasses(apply: true)));
-        Assert.Equal((2L, 2L, 2L, before.Item4 - 2, 2L), Stored());  // the later hunts' clue, spot and kill stay
+        Assert.Equal((2L, 2L, 1L, before.Item4 - 2, 2L), Stored());  // the later hunts' spot and kill stay, and no clue of an unknown animal is an elk's
         Assert.Equal(5, Kills(1));
         Assert.Empty(state.HarvestFlagList());
         Assert.Equal(2, Count("SELECT COUNT(DISTINCT kill_id) FROM harvest_flags WHERE account_id = $a AND state = 'carcass' AND kill_id IS NOT NULL"));
