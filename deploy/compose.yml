@@ -52,7 +52,8 @@ services:
     init: true # PID 1 is then docker's init, which passes SIGTERM on: the shell loop alone ignores it as PID 1 and the stop waited 10 s (#1308). A backup in progress is cut off; DbBackup writes a .part file and renames it, so no half copy stays
     # exit 1 is only a refused command line: an image from before --offsite (#1871, the deploy's automatic rollback keeps this file) then makes the plain copy;
     # exit 2 (the copy is made, an upload failed), 3 (settings.json unreadable) and any other failure only say so, never a second copy
-    entrypoint: ["sh", "-c", "while true; do dotnet server.dll backup /backups 7 --offsite; case $$? in 0) ;; 1) dotnet server.dll backup /backups 7 || echo backup failed ;; *) echo backup failed ;; esac; sleep 86400; done"]
+    # prune (#2134): only after a run that made its copy (0, 2, the plain fallback), all but the 3 newest (by mtime) pre-* and post-* folders are deleted, an empty one (a failed copy) first
+    entrypoint: ["sh", "-c", "prune() { for p in pre post; do rmdir /backups/$$p-*/ 2>/dev/null; ls -dt /backups/$$p-*/ 2>/dev/null | tail -n +4 | xargs -r rm -rf; done; }; while true; do dotnet server.dll backup /backups 7 --offsite; case $$? in 0) prune ;; 1) if dotnet server.dll backup /backups 7; then prune; else echo backup failed; fi ;; 2) prune; echo backup failed ;; *) echo backup failed ;; esac; sleep 86400; done"]
     volumes:
       - serverdata:/data # read-write only because a database in WAL mode is opened through its -shm file
       - serverbackups:/backups
