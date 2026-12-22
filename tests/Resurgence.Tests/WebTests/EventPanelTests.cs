@@ -891,7 +891,7 @@ public sealed class EventPanelTests : UiContext
 
         var cut = Window(await Service("events:christmas", true));
 
-        cut.WaitForAssertion(() => Assert.Equal("Where: Hemmeldal", cut.Find(".where .map").TextContent));
+        cut.WaitForAssertion(() => Assert.Equal("Where: Hirschfelden, Hemmeldal, Val-des-Bois, Bushrangers Run, Whiterime Ridge", cut.Find(".where .map").TextContent));
         Assert.Equal("Hunts can start between 18:00 and 00:00.", cut.Find(".where .when").TextContent);
         var rows = cut.FindAll(".where .wh dt").Zip(cut.FindAll(".where .wh dd"), (a, b) => a.TextContent + " | " + b.TextContent).ToList();
         Assert.Contains("Christmas Reindeer, Clarice, Yule Cat | Hemmeldal", rows);  // the animals of one set of reserves, from the facts' list

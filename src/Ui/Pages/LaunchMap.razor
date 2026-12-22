@@ -69,7 +69,7 @@ else
 <div class="badges">
     @foreach (var r in reserves)
     {
-        <button type="button" class="@(r.Id == reserve ? "current" : "")" data-reserve="@r.Id" aria-label="@r.Name" aria-pressed="@(r.Id == reserve ? "true" : "false")" @onclick="() => Choose(r.Id)"><AssetSlot Name="@Badge(r.Id)" Width="70" Height="70" />@if (seasonal.Shows(r.Id) && Badge(r.Id) == $"reserve-{r.Id:00}") { <span class="mark" title="@L["Event.Mark"]" aria-hidden="true">★</span> }</button>
+        <button type="button" class="@(r.Id == reserve ? "current" : "")" data-reserve="@r.Id" aria-label="@(seasonal.Shows(r.Id) ? $"{r.Name}, {L["Event.Mark"]}" : r.Name)" aria-pressed="@(r.Id == reserve ? "true" : "false")" @onclick="() => Choose(r.Id)"><AssetSlot Name="@Badge(r.Id)" Width="70" Height="70" />@if (seasonal.Shows(r.Id) && Badge(r.Id) == $"reserve-{r.Id:00}") { <span class="mark" title="@L["Event.Mark"]" aria-hidden="true">★</span> }</button>
     }
 </div>
 <div class="stage">

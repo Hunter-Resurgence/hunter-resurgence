@@ -21,9 +21,9 @@ public sealed class MockSeasonalEventsService(string? mock = null) : ISeasonalEv
 
     bool Locked => mock == "events:locked";
 
-    public Task<SeasonalEvents> GetAsync() => Task.FromResult(Christmas ? new SeasonalEvents(play, "christmas", [5], [18, 19, 20, 21, 22, 23, 0])
+    public Task<SeasonalEvents> GetAsync() => Task.FromResult(Christmas ? new SeasonalEvents(play, "christmas", [5], [18, 19, 20, 21, 22, 23, 0], Drawn: [4, 7, 8, 9])
         : Running ? new SeasonalEvents(play || Locked, "halloween_2026", [0, 1, 2, 8, 9], Locked: Locked)
-        : mock == "events:evening" ? new SeasonalEvents(play, "christmas", [5], [18, 19, 20, 21, 22, 23, 0]) : new SeasonalEvents(play, null, []));
+        : mock == "events:evening" ? new SeasonalEvents(play, "christmas", [5], [18, 19, 20, 21, 22, 23, 0], Drawn: [4, 7, 8, 9]) : new SeasonalEvents(play, null, []));
 
     /// <summary>Made-up numbers; the panel shows only for the mocks that run the event. The community has 1,240 hogs of the tiers 500 to 2,500, the player 18 of 30 (34 for "event:qualified").</summary>
     public Task<EventPanelData?> PanelAsync(bool fresh = false)

@@ -4,7 +4,7 @@ namespace Resurgence.Services;
 /// <param name="Play">The player plays seasonal events (on by default, also when unknown; always true while <paramref name="Locked"/>).</param>
 /// <param name="Event">The name of the event that runs now, null for none.</param>
 /// <param name="Reserves">The game's reserve numbers the event covers (the launch map's reserve id minus 1); empty: every reserve.</param>
-/// <param name="Drawn">The other reserves where one of the event's animals is drawn (the server's `drawn_reserves`); null: none.</param>
+/// <param name="Drawn">The other reserves where one of the event's animals is, a client species or a normal one with the event's coat (the server's `drawn_reserves`); null: none.</param>
 /// <param name="Hours">The start hours the event offers on its reserves, the first the default; null: the event has none.</param>
 /// <param name="Locked">The server does not let the player change the setting now (the event has no opt-out): the box shows ticked and cannot be changed.</param>
 public sealed record SeasonalEvents(bool Play, string? Event, IReadOnlyList<int> Reserves, IReadOnlyList<int>? Hours = null, bool Locked = false, IReadOnlyList<int>? Drawn = null)

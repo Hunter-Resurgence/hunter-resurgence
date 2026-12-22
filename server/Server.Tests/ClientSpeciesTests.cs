@@ -569,6 +569,29 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.Equal((expected, expected is not null), Listed());  // opted out, with the content: told the game differs
     }
 
+    // #2019: every reserve the event window names for an animal is an event reserve (covered or drawn), and the animal really is there: its species (a client species' base) lives on the reserve, and a client species is drawn there
+    [Fact]
+    public void EveryReserveTheEventWindowNamesForAnAnimalIsMarkedAndHoldsThatAnimal()
+    {
+        var root = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json")))!;
+        state = Build(Facts.Load(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json")), Path.Combine(tmp, "shipped.db"));
+        var status = state.EventStatus(ACC)["event"]!;
+        long[] covered = [.. status["reserves"]!.AsArray().Select(Py.L)], drawn = [.. status["drawn_reserves"]!.AsArray().Select(Py.L)];
+        Assert.Equal([4L, 7, 8, 9], drawn);  // 8, Bushrangers Run: the Christmas foxes, a normal species with the event's coats
+        foreach (var card in root["events"]!["christmas"]!["animals"]!.AsArray())
+        {
+            var variant = root["client_species"]![Py.L(card!["species"]).ToString()];
+            var species = Py.L(variant?["base"] ?? card["species"]);
+            foreach (var reserve in card["reserves"]!.AsArray().Select(Py.L))
+            {
+                Assert.Contains(reserve, covered.Concat(drawn));
+                Assert.Contains(species, root["reserves"]!.AsArray().Single(r => Py.L(r!["id"]) == reserve + 1)!["species"]!.AsArray().Select(Py.L));
+                if (variant is not null)
+                    Assert.Contains(reserve, variant["reserves"] is JsonArray own ? own.Select(Py.L) : covered);
+            }
+        }
+    }
+
     [Fact]
     public async Task TheGamesListAndTheEventStatusOverHttpNameTheDrawnReserves()
     {

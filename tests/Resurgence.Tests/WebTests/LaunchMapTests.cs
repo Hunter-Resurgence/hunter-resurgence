@@ -432,6 +432,7 @@ public sealed class LaunchMapTests : UiContext
         var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1));
 
         cut.WaitForAssertion(() => Assert.Equal(["1", "5"], cut.FindAll("button[data-reserve]").Where(b => b.QuerySelector(".mark") is not null).Select(b => b.GetAttribute("data-reserve"))));
+        Assert.Equal(["1", "5"], cut.FindAll("button[data-reserve]").Where(b => b.GetAttribute("aria-label")!.EndsWith(", Seasonal event", StringComparison.Ordinal)).Select(b => b.GetAttribute("data-reserve")));
     }
 
     // the switch on the start screen is the Settings menu's setting; the badge follows it at once
