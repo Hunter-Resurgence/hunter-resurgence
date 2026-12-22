@@ -716,7 +716,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         var game = held.Game;
         var (window, windowless, stopTried) = (false, false, false);
         var sinceMemory = Stopwatch.StartNew();
-        var messages = missionsChanged is null || dir is null ? null : new GameLog.Messages(dir, at);
+        var messages = missionsChanged is null || dir is null ? null : new GameLog.Messages(dir, held.Asked);
         try
         {
             do
@@ -922,7 +922,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     /// <param name="Preflight">the start's pre-flight (<see cref="GameRun.Preflight"/>)</param>
     /// <param name="CrashRedirected">the crash reporter was off on the command line: whether the patch retargeted its call at the launcher's routine (written and read back; <see cref="GameRun.CrashRedirected"/>); null when it was not off</param>
     /// <param name="Connect">a direct start: the read of the game's connect result (<see cref="GameConnect"/>), which ends at the latest when the game exits</param>
-    sealed record Started(GameProcess Game, string Mode, DateTimeOffset At, Stopwatch Ran, bool Retried = false, string? Connection = null, string? Patch = null, string Url = "", int Param = 0,
+    sealed record Started(GameProcess Game, string Mode, DateTimeOffset At, DateTimeOffset Asked, Stopwatch Ran, bool Retried = false, string? Connection = null, string? Patch = null, string Url = "", int Param = 0,
         string? Preflight = null, Task<ConnectResult?>? Connect = null, bool? CrashRedirected = null, DxvkPlan? Renderer = null);
 
     public bool WaitingForSteam => waitingForSteam;
@@ -990,7 +990,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     /// </summary>
     Started? Launch(GameInstall g, GameLaunch launch, int param, bool withSteam, string? host, string why, out string? refused, out bool tampered)
     {
-        var url = launch.Url;
+        var (url, asked) = (launch.Url, DateTimeOffset.Now);
         var info = new ProcessStartInfo(g.ClientExe, Arguments(url, param, withSteam)) { WorkingDirectory = Path.GetDirectoryName(g.ClientExe) };
         // with the app id set the client does not ask Steam to start it again (that would run Steam's launch option), in either mode
         if (steamAppId is not null) info.Environment["SteamAppId"] = info.Environment["SteamGameId"] = steamAppId;
@@ -1031,7 +1031,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         else log?.LogInformation("Game process started, mode {Mode}, connection {Connection} ({Why}), host patch {Patch}, crash reporter {Reporter}", mode, connection ?? "none", why, patch ?? "none", reporter);
         lodges = game is not null && GameProcess.LodgePatches;
         if (game is not null) owner.Set(game); // from now on this launcher's own (#1812): the only game it closes, ends, watches or brings forward
-        return game is null ? null : new(game, mode, DateTimeOffset.Now, Stopwatch.StartNew(), Connection: connection, Patch: patch, Url: url, Param: param, Preflight: preflight, Renderer: dxvkPlan,
+        return game is null ? null : new(game, mode, DateTimeOffset.Now, asked, Stopwatch.StartNew(), Connection: connection, Patch: patch, Url: url, Param: param, Preflight: preflight, Renderer: dxvkPlan,
             Connect: host is null ? null : ReadConnect(game), CrashRedirected: redirected);
     }
 

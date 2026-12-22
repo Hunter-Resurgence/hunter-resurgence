@@ -167,6 +167,8 @@ else
     Dictionary<int, Mission> live = [];
     PeriodicTimer? timer;
     int quiet;  // the periods of a running game since the last read
+    bool missed, disposed;  // missed: a read skipped while the page was hidden
+    DotNetObjectReference<MissionItems>? self;
     readonly HashSet<string> selected = [];
 
     /// <summary>How often the player's items and missions are read again while the page is open.</summary>
@@ -184,6 +186,7 @@ else
         if (data is not null) await ReadPlayer();
         loaded = true;
         ApplyQuery();
+        if (disposed) return;  // left while it loaded: nothing would take these handlers off again
         Modal.GameChanged += GameChanged;
         Modal.MissionsChanged += MissionsChanged;
     }
@@ -209,7 +212,7 @@ else
     }
 
     // the player's own items and mission progress, read again every half minute while the page is open and when a game he started ends.
-    // While a game runs (#1171: the page shares its GPU): only when the game showed a mission message (MissionsChanged) or each minute, and only when the page is seen
+    // While a game runs (#1171: the page shares its GPU): only when the game showed a mission message (MissionsChanged) or each minute, and not while the launcher is minimized
     // the services answer nothing at all when the server does not (a restart, a time-out): an empty reply keeps what the page has, so a failed read never wipes the ticks and bars
     async Task ReadPlayer()
     {
@@ -255,14 +258,28 @@ else
         StateHasChanged();
     }
 
-    // a minimized launcher hides its page (document.hidden): nothing is asked of the server for a page nobody sees
+    // a minimized launcher hides its page (document.hidden): nothing is asked of the server then, and one read follows when the page is shown again
     async Task ReadInGame()
     {
         quiet = 0;
         await using var shell = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Resurgence.Ui/shell.js");
-        if (await shell.InvokeAsync<bool>("hidden")) return;
+        if (await shell.InvokeAsync<bool>("hidden"))
+        {
+            if (!missed) await shell.InvokeVoidAsync("onceVisible", self ??= DotNetObjectReference.Create(this));
+            missed = true;
+            return;
+        }
+        missed = false;
         await ReadPlayer();
         StateHasChanged();
+    }
+
+    /// <summary>The page is shown again after a read it skipped.</summary>
+    [JSInvokable]
+    public Task PageShown()
+    {
+        missed = false;
+        return InvokeAsync(ReadInGame);
     }
 
     void GameChanged()
@@ -275,6 +292,8 @@ else
 
     public void Dispose()
     {
+        disposed = true;
+        self?.Dispose();
         timer?.Dispose();
         Nav.LocationChanged -= LocationChanged;
         Modal.GameChanged -= GameChanged;

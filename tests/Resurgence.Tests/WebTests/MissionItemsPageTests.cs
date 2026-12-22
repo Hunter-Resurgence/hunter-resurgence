@@ -446,7 +446,8 @@ public sealed class MissionItemsPageTests : UiContext
     /// <summary>The server answers late, as it does: the page is the skeleton until then.</summary>
     sealed class Slow(IMissionItemsService inner) : IMissionItemsService
     {
-        public async Task<MissionNeeds?> ItemsAsync() { await Task.Delay(50); return await inner.ItemsAsync(); }
+        public Task Hold = Task.Delay(50);
+        public async Task<MissionNeeds?> ItemsAsync() { await Hold; return await inner.ItemsAsync(); }
         public Task<PermittedAmmo?> AmmoAsync() => inner.AmmoAsync();
     }
 
@@ -531,9 +532,11 @@ public sealed class MissionItemsPageTests : UiContext
     }
 
     [Fact]
-    public async Task APageNobodySeesAsksNothingWhileAGameRuns()
+    public async Task AMinimizedLaunchersPageAsksNothingInAGameAndReadsOnceWhenItIsShownAgain()
     {
-        JSInterop.SetupModule("./_content/Resurgence.Ui/shell.js").Setup<bool>("hidden").SetResult(true);  // the launcher is minimized
+        var shell = JSInterop.SetupModule("./_content/Resurgence.Ui/shell.js");
+        var hidden = shell.Setup<bool>("hidden");
+        hidden.SetResult(true);  // the launcher is minimized
         var (cut, counting, _) = Open();
         var game = Services.GetRequiredService<RunningGame>();
         game.Started();
@@ -543,6 +546,31 @@ public sealed class MissionItemsPageTests : UiContext
         await cut.InvokeAsync(cut.Instance.Tick);
 
         Assert.Equal(1, counting.Reads);  // the page's own, before the game
+        Assert.Single(shell.Invocations["onceVisible"]);
+
+        hidden.SetResult(false);
+        await cut.InvokeAsync(cut.Instance.PageShown);
+        Assert.Equal(2, counting.Reads);
+    }
+
+    [Fact]
+    public async Task APageLeftWhileItLoadsDoesNotReadInALaterGame()
+    {
+        var counting = new Counting(new MockMissionsService());
+        var list = new TaskCompletionSource();
+        Services.AddSingleton<IMissionsService>(counting);
+        Services.AddSingleton<IMissionItemsService>(new Slow(new MockMissionItemsService()) { Hold = list.Task });
+        var cut = Render<MissionItems>();
+        var page = cut.Instance;
+        await DisposeComponentsAsync();
+        list.SetResult();
+        Until(() => counting.Reads == 1, "the page's load ran to its end");
+        var game = Services.GetRequiredService<RunningGame>();
+
+        game.Started();
+        game.NoteMissions();
+
+        Assert.False(SpinWait.SpinUntil(() => counting.Reads > 1, TimeSpan.FromMilliseconds(200)), "a closed page read again");
     }
 
     [Fact]

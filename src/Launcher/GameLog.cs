@@ -183,19 +183,38 @@ static class GameLog
 
     /// <summary>
     /// Follows the running game's netlog for the server's messages to the player. A mission or an objective the server has stored comes to the game as a message (<c>"update": 3</c>) in a heartbeat reply, which the game writes
-    /// to its netlog as it reads it; community and daily missions use the same message.
+    /// to its netlog as it reads it; community and daily missions and the server's other notices use the same message. The game logs only the first <see cref="LoggedBody"/> bytes of a reply, so a reply cut there
+    /// that shows no message may still hold one: it counts too, at most one per <see cref="CutGap"/>.
     /// </summary>
-    public sealed class Messages(string folder, DateTimeOffset since)
+    /// <param name="asked">When the game's start was asked for: the run's netlog is the newest one created since.</param>
+    public sealed class Messages(string folder, DateTimeOffset asked, TimeProvider? clock = null)
     {
-        string? path;
-        long read;
+        /// <summary>The bytes of a reply's body the game writes to its netlog.</summary>
+        public const int LoggedBody = 500;
 
-        /// <summary>True when lines written since the last call hold such a reply. False also when the netlog is not there yet or cannot be read.</summary>
+        /// <summary>The least time between a report and the next one for a cut reply.</summary>
+        public static readonly TimeSpan CutGap = TimeSpan.FromSeconds(10);
+
+        readonly TimeProvider clock = clock ?? TimeProvider.System;
+        string? path;
+        long read, reported;
+        bool cut;  // a cut reply not yet reported
+
+        /// <summary>True when lines written since the last call hold a message, or a cut reply is due. False also when the netlog is not there yet or cannot be read.</summary>
         public bool Arrived()
+        {
+            if (!Scan() && !(cut && (reported == 0 || clock.GetElapsedTime(reported) >= CutGap))) return false;
+            cut = false;
+            reported = clock.GetTimestamp();
+            return true;
+        }
+
+        bool Scan()
         {
             try
             {
-                path ??= new DirectoryInfo(folder).EnumerateFiles("*.netlog").Where(f => f.LastWriteTimeUtc >= since.UtcDateTime).MaxBy(f => f.LastWriteTimeUtc)?.FullName;
+                // the creation time: the write time a folder listing gives stays at the creation while the game holds the file. A second of slack for the file system's coarser clock
+                path ??= new DirectoryInfo(folder).EnumerateFiles("*.netlog").Where(f => f.CreationTimeUtc >= asked.UtcDateTime.AddSeconds(-1)).MaxBy(f => f.CreationTimeUtc)?.FullName;
                 if (path is null) return false;
                 using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                 if (file.Length <= read) return false;
@@ -208,8 +227,13 @@ static class GameLog
                 while (rest.IndexOf((byte)'\n') is var end and >= 0)
                 {
                     var line = rest[..end];
-                    found |= line.IndexOf("/heartbeat | body: "u8) >= 0 && line.IndexOf("\"update\": 3,"u8) >= 0;
                     rest = rest[(end + 1)..];
+                    var marker = "/heartbeat | body: "u8;
+                    var start = line.IndexOf(marker);
+                    if (start < 0) continue;
+                    var body = line[(start + marker.Length)..].TrimEnd((byte)'\r');
+                    if (body.IndexOf("\"update\": 3,"u8) >= 0) found = true;
+                    else cut |= body.Length >= LoggedBody;
                 }
                 read += bytes.Length - rest.Length;
                 return found;
