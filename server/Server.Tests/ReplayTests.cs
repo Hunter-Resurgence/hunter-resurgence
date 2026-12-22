@@ -198,6 +198,32 @@ public class ReplayTests : IAsyncLifetime
     // #1652: the game shows its browser when the page's load ends, so a menu page's load waits for its style sheets and scripts again (a load that ended on the bare page showed the previous page's last picture
     // and a black gap); only the start's `#loading` pages, which the game opens twice at once, get them after their load (#476). Runs the served loader in node with a stub page.
     [Theory]
+    [InlineData("se_sv", "sv_se")]
+    [InlineData("no_no", "nb_no")]
+    [InlineData("si_si", "sl_si")]
+    [InlineData("de_de", "de_de")]
+    public async Task TestTheLodgeEditorReadsTheGamesSpellingAsOurs(string asked, string ours)  // #2173
+    {
+        Assert.SkipUnless(HasNode(), "node is not installed");
+        var cfg = (JsonObject)Cfg.DeepClone();
+        cfg["install_dir"] = tmp;
+        await using var own = await Loopback.StartAsync(new Game(cfg, null, mirror));
+        var f = Path.Combine(mirror, "game_web.test", "static/app/9.9.9/webgui/index.html");
+        Directory.CreateDirectory(Path.GetDirectoryName(f)!);
+        File.WriteAllText(f, "<script src=\"/dist/main.js\"></script>");
+        var page = Encoding.UTF8.GetString((await own.SendAsync("GET", "game_web.test", "/static/app/9.9.9/webgui/index.html")).Body);
+        var from = page.IndexOf("<script>", StringComparison.Ordinal) + "<script>".Length;
+        var js = "var window=globalThis;window.fetch=void 0;var location={origin:'https://game',pathname:'/static/app/9.9.9/webgui/index.html'};var src;"
+            + "window.hunter={getLocale:function(){return Promise.resolve('" + asked + "')}};"
+            + "var document={createElement:function(){return{}},head:{appendChild:function(s){src=s.src;s.onload()}},"
+            + "body:{appendChild:function(){console.log(JSON.stringify({src:src,locale:window.hunter.getLocale()}));process.exit(0)}}};"
+            + page[from..page.IndexOf("</script>", from, StringComparison.Ordinal)];
+        var seen = JsonNode.Parse((await Node(js))[0])!;
+        Assert.Equal($"/static/app/9.9.9/locale/{ours}.js", (string)seen["src"]!);
+        Assert.Equal(ours, (string)seen["locale"]!);
+    }
+
+    [Theory]
     [InlineData("#inventory", "ready")]
     [InlineData("#missions", "ready")]
     [InlineData("#pause_menu", "ready")]

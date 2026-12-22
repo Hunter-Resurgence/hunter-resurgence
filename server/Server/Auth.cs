@@ -124,7 +124,7 @@ public sealed class GameTokens(Store store, string webHost)
     /// <summary>The languages the in-game page has text files for (the mirror's `locale/<code>.js`: the launcher's 19), a subset of <see cref="GameLanguages"/>: Estonian, Croatian and Georgian have none. `Me/me` and the connect only name one of these as the player's language (#1320).</summary>
     public static readonly string[] PageLanguages = [.. GameLanguages.Where(c => c is not ("et_EE" or "hr_HR" or "ka_KA"))];
 
-    /// <summary>The three languages the game's own list (`settings\locator.bin`) spells differently: ours, then the game's. The server keeps ours everywhere; only what the game reads (the launch URL, the connect's language list) is spelled its way, and what it sends back is read as ours (#2173).</summary>
+    /// <summary>The three languages the game's own language list spells differently: ours, then the game's. The server keeps ours everywhere; only what the game reads (the launch URL, the connect's language list) is spelled its way, and what it sends back is read as ours (#2173).</summary>
     public static readonly (string Ours, string Game)[] GameSpellings = [("sv_SE", "se_SV"), ("nb_NO", "no_NO"), ("sl_SI", "si_SI")];
 
     /// <summary>The game's spelling of one of our codes.</summary>

@@ -23,7 +23,7 @@ public sealed record GameSettings(GameOptions Options, IReadOnlyList<Resolution>
 /// <summary>The Vulkan check's answer when it is no: <paramref name="Why"/> its text (the devices found, with their API versions), <paramref name="DriverTooOld"/> whether the PC has Vulkan but below 1.4, which a graphics driver update may fix.</summary>
 public sealed record RendererProblem(string Why, bool DriverTooOld);
 
-/// <summary>The 22 languages the game ships (its localization file), by the code of the launch URL's <c>lang</c> segment and the language's own name; the server accepts the same codes (<c>GameTokens.GameLanguages</c>).</summary>
+/// <summary>The 22 languages the game ships (its localization file), by the code the launcher sends as <c>lang</c> (the server writes the game's own spelling of three of them into the launch URL) and the language's own name; the server accepts the same codes (<c>GameTokens.GameLanguages</c>).</summary>
 public static class GameLanguages
 {
     public const string Default = "en_US";
