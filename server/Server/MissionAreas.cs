@@ -17,8 +17,16 @@ public sealed partial class State
     /// <summary>How many shapes the operator's file gives.</summary>
     public int MissionAreas => missionAreas.Values.Sum(a => a.Count);
 
-    /// <summary>Does an objective ask for a place at a harvest, a spot or a clue? An arrival is met by the enter event only, whatever the shapes.</summary>
-    public bool JudgesPlaces => missions.Values.Any(m => m.Objectives.Any(o => o.Rule.Kind != Kind.Arrive && (o.Rule.Tests ?? []).Any(t => t.Place is not null)));
+    /// <summary>The places an objective asks for at a harvest, a spot or a clue. An arrival is met by the enter event only, whatever the shapes.</summary>
+    static IEnumerable<string> PlacesOf(Objective o) => o.Rule.Kind == Kind.Arrive ? [] : (o.Rule.Tests ?? []).Select(t => t.Place).OfType<string>();
+
+    /// <summary>Does an objective ask for a place at a harvest, a spot or a clue?</summary>
+    public bool JudgesPlaces => missions.Values.Any(m => m.Objectives.Any(o => PlacesOf(o).Any()));
+
+    /// <summary>The names of the shapes no such objective asks for, in order: a name written wrong is one.</summary>
+    public string[] UnusedMissionAreas => [.. missionAreas.Keys.Except(missions.Values.SelectMany(m => m.Objectives).SelectMany(PlacesOf)).Order(StringComparer.Ordinal)];
+
+    bool LacksShape(Objective o) => PlacesOf(o).Any(p => !missionAreas.ContainsKey(p));
 
     /// <summary>The file's list of shapes; `//` comments and trailing commas are allowed, a key twice is not. Not JSON or not a list: the start stops.</summary>
     public static JsonArray ReadMissionAreas(string path) => ReadRulesFile<JsonArray>(path, "a list of {\"define\", \"type\", ...} shapes");

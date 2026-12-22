@@ -1,5 +1,5 @@
 // Replay router: serves the archives and the mirror where the player state does not answer; the player state owns the rest. The
-// branch order of Fallback is the routing contract. LoadState reads the operator's data files (catalogue.json, avatars.json, challenges.json, mission_rules.json) from data_dir.
+// branch order of Fallback is the routing contract. LoadState reads the operator's data files (catalogue.json, avatars.json, challenges.json, mission_rules.json, mission_areas.json) from data_dir.
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -215,7 +215,7 @@ public static class Replay
     public static long? SampleAccount(JsonObject cfg) =>
         Install.Connect(cfg, Facts.Default, Install.ItemDefinitions(S(cfg, "install_dir"))) is { } connect && JsonNode.Parse(connect)!["account"]?["user_id"] is { } uid ? Py.L(uid) : null;
 
-    /// <summary>The path of one of the operator's data files (`catalogue.json`, `avatars.json`, `challenges.json`, `mission_rules.json`) in `data_dir`; null without the setting.</summary>
+    /// <summary>The path of one of the operator's data files (`catalogue.json`, `avatars.json`, `challenges.json`, `mission_rules.json`, `mission_areas.json`) in `data_dir`; null without the setting.</summary>
     public static string? DataPath(JsonObject cfg, string name) => cfg["data_dir"] is JsonValue dir ? System.IO.Path.Combine((string)dir!, name) : null;
 
     /// <summary>One of the operator's reply files in data_dir: the file's bytes, which the game gets unchanged, and its JSON. Both null when the file is absent (`log` then names what runs without it). A file that is not JSON, or is JSON of another shape than its reply's (an object for the catalogue, a list for the others: `null` is none of them), stops the start, named.</summary>
@@ -252,7 +252,7 @@ public static class Replay
 
     /// <summary>Player state on workDir/state.db. What the install and the facts file give (Install, Facts): the connect reply, the locale
     /// labels, the texture names and the populations of every reserve. The operator's data files in `data_dir` (`DataFile`): `catalogue.json` (the application catalogue: species, items, reserves, locations, missions; without it the install's
-    /// catalogue, so no missions and no bundles), `avatars.json` (the avatar list), `challenges.json` (the challenge definitions) and `mission_rules.json`. Null when there is no connect
+    /// catalogue, so no missions and no bundles), `avatars.json` (the avatar list), `challenges.json` (the challenge definitions), `mission_rules.json` and `mission_areas.json`. Null when there is no connect
     /// sample in the install. `upkeep` false (an admin command): the start's writing passes are left out (<see cref="State"/>), so the command never holds the write lock the running server's players wait for (#1199). `recount` false: only the hunterscore recount is left out (the serving start runs it itself, <see cref="StartPasses"/>).</summary>
     public static State? LoadState(JsonObject cfg, string workDir, TextWriter? log = null, bool readOnly = false, bool upkeep = true, bool recount = true, bool migrate = true)
     {
@@ -296,6 +296,7 @@ public static class Replay
         };
         Configure(state, cfg);
         if (state.JudgesPlaces && !File.Exists(missionAreas)) log?.WriteLine($"{State.MissionAreasFile}: WARNING not found in data_dir, a \"place\" condition is met only where the game says the player entered");
+        if (state.UnusedMissionAreas is { Length: > 0 } unused) log?.WriteLine($"{State.MissionAreasFile}: WARNING no harvest, spot or clue objective asks for {string.Join(", ", unused)}: is the name right?");
         if (cfg["session_rules"] is JsonObject sessionRules) state.Guard.Modes = SessionRules.Of(sessionRules);
         if (cfg["harvest_checks"] is JsonObject harvestChecks) state.HarvestRules = new(harvestChecks);
         if (cfg["write_limits"] is JsonObject writeLimits) state.WriteLimits = writeLimits;

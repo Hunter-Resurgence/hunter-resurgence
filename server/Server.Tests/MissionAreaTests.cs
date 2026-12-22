@@ -163,6 +163,108 @@ public class MissionAreaTests : MissionTestBase
         Assert.Equal(("1", gm + 10), (Completed(of: without), Gm(without)));
     }
 
+    [Theory]
+    [Trait("Category", "Integration")]
+    [InlineData(null)]  // the file is gone
+    [InlineData("TEST_OTHER_MARSH")]  // the place's shape is
+    public void TestARollbackWithoutTheShapeKeepsAndListsWhatOnlyTheShapeConfirmedAndNothingIsPaidTwice(string? other)
+    {
+        Start("kept.db", Areas(Box));
+        Hb(Inside(1));
+        var gm = Gm();
+        Assert.Equal("1", Completed());
+
+        var without = Marshes("kept.db", other is null ? null : Areas(Box.Replace(Marsh, other)));
+        foreach (var apply in new[] { false, true })
+        {
+            var lines = without.RollbackMissions(apply).ToList();
+            Assert.Equal($"account {ME}: kept, no shape of the place: mission 1 objectives 0", lines[0]);
+            Assert.StartsWith((apply ? "reopened" : "would reopen") + " 0 objectives in 0 missions; kept: not understood 0 finished objectives, no shape of the place in mission_areas.json 1", lines[^1]);
+            Assert.Equal(2, lines.Count);
+        }
+        Assert.Equal("1", Completed(of: without));
+        var back = Marshes("kept.db", Areas(Box));
+        Assert.Equal(0, back.ConfirmMissions());
+        Assert.Equal(gm, Gm(back));
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public void TestARollbackWithoutTheFileStillReopensWhatNoShapeCouldHaveConfirmed()
+    {
+        // finished by a rule without the place, as a laxer server did: the game tells of the marsh in the first hunt, and nothing is known of where the hunter stood in the second
+        State Lax(string file) => New(file, Catalogue(["Harvest a Test Deer in the marsh"]), rules: Rules(("1/0", "harvest; species: Test Deer")));
+        foreach (var (file, events) in new (string, JsonNode[])[] { ("told.db", [Enter(Marsh), Enter(Marsh, "leave"), .. Inside(1)]), ("nowhere.db", Shot(1)) })
+        {
+            state = Lax(file);
+            ActivateAll();
+            Launch();
+            Hb(events);
+            Assert.Equal("1", Completed());
+            var strict = Marshes(file, null);
+            Assert.StartsWith("would reopen 1 objectives in 1 missions", strict.RollbackMissions(apply: false).Last());
+            Assert.StartsWith("reopened 1 objectives in 1 missions", strict.RollbackMissions(apply: true).Last());
+            Assert.Equal("", Completed(of: strict));
+        }
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public void TestAShapeThatConfirmsTheFirstOfAChainFinishesTheRestInOrderAndPaysEachOnce()
+    {
+        // mission 1: the marsh, then a fox; mission 2 waits for mission 1
+        const string Chain = """
+            {"missions": [{"id": 1, "title": "First", "dependencies": [], "rewards": [{"text": "10 gm$"}],
+              "objectives": [{"id": 0, "title": "Harvest a Test Deer in the marsh"}, {"id": 1, "title": "Then harvest a Test Fox"}]},
+             {"id": 2, "title": "Second", "dependencies": [1], "rewards": [{"text": "25 gm$"}], "objectives": [{"id": 0, "title": "Harvest a Test Mallard"}]}]}
+            """;
+        State Of(JsonArray? areas) => New("chain.db", Chain, rules: Rules(("1/0", $"harvest; species: Test Deer; place: {Marsh}")), areas: areas);
+        state = Of(null);
+        ActivateAll();
+        Launch();
+        Hb(Shot(1, species: 5));  // a fox before the marsh: out of order
+        Hb(Inside(2));
+        Assert.Equal(0, Of(null).ConfirmMissions());
+
+        var later = Of(Areas(Box));
+        var gm = Gm(later);
+        Assert.Equal(1, later.ConfirmMissions());  // the marsh only: the fox came before it
+        Assert.Equal(("", gm), (Completed(of: later), Gm(later)));
+        state = later;
+        Hb(Shot(3, species: 5));  // the second objective is open now
+        Assert.Equal(("1", gm + 10), (Completed(), Gm()));
+        Assert.Equal(0, later.ConfirmMissions());
+        ActivateAll();
+        Hb(Shot(4, species: 7));
+        Assert.Equal(("1,2", gm + 35), (Completed(), Gm()));  // mission 2 was available after mission 1, not before
+        Assert.Equal(0, later.ConfirmMissions());
+        Assert.Equal(0, Of(Areas(Box)).ConfirmMissions());
+        Assert.Equal(gm + 35, Gm());
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public void TestAStoredChainIsFinishedInOneStartAndPaidOnce()
+    {
+        State Of(JsonArray? areas) => New("chain-stored.db", """
+            {"missions": [{"id": 1, "title": "First", "dependencies": [], "rewards": [{"text": "10 gm$"}],
+              "objectives": [{"id": 0, "title": "Harvest a Test Deer in the marsh"}, {"id": 1, "title": "Then harvest a Test Fox"}]}]}
+            """, rules: Rules(("1/0", $"harvest; species: Test Deer; place: {Marsh}")), areas: areas);
+        state = Of(null);
+        ActivateAll();
+        Launch();
+        Hb(Inside(1));
+        Hb(Shot(2, species: 5));  // the fox after the marsh, both before the file
+        Assert.Equal("", Completed());
+        var later = Of(Areas(Box));
+        var gm = Gm(later);
+        Assert.Equal(2, later.ConfirmMissions());
+        Assert.Equal(("1", gm + 10), (Completed(of: later), Gm(later)));
+        Assert.Equal(0, later.ConfirmMissions());
+        Assert.Equal(0, Of(Areas(Box)).ConfirmMissions());
+        Assert.Equal(gm + 10, Gm(later));
+    }
+
     [Fact]
     [Trait("Category", "Integration")]
     public void TestTheStartLeavesAStoredHarvestOutsideTheShapeOpen()

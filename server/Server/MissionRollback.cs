@@ -23,8 +23,8 @@ public sealed partial class State
             .Select(r => Parse(r[0])).FirstOrDefault() ?? new JsonObject();
 
     /// <summary>The harvests and the clues stored after event `after`, in order; with `spots`, the spotted animals (event 11) too, which only the stuck report reads; with `arrivals`, the places
-    /// entered (event 101), which only the confirmation at the start reads. Each with its <see cref="Hand"/> (`events.picked` and `events.hand`): a pick, or an event of a multiplayer session.</summary>
-    List<Recorded> RecordedOf(Db con, long after, bool spots = false, bool arrivals = false) =>
+    /// entered (event 101), which only the confirmation at the start reads. Each with its <see cref="Hand"/> (`events.picked` and `events.hand`): a pick, or an event of a multiplayer session. `noShapeIsIn`: <see cref="InPlace"/>.</summary>
+    List<Recorded> RecordedOf(Db con, long after, bool spots = false, bool arrivals = false, bool noShapeIsIn = false) =>
         [.. con.Rows("SELECT id, event, body, ts, picked, hand FROM events WHERE account_id = $a AND event IN (3, 12" + (spots ? ", 11" : "") + (arrivals ? ", 101" : "") + ") AND id > ?"
                      + " AND " + UnflaggedEvent + " ORDER BY id", after).Select(r =>  // a flagged harvest meets no objective (HarvestChecks.cs)
         {
@@ -35,9 +35,9 @@ public sealed partial class State
             {
                 var e7 = SpawnBefore(con, e["individual"], id);
                 var (clueSpecies, clueGender) = AnimalOf(e7, e7["species"]);
-                return (long)r[1] == 11 ? new Recorded(id, Kind.Spot, SpotOf(con, e, id, e7), clueSpecies, clueGender, ts, Hand: hand) : new Recorded(id, Kind.Track, ClueOf(con, id, e, e7), clueSpecies, clueGender, ts, Hand: hand);
+                return (long)r[1] == 11 ? new Recorded(id, Kind.Spot, SpotOf(con, e, id, e7), clueSpecies, clueGender, ts, Hand: hand) : new Recorded(id, Kind.Track, ClueOf(con, id, e, e7, noShapeIsIn), clueSpecies, clueGender, ts, Hand: hand);
             }
-            var kill = KillOf(con, e, id);
+            var kill = KillOf(con, e, id, noShapeIsIn: noShapeIsIn);
             var (species, gender) = AnimalOf(kill.E7, e["extended_species"]);
             return new Recorded(id, Kind.Harvest, kill, species, gender, ts, Hand: hand);
         }).OfType<Recorded>()];
@@ -323,7 +323,9 @@ public sealed partial class State
     /// <summary>The operator's rollback of what the lax rules finished: for every account (or `only`), each finished harvest and clue objective of a mission activated here that the
     /// rules of this version fully understand is checked against the harvests and clues made since its mission was activated (since the account's first event when that is not known,
     /// and, for a single-hunt mission, the single hunt that confirms most of the objectives it holds); one that no event meets is reopened, and a completed mission that loses one becomes active again. An
-    /// objective whose title has words the server does not read cannot be judged: it stays finished (and is counted as kept). The missions
+    /// objective whose title has words the server does not read cannot be judged: it stays finished (and is counted as kept). So does one that is met
+    /// as soon as a place the game never told of in the hunt, and that has no shape in `mission_areas.json`, is taken as entered: a shape that is not there now may have confirmed it, and reopening it would pay it again
+    /// when the shape is back; the account's line lists it. The missions
     /// a reopened one had made available are activated, so nobody is locked out. What the account was paid (gm$, em$, items) is not taken back, and the missions a restore
     /// brought are never touched: no event of theirs exists. With `apply` the rows are changed and a record of what was reopened is kept for the account (table
     /// `mission_rollbacks`); without it nothing is written. One line per account with a change, then a total.</summary>
@@ -337,15 +339,21 @@ public sealed partial class State
         List<long> accounts;
         using (var all = Store.Open())
             accounts = (only is { } one ? all.Rows("SELECT id FROM accounts WHERE id = ?", one) : all.Rows("SELECT id FROM accounts ORDER BY id")).Select(r => (long)r[0]).ToList();
-        long objectivesTotal = 0, missionsTotal = 0, notUnderstood = 0;
+        long objectivesTotal = 0, missionsTotal = 0, notUnderstood = 0, noShapeTotal = 0;
+        static string Listed(string what, List<(long Mission, List<long> Objectives)> list) => list.Count == 0 ? "" : what + string.Join("; ", list.Select(k => $"mission {k.Mission} objectives {string.Join(", ", k.Objectives)}"));
         foreach (var account in accounts)
         {
             using var con = Con(account);
             con.Begin(apply);  // a dry run only reads: it never holds the write lock (#1199)
-            var (reopened, activated, kept) = RollbackAccount(con, apply);
+            var (reopened, activated, kept, noShape) = RollbackAccount(con, apply);
             notUnderstood += kept;
+            noShapeTotal += noShape.Sum(k => k.Objectives.Count);
             if (reopened.Count == 0)
+            {
+                if (noShape.Count > 0)
+                    yield return $"account {account}: " + Listed("kept, no shape of the place: ", noShape);
                 continue;
+            }
             if (apply)
             {
                 var record = new JsonObject
@@ -359,22 +367,25 @@ public sealed partial class State
             objectivesTotal += reopened.Sum(r => r.Objectives.Count);
             missionsTotal += reopened.Count;
             yield return $"account {account}: " + string.Join("; ", reopened.Select(r => $"mission {r.Mission} ({(r.Was == 3 ? "completed, active again" : "active")}) objectives {string.Join(", ", r.Objectives)}"))
-                + (activated.Count > 0 ? $"; activated to stay unlocked: {string.Join(", ", activated)}" : "");
+                + (activated.Count > 0 ? $"; activated to stay unlocked: {string.Join(", ", activated)}" : "") + Listed("; kept, no shape of the place: ", noShape);
         }
-        yield return $"{(apply ? "reopened" : "would reopen")} {objectivesTotal} objectives in {missionsTotal} missions; kept: not understood {notUnderstood} finished objectives" + (apply ? "" : " (dry run: nothing written, --apply writes)");
+        yield return $"{(apply ? "reopened" : "would reopen")} {objectivesTotal} objectives in {missionsTotal} missions; kept: not understood {notUnderstood} finished objectives"
+            + (noShapeTotal > 0 ? $", no shape of the place in {MissionAreasFile} {noShapeTotal}" : "") + (apply ? "" : " (dry run: nothing written, --apply writes)");
     }
 
     /// <summary>The rollback of one account. With `moving` (the id of a harvest event that leaves the account, <see cref="MoveMpHarvests"/>; `gone`: the ones that left before it, which a dry run still sees) only the objectives
     /// the stored events meet now and meet no more without that event are reopened: what that harvest finished, not whatever today's rules do not meet.</summary>
-    (List<(long Mission, long Was, List<long> Objectives)> Reopened, List<long> Activated, int KeptNotUnderstood) RollbackAccount(Db con, bool apply, long? moving = null, ISet<long>? gone = null)
+    (List<(long Mission, long Was, List<long> Objectives)> Reopened, List<long> Activated, int KeptNotUnderstood, List<(long Mission, List<long> Objectives)> KeptNoShape) RollbackAccount(Db con, bool apply, long? moving = null, ISet<long>? gone = null)
     {
         var reopened = new List<(long Mission, long Was, List<long> Objectives)>();
+        var noShape = new List<(long Mission, List<long> Objectives)>();
         if (con.Scalar("SELECT 1 FROM mission_prefs WHERE account_id = $a") is null)
-            return (reopened, [], 0);
+            return (reopened, [], 0, noShape);
         var (rows, marks) = (MissionRows(con), Marks(con));
         var before = Available(rows).Select(m => m.Id).ToList();
         var events = new Lazy<List<Recorded>>(() => [.. RecordedOf(con, 0).Where(h => gone is null || !gone.Contains(h.Id))]);
         var without = new Lazy<List<Recorded>>(() => [.. events.Value.Where(h => h.Id != moving)]);
+        var placed = new Lazy<List<Recorded>>(() => RecordedOf(con, 0, noShapeIsIn: true));
         var hunts = new Lazy<List<long>>(() => [.. con.Rows("SELECT COALESCE(first_event, 0) FROM expeditions WHERE account_id = $a ORDER BY id").Select(r => (long)r[0])]);
         var notUnderstood = 0;
         foreach (var (id, (state, done)) in rows)
@@ -393,6 +404,16 @@ public sealed partial class State
                 drop = checkable.Where(d => met.Any(x => x.Objective.Id == d) && !after.Any(x => x.Objective.Id == d)).ToList();
                 met = after;
             }
+            else if (drop.Count > 0 && m.Objectives.Any(LacksShape))
+            {
+                var could = JudgeMission(m, state, done, mark, placed, hunts).Met.Where(x => drop.Contains(x.Objective.Id)).ToList();
+                if (could.Count > 0)
+                {
+                    noShape.Add((id, [.. could.Select(x => x.Objective.Id).Distinct().Order()]));
+                    drop = [.. drop.Where(d => !could.Any(x => x.Objective.Id == d))];
+                    met = [.. met, .. could];
+                }
+            }
             if (drop.Count == 0)
                 continue;
             reopened.Add((id, state, drop));
@@ -405,7 +426,7 @@ public sealed partial class State
         if (apply)
             foreach (var b in kept)
                 Activate(con, b);
-        return (reopened, kept, notUnderstood);
+        return (reopened, kept, notUnderstood, noShape);
     }
 
     /// <summary>The objectives a mission row holds as finished: all of a completed mission's, else the ones it lists.</summary>

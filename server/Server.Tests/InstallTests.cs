@@ -382,6 +382,8 @@ public class InstallTests : IDisposable
         var (loaded, lines) = Load("c");
         Assert.Equal(1, loaded.MissionAreas);
         Assert.Empty(lines);
+        File.WriteAllText(file, $"[{File.ReadAllText(file)[1..^1]}, {File.ReadAllText(file)[1..^1].Replace("TEST_MARSH", "TEST_MRASH")}]");
+        Assert.StartsWith("mission_areas.json: WARNING no harvest, spot or clue objective asks for TEST_MRASH: ", Assert.Single(Load("e").Lines));
         File.WriteAllText(file, """[{"define": "TEST_MARSH", "type": "circle"}]""");
         Assert.StartsWith("mission_areas.json shape 1: ", Assert.Throws<InvalidDataException>(() => Load("d")).Message);
     }
