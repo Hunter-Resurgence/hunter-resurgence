@@ -122,17 +122,55 @@ public class MultiplayerTests : StateTestBase, IAsyncLifetime
         }
     }
 
+    long HuntsOf(long account)
+    {
+        using var con = state.Store.Open(account);
+        return (long)con.Scalar("SELECT COUNT(*) FROM expeditions WHERE account_id = $a")!;
+    }
+
     [Fact]
-    public async Task AJoinWhoseLaunchLosesToSignOutEverywhereLeavesTheHostsList()
+    public async Task AJoinWhoseLaunchLosesToSignOutEverywhereLeavesNoHuntMembershipOrFailedJoin()
     {
         await ReadyHost();
+        Account(14);
         using (var con = state.Store.Open())  // Sign out everywhere commits right after the join's session token was written, before the launch's tokens
-            con.Script($"CREATE TRIGGER sign_out AFTER INSERT ON tokens WHEN NEW.account_id = {GUEST} BEGIN DELETE FROM tokens WHERE account_id = {GUEST}; DELETE FROM web_sessions WHERE account_id = {GUEST}; END");
-        Assert.Equal("denied", (await Join(GUEST)).Source);
-        Assert.Equal(1, (int)(await List())[0]!["clients_len"]!);
+            con.Script($"CREATE TRIGGER sign_out AFTER INSERT ON tokens WHEN NEW.account_id <> {HOST} BEGIN DELETE FROM tokens WHERE account_id = NEW.account_id; DELETE FROM web_sessions WHERE account_id = NEW.account_id; END");
+        var guests = new[] { GUEST, THIRD, 14L };  // as many players as mark a host (Games.JoinFailures)
+        foreach (var who in guests)
+            Assert.Equal("denied", (await Join(who)).Source);  // the game's own route
         Assert.Equal((401, "signed out", null), await PageJoin(GUEST, $"mp=join&network_id={await NetworkId()}&lodge=101&loadout=0"));  // the start page's join, under its cookie session
         Assert.Equal(1, (int)(await List())[0]!["clients_len"]!);
-        Assert.Equal(0L, TokensOf(GUEST));
+        Assert.False(await JoinsFail(HOST));
+        Assert.All(guests, who => Assert.Equal((0L, 0L), (TokensOf(who), HuntsOf(who))));
+    }
+
+    [Fact]
+    public async Task AJoinWhoseHuntCannotOpenLeavesTheHostsListWithoutAFailedJoin()
+    {
+        await ReadyHost();
+        Account(14);
+        using (var con = state.Store.Open())
+            con.Script($"CREATE TRIGGER no_hunt BEFORE INSERT ON expeditions WHEN NEW.account_id <> {HOST} BEGIN SELECT RAISE(ABORT, 'no'); END");
+        var body = Encoding.UTF8.GetBytes($"start=101&loctype=LODGE&network_id={await NetworkId()}&loadout_id=0");
+        foreach (var who in new[] { GUEST, THIRD, 14L })
+            Assert.Throws<Microsoft.Data.Sqlite.SqliteException>(() => state.JoinGame(who, body));
+        Assert.Equal(1, (int)(await List())[0]!["clients_len"]!);
+        Assert.False(await JoinsFail(HOST));
+    }
+
+    [Fact]
+    public async Task ASecondJoinReplacingOneThatNeverConnectedIsNoFailedJoin()
+    {
+        await ReadyHost();
+        Account(14);
+        var body = Encoding.UTF8.GetBytes($"start=101&loctype=LODGE&network_id={await NetworkId()}&loadout_id=0");
+        foreach (var who in new[] { GUEST, THIRD, 14L })
+        {
+            state.JoinGame(who, body);
+            state.JoinGame(who, body, opening: _ => false);  // replaces the first, then is taken back: the session has room for the next player
+        }
+        Assert.Equal(1, (int)(await List())[0]!["clients_len"]!);
+        Assert.False(await JoinsFail(HOST));
     }
 
     [Fact]
@@ -278,6 +316,29 @@ public class MultiplayerTests : StateTestBase, IAsyncLifetime
     {
         var session = Joined(await Join(who));
         await Beat(session, who, $$"""{"event": 30, "guid": "{{Guid1}}"}""");
+    }
+
+    [Fact]
+    public async Task AJoinWhoseLaunchThrowsLeavesTheHostsListWithoutAFailedJoin()
+    {
+        await ReadyHost();
+        Account(14);
+        var body = Encoding.UTF8.GetBytes($"start=101&loctype=LODGE&network_id={await NetworkId()}&loadout_id=0");
+        foreach (var who in new[] { GUEST, THIRD, 14L })  // as many players as mark a host (Games.JoinFailures)
+            Assert.Throws<IOException>(() => state.JoinGame(who, body, opening: _ => throw new IOException()));
+        Assert.Equal(1, (int)(await List())[0]!["clients_len"]!);
+        Assert.False(await JoinsFail(GUEST));
+    }
+
+    [Fact]
+    public async Task ARefusedJoinTakesBackOnlyItsOwnMembership()
+    {
+        await ReadyHost();
+        var body = Encoding.UTF8.GetBytes($"start=101&loctype=LODGE&network_id={await NetworkId()}&loadout_id=0");
+        // a second launch of the player joins while the first is still issuing its tokens, then the first is refused
+        var (error, _) = state.JoinGame(GUEST, body, opening: _ => state.JoinGame(GUEST, body).Error is not null);
+        Assert.Equal(State.SignedOut, error);
+        Assert.Equal(2, (int)(await List())[0]!["clients_len"]!);
     }
 
     [Fact]

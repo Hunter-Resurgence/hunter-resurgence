@@ -63,6 +63,9 @@ public class StartPassesTests : MissionTestBase
         Assert.True(StartPasses.RunIfChanged(state, tmp, cfg));  // a setting did
         File.WriteAllText(Path.Combine(tmp, "mission_rules.json"), "{}");
         Assert.True(StartPasses.RunIfChanged(state, tmp, cfg));  // the rules file appeared
+        File.WriteAllText(Path.Combine(tmp, "mission_areas.json"), "[]");
+        Assert.True(StartPasses.RunIfChanged(state, tmp, cfg));  // the shapes file did
+        Assert.False(StartPasses.RunIfChanged(state, tmp, cfg));
     }
 
     [Fact]

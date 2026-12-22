@@ -281,9 +281,12 @@ sealed class Captured : ITransport
     }
 
     /// <summary>Flush until <paramref name="count"/> events have come (the middleware reports after the reply is written, so a client can be ahead of it).</summary>
-    public async Task WaitAsync(int count)
+    public Task WaitAsync(int count) => WaitAsync(events => events.Length >= count);
+
+    /// <summary>The same until the events that came satisfy <paramref name="done"/>.</summary>
+    public async Task WaitAsync(Func<JsonObject[], bool> done)
     {
-        for (var i = 0; i < 250 && Events.Length < count; i++)
+        for (var i = 0; i < 250 && !done(Events); i++)
         {
             await SentrySdk.FlushAsync(TimeSpan.FromSeconds(1));
             await Task.Delay(20, TestContext.Current.CancellationToken);
@@ -402,6 +405,9 @@ public class ErrorTrackingTests : StateTestBase
         var player = state.Store.NextServerId();
         state.CreateAccount(player, "player", null);
         var sent = new Captured();
+        // the SDK is process-wide: another test's unobserved task failure is an event too, without an address
+        static bool Failure(JsonObject e) => e["exception"] is not null && e["request"]?["url"] is not null;
+        static bool Alert(JsonObject e) => (string?)e["tags"]?["alert"] == "Held account";
         try
         {
             await using var server = await Loopback.StartAsync(new Replay.Game(cfg, state, tmp), tmp, sentryTransport: sent);
@@ -426,7 +432,7 @@ public class ErrorTrackingTests : StateTestBase
             // a log entry of an error is the log's alone (the framework's carry what they like, Blazor's failed navigation the page's address)
             server.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Tests").LogError(new InvalidOperationException("logged only"), "Location change to {Uri} failed", "https://web.test/profile/bob_x");
             Alerts.Review(cfg, Alerts.Text("\U0001F441", "Held account", null, ("handle", Alerts.Handle("bob_x")), ("account", player), ("action", "sign-in"), ("address", "`203.0.113.9`")));
-            await sent.WaitAsync(2);
+            await sent.WaitAsync(events => events.Any(Failure) && events.Any(Alert));
             await SentrySdk.FlushAsync(TimeSpan.FromSeconds(1));
         }
         finally
@@ -435,11 +441,11 @@ public class ErrorTrackingTests : StateTestBase
         }
 
         var events = sent.Events;
-        var failure = Assert.Single(events, e => e["exception"] is not null);
+        var failure = Assert.Single(events, Failure);
         Assert.EndsWith("/admin/misses", (string)failure["request"]!["url"]!);
         Assert.Null(failure["request"]!["headers"]);
         Assert.Null(failure["exception"]!["values"]![0]!["value"]);  // the exception's text never leaves
-        var alert = Assert.Single(events, e => (string?)e["tags"]?["alert"] == "Held account");
+        var alert = Assert.Single(events, Alert);
         Assert.Equal(("warning", player.ToString()), ((string?)alert["level"], (string?)alert["user"]?["id"]));
         AssertNothingLeft(sent, "203.0.113.9", "bob_x", "ACCESS_VIOLATION", "e0000001", "logged only", "Location change", "sign-in");
     }

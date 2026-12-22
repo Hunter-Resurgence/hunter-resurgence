@@ -132,4 +132,16 @@ public sealed class HuntInProgressTests : UiContext
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".dash")));
         cut.WaitForAssertion(() => Assert.Equal(shown, cut.FindAll("#current-title").Count == 1));
     }
+
+    [Fact]
+    public async Task TheDashboardsMissionNamesStandApartFromTheLinkToTheRest()
+    {
+        var missions = new MockMissionsService();
+        await missions.ActivateAsync(0);  // every available one: more than the two names shown
+        Services.AddSingleton<IMissionsService>(missions);
+
+        var cut = Render<Dashboard>();
+
+        cut.WaitForAssertion(() => Assert.Contains(", and ", cut.Find(".names").TextContent));
+    }
 }

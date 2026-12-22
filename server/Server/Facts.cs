@@ -164,7 +164,7 @@ public sealed class Facts
     /// <summary>`content_coats`: the coats a game has only with the event's content, per species: `{species id: {"event": the event's name, "base_texture": the plain coat's texture name, "base_texture_female": the female's, when it differs, "coats": [coat id, ...]}}`.</summary>
     readonly Dictionary<(long Species, long Coat), (string Plain, string? Female)> ContentCoats = [];
 
-    /// <summary>`rare_coats`: the coats of each species the trophy feed posts for (#2053): albino, melanistic, piebald, leucistic and dilute coats, the species' event coats and the coats of `content_coats` but the commonest ones (the reindeer's Midnight 83 and Nordic 84).</summary>
+    /// <summary>`rare_coats`: the coats of each species the trophy feed posts for (#2053): albino, melanistic, piebald, leucistic and dilute coats, the species' event coats (the Yule Cat's 14 too) and the coats of `content_coats` but the commonest ones (the reindeer's Midnight 83 and Nordic 84).</summary>
     readonly Dictionary<long, HashSet<long>> RareCoats = [];
 
     public bool IsRareCoat(long species, long coat) => RareCoats.TryGetValue(species, out var coats) && coats.Contains(coat);
@@ -212,6 +212,9 @@ public sealed class Facts
                 throw new InvalidDataException($"{at}.{where}: {unknown} is no species of `animals`");
             return [.. a.Select(Py.L)];
         }
+        // written into the trophy row when the mission completes, for good: a name the picture route does not answer is refused here
+        if (ev["mission_trophy_image"] is { } image && !(Py.IsStr(image) && Competition.TrophyName.IsMatch(Py.Str(image))))
+            throw new InvalidDataException($"{at}.mission_trophy_image: a picture name of lower-case letters, digits and _");
         if (ev["campaign"]?["coats"] is { } own && Ids(own, "campaign.coats", false).Length == 0)
             throw new InvalidDataException($"{at}.campaign.coats: empty");
         if (ev["presents"] is { } presents)

@@ -467,7 +467,7 @@ public sealed class Store
         con.Exec($"DELETE FROM trophy_posts WHERE state <> 'deleting' AND {gone}");
     }
 
-    // #2053, the trophy feed (docs/server.md#trophy-feed): one row per animal (`individual` the game's id of it) whose trophy shot waits to be posted to Discord, was posted, or was skipped. `photo_id` is the newest shot of the animal, `due_ts` when it is
+    // #2053, the trophy feed (docs/server.md#trophy-feed): one row per animal (`individual`: minus the id of the kill the shot shows, #2167; the column keeps its name and the key for a rollback) whose trophy shot waits to be posted to Discord, was posted, or was skipped. `photo_id` is the newest shot of the animal, `due_ts` when it is
     // posted (each new shot pushes it back), `state` waiting, posted, skipped or failed, `tries` the failed attempts, `message_id` Discord's id of the post (kept to delete it with the picture), `webhook_id` and `channel_id` the webhook that posted it and its channel (a delete goes only through the same webhook), `posted_ts` when. Shared, not in PlayerTables; every
     // start and guarded by IF NOT EXISTS (`Version` unchanged). NO foreign key, like `present_hunts`: a restore that gives an account another user id would fail at commit on rows that stay with the old id; `DeleteAccount` drops the account's, `Restorer.Adopt` moves them.
     const string TrophyPosts = """
@@ -945,6 +945,9 @@ public sealed class Store
         // additive column (#938), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: the profile header picture the player chose ('' keeps the default one)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'header_picture'")! == 0)
             con.Script("ALTER TABLE accounts ADD COLUMN header_picture TEXT NOT NULL DEFAULT ''");
+        // additive column (#2127), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: the game's language of the account's latest launch (NULL: none noted)
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'launch_language'")! == 0)
+            con.Script("ALTER TABLE accounts ADD COLUMN launch_language TEXT");
         // additive column (#1497), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: how the pages write a date (NULL is the default, year-month-day)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'date_format'")! == 0)
             con.Script("ALTER TABLE accounts ADD COLUMN date_format TEXT");
@@ -1063,6 +1066,7 @@ public sealed class Store
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'trophy_feed'")! == 0)
             con.Script("ALTER TABLE accounts ADD COLUMN trophy_feed INTEGER");
         con.Script(TrophyPosts);  // #2053, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
+        State.KeyTrophyPosts(con);  // #2167, every start and guarded by the key's sign
         DropTrophyRowsOfGoneAccounts(con);  // #2053, every start: the rows of accounts that are gone (a restore or an older server's delete) are cleaned like DeleteAccount does
         con.Script(StoreSalePicks);  // schema 45 (#1047), every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         // #1159, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above: the hunterscore of every heartbeat with hunt events reads the open hunt's harvests through it (State.HuntStatsOf), not all the account's under the write lock
@@ -1339,6 +1343,19 @@ public sealed class Store
     /// <summary>Whether <paramref name="zone"/> can be kept as the account's time zone: empty (the browser's) or the shape of a tz database name (<c>Europe/Paris</c>, <c>America/Argentina/Buenos_Aires</c>, <c>UTC</c>, <c>Etc/GMT+5</c>).
     /// The pages look the name up themselves and show UTC for one they do not know, so the shape is all that is checked.</summary>
     public static bool ValidTimeZone(string zone) => zone.Length == 0 || zone.Length <= 64 && System.Text.RegularExpressions.Regex.IsMatch(zone, @"\A[A-Za-z0-9_+\-]+(/[A-Za-z0-9_+\-]+){0,2}\z");
+
+    /// <summary>The game's language of the account's latest launch (<see cref="State.NoteLanguage"/>); null when none was noted.</summary>
+    public string? LaunchLanguageOf(long id)
+    {
+        using var con = Open();
+        return con.Scalar("SELECT launch_language FROM accounts WHERE id = ?", id) as string;
+    }
+
+    public void SetLaunchLanguage(long id, string code)
+    {
+        using var con = Open();
+        con.Exec("UPDATE accounts SET launch_language = ?1 WHERE id = ?2 AND launch_language IS NOT ?1", code, id);
+    }
 
     /// <summary>The time zone the account chose for the times of the pages (a tz database name); empty to follow the browser's (<see cref="SetTimeZone"/>).</summary>
     public string TimeZoneOf(long id)

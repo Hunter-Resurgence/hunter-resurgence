@@ -693,6 +693,7 @@
   <data name="Mis.Description" xml:space="preserve"><value>Beskrivelse</value></data>
   <data name="Mis.Objectives" xml:space="preserve"><value>Mål</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Våpen som teller:</value></data>
+  <data name="Mis.Placed" xml:space="preserve"><value>Dyret til dette oppdraget er i {0}. Det dukker opp når en jakt starter der mens oppdraget er aktivt.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>Du må fullføre følgende oppdrag for å låse opp {0}:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Reservat</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Belønninger</value></data>
@@ -955,7 +956,7 @@
   <data name="Bank.Q2" xml:space="preserve"><value>Hvordan kjøper jeg em$ som gave til en venn?</value></data>
   <data name="Bank.A2" xml:space="preserve"><value>I fanen «Kjøp em$» i dette vinduet krysser du av for «Kjøp som gave» og klikker på «KJØP»-knappen for det valutabeløpet du vil kjøpe. Du kommer til en kjøpsoversikt på Steams nettsted. Klikk på «Godkjenn»-knappen. Du kommer til en bekreftelsesside (takk for kjøpet). Klikk på em$-saldoen din øverst på skjermen (der det står «em$ XXXX») og se i {0}transaksjonsloggen{1} din. Den nyeste oppføringen i transaksjonsloggen skal lyde «Kjøpt som gave. Gavekode:», etterfulgt av selve gavekoden. Kopier koden og send den til vennen du vil gi gaven til. Vennen din må deretter løse inn koden for at em$-gaven skal legges til saldoen hans eller hennes.</value></data>
   <data name="Bank.Q3" xml:space="preserve"><value>Hvordan løser jeg inn en gavekode?</value></data>
-  <data name="Bank.A3" xml:space="preserve"><value>Klikk på knappen «Løs inn en rabattkode» øverst til høyre i dette vinduet, lim inn gavekoden din der og klikk på «OK»-knappen. En bekreftelsesmelding dukker opp. Klikk på knappen «Klikk her for å løse inn gaven». En melding bekrefter at gaven er lagt til kontoen din. Klikk OK og nyt gaven!</value></data>
+  <data name="Bank.A3" xml:space="preserve"><value>Klikk på knappen «Løs inn en rabattkode» øverst til høyre i dette vinduet, lim inn gavekoden din der og klikk på «OK»-knappen. En bekreftelsesmelding dukker opp. Klikk på knappen «Klikk her for å løse inn denne gaven». En melding bekrefter at gaven er lagt til kontoen din. Klikk OK og nyt gaven!</value></data>
   <data name="Bank.Q4" xml:space="preserve"><value>Jeg gikk glipp av et tilbud. Kan jeg likevel få rabatten?</value></data>
   <data name="Bank.A4" xml:space="preserve"><value>Når et tilbud eller en rabatt har utløpt, kan vi ikke tilby den reduserte prisen.</value></data>
   <data name="Bank.Q5" xml:space="preserve"><value>Retningslinjer for refusjon</value></data>
@@ -967,7 +968,7 @@
   <data name="Bank.SteamInternal" xml:space="preserve"><value>Intern Steam-feil. Prøv igjen senere.</value></data>
   <data name="Bank.SteamError" xml:space="preserve"><value>Det oppstod en feil under tilkobling til Steam. Prøv igjen.</value></data>
   <data name="Bank.Thanks" xml:space="preserve"><value>Takk for at du bruker butikken. Kontoen din er oppdatert med den kjøpte gjenstanden.</value></data>
-  <data name="Bank.ThanksClose" xml:space="preserve"><value>Klikk på lukk øverst til høyre for å gå tilbake til spillet.</value></data>
+  <data name="Bank.ThanksClose" xml:space="preserve"><value>Klikk på Lukk øverst til høyre for å gå tilbake til spillet.</value></data>
   <data name="Bank.Unavailable" xml:space="preserve"><value>Noe gikk galt. Prøv på nytt. Hvis det fortsatt ikke fungerer, kontakt support</value></data>
   <data name="Bank.SteamThanks" xml:space="preserve"><value>Takk for kjøpet!</value></data>
   <data name="Bank.SteamDone" xml:space="preserve"><value>Kjøpet ditt av {0} via Steam er fullført, og varene er lagt til kontoen din.</value></data>
@@ -2352,10 +2353,10 @@
   <data name="Update.Progress" xml:space="preserve"><value>Oppdaterer launcheren… {0} %</value></data>
   <data name="Update.Ready" xml:space="preserve"><value>Den nye launcheren er lastet ned.</value></data>
   <data name="Update.RestartNow" xml:space="preserve"><value>Start på nytt nå</value></data>
-  <data name="Update.Blocked" xml:space="preserve"><value>En kopi av spillet kjører ({0}), så launcheren kan ikke oppdatere seg. Lukk den, og trykk på Spill igjen.</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>En kopi av spillet kjører ({0}), så launcheren kan ikke oppdatere seg. Lukk den, og prøv igjen.</value></data>
   <data name="Update.Failed" xml:space="preserve"><value>Launcheren kunne ikke se etter en oppdatering: {0}</value></data>
   <data name="Update.None" xml:space="preserve"><value>Ingen nyere launcher er funnet ennå.</value></data>
-  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>En kopi av spillet kjører, så launcheren kan ikke oppdatere seg. Lukk den, og trykk på Spill igjen.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>En kopi av spillet kjører, så launcheren kan ikke oppdatere seg. Lukk den, og prøv igjen.</value></data>
   <data name="Update.DownloadFailed" xml:space="preserve"><value>Launcher-oppdateringen kunne ikke lastes ned: {0}</value></data>
   <data name="Update.RestartBlocked" xml:space="preserve"><value>En kopi av spillet kjører, så launcheren kan ikke starte på nytt nå. Lukk den, og trykk på Start på nytt nå igjen.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Denne kopien av spillet støttes ikke: programfilen er ikke den launcheren kjenner. Bekreft spillfilene i Steam, og start på nytt.</value></data>

@@ -67,6 +67,19 @@ public class CompetitionTests : StateTestBase
 
     void Load(params string[] defs) => state.LoadCompetitions(JsonNode.Parse("[" + string.Join(",", defs) + "]"));
 
+    [Fact]
+    public void TestACompetitionNameTheToastFontCannotDrawIsEnglishInTheTranslatedNotice()
+    {
+        state = New();
+        state.Texts = new([], new() { ["cs"] = new() { ["k1000001.name"] = "Poh\u00E1r zv\u011B\u0159e", ["toast.comp"] = "\u00DAlovek zaps\u00E1n: {0}", ["toast.comp.place"] = ", m\u00EDsto {0}" } });
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}"""));
+        state.NoteLanguage(A, "cs_CZ");
+        Kill(B, 100);
+        Kill(A, 50);
+        var toasts = Reply(state.HeartbeatReply(A, "{\"events\": []}"u8.ToArray()))["updates"]!.AsArray().Where(u => Py.Eq(u!["update"], 3)).Select(u => (string)u!["text"]!);
+        Assert.Contains("\u00DAlovek zaps\u00E1n: Test Cup, m\u00EDsto 2", toasts);
+    }
+
     /// <summary>The board of a competition, "handle:value" in rank order.</summary>
     string Board(long id) => string.Join(" ", state.CompetitionDetails(id, A, 1, "")!["rows"]!.AsArray().Select(r => $"{r!["handle"]}:{r["value"]!.GetValue<double>().ToString(System.Globalization.CultureInfo.InvariantCulture)}"));
 
@@ -238,6 +251,9 @@ public class CompetitionTests : StateTestBase
         }
     }
 
+    /// <summary>A blocking step on a thread of its own: on a busy machine a pool thread can come later than the wait for it allows.</summary>
+    static Task OnOwnThread(Action step) => Task.Factory.StartNew(step, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
     [Fact]
     public void TestARefillSlowedDuringTheStartPassesFailsNoRequestStopsNoPassAndKeepsTheKillMadeMeanwhile()
     {
@@ -246,7 +262,7 @@ public class CompetitionTests : StateTestBase
         Load(Def(1_000_001, """{"species": 18, "metric": "score"}"""));
         using var started = new ManualResetEventSlim();
         using var go = new ManualResetEventSlim();
-        var fill = Task.Run(() => Aggregates.FillSwapped(state.Store, new SlowFill(CompetitionEntriesTable.Instance, started, go), "forced"));
+        var fill = OnOwnThread(() => Aggregates.FillSwapped(state.Store, new SlowFill(CompetitionEntriesTable.Instance, started, go), "forced"));
         Assert.True(started.Wait(10_000));
         Kill(B, 50);  // a harvest's own transaction, while the refill is building
         state.RecountHunterscores();  // a start pass writes each account, and none waits for the refill
@@ -263,9 +279,9 @@ public class CompetitionTests : StateTestBase
         using var open = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
         using var go = new ManualResetEventSlim(true);
-        var harvest = Task.Run(() => Kill(A, 100, beforeCommit: () => { open.Set(); release.Wait(); }));
+        var harvest = OnOwnThread(() => Kill(A, 100, beforeCommit: () => { open.Set(); release.Wait(); }));
         Assert.True(open.Wait(10_000));
-        var fill = Task.Run(() => Aggregates.FillSwapped(state.Store, new SlowFill(CompetitionEntriesTable.Instance, new(), go), "forced"));
+        var fill = OnOwnThread(() => Aggregates.FillSwapped(state.Store, new SlowFill(CompetitionEntriesTable.Instance, new(), go), "forced"));
         Thread.Sleep(300);  // the refill is waiting for the harvest's transaction
         release.Set();
         Assert.True(Task.WhenAll(harvest, fill).Wait(30_000));
@@ -310,7 +326,7 @@ public class CompetitionTests : StateTestBase
         using var started = new ManualResetEventSlim();
         using var go = new ManualResetEventSlim();
         var slow = new SlowFill(CompetitionEntriesTable.Instance, started, go);
-        var fill = Task.Run(() => Aggregates.FillSwapped(state.Store, slow, "forced"));
+        var fill = OnOwnThread(() => Aggregates.FillSwapped(state.Store, slow, "forced"));
         Assert.True(started.Wait(10_000));
         for (var i = 0; i < 40; i++)
             Kill(100 + i, 10 + i);  // more accounts than the swap's own catch-up takes
@@ -331,7 +347,7 @@ public class CompetitionTests : StateTestBase
         Load(Def(1_000_001, """{"species": 18, "metric": "score"}"""));
         using var started = new ManualResetEventSlim();
         using var go = new ManualResetEventSlim();
-        var fill = Task.Run(() => Aggregates.FillSwapped(state.Store, new SlowFill(CompetitionEntriesTable.Instance, started, go), "forced"));
+        var fill = OnOwnThread(() => Aggregates.FillSwapped(state.Store, new SlowFill(CompetitionEntriesTable.Instance, started, go), "forced"));
         Assert.True(started.Wait(10_000));  // the build holds its snapshot, with all three kills
         AnotherProcess(A, $"INSERT INTO competition_voids (competition, account_id, kill, reason, ts) VALUES (1000001, $a, {voided}, 'test', 0)");
         AnotherProcess(B, "DELETE FROM accounts WHERE id = $a");
@@ -460,6 +476,26 @@ public class CompetitionTests : StateTestBase
         Assert.Equal("Harvest counted for competition Top Reindeer", (string?)Assert.Single(Notices(A))["text"]);
         Kill(A, 40, species: Moose);
         Assert.Empty(Notices(A));
+    }
+
+    [Fact]
+    public void TestOnePrizeRunWritesToEachWinnerInHisOwnLanguage()
+    {
+        state = New();
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}""", "Top Reindeer", prizes: """[{"place": 1, "em": 400}, {"place": 2, "gm": 50}]"""));
+        state.NoteLanguage(A, "de_DE");
+        state.NoteLanguage(B, "fr_FR");
+        Kill(A, 100);
+        Kill(B, 90);
+        state.Clock = () => W1;
+        state.CompetitionPrizes(true);
+        string Inbox(long account)
+        {
+            using var con = state.Store.Open(account);
+            return (string)con.Scalar("SELECT content FROM messages WHERE account_id = $a AND sender = ?", State.SYSTEM_SENDER)!;
+        }
+        Assert.Equal("Herzlichen Gl\u00FCckwunsch: Sie haben Platz 1 im Wettbewerb Top Reindeer erreicht. Ihr Preis: 400 em$.", Inbox(A));
+        Assert.Equal("F\u00E9licitations : vous avez obtenu la place n\u00B0 2 dans la comp\u00E9tition Top Reindeer. Votre prix : 50 gm$.", Inbox(B));
     }
 
     [Fact]

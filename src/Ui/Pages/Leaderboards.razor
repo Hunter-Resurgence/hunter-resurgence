@@ -62,7 +62,7 @@ else if (loaded)
             <section class="panel head info">
                 <h4>@L[kind == "lanebandit" ? "Board.TopLane" : "Board.TopBust"]</h4>
                 @* the store link names the mock's item; the live store's ids are the original's *@
-                <p>@L[kind == "lanebandit" ? "Board.LaneInfo" : "Board.BustInfo"] @if (kind == "lanebandit" && !Mode.Live) { <a href="/store/item/66">@L["Board.GetLane"] <Icon Name="chevron-right" /></a> }</p>
+                <p>@L[kind == "lanebandit" ? "Board.LaneInfo" : "Board.BustInfo"]@if (kind == "lanebandit" && !Mode.Live) { @(" ")<a href="/store/item/66">@L["Board.GetLane"] <Icon Name="chevron-right" /></a> }</p>
             </section>
             @if (mine is not null || !Mode.Live)
             {

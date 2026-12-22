@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Resurgence.Server;
+using static Resurgence.Server.Tests.Fixtures;
 
 namespace Resurgence.Server.Tests;
 
@@ -22,6 +23,7 @@ public class MissionItemsTests : MissionTestBase
 
     static readonly string[] Extra =
     [
+        """{"id": 52, "name": "Test Round", "cat": 3, "fit": {"1": [{"id": 50}, {"id": 51}]}}""",  // fired by a rifle and a shotgun: a broad class
         """{"id": 400, "name": "Test Priced Rifle", "variationname": "Wood", "cat": 1, "subcat": {"id": 0, "name": "Rifles"}, "price": 10, "silver_price": 170}""",
         """{"id": 401, "name": "Test Priced Rifle", "variationname": "Camo", "cat": 1, "subcat": {"id": 0, "name": "Rifles"}, "price": 12, "silver_price": 200}""",
         """{"id": 402, "name": "Test Hidden ammunition", "cat": 3, "hidden": 1, "price": 1}""",
@@ -130,7 +132,7 @@ public class MissionItemsTests : MissionTestBase
         Assert.Equal([], Needs(page, 2));
         Assert.Equal(["weapon:414,415", "ammo:413"], Needs(page, 3));
         Assert.Equal(["ammo:416"], Needs(page, 4));
-        Assert.Equal(["weapon:50", "ammo:413"], Needs(page, 5));
+        Assert.Equal(["weapon:50"], Needs(page, 5));  // the carbine does not fire the HMR round: no purchase of it finishes the objective
         Assert.Contains("422 .338 Test Hidden Lever Rifle", state.WeaponLines().Single(l => l.StartsWith("mission 6 ", StringComparison.Ordinal)));  // the rule accepts the hidden one, the page does not list it
         Assert.Equal(["weapon:420,421"], Needs(page, 6));
         Assert.Equal([], Needs(page, 7));
@@ -173,6 +175,186 @@ public class MissionItemsTests : MissionTestBase
         Assert.Equal("Test Round", (string)state.PermittedAmmo()["ammo"]!.AsArray().Single(a => (long)a!["id"]! == 52)!["name"]!);
     }
 
+    static string[] Groups(JsonNode page) => [.. page["items"]!.AsArray().Select(i => $"{i!["id"]}:{i["group"]}")];
+
+    /// <summary>101 `Test Revolver` and 102 `Test Magnum Revolver` are one item while every objective takes both (#2088); one that names the magnum alone tells them apart.</summary>
+    [Fact]
+    public void TestAMagnumVariantIsOneItemUntilAnObjectiveTellsThemApart()
+    {
+        Assert.Equal(["101:Test Revolver", "102:Test Revolver"], Groups(Page("magnum.db", titles: ["Harvest a Test Deer with the Test Revolver"])));
+        Assert.Equal(["101:Test Revolver", "102:Test Magnum Revolver"], Groups(Page("apart.db", titles: ["Harvest a Test Deer with the Test Revolver", "Harvest a Test Deer with the Test Magnum Revolver"])));
+    }
+
+    [Fact]
+    public async Task TestTheSignedInPlayerGetsTheRevolversAsOneItem()
+    {
+        Page("magnum-http.db", titles: ["Harvest a Test Deer with the Test Revolver"]);
+        var cfg = new JsonObject(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
+        await using var server = await Loopback.StartAsync(new Replay.Game(cfg, state, tmp), tmp);
+
+        var reply = await server.SendAsync("GET", "web.test", "/catalog/mission-items", [("Cookie", $"{SignIn.SessionCookie}={state.Store.CreateWebSession(ME, TimeSpan.FromHours(1))}")]);
+
+        Assert.Equal(200, reply.Status);
+        Assert.Equal(["101:Test Revolver", "102:Test Revolver"], Groups(JsonNode.Parse(reply.Body)!));
+    }
+
+    // 430, 431 and 433: slug shells of two gauges and a silver one; 424 (WeaponItems) fires the 12 GA ones, 432 the 16 GA one
+    static readonly string[] SlugItems =
+    [
+        """{"id": 430, "name": "12 GA Test Slug Shells", "cat": 3, "price": 1, "fit": {"1": [{"id": 424}]}}""",
+        """{"id": 431, "name": "16 GA Test Slug Shells", "cat": 3, "price": 1, "fit": {"1": [{"id": 432}]}}""",
+        """{"id": 432, "name": "16 GA Test Upright Shotgun", "cat": 1, "subcat": {"id": 1, "name": "Shotguns"}, "price": 12}""",
+        """{"id": 433, "name": "Silver 12 GA Test Slug Shells", "cat": 3, "price": 1, "fit": {"1": [{"id": 424}]}}""",
+    ];
+
+    static readonly string[] SlugTitles =
+    [
+        "Harvest a Test Deer with the 12 GA Test Side Shotgun using slugs",
+        "Harvest a Test Deer with any shotgun using slugs",
+        "Harvest a Test Deer using slugs",
+    ];
+
+    void SlugState(string file, int[]? permitted) =>
+        state = New(file, WithPacks(Catalogue(SlugTitles)), permitted: permitted, listed: permitted, items: [.. Extra, .. WeaponItems, .. SlugItems]);
+
+    /// <summary>A named weapon keeps only the ammunition it fires (#1932); a broad class keeps every one (53, the fixture's slug with no weapon to fire it, too). The deer permits them all here, the silver one as well.</summary>
+    [Fact]
+    public void TestOnlyAmmunitionTheNamedWeaponFiresIsNeeded()
+    {
+        SlugState("fit.db", [53, 430, 431, 433]);
+        var page = state.WebMissionItems()!;
+        Assert.Equal(["weapon:424", "ammo:430,433"], Needs(page, 1));
+        Assert.Equal(["ammo:53,430,431,433"], Needs(page, 2));
+    }
+
+    /// <summary>Ammunition the kills on the objective's animal are judged as not permitting is left out (#2095), the silver one here; the items list follows.</summary>
+    [Fact]
+    public void TestAmmunitionNotPermittedOnTheAnimalIsNotNeeded()
+    {
+        SlugState("species.db", [430, 431]);
+        var page = state.WebMissionItems()!;
+        Assert.Equal(["weapon:424", "ammo:430"], Needs(page, 1));
+        Assert.Equal(["ammo:430,431"], Needs(page, 2));
+        Assert.DoesNotContain(page["items"]!.AsArray(), i => (long)i!["id"]! is 53 or 433);
+    }
+
+    /// <summary>With no weapon named, the weapons are those that fire a permitted ammunition: the 16 GA gun's slug is not permitted here, so it is no way to finish the objective.</summary>
+    [Fact]
+    public void TestAWeaponThatFiresOnlyUnpermittedAmmunitionIsNotNeeded()
+    {
+        SlugState("weapons.db", [430]);
+        Assert.Equal(["weapon:424", "ammo:430"], Needs(state.WebMissionItems()!, 3));
+    }
+
+    /// <summary>A title that names only ammunition the animal does not permit has no `permitted` condition: the kill counts with it, so it stays the need.</summary>
+    [Fact]
+    public void TestAmmunitionATitleNamesAloneStaysThoughNotPermitted()
+    {
+        state = New("named.db", Catalogue(["Harvest a Test Deer using Test Round ammunition"]), permitted: [53], listed: [53], items: Extra);
+
+        Assert.DoesNotContain("permitted", state.RuleLines().Single(), StringComparison.Ordinal);
+        Assert.Equal(["ammo:52"], Needs(state.WebMissionItems()!, 1));
+    }
+
+    /// <summary>A mission of an event on an animal the event possesses is judged with the event's list: the silver slug stays and the normal one goes; a regular mission the other way round (#2095).</summary>
+    [Fact]
+    public void TestAnEventsMissionKeepsTheAmmunitionTheEventsAnimalsPermit()
+    {
+        state = New("silver.db", WithPacks(Catalogue([SlugTitles[2], SlugTitles[2]])), permitted: [430], listed: [430], items: [.. Extra, .. WeaponItems, .. SlugItems],
+            facts: Facts.Parse("""{"format": 1, "events": {"season": {"title": "Season", "missions": [2], "items": [], "creatures": [], "ethical": {"ammo": [433], "species": [1]}}}}"""));
+        state.SetSeasonal(new("season", "SEASON", [], EventStart, EventStart.AddDays(10)));
+        state.Clock = () => EventStart.ToUnixTimeSeconds();
+        var page = state.WebMissionItems()!;
+
+        Assert.Equal(["weapon:424", "ammo:430"], Needs(page, 1));
+        Assert.Equal(["weapon:424", "ammo:433"], Needs(page, 2));
+    }
+
+    [Fact]
+    public async Task TestTheSignedInPlayerGetsTheFilteredAmmunition()
+    {
+        SlugState("http.db", [430, 431]);
+        var cfg = new JsonObject(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
+        await using var server = await Loopback.StartAsync(new Replay.Game(cfg, state, tmp), tmp);
+
+        var reply = await server.SendAsync("GET", "web.test", "/catalog/mission-items", [("Cookie", $"{SignIn.SessionCookie}={state.Store.CreateWebSession(ME, TimeSpan.FromHours(1))}")]);
+
+        Assert.Equal(200, reply.Status);
+        Assert.Equal(["weapon:424", "ammo:430"], Needs(JsonNode.Parse(reply.Body)!, 1));
+    }
+
+    static readonly DateTimeOffset EventStart = new(2031, 3, 10, 0, 0, 0, TimeSpan.Zero);
+
+    // missions 3 (in no pack) and 4 (in "Other Pack") are the event's own; it runs for ten days
+    void EventState(string file, long sinceStart)
+    {
+        Page(file, Facts.Parse("""{"format": 1, "events": {"season": {"title": "Season", "missions": [3, 4], "items": [], "creatures": [], "ethical": {"ammo": [52], "species": [1]}}}}"""));
+        state.SetSeasonal(new("season", "SEASON", [], EventStart, EventStart.AddDays(10)));
+        state.Clock = () => EventStart.ToUnixTimeSeconds() + sinceStart;
+    }
+
+    static string[] Packs(JsonNode page) => [.. page["packs"]!.AsArray().Select(p => $"{p!["id"]} {p["title"]}:{string.Join(",", p["missions"]!.AsArray().Select(i => (long)i!))}")];
+
+    /// <summary>An event's own missions are listed while its window is open (#2099), one in no catalogue pack in a pack of its own, and the reply ends with the window.</summary>
+    [Fact]
+    public void TestAnEventsMissionIsListedWhileTheEventRuns()
+    {
+        EventState("open.db", 3600);
+        var page = state.WebMissionItems()!;
+
+        Assert.Equal(["sight:80"], Needs(page, 3));
+        Assert.Equal(["weapon:50", "ammo:52"], Needs(page, 4));
+        Assert.Equal(["10 Test Pack:1,2,5", "11 Other Pack:7,4,6", "-3 Harvest a Test Deer using a rifle mounted with a Test Dot sight:3"], Packs(page));
+        Assert.Equal("2031-03-20T00:00:00Z", (string?)page["until"]);
+        Assert.Equal([3L, 4], page["missions"]!.AsArray().Where(m => (string?)m!["until"] == "2031-03-20T00:00:00Z").Select(m => (long)m!["id"]!));
+    }
+
+    /// <summary>A mission an earlier event named too is listed while the later one runs.</summary>
+    [Fact]
+    public void TestARunningEventListsAMissionAnotherEventNamesToo()
+    {
+        Page("reused.db", Facts.Parse("""{"format": 1, "events": {"past": {"title": "Past", "missions": [3], "items": []}, "season": {"title": "Season", "missions": [3, 4], "items": []}}}"""));
+        state.SetSeasonal(new("season", "SEASON", [], EventStart, EventStart.AddDays(10)));
+        state.Clock = () => EventStart.ToUnixTimeSeconds();
+
+        Assert.Equal([1L, 2, 3, 4, 5, 6, 7, 8, 9], state.WebMissionItems()!["missions"]!.AsArray().Select(m => (long)m!["id"]!));
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(10 * 86400)]
+    public void TestAnEventsMissionIsGoneOutsideItsWindow(long sinceStart)
+    {
+        EventState("closed.db", sinceStart);
+        var page = state.WebMissionItems()!;
+
+        Assert.DoesNotContain(page["missions"]!.AsArray(), m => (long)m!["id"]! is 3 or 4);
+        Assert.Equal(["10 Test Pack:1,2,5", "11 Other Pack:7,6"], Packs(page));
+        Assert.Null(page["until"]);
+    }
+
+    [Fact]
+    public async Task TestTheSignedInPlayerGetsTheEventsMissionOnlyWhileItRuns()
+    {
+        EventState("event-http.db", 3600);
+        var cfg = new JsonObject(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
+        await using var server = await Loopback.StartAsync(new Replay.Game(cfg, state, tmp), tmp);
+        var cookie = $"{SignIn.SessionCookie}={state.Store.CreateWebSession(ME, TimeSpan.FromHours(1))}";
+        async Task<long[]> Listed()
+        {
+            var reply = await server.SendAsync("GET", "web.test", "/catalog/mission-items", [("Cookie", cookie)]);
+            Assert.Equal(200, reply.Status);
+            return [.. JsonNode.Parse(reply.Body)!["missions"]!.AsArray().Select(m => (long)m!["id"]!)];
+        }
+
+        var during = await Listed();
+        state.Clock = () => EventStart.ToUnixTimeSeconds() + 10 * 86400;
+        var after = await Listed();
+
+        Assert.Equal([1L, 2, 3, 4, 5, 6, 7, 8, 9], during);
+        Assert.Equal([1L, 2, 5, 6, 7, 8, 9], after);
+    }
+
     [Fact]
     public void TestTheReplyEndsWhenTheEarliestSaleOnAListedItemEnds()
     {
@@ -184,5 +366,90 @@ public class MissionItemsTests : MissionTestBase
 
         Assert.Equal("2999-01-01T00:00:00Z", (string?)page["until"]);
         Assert.Equal((85L, 200L), ((long)page["items"]!.AsArray().Single(i => (long)i!["id"]! == 400)!["gms"]!, (long)page["items"]!.AsArray().Single(i => (long)i!["id"]! == 401)!["gms"]!));  // the sale is in the price, for the rifle in it only
+    }
+}
+
+/// <summary>The same over a whole catalogue: the invented sample, and privately the real one as the live server loads it (<see cref="LiveCatalogue"/>: the install's permitted lists, which differ from the catalogue's).</summary>
+public class MissionItemsCatalogueTests(MissionCaseSources sources) : IClassFixture<MissionCaseSources>, IDisposable
+{
+    readonly string dir = Directory.CreateTempSubdirectory("mission-items").FullName;  // gets a copy of the real catalogue and the operator's rules
+
+    public void Dispose() => DeleteDir(dir);
+
+    [Theory]
+    [InlineData("sample")]
+    [InlineData("real")]
+    public void TestNoListedAmmunitionIsRefusedOnItsAnimalOrUnfiredByItsWeapon(string source)
+    {
+        State state;
+        JsonObject app;
+        if (source == "real")
+        {
+            if (LiveCatalogue.Load(dir) is not { } live)
+            {
+                Assert.Skip(LiveCatalogue.Missing);
+                return;
+            }
+            (state, app) = live;
+        }
+        else
+            (state, app) = (sources[source].Engine, sources[source].App);
+        var page = state.WebMissionItems()!;
+        static string Animal(JsonNode? name) => ((string)name!).Split(" (")[0];
+        var permitted = state.PermittedAmmo()["species"]!.AsArray().GroupBy(s => Animal(s!["name"]))
+            .ToDictionary(g => g.Key, g => g.SelectMany(s => s!["ammo"]!.AsArray()).Select(a => (long)a!).ToHashSet());
+        var asks = state.RuleLines().Where(l => l.Contains("; permitted", StringComparison.Ordinal)).Select(l => l[..l.IndexOf(':')].Replace(" (override)", "", StringComparison.Ordinal)).ToHashSet();
+        var fit = app["items"]!.AsArray().ToDictionary(i => (long)i!["id"]!,
+            i => (i!["fit"]?["1"] as JsonArray ?? []).Select(f => (long)f!["id"]!).ToArray());
+
+        var wrong = new List<string>();
+        foreach (var mission in page["missions"]!.AsArray())
+            foreach (var objective in mission!["objectives"]!.AsArray())
+            {
+                var needs = objective!["needs"]!.AsArray().Select(n => (Kind: (string)n!["kind"]!, Ids: n["ids"]!.AsArray().Select(i => (long)i!).ToArray())).ToList();
+                var weapons = needs.Where(n => n.Kind == "weapon").SelectMany(n => n.Ids).ToHashSet();
+                var judged = asks.Contains($"mission {mission["id"]} objective {objective["id"]}");
+                foreach (var id in needs.Where(n => n.Kind == "ammo").SelectMany(n => n.Ids))
+                    if (weapons.Count > 0 && !fit[id].Any(weapons.Contains)
+                        || judged && objective["species"] is { } species && permitted.TryGetValue(Animal(species), out var list) && !list.Contains(id))
+                        wrong.Add($"mission {mission["id"]} objective {objective["id"]}: ammunition {id}");
+            }
+        Assert.Empty(wrong);
+    }
+}
+
+/// <summary>The merge over a whole catalogue: the invented sample, and privately the real one as the live server loads it (<see cref="LiveCatalogue"/>: without the install's item definitions the rules accept other weapons).</summary>
+public class MissionItemsGroupCatalogueTests(MissionCaseSources sources) : IClassFixture<MissionCaseSources>, IDisposable
+{
+    readonly string dir = Directory.CreateTempSubdirectory("mission-items").FullName;  // gets a copy of the real catalogue and the operator's rules
+
+    public void Dispose() => DeleteDir(dir);
+
+    [Theory]
+    [InlineData("sample")]
+    [InlineData("real")]
+    public void TestOnlyTheTwoRevolversAreMergedByTheMagnumWord(string source)
+    {
+        State state;
+        JsonObject app;
+        if (source == "real")
+        {
+            if (LiveCatalogue.Load(dir) is not { } live)
+            {
+                Assert.Skip(LiveCatalogue.Missing);
+                return;
+            }
+            (state, app) = live;
+        }
+        else
+            (state, app) = (sources[source].Engine, sources[source].App);
+        var page = state.WebMissionItems()!;
+        var names = app["items"]!.AsArray().ToDictionary(i => (long)i!["id"]!, i => (string)i!["name"]!);
+
+        var merged = page["items"]!.AsArray().GroupBy(i => ((string)i!["kind"]!, (string)i!["group"]!))
+            .Select(g => string.Join(" + ", g.Select(i => names[(long)i!["id"]!]).Distinct().Order(StringComparer.Ordinal)))
+            .Where(n => n.Contains(" + ", StringComparison.Ordinal));
+
+        Assert.Equal(source == "real" ? [".44 Magnum Revolver + .44 Revolver"] : ["Test Magnum Revolver + Test Revolver"], merged);
     }
 }

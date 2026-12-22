@@ -57,10 +57,12 @@ public static class Skills
         return TRACK_XP[n - 1 < 0 ? n - 1 + TRACK_XP.Length : n - 1];  // negative index counts from the end, like the list
     }
 
-    /// <summary>Level-up toast text, e.g. "Mule Deer Tracking: level 2 reached".</summary>
-    public static string LevelUpText(string kind, string? name, long level)
+    /// <summary>Level-up toast text in the language (English without one), e.g. "Mule Deer Tracking: level 2 reached"; `name` is the caller's, in the same language.</summary>
+    public static string LevelUpText(string kind, string? name, long level, string? lang = null)
     {
-        var skill = kind == "weapon" ? name ?? "None" : $"{name ?? "None"} {(kind.Length == 0 ? kind : char.ToUpperInvariant(kind[0]) + kind[1..].ToLowerInvariant())}";
-        return $"{skill}: level {level} reached";
+        var texts = MissionTexts.Notice(lang);
+        var skill = name ?? "None";
+        if (kind != "weapon") skill = string.Format(System.Globalization.CultureInfo.InvariantCulture, kind == "spotting" ? texts.Spotting : texts.Tracking, skill);
+        return string.Format(System.Globalization.CultureInfo.InvariantCulture, texts.LevelUp, skill, level);
     }
 }

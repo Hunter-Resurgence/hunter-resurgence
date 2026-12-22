@@ -53,10 +53,12 @@ public abstract class MissionTestBase : StateTestBase
     ];
 
     /// <summary>A state on `file` whose catalogue is made of these missions (the JSON of the catalogue's `missions`) and the species and items above. `permitted`: no ammunition rule
-    /// (every kill is permitted), or these ammunition ids only for species 1. `rules`: the operator's `mission_rules.json`; `facts`: the facts file (its daily missions); `items`: more items (JSON); `itemDefs`: the install's item definitions (JSON).</summary>
-    protected State New(string file, string missions, int[]? permitted = null, JsonObject? rules = null, Facts? facts = null, string[]? items = null, string? itemDefs = null, bool upkeep = true, ItemTexts? itemTexts = null)
+    /// (every kill is permitted), or these ammunition ids only for species 1. `rules`: the operator's `mission_rules.json`; `areas`: its `mission_areas.json`; `facts`: the facts file (its daily missions); `items`: more items (JSON); `listed`: the catalogue's permitted ammunition of species 1, which the rules' reader goes by; `itemDefs`: the install's item definitions (JSON).</summary>
+    protected State New(string file, string missions, int[]? permitted = null, JsonObject? rules = null, Facts? facts = null, string[]? items = null, string? itemDefs = null, bool upkeep = true, ItemTexts? itemTexts = null, int[]? listed = null, JsonArray? areas = null)
     {
         var app = APP;
+        if (listed is not null)
+            app["species"]!.AsArray().Single(s => (int)s!["id"]! == 1)!["ethicalAmmo"] = new JsonArray([.. listed.Select(a => (JsonNode?)a)]);
         app["missions"] = JsonNode.Parse(missions)!["missions"]!.DeepClone();
         if (JsonNode.Parse(missions)!["mission_groups"] is { } groups)
             app["mission_groups"] = groups.DeepClone();
@@ -71,7 +73,7 @@ public abstract class MissionTestBase : StateTestBase
         var connect = CONNECT;
         connect["ethical"] = permitted is null ? new JsonArray() : new JsonArray([.. Enumerable.Range(0, 59).Select(i => (JsonNode?)new JsonArray([.. permitted.Where(_ => i == 1).Select(a => (JsonNode?)a)]))]);
         connect["species"] = new JsonArray(Enumerable.Range(0, 59).Select(i => (JsonNode?)new JsonObject { ["scale_factor"] = 1.0, ["variant_id"] = i }).ToArray());
-        return new State(Path.Combine(tmp, file), Py.DumpBytes(connect), BASE, ICON, app, LOCALE, TEXTURES, itemDefs: itemDefs is null ? null : JsonNode.Parse(itemDefs)!.AsArray(), offline: false, facts: facts, missionRules: rules, upkeep: upkeep) { ItemTexts = itemTexts ?? ItemTexts.None };
+        return new State(Path.Combine(tmp, file), Py.DumpBytes(connect), BASE, ICON, app, LOCALE, TEXTURES, itemDefs: itemDefs is null ? null : JsonNode.Parse(itemDefs)!.AsArray(), offline: false, facts: facts, missionRules: rules, upkeep: upkeep, missionAreas: areas) { ItemTexts = itemTexts ?? ItemTexts.None };
     }
 
     /// <summary>One kill of a deer (species 1): the spawn, `hits` shots of the same settings (or one for each of `organs`) and the harvest. `pose` is the player's stance with the shot's flag;

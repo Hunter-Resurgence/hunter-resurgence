@@ -195,8 +195,9 @@ public sealed partial class State
 
     /// <summary>A lodge with this many mounted trophies or more gets its owner the inbox message of <see cref="NoticeBigLodge"/> (#974).</summary>
     internal const int BigLodge = 75;
-    /// <summary>The message's opening words are the once-only marker (<see cref="NoticeBigLodge"/> looks for them in the notice sender's messages): never reword them, or every qualifying owner gets the message again. Words after them may change.</summary>
-    const string BigLodgeNoticeStart = "Your trophy lodge ";
+    /// <summary>The notice in every language as a LIKE pattern, the once-only marker (<see cref="NoticeBigLodge"/> looks for one in the notice sender's messages): an account that has it, in whatever language it was
+    /// sent, gets no second. Rewording a text of `big_lodge` in `inbox-texts.json` sends every qualifying owner of that language the message again.</summary>
+    static readonly string[] BigLodgePatterns = [.. InboxTexts.Table.Values.Select(t => t["big_lodge"].Replace("{0}", "%").Replace("{1}", "%"))];
     const int NoticeNameChars = 60;
 
     /// <summary>
@@ -209,7 +210,7 @@ public sealed partial class State
         // a notice is a courtesy: whatever its reading of restored rows throws, it is logged and the caller's work (a lodge save, the start's lodge pass) goes on
         try
         {
-            if (con.Scalar("SELECT 1 FROM messages WHERE account_id = $a AND sender = ? AND content LIKE ?", SYSTEM_SENDER, BigLodgeNoticeStart + "%") is not null) return;
+            if (con.Scalar($"SELECT 1 FROM messages WHERE account_id = $a AND sender = ? AND ({string.Join(" OR ", BigLodgePatterns.Select(_ => "content LIKE ?"))})", [SYSTEM_SENDER, .. BigLodgePatterns]) is not null) return;
             var mounted = new Dictionary<long, HashSet<string>>();  // lodge id (as the allocator reads it) -> the trophy ids its slots hold
             var names = new Dictionary<long, string>();
             foreach (var r in con.Rows("SELECT CAST(id AS INTEGER), node FROM lodges WHERE account_id = $a AND source IN (?, ?) ORDER BY source = ? DESC, n", LodgeOne, LodgeList, LodgeOne))
@@ -225,8 +226,7 @@ public sealed partial class State
             if (count < BigLodge) return;
             var name = names.GetValueOrDefault(largest) is { Length: > 0 } n ? n : $"#{largest}";
             if (name.Length > NoticeNameChars) name = name[..(char.IsHighSurrogate(name[NoticeNameChars - 1]) ? NoticeNameChars - 1 : NoticeNameChars)] + "…";
-            Uploads.Notify(con, $"{BigLodgeNoticeStart}{name} holds {count} trophies. The game keeps a lodge's trophies in memory after you leave it, and with about 100 or more it can close during the next hunt. "
-                + "To avoid it: keep a lodge under about 60 trophies (move some to another lodge), or restart the game after visiting it before you hunt.");
+            Uploads.Notify(con, lang => InboxTexts.Say(lang, "big_lodge", name, count));
         }
         catch (Exception e)
         {

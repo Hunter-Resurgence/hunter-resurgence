@@ -158,7 +158,7 @@ public static class Holds
         using var con = store.Open(w.Account);
         con.Begin();
         if (!Take(con, id, w.New)) return false;
-        Uploads.Notify(con, "Your rename was not made.");
+        Uploads.Notify(con, lang => InboxTexts.Say(lang, "rename_refused"));
         con.Commit();
         return true;
     }

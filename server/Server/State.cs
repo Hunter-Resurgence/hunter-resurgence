@@ -978,7 +978,7 @@ public sealed partial class State
     /// (<see cref="RefillAmmo"/>), and no ammunition is sold (<see cref="OverOwnLimit"/>). Off: ammunition is an item like any other.</summary>
     public bool UnlimitedAmmo { get; set; }
     /// <summary>A bonus period: harvests (or, for `mission_reward_bonus`, mission completions) made from `From` (Unix seconds, included) until `Until` (excluded) pay `Multiplier` times their gm$ (a mission's gm$ and em$). `Name` null: `Harvest gm$ x` (`Mission rewards x`) and the multiplier. `Community`: the event's community missions are multiplied too; `DailiesOnly`: only the daily missions are (a mission bonus only).</summary>
-    public sealed record GmBonus(double Multiplier, double From, double Until, string? Name = null, bool Community = false, bool DailiesOnly = false);
+    public sealed record GmBonus(double Multiplier, double From, double Until, string? Name = null, bool Community = false, bool DailiesOnly = false, IReadOnlyDictionary<string, string>? Names = null);
 
     sealed record ScheduledBonus(GmBonus Bonus, long? Event);
 
@@ -1052,7 +1052,8 @@ public sealed partial class State
     public void LoadHarvestGmBonuses(JsonNode? cfg) => SetHarvestGmBonuses(Periods(cfg), cfg?.ToJsonString() ?? "");
 
     GmBonus[] Periods(JsonNode? cfg) =>
-        [.. (cfg as JsonArray ?? []).Select(n => new GmBonus(Py.D(n!["multiplier"]), n["from"] is { } start ? Py.D(start) : Clock(), Py.D(n["until"]), (string?)n["name"], (bool?)n["community"] ?? false, (bool?)n["dailies_only"] ?? false))];
+        [.. (cfg as JsonArray ?? []).Select(n => new GmBonus(Py.D(n!["multiplier"]), n["from"] is { } start ? Py.D(start) : Clock(), Py.D(n["until"]), (string?)n["name"], (bool?)n["community"] ?? false, (bool?)n["dailies_only"] ?? false,
+            (n["names"] as JsonObject)?.ToDictionary(p => p.Key, p => (string)p.Value!)))];
 
     /// <summary>The harvest gm$ bonus at `now`, from ONE lookup: the multiplier of the bonus whose period holds it (1 when none) and that bonus's events_log id (null when none, or one that multiplies by 1).
     /// A harvest takes `now` once and all the values from <see cref="GmDecision"/>, so a boundary or a reload between two lookups cannot pay one bonus and log another, or record the settings of another.</summary>
@@ -1074,8 +1075,9 @@ public sealed partial class State
 
     ScheduledBonus? Running(double now) => Running(scheduled, now);
 
-    /// <summary>The harvest gm$ bonus running at `now` that multiplies (a multiplier other than 1), for the confirm-kill page's bonus line (#1441): its multiplier and the setting's `name` (null when it has none); null when none runs.</summary>
-    public (double Multiplier, string? Name)? BonusAt(double now) => Running(now) is { Bonus: { Multiplier: not 1 } b } ? (b.Multiplier, b.Name) : null;
+    /// <summary>The harvest gm$ bonus running at `now` that multiplies (a multiplier other than 1), for the confirm-kill page's bonus line (#1441): its multiplier and the setting's name in the language (its `names`, else `name`; null when it has none); null when none runs.</summary>
+    public (double Multiplier, string? Name)? BonusAt(double now, string? lang = null) =>
+        Running(now) is { Bonus: { Multiplier: not 1 } b } ? (b.Multiplier, MissionTexts.Code(lang) is { } code && b.Names?.GetValueOrDefault(code) is { } name ? name : b.Name) : null;
 
     /// <summary>The original's default backpack capacity in grams is 10000; this community server gives everyone 20000.</summary>
     public const long DefaultInventoryCapacity = 20000;
@@ -1101,13 +1103,13 @@ public sealed partial class State
     /// false: it is refused (a community server). connectBody is the neutral connect (Install.Connect) every new account
     /// starts from. facts: the facts file (its rank table scores the hunterscore).
     /// seasonal: the event the connect reply announces while its window runs, to the players who play events. missionRules: the operator's `mission_rules.json` (ReadMissionRules),
-    /// which replaces the rules of single objectives; a bad entry throws. spawnNamedAnimals: settings.json `spawn_named_animals`, the hunt's reply places the animals named objectives ask for
+    /// which replaces the rules of single objectives; a bad entry throws. missionAreas: the operator's `mission_areas.json` (ReadMissionAreas), the shapes of the game's places; a bad entry throws. spawnNamedAnimals: settings.json `spawn_named_animals`, the hunt's reply places the animals named objectives ask for
     /// (<see cref="PlaceNamedAnimals"/>); off, the 1000 m guess meets them.</summary>
     public State(string dbPath, byte[] connectBody, string baseUrl, string iconUrl, JsonObject application, JsonObject locale,
                  Dictionary<long, string> textures, JsonArray? sampleInfos = null,
                  Dictionary<int, byte[]>? reserveConnects = null, JsonArray? itemDefs = null, bool offline = true,
                  Facts? facts = null, JsonArray? avatars = null, JsonArray? challenges = null, SeasonalEvent? seasonal = null, JsonObject? missionRules = null, bool spawnNamedAnimals = false, bool writeNamedAnimals = true, bool upkeep = true,
-                 bool recount = true, bool migrate = true)
+                 bool recount = true, bool migrate = true, JsonArray? missionAreas = null)
     {
         this.facts = facts ?? Facts.Default;
         this.seasonal = seasonal;
@@ -1141,6 +1143,7 @@ public sealed partial class State
             MissionTexts.FixTitles(application);
             LoadMissions();
             OverrideMissionRules(missionRules);
+            LoadMissionAreas(missionAreas);
             placesNamedAnimals = spawnNamedAnimals;
             if (spawnNamedAnimals)
                 PlaceNamedAnimals(Path.Combine(Path.GetDirectoryName(dbPath) ?? "", "named_animals.json"), writeNamedAnimals);
@@ -1381,7 +1384,10 @@ public sealed partial class State
     /// <summary>(toast update, notice message, why) for a hit with ammo outside the permitted list of its animal (<see cref="KindOf"/>: the species and coat of its sighting, <paramref name="hunt"/> the hunt's):
     /// a possessed animal's event list, a normal animal's species list, and for an undecided kill the list it was made under (its species' list and the event's silver); null if permitted or the species has
     /// no list. The one place every reader of a kill's ethics goes through.</summary>
-    public (JsonObject Toast, string Message, Unethical Why)? AmmoCheck(JsonObject hit, JsonNode? sp, JsonNode? coat, HuntRule hunt)
+    public (JsonObject Toast, string Message, Unethical Why)? AmmoCheck(JsonObject hit, JsonNode? sp, JsonNode? coat, HuntRule hunt) => AmmoCheck(hit, sp, coat, hunt, null);
+
+    /// <summary>As above, the toast and the inbox message in the language `lang` (the account's launch language; English without one).</summary>
+    (JsonObject Toast, string Message, Unethical Why)? AmmoCheck(JsonObject hit, JsonNode? sp, JsonNode? coat, HuntRule hunt, string? lang)
     {
         var (ev, basis, allowed) = Permitted(sp, coat, hunt);
         if (allowed is null || Permits(allowed, hit["ammunition_id"]))
@@ -1389,15 +1395,19 @@ public sealed partial class State
         var possessedBy = basis == "undecided" ? null : ev;
         var reason = possessedBy is not null ? NotSilverOnPossessed : facts.EventAmmo(hit["ammunition_id"]) ? SilverOnNormal : NotPermitted;
         var name = SpeciesName(sp) ?? "None";
-        var ammo = Py.Str(Lookup(items, hit["ammunition_id"])?["name"]);
+        var item = Lookup(items, hit["ammunition_id"]) as JsonObject;
+        var ammo = Py.Str(item?["name"]);
         var toast = new JsonObject
         {
-            ["text"] = $"Not permitted: {ammo} may not be used on {name}. See your inbox.",
+            // the names as the level-up notice has them: the species' without its antler-type suffix
+            ["text"] = MissionTexts.ForToast(l => MissionTexts.WrongAmmunition(l,
+                item?["name"] is null ? ammo : MissionTexts.ToastName(Py.Str(ItemTexts.Name(l, item)!), ammo),
+                SpeciesName(sp) is { } english ? MissionTexts.ToastName(ItemTexts.Species(l, Py.L(sp), english).Split(" (")[0], name) : name), lang),
             ["colour"] = COLOUR, ["destination"] = MediaUrl("doc_64.jpg"), ["update"] = 3, ["timer"] = -1, ["type"] = 100,
         };
         // ponytail: one message template for every species
-        var names = string.Join(", ", allowed.Select(i => Lookup(items, i) is { } item ? Py.Str(G(item, "name", "")) : ""));
-        var message = $"Wrong ammunition for {name}. Permitted: {names}.";
+        var names = string.Join(", ", allowed.Select(i => Lookup(items, i) is JsonObject permitted ? Py.Str(ItemTexts.Name(lang, permitted) ?? "") : ""));
+        var message = InboxTexts.Say(lang, "ammo", SpeciesName(sp) is { } species ? ItemTexts.Species(lang, Py.L(sp), species).Split(" (")[0] : name, names);
         return (toast, message, new(reason, Py.IsInt(hit["ammunition_id"]) ? Py.L(hit["ammunition_id"]) : null, basis));
     }
 
@@ -1490,7 +1500,8 @@ public sealed partial class State
             gain = Skills.HitXp(sp is null ? -1 : Py.L(sp), e["animal_state"]);
             con.Exec($"DELETE FROM skills WHERE {held}");
             con.Exec("INSERT INTO skills (account_id, kind, key, xp) VALUES ($a, 'weapon', ?, ROUND(? + ?, 1))", SkillKey(weapon), was, gain);
-            return (LevelUp("weapon", Lookup(items, e["weapon_id"])?["name"] is { } n ? Py.Str(n) : null, was, gain), gain);
+            var item = Lookup(items, e["weapon_id"]) as JsonObject;
+            return (LevelUp(LanguageOf(con), "weapon", lang => item?["name"] is null ? null : MissionTexts.ToastName(Py.Str(ItemTexts.Name(lang, item)!), Py.Str(item["name"])), was, gain), gain);
         }
         else
             return ([], null);
@@ -1498,18 +1509,18 @@ public sealed partial class State
         if (row is null)  // a species outside the 59 skill slots
             return ([], null);
         con.Exec("UPDATE skills SET xp = ROUND(xp + ?, 1) WHERE account_id = $a AND kind = ? AND key = ?", gain, kind, sp);
-        return (LevelUp(kind, SpeciesName(sp), Convert.ToDouble(row[0]), gain), null);
+        return (LevelUp(LanguageOf(con), kind, lang => SpeciesName(sp) is { } english ? MissionTexts.ToastName(ItemTexts.Species(lang, Py.L(sp), english).Split(" (")[0], english.Split(" (")[0]) : null, Convert.ToDouble(row[0]), gain), null);
     }
 
     /// <summary>The level-up toast of a skill that went from <paramref name="xp"/> to <paramref name="xp"/> + <paramref name="gain"/>, none when the level stays.</summary>
-    List<JsonObject> LevelUp(string kind, string? name, double xp, double gain)
+    List<JsonObject> LevelUp(string? lang, string kind, Func<string?, string?> name, double xp, double gain)
     {
         var level = Py.L(Skills.Value(xp + gain));
         if (level <= Py.L(Skills.Value(xp)))
             return [];
         return [new JsonObject
         {
-            ["text"] = Skills.LevelUpText(kind, name, level), ["colour"] = COLOUR, ["destination"] = iconUrl,
+            ["text"] = MissionTexts.ForToast(l => Skills.LevelUpText(kind, name(l), level, l), lang), ["colour"] = COLOUR, ["destination"] = iconUrl,
             ["update"] = 3, ["timer"] = 1000, ["type"] = 100,
         }];
     }
@@ -1978,13 +1989,14 @@ public sealed partial class State
             }
             rows = new JsonArray();  // moved into inv
             inventory = inv;
-            var toast = Py.Dumps(new JsonObject
+            string Welcome(string? lang) => Py.Dumps(new JsonObject
             {
-                ["text"] = TOAST_TEXT, ["colour"] = COLOUR, ["destination"] = iconUrl, ["update"] = 3, ["timer"] = -1, ["type"] = 100,
+                ["text"] = MissionTexts.ForToast(l => MissionTexts.Notice(l).Welcome, lang), ["colour"] = COLOUR, ["destination"] = iconUrl, ["update"] = 3, ["timer"] = -1, ["type"] = 100,
             });
-            // delete first: a login that connects twice still shows one toast
-            con.Exec("DELETE FROM pending WHERE account_id = $a AND body = ?", toast);
-            con.Exec("INSERT INTO pending (account_id, body) VALUES ($a, ?)", toast);
+            // delete first: a login that connects twice still shows one toast, whatever language the one before was in
+            foreach (var lang in MissionTexts.Languages.Append(null))
+                con.Exec("DELETE FROM pending WHERE account_id = $a AND body = ?", Welcome(lang));
+            con.Exec("INSERT INTO pending (account_id, body) VALUES ($a, ?)", Welcome(LanguageOf(con)));
             var closed = CloseStale(con, Clock());
             // the hunt the launch selected, closed at its start because the game's connect came more than NoHeartbeatTimeout after it (a slow start; the timer may have done it): this connect is its own, so it is taken
             // back as the open hunt it was before #1861, with its reserve and start. One that had connected before (`connection` set) was a game that died while loading: the connect is a new start
@@ -2192,8 +2204,18 @@ public sealed partial class State
     {
         ["play"] = Store.PlaysEvents(account),
         ["locked"] = Locked,
-        ["event"] = Seasonal is { } e && e.Running(Clock()) ? WithHours(e.Json(), e) : null,
+        ["event"] = Seasonal is { } e && e.Running(Clock()) ? WithDrawn(WithHours(e.Json(), e), e) : null,
     };
+
+    // the reserves beside the event's own where one of its animals is: a client species drawn there, or an animal the event window names there (`events.<name>.animals`, a normal species with the event's coat too; none listed: every reserve).
+    // The launch map's star and the event window's "Where" list them too; the start hours stay on `reserves`, and the games list keeps the client-species rule (EventReserve).
+    JsonObject WithDrawn(JsonObject status, SeasonalEvent e)
+    {
+        var animals = Arr(facts.EventOf(e.Name)?["animals"]).Select(a => Arr(a!["reserves"])).ToArray();
+        var drawn = facts.Reserves.Select(id => id - 1).Where(r => !e.Covers(r) && (EventReserve(e, r) || animals.Any(on => on.Count == 0 || on.Any(x => Py.L(x) == r)))).Order().ToArray();
+        if (drawn.Length > 0) status["drawn_reserves"] = new JsonArray([.. drawn.Select(r => (JsonNode?)r)]);
+        return status;
+    }
 
     // the launcher's time list on the event's reserves (the connect's `ingame_event` has no such key)
     static JsonObject WithHours(JsonObject status, SeasonalEvent e)
@@ -3011,7 +3033,7 @@ public sealed partial class State
             var gm = GmDecision(now);
             var session = new Lazy<Games.Game?>(() => games.SnapshotOf(account));  // the account's game, read at most once for the whole heartbeat, for the context of every hit and miss (never for a credit: each harvest reads its own)
             (bool Read, Games.Game? Game) harvest = default;  // the session the latest harvest's credit decision read (<see cref="TryCredit"/>): the context of its kill is of that one
-            updates = Heartbeat(con, now, events, UploadUrl, HarvestPage, Trophy, AmmoCheck, SkillUpdates, G(connect, "dog_skills", null),
+            updates = Heartbeat(con, now, events, UploadUrl, HarvestPage, Trophy, (hit, sp, coat, hunt) => AmmoCheck(hit, sp, coat, hunt, LanguageOf(con)), SkillUpdates, G(connect, "dog_skills", null),
                                 id => items.GetValueOrDefault(id) is { } item && Is(G(item, "cat", null), DogCategory) && Is(G(item, "type", null), DogType),
                                 (c, e, u) => { PresentEvent(c, e, u); MissionEvent(c, e, u, () => (Is(e["event"], 3) && harvest.Read ? harvest.Game : session.Value) is not null); ChallengeEvent(c, e); },  // a harvest's session is the one its credit decision read, as its kill's context
                                 PickupScore, Box, DropsWhenUsedUp, gm.Multiplier, position, gm.Event,

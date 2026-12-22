@@ -693,6 +693,7 @@
   <data name="Mis.Description" xml:space="preserve"><value>Description</value></data>
   <data name="Mis.Objectives" xml:space="preserve"><value>Objectives</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Weapons that count:</value></data>
+  <data name="Mis.Placed" xml:space="preserve"><value>The animal for this mission is in {0}. It appears when a hunt starts there while the mission is active.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>You need to complete the following missions to unlock {0}:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Reserves</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Rewards</value></data>
@@ -2352,10 +2353,10 @@
   <data name="Update.Progress" xml:space="preserve"><value>Updating the launcher… {0}%</value></data>
   <data name="Update.Ready" xml:space="preserve"><value>The new launcher is downloaded.</value></data>
   <data name="Update.RestartNow" xml:space="preserve"><value>Restart now</value></data>
-  <data name="Update.Blocked" xml:space="preserve"><value>A copy of the game is running ({0}), so the launcher cannot update. Close it, then press Play again.</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>A copy of the game is running ({0}), so the launcher cannot update. Close it, then try again.</value></data>
   <data name="Update.Failed" xml:space="preserve"><value>The launcher could not check for an update: {0}</value></data>
   <data name="Update.None" xml:space="preserve"><value>No newer launcher was found yet.</value></data>
-  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>A copy of the game is running, so the launcher cannot update. Close it, then press Play again.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>A copy of the game is running, so the launcher cannot update. Close it, then try again.</value></data>
   <data name="Update.DownloadFailed" xml:space="preserve"><value>The launcher update could not be downloaded: {0}</value></data>
   <data name="Update.RestartBlocked" xml:space="preserve"><value>A copy of the game is running, so the launcher cannot restart now. Close it, then press Restart now again.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>This copy of the game is not supported: its program file is not the one the launcher knows. Verify the game's files in Steam, then start again.</value></data>

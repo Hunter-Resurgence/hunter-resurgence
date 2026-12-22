@@ -118,7 +118,7 @@ public static class AccountApi
                 if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
                 var form = Py.ParseQs(await new StreamReader(ctx.Request.Body, Encoding.UTF8).ReadToEndAsync());
                 string One(string key) => form.TryGetValue(key, out var v) ? v[0] : "";
-                var o = claims.Claim(account, One("name"), One("old_name") == "1", One("confirm") == "overwrite", announce: true);
+                var o = claims.Claim(account, One("name"), One("old_name") == "1", One("confirm") == "overwrite", announce: true, website: Lang(ctx));
                 if (o.Kind != "review") Console.WriteLine($"claim of account {account}: {o.Kind}");
                 return Outcome(new(o.Status, o.Kind, o.Message));
             })
@@ -498,7 +498,7 @@ public static class AccountApi
                 : Refuse(401, "signed_out", "Sign in first."))
             .WithName("AccountEvents").WithSummary("The player's seasonal events setting and the event that runs now")
             .WithDescription("`{play, locked, event}`: `play` is the player's own choice whether he plays seasonal events (on by default; kept while the event is locked), `locked` is true while the configured event has `opt_out` false (every player plays it, `POST` is refused), `event` the event that runs now as `{name, define, reserves}` (the game's reserve numbers, "
-                             + "empty for every reserve), or null outside its window or with none set. The launcher shows the event's pictures only while `play` is true or `locked` is. `locked` holds as long as the settings hold the lock, inside the event's window or not.")
+                             + "empty for every reserve; `drawn_reserves`, when there are any, are the other reserves where one of its animals is drawn or the event's `animals` list names one), or null outside its window or with none set. The launcher shows the event's pictures only while `play` is true or `locked` is. `locked` holds as long as the settings hold the lock, inside the event's window or not.")
             .Produces(200, contentType: "application/json");
 
         group.MapGet("/donate", (HttpContext ctx) =>
@@ -706,7 +706,7 @@ public static class AccountApi
                 catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException) { code = null; }
                 if (code is null) return Refuse(400, "invalid", "This needs a JSON body {\"code\": \"ABCD2345\"}.");
                 if (WriteLimited(state, account, State.Write.Reward) is { } limited) return limited;
-                var (status, recruiter, reward) = state.EnterReferralCode(account, code);
+                var (status, recruiter, reward) = state.EnterReferralCode(account, code, Lang(ctx));
                 return status == "ok"
                     ? Json(200, new JsonObject { ["status"] = "ok", ["recruiter"] = recruiter, ["reward"] = state.RewardJson(reward) })
                     : Json(409, new JsonObject { ["status"] = status });

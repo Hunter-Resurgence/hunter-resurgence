@@ -4,21 +4,25 @@ namespace Resurgence.Services;
 /// <param name="Play">The player plays seasonal events (on by default, also when unknown; always true while <paramref name="Locked"/>).</param>
 /// <param name="Event">The name of the event that runs now, null for none.</param>
 /// <param name="Reserves">The game's reserve numbers the event covers (the launch map's reserve id minus 1); empty: every reserve.</param>
+/// <param name="Drawn">The other reserves where one of the event's animals is, a client species or a normal one with the event's coat (the server's `drawn_reserves`); null: none.</param>
 /// <param name="Hours">The start hours the event offers on its reserves, the first the default; null: the event has none.</param>
 /// <param name="Locked">The server does not let the player change the setting now (the event has no opt-out): the box shows ticked and cannot be changed.</param>
-public sealed record SeasonalEvents(bool Play, string? Event, IReadOnlyList<int> Reserves, IReadOnlyList<int>? Hours = null, bool Locked = false)
+public sealed record SeasonalEvents(bool Play, string? Event, IReadOnlyList<int> Reserves, IReadOnlyList<int>? Hours = null, bool Locked = false, IReadOnlyList<int>? Drawn = null)
 {
-    /// <summary>The player sees the event's picture of the launch map's reserve <paramref name="reserve"/>: the event runs, covers it and the player did not opt out.</summary>
-    public bool Shows(int reserve) => Play && Event is not null && (Reserves.Count == 0 || Reserves.Contains(reserve - 1));
+    /// <summary>The player sees the event's mark on the launch map's reserve <paramref name="reserve"/>: the event runs, is on it (covers it or draws one of its animals there) and the player did not opt out.</summary>
+    public bool Shows(int reserve) => Covers(reserve) || Play && Event is not null && Drawn?.Contains(reserve - 1) == true;
 
-    /// <summary>The names of the event's reserves among <paramref name="all"/> (the launch map's reserves).</summary>
-    public IEnumerable<string> ReserveNames(IReadOnlyList<Reserve> all) => all.Where(r => Reserves.Contains(r.Id - 1)).Select(r => r.Name);
+    /// <summary>The names of the reserves the event is on among <paramref name="all"/> (the launch map's reserves).</summary>
+    public IEnumerable<string> ReserveNames(IReadOnlyList<Reserve> all) => all.Where(r => Reserves.Contains(r.Id - 1) || Drawn?.Contains(r.Id - 1) == true).Select(r => r.Name);
 
     /// <summary>The start hours a hunt on the launch map's reserve <paramref name="reserve"/> picks from (the server moves any other to the first), null when the event sets none there.</summary>
-    public IReadOnlyList<int>? StartHours(int reserve) => Shows(reserve) ? Hours : null;
+    public IReadOnlyList<int>? StartHours(int reserve) => Covers(reserve) ? Hours : null;
 
     /// <summary>The hour of day the event fixes on the launch map's reserve <paramref name="reserve"/> (night: 1.25, on Bushrangers Run 4.7), null when it fixes none.</summary>
-    public double? FixedHour(int reserve) => Shows(reserve) && Hours is null && Event == "halloween_2026" ? (reserve == 9 ? 4.7 : 1.25) : null; // ponytail: halloween_2026 is the only event; per-event hours when a second one has them
+    public double? FixedHour(int reserve) => Covers(reserve) && Hours is null && Event == "halloween_2026" ? (reserve == 9 ? 4.7 : 1.25) : null; // ponytail: halloween_2026 is the only event; per-event hours when a second one has them
+
+    // the event's own reserves only: its start hours and fixed time are not for a reserve that just draws an animal of it
+    bool Covers(int reserve) => Play && Event is not null && (Reserves.Count == 0 || Reserves.Contains(reserve - 1));
 }
 
 /// <param name="Done">Objectives of the mission finished.</param>

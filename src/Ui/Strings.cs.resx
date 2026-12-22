@@ -21,7 +21,7 @@
   <data name="Online.Hunters" xml:space="preserve"><value>Lovci online: {0}</value></data>
   <data name="Online.MpGame" xml:space="preserve"><value>Hry pro více hráčů: {0}</value></data>
   <data name="Online.MpGames" xml:space="preserve"><value>Hry pro více hráčů: {0}</value></data>
-  <data name="Maintenance.Banner" xml:space="preserve"><value>Údržba serveru je naplánována: {0}. Dokonči do té doby lov.</value></data>
+  <data name="Maintenance.Banner" xml:space="preserve"><value>Údržba serveru je naplánována: {0}. Dokončete do té doby lov.</value></data>
   <data name="Maintenance.Length" xml:space="preserve"><value>Očekávaná délka: asi {0} min.</value></data>
   <data name="Maintenance.Soon" xml:space="preserve"><value>Údržba serveru za {0} min: lov bude přerušen. Přesto začít?</value></data>
   <data name="Maintenance.StartAnyway" xml:space="preserve"><value>Přesto začít</value></data>
@@ -108,36 +108,36 @@
   <data name="Events.Open" xml:space="preserve"><value>Otevřít událost {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Otevřít</value></data>
   <data name="Events.Until" xml:space="preserve"><value>do {0}</value></data>
-  <data name="Events.halloween.Rule" xml:space="preserve"><value>Lov Halloween Feral Hogs na kterékoli rezervaci, sám nebo s přáteli: každé prase se počítá celé komunitě. Kdo uloví {0} prasat, získá nárok na komunitní ceny, které se udělují na konci události.</value></data>
+  <data name="Events.halloween.Rule" xml:space="preserve"><value>Lovte Halloween Feral Hogs na kterékoli rezervaci, sami nebo s přáteli: každé prase se počítá celé komunitě. Kdo uloví {0} prasat, získá nárok na komunitní ceny, které se udělují na konci události.</value></data>
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Cíl komunity</value></data>
   <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Komunita: {0} prasat · {1} do další úrovně</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Všechny ceny jsou splněny! Udělují se na konci události.</value></data>
   <data name="Events.halloween.TierTip" xml:space="preserve"><value>Odměna úrovně {0}: {1} prasat, {2} em$, lucerna</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>dosaženo</value></data>
-  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Tvé skóre: {0} prasat · {1} do kvalifikace</value></data>
-  <data name="Events.Qualified" xml:space="preserve"><value>Máš nárok na komunitní ceny!</value></data>
+  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Vaše skóre: {0} prasat · {1} do kvalifikace</value></data>
+  <data name="Events.Qualified" xml:space="preserve"><value>Máte nárok na komunitní ceny!</value></data>
   <data name="Events.Board" xml:space="preserve"><value>Žebříček</value></data>
-  <data name="Events.YourRank" xml:space="preserve"><value>Tvé pořadí: {0}</value></data>
-  <data name="Events.NoRank" xml:space="preserve"><value>Zatím nejsi v žebříčku.</value></data>
+  <data name="Events.YourRank" xml:space="preserve"><value>Vaše pořadí: {0}</value></data>
+  <data name="Events.NoRank" xml:space="preserve"><value>Zatím nejste v žebříčku.</value></data>
   <data name="Events.Competitions" xml:space="preserve"><value>Soutěže</value></data>
   <data name="Events.CompEnds" xml:space="preserve"><value>Končí {0}</value></data>
   <data name="Events.CompStarts" xml:space="preserve"><value>Začíná {0}</value></data>
-  <data name="Events.CompOwn" xml:space="preserve"><value>Tvé umístění: {0} ({1})</value></data>
+  <data name="Events.CompOwn" xml:space="preserve"><value>Vaše umístění: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Mise</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} prasat</value></data>
-  <data name="Events.Rule" xml:space="preserve"><value>Lov zvířat události na kterékoli její rezervaci, sám nebo s přáteli: každý úlovek se počítá celé komunitě. Kdo nasbírá {0} úlovků, získá nárok na komunitní ceny, které se udělují na konci události.</value></data>
+  <data name="Events.Rule" xml:space="preserve"><value>Lovte zvířata události na kterékoli její rezervaci, sami nebo s přáteli: každý úlovek se počítá celé komunitě. Kdo nasbírá {0} úlovků, získá nárok na komunitní ceny, které se udělují na konci události.</value></data>
   <data name="Events.CommunityLine" xml:space="preserve"><value>Komunita: {0} úlovků · {1} do další úrovně</value></data>
-  <data name="Events.OwnScore" xml:space="preserve"><value>Tvé skóre: {0} úlovků · {1} do kvalifikace</value></data>
+  <data name="Events.OwnScore" xml:space="preserve"><value>Vaše skóre: {0} úlovků · {1} do kvalifikace</value></data>
   <data name="Events.TierTip" xml:space="preserve"><value>Odměna úrovně {0}: {1} úlovků, {2} em$, trofej</value></data>
   <data name="Events.TierReplaced" xml:space="preserve"><value>odměna se neuděluje: byla dosažena vyšší úroveň</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} úlovků</value></data>
-  <data name="Events.PresentsTitle" xml:space="preserve"><value>Najdi dárky!</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>Na každé mapě leží dárky. Seber jeden a hned vyplatí podle barvy.</value></data>
+  <data name="Events.PresentsTitle" xml:space="preserve"><value>Najděte dárky!</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Na každé mapě leží dárky. Seberte jeden a hned vyplatí podle barvy.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Komunita: nalezeno {0} dárků · do dalšího dárku zbývá {1}</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Všechny dárky jsou odemčeny!</value></data>
-  <data name="Events.PresentsOwn" xml:space="preserve"><value>Tvé dárky: {0} z {1} · ještě {2}, abys získal podíl na dárcích</value></data>
-  <data name="Events.PresentsQualified" xml:space="preserve"><value>Tvé dárky: {0} · máš podíl na každém dárku, který komunita odemkne!</value></data>
-  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Odemčené dárky se ti přidají do inventáře, když lovíš; hra ti zobrazí zprávu, až jeden dorazí.</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Vaše dárky: {0} z {1} · ještě {2}, abyste získali podíl na dárcích</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Vaše dárky: {0} · máte podíl na každém dárku, který komunita odemkne!</value></data>
+  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Odemčené dárky se vám přidají do inventáře, když lovíte; hra vám zobrazí zprávu, až jeden dorazí.</value></data>
   <data name="Events.GiftLocked" xml:space="preserve"><value>Zamčeno</value></data>
   <data name="Events.GiftNext" xml:space="preserve"><value>Další</value></data>
   <data name="Events.GiftUnlocked" xml:space="preserve"><value>Odemčeno</value></data>
@@ -164,16 +164,16 @@
   <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Zhruba {0} % srnců</value></data>
   <data name="Events.When" xml:space="preserve"><value>Lov může začít mezi {0} a {1}.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Lovy začínají v {0}.</value></data>
-  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Každý den nová denní mise. Dokud trvají Vánoce, je každá denní mise vánoční, v lokalitách Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Splň denní misi v 10 dnech během události a získej trofej „Christmas 2026 Daily“.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Každý den nová denní mise. Dokud trvají Vánoce, je každá denní mise vánoční, v lokalitách Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Splňte denní misi v 10 dnech během události a získejte trofej „Christmas 2026 Daily“.</value></data>
   <data name="Events.Colour.Red" xml:space="preserve"><value>Červený</value></data>
   <data name="Events.Colour.Green" xml:space="preserve"><value>Zelený</value></data>
   <data name="Events.Colour.Blue" xml:space="preserve"><value>Modrý</value></data>
   <data name="Events.Colour.Silver" xml:space="preserve"><value>Stříbrný</value></data>
   <data name="Events.Colour.Purple" xml:space="preserve"><value>Fialový</value></data>
   <data name="Events.Colour.Golden" xml:space="preserve"><value>Zlatý</value></data>
-  <data name="Events.christmas.Rule" xml:space="preserve"><value>Lov Christmas Reindeer na rezervaci Hemmeldal, sám nebo s přáteli: každý sob se počítá celé komunitě. Kdo uloví {0} sobů, získá nárok na komunitní ceny, které se udělují na konci události.</value></data>
+  <data name="Events.christmas.Rule" xml:space="preserve"><value>Lovte Christmas Reindeer na rezervaci Hemmeldal, sami nebo s přáteli: každý sob se počítá celé komunitě. Kdo uloví {0} sobů, získá nárok na komunitní ceny, které se udělují na konci události.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Komunita: {0} sobů · {1} do další úrovně</value></data>
-  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Tvé skóre: {0} sobů · {1} do kvalifikace</value></data>
+  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Vaše skóre: {0} sobů · {1} do kvalifikace</value></data>
   <data name="Events.christmas.TierTip" xml:space="preserve"><value>Odměna úrovně {0}: {1} sobů, {2} em$, trofej</value></data>
   <data name="Events.christmas.Count" xml:space="preserve"><value>{0} sobů</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Předměty události v obchodě</value></data>
@@ -365,9 +365,9 @@
   <data name="Join.Go" xml:space="preserve"><value>Připojit se</value></data>
   <data name="Join.Close" xml:space="preserve"><value>Zavřít</value></data>
   <data name="Join.WrongPassword" xml:space="preserve"><value>Špatné heslo. Zkuste to prosím znovu.</value></data>
-  <data name="Join.Full" xml:space="preserve"><value>Tato hra je plná. Zkus prosím jinou hru.</value></data>
-  <data name="Join.NotAllowed" xml:space="preserve"><value>Do této hry se nemůžeš připojit: je jen pro přátele hostitele, nebo je tvé HunterScore mimo jeho limity.</value></data>
-  <data name="Join.HostNotReady" xml:space="preserve"><value>Hostitel ještě není připraven. Zkus to prosím za chvíli znovu.</value></data>
+  <data name="Join.Full" xml:space="preserve"><value>Tato hra je plná. Zkuste prosím jinou hru.</value></data>
+  <data name="Join.NotAllowed" xml:space="preserve"><value>Do této hry se nemůžete připojit: je jen pro přátele hostitele, nebo je vaše HunterScore mimo jeho limity.</value></data>
+  <data name="Join.HostNotReady" xml:space="preserve"><value>Hostitel ještě není připraven. Zkuste to prosím za chvíli znovu.</value></data>
   <data name="Done.Title" xml:space="preserve"><value>Už jste skončili s lovem?</value></data>
   <data name="Done.Stats" xml:space="preserve"><value>Zobrazit statistiky lovu</value></data>
   <data name="Done.HuntNow" xml:space="preserve"><value>LOVIT</value></data>
@@ -580,17 +580,17 @@
   <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Otevřená účast</value></data>
   <data name="Comp.NonePrevious" xml:space="preserve"><value>Zatím žádná soutěž neskončila.</value></data>
   <data name="Comp.NotRanked" xml:space="preserve"><value>Bez umístění</value></data>
-  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Zatím nejsi v pořadí. Úlovek, který odpovídá pravidlům, tě do něj zařadí.</value></data>
-  <data name="Comp.DidNotTake" xml:space="preserve"><value>Nezúčastnil ses.</value></data>
-  <data name="Comp.OnPodium" xml:space="preserve"><value>Jsi na stupních vítězů.</value></data>
-  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Skončil jsi na stupních vítězů.</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Zatím nejste v pořadí. Úlovek, který odpovídá pravidlům, vás do něj zařadí.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>Nezúčastnili jste se.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>Jste na stupních vítězů.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Skončili jste na stupních vítězů.</value></data>
   <data name="Comp.PodiumAt" xml:space="preserve"><value>Stupně vítězů začínají na {0} (3. místo).</value></data>
   <data name="Comp.BoardEmpty" xml:space="preserve"><value>Zatím nemá nikdo výsledek. První úlovek, který odpovídá pravidlům, získá první místo.</value></data>
   <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Nikdo se nezúčastnil.</value></data>
-  <data name="Comp.You" xml:space="preserve"><value>Ty</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Vy</value></data>
   <data name="Comp.ShowMine" xml:space="preserve"><value>Ukázat moje umístění ({0})</value></data>
   <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Nadcházející</value></data>
-  <data name="Comp.YourResult" xml:space="preserve"><value>Tvůj výsledek</value></data>
+  <data name="Comp.YourResult" xml:space="preserve"><value>Váš výsledek</value></data>
   <data name="Comp.ResultLowest" xml:space="preserve"><value>Výsledek (vyhrává nejnižší)</value></data>
   <data name="Comp.When" xml:space="preserve"><value>Datum</value></data>
   <data name="Comp.Any" xml:space="preserve"><value>Jakékoli</value></data>
@@ -613,7 +613,7 @@
   <data name="Comp.Scoring.weight.lowest" xml:space="preserve"><value>Nejlehčí zvíře</value></data>
   <data name="Comp.Scoring.distance.highest" xml:space="preserve"><value>Nejvzdálenější úlovek</value></data>
   <data name="Comp.Scoring.distance.lowest" xml:space="preserve"><value>Nejbližší úlovek</value></data>
-  <data name="Comp.Sum" xml:space="preserve"><value>Součet tvých {0} nejlepších úlovků.</value></data>
+  <data name="Comp.Sum" xml:space="preserve"><value>Součet vašich {0} nejlepších úlovků.</value></data>
   <data name="League.Title" xml:space="preserve"><value>KOMUNITNÍ LIGA</value></data>
   <data name="League.P1" xml:space="preserve"><value>Vítejte v Komunitní lize Hunter Resurgence, která nahradí dosavadní formát víkendových soutěží.</value></data>
   <data name="League.P2" xml:space="preserve"><value>Každý pátek se loví jiné zvíře v určené oboře (zvířata ulovená mimo ni se nepočítají). Na zapsání výsledku máte celý týden a 7 pokusů. Soutěž se aktivuje a deaktivuje jako obvykle. Po dobu týdne, kdy se loví dané zvíře, jsou všechny běžné soutěže věnované tomuto zvířeti pozastaveny. A ano, slevy nově poběží celý týden. Odměny za každou ligovou soutěž budou odpovídat víkendovým soutěžím, které nahrazuje.</value></data>
@@ -693,6 +693,7 @@
   <data name="Mis.Description" xml:space="preserve"><value>Popis</value></data>
   <data name="Mis.Objectives" xml:space="preserve"><value>Cíle</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Zbraně, které se počítají:</value></data>
+  <data name="Mis.Placed" xml:space="preserve"><value>Zvíře pro tuto misi je v oboře {0}. Objeví se, když tam začne lov, zatímco je mise aktivní.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>Pro odemčení mise {0} musíte dokončit tyto mise:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Obory</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Odměny</value></data>
@@ -709,7 +710,7 @@
   <data name="Mis.Enjoy" xml:space="preserve"><value>Lovu zdar!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Aktivovat všechny</value></data>
   <data name="Mis.Buy" xml:space="preserve"><value>KOUPIT</value></data>
-  <data name="Mis.Use" xml:space="preserve"><value>USE</value></data>
+  <data name="Mis.Use" xml:space="preserve"><value>POUŽÍT</value></data>
   <data name="Mis.ConfirmActivation" xml:space="preserve"><value>Potvrdit aktivaci</value></data>
   <data name="Mis.Auto" xml:space="preserve"><value>Automaticky aktivovat nově dostupné mise</value></data>
   <data name="Mis.OnlyFavourite" xml:space="preserve"><value>Automaticky aktivovat pouze oblíbené mise</value></data>
@@ -955,7 +956,7 @@
   <data name="Bank.Q2" xml:space="preserve"><value>Jak koupím em$ jako dárek pro přítele?</value></data>
   <data name="Bank.A2" xml:space="preserve"><value>Na kartě „Koupit em$“ tohoto okna zaškrtněte políčko „Koupit jako dárek“ a poté klikněte na tlačítko „KOUPIT“ u částky, kterou chcete zakoupit. Zobrazí se souhrn nákupu na webu Steamu. Klikněte na tlačítko „Autorizovat“. Zobrazí se potvrzovací stránka (děkujeme za nákup). Klikněte na svůj zůstatek em$ nahoře na obrazovce (kde je napsáno „em$ XXXX“) a otevřete {0}Historii nákupů{1}. Nejnovější záznam v Historii nákupů by měl znít „Zakoupeno jako dárek. Kód dárku:“ a za ním následuje kód dárku. Zkopírujte kód a pošlete ho příteli, kterému chcete dárek věnovat. Přítel pak musí kód uplatnit, aby se dárek v em$ přičetl na jeho zůstatek.</value></data>
   <data name="Bank.Q3" xml:space="preserve"><value>Jak uplatním kód dárku?</value></data>
-  <data name="Bank.A3" xml:space="preserve"><value>Klikněte na tlačítko „Uplatnit slevový kód“ v pravém horním rohu tohoto okna, vložte tam svůj kód dárku a klikněte na tlačítko „OK“. Zobrazí se potvrzovací zpráva, klikněte na tlačítko „Klikněte sem pro uplatnění tohoto dárku“. Zobrazí se zpráva potvrzující, že byl dárek přidán na váš účet. Klikněte na OK a užijte si svůj dárek!</value></data>
+  <data name="Bank.A3" xml:space="preserve"><value>Klikněte na tlačítko „Uplatnit slevový kód“ v pravém horním rohu tohoto okna, vložte tam svůj kód dárku a klikněte na tlačítko „OK“. Zobrazí se potvrzovací zpráva, klikněte na tlačítko „Kliknutím sem tento dárek uplatníte“. Zobrazí se zpráva potvrzující, že byl dárek přidán na váš účet. Klikněte na OK a užijte si svůj dárek!</value></data>
   <data name="Bank.Q4" xml:space="preserve"><value>Minula mě sleva, mohu ji ještě získat?</value></data>
   <data name="Bank.A4" xml:space="preserve"><value>Po skončení slevy či akce už nemůžeme zvýhodněnou cenu nabídnout.</value></data>
   <data name="Bank.Q5" xml:space="preserve"><value>Zásady vrácení peněz</value></data>
@@ -1916,7 +1917,7 @@
   <data name="GameSettings.TimeFormat" xml:space="preserve"><value>Formát času</value></data>
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Síť hostitele</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Zatím nedostupná</value></data>
-  <data name="Join.HostNetwork" xml:space="preserve"><value>Do této hry se nemůžeš připojit: připojení hostitele není podporováno (hra se nedokáže připojit přes IPv6). Požádej hostitele, aby aktualizoval launcher a hru založil znovu.</value></data>
+  <data name="Join.HostNetwork" xml:space="preserve"><value>Do této hry se nemůžete připojit: připojení hostitele není podporováno (hra se nedokáže připojit přes IPv6). Požádejte hostitele, aby aktualizoval launcher a hru založil znovu.</value></data>
   <data name="Join.ContentMissing" xml:space="preserve"><value>Tento lov používá obsah, který váš launcher ještě nestáhl. Restartujte launcher, aby ho získal.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>Mapu a vybavení hostitele vidí jen hráči, kteří se k této hře mohou připojit.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ za běžnou sazbu, bez bonusů.</value></data>
@@ -1925,14 +1926,14 @@
   <data name="Join.EventWithout" xml:space="preserve"><value>Tato hra se hraje bez sezónní události.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>Ve hře pro více hráčů se hra řídí lovem hostitele, bez ohledu na vaše nastavení či termíny události.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Zablokován hostitelem</value></data>
-  <data name="Join.Banned" xml:space="preserve"><value>Do této hry se nemůžeš připojit: hostitel ti zablokoval přístup do svých her.</value></data>
-  <data name="Set.BansInfo" xml:space="preserve"><value>Hráči, které zablokuješ tlačítkem Blokovat na stránce hráčů ve hře, se nemohou připojit k tvým hrám pro více hráčů, dokud blokaci nezrušíš.</value></data>
-  <data name="Set.BansEmpty" xml:space="preserve"><value>Nezablokoval jsi žádného hráče.</value></data>
+  <data name="Join.Banned" xml:space="preserve"><value>Do této hry se nemůžete připojit: hostitel vám zablokoval přístup do svých her.</value></data>
+  <data name="Set.BansInfo" xml:space="preserve"><value>Hráči, které zablokujete tlačítkem Blokovat na stránce hráčů ve hře, se nemohou připojit k vašim hrám pro více hráčů, dokud blokaci nezrušíte.</value></data>
+  <data name="Set.BansEmpty" xml:space="preserve"><value>Nezablokovali jste žádného hráče.</value></data>
   <data name="Set.HeaderInfo" xml:space="preserve"><value>Vyberte si obrázek v horní části profilu. Další odemknete získáváním úspěchů.</value></data>
   <data name="Set.HeaderDefault" xml:space="preserve"><value>Výchozí</value></data>
   <data name="Set.HeaderEmpty" xml:space="preserve"><value>Zatím jste neodemkli žádný obrázek záhlaví.</value></data>
   <data name="Set.BansUnban" xml:space="preserve"><value>Odblokovat</value></data>
-  <data name="Set.BansUnbanConfirm" xml:space="preserve"><value>Opravdu chceš odblokovat hráče {0} z tvých her?</value></data>
+  <data name="Set.BansUnbanConfirm" xml:space="preserve"><value>Opravdu chcete odblokovat hráče {0} z vašich her?</value></data>
   <data name="Set.TabDevices" xml:space="preserve"><value>Přihlášená zařízení</value></data>
   <data name="Set.DevicesInfo" xml:space="preserve"><value>Kde je váš účet přihlášen. Ukončete přihlášení, které nepoznáváte, nebo se odhlaste všude.</value></data>
   <data name="Set.DevicesEmpty" xml:space="preserve"><value>Nenalezeno žádné přihlášení.</value></data>
@@ -2352,10 +2353,10 @@
   <data name="Update.Progress" xml:space="preserve"><value>Aktualizuji launcher… {0} %</value></data>
   <data name="Update.Ready" xml:space="preserve"><value>Nový launcher je stažen.</value></data>
   <data name="Update.RestartNow" xml:space="preserve"><value>Restartovat nyní</value></data>
-  <data name="Update.Blocked" xml:space="preserve"><value>Běží kopie hry ({0}), proto se launcher nemůže aktualizovat. Zavřete ji a pak znovu stiskněte Hrát.</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Běží kopie hry ({0}), proto se launcher nemůže aktualizovat. Zavřete ji a pak to zkuste znovu.</value></data>
   <data name="Update.Failed" xml:space="preserve"><value>Launcher nemohl zjistit, zda je k dispozici aktualizace: {0}</value></data>
   <data name="Update.None" xml:space="preserve"><value>Novější launcher zatím nebyl nalezen.</value></data>
-  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Běží kopie hry, proto se launcher nemůže aktualizovat. Zavřete ji a pak znovu stiskněte Hrát.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Běží kopie hry, proto se launcher nemůže aktualizovat. Zavřete ji a pak to zkuste znovu.</value></data>
   <data name="Update.DownloadFailed" xml:space="preserve"><value>Aktualizaci launcheru se nepodařilo stáhnout: {0}</value></data>
   <data name="Update.RestartBlocked" xml:space="preserve"><value>Běží kopie hry, proto se launcher teď nemůže restartovat. Zavřete ji a pak znovu stiskněte Restartovat nyní.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Tato kopie hry není podporována: její spustitelný soubor není ten, který launcher zná. Ověřte soubory hry ve službě Steam a spusťte ji znovu.</value></data>

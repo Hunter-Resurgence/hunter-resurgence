@@ -614,6 +614,7 @@ public sealed class LiveSiteTests : UiContext
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("table.board")));
         Assert.Equal(blocks + 1, cut.FindAll("div.mine").Count);  // and the "Top 100" label
         Assert.Equal(blocks, cut.FindAll("p.norank").Count);
+        if (!live) Assert.Contains("appear! Get Lane Bandit", cut.Find("a[href='/store/item/66']").ParentElement!.TextContent);
     }
 
     // the friend requests are the server's: a signed-in player can ask any other hunter, the live site too

@@ -145,7 +145,7 @@ public sealed partial class State
         var stored = new Lazy<HashSet<string>>(() => thumbnails ? [.. Photos.List(account).Select(p => p.Name)] : []);  // an account without a picture row lists nothing
         var pages = new Lazy<HashSet<string>>(() => SavedPages(account));  // listed only for a restored picture whose kill is not here
         using var con = Con(account);
-        return [.. con.Rows("SELECT p.id, p.photo_type, p.file, k.species, json_extract(h.body, '$.score'), p.saved, k.kill_id, p.ts FROM photos p"
+        return [.. con.Rows("SELECT p.id, p.photo_type, p.file, k.species, json_extract(h.body, '$.score'), p.saved, MAX(k.kill_id), p.ts FROM photos p"  // MAX: of two kills that match, SQLite takes the whole row from the newest, the trophy feed's kill (ShotKillSql)
                             + " LEFT JOIN kills k ON k.account_id = $a AND (k.kill_id = p.kill_id OR k.individual = p.individual AND p.spawn = " + KillSpawn("k.individual", "k.harvest") + ")"
                             + " LEFT JOIN harvests h ON h.account_id = $a AND h.kill_id = k.kill_id"
                             + $" WHERE p.account_id = $a AND p.file IS NOT NULL AND (p.photo_type IN ({GalleryTypes}) OR p.saved IS NOT NULL){(only is null ? "" : " AND p.id = ?")} GROUP BY p.id ORDER BY p.ts DESC, p.id DESC", only is { } one ? new object?[] { one } : [])

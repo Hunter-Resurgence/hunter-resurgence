@@ -693,6 +693,7 @@
   <data name="Mis.Description" xml:space="preserve"><value>Beskrivning</value></data>
   <data name="Mis.Objectives" xml:space="preserve"><value>Mål</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Vapen som räknas:</value></data>
+  <data name="Mis.Placed" xml:space="preserve"><value>Djuret för det här uppdraget finns i {0}. Det dyker upp när en jakt börjar där medan uppdraget är aktivt.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>Du måste slutföra följande uppdrag för att låsa upp {0}:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Jaktområden</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Belöningar</value></data>
@@ -2352,10 +2353,10 @@
   <data name="Update.Progress" xml:space="preserve"><value>Uppdaterar launchern… {0} %</value></data>
   <data name="Update.Ready" xml:space="preserve"><value>Den nya launchern har laddats ned.</value></data>
   <data name="Update.RestartNow" xml:space="preserve"><value>Starta om nu</value></data>
-  <data name="Update.Blocked" xml:space="preserve"><value>En kopia av spelet körs ({0}), så launchern kan inte uppdateras. Stäng den och tryck på Spela igen.</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>En kopia av spelet körs ({0}), så launchern kan inte uppdateras. Stäng den och försök igen.</value></data>
   <data name="Update.Failed" xml:space="preserve"><value>Launchern kunde inte söka efter en uppdatering: {0}</value></data>
   <data name="Update.None" xml:space="preserve"><value>Ingen nyare launcher har hittats ännu.</value></data>
-  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>En kopia av spelet körs, så launchern kan inte uppdateras. Stäng den och tryck på Spela igen.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>En kopia av spelet körs, så launchern kan inte uppdateras. Stäng den och försök igen.</value></data>
   <data name="Update.DownloadFailed" xml:space="preserve"><value>Launcher-uppdateringen kunde inte laddas ned: {0}</value></data>
   <data name="Update.RestartBlocked" xml:space="preserve"><value>En kopia av spelet körs, så launchern kan inte starta om nu. Stäng den och tryck på Starta om nu igen.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Den här kopian av spelet stöds inte: dess programfil är inte den som launchern känner till. Verifiera spelets filer i Steam och starta sedan igen.</value></data>

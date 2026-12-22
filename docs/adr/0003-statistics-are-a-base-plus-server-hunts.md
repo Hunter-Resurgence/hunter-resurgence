@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Spec: [#244](https://github.com/yinyin99/hunter-resurgence/issues/244)
+Spec: [#244](https://github.com/hunter-resurgence/hunter-resurgence/issues/244)
 
 On the community server a profile's statistics are two parts: the **base statistics** (the statistics a restore stored, which play never changes; empty for an account that restored nothing) and the statistics of every closed **server hunt**. `Statistics/total`, the connect reply's `user_stats`, the website's statistics, the ranks, the achievements' counters and the hunterscore all read the same sum of the two ([GLOSSARY.md](../../GLOSSARY.md), [docs/server.md](../server.md#the-statistics)), so a kill counts once. A hunt's statistics are stored with it when it closes; a later restore replaces the base and the server hunts stay. The hunts a backup saved (**restored hunts**) are shown in the hunt history only: the base already holds them, so they are never counted again.
 

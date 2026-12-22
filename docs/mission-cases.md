@@ -13,6 +13,7 @@ Write the cases from the title, **never from the rule the server prints** (`cove
 Run one file's real cases (the summary of known disagreements and doubts is in the output):
 
 ```
+# MissionItems* also read the real catalogue as the live server loads it: add MISSION_INSTALL=<the game's folder>
 MISSION_CASES=<cases folder> MISSION_CATALOGUE=<app.json> MISSION_RULES=<mission_rules.json> dotnet test server/Server.Tests -c Release --filter-display-name "*missions-0130-0179.json*" --output Detailed
 ```
 

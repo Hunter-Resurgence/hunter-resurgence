@@ -175,7 +175,7 @@ public sealed class ServerRestoreService(HttpClient http, ServerCookie cookie, I
     {
         try
         {
-            using var request = Request(HttpMethod.Post, ServerAccountApi.Archive + "/claim");
+            using var request = Request(HttpMethod.Post, ServerAccountApi.InLanguage(ServerAccountApi.Archive + "/claim"));
             // the card's warning is the player's confirmation
             request.Content = new FormUrlEncodedContent([KeyValuePair.Create("name", oldName), KeyValuePair.Create("old_name", useOldName ? "1" : "0"), KeyValuePair.Create("confirm", "overwrite")]);
             using var response = await http.SendAsync(request);

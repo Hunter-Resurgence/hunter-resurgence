@@ -1,4 +1,4 @@
-// The items the regular missions ask for and the ammunition each animal permits, as the website's and the launcher's "Mission items" and "Permitted ammunition" pages read them
+// The items the missions ask for and the ammunition each animal permits, as the website's and the launcher's "Mission items" and "Permitted ammunition" pages read them
 // (GET /catalog/mission-items, GET /catalog/permitted-ammo). Both come from what the server already holds: the objectives' rules, the store and the ammunition rule. docs/server.md, "Mission items".
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -9,24 +9,46 @@ public sealed partial class State
 {
     /// <summary>The items one objective asks for, each a kind (`weapon`, `ammo`, `sight`) and the ids of which the player needs one: the weapons of a rule that names weapons or a class of one calibre or model (<see cref="OneCalibreOrModel"/>; a broad class,
     /// `any weapon but` and `no sight` name none), else, for each ammunition it names, the weapons that fire it (those of the weapon condition among them, when it has a broad one) when they are one calibre or model too, then the ammunition and the sights
-    /// it names. Only items the store shows; a requirement with none is left out.</summary>
-    IEnumerable<(string Kind, long[] Ids)> Needs(Rule r)
+    /// it names. Of the ammunition, only what can finish the objective: what the kills on its animals are judged as permitting (<paramref name="eventName"/>: the event whose mission it is), and, when there is a weapon
+    /// need, what one of those weapons fires. Only items the store shows; a requirement with none is left out.</summary>
+    IEnumerable<(string Kind, long[] Ids)> Needs(Rule r, string? eventName)
     {
+        // a species with no list (the dogs) has no rule; an objective that names no animal with a list is not filtered
+        JsonArray[] lists = [];  // only an ammunition condition needs them
+        // as the kills are judged: an ammunition is refused only by a rule that asks for permitted rounds (`permitted`), else the hit counts whatever it was
+        if (r.Tests?.Any(t => t.Check == Check.Ammo) == true && r.Tests.Any(t => t.Check == Check.Permitted))
+        {
+            var animals = (IEnumerable<long>?)r.Tests.FirstOrDefault(t => t.Check == Check.Species)?.Ids ?? (r.Species is { } one ? [one] : []);
+            lists = [.. animals.Select(s => JsonValue.Create(s)).Select(s => Allowed(s, KindOf(s, null, new HuntRule(eventName)).Event)).OfType<JsonArray>()];
+        }
+        IEnumerable<long> Judged(IEnumerable<long> ammunition) => lists.Length == 0 ? ammunition : ammunition.Where(a => lists.Any(l => Permits(l, JsonValue.Create(a))));
         long[] Shown(IEnumerable<long> ids) => [.. ids.Where(i => items.TryGetValue(i, out var item) && !Py.Truthy(G(item, "hidden", null))).Distinct().Order()];
         var w = WeaponsOf(r);
         var named = w is { } && Shown(w.Value.Ids) is var shown && (w.Value.Basis is WeaponBasis.Name or WeaponBasis.NameAndClass or WeaponBasis.Finish || w.Value.Basis == WeaponBasis.Class && OneCalibreOrModel(shown));
+        var needed = new HashSet<long>();  // the weapons of the objective's weapon needs
         if (named)
         {
             if (Shown(w!.Value.Ids) is { Length: > 0 } weapons)
+            {
+                needed.UnionWith(weapons);
                 yield return ("weapon", weapons);
+            }
         }
         else
             foreach (var t in (r.Tests ?? []).Where(t => t.Check == Check.Ammo))
-                if (Shown(t.Ids!.SelectMany(FiringWeapons).Where(i => w is null || w.Value.Ids.Contains(i))) is { Length: > 0 } firing && OneCalibreOrModel(firing))
+                if (Shown(Judged(t.Ids!).SelectMany(FiringWeapons).Where(i => w is null || w.Value.Ids.Contains(i))) is { Length: > 0 } firing && OneCalibreOrModel(firing))
+                {
+                    needed.UnionWith(firing);
                     yield return ("weapon", firing);
+                }
         foreach (var t in r.Tests ?? [])
-            if ((t.Check == Check.Ammo || t.Check == Check.Scope && t.Ids is not null) && Shown(t.Ids!) is { Length: > 0 } ids)
-                yield return (t.Check == Check.Ammo ? "ammo" : "sight", ids);
+            if (t.Check == Check.Ammo)
+            {
+                if (Shown(Judged(t.Ids!)).Where(a => needed.Count == 0 || FiringWeapons(a).Any(needed.Contains)).ToArray() is { Length: > 0 } ammo)
+                    yield return ("ammo", ammo);
+            }
+            else if (t.Check == Check.Scope && t.Ids is not null && Shown(t.Ids) is { Length: > 0 } sights)
+                yield return ("sight", sights);
     }
 
     /// <summary>The weapons the catalogue lists as firing an ammunition: the weapons of its `fit` list, as the item's page shows them.</summary>
@@ -56,8 +78,8 @@ public sealed partial class State
         (r.Tests ?? []).Where(t => t.Check == Check.Reserve).SelectMany(t => t.Ids!).Concat(r.Zone?.Reserves ?? []).Distinct()
             .Select(i => reserves.GetValueOrDefault(i)).Where(n => !string.IsNullOrEmpty(n)).Select(n => n!).Order(StringComparer.Ordinal);
 
-    /// <summary>The regular missions with what each asks for (GET /catalog/mission-items): `packs` (`[{id, title, missions: [ids]}]`, the mission packs in the catalogue's order, their missions in the pack's order), `missions` (`[{id, title, gms, ems, reserves: [names],
-    /// objectives: [{id, title, reserves: [names], species, needs: [{kind, ids}]}]}]`, every catalogue mission but an event's own, with its objectives; `needs` is empty for an objective that names no item) and `items` (`[{id, name, variant, kind, ems, gms,
+    /// <summary>The regular missions, and a running event's own, with what each asks for (GET /catalog/mission-items): `packs` (`[{id, title, missions: [ids]}]`, the mission packs in the catalogue's order, their missions in the pack's order), `missions` (`[{id, title, gms, ems, reserves: [names],
+    /// objectives: [{id, title, reserves: [names], species, needs: [{kind, ids}]}]}]`, every catalogue mission with its objectives (an event's own only while that event runs, in a pack of its own when the catalogue puts it in none, and with `until`, the event's end); `needs` is empty for an objective that names no item) and `items` (`[{id, name, variant, kind, ems, gms,
     /// buyable, unlimited}]`, every item a need lists, with today's prices as the store's list shows them). `gms` and `ems` of a mission are what it pays; `reserves` the names of the reserves it lists; `unlimited` is an ammunition
     /// `unlimited_ammo` makes every player's. Titles are in the language `lang` names (<see cref="MissionTexts"/>), the rules never read them. Null when the catalogue has no missions.</summary>
     public JsonObject? WebMissionItems(string? lang = null)
@@ -66,9 +88,22 @@ public sealed partial class State
             return null;
         lang = MissionTexts.Code(lang);
         var kinds = new SortedDictionary<long, string>();
+        var weaponNeeds = new List<long[]>();
         var list = new JsonArray();
-        foreach (var m in missions.Values.OrderBy(m => m.Id).Where(m => EventOfMission(m.Id) is null))
-            list.Add(new JsonObject
+        var running = Seasonal is { } s && s.Running(Clock()) ? s : null;
+        var eventMissions = new List<MissionDef>();
+        // the running event's own missions, by its list: another event may name them too
+        var own = running is null ? [] : Ids(facts.EventOf(running.Name)?["missions"]).ToHashSet();
+        foreach (var m in missions.Values.OrderBy(m => m.Id))
+        {
+            var ofEvent = EventOfMission(m.Id) is not null;
+            if (ofEvent)
+            {
+                if (!own.Contains(m.Id))
+                    continue;
+                eventMissions.Add(m);
+            }
+            var entry = new JsonObject
             {
                 ["id"] = m.Id, ["title"] = Texts.Text(lang, $"m{m.Id}.title", m.Title), ["gms"] = m.Gm, ["ems"] = m.Em,
                 ["reserves"] = new JsonArray([.. (m.Reserves ?? []).Select(r => reserves.GetValueOrDefault(r)).Where(n => !string.IsNullOrEmpty(n)).Distinct().Select(n => (JsonNode?)n)]),
@@ -77,22 +112,43 @@ public sealed partial class State
                     ["id"] = o.Id, ["title"] = Texts.Text(lang, $"m{m.Id}.o{o.Id}", o.Title),
                     ["reserves"] = new JsonArray([.. ObjectiveReserves(o.Rule).Select(n => (JsonNode?)n)]),
                     ["species"] = o.Rule.Species is { } sp && species.ContainsKey(sp) ? SpeciesName(sp) : null,
-                    ["needs"] = new JsonArray([.. Needs(o.Rule).Select(n =>
+                    ["needs"] = new JsonArray([.. Needs(o.Rule, ofEvent ? running!.Name : null).Select(n =>
                     {
                         foreach (var id in n.Ids)
                             kinds[id] = n.Kind;
+                        if (n.Kind == "weapon")
+                            weaponNeeds.Add(n.Ids);
                         return (JsonNode?)new JsonObject { ["kind"] = n.Kind, ["ids"] = new JsonArray([.. n.Ids.Select(i => (JsonNode?)i)]) };
                     })]),
                 })]),
-            });
+            };
+            if (ofEvent)
+                entry["until"] = RewardEvents.Iso(running!.End.ToUnixTimeSeconds());  // a page left open drops the mission then
+            list.Add((JsonNode)entry);
+        }
         var shown = list.Select(m => (long)m!["id"]!).ToHashSet();
         var packs = new JsonArray([.. Arr(G(application, "mission_groups", null)).OfType<JsonObject>().Where(g => TryKey(g["id"], out _)).Select(g => (JsonNode?)new JsonObject
         {
             ["id"] = Py.L(g["id"]), ["title"] = Texts.Text(lang, $"g{Py.L(g["id"])}.title", Py.Str(G(g, "title", ""))),
             ["missions"] = new JsonArray([.. Ids(g["missions"]).Where(shown.Contains).Select(i => (JsonNode?)i)]),
         }).Where(g => g!["missions"]!.AsArray().Count > 0)]);
+        // the pages list missions by their pack: an event's mission the catalogue puts in none gets one, named like it, with an id no catalogue pack has
+        foreach (var m in eventMissions)
+            if (!packs.Any(p => p!["missions"]!.AsArray().Any(i => (long)i! == m.Id)))
+                packs.Add((JsonNode)new JsonObject { ["id"] = -m.Id, ["title"] = Texts.Text(lang, $"m{m.Id}.title", m.Title), ["missions"] = new JsonArray((JsonNode)m.Id) });
+        var listed = kinds.Where(k => k.Value == "weapon").Select(k => ItemName(k.Key)).ToHashSet();
+        // the English name an item is grouped by: `.44 Magnum Revolver` is one with `.44 Revolver` while no weapon need takes one and not the other (#2088)
+        string Group(long id)
+        {
+            var name = ItemName(id);
+            var plain = name.Replace(" Magnum ", " ");
+            return plain != name && listed.Contains(plain) && weaponNeeds.All(n => n.Any(i => ItemName(i) == name) == n.Any(i => ItemName(i) == plain)) ? plain : name;
+        }
         var now = Clock();
-        var until = kinds.Keys.SelectMany(i => new[] { "price", "silver_price" }.Select(k => SaleOn(items[i], k, now)?.Until)).Where(u => u is not null).Min();
+        var ends = kinds.Keys.SelectMany(i => new[] { "price", "silver_price" }.Select(k => SaleOn(items[i], k, now)?.Until)).Where(u => u is not null).ToList();
+        if (eventMissions.Count > 0)
+            ends.Add(running!.End.ToUnixTimeSeconds());  // the event's mission leaves the list then
+        var until = ends.Min();
         return new JsonObject
         {
             ["packs"] = packs,
@@ -103,7 +159,7 @@ public sealed partial class State
                 var item = items[k.Key];
                 return (JsonNode?)new JsonObject
                 {
-                    ["id"] = k.Key, ["name"] = ItemTexts.Name(lang, item), ["group"] = C(item["name"]), ["variant"] = ItemTexts.Variant(lang, item) ?? "", ["kind"] = k.Value,
+                    ["id"] = k.Key, ["name"] = ItemTexts.Name(lang, item), ["group"] = Group(k.Key), ["variant"] = ItemTexts.Variant(lang, item) ?? "", ["kind"] = k.Value,
                     ["ems"] = Price(item, "price"), ["gms"] = Price(item, "silver_price"), ["buyable"] = Buyable(item), ["unlimited"] = IsUnlimitedAmmo(item),
                 };
             })]),

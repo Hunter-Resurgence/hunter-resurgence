@@ -115,7 +115,7 @@
     async Task Refresh() => (balances, membership) = (await Wallet.BalancesAsync(), await Wallet.MembershipAsync());
 
     // a price lowered by the active discount code shows the old price struck through
-    RenderFragment Cost(decimal p) => @<text>@if (discount is { Percent: > 0 }) { <s>@p.ToString("0.00")</s> <b>@Math.Round(p * (100 - discount.Percent) / 100, 2).ToString("0.00")</b> } else { @p.ToString("0.00") } @catalog!.Currency</text>;
+    RenderFragment Cost(decimal p) => @<text>@if (discount is { Percent: > 0 }) { <s>@p.ToString("0.00")</s> <b>@Math.Round(p * (100 - discount.Percent) / 100, 2).ToString("0.00")</b> } else { @p.ToString("0.00") }@($" {catalog!.Currency}")</text>;
 
     RenderFragment Card(Membership m, string kind, int i) => @<div class="card">
         <AssetSlot Name="@($"membership-{kind}")" Width="100" Height="70" />

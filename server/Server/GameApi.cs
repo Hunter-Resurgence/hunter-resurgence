@@ -177,14 +177,16 @@ public static class GameApi
                .Body<StartMpForm>(Form).Produces(200, contentType: "application/json");
             api.MapExactPost(game, LAUNCH_JOIN, r => !s.Online ? null : Own(game, r, (a, under) =>
                 {
-                    var (error, session) = s.JoinGame(a, r.Body, r, under);
-                    if (error is null && game.Tokens!.Launch(a, session, under) is { } launched) return new(200, JsonAnyOrigin(), Py.DumpBytes(launched), "state");
-                    if (error is null)  // the launch lost to a Sign out everywhere: the player leaves the host's list, the session goes
+                    // no launch language is noted: the game that sends this is already running, in the language of its own launch (POST /auth/launch), and sends none
+                    JsonObject? launched = null;
+                    var (error, _) = s.JoinGame(a, r.Body, r, under, session =>
                     {
-                        s.LeaveGame(a);
-                        s.Store.DeleteToken(session!);
-                    }
-                    return error is null or State.SignedOut ? Denied(game, r) : new(200, JsonAnyOrigin(), Py.DumpBytes(new JsonObject { ["errorCode"] = 23, ["message"] = "USER_CANT_JOIN" }), "state");
+                        launched = game.Tokens!.Launch(a, session, under);
+                        if (launched is null) s.Store.DeleteToken(session);  // the launch lost to a Sign out everywhere
+                        return launched is not null;
+                    });
+                    if (error is null) return new(200, JsonAnyOrigin(), Py.DumpBytes(launched!), "state");
+                    return error == State.SignedOut ? Denied(game, r) : new(200, JsonAnyOrigin(), Py.DumpBytes(new JsonObject { ["errorCode"] = 23, ["message"] = "USER_CANT_JOIN" }), "state");
                 }))
                .WithName("LaunchJoin").WithSummary("Join a multiplayer hunt")
                .WithDescription("Adds the caller to the session `network_id` of Network/list and opens a hunt in its reserve (at the session's time unless `time` is sent). Reply as LaunchStart; the connect of the "
@@ -317,8 +319,8 @@ public static class GameApi
             // the season the original's pages read: the current one
             api.MapExactPost(game, APPLICATION, r => s.CatalogueFile is not { } catalogue ? null
                     : s.Online ? new(200, Json(), State.WithGmPrices(s.WithSeason(s.Localized(catalogue, MissionTexts.RequestLanguage(r)))), "patch") : DataReply(catalogue))
-               .WithName("Application").WithSummary("The application catalogue, with the current leaderboard season and the missions, items and bundles in the game's language")
-               .WithDescription("The `catalogue.json` file with `season` the current leaderboard season ([docs/server.md](server.md#leaderboards-and-seasons)) and, for the request's `lang` (`de_DE`), the titles, descriptions and objectives of the missions and mission groups ([docs/server.md](server.md#mission-texts)) and the names, variants and descriptions of the items and bundles ([docs/server.md](server.md#item-texts)) in that language; items without a gm$ price carry 17 × their em$ price as `silver_price` (docs/server.md#the-store-catalogue); a local server sends the file unchanged.")
+               .WithName("Application").WithSummary("The application catalogue, with the current leaderboard season and the missions, items, bundles, species, reserves and places in the game's language")
+               .WithDescription("The `catalogue.json` file with `season` the current leaderboard season ([docs/server.md](server.md#leaderboards-and-seasons)) and, for the request's `lang` (`de_DE`), the titles, descriptions and objectives of the missions and mission groups ([docs/server.md](server.md#mission-texts)) and the names, variants and descriptions of the items and bundles and the names of the species, reserves and places ([docs/server.md](server.md#item-texts)) in that language; items without a gm$ price carry 17 × their em$ price as `silver_price` (docs/server.md#the-store-catalogue); a local server sends the file unchanged.")
                .Produces(200, contentType: "application/json");
             api.MapExactPost(game, AVATARS, r => !s.Online ? DataReply(s.AvatarsFile) : s.AvatarListReply(s.Authenticate(r.Tokens(), r.Ip)) is not { } list ? null : new(200, JsonAnyOrigin(), list, "state"))
                .WithName("Avatars").WithSummary("The game's avatars, the store's included")
@@ -545,7 +547,7 @@ public static class GameApi
                 r.Method != "GET" ? null : Own(game, r, a => new(200, JsonAnyOrigin(), Py.DumpBytes(s.HarvestScreen(a)), "state"))))
                .WithName("HarvestScreen").WithSummary("Whether the harvest on the confirm-kill screen is the player's to taxidermize")
                .WithDescription("`{taxidermy}`: false when the player's latest harvest counts for the session member who shot the animal or is already taxidermized, else true (also after a restart: the answer is kept in memory). "
-                                + "`credited_to` (his handle) is added in the first case, and `bonus` `{multiplier, name}` (`name` null when the bonus has none) while a harvest gm$ bonus runs. "
+                                + "`credited_to` (his handle) is added in the first case, and `bonus` `{multiplier, name}` (`name` in the launch language when the period has one in `names`, else its `name`; null when it has none) while a harvest gm$ bonus runs. "
                                 + "The served in-game page asks it to enable its Taxidermize button and to show those two lines. Needs the player's token (`Authorization: Bearer`); without one, or with an unknown or expired one, the expired-token reply "
                                 + "(HTTP 200 `{\"errorCode\": 5}`), which the page takes as yes.")
                .Produces(200, contentType: "application/json");

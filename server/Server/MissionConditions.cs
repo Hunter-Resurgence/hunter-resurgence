@@ -200,7 +200,7 @@ public sealed partial class State
 
     /// <summary>The kill of a harvest (event 3, stored as event `eventId`): its animal's spawn, its hits, its score, its trophy event and the places the player was in at its killing hit are
     /// read from the stored events when a condition asks. The animal is the one of that event: individual ids are reused by the next hunt, and two harvests may carry the same JSON.</summary>
-    Kill KillOf(Db con, JsonObject e3, long eventId, JsonObject? e7 = null)
+    Kill KillOf(Db con, JsonObject e3, long eventId, JsonObject? e7 = null, bool noShapeIsIn = false)
     {
         var (individual, harvest) = (e3["individual"], Py.Dumps(e3));
         e7 ??= SpawnBefore(con, individual, eventId);
@@ -208,17 +208,26 @@ public sealed partial class State
         {
             var r = ScoreKill(con, e3, harvest, Trophy, AmmoCheck);
             return (r.Disqualified, Py.IsNum(r.Score) ? Py.D(r.Score) : null);
-        }, () => TrophyOf(con, individual, eventId), id: eventId, steps: (after, across) => StepsOf(con, 3, eventId, after, across), region: place => InPlace(con, place, individual, eventId, shot: true),
+        }, () => TrophyOf(con, individual, eventId), id: eventId, steps: (after, across) => StepsOf(con, 3, eventId, after, across, noShapeIsIn), region: place => InPlace(con, place, individual, eventId, shot: true, noShapeIsIn),
             possessed: PossessedAt(con, e7, eventId));
     }
 
     /// <summary>Was the player in the place `name` at the event `eventId` (a harvest: at its killing hit, the last hit on its animal `individual`)? The game sends an event 101 when the player
-    /// enters a place it names (`location_name`, `direction` enter) or leaves it; the latest one of that place in the hunt before decides.</summary>
-    static bool InPlace(Db con, string name, JsonNode? individual, long eventId, bool shot)
+    /// enters a place it names (`location_name`, `direction` enter) or leaves it; the latest one of that place in the hunt before decides. For some places it never sends an enter (#2122): with none
+    /// in the hunt before the event, the player's position at the event (a harvest: at its killing hit) decides, when the operator's `mission_areas.json` has the place's shape. An enter that comes
+    /// later is not looked at, so a stored event is judged the same at the heartbeat and at every later check. `noShapeIsIn`: where a shape would decide and the file has none of the place, the player
+    /// was in it (the rollback asks what a missing shape may have confirmed).</summary>
+    bool InPlace(Db con, string name, JsonNode? individual, long eventId, bool shot, bool noShapeIsIn = false)
     {
         var at = shot ? con.Scalar("SELECT MAX(id) FROM events WHERE account_id = $a AND event = 1 AND individual = ?1 AND id < ?2 AND id > " + AnimalFrom, individual, eventId) as long? : null;
-        return con.Scalar("SELECT json_extract(body, '$.direction') FROM events WHERE account_id = $a AND event = 101 AND id < ?1 AND id > " + HuntFrom
-            + " AND json_extract(body, '$.location_name') = ?3 ORDER BY id DESC LIMIT 1", at ?? eventId, eventId, name) as string == "enter";
+        const string Told = " FROM events WHERE account_id = $a AND event = 101 AND id < ?1 AND id > " + HuntFrom + " AND json_extract(body, '$.location_name') = ?3";
+        if (con.Scalar("SELECT json_extract(body, '$.direction')" + Told + " ORDER BY id DESC LIMIT 1", at ?? eventId, eventId, name) as string == "enter")
+            return true;
+        if (!missionAreas.TryGetValue(name, out var shapes) && !noShapeIsIn || shot && at is null  // a harvest with no hit has no killing hit to stand at
+            || con.Scalar("SELECT 1" + Told + " AND json_extract(body, '$.direction') = 'enter' LIMIT 1", at ?? eventId, eventId, name) is not null)  // the game tells of this place: the player had left it
+            return false;
+        var e = Parse(con.Scalar("SELECT body FROM events WHERE account_id = $a AND id = ?1", at ?? eventId)!);
+        return NumOf(e, "player_x") is { } x && NumOf(e, "player_z") is { } z && (shapes is null || shapes.Any(holds => holds(x, NumOf(e, "player_y"), z)));
     }
 
     // the event id after which the events of the animal `?1` of the event `?2` are: the later of its spawn (the latest event 7 before) and the first event of its hunt
@@ -252,9 +261,9 @@ public sealed partial class State
 
     /// <summary>A found clue (event 12 `e12`, stored as event `eventId`) as a kill with no hit: the reserve of its hunt, its kind, the clues of the same animal in that hunt and the places
     /// the player was in can be checked.</summary>
-    Kill ClueOf(Db con, long eventId, JsonObject e12, JsonObject e7) =>
+    Kill ClueOf(Db con, long eventId, JsonObject e12, JsonObject e7, bool noShapeIsIn = false) =>
         new(new JsonObject(), e7, () => [], ReserveAt(con, eventId), () => (false, null), e12: e12, clues: () => ClueEvents(con, e12["individual"], eventId), id: eventId,
-            steps: (after, across) => StepsOf(con, 12, eventId, after, across), region: place => InPlace(con, place, null, eventId, shot: false), possessed: PossessedAt(con, e7, eventId));
+            steps: (after, across) => StepsOf(con, 12, eventId, after, across, noShapeIsIn), region: place => InPlace(con, place, null, eventId, shot: false, noShapeIsIn), possessed: PossessedAt(con, e7, eventId));
 
     // the first event of the hunt that the event `?2` is in (0 before any hunt)
     const string HuntFrom = "COALESCE((SELECT first_event FROM expeditions WHERE account_id = $a AND COALESCE(first_event, 0) < ?2 ORDER BY id DESC LIMIT 1), 0)";
@@ -267,12 +276,12 @@ public sealed partial class State
     /// <summary>The harvests (`ev` 3) or the clues (12) of the hunt that event `eventId` is in (`across`: of every hunt), after event `after` and up to `eventId`, in order, each with when the
     /// server received it, its kill and its hunt.
     /// ponytail: each event of a hunt reloads the hunt's earlier ones (quadratic in a hunt's harvests, only for an objective with a sequence; across hunts, in the mission's), a per-hunt cache if a replay gets slow.</summary>
-    List<Step> StepsOf(Db con, long ev, long eventId, long after, bool across) =>
+    List<Step> StepsOf(Db con, long ev, long eventId, long after, bool across, bool noShapeIsIn = false) =>
         [.. con.Rows("SELECT id, body, ts, COALESCE((SELECT first_event FROM expeditions WHERE account_id = $a AND COALESCE(first_event, 0) < events.id ORDER BY id DESC LIMIT 1), 0), picked, hand FROM events"
             + " WHERE account_id = $a AND event = ?1 AND id <= ?2 AND id > ?3 AND id > " + (across ? "0" : HuntFrom) + " AND " + UnflaggedEvent + " ORDER BY id", ev, eventId, after).Select(r =>  // a flagged harvest is no step
         {
             var (id, e) = ((long)r[0], Parse(r[1]));
-            return new Step(id, r[2] as double?, ev == 3 ? KillOf(con, e, id) : ev == 11 ? SpotOf(con, e, id, SpawnBefore(con, e["individual"], id)) : ClueOf(con, id, e, SpawnBefore(con, e["individual"], id)), (long)r[3], HandOf(r[4], r[5]));
+            return new Step(id, r[2] as double?, ev == 3 ? KillOf(con, e, id, noShapeIsIn: noShapeIsIn) : ev == 11 ? SpotOf(con, e, id, SpawnBefore(con, e["individual"], id)) : ClueOf(con, id, e, SpawnBefore(con, e["individual"], id), noShapeIsIn), (long)r[3], HandOf(r[4], r[5]));
         })];
 
     /// <summary>The kinds of clue a title names; `Other` (rooting, water bubbles) no title names, and only a trail takes it.</summary>

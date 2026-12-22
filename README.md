@@ -4,7 +4,7 @@
 
 **[Play now](#how-to-play)** · **[Discord](https://discord.gg/bRHPJ474Ce)** · **[Website](https://hunter-resurgence.com)** · **[Download](https://hunter-resurgence.com/download)** · **[Player guide](docs/guide.md)**
 
-[![ci](https://github.com/yinyin99/hunter-resurgence/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yinyin99/hunter-resurgence/actions/workflows/ci.yml) [![release](https://img.shields.io/github/v/release/yinyin99/hunter-resurgence)](https://github.com/yinyin99/hunter-resurgence/releases/latest) [![license](https://img.shields.io/github/license/yinyin99/hunter-resurgence)](LICENSE)
+[![ci](https://github.com/hunter-resurgence/hunter-resurgence/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hunter-resurgence/hunter-resurgence/actions/workflows/ci.yml) [![release](https://img.shields.io/github/v/release/hunter-resurgence/hunter-resurgence)](https://github.com/hunter-resurgence/hunter-resurgence/releases/latest) [![license](https://img.shields.io/github/license/hunter-resurgence/hunter-resurgence)](LICENSE)
 
 Also searched as theHunter (2009), the Hunter Classic, theHunter private server.
 
@@ -104,7 +104,7 @@ How each one works: [docs/launcher.md](docs/launcher.md#game-bug-fixes).
 The community server is run by volunteers: there is no official support and no ticket system.
 
 - **Questions and help:** the [Discord](https://discord.gg/bRHPJ474Ce)'s help channel.
-- **Bugs and ideas:** the Discord's `#bug-reports` and `#ideas` forums, or a [GitHub issue](https://github.com/yinyin99/hunter-resurgence/issues).
+- **Bugs and ideas:** the Discord's `#bug-reports` and `#ideas` forums, or a [GitHub issue](https://github.com/hunter-resurgence/hunter-resurgence/issues).
 - **The game fails to start or closes:** in the launcher, **Settings**, **Report a problem**; it is sent at once, give the reference you get on Discord.
 
 ## Get involved
@@ -137,7 +137,7 @@ Yes, on Steam. The game is no longer sold, so only an account that already has i
 
 The game's files are never changed. When the launcher starts the game, it changes the game's server name in memory, so the game connects directly to the community server, and it [fixes some of the game's bugs](#game-bugs-the-launcher-fixes) the same way; nothing on disk changes. Older launchers used Windows hosts file entries and a local certificate good only for the game's server names instead; this launcher removes them by itself, once, after a hunt that connected (Windows asks for your permission; Settings, **Remove the old connection setup**, does it later). What it changes: [docs/launcher.md](docs/launcher.md#direct-connection).
 
-The Setup and the launcher's exes are code-signed, so Windows shows the publisher instead of "Unknown publisher". Windows SmartScreen can still warn about a new release until enough people have installed it, and an antivirus program may still flag a new file. The Download page can serve the Setup of an earlier release than the latest one: the file's version is in its Properties, under Details. The notes of that version, on the [releases page](https://github.com/yinyin99/hunter-resurgence/releases), list the SHA-256 of its Setup, to compare with your download, and its VirusTotal results. The source is here for anyone to read, and the releases are built from it on GitHub. A release can also run signed code that the server hands the launcher at the start of the game, and that code is not in this repository: the [Your data](https://hunter-resurgence.com/your-data) page says what the launcher checks before it runs it and what is left to the operator's word.
+The Setup and the launcher's exes are code-signed, so Windows shows the publisher instead of "Unknown publisher". Windows SmartScreen can still warn about a new release until enough people have installed it, and an antivirus program may still flag a new file. The Download page can serve the Setup of an earlier release than the latest one: the file's version is in its Properties, under Details. The notes of that version, on the [releases page](https://github.com/hunter-resurgence/hunter-resurgence/releases), list the SHA-256 of its Setup, to compare with your download, and its VirusTotal results. The source is here for anyone to read, and the releases are built from it on GitHub. A release can also run signed code that the server hands the launcher at the start of the game, and that code is not in this repository: the [Your data](https://hunter-resurgence.com/your-data) page says what the launcher checks before it runs it and what is left to the operator's word.
 
 ### Is my Steam account safe?
 
@@ -190,4 +190,4 @@ Unofficial fan project. Not affiliated with, endorsed by or connected to the dev
 
 Copyright (C) 2026 Aurélien FAGIOLI ([yinyin99](https://github.com/yinyin99)) and the Hunter Resurgence project. Licensed under the [GNU AGPL-3.0](LICENSE): copies and modified versions keep this notice.
 
-Additional term under section 7(b) of the AGPL-3.0: copies and modified versions of the website and the launcher must keep the attribution "Hunter Resurgence © yinyin99", linked to https://github.com/yinyin99/hunter-resurgence, in the footer where this project shows it (or, if the footer is removed, as visibly in the program's legal notices).
+Additional term under section 7(b) of the AGPL-3.0: copies and modified versions of the website and the launcher must keep the attribution "Hunter Resurgence © yinyin99", linked to https://github.com/hunter-resurgence/hunter-resurgence, in the footer where this project shows it (or, if the footer is removed, as visibly in the program's legal notices).

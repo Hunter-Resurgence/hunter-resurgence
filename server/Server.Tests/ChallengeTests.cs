@@ -98,6 +98,14 @@ public class ChallengeTests : StateTestBase
     }
 
     [Fact]
+    public void TestTheCompletedNoticeIsInTheGamesLanguage()
+    {
+        state.NoteLanguage(P, "de_DE");
+        Hb(Spawn(2, 2, texture: 2), Death(2));
+        Assert.Equal("Herausforderung abgeschlossen: Test Challenge 901", (string)Hb()[0]!["text"]!);
+    }
+
+    [Fact]
     public void TestAKillOfAnAlbinoCompletesTheChallengeWithABadgeAndNoPay()
     {
         Assert.Equal("", Done());

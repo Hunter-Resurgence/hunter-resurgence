@@ -751,12 +751,24 @@ public sealed class EventPanelTests : UiContext
         var cut = Window(new Fake(done with { Missions = [done.Missions[0] with { Mission = done.Missions[0].Mission with { State = "completed" } }] }));
         Assert.Equal("/missions/daily", cut.Find(".dailies a").GetAttribute("href"));
         Assert.Empty(cut.FindAll(".upnext .objs, .upnext .btn-primary"));
+        Assert.EndsWith(" Completed", cut.Find("#event-next + h3").TextContent);  // a space before the badge
 
         Open(cut, "Missions");
 
         Assert.Equal("Completed", cut.Find(".mission .state").TextContent);
         Assert.Empty(cut.FindAll(".mission .objectives, .mission .rw4, .mission .btn"));
         Assert.Equal("/missions/daily", cut.Find(".dailies a").GetAttribute("href"));
+    }
+
+    [Fact]
+    public async Task AnActiveEventMissionsTitleStandsApartFromItsBadge()
+    {
+        using var _ = new Culture("en-US").Set();
+        var data = await Data("events:running");
+        var cut = Window(new Fake(data with { Missions = [data.Missions[0] with { Mission = data.Missions[0].Mission with { State = "active" } }] }));
+        Open(cut, "Missions");
+
+        Assert.EndsWith(" Active", cut.Find(".mission h3").TextContent);
     }
 
     [Fact]
@@ -891,11 +903,22 @@ public sealed class EventPanelTests : UiContext
 
         var cut = Window(await Service("events:christmas", true));
 
-        cut.WaitForAssertion(() => Assert.Equal("Where: Hemmeldal", cut.Find(".where .map").TextContent));
+        cut.WaitForAssertion(() => Assert.Equal("Where: Hirschfelden, Hemmeldal, Val-des-Bois, Bushrangers Run, Whiterime Ridge", cut.Find(".where .map").TextContent));
         Assert.Equal("Hunts can start between 18:00 and 00:00.", cut.Find(".where .when").TextContent);
         var rows = cut.FindAll(".where .wh dt").Zip(cut.FindAll(".where .wh dd"), (a, b) => a.TextContent + " | " + b.TextContent).ToList();
         Assert.Contains("Christmas Reindeer, Clarice, Yule Cat | Hemmeldal", rows);  // the animals of one set of reserves, from the facts' list
         Assert.Contains("Christmas Roe Deer, Christmas Roe Deer: Snowy Spruce | Hirschfelden, Hemmeldal, Val-des-Bois", rows);
+    }
+
+    [Fact]
+    public async Task TheWindowsWhereListsTheReservesWhereOnlyAnAnimalOfTheEventIsDrawn()
+    {
+        using var _ = new Culture("en-US").Set();
+        var panel = await Data("events:christmas");
+
+        var cut = Window(new Fake(panel, seasonal: new(true, "christmas_2026", [5], Drawn: [4, 9])));
+
+        cut.WaitForAssertion(() => Assert.Equal("Where: Hirschfelden, Hemmeldal, Whiterime Ridge", cut.Find(".where .map").TextContent));
     }
 
     [Theory]

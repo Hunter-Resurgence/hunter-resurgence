@@ -32,7 +32,7 @@ public sealed record Competition(long Id, string Name, long From, long Until, Co
     public HashSet<long>? Included { get; init; }
     public HashSet<long> Excluded { get; init; } = [];
 
-    static readonly Regex TrophyName = new("^[a-z0-9_]{1,64}$", RegexOptions.CultureInvariant);
+    internal static readonly Regex TrophyName = new("^[a-z0-9_]{1,64}$", RegexOptions.CultureInvariant);
 
     /// <summary>`competitions` of settings.json: none for null; InvalidDataException says what is wrong, naming the competition.</summary>
     public static Competition[] Parse(JsonNode? node)
@@ -333,7 +333,7 @@ public sealed partial class State
     long? ICampaignCount.CompetitionPlace(Db con, Competition c) => CompetitionBoard(con, c).FindIndex(s => s.Account == con.Account) is >= 0 and var i ? i + 1 : null;
 
     string ICampaignCount.CountedToast(Db con, Competition c, long? place) => MissionTexts.ForToast(lang =>
-        Texts.Say(lang, "toast.comp", "Harvest counted for competition {0}", CompetitionName(lang, c)) + (place is { } p ? Texts.Say(lang, "toast.comp.place", ": you are now in place {0}", $"{p}") : ""), LanguageOf(con));
+        Texts.Say(lang, "toast.comp", "Harvest counted for competition {0}", MissionTexts.ToastName(CompetitionName(lang, c), c.Name)) + (place is { } p ? Texts.Say(lang, "toast.comp.place", ": you are now in place {0}", $"{p}") : ""), LanguageOf(con));
 
     JsonObject ICampaignCount.Toast(string text) => new()
     {

@@ -134,7 +134,8 @@ public sealed record ServerMessage(bool Mine, string Content, long Ts, long Id =
 public sealed record ServerThread(ServerMessage[] Messages);
 
 /// <summary>The event of <see cref="ServerAccountApi.Events"/> that runs now: its <c>Name</c>, the game's reserve numbers it covers (empty: every reserve) and the start hours it offers there (<c>start_hours</c>, null for none).</summary>
-public sealed record ServerEvent(string Name, string Define, int[] Reserves, [property: System.Text.Json.Serialization.JsonPropertyName("start_hours")] int[]? StartHours = null);
+public sealed record ServerEvent(string Name, string Define, int[] Reserves, [property: System.Text.Json.Serialization.JsonPropertyName("start_hours")] int[]? StartHours = null,
+    [property: System.Text.Json.Serialization.JsonPropertyName("drawn_reserves")] int[]? Drawn = null);
 
 /// <summary><see cref="ServerAccountApi.Events"/>: <c>Event</c> is null when none runs; <c>Locked</c>: every player plays the event and the setting cannot be changed (an older server sends none: false).</summary>
 public sealed record ServerEvents(bool Play, bool Locked, ServerEvent? Event);
@@ -211,10 +212,12 @@ public sealed record ServerPlaced(ServerPlacedItem[] Items);
 public sealed record ServerLoadout(int Id, string Name);
 
 /// <summary>A mission of <see cref="ServerAccountApi.Missions"/>: <c>State</c> is active, available, completed or locked; <c>Reserve</c>, <c>Species</c> and <c>Weapon</c> are "" for none;
-/// <c>ObjectivesDone</c> holds one flag per objective (absent from an earlier server: none done), <c>ObjectiveWeapons</c> one list per objective of the weapons it accepts, one name per weapon (empty for an objective that names none; absent from an earlier server: none shown).</summary>
+/// <c>ObjectivesDone</c> holds one flag per objective (absent from an earlier server: none done), <c>ObjectiveWeapons</c> one list per objective of the weapons it accepts, one name per weapon (empty for an objective that names none; absent from an earlier server: none shown),
+/// <c>Placed</c> the reserves where an animal of an open objective of an active mission appears when a hunt starts (absent from an earlier server: none shown).</summary>
 public sealed record ServerMission(int Id, string Title, string Desc, string State, string[] Objectives, string Reward, string Reserve, string Species, string Weapon, string[]? Needs = null,
     [property: System.Text.Json.Serialization.JsonPropertyName("objectives_done")] bool[]? ObjectivesDone = null,
-    [property: System.Text.Json.Serialization.JsonPropertyName("objective_weapons")] string[][]? ObjectiveWeapons = null);
+    [property: System.Text.Json.Serialization.JsonPropertyName("objective_weapons")] string[][]? ObjectiveWeapons = null,
+    string[]? Placed = null);
 
 /// <summary>A pack of <see cref="ServerAccountApi.Missions"/>: <c>Missions</c> are mission ids in display order.</summary>
 public sealed record ServerMissionGroup(int Id, string Title, string Desc, bool Favourite, int[] Missions);

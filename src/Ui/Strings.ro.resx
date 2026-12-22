@@ -10,7 +10,7 @@
   <data name="Landing.Heading" xml:space="preserve"><value>Hunter Resurgence: serverul comunitar de vânătoare</value></data>
   <data name="NotFound.Title" xml:space="preserve"><value>Pagina nu a fost găsită</value></data>
   <data name="NotFound.Lead" xml:space="preserve"><value>Această pagină nu există.</value></data>
-  <data name="SignIn.Required" xml:space="preserve"><value>Conectează-te pentru a vedea această pagină</value></data>
+  <data name="SignIn.Required" xml:space="preserve"><value>Conectați-vă pentru a vedea această pagină</value></data>
   <data name="SignIn.Required.Why" xml:space="preserve"><value>Datele jucătorilor, magazinul, misiunile și competițiile sunt doar pentru vânătorii conectați.</value></data>
   <data name="Menu.HuntNow" xml:space="preserve"><value>VÂNAȚI ACUM</value></data>
   <data name="Online.Player" xml:space="preserve"><value>Jucători: {0}</value></data>
@@ -21,11 +21,11 @@
   <data name="Online.Hunters" xml:space="preserve"><value>Vânători online: {0}</value></data>
   <data name="Online.MpGame" xml:space="preserve"><value>Jocuri multiplayer: {0}</value></data>
   <data name="Online.MpGames" xml:space="preserve"><value>Jocuri multiplayer: {0}</value></data>
-  <data name="Maintenance.Banner" xml:space="preserve"><value>Mentenanță planificată a serverului: {0}. Termină vânătoarea înainte.</value></data>
+  <data name="Maintenance.Banner" xml:space="preserve"><value>Mentenanță planificată a serverului: {0}. Terminați vânătoarea înainte.</value></data>
   <data name="Maintenance.Length" xml:space="preserve"><value>Durată estimată: aproximativ {0} min.</value></data>
-  <data name="Maintenance.Soon" xml:space="preserve"><value>Mentenanță server în {0} min: vânătoarea va fi întreruptă. Începi oricum?</value></data>
-  <data name="Maintenance.StartAnyway" xml:space="preserve"><value>Începe oricum</value></data>
-  <data name="Maintenance.Wait" xml:space="preserve"><value>Așteaptă</value></data>
+  <data name="Maintenance.Soon" xml:space="preserve"><value>Mentenanță server în {0} min: vânătoarea va fi întreruptă. Începeți oricum?</value></data>
+  <data name="Maintenance.StartAnyway" xml:space="preserve"><value>Începeți oricum</value></data>
+  <data name="Maintenance.Wait" xml:space="preserve"><value>Așteptați</value></data>
   <data name="Menu.GetEms" xml:space="preserve"><value>OBȚINEȚI EM$</value></data>
   <data name="Menu.News" xml:space="preserve"><value>ȘTIRI</value></data>
   <data name="Menu.Competitions" xml:space="preserve"><value>COMPETIȚII</value></data>
@@ -53,11 +53,11 @@
   <data name="Tip.MessagesNew" xml:space="preserve"><value>Mesaje ({0} noi)</value></data>
   <data name="Tip.Wallet" xml:space="preserve"><value>Portofelul meu / Istoricul achizițiilor</value></data>
   <data name="Inv.Title" xml:space="preserve"><value>Inventar</value></data>
-  <data name="Inv.None" xml:space="preserve"><value>Nu deții încă niciun obiect.</value></data>
+  <data name="Inv.None" xml:space="preserve"><value>Nu dețineți încă niciun obiect.</value></data>
   <data name="Inv.Units" xml:space="preserve"><value>{0} rămase</value></data>
   <data name="Inv.Equipped" xml:space="preserve"><value>Echipat</value></data>
   <data name="Inv.Other" xml:space="preserve"><value>Altele</value></data>
-  <data name="Inv.Sell" xml:space="preserve"><value>Vinde</value></data>
+  <data name="Inv.Sell" xml:space="preserve"><value>Vindeți</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Vindeți {0} înapoi magazinului pentru {1} {2}? Obiectul este eliminat din inventarul dvs. Acțiunea nu poate fi anulată.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Obiectul nu a putut fi vândut. Încercați din nou.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Sunteți într-o vânătoare: nimic nu poate fi vândut până nu o părăsiți, pentru că jocul vă ține inventarul. Părăsiți vânătoarea și reîncărcați pagina.</value></data>
@@ -67,77 +67,77 @@
   <data name="Settings.Account" xml:space="preserve"><value>Setări cont</value></data>
   <data name="Settings.GameManagement" xml:space="preserve"><value>Gestionarea jocului</value></data>
   <data name="Settings.ComingLater" xml:space="preserve"><value>Va fi disponibil mai târziu</value></data>
-  <data name="Settings.SteamOption" xml:space="preserve"><value>Folosește butonul Joacă din Steam</value></data>
-  <data name="Steam.Help" xml:space="preserve"><value>Lipește această linie în opțiunile de lansare ale jocului din Steam (Proprietăți) pentru a porni jocul prin acest launcher:</value></data>
-  <data name="Steam.Copy" xml:space="preserve"><value>Copiază</value></data>
-  <data name="Steam.Title" xml:space="preserve"><value>Pornește jocul din butonul Joacă din Steam</value></data>
-  <data name="Steam.Why" xml:space="preserve"><value>Serverele oficiale sunt închise. Launcherul propriu al jocului, pe care Steam îl deschide când apeși Joacă, nu mai poate ajunge singur la un server: are nevoie de acest launcher, care poartă conexiunea ta la serverul comunității.</value></data>
+  <data name="Settings.SteamOption" xml:space="preserve"><value>Folosiți butonul Joacă din Steam</value></data>
+  <data name="Steam.Help" xml:space="preserve"><value>Lipiți această linie în opțiunile de lansare ale jocului din Steam (Proprietăți) pentru a porni jocul prin acest launcher:</value></data>
+  <data name="Steam.Copy" xml:space="preserve"><value>Copiați</value></data>
+  <data name="Steam.Title" xml:space="preserve"><value>Porniți jocul din butonul Joacă din Steam</value></data>
+  <data name="Steam.Why" xml:space="preserve"><value>Serverele oficiale sunt închise. Launcherul propriu al jocului, pe care Steam îl deschide când apăsați Joacă, nu mai poate ajunge singur la un server: are nevoie de acest launcher, care poartă conexiunea dvs. la serverul comunității.</value></data>
   <data name="Steam.What" xml:space="preserve"><value>Ca Joacă să continue să funcționeze, acest launcher poate cere Steam să îl deschidă pe el în loc.</value></data>
-  <data name="Steam.Changes" xml:space="preserve"><value>Schimbă o singură setare a acestui joc în Steam (opțiunile de lansare) și nimic altceva: nu celelalte jocuri ale tale, nu Steam în sine, nu fișierele jocului.</value></data>
-  <data name="Steam.Where" xml:space="preserve"><value>O poți vedea în Steam: clic dreapta pe joc, Proprietăți, Opțiuni de lansare.</value></data>
+  <data name="Steam.Changes" xml:space="preserve"><value>Schimbă o singură setare a acestui joc în Steam (opțiunile de lansare) și nimic altceva: nu celelalte jocuri ale dvs., nu Steam în sine, nu fișierele jocului.</value></data>
+  <data name="Steam.Where" xml:space="preserve"><value>O puteți vedea în Steam: clic dreapta pe joc, Proprietăți, Opțiuni de lansare.</value></data>
   <data name="Steam.Closed" xml:space="preserve"><value>Steam trebuie să fie închis cât timp se scrie setarea, pentru că Steam își salvează propria copie la ieșire.</value></data>
   <data name="Steam.Undo" xml:space="preserve"><value>Dezinstalarea acestui launcher repune setarea.</value></data>
-  <data name="Steam.Current" xml:space="preserve"><value>Opțiunea ta curentă de lansare pentru acest joc este: {0}. Este înlocuită doar dacă alegi primul buton.</value></data>
-  <data name="Steam.Set" xml:space="preserve"><value>Închide Steam și setează</value></data>
-  <data name="Steam.CopyInstead" xml:space="preserve"><value>Copiază în schimb linia</value></data>
-  <data name="Steam.Never" xml:space="preserve"><value>Nu mai întreba</value></data>
-  <data name="Discord.Title" xml:space="preserve"><value>Alătură-te nouă pe Discord</value></data>
-  <data name="Discord.Text" xml:space="preserve"><value>Comunitatea se întâlnește pe Discord: noutăți, ajutor și alți vânători. Vino să saluți!</value></data>
-  <data name="Discord.Join" xml:space="preserve"><value>Intră pe Discord</value></data>
+  <data name="Steam.Current" xml:space="preserve"><value>Opțiunea dvs. curentă de lansare pentru acest joc este: {0}. Este înlocuită doar dacă alegeți primul buton.</value></data>
+  <data name="Steam.Set" xml:space="preserve"><value>Închideți Steam și setați</value></data>
+  <data name="Steam.CopyInstead" xml:space="preserve"><value>Copiați în schimb linia</value></data>
+  <data name="Steam.Never" xml:space="preserve"><value>Nu mai întrebați</value></data>
+  <data name="Discord.Title" xml:space="preserve"><value>Alăturați-vă nouă pe Discord</value></data>
+  <data name="Discord.Text" xml:space="preserve"><value>Comunitatea se întâlnește pe Discord: noutăți, ajutor și alți vânători. Veniți să salutați!</value></data>
+  <data name="Discord.Join" xml:space="preserve"><value>Intrați pe Discord</value></data>
   <data name="Discord.LinkTitle" xml:space="preserve"><value>Conectați-vă Discord</value></data>
   <data name="Discord.LinkText" xml:space="preserve"><value>Primiți 5000 gm$ și 250 em$, o singură dată. HunterScore-ul dvs. apare pe profilul dvs. Discord.</value></data>
   <data name="Discord.LinkButton" xml:space="preserve"><value>Conectați Discord</value></data>
   <data name="Discord.LinkPill" xml:space="preserve"><value>Conectați Discord · primiți 5000 gm$ + 250 em$</value></data>
   <data name="Discord.Later" xml:space="preserve"><value>Mai târziu</value></data>
-  <data name="RestoreOffer.Title" xml:space="preserve"><value>Ai o copie de siguranță a profilului tău?</value></data>
-  <data name="RestoreOffer.Text" xml:space="preserve"><value>O copie de siguranță este zip-ul salvat de instrumentul de backup sau o salvare făcută cu alt instrument al comunității. Restaureaz-o acum și îți recapeți vânătorile, obiectele și trofeele.</value></data>
-  <data name="RestoreOffer.Go" xml:space="preserve"><value>Restaurează profilul meu</value></data>
+  <data name="RestoreOffer.Title" xml:space="preserve"><value>Aveți o copie de siguranță a profilului dvs.?</value></data>
+  <data name="RestoreOffer.Text" xml:space="preserve"><value>O copie de siguranță este zip-ul salvat de instrumentul de backup sau o salvare făcută cu alt instrument al comunității. Restaurați-o acum și vă recăpătați vânătorile, obiectele și trofeele.</value></data>
+  <data name="RestoreOffer.Go" xml:space="preserve"><value>Restaurați profilul meu</value></data>
   <data name="Steam.Done" xml:space="preserve"><value>Gata. Butonul Joacă din Steam deschide acum acest launcher.</value></data>
   <data name="Steam.Restarted" xml:space="preserve"><value>Steam pornește din nou.</value></data>
-  <data name="Steam.NotInstalled" xml:space="preserve"><value>Acest launcher nu a fost instalat cu programul de instalare (copie de dezvoltare sau dezarhivată), deci nu poate seta opțiunea de lansare din Steam pentru tine.</value></data>
+  <data name="Steam.NotInstalled" xml:space="preserve"><value>Acest launcher nu a fost instalat cu programul de instalare (copie de dezvoltare sau dezarhivată), deci nu poate seta opțiunea de lansare din Steam pentru dvs.</value></data>
   <data name="Steam.Unreadable" xml:space="preserve"><value>Launcherul nu a putut citi în siguranță fișierul de setări Steam pentru acest joc și l-a lăsat neschimbat.</value></data>
-  <data name="Steam.NoClose" xml:space="preserve"><value>Steam nu s-a închis la timp. Închide-l tu și încearcă din nou.</value></data>
-  <data name="Steam.UninstallClose" xml:space="preserve"><value>Steam trebuie să fie închis pentru a repune opțiunea de lansare a jocului. Închizi Steam acum? Alege Nu pentru a lăsa opțiunea așa cum este.</value></data>
+  <data name="Steam.NoClose" xml:space="preserve"><value>Steam nu s-a închis la timp. Închideți-l dvs. și încercați din nou.</value></data>
+  <data name="Steam.UninstallClose" xml:space="preserve"><value>Steam trebuie să fie închis pentru a repune opțiunea de lansare a jocului. Închideți Steam acum? Alegeți Nu pentru a lăsa opțiunea așa cum este.</value></data>
   <data name="Settings.Language" xml:space="preserve"><value>Limba</value></data>
   <data name="Settings.SeasonalEvents" xml:space="preserve"><value>Evenimente sezoniere</value></data>
-  <data name="Events.Info" xml:space="preserve"><value>Cât timp rulează un eveniment sezonier, serverul comunității adaugă animalele sale în joc, iar launcherul îi afișează imaginile. Dezactivează opțiunea pentru a juca fără eveniment. Modificarea se aplică la următoarea pornire a jocului.</value></data>
-  <data name="Events.Play" xml:space="preserve"><value>Joacă evenimente sezoniere</value></data>
-  <data name="Events.Off" xml:space="preserve"><value>Evenimentul este oprit pentru tine: vânătorile tale nu au nimic din conținutul lui. Activează „Joacă evenimente sezoniere” ca să participi de la următoarea vânătoare.</value></data>
-  <data name="Events.Failed" xml:space="preserve"><value>Setarea nu a putut fi salvată. Încearcă din nou.</value></data>
+  <data name="Events.Info" xml:space="preserve"><value>Cât timp rulează un eveniment sezonier, serverul comunității adaugă animalele sale în joc, iar launcherul îi afișează imaginile. Dezactivați opțiunea pentru a juca fără eveniment. Modificarea se aplică la următoarea pornire a jocului.</value></data>
+  <data name="Events.Play" xml:space="preserve"><value>Jucați evenimente sezoniere</value></data>
+  <data name="Events.Off" xml:space="preserve"><value>Evenimentul este oprit pentru dvs.: vânătorile dvs. nu au nimic din conținutul lui. Activați „Jucați evenimente sezoniere” ca să participați de la următoarea vânătoare.</value></data>
+  <data name="Events.Failed" xml:space="preserve"><value>Setarea nu a putut fi salvată. Încercați din nou.</value></data>
   <data name="Events.Locked" xml:space="preserve"><value>Acest eveniment nu poate fi dezactivat.</value></data>
-  <data name="Events.Open" xml:space="preserve"><value>Deschide evenimentul {0}</value></data>
-  <data name="Events.Show" xml:space="preserve"><value>Deschide</value></data>
+  <data name="Events.Open" xml:space="preserve"><value>Deschideți evenimentul {0}</value></data>
+  <data name="Events.Show" xml:space="preserve"><value>Deschideți</value></data>
   <data name="Events.Until" xml:space="preserve"><value>până pe {0}</value></data>
-  <data name="Events.halloween.Rule" xml:space="preserve"><value>Vânează Halloween Feral Hogs pe orice rezervație, singur sau cu prietenii. Fiecare porc contează pentru toată comunitatea. Atinge {0} porci ca să te califici pentru premiile comunității, care se oferă la sfârșitul evenimentului.</value></data>
+  <data name="Events.halloween.Rule" xml:space="preserve"><value>Vânați Halloween Feral Hogs pe orice rezervație, singur sau cu prietenii. Fiecare porc contează pentru toată comunitatea. Atingeți {0} porci ca să vă calificați pentru premiile comunității, care se oferă la sfârșitul evenimentului.</value></data>
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Obiectivul comunității</value></data>
   <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Comunitate: {0} porci · încă {1} până la nivelul următor</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Toate premiile au fost atinse! Se oferă la sfârșitul evenimentului.</value></data>
   <data name="Events.halloween.TierTip" xml:space="preserve"><value>Recompensa nivelului {0}: {1} porci, {2} em$, lanternă</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>atins</value></data>
-  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Scorul tău: {0} porci · încă {1} pentru calificare</value></data>
+  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Scorul dvs.: {0} porci · încă {1} pentru calificare</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Calificat pentru premiile comunității!</value></data>
   <data name="Events.Board" xml:space="preserve"><value>Clasament</value></data>
-  <data name="Events.YourRank" xml:space="preserve"><value>Locul tău: {0}</value></data>
-  <data name="Events.NoRank" xml:space="preserve"><value>Încă nu ești în clasament.</value></data>
+  <data name="Events.YourRank" xml:space="preserve"><value>Locul dvs.: {0}</value></data>
+  <data name="Events.NoRank" xml:space="preserve"><value>Încă nu sunteți în clasament.</value></data>
   <data name="Events.Competitions" xml:space="preserve"><value>Competiții</value></data>
   <data name="Events.CompEnds" xml:space="preserve"><value>Se termină {0}</value></data>
   <data name="Events.CompStarts" xml:space="preserve"><value>Începe {0}</value></data>
-  <data name="Events.CompOwn" xml:space="preserve"><value>Locul tău: {0} ({1})</value></data>
+  <data name="Events.CompOwn" xml:space="preserve"><value>Locul dvs.: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Misiuni</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} porci</value></data>
-  <data name="Events.Rule" xml:space="preserve"><value>Vânează animalele evenimentului pe oricare dintre rezervațiile lui, singur sau cu prietenii. Fiecare doborâre contează pentru toată comunitatea. Atinge {0} doborâri ca să te califici pentru premiile comunității, care se oferă la sfârșitul evenimentului.</value></data>
+  <data name="Events.Rule" xml:space="preserve"><value>Vânați animalele evenimentului pe oricare dintre rezervațiile lui, singur sau cu prietenii. Fiecare doborâre contează pentru toată comunitatea. Atingeți {0} doborâri ca să vă calificați pentru premiile comunității, care se oferă la sfârșitul evenimentului.</value></data>
   <data name="Events.CommunityLine" xml:space="preserve"><value>Comunitate: {0} doborâri · încă {1} până la nivelul următor</value></data>
-  <data name="Events.OwnScore" xml:space="preserve"><value>Scorul tău: {0} doborâri · încă {1} pentru calificare</value></data>
+  <data name="Events.OwnScore" xml:space="preserve"><value>Scorul dvs.: {0} doborâri · încă {1} pentru calificare</value></data>
   <data name="Events.TierTip" xml:space="preserve"><value>Recompensa nivelului {0}: {1} doborâri, {2} em$, trofeu</value></data>
   <data name="Events.TierReplaced" xml:space="preserve"><value>premiul nu se oferă: a fost atins un nivel mai înalt</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} doborâri</value></data>
-  <data name="Events.PresentsTitle" xml:space="preserve"><value>Găsește cadourile!</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>Pe fiecare hartă sunt cadouri. Ia unul și plătește pe loc, în funcție de culoare.</value></data>
+  <data name="Events.PresentsTitle" xml:space="preserve"><value>Găsiți cadourile!</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Pe fiecare hartă sunt cadouri. Luați unul și plătește pe loc, în funcție de culoare.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Comunitate: {0} cadouri găsite · încă {1} până la următorul cadou</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Toate cadourile sunt deblocate!</value></data>
-  <data name="Events.PresentsOwn" xml:space="preserve"><value>Cadourile tale: {0} din {1} · încă {2} ca să primești o parte din cadouri</value></data>
-  <data name="Events.PresentsQualified" xml:space="preserve"><value>Cadourile tale: {0} · primești fiecare cadou pe care comunitatea îl deblochează!</value></data>
-  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Cadourile deblocate se adaugă în inventarul tău cât timp vânezi; jocul afișează un mesaj când sosește unul.</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Cadourile dvs.: {0} din {1} · încă {2} ca să primiți o parte din cadouri</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Cadourile dvs.: {0} · primiți fiecare cadou pe care comunitatea îl deblochează!</value></data>
+  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Cadourile deblocate se adaugă în inventarul dvs. cât timp vânați; jocul afișează un mesaj când sosește unul.</value></data>
   <data name="Events.GiftLocked" xml:space="preserve"><value>Blocat</value></data>
   <data name="Events.GiftNext" xml:space="preserve"><value>Următorul</value></data>
   <data name="Events.GiftUnlocked" xml:space="preserve"><value>Deblocat</value></data>
@@ -164,20 +164,20 @@
   <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Aproximativ {0} % din căpriori masculi</value></data>
   <data name="Events.When" xml:space="preserve"><value>Vânătoarea poate începe între {0} și {1}.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Vânătorile încep la {0}.</value></data>
-  <data name="Events.christmas.Dailies" xml:space="preserve"><value>O nouă misiune zilnică în fiecare zi. Cât ține Crăciunul, fiecare misiune zilnică este una de Crăciun, în Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Finalizează misiunea zilnică în 10 zile diferite ale evenimentului pentru a primi trofeul „Christmas 2026 Daily”.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>O nouă misiune zilnică în fiecare zi. Cât ține Crăciunul, fiecare misiune zilnică este una de Crăciun, în Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Finalizați misiunea zilnică în 10 zile diferite ale evenimentului pentru a primi trofeul „Christmas 2026 Daily”.</value></data>
   <data name="Events.Colour.Red" xml:space="preserve"><value>Roșu</value></data>
   <data name="Events.Colour.Green" xml:space="preserve"><value>Verde</value></data>
   <data name="Events.Colour.Blue" xml:space="preserve"><value>Albastru</value></data>
   <data name="Events.Colour.Silver" xml:space="preserve"><value>Argintiu</value></data>
   <data name="Events.Colour.Purple" xml:space="preserve"><value>Violet</value></data>
   <data name="Events.Colour.Golden" xml:space="preserve"><value>Auriu</value></data>
-  <data name="Events.christmas.Rule" xml:space="preserve"><value>Vânează Christmas Reindeer în Hemmeldal, singur sau cu prietenii. Fiecare ren contează pentru toată comunitatea. Atinge {0} reni ca să te califici pentru premiile comunității, care se oferă la sfârșitul evenimentului.</value></data>
+  <data name="Events.christmas.Rule" xml:space="preserve"><value>Vânați Christmas Reindeer în Hemmeldal, singur sau cu prietenii. Fiecare ren contează pentru toată comunitatea. Atingeți {0} reni ca să vă calificați pentru premiile comunității, care se oferă la sfârșitul evenimentului.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Comunitate: {0} reni · încă {1} până la nivelul următor</value></data>
-  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Scorul tău: {0} reni · încă {1} pentru calificare</value></data>
+  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Scorul dvs.: {0} reni · încă {1} pentru calificare</value></data>
   <data name="Events.christmas.TierTip" xml:space="preserve"><value>Recompensa nivelului {0}: {1} reni, {2} em$, trofeu</value></data>
   <data name="Events.christmas.Count" xml:space="preserve"><value>{0} reni</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Articole din magazin ale evenimentului</value></data>
-  <data name="Events.AmmoOff" xml:space="preserve"><value>Dezactivează „Joacă evenimente sezoniere” ca să vânezi animalele normale de la următoarea ta vânătoare. În multiplayer se aplică setarea gazdei.</value></data>
+  <data name="Events.AmmoOff" xml:space="preserve"><value>Dezactivați „Jucați evenimente sezoniere” ca să vânați animalele normale de la următoarea dvs. vânătoare. În multiplayer se aplică setarea gazdei.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Eveniment în desfășurare: {0}, în {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>toate rezervațiile</value></data>
   <data name="Event.Mark" xml:space="preserve"><value>Eveniment sezonier</value></data>
@@ -189,15 +189,15 @@
   <data name="Settings.ClearGameCache" xml:space="preserve"><value>Curățați cache-ul jocului</value></data>
   <data name="Settings.NoFolder" xml:space="preserve"><value>Folderul nu a fost găsit. Poate jocul nu este încă instalat.</value></data>
   <data name="GameFolder.None" xml:space="preserve"><value>Jocul nu a fost găsit</value></data>
-  <data name="GameFolder.Choose" xml:space="preserve"><value>Alege folderul…</value></data>
-  <data name="GameFolder.Automatic" xml:space="preserve"><value>Folosește automat</value></data>
-  <data name="GameFolder.Open" xml:space="preserve"><value>Deschide folderul</value></data>
-  <data name="GameFolder.manual" xml:space="preserve"><value>Ales de tine</value></data>
+  <data name="GameFolder.Choose" xml:space="preserve"><value>Alegeți folderul…</value></data>
+  <data name="GameFolder.Automatic" xml:space="preserve"><value>Folosiți automat</value></data>
+  <data name="GameFolder.Open" xml:space="preserve"><value>Deschideți folderul</value></data>
+  <data name="GameFolder.manual" xml:space="preserve"><value>Ales de dvs.</value></data>
   <data name="GameFolder.steam-option" xml:space="preserve"><value>Din opțiunea de lansare Steam</value></data>
-  <data name="GameFolder.steam-library" xml:space="preserve"><value>Găsit în biblioteca ta Steam</value></data>
+  <data name="GameFolder.steam-library" xml:space="preserve"><value>Găsit în biblioteca dvs. Steam</value></data>
   <data name="GameFolder.Other" xml:space="preserve"><value>A fost găsită o altă instalare: {0}</value></data>
-  <data name="GameFolder.Gone" xml:space="preserve"><value>Folderul pe care l-ai ales nu mai conține jocul: {0}</value></data>
-  <data name="Settings.FolderNoGame" xml:space="preserve"><value>Jocul nu a fost găsit în acel folder. Alege folderul în care este instalat jocul.</value></data>
+  <data name="GameFolder.Gone" xml:space="preserve"><value>Folderul pe care l-ați ales nu mai conține jocul: {0}</value></data>
+  <data name="Settings.FolderNoGame" xml:space="preserve"><value>Jocul nu a fost găsit în acel folder. Alegeți folderul în care este instalat jocul.</value></data>
   <data name="Settings.CacheGameRunning" xml:space="preserve"><value>Închideți mai întâi jocul, apoi goliți memoria cache a acestuia.</value></data>
   <data name="Settings.CacheFailed" xml:space="preserve"><value>Unele fișiere nu au putut fi șterse. Încercați din nou mai târziu.</value></data>
   <data name="Friends.Title" xml:space="preserve"><value>Prieteni ({0})</value></data>
@@ -208,13 +208,13 @@
   <data name="Friends.None" xml:space="preserve"><value>Încă niciun prieten</value></data>
   <data name="Friends.Results" xml:space="preserve"><value>Rezultatele căutării ({0})</value></data>
   <data name="Friends.NoHunters" xml:space="preserve"><value>Nu s-au găsit vânători</value></data>
-  <data name="Friends.SearchLimit" xml:space="preserve"><value>Ai căutat prea des. Încearcă din nou peste o oră.</value></data>
+  <data name="Friends.SearchLimit" xml:space="preserve"><value>Ați căutat prea des. Încercați din nou peste o oră.</value></data>
   <data name="Friends.SendRequest" xml:space="preserve"><value>Trimiteți o cerere de prietenie</value></data>
   <data name="Friends.RequestSent" xml:space="preserve"><value>Cerere de prietenie trimisă</value></data>
   <data name="Friends.Request" xml:space="preserve"><value>Cererea de prietenie {0} din {1}</value></data>
-  <data name="Friends.WantsToBe" xml:space="preserve"><value>{0} vrea să fie prietenul tău!</value></data>
-  <data name="Friends.Accept" xml:space="preserve"><value>Acceptă</value></data>
-  <data name="Friends.Decline" xml:space="preserve"><value>Refuză</value></data>
+  <data name="Friends.WantsToBe" xml:space="preserve"><value>{0} vrea să fie prietenul dvs.!</value></data>
+  <data name="Friends.Accept" xml:space="preserve"><value>Acceptați</value></data>
+  <data name="Friends.Decline" xml:space="preserve"><value>Refuzați</value></data>
   <data name="Friends.Previous" xml:space="preserve"><value>Cererea anterioară</value></data>
   <data name="Friends.Next" xml:space="preserve"><value>Cererea următoare</value></data>
   <data name="Language.Title" xml:space="preserve"><value>Selectați limba</value></data>
@@ -257,7 +257,7 @@
   <data name="Hunt.QuickJoin" xml:space="preserve"><value>Alăturare rapidă</value></data>
   <data name="Hunt.Progress" xml:space="preserve"><value>Progresul dvs.</value></data>
   <data name="Hunt.Current" xml:space="preserve"><value>Vânătoare în desfășurare</value></data>
-  <data name="Hunt.CurrentView" xml:space="preserve"><value>Vezi vânătoarea</value></data>
+  <data name="Hunt.CurrentView" xml:space="preserve"><value>Vedeți vânătoarea</value></data>
   <data name="Hunt.HunterScore" xml:space="preserve"><value>HunterScore</value></data>
   <data name="Hunt.Rank" xml:space="preserve"><value>Poziție</value></data>
   <data name="Hunt.LatestAchievement" xml:space="preserve"><value>Ultima realizare</value></data>
@@ -303,22 +303,22 @@
   <data name="Launch.OtherGame" xml:space="preserve"><value>Rulează o copie a jocului pe care acest launcher nu a pornit-o (alt launcher, Steam, o comandă rapidă sau acest launcher înainte de repornire), sau alt launcher pornește jocul chiar acum. Închideți singur acel joc sau așteptați puțin, apoi porniți din nou.</value></data>
   <data name="Launch.AlreadyStarting" xml:space="preserve"><value>Jocul pornește deja.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Nu este suficientă memorie liberă pentru a porni jocul. Închideți celelalte programe și încercați din nou.</value></data>
-  <data name="Launch.DxvkRetry" xml:space="preserve"><value>Fișierul randării pentru performanță nu a putut fi pregătit în folderul jocului pentru că îl ține deschis alt program. Jocul nu a fost pornit: așteaptă puțin și încearcă din nou.</value></data>
-  <data name="Launch.CloseGame" xml:space="preserve"><value>Închide jocul</value></data>
-  <data name="Launch.Closed" xml:space="preserve"><value>Jocul este închis. Pornește-l din nou de aici.</value></data>
-  <data name="Launch.CloseFailed" xml:space="preserve"><value>Windows nu a putut încheia jocul. Repornește PC-ul.</value></data>
-  <data name="Launch.CloseDenied" xml:space="preserve"><value>Jocul rulează cu drepturi de administrator. Închide-l din Task Manager sau pornește launcherul ca administrator.</value></data>
+  <data name="Launch.DxvkRetry" xml:space="preserve"><value>Fișierul randării pentru performanță nu a putut fi pregătit în folderul jocului pentru că îl ține deschis alt program. Jocul nu a fost pornit: așteptați puțin și încercați din nou.</value></data>
+  <data name="Launch.CloseGame" xml:space="preserve"><value>Închideți jocul</value></data>
+  <data name="Launch.Closed" xml:space="preserve"><value>Jocul este închis. Porniți-l din nou de aici.</value></data>
+  <data name="Launch.CloseFailed" xml:space="preserve"><value>Windows nu a putut încheia jocul. Reporniți PC-ul.</value></data>
+  <data name="Launch.CloseDenied" xml:space="preserve"><value>Jocul rulează cu drepturi de administrator. Închideți-l din Task Manager sau porniți launcherul ca administrator.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Se închide jocul…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Se închide jocul anterior…</value></data>
   <data name="Launch.ContentDownload" xml:space="preserve"><value>Se descarcă conținutul jocului… ({0} / {1} MB)</value></data>
-  <data name="Launch.NoGame" xml:space="preserve"><value>Jocul nu a fost găsit. Verifică folderul lui în setări.</value></data>
+  <data name="Launch.NoGame" xml:space="preserve"><value>Jocul nu a fost găsit. Verificați folderul lui în setări.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Jocul nu a putut fi pornit.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Jocul nu a putut porni: Windows cere drepturi de administrator pentru el. Deschideți Proprietățile fișierului program al jocului, fila Compatibilitate, debifați "Executați acest program ca administrator" (și la "Modificare setări pentru toți utilizatorii") și porniți din nou.</value></data>
-  <data name="Launch.Unsupported" xml:space="preserve"><value>Launcherul nu a putut conecta această copie a jocului la serverul comunității, așa că nu a pornit. Încearcă din nou; dacă tot nu merge, un program de securitate ar putea bloca launcherul.</value></data>
-  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Corecțiile jocului pentru conținutul acestei vânători nu au putut fi aplicate, așa că jocul nu a pornit. Încearcă din nou.</value></data>
-  <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Serverul nu a confirmat conținutul acestei vânători, așa că jocul nu a pornit. Încearcă din nou.</value></data>
+  <data name="Launch.Unsupported" xml:space="preserve"><value>Launcherul nu a putut conecta această copie a jocului la serverul comunității, așa că nu a pornit. Încercați din nou; dacă tot nu merge, un program de securitate ar putea bloca launcherul.</value></data>
+  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Corecțiile jocului pentru conținutul acestei vânători nu au putut fi aplicate, așa că jocul nu a pornit. Încercați din nou.</value></data>
+  <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Serverul nu a confirmat conținutul acestei vânători, așa că jocul nu a pornit. Încercați din nou.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Se pornește Steam…</value></data>
-  <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Pornește fără Steam</value></data>
+  <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Porniți fără Steam</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Pornit fără Steam: realizările Steam sunt dezactivate în această sesiune.</value></data>
   <data name="Launch.RouterWait" xml:space="preserve"><value>Pornirea unei vânători poate dura până la 30 de secunde cât timp jocul vă caută routerul. Fereastra poate să nu răspundă: așteptați.</value></data>
   <data name="Servers.Title" xml:space="preserve"><value>GĂSIȚI UN JOC MULTIPLAYER</value></data>
@@ -356,7 +356,7 @@
   <data name="Servers.WhyFriends" xml:space="preserve"><value>Doar prieteni</value></data>
   <data name="Servers.WhyHunterscore" xml:space="preserve"><value>HunterScore {0}–{1}</value></data>
   <data name="Servers.WhyFull" xml:space="preserve"><value>Plin</value></data>
-  <data name="Servers.WhyOwn" xml:space="preserve"><value>Jocul tău</value></data>
+  <data name="Servers.WhyOwn" xml:space="preserve"><value>Jocul dvs.</value></data>
   <data name="Servers.WhyStarting" xml:space="preserve"><value>Se pornește…</value></data>
   <data name="Servers.Patching" xml:space="preserve"><value>Se aplică patch-ul...</value></data>
   <data name="Join.Hint" xml:space="preserve"><value>Faceți clic pe un punct de start de pe hartă pentru a vă alătura acestui joc</value></data>
@@ -364,22 +364,22 @@
   <data name="Join.PasswordPlaceholder" xml:space="preserve"><value>Introduceți parola</value></data>
   <data name="Join.Go" xml:space="preserve"><value>Alăturați-vă jocului</value></data>
   <data name="Join.Close" xml:space="preserve"><value>Închideți</value></data>
-  <data name="Join.WrongPassword" xml:space="preserve"><value>Parolă greșită. Încearcă din nou.</value></data>
-  <data name="Join.Full" xml:space="preserve"><value>Acest joc este plin. Încearcă alt joc.</value></data>
-  <data name="Join.NotAllowed" xml:space="preserve"><value>Nu te poți alătura acestui joc: este doar pentru prietenii gazdei sau HunterScore-ul tău este în afara limitelor ei.</value></data>
-  <data name="Join.HostNotReady" xml:space="preserve"><value>Gazda nu este încă pregătită. Încearcă din nou peste puțin timp.</value></data>
-  <data name="Done.Title" xml:space="preserve"><value>Ai terminat de vânat pentru moment?</value></data>
-  <data name="Done.Stats" xml:space="preserve"><value>Vezi statisticile vânătorii</value></data>
-  <data name="Done.HuntNow" xml:space="preserve"><value>VÂNEAZĂ ACUM</value></data>
-  <data name="Done.Next" xml:space="preserve"><value>Pentru a începe un alt joc, închide această fereastră și apasă din nou butonul {0}.</value></data>
+  <data name="Join.WrongPassword" xml:space="preserve"><value>Parolă greșită. Încercați din nou.</value></data>
+  <data name="Join.Full" xml:space="preserve"><value>Acest joc este plin. Încercați alt joc.</value></data>
+  <data name="Join.NotAllowed" xml:space="preserve"><value>Nu vă puteți alătura acestui joc: este doar pentru prietenii gazdei sau HunterScore-ul dvs. este în afara limitelor ei.</value></data>
+  <data name="Join.HostNotReady" xml:space="preserve"><value>Gazda nu este încă pregătită. Încercați din nou peste puțin timp.</value></data>
+  <data name="Done.Title" xml:space="preserve"><value>Ați terminat de vânat pentru moment?</value></data>
+  <data name="Done.Stats" xml:space="preserve"><value>Vedeți statisticile vânătorii</value></data>
+  <data name="Done.HuntNow" xml:space="preserve"><value>VÂNAȚI ACUM</value></data>
+  <data name="Done.Next" xml:space="preserve"><value>Pentru a începe un alt joc, închideți această fereastră și apăsați din nou butonul {0}.</value></data>
   <data name="Done.ConnectionTitle" xml:space="preserve"><value>A fost o problemă de conexiune?</value></data>
-  <data name="Done.ConnectionText" xml:space="preserve"><value>Ai probleme la conectarea cu prietenii în multiplayer? Pot exista multe cauze și nu toate au legătură directă cu jocul. Consultă secțiunea {0} din ghidul de depanare pentru mai multe informații.</value></data>
+  <data name="Done.ConnectionText" xml:space="preserve"><value>Aveți probleme la conectarea cu prietenii în multiplayer? Pot exista multe cauze și nu toate au legătură directă cu jocul. Consultați secțiunea {0} din ghidul de depanare pentru mai multe informații.</value></data>
   <data name="Done.ConnectionLink" xml:space="preserve"><value>probleme de conexiune</value></data>
-  <data name="Done.InfoTitle" xml:space="preserve"><value>Ai nevoie de mai multe informații despre funcțiile jocului?</value></data>
-  <data name="Done.InfoText" xml:space="preserve"><value>Nu îți găsești prada? Nu știi cum se folosește un echipament anume? Te întrebi ce rezervație de vânătoare ți se potrivește cel mai bine? Consultă {0} pentru mai multe informații. Wiki-ul este creat și administrat de comunitate.</value></data>
+  <data name="Done.InfoTitle" xml:space="preserve"><value>Aveți nevoie de mai multe informații despre funcțiile jocului?</value></data>
+  <data name="Done.InfoText" xml:space="preserve"><value>Nu vă găsiți prada? Nu știți cum se folosește un echipament anume? Vă întrebați ce rezervație de vânătoare vi se potrivește cel mai bine? Consultați {0} pentru mai multe informații. Wiki-ul este creat și administrat de comunitate.</value></data>
   <data name="Done.Wiki" xml:space="preserve"><value>Wiki-ul comunității</value></data>
-  <data name="Done.TechTitle" xml:space="preserve"><value>Ai alte probleme tehnice?</value></data>
-  <data name="Done.TechText" xml:space="preserve"><value>A fost o problemă la pornirea jocului? Ai primit un mesaj de eroare ciudat? Mergi la {0}, iar dacă nu găsești răspunsul la problema ta, trimite un mesaj către {1}.</value></data>
+  <data name="Done.TechTitle" xml:space="preserve"><value>Aveți alte probleme tehnice?</value></data>
+  <data name="Done.TechText" xml:space="preserve"><value>A fost o problemă la pornirea jocului? Ați primit un mesaj de eroare ciudat? Mergeți la {0}, iar dacă nu găsiți răspunsul la problema dvs., trimiteți un mesaj către {1}.</value></data>
   <data name="Done.Guide" xml:space="preserve"><value>ghidul de depanare</value></data>
   <data name="Done.Support" xml:space="preserve"><value>echipa de asistență</value></data>
   <data name="Tut.Intro" xml:space="preserve"><value>Vă recomandăm să parcurgeți tutorialele de bază înainte de prima vânătoare adevărată din prima rezervație. În aceste tutoriale îl veți întâlni pe paznicul rezervației, care vă va ghida prin noțiunile de bază și vă va învăța ce trebuie să știți pentru a avea succes ca vânător.</value></data>
@@ -399,7 +399,7 @@
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Rezoluția ecranului</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
   <data name="GameSettings.Scene" xml:space="preserve"><value>Complexitatea scenei</value></data>
-  <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Stabilește cât de departe vezi (Redusă 220 m, Medie 270 m, Ridicată și Foarte ridicată 320 m) și cât de deasă este vegetația.</value></data>
+  <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Stabilește cât de departe vedeți (Redusă 220 m, Medie 270 m, Ridicată și Foarte ridicată 320 m) și cât de deasă este vegetația.</value></data>
   <data name="GameSettings.Texture" xml:space="preserve"><value>Calitatea texturilor</value></data>
   <data name="GameSettings.TextureHelp" xml:space="preserve"><value>Ridicată necesită 512 MB de memorie video în single-player și 768 MB în multiplayer.</value></data>
   <data name="GameSettings.TextureMemory" xml:space="preserve"><value>Aveți {0} MB de memorie video</value></data>
@@ -420,14 +420,14 @@
   <data name="GameSettings.X16" xml:space="preserve"><value>16x</value></data>
   <data name="GameSettings.NotConfigured" xml:space="preserve"><value>Launcherul nu știe unde sunt fișierele de setări ale jocului.</value></data>
   <data name="GameSettings.BadFormat" xml:space="preserve"><value>Launcherul nu poate citi un fișier de setări și l-a lăsat neschimbat.</value></data>
-  <data name="GameSettings.ClientRunning" xml:space="preserve"><value>Închide jocul înainte de salvare, altfel îți va suprascrie modificările.</value></data>
+  <data name="GameSettings.ClientRunning" xml:space="preserve"><value>Închideți jocul înainte de salvare, altfel vă va suprascrie modificările.</value></data>
   <data name="GameSettings.SaveFailed" xml:space="preserve"><value>Setările nu au putut fi salvate.</value></data>
   <data name="Patch.GotIt" xml:space="preserve"><value>Am înțeles!</value></data>
   <data name="Patch.NewTitle" xml:space="preserve"><value>Patch nou pentru joc</value></data>
   <data name="Patch.NewText" xml:space="preserve"><value>A fost lansat un nou patch pentru joc. Jocul va fi actualizat automat, iar imediat ce se termină veți putea porni o nouă expediție! Între timp, puteți naviga liber.</value></data>
   <data name="Patch.UpdateNotes" xml:space="preserve"><value>Notele actualizării</value></data>
   <data name="Patch.UpdateTitle" xml:space="preserve"><value>Actualizare {0}</value></data>
-  <data name="Patch.ViewChangelog" xml:space="preserve"><value>Vezi jurnalul de modificări</value></data>
+  <data name="Patch.ViewChangelog" xml:space="preserve"><value>Vedeți jurnalul de modificări</value></data>
   <data name="Patch.FullTitle" xml:space="preserve"><value>Se descarcă instalarea completă</value></data>
   <data name="Patch.FullText" xml:space="preserve"><value>Pe calculatorul dvs. se descarcă o instalare completă. Veți putea începe să jucați imediat ce se termină. Între timp, puteți naviga liber.</value></data>
   <data name="Patch.LauncherTitle" xml:space="preserve"><value>Launcherul se actualizează</value></data>
@@ -580,17 +580,17 @@
   <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Participare liberă</value></data>
   <data name="Comp.NonePrevious" xml:space="preserve"><value>Nicio competiție nu s-a încheiat încă.</value></data>
   <data name="Comp.NotRanked" xml:space="preserve"><value>Fără clasare</value></data>
-  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Nu ești încă clasat. O captură care respectă regulile te pune în clasament.</value></data>
-  <data name="Comp.DidNotTake" xml:space="preserve"><value>Nu ai participat.</value></data>
-  <data name="Comp.OnPodium" xml:space="preserve"><value>Ești pe podium.</value></data>
-  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Ai terminat pe podium.</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Nu sunteți încă clasat. O captură care respectă regulile vă pune în clasament.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>Nu ați participat.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>Sunteți pe podium.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Ați terminat pe podium.</value></data>
   <data name="Comp.PodiumAt" xml:space="preserve"><value>Podiumul începe de la {0} (locul 3).</value></data>
   <data name="Comp.BoardEmpty" xml:space="preserve"><value>Încă nimeni nu are un rezultat. Prima captură care respectă regulile ia primul loc.</value></data>
   <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Nimeni nu a participat.</value></data>
-  <data name="Comp.You" xml:space="preserve"><value>Tu</value></data>
-  <data name="Comp.ShowMine" xml:space="preserve"><value>Arată-mi locul ({0})</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Dvs.</value></data>
+  <data name="Comp.ShowMine" xml:space="preserve"><value>Arătați-mi locul ({0})</value></data>
   <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Viitoare</value></data>
-  <data name="Comp.YourResult" xml:space="preserve"><value>Rezultatul tău</value></data>
+  <data name="Comp.YourResult" xml:space="preserve"><value>Rezultatul dvs.</value></data>
   <data name="Comp.ResultLowest" xml:space="preserve"><value>Rezultat (câștigă cel mai mic)</value></data>
   <data name="Comp.When" xml:space="preserve"><value>Data</value></data>
   <data name="Comp.Any" xml:space="preserve"><value>Oricare</value></data>
@@ -613,7 +613,7 @@
   <data name="Comp.Scoring.weight.lowest" xml:space="preserve"><value>Cel mai ușor animal</value></data>
   <data name="Comp.Scoring.distance.highest" xml:space="preserve"><value>Cel mai îndepărtat foc</value></data>
   <data name="Comp.Scoring.distance.lowest" xml:space="preserve"><value>Cel mai apropiat foc</value></data>
-  <data name="Comp.Sum" xml:space="preserve"><value>Suma celor mai bune {0} capturi ale tale.</value></data>
+  <data name="Comp.Sum" xml:space="preserve"><value>Suma celor mai bune {0} capturi ale dvs.</value></data>
   <data name="League.Title" xml:space="preserve"><value>LIGA COMUNITĂȚII</value></data>
   <data name="League.P1" xml:space="preserve"><value>Bun venit în Liga comunității Hunter Resurgence, care va înlocui actualul nostru format de competiție de weekend.</value></data>
   <data name="League.P2" xml:space="preserve"><value>În fiecare vineri, vânați un alt animal în rezervația desemnată (animalele vânate în afara acelei rezervații nu se punctează). Aveți o săptămână întreagă și 7 încercări pentru a participa. Competiția se activează și se dezactivează ca de obicei. În săptămâna în care este vânat un anumit animal, toate competițiile obișnuite dedicate acelui animal vor fi suspendate. Și da, reducerile vor dura acum o săptămână întreagă. Recompensele pentru fiecare competiție din Ligă vor fi aceleași ca la competițiile de weekend pe care le înlocuiesc.</value></data>
@@ -654,8 +654,8 @@
   <data name="Board.TopScoresAll" xml:space="preserve"><value>Cele mai bune scoruri din toate timpurile</value></data>
   <data name="Board.TopRangesAll" xml:space="preserve"><value>Cele mai mari distanțe din toate timpurile</value></data>
   <data name="Board.Empty" xml:space="preserve"><value>Încă nu este nimeni clasat aici</value></data>
-  <data name="Board.LoadFailed" xml:space="preserve"><value>Clasamentul nu a putut fi încărcat. Încearcă din nou.</value></data>
-  <data name="Board.Retry" xml:space="preserve"><value>Încearcă din nou</value></data>
+  <data name="Board.LoadFailed" xml:space="preserve"><value>Clasamentul nu a putut fi încărcat. Încercați din nou.</value></data>
+  <data name="Board.Retry" xml:space="preserve"><value>Încercați din nou</value></data>
   <data name="Board.Hunting" xml:space="preserve"><value>Statistici de vânătoare</value></data>
   <data name="Board.HuntingInfo" xml:space="preserve"><value>Vânătorile tuturor jucătorilor de pe acest server, pe rezervație și pe specie. Un rând bazat pe mai puțin de 5 vânători nu este afișat.</value></data>
   <data name="Board.HuntingEmpty" xml:space="preserve"><value>Încă nu există statistici de vânătoare.</value></data>
@@ -693,7 +693,8 @@
   <data name="Mis.Description" xml:space="preserve"><value>Descriere</value></data>
   <data name="Mis.Objectives" xml:space="preserve"><value>Obiective</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Armele care contează:</value></data>
-  <data name="Mis.LockedBy" xml:space="preserve"><value>Trebuie să finalizezi următoarele misiuni pentru a debloca {0}:</value></data>
+  <data name="Mis.Placed" xml:space="preserve"><value>Animalul pentru această misiune este în rezervația {0}. Apare când o vânătoare începe acolo în timp ce misiunea este activă.</value></data>
+  <data name="Mis.LockedBy" xml:space="preserve"><value>Trebuie să finalizați următoarele misiuni pentru a debloca {0}:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Rezervații</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Recompense</value></data>
   <data name="Mis.Inactive" xml:space="preserve"><value>Inactivă</value></data>
@@ -708,14 +709,14 @@
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Activare finalizată!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Bucurați-vă de serviciu!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Activați toate</value></data>
-  <data name="Mis.Buy" xml:space="preserve"><value>CUMPĂRĂ</value></data>
-  <data name="Mis.Use" xml:space="preserve"><value>USE</value></data>
+  <data name="Mis.Buy" xml:space="preserve"><value>CUMPĂRAȚI</value></data>
+  <data name="Mis.Use" xml:space="preserve"><value>FOLOSIȚI</value></data>
   <data name="Mis.ConfirmActivation" xml:space="preserve"><value>Confirmați activarea</value></data>
   <data name="Mis.Auto" xml:space="preserve"><value>Activați automat misiunile noi disponibile</value></data>
   <data name="Mis.OnlyFavourite" xml:space="preserve"><value>Activați automat doar misiunile favorite</value></data>
   <data name="Mis.ResetDesc" xml:space="preserve"><value>Vă puteți reseta misiunile contra cost în magazin.</value></data>
   <data name="Mis.GoToStore" xml:space="preserve"><value>La magazin</value></data>
-  <data name="Mis.Completion" xml:space="preserve"><value>Ai finalizat {0} din {1} misiuni și un total de {2} din {3} pachete de misiuni.</value></data>
+  <data name="Mis.Completion" xml:space="preserve"><value>Ați finalizat {0} din {1} misiuni și un total de {2} din {3} pachete de misiuni.</value></data>
   <data name="Mis.Filters" xml:space="preserve"><value>Filtre</value></data>
   <data name="Mis.FilterIn" xml:space="preserve"><value>Filtru după</value></data>
   <data name="Mis.All" xml:space="preserve"><value>Toate</value></data>
@@ -824,7 +825,7 @@
   <data name="Store.Cat.7" xml:space="preserve"><value>Optică pentru pușcă cu alice</value></data>
   <data name="Store.Cat.8" xml:space="preserve"><value>Optică arc și arbaletă</value></data>
   <data name="Store.Cat.9" xml:space="preserve"><value>Optică pentru arme cu încărcare pe la gura țevii</value></data>
-  <data name="Store.Search" xml:space="preserve"><value>Caută</value></data>
+  <data name="Store.Search" xml:space="preserve"><value>Căutați</value></data>
   <data name="Store.Buy" xml:space="preserve"><value>CUMPĂRAȚI</value></data>
   <data name="Store.NotBuyable" xml:space="preserve"><value>Nu este de vânzare</value></data>
   <data name="Store.Login" xml:space="preserve"><value>Conectați-vă pentru a cumpăra</value></data>
@@ -871,13 +872,13 @@
   <data name="Store.AlreadyOwn" xml:space="preserve"><value>Deţineţi deja acest obiect</value></data>
   <data name="Store.MaxOwn" xml:space="preserve"><value>Acest pachet nu poate fi cumpărat. S-a atins limita maximă de deținere pentru cel puțin unul dintre articolele incluse</value></data>
   <data name="Store.None" xml:space="preserve"><value>Niciun articol în această categorie</value></data>
-  <data name="Store.LoadFailed" xml:space="preserve"><value>Magazinul nu a putut fi încărcat. Încearcă din nou.</value></data>
+  <data name="Store.LoadFailed" xml:space="preserve"><value>Magazinul nu a putut fi încărcat. Încercați din nou.</value></data>
   <data name="Store.Details" xml:space="preserve"><value>Detalii</value></data>
   <data name="Store.ClickMore" xml:space="preserve"><value>Faceți clic pentru detalii</value></data>
   <data name="Store.Confirm" xml:space="preserve"><value>Confirmați achiziția</value></data>
   <data name="Store.BuyEms" xml:space="preserve"><value>CUMPĂRAȚI cu em$</value></data>
   <data name="Store.BuyGms" xml:space="preserve"><value>CUMPĂRAȚI cu gm$</value></data>
-  <data name="Store.ResetWarn" xml:space="preserve"><value>Toate misiunile tale vor fi resetate. Recompensele deja câștigate se păstrează. Misiunile zilnice, provocările și misiunile evenimentului nu se schimbă.</value></data>
+  <data name="Store.ResetWarn" xml:space="preserve"><value>Toate misiunile dvs. vor fi resetate. Recompensele deja câștigate se păstrează. Misiunile zilnice, provocările și misiunile evenimentului nu se schimbă.</value></data>
   <data name="Store.NotEnoughGms" xml:space="preserve"><value>Gm$ insuficienți</value></data>
   <data name="Store.NotEnoughEms" xml:space="preserve"><value>Em$ insuficienți: aveți {0}, costă {1}.</value></data>
   <data name="Store.NotEnoughGmsHave" xml:space="preserve"><value>Gm$ insuficienți: aveți {0}, costă {1}.</value></data>
@@ -955,7 +956,7 @@
   <data name="Bank.Q2" xml:space="preserve"><value>Cum cumpăr em$ cadou pentru un prieten?</value></data>
   <data name="Bank.A2" xml:space="preserve"><value>În fila „Cumpărați em$” a acestei ferestre, bifați caseta „Cumpărați ca cadou”, apoi faceți clic pe butonul „CUMPĂRAȚI” de la suma de monedă pe care doriți să o cumpărați. Veți ajunge la un rezumat al achiziției pe site-ul Steam. Faceți clic pe butonul de autorizare („Authorize”). Veți ajunge la o pagină de confirmare (vă mulțumim pentru achiziție). Faceți clic pe soldul dvs. em$ din partea de sus a ecranului (unde scrie „em$ XXXX”) și consultați {0}Istoricul achizițiilor{1}. Cea mai recentă intrare din Istoricul achizițiilor ar trebui să fie „Achiziționat ca cadou. Cod cadou:”, urmată de codul cadou. Copiați codul și trimiteți-l prietenului căruia vreți să-i faceți cadou. Prietenul dvs. va trebui apoi să folosească codul pentru ca darul em$ să fie adăugat la soldul său.</value></data>
   <data name="Bank.Q3" xml:space="preserve"><value>Cum folosesc un cod cadou?</value></data>
-  <data name="Bank.A3" xml:space="preserve"><value>Faceți clic pe butonul „Folosiți un cod de reducere” din colțul din dreapta sus al acestei ferestre, lipiți acolo codul cadou și faceți clic pe butonul „OK”. Va apărea un mesaj de confirmare; faceți clic pe butonul „Click here to redeem this gift”. Va apărea un mesaj care confirmă că darul a fost adăugat în contul dvs. Faceți clic pe OK și bucurați-vă de cadou!</value></data>
+  <data name="Bank.A3" xml:space="preserve"><value>Faceți clic pe butonul „Folosiți un cod de reducere” din colțul din dreapta sus al acestei ferestre, lipiți acolo codul cadou și faceți clic pe butonul „OK”. Va apărea un mesaj de confirmare; faceți clic pe butonul „Faceți clic aici pentru a folosi acest cadou”. Va apărea un mesaj care confirmă că darul a fost adăugat în contul dvs. Faceți clic pe OK și bucurați-vă de cadou!</value></data>
   <data name="Bank.Q4" xml:space="preserve"><value>Am ratat un preț promoțional; mai pot primi reducerea?</value></data>
   <data name="Bank.A4" xml:space="preserve"><value>După ce o ofertă sau o reducere a expirat, nu mai putem oferi prețul redus.</value></data>
   <data name="Bank.Q5" xml:space="preserve"><value>Politica de rambursare</value></data>
@@ -967,7 +968,7 @@
   <data name="Bank.SteamInternal" xml:space="preserve"><value>Eroare internă Steam, încercați din nou mai târziu.</value></data>
   <data name="Bank.SteamError" xml:space="preserve"><value>A apărut o eroare la conectarea la Steam. Încercați din nou.</value></data>
   <data name="Bank.Thanks" xml:space="preserve"><value>Vă mulțumim că ați folosit magazinul, contul dvs. a fost actualizat cu articolul cumpărat.</value></data>
-  <data name="Bank.ThanksClose" xml:space="preserve"><value>Faceți clic pe Închide în colțul din dreapta sus pentru a reveni la joc.</value></data>
+  <data name="Bank.ThanksClose" xml:space="preserve"><value>Faceți clic pe Închideți în colțul din dreapta sus pentru a reveni la joc.</value></data>
   <data name="Bank.Unavailable" xml:space="preserve"><value>Ceva nu a mers. Vă rugăm să încercaţi din nou. Şi dacă tot nu funcţionează, contactaţi asistenţa</value></data>
   <data name="Bank.SteamThanks" xml:space="preserve"><value>Vă mulțumim pentru achiziție!</value></data>
   <data name="Bank.SteamDone" xml:space="preserve"><value>Achiziția dvs. de {0} prin Steam s-a finalizat, iar bunurile au fost adăugate în cont.</value></data>
@@ -989,10 +990,10 @@
   <data name="Msg.NotFriend" xml:space="preserve"><value>Puteți trimite mesaje doar prietenilor dumneavoastră.</value></data>
   <data name="Msg.TooLong" xml:space="preserve"><value>Un mesaj poate avea cel mult 1.024 de caractere.</value></data>
   <data name="Msg.Rate" xml:space="preserve"><value>Trimiteți mesaje prea repede. Încercați din nou peste câteva minute.</value></data>
-  <data name="Msg.Block" xml:space="preserve"><value>Blochează</value></data>
-  <data name="Msg.Unblock" xml:space="preserve"><value>Deblochează</value></data>
+  <data name="Msg.Block" xml:space="preserve"><value>Blocați</value></data>
+  <data name="Msg.Unblock" xml:space="preserve"><value>Deblocați</value></data>
   <data name="Msg.Blocked" xml:space="preserve"><value>Ați blocat acest jucător: mesajele pe care vi le trimite nu vă sunt livrate.</value></data>
-  <data name="Msg.Report" xml:space="preserve"><value>Raportează</value></data>
+  <data name="Msg.Report" xml:space="preserve"><value>Raportați</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Raportat. Operatorul acestui server va citi mesajul.</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Notificările serverului nu pot primi răspuns aici.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Setări cont</value></data>
@@ -1001,22 +1002,22 @@
   <data name="Set.TabLocale" xml:space="preserve"><value>Limbă și fus orar</value></data>
   <data name="Set.TabBans" xml:space="preserve"><value>Blocări multiplayer</value></data>
   <data name="Set.TabName" xml:space="preserve"><value>Nume</value></data>
-  <data name="Set.NameTitle" xml:space="preserve"><value>Schimbă-ți numele</value></data>
-  <data name="Set.NameInfo" xml:space="preserve"><value>Ceilalți vânători văd acest nume. Îl poți schimba o dată la {0} zile, iar prima schimbare este gratuită. Numele pe care îl lași rămâne rezervat pentru tine {0} zile.</value></data>
-  <data name="Set.NameCurrent" xml:space="preserve"><value>Numele tău</value></data>
-  <data name="Set.NameFormerly" xml:space="preserve"><value>Vechiul tău nume, {0}, îți rămâne rezervat.</value></data>
+  <data name="Set.NameTitle" xml:space="preserve"><value>Schimbați-vă numele</value></data>
+  <data name="Set.NameInfo" xml:space="preserve"><value>Ceilalți vânători văd acest nume. Îl puteți schimba o dată la {0} zile, iar prima schimbare este gratuită. Numele pe care îl lăsați rămâne rezervat pentru dvs. {0} zile.</value></data>
+  <data name="Set.NameCurrent" xml:space="preserve"><value>Numele dvs.</value></data>
+  <data name="Set.NameFormerly" xml:space="preserve"><value>Vechiul dvs. nume, {0}, vă rămâne rezervat.</value></data>
   <data name="Set.NameNew" xml:space="preserve"><value>Nume nou</value></data>
-  <data name="Set.NameButton" xml:space="preserve"><value>Schimbă numele</value></data>
-  <data name="Set.NameConfirm" xml:space="preserve"><value>Schimbi numele în {0}? Îl vei putea schimba din nou pe {1}.</value></data>
-  <data name="Set.NameDone" xml:space="preserve"><value>Numele tău este acum {0}. Îl vei putea schimba din nou pe {1}.</value></data>
+  <data name="Set.NameButton" xml:space="preserve"><value>Schimbați numele</value></data>
+  <data name="Set.NameConfirm" xml:space="preserve"><value>Schimbați numele în {0}? Îl veți putea schimba din nou pe {1}.</value></data>
+  <data name="Set.NameDone" xml:space="preserve"><value>Numele dvs. este acum {0}. Îl veți putea schimba din nou pe {1}.</value></data>
   <data name="Set.NameFree" xml:space="preserve"><value>Acest nume este liber.</value></data>
-  <data name="Set.NameSame" xml:space="preserve"><value>Acesta este deja numele tău.</value></data>
-  <data name="Set.NameCooldown" xml:space="preserve"><value>Îți vei putea schimba din nou numele pe {0}.</value></data>
-  <data name="Set.NameHunt" xml:space="preserve"><value>O vânătoare este deschisă, iar jocul îți ține numele. Închide mai întâi jocul, apoi încearcă din nou.</value></data>
+  <data name="Set.NameSame" xml:space="preserve"><value>Acesta este deja numele dvs.</value></data>
+  <data name="Set.NameCooldown" xml:space="preserve"><value>Vă veți putea schimba din nou numele pe {0}.</value></data>
+  <data name="Set.NameHunt" xml:space="preserve"><value>O vânătoare este deschisă, iar jocul vă ține numele. Închideți mai întâi jocul, apoi încercați din nou.</value></data>
   <data name="Set.NameBanned" xml:space="preserve"><value>Acest cont nu își poate schimba numele.</value></data>
-  <data name="Set.NameClaim" xml:space="preserve"><value>Vechiul tău profil așteaptă verificarea. Îți vei putea schimba numele după ce se decide.</value></data>
-  <data name="Set.NameError" xml:space="preserve"><value>Numele nu a putut fi verificat. Încearcă din nou.</value></data>
-  <data name="Set.NameLimited" xml:space="preserve"><value>Prea multe încercări. Încearcă din nou mai târziu.</value></data>
+  <data name="Set.NameClaim" xml:space="preserve"><value>Vechiul dvs. profil așteaptă verificarea. Vă veți putea schimba numele după ce se decide.</value></data>
+  <data name="Set.NameError" xml:space="preserve"><value>Numele nu a putut fi verificat. Încercați din nou.</value></data>
+  <data name="Set.NameLimited" xml:space="preserve"><value>Prea multe încercări. Încercați din nou mai târziu.</value></data>
   <data name="Set.TabSteam" xml:space="preserve"><value>Setări Steam</value></data>
   <data name="Set.TabProfile" xml:space="preserve"><value>Setări profil</value></data>
   <data name="Set.AvatarTitle" xml:space="preserve"><value>Avatarul jucătorului</value></data>
@@ -1028,7 +1029,7 @@
   <data name="Set.AvatarPicture" xml:space="preserve"><value>Imagine</value></data>
   <data name="Set.AvatarInGame" xml:space="preserve"><value>În joc</value></data>
   <data name="Set.AvatarFromGame" xml:space="preserve"><value>Imagine din joc</value></data>
-  <data name="Set.AvatarFromBackup" xml:space="preserve"><value>Imagine din copia ta de rezervă</value></data>
+  <data name="Set.AvatarFromBackup" xml:space="preserve"><value>Imagine din copia dvs. de rezervă</value></data>
   <data name="Set.AvatarHeadHint" xml:space="preserve"><value>Cât timp imaginea dvs. este selectată, capul folosit de joc este marcat cu „În joc”. Pentru a-l schimba, alegeți un avatar din listă, apoi alegeți din nou imaginea dvs.</value></data>
   <data name="Welcome.Title" xml:space="preserve"><value>Bun venit în Hunter Resurgence</value></data>
   <data name="Welcome.Congrats" xml:space="preserve"><value>Felicitări, {0}, noul dvs. cont Hunter Resurgence a fost creat!</value></data>
@@ -1263,7 +1264,7 @@
   <data name="Prof.ShareHeading" xml:space="preserve"><value>Share this trophy shot</value></data>
   <data name="Prof.ShareDesc" xml:space="preserve"><value>Copiați URL-ul sau codul BBCode pentru a distribui această fotografie cu trofeul prietenilor dvs. pe un forum sau pe rețelele de socializare.</value></data>
   <data name="Prof.ImageUrl" xml:space="preserve"><value>Image URL</value></data>
-  <data name="Prof.ShareCard" xml:space="preserve"><value>Afișează cartonașul meu de vânătoare pe imagine</value></data>
+  <data name="Prof.ShareCard" xml:space="preserve"><value>Afișați cartonașul meu de vânătoare pe imagine</value></data>
   <data name="Prof.ImageBbcode" xml:space="preserve"><value>Image BBCode</value></data>
   <data name="Browser.LoginProgress" xml:space="preserve"><value>Conectare în curs...</value></data>
   <data name="Browser.LoginDone" xml:space="preserve"><value>Conectare finalizată!</value></data>
@@ -1417,15 +1418,15 @@
   <data name="Term.lodge.0" xml:space="preserve"><value>Ascuns într-un golf din nordul insulei Whitehart, The Causeway era cabana de intrare pentru toți vânătorii care ajungeau în rezervația de vânătoare Evergreen. Deși Logger's Point a devenit acum principalul loc de debarcare, acesta rămâne unul dintre cele mai bune locuri pentru a simți fiorul urmăririi cerbului Roosevelt.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Cerb Roosevelt, Cerb cu coada neagră, Curcan, Coiot&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Poligoane de tragere&lt;/b&gt;&lt;br/&gt;Tir la talere cu aruncare simplă, Pistol</value></data>
   <data name="Term.lodge.1" xml:space="preserve"><value>Cuibărită printre stâncile de la capătul sudic al insulei Whitehart, South Cliff Lodge primește vânători de toate nivelurile, de la începători la profesioniști. Evenimente geologice recente au creat condiții foarte favorabile cerbului cu coada albă, ceea ce a dus la o creștere puternică a populației.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Cerb cu coada albă, Cerb Roosevelt, Coiot, Râs roșu&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Poligoane de tragere&lt;/b&gt;&lt;br/&gt;Pușcă</value></data>
   <data name="Term.lodge.100" xml:space="preserve"><value>Cabana de câmp de la Logger's Point este noul punct de intrare pentru toți vânătorii care ajung în rezervația de vânătoare Evergreen. Cerbul catâr este atracția principală, dar pe câmpuri există și multe alte vietăți interesante, printre care fazanul și o populație mare de porci sălbatici atrași de activitatea recentă de exploatare forestieră.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Cerb catâr, Fazan, Porc sălbatic, Coiot, Cerb cu coada albă, Iepure cottontail, Râs roșu&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Poligoane de tragere&lt;/b&gt;&lt;br/&gt;Tir la talere cu aruncare dublă, Pușcă</value></data>
-  <data name="Term.lodge.101" xml:space="preserve"><value>Începe vânătoarea de la pasajul îngust care leagă peninsula Logger's Point de celelalte rezervații de pe marea insulă Evergreen. Zona are vegetație mai deasă, combinată cu peisaj deluros și câmpuri deschise.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Cerb catâr, Fazan, Porc sălbatic, Coiot, Râs roșu&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Poligoane de tragere&lt;/b&gt;&lt;br/&gt;Arc</value></data>
-  <data name="Term.lodge.200" xml:space="preserve"><value>Începe vânătoarea de la Highland Lodge și bucură-te de unele dintre cele mai frumoase priveliști din rezervația de vânătoare Evergreen. Cerbii wapiti și curcanii se găsesc mai sus pe deal, în timp ce porcii sălbatici și cerbii cu coada albă umblă pe câmpurile de jos.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Cerb Roosevelt, Porc sălbatic, Curcan, Cerb cu coada albă, Urs negru, Iepure cottontail, Râs roșu</value></data>
+  <data name="Term.lodge.101" xml:space="preserve"><value>Începeți vânătoarea de la pasajul îngust care leagă peninsula Logger's Point de celelalte rezervații de pe marea insulă Evergreen. Zona are vegetație mai deasă, combinată cu peisaj deluros și câmpuri deschise.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Cerb catâr, Fazan, Porc sălbatic, Coiot, Râs roșu&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Poligoane de tragere&lt;/b&gt;&lt;br/&gt;Arc</value></data>
+  <data name="Term.lodge.200" xml:space="preserve"><value>Începeți vânătoarea de la Highland Lodge și bucurați-vă de unele dintre cele mai frumoase priveliști din rezervația de vânătoare Evergreen. Cerbii wapiti și curcanii se găsesc mai sus pe deal, în timp ce porcii sălbatici și cerbii cu coada albă umblă pe câmpurile de jos.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Cerb Roosevelt, Porc sălbatic, Curcan, Cerb cu coada albă, Urs negru, Iepure cottontail, Râs roșu</value></data>
   <data name="Term.lodge.201" xml:space="preserve"><value>Homestead Lodge este o fermă veche transformată, înconjurată de câmpuri părăsite și mici crânguri de mesteacăn. Clădirile vechi și turnurile improvizate oferă vânătorilor agili ocazii excelente de ambuscadă.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Porc sălbatic, Curcan, Cerb cu coada albă, Urs negru, Iepure cottontail, Râs roșu</value></data>
-  <data name="Term.lodge.300" xml:space="preserve"><value>Explorează Redfeather Falls pornind de la Trapper's Rest Lodge, situată convenabil lângă coasta de sud-vest. O zonă excepțională pentru vânătoarea de cerb cu coada albă, cu apariții ocazionale de urși în nord.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Cerb cu coada albă, Elan</value></data>
-  <data name="Term.lodge.303" xml:space="preserve"><value>Începe expediția adânc în pădure, la Darkwood Lodge. Întâlnirile cu urșii sunt frecvente, iar îndreptându-te spre nord-vest de-a lungul graniței vei găsi ocazii excelente de vânătoare de cerb wapiti.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Urs negru, Cerb Roosevelt, Cerb cu coada neagră, Cerb cu coada albă&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Poligoane de tragere&lt;/b&gt;&lt;br/&gt;Archery Addictions Range</value></data>
-  <data name="Term.lodge.400" xml:space="preserve"><value>Situată în partea de vest, destul de sălbatică, a Hirschfelden, această cabană este punctul de plecare al expedițiilor de vânătoare de când își amintește oricine. Accesul ușor atât la păduri adânci, cât și la câmpuri întinse o face una dintre cele mai bune zone în care să găsești căpriorul sfios.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Cerb, Căprior, Vulpe roșie, Gâscă canadiană, Cerb lopătar, Cocoș de munte</value></data>
+  <data name="Term.lodge.300" xml:space="preserve"><value>Explorați Redfeather Falls pornind de la Trapper's Rest Lodge, situată convenabil lângă coasta de sud-vest. O zonă excepțională pentru vânătoarea de cerb cu coada albă, cu apariții ocazionale de urși în nord.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Cerb cu coada albă, Elan</value></data>
+  <data name="Term.lodge.303" xml:space="preserve"><value>Începeți expediția adânc în pădure, la Darkwood Lodge. Întâlnirile cu urșii sunt frecvente, iar îndreptându-vă spre nord-vest de-a lungul graniței veți găsi ocazii excelente de vânătoare de cerb wapiti.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Urs negru, Cerb Roosevelt, Cerb cu coada neagră, Cerb cu coada albă&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Poligoane de tragere&lt;/b&gt;&lt;br/&gt;Archery Addictions Range</value></data>
+  <data name="Term.lodge.400" xml:space="preserve"><value>Situată în partea de vest, destul de sălbatică, a Hirschfelden, această cabană este punctul de plecare al expedițiilor de vânătoare de când își amintește oricine. Accesul ușor atât la păduri adânci, cât și la câmpuri întinse o face una dintre cele mai bune zone în care să găsiți căpriorul sfios.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Cerb, Căprior, Vulpe roșie, Gâscă canadiană, Cerb lopătar, Cocoș de munte</value></data>
   <data name="Term.lodge.401" xml:space="preserve"><value>Față de Rittersteinhütte, Müllerwald este o adăugire destul de recentă la Hirschfelden. Întemeiată în 1965 de un berar excentric, este acum în sfârșit deschisă publicului. Datorită accesului ușor la unele dintre cele mai mari câmpuri din Hirschfelden, zona este numită uneori Paradisul fazanilor...&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Fazan, Mistreț, Gâscă canadiană, Cerb lopătar, Cocoș de munte</value></data>
   <data name="Term.lodge.500" xml:space="preserve"><value>Această cabană izolată a fost ridicată în 1782 ca „knekttorp”, locuință pentru soldați în cadrul sistemului suedez de repartiție militară. A fost apoi cumpărată de o fermă din apropiere și folosită drept locuință pentru muncitori angajați, înainte de a fi transformată în sfârșit în cabană de vânătoare, în 1934.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Elan, Vulpe roșie, Căprior, Ren, Potârniche polară, Cocoș de munte</value></data>
-  <data name="Term.lodge.501" xml:space="preserve"><value>Această cabană de vânătoare retrasă este construită pe fundațiile unui vechi complex de locuințe pentru muncitorii de la mina de cupru din apropiere. Acum părăsită, tot ce a mai rămas din acest trecut harnic este o groapă mare plină cu apă, la nord-est de cabană. Este un loc excelent de pornire când cauți vânat mare, precum ursul brun, care cutreieră dealurile din nord, și elanul, des întâlnit pe câmpurile și în mlaștinile din sud.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Elan, Vulpe roșie, Urs brun, Ren, Potârniche polară, Râs eurasiatic, Cocoș de munte</value></data>
+  <data name="Term.lodge.501" xml:space="preserve"><value>Această cabană de vânătoare retrasă este construită pe fundațiile unui vechi complex de locuințe pentru muncitorii de la mina de cupru din apropiere. Acum părăsită, tot ce a mai rămas din acest trecut harnic este o groapă mare plină cu apă, la nord-est de cabană. Este un loc excelent de pornire când căutați vânat mare, precum ursul brun, care cutreieră dealurile din nord, și elanul, des întâlnit pe câmpurile și în mlaștinile din sud.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Elan, Vulpe roșie, Urs brun, Ren, Potârniche polară, Râs eurasiatic, Cocoș de munte</value></data>
   <data name="Term.lodge.600" xml:space="preserve"><value>Whispering Woods Lodge se află pe dealurile care domină mlaștinile. A fost cândva un post comercial unde vânătorii de blănuri își puteau schimba pieile pe provizii sau bani. Pădurile din jurul cabanei misună de vietăți.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Cerb cu coada albă, Urs negru, Porc sălbatic, Râs roșu</value></data>
   <data name="Term.lodge.601" xml:space="preserve"><value>Cabana de pe L'île du Canard Noir se află chiar la marginea mlaștinilor adânci, destul de sus cât să scape de inundațiile anuale. A fost construită acum aproximativ 50 de ani de un vânător retras, care prefera să stea departe de oameni. Când a murit, casa a fost transformată în cabană de vânătoare publică. Este tabăra de bază ideală pentru o vânătoare bună de rațe sălbatice.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Rață sălbatică, Urs negru, Porc sălbatic, Rață sulițar, Rață neagră americană, Rață pestriță</value></data>
   <data name="Term.lodge.700" xml:space="preserve"><value>În timpul războiului, această casă a servit drept sediu pentru operațiunile serviciilor militare de informații. Locația și rolul ei au fost ținute în cel mai strict secret mult timp după încheierea războiului. Acum câțiva ani, casa a fost golită și vândută de armată unor pasionați locali de vânătoare, care o folosesc drept cabană de vânătoare. Este deschisă oricui iubește vânătoarea, dar vânătoarea de cerb în jurul acestei cabane este deosebit de bună.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Capră de munte, Cerb, Vulpe roșie, Iepure de vizuină, Ieruncă alpină, Cocoș de munte</value></data>
@@ -1434,9 +1435,9 @@
   <data name="Term.lodge.801" xml:space="preserve"><value>Acum peste 100 de ani, Walkabout Creek era o zonă de terenuri agricole. Totuși, vechea fermă a fost abandonată după ani de secetă urmați de o înmulțire necontrolată a animalelor. Acum, drumeții și vânătorii vin aici să găsească cerbi axis, porci sălbatici și cangurii roșii bucurându-se de singurătate.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Porc sălbatic, Cangur roșu, Capră sălbatică, Cerb axis</value></data>
   <data name="Term.lodge.900" xml:space="preserve"><value>Un nume ciudat pentru un loc ciudat. Numele provine din legenda potrivit căreia casa ar fi construită pe un loc sfânt unde șamanii străvechi vorbeau cu spiritele morților. Afterland Lodge are multe povești legate de ea. Ca povestea micului grup de vânători de blănuri care a plecat de aici, s-a pierdut în avalanșa cumplită din 1915 și, se spune, bântuie acum Whiterime Ridge. Sau zvonurile despre vânători care au căzut pradă blestemului Wendigo și altor soarte cumplite, toate născute sub grinzile scârțâitoare de lemn ale Afterland Lodge.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Bizon, Cerb Sitka, Elan, Oaie Dall, Gâscă de zăpadă</value></data>
   <data name="Term.lodge.901" xml:space="preserve"><value>Cabana a fost construită de un om care încerca să scape de lume. Interiorul de lemn al clădirii este acoperit cu sculpturi geometrice ciudate, făcute chiar de el. Sculpturile sunt în mare parte acoperite cu textile și piei de animale, deoarece dau amețeală simțurilor. A plecat de mult, dar casa a rămas ca o colibă de vânătoare pustie pentru cei destul de curajoși să vâneze pe aceste meleaguri sălbatice.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Iepure snowshoe, Vulpe polară, Urs polar, Oaie Dall, Gâscă de zăpadă</value></data>
-  <data name="Term.lodge.1000" xml:space="preserve"><value>Înconjurată de sălbăticie aspră și păduri de conifere, această cabană de vânătoare aglomerată oferă priveliști de tăiat respirația și acces la unele dintre cele mai bune poteci din zonă. O alegere populară printre vânătorii de vânat mare, Everfall Lodge are câte ceva pentru toți, fie că ai venit să vânezi sau să speli aur. După apusul soarelui, ecourile bântuitoare ale urletelor lupilor vor oferi povești interesante la focul de tabără.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Cerb catâr, Cerb wapiti, Urs grizzly, Lup cenușiu, Puma&lt;br/&gt;&lt;b&gt;Vânat rar&lt;/b&gt;&lt;br/&gt;Werewolf</value></data>
+  <data name="Term.lodge.1000" xml:space="preserve"><value>Înconjurată de sălbăticie aspră și păduri de conifere, această cabană de vânătoare aglomerată oferă priveliști de tăiat respirația și acces la unele dintre cele mai bune poteci din zonă. O alegere populară printre vânătorii de vânat mare, Everfall Lodge are câte ceva pentru toți, fie că ați venit să vânați sau să spălați aur. După apusul soarelui, ecourile bântuitoare ale urletelor lupilor vor oferi povești interesante la focul de tabără.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Cerb catâr, Cerb wapiti, Urs grizzly, Lup cenușiu, Puma&lt;br/&gt;&lt;b&gt;Vânat rar&lt;/b&gt;&lt;br/&gt;Werewolf</value></data>
   <data name="Term.lodge.1001" xml:space="preserve"><value>Cândva casă pentru mulți exploratori, vânători de blănuri și căutători care au venit aici după comori, auzind povești despre râuri revărsate de aur, această cabană este îmbibată de istorie. Construită inițial de un trib local în anii 1850, Goldhorn Pass a rezistat timpului și timp de aproape un secol a servit drept cabană pentru vânători veniți de aproape și de departe. Acum părăsită, nu a mai rămas decât câteva lucruri prăfuite ale unor partide de vânătoare de demult și notițele bântuitoare scrise de mână ale vânătorilor care au plecat în căutarea puternicului urs grizzly și nu s-au mai întors niciodată.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Cerb wapiti, Urs grizzly, Oaie bighorn, Ieruncă cu coada albă, Lup cenușiu, Puma&lt;br/&gt;&lt;b&gt;Vânat rar&lt;/b&gt;&lt;br/&gt;Werewolf</value></data>
-  <data name="Term.lodge.1100" xml:space="preserve"><value>Folclorul sugerează că Cicada Cove a fost cândva un loc de ancorare popular al piraților. Unii spun că rămășițele unui galion scufundat, împreună cu multe comori nedescoperite, se găsesc în larg, în adâncurile întunecate ale golfului. Astăzi, farul abandonat veghează asupra golfului cândva forfotitor, acum o destinație populară pentru pasionații de vânătoare în căutarea cerbului rusa. Fii însă atent: aceste păduri tropicale pot fi dese și în ele pândesc bivoli de apă și porci sălbatici.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Cerb rusa, Bivol de apă, Porc sălbatic</value></data>
+  <data name="Term.lodge.1100" xml:space="preserve"><value>Folclorul sugerează că Cicada Cove a fost cândva un loc de ancorare popular al piraților. Unii spun că rămășițele unui galion scufundat, împreună cu multe comori nedescoperite, se găsesc în larg, în adâncurile întunecate ale golfului. Astăzi, farul abandonat veghează asupra golfului cândva forfotitor, acum o destinație populară pentru pasionații de vânătoare în căutarea cerbului rusa. Aveți însă grijă: aceste păduri tropicale pot fi dese și în ele pândesc bivoli de apă și porci sălbatici.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Cerb rusa, Bivol de apă, Porc sălbatic</value></data>
   <data name="Term.lodge.1101" xml:space="preserve"><value>Situat pe cel mai înalt punct al golfului Piccabeen, Rooingong este un loc de vânătoare de prim rang, cu priveliști care taie respirația asupra văii și a râului. Timp de generații, sătenii din zonă și-au construit aici așezările. Abandonată de mult, zona găzduiește acum o mulțime de specii exotice, perfectă pentru vânătorii care caută o experiență unică și șansa de a vâna creaturi magnifice, de la imensul banteng și bivolul de apă până la cerbul sambar, sfios, dar regal.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Cerb sambar, Bivol de apă, Banteng, Porc sălbatic, Gâscă semipalmată</value></data>
   <data name="Fmt.Days" xml:space="preserve"><value>{0}z</value></data>
   <data name="Fmt.Hours" xml:space="preserve"><value>{0}h</value></data>
@@ -1461,11 +1462,11 @@
   <data name="Help.Tabs.Video" xml:space="preserve"><value>Tutoriale video</value></data>
   <data name="Help.Tabs.Community" xml:space="preserve"><value>Site-uri comunitare locale</value></data>
   <data name="Help.Support.Intro" xml:space="preserve"><value>Serverul comunității este administrat de voluntari. Nu există suport oficial și nici sistem de tichete: jucătorii și cei care administrează serverul răspund când pot.</value></data>
-  <data name="Help.Support.Where.Title" xml:space="preserve"><value>Unde primești ajutor</value></data>
-  <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: întreabă pe #🆘-help sau raportează o eroare printr-o postare pe forumul #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>În launcher deschide {0}, apoi {1}. Se creează un zip cu jurnalele și setările jocului și câteva date despre PC-ul tău. Parolele și token-urile sunt scoase din jurnale; un dump de blocare, dacă Windows a făcut unul, este adăugat așa cum este. Zip-ul este trimis imediat serverului comunității, care îți dă o referință de menționat; poți salva și o copie în Descărcări.</value></data>
-  <data name="Help.Support.Github" xml:space="preserve"><value>{0}: poți raporta o eroare sau o idee și în trackerul de issue-uri al proiectului. Nu este un ghișeu de suport.</value></data>
-  <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Întrebări despre backup sau cont? Întreabă pe Discord</value></data>
+  <data name="Help.Support.Where.Title" xml:space="preserve"><value>Unde primiți ajutor</value></data>
+  <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: întrebați pe #🆘-help sau raportați o eroare printr-o postare pe forumul #bug-reports.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>În launcher deschideți {0}, apoi {1}. Se creează un zip cu jurnalele și setările jocului și câteva date despre PC-ul dvs. Parolele și token-urile sunt scoase din jurnale; un dump de blocare, dacă Windows a făcut unul, este adăugat așa cum este. Zip-ul este trimis imediat serverului comunității, care vă dă o referință de menționat; puteți salva și o copie în Descărcări.</value></data>
+  <data name="Help.Support.Github" xml:space="preserve"><value>{0}: puteți raporta o eroare sau o idee și în trackerul de issue-uri al proiectului. Nu este un ghișeu de suport.</value></data>
+  <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Întrebări despre backup sau cont? Întrebați pe Discord</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
   <data name="Help.Support.Wiki" xml:space="preserve"><value>Wiki-ul comunității, parțial depășit: {0}</value></data>
   <data name="Help.Support.WikiAlso" xml:space="preserve"><value>și în {0}</value></data>
@@ -1549,18 +1550,18 @@
   <data name="DayHelp.Resume.4" xml:space="preserve"><value>Puteți cumpăra acest serviciu direct din pagina MZ: imediat ce vă întrerupeți seria, va apărea un buton în stânga MZ „Ziua 1”, care vă invită să-l cumpărați (sau să-l folosiți, dacă dețineți deja cel puțin unul).</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>Alternativ, îl puteți cumpăra din {0}magazin{1}.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>După achiziție, veți putea folosi acest serviciu direct din pagina MZ:</value></data>
-  <data name="Download.Title" xml:space="preserve"><value>Cum joci pe Hunter Resurgence</value></data>
-  <data name="Download.Need.Title" xml:space="preserve"><value>De ce ai nevoie</value></data>
-  <data name="Download.Need.Text" xml:space="preserve"><value>Un PC cu Windows 10 sau 11, Steam și propria copie a jocului, instalată din biblioteca Steam. Hunter Resurgence nu conține fișiere ale jocului: launcherul său conectează copia ta la serverul comunității.</value></data>
-  <data name="Download.Installed" xml:space="preserve"><value>L-ai instalat deja? Pornește Hunter Resurgence din meniul Start.</value></data>
-  <data name="Download.Step1.Text" xml:space="preserve"><value>Descarcă launcherul Hunter Resurgence și rulează-l. Se instalează doar pentru utilizatorul tău (fără cerere de administrator), adaugă o scurtătură și se actualizează singur.</value></data>
-  <data name="Download.Restore.Title" xml:space="preserve"><value>Ai mai jucat? Recuperează-ți profilul</value></data>
-  <data name="Download.Restore.Text" xml:space="preserve"><value>Conectează-te pe acest site și deschide {0}Restaurați backup-ul{1}. Ai o arhivă zip de backup? Încarc-o acolo: operatorul o verifică manual, apoi o restaurează. Nu ai arhiva zip de backup? Folosește acolo „Revendicați vechiul profil” cu vechiul tău nume de vânător.</value></data>
+  <data name="Download.Title" xml:space="preserve"><value>Cum jucați pe Hunter Resurgence</value></data>
+  <data name="Download.Need.Title" xml:space="preserve"><value>De ce aveți nevoie</value></data>
+  <data name="Download.Need.Text" xml:space="preserve"><value>Un PC cu Windows 10 sau 11, Steam și propria copie a jocului, instalată din biblioteca Steam. Hunter Resurgence nu conține fișiere ale jocului: launcherul său conectează copia dvs. la serverul comunității.</value></data>
+  <data name="Download.Installed" xml:space="preserve"><value>L-ați instalat deja? Porniți Hunter Resurgence din meniul Start.</value></data>
+  <data name="Download.Step1.Text" xml:space="preserve"><value>Descărcați launcherul Hunter Resurgence și rulați-l. Se instalează doar pentru utilizatorul dvs. (fără cerere de administrator), adaugă o scurtătură și se actualizează singur.</value></data>
+  <data name="Download.Restore.Title" xml:space="preserve"><value>Ați mai jucat? Recuperați-vă profilul</value></data>
+  <data name="Download.Restore.Text" xml:space="preserve"><value>Conectați-vă pe acest site și deschideți {0}Restaurați backup-ul{1}. Aveți o arhivă zip de backup? Încărcați-o acolo: operatorul o verifică manual, apoi o restaurează. Nu aveți arhiva zip de backup? Folosiți acolo „Revendicați vechiul profil” cu vechiul dvs. nume de vânător.</value></data>
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Ghidul jucătorului: fiecare pas și soluții pentru problemele frecvente</value></data>
-  <data name="Download.Click" xml:space="preserve"><value>Descarcă launcherul</value></data>
+  <data name="Download.Click" xml:space="preserve"><value>Descărcați launcherul</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Pasul {0}</value></data>
-  <data name="Download.Step2.Text" xml:space="preserve"><value>Nu trebuie configurat nimic: launcherul conectează singur jocul la serverul comunității. Se oferă să preia butonul Joacă din Steam, cel mult o dată pe zi, până accepți sau bifezi „Nu mai întreba”: alege „Închide Steam și setează” (Steam pornește din nou singur). Fișierele jocului nu sunt modificate niciodată.</value></data>
-  <data name="Download.Step3.Text" xml:space="preserve"><value>Apasă „Conectare cu Steam” în launcher și conectează-te în browserul care se deschide, cu contul Steam cu care joci. Alege o rezervație și un punct de start, apoi apasă Începeți jocul. Prima dată, Windows Firewall întreabă despre joc: alege Permite. Ține launcherul deschis cât joci.</value></data>
+  <data name="Download.Step2.Text" xml:space="preserve"><value>Nu trebuie configurat nimic: launcherul conectează singur jocul la serverul comunității. Se oferă să preia butonul Joacă din Steam, cel mult o dată pe zi, până acceptați sau bifați „Nu mai întrebați”: alegeți „Închideți Steam și setați” (Steam pornește din nou singur). Fișierele jocului nu sunt modificate niciodată.</value></data>
+  <data name="Download.Step3.Text" xml:space="preserve"><value>Apăsați „Conectare cu Steam” în launcher și conectați-vă în browserul care se deschide, cu contul Steam cu care jucați. Alegeți o rezervație și un punct de start, apoi apăsați Începeți jocul. Prima dată, Windows Firewall întreabă despre joc: alegeți Permite. Țineți launcherul deschis cât jucați.</value></data>
   <data name="Download.Trouble.Title" xml:space="preserve"><value>Depanare</value></data>
   <data name="Settings.Restore" xml:space="preserve"><value>Restaurați backup-ul</value></data>
   <data name="Footer.YourData" xml:space="preserve"><value>Datele dvs.</value></data>
@@ -1580,7 +1581,7 @@
   <data name="Restore.Done.nameBackup" xml:space="preserve"><value>Numele este cel din backup-ul dvs.</value></data>
   <data name="Restore.Done.nameKept" xml:space="preserve"><value>Numele dvs. a fost păstrat: numele din backup nu este permis sau aparține altui jucător.</value></data>
   <data name="Restore.Done.rejected" xml:space="preserve"><value>Respins de operator la {0}</value></data>
-  <data name="Restore.Done.refused" xml:space="preserve"><value>Încărcarea ta din {0} nu a putut fi citită</value></data>
+  <data name="Restore.Done.refused" xml:space="preserve"><value>Încărcarea dvs. din {0} nu a putut fi citită</value></data>
   <data name="Restore.Details" xml:space="preserve"><value>Detalii</value></data>
   <data name="Restore.DataLink" xml:space="preserve"><value>Ce stochează acest server despre dvs.</value></data>
   <data name="Restore.Result.restored" xml:space="preserve"><value>Restaurat</value></data>
@@ -1590,8 +1591,8 @@
   <data name="Restore.Result.invalid" xml:space="preserve"><value>Backup inutilizabil</value></data>
   <data name="Restore.Result.busy" xml:space="preserve"><value>Încercați din nou mai târziu</value></data>
   <data name="Restore.Result.too_large" xml:space="preserve"><value>Fișier prea mare</value></data>
-  <data name="Restore.Result.quota" xml:space="preserve"><value>Limita de copii de siguranță atinsă: așteaptă verificarea operatorului</value></data>
-  <data name="Restore.Result.paused" xml:space="preserve"><value>Încărcările sunt oprite momentan, încearcă mai târziu</value></data>
+  <data name="Restore.Result.quota" xml:space="preserve"><value>Limita de copii de siguranță atinsă: așteptați verificarea operatorului</value></data>
+  <data name="Restore.Result.paused" xml:space="preserve"><value>Încărcările sunt oprite momentan, încercați mai târziu</value></data>
   <data name="Restore.Result.signed_out" xml:space="preserve"><value>Deconectat</value></data>
   <data name="Restore.Result.unavailable" xml:space="preserve"><value>Indisponibil aici</value></data>
   <data name="Restore.Step.what" xml:space="preserve"><value>Ce aveți</value></data>
@@ -1658,7 +1659,7 @@
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Am înțeles, ștergeți totul</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Ștergeți datele mele</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Datele nu au putut fi șterse. Încercați din nou.</value></data>
-  <data name="Restore.Delete.Warn" xml:space="preserve"><value>Contul și tot ce ai făcut pe acest server (vânători, trofee, cabane, bani, poze) vor fi șterse definitiv.&#10;Nu se poate anula.</value></data>
+  <data name="Restore.Delete.Warn" xml:space="preserve"><value>Contul și tot ce ați făcut pe acest server (vânători, trofee, cabane, bani, poze) vor fi șterse definitiv.&#10;Nu se poate anula.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Revendicați vechiul profil</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Vechiul dvs. nume de vânător</value></data>
   <data name="Claim.Find" xml:space="preserve"><value>Căutați</value></data>
@@ -1705,16 +1706,16 @@
   <data name="Data.Keep.Holds" xml:space="preserve"><value>Operatorul poate ține o înregistrare de securitate despre un id Steam: un ban sau o supraveghere (hold), folosită pentru a urmări un cont în caz de abuz fără a-l bana. O înregistrare de supraveghere este id-ul Steam, ora și motivul operatorului; rămâne până când operatorul o ridică și rămâne și după ștergerea contului. Pentru un cont supravegheat, canalul privat de alerte al operatorului primește un rând la fiecare autentificare, pornire a jocului și căutare de profil, cu contul, ora și adresa IP; aceste mesaje nu sunt șterse după 14 sau 30 de zile: rămân până când operatorul le șterge.</value></data>
   <data name="Data.Keep.Bounty" xml:space="preserve"><value>Dacă unul dintre rapoartele dvs. de eroare a fost recompensat, păstrăm un semn codificat al acelui raport, pentru ca acesta să nu poată fi recompensat de două ori. Semnul nu conține cont, nume sau sumă și nu poate fi transformat înapoi în raport fără cheia secretă a serverului.</value></data>
   <data name="Data.Keep.Terms" xml:space="preserve"><value>Datele necesare pentru a trata o încălcare a Termenilor de utilizare pot fi păstrate după o ștergere, doar pentru operator.</value></data>
-  <data name="Signin.Link" xml:space="preserve"><value>Browserul este deschis. Conectează-te acolo cu Steam.</value></data>
-  <data name="Signin.LinkCopy" xml:space="preserve"><value>Browserul nu s-a deschis? Copiază această adresă în browserul tău.</value></data>
-  <data name="Signin.LinkNotOpened" xml:space="preserve"><value>Browserul tău nu a putut fi deschis: copiază această adresă în browserul tău.</value></data>
+  <data name="Signin.Link" xml:space="preserve"><value>Browserul este deschis. Conectați-vă acolo cu Steam.</value></data>
+  <data name="Signin.LinkCopy" xml:space="preserve"><value>Browserul nu s-a deschis? Copiați această adresă în browserul dvs.</value></data>
+  <data name="Signin.LinkNotOpened" xml:space="preserve"><value>Browserul dvs. nu a putut fi deschis: copiați această adresă în browserul dvs.</value></data>
   <data name="Signin.Steam" xml:space="preserve"><value>Conectare cu Steam</value></data>
-  <data name="Signin.LinkExpired" xml:space="preserve"><value>Autentificarea nu a fost confirmată la timp. Încearcă din nou.</value></data>
-  <data name="Signin.LinkFailed" xml:space="preserve"><value>Serverul nu poate fi contactat. Încearcă din nou.</value></data>
+  <data name="Signin.LinkExpired" xml:space="preserve"><value>Autentificarea nu a fost confirmată la timp. Încercați din nou.</value></data>
+  <data name="Signin.LinkFailed" xml:space="preserve"><value>Serverul nu poate fi contactat. Încercați din nou.</value></data>
   <data name="Alert.NotNow" xml:space="preserve"><value>Nu acum</value></data>
   <data name="Check.Ok" xml:space="preserve"><value>Verificarea jocului: OK</value></data>
   <data name="Check.Game.NotFound" xml:space="preserve"><value>Jocul nu a fost găsit.</value></data>
-  <data name="Check.Version.Old" xml:space="preserve"><value>Jocul nu este actualizat: actualizează-l în Steam.</value></data>
+  <data name="Check.Version.Old" xml:space="preserve"><value>Jocul nu este actualizat: actualizați-l în Steam.</value></data>
   <data name="Check.Version.Updating" xml:space="preserve"><value>Steam încă actualizează jocul.</value></data>
   <data name="Check.Version.Newer" xml:space="preserve"><value>Această versiune a jocului este mai nouă decât cea cunoscută de server; este posibil să nu funcționeze încă.</value></data>
   <data name="Check.Files.Missing" xml:space="preserve"><value>Lipsesc unele fișiere ale jocului: în Steam, Proprietăți, Fișiere instalate, Verifică integritatea fișierelor jocului.</value></data>
@@ -1726,17 +1727,17 @@
   <data name="Check.Steam.SignedOut" xml:space="preserve"><value>Steam nu este autentificat.</value></data>
   <data name="Check.Steam.Fallback" xml:space="preserve"><value>Steam nu este autentificat: jocul va porni fără Steam.</value></data>
   <data name="Check.Steam.NotInstalled" xml:space="preserve"><value>Steam nu este instalat: jocul va porni fără Steam.</value></data>
-  <data name="Check.Windows.Blocked" xml:space="preserve"><value>Windows a blocat un fișier al jocului ({0}): permite-l în Securitate Windows.</value></data>
+  <data name="Check.Windows.Blocked" xml:space="preserve"><value>Windows a blocat un fișier al jocului ({0}): permiteți-l în Securitate Windows.</value></data>
   <data name="Check.Disk.Low" xml:space="preserve"><value>Spațiu redus pe disc pe {0} ({1} rămași).</value></data>
-  <data name="Check.Disk.System" xml:space="preserve"><value>Pe {0}, unitatea de pe care rulează Windows, au rămas doar {1}: jocul se va prăbuși probabil la pornire. Eliberează spațiu: golește folderul Descărcări și folderul temporar sau rulează Curățare disc.</value></data>
-  <data name="Check.Display.Mode" xml:space="preserve"><value>Ecranul complet este setat la {0}, pe care ecranul tău nu îl oferă: jocul se poate închide la pornire.</value></data>
-  <data name="Check.Display.Virtual" xml:space="preserve"><value>Jocul desenează pe {0}, la care nu este conectat niciun ecran: fă din ecranul tău real ecranul principal sau dezactivează acel adaptor în Device Manager.</value></data>
-  <data name="Check.FixDisplay" xml:space="preserve"><value>Folosește modul ecranului meu</value></data>
-  <data name="Check.Dlls.Extra" xml:space="preserve"><value>În folderul jocului sunt fișiere care nu fac parte din joc: {0}. Instrumentele grafice și modurile puse acolo pot împiedica pornirea jocului. Mută-le din folder și pornește din nou.</value></data>
+  <data name="Check.Disk.System" xml:space="preserve"><value>Pe {0}, unitatea de pe care rulează Windows, au rămas doar {1}: jocul se va prăbuși probabil la pornire. Eliberați spațiu: goliți folderul Descărcări și folderul temporar sau rulați Curățare disc.</value></data>
+  <data name="Check.Display.Mode" xml:space="preserve"><value>Ecranul complet este setat la {0}, pe care ecranul dvs. nu îl oferă: jocul se poate închide la pornire.</value></data>
+  <data name="Check.Display.Virtual" xml:space="preserve"><value>Jocul desenează pe {0}, la care nu este conectat niciun ecran: faceți din ecranul dvs. real ecranul principal sau dezactivați acel adaptor în Device Manager.</value></data>
+  <data name="Check.FixDisplay" xml:space="preserve"><value>Folosiți modul ecranului meu</value></data>
+  <data name="Check.Dlls.Extra" xml:space="preserve"><value>În folderul jocului sunt fișiere care nu fac parte din joc: {0}. Instrumentele grafice și modurile puse acolo pot împiedica pornirea jocului. Mutați-le din folder și porniți din nou.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Fișierele jocului au fost modificate: {0}. Asta poate împiedica pornirea jocului. În Steam, Proprietăți, Fișiere instalate, Verifică integritatea fișierelor jocului.</value></data>
-  <data name="Check.Running" xml:space="preserve"><value>Jocul rulează deja: închide-l, apoi pornește-l de aici.</value></data>
-  <data name="Check.OpenSteam" xml:space="preserve"><value>Deschide Steam</value></data>
-  <data name="Check.SeeAll" xml:space="preserve"><value>Arată tot</value></data>
+  <data name="Check.Running" xml:space="preserve"><value>Jocul rulează deja: închideți-l, apoi porniți-l de aici.</value></data>
+  <data name="Check.OpenSteam" xml:space="preserve"><value>Deschideți Steam</value></data>
+  <data name="Check.SeeAll" xml:space="preserve"><value>Arătați tot</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Verificarea jocului</value></data>
   <data name="Check.Name.game" xml:space="preserve"><value>Joc găsit</value></data>
   <data name="Check.Name.version" xml:space="preserve"><value>Ultima versiune</value></data>
@@ -1772,7 +1773,7 @@
   <data name="SignInPage.Confirm.AppTitle" xml:space="preserve"><value>Conectați aplicația de pe acest PC?</value></data>
   <data name="SignInPage.Confirm.AppText" xml:space="preserve"><value>Sunteți {0}. Aplicația pe care tocmai ați pornit-o pe acest PC (launcherul sau instrumentul de backup) va fi conectată ca dvs.</value></data>
   <data name="SignInPage.Confirm.AppNote" xml:space="preserve"><value>Confirmați doar dacă tocmai ați apăsat „{0}” într-una dintre ele.</value></data>
-  <data name="SignInPage.Confirm.Yes" xml:space="preserve"><value>Da, conectează</value></data>
+  <data name="SignInPage.Confirm.Yes" xml:space="preserve"><value>Da, conectați</value></data>
   <data name="SignInPage.Done.Title" xml:space="preserve"><value>Gata</value></data>
   <data name="SignInPage.Done.Text" xml:space="preserve"><value>Reveniți la pagina de start a vechiului launcher care a afișat codul.</value></data>
   <data name="SignInPage.Discord" xml:space="preserve"><value>Alăturați-vă Discordului: noutăți, ajutor și operatorul</value></data>
@@ -1801,27 +1802,27 @@
   <data name="WebView.StartFailed" xml:space="preserve"><value>Browserul launcherului (Microsoft Edge WebView2) nu a putut porni. Reporniți launcherul fără accelerare hardware? Launcherul reține această alegere. Da îl repornește, Nu îl închide.</value></data>
   <data name="WebView.NotLoaded" xml:space="preserve"><value>Fereastra launcherului nu a apărut după 20 de secunde. Reporniți launcherul fără accelerare hardware? Launcherul reține această alegere. Da îl repornește, Nu continuă să aștepte.</value></data>
   <data name="WebView.Last" xml:space="preserve"><value>Fereastra launcherului nu a apărut nici fără accelerare hardware. Actualizați driverul plăcii video și Microsoft Edge WebView2, apoi porniți din nou launcherul. Ce s-a întâmplat este scris în launcher.log, în folderul %APPDATA%\hunter-resurgence.</value></data>
-  <data name="Report.Menu" xml:space="preserve"><value>Raportează o problemă</value></data>
+  <data name="Report.Menu" xml:space="preserve"><value>Raportați o problemă</value></data>
   <data name="Report.Info" xml:space="preserve"><value>Trimite jurnalele și evenimentele de blocare ale jocului și ale launcherului (inclusiv WebView2) serverului comunității ca să vă putem ajuta. Păstrate 30 de zile.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Se adună fișierele…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>Raportul conține aceste fișiere:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Acestea nu au putut fi citite și au fost omise:</value></data>
-  <data name="Report.Save" xml:space="preserve"><value>Salvează</value></data>
+  <data name="Report.Save" xml:space="preserve"><value>Salvați</value></data>
   <data name="Report.Sending" xml:space="preserve"><value>Se trimite…</value></data>
   <data name="Report.Saved" xml:space="preserve"><value>Salvat ca {0}</value></data>
   <data name="Report.Sent" xml:space="preserve"><value>Trimis.</value></data>
   <data name="Report.Give" xml:space="preserve"><value>Comunicați această referință pe Discord</value></data>
   <data name="Report.Copied" xml:space="preserve"><value>Copiat</value></data>
   <data name="Report.ErrShow" xml:space="preserve"><value>Fișierul nu a putut fi afișat în Explorer.</value></data>
-  <data name="Report.AutoToggle" xml:space="preserve"><value>Trimite automat după o pornire eșuată</value></data>
+  <data name="Report.AutoToggle" xml:space="preserve"><value>Trimiteți automat după o pornire eșuată</value></data>
   <data name="Report.AutoSent" xml:space="preserve"><value>Raport de problemă trimis: {0}</value></data>
   <data name="Report.AutoFailed" xml:space="preserve"><value>Raportul de problemă nu a putut fi trimis: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Ceva nu a mers bine? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Trimiteți rapoarte de probleme?</value></data>
   <data name="Report.ConsentIntro" xml:space="preserve"><value>Dacă jocul nu pornește, launcherul ne poate trimite jurnalul propriu, jurnalele jocului, evenimentele de blocare Windows ale jocului, ale launcherului și ale WebView2 și ultimul dump de blocare al jocului ca să remediem problema.</value></data>
-  <data name="Report.Files" xml:space="preserve"><value>Arată fișierele</value></data>
-  <data name="Report.ConsentAuto" xml:space="preserve"><value>Trimite automat</value></data>
-  <data name="Report.ConsentAsk" xml:space="preserve"><value>Întreabă-mă de fiecare dată</value></data>
+  <data name="Report.Files" xml:space="preserve"><value>Arătați fișierele</value></data>
+  <data name="Report.ConsentAuto" xml:space="preserve"><value>Trimiteți automat</value></data>
+  <data name="Report.ConsentAsk" xml:space="preserve"><value>Întrebați-mă de fiecare dată</value></data>
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Nu sunteți autentificat. Autentificați-vă din nou și încercați încă o dată.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Serverul comunității nu a acceptat raportul.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Raportul este prea mare pentru a fi trimis. Salvați-l în schimb.</value></data>
@@ -1829,39 +1830,39 @@
   <data name="Report.ErrDisk" xml:space="preserve"><value>Serverul comunității nu are loc pentru rapoarte în acest moment. Salvați raportul în schimb.</value></data>
   <data name="Report.ErrSave" xml:space="preserve"><value>Raportul nu a putut fi salvat în Descărcări. Trimiteți-l în schimb.</value></data>
   <data name="Report.ErrNetwork" xml:space="preserve"><value>Serverul comunității nu a putut fi contactat. Încercați din nou sau salvați raportul în schimb.</value></data>
-  <data name="Taxidermy.Button" xml:space="preserve"><value>Împăiază</value></data>
+  <data name="Taxidermy.Button" xml:space="preserve"><value>Împăiați</value></data>
   <data name="Taxidermy.HoursLeft" xml:space="preserve"><value>mai sunt {0} h</value></data>
   <data name="Taxidermy.MinutesLeft" xml:space="preserve"><value>mai sunt {0} min</value></data>
   <data name="Taxidermy.Skull" xml:space="preserve"><value>Craniu montat</value></data>
-  <data name="Taxidermy.MessageNoSkull" xml:space="preserve"><value>Poți împăia animalul pentru cabana ta*</value></data>
-  <data name="Taxidermy.MessageSkull" xml:space="preserve"><value>Poți împăia animalul sau crea un craniu montat pentru cabana ta*</value></data>
-  <data name="Taxidermy.Note" xml:space="preserve"><value>* Ai nevoie de o cabană ca să le expui, dar sunt păstrate dacă nu ai încă una</value></data>
+  <data name="Taxidermy.MessageNoSkull" xml:space="preserve"><value>Puteți împăia animalul pentru cabana dvs.*</value></data>
+  <data name="Taxidermy.MessageSkull" xml:space="preserve"><value>Puteți împăia animalul sau crea un craniu montat pentru cabana dvs.*</value></data>
+  <data name="Taxidermy.Note" xml:space="preserve"><value>* Aveți nevoie de o cabană ca să le expuneți, dar sunt păstrate dacă nu aveți încă una</value></data>
   <data name="Taxidermy.Done" xml:space="preserve"><value>Împăierea a reușit. Animalul împăiat a fost trimis la managerul de trofee.</value></data>
   <data name="Taxidermy.SkullDone" xml:space="preserve"><value>Craniul a fost montat cu succes. Craniul montat a fost trimis la managerul de trofee.</value></data>
   <data name="Taxidermy.Badge" xml:space="preserve"><value>Împăiat</value></data>
   <data name="Taxidermy.SkullBadge" xml:space="preserve"><value>Craniu montat</value></data>
-  <data name="Taxidermy.Lodge" xml:space="preserve"><value>Expune-l în cabana ta de trofee din joc.</value></data>
+  <data name="Taxidermy.Lodge" xml:space="preserve"><value>Expuneți-l în cabana dvs. de trofee din joc.</value></data>
   <data name="Taxidermy.NotEnoughEms" xml:space="preserve"><value>Em$ insuficienți</value></data>
   <data name="Taxidermy.NotEnoughGms" xml:space="preserve"><value>Gm$ insuficienți</value></data>
   <data name="Taxidermy.Already" xml:space="preserve"><value>Deja făcut pentru acest animal.</value></data>
   <data name="Taxidermy.TooLate" xml:space="preserve"><value>Prea târziu: cele 72 de ore au trecut.</value></data>
-  <data name="Taxidermy.Failed" xml:space="preserve"><value>Ceva nu a mers. Încearcă din nou.</value></data>
+  <data name="Taxidermy.Failed" xml:space="preserve"><value>Ceva nu a mers. Încercați din nou.</value></data>
   <data name="Exit.Title" xml:space="preserve"><value>Jocul s-a închis imediat</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Jocul nu a putut porni, nici cu Steam, nici fără.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows a blocat jocul.</value></data>
   <data name="Exit.BlockedHow" xml:space="preserve"><value>Permiteți-l în Securitate Windows (Smart App Control sau programul dvs. de securitate).</value></data>
   <data name="Exit.Runtime" xml:space="preserve"><value>Lipsește o componentă Windows de care jocul are nevoie.</value></data>
-  <data name="Exit.RunRuntimes" xml:space="preserve"><value>Instalează componentele jocului</value></data>
+  <data name="Exit.RunRuntimes" xml:space="preserve"><value>Instalați componentele jocului</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Jocul s-a închis de la sine înainte de începerea vânătorii.</value></data>
-  <data name="Exit.DxvkOff" xml:space="preserve"><value>Jocul s-a închis la pornire cu randarea pentru performanță, așa că a fost dezactivată pentru acest PC. O poți activa din nou în Setările de joc.</value></data>
+  <data name="Exit.DxvkOff" xml:space="preserve"><value>Jocul s-a închis la pornire cu randarea pentru performanță, așa că a fost dezactivată pentru acest PC. O puteți activa din nou în Setările de joc.</value></data>
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Trimiteți un raport de problemă ca să putem analiza.</value></data>
   <data name="Exit.ClockAhead" xml:space="preserve"><value>Ceasul PC-ului este cu {0} înainte: setați-l să se actualizeze automat.</value></data>
   <data name="Exit.ClockBehind" xml:space="preserve"><value>Ceasul PC-ului este cu {0} în urmă: setați-l să se actualizeze automat.</value></data>
   <data name="Exit.Dll" xml:space="preserve"><value>Un fișier al jocului a fost înlocuit (adesea steam_api.dll sau DLL-ul unui mod). Verificați fișierele jocului în Steam.</value></data>
   <data name="Exit.Verify" xml:space="preserve"><value>Verificarea fișierelor jocului în Steam</value></data>
   <data name="Exit.Crash" xml:space="preserve"><value>Jocul s-a oprit.</value></data>
-  <data name="Exit.Report" xml:space="preserve"><value>Trimite un raport despre problemă</value></data>
-  <data name="Exit.OpenSecurity" xml:space="preserve"><value>Deschide Securitate Windows</value></data>
+  <data name="Exit.Report" xml:space="preserve"><value>Trimiteți un raport despre problemă</value></data>
+  <data name="Exit.OpenSecurity" xml:space="preserve"><value>Deschideți Securitate Windows</value></data>
   <data name="Exit.Session" xml:space="preserve"><value>Serverul nu a acceptat această pornire (sesiune invalidă). Porniți jocul din nou de aici. Dacă se repetă, trimiteți un raport despre problemă.</value></data>
   <data name="Exit.Connect" xml:space="preserve"><value>Jocul nu s-a putut conecta la server. Verificați conexiunea la internet și porniți din nou. Dacă se repetă, trimiteți un raport despre problemă.</value></data>
   <data name="Exit.Launch" xml:space="preserve"><value>Jocul nu a fost pornit de aici, sau conexiunea lui nu este pregătită. Porniți-l de aici, nu din fișierul lui și nici din Steam. Dacă se repetă, trimiteți un raport despre problemă.</value></data>
@@ -1872,38 +1873,38 @@
   <data name="Exit.Router" xml:space="preserve"><value>Jocul a fost închis în timp ce pornea vânătoarea. Asta poate dura până la 30 de secunde cât timp jocul vă caută routerul, iar fereastra poate să nu răspundă. Porniți din nou și așteptați.</value></data>
   <data name="Exit.DirectCut" xml:space="preserve"><value>Serverul a răspuns, dar răspunsul lui nu a ajuns niciodată la joc. Rețeaua dvs. pare să întrerupă descărcările mari de la gazda serverului nostru (Cloudflare). Un VPN în modul tunel complet (TUN) sau Cloudflare WARP rezolvă problema; o aplicație VPN în modul proxy acoperă doar launcherul, nu jocul.</value></data>
   <data name="Exit.Mods" xml:space="preserve"><value>Jocul s-a închis din cauza fișierelor de moduri din folderul său: {0}.</value></data>
-  <data name="Exit.MoveMods" xml:space="preserve"><value>Mută-le</value></data>
+  <data name="Exit.MoveMods" xml:space="preserve"><value>Mutați-le</value></data>
   <data name="Exit.RestoreMods" xml:space="preserve"><value>Puneți-le înapoi</value></data>
-  <data name="Mods.Verify" xml:space="preserve"><value>Verifică în Steam</value></data>
+  <data name="Mods.Verify" xml:space="preserve"><value>Verificați în Steam</value></data>
   <data name="Mods.Moved" xml:space="preserve"><value>Mutate. Le puteți pune înapoi din Setări.</value></data>
   <data name="Mods.Restored" xml:space="preserve"><value>Fișierele s-au întors.</value></data>
   <data name="Mods.None" xml:space="preserve"><value>Nu există fișiere de moduri de mutat.</value></data>
   <data name="Mods.Locked" xml:space="preserve"><value>{0} este folosit. Închideți programul care îl folosește și încercați din nou.</value></data>
   <data name="Mods.Exists" xml:space="preserve"><value>{0} este deja în folderul jocului.</value></data>
   <data name="Mods.Failed" xml:space="preserve"><value>Fișierele nu au putut fi mutate.</value></data>
-  <data name="Settings.MovedFiles" xml:space="preserve"><value>Pune înapoi fișierele mutate</value></data>
+  <data name="Settings.MovedFiles" xml:space="preserve"><value>Puneți înapoi fișierele mutate</value></data>
   <data name="Mods.RestoreConfirm" xml:space="preserve"><value>Puneți înapoi {0}?</value></data>
   <data name="Mods.PlayTitle" xml:space="preserve"><value>Fișiere suplimentare în folderul jocului</value></data>
   <data name="Mods.PlayFiles" xml:space="preserve"><value>Aceste fișiere nu fac parte din joc:</value></data>
   <data name="Mods.PlayWhy" xml:space="preserve"><value>Fișiere ca acestea pot face ca paginile jocului să eșueze cu „Error!”.</value></data>
   <data name="Mods.PlayBad" xml:space="preserve"><value>strică paginile jocului</value></data>
   <data name="Mods.PlayHelp" xml:space="preserve"><value>Mai multe despre aceste fișiere</value></data>
-  <data name="Mods.PlayAnyway" xml:space="preserve"><value>Pornește oricum</value></data>
-  <data name="Mods.PlayNever" xml:space="preserve"><value>Nu mai întreba pentru aceste fișiere</value></data>
+  <data name="Mods.PlayAnyway" xml:space="preserve"><value>Porniți oricum</value></data>
+  <data name="Mods.PlayNever" xml:space="preserve"><value>Nu mai întrebați pentru aceste fișiere</value></data>
   <data name="Mods.Ignored" xml:space="preserve"><value>Nu se mai întreabă despre: {0}.</value></data>
-  <data name="Mods.AskAgain" xml:space="preserve"><value>Întreabă din nou</value></data>
+  <data name="Mods.AskAgain" xml:space="preserve"><value>Întrebați din nou</value></data>
   <data name="Help.Faq.Mods.Title" xml:space="preserve"><value>Jocul afișează „Error!” pe paginile sale sau se închide la pornire</value></data>
   <data name="Help.Faq.Mods.Text" xml:space="preserve"><value>Modurile și instrumentele grafice pun fișiere lângă joc (de exemplu d3d9.dll, winmm.dll sau pluginuri .asi). Pe unele PC-uri împiedică pornirea jocului sau fac ca inventarul, harta și meniul Esc să eșueze cu „Error!” după câteva secunde. Când folderul jocului are astfel de fișiere, pornirea jocului le numește și oferă „{2}”: ajung într-un folder de copie de siguranță separat, nu se șterge nimic și jocul pornește. „{3}” îl pornește cu ele. Pentru a le pune înapoi: {0}, „{1}”.</value></data>
   <data name="Launch.NoRuntimes" xml:space="preserve"><value>Folderul jocului nu are componente de instalat: verificați jocul în Steam.</value></data>
   <data name="Prof.AchDone" xml:space="preserve"><value>Terminat</value></data>
-  <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>Pornește jocul folosind Steam</value></data>
-  <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Minimizează launcherul cât timp rulează jocul</value></data>
+  <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>Porniți jocul folosind Steam</value></data>
+  <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Minimizați launcherul cât timp rulează jocul</value></data>
   <data name="GameSettings.Dxvk" xml:space="preserve"><value>Randare pentru performanță (beta)</value></data>
-  <data name="GameSettings.DxvkHelp" xml:space="preserve"><value>Aproximativ 20% mai multe FPS și mai puține blocări din lipsă de memorie. Folosește cu aproximativ 1 GB mai multă memorie video. Dezactivează-l dacă imaginea arată greșit sau memoria ta video este redusă.</value></data>
+  <data name="GameSettings.DxvkHelp" xml:space="preserve"><value>Aproximativ 20% mai multe FPS și mai puține blocări din lipsă de memorie. Folosește cu aproximativ 1 GB mai multă memorie video. Dezactivați-l dacă imaginea arată greșit sau memoria dvs. video este redusă.</value></data>
   <data name="GameSettings.DxvkNo" xml:space="preserve"><value>Acest PC nu o poate rula, așa că jocul pornește fără ea. Rezultatul verificării: {0}</value></data>
-  <data name="GameSettings.DxvkOldDriver" xml:space="preserve"><value>Driverul plăcii video este prea vechi pentru această randare (necesită Vulkan 1.4): actualizează-l. Până atunci, jocul pornește fără ea. Rezultatul verificării: {0}</value></data>
+  <data name="GameSettings.DxvkOldDriver" xml:space="preserve"><value>Driverul plăcii video este prea vechi pentru această randare (necesită Vulkan 1.4): actualizați-l. Până atunci, jocul pornește fără ea. Rezultatul verificării: {0}</value></data>
   <data name="GameSettings.MsaaDxvk" xml:space="preserve"><value>Randarea de performanță permite cel mult 4x: la 8x, țintirea peste frunziș scade FPS-ul.</value></data>
-  <data name="GameFolder.Change" xml:space="preserve"><value>Schimbă…</value></data>
+  <data name="GameFolder.Change" xml:space="preserve"><value>Schimbați…</value></data>
   <data name="GameSettings.Language" xml:space="preserve"><value>Limba jocului</value></data>
   <data name="GameSettings.LanguageHelp" xml:space="preserve"><value>Limba meniurilor și a paginilor jocului. Se aplică la următoarea pornire.</value></data>
   <data name="GameSettings.LanguageNote" xml:space="preserve"><value>Limba la următoarea pornire: {0}. Unele texte ale jocului există doar în engleză.</value></data>
@@ -1916,25 +1917,25 @@
   <data name="GameSettings.TimeFormat" xml:space="preserve"><value>Format oră</value></data>
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Rețeaua gazdei</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Încă inaccesibil</value></data>
-  <data name="Join.HostNetwork" xml:space="preserve"><value>Nu te poți alătura acestui joc: conexiunea gazdei nu este acceptată (jocul nu se poate conecta prin IPv6). Roagă gazda să actualizeze launcherul și să pornească jocul din nou.</value></data>
-  <data name="Join.ContentMissing" xml:space="preserve"><value>Această vânătoare folosește conținut pe care launcherul tău nu l-a descărcat încă. Repornește launcherul ca să îl primești.</value></data>
+  <data name="Join.HostNetwork" xml:space="preserve"><value>Nu vă puteți alătura acestui joc: conexiunea gazdei nu este acceptată (jocul nu se poate conecta prin IPv6). Rugați gazda să actualizeze launcherul și să pornească jocul din nou.</value></data>
+  <data name="Join.ContentMissing" xml:space="preserve"><value>Această vânătoare folosește conținut pe care launcherul dvs. nu l-a descărcat încă. Reporniți launcherul ca să îl primiți.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>Harta și echipamentul gazdei sunt afișate doar jucătorilor care se pot alătura acestui joc.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ la tariful normal, fără bonusuri.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Evenimente bonus în această perioadă:</value></data>
   <data name="Join.EventWith" xml:space="preserve"><value>Acest joc se joacă cu evenimentul sezonier.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>Acest joc se joacă fără evenimentul sezonier.</value></data>
-  <data name="Join.EventHost" xml:space="preserve"><value>În multiplayer, jocul urmează vânătoarea gazdei, indiferent de setarea ta sau de datele evenimentului.</value></data>
+  <data name="Join.EventHost" xml:space="preserve"><value>În multiplayer, jocul urmează vânătoarea gazdei, indiferent de setarea dvs. sau de datele evenimentului.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Blocat de gazdă</value></data>
-  <data name="Join.Banned" xml:space="preserve"><value>Nu te poți alătura acestui joc: gazda te-a blocat din jocurile sale.</value></data>
-  <data name="Set.BansInfo" xml:space="preserve"><value>Jucătorii pe care îi blochezi cu butonul Blochează din pagina jucătorilor din joc nu se pot alătura jocurilor tale multiplayer până când nu le ridici blocarea.</value></data>
-  <data name="Set.BansEmpty" xml:space="preserve"><value>Nu ai blocat niciun jucător.</value></data>
+  <data name="Join.Banned" xml:space="preserve"><value>Nu vă puteți alătura acestui joc: gazda v-a blocat din jocurile sale.</value></data>
+  <data name="Set.BansInfo" xml:space="preserve"><value>Jucătorii pe care îi blocați cu butonul Blochează din pagina jucătorilor din joc nu se pot alătura jocurilor dvs. multiplayer până când nu le ridicați blocarea.</value></data>
+  <data name="Set.BansEmpty" xml:space="preserve"><value>Nu ați blocat niciun jucător.</value></data>
   <data name="Set.HeaderInfo" xml:space="preserve"><value>Alegeți imaginea din partea de sus a profilului. Deblocați altele obținând realizări.</value></data>
   <data name="Set.HeaderDefault" xml:space="preserve"><value>Implicită</value></data>
   <data name="Set.HeaderEmpty" xml:space="preserve"><value>Nu ați deblocat încă nicio imagine de antet.</value></data>
-  <data name="Set.BansUnban" xml:space="preserve"><value>Deblochează</value></data>
-  <data name="Set.BansUnbanConfirm" xml:space="preserve"><value>Sigur vrei să deblochezi jucătorul {0} din jocurile tale?</value></data>
+  <data name="Set.BansUnban" xml:space="preserve"><value>Deblocați</value></data>
+  <data name="Set.BansUnbanConfirm" xml:space="preserve"><value>Sigur vreți să deblocați jucătorul {0} din jocurile dvs.?</value></data>
   <data name="Set.TabDevices" xml:space="preserve"><value>Dispozitive conectate</value></data>
-  <data name="Set.DevicesInfo" xml:space="preserve"><value>Unde este conectat contul tău. Încheie o conectare pe care nu o recunoști sau deconectează-te peste tot.</value></data>
+  <data name="Set.DevicesInfo" xml:space="preserve"><value>Unde este conectat contul dvs. Încheiați o conectare pe care nu o recunoașteți sau deconectați-vă peste tot.</value></data>
   <data name="Set.DevicesEmpty" xml:space="preserve"><value>Nicio conectare găsită.</value></data>
   <data name="Set.DevicesWeb" xml:space="preserve"><value>Site-ul web</value></data>
   <data name="Set.DevicesApp" xml:space="preserve"><value>Launcher</value></data>
@@ -1942,40 +1943,40 @@
   <data name="Set.DevicesOld" xml:space="preserve"><value>Conectare anterioară</value></data>
   <data name="Set.DevicesWhen" xml:space="preserve"><value>Conectat la {0}, ultima utilizare {1}</value></data>
   <data name="Set.DevicesThis" xml:space="preserve"><value>această conectare</value></data>
-  <data name="Set.DevicesRevoke" xml:space="preserve"><value>Deconectează</value></data>
-  <data name="Set.DevicesRevokeConfirm" xml:space="preserve"><value>Deconectezi acest dispozitiv?</value></data>
-  <data name="Set.DevicesAll" xml:space="preserve"><value>Deconectează-te peste tot</value></data>
-  <data name="Set.DevicesAllInfo" xml:space="preserve"><value>Încheie fiecare conectare din listă și fiecare token de joc al contului tău. Un joc care rulează se oprește la următoarea cerere, iar tu te conectezi din nou cu Steam.</value></data>
-  <data name="Set.DevicesAllConfirm" xml:space="preserve"><value>Te deconectezi peste tot? Fiecare conectare și fiecare token de joc al contului tău se încheie, iar o vânătoare în desfășurare se oprește.</value></data>
-  <data name="Prof.ReadWait" xml:space="preserve"><value>Au fost citite prea multe pagini în scurt timp. Așteaptă puțin, apoi reîncarcă pagina.</value></data>
-  <data name="Set.DevicesFailed" xml:space="preserve"><value>Nu a mers, nu a fost deconectat nimic. Încearcă din nou.</value></data>
-  <data name="Set.DevicesRetry" xml:space="preserve"><value>Încearcă din nou</value></data>
+  <data name="Set.DevicesRevoke" xml:space="preserve"><value>Deconectați</value></data>
+  <data name="Set.DevicesRevokeConfirm" xml:space="preserve"><value>Deconectați acest dispozitiv?</value></data>
+  <data name="Set.DevicesAll" xml:space="preserve"><value>Deconectați-vă peste tot</value></data>
+  <data name="Set.DevicesAllInfo" xml:space="preserve"><value>Încheiați fiecare conectare din listă și fiecare token de joc al contului dvs. Un joc care rulează se oprește la următoarea cerere, iar dvs. vă conectați din nou cu Steam.</value></data>
+  <data name="Set.DevicesAllConfirm" xml:space="preserve"><value>Vă deconectați peste tot? Fiecare conectare și fiecare token de joc al contului dvs. se încheie, iar o vânătoare în desfășurare se oprește.</value></data>
+  <data name="Prof.ReadWait" xml:space="preserve"><value>Au fost citite prea multe pagini în scurt timp. Așteptați puțin, apoi reîncărcați pagina.</value></data>
+  <data name="Set.DevicesFailed" xml:space="preserve"><value>Nu a mers, nu a fost deconectat nimic. Încercați din nou.</value></data>
+  <data name="Set.DevicesRetry" xml:space="preserve"><value>Încercați din nou</value></data>
   <data name="Set.DevicesUnavailable" xml:space="preserve"><value>Lista conectărilor nu a putut fi încărcată.</value></data>
   <data name="Set.DevicesOther" xml:space="preserve"><value>Altă aplicație</value></data>
   <data name="Servers.Language" xml:space="preserve"><value>Limba</value></data>
   <data name="Servers.LanguageLabel" xml:space="preserve"><value>Limba:</value></data>
   <data name="Servers.OnlyMyLanguage" xml:space="preserve"><value>Doar jocurile în limba mea</value></data>
-  <data name="SteamInstall.Button" xml:space="preserve"><value>Instalează prin Steam</value></data>
-  <data name="SteamInstall.NoSteam" xml:space="preserve"><value>Steam nu este instalat: descarcă Steam</value></data>
-  <data name="SteamInstall.Again" xml:space="preserve"><value>Verifică din nou</value></data>
-  <data name="SteamInstall.Owned" xml:space="preserve"><value>Contul tău Steam are jocul: instalează-l prin Steam.</value></data>
-  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>Contul tău Steam nu are licența jocului.</value></data>
+  <data name="SteamInstall.Button" xml:space="preserve"><value>Instalați prin Steam</value></data>
+  <data name="SteamInstall.NoSteam" xml:space="preserve"><value>Steam nu este instalat: descărcați Steam</value></data>
+  <data name="SteamInstall.Again" xml:space="preserve"><value>Verificați din nou</value></data>
+  <data name="SteamInstall.Owned" xml:space="preserve"><value>Contul dvs. Steam are jocul: instalați-l prin Steam.</value></data>
+  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>Contul dvs. Steam nu are licența jocului.</value></data>
   <data name="SteamInstall.Faq" xml:space="preserve"><value>Ce pot face?</value></data>
   <data name="Help.Faq.Steam.Title" xml:space="preserve"><value>Nu găsesc jocul pe Steam</value></data>
-  <data name="Help.Faq.Steam.Text" xml:space="preserve"><value>În Steam deschide Cont → Licențe și activări de chei de produs și caută acolo jocul. Dacă este acolo, folosește butonul „Instalează prin Steam” al launcherului sau biblioteca ta Steam. Dacă nu este, Steam nu ți-l mai poate da.</value></data>
-  <data name="Help.Faq.Steam.Link" xml:space="preserve"><value>Deschide licențele tale Steam</value></data>
+  <data name="Help.Faq.Steam.Text" xml:space="preserve"><value>În Steam deschideți Cont → Licențe și activări de chei de produs și căutați acolo jocul. Dacă este acolo, folosiți butonul „Instalați prin Steam” al launcherului sau biblioteca dvs. Steam. Dacă nu este, Steam nu vi-l mai poate da.</value></data>
+  <data name="Help.Faq.Steam.Link" xml:space="preserve"><value>Deschideți licențele dvs. Steam</value></data>
   <data name="Help.Faq.Install.Title" xml:space="preserve"><value>Windows afișează „Windows ți-a protejat computerul” când instalez launcherul</value></data>
   <data name="Help.Faq.Old.Title" xml:space="preserve"><value>Am mai jucat: cum îmi recuperez vechiul profil?</value></data>
-  <data name="Help.Faq.Old.Text" xml:space="preserve"><value>Autentifică-te cu contul Steam cu care joci. La prima autentificare alege „{0}”; mai târziu deschide {2}, apoi {1}, și alege „{3}”. Scrie vechiul tău nume de vânător și caută-l. O revendicare readuce obiectele, abilitățile, realizările, trofeele, cabanele, echipamentele, misiunile și statisticile, dar nu portofelul. O revendicare pe cont.</value></data>
-  <data name="Help.Faq.Old.Low" xml:space="preserve"><value>Jucătorii cu peste 500 HunterScore sunt cel mai des găsiți. Un profil sub 500 probabil nu e în arhivă, iar atunci începi ca vânător nou. Dacă ai încă un zip de backup făcut cu instrumentul de backup, încarcă-l în același loc: un operator îl verifică manual.</value></data>
+  <data name="Help.Faq.Old.Text" xml:space="preserve"><value>Autentificați-vă cu contul Steam cu care jucați. La prima autentificare alegeți „{0}”; mai târziu deschideți {2}, apoi {1}, și alegeți „{3}”. Scrieți vechiul dvs. nume de vânător și căutați-l. O revendicare readuce obiectele, abilitățile, realizările, trofeele, cabanele, echipamentele, misiunile și statisticile, dar nu portofelul. O revendicare pe cont.</value></data>
+  <data name="Help.Faq.Old.Low" xml:space="preserve"><value>Jucătorii cu peste 500 HunterScore sunt cel mai des găsiți. Un profil sub 500 probabil nu e în arhivă, iar atunci începeți ca vânător nou. Dacă aveți încă un zip de backup făcut cu instrumentul de backup, încărcați-l în același loc: un operator îl verifică manual.</value></data>
   <data name="Help.Faq.Net.Title" xml:space="preserve"><value>Imaginile rămân goale sau jocul nu se conectează</value></data>
-  <data name="Help.Faq.Net.Text" xml:space="preserve"><value>La unii furnizori de internet răspunsurile mai mari ale serverului nu ajung: launcherul arată casete goale cu etichetă în loc de imagini sau jocul rămâne pe un ecran negru. Repornește întâi launcherul. Dacă nu ajută, un VPN precum Cloudflare WARP a ajutat jucători. Apoi spune-ne pe Discord din ce țară ești și cine îți e furnizorul, ca să putem investiga.</value></data>
+  <data name="Help.Faq.Net.Text" xml:space="preserve"><value>La unii furnizori de internet răspunsurile mai mari ale serverului nu ajung: launcherul arată casete goale cu etichetă în loc de imagini sau jocul rămâne pe un ecran negru. Reporniți întâi launcherul. Dacă nu ajută, un VPN precum Cloudflare WARP a ajutat jucători. Apoi spuneți-ne pe Discord din ce țară sunteți și cine vă e furnizorul, ca să putem investiga.</value></data>
   <data name="Help.Faq.Logs.Title" xml:space="preserve"><value>Unde sunt jurnalele?</value></data>
-  <data name="Help.Faq.Logs.Text" xml:space="preserve"><value>Jurnalul launcherului este %APPDATA%\hunter-resurgence\launcher.log (lipește-l în bara de adrese a Windows Explorer; partea mai veche este launcher.1.log). Jurnalele jocului sunt în folderul jocului: deschide {1}, apoi {0}. Ambele intră în raportul de problemă.</value></data>
+  <data name="Help.Faq.Logs.Text" xml:space="preserve"><value>Jurnalul launcherului este %APPDATA%\hunter-resurgence\launcher.log (lipiți-l în bara de adrese a Windows Explorer; partea mai veche este launcher.1.log). Jurnalele jocului sunt în folderul jocului: deschideți {1}, apoi {0}. Ambele intră în raportul de problemă.</value></data>
   <data name="Referral.Title" xml:space="preserve"><value>Recrutați prieteni</value></data>
   <data name="Referral.Code" xml:space="preserve"><value>Codul dumneavoastră de recomandare</value></data>
-  <data name="Referral.Copy" xml:space="preserve"><value>Copiază</value></data>
-  <data name="Referral.CopyLink" xml:space="preserve"><value>Copiază linkul de invitație</value></data>
+  <data name="Referral.Copy" xml:space="preserve"><value>Copiați</value></data>
+  <data name="Referral.CopyLink" xml:space="preserve"><value>Copiați linkul de invitație</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Copiat</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Trimiteți linkul unui prieten. După ce se înregistrează și introduce codul dumneavoastră, progresul lui apare pe pagina de recomandări.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Vedeți progresul recruților dumneavoastră</value></data>
@@ -2026,38 +2027,38 @@
   <data name="GM.TabBait" xml:space="preserve"><value>Locuri de momeală</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Selectarea cabanei de trofee</value></data>
   <data name="GM.BaitTitle" xml:space="preserve"><value>Gestionarea locurilor de momeală</value></data>
-  <data name="GM.NoLodges" xml:space="preserve"><value>În prezent nu deții nicio cabană.</value></data>
-  <data name="GM.Lock" xml:space="preserve"><value>Blochează</value></data>
-  <data name="GM.Unlock" xml:space="preserve"><value>Deblochează</value></data>
-  <data name="GM.Rename" xml:space="preserve"><value>Redenumește</value></data>
-  <data name="GM.Save" xml:space="preserve"><value>Salvează</value></data>
-  <data name="GM.SaveFailed" xml:space="preserve"><value>Modificarea nu a putut fi salvată. Încearcă din nou.</value></data>
-  <data name="GM.NoFeeders" xml:space="preserve"><value>În prezent nu ai niciun hrănitor în lume</value></data>
-  <data name="GM.FillTo" xml:space="preserve"><value>Umple hrănitorul până la:</value></data>
-  <data name="GM.Packs" xml:space="preserve"><value>Mai ai {0} reumpleri de hrănitor în inventar (o reumplere plătește doar serviciul, nu momeala)</value></data>
-  <data name="GM.Refill" xml:space="preserve"><value>Reumple</value></data>
-  <data name="GM.RefillEm" xml:space="preserve"><value>Reumple pentru {0} em$</value></data>
-  <data name="GM.RefillGm" xml:space="preserve"><value>Reumple pentru {0} gm$</value></data>
-  <data name="GM.RefillBuy" xml:space="preserve"><value>Reumple +{0} (cumpără {1} {2} pentru {3} gm$)</value></data>
-  <data name="GM.RefillEmBuy" xml:space="preserve"><value>Reumple pentru {0} em$ +{1} (cumpără {2} {3} pentru {4} em$)</value></data>
-  <data name="GM.RefillGmBuy" xml:space="preserve"><value>Reumple pentru {0} gm$ +{1} (cumpără {2} {3} pentru {4} gm$)</value></data>
-  <data name="GM.RefillFailed" xml:space="preserve"><value>Hrănitorul nu a putut fi reumplut. Încearcă din nou.</value></data>
+  <data name="GM.NoLodges" xml:space="preserve"><value>În prezent nu dețineți nicio cabană.</value></data>
+  <data name="GM.Lock" xml:space="preserve"><value>Blocați</value></data>
+  <data name="GM.Unlock" xml:space="preserve"><value>Deblocați</value></data>
+  <data name="GM.Rename" xml:space="preserve"><value>Redenumiți</value></data>
+  <data name="GM.Save" xml:space="preserve"><value>Salvați</value></data>
+  <data name="GM.SaveFailed" xml:space="preserve"><value>Modificarea nu a putut fi salvată. Încercați din nou.</value></data>
+  <data name="GM.NoFeeders" xml:space="preserve"><value>În prezent nu aveți niciun hrănitor în lume</value></data>
+  <data name="GM.FillTo" xml:space="preserve"><value>Umpleți hrănitorul până la:</value></data>
+  <data name="GM.Packs" xml:space="preserve"><value>Mai aveți {0} reumpleri de hrănitor în inventar (o reumplere plătește doar serviciul, nu momeala)</value></data>
+  <data name="GM.Refill" xml:space="preserve"><value>Reumpleți</value></data>
+  <data name="GM.RefillEm" xml:space="preserve"><value>Reumpleți pentru {0} em$</value></data>
+  <data name="GM.RefillGm" xml:space="preserve"><value>Reumpleți pentru {0} gm$</value></data>
+  <data name="GM.RefillBuy" xml:space="preserve"><value>Reumpleți +{0} (cumpărați {1} {2} pentru {3} gm$)</value></data>
+  <data name="GM.RefillEmBuy" xml:space="preserve"><value>Reumpleți pentru {0} em$ +{1} (cumpărați {2} {3} pentru {4} em$)</value></data>
+  <data name="GM.RefillGmBuy" xml:space="preserve"><value>Reumpleți pentru {0} gm$ +{1} (cumpărați {2} {3} pentru {4} gm$)</value></data>
+  <data name="GM.RefillFailed" xml:space="preserve"><value>Hrănitorul nu a putut fi reumplut. Încercați din nou.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Activ</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Inactiv</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Penalizare</value></data>
   <data name="GM.EmptyOn" xml:space="preserve"><value>Hrănitorul va fi gol pe {0}</value></data>
-  <data name="GM.Full" xml:space="preserve"><value>Hrănitorul tău este plin</value></data>
-  <data name="GM.AtLimit" xml:space="preserve"><value>Conține deja {0}; mărește "{1}".</value></data>
+  <data name="GM.Full" xml:space="preserve"><value>Hrănitorul dvs. este plin</value></data>
+  <data name="GM.AtLimit" xml:space="preserve"><value>Conține deja {0}; măriți "{1}".</value></data>
   <data name="GM.ActiveFrom" xml:space="preserve"><value>Activ de la {0}</value></data>
   <data name="GM.Bait" xml:space="preserve"><value>Momeală</value></data>
   <data name="GM.Status" xml:space="preserve"><value>Stare</value></data>
-  <data name="Menu.Donate" xml:space="preserve"><value>DONEAZĂ</value></data>
+  <data name="Menu.Donate" xml:space="preserve"><value>DONAȚI</value></data>
   <data name="Donate.Locked.One" xml:space="preserve"><value>Jucați încă {0} oră pe Resurgence pentru a avea acces</value></data>
   <data name="Donate.Locked.Two" xml:space="preserve"><value>Jucați încă {0} de ore pe Resurgence pentru a avea acces</value></data>
   <data name="Donate.Locked.Few" xml:space="preserve"><value>Jucați încă {0} ore pe Resurgence pentru a avea acces</value></data>
   <data name="Donate.Locked.Many" xml:space="preserve"><value>Jucați încă {0} de ore pe Resurgence pentru a avea acces</value></data>
   <data name="Donate.Locked.Other" xml:space="preserve"><value>Jucați încă {0} de ore pe Resurgence pentru a avea acces</value></data>
-  <data name="Donate.Title" xml:space="preserve"><value>Donează</value></data>
+  <data name="Donate.Title" xml:space="preserve"><value>Donați</value></data>
   <data name="Donate.Notice1" xml:space="preserve"><value>Donația dumneavoastră mă sprijină personal pe mine, persoana care administrează Hunter Resurgence. Este un dar, nu o achiziție.</value></data>
   <data name="Donate.Notice2" xml:space="preserve"><value>Nu primiți nimic în schimb: nici em$, gm$, obiecte, abonament, rang, insignă sau orice alt avantaj în joc ori pe site.</value></data>
   <data name="Donate.Notice3" xml:space="preserve"><value>Donațiile sunt voluntare și nu se pot rambursa. Hunter Resurgence rămâne gratuit pentru toți, indiferent dacă donați sau nu.</value></data>
@@ -2191,7 +2192,7 @@
   <data name="Sheet.score_elk_h4" xml:space="preserve"><value>H-4. Circumferința în cel mai îngust loc între punctele patru și cinci</value></data>
   <data name="Sheet.score_elk_crown_points" xml:space="preserve"><value>Puncte coroană</value></data>
   <data name="Sheet.score_deer_e" xml:space="preserve"><value>E. Lungimea totală a punctelor anormale</value></data>
-  <data name="Sheet.score_deer_add_abnormal" xml:space="preserve"><value>Adaugă linia E la total</value></data>
+  <data name="Sheet.score_deer_add_abnormal" xml:space="preserve"><value>Adăugați linia E la total</value></data>
   <data name="Sheet.score_number_of_points" xml:space="preserve"><value>Numărul de puncte</value></data>
   <data name="Sheet.score_moose_a" xml:space="preserve"><value>A. cea mai mare răspândire</value></data>
   <data name="Sheet.score_moose_b" xml:space="preserve"><value>B. Numărul de puncte anormale pe ambele ramuri</value></data>
@@ -2261,8 +2262,8 @@
   <data name="MI.Uses" xml:space="preserve"><value>Utilizări</value></data>
   <data name="MI.Cost" xml:space="preserve"><value>Cost</value></data>
   <data name="MI.Earns" xml:space="preserve"><value>Câștig</value></data>
-  <data name="MI.SelectEssentials" xml:space="preserve"><value>Alege esențialele</value></data>
-  <data name="MI.ResetItems" xml:space="preserve"><value>Resetează obiectele</value></data>
+  <data name="MI.SelectEssentials" xml:space="preserve"><value>Alegeți esențialele</value></data>
+  <data name="MI.ResetItems" xml:space="preserve"><value>Resetați obiectele</value></data>
   <data name="MI.TotalCost" xml:space="preserve"><value>Cost total:</value></data>
   <data name="MI.Unlocks" xml:space="preserve"><value>Deblochează:</value></data>
   <data name="MI.UnlockMissions" xml:space="preserve"><value>misiuni</value></data>
@@ -2272,7 +2273,7 @@
   <data name="MI.OrderCatalogue" xml:space="preserve"><value>Ordinea serverului</value></data>
   <data name="MI.OrderAlpha" xml:space="preserve"><value>A-Z</value></data>
   <data name="MI.Earned" xml:space="preserve"><value>Câștigat până acum: {0} gm$</value></data>
-  <data name="MI.Reserve" xml:space="preserve"><value>Evidențiază pachetele și misiunile după rezervație:</value></data>
+  <data name="MI.Reserve" xml:space="preserve"><value>Evidențiați pachetele și misiunile după rezervație:</value></data>
   <data name="MI.NoReserve" xml:space="preserve"><value>Niciuna</value></data>
   <data name="MI.ReserveNote" xml:space="preserve"><value>Dacă un pachet evidențiat nu are misiuni încadrate, toate misiunile lui se pot face în rezervația aleasă.</value></data>
   <data name="MI.Key" xml:space="preserve"><value>Legenda misiunilor</value></data>
@@ -2284,9 +2285,9 @@
   <data name="MI.Agenda" xml:space="preserve"><value>Agendă</value></data>
   <data name="MI.AgendaTotal" xml:space="preserve"><value>Total: {0} gm$</value></data>
   <data name="MI.AgendaNone" xml:space="preserve"><value>Nicio misiune în curs nu este în această rezervație.</value></data>
-  <data name="MI.Hide" xml:space="preserve"><value>Ascunde acest pachet</value></data>
+  <data name="MI.Hide" xml:space="preserve"><value>Ascundeți acest pachet</value></data>
   <data name="MI.Hidden" xml:space="preserve"><value>Pachete ascunse: {0}</value></data>
-  <data name="MI.UnhideAll" xml:space="preserve"><value>Arată toate pachetele</value></data>
+  <data name="MI.UnhideAll" xml:space="preserve"><value>Arătați toate pachetele</value></data>
   <data name="MI.PackTotal" xml:space="preserve"><value>Total: {0} gm$</value></data>
   <data name="MI.Owned" xml:space="preserve"><value>Deținut</value></data>
   <data name="MI.Or" xml:space="preserve"><value>sau</value></data>
@@ -2305,7 +2306,7 @@
   <data name="MA.Normal" xml:space="preserve"><value>Animale obișnuite</value></data>
   <data name="MA.Event" xml:space="preserve"><value>În timpul {0}</value></data>
   <data name="MA.EventNote" xml:space="preserve"><value>Cât timp evenimentul este activ, animalele posedate și creaturile lui sunt judecate după această listă, nu după cea obișnuită.</value></data>
-  <data name="MA.Clear" xml:space="preserve"><value>Șterge selecția de muniție</value></data>
+  <data name="MA.Clear" xml:space="preserve"><value>Ștergeți selecția de muniție</value></data>
   <data name="MA.Permitted" xml:space="preserve"><value>Muniție permisă:</value></data>
   <data name="MA.Reserves" xml:space="preserve"><value>Rezervații:</value></data>
   <data name="MA.PermittedOn" xml:space="preserve"><value>Permisă pentru:</value></data>
@@ -2324,9 +2325,9 @@
   <data name="MI.NextIn" xml:space="preserve"><value>Următorul obiectiv: {0}</value></data>
   <data name="MI.Anywhere" xml:space="preserve"><value>oriunde</value></data>
   <data name="MI.AgendaAll" xml:space="preserve"><value>Nu aveți nicio misiune activă.</value></data>
-  <data name="MI.CollapseAll" xml:space="preserve"><value>Restrânge tot</value></data>
-  <data name="MI.ExpandAll" xml:space="preserve"><value>Extinde tot</value></data>
-  <data name="MI.AgendaWindow" xml:space="preserve"><value>Deschide pe pagina proprie</value></data>
+  <data name="MI.CollapseAll" xml:space="preserve"><value>Restrângeți tot</value></data>
+  <data name="MI.ExpandAll" xml:space="preserve"><value>Extindeți tot</value></data>
+  <data name="MI.AgendaWindow" xml:space="preserve"><value>Deschideți pe pagina proprie</value></data>
   <data name="MI.AgendaBack" xml:space="preserve"><value>Înapoi la Obiecte de misiune</value></data>
   <data name="MI.PrevMission" xml:space="preserve"><value>Misiunea anterioară</value></data>
   <data name="MI.NextMission" xml:space="preserve"><value>Misiunea următoare</value></data>
@@ -2334,31 +2335,31 @@
   <data name="MI.NeededAny" xml:space="preserve"><value>Necesar pentru aceste misiuni</value></data>
   <data name="MI.Live" xml:space="preserve"><value>Obiectele și progresul misiunilor se actualizează cât timp această pagină este deschisă.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>Cea mai bună următoare achiziție: {0} (câștigă {1} gm$, costă {2} gm$)</value></data>
-  <data name="Legacy.Title" xml:space="preserve"><value>Elimină configurarea veche a conexiunii</value></data>
+  <data name="Legacy.Title" xml:space="preserve"><value>Eliminați configurarea veche a conexiunii</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>Se elimină configurarea veche a conexiunii</value></data>
-  <data name="LegacyNotice.Text" xml:space="preserve"><value>Launcherul nu mai are nevoie de configurarea veche a conexiunii (linii în fișierul hosts din Windows și certificatul „Hunter Resurgence local CA”). Le elimină acum. Dacă Windows îți cere confirmarea, alege Da.</value></data>
+  <data name="LegacyNotice.Text" xml:space="preserve"><value>Launcherul nu mai are nevoie de configurarea veche a conexiunii (linii în fișierul hosts din Windows și certificatul „Hunter Resurgence local CA”). Le elimină acum. Dacă Windows vă cere confirmarea, alegeți Da.</value></data>
   <data name="Legacy.Intro" xml:space="preserve"><value>Jocul se conectează acum direct la serverul comunității, așa că configurarea veche a conexiunii de pe acest PC nu mai este necesară. Eliminarea ei înlătură:</value></data>
   <data name="Legacy.Hosts" xml:space="preserve"><value>numele serverelor jocului din fișierul hosts al Windows</value></data>
-  <data name="Legacy.Ca" xml:space="preserve"><value>autoritatea de certificare Hunter Resurgence local CA din lista ta de încredere Windows</value></data>
+  <data name="Legacy.Ca" xml:space="preserve"><value>autoritatea de certificare Hunter Resurgence local CA din lista dvs. de încredere Windows</value></data>
   <data name="Legacy.Leaf" xml:space="preserve"><value>certificatul și cheia ei ({0})</value></data>
-  <data name="Legacy.AskHosts" xml:space="preserve"><value>Windows va cere permisiunea de administrator pentru a edita fișierul hosts: alege Da.</value></data>
-  <data name="Legacy.AskCa" xml:space="preserve"><value>Windows îți va cere să confirmi ștergerea certificatului: alege Da.</value></data>
-  <data name="Legacy.Remove" xml:space="preserve"><value>Elimină acum</value></data>
+  <data name="Legacy.AskHosts" xml:space="preserve"><value>Windows va cere permisiunea de administrator pentru a edita fișierul hosts: alegeți Da.</value></data>
+  <data name="Legacy.AskCa" xml:space="preserve"><value>Windows vă va cere să confirmați ștergerea certificatului: alegeți Da.</value></data>
+  <data name="Legacy.Remove" xml:space="preserve"><value>Eliminați acum</value></data>
   <data name="Legacy.Done" xml:space="preserve"><value>Configurarea veche a conexiunii a fost eliminată.</value></data>
-  <data name="Legacy.Refused" xml:space="preserve"><value>Neeliminat (o fereastră Windows a fost refuzată): {0}. Nu mai face nimic: jocul nu mai folosește aceste nume, iar autoritatea de certificare nu poate semna nimic (cheia ei a fost distrusă la creare) și este valabilă doar pentru numele vechi ale serverelor jocului. O poți elimina mai târziu din Setări.</value></data>
-  <data name="Launch.NoDirect" xml:space="preserve"><value>Serverul comunității nu este încă pregătit pentru acest launcher, așa că jocul nu poate porni. Încearcă din nou mai târziu.</value></data>
-  <data name="Launch.TooOld" xml:space="preserve"><value>Launcherul tău este prea vechi: descarcă-l pe cel nou.</value></data>
+  <data name="Legacy.Refused" xml:space="preserve"><value>Neeliminat (o fereastră Windows a fost refuzată): {0}. Nu mai face nimic: jocul nu mai folosește aceste nume, iar autoritatea de certificare nu poate semna nimic (cheia ei a fost distrusă la creare) și este valabilă doar pentru numele vechi ale serverelor jocului. O puteți elimina mai târziu din Setări.</value></data>
+  <data name="Launch.NoDirect" xml:space="preserve"><value>Serverul comunității nu este încă pregătit pentru acest launcher, așa că jocul nu poate porni. Încercați din nou mai târziu.</value></data>
+  <data name="Launch.TooOld" xml:space="preserve"><value>Launcherul dvs. este prea vechi: descărcați-l pe cel nou.</value></data>
   <data name="Update.Checking" xml:space="preserve"><value>Se caută un launcher mai nou…</value></data>
   <data name="Update.Progress" xml:space="preserve"><value>Se actualizează launcherul… {0}%</value></data>
   <data name="Update.Ready" xml:space="preserve"><value>Noul launcher a fost descărcat.</value></data>
-  <data name="Update.RestartNow" xml:space="preserve"><value>Repornește acum</value></data>
-  <data name="Update.Blocked" xml:space="preserve"><value>O copie a jocului rulează ({0}), așa că launcherul nu se poate actualiza. Închide-o, apoi apasă din nou Joacă.</value></data>
+  <data name="Update.RestartNow" xml:space="preserve"><value>Reporniți acum</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>O copie a jocului rulează ({0}), așa că launcherul nu se poate actualiza. Închideți-o, apoi încercați din nou.</value></data>
   <data name="Update.Failed" xml:space="preserve"><value>Launcherul nu a putut verifica dacă există o actualizare: {0}</value></data>
   <data name="Update.None" xml:space="preserve"><value>Încă nu a fost găsit un launcher mai nou.</value></data>
-  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>O copie a jocului rulează, așa că launcherul nu se poate actualiza. Închide-o, apoi apasă din nou Joacă.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>O copie a jocului rulează, așa că launcherul nu se poate actualiza. Închideți-o, apoi încercați din nou.</value></data>
   <data name="Update.DownloadFailed" xml:space="preserve"><value>Actualizarea launcherului nu a putut fi descărcată: {0}</value></data>
-  <data name="Update.RestartBlocked" xml:space="preserve"><value>O copie a jocului rulează, așa că launcherul nu poate reporni acum. Închide-o, apoi apasă din nou Repornește acum.</value></data>
-  <data name="Launch.UnknownGame" xml:space="preserve"><value>Această copie a jocului nu este acceptată: fișierul ei executabil nu este cel pe care îl cunoaște launcherul. Verifică fișierele jocului în Steam, apoi pornește din nou.</value></data>
+  <data name="Update.RestartBlocked" xml:space="preserve"><value>O copie a jocului rulează, așa că launcherul nu poate reporni acum. Închideți-o, apoi apăsați din nou Reporniți acum.</value></data>
+  <data name="Launch.UnknownGame" xml:space="preserve"><value>Această copie a jocului nu este acceptată: fișierul ei executabil nu este cel pe care îl cunoaște launcherul. Verificați fișierele jocului în Steam, apoi porniți din nou.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Jocul nu s-a putut conecta la serverul comunității, deși serverul răspunde launcherului.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>RECOMPENSE</value></data>
   <data name="Rewards.Title" xml:space="preserve"><value>Recompense</value></data>
@@ -2369,13 +2370,13 @@
   <data name="DailyLinks.Claimed" xml:space="preserve"><value>Revendicată</value></data>
   <data name="DailyLinks.Next" xml:space="preserve"><value>Următoarea recompensă: {0}</value></data>
   <data name="Card.Info" xml:space="preserve"><value>Info</value></data>
-  <data name="Card.Download" xml:space="preserve"><value>Descarcă cu informații</value></data>
-  <data name="Card.Customize" xml:space="preserve"><value>Personalizează cardul</value></data>
+  <data name="Card.Download" xml:space="preserve"><value>Descărcați cu informații</value></data>
+  <data name="Card.Customize" xml:space="preserve"><value>Personalizați cardul</value></data>
   <data name="Card.Fields" xml:space="preserve"><value>Câmpuri și ordinea lor</value></data>
   <data name="Card.Distance" xml:space="preserve"><value>Distanța tragerii</value></data>
   <data name="Card.Organs" xml:space="preserve"><value>Organe lovite</value></data>
-  <data name="Card.Up" xml:space="preserve"><value>Mută în sus</value></data>
-  <data name="Card.Down" xml:space="preserve"><value>Mută în jos</value></data>
+  <data name="Card.Up" xml:space="preserve"><value>Mutați în sus</value></data>
+  <data name="Card.Down" xml:space="preserve"><value>Mutați în jos</value></data>
   <data name="Card.Place" xml:space="preserve"><value>Poziție</value></data>
   <data name="Card.Place.bottom-left" xml:space="preserve"><value>Jos stânga</value></data>
   <data name="Card.Place.bottom-right" xml:space="preserve"><value>Jos dreapta</value></data>
@@ -2388,13 +2389,13 @@
   <data name="Card.Fg" xml:space="preserve"><value>Culoarea textului</value></data>
   <data name="Card.Accent" xml:space="preserve"><value>Culoarea de accent</value></data>
   <data name="Card.Opacity" xml:space="preserve"><value>Opacitatea fundalului</value></data>
-  <data name="Card.Mark" xml:space="preserve"><value>Afișează marca serverului</value></data>
-  <data name="Card.TrophyFeed" xml:space="preserve"><value>Postează fotografiile mele cu trofee pe Discord</value></data>
-  <data name="Card.Reset" xml:space="preserve"><value>Revino la implicit</value></data>
+  <data name="Card.Mark" xml:space="preserve"><value>Afișați marca serverului</value></data>
+  <data name="Card.TrophyFeed" xml:space="preserve"><value>Postați fotografiile mele cu trofee pe Discord</value></data>
+  <data name="Card.Reset" xml:space="preserve"><value>Reveniți la implicit</value></data>
   <data name="Card.Group.Position" xml:space="preserve"><value>Poziție și aspect</value></data>
   <data name="Card.Group.Text" xml:space="preserve"><value>Text</value></data>
   <data name="Card.Group.Colours" xml:space="preserve"><value>Culori</value></data>
-  <data name="Card.Labels" xml:space="preserve"><value>Arată eticheta pentru</value></data>
+  <data name="Card.Labels" xml:space="preserve"><value>Arătați eticheta pentru</value></data>
   <data name="Card.AccentOn" xml:space="preserve"><value>Culoare de accent pe</value></data>
   <data name="Card.Place.custom" xml:space="preserve"><value>Personalizată</value></data>
   <data name="Card.Layout" xml:space="preserve"><value>Aspect</value></data>
@@ -2405,8 +2406,8 @@
   <data name="Card.Pad" xml:space="preserve"><value>Margine interioară</value></data>
   <data name="Card.Radius" xml:space="preserve"><value>Colțuri rotunjite</value></data>
   <data name="Card.Shadow" xml:space="preserve"><value>Umbra textului</value></data>
-  <data name="Card.Drag" xml:space="preserve"><value>Trage cardul peste imagine sau mută-l cu tastele săgeată.</value></data>
-  <data name="Card.Failed" xml:space="preserve"><value>Cardul nu a putut fi salvat sau descărcat. Încearcă din nou.</value></data>
+  <data name="Card.Drag" xml:space="preserve"><value>Trageți cardul peste imagine sau mutați-l cu tastele săgeată.</value></data>
+  <data name="Card.Failed" xml:space="preserve"><value>Cardul nu a putut fi salvat sau descărcat. Încercați din nou.</value></data>
   <data name="Events.AllChances" xml:space="preserve"><value>Toate șansele</value></data>
   <data name="Events.AllComps" xml:space="preserve"><value>Toate cele {0} competiții</value></data>
   <data name="Events.AllMaps" xml:space="preserve"><value>Toate hărțile</value></data>
@@ -2415,8 +2416,8 @@
   <data name="Events.CompWhole" xml:space="preserve"><value>Tot evenimentul</value></data>
   <data name="Events.GiftAt" xml:space="preserve"><value>Și un cadou al comunității la {0} cadouri</value></data>
   <data name="Events.GiftsTitle" xml:space="preserve"><value>Cadourile comunității</value></data>
-  <data name="Events.HideDone" xml:space="preserve"><value>{0} obiective îndeplinite · ascunde</value></data>
-  <data name="Events.ShowDone" xml:space="preserve"><value>{0} obiective îndeplinite · arată</value></data>
+  <data name="Events.HideDone" xml:space="preserve"><value>{0} obiective îndeplinite · ascundeți</value></data>
+  <data name="Events.ShowDone" xml:space="preserve"><value>{0} obiective îndeplinite · arătați</value></data>
   <data name="Events.HighestOnly" xml:space="preserve"><value>Se plătește doar cel mai înalt nivel atins, nu suma nivelurilor.</value></data>
   <data name="Events.LiveComps" xml:space="preserve"><value>Competiții în desfășurare</value></data>
   <data name="Events.MissionNo" xml:space="preserve"><value>Misiunea {0}</value></data>
@@ -2434,7 +2435,7 @@
   <data name="Events.MyPresents" xml:space="preserve"><value>Cadouri</value></data>
   <data name="Events.MyReward" xml:space="preserve"><value>Recompensă acum</value></data>
   <data name="Events.Of" xml:space="preserve"><value>{0} din {1}</value></data>
-  <data name="Events.OpenStore" xml:space="preserve"><value>Deschide în magazin</value></data>
+  <data name="Events.OpenStore" xml:space="preserve"><value>Deschideți în magazin</value></data>
   <data name="Events.RewardItems" xml:space="preserve"><value>obiecte</value></data>
   <data name="Events.RewardNow" xml:space="preserve"><value>Recompensă acum: {0} em$ · doar nivelul cel mai înalt</value></data>
   <data name="Events.RewardNowShort" xml:space="preserve"><value>Recompensă acum: {0} em$</value></data>
@@ -2445,7 +2446,7 @@
   <data name="Events.TabOverview" xml:space="preserve"><value>Prezentare</value></data>
   <data name="Events.TabStore" xml:space="preserve"><value>Magazin</value></data>
   <data name="Events.ToNext" xml:space="preserve"><value>{0} până la următorul nivel</value></data>
-  <data name="Events.WhereTitle" xml:space="preserve"><value>Unde să vânezi</value></data>
+  <data name="Events.WhereTitle" xml:space="preserve"><value>Unde să vânați</value></data>
   <data name="Events.Coat.midnight" xml:space="preserve"><value>Miezul nopții</value></data>
   <data name="Events.Coat.nordic" xml:space="preserve"><value>Nordic</value></data>
   <data name="Events.Coat.frost" xml:space="preserve"><value>Chiciură</value></data>

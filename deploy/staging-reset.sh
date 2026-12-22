@@ -80,7 +80,7 @@ NULLED = {"discord_links": ["access_token", "refresh_token"], "expeditions": ["i
 CONVERSATIONS = "path GLOB 'Chat_conversation*' OR path GLOB 'authenticated/pages/conversation_*/*'"  # the conversations kept with restored profiles
 # the data files of the production volume the backup does not hold: the first three the server cannot play without, the rest as present
 FILES = ["catalogue.json", "avatars.json", "challenges.json"]
-OPTIONAL = ["mission_rules.json", "named_animals.json", "spawn.json", "mission-texts", "item-texts", "page-texts", "news", "archive/archive.db"]
+OPTIONAL = ["mission_rules.json", "mission_areas.json", "named_animals.json", "spawn.json", "mission-texts", "item-texts", "page-texts", "news", "archive/archive.db"]
 os.environ["SQLITE_TMPDIR"] = scratch  # VACUUM INTO's temporary files
 
 

@@ -80,7 +80,7 @@
   <data name="Steam.Current" xml:space="preserve"><value>A játék jelenlegi indítási beállítása: {0}. Csak akkor cserélődik le, ha az első gombot választod.</value></data>
   <data name="Steam.Set" xml:space="preserve"><value>Steam bezárása és beállítás</value></data>
   <data name="Steam.CopyInstead" xml:space="preserve"><value>Inkább a sor másolása</value></data>
-  <data name="Steam.Never" xml:space="preserve"><value>Ne kérdezzen újra</value></data>
+  <data name="Steam.Never" xml:space="preserve"><value>Ne kérdezz újra</value></data>
   <data name="Discord.Title" xml:space="preserve"><value>Csatlakozz hozzánk a Discordon</value></data>
   <data name="Discord.Text" xml:space="preserve"><value>A közösség a Discordon találkozik: hírek, segítség és más vadászok. Gyere, köszönj be!</value></data>
   <data name="Discord.Join" xml:space="preserve"><value>Csatlakozás a Discordhoz</value></data>
@@ -192,12 +192,12 @@
   <data name="GameFolder.Choose" xml:space="preserve"><value>Mappa kiválasztása…</value></data>
   <data name="GameFolder.Automatic" xml:space="preserve"><value>Automatikus használata</value></data>
   <data name="GameFolder.Open" xml:space="preserve"><value>Mappa megnyitása</value></data>
-  <data name="GameFolder.manual" xml:space="preserve"><value>Ön választotta</value></data>
+  <data name="GameFolder.manual" xml:space="preserve"><value>Te választottad</value></data>
   <data name="GameFolder.steam-option" xml:space="preserve"><value>A Steam indítási beállításából</value></data>
   <data name="GameFolder.steam-library" xml:space="preserve"><value>Megtalálva a Steam-könyvtárban</value></data>
   <data name="GameFolder.Other" xml:space="preserve"><value>Egy másik telepítés is található: {0}</value></data>
   <data name="GameFolder.Gone" xml:space="preserve"><value>A kiválasztott mappában már nincs ott a játék: {0}</value></data>
-  <data name="Settings.FolderNoGame" xml:space="preserve"><value>A játék nem található ebben a mappában. Válassza ki azt a mappát, ahová a játék telepítve van.</value></data>
+  <data name="Settings.FolderNoGame" xml:space="preserve"><value>A játék nem található ebben a mappában. Válaszd ki azt a mappát, ahová a játék telepítve van.</value></data>
   <data name="Settings.CacheGameRunning" xml:space="preserve"><value>Előbb zárd be a játékot, utána ürítsd a gyorsítótárát.</value></data>
   <data name="Settings.CacheFailed" xml:space="preserve"><value>Néhány fájlt nem sikerült törölni. Próbáld újra később.</value></data>
   <data name="Friends.Title" xml:space="preserve"><value>Barátok ({0})</value></data>
@@ -278,7 +278,7 @@
   <data name="Launch.NoTents" xml:space="preserve"><value>Nincs sátrad ezen a vadászterületen. A vadászterületen felállított sátrak hordozható kezdőpontként és készlethozzáférési pontként szolgálnak. Sátrakat az {0}áruházban{1} szerezhetsz.</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Nagyítás</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Kicsinyítés</value></data>
-  <data name="Map.Label" xml:space="preserve"><value>Térkép: húzással mozgathatja, az egérgörgővel vagy a + / − gombokkal nagyíthat, a nyílbillentyűk mozgatják</value></data>
+  <data name="Map.Label" xml:space="preserve"><value>Térkép: húzással mozgathatod, az egérgörgővel vagy a + / − gombokkal nagyíthatsz, a nyílbillentyűk mozgatják</value></data>
   <data name="Launch.StartingAt" xml:space="preserve"><value>Kezdőpont: {0}</value></data>
   <data name="Launch.Info" xml:space="preserve"><value>Játékinfo és kezdőpont</value></data>
   <data name="Launch.GameName" xml:space="preserve"><value>Játék neve:</value></data>
@@ -303,7 +303,7 @@
   <data name="Launch.OtherGame" xml:space="preserve"><value>Fut a játéknak egy példánya, amelyet ez a launcher nem indított el (másik launcher, a Steam, egy parancsikon vagy ez a launcher az újraindítása előtt), vagy egy másik launcher éppen most indítja a játékot. Zárd be magad azt a játékot, vagy várj egy kicsit, majd indítsd újra.</value></data>
   <data name="Launch.AlreadyStarting" xml:space="preserve"><value>A játék már indul.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Nincs elég szabad memória a játék indításához. Zárd be a többi programot, és próbáld újra.</value></data>
-  <data name="Launch.DxvkRetry" xml:space="preserve"><value>A teljesítmény-megjelenítő fájlját nem sikerült beállítani a játék mappájában, mert egy másik program használja. A játék nem indult el: várjon egy kicsit, és próbálja újra.</value></data>
+  <data name="Launch.DxvkRetry" xml:space="preserve"><value>A teljesítmény-megjelenítő fájlját nem sikerült beállítani a játék mappájában, mert egy másik program használja. A játék nem indult el: várj egy kicsit, és próbáld újra.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Játék bezárása</value></data>
   <data name="Launch.Closed" xml:space="preserve"><value>A játék bezárult. Indítsd újra innen.</value></data>
   <data name="Launch.CloseFailed" xml:space="preserve"><value>A Windows nem tudta befejezni a játékot. Indítsd újra a gépet.</value></data>
@@ -315,7 +315,7 @@
   <data name="Launch.StartFailed" xml:space="preserve"><value>A játékot nem sikerült elindítani.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>A játékot nem sikerült elindítani: a Windows rendszergazdai jogot követel hozzá. Nyisd meg a játék programfájljának Tulajdonságait, a Kompatibilitás fület, vedd ki a pipát a "Program futtatása rendszergazdaként" mellől (a "Beállítások módosítása minden felhasználóhoz" alatt is), majd indítsd újra.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Az indító nem tudta a játék ezen példányát a közösségi szerverhez csatlakoztatni, ezért nem indult el. Próbáld újra; ha továbbra sem megy, lehet, hogy egy biztonsági program blokkolja az indítót.</value></data>
-  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>A vadászat tartalmához szükséges játékjavításokat nem sikerült alkalmazni, ezért a játék nem indult el. Próbálja újra.</value></data>
+  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>A vadászat tartalmához szükséges játékjavításokat nem sikerült alkalmazni, ezért a játék nem indult el. Próbáld újra.</value></data>
   <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>A szerver nem erősítette meg a vadászat tartalmát, ezért a játék nem indult el. Próbáld újra.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>A Steam indítása…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Indítás Steam nélkül</value></data>
@@ -693,6 +693,7 @@
   <data name="Mis.Description" xml:space="preserve"><value>Leírás</value></data>
   <data name="Mis.Objectives" xml:space="preserve"><value>Feladatok</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Elfogadott fegyverek:</value></data>
+  <data name="Mis.Placed" xml:space="preserve"><value>A küldetés állata itt található: {0}. Akkor jelenik meg, amikor ott vadászat kezdődik, miközben a küldetés aktív.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>A(z) {0} feloldásához teljesítened kell a következő küldetéseket:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Vadászterületek</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Jutalmak</value></data>
@@ -703,13 +704,13 @@
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Birtokodban: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Nincs mit folytatni</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>AKTIVÁLÁS</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>A sorozatod megszakadt. Nyomd meg az AKTIVÁLÁS gombot új sorozat kezdéséhez, vagy VÁSÁROLJ/HASZNÁLJ FEL egy Sorozat helyreállítót a legutóbbi sorozatod folytatásához.</value></data>
+  <data name="Mis.Broken" xml:space="preserve"><value>A sorozatod megszakadt. Nyomd meg az AKTIVÁLÁS gombot új sorozat kezdéséhez, vagy a VÁSÁRLÁS/FELHASZNÁLÁS gombot (Sorozat helyreállító) a legutóbbi sorozatod folytatásához.</value></data>
   <data name="Mis.BrokenNote" xml:space="preserve"><value>* A Napi küldetések inaktívak maradnak, amíg nem választasz az aktiválás vagy a sorozat folytatása közül.</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Az aktiválás kész!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Jó szórakozást!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Összes aktiválása</value></data>
   <data name="Mis.Buy" xml:space="preserve"><value>VÁSÁRLÁS</value></data>
-  <data name="Mis.Use" xml:space="preserve"><value>Felhasznál</value></data>
+  <data name="Mis.Use" xml:space="preserve"><value>FELHASZNÁLÁS</value></data>
   <data name="Mis.ConfirmActivation" xml:space="preserve"><value>Aktiválás megerősítése</value></data>
   <data name="Mis.Auto" xml:space="preserve"><value>Az új elérhető küldetések automatikus aktiválása</value></data>
   <data name="Mis.OnlyFavourite" xml:space="preserve"><value>Csak a kedvenc küldetések automatikus aktiválása</value></data>
@@ -832,7 +833,7 @@
   <data name="Store.Owned" xml:space="preserve"><value>Megvásárolva</value></data>
   <data name="Store.Expires" xml:space="preserve"><value>Lejárat:</value></data>
   <data name="Store.LicenseUntil" xml:space="preserve"><value>Az engedélyed eddig érvényes:</value></data>
-  <data name="Store.UnlimitedLicense" xml:space="preserve"><value>Végtelen engedélye van</value></data>
+  <data name="Store.UnlimitedLicense" xml:space="preserve"><value>Végtelen engedélyed van</value></data>
   <data name="Store.UnlimitedAmmo" xml:space="preserve"><value>Korlátlan lőszer</value></data>
   <data name="Store.UnlimitedFuel" xml:space="preserve"><value>Korlátlan üzemanyag</value></data>
   <data name="Store.BundleOwn" xml:space="preserve"><value>Megvan {0}/{1} tárgy: {2} em$ {3} em$ helyett</value></data>
@@ -967,7 +968,7 @@
   <data name="Bank.SteamInternal" xml:space="preserve"><value>Belső Steam-hiba, kérjük, próbáld újra később.</value></data>
   <data name="Bank.SteamError" xml:space="preserve"><value>Hiba történt a Steamhez való csatlakozás közben. Kérjük, próbáld újra.</value></data>
   <data name="Bank.Thanks" xml:space="preserve"><value>Köszönjük, hogy az Áruházat használod, a fiókod frissült a megvásárolt tárggyal.</value></data>
-  <data name="Bank.ThanksClose" xml:space="preserve"><value>A játékhoz való visszatéréshez kattints a jobb felső sarokban a Bezárás gombra.</value></data>
+  <data name="Bank.ThanksClose" xml:space="preserve"><value>A játékhoz való visszatéréshez kattints a jobb felső sarokban a Bezár gombra.</value></data>
   <data name="Bank.Unavailable" xml:space="preserve"><value>Valami nem működött jól. Próbáld meg újra. Ha ne megy továbbra sem, keresd meg az ügyfélszolgálatot</value></data>
   <data name="Bank.SteamThanks" xml:space="preserve"><value>Köszönjük a vásárlást!</value></data>
   <data name="Bank.SteamDone" xml:space="preserve"><value>A(z) {0} Steamen keresztüli vásárlása befejeződött, az áruk hozzá lettek adva a fiókodhoz.</value></data>
@@ -1559,7 +1560,7 @@
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Játékosútmutató: minden lépés és a gyakori problémák megoldása</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Az indító letöltése</value></data>
   <data name="Download.Step" xml:space="preserve"><value>{0}. lépés</value></data>
-  <data name="Download.Step2.Text" xml:space="preserve"><value>Semmit sem kell beállítani: az indító magától csatlakoztatja a játékot a közösségi szerverhez. Felajánlja, hogy átveszi a Steam Játék gombját, naponta legfeljebb egyszer, amíg el nem fogadod, vagy be nem jelölöd a „Ne kérdezzen újra” négyzetet; válaszd ezt: „Steam bezárása és beállítás” (a Steam magától újraindul). A játék fájljai sosem változnak.</value></data>
+  <data name="Download.Step2.Text" xml:space="preserve"><value>Semmit sem kell beállítani: az indító magától csatlakoztatja a játékot a közösségi szerverhez. Felajánlja, hogy átveszi a Steam Játék gombját, naponta legfeljebb egyszer, amíg el nem fogadod, vagy be nem jelölöd a „Ne kérdezz újra” négyzetet; válaszd ezt: „Steam bezárása és beállítás” (a Steam magától újraindul). A játék fájljai sosem változnak.</value></data>
   <data name="Download.Step3.Text" xml:space="preserve"><value>Nyomd meg az indítóban ezt: „Bejelentkezés Steammel”, és jelentkezz be a megnyíló böngészőben azzal a Steam-fiókkal, amellyel játszol. Válassz egy rezervátumot és egy kezdőpontot, majd nyomd meg a Játék indítása gombot. Első alkalommal a Windows tűzfal rákérdez a játékra: válaszd az Engedélyezés lehetőséget. Játék közben hagyd nyitva az indítót.</value></data>
   <data name="Download.Trouble.Title" xml:space="preserve"><value>Hibaelhárítás</value></data>
   <data name="Settings.Restore" xml:space="preserve"><value>Mentés visszaállítása</value></data>
@@ -1655,7 +1656,7 @@
   <data name="Restore.Delete.Title" xml:space="preserve"><value>Adataim törlése</value></data>
   <data name="Restore.Delete.Text" xml:space="preserve"><value>Ez törli a fiókodat ezen a szerveren és mindent, ami hozzá tartozik: a nevedet, a játékadataidat, a megőrzött mentési zipeket és a fotóidat. Csak a Steam-azonosítód és a törlés ideje marad meg 24 órára, hogy egy új fiók ne igényelhessen azonnal egy régi profilt; ha az üzemeltető biztonsági nyilvántartást vezet a Steam-azonosítódról (kitiltás, megfigyelés vagy zárolás), ez a nyilvántartás is megmarad. Kijelentkeztetünk, és a launcher bejelentkezése nem fog működni. Ez nem vonható vissza.</value></data>
   <data name="Restore.Delete.Discord" xml:space="preserve"><value>Ha összekapcsoltad a Discordot, még egy dolog megmarad: a Discord-azonosítód kulcsos hashe, fiók, név és dátum nélkül, hogy az összekapcsolásért járó jutalmat soha ne fizessék ki kétszer. A Discord-azonosítódat és a tokeneket töröljük.</value></data>
-  <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Megértettem, töröljön mindent</value></data>
+  <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Megértettem, törölj mindent</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Adataim törlése</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Az adatok törlése nem sikerült. Próbáld újra.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>A fiókod és minden, amit ezen a szerveren tettél (vadászatok, trófeák, vadászházak, pénz, fotók), örökre törlődik.&#10;Ez nem vonható vissza.</value></data>
@@ -1756,7 +1757,7 @@
   <data name="Cleanup.Folders" xml:space="preserve"><value>Régi kicsomagolt mappák (a Törlés mindegyiket a tartalmával együtt eltávolítja):</value></data>
   <data name="Cleanup.Logs" xml:space="preserve"><value>Megmaradt játéknaplók a játék telepítési mappájában:</value></data>
   <data name="Cleanup.Delete" xml:space="preserve"><value>Törlés</value></data>
-  <data name="Uninstall.DeleteData" xml:space="preserve"><value>Törli az indító adatait is (nyelv, játékmappa és mentett bejelentkezés itt: %APPDATA%\hunter-resurgence)? A megtartásukhoz válassza a Nemet.</value></data>
+  <data name="Uninstall.DeleteData" xml:space="preserve"><value>Törlöd az indító adatait is (nyelv, játékmappa és mentett bejelentkezés itt: %APPDATA%\hunter-resurgence)? A megtartásukhoz válaszd a Nemet.</value></data>
   <data name="SignInPage.Handle.Title" xml:space="preserve"><value>Válaszd ki a neved</value></data>
   <data name="SignInPage.Handle.Intro" xml:space="preserve"><value>Ennek a Steam-fióknak még nincs vadásza. Válaszd ki a nevet, amelyet a többi vadász lát.</value></data>
   <data name="SignInPage.Handle.Label" xml:space="preserve"><value>A neved</value></data>
@@ -1821,7 +1822,7 @@
   <data name="Report.ConsentIntro" xml:space="preserve"><value>Ha a játék nem indul el, az indító elküldheti nekünk a saját naplóját, a játék naplóit, a játék, az indító és a WebView2 Windows-összeomlási eseményeit, valamint a játék utolsó összeomlási memóriaképét, hogy kijavíthassuk.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Fájlok megjelenítése</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Küldés automatikusan</value></data>
-  <data name="Report.ConsentAsk" xml:space="preserve"><value>Kérdezzen mindig</value></data>
+  <data name="Report.ConsentAsk" xml:space="preserve"><value>Kérdezz mindig</value></data>
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Nem vagy bejelentkezve. Jelentkezz be újra, és próbáld meg még egyszer.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>A közösségi szerver nem fogadta el a jelentést.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>A jelentés túl nagy a küldéshez. Inkább mentsd el.</value></data>
@@ -1849,15 +1850,15 @@
   <data name="Exit.Title" xml:space="preserve"><value>A játék azonnal bezárult</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>A játékot nem sikerült elindítani, sem Steammel, sem anélkül.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>A Windows letiltotta a játékot.</value></data>
-  <data name="Exit.BlockedHow" xml:space="preserve"><value>Engedélyezze a Windows biztonságban (Smart App Control vagy a biztonsági programja).</value></data>
+  <data name="Exit.BlockedHow" xml:space="preserve"><value>Engedélyezd a Windows biztonságban (Smart App Control vagy a biztonsági programod).</value></data>
   <data name="Exit.Runtime" xml:space="preserve"><value>Hiányzik egy Windows-összetevő, amelyre a játéknak szüksége van.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>A játék összetevőinek telepítése</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>A játék magától bezárult, mielőtt a vadászat elkezdődött.</value></data>
   <data name="Exit.DxvkOff" xml:space="preserve"><value>A játék bezárult, amikor a teljesítmény-megjelenítővel indult, ezért ezen a gépen kikapcsoltuk. A Játékbeállításokban újra bekapcsolhatod.</value></data>
-  <data name="Exit.ClosedReport" xml:space="preserve"><value>Küldjön hibajelentést, hogy megnézhessük.</value></data>
-  <data name="Exit.ClockAhead" xml:space="preserve"><value>A számítógép órája siet (eltérés: {0}): állítsa automatikus frissítésre.</value></data>
-  <data name="Exit.ClockBehind" xml:space="preserve"><value>A számítógép órája késik (eltérés: {0}): állítsa automatikus frissítésre.</value></data>
-  <data name="Exit.Dll" xml:space="preserve"><value>Egy játékfájlt lecseréltek (gyakran a steam_api.dll vagy egy mod DLL-je). Ellenőrizze a játék fájljait a Steamben.</value></data>
+  <data name="Exit.ClosedReport" xml:space="preserve"><value>Küldj hibajelentést, hogy megnézhessük.</value></data>
+  <data name="Exit.ClockAhead" xml:space="preserve"><value>A számítógéped órája siet (eltérés: {0}): állítsd automatikus frissítésre.</value></data>
+  <data name="Exit.ClockBehind" xml:space="preserve"><value>A számítógéped órája késik (eltérés: {0}): állítsd automatikus frissítésre.</value></data>
+  <data name="Exit.Dll" xml:space="preserve"><value>Egy játékfájlt lecseréltek (gyakran a steam_api.dll vagy egy mod DLL-je). Ellenőrizd a játék fájljait a Steamben.</value></data>
   <data name="Exit.Verify" xml:space="preserve"><value>Játékfájlok ellenőrzése a Steamben</value></data>
   <data name="Exit.Crash" xml:space="preserve"><value>A játék leállt.</value></data>
   <data name="Exit.Report" xml:space="preserve"><value>Hibajelentés küldése</value></data>
@@ -1875,26 +1876,26 @@
   <data name="Exit.MoveMods" xml:space="preserve"><value>Áthelyezés</value></data>
   <data name="Exit.RestoreMods" xml:space="preserve"><value>Visszahelyezés</value></data>
   <data name="Mods.Verify" xml:space="preserve"><value>Ellenőrzés a Steamben</value></data>
-  <data name="Mods.Moved" xml:space="preserve"><value>Áthelyezve. A Beállításokban visszateheti őket.</value></data>
+  <data name="Mods.Moved" xml:space="preserve"><value>Áthelyezve. A Beállításokban visszateheted őket.</value></data>
   <data name="Mods.Restored" xml:space="preserve"><value>A fájlok visszakerültek.</value></data>
   <data name="Mods.None" xml:space="preserve"><value>Nincs áthelyezendő modfájl.</value></data>
-  <data name="Mods.Locked" xml:space="preserve"><value>A(z) {0} használatban van. Zárja be az azt használó programot, és próbálja újra.</value></data>
+  <data name="Mods.Locked" xml:space="preserve"><value>A(z) {0} használatban van. Zárd be az azt használó programot, és próbáld újra.</value></data>
   <data name="Mods.Exists" xml:space="preserve"><value>A(z) {0} már a játék mappájában van.</value></data>
   <data name="Mods.Failed" xml:space="preserve"><value>A fájlokat nem sikerült áthelyezni.</value></data>
   <data name="Settings.MovedFiles" xml:space="preserve"><value>Áthelyezett fájlok visszatétele</value></data>
-  <data name="Mods.RestoreConfirm" xml:space="preserve"><value>Visszateszi ezeket: {0}?</value></data>
+  <data name="Mods.RestoreConfirm" xml:space="preserve"><value>Visszateszed ezeket: {0}?</value></data>
   <data name="Mods.PlayTitle" xml:space="preserve"><value>Extra fájlok a játék mappájában</value></data>
   <data name="Mods.PlayFiles" xml:space="preserve"><value>Ezek a fájlok nem tartoznak a játékhoz:</value></data>
   <data name="Mods.PlayWhy" xml:space="preserve"><value>Az ilyen fájlok miatt a játék oldalai „Error!” hibával leállhatnak.</value></data>
   <data name="Mods.PlayBad" xml:space="preserve"><value>tönkreteszi a játék oldalait</value></data>
   <data name="Mods.PlayHelp" xml:space="preserve"><value>Továbbiak ezekről a fájlokról</value></data>
   <data name="Mods.PlayAnyway" xml:space="preserve"><value>Indítás így is</value></data>
-  <data name="Mods.PlayNever" xml:space="preserve"><value>Ezekről a fájlokról ne kérdezzen újra</value></data>
+  <data name="Mods.PlayNever" xml:space="preserve"><value>Ezekről a fájlokról ne kérdezz újra</value></data>
   <data name="Mods.Ignored" xml:space="preserve"><value>Erről többé nem kérdez: {0}.</value></data>
-  <data name="Mods.AskAgain" xml:space="preserve"><value>Kérdezzen újra</value></data>
+  <data name="Mods.AskAgain" xml:space="preserve"><value>Kérdezz újra</value></data>
   <data name="Help.Faq.Mods.Title" xml:space="preserve"><value>A játék oldalain „Error!” jelenik meg, vagy induláskor bezárul</value></data>
   <data name="Help.Faq.Mods.Text" xml:space="preserve"><value>A modok és grafikai eszközök fájlokat tesznek a játék mellé (például d3d9.dll, winmm.dll vagy .asi bővítmények). Egyes gépeken megakadályozzák a játék indulását, vagy pár másodperc után „Error!” hibával leállítják a készletet, a térképet és az Esc menüt. Ha a játék mappájában ilyen fájlok vannak, a játék indítása felsorolja őket, és felkínálja: „{2}”: saját biztonsági mappába kerülnek, semmi sem törlődik, és a játék elindul. A „{3}” velük együtt indítja. Visszatétel: {0}, „{1}”.</value></data>
-  <data name="Launch.NoRuntimes" xml:space="preserve"><value>A játék mappájában nincs telepíthető összetevő: ellenőrizze a játékot a Steamben.</value></data>
+  <data name="Launch.NoRuntimes" xml:space="preserve"><value>A játék mappájában nincs telepíthető összetevő: ellenőrizd a játékot a Steamben.</value></data>
   <data name="Prof.AchDone" xml:space="preserve"><value>Kész</value></data>
   <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>A játék indítása Steamen keresztül</value></data>
   <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Az indító kis méretűre állítása a játék futása közben</value></data>
@@ -2352,10 +2353,10 @@
   <data name="Update.Progress" xml:space="preserve"><value>A launcher frissítése… {0}%</value></data>
   <data name="Update.Ready" xml:space="preserve"><value>Az új launcher letöltődött.</value></data>
   <data name="Update.RestartNow" xml:space="preserve"><value>Újraindítás most</value></data>
-  <data name="Update.Blocked" xml:space="preserve"><value>A játék egy példánya fut ({0}), ezért a launcher nem tud frissíteni. Zárd be, majd nyomd meg újra a Játék gombot.</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>A játék egy példánya fut ({0}), ezért a launcher nem tud frissíteni. Zárd be, majd próbáld újra.</value></data>
   <data name="Update.Failed" xml:space="preserve"><value>A launcher nem tudta ellenőrizni a frissítést: {0}</value></data>
   <data name="Update.None" xml:space="preserve"><value>Újabb launchert még nem találtunk.</value></data>
-  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>A játék egy példánya fut, ezért a launcher nem tud frissíteni. Zárd be, majd nyomd meg újra a Játék gombot.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>A játék egy példánya fut, ezért a launcher nem tud frissíteni. Zárd be, majd próbáld újra.</value></data>
   <data name="Update.DownloadFailed" xml:space="preserve"><value>A launcher frissítését nem sikerült letölteni: {0}</value></data>
   <data name="Update.RestartBlocked" xml:space="preserve"><value>A játék egy példánya fut, ezért a launcher most nem tud újraindulni. Zárd be, majd nyomd meg újra az Újraindítás most gombot.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>A játék ezen példánya nem támogatott: a programfájlja nem az, amelyet az indító ismer. Ellenőrizd a játékfájlokat a Steamben, majd indítsd újra.</value></data>

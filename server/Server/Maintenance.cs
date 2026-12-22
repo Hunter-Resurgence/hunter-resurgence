@@ -33,12 +33,12 @@ public static class Maintenance
 
     static readonly Dictionary<string, string> Toasts = new()
     {
-        ["cs"] = "Údržba serveru za {0} min\nDokonči lov: v {1} UTC bude přerušen",
+        ["cs"] = "Údržba serveru za {0} min\nDokončete lov: v {1} UTC bude přerušen",
         ["da"] = "Servervedligeholdelse om {0} min\nAfslut din jagt: den afbrydes kl. {1} UTC",
-        ["de"] = "Serverwartung in {0} Min.\nBeende deine Jagd: Sie wird um {1} UTC unterbrochen",
+        ["de"] = "Serverwartung in {0} Min.\nBeenden Sie Ihre Jagd: Um {1} UTC wird sie unterbrochen",
         ["es"] = "Mantenimiento del servidor en {0} min\nTermina tu caza: se cortará a las {1} UTC",
         ["fi"] = "Palvelinhuolto {0} min kuluttua\nLopeta metsästys: se katkeaa klo {1} UTC",
-        ["fr"] = "Maintenance du serveur dans {0} min\nTermine ta chasse : elle sera coupée à {1} UTC",
+        ["fr"] = "Maintenance du serveur dans {0} min\nTerminez votre chasse : elle sera coupée à {1} UTC",
         ["hu"] = "Szerverkarbantartás {0} perc múlva\nFejezd be a vadászatot: {1} UTC-kor megszakad",
         ["it"] = "Manutenzione del server tra {0} min\nFinisci la caccia: verrà interrotta alle {1} UTC",
         ["nb"] = "Servervedlikehold om {0} min\nAvslutt jakten: den avbrytes kl. {1} UTC",
@@ -46,11 +46,11 @@ public static class Maintenance
         ["pl"] = "Konserwacja serwera za {0} min\nZakończ polowanie: zostanie przerwane o {1} UTC",
         ["pt-BR"] = "Manutenção do servidor em {0} min\nTermine sua caça: ela será interrompida às {1} UTC",
         ["pt-PT"] = "Manutenção do servidor dentro de {0} min\nTermine a sua caçada: será interrompida às {1} UTC",
-        ["ro"] = "Mentenanță server în {0} min\nTermină vânătoarea: va fi întreruptă la {1} UTC",
+        ["ro"] = "Mentenanță server în {0} min\nTerminați vânătoarea: va fi întreruptă la {1} UTC",
         ["ru"] = "Техобслуживание сервера через {0} мин\nЗакончите охоту: она прервётся в {1} UTC",
-        ["sl"] = "Vzdrževanje strežnika čez {0} min\nKončajte lov: prekinjen bo ob {1} UTC",
+        ["sl"] = "Vzdrževanje strežnika čez {0} min\nKončaj lov: prekinjen bo ob {1} UTC",
         ["sv"] = "Serverunderhåll om {0} min\nAvsluta jakten: den avbryts kl. {1} UTC",
-        ["tr"] = "Sunucu bakımı {0} dk sonra\nAvını bitir: {1} UTC'de kesilecek",
+        ["tr"] = "Sunucu {0} dk sonra geçici olarak kapanacak\nAv {1} UTC'de kesilecek: daha önce bitirin",
     };
 
     public const string Usage = """

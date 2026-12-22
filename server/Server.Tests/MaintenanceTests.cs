@@ -117,24 +117,25 @@ public class MaintenanceTests : IAsyncLifetime
         now = At - 5 * 60;
         Admin("--at", "11:05");
         state.NoteLanguage(ME, "fr_FR");
-        Assert.Equal(["Maintenance du serveur dans 5 min\nTermine ta chasse : elle sera coupée à 11:05 UTC"], Toasts());
+        Assert.Equal(["Maintenance du serveur dans 5 min\nTerminez votre chasse : elle sera coupée à 11:05 UTC"], Toasts());
         state.CreateAccount(8, "second");
         state.NoteLanguage(8, "ka_KA");  // a language with no text
         Assert.Equal(["Server maintenance in 5 min\nFinish your hunt: it will be cut at 11:05 UTC"], Toasts(8));
     }
 
-    // #1395: the toast font lacks the Turkish dotless i (English), has Romanian cedilla but not comma-below (the comma-below letters are mapped to the cedilla ones)
+    // #1395, #2153: the Turkish notice is worded without the letters the toast font lacks; Romanian comma-below letters are mapped to the cedilla ones it draws
     [Fact]
-    public void ATextTheToastFontCannotDrawIsEnglishAndRomanianCommaBelowLettersAreDrawnAsCedillaOnes()
+    public void TheTurkishToastIsDrawnAndRomanianCommaBelowLettersAreDrawnAsCedillaOnes()
     {
         now = At - 5 * 60;
         Admin("--at", "11:05");
+        // neither wording holds "maintenance", which `Toasts` looks for: every update 3
+        IEnumerable<string> All(long account) => JsonNode.Parse(state.HeartbeatReply(account, "{\"events\": []}"u8.ToArray()))!["updates"]!.AsArray().Where(u => (long)u!["update"]! == 3).Select(u => (string)u!["text"]!);
         state.NoteLanguage(ME, "tr_TR");
-        Assert.Equal(["Server maintenance in 5 min\nFinish your hunt: it will be cut at 11:05 UTC"], Toasts());
+        Assert.Equal(["Sunucu 5 dk sonra ge\u00E7ici olarak kapanacak\nAv 11:05 UTC'de kesilecek: daha \u00F6nce bitirin"], All(ME));
         state.CreateAccount(8, "second");
         state.NoteLanguage(8, "ro_RO");
-        Assert.Equal(["Mentenan\u0163\u0103 server \u00EEn 5 min\nTermin\u0103 v\u00E2n\u0103toarea: va fi \u00EEntrerupt\u0103 la 11:05 UTC"],
-                     JsonNode.Parse(state.HeartbeatReply(8, "{\"events\": []}"u8.ToArray()))!["updates"]!.AsArray().Where(u => (long)u!["update"]! == 3).Select(u => (string)u!["text"]!));  // no "maintenance" in the word
+        Assert.Equal(["Mentenan\u0163\u0103 server \u00EEn 5 min\nTermina\u0163i v\u00E2n\u0103toarea: va fi \u00EEntrerupt\u0103 la 11:05 UTC"], All(8));
     }
 
     [Fact]

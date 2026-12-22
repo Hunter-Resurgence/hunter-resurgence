@@ -152,20 +152,25 @@ public sealed partial class State
                  issue, thread, key, paid.Gm, paid.Em, Py.Dumps(new JsonArray([.. items.Select(i => (JsonNode?)i)])), (long)Clock());
         con.Exec("INSERT INTO bug_bounty_paid (hash) VALUES (?)", BountyKey("issue", issue.ToString(CultureInfo.InvariantCulture)));
         if (thread is not null) con.Exec("INSERT INTO bug_bounty_paid (hash) VALUES (?)", BountyKey("thread", thread));
-        Uploads.Notify(con, BountyNotice(paid, items));
+        if (paid.Gm > 0 || paid.Em > 0 || items.Count > 0)  // a level whose items cannot be given pays nothing: no message, as a referral step's
+            Uploads.Notify(con, lang => BountyNotice(lang, paid, items));
         con.Commit();
         return new(BountyResult.Paid, paid, items);
     }
 
-    string BountyNotice(Reward reward, List<long> items)
+    string BountyNotice(string? lang, Reward reward, List<long> items)
     {
         var parts = new List<string>();
         var money = new[] { reward.Gm > 0 ? $"{reward.Gm} gm$" : null, reward.Em > 0 ? $"{reward.Em} em$" : null }.OfType<string>().ToList();
-        if (money.Count > 0) parts.Add($"your wallet got {string.Join(" and ", money)}" + (reward.Instead is { } instead ? $" (including {string.Join(", ", instead.Select(i => $"{i.Gm} gm$ for {i.Count} x {(ItemInfo(i.Id) is { } info ? Py.Str(info["name"]) : $"item {i.Id}")}"))}, which you already own)" : ""));
+        if (money.Count > 0) parts.Add(InboxTexts.Say(lang, "bounty_wallet", InboxTexts.List(lang, money))
+            + (reward.Instead is { } instead ? " " + InboxTexts.Say(lang, "bounty_instead_note", string.Join(", ", instead.Select(i => InboxTexts.Say(lang, "bounty_instead", i.Gm, i.Count, InboxItemName(lang, i.Id))))) : ""));
         if (items.Count > 0)
-            parts.Add("your inventory got " + string.Join(", ", items.GroupBy(i => i).Select(g => $"{g.Count()} x {(ItemInfo(g.Key) is { } info ? Py.Str(info["name"]) : $"item {g.Key}")}")));
-        return $"Thank you for your bug report: {string.Join(" and ", parts)}.";
+            parts.Add(InboxTexts.Say(lang, "bounty_inventory", string.Join(", ", items.GroupBy(i => i).Select(g => $"{g.Count()} x {InboxItemName(lang, g.Key)}"))));
+        return InboxTexts.Say(lang, "bounty", InboxTexts.List(lang, parts));
     }
+
+    /// <summary>The item's name in the language for an inbox message.</summary>
+    string InboxItemName(string? lang, long id) => ItemInfo(id) is { } info ? Py.Str(ItemTexts.Name(lang, info)!) : $"item {id}";
 
     /// <summary>The message the role bot posts in the paid forum post: it mentions the thread's owner and names the level and what was paid (the amounts of <see cref="BountyNotice"/>). Built from the level's name, numbers and catalogue names only, never from the issue's text;
     /// an `@` is dropped from the names, and the post's `allowed_mentions` lets only the owner be pinged anyway.</summary>

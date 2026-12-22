@@ -18,6 +18,7 @@ pub mod dog_answer;
 pub mod empty_fetch;
 pub mod frameless_start;
 pub mod goose_call;
+pub mod guest_calls;
 pub mod guest_clock;
 pub mod help_hint;
 pub mod host_patch;
@@ -269,6 +270,11 @@ pub fn apply_all(
         "guest_clock",
         guest_clock::GuestClock::KNOWN.apply(game),
     );
+    tell(
+        report,
+        "guest_calls",
+        guest_calls::GuestCalls::KNOWN.apply(game),
+    );
     tell(report, "log_lock", log_lock::LogLock::KNOWN.apply(game));
     true
 }
@@ -322,6 +328,7 @@ mod tests {
             dog_answer::DogAnswer,
             empty_fetch::EmptyFetch,
             frameless_start::FramelessStart,
+            guest_calls::GuestCalls,
             guest_clock::GuestClock,
             help_hint::HelpHint,
             joint_guard::JointGuard,
@@ -361,7 +368,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 28);
+        assert_eq!(fixes.len(), 29);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes

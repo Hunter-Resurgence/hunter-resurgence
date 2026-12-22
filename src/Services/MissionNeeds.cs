@@ -42,7 +42,8 @@ public sealed class MissionNeeds
         groups = items.GroupBy(i => (i.Kind, i.GroupKey)).ToDictionary(g => g.Key, g =>
         {
             var sold = g.Where(i => i.Buyable).ToList();
-            return new ItemGroup(g.Key.Kind, g.OrderBy(i => i.Id).First().Name, [.. g.Alphabetical(i => i.Variant)], sold.Count > 0 ? sold.Min(i => i.Ems) : null, sold.Count > 0 ? sold.Min(i => i.Gms) : null);
+            // the card is named after the shortest name: the plain gun's, not its magnum's
+            return new ItemGroup(g.Key.Kind, g.OrderBy(i => i.Name.Length).ThenBy(i => i.Id).First().Name, [.. g.Alphabetical(i => i.Variant)], sold.Count > 0 ? sold.Min(i => i.Ems) : null, sold.Count > 0 ? sold.Min(i => i.Gms) : null);
         });
         Groups = [.. groups.Values.Alphabetical(g => g.Name)];
         needGroups = missions.ToDictionary(m => m.Id, m => Needs(m).Select(n => GroupsOf(n).ToArray()).ToArray());
@@ -56,6 +57,15 @@ public sealed class MissionNeeds
     public IReadOnlyList<ItemGroup> Groups { get; }
 
     public NeedMission? Mission(int id) => missionById.GetValueOrDefault(id);
+
+    /// <summary>The same without the missions that have ended by <paramref name="now"/> (an event's own) and the packs left empty; this one when none has.</summary>
+    public MissionNeeds Without(DateTimeOffset now)
+    {
+        if (!Missions.Any(m => m.Until <= now)) return this;
+        var left = Missions.Where(m => !(m.Until <= now)).ToList();
+        var ids = left.Select(m => m.Id).ToHashSet();
+        return new([.. Packs.Select(p => p with { Missions = [.. p.Missions.Where(ids.Contains)] }).Where(p => p.Missions.Count > 0)], left, [.. byId.Values]);
+    }
 
     /// <summary>The items one need accepts (its exact finishes and variants).</summary>
     public IEnumerable<NeedItem> Of(Need n) => n.Ids.Select(i => byId.GetValueOrDefault(i)).OfType<NeedItem>();

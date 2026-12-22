@@ -197,6 +197,7 @@ public class SettingsTests : IDisposable
         Assert.StartsWith("mission_reward_bonus: the periods overlap", overlap.Message);
         Assert.Throws<InvalidDataException>(() => Settings.ParseMissionRewardBonus(JsonNode.Parse("""{"multiplier": 2, "until": "2026-12-01T00:00:00Z", "community": "yes"}"""), Now));
         Assert.Null(Settings.ParseHarvestGmBonus(JsonNode.Parse("""{"multiplier": 2, "until": "2026-12-01T00:00:00Z"}"""), Now)!.Single()!["community"]);  // the harvest bonus has no such flag
+        Assert.StartsWith("mission_reward_bonus: names:", Assert.Throws<InvalidDataException>(() => Settings.ParseMissionRewardBonus(JsonNode.Parse("""{"multiplier": 2, "until": "2026-12-01T00:00:00Z", "names": {"de": "x2"}}"""), Now)).Message);  // only the harvest bonus has names
         // a period that is over and has its `from` is checked for overlap too: confirmations of what was harvested in it still pay by it
         const string ended = """[{"multiplier": 2, "from": "2026-10-01T00:00:00Z", "until": "2026-10-05T00:00:00Z"}, {"multiplier": 3, "from": "2026-10-04T00:00:00Z", "until": "2026-10-08T00:00:00Z"}]""";
         Assert.Throws<InvalidDataException>(() => Settings.ParseMissionRewardBonus(JsonNode.Parse(ended), Now));

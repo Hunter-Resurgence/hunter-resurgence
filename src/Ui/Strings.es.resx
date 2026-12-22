@@ -693,6 +693,7 @@
   <data name="Mis.Description" xml:space="preserve"><value>Descripción</value></data>
   <data name="Mis.Objectives" xml:space="preserve"><value>Objetivos</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Armas que cuentan:</value></data>
+  <data name="Mis.Placed" xml:space="preserve"><value>El animal de esta misión está en {0}. Aparece cuando empieza una cacería allí con la misión activa.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>Debes completar las siguientes misiones para desbloquear {0}:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Reservas</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Recompensas</value></data>
@@ -703,13 +704,13 @@
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Tienes: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Nada que reanudar</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>ACTIVAR</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Tu racha se ha roto. Pulsa ACTIVAR para empezar una nueva o COMPRA/USA Reanudar racha para continuar con tu última racha.</value></data>
+  <data name="Mis.Broken" xml:space="preserve"><value>Tu racha se ha roto. Pulsa ACTIVAR para empezar una nueva o COMPRAR/USAR Reanudar racha para continuar con tu última racha.</value></data>
   <data name="Mis.BrokenNote" xml:space="preserve"><value>* Las misiones diarias permanecerán inactivas hasta que decidas activar o reanudar una racha.</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>¡Activación completada!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>¡Disfruta del servicio!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Activar todas</value></data>
   <data name="Mis.Buy" xml:space="preserve"><value>COMPRAR</value></data>
-  <data name="Mis.Use" xml:space="preserve"><value>USO</value></data>
+  <data name="Mis.Use" xml:space="preserve"><value>USAR</value></data>
   <data name="Mis.ConfirmActivation" xml:space="preserve"><value>Confirmar activación</value></data>
   <data name="Mis.Auto" xml:space="preserve"><value>Activar automáticamente las nuevas misiones disponibles</value></data>
   <data name="Mis.OnlyFavourite" xml:space="preserve"><value>Activar automáticamente solo las misiones favoritas</value></data>
@@ -831,13 +832,13 @@
   <data name="Store.Own" xml:space="preserve"><value>Tienes:</value></data>
   <data name="Store.Owned" xml:space="preserve"><value>En propiedad</value></data>
   <data name="Store.Expires" xml:space="preserve"><value>Expira:</value></data>
-  <data name="Store.LicenseUntil" xml:space="preserve"><value>Tiene una licencia válida hasta:</value></data>
-  <data name="Store.UnlimitedLicense" xml:space="preserve"><value>Usted tiene una licencia ilimitada</value></data>
+  <data name="Store.LicenseUntil" xml:space="preserve"><value>Tienes una licencia válida hasta:</value></data>
+  <data name="Store.UnlimitedLicense" xml:space="preserve"><value>Tienes una licencia ilimitada</value></data>
   <data name="Store.UnlimitedAmmo" xml:space="preserve"><value>Munición ilimitada</value></data>
   <data name="Store.UnlimitedFuel" xml:space="preserve"><value>Combustible ilimitado</value></data>
-  <data name="Store.BundleOwn" xml:space="preserve"><value>Usted tiene {0} de {1} elementos: {2} em$ en lugar de {3} em$</value></data>
-  <data name="Store.BundleOwnCount" xml:space="preserve"><value>Usted tiene {0} de {1} elementos</value></data>
-  <data name="Store.BundleAllOwned" xml:space="preserve"><value>Usted ya tiene todos los elementos de este pack</value></data>
+  <data name="Store.BundleOwn" xml:space="preserve"><value>Tienes {0} de {1} elementos: {2} em$ en lugar de {3} em$</value></data>
+  <data name="Store.BundleOwnCount" xml:space="preserve"><value>Tienes {0} de {1} elementos</value></data>
+  <data name="Store.BundleAllOwned" xml:space="preserve"><value>Ya tienes todos los elementos de este pack</value></data>
   <data name="Store.Or" xml:space="preserve"><value>o</value></data>
   <data name="Store.Was" xml:space="preserve"><value>antes</value></data>
   <data name="Store.Days" xml:space="preserve"><value>días</value></data>
@@ -868,7 +869,7 @@
   <data name="Store.Ethical.No" xml:space="preserve"><value>No es ético usar {0} al cazar: {1}</value></data>
   <data name="Store.EventEthical" xml:space="preserve"><value>Permitido para los animales del evento</value></data>
   <data name="Store.CantBuy" xml:space="preserve"><value>No es posible comprar este objeto</value></data>
-  <data name="Store.AlreadyOwn" xml:space="preserve"><value>Usted ya tiene este elemento</value></data>
+  <data name="Store.AlreadyOwn" xml:space="preserve"><value>Ya tienes este elemento</value></data>
   <data name="Store.MaxOwn" xml:space="preserve"><value>No es posible comprar este paquete. Has alcanzado el límite de posesión de al menos uno de los objetos incluidos</value></data>
   <data name="Store.None" xml:space="preserve"><value>No hay objetos en esta categoría</value></data>
   <data name="Store.LoadFailed" xml:space="preserve"><value>No se pudo cargar la tienda. Inténtalo de nuevo.</value></data>
@@ -1666,7 +1667,7 @@
   <data name="Claim.Find.limit" xml:space="preserve"><value>Demasiadas búsquedas hoy, inténtalo mañana.</value></data>
   <data name="Claim.Find.unavailable" xml:space="preserve"><value>El servidor no respondió.</value></data>
   <data name="Claim.Score" xml:space="preserve"><value>HunterScore: {0}</value></data>
-  <data name="Claim.Counts" xml:space="preserve"><value>Objetos: {0}, trofeos: {1}, cotos: {2}</value></data>
+  <data name="Claim.Counts" xml:space="preserve"><value>Objetos: {0}, trofeos: {1}, salones de trofeos: {2}</value></data>
   <data name="Claim.Flags" xml:space="preserve"><value>Habilidades: {0}, estadísticas: {1}, logros: {2}</value></data>
   <data name="Claim.Yes" xml:space="preserve"><value>sí</value></data>
   <data name="Claim.No" xml:space="preserve"><value>no</value></data>
@@ -1849,15 +1850,15 @@
   <data name="Exit.Title" xml:space="preserve"><value>El juego se cerró enseguida</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>El juego no pudo iniciarse, ni con Steam ni sin él.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows bloqueó el juego.</value></data>
-  <data name="Exit.BlockedHow" xml:space="preserve"><value>Permítalo en Seguridad de Windows (Smart App Control o su programa de seguridad).</value></data>
+  <data name="Exit.BlockedHow" xml:space="preserve"><value>Permítelo en Seguridad de Windows (Smart App Control o tu programa de seguridad).</value></data>
   <data name="Exit.Runtime" xml:space="preserve"><value>Falta un componente de Windows que el juego necesita.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Instalar los componentes del juego</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>El juego se cerró solo antes de que empezara la caza.</value></data>
   <data name="Exit.DxvkOff" xml:space="preserve"><value>El juego se cerró al iniciarse con el renderizador de rendimiento, así que se desactivó en este PC. Puedes volver a activarlo en Configuración del juego.</value></data>
-  <data name="Exit.ClosedReport" xml:space="preserve"><value>Envíe un informe del problema para que podamos echarle un vistazo.</value></data>
-  <data name="Exit.ClockAhead" xml:space="preserve"><value>El reloj de su PC va {0} adelantado: configúrelo para que se actualice automáticamente.</value></data>
-  <data name="Exit.ClockBehind" xml:space="preserve"><value>El reloj de su PC va {0} atrasado: configúrelo para que se actualice automáticamente.</value></data>
-  <data name="Exit.Dll" xml:space="preserve"><value>Se reemplazó un archivo del juego (a menudo steam_api.dll o la DLL de un mod). Verifique los archivos del juego en Steam.</value></data>
+  <data name="Exit.ClosedReport" xml:space="preserve"><value>Envía un informe del problema para que podamos echarle un vistazo.</value></data>
+  <data name="Exit.ClockAhead" xml:space="preserve"><value>El reloj de tu PC va {0} adelantado: configúralo para que se actualice automáticamente.</value></data>
+  <data name="Exit.ClockBehind" xml:space="preserve"><value>El reloj de tu PC va {0} atrasado: configúralo para que se actualice automáticamente.</value></data>
+  <data name="Exit.Dll" xml:space="preserve"><value>Se reemplazó un archivo del juego (a menudo steam_api.dll o la DLL de un mod). Verifica los archivos del juego en Steam.</value></data>
   <data name="Exit.Verify" xml:space="preserve"><value>Verificar los archivos del juego en Steam</value></data>
   <data name="Exit.Crash" xml:space="preserve"><value>El juego se detuvo.</value></data>
   <data name="Exit.Report" xml:space="preserve"><value>Enviar un informe del problema</value></data>
@@ -1875,10 +1876,10 @@
   <data name="Exit.MoveMods" xml:space="preserve"><value>Moverlos</value></data>
   <data name="Exit.RestoreMods" xml:space="preserve"><value>Devolverlos</value></data>
   <data name="Mods.Verify" xml:space="preserve"><value>Verificar en Steam</value></data>
-  <data name="Mods.Moved" xml:space="preserve"><value>Movidos. Puede devolverlos en Ajustes.</value></data>
+  <data name="Mods.Moved" xml:space="preserve"><value>Movidos. Puedes devolverlos en Configuración.</value></data>
   <data name="Mods.Restored" xml:space="preserve"><value>Los archivos han vuelto.</value></data>
   <data name="Mods.None" xml:space="preserve"><value>No hay archivos de mods que mover.</value></data>
-  <data name="Mods.Locked" xml:space="preserve"><value>{0} está en uso. Cierre el programa que lo usa e inténtelo de nuevo.</value></data>
+  <data name="Mods.Locked" xml:space="preserve"><value>{0} está en uso. Cierra el programa que lo usa e inténtalo de nuevo.</value></data>
   <data name="Mods.Exists" xml:space="preserve"><value>{0} ya está en la carpeta del juego.</value></data>
   <data name="Mods.Failed" xml:space="preserve"><value>No se pudieron mover los archivos.</value></data>
   <data name="Settings.MovedFiles" xml:space="preserve"><value>Devolver archivos movidos</value></data>
@@ -1894,7 +1895,7 @@
   <data name="Mods.AskAgain" xml:space="preserve"><value>Preguntar de nuevo</value></data>
   <data name="Help.Faq.Mods.Title" xml:space="preserve"><value>El juego muestra “Error!” en sus páginas o se cierra al iniciar</value></data>
   <data name="Help.Faq.Mods.Text" xml:space="preserve"><value>Los mods y las herramientas gráficas colocan archivos junto al juego (por ejemplo d3d9.dll, winmm.dll o complementos .asi). En algunos PC impiden que el juego se inicie o hacen que el inventario, el mapa y el menú Esc fallen con “Error!” a los pocos segundos. Cuando la carpeta del juego tiene archivos así, al iniciar el juego se nombran y se ofrece “{2}”: pasan a una carpeta de copia de seguridad propia, no se borra nada y el juego se inicia. “{3}” lo inicia con ellos. Para devolverlos: {0}, “{1}”.</value></data>
-  <data name="Launch.NoRuntimes" xml:space="preserve"><value>La carpeta del juego no tiene componentes que instalar: verifique el juego en Steam.</value></data>
+  <data name="Launch.NoRuntimes" xml:space="preserve"><value>La carpeta del juego no tiene componentes que instalar: verifica el juego en Steam.</value></data>
   <data name="Prof.AchDone" xml:space="preserve"><value>Hecho</value></data>
   <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>Iniciar el juego con Steam</value></data>
   <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Minimizar el launcher mientras el juego se ejecuta</value></data>
@@ -2352,10 +2353,10 @@
   <data name="Update.Progress" xml:space="preserve"><value>Actualizando el launcher… {0} %</value></data>
   <data name="Update.Ready" xml:space="preserve"><value>El nuevo launcher está descargado.</value></data>
   <data name="Update.RestartNow" xml:space="preserve"><value>Reiniciar ahora</value></data>
-  <data name="Update.Blocked" xml:space="preserve"><value>Hay una copia del juego en ejecución ({0}), así que el launcher no puede actualizarse. Ciérrala y pulsa Jugar de nuevo.</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Hay una copia del juego en ejecución ({0}), así que el launcher no puede actualizarse. Ciérrala y vuelve a intentarlo.</value></data>
   <data name="Update.Failed" xml:space="preserve"><value>El launcher no pudo comprobar si hay una actualización: {0}</value></data>
   <data name="Update.None" xml:space="preserve"><value>Todavía no se ha encontrado un launcher más reciente.</value></data>
-  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Hay una copia del juego en ejecución, así que el launcher no puede actualizarse. Ciérrala y pulsa Jugar de nuevo.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Hay una copia del juego en ejecución, así que el launcher no puede actualizarse. Ciérrala y vuelve a intentarlo.</value></data>
   <data name="Update.DownloadFailed" xml:space="preserve"><value>No se pudo descargar la actualización del launcher: {0}</value></data>
   <data name="Update.RestartBlocked" xml:space="preserve"><value>Hay una copia del juego en ejecución, así que el launcher no puede reiniciarse ahora. Ciérrala y pulsa Reiniciar ahora de nuevo.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Esta copia del juego no es compatible: su archivo ejecutable no es el que conoce el launcher. Verifica los archivos del juego en Steam y vuelve a iniciarlo.</value></data>
