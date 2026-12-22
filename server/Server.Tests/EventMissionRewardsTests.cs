@@ -7,6 +7,7 @@ namespace Resurgence.Server.Tests;
 /// <summary>The items and the trophy of an event's personal mission (#1356): given with the gm$ and em$, once, grouped in every list, the subscription left out under `unlimited_ammo`, and the catch-up for completions before.</summary>
 public class EventMissionRewardsTests : StateTestBase
 {
+    static readonly JsonObject Cfg = new(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
     // the 21 reward lines of 1201 with the repeats where they sit in the catalogue (the first appearance of each text orders the panel); 9001 the subscription, 9002 First Aid Kit, 9003 Camping Supplies, 9004 Scent Eliminator Mini,
     // 9005 Wind Indicator, 9006 Face Paint "Shapeless" (the first of that name), 9008 Face Paint "Halloween" (the one `mission_items` names)
     static readonly string Rewards = "[" + string.Join(", ", new[]
@@ -163,7 +164,8 @@ public class EventMissionRewardsTests : StateTestBase
 
     // the shipped Christmas mission (#1989): each reward text that names several catalogue items (the sweater, the mittens, the tents, the tripod) is the variant `mission_items` names
     [Fact]
-    public void TestTheShippedChristmasMissionGivesTheNamedVariantsAndTheTrophy()
+    [Trait("Category", "Integration")]
+    public async Task TestTheShippedChristmasMissionGivesTheNamedVariantsAndTheTrophy()
     {
         string[] texts = ["Santa Hat", "Holiday Sweater", "Holiday Mittens", "Classicly Ugly Sweater", "Happy Camper Tent", "Trapper Tent", "Tripod Stand"];
         var items = new (long Id, string Name)[] { (971, texts[0]), (709, texts[1]), (383, texts[1]), (711, texts[2]), (581, texts[2]), (1169, texts[3]), (1168, texts[3]), (1193, texts[4]), (1194, texts[4]), (367, texts[5]), (1195, texts[5]), (156, texts[6]), (522, texts[6]) };
@@ -172,11 +174,44 @@ public class EventMissionRewardsTests : StateTestBase
             app["items"]!.AsArray().Add(O($$$"""{"id": {{{id}}}, "name": "{{{name}}}", "inventory": {"weight": 0, "capacity": 0, "slots": []}, "fit": {}}"""));
         var rewards = string.Join(", ", new[] { "20000 gm$", "375 em$" }.Concat(texts).Append("Christmas 2026 Mission").Select(t => $$"""{"text": "{{t}}"}"""));
         app["missions"] = JsonNode.Parse($$"""[{"id": 1301, "title": "Christmas in Hemmeldal", "dependencies": [], "rewards": [{{rewards}}], "objectives": [{"id": 0, "title": "Harvest a Test Deer"}]}]""");
-        state = new State(Path.Combine(tmp, "xmas.db"), Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: Facts.Load(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json"))) { UnlimitedAmmo = true };
+        state = new State(Path.Combine(tmp, "xmas.db"), Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: Facts.Load(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json")),
+                          seasonal: new("christmas", "CHRISTMAS", [1], DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1)))
+        { UnlimitedAmmo = true };
+        // a player who finished the mission before the picture was named by year: his row, and its record
+        state.CreateAccount(8, "second");
+        using (var con = state.Store.Open(8))
+        {
+            con.Begin();
+            PlayerRows.AddTrophy(con, "/v1/Trophy/list", "1", O($$"""{"id": 1, "name": "Christmas 2026 Mission", "image": "{{BASE}}/content/trophies/christmas_mission.png", "ts": 1}"""));
+            con.Exec("INSERT INTO missions (account_id, mission_id, state, objectives, since, seen, kept) VALUES ($a, 1301, 3, '[]', 0, 0, '[]')");
+            con.Exec("INSERT INTO mission_rewards (account_id, mission_id, ts) VALUES ($a, 1301, 1)");
+            con.Commit();
+        }
         Complete(1301);
+        Assert.StartsWith("gave the items and trophy of completed event missions to 0 mission rows", state.MissionRewardsCatchUp(true)[^1]);
+        Assert.Equal("trophy-christmas-2026-mission", (string)state.EventPanel(ME)!["missions"]![0]!["rewards"]!.AsArray().Single(r => (string)r!["kind"]! == "trophy")!["slot"]!);
+        // the game's own trophy list: the new name for the new row, the old row's address unchanged
+        await using var server = await Loopback.StartAsync(new Replay.Game(Cfg, state, tmp), tmp);
+        foreach (var (account, picture) in new[] { (ME, "christmas_2026_mission"), (8L, "christmas_mission") })
+        {
+            var token = state.Store.CreateToken(account);
+            var reply = await server.SendAsync("POST", "api.test", Replay.TROPHY_LIST, [("Content-Type", "application/x-www-form-urlencoded"), ("X-Hun-Session", token), ("Authorization", "Bearer " + token)],
+                                               System.Text.Encoding.ASCII.GetBytes($"user_id={account}&oauth_access_token={token}"));
+            var row = Assert.Single(JsonNode.Parse(reply.Body)!["trophies"]!.AsArray())!;
+            Assert.EndsWith($"/content/trophies/{picture}.png", (string)row["image"]!);
+        }
         using (var con = state.Store.Open(ME))
             Assert.Equal<long>([383, 522, 581, 971, 1168, 1194, 1195], con.Rows($"SELECT item_id FROM items WHERE account_id = $a AND item_id IN ({string.Join(",", items.Select(i => i.Id))}) ORDER BY item_id").Select(r => (long)r[0]));
         Assert.Equal("Christmas 2026 Mission", (string)Assert.Single(Trophies())["name"]!);
+    }
+
+    // an event key without a year is reused by a later year: every shipped mission trophy's picture is named by year
+    [Fact]
+    public void TestEveryShippedMissionTrophyPictureIsNamedByYear()
+    {
+        var facts = Facts.Load(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json"));
+        foreach (var name in facts.EventNames.Where(n => facts.EventOf(n)?["mission_trophy"] is not null))
+            Assert.Matches(@"_\d{4}_mission\z", (string?)facts.EventOf(name)!["mission_trophy_image"] ?? $"{name}_mission");
     }
 
     [Fact]

@@ -395,7 +395,7 @@ public class MissionItemsCatalogueTests(MissionCaseSources sources) : IClassFixt
         static string Animal(JsonNode? name) => ((string)name!).Split(" (")[0];
         var permitted = state.PermittedAmmo()["species"]!.AsArray().GroupBy(s => Animal(s!["name"]))
             .ToDictionary(g => g.Key, g => g.SelectMany(s => s!["ammo"]!.AsArray()).Select(a => (long)a!).ToHashSet());
-        var asks = state.RuleLines().Where(l => l.Contains("; permitted", StringComparison.Ordinal)).Select(l => l[..l.IndexOf(':')]).ToHashSet();
+        var asks = state.RuleLines().Where(l => l.Contains("; permitted", StringComparison.Ordinal)).Select(l => l[..l.IndexOf(':')].Replace(" (override)", "", StringComparison.Ordinal)).ToHashSet();
         var fit = app["items"]!.AsArray().ToDictionary(i => (long)i!["id"]!,
             i => (i!["fit"]?["1"] as JsonArray ?? []).Select(f => (long)f!["id"]!).ToArray());
 
