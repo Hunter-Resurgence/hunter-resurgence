@@ -23,7 +23,7 @@
                 else
                 {
                     <p>@L["Hunt.ActiveMissions"]</p>
-                    <p class="names">@string.Join(" ", missions.Take(2).Select(m => m.Name + ","))@if (missions.Count > 2) { <text> <a href="/missions">@L["Hunt.MoreMissions", missions.Count - 2]</a></text> }</p>
+                    <p class="names">@string.Join(" ", missions.Take(2).Select(m => m.Name + ","))@if (missions.Count > 2) { @(" ")<a href="/missions">@L["Hunt.MoreMissions", missions.Count - 2]</a> }</p>
                 }
             </div>
             <a class="btn btn-primary btn-large btn-block action" href="/launch-map/1">@L["Hunt.StartSingle"] <Icon Name="chevron-right" /></a>

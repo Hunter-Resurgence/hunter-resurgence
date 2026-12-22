@@ -18,7 +18,7 @@
                 else { <button id="buy-bundle" class="btn btn-tall btn-primary" @onclick="Buy">@L["Store.Buy"]</button> }
                 @if (bundle.OnSale) { <SalePrice Big Prices="SalePrice.Of(bundle)" /> }
                 else if (bundle.StruckPrice > 0) { <b class="sale">@bundle.Price em$</b> <s>@bundle.StruckPrice em$</s> } else { <b>@bundle.Price em$</b> }
-                @if (!bundle.OnSale && bundle.Gms > 0) { <span class="gms">@L["Store.Or"] @bundle.Gms gm$@if (bundle.StruckGms > 0) { <text> </text><s>@bundle.StruckGms gm$</s> }</span> }
+                @if (!bundle.OnSale && bundle.Gms > 0) { <span class="gms">@L["Store.Or"] @bundle.Gms gm$@if (bundle.StruckGms > 0) { @(" ")<s>@bundle.StruckGms gm$</s> }</span> }
             </div>
             @if (bundle.Sale is { } sale) { <p class="ends">@L.SaleEnds(sale, Zone, DateFormat, TimeFormat)</p> }
             <h1>@bundle.Name</h1>

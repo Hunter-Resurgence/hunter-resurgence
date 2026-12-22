@@ -175,12 +175,12 @@ public sealed class MissionTexts
         ["nl"] = "Munitie niet toegestaan: {0}\nDier: {1}. Zie je berichten",
         ["pl"] = "Niedozwolona amunicja: {0}\nZwierzę: {1}. Zobacz wiadomości",
         ["pt-BR"] = "Munição não permitida: {0}\nAnimal: {1}. Veja suas mensagens",
-        ["pt-PT"] = "Munição não permitida: {0}\nAnimal: {1}. Vê as tuas mensagens",
-        ["ro"] = "Muniție neacceptată: {0}\nAnimal: {1}. Vezi mesajele",
+        ["pt-PT"] = "Munição não permitida: {0}\nAnimal: {1}. Veja as suas mensagens",
+        ["ro"] = "Muniție neacceptată: {0}\nAnimal: {1}. Vedeți mesajele",
         ["ru"] = "Боеприпасы не разрешены: {0}\nЖивотное: {1}. См. сообщения",
         ["sl"] = "Nedovoljeno strelivo: {0}\nŽival: {1}. Glej sporočila",
         ["sv"] = "Otillåten ammunition: {0}\nDjur: {1}. Se dina meddelanden",
-        ["tr"] = "Cephaneye izin yok: {0}\nHayvan: {1}. Mesajlara bak",
+        ["tr"] = "Cephaneye izin yok: {0}\nHayvan: {1}. Detaylar mesajlarda",
     };
 
     /// <summary>The wrong-ammunition warning in the language; the names are the caller's, in the same language.</summary>

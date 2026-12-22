@@ -710,7 +710,7 @@
   <data name="Mis.Enjoy" xml:space="preserve"><value>Miłego korzystania z usługi!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Aktywuj wszystkie</value></data>
   <data name="Mis.Buy" xml:space="preserve"><value>KUP</value></data>
-  <data name="Mis.Use" xml:space="preserve"><value>UŻYCIE</value></data>
+  <data name="Mis.Use" xml:space="preserve"><value>UŻYJ</value></data>
   <data name="Mis.ConfirmActivation" xml:space="preserve"><value>Potwierdź aktywację</value></data>
   <data name="Mis.Auto" xml:space="preserve"><value>Automatycznie aktywuj nowe dostępne misje</value></data>
   <data name="Mis.OnlyFavourite" xml:space="preserve"><value>Automatycznie aktywuj tylko ulubione misje</value></data>
@@ -956,7 +956,7 @@
   <data name="Bank.Q2" xml:space="preserve"><value>Jak kupić em$ w prezencie dla znajomego?</value></data>
   <data name="Bank.A2" xml:space="preserve"><value>Na karcie „Kup em$” tego okna zaznacz pole „Kup jako prezent”, a następnie kliknij przycisk „KUP” przy kwocie waluty, którą chcesz kupić. Zostaniesz przeniesiony do podsumowania zakupu na stronie Steam. Kliknij przycisk „Autoryzacja”. Zostaniesz przeniesiony na stronę potwierdzenia (dziękujemy za zakup). Kliknij swój stan em$ u góry ekranu (tam, gdzie widnieje „em$ XXXX”) i sprawdź swoją {0}Historię zakupów{1}. Najnowszy wpis w Historii zakupów powinien brzmieć „Zakupiono jako prezent. Kod podarunkowy:”, a po nim powinien następować kod podarunkowy. Skopiuj kod i wyślij go znajomemu, któremu chcesz podarować prezent. Znajomy będzie musiał zrealizować kod, aby em$ z prezentu zostały dodane do jego stanu konta.</value></data>
   <data name="Bank.Q3" xml:space="preserve"><value>Jak zrealizować kod podarunkowy?</value></data>
-  <data name="Bank.A3" xml:space="preserve"><value>Kliknij przycisk „Zrealizuj kod rabatowy” w prawym górnym rogu tego okna, następnie wklej tam swój kod podarunkowy i kliknij przycisk „OK”. Pojawi się komunikat potwierdzenia – kliknij przycisk „Kliknij tutaj, aby zrealizować ten prezent”. Pojawi się komunikat potwierdzający, że prezent został dodany do Twojego konta. Kliknij OK i ciesz się prezentem!</value></data>
+  <data name="Bank.A3" xml:space="preserve"><value>Kliknij przycisk „Zrealizuj kod rabatowy” w prawym górnym rogu tego okna, następnie wklej tam swój kod podarunkowy i kliknij przycisk „OK”. Pojawi się komunikat potwierdzenia – kliknij przycisk „Kliknij tutaj, aby odebrać ten prezent”. Pojawi się komunikat potwierdzający, że prezent został dodany do Twojego konta. Kliknij OK i ciesz się prezentem!</value></data>
   <data name="Bank.Q4" xml:space="preserve"><value>Ominęła mnie promocyjna cena – czy nadal mogę dostać zniżkę?</value></data>
   <data name="Bank.A4" xml:space="preserve"><value>Po zakończeniu wyprzedaży lub promocji nie możemy już zaoferować obniżonej ceny.</value></data>
   <data name="Bank.Q5" xml:space="preserve"><value>Zasady zwrotów</value></data>
@@ -2353,10 +2353,10 @@
   <data name="Update.Progress" xml:space="preserve"><value>Aktualizacja launchera… {0}%</value></data>
   <data name="Update.Ready" xml:space="preserve"><value>Nowy launcher został pobrany.</value></data>
   <data name="Update.RestartNow" xml:space="preserve"><value>Uruchom ponownie teraz</value></data>
-  <data name="Update.Blocked" xml:space="preserve"><value>Działa kopia gry ({0}), więc launcher nie może się zaktualizować. Zamknij ją i ponownie naciśnij Graj.</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Działa kopia gry ({0}), więc launcher nie może się zaktualizować. Zamknij ją i ponownie naciśnij Start gry.</value></data>
   <data name="Update.Failed" xml:space="preserve"><value>Launcher nie mógł sprawdzić aktualizacji: {0}</value></data>
   <data name="Update.None" xml:space="preserve"><value>Nie znaleziono jeszcze nowszego launchera.</value></data>
-  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Działa kopia gry, więc launcher nie może się zaktualizować. Zamknij ją i ponownie naciśnij Graj.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Działa kopia gry, więc launcher nie może się zaktualizować. Zamknij ją i ponownie naciśnij Start gry.</value></data>
   <data name="Update.DownloadFailed" xml:space="preserve"><value>Nie udało się pobrać aktualizacji launchera: {0}</value></data>
   <data name="Update.RestartBlocked" xml:space="preserve"><value>Działa kopia gry, więc launcher nie może się teraz uruchomić ponownie. Zamknij ją i ponownie naciśnij Uruchom ponownie teraz.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Ta kopia gry nie jest obsługiwana: jej plik wykonywalny nie jest tym, który zna launcher. Zweryfikuj pliki gry w Steam i uruchom ją ponownie.</value></data>

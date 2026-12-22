@@ -704,7 +704,7 @@
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>У вас: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Нечего возобновлять</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>АКТИВИРОВАТЬ</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Ваша серия прервана. Нажмите АКТИВИРОВАТЬ, чтобы начать новую, или КУПИТЕ/ИСПОЛЬЗУЙТЕ «Возобновить серию», чтобы продолжить прежнюю.</value></data>
+  <data name="Mis.Broken" xml:space="preserve"><value>Ваша серия прервана. Нажмите АКТИВИРОВАТЬ, чтобы начать новую, или КУПИТЬ/ИСПОЛЬЗОВАТЬ («Возобновить серию»), чтобы продолжить прежнюю.</value></data>
   <data name="Mis.BrokenNote" xml:space="preserve"><value>* Ежедневные миссии останутся неактивными, пока вы не решите активировать их или возобновить серию.</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Активация завершена!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Удачной охоты!</value></data>
@@ -956,7 +956,7 @@
   <data name="Bank.Q2" xml:space="preserve"><value>Как купить em$ в подарок другу?</value></data>
   <data name="Bank.A2" xml:space="preserve"><value>На вкладке «Купить em$» этого окна отметьте флажок «Купить в подарок», затем нажмите кнопку «КУПИТЬ» рядом с нужной суммой. Вы перейдёте к сводке покупки на сайте Steam. Нажмите кнопку подтверждения оплаты («Authorize»). Вы попадёте на страницу подтверждения (спасибо за покупку). Нажмите на свой баланс em$ в верхней части экрана (где написано «em$ XXXX») и откройте {0}историю покупок{1}. Последняя запись в истории покупок должна выглядеть так: «Куплено в подарок. Подарочный код:» и далее сам код. Скопируйте код и отправьте его другу, которому хотите сделать подарок. Затем другу нужно будет использовать код, чтобы em$ были зачислены на его баланс.</value></data>
   <data name="Bank.Q3" xml:space="preserve"><value>Как использовать подарочный код?</value></data>
-  <data name="Bank.A3" xml:space="preserve"><value>Нажмите кнопку «Использовать код скидки» в правом верхнем углу этого окна, вставьте туда подарочный код и нажмите кнопку «ОК». Появится сообщение с запросом подтверждения: нажмите кнопку «Нажмите здесь, чтобы получить этот подарок». Появится сообщение о том, что подарок зачислен на ваш аккаунт. Нажмите «ОК» и наслаждайтесь подарком!</value></data>
+  <data name="Bank.A3" xml:space="preserve"><value>Нажмите кнопку «Использовать код скидки» в правом верхнем углу этого окна, вставьте туда подарочный код и нажмите кнопку «ОК». Появится сообщение с запросом подтверждения: нажмите кнопку «Нажмите здесь, чтобы получить подарок». Появится сообщение о том, что подарок зачислен на ваш аккаунт. Нажмите «ОК» и наслаждайтесь подарком!</value></data>
   <data name="Bank.Q4" xml:space="preserve"><value>Я не успел воспользоваться скидкой. Можно ли всё равно её получить?</value></data>
   <data name="Bank.A4" xml:space="preserve"><value>Когда скидка или распродажа закончилась, мы не можем предложить цену со скидкой.</value></data>
   <data name="Bank.Q5" xml:space="preserve"><value>Возврат средств</value></data>
@@ -2353,10 +2353,10 @@
   <data name="Update.Progress" xml:space="preserve"><value>Обновление лаунчера… {0}%</value></data>
   <data name="Update.Ready" xml:space="preserve"><value>Новый лаунчер скачан.</value></data>
   <data name="Update.RestartNow" xml:space="preserve"><value>Перезапустить сейчас</value></data>
-  <data name="Update.Blocked" xml:space="preserve"><value>Запущена копия игры ({0}), поэтому лаунчер не может обновиться. Закройте её и снова нажмите «Играть».</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Запущена копия игры ({0}), поэтому лаунчер не может обновиться. Закройте её и снова нажмите «Начать игру».</value></data>
   <data name="Update.Failed" xml:space="preserve"><value>Лаунчеру не удалось проверить наличие обновления: {0}</value></data>
   <data name="Update.None" xml:space="preserve"><value>Более новый лаунчер пока не найден.</value></data>
-  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Запущена копия игры, поэтому лаунчер не может обновиться. Закройте её и снова нажмите «Играть».</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Запущена копия игры, поэтому лаунчер не может обновиться. Закройте её и снова нажмите «Начать игру».</value></data>
   <data name="Update.DownloadFailed" xml:space="preserve"><value>Не удалось скачать обновление лаунчера: {0}</value></data>
   <data name="Update.RestartBlocked" xml:space="preserve"><value>Запущена копия игры, поэтому лаунчер сейчас не может перезапуститься. Закройте её и снова нажмите «Перезапустить сейчас».</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Эта копия игры не поддерживается: её исполняемый файл не тот, который знает лаунчер. Проверьте файлы игры в Steam и запустите её снова.</value></data>

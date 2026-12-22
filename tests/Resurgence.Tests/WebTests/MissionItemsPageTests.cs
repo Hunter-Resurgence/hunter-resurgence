@@ -358,6 +358,21 @@ public sealed class MissionItemsPageTests : UiContext
     }
 
     [Fact]
+    public void TheNamesOfAnEitherOrNeedAreSeparateWords()
+    {
+        NeedItem[] items = [new(0, "Test Rifle", "Blue", "weapon", 1200, 20400, true, false), new(1, "Test Carbine", "", "weapon", 1300, 22100, true, false), new(2, "Test Pistol", "", "weapon", 100, 2000, true, false)];
+        var mission = new NeedMission(1082, "Test Duck 02", 150, 0, [], [new(0, "Harvest a Duck animal", [new("weapon", [0, 1, 2])])]);
+        Services.AddSingleton<IMissionsService>(new MockMissionsService("missionitems:many"));
+        Services.AddSingleton<IMissionItemsService>(new Fixed(new MissionNeeds([new(4, "Test Duck", [1082])], [mission], items)));
+        var cut = Render<MissionItems>();
+
+        Box(cut, "Test Duck 02").Click();
+
+        // an owned item's check mark (with its screen-reader word) stays on its name, then a space and the "or"
+        Assert.Equal("Test Carbine or Test PistolOwned or Test RifleOwned", cut.Find(".need span").TextContent);
+    }
+
+    [Fact]
     public void TwoNeedsThatAcceptDifferentItemsOfTheSameNameStaySeparateInTheChecklist()
     {
         // two items of one name and no variant (ids 0 and 1: the player owns 0): the missions need each of them

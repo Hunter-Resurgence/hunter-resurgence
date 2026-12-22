@@ -44,7 +44,7 @@ public class NoticeLanguageTests : MissionTestBase, IAsyncLifetime
     [InlineData("de_DE", 53, "Nicht waidgerechte Munition: Testpatrone\nTier: Testhirsch. Siehe Mitteilungen")]
     [InlineData("en_US", 53, "Not permitted: Test Slug Shells may not be used on Test Deer. See your inbox.")]
     [InlineData("de_DE", 70, "Nicht waidgerechte Munition: Test Tracer Arrows\nTier: Testhirsch. Siehe Mitteilungen")]  // a name with a letter the toast font lacks goes in English
-    [InlineData("tr_TR", 53, "Cephaneye izin yok: Test Slug Shells\nHayvan: Test Karaca. Mesajlara bak")]  // the ammunition's Turkish name has an \u0131
+    [InlineData("tr_TR", 53, "Cephaneye izin yok: Test Slug Shells\nHayvan: Test Karaca. Detaylar mesajlarda")]  // the ammunition's Turkish name has an \u0131
     [InlineData("cs_CZ", 53, "Nepovolen\u00E9 st\u0159elivo: Test patrona\nZv\u00ED\u0159e: Test Deer. Viz Zpr\u00E1vy")]  // the animal's Czech name has an \u011B
     public async Task TheWrongAmmunitionWarningIsInTheLaunchLanguage(string lang, int ammunition, string warning)
     {
