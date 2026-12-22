@@ -13,7 +13,8 @@ public class NoticeLanguageTests : MissionTestBase, IAsyncLifetime
     static readonly ItemTexts Names = new(new MissionTexts(new()
     {
         ["de"] = new() { ["s1.name"] = "Testhirsch (Typisch)", ["i5.name"] = "Testb\u00FCchse", ["i53.name"] = "Testpatrone", ["i70.name"] = "Testpfeil \u011B" },
-        ["tr"] = new() { ["s1.name"] = "Test Karaca", ["i53.name"] = "Test Sa\u00E7ma Kartu\u015Flar\u0131" },
+        ["tr"] = new() { ["s1.name"] = "Test Karaca", ["i5.name"] = "Test T\u00FCfe\u011Fi", ["i53.name"] = "Test Sa\u00E7ma Kartu\u015Flar\u0131" },
+        ["cs"] = new() { ["s1.name"] = "Test Jelen\u011B", ["i53.name"] = "Test patrona" },
     }, []));
     static string Missions => Catalogue(["Harvest a Test Deer"]);
     Loopback server = null!;
@@ -44,6 +45,7 @@ public class NoticeLanguageTests : MissionTestBase, IAsyncLifetime
     [InlineData("en_US", 53, "Not permitted: Test Slug Shells may not be used on Test Deer. See your inbox.")]
     [InlineData("de_DE", 70, "Nicht waidgerechte Munition: Test Tracer Arrows\nTier: Testhirsch. Siehe Mitteilungen")]  // a name with a letter the toast font lacks goes in English
     [InlineData("tr_TR", 53, "Cephaneye izin yok: Test Slug Shells\nHayvan: Test Karaca. Mesajlara bak")]  // the ammunition's Turkish name has an \u0131
+    [InlineData("cs_CZ", 53, "Nepovolen\u00E9 st\u0159elivo: Test patrona\nZv\u00ED\u0159e: Test Deer. Viz Zpr\u00E1vy")]  // the animal's Czech name has an \u011B
     public async Task TheWrongAmmunitionWarningIsInTheLaunchLanguage(string lang, int ammunition, string warning)
     {
         await server.DisposeAsync();
@@ -61,6 +63,9 @@ public class NoticeLanguageTests : MissionTestBase, IAsyncLifetime
     [Theory]
     [InlineData("de_DE", "Community-Server Hunter Resurgence\nFortschritt wird auf dem Community-Server gespeichert", "Testhirsch (Sichtungen): Level 2 erreicht", "Testb\u00FCchse: Level 2 erreicht")]
     [InlineData("en_US", State.TOAST_TEXT, "Test Deer Spotting: level 2 reached", "Test Rifle: level 2 reached")]
+    // a name with a letter the toast font lacks goes in English: the Turkish rifle's, the Czech deer's
+    [InlineData("tr_TR", "Hunter Resurgence topluluk sunucusu\nOyun ilerlemeniz topluluk sunucusuna kaydedilir", "Test Karaca (tespit etme): 2. seviyeye eri\u015Ftiniz", "Test Rifle: 2. seviyeye eri\u015Ftiniz")]
+    [InlineData("cs_CZ", "Komunitn\u00ED server Hunter Resurgence\nPostup se ukl\u00E1d\u00E1 na komunitn\u00EDm serveru", "Test Deer (pozorov\u00E1n\u00ED): dosa\u017Eena \u00FArove\u0148 2", "Test Rifle: dosa\u017Eena \u00FArove\u0148 2")]
     public async Task TheGameHearsTheWelcomeAndTheLevelUpsInTheLaunchLanguage(string lang, string welcome, string species, string weapon)
     {
         using (var con = state.Store.Open(ME))  // a real account starts with a skill per species; this fixture's connect has none

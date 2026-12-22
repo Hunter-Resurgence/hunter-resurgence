@@ -1501,7 +1501,7 @@ public sealed partial class State
             con.Exec($"DELETE FROM skills WHERE {held}");
             con.Exec("INSERT INTO skills (account_id, kind, key, xp) VALUES ($a, 'weapon', ?, ROUND(? + ?, 1))", SkillKey(weapon), was, gain);
             var item = Lookup(items, e["weapon_id"]) as JsonObject;
-            return (LevelUp(LanguageOf(con), "weapon", lang => item?["name"] is null ? null : Py.Str(ItemTexts.Name(lang, item)!), was, gain), gain);
+            return (LevelUp(LanguageOf(con), "weapon", lang => item?["name"] is null ? null : MissionTexts.ToastName(Py.Str(ItemTexts.Name(lang, item)!), Py.Str(item["name"])), was, gain), gain);
         }
         else
             return ([], null);
@@ -1509,7 +1509,7 @@ public sealed partial class State
         if (row is null)  // a species outside the 59 skill slots
             return ([], null);
         con.Exec("UPDATE skills SET xp = ROUND(xp + ?, 1) WHERE account_id = $a AND kind = ? AND key = ?", gain, kind, sp);
-        return (LevelUp(LanguageOf(con), kind, lang => SpeciesName(sp) is { } english ? ItemTexts.Species(lang, Py.L(sp), english).Split(" (")[0] : null, Convert.ToDouble(row[0]), gain), null);
+        return (LevelUp(LanguageOf(con), kind, lang => SpeciesName(sp) is { } english ? MissionTexts.ToastName(ItemTexts.Species(lang, Py.L(sp), english).Split(" (")[0], english.Split(" (")[0]) : null, Convert.ToDouble(row[0]), gain), null);
     }
 
     /// <summary>The level-up toast of a skill that went from <paramref name="xp"/> to <paramref name="xp"/> + <paramref name="gain"/>, none when the level stays.</summary>
