@@ -1,5 +1,4 @@
 // Species only a patched client knows (facts `client_species`, <see cref="Facts.Variant"/>): the launcher's report of the game it started, what the connect adds for a game that has them, and what stays out of every other reply.
-using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 
@@ -7,37 +6,52 @@ namespace Resurgence.Server;
 
 public sealed partial class State
 {
-    /// <summary>The launches whose launcher reported whether its game has the client-side species (`POST /auth/species_content`), by (account, launch), with the answer and when: the game of that launch only, never of a later one, and a report
-    /// of one launch never touches another's. A launch's report is written once (<see cref="SetSpeciesContent"/>). In memory: a restart forgets them, and the game's next start reports again; until then the answers are the ones of a game
-    /// without them. A report older than a launch can live (<see cref="Lifetimes.Refresh"/>) is dropped when the next one comes.</summary>
-    readonly ConcurrentDictionary<(long Account, string Launch), (bool Ok, double At)> speciesContent = new();
-
     /// <summary>What <see cref="SetSpeciesContent"/> did: <see cref="Unknown"/> for a token that is not the account's or has no launch, <see cref="Taken"/> for a report written or repeated, <see cref="Exists"/> for another answer than the launch's first.</summary>
     public enum SpeciesReport { Unknown, Taken, Exists }
 
     /// <summary>The launcher says whether the game it started for the launch of <paramref name="session"/> (a token of <paramref name="account"/> from the launch URL) has the client-side species. It posts once, before the game runs: the
-    /// first answer of a launch stands, the same answer again is taken as it is, and another answer is refused, so nothing can revoke what a game's connect already got (the hosted session pins its mode at that connect).</summary>
+    /// first answer of a launch stands, the same answer again is taken as it is, and another answer is refused, so nothing can revoke what a game's connect already got (the hosted session pins its mode at that connect).
+    /// The report is kept in the database (`species_reports`) while its launch has a token, so a restart of the server changes nothing a running game is told. It never outlives its game: a launch is one start of the game, which mounts
+    /// its content then, and the next start (after an update or a withdrawal of the content) is another launch that has to report for itself.</summary>
     public SpeciesReport SetSpeciesContent(long account, string session, bool ok)
     {
         if (Store.ResolveToken(session) != account || Store.LaunchOf(session) is not { } launch)
             return SpeciesReport.Unknown;
-        var now = Clock();
-        foreach (var old in speciesContent.Where(r => r.Value.At < now - Lifetimes.Refresh.TotalSeconds).Select(r => r.Key))
-            speciesContent.TryRemove(old, out _);
-        return speciesContent.AddOrUpdate((account, launch), (ok, now), (_, had) => had.Ok == ok ? (ok, now) : had).Ok == ok ? SpeciesReport.Taken : SpeciesReport.Exists;
+        using var con = Store.Open();
+        con.Exec("INSERT OR IGNORE INTO species_reports VALUES (?1, ?2, ?3)", account, launch, ok ? 1 : 0);
+        return ReportOf(account, launch) == ok ? SpeciesReport.Taken : SpeciesReport.Exists;
+    }
+
+    /// <summary>The report of a launch; null when it has none.</summary>
+    bool? ReportOf(long account, string launch)
+    {
+        using var con = Store.Open();
+        return con.Scalar("SELECT ok FROM species_reports WHERE account_id = ?1 AND launch = ?2", account, launch) is long ok ? ok != 0 : null;
     }
 
     /// <summary>Whether the request's <paramref name="launch"/> (<see cref="Store.LaunchOf(Store.Credential?)"/>) is a launch whose game the launcher reported to have the client-side species.</summary>
-    public bool HasSpeciesContent(long account, string? launch) => launch is not null && speciesContent.TryGetValue((account, launch), out var report) && report.Ok;
+    public bool HasSpeciesContent(long account, string? launch) => launch is not null && ReportOf(account, launch) == true;
 
-    static readonly long ProcessStart = Store.Now();
+    /// <summary>Whether the launch of <paramref name="session"/> has no report and began before this database kept them (`schema_marks` 2138): its report was lost with a server that kept them in memory, so its game is not judged by one (that
+    /// restart must not take the event from a game that has the content).</summary>
+    // ponytail: dead 7 days (Lifetimes.Refresh) after the deploy that brought the table, when no such launch can live; remove it and its mark's insert then
+    bool LaunchPredatesReports(long account, string? session)
+    {
+        if (session is null || Store.LaunchOf(session) is not { } launch || Store.LaunchDeadline(account, launch) is not { } end)
+            return false;
+        using var con = Store.Open();
+        return con.Scalar("SELECT 1 FROM schema_marks WHERE version = 2138 AND ts > ?3 AND NOT EXISTS (SELECT 1 FROM species_reports WHERE account_id = ?1 AND launch = ?2)",
+            account, launch, end - (long)Lifetimes.Refresh.TotalSeconds) is not null;
+    }
 
-    /// <summary>Whether the launch of <paramref name="session"/> began before this server process: reports are kept in memory only, so none can exist for it and its game is not judged by one (a restart must not take the event from a game that has the content).</summary>
-    bool LaunchPredatesProcess(long account, string? session) =>
-        session is not null && Store.LaunchOf(session) is { } launch && Store.LaunchDeadline(account, launch) is { } end && end - (long)Lifetimes.Refresh.TotalSeconds < ProcessStart;
-
-    /// <summary>Whether the account's newest launch report says its game has the client-side species: what a page that belongs to no launch (the daily mission's pick) can ask.</summary>
-    public bool AccountHasSpeciesContent(long account) => speciesContent.Where(r => r.Key.Account == account).OrderByDescending(r => r.Value.At).Select(r => r.Value.Ok).FirstOrDefault();
+    /// <summary>Whether the game of the account's newest launch (the one begun last of those with a token that has not expired) reported the client-side species: what belongs to no launch asks it (the daily mission's pick, a host's event before his game has
+    /// connected). An older launch's report never speaks for a later start: a game without the content (withdrawn since, or on another PC) sends no report.</summary>
+    public bool AccountHasSpeciesContent(long account)
+    {
+        using var con = Store.Open();
+        return con.Scalar("SELECT r.ok FROM (SELECT launch FROM tokens WHERE account_id = ?1 AND launch IS NOT NULL AND (expires_ts IS NULL OR expires_ts > ?2) GROUP BY launch ORDER BY MIN(created_ts) DESC, MIN(rowid) DESC LIMIT 1) n"
+            + " JOIN species_reports r ON r.account_id = ?1 AND r.launch = n.launch", account, Store.Now()) is long ok && ok != 0;
+    }
 
     /// <summary>The content packages' folder (`<data_dir>/content`), where <see cref="ContentRecord"/> reads the list the server published; null where the server has none.</summary>
     public ContentFolder? Content { get; set; }
