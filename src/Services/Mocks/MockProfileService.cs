@@ -322,7 +322,7 @@ public sealed class MockProfileService(string? mock = null, IFriendsService? fri
             open ? [] : [new Achievement("Hunter", "Harvest 1 " + species, DateOnly.FromDateTime(start), "0/7_90", 1), new Achievement("Long shot", "Hit an animal at 100 m", DateOnly.FromDateTime(start), "1/2_90", 100)], open ? 0 : 3.2 + n, (38 + n) * 60 + n * 17 % 60, [new ShedAntler(species, n % 2 == 0, 40.5, Define(species), start.AddMinutes(25), ShedBase + n)],
             [new(100000200 + n, species, WeaponStats[n % 5].Weapon, WeaponStats[n % 5].Ammo, 120.0 + n, 100.0 + n, 85.0 + n, start.AddMinutes(20), HarvestValue: 62.5 + n, Shots: 1 + n % 3, Define: Define(species), Gender: n % 2 == 0 ? "male" : "female", Texture: n % 4 == 1 ? "albino" : "common", ScoreType: n % 3 == 0 ? "T" : "", SpeciesId: 3 + n % 3, Organs: n % 4 == 3 ? [] : [1, 2 + n % 2],
                 WeaponsUsed: [.. new[] { WeaponStats[n % 5].Weapon, WeaponStats[(n + 1) % 5].Weapon }.Take(1 + n % 2)])], LodgeUnknown: n % 7 == 5,
-            CollectableTypes: open ? [] : [new("Common Mushroom", 2, 25.4, 14.2, "mushroom"), new("Easter Egg Gold", 1, 3, 3, "easter_egg"), new("Skull Rare", 1, 20, 20, "skull"), new("Byzantine Coin", 1, 1, 1, "artifact")], HarvestGm: 1250);
+            CollectableTypes: open ? [] : [new("Common Mushroom", 2, 25.4, 14.2, "mushroom"), new("Easter Egg Gold", 1, 3, 3, "easter_egg"), new("Skull Rare", 1, 20, 20, "skull"), new("Byzantine Coin", 1, 1, 1, "artifact")]);
     }
 
     // the picture name of a species as the server sends it: "Mule Deer (Typical)" is mule_deer
@@ -347,7 +347,7 @@ public sealed class MockProfileService(string? mock = null, IFriendsService? fri
         // an id outside the made-up history (the captured one is a real id) shows the nearest entry
         var n = id is null ? 0 : (int)Math.Clamp(Latest - id.Value, 0, 54);
         var e = Make(id ?? Latest, n);
-        if (handle == Own) e = e with { Kills = [.. e.Kills.Select(k => k with { Taxidermy = Offer((int)(k.Id - FirstKill), k.Id) })] };
+        if (handle == Own) e = e with { HarvestGm = 1250, Kills = [.. e.Kills.Select(k => k with { Taxidermy = Offer((int)(k.Id - FirstKill), k.Id) })] };
         return Task.FromResult<Expedition?>(e);
     }
 
