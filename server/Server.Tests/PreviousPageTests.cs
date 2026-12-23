@@ -84,7 +84,7 @@ public class PreviousPageTests : IAsyncLifetime
     static (string, string)[] Files(string script) =>
     [
         ("index.html", Index), ("compiled_client.min.js", script), ("compiled_client.css", Style),
-        ("en_us.js", "hunterSetLocale({\n\"filter\": \"Filter\"\n});"), ("de_de.js", "hunterSetLocale({\n\"filter\": \"Filtern\"\n});"),
+        ("classy.png", "GIF89a, a lodge's card"), ("en_us.js", "hunterSetLocale({\n\"filter\": \"Filter\"\n});"), ("de_de.js", "hunterSetLocale({\n\"filter\": \"Filtern\"\n});"),
     ];
 
     JsonObject Config(string install, string? pages = null)
@@ -241,7 +241,7 @@ public class PreviousPageTests : IAsyncLifetime
               appendChild(node) { this.children.push(node); return node; }
               replaceChildren(...nodes) { this.own = ""; this.children = nodes; }
               set textContent(v) { this.own = String(v); this.children = []; }
-              remove() { if (this.own.startsWith("Something")) console.log("cleared"); }
+              remove() { this.removed = true; if (this.own.startsWith("Something")) console.log("cleared"); }
               get textContent() { return [this.own, ...this.children.map(c => c.textContent)].filter(t => t).join("|"); }
               set innerHTML(v) { throw new Error("a page puts no markup in"); }
               addEventListener(name, run) { this.listeners[name] = run; }
@@ -327,6 +327,14 @@ public class PreviousPageTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ALodgesCardPictureComesFromTheInstallWhereItHoldsOne()
+    {
+        var held = await Get("/content/lodge/lodges/classy.png");
+        Assert.Equal((200, "GIF89a, a lodge's card"), (held.Status, Encoding.UTF8.GetString(held.Body)));
+        Assert.Equal(404, (await Get("/content/lodge/lodges/texas.png")).Status);
+    }
+
+    [Fact]
     public async Task APageThatWaitsForTheGameSaysSoAtOnceAndTheGamesKeyClosesIt()
     {
         Assert.SkipUnless(ReplayTests.HasNode(), "node is not installed");
@@ -403,6 +411,9 @@ public class PreviousPageTests : IAsyncLifetime
             const list = () => main_().children[0].children[3].textContent;
             const later = run => setTimeout(run, 100);
             later(() => {
+              const picture = main_().children[0].children[3].children[0].children[0];
+              picture.listeners.error();
+              if (!picture.removed) console.log("a broken picture stays");
               console.log("mine " + list());
               current = "two";
               click("Friends Lodges");

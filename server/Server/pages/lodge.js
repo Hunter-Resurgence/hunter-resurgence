@@ -104,6 +104,7 @@
       if (lodge.picture) {
         var picture = el("img");
         picture.alt = "";
+        picture.addEventListener("error", function () { picture.remove(); }); // a lodge without a picture here: its card without one
         picture.src = lodge.picture;
         box.appendChild(picture);
       }

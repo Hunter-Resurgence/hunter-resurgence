@@ -149,7 +149,7 @@ public static class Replay
         }
         else if (PictureUrl.Match(path) is { Success: true } o)  // the kill screen's organ pictures (only the species' own folder, never another species' picture of the same name) and the lodge pictures (the layouts' names are in no other folder: the one archived file of that name is that layout)
         {
-            if (host != S(cfg, "game_web_host").ToLowerInvariant() || (!exact && !o.Groups[1].Value.StartsWith("lodge/layouts/", StringComparison.Ordinal))) return null;
+            if (host != S(cfg, "game_web_host").ToLowerInvariant() || (!exact && !o.Groups[1].Value.StartsWith("lodge/layouts/", StringComparison.Ordinal) && !o.Groups[1].Value.StartsWith("lodge/lodges/", StringComparison.Ordinal))) return null;  // the lodges' cards are kept under their names alone too
             name = "webgui/static/img/" + o.Groups[1].Value;
         }
         else if (url.Contains("static/img")) name = "webgui/" + url[url.IndexOf("static/img", StringComparison.Ordinal)..];
