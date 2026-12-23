@@ -61,7 +61,7 @@ else
             <label class="muted">@L["Launch.StartTime"]</label>
             @StartTime
             <LoadoutPicker Loadouts="loadouts" @bind-Value="loadout" />
-            <button class="btn btn-primary btn-large btn-block" disabled="@(!ready || starting || Unreachable)" title="@(Unreachable ? L["Session.Unreachable"].Value : null)" @onclick="Go">@(ready ? L["Launch.Create"].Value : L["Launch.Patching"].Value)</button>
+            <button class="btn btn-primary btn-large btn-block" disabled="@(!ready || starting)" @onclick="Go">@(ready ? L["Launch.Create"].Value : L["Launch.Patching"].Value)</button>
         </div>
     </form>
 }
@@ -79,7 +79,7 @@ else
             <label class="muted">@L["Launch.StartTime"]</label>
             @StartTime
             <LoadoutPicker Loadouts="loadouts" @bind-Value="loadout" />
-            <button class="btn btn-primary btn-large btn-block go" disabled="@(!ready || starting || Unreachable)" title="@(Unreachable ? L["Session.Unreachable"].Value : null)" @onclick="Go">@(ready ? L["Launch.StartGame"].Value : L["Launch.Patching"].Value)</button>
+            <button class="btn btn-primary btn-large btn-block go" disabled="@(!ready || starting)" @onclick="Go">@(ready ? L["Launch.StartGame"].Value : L["Launch.Patching"].Value)</button>
         }
         <h3>@reserves.FirstOrDefault(r => r.Id == reserve)?.Name</h3>
         <div class="strip">
@@ -113,7 +113,6 @@ else
     IReadOnlyList<MapMarker> markers = [];
     IReadOnlyDictionary<int, IReadOnlyList<MapMarker>>? world;  // the lodges and tents of every reserve, for the map's world view
     // the defaults of a first visit; the last start (GameSettings.LastStartAsync) replaces them
-    [CascadingParameter(Name = "Unreachable")] bool Unreachable { get; set; }
     int reserve = 2, marker = 1, hour = 9, maxPlayers = 8;
     string name = "", description = "", password = "", hsMin = "0", hsMax = "99999";
     string language = "en";  // a code of Languages.Host: the host's last choice, else the launcher's language

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using Microsoft.Extensions.Logging.Abstractions;
 using Resurgence.Services;
+using Resurgence.Services.Mocks;
 
 namespace Resurgence.Tests.ServicesTests;
 
@@ -67,6 +68,70 @@ public class ServerReachTests
         Assert.Equal("Fox", (await service.CurrentAsync())?.Handle);  // at once: a read without an answer is not remembered
         Assert.Equal((ServerReach.Answers, 2), (service.Reach, changes));
         Assert.Equal("abc", cookie.Value);
+    }
+
+    [Fact]
+    public async Task OneLostReplyIsAskedForAgainAtOnceAndIsNoOutage()
+    {
+        var server = new Server();
+        var (service, cookie) = Launcher(server);
+        var changes = 0;
+        service.ReachChanged += () => changes++;
+        var asked = 0;
+        server.Next = () => ++asked == 1 ? throw new HttpRequestException("lost") : Server.Fox();
+
+        Assert.Equal("Fox", (await service.CurrentAsync())?.Handle);
+        Assert.Equal((2, 0, ServerReach.Answers), (asked, changes, service.Reach));
+    }
+
+    /// <summary>A server whose first request hangs until the test ends it; the later ones are answered.</summary>
+    sealed class FirstHangs : HttpMessageHandler
+    {
+        public readonly TaskCompletionSource<HttpResponseMessage> First = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        int asked;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) => ++asked == 1 ? First.Task : Task.FromResult(Server.Fox());
+    }
+
+    [Fact]
+    public async Task AnOlderReadThatFailsLateDoesNotOverrideANewerAnsweredOne()
+    {
+        var server = new FirstHangs();
+        var cookie = new ServerCookie { Value = "abc" };
+        var service = new ServerSessionService(new HttpClient(server) { BaseAddress = new Uri("http://server.test") }, cookie, NullLogger.Instance) { KeepsLast = true };
+        var older = service.CurrentAsync();
+        Assert.Equal("Fox", (await Read(service, cookie))?.Handle);
+
+        server.First.SetException(new TaskCanceledException("timeout"));
+        await older;
+
+        Assert.Equal(ServerReach.Answers, service.Reach);
+    }
+
+    [Fact]
+    public async Task AReplyInAnUnknownCharsetIsNoAnswer()
+    {
+        var server = new Server { Next = () => new(HttpStatusCode.OK) { Content = new ByteArrayContent("{}"u8.ToArray()) { Headers = { { "Content-Type", "application/json; charset=nope" } } } } };
+        var (service, _) = Launcher(server);
+
+        Assert.Equal(StartOutcome.Unreachable, await service.StartAsync());
+    }
+
+    [Fact]
+    public async Task PlayWithAKeptSessionAndNoAnswerSaysTheServerCannotBeReached()
+    {
+        var server = new Server();
+        var (session, cookie) = Launcher(server);
+        await session.CurrentAsync();
+        server.Next = Failing("refused");
+        await Read(session, cookie);
+        var games = new ServerServersService(new HttpClient(server) { BaseAddress = new Uri("http://server.test") }, cookie, new ServerCache<ServerLaunchCatalogue>(),
+            new MockLauncherBridge(NullLogger<MockLauncherBridge>.Instance), new MockGameSettingsService(NullLogger<MockGameSettingsService>.Instance), NullLogger<ServerServersService>.Instance);
+
+        Assert.Equal(Result.Fail("Signin.LinkFailed"), await games.StartSingleAsync(2, 1, 540, 0));
+        server.Next = () => Server.Say(HttpStatusCode.BadGateway, "<html>");
+        Assert.Equal(Result.Fail("Signin.LinkFailed"), await games.StartTutorialAsync(1));
+        Assert.Equal("abc", cookie.Value);
+        Assert.Equal("Fox", (await Read(session, cookie))?.Handle);
     }
 
     [Theory]

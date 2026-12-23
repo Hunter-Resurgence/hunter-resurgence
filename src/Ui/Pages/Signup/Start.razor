@@ -40,6 +40,7 @@
         var outcome = await Sessions.StartAsync();
         if (outcome == StartOutcome.Unreachable) { unreachable = true; StateHasChanged(); return; }
         Dispose();  // once: the start leaves
+        if (unreachable) { unreachable = false; StateHasChanged(); }  // answered: the notice does not wait for what comes next
         var next = outcome switch
         {
             StartOutcome.LoggedIn => LauncherGuard.Destination(Next) ?? (await Profile.ExpeditionCountAsync() <= 10 ? "/launch-map/1" : "/feed"),

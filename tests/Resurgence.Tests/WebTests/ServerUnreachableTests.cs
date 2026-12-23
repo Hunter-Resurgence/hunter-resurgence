@@ -4,6 +4,7 @@ using Bunit.TestDoubles;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Resurgence.Services;
+using Resurgence.Services.Mocks;
 using Resurgence.Tests.ServicesTests;
 using Resurgence.Ui.Layouts;
 using Resurgence.Ui.Pages.Signup;
@@ -55,6 +56,23 @@ public sealed class ServerUnreachableTests : UiContext
         var cut = Render<Start>();
 
         cut.WaitForAssertion(() => Assert.Contains("Cloudflare WARP", cut.Markup), Slow);
+    }
+
+    [Fact]
+    public void TheNoticeGoesWhenTheServerAnswersNotWhenTheEventDoes()
+    {
+        var answered = false;
+        Services.AddSingleton(ServiceSpy<ISeasonalEventsService>.Wrap(new MockSeasonalEventsService(), out var events));
+        events.Replace[nameof(ISeasonalEventsService.GetAsync)] = _ => answered ? new TaskCompletionSource<SeasonalEvents>().Task : Task.FromResult(new SeasonalEvents(false, null, []));
+        Sessions();
+        server.Next = Refused;
+        var cut = Render<ShellLayout>(p => p.Add(l => l.Body, "<p>1</p>"));
+        cut.WaitForElement("#server-unreachable", Slow);
+
+        (answered, server.Next) = (true, ServerReachTests.Server.Fox);
+        cut.Find("#server-unreachable button").Click();
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#server-unreachable")), Slow);
     }
 
     [Fact]

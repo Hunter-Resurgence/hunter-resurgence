@@ -4,10 +4,6 @@
 @inject IGameSettingsService GameSettings
 @inject IMaintenanceService Maintenance
 
-@code {
-    [CascadingParameter(Name = "Unreachable")] bool Unreachable { get; set; }
-}
-
 @* the old container closes on a click beside the map and the details; the backdrop is a layer of its own as the dialog element belongs to the shell *@
 <div class="backdrop" @onclick="Modal.Close"></div>
 <div class="join" role="dialog" aria-modal="true">
@@ -57,8 +53,7 @@
             <label for="join-password">@L["Join.Password"]</label>
             <input id="join-password" type="password" maxlength="20" placeholder="@L["Join.PasswordPlaceholder"]" @bind="password" autofocus />
             @if (error is not null) { <p class="wrong" role="alert">@L[error]</p> }
-            <button class="btn btn-primary" disabled="@(checking || Unreachable)">@L["Join.Go"]</button>
-            @if (Unreachable) { <p role="status">@L["Session.Unreachable"]</p> }
+            <button class="btn btn-primary" disabled="@checking">@L["Join.Go"]</button>
         </form>
     }
 </div>

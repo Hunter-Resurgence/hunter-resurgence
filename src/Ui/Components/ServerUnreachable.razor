@@ -36,7 +36,8 @@
         try
         {
             module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Resurgence.Ui/shell.js");
-            focus = await module.InvokeAsync<IJSObjectReference>("watchFocus", self = DotNetObjectReference.Create(this));
+            if (!gone.IsCancellationRequested) focus = await module.InvokeAsync<IJSObjectReference>("watchFocus", self = DotNetObjectReference.Create(this));
+            if (gone.IsCancellationRequested) await Release();  // the notice went while this was being set up
         }
         catch (JSException) { } // no focus retry: the timer and the button still ask
         catch (JSDisconnectedException) { }
@@ -53,10 +54,17 @@
     {
         gone.Cancel();
         Sessions.ReachChanged -= reachChanged;
+        await Release();
+    }
+
+    async Task Release()
+    {
+        var (watching, imported) = (focus, module);
+        (focus, module) = (null, null);
         try
         {
-            if (focus is not null) { await focus.InvokeVoidAsync("stop"); await focus.DisposeAsync(); }
-            if (module is not null) await module.DisposeAsync();
+            if (watching is not null) { await watching.InvokeVoidAsync("stop"); await watching.DisposeAsync(); }
+            if (imported is not null) await imported.DisposeAsync();
         }
         catch (JSDisconnectedException) { } // the circuit is already gone
         catch (JSException) { } // launcher: after a reload the JS runtime talks to the new page

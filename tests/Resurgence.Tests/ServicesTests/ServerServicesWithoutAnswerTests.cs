@@ -55,10 +55,10 @@ public class ServerServicesWithoutAnswerTests
 
         Assert.Empty(await servers.LoadoutsAsync());
         Assert.Empty(await servers.MarkersAsync(2));
-        Assert.Equal(new JoinMap(null, "Launch.Failed"), await servers.JoinMarkersAsync(7, 2, "secret"));
-        Assert.Equal(Result.Fail("Launch.Failed"), await servers.StartSingleAsync(2, 101, 30, 1));
-        Assert.Equal(Result.Fail("Launch.Failed"), await servers.StartTutorialAsync(3));
-        Assert.Equal(Result.Fail("Launch.Failed"), await servers.JoinAsync(7, 101, null, 1));
+        Assert.Equal(new JoinMap(null, "Signin.LinkFailed"), await servers.JoinMarkersAsync(7, 2, "secret"));
+        Assert.Equal(Result.Fail("Signin.LinkFailed"), await servers.StartSingleAsync(2, 101, 30, 1));
+        Assert.Equal(Result.Fail("Signin.LinkFailed"), await servers.StartTutorialAsync(3));
+        Assert.Equal(Result.Fail("Signin.LinkFailed"), await servers.JoinAsync(7, 101, null, 1));
     }
 
     [Fact]

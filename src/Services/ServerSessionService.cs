@@ -145,53 +145,86 @@ public sealed class ServerSessionService(HttpClient http, ServerCookie cookie, I
         return Task.FromResult<Session?>(null);
     }
 
+    /// <summary>Numbers the requests, so that one that ends late never overrides what a newer one was told.</summary>
+    int reads, answered;
+    readonly object gate = new();
+
+    /// <summary>One request's end: the session it named, or, for the launcher, why there was no answer (<see cref="Failure"/>).</summary>
+    readonly record struct Answer(Session? Session, ServerReach How = ServerReach.Answers, string? Failure = null, bool Refused = false);
+
     async Task<Session?> ReadAsync(string sent)
+    {
+        var read = Interlocked.Increment(ref reads);
+        var answer = await AskAsync(sent);
+        // the launcher asks once more at once: one lost reply is no outage
+        if (answer.Failure is not null && KeepsLast && Reach == ServerReach.Answers && ReferenceEquals(cookie.Value, sent))
+        {
+            read = Interlocked.Increment(ref reads);
+            answer = await AskAsync(sent);
+        }
+        if (answer.Failure is { } why) return Missed(sent, read, answer.How, why);
+        var session = Heard(sent, read, answer.Session);
+        if (answer.Refused) cookie.Drop(sent, "the server refused it (401)");
+        return session;
+    }
+
+    async Task<Answer> AskAsync(string sent)
     {
         try
         {
             using var request = cookie.Request(HttpMethod.Get, ServerSessionApi.Me, sent);
             using var response = await http.SendAsync(request);
-            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-            {
-                Heard(sent, null);
-                cookie.Refused(response, sent);
-                return null;
-            }
-            if (!response.IsSuccessStatusCode) return KeepsLast ? Missed(sent, ServerReach.Down, $"HTTP {(int)response.StatusCode}") : null;
+            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) return new(null, Refused: response.StatusCode == HttpStatusCode.Unauthorized);
+            if (!response.IsSuccessStatusCode) return KeepsLast ? new(null, ServerReach.Down, $"HTTP {(int)response.StatusCode}") : default;
             var me = await response.Content.ReadFromJsonAsync<ServerAccount>();
             var session = me is { Handle.Length: > 0 } ? new Session(me.Handle, me.Hunterscore, Avatar: Avatars.Slot(me.Avatar), Imperial: me.Imperial, DiscordLinked: me.DiscordLinked, DiscordVeteranAt: me.DiscordVeteranAt, SteamLicence: me.SteamLicence, TimeZone: me.TimeZone is { Length: > 0 } zone ? zone : null, DateFormat: me.DateFormat, TimeFormat: me.TimeFormat) : null;
             if (session is not null) cookie.Confirmed = sent;
-            Heard(sent, session);
-            return session;
+            return new(session);
         }
-        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        // InvalidOperationException: a reply in a charset .NET does not know cannot be read either
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException or InvalidOperationException)
         {
-            return Missed(sent, LooksCut(e) ? ServerReach.Cut : ServerReach.Down, e.Message);
+            return new(null, LooksCut(e) ? ServerReach.Cut : ServerReach.Down, e.Message);
         }
     }
 
-    /// <summary>A real answer to the read of <paramref name="sent"/>: the session it named, or none.</summary>
-    void Heard(string sent, Session? session)
+    /// <summary>A real answer to the request <paramref name="read"/> of <paramref name="sent"/>: the session it named, or none.</summary>
+    Session? Heard(string sent, int read, Session? session)
     {
-        if (!ReferenceEquals(cookie.Value, sent)) return;  // signed out or in again while the read was in flight
-        last = session is null ? null : (sent, session);
-        if (Reach != ServerReach.Answers) log.LogInformation("The server answers {Path} again", ServerSessionApi.Me);
+        bool changed;
+        lock (gate)
+        {
+            if (!ReferenceEquals(cookie.Value, sent) || read < answered) return session;  // signed out or in again, or a newer request was answered first
+            answered = read;
+            last = session is null ? null : (sent, session);
+            changed = Reach != ServerReach.Answers;
+        }
+        if (changed) log.LogInformation("The server answers {Path} again", ServerSessionApi.Me);
         Set(ServerReach.Answers);
+        return session;
     }
 
-    /// <summary>The read of <paramref name="sent"/> got no answer: the last known session of that cookie (<see cref="KeepsLast"/>), else none.</summary>
-    Session? Missed(string sent, ServerReach how, string reason)
+    /// <summary>The request <paramref name="read"/> of <paramref name="sent"/> got no answer: the last known session of that cookie (<see cref="KeepsLast"/>), else none.</summary>
+    Session? Missed(string sent, int read, ServerReach how, string reason)
     {
         if (!KeepsLast)
         {
             log.LogWarning("The server did not answer {Path} ({Reason}): signed out", ServerSessionApi.Me, reason);
             return null;
         }
-        if (!ReferenceEquals(cookie.Value, sent)) return null;
+        Session? known;
+        bool newer;
+        lock (gate)
+        {
+            if (!ReferenceEquals(cookie.Value, sent)) return null;
+            known = last is { } l && l.Of == sent ? l.Session : null;
+            newer = read < answered;  // answered meanwhile: this failure says nothing about now
+        }
+        if (newer) return known;
         if (Reach == ServerReach.Answers) log.LogWarning("The server did not answer {Path} ({Reason}): not reachable", ServerSessionApi.Me, reason);
         cookie.ForgetSession();  // the next read asks again, not the memo
         Set(how);
-        return last is { } known && known.Of == sent ? known.Session : null;
+        return known;
     }
 
     void Set(ServerReach reach)

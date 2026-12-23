@@ -17,8 +17,6 @@
 @* the website's page picture (slot page-bg), as the original's body:not(.client): top centre, once, black below; the launcher shows it too *@
 <CascadingValue Name="DateFormat" Value="dateFormat">
 <CascadingValue Name="TimeFormat" Value="timeFormat">
-@* the start of a game is refused while the server is not reachable (LaunchMap, Tutorials, JoinMapModal) *@
-<CascadingValue Name="Unreachable" Value="@(Sessions.Reach != ServerReach.Answers)">
 <div class="shell @(Mode.Launcher ? "launcher" : "web")" style="@(pageBg is null ? null : $"background:url('{pageBg}') no-repeat center 0 #000")">
     <WipBanner />
     <BackupButton />
@@ -52,7 +50,6 @@
     <ModalHost />
     @if (Mode.Launcher) { <PatchPanel /> }
 </div>
-</CascadingValue>
 </CascadingValue>
 </CascadingValue>
 
@@ -104,7 +101,16 @@
         Sessions.Changed += changed = async () => await InvokeAsync(() => Reload(events: true));
         Account.Changed += accountChanged = async () => await InvokeAsync(() => Reload(events: false));  // the avatar and the units are the account's: only a session change can change the event
         // back: read what the start could not (the session and the event), so no new sign-in is needed
-        Sessions.ReachChanged += reachChanged = async () => await InvokeAsync(async () => { if (Sessions.Reach == ServerReach.Answers) await Reload(events: true); else StateHasChanged(); });
+        Sessions.ReachChanged += reachChanged = async () => await InvokeAsync(Reached);
+    }
+
+    /// <summary>The server stopped or started answering. An answer takes the notice away as soon as the session is read: the event is not waited for.</summary>
+    async Task Reached()
+    {
+        if (Sessions.Reach != ServerReach.Answers) { StateHasChanged(); return; }
+        session = await Sessions.CurrentAsync();  // the read that was just answered, still remembered
+        StateHasChanged();
+        await Reload(events: true);
     }
 
     async Task Reload(bool events)

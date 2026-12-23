@@ -6,10 +6,6 @@
 @inject ISeasonalEventsService Events
 @inject IMaintenanceService Maintenance
 
-@code {
-    [CascadingParameter(Name = "Unreachable")] bool Unreachable { get; set; }
-}
-
 <PageTitle>@L["Menu.Tutorials"]</PageTitle>
 
 <GameCheck />
@@ -23,7 +19,7 @@
             <h4>@t.Title</h4>
             <p>@t.Description</p>
             <p class="where">@L["Tut.Location", reserves.GetValueOrDefault(t.Reserve, "")]</p>
-            <button class="btn btn-primary btn-large btn-block" disabled="@(starting || Unreachable)" title="@(Unreachable ? L["Session.Unreachable"].Value : null)" @onclick="() => Start(t)">@L["Tut.Start"]</button>
+            <button class="btn btn-primary btn-large btn-block" disabled="@starting" @onclick="() => Start(t)">@L["Tut.Start"]</button>
         </section>
     }
 </div>
