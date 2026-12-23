@@ -546,6 +546,41 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
         Assert.Equal(["25", ""], Lines(player, "SELECT units FROM items WHERE account_id = $a AND item_id = 9002 ORDER BY units DESC"));
     }
 
+    [Fact]
+    public void TestAClaimRunAgainKeepsTheNewerRecordedLodgeWithItsNameTrophyAndWeapon()
+    {
+        var app = APP;
+        RestoreKeepTests.AddStoreItems(app);
+        app["items"]!.AsArray().First(i => (long)i!["id"]! == 780)!["ownMultiple"] = true;  // two of the same lodge
+        state = new State(Db, Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false);
+        var (player, _) = SignedIn("player");
+        Assert.True(state.GrantItems(player, 780));  // lodge 10,000,000
+        using (var con = state.Store.Open(player))  // a grant from before grants left a record
+            con.Exec("DELETE FROM wallet_log WHERE account_id = $a AND summary = ?", State.GrantSummary);
+        Assert.True(state.GrantItems(player, 780));  // lodge 10,000,001, recorded
+        Assert.True(state.GrantItems(player, 6101));
+        long bow;
+        using (var con = state.Store.Open(player))
+        {
+            bow = (long)con.Scalar("SELECT guid FROM items WHERE account_id = $a AND item_id = 6101")!;
+            con.Exec("INSERT INTO harvests (account_id, kill_id, body) VALUES ($a, 30, ?)", """{"species": 2, "score": 5, "taxidermized": true}""");
+        }
+        Assert.Equal(200, state.SaveLodge(player, 10000001, Encoding.UTF8.GetBytes(
+            $$"""{"name": "newer", "animal_slots": [{"slot_id": 1, "trophy_id": 30, "pose_id": 0}], "weapon_slots": [{"slot_id": 500, "weapon_id": {{bow}}, "rotation": 0}]}""")));
+
+        ClaimPlayed(player);
+        Assert.Equal("restored", Make().Claim(player, "alpha", useOldName: true, confirmOverwrite: true, byOperator: true).Kind);  // run again: the kept copy still goes with its lodge
+
+        using (var con = state.Store.Open(player))
+        {
+            Assert.Empty(con.Rows("SELECT id FROM lodges WHERE account_id = $a AND id = '10000000'"));  // the unrecorded copy is not put back, nor is its lodge
+            var node = JsonNode.Parse((string)con.Scalar("SELECT node FROM lodges WHERE account_id = $a AND id = '10000001' AND source = ?", State.LodgeOne)!)!;
+            Assert.Equal("newer", (string)node["name"]!);
+            Assert.Equal(30L, node["animal_slots"]![0]!["trophy_id"]!.GetValue<long>());
+            Assert.Equal((long)con.Scalar("SELECT guid FROM items WHERE account_id = $a AND item_id = 6101")!, node["weapon_slots"]![0]!["weapon_id"]!.GetValue<long>());
+        }
+    }
+
     [Theory]
     [InlineData("referral")]
     [InlineData("bug bounty")]

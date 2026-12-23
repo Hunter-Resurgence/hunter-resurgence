@@ -103,7 +103,7 @@ public sealed partial class State
     /// <summary>The copies of the items won or given here that the account still holds, for an archive claim to put back as it does the bought ones (<see cref="KeepBought"/>). What was given: those missions' reward items,
     /// the present gifts given as items (`present_prizes` with `gm` 0) and the items on the wallet rows of referrals, the bug bounty, daily links and admin grants. Of each item at most as many as all of them gave, the fullest first and then the newest, and none
     /// with a `purchases` row (bought or restored). A copy used up is not made again.
-    /// They come in that order, so over an item's limit the fullest stay; lodge items in guid order, as <see cref="KeepBought"/> matches lodges by position.</summary>
+    /// They come in that order, so over an item's limit the fullest stay; lodge items (they have no units) oldest first, so there the oldest of them stay.</summary>
     IEnumerable<Bought> RewardCopies(Db con) =>
         RecordedRewards(con).Where(l => l.ItemId is not null).Select(l => (Item: l.ItemId!.Value, Count: (long)l.Count))
             .Concat(con.Rows("SELECT item, COUNT(*) FROM present_prizes WHERE account_id = $a AND gm = 0 GROUP BY item")
