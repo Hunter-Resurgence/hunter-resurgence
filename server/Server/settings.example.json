@@ -8,7 +8,6 @@
   "data_dir": "data",
   "mirror_dir": "mirror",
   "images_dir": "images",
-  "variants_file": "variants.json",
   "offline_mode": true,
   "all_licenses": true,
   "unlimited_ammo": true,

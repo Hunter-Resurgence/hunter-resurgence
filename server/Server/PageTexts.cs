@@ -87,6 +87,25 @@ public sealed class PageTexts
         return string.Join('\n', [lines[0], .. added, .. lines[1..]]);
     }
 
+    /// <summary>The script with each key of <paramref name="needed"/> that it lacks added after the opening line: our text of the language, else the English one of `en.json`, else the one given; never an empty one.
+    /// The same string when it lacks none, or is not one line an entry.</summary>
+    public string Fill(string code, string script, IEnumerable<(string Key, string English)> needed)
+    {
+        if (!script.StartsWith(Opening + "\n", StringComparison.Ordinal))
+            return script;
+        var mine = ours.GetValueOrDefault(code);
+        var add = new StringBuilder();
+        foreach (var (key, given) in needed)
+        {
+            var name = Quote(key) + ":";
+            if (script.Contains(name, StringComparison.Ordinal))
+                continue;
+            var text = mine?.GetValueOrDefault(key) is { Length: > 0 } own ? own : english.GetValueOrDefault(key) is { Length: > 0 } en ? en : given;
+            add.Append(name).Append(' ').Append(Quote(text)).Append(",\n");
+        }
+        return add.Length == 0 ? script : script.Insert(Opening.Length + 1, add.ToString());
+    }
+
     readonly ConcurrentDictionary<string, (byte[] From, byte[]? To)> served = [];
 
     /// <summary>The bytes <paramref name="make"/> gives for the language's recorded script <paramref name="body"/>, null for the script as it is. Kept for the next request of that language while its body is the same bytes, so the merge

@@ -207,7 +207,7 @@ catch (Exception e) when (e is InvalidDataException or IOException)
     Console.Error.WriteLine(e.Message);
     CliHooks.Exit(words is ["backup", ..] && words.Contains("--offsite") ? 3 : 1);
 }
-Scoring.Load(settings.Cfg, settings.VariantsFile);
+Scoring.Load(settings.Cfg);
 
 var cmd = words.Count > 0 ? words[0] : "serve";
 switch (cmd)

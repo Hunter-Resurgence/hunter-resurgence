@@ -22,7 +22,6 @@ public sealed class Settings
     public JsonObject? Raw { get; init; }
     public required string DataDir { get; init; }
     public required string MirrorDir { get; init; }
-    public string? VariantsFile { get; init; }
     public required IReadOnlyList<Listener> Listeners { get; init; }
     /// <summary>The address and port of every listener that serves the admin API.</summary>
     public IReadOnlyList<(IPAddress Address, int Port)> AdminListeners => [.. Listeners.Where(l => l.Admin).Select(l => (l.Address, l.Port))];
@@ -220,7 +219,6 @@ public sealed class Settings
             Raw = root,
             DataDir = dataDir,
             MirrorDir = mirrorDir,
-            VariantsFile = Text(root, "variants_file") is { } v ? Path.GetFullPath(v, baseDir) : null,
             Listeners = listeners,
             TrustedProxies = proxies,
             WebsitePeers = Networks(root, "website_peers", strict: true),

@@ -125,20 +125,24 @@ public static class Replay
     /// <summary>The in-game app's trophy lodge editor page: the lodge editor frame (`client#lodge_edit`) loads `/static/app/<version>/webgui/index.html`, and that page loads `/dist/main.js`. Both are the app pages of the install's archives (`webguiv2/`).</summary>
     static readonly Regex AppPage = new(@"\A/(?:static/app/[^/]+/webgui/(index\.html)|dist/main\.js)\z", RegexOptions.ECMAScript);
 
-    /// <summary>Bytes the client would load from the install's archives for this URL, or null. The client resolves
-    /// static image and map URLs through the archives. exact: only files found through the relative path (a basename
-    /// that exists in several directories, flags 1), so in the URL's directory; else only the single archived file
-    /// with that basename (flags 0), which can sit in another directory and be a different picture. Both lookups answer only what the client loads there: an in-game page and its script, or an entry whose first bytes are a picture
-    /// (<see cref="IsPicture"/>; a map tile is one); any other entry is a miss.</summary>
+    /// <summary>The in-game page's files that the install's archives have under other names than their addresses on the game web host: its pictures under `/content/` (the archives' `static/img/` ones), its map tiles under `/content/map/`, and its fonts and locale scripts (found by their file name).</summary>
+    static readonly Regex InstallPicture = new(@"\A/content/((?:items|loadouts|loading|flags|dogskills|statistics|achievements)/" + PictureRest + @")\z", RegexOptions.ECMAScript),
+        TileUrl = new(@"\A/content/map/(v7/tiles/([1-5])/(\d{1,4})/(\d{1,4})\.jpg)\z", RegexOptions.ECMAScript),
+        InstallNamed = new(@"\A/static/(?:font/([\w-]+\.(?:otf|ttf|woff))|app/[^/]+/locale/([a-z]{2}_[a-z]{2}\.js))\z", RegexOptions.ECMAScript);
+
+    /// <summary>The bytes the install's archives have for this address, or null. For the static image and map addresses, exact: only files found through the relative path (a basename that exists in several directories, flags 1), so in the URL's directory;
+    /// else only the single archived file with that basename (flags 0), which can sit in another directory and be a different picture. With exact false also the game web host's addresses of <see cref="InstallPicture"/>, <see cref="TileUrl"/> and
+    /// <see cref="InstallNamed"/>, found either way; the caller asks those after the mirror. Only what the client loads there is answered: an in-game page and its script, a font, a locale script, or an entry whose first bytes are a picture
+    /// (<see cref="IsPicture"/>; a map tile is one); any other entry is a miss. Names are looked up in an index read once (<see cref="ArcList.ArchiveIndex"/>), so a name the archives lack reads nothing.</summary>
     public static byte[]? ArchiveFile(JsonObject cfg, string host, string path, bool exact)
     {
         var url = host + path;
         var mapHost = S(cfg, "map_host").ToLowerInvariant();
         string name;
-        var isPage = false;
+        bool asIs = false, either = false;  // asIs: served whatever its first bytes are; either: found through the path, else by the name
         if (AppPage.Match(path) is { Success: true } page)
         {
-            isPage = true;
+            asIs = true;
             if (host != S(cfg, "game_web_host").ToLowerInvariant()) return null;
             name = page.Groups[1].Success ? "webguiv2/index.html" : "webguiv2/dist/main.js";
         }
@@ -150,13 +154,21 @@ public static class Replay
         else if (url.Contains("static/img")) name = "webgui/" + url[url.IndexOf("static/img", StringComparison.Ordinal)..];
         else if (url.Contains(mapHost)) name = "webgui/static/map" + url[(url.IndexOf(mapHost, StringComparison.Ordinal) + mapHost.Length)..];
         else if (url.Contains("webguiv2/img")) name = url[url.IndexOf("webguiv2/img", StringComparison.Ordinal)..];
+        else if (!exact && host == S(cfg, "game_web_host").ToLowerInvariant())
+        {
+            either = true;
+            if (InstallPicture.Match(path) is { Success: true } picture) name = "webgui/static/img/" + picture.Groups[1].Value;
+            else if (TileUrl.Match(path) is { Success: true } tile) name = "webgui/static/map/" + tile.Groups[1].Value;
+            else if (InstallNamed.Match(path) is { Success: true } file) (name, asIs) = (file.Groups[1].Value + file.Groups[2].Value, true);
+            else return null;
+        }
         else return null;
         var idx = ArcList.ArchiveIndex(S(cfg, "install_dir"));
         var baseRec = idx.GetValueOrDefault(ArcList.NameHash(name));
-        var hit = baseRec != null && (baseRec.Flags == 1) == exact ? ArcList.Find(name, idx) : null;
+        var hit = baseRec != null && (either || (baseRec.Flags == 1) == exact) ? ArcList.Find(name, idx) : null;
         if (hit == null) return null;
         var data = ArcList.ReadEntry(hit);
-        return isPage || IsPicture(data) ? data : null;
+        return asIs || IsPicture(data) ? data : null;
     }
 
     /// <summary>Whether the bytes start as a PNG, JPEG, GIF, WebP or ICO file, or as an SVG (its first tag, after a byte-order mark, white space and an `&lt;?xml?>`, comment or doctype prolog, is `&lt;svg`).</summary>
@@ -443,7 +455,7 @@ public static class Replay
             [("'https://api.' + getObj().getServer() + '/v1'", "window.location.origin + '/v1'"),
              ("'https://apiv2.' + getObj().getServer()", "window.location.origin + '/v1'"),
              ("'https://static.' + getObj().getServer()", "window.location.origin")];
-        /// <summary>The picture addresses of the lodge editor and of the item pictures the script builds: the game answers `/static/img/...` from its archives alone, so they are asked for under `/content/` instead. The one on a fixed host (the gun racks' icons) has no address builder.</summary>
+        /// <summary>The picture addresses of the lodge editor and of the item pictures the script builds: the current build looks for `/static/img/...` in a folder of the game's install, which does not hold them, and never asks the network, so they are asked for under `/content/` instead. The one on a fixed host (the gun racks' icons) has no address builder.</summary>
         static readonly Regex FixedPictureHost = new(@"'https://static\.[\w.-]+/static/img/(?=lodge/)", RegexOptions.ECMAScript), PictureDir = new(@"/static/img/(?=lodge/|items/)", RegexOptions.ECMAScript);
         /// <summary>The dragged picture (a `position: fixed` element) is placed at the mouse's position divided by 0.9, the zoom the editor's own style puts on its container; <see cref="FrameScript"/> sets that zoom to 1, so the picture would show 11% further right and down than the mouse. The division is dropped (the mouse's position as it is: the fixed element is not scaled by any zoom, the map's own being cancelled for it by the frame style). The drop is not affected: it reads the mouse and the targets' rectangles.</summary>
         static readonly Regex DragGhost = new(@"(offset\.[xy]) / 0\.9\b", RegexOptions.ECMAScript);
@@ -616,6 +628,17 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
             ["ru_ru"] = "\u0417\u0430\u043b\u044b \u0438\u0433\u0440\u043e\u043a\u043e\u0432", ["sv_se"] = "Spelares stugor",
         };
 
+        /// <summary>The keys the page uses that the install's locale scripts lack, with this server's English texts: the rank titles (the facts file's rank rows) and a few labels. A script from the install gets each it lacks
+        /// (<see cref="PageTexts.Fill"/>), so no label shows as its key.</summary>
+        static readonly (string Key, string English)[] InstallLabels =
+        [
+            .. Facts.Default.Ranks.Select(r => ($"rank-{r.Id}-title", r.Title)),
+            ("rank-category-1-title", "Animals"), ("rank-category-2-title", "Weapons"), ("rank-category-3-title", "Collectables"),
+            ("auth_required_feed_message", "You need to sign in to open that page, so you are on the feed."),
+            ("hun_web_gui_trophies_available", "Available"), ("hun_web_gui_trophies_other_lodges", "Other lodges"), ("hun_web_gui_trophies_hidden", "Hidden"),
+            ("profile_ranks", "Ranks"),
+        ];
+
         static readonly Regex ShowEntry = new(@"(""hun_web_gui_show"":\s*)""(?:[^""\\]|\\.)*""", RegexOptions.CultureInvariant);
 
         /// <summary>The lodge page's show button label (#1554) is "Show" in every script: the original's text for it, in every language, is "Hide/Show Lodge in Multiplayer" (cut off on the button), and the page uses the key only for a hidden lodge. The operator's text for the language comes after (<see cref="PageTexts.Merge"/> replaces the English "Show"). The same string when the script has no such entry.</summary>
@@ -636,14 +659,16 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
             return add.Length == 0 ? text : Opening + "\n" + add + text[Opening.Length..];
         }
 
-        /// <summary>The script with the operator's page texts for the language (<see cref="PageTexts.Merge"/>: where the original left English, or has none) and then those labels.</summary>
+        /// <summary>The script with the operator's page texts for the language (<see cref="PageTexts.Merge"/>: where the original left English, or has none), then those labels, and for a script from the install <see cref="InstallLabels"/>.</summary>
         static Reply AddLabels(string path, Reply reply, PageTexts pages)
         {
             var code = Locale.Match(path).Groups[1].Value;
+            var installed = reply.Source == "archive";
             var served = pages.Serve(code, reply.Body, body =>
             {
                 var text = Encoding.Latin1.GetString(body);
                 var labelled = Labelled(code, pages.Merge(code, ShowFixed(text)));
+                if (installed) labelled = pages.Fill(code, labelled, InstallLabels);
                 return ReferenceEquals(labelled, text) ? null : Encoding.Latin1.GetBytes(labelled);
             });
             return served is null ? reply : NoCache(reply, served);
@@ -747,8 +772,6 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
         /// <summary>The `static/img/` address a moved style-sheet picture or the loader picture stands for (<see cref="PictureAlias"/>), on the game web host; null for any other request. The archives and the mirror are asked for that address.</summary>
         string? SheetStatic(Req r) =>
             r.Host == GameWeb && SheetPicture.Match(r.Path) is { Success: true } s ? "/static/img/" + s.Groups[1].Value + s.Groups[2].Value : null;
-
-        static readonly Regex TileUrl = new(@"\A/content/map/(v7/tiles/([1-5])/(\d{1,4})/(\d{1,4})\.jpg)\z", RegexOptions.ECMAScript);
 
         /// <summary>The game web host asks for map tiles under /content/map/; its own folder holds only some, so a tile inside the zoom's grid (2^z per side) is read from the map host's folder.</summary>
         string? MapTile(Req r)

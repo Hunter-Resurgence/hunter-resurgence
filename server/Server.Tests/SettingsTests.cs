@@ -306,7 +306,6 @@ public class SettingsTests : IDisposable
         Assert.Equal(Path.Combine(tmp, "mirror"), s.MirrorDir);
         Assert.Equal(Path.Combine(tmp, "game-copy"), (string)s.Cfg["install_dir"]!);
         Assert.Equal("gameserver.test", (string)s.Cfg["gameserver_host"]!);
-        Assert.Null(s.VariantsFile);
         Assert.True((bool)s.Cfg["offline_mode"]!);  // a local server unless the file says otherwise
         Assert.Equal((IPAddress.Loopback, 80, null), (s.Listeners[0].Address, s.Listeners[0].Port, s.Listeners[0].Cert));
         Assert.Empty(s.TrustedProxies);
@@ -356,7 +355,7 @@ public class SettingsTests : IDisposable
         var o = Minimal();
         var abs = Path.Combine(tmp, "elsewhere");
         o["data_dir"] = abs;
-        o["variants_file"] = "v.json";
+        o["variants_file"] = "v.json";  // a setting the server no longer has: the file still loads
         o["listeners"] = new JsonArray(new JsonObject { ["address"] = "::1", ["port"] = 443, ["cert"] = "c.pem", ["key"] = "c.key" });
         o["trusted_proxies"] = new JsonArray("10.0.0.0/8", "192.0.2.7", "fd00::/8");
         o["host_header"] = "X-Orig";
@@ -364,7 +363,6 @@ public class SettingsTests : IDisposable
         o["offline_mode"] = false;
         var s = Load(o);
         Assert.Equal(abs, s.DataDir);
-        Assert.Equal(Path.Combine(tmp, "v.json"), s.VariantsFile);
         Assert.Equal((IPAddress.IPv6Loopback, Path.Combine(tmp, "c.pem"), Path.Combine(tmp, "c.key")), (s.Listeners[0].Address, s.Listeners[0].Cert, s.Listeners[0].Key));
         Assert.Equal(3, s.TrustedProxies.Count);
         Assert.True(s.TrustedProxies[0].Contains(IPAddress.Parse("10.1.2.3")));
@@ -431,10 +429,9 @@ public class SettingsTests : IDisposable
         Assert.Equal((Settings.DefaultMaxBodyBytes, Settings.DefaultHostHeader), (s.MaxBodyBytes, s.HostHeader));
         Assert.True((bool)s.Cfg["offline_mode"]!);
         Assert.NotNull(s.Cfg["install_dir"]);
-        Assert.NotNull(s.VariantsFile);
         Assert.NotNull(s.DataDir);
         var keys = JsonNode.Parse(File.ReadAllText(file))!.AsObject();
-        foreach (var key in new[] { "install_dir", "variants_file", "data_dir", "listeners" })
+        foreach (var key in new[] { "install_dir", "data_dir", "listeners" })
             Assert.True(keys.ContainsKey(key), key);
     }
 
