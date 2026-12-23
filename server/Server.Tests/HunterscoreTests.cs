@@ -317,6 +317,26 @@ public class HunterscoreTests : StateTestBase
         Assert.Equal([("#6", 1, 0.0, 0.0), ("#8", 0, 0.0, 0.0), ("Test Fungus", 1, 78.5, 78.5), ("Test Pumpkin", 2, 6.25, 4.5)], rows.OrderBy(r => r.Item1, StringComparer.Ordinal));
     }
 
+    /// <summary>A bird of the A/G species whose last hit found it on the ground shows harvest value 0, on the hunt page and on the score sheet (#1108); in the air, another bird or a hit without a state: the game's value.</summary>
+    [Theory]
+    [InlineData(7, ", \"animal_state\": 3", 0)]  // pheasant on the ground
+    [InlineData(7, ", \"animal_state\": 11", 89.795)]  // pheasant flying
+    [InlineData(2, ", \"animal_state\": 3", 89.795)]  // turkey on the ground
+    [InlineData(7, "", 89.795)]  // no state recorded
+    public void TestABirdShotOnTheGroundShowsNoHarvestValue(int species, string animalState, double shown)
+    {
+        state = Online();
+        state.CreateAccount(B, "second");
+        state.ConnectReply(B);
+        state.HeartbeatReply(B, Events(
+            O($$"""{"event": 7, "individual": 81, "species": {{species}}, "gender": 0, "weight_grams": 1000, "texture": 0}"""),
+            O($$"""{"event": 1, "individual": 81, "weapon_id": 5, "ammunition_id": 10, "distance_cms": 4000{{animalState}}}"""),
+            O($$"""{"event": 3, "individual": 81, "extended_species": {{species}}, "harvest_value": 89795}""")));
+        var kill = state.PublicHunt(B, null)!["kills"]!.AsArray().Single()!;
+        Assert.Equal(shown, (double)kill["harvestValue"]!);
+        Assert.Equal(shown, (double)state.PublicSheet(B, (long)kill["id"]!)!["harvestValue"]!);
+    }
+
     /// <summary>A kill of the hunt page counts its hits and lists each weapon of them once, in the order it was first used, with the harvest value of the sheet; the weapon and the range stay those of the last hit.</summary>
     [Fact]
     public void TestAKillListsItsHitsAndTheDistinctWeaponsUsed()
