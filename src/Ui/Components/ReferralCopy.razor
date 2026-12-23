@@ -36,9 +36,7 @@
     {
         try
         {
-            await using var shell = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Resurgence.Ui/shell.js");
-            await shell.InvokeVoidAsync("copy", Value);
-            copied = true;
+            await JS.ShellAsync(async shell => { await shell.InvokeVoidAsync("copy", Value); copied = true; });
         }
         catch (JSException) { } // the clipboard refused: a code stays selectable in its chip
     }
