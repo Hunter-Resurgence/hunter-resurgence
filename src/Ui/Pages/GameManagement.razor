@@ -2,6 +2,7 @@
 @inject IGameManagementService Service
 @inject IJSRuntime JS
 @inject HostMode Mode
+@implements IDisposable
 
 <PageTitle>@L["Settings.GameManagement"]</PageTitle>
 
@@ -99,6 +100,9 @@
     /// <summary>"bait-sites" shows the feeders; anything else, the trophy lodges.</summary>
     [Parameter] public string? Tab { get; set; }
 
+    /// <summary>The clock the shown ends are compared with and waited on; a test's own moves when it says.</summary>
+    [Parameter] public TimeProvider? Clock { get; set; }
+
     IReadOnlyList<(string Label, string Href)> tabs = [];
     IReadOnlyList<LodgeRow> lodges = [];
     FeederList feeders = new([], 0, new(0, 0));
@@ -119,8 +123,47 @@
         shown = onBait;
         tabs = [(L["GM.TabLodge"], "/settings/game-management"), (L["GM.TabBait"], "/settings/game-management/bait-sites")];
         (loaded, error, renaming) = (false, null, null);
+        wait?.Cancel();
         if (onBait) feeders = await Service.FeedersAsync(); else lodges = await Service.LodgesAsync();
         loaded = true;
+        ReadAtNextEnd();
+    }
+
+    CancellationTokenSource? wait;  // the pending read at the earliest shown end
+    bool disposed;
+
+    TimeProvider Time => Clock ?? TimeProvider.System;
+
+    // the unix second at which the bar's text stops being true: a feeder with bait is inactive while it warms up, or in penalty after a shot
+    static long? End(FeederRow f) => f.Status == "inactive" && f.BaitAmount > 0 ? f.ActiveAt : f.Status == "penalty" ? f.PenaltyUntil : null;
+
+    bool Ahead(long end) => end > Time.GetUtcNow().ToUnixTimeSeconds();
+
+    /// <summary>Waits for the earliest end still ahead and reads the list once; an end already past is never waited for, so a server that repeats it is not asked again.</summary>
+    void ReadAtNextEnd()
+    {
+        wait?.Cancel();
+        if (disposed || !onBait || feeders.Feeders.Select(End).Where(e => e is { } t && Ahead(t)).Min() is not { } end) return;
+        wait = new();
+        _ = ReadAt(DateTimeOffset.FromUnixTimeSeconds(end + 1), wait.Token);
+    }
+
+    async Task ReadAt(DateTimeOffset at, CancellationToken token)
+    {
+        try { await Task.Delay(at - Time.GetUtcNow(), Time, token); }
+        catch (OperationCanceledException) { return; }
+        if (busy) return;  // the refill reads the list itself
+        var next = await Service.FeedersAsync();
+        if (busy || token.IsCancellationRequested) return;  // a refill or another tab since: this answer is old
+        if (next.Feeders.Length > 0) feeders = next;  // none is also what an unreadable answer looks like: keep the list
+        ReadAtNextEnd();
+        StateHasChanged();
+    }
+
+    public void Dispose()
+    {
+        disposed = true;
+        wait?.Cancel();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -135,9 +178,10 @@
     string? Tip(FeederRow f) => f.BaitAmount >= f.BaitMax ? L["GM.Full"]
         : f.EmptyAt is { } t && f.BaitAmount > 0 ? L["GM.EmptyOn", At(t)] : null;
 
-    // a feeder with bait is inactive while it warms up, or in penalty after a shot: the bar then says when that ends
-    string StatusText(FeederRow f) => f.Status == "inactive" && f.BaitAmount > 0 && f.ActiveAt is { } t ? L["GM.ActiveFrom", At(t)]
-        : f.Status == "penalty" && f.PenaltyUntil is { } p ? L["GM.PenaltyUntil", At(p)] : L["GM.Status." + f.Status];
+    // the bar says when the warm-up or the penalty ends, the minute rounded up so it is never before the real end; a past end leaves the status word
+    string StatusText(FeederRow f) => End(f) is { } t && Ahead(t)
+        ? L[f.Status == "penalty" ? "GM.PenaltyUntil" : "GM.ActiveFrom", At((t + 59) / 60 * 60)]
+        : L["GM.Status." + f.Status];
 
     string At(long unix) => Fmt.ClockLong(DateTimeOffset.FromUnixTimeSeconds(unix).UtcDateTime, Zone, DateFormat, TimeFormat);
 
@@ -166,6 +210,7 @@
             var r = await Service.RefillAsync(f.Id, currency, topUp, baitCost);
             error = r.Error;
             feeders = await Service.FeedersAsync();  // also after a refusal: the button then shows the cost now
+            ReadAtNextEnd();
         }
         finally { busy = false; }
     }

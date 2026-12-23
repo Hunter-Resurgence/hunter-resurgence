@@ -2065,7 +2065,7 @@
   <data name="GM.EmptyOn" xml:space="preserve"><value>La mangiatoia sarà vuota il {0}</value></data>
   <data name="GM.Full" xml:space="preserve"><value>La tua mangiatoia è piena</value></data>
   <data name="GM.AtLimit" xml:space="preserve"><value>Ne contiene già {0}; aumenta "{1}".</value></data>
-  <data name="GM.ActiveFrom" xml:space="preserve"><value>Attivo da {0}</value></data>
+  <data name="GM.ActiveFrom" xml:space="preserve"><value>Attiva da {0}</value></data>
   <data name="GM.PenaltyUntil" xml:space="preserve"><value>Penalità fino a {0}</value></data>
   <data name="GM.Bait" xml:space="preserve"><value>Esca</value></data>
   <data name="GM.Status" xml:space="preserve"><value>Stato</value></data>

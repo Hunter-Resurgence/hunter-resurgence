@@ -475,6 +475,7 @@ public static class AccountApi
                 : Refuse(401, "signed_out", "Sign in first."))
             .WithName("AccountFeeders").WithSummary("The player's placed bait feeders, for Settings, Game Management")
             .WithDescription("`{feeders: [{id, item_id, name, reserve, reserve_name, x, y, bait_amount, bait_max, status, empty_at, active_at, penalty_until, bait_owned, bait_name, bait_units, bait_price: {em, gm}}], packs, refill_price: {em, gm}}` by reserve then id: `status` `active`, `inactive` or `penalty`, `empty_at` unix seconds (null for a feeder never filled), `active_at` unix seconds an inactive feeder with bait turns active (else null), "
+                             + "`penalty_until` unix seconds the penalty of a feeder in penalty ends (else null), "
                              + "`bait_owned` the units of its bait the player holds, `bait_units` and `bait_price` the stack and the price of a stack the store sells (0: not sold in that currency), `packs` the refill-pack uses held (docs/server.md#game-management).")
             .Produces(200, contentType: "application/json");
 

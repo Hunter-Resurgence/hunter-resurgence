@@ -30,7 +30,7 @@ public sealed class MockGameManagementService : IGameManagementService
         var stacks = baitCost is not null ? Math.Max(0, maxAmount - f.BaitAmount - f.BaitOwned + f.BaitUnits - 1) / f.BaitUnits : 0;  // whole stacks of the bait that is missing
         var added = Math.Min(f.BaitOwned + stacks * f.BaitUnits, maxAmount - f.BaitAmount);
         if (currency == "pack") packs--;
-        feeders[i] = f with { BaitAmount = f.BaitAmount + added, BaitOwned = f.BaitOwned + stacks * f.BaitUnits - added, Status = "active", ActiveAt = null, PenaltyUntil = null, EmptyAt = DateTimeOffset.UtcNow.AddSeconds(8640L * (f.BaitAmount + added)).ToUnixTimeSeconds() };
+        feeders[i] = f with { BaitAmount = f.BaitAmount + added, BaitOwned = f.BaitOwned + stacks * f.BaitUnits - added, Status = f.Status == "penalty" ? "penalty" : "active", ActiveAt = null, EmptyAt = DateTimeOffset.UtcNow.AddSeconds(8640L * (f.BaitAmount + added)).ToUnixTimeSeconds() };
         return Task.FromResult(Result<RefillReply>.Success(new(true, currency == "pack" ? 0 : currency == "em" ? 5 : 500, stacks * (currency == "em" ? f.BaitPrice.Em : f.BaitPrice.Gm), feeders[i].BaitAmount, feeders[i].EmptyAt)));
     }
 }

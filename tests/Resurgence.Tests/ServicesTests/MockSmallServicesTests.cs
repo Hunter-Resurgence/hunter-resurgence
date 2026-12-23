@@ -183,6 +183,18 @@ public class MockSmallServicesTests
     }
 
     [Fact]
+    public async Task ARefillKeepsAPenaltyRunning()
+    {
+        var feeders = new MockGameManagementService();
+        var shot = (await feeders.FeedersAsync()).Feeders.Single(f => f.Status == "penalty");
+
+        await feeders.RefillAsync(shot.Id, "gm", shot.BaitMax, baitCost: shot.BaitPrice.Gm);
+
+        var after = (await feeders.FeedersAsync()).Feeders.Single(f => f.Id == shot.Id);
+        Assert.Equal((shot.BaitMax, "penalty", shot.PenaltyUntil), (after.BaitAmount, after.Status, after.PenaltyUntil));
+    }
+
+    [Fact]
     public async Task ARefillThatBuysBaitTakesWholeStacksAtTheStorePriceAndKeepsTheSurplus()
     {
         var feeders = new MockGameManagementService();
