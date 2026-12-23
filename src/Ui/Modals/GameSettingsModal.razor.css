@@ -43,7 +43,7 @@ p.error { margin: 0; padding: 10px 24px 0; }
 @media (max-width: 860px) {
     .gs { --about: 0px; }
     .hint { display: none; }
-    .about, .rows:has(.row:hover, .tools .btn:hover) :is(.row:focus-within:not(:hover) .about, .tools .btn:focus:not(:hover) + .about) { display: block; position: static; order: 1; width: 100%; padding: 0 0 4px; border: 0; background: none; font-size: 13px; line-height: 18px; }
+    .about, .rows:has(.row:hover, .tools .btn:hover) :is(.row:focus-within:not(:hover) .about, .tools .btn:focus:not(:hover) + .about) { display: block; position: static; z-index: auto; order: 1; width: 100%; padding: 0 0 4px; border: 0; background: none; font-size: 13px; line-height: 18px; }
     .about b { display: none; }
     .tools { grid-template-columns: 1fr; }
 }
