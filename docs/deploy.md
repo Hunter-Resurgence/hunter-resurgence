@@ -242,7 +242,7 @@ docker compose exec server dotnet server.dll admin maintenance --cancel
 
 Every player in a hunt then gets an in-game notice 30, 10, 5 and 1 minute before, and the website and the launcher show a banner ([Planned downtime](server.md#planned-downtime)). It needs no restart and no schema step. `--cancel` stops it, and so does the time passing: the restart ends it.
 
-Repository secrets, separate from the release secrets in [CONTRIBUTING.md](../CONTRIBUTING.md#releases):
+Secrets of the `deploy` environment, separate from the release secrets in [CONTRIBUTING.md](../CONTRIBUTING.md#releases). The environment accepts only `server-*` tags and `main` (Settings → Environments → `deploy` → Deployment branches and tags), so a workflow changed on a pull request or another branch cannot read them. It has no required reviewer, so a deploy stays one tag push. The `rollout` job of `deploy-staging.yml` reads the same three from it:
 
 | Secret | Value |
 |---|---|
@@ -1297,7 +1297,7 @@ The log line names the reason. The first four rows (up to `no successful ci run`
 | `sha is not 40 lowercase hex digits` | a short sha or one with capitals: `git rev-parse <ref>`. |
 | `<sha> does not contain the staging guard ...: merge main into it first` | the commit is older than the server's staging guard, which a build without would run with a real server's settings. Merge `main` into the branch, wait for `ci`, stage the new head. |
 | `no successful ci run of <sha>: nothing built` | `ci` is still running, failed, or never ran on that exact sha (a new push is a new sha). Wait, fix, or run `ci` by hand on the branch. |
-| `DEPLOY_HOST, DEPLOY_USER or DEPLOY_KEY is not set` | the repository secrets of [Deploys](#deploys). |
+| `DEPLOY_HOST, DEPLOY_USER or DEPLOY_KEY is not set` | the `deploy` environment's secrets of [Deploys](#deploys). |
 | `~/staging/.env is missing` | step 5 of [Set it up](#set-it-up). |
 | `SITE_DOMAIN is missing or malformed in ~/staging/.env and ~/web/.env` | put `SITE_DOMAIN=<domain>` in `~/staging/.env`. |
 | `no staging_serverdata volume: reset staging first` and `/data/expires-at of the staging volume is missing, invalid or past: reset staging first` | the copy was never made, was wiped, or has expired: [reset](#reset-the-data), then run again. |
