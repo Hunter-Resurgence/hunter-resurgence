@@ -448,6 +448,10 @@ public class NewBuildTests : StateTestBase, IAsyncLifetime
         Assert.Equal("en_us", (string)catalogue["locale"]!);
         Assert.Equal("[241,14]", catalogue["species"]!.AsArray().Single(s => (long)s!["id"]! == 17)!["ethicalAmmo"]!.ToJsonString());  // the permitted ammo of the species
         Assert.Equal(APP["items"]!.AsArray().Count, catalogue["items"]!.AsArray().Count);
+        // the previous in-game page reads the catalogue again only when this differs
+        var token = (string)Body(await Post("/v1/Application/application_token", new JsonObject(), Bearer(access)))["token"]!;
+        Assert.NotEmpty(token);
+        Assert.Equal(token, (string)Body(await Post("/v1/Application/application_token", new JsonObject(), Bearer(access)))["token"]!);
 
         var feed = Body(await Get("/v1/splash/feed_data?locale=en_US"));
         Assert.Equal((NoticeSubject, "[]"), ((string)feed["splashes"]![0]!["subject"]!, feed["posts"]!.ToJsonString()));

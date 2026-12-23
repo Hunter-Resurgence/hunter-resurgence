@@ -2,7 +2,7 @@
 // editor (`lodge_edit`), which the install's previous page has not. They use the game's `hunter` object, whose answers are promises, and this server.
 (function () {
   "use strict";
-  var game = window.hunter, words = {}, token;
+  var game = window.hunter, words = {};
   var route = location.hash.slice(1).split("/")[0];
   var main = document.getElementById("main") || document.body;
 
@@ -74,10 +74,14 @@
     label();
     var wanted = 0; // the latest list asked for: an earlier one's late answer is dropped
 
+    // A token lives for minutes and the game renews it: it is asked for at each request. `init`: the request, or a function of the token that makes it.
     function api(path, init) {
-      init = init || {};
-      init.headers = Object.assign({ Authorization: "Bearer " + token }, init.headers);
-      return fetch(path, init).then(function (reply) {
+      return Promise.resolve().then(function () { return game.getAccessToken(); }).then(function (token) {
+        if (!token) throw new Error(path + ": the game gave no token");
+        var request = Object.assign({}, typeof init === "function" ? init(token) : init);
+        request.headers = Object.assign({ Authorization: "Bearer " + token }, request.headers);
+        return fetch(path, request);
+      }).then(function (reply) {
         if (!reply.ok) throw new Error(path + " " + reply.status);
         return reply.text();
       }).then(function (body) { return body ? JSON.parse(body) : null; });
@@ -170,7 +174,7 @@
         return Promise.all([
           game.getLocalPlayerGuid(),
           game.getPlayerList(),
-          api("/v1/Me/friends", { method: "POST", body: new URLSearchParams({ oauth_access_token: token }) }).catch(function () { return null; })
+          api("/v1/Me/friends", function (token) { return { method: "POST", body: new URLSearchParams({ oauth_access_token: token }) }; }).catch(function () { return null; })
         ]).then(function (answers) {
           var me = String(answers[0]), players = typeof answers[1] === "string" ? JSON.parse(answers[1]) : answers[1];
           var groups = [
@@ -203,8 +207,7 @@
       });
     }
 
-    Promise.all([Promise.resolve().then(function () { return game.getAccessToken(); }), worded]).then(function (answers) {
-      token = answers[0];
+    worded.then(function () {
       label();
       own();
       return others();
@@ -228,7 +231,9 @@
         worded.then(function () { failed(e); });
       }
     });
-    frame.title = "Lodge editor";
+    function name() { frame.title = text("hun_webgui_trophy_lodge_editor_title", "Trophy Lodge Editor"); }
+    name();
+    worded.then(name);
     frame.src = "/static/app/previous/webgui/index.html";
     main.replaceChildren(frame);
   }

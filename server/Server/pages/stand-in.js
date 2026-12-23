@@ -19,7 +19,10 @@
     localteams: teams
   };
   // read again while the page is open: they change under it
-  var polled = { fsm: ["getFastTravelData"], fsm_spawn: ["getFastTravelData"], localteams: teams };
+  var polled = { fsm: ["getFastTravelData"], fsm_spawn: ["getFastTravelData"], localteams: teams, options: ["isTobiiConnected"] };
+  // what a route's page is built from: asked again when the game does not give it, and without it the page is not started
+  var needed = { inventory: ["getInventory"], confirm_kill: ["getConfirmKillInfo"], options: ["getSliderSettings", "getActionMap"], fsm: ["getViewInfo"], fsm_spawn: ["getViewInfo"],
+    admin: ["getPlayerList"], localteams: ["getPlayerList", "getGroupList"] };
   // the game's calls into the page after which the page reads again
   var readsFirst = { updateDrawLines: ["getDrawLines"], groupsUpdated: teams, updateView: ["getActionMap"], updateKeybinding: ["getActionMap"], overrideKeybinding: ["getActionMap"] };
   var keymapWrites = /^(mapAction|saveKeyMapping|cancelKeyMapping|overrideKeyMapping|resetActionMapToDefault)$/;
@@ -32,6 +35,44 @@
     return value;
   }
 
+  // When a token's life ends: at its own `exp`, and no later than its whole life after it came. A player's clock that already calls it dead counts from its arrival.
+  var ends = {};
+  function lifeEnd(token) {
+    try {
+      var claims = JSON.parse(atob(String(token).split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+      var now = Date.now() / 1000, last = now + (claims.exp - claims.iat || 900);
+      return claims.exp > now ? Math.min(claims.exp, last) : last;
+    } catch (e) { return Infinity; } // not a token that says its life
+  }
+
+  // a token past its life is not handed to the page: the call that needs it fails, and the player is told
+  function token(name) {
+    var value = kept[name];
+    if (value === undefined || !(Date.now() / 1000 >= ends[value])) return value;
+    ask(name);
+    tell("the game gave no new token in the old one's life");
+  }
+
+  var told = false;
+  // one visible message with the way back to the game, and one line in the browser's log
+  function tell(why) {
+    if (told) return;
+    told = true;
+    console.warn("in-game page: " + why);
+    var box = document.createElement("div"), back = document.createElement("button");
+    box.style.cssText = "position:fixed;top:60px;left:50%;transform:translateX(-50%);z-index:99999;padding:15px 20px;border:1px solid #f9560d;border-radius:3px;background:#262626;color:#fff;font:14px Roboto,Arial,sans-serif;text-align:center";
+    box.textContent = (strings && strings.hun_web_gui_error) || "Something went wrong.";
+    back.type = "button";
+    back.style.cssText = "display:block;margin:10px auto 0;padding:5px 12px;cursor:pointer";
+    back.textContent = (strings && strings.cli_resume_game) || "Resume game";
+    back.addEventListener("click", function () {
+      if (route === "confirm_kill") game.exitConfirmKill(false);
+      else game.resumeGame();
+    });
+    box.appendChild(back);
+    document.body.appendChild(box);
+  }
+
   function ask(name, arg) {
     return new Promise(function (done) {
       var giveUp = setTimeout(done, 4000); // a function the game never answers must not keep the page from showing
@@ -40,6 +81,7 @@
         if (value !== undefined) {
           value = parsed(value);
           if (name === "getTimer" && value && typeof value === "object") value = value.time; // the game gives {time, running}; the page reads the seconds
+          if ((name === "getAccessToken" || name === "getAuthToken") && !(value in ends)) ends[value] = lifeEnd(value);
           kept[arg === undefined ? name : name + " " + arg] = value;
         }
         end();
@@ -67,7 +109,9 @@
       get: function (target, name) {
         if (has.call(getters, name)) return function (arg) {
           if (name === "getSettingValue") return kept[name + " " + arg];
-          return name === "getAuthToken" && kept[name] === undefined ? kept.getAccessToken : kept[name];
+          if (name === "getAccessToken") return token(name);
+          if (name === "getAuthToken") return token(kept[name] === undefined ? "getAccessToken" : name);
+          return kept[name];
         };
         var f = game && game[name];
         return typeof f !== "function" ? f : function () { wrote(name, arguments); return f.apply(game, arguments); };
@@ -145,12 +189,26 @@
 
   function texts(code) { return script("/static/app/previous/locale/" + encodeURIComponent(code) + ".js"); }
 
+  function unanswered(list) { return list.filter(function (name) { return kept[name] === undefined; }); }
+  var main = has.call(needed, route) ? needed[route] : [];
+
+  function again(times) {
+    var list = unanswered(main);
+    if (!list.length || !times) return Promise.resolve();
+    return new Promise(function (ok) { setTimeout(ok, 500); }).then(function () { return askAll(list); }).then(function () { return again(times - 1); });
+  }
+
   function start(styled) {
-    Promise.all(asked).then(function () {
+    Promise.all(asked).then(function () { return again(2); }).then(function () {
       standIn();
       var code = String(kept.getLocale || "en_us").toLowerCase();
-      return Promise.all([styled, texts(code).catch(function () { return texts("en_us"); })]);
-    }).then(function () { return script("/previous/client.js?v=" + page.js); });
+      // without any texts the page still starts, with its keys
+      return Promise.all([styled, texts(code).catch(function () { return texts("en_us"); }).catch(function () { console.warn("in-game page: no texts"); })]);
+    }).then(function () {
+      var lost = unanswered(main);
+      if (lost.length) return tell("the game gave no " + lost.join(", "));
+      return script("/previous/client.js?v=" + page.js);
+    });
   }
 
   // A hunt's start opens the loading page twice in a row: both loads must end at once (as FirstLoad does for the current page). A menu's load waits for its style.

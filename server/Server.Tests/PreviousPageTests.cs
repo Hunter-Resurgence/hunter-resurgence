@@ -213,10 +213,15 @@ public class PreviousPageTests : IAsyncLifetime
     }
 
     /// <summary>Runs the served page's head scripts in node on a stub page at <paramref name="hash"/>, then what they add; returns the printed lines.</summary>
-    async Task<string[]> Run(string hash)
+    /// <param name="setup">Script that runs before the page's: it changes what the game, the server or the clock of the stub page do.</param>
+    async Task<string[]> Run(string hash, string setup = "")
     {
         var page = await Text("/client");
-        var served = new JsonObject { ["head"] = new JsonArray([.. InlineScripts(page).Select(s => (JsonNode?)s)]), ["script"] = await Text("/previous/client.js"), ["hash"] = hash };
+        var served = new JsonObject
+        {
+            ["head"] = new JsonArray([.. InlineScripts(page).Select(s => (JsonNode?)s)]), ["script"] = await Text("/previous/client.js"),
+            ["lodge"] = await Text("/own/lodge.js"), ["hash"] = hash, ["setup"] = setup,
+        };
         const string Harness = """
             const vm = require("vm"), served = SERVED;
             globalThis.window = globalThis;
@@ -226,12 +231,29 @@ public class PreviousPageTests : IAsyncLifetime
             window.hunter = {
               getServer: answer("s"), getLocale: answer("de_de"), getAccessToken: answer("token"), getInventory: answer('{"items":[1]}'), getScenarioSlotsWhitelist: answer([2]),
               getSettingValue: id => Promise.resolve(id * 10), getTimer: answer({ time: 7, running: true }), getPlayerList: answer([{ name: "p" }]),
+              getSliderSettings: answer({}), getActionMap: answer({}), getGroupList: answer([]), getConfirmKillInfo: answer({}), getViewInfo: answer({}),
               saveSettingValues: answer(), resumeGame: () => { console.log("resumed"); setTimeout(() => process.exit(0)); },
             };
+            class Element {
+              constructor() { this.children = []; this.listeners = {}; this.style = {}; this.className = ""; this.own = ""; }
+              get classList() { return { toggle: () => {} }; }
+              append(...nodes) { this.children.push(...nodes); }
+              appendChild(node) { this.children.push(node); return node; }
+              replaceChildren(...nodes) { this.own = ""; this.children = nodes; }
+              set textContent(v) { this.own = String(v); this.children = []; }
+              get textContent() { return [this.own, ...this.children.map(c => c.textContent)].filter(t => t).join("|"); }
+              set innerHTML(v) { throw new Error("a page puts no markup in"); }
+              addEventListener(name, run) { this.listeners[name] = run; }
+              click() { this.listeners.click(); }
+            }
+            const main = new Element();
             function add(element) {
               setTimeout(() => {
                 const src = element.src || element.href;
+                if (!src) return;
+                if (globalThis.noTexts && src.includes("/locale/")) return element.onerror();
                 added.push(src);
+                if (src.startsWith("/own/lodge.js")) vm.runInThisContext(served.lodge);
                 if (src.startsWith("/previous/client.js")) {
                   console.log("added " + added.filter(a => a !== src).map(a => a.split("?")[0]).sort().join(" "));
                   if (location.hash === "#confirm_kill") {
@@ -246,11 +268,19 @@ public class PreviousPageTests : IAsyncLifetime
             globalThis.addEventListener = (name, run) => setTimeout(run);
             globalThis.document = {
               head: { appendChild: add, insertBefore: add, querySelector: () => null },
-              body: { appendChild: add },
-              createElement: () => ({}),
+              body: { appendChild: element => {
+                if (element.src || element.href) return add(element);
+                if (!element.children.length) return;
+                console.log("shown " + element.textContent);
+                setTimeout(() => element.children[0].click());
+              } },
+              getElementById: () => main,
+              createElement: () => new Element(),
               addEventListener: (name, run) => ready.push(run),
               querySelectorAll: () => [],
             };
+            console.warn = m => console.log("warn " + (m.message || m));
+            vm.runInThisContext(served.setup);
             served.head.forEach(s => vm.runInThisContext(s));
             setTimeout(() => ready.forEach(run => run()));
             setTimeout(() => process.exit(2), 10000);
@@ -274,6 +304,95 @@ public class PreviousPageTests : IAsyncLifetime
     {
         Assert.SkipUnless(ReplayTests.HasNode(), "node is not installed");
         Assert.Equal(["added /previous/client.css /static/app/previous/locale/de_de.js", read, "resumed"], await Run("#" + route));
+    }
+
+    [Fact]
+    public async Task AGameAnswerThatFailsIsAskedAgainAndOneThatNeverComesIsToldToThePlayer()
+    {
+        Assert.SkipUnless(ReplayTests.HasNode(), "node is not installed");
+        var late = await Run("#inventory", """let asked = 0; window.hunter.getInventory = () => asked++ ? Promise.resolve('{"items":[2]}') : Promise.reject(new Error("busy"));""");
+        Assert.Contains("\"inventory\":{\"items\":[2]}", late[1]);
+
+        var never = await Run("#inventory", """window.hunter.getInventory = () => Promise.reject(new Error("gone"));""");
+        Assert.Equal(["warn in-game page: the game gave no getInventory", "shown Something went wrong.|Resume game", "resumed"], never);
+    }
+
+    [Fact]
+    public async Task ThePageStartsWithoutTexts()
+    {
+        Assert.SkipUnless(ReplayTests.HasNode(), "node is not installed");
+        Assert.Equal(["warn in-game page: no texts", "added /previous/client.css", "{}", "resumed"], await Run("#pause_menu", "globalThis.noTexts = true;"));
+    }
+
+    [Fact]
+    public async Task ARenewedTokenIsHandedOutAndOneOlderThanItsLifeIsNot()
+    {
+        Assert.SkipUnless(ReplayTests.HasNode(), "node is not installed");
+        var printed = await Run("#pause_menu", """
+            const jwt = n => "h." + Buffer.from(JSON.stringify({ n, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 900 })).toString("base64url") + ".s";
+            const which = t => t ? JSON.parse(Buffer.from(t.split(".")[1], "base64url")).n : String(t);
+            let give = () => Promise.resolve(jwt(1));
+            window.hunter.getAccessToken = () => give();
+            const every = setInterval;
+            globalThis.setInterval = run => every(run, 20); // the page renews every 30 s
+            window.hunter.resumeGame = () => {
+              const second = jwt(2);
+              give = () => Promise.resolve(second);
+              setTimeout(() => {
+                console.log("renewed " + which(window.hunter.getAccessToken()));
+                give = () => Promise.reject(new Error("no"));
+                setTimeout(() => {
+                  const now = Date.now;
+                  Date.now = () => now() + 1000000;
+                  console.log("expired " + which(window.hunter.getAccessToken()) + " " + which(window.hunter.getAuthToken()));
+                  setTimeout(() => process.exit(0));
+                }, 100);
+              }, 100);
+            };
+            """);
+        Assert.Equal(["renewed 2", "warn in-game page: the game gave no new token in the old one's life", "shown Something went wrong.|Resume game", "expired undefined undefined"],
+            printed.Where(line => line is not "{}" && !line.StartsWith("added", StringComparison.Ordinal)).Take(4));
+    }
+
+    [Fact]
+    public async Task TheOwnLodgeSelectionListsLodgesWithNamesAsTextUsesTheTokenOfTheMomentAndSaysWhenItFails()
+    {
+        Assert.SkipUnless(ReplayTests.HasNode(), "node is not installed");
+        var printed = await Run("#lodge_select", """
+            let current = "one";
+            Object.assign(window.hunter, {
+              getAccessToken: () => Promise.resolve(current), isHost: () => Promise.resolve(true), getLocalPlayerGuid: () => Promise.resolve(1),
+              getPlayerList: () => Promise.resolve([{ user_id: 1, name: "me" }, { user_id: 2, name: "Al" }]),
+            });
+            const lodge = (id, name, locked) => ({ id, name, lodge_engine_id: 1, locked });
+            const replies = {
+              "/v1/game/user/lodges": [lodge(10, "<i>Mine</i>")], "/v1/gameengine/trophylodge/lodge/1": { image_url: "a.png" },
+              "/v1/Me/friends": { friends: [{ id: 3, handle: "Bo" }] }, "/v1/game/user/3/lodges": [lodge(11, "Hut"), lodge(12, "Shut", true)],
+            };
+            globalThis.fetch = (path, init) => {
+              if (path === "/v1/game/user/3/lodges") console.log("sent " + init.headers.Authorization);
+              return Promise.resolve({ ok: path in replies, status: path in replies ? 200 : 500, text: () => Promise.resolve(JSON.stringify(replies[path])) });
+            };
+            const find = (node, label) => node.textContent === label && node.listeners.click ? node : node.children.map(c => find(c, label)).find(c => c);
+            const click = label => find(main_(), label).click();
+            const main_ = () => document.getElementById("main");
+            const list = () => main_().children[0].children[3].textContent;
+            const later = run => setTimeout(run, 100);
+            later(() => {
+              console.log("mine " + list());
+              current = "two";
+              click("Friends Lodges");
+              click("Bo");
+              later(() => {
+                console.log("friend " + list());
+                click("Players Lodges");
+                click("Al");
+                later(() => { console.log("player " + list()); process.exit(0); });
+              });
+            });
+            """);
+        Assert.Equal(["mine <i>Mine</i>|Hide|Rename Lodge", "sent Bearer two", "friend Hut", "warn /v1/game/user/2/lodges 500", "player Something went wrong."],
+            printed.Where(line => !line.StartsWith("added", StringComparison.Ordinal)));
     }
 
     [Fact]

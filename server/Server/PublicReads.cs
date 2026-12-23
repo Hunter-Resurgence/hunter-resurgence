@@ -1,6 +1,8 @@
 // What a community server's account shows of itself where no restore filled the rows: Me/me from the account, Inventory/list
 // from the items table. A local server never calls these.
 using System.Globalization;
+using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -627,6 +629,11 @@ public sealed partial class State
 
     /// <summary>The in-game pages' catalogue: the keys they read of the application catalogue (species with the permitted ammo of
     /// each, items, reserves, locations; the missions only when the catalogue has them, their texts in the language `lang` names).</summary>
+    /// <summary>A value that changes with <see cref="ClientApplicationReply"/>: the reply's hash (the season and a running bonus show in it), and which texts are loaded (a change of
+    /// another language's texts does not show in this language's reply).</summary>
+    public string CatalogueVersion(string? lang) =>
+        $"{Convert.ToHexStringLower(SHA256.HashData(ClientApplicationReply(lang)), 0, 8)}-{RuntimeHelpers.GetHashCode(Texts):x}-{RuntimeHelpers.GetHashCode(ItemTexts):x}";
+
     public byte[] ClientApplicationReply(string? lang = null)
     {
         lang = MissionTexts.Code(lang);  // the request's language, read once: each of the thousands of texts asks for it again

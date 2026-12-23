@@ -1,6 +1,7 @@
 // Which page `/client` is (docs/server/current-build.md#previous-page): the mirror's page when the mirror has one, else the previous page of the install's archives (PreviousPage.cs).
 // Some routes have a page of this server's own (pages/): the server never sees the part of the address after `#`, so whichever page is served carries those routes in a script at the
 // start of its head, which picks there. So far they are the two lodge routes, which the previous page has not.
+using System.Collections.Concurrent;
 using System.IO.Compression;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -65,7 +66,7 @@ public static class ClientPages
     {
         if (r.Method is not ("GET" or "HEAD") || r.Host != game.GameWeb) return null;
         if (r.Path == LodgePath) return Lodge.Value.Served(r);
-        if (r.Path.StartsWith("/previous/", StringComparison.Ordinal)) return game.Previous.Value?.FileAt(r.Path)?.Served(r);
+        if (r.Path.StartsWith("/previous/", StringComparison.Ordinal)) return MirrorHasPage(game) ? null : game.Previous.Value?.FileAt(r.Path)?.Served(r);
         if (r.Path.StartsWith(InstallTexts, StringComparison.Ordinal)) return Compressed(r, FirstLoad.Apply(r, serve(r)));
         if (r.Path != "/client") return null;
 
@@ -85,6 +86,7 @@ public static class ClientPages
     }
 
     static readonly ConditionalWeakTable<byte[], byte[]> Packed = [];
+    static readonly ConcurrentDictionary<string, byte[]> Tagged = [];  // a body that is made again at each request (a locale script), by its `ETag`
 
     /// <summary>A 200 reply compressed with gzip for a browser that takes it; a body served again is compressed once.</summary>
     internal static Reply Compressed(Req r, Reply reply)
@@ -93,7 +95,8 @@ public static class ClientPages
         List<(string Name, string Value)> headers = [.. reply.Headers, ("Vary", "Accept-Encoding")];
         if (r.Header("Accept-Encoding")?.Contains("gzip", StringComparison.OrdinalIgnoreCase) != true) return reply with { Headers = headers };
         headers.Add(("Content-Encoding", "gzip"));
-        return reply with { Headers = headers, Body = Packed.GetValue(reply.Body, Gzip) };
+        var tag = reply.Headers.FirstOrDefault(h => h.Name == "ETag").Value;
+        return reply with { Headers = headers, Body = tag is null ? Packed.GetValue(reply.Body, Gzip) : Tagged.GetOrAdd(tag, static (_, body) => Gzip(body), reply.Body) };
     }
 
     static byte[] Gzip(byte[] body)
