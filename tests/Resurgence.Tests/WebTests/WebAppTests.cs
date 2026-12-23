@@ -1,8 +1,10 @@
 using System.Net;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Resurgence.Services;
 
 namespace Resurgence.Tests.WebTests;
@@ -140,16 +142,82 @@ public class WebAppTests(WebSite site) : IClassFixture<WebSite>
 
     /// <summary>Answers every request with <paramref name="body"/>; with <paramref name="path"/> a signed-in player's server: <c>/auth/me</c> names the player, that path answers
     /// <paramref name="body"/> and any other 404. <paramref name="seen"/> collects the paths asked.</summary>
-    sealed class ServerStub(string body, HttpStatusCode status = HttpStatusCode.OK, string? path = null, List<string>? seen = null) : HttpMessageHandler
+    sealed class ServerStub(string body, HttpStatusCode status = HttpStatusCode.OK, string? path = null, List<string>? seen = null, bool late = false) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             var asked = request.RequestUri!.AbsolutePath;
+            if (late && asked == ServerSessionApi.Me) await Task.Delay(50, ct);  // a real server answers later: what the page does next runs after an await
             if (seen is not null) lock (seen) seen.Add(asked);
             var (code, reply) = path is null || asked == path ? (status, body)
                 : asked == ServerSessionApi.Me ? (HttpStatusCode.OK, """{"userId": 1, "handle": "Me", "hunterscore": 1}""") : (HttpStatusCode.NotFound, "{}");
-            return Task.FromResult(new HttpResponseMessage(code) { Content = new StringContent(reply, System.Text.Encoding.UTF8, "application/json") });
+            return new HttpResponseMessage(code) { Content = new StringContent(reply, System.Text.Encoding.UTF8, "application/json") };
         }
+    }
+
+    sealed class OneLogger(ILogger logger) : ILoggerProvider
+    {
+        public ILogger CreateLogger(string categoryName) => logger;
+        public void Dispose() { }
+    }
+
+    // #2236: the invitation link of a signed-out visitor is a redirect to the sign-in, with a session cookie the server refuses (an old one) too. That one is asked about
+    // first, so the page redirects after an await: as a NavigationException the redirect also ended the renderer's task of the whole render, which nothing observes
+    // once the response is sent. The finalizer raises that, so the host is gone and collected before the check
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SignedOutAnInvitationLinkRedirectsToTheSignInWithoutAnError(bool oldCookie)
+    {
+        var code = oldCookie ? "UNSEEN23" : "UNSEEN45";
+        var unobserved = new System.Collections.Concurrent.ConcurrentQueue<AggregateException>();
+        void Catch(object? sender, UnobservedTaskExceptionEventArgs e) => unobserved.Enqueue(e.Exception);
+        var log = new LauncherApp.LogLines();
+        TaskScheduler.UnobservedTaskException += Catch;
+        try
+        {
+            using (var withServer = site.WithWebHostBuilder(b => b.UseSetting("SERVER_URL", "http://server.test").ConfigureTestServices(s =>
+            {
+                s.AddSingleton<ILoggerProvider>(new OneLogger(log));
+                s.AddHttpClient("server").ConfigurePrimaryHttpMessageHandler(() => new ServerStub("{}", HttpStatusCode.Unauthorized, late: true));
+            })))
+            {
+                var client = withServer.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = false });
+                if (oldCookie) client.DefaultRequestHeaders.Add("Cookie", $"{ServerSessionApi.Cookie}=old");
+                var r = await Get(client, "/join/" + code);
+
+                Assert.Equal(HttpStatusCode.Redirect, r.StatusCode);
+                Assert.Equal($"http://localhost{ServerSessionApi.SteamLogin}?next=%2Fjoin%2F{code}", r.Headers.Location?.OriginalString);
+            }
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+        finally { TaskScheduler.UnobservedTaskException -= Catch; }
+
+        // other tests run in this process: only this request's redirect counts
+        Assert.DoesNotContain(unobserved.SelectMany(e => e.Flatten().InnerExceptions), e => e is NavigationException n && n.Location.Contains(code));
+        Assert.DoesNotContain(log.Levels, l => l >= LogLevel.Error);
+    }
+
+    // the redirect does not throw (#2236), so what the shell draws after it goes into the answer: of a route the website does not have, nothing is drawn and nothing is asked
+    [Theory]
+    [InlineData("/launch-map")]
+    [InlineData("/launch-map/1")]
+    [InlineData("/dashboard")]
+    [InlineData("/tutorials")]
+    [InlineData("/invite-friends")]
+    public async Task SignedOutARouteTheWebsiteDoesNotHaveRedirectsWithoutItsPage(string path)
+    {
+        var seen = new List<string>();
+        using var withServer = site.WithWebHostBuilder(b => b.UseSetting("SERVER_URL", "http://server.test")
+            .ConfigureTestServices(s => s.AddHttpClient("server").ConfigurePrimaryHttpMessageHandler(() => new ServerStub("{}", HttpStatusCode.Unauthorized, seen: seen))));
+
+        var r = await Get(withServer.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = false }), path);
+
+        Assert.Equal(HttpStatusCode.Redirect, r.StatusCode);
+        Assert.Equal("http://localhost/feed", r.Headers.Location?.OriginalString);
+        Assert.DoesNotContain("<main", await Html(r));
+        Assert.Empty(seen);
     }
 
     /// <summary>A client of the live site signed in as the player of <see cref="ServerStub"/>.</summary>
