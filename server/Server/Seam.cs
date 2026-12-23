@@ -104,7 +104,7 @@ public sealed partial class Seam : IHostedService
         address = (string?)cfg[SeamSettings.Service];
         On = Mode != SeamSettings.Off && address is not null && state.Online;
         if (!On) return;
-        client = new(http ?? SeamClient.DefaultHttp(), new Uri(address!), SeamSettings.Secret((string?)cfg[SeamSettings.SecretFile]), () => state.Clock());
+        client = new(http ?? SeamClient.DefaultHttp(), new Uri(address!), SeamSettings.Secrets((string?)cfg[SeamSettings.SecretFile]), () => state.Clock());
         refs = new(state.Store.JwtKey);
         files = new(folder, () => state.Clock(), this.log);
         prefixes = LoadPrefixes(folder);
@@ -435,15 +435,19 @@ public sealed partial class Seam : IHostedService
     Task IHostedService.StartAsync(CancellationToken ct)
     {
         Report();
-        if (On) _ = Task.Run(LoopAsync, CancellationToken.None);
+        if (On) loop = Task.Run(LoopAsync, CancellationToken.None);
         return Task.CompletedTask;
     }
 
-    /// <summary>After the server stopped serving: one last `sync`.</summary>
+    /// <summary>The background loop's task, once started.</summary>
+    Task loop = Task.CompletedTask;
+
+    /// <summary>After the server stopped serving: one last `sync`, once the loop's call in flight has ended, so it has its whole time.</summary>
     async Task IHostedService.StopAsync(CancellationToken ct)
     {
         if (!On) return;
         await stopping.CancelAsync();
+        await loop;
         await SyncAsync(SeamLimits.StopWait);
     }
 

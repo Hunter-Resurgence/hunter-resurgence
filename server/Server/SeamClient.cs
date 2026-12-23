@@ -80,7 +80,7 @@ public static class SeamSettings
             _ => throw new InvalidDataException($"{SecretFile}: a file's path"),
         };
         if (mode != Off && address is not null)
-            Secret(file);
+            Secrets(file);
         cfg[Mode] = mode;
         cfg[Service] = address;
         cfg[SecretFile] = file;
@@ -95,8 +95,9 @@ public static class SeamSettings
                || (IPAddress.TryParse(u.DnsSafeHost, out var ip) ? !Places.Public(ip) : !u.Host.Contains('.'));
     }
 
-    /// <summary>The key the server signs with: the first of the file's one or two lines (current, previous), each base64 of at least <see cref="SeamLimits.SecretBytes"/> bytes.</summary>
-    public static byte[] Secret(string? file)
+    /// <summary>The keys of the file's one or two lines (current, previous), each base64 of at least <see cref="SeamLimits.SecretBytes"/> bytes: the server signs with the first and takes a reply
+    /// signed with either, so the two sides need not change their secret at the same moment.</summary>
+    public static byte[][] Secrets(string? file)
     {
         if (file is null)
             throw new InvalidDataException($"{SecretFile}: missing");
@@ -108,7 +109,7 @@ public static class SeamSettings
         foreach (var line in lines)
             keys.Add(Convert.TryFromBase64String(line, buffer, out var length) && length >= SeamLimits.SecretBytes ? buffer[..length]
                      : throw new InvalidDataException($"{SecretFile}: each line is base64 of at least {SeamLimits.SecretBytes} random bytes"));
-        return keys.Count is 1 or 2 ? keys[0] : throw new InvalidDataException($"{SecretFile}: one or two lines");
+        return keys.Count is 1 or 2 ? [.. keys] : throw new InvalidDataException($"{SecretFile}: one or two lines");
     }
 }
 
@@ -137,7 +138,7 @@ public sealed class SeamRefs(byte[] serverKey)
 public readonly record struct SeamSent(byte[]? Body, string? Failure, bool Unreached = false);
 
 /// <summary>The signed `POST` calls to the service's `/v1/` paths. The secret never travels: a request carries its time, a nonce and a signature, and a reply without the right signature is a failed call.</summary>
-public sealed class SeamClient(HttpClient http, Uri address, byte[] secret, Func<double> clock)
+public sealed class SeamClient(HttpClient http, Uri address, byte[][] secrets, Func<double> clock)
 {
     public const string TimeHeader = "X-Seam-Time", NonceHeader = "X-Seam-Nonce", SignatureHeader = "X-Seam-Signature";
 
@@ -163,7 +164,7 @@ public sealed class SeamClient(HttpClient http, Uri address, byte[] secret, Func
             request.Content.Headers.ContentType = new("application/json");
             var time = ((long)clock()).ToString(CultureInfo.InvariantCulture);
             var nonce = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
-            var signature = Sign(secret, $"POST\n{path}\n{time}\n{nonce}\n{Hash(body)}");
+            var signature = Sign(secrets[0], $"POST\n{path}\n{time}\n{nonce}\n{Hash(body)}");
             request.Headers.Add(TimeHeader, time);
             request.Headers.Add(NonceHeader, nonce);
             request.Headers.Add(SignatureHeader, signature);
@@ -176,9 +177,12 @@ public sealed class SeamClient(HttpClient http, Uri address, byte[] secret, Func
             using var reply = await response.Content.ReadAsStreamAsync(cut.Token);
             if (await ReadAsync(reply, cap, (int?)response.Content.Headers.ContentLength, cut.Token) is not { } bytes)
                 return new(null, "too large");
-            var expected = Sign(secret, $"{signature}\n{status}\n{Hash(bytes)}");
-            return response.Headers.TryGetValues(SignatureHeader, out var got) && CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(got.First()), Encoding.ASCII.GetBytes(expected))
-                ? new(bytes, null) : new(null, "wrong signature");
+            var text = $"{signature}\n{status}\n{Hash(bytes)}";
+            var got = response.Headers.TryGetValues(SignatureHeader, out var values) ? Encoding.ASCII.GetBytes(values.First()) : [];
+            foreach (var secret in secrets)
+                if (CryptographicOperations.FixedTimeEquals(got, Encoding.ASCII.GetBytes(Sign(secret, text))))
+                    return new(bytes, null);
+            return new(null, "wrong signature");
         }
         catch (OperationCanceledException) { return new(null, "timeout", Unreached: true); }
         catch (HttpRequestException e)

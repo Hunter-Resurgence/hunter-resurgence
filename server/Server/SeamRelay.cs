@@ -12,6 +12,9 @@ using Microsoft.AspNetCore.Routing.Template;
 
 namespace Resurgence.Server;
 
+/// <summary>On a route of the service that reads the session cookie: whether this request is one for data, which the session guard treats as on every other data route.</summary>
+sealed record SeamData(Func<HttpContext, bool> Is);
+
 public sealed partial class Seam
 {
     readonly SeamFiles? files;
@@ -91,9 +94,25 @@ public sealed partial class Seam
     public void Map(WebApplication app, Replay.Game game)
     {
         var group = app.MapGroup("/auth").RequireHost(game.Web, game.Signup, game.GameWeb).WithGroupName("game").WithTags("Anti-cheat service");
-        group.MapGet("/payload/{sha256}", AuthApi.Do(game, Payload)).WithName("AuthPayload").WithSummary("A file the anti-cheat service sent, by its SHA-256, for a signed-in player");
+        group.MapGet("/payload/{sha256}", AuthApi.Do(game, Payload)).WithMetadata(new SeamData(_ => true)).WithName("AuthPayload").WithSummary("A file the anti-cheat service sent, by its SHA-256, for a signed-in player");
         Func<HttpContext, Task<IResult>> relay = ctx => RelayAsync(ctx, game);
-        group.MapMethods("/{**path}", ["GET", "POST"], relay).ExcludeFromDescription();
+        group.MapMethods("/{**path}", ["GET", "POST"], relay).WithMetadata(new SeamData(Passes)).ExcludeFromDescription();
+    }
+
+    /// <summary>The request's path as it was sent, without the query: what a prefix is matched against and what `relay` names.</summary>
+    static string PathSent(HttpContext ctx)
+    {
+        var target = ctx.Features.Get<IHttpRequestFeature>()!.RawTarget;
+        var end = target.IndexOfAny(['?', '#']);
+        return end < 0 ? target : target[..end];
+    }
+
+    /// <summary>Whether a request of the catch-all route is passed to the service: a path under a named prefix that no other route has.</summary>
+    bool Passes(HttpContext ctx)
+    {
+        if (Prefixes is not { } named || Routed(ctx)) return false;
+        var path = PathSent(ctx);
+        return named.Any(p => path.StartsWith(p, StringComparison.Ordinal));
     }
 
     /// <summary>The headers of a reply that carries the service's bytes: a browser saves it and runs nothing of it.</summary>
@@ -140,14 +159,9 @@ public sealed partial class Seam
     /// <summary>A GET or POST under /auth/ that no route knows. Under a named prefix (before the first ones are stored: any) it is passed to the service; else it is answered as without this route.</summary>
     async Task<IResult> RelayAsync(HttpContext ctx, Replay.Game game)
     {
-        var target = ctx.Features.Get<IHttpRequestFeature>()!.RawTarget;
-        var end = target.IndexOfAny(['?', '#']);
-        var path = end < 0 ? target : target[..end];
-        var named = Prefixes;
-        if (Routed(ctx) || named is not null && !named.Any(p => path.StartsWith(p, StringComparison.Ordinal)))
-            return game.Fallback(await Req.ReadAsync(ctx));
-        if (named is null)
-            return Refusal(503, SeamLimits.RetryAfter);
+        var path = PathSent(ctx);
+        if (!Passes(ctx))  // before the first prefixes are stored, a path no other route has is not answered yet; anything else is answered as without this route
+            return Prefixes is null && !Routed(ctx) ? Refusal(503, SeamLimits.RetryAfter) : game.Fallback(await Req.ReadAsync(ctx));
         if (state.Ips.Banned(ctx.Items[Req.IpKey] as string))
             return Error(403, "banned");
 

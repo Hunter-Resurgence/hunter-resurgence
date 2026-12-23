@@ -27,6 +27,12 @@ public sealed class SeamQueue
     readonly List<string> sent = [], missed = [];
     long bytes, busy;
 
+    /// <summary>The players whose latest `at` is kept.</summary>
+    internal int Stamps
+    {
+        get { lock (gate) return lastAt.Count; }
+    }
+
     public bool Waiting
     {
         get { lock (gate) return turns.Count > 0 || lost.Count > 0 || sent.Count > 0 || missed.Count > 0 || busy > 0; }

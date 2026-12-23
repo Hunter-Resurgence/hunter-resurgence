@@ -296,7 +296,9 @@ public static class ServerApp
                 var (ip, from, network) = (ctx.Items[Req.IpKey] as string, ctx.Items[Req.CountryKey] as string, ctx.Items[Req.AsnKey] as string);
                 // what routing found: a real data endpoint is one with this method that is no catch-all (a stale link, a GET of a POST-only route and the replay's fallback are not)
                 var endpoint = ctx.GetEndpoint() as RouteEndpoint;
-                var dataEndpoint = endpoint is not null && !endpoint.RoutePattern.Parameters.Any(p => p.IsCatchAll) && endpoint.Metadata.GetMetadata<HttpMethodMetadata>() is { } methods && methods.HttpMethods.Contains(ctx.Request.Method);
+                // the anti-cheat service's routes that read the cookie say themselves whether this request is for data (a relayed path comes through a catch-all)
+                var serviceData = endpoint?.Metadata.GetMetadata<SeamData>()?.Is(ctx) == true;
+                var dataEndpoint = serviceData || endpoint is not null && !endpoint.RoutePattern.Parameters.Any(p => p.IsCatchAll) && endpoint.Metadata.GetMetadata<HttpMethodMetadata>() is { } methods && methods.HttpMethods.Contains(ctx.Request.Method);
                 var headers = ctx.Request.Headers;
                 // a browser's document navigation; one without Fetch Metadata (an older browser, a proxy that drops it) asks for HTML
                 var navigation = HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsHead(ctx.Request.Method)
@@ -304,7 +306,7 @@ public static class ServerApp
                       || headers["Sec-Fetch-Mode"].Count == 0 && headers.Accept.ToString().Contains("text/html", StringComparison.OrdinalIgnoreCase) : false;
                 var outcome = signedIn.Ips.WebRequest(cookie, ip) ? SessionGuard.Outcome.Revoked
                     : signedIn.Guard.Before(new(cookie, ctx.Request.Method, ctx.Request.Path.Value ?? "", ctx.Connection.RemoteIpAddress, ctx.Request.Headers.UserAgent.ToString(), WebClient.From(ctx.Request.Headers), ip, from, network, dataEndpoint, navigation,
-                        SignIn.CookieOf(ctx.Request.Headers.Cookie.ToString(), DeviceKeys.Cookie)));
+                        SignIn.CookieOf(ctx.Request.Headers.Cookie.ToString(), DeviceKeys.Cookie), Data: serviceData));
                 if (outcome is SessionGuard.Outcome.Refused or SessionGuard.Outcome.Rejected)
                 {
                     // the website-session rule: the guard answers itself, the route never runs (a route that serves without a session, like the catalogue, would otherwise answer a copied cookie)

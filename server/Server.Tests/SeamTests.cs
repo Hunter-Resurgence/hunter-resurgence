@@ -48,8 +48,9 @@ sealed class FakeService : HttpMessageHandler
         var bytes = await request.Content!.ReadAsByteArrayAsync(ct);
         var path = request.RequestUri!.AbsolutePath;
         var body = JsonNode.Parse(bytes)!.AsObject();
+        var raw = Raw?.Invoke(path);  // read before the call is seen: a test changes it once it sees the call
         Calls.Enqueue((request.RequestUri, body, Encoding.UTF8.GetString(bytes)));
-        if (Raw?.Invoke(path) is { } raw) return Signed(Key, request, 200, raw);
+        if (raw is not null) return Signed(Key, request, 200, raw);
         var (status, reply) = (Answer is null ? null : await Answer(path, body, ct)) ?? Default(path, body);
         return Signed(Key, request, status, reply is null ? [] : Encoding.UTF8.GetBytes(reply.ToJsonString()));
     }
@@ -73,7 +74,7 @@ public class SeamClientTests
     static readonly byte[] Secret = [.. Enumerable.Range(0, 32).Select(i => (byte)i)];  // invented
 
     static Task<SeamSent> Post(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> service, int cap = 100, int waitMs = 5000, string address = "https://service.test") =>
-        new SeamClient(new HttpClient(new Lambda(service)), new Uri(address), Secret, () => 1700000000).PostAsync("/v1/sync", "{}"u8.ToArray(), cap, TimeSpan.FromMilliseconds(waitMs));
+        new SeamClient(new HttpClient(new Lambda(service)), new Uri(address), [Secret], () => 1700000000).PostAsync("/v1/sync", "{}"u8.ToArray(), cap, TimeSpan.FromMilliseconds(waitMs));
 
     [Fact]
     public void TheSignatureIsTheHexHmacOfTheText() =>
@@ -163,20 +164,34 @@ public class SeamClientTests
         app.MapPost("/v1/sync", () => Results.Redirect("/elsewhere", preserveMethod: true));
         app.Map("/elsewhere", () => { followed++; return Results.Ok(); });
         await app.StartAsync(TestContext.Current.CancellationToken);
-        var client = new SeamClient(SeamClient.DefaultHttp(), new Uri(app.Urls.First()), Secret, () => 0);
+        var client = new SeamClient(SeamClient.DefaultHttp(), new Uri(app.Urls.First()), [Secret], () => 0);
         var reply = await client.PostAsync("/v1/sync", "{}"u8.ToArray(), 100, TimeSpan.FromSeconds(10));
         Assert.Equal(("status 307", 0), (reply.Failure, followed));
     }
 
-    [Fact]
-    public void ARotationFileSignsWithItsFirstLine()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ARotationFileSignsWithItsFirstLineAndTakesAReplySignedWithEither(bool swapped)
     {
         var file = Path.GetTempFileName();
         try
         {
-            var (current, previous) = (RandomNumberGenerator.GetBytes(32), RandomNumberGenerator.GetBytes(48));
-            File.WriteAllText(file, $"{Convert.ToBase64String(current)}\r\n{Convert.ToBase64String(previous)}\r\n");
-            Assert.Equal(current, SeamSettings.Secret(file));
+            var keys = new[] { RandomNumberGenerator.GetBytes(32), RandomNumberGenerator.GetBytes(48) };
+            if (swapped) Array.Reverse(keys);
+            File.WriteAllText(file, $"{Convert.ToBase64String(keys[0])}\r\n{Convert.ToBase64String(keys[1])}\r\n");
+            foreach (var (answering, failure) in new[] { (keys[0], (string?)null), (keys[1], null), (Secret, "wrong signature") })
+            {
+                var service = new Lambda(async (request, ct) =>
+                {
+                    var body = await request.Content!.ReadAsByteArrayAsync(ct);
+                    var text = $"POST\n/v1/sync\n{request.Headers.GetValues("X-Seam-Time").Single()}\n{request.Headers.GetValues("X-Seam-Nonce").Single()}\n{Convert.ToHexStringLower(SHA256.HashData(body))}";
+                    Assert.Equal(SeamClient.Sign(keys[0], text), request.Headers.GetValues("X-Seam-Signature").Single());
+                    return FakeService.Signed(answering, request, 200, "{}"u8.ToArray());
+                });
+                var client = new SeamClient(new HttpClient(service), new Uri("https://service.test"), SeamSettings.Secrets(file), () => 0);
+                Assert.Equal(failure, (await client.PostAsync("/v1/sync", "{}"u8.ToArray(), 100, TimeSpan.FromSeconds(10))).Failure);
+            }
         }
         finally { File.Delete(file); }
     }
@@ -252,6 +267,17 @@ public class SeamQueueTests
         Assert.Equal([4, 5, 6], Numbers(batch));
         var (of, beats, withEvents) = Assert.Single(batch.Lost);
         Assert.Equal((("run", "a", "hunt"), 3L, 1L), ((of.Run, of.Player, of.Hunt), beats, withEvents));
+    }
+
+    [Fact]
+    public void TheNotedTimesOfPlayersThatNeedNoneAreDropped()
+    {
+        var queue = new SeamQueue();
+        for (var i = 0; i < SeamLimits.Notes; i++)
+            Add(queue, "p" + i, 1);
+        Assert.Equal(SeamLimits.Notes, queue.Stamps);
+        queue.Add("late", "run", "hunt", false, 1001, _ => [1], 600);  // every earlier time is past: the clock alone keeps those players' times apart
+        Assert.Equal(1, queue.Stamps);
     }
 
     [Fact]
@@ -526,14 +552,19 @@ public class SeamTests : StateTestBase
         var (server, _) = await Observe();
         await using var __ = server;
         var cookie = Cookie();
+        var held = TimeSpan.Zero;  // how long the launch left its call with the service
         service.Answer = async (path, _, ct) =>
         {
-            if (path == "/v1/start") await Task.Delay(TimeSpan.FromSeconds(30), ct);
+            if (path != "/v1/start") return null;
+            var call = Stopwatch.StartNew();
+            try { await Task.Delay(TimeSpan.FromSeconds(30), ct); }
+            finally { held = call.Elapsed; }
             return null;
         };
         var watch = Stopwatch.StartNew();
         var reply = await Launch(server, cookie);
         Assert.InRange(watch.Elapsed, TimeSpan.FromSeconds(1.9), TimeSpan.FromSeconds(10));
+        Assert.InRange(held, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(4));
         Assert.Equal((200, "url"), (reply.Status, string.Join(',', JsonNode.Parse(reply.Body)!.AsObject().Select(p => p.Key))));
 
         service.Answer = (path, _, _) => Task.FromResult<(int, JsonNode?)?>(path == "/v1/start" ? (500, null) : null);
@@ -1033,15 +1064,18 @@ public class SeamTests : StateTestBase
         string today;
         await using (var off = await Start(Cfg("off")))
             today = Encoding.UTF8.GetString((await Beat(off)).Body);
+        int holding = 0, ended = 0;
         service.Answer = async (_, _, ct) =>
         {
-            await Task.Delay(Timeout.Infinite, ct);
+            Interlocked.Increment(ref holding);
+            try { await Task.Delay(Timeout.Infinite, ct); }
+            finally { Interlocked.Increment(ref ended); }
             return null;
         };
         await using var server = await Start(Cfg());
-        var watch = Stopwatch.StartNew();
+        await Until(() => Volatile.Read(ref holding) == 1);  // the first `sync`
         var reply = await Beat(server, more: [("X-Hun-Kept", "yes"), ("X-Hun-Other", "too")]);
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10));
+        Assert.Equal(0, Volatile.Read(ref ended));  // the reply came while the service still held that call
         Assert.Equal(today, Encoding.UTF8.GetString(reply.Body));
 
         var seam = new Seam(state, Cfg(), new HttpClient(service));
@@ -1141,14 +1175,75 @@ public class SeamTests : StateTestBase
     }
 
     [Fact]
-    public async Task AnOrderlyStopSendsOneLastSync()
+    public async Task TheLastSyncAtAStopHasItsWholeTimeAfterTheCallInFlight()
     {
         NewState();
+        var calls = 0;
+        service.Answer = async (path, _, ct) =>
+        {
+            // the first is never answered, so it lasts its whole time; the last takes a second
+            await Task.Delay(Interlocked.Increment(ref calls) == 1 ? Timeout.InfiniteTimeSpan : TimeSpan.FromSeconds(1), ct);
+            return null;
+        };
         var seam = new Seam(state, Cfg(), new HttpClient(service));
         state.Seam = seam;
+        await ((IHostedService)seam).StartAsync(Ct);
+        await Until(() => Volatile.Read(ref calls) == 1);
         state.HeartbeatReply(Player, "{}"u8.ToArray(), new Req("POST", "gameserver.test", Replay.HEARTBEAT, "", _ => null, [], false));
         await ((IHostedService)seam).StopAsync(Ct);
-        Assert.Single(service.Sent("sync").Single()["beats"]!.AsArray());
+        Assert.Single(service.Sent("sync")[^1]["beats"]!.AsArray());
+        Assert.Equal(0, seam.Queued);  // delivered, not only tried
+    }
+
+    [Fact]
+    public async Task AWebsiteSessionUsedOffTheWebsiteIsRefusedOnTheServicesRoutesAsOnAnyDataRoute()
+    {
+        NewState();
+        await using var server = await Loopback.StartAsync(new Replay.Game(Cfg(), state, tmp), tmp, trustedProxies: [IPNetwork.Parse("127.0.0.0/8")],
+            websitePeers: [IPNetwork.Parse("192.0.2.1/32")], seamHttp: new HttpClient(service), seamLog: log.Enqueue);
+        await server.Services.GetRequiredService<Seam>().SyncAsync();
+        async Task<(int Status, bool Kept)> Use(string path, string method = "GET")
+        {
+            var session = state.Store.CreateWebSession(Player, TimeSpan.FromDays(1), kind: "web");
+            using var request = new HttpRequestMessage(new HttpMethod(method), "http://web.test" + path);  // the guard's 401 is no game reply, which Loopback.SendAsync asks for
+            request.Headers.Add("Cookie", $"{SignIn.SessionCookie}={session}");
+            using var reply = await server.Http.SendAsync(request, Ct);
+            return ((int)reply.StatusCode, state.Store.FindWebSession(session) is not null);
+        }
+        foreach (var path in new[] { "/auth/me", "/auth/payload/" + new string('a', 64), "/auth/x/unknown" })
+            Assert.Equal((401, false), await Use(path));
+        Assert.Equal((401, false), await Use("/auth/x/unknown", "POST"));
+        Assert.Empty(service.Sent("relay"));
+        Assert.True((await Use("/auth/y/unknown")).Kept);  // under no prefix: as without the relay
+    }
+
+    [Fact]
+    public async Task APrefixOverAnExistingRouteLeavesTheRouteToTheServer()
+    {
+        NewState();
+        service.Prefixes = ["/auth/launch/", "/auth/jwt/"];
+        async Task<List<string>> Today(Loopback server)
+        {
+            var replies = new List<string>();
+            foreach (var path in new[] { "/auth/launch/", "/auth/jwt/refresh" })
+                foreach (var method in new[] { "GET", "POST" })
+                {
+                    var r = await Get(server, path, method: method);
+                    replies.Add($"{method} {path} {r.Status} {r.Source} {Convert.ToBase64String(r.Body)}");
+                }
+            return replies;
+        }
+        List<string> off;
+        await using (var server = await Start(Cfg("off")))
+            off = await Today(server);
+        await using (var server = await Start(Cfg()))
+        {
+            await server.Services.GetRequiredService<Seam>().SyncAsync();
+            Assert.Equal(off, await Today(server));
+            Assert.Empty(service.Sent("relay"));
+            Assert.Equal(200, (await Get(server, "/auth/jwt/unknown")).Status);
+            Assert.Equal("/auth/jwt/unknown", (string)Assert.Single(service.Sent("relay"))["path"]!);
+        }
     }
 
     [Fact]
