@@ -306,7 +306,6 @@ public class SettingsTests : IDisposable
         Assert.Equal(Path.Combine(tmp, "mirror"), s.MirrorDir);
         Assert.Equal(Path.Combine(tmp, "game-copy"), (string)s.Cfg["install_dir"]!);
         Assert.Equal("gameserver.test", (string)s.Cfg["gameserver_host"]!);
-        Assert.Null(s.VariantsFile);
         Assert.True((bool)s.Cfg["offline_mode"]!);  // a local server unless the file says otherwise
         Assert.Equal((IPAddress.Loopback, 80, null), (s.Listeners[0].Address, s.Listeners[0].Port, s.Listeners[0].Cert));
         Assert.Empty(s.TrustedProxies);
@@ -356,7 +355,7 @@ public class SettingsTests : IDisposable
         var o = Minimal();
         var abs = Path.Combine(tmp, "elsewhere");
         o["data_dir"] = abs;
-        o["variants_file"] = "v.json";
+        o["variants_file"] = "v.json";  // a setting the server no longer has: the file still loads
         o["listeners"] = new JsonArray(new JsonObject { ["address"] = "::1", ["port"] = 443, ["cert"] = "c.pem", ["key"] = "c.key" });
         o["trusted_proxies"] = new JsonArray("10.0.0.0/8", "192.0.2.7", "fd00::/8");
         o["host_header"] = "X-Orig";
@@ -364,7 +363,6 @@ public class SettingsTests : IDisposable
         o["offline_mode"] = false;
         var s = Load(o);
         Assert.Equal(abs, s.DataDir);
-        Assert.Equal(Path.Combine(tmp, "v.json"), s.VariantsFile);
         Assert.Equal((IPAddress.IPv6Loopback, Path.Combine(tmp, "c.pem"), Path.Combine(tmp, "c.key")), (s.Listeners[0].Address, s.Listeners[0].Cert, s.Listeners[0].Key));
         Assert.Equal(3, s.TrustedProxies.Count);
         Assert.True(s.TrustedProxies[0].Contains(IPAddress.Parse("10.1.2.3")));
@@ -431,10 +429,9 @@ public class SettingsTests : IDisposable
         Assert.Equal((Settings.DefaultMaxBodyBytes, Settings.DefaultHostHeader), (s.MaxBodyBytes, s.HostHeader));
         Assert.True((bool)s.Cfg["offline_mode"]!);
         Assert.NotNull(s.Cfg["install_dir"]);
-        Assert.NotNull(s.VariantsFile);
         Assert.NotNull(s.DataDir);
         var keys = JsonNode.Parse(File.ReadAllText(file))!.AsObject();
-        foreach (var key in new[] { "install_dir", "variants_file", "data_dir", "listeners" })
+        foreach (var key in new[] { "install_dir", "data_dir", "listeners" })
             Assert.True(keys.ContainsKey(key), key);
     }
 
@@ -602,5 +599,50 @@ public class SettingsTests : IDisposable
         Assert.Contains("game_direct: true needs game_direct_host", Assert.Throws<InvalidDataException>(() => Load(noHost)).Message);
         noHost["game_direct"] = "yes";
         Assert.Contains("game_direct: true or false", Assert.Throws<InvalidDataException>(() => Load(noHost)).Message);
+    }
+
+    [Fact]
+    public void TheAntiCheatServiceSettingsAreCheckedAtTheStart()
+    {
+        var secret = Path.Combine(tmp, "secret");
+        var line = Convert.ToBase64String(new byte[32]);  // invented
+        File.WriteAllText(secret, line);
+        var none = Load(Minimal()).Cfg;
+        Assert.Equal(("off", null), ((string?)none["attestation"], (string?)none["attestation_service"]));
+        JsonObject With(params (string Key, JsonNode? Value)[] changes)
+        {
+            var o = Minimal();
+            foreach (var (key, value) in changes) o[key] = value?.DeepClone();
+            return Load(o).Cfg;
+        }
+        void Refused(string about, params (string Key, JsonNode? Value)[] changes) => Assert.Contains(about, Assert.Throws<InvalidDataException>(() => With(changes)).Message);
+
+        foreach (var mode in new[] { "off", "observe", "enforce" })
+            Assert.Equal(mode, (string?)With(("attestation", mode))["attestation"]);
+        var on = With(("attestation", "observe"), ("attestation_service", "https://service.example"), ("attestation_service_secret_file", "secret"));
+        Assert.Equal(secret, (string?)on["attestation_service_secret_file"]);  // relative to the settings file
+        foreach (var address in new[] { "https://service.example:8443/", "http://127.0.0.1:9000", "http://localhost", "http://10.0.0.5", "http://[fd00::1]:80", "http://service:8080" })
+            With(("attestation_service", address));
+        foreach (var address in new JsonNode?[] { "http://service.example", "http://203.0.113.7", "ftp://service", "service", "https://service.example/v1", "https://service.example/?a=1",
+                                                  "https://user@service.example", "https://service.example/#x", "", 5 })
+            Refused("attestation_service:", ("attestation_service", address));
+        foreach (var mode in new JsonNode?[] { "on", "Observe", true })
+            Refused("attestation:", ("attestation", mode));
+
+        // the secret is read only when the service would be called
+        With(("attestation_service_secret_file", "missing"));
+        With(("attestation", "observe"), ("attestation_service_secret_file", "missing"));
+        (string, JsonNode?)[] called = [("attestation", "observe"), ("attestation_service", "https://service.example")];
+        Refused("attestation_service_secret_file", called);
+        Refused("attestation_service_secret_file", [.. called, ("attestation_service_secret_file", "missing")]);
+        foreach (var text in new[] { "", "not base64", Convert.ToBase64String(new byte[31]), $"{line}\n{line}\n{line}" })
+        {
+            File.WriteAllText(secret, text);
+            Refused("attestation_service_secret_file", [.. called, ("attestation_service_secret_file", "secret")]);
+        }
+
+        var unlimited = new JsonObject { ["heartbeat"] = new JsonObject { ["minute"] = 0 } };
+        Refused("write_limits.heartbeat.minute", ("attestation", "enforce"), ("write_limits", unlimited));
+        With(("attestation", "observe"), ("write_limits", unlimited));
     }
 }

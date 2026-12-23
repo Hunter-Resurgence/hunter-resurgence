@@ -17,6 +17,11 @@ public sealed class PageTexts
 
     // one entry a line, as the recorded scripts are written: `"key": "text",`
     static readonly Regex Entry = new(@"\A(""(?:[^""\\]|\\.)*""): (""(?:[^""\\]|\\.)*"")(,?)\z", RegexOptions.CultureInvariant);
+    // a line's entries followed by text that starts no further one: no JavaScript, so the browser would reject the whole script
+    static readonly Regex Stray = new(@"^((?:""(?:[^""\\\n]|\\.)*"": ""(?:[^""\\\n]|\\.)*"",[ \t]*)+)[^"" \t\r\n}].*$", RegexOptions.Multiline | RegexOptions.CultureInvariant);
+
+    /// <summary>A script with the stray text after the last entry of a line dropped (further entries and a closing brace stay); the same string when no line has any.</summary>
+    public static string Repaired(string script) => Stray.Replace(script, "$1");
 
     readonly Dictionary<string, string> english;
     readonly Dictionary<string, Dictionary<string, string>> ours;
@@ -51,7 +56,7 @@ public sealed class PageTexts
                 continue;
             try
             {
-                if (MissionTexts.ReadFile(path) is { Count: > 0 } texts)
+                if (MissionTexts.ReadFile(path).Where(t => t.Value.Length > 0).ToDictionary() is { Count: > 0 } texts)  // an empty text is a missing one, never a blank label
                     ours[FileCode(lang)] = texts;
             }
             catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
@@ -85,6 +90,25 @@ public sealed class PageTexts
         if (!changed && added.Count == 0)
             return script;
         return string.Join('\n', [lines[0], .. added, .. lines[1..]]);
+    }
+
+    /// <summary>The script with each key of <paramref name="needed"/> that it lacks added after the opening line: our text of the language, else the English one of `en.json`, else the one given; never an empty one.
+    /// The same string when it lacks none, or is not one line an entry.</summary>
+    public string Fill(string code, string script, IEnumerable<(string Key, string English)> needed)
+    {
+        if (!script.StartsWith(Opening + "\n", StringComparison.Ordinal))
+            return script;
+        var mine = ours.GetValueOrDefault(code);
+        var add = new StringBuilder();
+        foreach (var (key, given) in needed)
+        {
+            var name = Quote(key) + ":";
+            if (script.Contains(name, StringComparison.Ordinal))
+                continue;
+            var text = mine?.GetValueOrDefault(key) ?? (english.GetValueOrDefault(key) is { Length: > 0 } en ? en : given);
+            add.Append(name).Append(' ').Append(Quote(text)).Append(",\n");
+        }
+        return add.Length == 0 ? script : script.Insert(Opening.Length + 1, add.ToString());
     }
 
     readonly ConcurrentDictionary<string, (byte[] From, byte[]? To)> served = [];

@@ -59,7 +59,7 @@ public static class GameApi
 
         var gs = Group(app, game.Gs, "Game server (gameserver_host)");
         gs.MapExactPost(game, HEARTBEAT, r => s != null
-                ? Own(game, r, a => { if (WriteLimited(s, a, State.Write.Heartbeat) is { } limited) return limited; log.Seen(r, a); return new(200, Json(), s.HeartbeatReply(a, r.Body), "state"); })
+                ? Own(game, r, (a, under) => { if (WriteLimited(s, a, State.Write.Heartbeat) is { } limited) return limited; log.Seen(r, a); return new(200, Json(), s.HeartbeatReply(a, r.Body, r, under), "state"); })
                 : new(200, Json(), IdleHeartbeat, "stub"))
           .WithName("Heartbeat").WithSummary("Store hunt events, return the queued updates")
           .WithDescription("Every 20–60 s during a hunt. Updates queued by earlier heartbeats come first (trophy score, items, "

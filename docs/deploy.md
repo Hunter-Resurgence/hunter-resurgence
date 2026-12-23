@@ -365,13 +365,14 @@ The server believes `X-Game-Host` only from `trusted_proxies`, so a client canno
 
 ```
 settings.json     from server/Server/settings.example.json, with the real values (below)
-install/          the operator's own copy of the game's install folder
+install/          from the operator's own copy of the game: a trimmed archive pair and two JSON files are enough (below)
 recordings/       the old HAR recordings: no longer read; the source of the one-off conversion below, then deleted (`rm -r ~/server/recordings`)
 mirror/           the saved static pages (server.md)
-variants.json     optional
 images/           the slot pictures (images.md), mounted read-only in `web`; the game's avatars `avatar-<id>.png` too (server.md#avatars), and the stock copies `avatars/256/<id>.png`
 avatar-uploads/   optional: the saved thumbnails of the players' uploaded avatars, `242/<uid>.jpg` (server.md, `avatar_uploads_dir`); `/srv` already holds it, no mount to add
 ```
+
+`install/` need not be a full copy of the install folder: one archive pair that holds the entries the server reads ([server.md](server.md#run-it), `install_dir`), with `game/json_connect_results.json` and `game/json_inventory.json`, is enough; what such a pair lacks must then be in `mirror/`. A self-hoster points `install_dir` at the folder of his own licensed copy of the game. The server then answers pictures, map tiles, fonts and page texts from it ([current-build.md](server/current-build.md#install-fallback)), and he still lacks the page program (`/client`, `client.js`, `libs.js`, `client.css`, `libs.css`, in `mirror/`), the [data files](#data-files-of-the-community-server), the pictures his install does not hold (award, mission and avatar pictures, and some item and dog skill pictures) and the species names by which a non-English trophy shot is matched, which the server reads from the mirror's locale scripts only ([server.md](server.md#local-trophy-shots)).
 
 `images/` may be empty: every picture is then its labelled box, and the game's avatars are a miss (a broken picture in the game). The game's avatars are the files `avatar-<id>.png` of the avatar list (the same ones the website draws): the server reads them from `images/` (and, for an id with no such file, the stock copy `images/avatars/256/<id>.png`; the `images_dir` setting, default `images`, next to `settings.json`) at each request, with no restart; `web` reads the folder at start, so restart it after a change. Create it as `deploy` before the first deploy that mounts it, else compose creates it as root and the copy below fails. The pictures are copied from the operator's PC:
 
@@ -385,7 +386,7 @@ ssh deploy@<vps> "cd ~/web && docker compose restart web"
 
 - `web_host`: the website's public domain, `<domain>` (`SITE_DOMAIN`). The server and the website share it: the website forwards the browser's `Host`, and the server's cookies and Steam return links are made for it.
 - the other host keys: `game_web_host` (required) and the rest, the game's real host names; a key left out is a placeholder ([server.md](server.md#run-it)).
-- `install_dir`: `install`; `data_dir`: `/data` (the volume, which also holds the [data files](#data-files-of-the-community-server)); `mirror_dir`, `images_dir`, `variants_file` as in the folder above. A `recordings_dir` left in the file is ignored by the current server and can be deleted, with the `recordings/` folder.
+- `install_dir`: `install`; `data_dir`: `/data` (the volume, which also holds the [data files](#data-files-of-the-community-server)); `mirror_dir`, `images_dir` as in the folder above. A `recordings_dir` left in the file is ignored by the current server and can be deleted, with the `recordings/` folder.
 - `listeners`: `[{ "address": "0.0.0.0", "port": 8080 }]`: plain HTTP, no `cert`, no `admin` (the admin API is for a person at the machine and is never behind the proxy).
   The admin commands that matter on the VPS are therefore command-line ones, run in the running container, e.g. `cd ~/web && docker compose exec -T server dotnet server.dll admin rescore --account <id> --kill <kill id>` (a dry run; `--apply` writes: take a [backup](#backups) first; [server.md](server.md#admin-api)).
   <a id="admin-commands-on-the-vps"></a>**Which admin commands are safe on the running server** (#1199): an admin command opens the database with the schema step only and none of the start's writing passes, and a dry run reads in a deferred transaction, so none of these holds the write lock a player's request waits for ([server.md](server.md#admin-commands-lock)).
@@ -552,17 +553,17 @@ Optional, and `off` by default: the server is complete without it ([server/anti-
    "attestation_service_secret_file": "/srv/anticheat.secret"
    ```
 
-6. Start the service's project, then `cd ~/web && docker compose up -d server`. The three keys are read at start only, so a later change needs `docker compose restart server`.
+6. Start the service's project, then `cd ~/web && docker compose up -d server`. The server takes a changed value or a changed secret only at a restart (`docker compose restart server`). It also checks the secret file at every [settings reread](server.md#settings-reload), and while the file is missing, unreadable or short no other edit of `settings.json` is applied.
 
 **Check.** `docker compose logs server | grep seam:` shows `effective observe, address set, client yes`; the counts in later hourly lines show whether calls fail. `docker ps` shows no published port for the service. After a deploy with `off` and no address the line says `client none` and `address unset`.
 
 **The mode.** `attestation` is `off`, `observe` or `enforce` ([Modes](server/anti-cheat.md#modes)). **Do not leave `off` on a server that has players until the website's "Your data" page says** what the check sends from the player's PC, that the service gets pseudonymous data and posts alerts, what is kept after an account is deleted (including the hashes on brought harvests that were marked), and how the rest is deleted.
 
-**Rotating the secret.** Give the service both secrets (the new one first), then give the server the new one and restart it, then drop the old one from the service.
+**Rotating the secret.** Give the service both secrets (the new one first), then give the server the new one and restart it, then drop the old one from the service. The server's file may also hold two lines (current, previous): it signs with the first and takes a reply signed with either.
 
 **The key file.** The hashes by which the service knows players and hunts are made with `state.db.jwtkey` in the `serverdata` volume, which the daily backup does not hold. Losing or changing it makes every player new to the service; the decisions already stored stay.
 
-**Outage.** While the service is down, a launch starts without its extra fields after at most 2 s, heartbeats are unaffected, relayed requests answer 503, stored decisions stay and no new ones arrive, and a solo-only limit still ends on time. The queued heartbeat facts are sent once it is back, as far as the queue held them; a restart of the server drops the queue.
+**Outage.** While the service is down, a launch takes about 2 s longer and starts without its extra fields (after three failures in a row the call is skipped for 10 s), the service is not told of that launch later, heartbeats are unaffected, relayed requests answer 503, stored decisions stay and no new ones arrive, and a solo-only limit still ends on time. The queued heartbeat facts are sent once it is back, as far as the queue held them; a restart of the server drops the queue.
 
 ## Backups
 
@@ -1143,7 +1144,7 @@ A private copy of the stack on the production VPS, where the operator tries any 
 
 | Mount in `staging-server` | Source |
 |---|---|
-| `/srv/install`, `/srv/mirror`, `/srv/images`, `/srv/avatar-uploads`, `/srv/geoip.mmdb`, `/srv/variants.json` | the same names in production's `SERVER_DIR`, each on its own (never the folder: it holds production's `settings.json`, which the image loads by default). `staging-web` mounts `SERVER_DIR/images` at `/images` |
+| `/srv/install`, `/srv/mirror`, `/srv/images`, `/srv/avatar-uploads`, `/srv/geoip.mmdb` | the same names in production's `SERVER_DIR`, each on its own (never the folder: it holds production's `settings.json`, which the image loads by default). `staging-web` mounts `SERVER_DIR/images` at `/images` |
 | `/srv/config` | `~/staging/config/`, the staging `settings.json` |
 | `/natpt` | production's volume `web_natptstate`: the punch-through server's list of clients, for `natpt_clients_file` |
 
@@ -1183,12 +1184,12 @@ Start from production's `settings.json` and change these; everything else (the g
 - `web_host`: `staging.<domain>`; `game_direct_host`: `play-staging.<domain>`; **`game_direct`: `true`**: without it the server announces no direct host and every direct start of the staging launcher fails with `Launch.NoDirect`;
 - `trusted_proxies`: `["172.30.20.2", "172.30.20.3"]` (Caddy and the website); `website_peers`: `["172.30.20.3"]`; they repeat the fixed addresses of `deploy/compose.staging.yml`, change them together;
 - `natpt_clients_file`: `/natpt/clients`;
-- **absolute paths**, as the container sees them: `install_dir` `/srv/install`, `mirror_dir` `/srv/mirror`, `images_dir` `/srv/images`, `avatar_uploads_dir` `/srv/avatar-uploads`, `variants_file` `/srv/variants.json`, `geoip_file` `/srv/geoip.mmdb`, `data_dir` `/data`, `archive_db` `/data/archive/archive.db`, and any other setting that names a path. A relative path is taken from the folder of the file, `/srv/config`, where none of these is;
+- **absolute paths**, as the container sees them: `install_dir` `/srv/install`, `mirror_dir` `/srv/mirror`, `images_dir` `/srv/images`, `avatar_uploads_dir` `/srv/avatar-uploads`, `geoip_file` `/srv/geoip.mmdb`, `data_dir` `/data`, `archive_db` `/data/archive/archive.db`, and any other setting that names a path. A relative path is taken from the folder of the file, `/srv/config`, where none of these is;
 - leave `min_launcher` and `game_direct_min_launcher` unset: the staging launcher is built from any version, and a minimum would refuse it.
 
 ### Set it up
 
-Once, from an empty VPS that already runs production ([VPS prerequisites](#vps-prerequisites), [First start](#first-start)): `web_natptstate` exists, the daily backup has run (`docker compose exec -T server-backup ls /backups` in `~/web`), `SERVER_DIR` holds `install/`, `mirror/`, `images/`, `avatar-uploads/`, `geoip.mmdb` and `variants.json` (production treats the last three as optional, staging's mounts need them: an empty `avatar-uploads/` folder, a `variants.json` holding `[]` and an empty `geoip.mmdb`, which the server reads as no distance dots, do), and the `*.<domain>` origin certificate of [Cloudflare](#cloudflare) is in `certs/` (it covers both staging hosts). There is **no new GitHub secret and no GitHub environment**: the workflow uses `DEPLOY_HOST`, `DEPLOY_USER` and `DEPLOY_KEY` of [Deploys](#deploys), and `GITHUB_TOKEN` pushes the images and the `staging` branch. The packages `<repo>-web` and `<repo>-server` are public already ([First start](#first-start), step 2), so the VPS pulls the `staging` images without a login.
+Once, from an empty VPS that already runs production ([VPS prerequisites](#vps-prerequisites), [First start](#first-start)): `web_natptstate` exists, the daily backup has run (`docker compose exec -T server-backup ls /backups` in `~/web`), `SERVER_DIR` holds `install/`, `mirror/`, `images/`, `avatar-uploads/` and `geoip.mmdb` (production treats the last two as optional, staging's mounts need them: an empty `avatar-uploads/` folder and an empty `geoip.mmdb`, which the server reads as no distance dots, do), and the `*.<domain>` origin certificate of [Cloudflare](#cloudflare) is in `certs/` (it covers both staging hosts). There is **no new GitHub secret and no GitHub environment**: the workflow uses `DEPLOY_HOST`, `DEPLOY_USER` and `DEPLOY_KEY` of [Deploys](#deploys), and `GITHUB_TOKEN` pushes the images and the `staging` branch. The packages `<repo>-web` and `<repo>-server` are public already ([First start](#first-start), step 2), so the VPS pulls the `staging` images without a login.
 
 1. **Cloudflare, the rule first,** so that the hosts are never open: Security, WAF, Custom rules, one rule named `Staging: operator only`, expression `(http.host in {"staging.<domain>" "play-staging.<domain>"} and not ip.src in {<operator address> <operator address>})`, action Block. An IPv6 operator lists the prefix (`<prefix>/64`), not one address of it. **Never add the VPS's own address**: the roll-out's probes go straight to the services on `staging-edge`, not through Cloudflare, so nothing on the VPS needs to be let in.
 2. **Cloudflare, DNS:** proxied (orange cloud) `A` records `staging` and `play-staging` pointing at the VPS, as for `play` ([The game's direct host](#the-games-direct-host), step 1); no `AAAA` record ([Cloudflare](#cloudflare)).
@@ -1414,7 +1415,7 @@ The files a pull request changes say which side it is on:
 
 `ideas` threads get "✅ Done" in place of "✅ Fixed". A run only touches the threads of a pull request of its own side; the version stays as plain text, and the reply has no link and no preview.
 
-The links are deduplicated. For each one the script checks that the server is the secret's one and that the channel is a thread of a forum named exactly `bug-reports` or `ideas`; any other link (another server, `#announcements`, a normal channel) is logged and skipped. Then, unless the thread already has the tag:
+The links are deduplicated. For each one the script checks that the server is the secret's one and that the channel is a thread of a forum named `bug-reports` or `ideas`, with or without an emoji in front (`🐞-bug-reports`); any other link (another server, `#announcements`, a normal channel) is logged and skipped. Then, unless the thread already has the tag:
 
 - it posts the reply of its side (above), with embeds suppressed, and mentions nobody, unless the bot's own messages in the thread already hold that reply (a re-run posts nothing twice). Only the thread's newest 100 messages are read: in a longer thread a re-run could post its reply again;
 - unless the thread still waits for a side, it sets `Resolved` (`bug-reports`) or `Done` (`ideas`), found by name in the forum's tags, in place of the thread's other status tags of that forum (`In progress`, `Planned`, ...); the thread's other tags stay;

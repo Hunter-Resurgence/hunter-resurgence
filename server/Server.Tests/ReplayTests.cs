@@ -9,7 +9,7 @@ namespace Resurgence.Server.Tests;
 /// <summary>Routing through the real HTTP pipeline (Loopback): endpoints, fall-through to the archives and the mirror, misses.</summary>
 public class ReplayTests : IAsyncLifetime
 {
-    static readonly JsonObject Cfg = new(HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
+    static readonly JsonObject Cfg = new(HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test")))) { ["install_dir"] = "no-install" };  // no such folder: an install with no archives
 
     static readonly byte[] Png = [0x89, (byte)'P', (byte)'N', (byte)'G'];
 

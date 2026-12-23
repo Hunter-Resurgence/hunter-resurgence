@@ -51,11 +51,11 @@ public class RefreshTokenTests : StateTestBase
     public void ALaunchWhoseCookieSessionEndedMeanwhileGetsNoUrlAndKeepsNoToken()
     {
         var cookie = Store.Credential.OfCookie(state.Store.CreateWebSession(9, TimeSpan.FromDays(30), "web", null, false));
-        Assert.NotNull(tokens.LaunchUrl(9, null, "en_US", cookie));
+        Assert.NotNull(tokens.LaunchUrl(9, null, "en_US", cookie, out _));
         Assert.Equal(3, Tokens(9));  // session, access, refresh
         new Store(Db).SignOutEverywhere(9);
         Assert.Equal(0, Tokens(9));
-        Assert.Null(tokens.LaunchUrl(9, null, "en_US", cookie));
+        Assert.Null(tokens.LaunchUrl(9, null, "en_US", cookie, out _));
         Assert.Null(state.Store.CreateTokenUnder(cookie, 9, Lifetimes.Session));
         Assert.Equal(0, Tokens(9));
     }

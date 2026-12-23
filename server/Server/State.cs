@@ -205,7 +205,7 @@ public sealed partial class State
                                       double gmMultiplier = 1, (double X, double Z)? standingAt = null, long? gmEvent = null,
                                       Func<Db, JsonObject, long, JsonArray, bool>? credit = null, Func<long, bool>? isFeeder = null, Action<Db>? parkMisfits = null,
                                       Action<string>? photosRefused = null, Action<Db, HitJudged>? recordHit = null, KillRecorder? recordKill = null, string? settings = null,
-                                      HarvestCheck? checkHarvest = null, Action<Db, JsonObject, long>? checkPickup = null)
+                                      HarvestCheck? checkHarvest = null, Action<Db, JsonObject, long>? checkPickup = null, Action<Db>? beforeCommit = null)
     {
         // a harvest's kill id reads all the account's restored photos and payments (NextKillId): read them once before the lock, so the disk reads are not made while the
         // heartbeats of every player wait for it (#1159); the transaction reads them again, from memory
@@ -401,6 +401,7 @@ public sealed partial class State
             parkMisfits?.Invoke(con);  // an ammunition the move left beside a weapon or barrel it does not fit (#1680) goes to the lodge
             LogEquipped(con, "move");
         }
+        beforeCommit?.Invoke(con);
         con.Commit();
         return updates;
     }
@@ -3022,8 +3023,14 @@ public sealed partial class State
         };
     }
 
-    public byte[] HeartbeatReply(long account, byte[] body)
+    /// <summary>The anti-cheat service, when the settings turn it on (null: off).</summary>
+    public Seam? Seam { get; set; }
+
+    /// <summary><paramref name="from"/> and <paramref name="under"/>: the game's request and the token it came with, for the facts the anti-cheat service gets after the commit.</summary>
+    public byte[] HeartbeatReply(long account, byte[] body, Req? from = null, Store.Credential? under = null)
     {
+        var seam = from is null ? null : Seam;
+        var beat = seam is null ? null : new SeamBeat(body, from!);  // the body's digest before anything parses it
         JsonArray events;
         JsonNode? positions = null;
         (double X, double Z)? position = null;
@@ -3038,6 +3045,7 @@ public sealed partial class State
         {
             events = new JsonArray();
         }
+        beat?.Note(events);
         facts.FoldEvents(events);  // a client-side species is stored as its base species: nothing below scores, credits or counts one, nor does any copy of an event for a game's other members (a harvest event keeps the id as sent under `client_species`, for the harvest page's `content` record)
         NoteNetwork(account, events, positions);
         using var con = Con(account);
@@ -3060,7 +3068,7 @@ public sealed partial class State
                                 PickupScore, Box, DropsWhenUsedUp, gm.Multiplier, position, gm.Event,
                                 (c, e, id, u) => TryCredit(c, e, id, u, shooters, x => (harvested, creditedTo) = (true, x), g => harvest = (true, g)), id => items.GetValueOrDefault(id)?["bait_item"] is not null, ParkMisfits,
                                 limit => photoCap = limit, recordHit: (c, j) => RecordHit(c, j, session.Value), recordKill: (c, e, id, o) => RecordKill(c, e, id, o, harvest.Read ? harvest.Game : session.Value), settings: gm.Settings,
-                                checkHarvest: CheckHarvest, checkPickup: CheckPickup);
+                                checkHarvest: CheckHarvest, checkPickup: CheckPickup, beforeCommit: beat is null ? null : c => beat.Read(c, account, under));
             if (harvested)
                 NoteHarvestScreen(account, creditedTo);
         }
@@ -3069,6 +3077,8 @@ public sealed partial class State
             if (harvesting)
                 Monitor.Exit(harvestGate);
         }
+        if (beat is not null)
+            seam!.Queue(beat);
         if (photoCap is not null)
             Refused(account, photoCap);
         foreach (var shooter in shooters.Distinct())

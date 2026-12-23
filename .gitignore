@@ -19,15 +19,13 @@ docs/PARITY_REPORT.md
 docs/DEVIATIONS.md
 docs/MIGRATION_PLAN.md
 
-# the server's working files (docs/server.md): the database and TLS key, recordings, the mirror, score variants
+# the server's working files (docs/server.md): the database and TLS key, recordings, the mirror
 /data/
 /recordings/
 /mirror/
-/variants.json
 server/*/data/
 server/*/recordings/
 server/*/mirror/
-server/*/variants.json
 
 # hr_core build output (native/)
 native/target/
