@@ -105,6 +105,56 @@ public class RestoreKeepTests : StateTestBase
         return (string)con.Scalar("SELECT node FROM lodges WHERE account_id = $a AND source = ? AND id = ?", source, id)!;
     }
 
+    /// <summary>The state again, with no limit on the lodge item 780.</summary>
+    void AllowManyLodges()
+    {
+        var app = APP;
+        AddStoreItems(app);
+        app["items"]!.AsArray().First(i => (long)i!["id"]! == 780)!["ownMultiple"] = true;
+        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false);
+    }
+
+    [Theory]
+    [InlineData(true)]  // an own backup
+    [InlineData(false)]  // a public zip
+    public void TestARestoreThatBringsALodgeItemWithoutItsLodgeThenRunAgainKeepsTheUsedLodge(bool wallet)
+    {
+        AllowManyLodges();
+        Buy(780);  // lodge 10,000,000
+        Assert.Equal(200, state.SaveLodge(ME, 10000000, """{"name": "mine", "animal_slots": [], "weapon_slots": []}"""u8.ToArray()));
+
+        Restorer.Import(state, Zip(Copy(780, 9400), wallet: wallet), ME, tmp);  // the zip's copy gets a new empty lodge
+        Restorer.Import(state, Zip(Copy(780, 9400), wallet: wallet), ME, tmp);
+
+        Assert.Contains("10000000", LodgeIds());
+        Assert.DoesNotContain("10000001", LodgeIds());
+        Assert.Equal("mine", (string)JsonNode.Parse(Node("10000000"))!["name"]!);
+    }
+
+    [Theory]
+    [InlineData(true, false, "10000000")]  // the fuller of two used lodges
+    [InlineData(false, false, "10000001")]  // alike: the newer
+    [InlineData(false, true, "10000000")]  // a newer lodge nothing was done with
+    public void TestWithOneCopyLeftTheMostUsedLodgeStays(bool olderHoldsATrophy, bool newerUntouched, string kept)
+    {
+        AllowManyLodges();
+        Buy(780);  // lodge 10,000,000
+        Buy(780);  // 10,000,001
+        using (var con = state.Store.Open(ME))
+        {
+            con.Exec("INSERT INTO harvests (account_id, kill_id, body) VALUES ($a, 30, ?)", """{"species": 2, "score": 5, "taxidermized": true}""");
+            con.Exec("DELETE FROM items WHERE account_id = $a AND guid = (SELECT MAX(guid) FROM items WHERE account_id = $a AND item_id = 780)");  // more lodges than copies
+        }
+        var trophy = olderHoldsATrophy ? """{"slot_id": 1, "trophy_id": 30, "pose_id": 0}""" : "";
+        Assert.Equal(200, state.SaveLodge(ME, 10000000, System.Text.Encoding.UTF8.GetBytes($$"""{"name": "older", "animal_slots": [{{trophy}}], "weapon_slots": []}""")));
+        if (!newerUntouched)
+            Assert.Equal(200, state.SaveLodge(ME, 10000001, """{"name": "newer", "animal_slots": [], "weapon_slots": []}"""u8.ToArray()));
+
+        Restorer.Import(state, Zip(), ME, tmp);  // the zip's lodge 61 is of no type
+
+        Assert.Equal(["61", kept], LodgeIds());
+    }
+
     [Fact]
     public void TestAnUploadKeepsTheItemsBoughtHereAndTheStartKitIsNotDuplicated()
     {

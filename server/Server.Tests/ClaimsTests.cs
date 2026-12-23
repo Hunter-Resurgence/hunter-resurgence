@@ -569,16 +569,41 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
             $$"""{"name": "newer", "animal_slots": [{"slot_id": 1, "trophy_id": 30, "pose_id": 0}], "weapon_slots": [{"slot_id": 500, "weapon_id": {{bow}}, "rotation": 0}]}""")));
 
         ClaimPlayed(player);
-        Assert.Equal("restored", Make().Claim(player, "alpha", useOldName: true, confirmOverwrite: true, byOperator: true).Kind);  // run again: the kept copy still goes with its lodge
+        Assert.Equal("restored", Make().Claim(player, "alpha", useOldName: true, confirmOverwrite: true, byOperator: true).Kind);  // run again: the same lodge is kept
 
         using (var con = state.Store.Open(player))
         {
-            Assert.Empty(con.Rows("SELECT id FROM lodges WHERE account_id = $a AND id = '10000000'"));  // the unrecorded copy is not put back, nor is its lodge
+            Assert.Empty(con.Rows("SELECT id FROM lodges WHERE account_id = $a AND id = '10000000'"));  // one copy is put back: the empty lodge goes, the used one stays
             var node = JsonNode.Parse((string)con.Scalar("SELECT node FROM lodges WHERE account_id = $a AND id = '10000001' AND source = ?", State.LodgeOne)!)!;
             Assert.Equal("newer", (string)node["name"]!);
             Assert.Equal(30L, node["animal_slots"]![0]!["trophy_id"]!.GetValue<long>());
             Assert.Equal((long)con.Scalar("SELECT guid FROM items WHERE account_id = $a AND item_id = 6101")!, node["weapon_slots"]![0]!["weapon_id"]!.GetValue<long>());
         }
+    }
+
+    [Fact]
+    public void TestAClaimThatBringsALodgeItemWithoutItsLodgeThenRunAgainKeepsTheUsedLodge()
+    {
+        using (var con = new SqliteConnection($"Data Source={ArchivePath};Pooling=False"))
+        {
+            con.Open();
+            using var cmd = con.CreateCommand();
+            cmd.CommandText = """UPDATE reply SET body = CAST('{"780":[{"id":9201,"slot":0,"units":null,"metadata":{}}]}' AS BLOB) WHERE uid = 3001 AND path LIKE 'Inventory_dict%'""";
+            cmd.ExecuteNonQuery();
+        }
+        var app = APP;
+        RestoreKeepTests.AddStoreItems(app);
+        app["items"]!.AsArray().First(i => (long)i!["id"]! == 780)!["ownMultiple"] = true;
+        state = new State(Db, Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false);
+        var (player, _) = SignedIn("player");
+        Assert.True(state.GrantItems(player, 780));  // lodge 10,000,000
+        Assert.Equal(200, state.SaveLodge(player, 10000000, """{"name": "mine", "animal_slots": [], "weapon_slots": []}"""u8.ToArray()));
+
+        ClaimPlayed(player);  // the archive's copy gets a new empty lodge
+        Assert.Equal("restored", Make().Claim(player, "alpha", useOldName: true, confirmOverwrite: true, byOperator: true).Kind);
+
+        using (var con = state.Store.Open(player))
+            Assert.Equal("mine", con.Scalar("SELECT json_extract(node, '$.name') FROM lodges WHERE account_id = $a AND id = '10000000' AND source = ?", State.LodgeOne));
     }
 
     [Theory]
