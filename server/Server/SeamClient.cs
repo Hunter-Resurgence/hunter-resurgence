@@ -86,6 +86,9 @@ public static class SeamSettings
         cfg[SecretFile] = file;
     }
 
+    /// <summary>Whether the settings turn the service on: a mode other than off and an address.</summary>
+    public static bool Calls(JsonObject cfg) => ((string?)cfg[Mode] ?? Off) != Off && (string?)cfg[Service] is not null;
+
     static bool Address(string text)
     {
         if (!Uri.TryCreate(text, UriKind.Absolute, out var u) || u.Scheme != Uri.UriSchemeHttp && u.Scheme != Uri.UriSchemeHttps || u.Host.Length == 0

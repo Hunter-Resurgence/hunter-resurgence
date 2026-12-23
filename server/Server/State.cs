@@ -3026,6 +3026,9 @@ public sealed partial class State
     /// <summary>The anti-cheat service, when the settings turn it on (null: off).</summary>
     public Seam? Seam { get; set; }
 
+    /// <summary>The keys of the service's values, set while its decisions are stored (observe or enforce with an address); null: no row is added to `brought_harvests`.</summary>
+    public SeamRefs? DecisionRefs { get; set; }
+
     /// <summary><paramref name="from"/> and <paramref name="under"/>: the game's request and the token it came with, for the facts the anti-cheat service gets after the commit.</summary>
     public byte[] HeartbeatReply(long account, byte[] body, Req? from = null, Store.Credential? under = null)
     {

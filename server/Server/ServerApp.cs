@@ -429,7 +429,7 @@ public static class ServerApp
                     ErrorReports.Capture(e, "purge");
                 }
             }
-            // the read counts (14 days from the day's start), the sessions' browser details (gone with the session, 30 days after its last use) and the device keys (90 days after their last use) go within the hour
+            // the read counts (14 days from the day's start), the sessions' browser details (gone with the session, 30 days after its last use), the device keys (90 days after their last use) and what is due of the anti-cheat decisions (Decisions.Purge) go within the hour
             void PurgeSessions()
             {
                 try
@@ -438,10 +438,11 @@ public static class ServerApp
                     kept.Store.PurgeReadDays(Store.Now());
                     kept.Store.PurgeDevices(Store.Now());
                     kept.Store.PurgeExpired();
+                    Decisions.Purge(kept.Store, Store.Now());
                 }
                 catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException)  // retried within the hour
                 {
-                    Console.Error.WriteLine("purge of read counts, device keys and expired sessions: " + e.Message);
+                    Console.Error.WriteLine("purge of read counts, device keys, expired sessions and anti-cheat decisions: " + e.Message);
                     ErrorReports.Capture(e, "session purge");
                 }
             }

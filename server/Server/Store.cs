@@ -1090,6 +1090,7 @@ public sealed class Store
         con.Script(EventPrizes);  // #962, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         con.Script(CompetitionTables);  // #1976, the same
         con.Script(HarvestFlagTables);  // #1975, the same; before the aggregates, whose rows leave a flagged harvest out
+        Decisions.Migrate(con);  // #2253, every start and guarded by its own IF NOT EXISTS and column checks (not by the version): the anti-cheat service's decisions
         con.Script(MissionRewards);  // #1356, the same
         con.Script(PresentTables);  // #1977, the same
         MovePresentsOfMovedAccounts(con);
@@ -1520,6 +1521,7 @@ public sealed class Store
             con.Exec($"DELETE FROM {table} WHERE account_id = ?", id);  // no foreign key (the tables' comment)
         con.Exec("DELETE FROM daily_link_claims WHERE account_id = ?", id);
         con.Exec("DELETE FROM species_reports WHERE account_id = ?", id);  // no foreign key (the table's comment)
+        Decisions.Delete(con, this, id, at ?? Now());  // no foreign key (the tables' comment); solo_players names no account and stays
         DropTrophyRowsOfGoneAccounts(con, id);  // no foreign key (the table's comment); the account is deleted below, its Discord posts by the feed's loop
         con.Exec("DELETE FROM accounts WHERE id = ?", id);
         Aggregates.Rebuild(con, id);  // no account: its aggregate rows go

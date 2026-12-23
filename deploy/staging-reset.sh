@@ -74,9 +74,9 @@ import datetime, json, os, re, shutil, sqlite3, sys
 os.umask(0o077)  # the unscrubbed copy in the scratch folder is the server user's alone
 today, backups, prod, scratch, data, settings = sys.argv[1:7]
 GiB = 1 << 30
-# emptied: the tables of Store.cs that hold sessions, addresses, devices and messages; nulled: the columns that hold Discord tokens and the hunts' network data
-EMPTIED = ["web_sessions", "tokens", "devices", "account_ips", "banned_ips", "crash_reports", "read_days", "private_messages", "message_reports", "message_blocks"]
-NULLED = {"discord_links": ["access_token", "refresh_token"], "expeditions": ["ip", "asn", "country"]}
+# emptied: the tables of Store.cs that hold sessions, addresses, devices, messages and the anti-cheat service's decisions; nulled: the columns that hold Discord tokens, the hunts' network data and their marks
+EMPTIED = ["web_sessions", "tokens", "devices", "account_ips", "banned_ips", "crash_reports", "read_days", "private_messages", "message_reports", "message_blocks", "solo_players", "brought_harvests"]
+NULLED = {"discord_links": ["access_token", "refresh_token"], "expeditions": ["ip", "asn", "country", "shadowed", "shadowed_at"]}
 CONVERSATIONS = "path GLOB 'Chat_conversation*' OR path GLOB 'authenticated/pages/conversation_*/*'"  # the conversations kept with restored profiles
 # the data files of the production volume the backup does not hold: the first three the server cannot play without, the rest as present
 FILES = ["catalogue.json", "avatars.json", "challenges.json"]
@@ -205,7 +205,9 @@ CREATE TABLE private_messages (id INTEGER PRIMARY KEY, content TEXT);
 CREATE TABLE message_reports (id INTEGER PRIMARY KEY, content TEXT);
 CREATE TABLE message_blocks (blocker INTEGER, blocked INTEGER);
 CREATE TABLE extras (account_id INTEGER, path TEXT, body TEXT);
-CREATE TABLE expeditions (id INTEGER PRIMARY KEY, account_id INTEGER, ip TEXT, asn TEXT, country TEXT);
+CREATE TABLE expeditions (id INTEGER PRIMARY KEY, account_id INTEGER, ip TEXT, asn TEXT, country TEXT, shadowed INTEGER, shadowed_at INTEGER);
+CREATE TABLE solo_players (player TEXT, until INTEGER);
+CREATE TABLE brought_harvests (account_id INTEGER, player TEXT);
 INSERT INTO accounts VALUES (1, 'KEEP-account');
 INSERT INTO web_sessions VALUES ('MARKER-cookie', 1);
 INSERT INTO tokens VALUES ('MARKER-token', 1);
@@ -219,7 +221,9 @@ INSERT INTO message_reports VALUES (1, 'MARKER-report');
 INSERT INTO message_blocks VALUES (1, 2);
 INSERT INTO extras VALUES (1, 'Chat_conversations.json', 'MARKER-chat-a'), (1, 'Chat_conversation__user_id=2.json', 'MARKER-chat-b'),
     (1, 'authenticated/pages/conversation_9/response.json', 'MARKER-chat-c'), (1, 'Profile.json', 'KEEP-profile');
-INSERT INTO expeditions VALUES (1, 1, 'MARKER-ip', 'MARKER-asn', 'MARKER-country');
+INSERT INTO expeditions VALUES (1, 1, 'MARKER-ip', 'MARKER-asn', 'MARKER-country', 'MARKER-shadowed', 'MARKER-shadowed-at');
+INSERT INTO solo_players VALUES ('MARKER-solo', 1);
+INSERT INTO brought_harvests VALUES (1, 'MARKER-bringer');
 """)
 con.executemany("INSERT INTO private_messages (content) VALUES (?)", [("MARKER-message " + "x" * 200,)] * 500)
 con.commit()
@@ -283,8 +287,8 @@ one = lambda q: con.execute(q).fetchall()
 assert one("SELECT name FROM accounts") == [("KEEP-account",)]
 assert one("SELECT discord_id, access_token, refresh_token FROM discord_links") == [("KEEP-discord-id", None, None)]
 assert one("SELECT path FROM extras") == [("Profile.json",)]
-assert one("SELECT ip, asn, country FROM expeditions") == [(None, None, None)]
-for t in ("web_sessions", "tokens", "devices", "account_ips", "banned_ips", "crash_reports", "read_days", "private_messages", "message_reports", "message_blocks"):
+assert one("SELECT ip, asn, country, shadowed, shadowed_at FROM expeditions") == [(None, None, None, None, None)]
+for t in ("web_sessions", "tokens", "devices", "account_ips", "banned_ips", "crash_reports", "read_days", "private_messages", "message_reports", "message_blocks", "solo_players", "brought_harvests"):
     assert one(f"SELECT COUNT(*) FROM {t}") == [(0,)], t
 PY
 	for f in catalogue.json avatars.json challenges.json mission_rules.json mission-texts/en.json news/a.png archive/archive.db; do

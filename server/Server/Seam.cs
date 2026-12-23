@@ -1,5 +1,5 @@
 // The server's side of the anti-cheat service (docs/server.md#anti-cheat-service): `start` at a launch, `sync` in a background loop with the heartbeats' facts, `forget` once an hour, and the status
-// line of the server log; `relay` and the held files are in SeamRelay.cs. With `attestation` off, or without an address, there is no client, no queue, no route and no loop. A player never waits
+// line of the server log; `relay` and the held files are in SeamRelay.cs, the `changes` of a `sync` reply in SeamChanges.cs. With `attestation` off, or without an address, there is no client, no queue, no route and no loop. A player never waits
 // for the service at a heartbeat, and at a launch at most SeamLimits.StartWait.
 using System.Buffers;
 using System.Collections.Concurrent;
@@ -102,10 +102,11 @@ public sealed partial class Seam : IHostedService
         this.log = log ?? Console.WriteLine;
         Mode = (string?)cfg[SeamSettings.Mode] ?? SeamSettings.Off;
         address = (string?)cfg[SeamSettings.Service];
-        On = Mode != SeamSettings.Off && address is not null && state.Online;
+        On = SeamSettings.Calls(cfg) && state.Online;
         if (!On) return;
         client = new(http ?? SeamClient.DefaultHttp(), new Uri(address!), SeamSettings.Secrets((string?)cfg[SeamSettings.SecretFile]), () => state.Clock());
         refs = new(state.Store.JwtKey);
+        state.DecisionRefs = refs;
         files = new(folder, () => state.Clock(), this.log);
         prefixes = LoadPrefixes(folder);
         this.folder = folder;
@@ -297,7 +298,8 @@ public sealed partial class Seam : IHostedService
         }), PerPlayer);
     }
 
-    /// <summary>One `sync` call, at most <paramref name="wait"/> with the turn: true when it succeeded and more entries wait, so the next follows at once. A failed one keeps what it held.</summary>
+    /// <summary>One `sync` call, at most <paramref name="wait"/> with the turn: true when it succeeded and the next follows at once, because more entries wait or because more changes do and this page wrote
+    /// nothing. A failed one keeps what it held; changes that could not be stored are asked for again, with the cursor as before.</summary>
     public async Task<bool> SyncAsync(TimeSpan? wait = null)
     {
         var limit = wait ?? SeamLimits.SyncWait;
@@ -314,9 +316,18 @@ public sealed partial class Seam : IHostedService
                 sent = answered;
                 if (Answer("sync", answered) is { } reply && Apply(reply))
                 {
-                    Succeeded("sync");
                     (syncFailures, syncLimit) = (0, SeamLimits.BatchEntries);
-                    return batch.More;
+                    try
+                    {
+                        var again = TakeChanges(reply);
+                        Succeeded("sync");
+                        return again || batch.More;
+                    }
+                    catch (Exception e)  // the entries arrived, so they are not sent again
+                    {
+                        Threw("sync", e);
+                        return false;
+                    }
                 }
             }
             catch (Exception e) { Threw("sync", e); }  // the batch goes back below, as for any failed call
@@ -353,7 +364,9 @@ public sealed partial class Seam : IHostedService
             json.WriteNumber("now", NowMs());
             json.WriteString("key", refs.Fingerprint);
             json.WriteString("mode", Mode);
-            json.WriteNull("cursor");  // no change of the reply is taken yet, so the service keeps them
+            json.WritePropertyName("cursor");
+            if (cursor is null) json.WriteNullValue();
+            else cursor.WriteTo(json);
             Strings("have", files!.Shas());
             json.WriteStartArray("beats");
             foreach (var entry in batch.Entries) json.WriteRawValue(entry.Json, skipInputValidation: true);
@@ -416,7 +429,7 @@ public sealed partial class Seam : IHostedService
         {
             while (!stopping.IsCancellationRequested)
             {
-                if (queue.Waiting || Environment.TickCount64 - last >= SeamLimits.SyncIdle.TotalMilliseconds)
+                if (queue.Waiting || morePages || Environment.TickCount64 - last >= SeamLimits.SyncIdle.TotalMilliseconds)
                 {
                     try { while (await SyncAsync() && !stopping.IsCancellationRequested) { } }
                     catch (Exception e)  // logged, and tried again at the next turn

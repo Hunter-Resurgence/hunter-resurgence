@@ -419,6 +419,8 @@ Every player is in `state.db`. `accounts` holds the game's user id, the Steam id
 
 `discord_links` and `discord_rewards` (schema 40) are the tables of [Discord Linked Roles](#discord-linked-roles): the link of an account to its Discord account with the user's sealed tokens (it goes with the account), and the reward ledger, which keeps one keyed hash per Discord id paid and outlives the account.
 
+`solo_players` and `brought_harvests` hold the [anti-cheat service's decisions](#anti-cheat-decisions); they name players by keyed hashes, and `solo_players` names no account, so deleting one leaves its row.
+
 `bug_bounty` (#1560) is the ledger of the [bug bounty](#bug-bounty): one row per issue paid, with its forum post, account, level, gm$, em$ and items. It names an account, so it goes with the account (Delete my data) and moves with it when a restore gives the account another user id, like the referral tables. `bug_bounty_paid` keeps a keyed hash of every issue and thread paid, no account, and outlives the account.
 
 `unethical_kills` (schema 41) flags the stored kills that `admin ethics` leaves in a state the ammunition rule would not give them, so they can be found later ([The ammunition rule on stored kills](#the-ammunition-rule-on-stored-kills)).
@@ -2303,7 +2305,7 @@ With `attestation` `observe` or `enforce`, an `attestation_service` address and 
 | Path | When | Time, reply cap | Carries |
 |---|---|---|---|
 | `/v1/start` | a launch (`POST /auth/launch` answered 200), before the reply is sent; the turns of one player run one after the other and a player who hangs up cancels none; skipped for 10 s after 3 failures in a row; no retry | 2 s, 8 KiB | the run, the player, the account's age mark, the kind (`hunt`, `tutorial`, `none`), the launcher version, the mode, the held files. The reply's `extra` (`seed`, `launchId`, `payload`) joins the launch reply only when every field is right and the named file is one the server holds: else the reply is the usual one. `admit` names at most 4 paths under `/auth/` for at most 600 s |
-| `/v1/sync` | one call at a time: at the server's start, then 2 s later while anything waits, else every 15 s, and once more at an orderly stop, after the call in flight has ended | 5 s, 12 MiB | the heartbeats' facts and the server's counts. The reply names the `/auth/` prefixes to relay and may bring a file; a reply with more than 50 changes is a failed call. The server takes no change yet and keeps `cursor` null |
+| `/v1/sync` | one call at a time: at the server's start, then 2 s later while anything waits (heartbeat facts, or changes left behind), else every 15 s, and once more at an orderly stop, after the call in flight has ended | 5 s, 12 MiB | the heartbeats' facts and the server's counts. The reply names the `/auth/` prefixes to relay and may bring a file; a reply with more than 50 changes is a failed call. It brings [the decisions](#anti-cheat-decisions) as `changes`, with a `cursor` and `more` |
 | `/v1/relay` | a request under `/auth/` that no route answers, below a prefix | 5 s, 8 MiB | the method, the path without query, the `X-Hun-*` headers, the body, the player and a hash of the client address |
 | `/v1/forget` | hourly | 10 s, 4 MiB | the service lists its players; a second call names those no account has any more (a restored account is not named) |
 
@@ -2324,6 +2326,29 @@ With `attestation` `observe` or `enforce`, an `attestation_service` address and 
 ```bash
 docker compose exec -T server dotnet server.dll admin player-ref --hash <ref>    # or --account <id>, --handle <name>, --hunt <id>
 ```
+
+### Anti-cheat decisions
+
+A `sync` reply brings the service's decisions as `changes`, in `observe` and `enforce` alike. The server stores them; no board, ranking, feed or multiplayer answer reads them yet. With `off` no call is made, so nothing new is stored, and what is stored stays.
+
+| Change | Meaning | Stored |
+|---|---|---|
+| `{player, hunt, shadow, at}` | a hunt is shown (`shadow` 0), shadowed (1) or held (2) | `expeditions.shadowed` (NULL: shown) and `shadowed_at` |
+| `{player, solo, at}` | until when (Unix seconds, 0: free) the player may only play solo | `solo_players`, by hash, also for one no account has; a row goes 90 days after both its end and its decision |
+| `{player, hunt, brought, at}` | the harvests that player's game brought to others are left out (`brought` 1) or shown (0): those of one hunt, or (`hunt` null) all, harvested before `at` | `brought_harvests.hidden` |
+
+`player` and `hunt` are the values of the calls, `at` is the decision's time in Unix milliseconds. Each change is its own transaction, applied only if its `at` is newer than the stored one, so a change sent again writes nothing, also after a restart. An `at` more than 5 minutes ahead of the server's clock, a `solo` more than 90 days ahead and an unreadable entry are refused and counted in one log line of the page; a change that names no known player, hunt or row is skipped. A page's `cursor` is kept in memory once the page was stored and is sent back as it came (null after a start, so the service sends again from the beginning); when storing fails the one before goes out again. A page that said `more` and wrote nothing is followed at once, any other 2 s later.
+
+**Brought harvests.** In `observe` and `enforce`, a harvest of a multiplayer game credited to the member who shot the animal ([Multiplayer](#multiplayer)), and one `admin mp-harvests` moves to him, gets a `brought_harvests` row: the shooter's account and kill, the time, and the hashes of the player whose game brought it and of his hunt. While that hunt is shadowed its rows are marked and left out (`marked`, `hidden`), those arriving later at once; shown or held brings them back. All of this goes by the stored hashes, so also after that player deleted his account. A row goes with the shooter's account and moves with his user id. When the player whose game brought it deletes his account, his hashes are cleared from the rows that are neither marked nor left out and are 7 days old; the hourly purge clears them from the younger ones once they are.
+
+`GET /admin/brought-harvests?player=<hash>` ([Admin API](#admin-api)) lists a player's rows. A deployed server has no admin listener, so the same are commands, in every mode (`<hash>`: the player's value, `admin player-ref`):
+
+```bash
+docker compose exec -T server dotnet server.dll admin brought-harvests <hash>    # one JSON line per harvest; only reads
+docker compose exec -T server dotnet server.dll admin restore-brought <hash>     # none of them is left out any more
+```
+
+After `restore-brought` a decision made before it does not leave them out again; a newer one does.
 
 ## Admin API
 
@@ -2353,6 +2378,7 @@ The routes (Swagger UI describes each; `account` is a user id or handle, left ou
 | `GET` and `POST /admin/news`, `PATCH /admin/news/<id>`, `PUT /admin/news/<id>/lang/<code>`, `PUT` and `DELETE /admin/news/<id>/picture`, `PUT /admin/news/<id>/picture-slot/<name>` | The news posts of the feed: [News](#news) |
 | `POST /admin/session-rules/reset` | Clears the circuit breakers of the [session rules](server/sign-in.md#session-guard); the reply lists the rules that had tripped (`["website session"]`, `["A (refusals)"]`, …) |
 | `GET /admin/player-ref?hash=` (or `account=`, `handle=`, `hunt=`) | Which account a value of the [anti-cheat service](#anti-cheat-service)'s calls is, and back |
+| `GET /admin/brought-harvests?player=` | The harvests that player's game brought to others, with shooter, kill and state ([Anti-cheat decisions](#anti-cheat-decisions)) |
 | `POST /admin/unban?steam=` | Lifts the ban of a Steam id (17 digits) and of its current account; the ban stays on record with its lift time. `{steam, account}`; 400 for a value that is not 17 digits, 404 for a Steam id that is not banned |
 | `POST /admin/lock?who=&reason=`, `POST /admin/unlock?who=`, `GET /admin/lock` | Lock and unlock an account ([Account locks](#account-locks)): `who` is an account (user id or handle) or a Steam id; `{steam, account}`; 404 for an account that does not exist (and, for `unlock`, a Steam id that is not locked), 409 for an account without a Steam id. `GET` lists the locks, oldest first: `[{steam, account, handle, ts, reason}]` |
 | `POST /admin/accounts/<account>/rename?handle=&apply=` | Gives the account a new handle, checked as at sign-up, free in any case and not reserved for another player ([Run it](#run-it), [A player's own rename](#a-players-own-rename)): a dry run unless `apply=true`, `{account, old, new, applied}`; `accounts.handle`, the account's connect `account` object and its stored profile change in one transaction; the cooldown between a player's own renames neither holds this one back nor starts, and the old handle stays reserved for the account for `rename_cooldown_days` days; 400 for a handle that is not valid, 404 for an account that does not exist, 409 for a handle another account has or has reserved, or the account's own |
