@@ -538,10 +538,11 @@ df -h /
 
 Name every file by hand, never `/backups/*`: the daily copies (`state-<yyyymmdd>.db` and their `.offsite` notes) and the pulled copies of [Backups in R2](#backups-in-r2) live in the same folder.
 
-<a id="old-copies"></a>**Every four weeks, remove the old hand-kept copies.** The privacy page says connection data is gone within three months. That covers these copies too, and nothing removes them by age. An address can be 14 days old when it is copied, so a copy must be gone before it is 75 days old (14 + 75 = 89 days). So every four weeks remove each `pre-*` and `post-*` folder, `state-before-<ver>.db` and renamed or pulled copy older than 45 days (45 + 28 = 73). List them, then remove by name:
+<a id="old-copies"></a>**Every four weeks, remove the old hand-kept copies.** The privacy page says connection data is gone within three months. That covers these copies too, and nothing removes them by age. An address can be 14 days old when it is copied, so a copy must be gone before it is 75 days old (14 + 75 = 89 days). So every four weeks remove each `pre-*` and `post-*` folder, `state-before-<ver>.db`, `state-before-<step>.db` in `~/`, and renamed or pulled copy older than 45 days. A pulled copy's age counts from the date in its name, not the day of the pull. Counted so, no copy's addresses pass 14 + 45 + 28 = 87 days. List them, then remove by name:
 
 ```
-cd ~/web && docker compose run --rm --no-deps --entrypoint sh server-backup -c 'ls -ld /backups/*'
+cd ~/web && docker compose run --rm --no-deps --entrypoint sh server-backup -c 'ls -lR /backups'
+ls -l ~/state-before-*.db
 docker compose run --rm --no-deps --entrypoint sh server-backup -c 'rm -r /backups/pre-<sha>'
 ```
 
