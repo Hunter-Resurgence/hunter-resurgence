@@ -2038,6 +2038,7 @@ Ki: az indító közvetlenül indítja.</value></data>
   <data name="Referral.CopyLink" xml:space="preserve"><value>Meghívó link másolása</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Átmásolva</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Küldd el a linket egy barátodnak. Ha regisztrált és beírta a kódodat, a haladását a meghívók oldalán látod.</value></data>
+  <data name="Referral.FriendsOnly" xml:space="preserve"><value>A kódodat a barátaiddal oszd meg, ne más játékosok játékaiban.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Meghívottaid haladásának megtekintése</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Teljesítő meghívottak: {0} · következő jutalomszint: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Teljesítő meghívottak: {0} · minden jutalomszint elérve</value></data>

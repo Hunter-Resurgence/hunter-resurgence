@@ -2038,6 +2038,7 @@ Dezactivat: launcherul îl pornește direct.</value></data>
   <data name="Referral.CopyLink" xml:space="preserve"><value>Copiați linkul de invitație</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Copiat</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Trimiteți linkul unui prieten. După ce se înregistrează și introduce codul dumneavoastră, progresul lui apare pe pagina de recomandări.</value></data>
+  <data name="Referral.FriendsOnly" xml:space="preserve"><value>Distribuiți codul dumneavoastră prietenilor, nu în jocurile altor jucători.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Vedeți progresul recruților dumneavoastră</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Recruți calificați: {0} · următorul nivel de recompensă: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Recruți calificați: {0} · toate nivelurile de recompensă atinse</value></data>

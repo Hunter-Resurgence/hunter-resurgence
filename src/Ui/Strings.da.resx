@@ -2038,6 +2038,7 @@ Fra: launcheren starter det direkte.</value></data>
   <data name="Referral.CopyLink" xml:space="preserve"><value>Kopiér invitationslink</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Kopieret</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Send linket til en ven. Når vennen har oprettet sig og indtastet din kode, kan du følge fremskridtet på henvisningssiden.</value></data>
+  <data name="Referral.FriendsOnly" xml:space="preserve"><value>Del din kode med venner, ikke i andre spilleres spil.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Se dine rekrutters fremskridt</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Kvalificerede rekrutter: {0} · næste belønningsniveau: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Kvalificerede rekrutter: {0} · alle belønningsniveauer er nået</value></data>

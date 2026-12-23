@@ -2038,6 +2038,7 @@ Aus: der Launcher startet es direkt.</value></data>
   <data name="Referral.CopyLink" xml:space="preserve"><value>Einladungslink kopieren</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Kopiert</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Schicken Sie den Link an einen Freund. Sobald er sich angemeldet und Ihren Code eingegeben hat, sehen Sie seinen Fortschritt auf der Empfehlungsseite.</value></data>
+  <data name="Referral.FriendsOnly" xml:space="preserve"><value>Teilen Sie Ihren Code mit Freunden, nicht in den Spielen anderer Spieler.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Fortschritt Ihrer Empfehlungen ansehen</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Qualifizierte Empfehlungen: {0} · nächste Belohnungsstufe: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Qualifizierte Empfehlungen: {0} · alle Belohnungsstufen erreicht</value></data>

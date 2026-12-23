@@ -2038,6 +2038,7 @@ Desligado: o launcher inicia-o diretamente.</value></data>
   <data name="Referral.CopyLink" xml:space="preserve"><value>Copiar ligação de convite</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Copiado</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Envie a ligação a um amigo. Quando ele se registar e introduzir o seu código, o progresso dele aparece na página de recomendações.</value></data>
+  <data name="Referral.FriendsOnly" xml:space="preserve"><value>Partilhe o seu código com amigos, não nos jogos de outros jogadores.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Ver o progresso dos seus recrutas</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Recrutas qualificados: {0} · próximo nível de recompensa: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Recrutas qualificados: {0} · todos os níveis de recompensa alcançados</value></data>

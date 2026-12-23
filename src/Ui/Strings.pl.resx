@@ -2038,6 +2038,7 @@ Wyłączone: launcher uruchamia ją bezpośrednio.</value></data>
   <data name="Referral.CopyLink" xml:space="preserve"><value>Kopiuj link z zaproszeniem</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Skopiowano</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Wyślij link znajomemu. Gdy się zarejestruje i wpisze Twój kod, jego postępy zobaczysz na stronie poleceń.</value></data>
+  <data name="Referral.FriendsOnly" xml:space="preserve"><value>Dziel się swoim kodem ze znajomymi, nie w grach innych graczy.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Zobacz postępy swoich zaproszonych</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Zaproszeni, którzy spełnili warunki: {0} · następny poziom nagrody: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Zaproszeni, którzy spełnili warunki: {0} · osiągnięto wszystkie poziomy nagród</value></data>

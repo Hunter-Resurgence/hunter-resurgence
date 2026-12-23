@@ -2038,6 +2038,7 @@
   <data name="Referral.CopyLink" xml:space="preserve"><value>Копировать ссылку-приглашение</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Скопировано</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Отправьте ссылку другу. Когда он зарегистрируется и введёт ваш код, его прогресс появится на странице приглашений.</value></data>
+  <data name="Referral.FriendsOnly" xml:space="preserve"><value>Делитесь своим кодом с друзьями, а не в играх других игроков.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Посмотреть прогресс приглашённых</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Приглашённых, выполнивших условия: {0} · следующий уровень награды: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Приглашённых, выполнивших условия: {0} · все уровни наград достигнуты</value></data>

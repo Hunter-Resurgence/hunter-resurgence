@@ -2038,6 +2038,7 @@ Av: startprogrammet startar det direkt.</value></data>
   <data name="Referral.CopyLink" xml:space="preserve"><value>Kopiera inbjudningslänk</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Kopierad</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Skicka länken till en vän. När vännen har registrerat sig och angett din kod ser du hens framsteg på hänvisningssidan.</value></data>
+  <data name="Referral.FriendsOnly" xml:space="preserve"><value>Dela din kod med vänner, inte i andra spelares spel.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Se dina rekryters framsteg</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Kvalificerade rekryter: {0} · nästa belöningsnivå: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Kvalificerade rekryter: {0} · alla belöningsnivåer är nådda</value></data>

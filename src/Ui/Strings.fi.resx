@@ -2038,6 +2038,7 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="Referral.CopyLink" xml:space="preserve"><value>Kopioi kutsulinkki</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Kopioitu</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Lähetä linkki kaverille. Kun hän on rekisteröitynyt ja syöttänyt koodisi, näet hänen edistymisensä kutsusivulla.</value></data>
+  <data name="Referral.FriendsOnly" xml:space="preserve"><value>Jaa koodisi kavereille, älä muiden pelaajien peleissä.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Katso kutsumiesi kavereiden edistyminen</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Hyväksytyt kaverit: {0} · seuraava palkintotaso: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Hyväksytyt kaverit: {0} · kaikki palkintotasot saavutettu</value></data>

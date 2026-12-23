@@ -2038,6 +2038,7 @@ Izklopljeno: zaganjalnik jo zažene neposredno.</value></data>
   <data name="Referral.CopyLink" xml:space="preserve"><value>Kopiraj povezavo z vabilom</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Kopirano</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Pošlji povezavo prijatelju. Ko se registrira in vnese tvojo kodo, boš njegov napredek videl na strani priporočil.</value></data>
+  <data name="Referral.FriendsOnly" xml:space="preserve"><value>Svojo kodo deli s prijatelji, ne v igrah drugih igralcev.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Poglej napredek svojih povabljencev</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Kvalificirani povabljenci: {0} · naslednja stopnja nagrade: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Kvalificirani povabljenci: {0} · vse stopnje nagrad so dosežene</value></data>

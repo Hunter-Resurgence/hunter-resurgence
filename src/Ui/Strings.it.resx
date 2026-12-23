@@ -2038,6 +2038,7 @@ Disattivo: il launcher lo avvia direttamente.</value></data>
   <data name="Referral.CopyLink" xml:space="preserve"><value>Copia il link di invito</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Copiato</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Invia il link a un amico. Quando si sarà registrato e avrà inserito il tuo codice, vedrai i suoi progressi nella pagina degli inviti.</value></data>
+  <data name="Referral.FriendsOnly" xml:space="preserve"><value>Condividi il tuo codice con gli amici, non nelle partite degli altri giocatori.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Vedi i progressi delle tue reclute</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Reclute qualificate: {0} · prossimo livello di ricompensa: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Reclute qualificate: {0} · tutti i livelli di ricompensa raggiunti</value></data>

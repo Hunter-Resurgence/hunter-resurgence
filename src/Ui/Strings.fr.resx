@@ -2038,6 +2038,7 @@ Désactivé : le launcher le démarre directement.</value></data>
   <data name="Referral.CopyLink" xml:space="preserve"><value>Copier le lien d'invitation</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Copié</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Envoyez le lien à un ami. Quand il s'est inscrit et a saisi votre code, sa progression s'affiche sur la page de parrainage.</value></data>
+  <data name="Referral.FriendsOnly" xml:space="preserve"><value>Partagez votre code avec vos amis, pas dans les parties des autres joueurs.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Voir la progression de vos recrues</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Recrues qualifiées : {0} · prochain palier de récompense : {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Recrues qualifiées : {0} · tous les paliers de récompense atteints</value></data>

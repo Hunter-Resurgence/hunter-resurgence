@@ -2038,6 +2038,7 @@ Off: the launcher starts it directly.</value></data>
   <data name="Referral.CopyLink" xml:space="preserve"><value>Copy invite link</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Copied</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Send the link to a friend. When they have signed up and entered your code, their progress shows on the referral page.</value></data>
+  <data name="Referral.FriendsOnly" xml:space="preserve"><value>Share your code with friends, not in other players' games.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>See your recruits' progress</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Qualified recruits: {0} · next reward level: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Qualified recruits: {0} · every reward level reached</value></data>
