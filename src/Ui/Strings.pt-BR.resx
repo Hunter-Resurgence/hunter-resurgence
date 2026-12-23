@@ -1673,7 +1673,7 @@
   <data name="Claim.Yes" xml:space="preserve"><value>sim</value></data>
   <data name="Claim.No" xml:space="preserve"><value>não</value></data>
   <data name="Claim.UseName" xml:space="preserve"><value>Usar meu nome antigo</value></data>
-  <data name="Claim.Warning" xml:space="preserve"><value>Isto substitui seus itens, habilidades, conquistas, troféus e cabanas neste servidor pelo perfil antigo. Equipamentos e missões só vêm do seu próprio zip de backup. Os itens que você comprou aqui na loja permanecem. Se você já restaurou seu próprio backup, nada dele é substituído: a reivindicação só acrescenta o que o backup não tem. Caçadas, abates e fotos feitos aqui permanecem. Você só pode reivindicar um perfil.</value></data>
+  <data name="Claim.Warning" xml:space="preserve"><value>Isto substitui seus itens, habilidades, conquistas, troféus, cabanas, equipamentos e missões neste servidor pelo perfil antigo. O perfil antigo não tem equipamentos nem missões: eles só vêm do seu próprio zip de backup. Os itens que você comprou aqui na loja permanecem. Se você já restaurou seu próprio backup, nada dele é substituído: a reivindicação só acrescenta o que o backup não tem. Caçadas, abates e fotos feitos aqui permanecem. Você só pode reivindicar um perfil.</value></data>
   <data name="Claim.Button" xml:space="preserve"><value>Reivindicar este perfil</value></data>
   <data name="Claim.State.waiting" xml:space="preserve"><value>Sua solicitação para {0} (feita em {1}) aguarda um operador.</value></data>
   <data name="Claim.State.restored" xml:space="preserve"><value>Seu perfil antigo {0} foi restaurado ({1}).</value></data>

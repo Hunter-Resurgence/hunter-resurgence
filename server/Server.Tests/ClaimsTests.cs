@@ -265,6 +265,24 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
         File.WriteAllBytes(Path.Combine(tmp, "photos", account.ToString(CultureInfo.InvariantCulture), "p.jpg"), [1, 2, 3]);
     }
 
+    /// <summary>The claim page warns of it (#2190): an archived profile has no loadouts and no missions, so the account's own go.</summary>
+    [Fact]
+    public void TestAClaimRemovesTheAccountsOwnLoadoutsAndMissions()
+    {
+        var (player, _) = SignedIn("player");
+        using (var con = state.Store.Open(player))
+        {
+            con.Exec("INSERT INTO missions (account_id, mission_id, state, objectives) VALUES ($a, 7, 2, '[]')");
+            con.Exec("INSERT INTO loadouts (account_id, name, color, entries) VALUES ($a, 'mine', 3, ?)", """[{"slot_id": 3, "item_id": 812}]""");
+        }
+
+        ClaimLines(player, mayBeEmpty: true);
+
+        Assert.Equal(0L, Count(player, "missions"));
+        using var after = state.Store.Open(player);
+        Assert.Equal(0L, after.Scalar("SELECT COUNT(*) FROM loadouts WHERE account_id = $a AND (name = 'mine' OR entries != '[]')"));
+    }
+
     /// <summary>The console lines of a claim by `player`'s account, fresh.</summary>
     List<string> ClaimLines(long player, bool mayBeEmpty = false) => ConsoleLines(() => Assert.Equal("restored", Make().Claim(player, "alpha", useOldName: true, confirmOverwrite: false).Kind), mayBeEmpty);
 
