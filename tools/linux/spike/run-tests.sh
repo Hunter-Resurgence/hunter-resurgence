@@ -14,4 +14,4 @@ bat=$RUNNER_TEMP/$name.bat
   printf ' > "%s" 2>&1\r\n' "$(win "$PWD/out/$name-console.txt")"
   printf '> "%s" echo %%errorlevel%%\r\n' "$(win "$PWD/out/$name.exit")"
 } > "$bat"
-timeout -k 30 "$seconds" umu-run cmd /c "$(win "$bat")"
+timeout -k 30 "$seconds" sh tools/linux/spike/umu.sh cmd /c "$(win "$bat")"
