@@ -245,7 +245,7 @@ public class ReplayTests : IAsyncLifetime
         Assert.Equal($"[\"{when} /c.js false\"]", Assert.Single(await Node(js)));  // put back once, as an ordered script, at the time named
     }
 
-    static bool HasNode()
+    internal static bool HasNode()
     {
         try { using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("node", "-v") { RedirectStandardOutput = true })!; p.WaitForExit(); return p.ExitCode == 0; }
         catch (System.ComponentModel.Win32Exception) { return false; }

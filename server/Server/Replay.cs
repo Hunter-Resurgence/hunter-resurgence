@@ -120,7 +120,7 @@ public static class Replay
     /// <summary>The current build's browser reads every picture whose address contains `static/img` from the game's install and never asks the network, so the in-game page's style sheets (`client.css`, `libs.css`) are served with their pictures under
     /// `/static/img/` moved to <see cref="PictureAlias"/> + the path below it (<see cref="TimerFix"/>, #465), which <see cref="Game.SheetStatic"/> turns back into the `static/img/` address the archives and the mirror are asked for. A picture's path below `/static/img/`: folder names and a file name of
     /// letters, digits, `_`, `-` and `.` (79 characters each at most, none starting with a dot, so the path never leaves the folder) with a picture's extension.</summary>
-    const string PictureAlias = "/content/img/", PictureRest = @"(?:(?![^/]{80})[A-Za-z0-9_-][\w.-]*/)*(?![^/]{80})[A-Za-z0-9_-][\w.-]*\.(?:png|jpe?g|gif|svg|webp|ico)";
+    internal const string PictureAlias = "/content/img/", PictureRest = @"(?:(?![^/]{80})[A-Za-z0-9_-][\w.-]*/)*(?![^/]{80})[A-Za-z0-9_-][\w.-]*\.(?:png|jpe?g|gif|svg|webp|ico)";
 
     /// <summary>The in-game app's trophy lodge editor page: the lodge editor frame (`client#lodge_edit`) loads `/static/app/<version>/webgui/index.html`, and that page loads `/dist/main.js`. Both are the app pages of the install's archives (`webguiv2/`).</summary>
     static readonly Regex AppPage = new(@"\A/(?:static/app/[^/]+/webgui/(index\.html)|dist/main\.js)\z", RegexOptions.ECMAScript);
@@ -392,7 +392,7 @@ public static class Replay
         /// Matched by pattern (the script's minified names differ between versions); not found exactly once: skipped, one warning.</summary>
         static readonly Regex Taxidermy = new(@"(\w)\.ethical\?(\w)\(!0,\1\):\2\(!1\)", RegexOptions.ECMAScript);
         static readonly Regex Localization = new(@"([\w$]+)=\w+\(""localization""\),[\w$]+=\w+\(""confirmkill/confirmkill_main""\)", RegexOptions.ECMAScript);
-        const string AskTaxidermy = "(@G@(!1),Promise.resolve(" + ProtocolLiterals.PageBridge + ".getAccessToken()).then(function(t){return fetch(\"/v1/harvest/screen\",{headers:{Authorization:\"Bearer \"+t},cache:\"no-store\"})})"
+        const string AskTaxidermy = "(@G@(!1),Promise.resolve(@B@.getAccessToken()).then(function(t){return fetch(\"/v1/harvest/screen\",{headers:{Authorization:\"Bearer \"+t},cache:\"no-store\"})})"
             + ".then(function(r){return r.json()}).then(function(x){x&&x.taxidermy===false||!@E@.ethical||@G@(!0,@E@);" + ScreenNotes + "},function(){@E@.ethical&&@G@(!0,@E@)}))";
         /// <summary>The notes of <see cref="AskTaxidermy"/>, for the answer `x` and the localization function `@L@` (`null` when the module's was not found). Plain ES5 and ASCII.</summary>
         const string ScreenNotes = "!function(L){var b=document.getElementById(\"confirm-kill-score\");if(!b||!x)return;"
@@ -404,6 +404,19 @@ public static class Replay
         /// <summary>The game now pushes the confirm-kill score a second time, when the page has finished loading (the launcher's patch, so a score that arrived before the page could take it is not lost, #1287), and the page binds the Taxidermize click with `.click(...)` and no unbind each time it enables the button, so two pushes opened two purchase dialogs
         /// per click. The click is unbound before it is bound (`$("#onClickTaxidermize").unbind("click").click(...)`). Matched by pattern (the script's minified names differ between versions); not found exactly once: skipped, one warning.</summary>
         static readonly Regex TaxidermyClick = new(@"([\w$]+)\(""#onClickTaxidermize""\)\.click\(", RegexOptions.ECMAScript);
+
+        /// <summary>The script with the Taxidermize question (<see cref="AskTaxidermy"/>) asked with the token of the game object <paramref name="bridge"/>; null when the button's enabling is not found exactly once.</summary>
+        internal static string? AskAboutScreen(string script, string bridge)
+        {
+            if (Taxidermy.Matches(script).Count != 1) return null;
+            var words = Localization.Match(script) is { Success: true } loc ? loc.Groups[1].Value : "null";
+            return Taxidermy.Replace(script, m => AskTaxidermy.Replace("@B@", bridge).Replace("@E@", m.Groups[1].Value).Replace("@G@", m.Groups[2].Value).Replace("@L@", words));
+        }
+
+        /// <summary>The script with the click unbound before it is bound (<see cref="TaxidermyClick"/>); null when it is not found exactly once.</summary>
+        internal static string? UnbindTaxidermize(string script) =>
+            TaxidermyClick.Matches(script).Count == 1 ? TaxidermyClick.Replace(script, "$1(\"#onClickTaxidermize\").unbind(\"click\").click(") : null;
+
         /// <summary>For a scenery carcass (one that was placed in the level, not shot) the game has no score: it keeps the text "No score: 0.0. CSS: 0.0", never pushed to the page, and script 3.0.81 shows "You can continue to play" after 45 s and 3.0.62 keeps its spinner (the maintainer's decision, #1287: that stays for a score that never comes).
         /// The game's second push (see <see cref="TaxidermyClick"/>) would send that text, and the page would show it as a score with a reward. The page's `setConfirmKillScore` therefore ignores a push whose score is exactly that text, which keeps its spinner and, in 3.0.81, its 45 s timer as before. An ordinary harvest with no score (a doe: the text "No score. CSS: 0.0") is a different text and is shown as before.
         /// Matched by pattern; not found exactly once: skipped, one warning.</summary>
@@ -501,10 +514,10 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
         const string AppScriptTag = "<script src=\"/dist/main.js\"></script>";
         static readonly (string From, string To)[] AppFrameSrc = [(AppScriptTag, FrameScript)];
         /// <summary>The in-game page's missions and lodge editor pages, whose boxes are fixed in the page's own style (the missions page's 940 px wide, 800 px high with its own scrollbar and an empty rest under it; the editor's frame cut off below, see <see cref="FrameScript"/>): the body is a column of the tab bar and `#main`, which takes the rest of the height, and the missions page's box takes the width up to 75rem and all the height, its list scrolling inside it. The filters' labels (half the width of their row in the page's own style, so a control only wrapped under its label while the box was narrow) are always above their control, except the checkbox's. The rules name the body's id (set by the page's script) and are as specific as the page's own, so they win over it, and no other page is touched. The arrow before a mission pack or a mission (`.set-row`, `.mission-row`) turns 90° while its row has the class `hr-open`, which the rewrite of the page's script (<see cref="Rows"/>) sets as the row opens.</summary>
-        const string ClientStyle = "<style>html body#lodge_edit,html body#client_missions_page{display:flex;flex-direction:column}html body#lodge_edit .tab-bar,html body#client_missions_page .tab-bar{flex:none}html body#lodge_edit #main,html body#client_missions_page #main{flex:1 1 0;min-height:0;height:auto}html body#client_missions_page #main #page_container{box-sizing:border-box;width:100%;height:100%}html body#client_missions_page #main #page_body{box-sizing:border-box;width:100%;max-width:75rem;height:100%;margin:0 auto;display:flex;flex-direction:column}html body#client_missions_page #main #page_body #ajax_content{flex:1 1 0;min-height:0;max-height:none}html body#client_missions_page .mission-filters-form fieldset label:not([for=\"hide-completed\"]){display:block;width:auto}html body#client_missions_page .set-row.hr-open .state-icon-container i,html body#client_missions_page .mission-row.hr-open .state-icon-container i{display:inline-block;transform:rotate(90deg)}</style></head>";
+        internal const string ClientStyle = "<style>html body#lodge_edit,html body#client_missions_page{display:flex;flex-direction:column}html body#lodge_edit .tab-bar,html body#client_missions_page .tab-bar{flex:none}html body#lodge_edit #main,html body#client_missions_page #main{flex:1 1 0;min-height:0;height:auto}html body#client_missions_page #main #page_container{box-sizing:border-box;width:100%;height:100%}html body#client_missions_page #main #page_body{box-sizing:border-box;width:100%;max-width:75rem;height:100%;margin:0 auto;display:flex;flex-direction:column}html body#client_missions_page #main #page_body #ajax_content{flex:1 1 0;min-height:0;max-height:none}html body#client_missions_page .mission-filters-form fieldset label:not([for=\"hide-completed\"]){display:block;width:auto}html body#client_missions_page .set-row.hr-open .state-icon-container i,html body#client_missions_page .mission-row.hr-open .state-icon-container i{display:inline-block;transform:rotate(90deg)}</style></head>";
         /// <summary>After capturing a key the game calls `game.updateKeybinding(...)` or `game.overrideKeybinding(...)` on the in-game page, which only defines them on `window.ewcallback` (set later by the page's own script), so
         /// the options page never saw the key and never saved. The script defines both on `window.game` (an existing `game` and any member already set is kept) and forwards every argument to `window.ewcallback` when the call is made.</summary>
-        const string KeybindingScript = "<script>(function(){var g=window.game||(window.game={});['updateKeybinding','overrideKeybinding'].forEach(function(n){if(g[n]===undefined)g[n]=function(){var c=window.ewcallback;if(c&&typeof c[n]==='function')return c[n].apply(c,arguments)}})})()</script>";
+        internal const string KeybindingScript = "<script>(function(){var g=window.game||(window.game={});['updateKeybinding','overrideKeybinding'].forEach(function(n){if(g[n]===undefined)g[n]=function(){var c=window.ewcallback;if(c&&typeof c[n]==='function')return c[n].apply(c,arguments)}})})()</script>";
         /// <summary>The body with each text replaced; null (and one warning) when a text is not found exactly once.</summary>
         static string? ReplaceOnce(string text, (string From, string To)[] edits, ref int warnedFlag, string what)
         {
@@ -522,9 +535,9 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
         }
 
         /// <summary>Less to paint on the in-game page (issue #829): `content-visibility:auto` on the lodge's items (`#lodge-main-view .inventory-item`) skips painting the ones scrolled out of view. The rule is on the item itself, not on its tile: the page empties and refills the view's container, so the tiles end up under another element and are smaller than their content, but the item has its own size, and the hover info and the drag picture are clones appended to `body`, so the rule's clipping does not reach them.</summary>
-        const string PaintFix = "<style>#lodge-main-view .inventory-item{content-visibility:auto}</style>";
+        internal const string PaintFix = "<style>#lodge-main-view .inventory-item{content-visibility:auto}</style>";
         /// <summary>The lodge inventory's carry grids (the player's backpack, the dog's, the vehicle's: `.backpack-view` in `.inventory-bottom`) grow with their rows, and the strip's container (`.backpack-view-container`, `overflow:hidden`, as high as the strip) clips them, so a full backpack's last rows could not be reached (#1039). Each grid now scrolls vertically when it has more rows than fit, and its drop target (`.backpack-slot`, the box inside it) is as tall as its rows, so a drop on the lower rows still lands.</summary>
-        const string CarryFix = "<style>.inventory-bottom .backpack-view-container>.backpack-view{overflow-y:auto}.inventory-bottom .backpack-view-container>.backpack-view>.backpack-slot{align-self:flex-start;min-height:100%}</style>";
+        internal const string CarryFix = "<style>.inventory-bottom .backpack-view-container>.backpack-view{overflow-y:auto}.inventory-bottom .backpack-view-container>.backpack-view>.backpack-slot{align-self:flex-start;min-height:100%}</style>";
         /// <summary>The in-game page's texts follow `locale` of its local storage (`jStorage`) when nothing configures one: the page's own configuration sets `getTranslation.locale`, but the page's script then replaces that whole entry (`requirejs.config` of RequireJS 2.1.2 merges `config` one level deep: `{getTranslation: {env: "local"}}` drops `locale` and `localePath`), so the stored value, else the browser's language, decides, and never the game's own (`getLocale()`): a game that started in French showed English texts (#1320). This head script writes the game's language into that entry before the page's scripts load (<see cref="FirstLoad"/> holds the start's `#loading` page's scripts for `window.hrReady`, 2 s at most; an answer that comes later writes nothing; a menu page, opened later in the same run of the game, whose language is fixed, finds it stored). The game answers in lower case (`fr_fr`); the code written is the list's own, in the case the page's configuration and catalogue cache use (`fr_FR`), so that a stored locale never equals the game's raw answer (the Missions page skips refetching its catalogue when it does). Only a code the page has a text file for is written (<see cref="GameTokens.PageLanguages"/>), whatever the case of the answer.</summary>
         static readonly string LocaleSeed = "<script>" + LocaleSeedBody + "</script>";
         static string LocaleSeedBody => "(function(){var L=" + System.Text.Json.JsonSerializer.Serialize(GameTokens.PageLanguages) + ",late=0,d,t=new Promise(function(r){d=r;setTimeout(function(){late=1;r()},2000)});window.hrReady=t;"
@@ -590,15 +603,10 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
             rows = ReplaceOnce(rows, InventoryTabs, ref warnedInventoryTabs, "the inventory page's tab links") ?? rows;
             var script = MissionWrite.Replace(ReplaceOnce(rows, Reads, ref warned, "the in-game page's round timer read") ?? rows, "r.v1(\"POST\",\"/v1/mission/$1\",$2,{authMode:\"required\"})");
             script = LoadoutSave.Replace(script, "$1.v1(\"PUT\",\"/game/user/loadout/\"+$2,$3,{authMode:\"required\"})");
-            if (Taxidermy.Matches(script).Count == 1)
-            {
-                var words = Localization.Match(script) is { Success: true } loc ? loc.Groups[1].Value : "null";
-                script = Taxidermy.Replace(script, m => AskTaxidermy.Replace("@E@", m.Groups[1].Value).Replace("@G@", m.Groups[2].Value).Replace("@L@", words));
-            }
+            if (AskAboutScreen(script, ProtocolLiterals.PageBridge) is { } asking) script = asking;
             else if (Interlocked.Exchange(ref warnedTaxidermy, 1) == 0)
                 Console.Error.WriteLine("warning: the confirm-kill page's Taxidermize button was not found; that rewrite is skipped");
-            if (TaxidermyClick.Matches(script).Count == 1)
-                script = TaxidermyClick.Replace(script, "$1(\"#onClickTaxidermize\").unbind(\"click\").click(");
+            if (UnbindTaxidermize(script) is { } unbound) script = unbound;
             else if (Interlocked.Exchange(ref warnedClick, 1) == 0)
                 Console.Error.WriteLine("warning: the confirm-kill page's Taxidermize click was not found; that rewrite is skipped");
             if (ScoreFromGame.Matches(script).Count == 1)
@@ -637,6 +645,7 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
             ("auth_required_feed_message", "You need to sign in to open that page, so you are on the feed."),
             ("hun_web_gui_trophies_available", "Available"), ("hun_web_gui_trophies_other_lodges", "Other lodges"), ("hun_web_gui_trophies_hidden", "Hidden"),
             ("profile_ranks", "Ranks"),
+            ("hun_web_gui_error", "Something went wrong."),
         ];
 
         static readonly Regex ShowEntry = new(@"(""hun_web_gui_show"":\s*)""(?:[^""\\]|\\.)*""", RegexOptions.CultureInvariant);
@@ -702,6 +711,8 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
         public readonly GameTokens? Tokens;
         /// <summary>The operator's words for the in-game pages' locale scripts (docs/server.md, Page texts); none unless set.</summary>
         public PageTexts PageTexts { get; set; } = PageTexts.None;
+        /// <summary>The install's previous in-game page (<see cref="PreviousPage"/>), read at its first use; null when the archives lack it.</summary>
+        public readonly Lazy<PreviousPage?> Previous;
 
         public Game(JsonObject cfg, State? state, string mirrorDir)
         {
@@ -715,6 +726,7 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
             CrashHost = S(cfg, "crash_host").ToLowerInvariant();
             Signup = S(cfg, "signup_host").ToLowerInvariant();
             Tokens = state is null ? null : new GameTokens(state.Store, S(cfg, "game_web_host"));
+            Previous = new(() => (string?)this.cfg["install_dir"] is { } install ? PreviousPage.Load(install, Console.Out) : null);
             avatarHost = Encoding.ASCII.GetBytes(S(cfg, "avatar_host").ToLowerInvariant());
             avatarLinks = new($@"https?:(?<sl>\\?/\\?/){DirectHost.Whole(S(cfg, "avatar_host"))}(?<end>\\?/)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
         }
@@ -819,12 +831,15 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
         }
 
         /// <summary>Everything the player state does not answer, in order: archive file pinned to the URL's directory, mirror, archive file found by basename,
-        /// else on a community server the empty reply of a per-player endpoint (<see cref="EmptyReplies"/>), else a miss. The in-game page's files are added after its load on a `#loading` page and before its load ends on the menus, and a no-cache reply can be answered 304 (<see cref="FirstLoad"/>).</summary>
+        /// else on a community server the empty reply of a per-player endpoint (<see cref="EmptyReplies"/>), else a miss. The in-game page's files are added after its load on a `#loading` page and before its load ends on the menus, and a no-cache reply can be answered 304 (<see cref="FirstLoad"/>). Which page `/client` is: <see cref="ClientPages"/>.</summary>
         public Reply Fallback(Req r)
         {
             r = TimerFix.OurLocale(r);
-            return FirstLoad.Apply(r, TimerFix.Apply(r, NoStoreMiss(Served(r)), PageTexts));
+            return ClientPages.Serve(this, r, AsAFile) ?? FirstLoad.Apply(r, AsAFile(r));
         }
+
+        /// <summary>The reply for a file, with the server's changes of the page's files (<see cref="TimerFix"/>).</summary>
+        Reply AsAFile(Req r) => TimerFix.Apply(r, NoStoreMiss(Served(r)), PageTexts);
 
         /// <summary>A miss may be answered later (a picture the server learns to serve), so the client must not keep it in its disk cache.</summary>
         static Reply NoStoreMiss(Reply reply) =>
