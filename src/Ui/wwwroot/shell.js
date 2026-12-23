@@ -159,6 +159,11 @@ export function scrollToPack(id) {
     requestAnimationFrame(() => document.querySelector(`[data-pack="${id}"]`)?.scrollIntoView({ block: 'start' }));
 }
 
+// Brings a <details> that was just opened to the top of its scroll box; closing it moves nothing.
+export function showOpened(el) {
+    if (el?.open) el.scrollIntoView({ block: 'start' });
+}
+
 // Saves a file made in the app through the browser (a stream from the server side).
 export async function save(name, stream) {
     const a = document.createElement('a');

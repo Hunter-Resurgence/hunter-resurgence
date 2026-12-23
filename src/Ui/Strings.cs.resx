@@ -394,7 +394,6 @@
   <data name="GameSettings.Borderless" xml:space="preserve"><value>Bez okrajů</value></data>
   <data name="GameSettings.Exclusive" xml:space="preserve"><value>Celá obrazovka (exkluzivní)</value></data>
   <data name="GameSettings.Windowed" xml:space="preserve"><value>V okně</value></data>
-  <data name="GameSettings.BorderlessHelp" xml:space="preserve"><value>Pokryje celou obrazovku v jejím vlastním rozlišení. Alt+Tab přepíná okamžitě.</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Vertikální synchronizace</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Rozlišení obrazovky</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
@@ -408,7 +407,6 @@
   <data name="GameSettings.Aniso" xml:space="preserve"><value>Anizotropní filtrování</value></data>
   <data name="GameSettings.ContextHelp" xml:space="preserve"><value>Tipy a triky</value></data>
   <data name="GameSettings.AudioMemory" xml:space="preserve"><value>Rozšířená paměť zvuku</value></data>
-  <data name="GameSettings.AudioHelp" xml:space="preserve"><value>Pro zvuk se využije asi o 30 MB více paměti. Projeví se při dalším spuštění.</value></data>
   <data name="GameSettings.Low" xml:space="preserve"><value>Nízká</value></data>
   <data name="GameSettings.Medium" xml:space="preserve"><value>Střední</value></data>
   <data name="GameSettings.High" xml:space="preserve"><value>Vysoká</value></data>
@@ -1924,13 +1922,13 @@ Opravíte to takto: otevřete v systému Windows Nastavení &gt; Čas a jazyk &g
   <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>Spouštět hru přes Steam</value></data>
   <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Minimalizovat launcher, dokud hra běží</value></data>
   <data name="GameSettings.Dxvk" xml:space="preserve"><value>Výkonné vykreslování (beta)</value></data>
-  <data name="GameSettings.DxvkHelp" xml:space="preserve"><value>Asi o 20 % více FPS a méně pádů kvůli nedostatku paměti. Využívá asi o 1 GB více paměti grafické karty. Vypněte, pokud obraz vypadá špatně nebo máte málo paměti grafické karty.</value></data>
+  <data name="GameSettings.DxvkHelp" xml:space="preserve"><value>Kreslí hru přes Vulkan. Na našem testovacím počítači to dalo asi o 20 % víc FPS a hře méně často dochází paměť.
+Používá víc grafické paměti než běžný renderer. Vypněte, pokud obraz vypadá špatně nebo se hra začne sekat.</value></data>
   <data name="GameSettings.DxvkNo" xml:space="preserve"><value>Tento počítač ho nespustí, proto hra začne bez něj. Výsledek kontroly: {0}</value></data>
   <data name="GameSettings.DxvkOldDriver" xml:space="preserve"><value>Ovladač grafické karty je pro toto vykreslování příliš starý (potřebuje Vulkan 1.4): aktualizujte ho. Do té doby hra začne bez něj. Výsledek kontroly: {0}</value></data>
   <data name="GameSettings.MsaaDxvk" xml:space="preserve"><value>Výkonný renderer povoluje nejvýše 4x: při 8x zaměřování nad listnatým porostem snižuje počet snímků za sekundu.</value></data>
   <data name="GameFolder.Change" xml:space="preserve"><value>Změnit…</value></data>
   <data name="GameSettings.Language" xml:space="preserve"><value>Jazyk hry</value></data>
-  <data name="GameSettings.LanguageHelp" xml:space="preserve"><value>Jazyk nabídek a stránek hry. Projeví se při dalším spuštění.</value></data>
   <data name="GameSettings.LanguageNote" xml:space="preserve"><value>Jazyk při dalším spuštění: {0}. Některé texty hry jsou jen anglicky.</value></data>
   <data name="GameSettings.Units" xml:space="preserve"><value>Jednotky</value></data>
   <data name="GameSettings.Metric" xml:space="preserve"><value>Metrické (m, kg)</value></data>
@@ -1939,6 +1937,43 @@ Opravíte to takto: otevřete v systému Windows Nastavení &gt; Čas a jazyk &g
   <data name="GameSettings.TimeZoneAuto" xml:space="preserve"><value>Automaticky (prohlížeč)</value></data>
   <data name="GameSettings.DateFormat" xml:space="preserve"><value>Formát data</value></data>
   <data name="GameSettings.TimeFormat" xml:space="preserve"><value>Formát času</value></data>
+  <data name="GameSettings.Quality" xml:space="preserve"><value>Kvalita grafiky</value></data>
+  <data name="GameSettings.Advanced" xml:space="preserve"><value>Pokročilá nastavení</value></data>
+  <data name="GameSettings.GroupDisplay" xml:space="preserve"><value>Obraz a grafika</value></data>
+  <data name="GameSettings.GroupLanguage" xml:space="preserve"><value>Jazyk a jednotky</value></data>
+  <data name="GameSettings.GroupDetails" xml:space="preserve"><value>Podrobnosti grafiky</value></data>
+  <data name="GameSettings.GroupStart" xml:space="preserve"><value>Spuštění hry</value></data>
+  <data name="GameSettings.GroupInGame" xml:space="preserve"><value>Ve hře</value></data>
+  <data name="GameSettings.GroupDates" xml:space="preserve"><value>Data a časy</value></data>
+  <data name="GameSettings.GroupFiles" xml:space="preserve"><value>Soubory a opravy</value></data>
+  <data name="GameSettings.SaveFirst" xml:space="preserve"><value>Nejdřív změny uložte nebo je zrušte.</value></data>
+  <data name="GameSettings.Custom" xml:space="preserve"><value>Vlastní</value></data>
+  <data name="GameSettings.AboutHint" xml:space="preserve"><value>Ukažte na nastavení a uvidíte, co dělá.</value></data>
+  <data name="GameSettings.AboutDisplay" xml:space="preserve"><value>Bez okrajů: pokryje celou obrazovku v jejím vlastním rozlišení. Alt+Tab přepíná okamžitě.
+Celá obrazovka: hra má obrazovku jen pro sebe. Přepnutí jinam trvá déle.
+V okně: hra běží v běžném okně.</value></data>
+  <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Kolik pixelů hra kreslí a kolikrát za sekundu se obrazovka obnoví. Nižší rozlišení běží rychleji, ale obraz je méně ostrý.</value></data>
+  <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Nastaví najednou složitost scény, kvalitu textur a kvalitu stínů. Nižší běží rychleji, vyšší vypadá lépe.
+Vlastní: všechny tři jsou nastavené zvlášť v pokročilých nastaveních.</value></data>
+  <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Vzdálenosti a váhy ve hře, launcheru a na webu: metry a kilogramy, nebo yardy a libry.</value></data>
+  <data name="GameSettings.AboutTexture" xml:space="preserve"><value>Jak ostře vypadá zblízka zem, rostliny a zvířata. Platí od příštího spuštění.</value></data>
+  <data name="GameSettings.AboutShadow" xml:space="preserve"><value>Jak ostré jsou stíny. Každý stupeň zdvojnásobí jejich detail a víc zatíží grafickou kartu.</value></data>
+  <data name="GameSettings.AboutMsaa" xml:space="preserve"><value>Vyhlazuje zubaté hrany. Vyšší hodnoty vypadají čistěji, ale snižují počet snímků.</value></data>
+  <data name="GameSettings.AboutAniso" xml:space="preserve"><value>Udrží zem ostrou, když ji vidíte pod malým úhlem, třeba stezku daleko před vámi.</value></data>
+  <data name="GameSettings.AboutVsync" xml:space="preserve"><value>Zabrání trhání obrazu při otáčení. Počet snímků pak nepřekročí obnovovací frekvenci obrazovky.</value></data>
+  <data name="GameSettings.AboutFolder" xml:space="preserve"><value>Složka, ze které launcher spouští hru. Změňte ji, pokud launcher našel špatnou nebo máte více kopií.</value></data>
+  <data name="GameSettings.AboutSteam" xml:space="preserve"><value>Zapnuto: hra se spustí přes Steam.
+Vypnuto: launcher ji spustí přímo.</value></data>
+  <data name="GameSettings.AboutMinimize" xml:space="preserve"><value>Při lovu se launcher schová na hlavní panel a vrátí se, až se hra zavře. Vypněte, aby zůstal otevřený, třeba na druhé obrazovce.</value></data>
+  <data name="GameSettings.AboutHints" xml:space="preserve"><value>Ukazuje ve hře rady k tomu, co právě děláte. Hodí se začátečníkům.</value></data>
+  <data name="GameSettings.AboutAudio" xml:space="preserve"><value>Dá hře asi o 30 MB víc paměti na zvuk. Nechte vypnuté, pokud hře dochází paměť. Platí od příštího spuštění.</value></data>
+  <data name="GameSettings.AboutTimeZone" xml:space="preserve"><value>Časové pásmo časů v launcheru a na webu. Automaticky použije pásmo tohoto počítače.</value></data>
+  <data name="GameSettings.AboutDates" xml:space="preserve"><value>Jak se píší data v launcheru a na webu.</value></data>
+  <data name="GameSettings.AboutTimes" xml:space="preserve"><value>Jak se píší časy v launcheru a na webu.</value></data>
+  <data name="GameSettings.AboutSteamOption" xml:space="preserve"><value>Tlačítko Hrát ve Steamu bude otevírat tento launcher.</value></data>
+  <data name="GameSettings.AboutLogfiles" xml:space="preserve"><value>Otevře složku, kam hra zapisuje své protokoly. Hodí se při hlášení problému.</value></data>
+  <data name="GameSettings.AboutLauncherCache" xml:space="preserve"><value>Smaže stránky a obrázky, které launcher ukládá v tomto počítači. Zkuste to, když launcher vypadá špatně. Zůstanete přihlášeni.</value></data>
+  <data name="GameSettings.AboutGameCache" xml:space="preserve"><value>Smaže stránky, které hra ukládá v tomto počítači. Zkuste to, když nabídky ve hře vypadají špatně nebo zůstávají prázdné. Nejdřív hru zavřete.</value></data>
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Síť hostitele</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Zatím nedostupná</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Do této hry se nemůžete připojit: připojení hostitele není podporováno (hra se nedokáže připojit přes IPv6). Požádejte hostitele, aby aktualizoval launcher a hru založil znovu.</value></data>
