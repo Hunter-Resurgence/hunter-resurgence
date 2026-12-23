@@ -2068,6 +2068,7 @@
   <data name="GM.Full" xml:space="preserve"><value>Tvoja krmilnica je polna</value></data>
   <data name="GM.AtLimit" xml:space="preserve"><value>Že vsebuje {0}; povečaj "{1}".</value></data>
   <data name="GM.ActiveFrom" xml:space="preserve"><value>Aktivna od {0}</value></data>
+  <data name="GM.PenaltyUntil" xml:space="preserve"><value>Kazen do {0}</value></data>
   <data name="GM.Bait" xml:space="preserve"><value>Vaba</value></data>
   <data name="GM.Status" xml:space="preserve"><value>Stanje</value></data>
   <data name="Menu.Donate" xml:space="preserve"><value>DONIRAJ</value></data>

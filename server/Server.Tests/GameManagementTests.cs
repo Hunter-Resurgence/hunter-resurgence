@@ -50,7 +50,7 @@ public class GameManagementTests : StateTestBase
 
     /// <summary>The numbers the contract calls int are written without a fraction (`12.0` is refused by an int field).</summary>
     static void AssertIntegers(string text) =>
-        Assert.DoesNotMatch(new Regex("\"(id|item_id|reserve|bait_amount|bait_max|bait_owned|bait_units|active_at|empty_at|packs|em|gm|price)\": ?-?\\d+\\.\\d"), text);
+        Assert.DoesNotMatch(new Regex("\"(id|item_id|reserve|bait_amount|bait_max|bait_owned|bait_units|active_at|penalty_until|empty_at|packs|em|gm|price)\": ?-?\\d+\\.\\d"), text);
 
     [Fact]
     public async Task LodgesAreListedWithTheirTypeAndEditedByTheirOwner()
@@ -167,6 +167,24 @@ public class GameManagementTests : StateTestBase
         Restock(10);
         var gold = JsonNode.Parse((await Call(server, "POST", $"/account/feeders/{Barrel}/refill", me, """{"currency": "em", "max_amount": 50}""")).Text)!;
         Assert.Equal("true 5 50 95", $"{gold["success"]} {gold["price"]} {gold["bait_amount"]} {state.Wallet(ME)["em"]}");
+    }
+
+    [Fact]
+    public async Task OnlyAFeederInPenaltyHasTheTimeItEnds()
+    {
+        await using var server = await Start_();
+        Place(guid: 310);  // in penalty
+        Place(20, Start - 86400, guid: 311);  // the penalty has just elapsed
+        Place(20, Start - 86400, guid: 312);  // active, never shot
+        Place(1, Start - 86400, guid: 313);  // shot, but the bait is gone
+        Place(guid: 314);  // warming up
+        using (var con = state.Store.Open(ME))
+            foreach (var (guid, shot) in new[] { (310, Start - 600), (311, Start - Feeders.PenaltySeconds), (313, Start - 600) })
+                con.Exec("UPDATE items SET metadata = json_patch(metadata, ?) WHERE account_id = $a AND guid = ?", Py.Dumps(new JsonObject { ["shot_ts"] = shot }), guid);
+        var feeders = JsonNode.Parse((await Call(server, "GET", "/account/feeders", Cookie(ME))).Text)!["feeders"]!.AsArray();
+
+        Assert.Equal([$"penalty {Start - 600 + 1800}", "active ", "active ", "inactive ", "inactive "], feeders.Select(f => $"{f!["status"]} {f["penalty_until"]}"));
+        AssertIntegers(feeders.ToJsonString());
     }
 
     [Fact]

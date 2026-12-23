@@ -2068,6 +2068,7 @@
   <data name="GM.Full" xml:space="preserve"><value>Vaše krmítko je plné</value></data>
   <data name="GM.AtLimit" xml:space="preserve"><value>Již obsahuje {0}; zvyšte „{1}“.</value></data>
   <data name="GM.ActiveFrom" xml:space="preserve"><value>Aktivní od {0}</value></data>
+  <data name="GM.PenaltyUntil" xml:space="preserve"><value>Penalizace do {0}</value></data>
   <data name="GM.Bait" xml:space="preserve"><value>Návnada</value></data>
   <data name="GM.Status" xml:space="preserve"><value>Stav</value></data>
   <data name="Menu.Donate" xml:space="preserve"><value>PODPOŘIT</value></data>

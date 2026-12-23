@@ -11,9 +11,12 @@ public sealed class GameManagementPageTests : UiContext
     {
         public readonly List<(string Name, bool Locked)> Saved = [];
         public readonly List<(string Id, string Currency, int Max, int? Cost)> Refills = [];
-        public Task<IReadOnlyList<LodgeRow>> LodgesAsync() => Task.FromResult<IReadOnlyList<LodgeRow>>([new("1", firstName, false, "Cabin"), new("2", "Made-up Hideaway", true, null)]);
+        public Task<IReadOnlyList<LodgeRow>>? SlowLodges;  // set: the lodges answer when the test says
+        public Task<IReadOnlyList<LodgeRow>> LodgesAsync() => SlowLodges ?? Task.FromResult<IReadOnlyList<LodgeRow>>([new("1", firstName, false, "Cabin"), new("2", "Made-up Hideaway", true, null)]);
         public Task<Result> SaveLodgeAsync(LodgeRow lodge, string name, bool locked) { Saved.Add((name, locked)); return Task.FromResult(Result.Success); }
-        public Task<FeederList> FeedersAsync() => Task.FromResult(feeders);
+        public FeederList Sent = feeders;  // what the next read answers
+        public int Reads;
+        public Task<FeederList> FeedersAsync() { Reads++; return Task.FromResult(Sent); }
         public Task<Result<RefillReply>> RefillAsync(string id, string currency, int maxAmount, int? baitCost = null) { Refills.Add((id, currency, maxAmount, baitCost)); return Task.FromResult(refuse ? Result<RefillReply>.Fail("GM.RefillFailed") : Result<RefillReply>.Success(new(true, 0, 0, maxAmount, null))); }
     }
 
@@ -113,10 +116,144 @@ public sealed class GameManagementPageTests : UiContext
         Services.AddSingleton<IGameManagementService>(new Fake(new([Feeder("a", 20, 0) with { Status = "inactive", ActiveAt = at }, Feeder("b", 0, 0) with { Status = "inactive" }, Feeder("c", 20, 0)], 0, new(1, 2))));
         var cut = Render<GameManagement>(p => p.Add(g => g.Tab, "bait-sites"));
 
-        var titles = cut.FindAll("article.feeder").Select(a => a.QuerySelector(".status")!.GetAttribute("title")).ToArray();
-        Assert.StartsWith("Active from ", titles[0]);
-        Assert.Contains("2030", titles[0]);
-        Assert.Equal([null, null], titles[1..]);
+        var bars = cut.FindAll("article.feeder").Select(a => a.QuerySelector(".status")!.TextContent).ToArray();
+        Assert.StartsWith("Active from ", bars[0]);
+        Assert.Contains("2030", bars[0]);
+        Assert.Equal(["Inactive", "Active"], bars[1..]);
+    }
+
+    [Fact]
+    public void AFeederInPenaltySaysWhenThePenaltyEnds()
+    {
+        var until = new DateTimeOffset(2030, 5, 1, 12, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
+        Services.AddSingleton<IGameManagementService>(new Fake(new([Feeder("a", 20, 0) with { Status = "penalty", PenaltyUntil = until }, Feeder("b", 20, 0) with { Status = "penalty" }, Feeder("c", 20, 0) with { PenaltyUntil = until }], 0, new(1, 2))));
+        var cut = Render<GameManagement>(p => p.Add(g => g.Tab, "bait-sites"));
+
+        var bars = cut.FindAll("article.feeder").Select(a => a.QuerySelector(".status")!.TextContent).ToArray();
+        Assert.StartsWith("Penalty until ", bars[0]);
+        Assert.Contains("2030", bars[0]);
+        Assert.Equal(["Penalty", "Active"], bars[1..]);  // an older server sends no time
+    }
+
+    static readonly DateTimeOffset Noon = new(2030, 5, 1, 12, 0, 0, TimeSpan.Zero);
+
+    static FeederRow InPenalty(long until) => Feeder("a", 20, 0) with { Status = "penalty", PenaltyUntil = until };
+
+    (IRenderedComponent<GameManagement> Cut, Fake Service, Moving Clock) At(FeederRow feeder)
+    {
+        var (fake, clock) = (new Fake(new([feeder], 0, new(1, 2))), new Moving(Noon));
+        Services.AddSingleton<IGameManagementService>(fake);
+        return (Render<GameManagement>(p => p.Add(g => g.Tab, "bait-sites").Add(g => g.Clock, clock)), fake, clock);
+    }
+
+    static string Bar(IRenderedComponent<GameManagement> cut) => cut.Find("article.feeder .status").TextContent;
+
+    static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
+    static readonly FeederList Over = new([Feeder("a", 20, 0)], 0, new(1, 2));  // what the server says once the penalty is over
+
+    [Fact]
+    public void WhenTheShownEndHasPassedTheNextTickReadsTheList()
+    {
+        var (cut, fake, clock) = At(InPenalty(Noon.ToUnixTimeSeconds() + 1));
+        Assert.Contains("12:01", Bar(cut));  // rounded up: never before the real end
+        fake.Sent = Over;
+
+        clock.Advance(Minute);
+
+        cut.WaitForAssertion(() => Assert.Equal("Active", Bar(cut)));
+        Assert.Equal(2, fake.Reads);
+    }
+
+    [Theory]
+    [InlineData(false)]  // the server's clock is behind: it still says penalty
+    [InlineData(true)]  // the read failed: an empty list
+    public void AReadThatBringsNoNewStatusIsRepeatedAtTheNextTick(bool failed)
+    {
+        var (cut, fake, clock) = At(InPenalty(Noon.ToUnixTimeSeconds() - 60));
+        if (failed) fake.Sent = new([], 0, new(0, 0));
+
+        clock.Advance(Minute);
+        cut.WaitForAssertion(() => Assert.Equal(2, fake.Reads));
+        Assert.Equal("Penalty", Bar(cut));
+        fake.Sent = Over;
+        clock.Advance(Minute);
+
+        cut.WaitForAssertion(() => Assert.Equal("Active", Bar(cut)));
+        Assert.Equal(3, fake.Reads);
+    }
+
+    [Fact]
+    public async Task NothingIsReadWhileNoEndHasPassed()
+    {
+        var (_, fake, clock) = At(InPenalty(Noon.ToUnixTimeSeconds() + 1800));
+
+        clock.Advance(Minute);
+        await Task.Delay(300, Xunit.TestContext.Current.CancellationToken);  // the page's tick runs after Advance returns
+
+        Assert.Equal(1, fake.Reads);
+    }
+
+    [Fact]
+    public async Task APageThatWasLeftReadsNothingMore()
+    {
+        var (_, fake, clock) = At(InPenalty(Noon.ToUnixTimeSeconds() - 60));
+
+        await DisposeComponentsAsync();
+        clock.Advance(Minute);
+        await Task.Delay(300, Xunit.TestContext.Current.CancellationToken);  // the page's tick would run after Advance returns
+
+        Assert.Equal(1, fake.Reads);
+    }
+
+    [Fact]
+    public async Task BaitSitesClickedWhileTheLodgesLoadIsReadOnceATick()
+    {
+        var lodges = new TaskCompletionSource<IReadOnlyList<LodgeRow>>();
+        var (fake, clock) = (new Fake(new([InPenalty(Noon.ToUnixTimeSeconds() - 60)], 0, new(1, 2))) { SlowLodges = lodges.Task }, new Moving(Noon));
+        Services.AddSingleton<IGameManagementService>(fake);
+        var cut = Render<GameManagement>(p => p.Add(g => g.Clock, clock));
+        cut.Render(p => p.Add(g => g.Tab, "bait-sites"));
+        await cut.InvokeAsync(() => lodges.SetResult([]));
+
+        clock.Advance(Minute);
+        await Task.Delay(300, Xunit.TestContext.Current.CancellationToken);
+        Assert.Equal(2, fake.Reads);
+        await DisposeComponentsAsync();
+        clock.Advance(Minute);
+        await Task.Delay(300, Xunit.TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, fake.Reads);
+    }
+
+    /// <summary>A clock that moves, and fires its timers, when the test says.</summary>
+    sealed class Moving(DateTimeOffset now) : TimeProvider
+    {
+        readonly List<Due> timers = [];
+        public override DateTimeOffset GetUtcNow() => now;
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = new Due(this, () => callback(state)) { At = now + dueTime, Period = period };
+            timers.Add(timer);
+            return timer;
+        }
+        public void Advance(TimeSpan by)
+        {
+            now += by;
+            foreach (var timer in timers.Where(t => t.At <= now).ToList())
+            {
+                if (timer.Period > TimeSpan.Zero) timer.At = now + timer.Period; else timers.Remove(timer);
+                timer.Fire();
+            }
+        }
+        sealed class Due(Moving clock, Action fire) : ITimer
+        {
+            public DateTimeOffset At;
+            public TimeSpan Period;
+            public Action Fire => fire;
+            public bool Change(TimeSpan dueTime, TimeSpan period) { At = clock.GetUtcNow() + dueTime; return true; }
+            public void Dispose() => clock.timers.Remove(this);
+            public ValueTask DisposeAsync() { Dispose(); return ValueTask.CompletedTask; }
+        }
     }
 
     [Fact]
@@ -196,6 +333,6 @@ public sealed class GameManagementPageTests : UiContext
     public void TheMockShowsBothTabsWithTheirEmptyTextsAbsent()
     {
         Assert.Equal(2, Render<GameManagement>().FindAll("li.lodge").Count);
-        Assert.Equal(3, Render<GameManagement>(p => p.Add(g => g.Tab, "bait-sites")).FindAll("article.feeder").Count);
+        Assert.Equal(4, Render<GameManagement>(p => p.Add(g => g.Tab, "bait-sites")).FindAll("article.feeder").Count);
     }
 }

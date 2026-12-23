@@ -8,7 +8,8 @@ public class ServerGameManagementServiceTests
 {
     const string Lodges = """{"lodges": [{"id": "l1", "name": "Test Lodge", "locked": false, "lodge_type": "Test Cabin"}, {"id": "l 2", "name": "Test Hideaway", "locked": true, "lodge_type": null}]}""";
     const string Feeders = """
-        {"feeders": [{"id": "f1", "item_id": 101, "name": "Test Feeder", "reserve": 1, "reserve_name": "Test Reserve", "x": 41.5, "y": 62.25, "bait_amount": 25, "bait_max": 50, "status": "active", "empty_at": 1900000000, "bait_owned": 30, "bait_name": "Test Bait", "bait_units": 50, "bait_price": {"em": 30, "gm": 510}}],
+        {"feeders": [{"id": "f1", "item_id": 101, "name": "Test Feeder", "reserve": 1, "reserve_name": "Test Reserve", "x": 41.5, "y": 62.25, "bait_amount": 25, "bait_max": 50, "status": "active", "empty_at": 1900000000, "bait_owned": 30, "bait_name": "Test Bait", "bait_units": 50, "bait_price": {"em": 30, "gm": 510}},
+                     {"id": "f2", "item_id": 101, "name": "Test Feeder", "reserve": 1, "reserve_name": "Test Reserve", "x": 1, "y": 2, "bait_amount": 5, "bait_max": 50, "status": "penalty", "empty_at": 1900000000, "penalty_until": 1800000000, "bait_owned": 0, "bait_name": "Test Bait", "bait_units": 50, "bait_price": {"em": 30, "gm": 510}}],
          "packs": 2, "refill_price": {"em": 5, "gm": 500}}
         """;
 
@@ -68,6 +69,8 @@ public class ServerGameManagementServiceTests
         Assert.Equal(("f1", 25, 50, 30, 1900000000L), (feeders.Feeders[0].Id, feeders.Feeders[0].BaitAmount, feeders.Feeders[0].BaitMax, feeders.Feeders[0].BaitOwned, feeders.Feeders[0].EmptyAt));
         Assert.Equal(("Test Bait", 50, new RefillPrice(30, 510)), (feeders.Feeders[0].BaitName, feeders.Feeders[0].BaitUnits, feeders.Feeders[0].BaitPrice));
         Assert.Equal((2, 5, 500), (feeders.Packs, feeders.RefillPrice.Em, feeders.RefillPrice.Gm));
+        Assert.Null(feeders.Feeders[0].PenaltyUntil);  // an older server sends none
+        Assert.Equal(1800000000L, feeders.Feeders[1].PenaltyUntil);
     }
 
     [Fact]

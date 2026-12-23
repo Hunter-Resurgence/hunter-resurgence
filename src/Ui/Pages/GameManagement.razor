@@ -2,6 +2,7 @@
 @inject IGameManagementService Service
 @inject IJSRuntime JS
 @inject HostMode Mode
+@implements IDisposable
 
 <PageTitle>@L["Settings.GameManagement"]</PageTitle>
 
@@ -34,7 +35,7 @@
                                     <dt>@L["GM.Bait"]</dt>
                                     <dd><span class="gauge" title="@Tip(f)"><span class="fill" style="width:@(f.BaitMax > 0 ? f.BaitAmount * 100 / f.BaitMax : 0)%"></span><span class="num">@f.BaitAmount/@f.BaitMax</span></span></dd>
                                     <dt>@L["GM.Status"]</dt>
-                                    <dd><span class="status @f.Status" title="@ActiveTip(f)">@L["GM.Status." + f.Status]</span></dd>
+                                    <dd><span class="status @f.Status">@StatusText(f)</span></dd>
                                 </dl>
                                 <span class="buttons">
                                     @if (feeders.Packs > 0) { <button type="button" class="btn btn-inverse refill" disabled="@(busy || !canFill || missing > 0 && f.BaitPrice.Gm <= 0)" @onclick='() => Refill(f, "pack", missing > 0 ? stacks * f.BaitPrice.Gm : null)'>@(missing > 0 ? L["GM.RefillBuy", topUp - f.BaitAmount, units, name, stacks * f.BaitPrice.Gm] : L["GM.Refill"])</button> }
@@ -99,6 +100,9 @@
     /// <summary>"bait-sites" shows the feeders; anything else, the trophy lodges.</summary>
     [Parameter] public string? Tab { get; set; }
 
+    /// <summary>The clock the shown ends are compared with and waited on; a test's own moves when it says.</summary>
+    [Parameter] public TimeProvider? Clock { get; set; }
+
     IReadOnlyList<(string Label, string Href)> tabs = [];
     IReadOnlyList<LodgeRow> lodges = [];
     FeederList feeders = new([], 0, new(0, 0));
@@ -119,8 +123,41 @@
         shown = onBait;
         tabs = [(L["GM.TabLodge"], "/settings/game-management"), (L["GM.TabBait"], "/settings/game-management/bait-sites")];
         (loaded, error, renaming) = (false, null, null);
+        timer?.Dispose();
         if (onBait) feeders = await Service.FeedersAsync(); else lodges = await Service.LodgesAsync();
         loaded = true;
+        timer?.Dispose();  // a tab clicked while the other still loaded has started one
+        if (onBait && !disposed) _ = Watch(timer = new(TimeSpan.FromMinutes(1), Time));
+    }
+
+    PeriodicTimer? timer;  // ticks while the Bait Sites tab is open
+    bool disposed;
+
+    TimeProvider Time => Clock ?? TimeProvider.System;
+
+    // the unix second at which the bar's text stops being true: a feeder with bait is inactive while it warms up, or in penalty after a shot
+    static long? End(FeederRow f) => f.Status == "inactive" && f.BaitAmount > 0 ? f.ActiveAt : f.Status == "penalty" ? f.PenaltyUntil : null;
+
+    bool Ahead(long end) => end > Time.GetUtcNow().ToUnixTimeSeconds();
+
+    /// <summary>Each tick reads the list while a site's end has passed: the server has a new status, or will by a later tick (this PC's clock may be ahead).</summary>
+    async Task Watch(PeriodicTimer ticks)
+    {
+        while (await ticks.WaitForNextTickAsync())
+        {
+            if (busy || !feeders.Feeders.Any(f => End(f) is { } t && !Ahead(t))) continue;
+            var held = feeders;
+            var next = await Service.FeedersAsync();
+            if (busy || feeders != held) continue;  // a refill or another tab since: this answer is old
+            if (next.Feeders.Length > 0) feeders = next;  // none is also what an unreadable answer looks like: keep the list
+            StateHasChanged();
+        }
+    }
+
+    public void Dispose()
+    {
+        disposed = true;
+        timer?.Dispose();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -135,8 +172,10 @@
     string? Tip(FeederRow f) => f.BaitAmount >= f.BaitMax ? L["GM.Full"]
         : f.EmptyAt is { } t && f.BaitAmount > 0 ? L["GM.EmptyOn", At(t)] : null;
 
-    // a feeder with bait is inactive while it warms up: say when it turns active
-    string? ActiveTip(FeederRow f) => f.Status == "inactive" && f.BaitAmount > 0 && f.ActiveAt is { } t ? L["GM.ActiveFrom", At(t)] : null;
+    // the bar says when the warm-up or the penalty ends, the minute rounded up so it is never before the real end; a past end leaves the status word
+    string StatusText(FeederRow f) => End(f) is { } t && Ahead(t)
+        ? L[f.Status == "penalty" ? "GM.PenaltyUntil" : "GM.ActiveFrom", At((t + 59) / 60 * 60)]
+        : L["GM.Status." + f.Status];
 
     string At(long unix) => Fmt.ClockLong(DateTimeOffset.FromUnixTimeSeconds(unix).UtcDateTime, Zone, DateFormat, TimeFormat);
 
