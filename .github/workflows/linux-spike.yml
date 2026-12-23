@@ -109,15 +109,16 @@ jobs:
           { cut -d ' ' -f 2 "$proton/version"; echo "umu-launcher $UMU_VERSION"; } | tee out/proton-version.txt
           { echo "PROTONPATH=$proton"; echo "UMU_RUNTIME_UPDATE=0"; } >> "$GITHUB_ENV"
           sh tools/linux/spike/stop-wine.sh
-      # proof "the start without the game": the outcome and the test's output are read from the TRX report (the exe's console does not come through umu)
+      # proof "the start without the game": the outcome and the test's output are read from the TRX report; the console is in out/standin-console.txt
       - name: Stand-in start under Proton
         id: standin
         continue-on-error: true
         timeout-minutes: 15
         run: |
-          timeout -k 30 600 umu-run "$TESTS_EXE" -method "Resurgence.Tests.LauncherApp.HrCoreTests.TheProbeRunsAfterHrCoreAndARefusedStartNeverRunsIt" \
+          sh tools/linux/spike/run-tests.sh standin 600 -method "Resurgence.Tests.LauncherApp.HrCoreTests.TheProbeRunsAfterHrCoreAndARefusedStartNeverRunsIt" \
             -showLiveOutput -noColor -result-trx "$OUT_WIN\\standin.trx" 2>&1 | tee out/standin-proton.txt || true
           sh tools/linux/spike/stop-wine.sh
+          cat out/standin-console.txt
           python3 tools/linux/spike/trx.py passed out/standin.trx out/standin-proton.txt
       # proofs "pages" and "loopback protection"
       - name: The pages in a Linux browser
@@ -153,16 +154,30 @@ jobs:
           sh tools/linux/spike/stop-wine.sh
           if [ -f "$DATA_DIR/launcher.log" ]; then sed '/[?&]k=/d' "$DATA_DIR/launcher.log" > out/launcher-browser.log; fi
           if [ ! -s out/address-seen.txt ]; then tail -n 40 out/launcher-browser.log || echo "no launcher.log"; fi
+      # the class that left the run below hanging, alone and first: its result is evidence, never a job failure
+      - name: The content list's signature check under Proton
+        continue-on-error: true
+        timeout-minutes: 8
+        run: |
+          sh tools/linux/spike/run-tests.sh content-key 300 -class "Resurgence.Tests.LauncherApp.ContentKeyTests" -longRunning 60 -diagnostics -noColor \
+            -result-trx "$OUT_WIN\\content-key.trx" > out/content-key-umu.log 2>&1 || true
+          sh tools/linux/spike/stop-wine.sh
+          cat out/content-key-console.txt
+          if [ -f out/content-key.trx ]; then
+            python3 tools/linux/spike/trx.py passed out/content-key.trx out/content-key.txt
+          else
+            echo "no report: the run was stopped after 300 s (see content-key-console.txt)" | tee out/content-key.txt
+          fi
       # proof "what breaks under Wine": the list is the result, a failing test does not fail the step
       - name: The launcher's tests under Proton
         continue-on-error: true
-        timeout-minutes: 45
+        timeout-minutes: 25
         run: |
-          timeout -k 60 2400 umu-run "$TESTS_EXE" -namespace "Resurgence.Tests.LauncherApp" -longRunning 60 -diagnostics -noColor \
-            -result-trx "$OUT_WIN\\wine-tests.trx" > out/wine-tests.log 2>&1 || true
+          sh tools/linux/spike/run-tests.sh wine-tests 1200 -namespace "Resurgence.Tests.LauncherApp" -class- "Resurgence.Tests.LauncherApp.ContentKeyTests" \
+            -longRunning 60 -diagnostics -noColor -result-trx "$OUT_WIN\\wine-tests.trx" > out/wine-tests.log 2>&1 || true
           sh tools/linux/spike/stop-wine.sh
-          tail -n 60 out/wine-tests.log
-          python3 tools/linux/spike/trx.py out/wine-tests.trx out/wine-tests.md out/wine-tests.log
+          tail -n 60 out/wine-tests-console.txt
+          python3 tools/linux/spike/trx.py out/wine-tests.trx out/wine-tests.md out/wine-tests-console.txt
       # proof "the rejected path": the newest released launcher, which draws its pages with WebView2; its failure is the expected evidence
       - name: The released launcher under Proton
         continue-on-error: true
@@ -231,6 +246,7 @@ jobs:
             echo "| Stand-in start | Windows: $WINDOWS, Proton: $PROTON |"
             echo "| Pages | address file: $([ -s out/address-seen.txt ] && echo yes || echo no), screenshot: $size bytes |"
             echo "| Loopback | $codes |"
+            echo "| Content list signature check | $(first out/content-key.txt 'not run') |"
             echo "| LauncherApp tests | $(first out/wine-tests.md 'not run') |"
             echo "| Released launcher $(first out/released-version.txt '') | launcher.log: $lines lines |"
             echo "| Released launcher with the WebView2 Runtime | $(grep -m 1 '^installed version' out/released-webview2.txt 2> /dev/null || echo 'not run'), launcher.log: $(wc -l 2> /dev/null < out/released-webview2-launcher.log || echo 0) lines |"

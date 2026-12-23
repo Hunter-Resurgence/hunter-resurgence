@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reads a TRX report of the tests run under Proton (issue #2216).
 
-trx.py passed <trx> <txt>   appends every test's outcome, error and output to <txt> and prints them; exit 0 when at least one ran and all passed
+trx.py passed <trx> <txt>   appends "passed" or "failed" and every test's outcome, error and output to <txt> and prints them; exit 0 when at least one ran and all passed
 trx.py <trx> <md> <log>     writes the totals, the failures per class and one row per failed test; without a report, the end of the run's console log
 """
 import collections
@@ -22,11 +22,12 @@ def results(path):
 
 def passed(trx, txt):
     all_results = list(results(trx))
-    text = "".join(f"{cls}.{test}: {outcome}\n{message}\n{output}\n" for cls, test, outcome, message, output in all_results)
+    ok = bool(all_results) and all(r[2] == "Passed" for r in all_results)
+    text = ("passed\n" if ok else "failed\n") + "".join(f"{cls}.{test}: {outcome}\n{message}\n{output}\n" for cls, test, outcome, message, output in all_results)
     with open(txt, "a", encoding="utf-8") as f:
         f.write(text)
     print(text)
-    return bool(all_results) and all(r[2] == "Passed" for r in all_results)
+    return ok
 
 
 def cell(text):
