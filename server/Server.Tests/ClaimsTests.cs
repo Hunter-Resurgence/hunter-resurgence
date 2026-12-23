@@ -283,12 +283,15 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
     void ClaimPlayed(long player) => Assert.Equal("restored", Make().Claim(player, "alpha", useOldName: true, confirmOverwrite: true).Kind);
 
     /// <summary>The state with missions: the event mission 1201 (two First Aid Kits, a Wind Indicator, a trophy, 100 gm$), 11 (10 gm$), 12 (two objectives) and 13, and an event daily trophy.</summary>
-    void WithMissions(bool oneIndicator = false)
+    void WithMissions(bool oneIndicator = false, SeasonalEvent? season = null, long? kitLimit = null)
     {
         var app = APP;
         RestoreKeepTests.AddStoreItems(app);
         foreach (var (id, name) in new[] { (9002, "First Aid Kit"), (9005, "Wind Indicator") })
             app["items"]!.AsArray().Add(O($$$"""{"id": {{{id}}}, "name": "{{{name}}}", "inventory": {"weight": 0, "capacity": 0, "slots": []}, "fit": {}}"""));
+        app["species"]!.AsArray().Add(O("""{"id": 18, "name": "Test Reindeer"}"""));
+        if (kitLimit is { } most)
+            app["items"]!.AsArray().First(i => (long)i!["id"]! == 9002)!["ownLimit"] = most;
         if (oneIndicator)  // no second Wind Indicator, and a present of one the account holds pays 40 % of this price
             (app["items"]!.AsArray()[^1]!["ownLimit"], app["items"]!.AsArray()[^1]!["silver_price"]) = (1, 1000);
         app["missions"] = JsonNode.Parse("""
@@ -300,9 +303,11 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
             """);
         state = new State(Db, Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: Facts.Parse("""
             {"format": 1, "events": {"halloween_2026": {"title": "Halloween 2026", "missions": [1201], "items": [], "community": [], "mission_trophy": "Halloween 2026 Mission",
+               "ethical": {"ammo": [1], "species": [18]}, "coats": {"18": {"possessed": [45], "normal": []}},
+               "campaign": {"species": 18, "qualify": 1, "tiers": [{"level": 1, "min": 1, "em": 150, "trophy_id": null, "name": "Season Lantern", "image": "season_lantern"}]},
                "presents": {"label": "Test present", "qualify": 1, "types": {"1032": {"colour": "Green", "count": 100, "gm": 10}}, "tiers": [{"level": 1, "min": 1, "items": [9005]}]}}},
              "daily_missions": {"event_trophies": {"halloween_2026": {"count": 3, "name": "Halloween Days", "image": "halloween_days"}}}}
-            """));
+            """), seasonal: season);
     }
 
     void Activate(long player, long mission) => Assert.True(state.MissionCall(player, "activate", Encoding.ASCII.GetBytes($"mission_id={mission}")));
@@ -427,6 +432,220 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
         Assert.Equal(gm, state.Wallet(player)["gm"]!.ToJsonString());
         Assert.Equal(["1600000000"], Lines(player, "SELECT json_extract(node, '$.ts') FROM trophies WHERE account_id = $a AND json_extract(node, '$.name') = 'Halloween 2026 Mission'"));
         Assert.Equal(["5|2026-12-01", "6|2020-01-02"], Lines(player, "SELECT challenge_id, challenge_date FROM challenges WHERE account_id = $a ORDER BY challenge_id"));  // its own row wins
+    }
+
+    static readonly JsonNode Bounty = O("""{"repository": "o/r", "forum": "100000000000000001", "closers": ["c"], "skip_reporters": [], "secret": "0123456789abcdef0123456789abcdef", "levels": {"P3": {"items": [{"id": 9002, "count": 2}]}, "P2": {"items": [{"id": 9002, "count": 1}, {"id": 9005, "count": 1}]}}}""");
+
+    [Theory]
+    [InlineData("referral")]
+    [InlineData("bug bounty")]
+    [InlineData("daily link")]
+    [InlineData("admin grant")]
+    public void TestAClaimKeepsTheItemsWonOrGivenHereThatAreNotUsedUpAndPaysNothingAgain(string kind)
+    {
+        WithMissions();
+        var (player, _) = SignedIn("player");
+        var (friend, _) = SignedIn("friend");
+        Action earn;  // two First Aid Kits, once: a second call gives nothing
+        if (kind == "referral")
+        {
+            state.LoadReferral(O("""{"recruit_reward": {"items": [{"id": 9002, "count": 2}]}}"""));
+            var code = (string)state.ReferralStatus(friend, "https://site.test")["code"]!;
+            earn = () => state.EnterReferralCode(player, code);
+        }
+        else if (kind == "bug bounty")
+        {
+            state.LoadBugBounty(Bounty);
+            earn = () => state.PayBounty(1, null, player, null, "P3");
+        }
+        else if (kind == "daily link")
+        {
+            state.LoadDailyLinks(JsonNode.Parse("""[{"key": "a", "url": "https://example.test/a", "label": "A", "reward": {"items": [{"id": 9002, "count": 2}]}}]"""));
+            earn = () => state.ClaimDailyLink(player, "a");
+        }
+        else earn = () => { };
+        if (kind == "admin grant") Assert.True(state.GrantItems(player, 9002, 2));
+        earn();
+        Assert.Equal(["9002", "9002"], Rewarded(player));
+        using (var con = state.Store.Open(player))
+            con.Exec("DELETE FROM items WHERE account_id = $a AND guid = (SELECT MAX(guid) FROM items WHERE account_id = $a AND item_id = 9002)");  // one kit is used up
+        var wallet = state.Wallet(player).ToJsonString();
+
+        ClaimPlayed(player);
+        earn();
+
+        Assert.Equal(["9002"], Rewarded(player));
+        Assert.Equal(wallet, state.Wallet(player).ToJsonString());
+    }
+
+    [Fact]
+    public void TestAClaimLeavesOutAGivenItemOverTheLimitTheArchivesCopyFills()
+    {
+        using (var con = new SqliteConnection($"Data Source={ArchivePath};Pooling=False"))
+        {
+            con.Open();
+            using var cmd = con.CreateCommand();
+            cmd.CommandText = """UPDATE reply SET body = CAST('{"9005":[{"id":9201,"slot":1,"units":null,"metadata":{}}]}' AS BLOB) WHERE uid = 3001 AND path LIKE 'Inventory_dict%'""";
+            cmd.ExecuteNonQuery();
+        }
+        WithMissions(oneIndicator: true);
+        var (player, _) = SignedIn("player");
+        Assert.True(state.GrantItems(player, 9005));
+        state.LoadBugBounty(Bounty);
+        state.PayBounty(1, null, player, null, "P2");  // the indicator is paid in gm$, so the wallet row's summary says so and lists the kit
+        var wallet = state.Wallet(player).ToJsonString();
+
+        ClaimPlayed(player);
+
+        Assert.Equal(["9002", "9005"], Rewarded(player));
+        Assert.Equal(wallet, state.Wallet(player).ToJsonString());
+    }
+
+    [Theory]
+    [InlineData("admin grant")]
+    [InlineData("mission")]
+    public void TestAClaimKeepsTheFullestStacksOfAWonItemNotTheOldest(string kind)
+    {
+        WithMissions();
+        var (player, _) = SignedIn("player");
+        using (var con = state.Store.Open(player))  // a start kit's stack, older than the won ones and nearly used
+            con.Exec("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, 800, 9002, 0, '{}', 1)");
+        if (kind == "admin grant")
+            Assert.True(state.GrantItems(player, 9002, 2));
+        else
+        {
+            Activate(player, 1201);
+            Harvest(player, 71);
+        }
+        using (var con = state.Store.Open(player))
+            con.Exec("UPDATE items SET units = 25 WHERE account_id = $a AND item_id = 9002 AND guid > 800");
+
+        ClaimPlayed(player);
+
+        Assert.Equal(["25", "25"], Lines(player, "SELECT units FROM items WHERE account_id = $a AND item_id = 9002"));
+    }
+
+    [Fact]
+    public void TestAClaimKeepsTheFullestStackWhereTheLimitHasRoomForOne()
+    {
+        using (var con = new SqliteConnection($"Data Source={ArchivePath};Pooling=False"))
+        {
+            con.Open();
+            using var cmd = con.CreateCommand();
+            cmd.CommandText = """UPDATE reply SET body = CAST('{"9002":[{"id":9201,"slot":1,"units":null,"metadata":{}}]}' AS BLOB) WHERE uid = 3001 AND path LIKE 'Inventory_dict%'""";
+            cmd.ExecuteNonQuery();
+        }
+        WithMissions(kitLimit: 2);
+        var (player, _) = SignedIn("player");
+        Assert.True(state.GrantItems(player, 9002, 2));
+        using (var con = state.Store.Open(player))
+            con.Exec("UPDATE items SET units = CASE WHEN guid = (SELECT MIN(guid) FROM items WHERE account_id = $a AND item_id = 9002) THEN 1 ELSE 25 END WHERE account_id = $a AND item_id = 9002");
+
+        ClaimPlayed(player);
+
+        Assert.Equal(["25", ""], Lines(player, "SELECT units FROM items WHERE account_id = $a AND item_id = 9002 ORDER BY units DESC"));
+    }
+
+    [Theory]
+    [InlineData("referral")]
+    [InlineData("bug bounty")]
+    [InlineData("daily link")]
+    public void TestAnItemsOnlyRewardAfterAClaimIsPlayForARevoke(string kind)
+    {
+        WithMissions();
+        var (player, _) = SignedIn("player");
+        var (friend, _) = SignedIn("friend");
+        ClaimPlayed(player);
+        if (kind == "referral")
+        {
+            state.LoadReferral(O("""{"recruit_reward": {"items": [{"id": 9002, "count": 2}]}}"""));
+            state.EnterReferralCode(player, (string)state.ReferralStatus(friend, "https://site.test")["code"]!);
+        }
+        else if (kind == "bug bounty")
+        {
+            state.LoadBugBounty(Bounty);
+            state.PayBounty(1, null, player, null, "P3");
+        }
+        else
+        {
+            state.LoadDailyLinks(JsonNode.Parse("""[{"key": "a", "url": "https://example.test/a", "label": "A", "reward": {"items": [{"id": 9002, "count": 2}]}}]"""));
+            state.ClaimDailyLink(player, "a");
+        }
+
+        var done = Revoke(player, apply: true);
+
+        Assert.Equal((409, false), (done.Status, done.Applied));
+        Assert.Equal(["9002", "9002"], Rewarded(player));
+    }
+
+    [Fact]
+    public void TestAnItemGrantAfterAClaimIsNoPlayForARevoke()
+    {
+        WithMissions();
+        var (player, _) = SignedIn("player");
+        ClaimPlayed(player);
+        Assert.True(state.GrantItems(player, 9002));
+
+        var done = Revoke(player, apply: true);
+
+        Assert.Equal((200, true), (done.Status, done.Applied));
+    }
+
+    [Fact]
+    public void TestAClaimKeepsAGrantOfAnAccountThatHadNoGmWallet()
+    {
+        WithMissions();
+        var (player, _) = SignedIn("player");
+        using (var con = state.Store.Open(player))
+            con.Exec("DELETE FROM wallet WHERE account_id = $a AND currency = 'gm'");
+        Assert.True(state.GrantItems(player, 9002));
+
+        ClaimPlayed(player);
+
+        Assert.Equal(["9002"], Rewarded(player));
+    }
+
+    [Fact]
+    public void TestAClaimKeepsACompetitionTrophyAndThePlaceIsNotPaidAgain()
+    {
+        WithMissions();
+        var (player, _) = SignedIn("player");
+        state.LoadCompetitions(JsonNode.Parse("""[{"id": 1000001, "name": "Test Cup", "from": "2026-01-01T00:00:00Z", "until": "2026-01-08T00:00:00Z", "rule": {"species": 18, "metric": "score"}, "prizes": [{"place": 1, "em": 400, "trophy": "test_cup"}]}]"""));
+        using (var con = state.Store.Open(player))
+            con.Exec("INSERT INTO competition_entries (competition, account_id, kill, value, ts) VALUES (1000001, $a, 1, 100, 1767312000)");
+        state.CompetitionPrizes(true);
+        Assert.Equal(["Test Cup: 1st place"], Rewarded(player));
+        var wallet = state.Wallet(player).ToJsonString();
+
+        ClaimPlayed(player);
+        state.CompetitionPrizes(true);
+
+        Assert.Equal(["Test Cup: 1st place"], Rewarded(player));
+        Assert.Equal(wallet, state.Wallet(player).ToJsonString());
+    }
+
+    [Fact]
+    public void TestAClaimKeepsACommunityPrizeTrophyAndItIsNotGivenAgain()
+    {
+        var end = DateTimeOffset.UtcNow.AddMinutes(-1);
+        WithMissions(season: new("halloween_2026", "HALLOWEEN", [], end.AddDays(-10), end));
+        var (player, _) = SignedIn("player");
+        using (var con = state.Store.Open(player))
+        {
+            con.Exec("INSERT INTO harvests (account_id, kill_id, body) VALUES ($a, 1, ?)",
+                     $$"""{"species": 18, "texture_id": 45, "timestamp": "{{end.AddDays(-1):yyyy-MM-ddTHH:mm:ssZ}}", "score": 1}""");
+            Aggregates.OnHarvest(con, 1);
+        }
+        state.EventPrizes(true);
+        Assert.Equal(["Season Lantern"], Rewarded(player));
+        var wallet = state.Wallet(player).ToJsonString();
+
+        ClaimPlayed(player);
+
+        Assert.Equal(["Season Lantern"], Rewarded(player));  // before the next run, which would only give it back
+        state.EventPrizes(true);
+        Assert.Equal(["Season Lantern"], Rewarded(player));
+        Assert.Equal(wallet, state.Wallet(player).ToJsonString());
     }
 
     [Fact]

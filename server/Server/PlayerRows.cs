@@ -14,7 +14,7 @@ public static class PlayerRows
     /// Except, when <see cref="ClearModel"/> keeps the wallet, `event_prizes` (its em$ are still in it) and the `present_prizes` rows that paid gm$ (a gift paid back as gm$ must not be paid twice; one given as items is given again, as the items are; a plain archive claim keeps those rows too, <see cref="ClaimKeeps"/>).</summary>
     static readonly string[] GivenTables = ["mission_rewards", "event_prizes", "present_prizes"];
 
-    /// <summary>The tables of the two lists above that a plain archive claim keeps (#2199): the missions, which the archive does not hold, and the records of what missions and present gifts gave here (the items still held are put back, so nothing is given or paid again).</summary>
+    /// <summary>The tables of the two lists above that a plain archive claim keeps (#2199): the missions, which the archive does not hold, and the records of what missions and present gifts gave here (the items still held are put back, so nothing is given or paid again). The other records of what was won or given here are in neither list and always stay.</summary>
     static readonly string[] ClaimKeeps = ["missions", "mission_prefs", "challenges", "mission_rewards", "present_prizes"];
 
     /// <summary>Delete the account's profile rows (<see cref="ModelTables"/>: items, wallet, skills, profile, statistics, achievements, trophies,

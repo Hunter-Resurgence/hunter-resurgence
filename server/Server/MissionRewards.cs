@@ -100,29 +100,45 @@ public sealed partial class State
     List<RewardLine> RecordedRewards(Db con) =>
         [.. con.Rows("SELECT mission_id FROM mission_rewards WHERE account_id = $a").SelectMany(r => missions.TryGetValue((long)r[0], out var m) && Owed(m) is { } owed ? owed.Lines : [])];
 
-    /// <summary>The copies of those missions' reward items and of the present gifts given as items (`present_prizes` with `gm` 0) the account still holds, for an archive claim to put back as it does the bought ones
-    /// (<see cref="KeepBought"/>): of each item at most as many as both gave, and none with a `purchases` row (bought or restored). A copy used up is not made again.</summary>
+    /// <summary>The copies of the items won or given here that the account still holds, for an archive claim to put back as it does the bought ones (<see cref="KeepBought"/>). What was given: those missions' reward items,
+    /// the present gifts given as items (`present_prizes` with `gm` 0) and the items on the wallet rows of referrals, the bug bounty, daily links and admin grants. Of each item at most as many as all of them gave, the fullest first and then the newest, and none
+    /// with a `purchases` row (bought or restored). A copy used up is not made again.
+    /// They come in that order, so over an item's limit the fullest stay; lodge items in guid order, as <see cref="KeepBought"/> matches lodges by position.</summary>
     IEnumerable<Bought> RewardCopies(Db con) =>
         RecordedRewards(con).Where(l => l.ItemId is not null).Select(l => (Item: l.ItemId!.Value, Count: (long)l.Count))
-            .Concat(con.Rows("SELECT item, COUNT(*) FROM present_prizes WHERE account_id = $a AND gm = 0 GROUP BY item").Select(r => (Item: (long)r[0]!, Count: (long)r[1]!)))
+            .Concat(con.Rows("SELECT item, COUNT(*) FROM present_prizes WHERE account_id = $a AND gm = 0 GROUP BY item")
+                // a summary may go on with " (in gm$ instead of ...)"
+                .Concat(con.Rows("SELECT j.value, COUNT(*) FROM wallet_log w, json_each(w.item_ids) j WHERE w.account_id = $a AND substr(w.summary, 1, instr(w.summary || ' (', ' (') - 1) IN (?, ?, ?, ?) GROUP BY j.value",
+                    ReferralSummary, BugBountySummary, DailyLinkSummary, GrantSummary))
+                .Select(r => (Item: (long)r[0]!, Count: (long)r[1]!)))
             .GroupBy(l => l.Item).SelectMany(g => con.Rows(
-            "SELECT i.guid, i.metadata, i.units FROM items i WHERE i.account_id = $a AND i.item_id = ? AND NOT EXISTS (SELECT 1 FROM purchases p WHERE p.account_id = $a AND p.guid = i.guid AND p.item_id = i.item_id) ORDER BY i.guid LIMIT ?",
-            g.Key, g.Sum(l => l.Count)).Select(r => new Bought((long)r[0], g.Key, (string)r[1], r[2], null, 0, 0)));
+            "SELECT i.guid, i.metadata, i.units FROM items i WHERE i.account_id = $a AND i.item_id = ? AND NOT EXISTS (SELECT 1 FROM purchases p WHERE p.account_id = $a AND p.guid = i.guid AND p.item_id = i.item_id) ORDER BY i.units DESC, i.guid DESC LIMIT ?",
+            g.Key, g.Sum(l => l.Count)).Select(r => new Bought((long)r[0], g.Key, (string)r[1], r[2], null, 0, 0)).OrderBy(c => facts.LodgeOfItem(g.Key) is null ? 0 : c.Guid));
 
-    /// <summary>The trophy rows the account holds for those missions and for the event days of its daily missions, as stored: an archive claim puts them back (<see cref="PutBackTrophies"/>), as it keeps what they stand for.</summary>
-    internal List<JsonObject> MissionTrophies(Db con)
+    /// <summary>The trophy rows the account holds that it won here, as stored: of those missions, of the event days of its daily missions, the community prize (the row marked `prize`) of each event in `event_prizes` and the
+    /// places in `competition_prizes`. An archive claim puts them back (<see cref="PutBackTrophies"/>), as it keeps what they stand for.</summary>
+    internal List<JsonObject> WonTrophies(Db con)
     {
         var names = RecordedRewards(con).Where(l => l.Kind == "trophy").Select(l => l.Name).Concat(facts.DailyTrophies.Values.Select(t => t.Name)).ToHashSet();
-        return [.. con.Rows("SELECT node FROM trophies WHERE account_id = $a AND source = '/v1/Trophy/list'")
-            .Select(r => JsonNode.Parse((string)r[0])!.AsObject()).Where(t => names.Contains(Py.Str(t["name"])))];
+        var events = con.Rows("SELECT event FROM event_prizes WHERE account_id = $a").Select(r => (string)r[0]).ToHashSet();
+        var places = con.Rows("SELECT competition, place FROM competition_prizes WHERE account_id = $a").Select(r => (Id: (long)r[0], Place: (int)(long)r[1])).ToList();
+        bool Won(JsonObject t) => names.Contains(Py.Str(t["name"]))
+            || t["prize"] is { } prize && events.Contains(Py.Str(prize))
+            || t["competition_id"] is JsonValue c && c.TryGetValue<long>(out var id)
+               && places.Any(p => p.Id == id && Py.Str(t["name"]) == $"{Py.Str(t["competition_name"])}: {Ordinal(p.Place)} place");
+        return [.. con.Rows("SELECT node FROM trophies WHERE account_id = $a AND source = '/v1/Trophy/list'").Select(r => JsonNode.Parse((string)r[0])!.AsObject()).Where(Won)];
     }
 
-    /// <summary>The rows of <see cref="MissionTrophies"/> back on the trophies tab, under new ids; one whose name the account holds by now stays out.</summary>
+    /// <summary>The rows of <see cref="WonTrophies"/> back on the trophies tab, under new ids. One the account holds by now stays out: of the same name, and for a community prize with the same event's mark, for a
+    /// competition's place of the same competition.</summary>
     internal static void PutBackTrophies(Db con, List<JsonObject> trophies)
     {
         foreach (var t in trophies)
         {
-            if (con.Scalar("SELECT 1 FROM trophies WHERE account_id = $a AND source = '/v1/Trophy/list' AND json_extract(node, '$.name') = ?", Py.Str(t["name"])) is not null)
+            var prize = t["prize"] is { } p ? Py.Str(p) : null;
+            long? competition = t["competition_id"] is JsonValue c && c.TryGetValue<long>(out var id) ? id : null;
+            if (con.Scalar("SELECT 1 FROM trophies WHERE account_id = $a AND source = '/v1/Trophy/list' AND json_extract(node, '$.name') = ?1 AND (?2 IS NULL OR json_extract(node, '$.prize') = ?2) AND (?3 IS NULL OR json_extract(node, '$.competition_id') = ?3)",
+                    Py.Str(t["name"]), prize, competition) is not null)
                 continue;
             t["id"] = (long)con.Scalar("SELECT COALESCE(MAX(CAST(id AS INTEGER)), 0) + 1 FROM trophies WHERE account_id = $a AND source = '/v1/Trophy/list'")!;
             PlayerRows.AddTrophy(con, "/v1/Trophy/list", Py.Str(t["id"]), t);

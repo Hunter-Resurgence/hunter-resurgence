@@ -159,7 +159,7 @@ public sealed class Claims(State state, Archive archive, string dataDir)
             if (!confirmOverwrite && Store.Played(account))
                 return new(409, "confirm", BackupRestored(account)
                     ? "This account has played and restored its own backup. A claim replaces nothing of that backup: it only adds what the backup lacks; hunts, kills and photos made here stay. Confirm to go on."
-                    : "This account has played. A claim replaces its items, skills, achievements, trophies and lodges; items bought in the store here, missions, hunts, kills and photos made here stay. Confirm to go on.");
+                    : "This account has played. A claim replaces its items, skills, achievements, trophies and lodges; items bought in the store here, items and trophies won here, missions, hunts, kills and photos made here stay. Confirm to go on.");
             if (Store.ProfileHeld(player.Uid) || Store.AccountHeld(account)) return Review(account, player, useOldName, "waiting for the operator: held", website);  // a hold waits as any claim does: same status, same text, same notice; it is the operator's reason even for a score of 10,000 or more
             if (player.Hunterscore >= ReviewScore) return Review(account, player, useOldName, $"waiting for the operator: hunterscore {ReviewScore} or more", website);
             using (var con = Store.Open())
@@ -448,6 +448,6 @@ public sealed class Claims(State state, Archive archive, string dataDir)
     {
         ["huntsSinceRestore"] = (long)mine.Scalar("SELECT COUNT(*) FROM expeditions WHERE account_id = $a AND start_ts >= ?", since)!,
         ["eventsSinceRestore"] = (long)mine.Scalar("SELECT COUNT(*) FROM events WHERE account_id = $a AND ts >= ?", since)!,
-        ["walletChangesSinceRestore"] = (long)mine.Scalar("SELECT COUNT(*) FROM wallet_log WHERE account_id = $a AND ts >= ? AND summary NOT LIKE ?", since, State.REFUNDED + "%")!,  // the restore's own refunds are no play
+        ["walletChangesSinceRestore"] = (long)mine.Scalar("SELECT COUNT(*) FROM wallet_log WHERE account_id = $a AND ts >= ? AND summary <> ? AND summary NOT LIKE ?", since, State.GrantSummary, State.REFUNDED + "%")!,  // the restore's own refunds and an admin grant's record are no play
     };
 }

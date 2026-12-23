@@ -251,7 +251,7 @@ public sealed partial class State : ICampaignCount
             con.Begin(apply);  // a dry run only reads: it never holds the write lock (#1199)
             if (con.Rows("SELECT level FROM event_prizes WHERE event = ? AND account_id = ?", e.Name, n.Account).FirstOrDefault() is { } paidRow)
             {
-                // paid already (a claim or a revoke keeps the row with the wallet, but the profile's trophies went): the em$ are never paid again, a missing trophy of the tier it recorded is given back once
+                // paid already (a revoke or a restore of a backup without a wallet keeps the row with the wallet, but the profile's trophies went; a claim keeps the trophy): the em$ are never paid again, a missing trophy of the tier it recorded is given back once
                 // the community lantern is the row the run marked (`prize`); the original's trophy of the same name is not it
                 if (c.Tiers.FirstOrDefault(t => t.Level == (long)paidRow[0]!) is not { } paid
                     || con.Scalar("SELECT 1 FROM trophies WHERE account_id = $a AND source = '/v1/Trophy/list' AND json_extract(node, '$.prize') = ?", e.Name) is not null)
