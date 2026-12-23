@@ -648,6 +648,7 @@ public class RestoreTests : StateTestBase
         var served = state.WebPhoto(new Uri(link).AbsolutePath["/photos/".Length..], 7);  // the link opens: the picture of the zip
         Assert.Equal(TestZip.Jpeg("kill"), served.Body);
         Assert.Null(state.PublicSheet(1001, 778, 7, "https://web.test"));  // no page saved for kill 778
+        Assert.False(state.PublicHunt(1001, 9100, own: true)!.ContainsKey("harvestGm"));  // no payment records: no line, not a 0 (#2209)
         Assert.Null(state.PublicHunt(1001, 9100, false, 7, "https://web.test")!["kills"]![1]!["photo"]);  // its picture is not in the zip: no link on the official host
     }
 

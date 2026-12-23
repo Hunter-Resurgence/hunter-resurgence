@@ -1136,6 +1136,7 @@
   <data name="Stat.Max" xml:space="preserve"><value>Maks.</value></data>
   <data name="Stat.Distance" xml:space="preserve"><value>Tilbagelagt afstand</value></data>
   <data name="Stat.Duration" xml:space="preserve"><value>Jagtens varighed</value></data>
+  <data name="Stat.HarvestGm" xml:space="preserve"><value>gm$ tjent på nedlagte dyr</value></data>
   <data name="Stat.NoShots" xml:space="preserve"><value>Ingen skud affyret</value></data>
   <data name="Stat.NoShotsExp" xml:space="preserve"><value>Ingen skud affyret under denne ekspedition.</value></data>
   <data name="Stat.NoAnimalsExp" xml:space="preserve"><value>Ingen dyremøder under denne ekspedition.</value></data>

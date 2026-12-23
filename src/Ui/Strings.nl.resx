@@ -1136,6 +1136,7 @@
   <data name="Stat.Max" xml:space="preserve"><value>Max</value></data>
   <data name="Stat.Distance" xml:space="preserve"><value>Afgelegde afstand</value></data>
   <data name="Stat.Duration" xml:space="preserve"><value>Jachtduur</value></data>
+  <data name="Stat.HarvestGm" xml:space="preserve"><value>gm$ verdiend met buitgemaakte dieren</value></data>
   <data name="Stat.NoShots" xml:space="preserve"><value>Geen schoten gelost</value></data>
   <data name="Stat.NoShotsExp" xml:space="preserve"><value>Geen schoten gelost tijdens deze expeditie.</value></data>
   <data name="Stat.NoAnimalsExp" xml:space="preserve"><value>Geen interacties met dieren tijdens deze expeditie.</value></data>

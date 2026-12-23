@@ -1136,6 +1136,7 @@
   <data name="Stat.Max" xml:space="preserve"><value>Maximum</value></data>
   <data name="Stat.Distance" xml:space="preserve"><value>Distance parcourue</value></data>
   <data name="Stat.Duration" xml:space="preserve"><value>Temps de chasse</value></data>
+  <data name="Stat.HarvestGm" xml:space="preserve"><value>gm$ gagnés avec les prélèvements</value></data>
   <data name="Stat.NoShots" xml:space="preserve"><value>Aucun tir</value></data>
   <data name="Stat.NoShotsExp" xml:space="preserve"><value>Aucun coup de feu n’a été tiré durant cette chasse.</value></data>
   <data name="Stat.NoAnimalsExp" xml:space="preserve"><value>Il n’y a eu aucune interaction avec des animaux durant cette chasse.</value></data>

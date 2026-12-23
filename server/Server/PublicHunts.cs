@@ -141,6 +141,7 @@ public sealed partial class State
             return null;
         HashSet<long> sheets, carcasses;
         bool tentHunt, madeHere = false;
+        long? harvestGm = null;  // the owner's only, of a hunt made here: a restored hunt has no payment rows
         var collectables = new JsonArray();
         var achievements = new JsonArray();
         long start = Integer(e["start_ts"]), end = Integer(e["end_ts"]), open = 0;  // open: the seconds since a hunt made here started, while it is open
@@ -163,6 +164,8 @@ public sealed partial class State
             if (con.Rows("SELECT first_event FROM expeditions WHERE account_id = $a AND id = ?", huntId).FirstOrDefault() is { } made)  // else a restored hunt
             {
                 madeHere = true;
+                if (own)
+                    harvestGm = HarvestGm(con, (reply["kills"] as JsonArray ?? []).Select(k => Integer(k?["id"])));
                 var next = con.Scalar("SELECT MIN(first_event) FROM expeditions WHERE account_id = $a AND id > ?", huntId) is long u ? u : long.MaxValue;
                 if (!Py.IsNum(e["end_ts"]))
                     open = Math.Max(0, (long)(Clock() - Real(e["start_ts"])));
@@ -219,6 +222,8 @@ public sealed partial class State
             ["kills"] = new JsonArray([.. (reply["kills"] as JsonArray ?? []).Select(Kill)]),
         };
         hunt["collectableTypes"] = C(view?["collectables"]) ?? new JsonArray();
+        if (harvestGm is { } gm)
+            hunt["harvestGm"] = gm;
         SetStart(hunt, e["location_id"], tentHunt);
         return hunt;
     }

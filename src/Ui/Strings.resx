@@ -1136,6 +1136,7 @@
   <data name="Stat.Max" xml:space="preserve"><value>Max</value></data>
   <data name="Stat.Distance" xml:space="preserve"><value>Distance Travelled</value></data>
   <data name="Stat.Duration" xml:space="preserve"><value>Hunt Duration</value></data>
+  <data name="Stat.HarvestGm" xml:space="preserve"><value>gm$ earned from harvests</value></data>
   <data name="Stat.NoShots" xml:space="preserve"><value>No shots fired</value></data>
   <data name="Stat.NoShotsExp" xml:space="preserve"><value>No shots fired during this expedition.</value></data>
   <data name="Stat.NoAnimalsExp" xml:space="preserve"><value>No animal interactions during this expedition.</value></data>

@@ -1136,6 +1136,7 @@
   <data name="Stat.Max" xml:space="preserve"><value>Največ</value></data>
   <data name="Stat.Distance" xml:space="preserve"><value>Prehojena razdalja</value></data>
   <data name="Stat.Duration" xml:space="preserve"><value>Trajanje lova</value></data>
+  <data name="Stat.HarvestGm" xml:space="preserve"><value>gm$, zasluženi z ulovom</value></data>
   <data name="Stat.NoShots" xml:space="preserve"><value>Brez strelov</value></data>
   <data name="Stat.NoShotsExp" xml:space="preserve"><value>Med to odpravo ni bilo oddanih strelov.</value></data>
   <data name="Stat.NoAnimalsExp" xml:space="preserve"><value>Med to odpravo ni bilo stikov z živalmi.</value></data>

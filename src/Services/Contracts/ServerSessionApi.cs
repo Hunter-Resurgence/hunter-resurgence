@@ -188,7 +188,7 @@ public sealed record ServerHuntRow(long Id, long Start, long Seconds, string Res
 /// <summary>One hunt of <see cref="ServerSessionApi.HuntsSuffix"/>: <c>Start</c> and <c>End</c> are Unix seconds (<c>End</c> null while it is open); the weapons and species rows are the statistics tab's;
 /// the achievements have no <c>Date</c>: they were earned when the hunt ended.</summary>
 public sealed record ServerHunt(long Id, string Reserve, string Lodge, long Start, long? End, WeaponStat[] Weapons, SpeciesStat[] Animals, double DistanceKm, long Seconds, ServerKill[] Kills,
-    ServerPickup[]? Collectables = null, ServerAntler[]? Antlers = null, ServerAchievement[]? Achievements = null, bool LodgeUnknown = false, CollectableStat[]? CollectableTypes = null);
+    ServerPickup[]? Collectables = null, ServerAntler[]? Antlers = null, ServerAchievement[]? Achievements = null, bool LodgeUnknown = false, CollectableStat[]? CollectableTypes = null, long? HarvestGm = null);
 
 /// <param name="Ts">Unix seconds.</param>
 public sealed record ServerPickup(string Name, double Score, long Ts);
