@@ -14,6 +14,7 @@ const string AdminUsage = """
     Usage (repo root): dotnet run --project server/Server -- admin item <item_id> [count] | admin em|gm <amount> [--account <id or handle>]
                        dotnet run --project server/Server -- admin spawn <reserve> <animal> <males> [females] [x z radius]
     --account names another account (user id or handle); without it the local account gets it.
+    admin player-ref --hash <ref> | --account <id> | --handle <name> | --hunt <id> tells which account a value of the anti-cheat service's calls is, and back: one JSON line {"ref", "account", "handle"}, with "hunt" (the hunt's value) for --hunt (docs/server.md#anti-cheat-service). Reads only.
     admin maintenance --at <UTC time> [--minutes <expected length>] [--note "<text>"] | admin maintenance --cancel announces a planned downtime (docs/server.md#planned-downtime): hunting players get an in-game notice 30, 10, 5 and 1 minute before it and the website and the launcher show a banner. Without options it says what is announced.
     admin traffic [--country <XX>] [--since <ISO time>] [--gap <seconds>] prints, per country of the hunts since then (default 7 days; `-`: no country recorded), the hunts, the ones that never connected, the ones whose connect got no heartbeat, the ones under 60 s, the ones that ended by silence, the ones with a silence between two heartbeats over --gap seconds (default 60) and the failed % (docs/server.md#network-logs); --country shows one.
     admin faces [--apply] makes every account's face a 3D face of its body's gender (dry run without --apply: prints the counts).
@@ -257,6 +258,24 @@ void Admin(string[] a)
         if (!File.Exists(path)) Die($"no database at {path}: the server has not run here yet");
         var code = NewsCommand.Run(a[1..], new News(new Store(path, null, upkeep: false), settings.DataDir), settings.Cfg, Console.Out, Console.Error, Console.In);
         if (code != 0) CliHooks.Exit(code);
+        return;
+    }
+    if (a.Length > 0 && a[0] == "player-ref")
+    {
+        // which account a value of the anti-cheat service's calls is, and back (docs/server.md#anti-cheat-service): the deployed server has no admin listener, so this is the operator's way
+        if (a[1..] is not [var option and ("--hash" or "--account" or "--handle" or "--hunt"), var value]) { Die(AdminUsage); return; }
+        var path = Path.Combine(settings.DataDir, "state.db");
+        if (!File.Exists(path)) Die($"no database at {path}: the server has not run here yet");
+        long? number = null;
+        if (option is "--account" or "--hunt")
+        {
+            if (!long.TryParse(value, out var parsed)) { Die($"{option} takes a number, not {value}"); return; }
+            number = parsed;
+        }
+        var found = PlayerRef.Find(new Store(path, null, upkeep: false), option == "--hash" ? value : null, option == "--account" ? number : null,
+                                   option == "--handle" ? value : null, option == "--hunt" ? number : null);
+        if (found is null) { Die($"no account for {option} {value}"); return; }
+        Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(found, System.Text.Json.JsonSerializerOptions.Web));
         return;
     }
     if (a.Length > 0 && a[0] == "maintenance")

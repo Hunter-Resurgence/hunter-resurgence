@@ -673,14 +673,14 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
     {
         var tokens = new GameTokens(state.Store, "gameserver.test");
         var cookie = Cookie(one);
-        Assert.Equal(200, signIn.Launch(Rq("POST", "/auth/launch", "203.0.113.7", cookie: cookie), tokens).Status);
+        Assert.Equal(200, (await signIn.LaunchAsync(Rq("POST", "/auth/launch", "203.0.113.7", cookie: cookie), tokens)).Status);
         Assert.Equal(["203.0.113.7"], Of(one));
         await state.Ips.BanAsync("203.0.113.7", "");
-        var refused = signIn.Launch(Rq("POST", "/auth/launch", "203.0.113.7", cookie: cookie), tokens);
+        var refused = await signIn.LaunchAsync(Rq("POST", "/auth/launch", "203.0.113.7", cookie: cookie), tokens);
         Assert.Equal((403, "banned"), (refused.Status, (string)JsonNode.Parse(refused.Body)!["error"]!));
-        Assert.Equal(200, signIn.Launch(Rq("POST", "/auth/launch", "203.0.113.8", cookie: cookie), tokens).Status);  // another address works
+        Assert.Equal(200, (await signIn.LaunchAsync(Rq("POST", "/auth/launch", "203.0.113.8", cookie: cookie), tokens)).Status);  // another address works
         await state.Ips.UnbanAsync("203.0.113.7");
-        Assert.Equal(200, signIn.Launch(Rq("POST", "/auth/launch", "203.0.113.7", cookie: cookie), tokens).Status);
+        Assert.Equal(200, (await signIn.LaunchAsync(Rq("POST", "/auth/launch", "203.0.113.7", cookie: cookie), tokens)).Status);
     }
 
     [Fact]

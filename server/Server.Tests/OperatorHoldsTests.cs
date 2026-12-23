@@ -496,10 +496,10 @@ public class OperatorHoldsTests : StateTestBase, IAsyncLifetime
         alerts.Clear();
 
         var tokens = new GameTokens(state.Store, Host);
-        Assert.Equal(200, signIn.Launch(Rq("POST", "/auth/launch", $"hr_session={cookie}"), tokens).Status);  // Start game
+        Assert.Equal(200, (await signIn.LaunchAsync(Rq("POST", "/auth/launch", $"hr_session={cookie}"), tokens)).Status);  // Start game
         Assert.Contains("\naction: start game\n", Assert.Single(alerts));
         alerts.Clear();
-        Assert.Equal(200, signIn.Launch(Rq("POST", "/auth/launch", $"hr_session={plainCookie}"), tokens).Status);
+        Assert.Equal(200, (await signIn.LaunchAsync(Rq("POST", "/auth/launch", $"hr_session={plainCookie}"), tokens)).Status);
         Assert.Empty(alerts);
 
         claims.Lookup(plain, "alpha", "192.0.2.9");
@@ -516,7 +516,7 @@ public class OperatorHoldsTests : StateTestBase, IAsyncLifetime
         alerts.Clear();
 
         // only what passed its checks is alerted: a launch that is refused and a lookup past the day's cap post nothing
-        Assert.Equal(400, signIn.Launch(Rq("POST", "/auth/launch", $"hr_session={cookie}", body: "reserve=x"), tokens).Status);
+        Assert.Equal(400, (await signIn.LaunchAsync(Rq("POST", "/auth/launch", $"hr_session={cookie}", body: "reserve=x"), tokens)).Status);
         Assert.Empty(alerts);
         for (var i = 0; i < 2; i++) claims.Lookup(watched, "nobody");  // the day's 5th is this one: 4 counted so far
         alerts.Clear();
