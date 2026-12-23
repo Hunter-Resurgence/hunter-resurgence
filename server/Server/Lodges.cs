@@ -654,7 +654,7 @@ public sealed partial class State
 
     public byte[]? LodgeReply(long account, long id) => LodgeReply(account, id, false, out _);
 
-    /// <summary>The layout number of a lodge for its gun rack, from the `lodge_engine_id` of its two stored rows: each read as the reply sends it (<see cref="Readable"/>: text holding a number counts),
+    /// <summary>The layout number of a lodge for its gun rack, from the `lodge_engine_id` of its two stored rows: each read as the reply sends it (<see cref="Readable"/>: text holding a whole number counts),
     /// the single lodge's row first, and a row without a readable value is skipped. Null when neither row has one.</summary>
     static long? Layout(IEnumerable<(string Source, JsonNode? Engine)> rows) => rows.OrderBy(r => r.Source != LodgeOne)
         .Select(r => r.Engine is { } v && Readable(v, Read.Signed, "lodge_engine_id") is { } read ? Py.L(read) : (long?)null)
@@ -783,16 +783,17 @@ public sealed partial class State
         using var con = Con(account);
         con.Begin();
         StoreMounted(con, account);  // before the slots are rewritten
-        var rows = con.Rows("SELECT n, node, source FROM lodges WHERE account_id = $a AND source IN (?, ?) AND id = ? ORDER BY n", LodgeList, LodgeOne, id.ToString());
+        var rows = con.Rows("SELECT n, source, node FROM lodges WHERE account_id = $a AND source IN (?, ?) AND CAST(id AS INTEGER) = ? ORDER BY source = ? DESC, n", LodgeList, LodgeOne, id, LodgeOne)
+            .Select(r => (N: r[0], Source: (string)r[1], Node: JsonNode.Parse((string)r[2]) as JsonObject)).ToList();  // the single's row first, the id matched as a number: as the reply reads them
         if (keep && rows.Count > 0 && OtherLodgesOf(con, id, edits) is { Length: > 0 } others)  // seen: a lodge chosen from inside another, and that one's slots saved under the chosen id (#1913)
         {
             Console.WriteLine($"lodges: account {account} lodge {id} game save ignored ({edits.Sum(e => (e.Value as JsonArray)?.Count ?? 0)} slot(s)): it holds what lodge {string.Join(", ", others)} stores");
             return 200;  // the game does not read the answer; the transaction is dropped, nothing is stored
         }
-        var engine = rows.Select(r => (JsonNode.Parse((string)r[1]) as JsonObject)?["lodge_engine_id"]).FirstOrDefault(Py.IsNum);  // either row names the layout for the stored slot fields
-        if (RackOwned(con, Layout(rows.Select(r => ((string)r[2], (JsonNode.Parse((string)r[1]) as JsonObject)?["lodge_engine_id"])))) == false) edits.RemoveAll(e => e.Key == "weapon_slots");  // the game was told to hide them, so its list says nothing about them: the stored ones stay (#2189)
-        foreach (var r in rows)
-            if (JsonNode.Parse((string)r[1]) is JsonObject node)
+        var engine = rows.Select(r => r.Node?["lodge_engine_id"]).FirstOrDefault(Py.IsNum);  // either row names the layout for the stored slot fields
+        if (RackOwned(con, Layout(rows.Select(r => (r.Source, r.Node?["lodge_engine_id"])))) == false) edits.RemoveAll(e => e.Key == "weapon_slots");  // the game was told to hide them, so its list says nothing about them: the stored ones stay (#2189)
+        foreach (var (n, _, node) in rows)
+            if (node is not null)
             {
                 foreach (var (key, value) in edits)
                 {
@@ -805,7 +806,7 @@ public sealed partial class State
                     node[key] = fresh;
                 }
                 Fit(node, engine);
-                con.Exec("UPDATE lodges SET node = ? WHERE account_id = $a AND n = ?", Py.Dumps(node), r[0]);
+                con.Exec("UPDATE lodges SET node = ? WHERE account_id = $a AND n = ?", Py.Dumps(node), n);
             }
         NoticeBigLodge(con);
         con.Commit();
