@@ -592,7 +592,7 @@ public sealed partial class State
     /// <summary><see cref="KillEvents"/> with each event's row id (0 when the event is missing).</summary>
     public static ((long Id, JsonObject Body) E7, (long Id, JsonObject Body) E22) KillEventRows(Db con, JsonNode? individual, string harvest)
     {
-        var pickUp = Facts.IsCarcass(Parse(harvest));
+        var pickUp = Facts.IsCarcassText(harvest);
         var spawn = pickUp ? "1" : Facts.AnimalSighting;
         (long, JsonObject) Latest(long ev)
         {

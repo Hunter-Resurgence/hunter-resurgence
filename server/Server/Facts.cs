@@ -166,6 +166,11 @@ public sealed class Facts
         new("deer_female_carcass_dif.dds", 112, 0),
     ];
 
+    static readonly string[] SkinFields = [.. Carcasses.Select(c => $"\"base_texture\": \"{c.Texture}\"")];
+
+    /// <summary><see cref="IsCarcass"/> of a stored harvest event's text, read as text: a number a player sent can leave it no JSON parser reads.</summary>
+    internal static bool IsCarcassText(string harvest) => Array.Exists(SkinFields, f => harvest.Contains(f, StringComparison.Ordinal));
+
     /// <summary>The SQL condition that the sighting (event 7) in the column `body` is an animal's, no carcass's (<see cref="IsCarcassSighting"/>). Every lookup of an animal's sighting by its `individual` has it: a carcass can
     /// carry the number of a living animal of its hunt, and the living animal wins.</summary>
     internal static readonly string AnimalSighting = string.Join(" AND ", Carcasses.Select(c =>
