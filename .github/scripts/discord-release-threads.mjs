@@ -16,6 +16,11 @@ const kind = tag.startsWith('server-') ? 'server' : 'launcher'; // the side this
 // forum name -> the tag of a resolved thread, and the word of the reply
 const FORUMS = { 'bug-reports': { tag: 'Resolved', verb: 'Fixed' }, ideas: { tag: 'Done', verb: 'Done' } };
 const STATUS = { 'bug-reports': ['Open', 'In progress', 'Resolved', "Won't fix"], ideas: ['Idea', 'Planned', 'Done', 'Not planned'] };
+// the key of FORUMS for a channel name, which may start with an emoji and a separator (🐞-bug-reports); undefined for any other channel
+export function forumKey(name) {
+  const key = name.replace(/^[^a-z]+/, '');
+  return Object.hasOwn(FORUMS, key) ? key : undefined;
+}
 
 // the sides a pull request changed, from its files: the server and website go live with a server-X.Y.Z deploy, the launcher with a vX.Y.Z release; the shared projects ship in both; anything else (docs, tests, workflows) in neither
 const SIDES = [
@@ -158,22 +163,23 @@ async function resolve(id, waiting, me) {
   const thread = await discord('GET', `/channels/${id}`);
   if (thread.type !== THREAD || thread.guild_id !== guild) return console.log('Skipped a link: not a thread of the server');
   const forum = await discord('GET', `/channels/${thread.parent_id}`);
-  if (forum.type !== FORUM || !Object.hasOwn(FORUMS, forum.name)) return console.log('Skipped a link: not a thread of bug-reports or ideas');
+  const name = forumKey(forum.name);
+  if (forum.type !== FORUM || !name) return console.log('Skipped a link: not a thread of bug-reports or ideas');
 
-  const { tag: done, verb } = FORUMS[forum.name];
+  const { tag: done, verb } = FORUMS[name];
   const target = forum.available_tags.find((t) => t.name === done);
-  if (!target) throw new Error(`the forum ${forum.name} has no tag "${done}"`);
-  if ((thread.applied_tags ?? []).includes(target.id)) return console.log(`Skipped a thread of ${forum.name}: already ${done}`);
+  if (!target) throw new Error(`the forum ${name} has no tag "${done}"`);
+  if ((thread.applied_tags ?? []).includes(target.id)) return console.log(`Skipped a thread of ${name}: already ${done}`);
 
   // ponytail: the newest 100 messages only; page with before= if bug threads grow that long
   const mine = (await discord('GET', `/channels/${id}/messages?limit=100`)).filter((m) => m.author.id === me).map((m) => m.content);
   if (!posted(mine, kind, verb)) await discord('POST', `/channels/${id}/messages`, { content: text(kind, verb, tag), allowed_mentions: { parse: [] }, flags: SUPPRESS_EMBEDS });
-  if (waiting.length) return console.log(`Told a thread of ${forum.name} about the ${kind} side; it waits for the ${waiting.join(' and ')} side`);
+  if (waiting.length) return console.log(`Told a thread of ${name} about the ${kind} side; it waits for the ${waiting.join(' and ')} side`);
 
-  const status = forum.available_tags.filter((t) => STATUS[forum.name].includes(t.name)).map((t) => t.id);
+  const status = forum.available_tags.filter((t) => STATUS[name].includes(t.name)).map((t) => t.id);
   const applied_tags = [...(thread.applied_tags ?? []).filter((t) => !status.includes(t)), target.id];
   await discord('PATCH', `/channels/${id}`, { applied_tags, archived: true }); // not locked: a reply from the reporter unarchives it
-  console.log(`Resolved a thread of ${forum.name}: ${done}`);
+  console.log(`Resolved a thread of ${name}: ${done}`);
 }
 
 async function main() {
