@@ -1894,6 +1894,7 @@ Korjaa näin: avaa Windowsin Asetukset &gt; Aika ja kieli &gt; Päivämäärä j
   <data name="Exit.NoWindow" xml:space="preserve"><value>Peli ei avannut ikkunaa, joten käynnistin sulki sen. Päivitä näytönohjaimen ajuri, sulje muut pelin kopiot ja käynnistä peli uudelleen. Jos se toistuu, lähetä ongelmaraportti.</value></data>
   <data name="Exit.Router" xml:space="preserve"><value>Peli suljettiin metsästyksen alkaessa. Se voi kestää jopa 30 sekuntia, kun peli etsii reititintäsi, eikä sen ikkuna välttämättä vastaa. Käynnistä uudelleen ja odota.</value></data>
   <data name="Exit.DirectCut" xml:space="preserve"><value>Palvelin vastasi, mutta sen vastaus ei koskaan saapunut peliin. Verkkosi näyttää katkaisevan suuret lataukset palvelimemme isännältä (Cloudflare). VPN täystunnelitilassa (TUN) tai Cloudflare WARP korjaa asian; VPN-sovellus välityspalvelintilassa kattaa vain käynnistysohjelman, ei peliä.</value></data>
+  <data name="Exit.DirectTimeout" xml:space="preserve"><value>Pelin yhteys palvelimeen aikakatkaistiin. Verkkosi saattaa estää tai katkaista liikenteen palvelimemme isännälle (Cloudflare). VPN täystunnelitilassa (TUN) tai Cloudflare WARP voi korjata asian; VPN-sovellus välityspalvelintilassa kattaa vain käynnistysohjelman, ei peliä.</value></data>
   <data name="Exit.Mods" xml:space="preserve"><value>Peli kaatui kansiossaan olevien modien tiedostojen takia: {0}.</value></data>
   <data name="Exit.MoveMods" xml:space="preserve"><value>Siirrä ne</value></data>
   <data name="Exit.RestoreMods" xml:space="preserve"><value>Palauta ne</value></data>

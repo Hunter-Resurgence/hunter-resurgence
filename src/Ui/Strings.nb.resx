@@ -1894,6 +1894,7 @@ Slik retter du det: Åpne Windows-innstillinger &gt; Tid og språk &gt; Dato og 
   <data name="Exit.NoWindow" xml:space="preserve"><value>Spillet åpnet ikke noe vindu, så launcheren avsluttet det. Oppdater grafikkdriveren, lukk eventuelle andre kopier av spillet og start på nytt. Hvis det skjer igjen, send en problemrapport.</value></data>
   <data name="Exit.Router" xml:space="preserve"><value>Spillet ble lukket mens jakten startet. Det kan ta opptil 30 sekunder mens spillet leter etter ruteren din, og vinduet svarer kanskje ikke. Start på nytt og vent.</value></data>
   <data name="Exit.DirectCut" xml:space="preserve"><value>Serveren svarte, men svaret nådde aldri spillet. Nettverket ditt ser ut til å kutte store nedlastinger fra serverens vert (Cloudflare). Et VPN i full tunnel-modus (TUN) eller Cloudflare WARP løser det; en VPN-app i proxy-modus dekker bare starteren, ikke spillet.</value></data>
+  <data name="Exit.DirectTimeout" xml:space="preserve"><value>Spillets tilkobling til serveren fikk tidsavbrudd. Nettverket ditt kan blokkere eller kutte trafikken til serverens vert (Cloudflare). Et VPN i full tunnel-modus (TUN) eller Cloudflare WARP kan løse det; en VPN-app i proxy-modus dekker bare starteren, ikke spillet.</value></data>
   <data name="Exit.Mods" xml:space="preserve"><value>Spillet krasjet på grunn av mod-filer i mappen: {0}.</value></data>
   <data name="Exit.MoveMods" xml:space="preserve"><value>Flytt dem</value></data>
   <data name="Exit.RestoreMods" xml:space="preserve"><value>Legg dem tilbake</value></data>

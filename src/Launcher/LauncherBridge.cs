@@ -801,10 +801,11 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
             if (dir is not null) _ = GameLog.TidyLater(dir, log);
             var ahead = early && code == 0 && !router ? clock?.Ahead : null;
             // a direct session that did not connect, early or not: the player is told whether the server answers the launcher or not
-            var directOutcome = verdict?.Connected != false ? null : verdict.Cut ? "cut" : await direct!.ReachAsync() ? "online" : "offline";
+            var directOutcome = verdict?.Connected != false ? null : verdict.Cut ? "cut" : !await direct!.ReachAsync() ? "offline" : verdict.TimedOut ? "timeout" : "online";
             if (directOutcome is not null) log?.LogWarning("The direct start could not connect (exit {Code}, {Seconds} s): {Outcome}", code, (int)elapsed.TotalSeconds, directOutcome switch
             {
                 "cut" => "the server answered but its reply did not reach the game: the network cuts large transfers to the server's CDN, the player is told to use a full-tunnel VPN or WARP",
+                "timeout" => "the server answers the launcher but the game's connect timed out, the player is told to use a full-tunnel VPN or WARP",
                 "online" => "the server answers the launcher",
                 _ => "the server does not answer the launcher either",
             });
