@@ -516,6 +516,54 @@ The `natpt` service of `deploy/compose.yml` is the multiplayer feature's punch-t
 - **The clients file:** `ptserver` rewrites `/state/clients` (the volume `natptstate`: read-write in `natpt`, read-only at `/natpt` in `server`; temp file, then rename) with one line `guid ip port unix-time` per connected client, empty at its start, rewritten at every connect and disconnect and at least every 60 s (the server treats a file not written for over 3 minutes as empty, so a stopped `natpt` is not trusted; path: its second argument, else the environment variable `NATPT_CLIENTS`). The server reads it when `natpt_clients_file` of `settings.json` is `/natpt/clients`, to give a host that reaches the game server over IPv6 the IPv4 address the punch-through server sees ([server.md](server/multiplayer.md#multiplayer)); unset, an IPv6 host is listed as not joinable; the same list marks a host whose network id is not in it as not joinable (`punch`) while it is current and has clients, so an empty or missing list never does. Only the addresses of players currently connected are in it, and the file is in the volume only (never the repository or a backup). `ptserver`'s own log (`docker compose logs natpt`, the host journal) already shows every client's address and network id (its `id <n> from <ip>|<port> guid <guid>` lines and RakNet's punch-through lines), as it did before the file; the game server's log shows neither. A restart of `natpt` empties it until the games register again (about 30 to 45 s), which they do by themselves; while it is empty no host is marked `punch`, and an IPv6 host stays not joinable; restart it at a quiet hour. An older stack: the `natptstate` volume is created by the next `docker compose up -d`; the image's `/state` folder is owned by `nobody`, which a new volume copies.
 - **Check:** `docker compose logs natpt` shows `NatPunchthroughServer on UDP 10000`, and the host's game start shows no 30 s wait. The `docker-natpt` job checks that the image builds, the server starts and it stops within 3 s on SIGTERM.
 
+## Anti-cheat service
+
+Optional, and `off` by default: the server is complete without it ([server/anti-cheat.md](server/anti-cheat.md)). The service is not part of this repository or of its deploy. It runs beside the stack as **its own compose project**, shares one network with the server that nothing else joins, **publishes no port** and has no site in Caddy. Docker publishes ports past the host firewall ([Firewall](#firewall)), so a `ports:` entry would put the service on the internet.
+
+**Set it up**, on the VPS:
+
+1. Create the shared network once: `docker network create --internal anticheat`.
+2. In the service's compose project, join that network (`external: true`) under a one-word name, here `anticheat-service`, and give it no `ports:`. The network is internal: a service that has to reach something outside also joins a network of its own project.
+3. Make the secret, readable only by the server's user (uid 1654) with mode 0400. It is one line of at least 32 random bytes in base64, or two during a rotation. The service gets its own copy, readable by its user.
+
+   ```
+   cd ~/server && (umask 077; openssl rand -base64 32 > anticheat.secret)
+   docker run --rm -v "$PWD":/s alpine sh -c 'chown 1654 /s/anticheat.secret && chmod 400 /s/anticheat.secret'
+   ```
+
+4. The server joins the network through `~/web/compose.override.yml` (host-only, [VPS prerequisites](#vps-prerequisites); when the file exists, add these keys to it). Deploys never overwrite it.
+
+   ```yaml
+   services:
+     server:
+       networks:
+         anticheat: {}
+   networks:
+     anticheat:
+       external: true
+       name: anticheat
+   ```
+
+5. In the server's `settings.json`, with the port the service listens on:
+
+   ```json
+   "attestation": "observe",
+   "attestation_service": "http://anticheat-service:8080",
+   "attestation_service_secret_file": "/srv/anticheat.secret"
+   ```
+
+6. Start the service's project, then `cd ~/web && docker compose up -d server`. The three keys are read at start only, so a later change needs `docker compose restart server`.
+
+**Check.** `docker compose logs server | grep seam:` shows `effective observe, address set, client yes`; the counts in later hourly lines show whether calls fail. `docker ps` shows no published port for the service. After a deploy with `off` and no address the line says `client none` and `address unset`.
+
+**The mode.** `attestation` is `off`, `observe` or `enforce` ([Modes](server/anti-cheat.md#modes)). **Do not leave `off` on a server that has players until the website's "Your data" page says** what the check sends from the player's PC, that the service gets pseudonymous data and posts alerts, what is kept after an account is deleted (including the hashes on brought harvests that were marked), and how the rest is deleted.
+
+**Rotating the secret.** Give the service both secrets (the new one first), then give the server the new one and restart it, then drop the old one from the service.
+
+**The key file.** The hashes by which the service knows players and hunts are made with `state.db.jwtkey` in the `serverdata` volume, which the daily backup does not hold. Losing or changing it makes every player new to the service; the decisions already stored stay.
+
+**Outage.** While the service is down, a launch starts without its extra fields after at most 2 s, heartbeats are unaffected, relayed requests answer 503, stored decisions stay and no new ones arrive, and a solo-only limit still ends on time. The queued heartbeat facts are sent once it is back, as far as the queue held them; a restart of the server drops the queue.
+
 ## Backups
 
 `server-backup` is a second service of the server's own image: once a day (every 24 hours from its start) it runs `server backup /backups 7 --offsite` (the loop is in [The daily backup run](#the-daily-backup-run-log-lines-and-alerts)), which makes a consistent copy of each database the server uses (`state.db`, the list `DbBackup.Databases`) with SQLite's `VACUUM INTO` (not a file copy, [ADR 0001](adr/0001-sqlite-for-profiles.md)) as `<name>-<yyyymmdd>.db` in the volume `serverbackups`, and keeps the newest 7 of each (with the `backup_store` block it also sends each copy to a bucket and keeps fewer: [With the bucket](#backups-with-the-bucket) below). It is safe while the server runs, and when the container is stopped meanwhile (every deploy): a copy is written as `<name>-<yyyymmdd>.db.part` and renamed over the day's copy when whole, so a cut-off run leaves the previous copy of the day, at most a `.part` file (and its `-journal`) that the next run removes, of any day (never restore from one). A sidecar instead of a host cron line because it needs nothing on the host (no `sqlite3`, no cron entry, no path to the volume), is deployed and rolled back with the server, and uses the server's `SQLitePCL` build, so the copy is made by the same SQLite that wrote the file; the price is that a daily copy on the same disk is no protection against losing the VPS, which is why the copies also go to a bucket of their own ([Backups in R2](#backups-in-r2)); without that block, copy `serverbackups` off the machine now and then (`docker compose cp server-backup:/backups ./offsite`, then `scp`).

@@ -513,6 +513,10 @@ What the server already does in place of a check: the score is computed by the s
 
 **Rate caps.** The write routes have a cap per account per minute and per UTC day (`write_limits`): the heartbeat, the store (buy, taxidermy, a feeder's refill in the game and on the website), the missions (calls and item use) and the rewards. Past a cap the route answers 429 `rate_limited` with `Retry-After` (60 s past the minute's cap, the seconds to 00:00 UTC past the day's), and the review channel is alerted; from half of a cap on, it is alerted and answered. Alerts come once an hour per account and route, titled "Write limit hit", apart from the read limits' and the session guard's alerts and their hourly budget. The counts are in memory and start again at a restart. On a copy of the live database the busiest hunt (192 harvests, 49 minutes) had 34 heartbeats with events in its busiest minute and 687 in all, and the busiest account-day 1,372; the busiest wallet writes of the store kind were 50 a minute and 354 a day: all far under the caps.
 
+## Anti-cheat service
+
+The server can call a closed anti-cheat service that the operator runs beside it; it is off by default. Settings, modes, calls, stored data, what a shadowed hunt loses and keeps, and the operator's reads and command: [server/anti-cheat.md](server/anti-cheat.md).
+
 ## Seasonal events
 
 The game build learns of an event from the connect reply's `ingame_event`: `{name, define, reserves}`, or `null` for none. It reads it once per start of the game, so an event never changes a hunt that is running. `reserves` are the game's own reserve numbers (the lodge id / 100, the launch map's reserve id minus 1); an empty list is every reserve.

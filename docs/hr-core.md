@@ -201,7 +201,7 @@ A refusal is logged as `The direct start was refused, the start fails: <why>` (f
 
 ## What a server implements
 
-Today's server sends none of this, so every start takes the no-payload path.
+The community server sends these only as its [anti-cheat service](server/anti-cheat.md) supplies them. With the service off, or when it does not answer in time, the reply carries none and the start takes the no-payload path. A file the service handed the server is served at the blob route below.
 
 The 200 reply of `POST /auth/launch` (`ServerLaunch`, `src/Services/Contracts/ServerCatalogApi.cs`) may carry, besides `url`:
 

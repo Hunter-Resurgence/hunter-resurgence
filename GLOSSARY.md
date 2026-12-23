@@ -350,6 +350,24 @@ A seasonal event's count of one animal (for Halloween 2026 the possessed feral h
 A leaderboard period of the community server: 0 is all time, 1 the harvests restored from the original (up to 2026-11-11), 2 and later the server's own, each started by the operator. A harvest belongs to the season its kill time falls in; an ended season has a Hall of Fame.
 _Avoid_: seasonal event (a themed event of creatures and missions, not a leaderboard period)
 
+## Anti-cheat
+
+**Anti-cheat service**:
+A closed program, not part of this repository, that the operator may run beside the community server; the server passes it bytes and facts and applies its decisions ([docs/server/anti-cheat.md](docs/server/anti-cheat.md)).
+
+**Shadowed hunt**:
+A hunt the anti-cheat service marked to be left out of what others see; its owner still sees it.
+_Avoid_: deleted or banned hunt
+
+**Held hunt**:
+A hunt the anti-cheat service marked held: it stays on the boards, but its trophy post waits and the prize dry run names it. Not a **Hold**, which the operator puts on a profile or account.
+
+**Solo-only player**:
+A player the anti-cheat service limited, until a given time, to playing alone: they cannot join a multiplayer game, and nobody can join theirs.
+
+**Brought harvest**:
+A harvest that one player's game brought to another player in a multiplayer game, stored with who brought it, so that it can be left off the boards for others.
+
 ## Missions
 
 **Mission**:
