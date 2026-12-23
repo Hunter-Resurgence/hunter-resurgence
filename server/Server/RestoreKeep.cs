@@ -19,7 +19,7 @@ public sealed partial class State
     /// <summary>What a restore is about to wipe that was bought here: the copies, oldest first, and the rows of the lodges the server made (ids from <see cref="ServerLodgeBase"/>) when one of the copies is a lodge item.</summary>
     internal sealed record BoughtHere(List<Bought> Copies, List<(string Source, string Id, string Node)> Lodges);
 
-    /// <summary>The copies the account bought here, and with `rewards` the copies of its mission rewards, or null when it has none. Read before <see cref="PlayerRows.ClearModel"/>, inside the restore's transaction.</summary>
+    /// <summary>The copies the account bought here, and with `rewards` the copies of what it won or was given here (<see cref="RewardCopies"/>), or null when it has none. Read before <see cref="PlayerRows.ClearModel"/>, inside the restore's transaction.</summary>
     internal BoughtHere? BoughtBefore(Db con, bool rewards = false)
     {
         List<Bought> copies = [.. con.Rows("SELECT i.guid, i.item_id, i.metadata, i.units, p.currency, p.paid, p.ts FROM items i JOIN purchases p ON p.guid = i.guid AND p.item_id = i.item_id"
@@ -85,7 +85,7 @@ public sealed partial class State
             }
         }
         lines.Add($"bought here, put back: {kept} kept, {dropped} {(refund ? $"refunded ({em} em, {gm} gm)" : "dropped, not refunded (the zip's wallet replaced the account's)")}");
-        if (rewards > 0) lines.Add($"mission reward and gift items, put back: {rewards}");
+        if (rewards > 0) lines.Add($"items won or given here, put back: {rewards}");
         return result;
     }
 

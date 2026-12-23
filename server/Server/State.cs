@@ -2611,8 +2611,11 @@ public sealed partial class State
             : null;
     }
 
+    /// <summary>The `wallet_log` reason of the items of an admin grant.</summary>
+    public const string GrantSummary = "Given by the operator.";
+
     /// <summary>Admin: add count items; a running hunt gets them with its next heartbeat (update 10), else the next
-    /// connect carries them. False for an item without a definition, or when the account would own more of it than its limit (nothing is granted).</summary>
+    /// connect carries them. A wallet row of 0 gm$ (<see cref="GrantSummary"/>) lists them. False for an item without a definition, or when the account would own more of it than its limit (nothing is granted).</summary>
     public bool GrantItems(long account, long itemId, long count = 1)
     {
         if (!Py.Truthy(ItemInfo(itemId)))
@@ -2621,7 +2624,9 @@ public sealed partial class State
         con.Begin();
         if (count > Room(con, itemId))
             return false;
-        Give(con, Enumerable.Repeat(itemId, (int)count));
+        List<long> ids = [.. Enumerable.Repeat(itemId, (int)count)];
+        Give(con, ids);
+        AddCurrency(con, "gm", 0, GrantSummary, ids);  // the record an archive claim keeps the copies by (#2206)
         con.Commit();
         return true;
     }
