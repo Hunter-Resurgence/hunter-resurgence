@@ -62,12 +62,15 @@ public sealed partial class State
 
     /// <summary>Every start (<see cref="Store"/>): each row is keyed by the kill its shot shows (<see cref="ShotKillSql"/>): a row still keyed by the game's animal number (a database from before #2167, or an older server's after a rollback)
     /// and a row an earlier server keyed by a newer kill of the animal (#2226). A row whose shot or kill is gone keeps its key. Where the kill has a row already, one row stands for it: the posted (or `deleting`) one, else the `deleted` one,
-    /// else the waiting one (of two waiting, the newer shot's), else the one there; the other is dropped, unless it has a message too: it then stays, under a number no kill's key meets. No row's state changes, so nothing is posted again; a second run changes nothing.</summary>
+    /// else the waiting one (of two waiting, the one whose picture still exists, then the newer shot's), else the one there; the other is dropped, unless it has a message too: it then stays, under a number no kill's key meets.
+    /// No row's state changes, so nothing is posted again; a second run changes nothing. A start that changed a row logs one line with the counts.</summary>
     internal static void KeyTrophyPosts(Db con)
     {
+        var (rekeyed, dropped, spared) = (0, 0, 0);
         foreach (var account in con.Rows("SELECT DISTINCT account_id FROM trophy_posts").Select(r => (long)r[0]))
         {
             var own = con.Sharing(account);
+            HashSet<long> keyed = [], aside = [];  // the kill keys a row moved to, and the spare numbers a row is left on
             var wrong = own.Rows($"SELECT individual, state, kill_key, photo_id FROM (SELECT t.individual, t.state, t.photo_id, -(SELECT {ShotKillSql} FROM photos p WHERE p.account_id = $a AND p.id = t.photo_id) AS kill_key"
                                  + " FROM trophy_posts t WHERE t.account_id = $a) WHERE kill_key <> individual");
             // first every row under another kill's key leaves it, for a number no kill's key meets: then no row is in another's way only because it has not moved yet
@@ -76,24 +79,31 @@ public sealed partial class State
                 var free = (long)own.Scalar("SELECT MAX(COALESCE(MAX(individual), 0), ? - 1) + 1 FROM trophy_posts WHERE account_id = $a", FirstSpareTrophyKey)!;
                 own.Exec("UPDATE trophy_posts SET individual = ? WHERE account_id = $a AND individual = ?", free, r[0]);
                 r[0] = free;
+                aside.Add(free);
             }
             foreach (var r in wrong)
             {
                 var rank = TrophyRank(r[1]);
-                var there = own.Rows("SELECT state, photo_id FROM trophy_posts WHERE account_id = $a AND individual = ?", r[2]).FirstOrDefault();
+                // the row on the key, its photo 0 when the picture is gone: photo ids only grow, so the higher is the picture that exists, then the newer shot
+                var there = own.Rows("SELECT state, COALESCE((SELECT id FROM photos WHERE account_id = $a AND id = t.photo_id), 0) FROM trophy_posts t WHERE t.account_id = $a AND t.individual = ?", r[2]).FirstOrDefault();
                 var held = there is null ? -1 : TrophyRank(there[0]);
-                if (rank > held || rank == held && (string)r[1] == "waiting" && (long)r[3] > (long)there![1])  // photo ids only grow: the higher is the newer shot
+                if (rank > held || rank == held && (string)r[1] == "waiting" && (long)r[3] > (long)there![1])
                 {
-                    own.Exec("DELETE FROM trophy_posts WHERE account_id = $a AND individual = ?", r[2]);
+                    dropped += own.Exec("DELETE FROM trophy_posts WHERE account_id = $a AND individual = ?", r[2]);
                     own.Exec("UPDATE trophy_posts SET individual = ? WHERE account_id = $a AND individual = ?", r[2], r[0]);
+                    aside.Remove((long)r[0]);
+                    keyed.Add((long)r[2]);
                 }
                 else if (rank < TrophyRank("posted"))
                 {
-                    own.Exec("DELETE FROM trophy_posts WHERE account_id = $a AND individual = ?", r[0]);
-                    Console.WriteLine("trophy feed: dropped a second row of one kill");
+                    dropped += own.Exec("DELETE FROM trophy_posts WHERE account_id = $a AND individual = ?", r[0]);
+                    aside.Remove((long)r[0]);
                 }
             }
+            (rekeyed, spared) = (rekeyed + keyed.Count, spared + aside.Count);
         }
+        if (rekeyed + dropped + spared > 0)
+            Console.WriteLine($"trophy feed start step: {rekeyed} rows re-keyed, {dropped} dropped, {spared} moved to a spare key");
     }
 
     /// <summary>Which of two rows of one kill stands for it (<see cref="KeyTrophyPosts"/>): the higher; only the highest has a message.</summary>

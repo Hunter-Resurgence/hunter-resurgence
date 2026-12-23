@@ -265,6 +265,37 @@ public class TrophyFeedTests : SeasonTestBase
     }
 
     [Fact]
+    public void OfTwoWaitingRowsOfOneKillTheStartKeepsTheOneWhosePictureExists()
+    {
+        Feed();
+        state.TrophyFeed = null;
+        var kept = Trophy(1, 5);
+        clock += 60;
+        var gone = Snap(5);
+        Row(-1, gone, "waiting");  // the newer shot, but its picture was deleted
+        Row(5, kept, "waiting");
+        using (var con = state.Store.Open(20))
+            con.Exec("DELETE FROM photos WHERE account_id = $a AND id = ?", gone);
+        _ = new Store(Db);
+        var row = Assert.Single(Posts());
+        Assert.Equal((-1L, kept), ((long)row[1], (long)row[2]));
+    }
+
+    [Fact]
+    public void TheNewestKillGoesByTheHarvestsTimeNotByItsId()
+    {
+        Feed();
+        state.TrophyFeed = null;
+        Trophy(1, 5);
+        Trophy(2, 5, spawned: false);
+        using (var con = state.Store.Open(20))  // as `admin mp-harvests` leaves a moved kill: the higher id, the older time
+            con.Exec("UPDATE events SET ts = ? WHERE account_id = $a AND event = 3 AND json_extract(body, '$.of') = 2", (double)(clock - 60));
+        clock -= 600;
+        Snap(5);  // before both harvests: the older one, by time
+        Assert.Equal([1L, 1L, 2L], state.PublicGallery(20, 1, "https://web.test", 20)["rows"]!.AsArray().Select(r => (long)r!["kill"]!));  // newest shot first
+    }
+
+    [Fact]
     public void ASecondRowWithAMessageMovesToASpareNumberNoAnimalHasAndStaysThere()
     {
         Feed();

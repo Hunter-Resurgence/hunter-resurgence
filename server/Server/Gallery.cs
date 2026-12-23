@@ -136,7 +136,7 @@ public sealed partial class State
     }
 
     /// <summary>The account's own gallery pictures, newest first (`photos.ts`, then `id`; a NULL `ts` last), each with its `Ts` and `{id, type, url, thumbnail, label, animal}`: an uploaded camera photo or trophy shot (<see cref="GalleryTypes"/>), or a picture a restore unpacked;
-    /// `animal` is the species of the kill the photo shows (its `kill_id`, a trophy shot another member took of the kill, else the kill with the photo's individual; "" without one), `label` that kill's score ("" without one); an imported picture
+    /// `animal` is the species of the kill the photo shows (its `kill_id`, a trophy shot another member took of the kill, else the kill <see cref="ShotKillSql"/> picks; "" without one), `label` that kill's score ("" without one); an imported picture
     /// (an operator put a kept trophy shot here with no kill, <see cref="AttachShot"/>) has no kill: its `animal`, `reserve` and local `date` are as saved, its `label` is "" (the number in its file's name is not its score; the saved `label` is never sent), and the row says `imported` (true); `thumbnail` is the
     /// picture's own link when the game sent no thumbnail, and always without `thumbnails` (#1877: finding the thumbnail lists the account's whole folder in the store, thousands of keys, pages of 1,000 one after another in the bucket; only `Gallery/list` sends it);
     /// with `kills`, `kill` is the id of the kill whose score sheet page the website has (<see cref="PublicSheet"/>), else null. The links are on the game's host, or on `site` (the website's) when given. ponytail: the whole gallery is read, and with `thumbnails` the account's pictures are listed once per request (not one lookup per thumbnail); page it in SQL if galleries grow past a few hundred photos.</summary>
@@ -355,14 +355,16 @@ public sealed partial class State
     static readonly string MatchingKills = "FROM kills m WHERE m.account_id = $a AND m.individual = p.individual AND p.spawn = " + KillSpawn("m.individual", "m.harvest");
 
     // The `+` in the rule's SQL keeps it on the indexes: `events.individual` has no type and `kills.individual` is INTEGER, so comparing them bare converts the events side and `events_individual`
-    // is not used (`+` drops the column's affinity); `MAX(+m.kill_id)` and `MIN` keep SQLite on `kills_individual` instead of walking every kill by id.
+    // is not used (`+` drops the column's affinity); ordering by `+m.kill_id` keeps SQLite on `kills_individual` instead of walking every kill by id.
+
+    /// <summary>SQL of when the server received the harvest of a kill `m` (`events.ts`); 0, older than any picture, for one from before events had a time.</summary>
+    const string HarvestTime = "COALESCE((SELECT e.ts FROM events e WHERE e.account_id = $a AND e.event = 3 AND e.individual = +m.individual AND e.body = m.harvest ORDER BY e.id DESC LIMIT 1), 0)";
 
     /// <summary>SQL of the id of the kill a picture (a `photos` row `p`) shows, the one rule of the gallery, a kill's picture and the trophy feed (#2226): its `kill_id` (another member took the shot of the owner's kill: no spawn, the other game's
     /// animal number); else, of the kills of its animal (<see cref="MatchingKills"/>), the newest that is not newer than the picture, by when the server received the harvest (`events.ts`, the clock and unit of `photos.ts`; a harvest from before events
-    /// had a time counts as not newer); else, when each is newer (the picture arrived before its kill), the oldest. NULL without one.</summary>
-    static readonly string ShotKillSql = $"COALESCE(p.kill_id, (SELECT MAX(+m.kill_id) {MatchingKills}"
-        + " AND COALESCE((SELECT e.ts FROM events e WHERE e.account_id = $a AND e.event = 3 AND e.individual = +m.individual AND e.body = m.harvest ORDER BY e.id DESC LIMIT 1), 0) <= p.ts),"
-        + $" (SELECT MIN(+m.kill_id) {MatchingKills}))";
+    /// had a time counts as not newer); else, when each is newer (the picture arrived before its kill), the oldest. Time first, the kill id only between equal times: a kill `admin mp-harvests` moved has a new id and its old time. NULL without one.</summary>
+    static readonly string ShotKillSql = $"COALESCE(p.kill_id, (SELECT m.kill_id {MatchingKills} AND {HarvestTime} <= p.ts ORDER BY {HarvestTime} DESC, +m.kill_id DESC LIMIT 1),"
+        + $" (SELECT m.kill_id {MatchingKills} ORDER BY {HarvestTime}, +m.kill_id LIMIT 1))";
 
     /// <summary>The link of the picture of a kill (`killId`): the newest trophy shot that shows it (<see cref="ShotKillSql"/>) among the photos asked for while its animal was the individual, or that another member took of the kill (`kill_id`); null without one. No other photo type is a kill's picture.</summary>
     string? KillPhoto(Db con, long account, object? individual, string harvest, long killId) =>
