@@ -394,7 +394,6 @@
   <data name="GameSettings.Borderless" xml:space="preserve"><value>Без рамки</value></data>
   <data name="GameSettings.Exclusive" xml:space="preserve"><value>Полный экран (эксклюзивный)</value></data>
   <data name="GameSettings.Windowed" xml:space="preserve"><value>В окне</value></data>
-  <data name="GameSettings.BorderlessHelp" xml:space="preserve"><value>Занимает весь экран в его собственном разрешении. Alt+Tab переключает сразу.</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>V-Sync</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Разрешение экрана</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Гц)</value></data>
@@ -408,7 +407,6 @@
   <data name="GameSettings.Aniso" xml:space="preserve"><value>Анизотропная фильтрация</value></data>
   <data name="GameSettings.ContextHelp" xml:space="preserve"><value>Контекстные подсказки</value></data>
   <data name="GameSettings.AudioMemory" xml:space="preserve"><value>Расширенная аудиопамять</value></data>
-  <data name="GameSettings.AudioHelp" xml:space="preserve"><value>Использует примерно на 30 МБ больше памяти для звука. Вступит в силу при следующем запуске.</value></data>
   <data name="GameSettings.Low" xml:space="preserve"><value>Низкое</value></data>
   <data name="GameSettings.Medium" xml:space="preserve"><value>Среднее</value></data>
   <data name="GameSettings.High" xml:space="preserve"><value>Высокое</value></data>
@@ -1924,13 +1922,13 @@
   <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>Запускать игру через Steam</value></data>
   <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Сворачивать лаунчер, пока идёт игра</value></data>
   <data name="GameSettings.Dxvk" xml:space="preserve"><value>Производительный отрисовщик (бета)</value></data>
-  <data name="GameSettings.DxvkHelp" xml:space="preserve"><value>Примерно на 20 % больше FPS и меньше вылетов из-за нехватки памяти. Использует примерно на 1 ГБ больше видеопамяти. Отключите, если картинка выглядит неправильно или видеопамяти мало.</value></data>
+  <data name="GameSettings.DxvkHelp" xml:space="preserve"><value>Рисует игру через Vulkan. На нашем тестовом компьютере это дало примерно на 20 % больше FPS, и игре реже не хватает памяти.
+Занимает больше видеопамяти, чем обычный рендерер. Выключите, если картинка выглядит неправильно или игра начинает подтормаживать.</value></data>
   <data name="GameSettings.DxvkNo" xml:space="preserve"><value>Этот ПК не может его запустить, поэтому игра запустится без него. Результат проверки: {0}</value></data>
   <data name="GameSettings.DxvkOldDriver" xml:space="preserve"><value>Драйвер видеокарты слишком старый для этого отрисовщика (нужен Vulkan 1.4): обновите его. До тех пор игра запускается без него. Результат проверки: {0}</value></data>
   <data name="GameSettings.MsaaDxvk" xml:space="preserve"><value>Производительный рендерер допускает не более 4x: при 8x прицеливание над листвой снижает FPS.</value></data>
   <data name="GameFolder.Change" xml:space="preserve"><value>Изменить…</value></data>
   <data name="GameSettings.Language" xml:space="preserve"><value>Язык игры</value></data>
-  <data name="GameSettings.LanguageHelp" xml:space="preserve"><value>Язык меню и страниц игры. Вступит в силу при следующем запуске.</value></data>
   <data name="GameSettings.LanguageNote" xml:space="preserve"><value>Язык при следующем запуске: {0}. Некоторые тексты игры есть только на английском.</value></data>
   <data name="GameSettings.Units" xml:space="preserve"><value>Единицы измерения</value></data>
   <data name="GameSettings.Metric" xml:space="preserve"><value>Метрические (м, кг)</value></data>
@@ -1939,6 +1937,43 @@
   <data name="GameSettings.TimeZoneAuto" xml:space="preserve"><value>Автоматически (браузер)</value></data>
   <data name="GameSettings.DateFormat" xml:space="preserve"><value>Формат даты</value></data>
   <data name="GameSettings.TimeFormat" xml:space="preserve"><value>Формат времени</value></data>
+  <data name="GameSettings.Quality" xml:space="preserve"><value>Качество графики</value></data>
+  <data name="GameSettings.Advanced" xml:space="preserve"><value>Дополнительные настройки</value></data>
+  <data name="GameSettings.GroupDisplay" xml:space="preserve"><value>Экран и графика</value></data>
+  <data name="GameSettings.GroupLanguage" xml:space="preserve"><value>Язык и единицы измерения</value></data>
+  <data name="GameSettings.GroupDetails" xml:space="preserve"><value>Параметры графики</value></data>
+  <data name="GameSettings.GroupStart" xml:space="preserve"><value>Запуск игры</value></data>
+  <data name="GameSettings.GroupInGame" xml:space="preserve"><value>В игре</value></data>
+  <data name="GameSettings.GroupDates" xml:space="preserve"><value>Дата и время</value></data>
+  <data name="GameSettings.GroupFiles" xml:space="preserve"><value>Файлы и восстановление</value></data>
+  <data name="GameSettings.SaveFirst" xml:space="preserve"><value>Сначала сохраните изменения или отмените их.</value></data>
+  <data name="GameSettings.Custom" xml:space="preserve"><value>Своё</value></data>
+  <data name="GameSettings.AboutHint" xml:space="preserve"><value>Наведите указатель на настройку, чтобы узнать, что она делает.</value></data>
+  <data name="GameSettings.AboutDisplay" xml:space="preserve"><value>Без рамки: занимает весь экран в его собственном разрешении. Alt+Tab переключает сразу.
+Полный экран: экран занят только игрой. Переключение из неё занимает больше времени.
+В окне: игра идёт в обычном окне.</value></data>
+  <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Сколько пикселей рисует игра и сколько раз в секунду обновляется экран. С низким разрешением игра идёт быстрее, но картинка менее чёткая.</value></data>
+  <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Задаёт вместе сложность ландшафта, качество текстур и качество теней. Ниже: игра идёт быстрее, выше: выглядит лучше.
+Своё: все три заданы по отдельности в дополнительных настройках.</value></data>
+  <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Расстояния и вес в игре, лаунчере и на сайте: метры и килограммы или ярды и фунты.</value></data>
+  <data name="GameSettings.AboutTexture" xml:space="preserve"><value>Насколько чётко вблизи выглядят земля, растения и животные. Действует со следующего запуска.</value></data>
+  <data name="GameSettings.AboutShadow" xml:space="preserve"><value>Насколько чёткие тени. Каждая ступень удваивает их детальность и сильнее нагружает видеокарту.</value></data>
+  <data name="GameSettings.AboutMsaa" xml:space="preserve"><value>Сглаживает зубчатые края. Чем выше значение, тем чище картинка, но тем ниже частота кадров.</value></data>
+  <data name="GameSettings.AboutAniso" xml:space="preserve"><value>Сохраняет чёткость земли, когда вы смотрите на неё под острым углом, например на тропу далеко впереди.</value></data>
+  <data name="GameSettings.AboutVsync" xml:space="preserve"><value>Не даёт изображению разрываться при поворотах. Частота кадров тогда не превышает частоту обновления экрана.</value></data>
+  <data name="GameSettings.AboutFolder" xml:space="preserve"><value>Папка, из которой лаунчер запускает игру. Измените её, если лаунчер нашёл не ту или у вас несколько копий.</value></data>
+  <data name="GameSettings.AboutSteam" xml:space="preserve"><value>Включено: игра запускается через Steam.
+Выключено: лаунчер запускает её напрямую.</value></data>
+  <data name="GameSettings.AboutMinimize" xml:space="preserve"><value>Во время охоты лаунчер сворачивается на панель задач и возвращается, когда игра закрывается. Выключите, чтобы он оставался открытым, например на втором экране.</value></data>
+  <data name="GameSettings.AboutHints" xml:space="preserve"><value>Показывает в игре подсказки о том, что вы сейчас делаете. Полезно новичкам.</value></data>
+  <data name="GameSettings.AboutAudio" xml:space="preserve"><value>Даёт игре примерно на 30 МБ больше памяти для звука. Не включайте, если игре не хватает памяти. Действует со следующего запуска.</value></data>
+  <data name="GameSettings.AboutTimeZone" xml:space="preserve"><value>Часовой пояс времени в лаунчере и на сайте. Автоматически: пояс этого компьютера.</value></data>
+  <data name="GameSettings.AboutDates" xml:space="preserve"><value>Как пишутся даты в лаунчере и на сайте.</value></data>
+  <data name="GameSettings.AboutTimes" xml:space="preserve"><value>Как пишется время в лаунчере и на сайте.</value></data>
+  <data name="GameSettings.AboutSteamOption" xml:space="preserve"><value>Кнопка «Играть» в Steam будет открывать этот лаунчер.</value></data>
+  <data name="GameSettings.AboutLogfiles" xml:space="preserve"><value>Открывает папку, куда игра пишет свои журналы. Полезно, когда вы сообщаете о проблеме.</value></data>
+  <data name="GameSettings.AboutLauncherCache" xml:space="preserve"><value>Удаляет страницы и картинки, которые лаунчер хранит на этом компьютере. Попробуйте, если лаунчер выглядит неправильно. Вы останетесь в аккаунте.</value></data>
+  <data name="GameSettings.AboutGameCache" xml:space="preserve"><value>Удаляет страницы, которые игра хранит на этом компьютере. Попробуйте, если меню в игре выглядят неправильно или пусты. Сначала закройте игру.</value></data>
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Сеть хозяина</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Пока недоступна</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Вы не можете присоединиться к этой игре: подключение хозяина не поддерживается (игра не может подключаться по IPv6). Попросите хозяина обновить лаунчер и запустить игру заново.</value></data>

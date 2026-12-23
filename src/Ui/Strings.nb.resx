@@ -394,7 +394,6 @@
   <data name="GameSettings.Borderless" xml:space="preserve"><value>Kantløs</value></data>
   <data name="GameSettings.Exclusive" xml:space="preserve"><value>Fullskjerm (eksklusiv)</value></data>
   <data name="GameSettings.Windowed" xml:space="preserve"><value>I vindu</value></data>
-  <data name="GameSettings.BorderlessHelp" xml:space="preserve"><value>Dekker hele skjermen i dens egen oppløsning. Alt+Tab bytter med en gang.</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Vertikal synkronisering</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Skjermoppløsning</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
@@ -408,7 +407,6 @@
   <data name="GameSettings.Aniso" xml:space="preserve"><value>Anisotropisk filtrering</value></data>
   <data name="GameSettings.ContextHelp" xml:space="preserve"><value>Kontekstuell hjelp</value></data>
   <data name="GameSettings.AudioMemory" xml:space="preserve"><value>Utvidet lydminne</value></data>
-  <data name="GameSettings.AudioHelp" xml:space="preserve"><value>Bruker omtrent 30 MB mer minne til lyd. Gjelder fra neste start.</value></data>
   <data name="GameSettings.Low" xml:space="preserve"><value>Lav</value></data>
   <data name="GameSettings.Medium" xml:space="preserve"><value>Middels</value></data>
   <data name="GameSettings.High" xml:space="preserve"><value>Høy</value></data>
@@ -1924,13 +1922,13 @@ Slik retter du det: Åpne Windows-innstillinger &gt; Tid og språk &gt; Dato og 
   <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>Start spillet via Steam</value></data>
   <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Minimer starteren mens spillet kjører</value></data>
   <data name="GameSettings.Dxvk" xml:space="preserve"><value>Ytelsesgjengiver (beta)</value></data>
-  <data name="GameSettings.DxvkHelp" xml:space="preserve"><value>Omtrent 20 % flere FPS og færre krasj på grunn av minnemangel. Bruker omtrent 1 GB mer videominne. Slå det av hvis bildet ser feil ut eller videominnet ditt er lavt.</value></data>
+  <data name="GameSettings.DxvkHelp" xml:space="preserve"><value>Tegner spillet med Vulkan. På test-PC-en vår ga det omtrent 20 % flere FPS, og spillet går sjeldnere tom for minne.
+Bruker mer videominne enn den vanlige rendereren. Slå av hvis bildet ser feil ut eller spillet begynner å hakke.</value></data>
   <data name="GameSettings.DxvkNo" xml:space="preserve"><value>Denne PC-en kan ikke kjøre den, så spillet starter uten den. Resultat av kontrollen: {0}</value></data>
   <data name="GameSettings.DxvkOldDriver" xml:space="preserve"><value>Grafikkdriveren din er for gammel for denne gjengiveren (den krever Vulkan 1.4): oppdater den. Frem til da starter spillet uten den. Resultat av kontrollen: {0}</value></data>
   <data name="GameSettings.MsaaDxvk" xml:space="preserve"><value>Ytelsesrendereren tillater opptil 4x: ved 8x koster det bildefrekvens å sikte over løvverk.</value></data>
   <data name="GameFolder.Change" xml:space="preserve"><value>Endre…</value></data>
   <data name="GameSettings.Language" xml:space="preserve"><value>Spillets språk</value></data>
-  <data name="GameSettings.LanguageHelp" xml:space="preserve"><value>Språk for spillets menyer og sider. Gjelder fra neste start.</value></data>
   <data name="GameSettings.LanguageNote" xml:space="preserve"><value>Språk ved neste start: {0}. Noen av spillets tekster finnes bare på engelsk.</value></data>
   <data name="GameSettings.Units" xml:space="preserve"><value>Enheter</value></data>
   <data name="GameSettings.Metric" xml:space="preserve"><value>Metrisk (m, kg)</value></data>
@@ -1939,6 +1937,43 @@ Slik retter du det: Åpne Windows-innstillinger &gt; Tid og språk &gt; Dato og 
   <data name="GameSettings.TimeZoneAuto" xml:space="preserve"><value>Automatisk (nettleser)</value></data>
   <data name="GameSettings.DateFormat" xml:space="preserve"><value>Datoformat</value></data>
   <data name="GameSettings.TimeFormat" xml:space="preserve"><value>Tidsformat</value></data>
+  <data name="GameSettings.Quality" xml:space="preserve"><value>Grafikkvalitet</value></data>
+  <data name="GameSettings.Advanced" xml:space="preserve"><value>Avanserte innstillinger</value></data>
+  <data name="GameSettings.GroupDisplay" xml:space="preserve"><value>Skjerm og grafikk</value></data>
+  <data name="GameSettings.GroupLanguage" xml:space="preserve"><value>Språk og enheter</value></data>
+  <data name="GameSettings.GroupDetails" xml:space="preserve"><value>Grafikkdetaljer</value></data>
+  <data name="GameSettings.GroupStart" xml:space="preserve"><value>Start av spillet</value></data>
+  <data name="GameSettings.GroupInGame" xml:space="preserve"><value>I spillet</value></data>
+  <data name="GameSettings.GroupDates" xml:space="preserve"><value>Datoer og klokkeslett</value></data>
+  <data name="GameSettings.GroupFiles" xml:space="preserve"><value>Filer og reparasjon</value></data>
+  <data name="GameSettings.SaveFirst" xml:space="preserve"><value>Lagre endringene først, eller avbryt dem.</value></data>
+  <data name="GameSettings.Custom" xml:space="preserve"><value>Tilpasset</value></data>
+  <data name="GameSettings.AboutHint" xml:space="preserve"><value>Pek på en innstilling for å se hva den gjør.</value></data>
+  <data name="GameSettings.AboutDisplay" xml:space="preserve"><value>Kantløs: dekker hele skjermen i dens egen oppløsning. Alt+Tab bytter med en gang.
+Fullskjerm: spillet har skjermen for seg selv. Det tar lengre tid å bytte bort.
+I vindu: spillet kjører i et vanlig vindu.</value></data>
+  <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Hvor mange piksler spillet tegner, og hvor ofte i sekundet skjermen oppdateres. En lavere oppløsning går raskere, men er mindre skarp.</value></data>
+  <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Stiller inn landskapskompleksitet, teksturkvalitet og skyggekvalitet samlet. Lavere går raskere, høyere ser bedre ut.
+Tilpasset: de tre er stilt inn hver for seg i de avanserte innstillingene.</value></data>
+  <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Avstander og vekter i spillet, starteren og på nettstedet: meter og kilo, eller yard og pund.</value></data>
+  <data name="GameSettings.AboutTexture" xml:space="preserve"><value>Hvor skarpe bakken, planter og dyr er på nært hold. Gjelder fra neste start.</value></data>
+  <data name="GameSettings.AboutShadow" xml:space="preserve"><value>Hvor skarpe skyggene er. Hvert trinn dobler detaljene og gir skjermkortet mer å gjøre.</value></data>
+  <data name="GameSettings.AboutMsaa" xml:space="preserve"><value>Glatter ut taggete kanter. Høyere verdier ser renere ut, men koster bilder per sekund.</value></data>
+  <data name="GameSettings.AboutAniso" xml:space="preserve"><value>Holder bakken skarp når du ser den i flat vinkel, for eksempel en sti langt foran deg.</value></data>
+  <data name="GameSettings.AboutVsync" xml:space="preserve"><value>Hindrer at bildet rives opp når du snur deg. Bilder per sekund går da ikke over skjermens oppdateringsfrekvens.</value></data>
+  <data name="GameSettings.AboutFolder" xml:space="preserve"><value>Mappen starteren starter spillet fra. Endre den hvis starteren fant feil mappe, eller hvis du har flere kopier.</value></data>
+  <data name="GameSettings.AboutSteam" xml:space="preserve"><value>På: spillet starter gjennom Steam.
+Av: starteren starter det direkte.</value></data>
+  <data name="GameSettings.AboutMinimize" xml:space="preserve"><value>Starteren går ned på oppgavelinjen mens du jakter, og kommer tilbake når spillet lukkes. Slå av for å ha den åpen, for eksempel på en annen skjerm.</value></data>
+  <data name="GameSettings.AboutHints" xml:space="preserve"><value>Viser tips i spillet om det du holder på med. Nyttig når du er ny.</value></data>
+  <data name="GameSettings.AboutAudio" xml:space="preserve"><value>Gir spillet omtrent 30 MB mer minne til lyd. La det være av hvis spillet går tom for minne. Gjelder fra neste start.</value></data>
+  <data name="GameSettings.AboutTimeZone" xml:space="preserve"><value>Tidssonen for klokkeslettene i starteren og på nettstedet. Automatisk bruker den på denne PC-en.</value></data>
+  <data name="GameSettings.AboutDates" xml:space="preserve"><value>Hvordan datoer skrives i starteren og på nettstedet.</value></data>
+  <data name="GameSettings.AboutTimes" xml:space="preserve"><value>Hvordan klokkeslett skrives i starteren og på nettstedet.</value></data>
+  <data name="GameSettings.AboutSteamOption" xml:space="preserve"><value>Får Spill-knappen i Steam til å åpne denne starteren.</value></data>
+  <data name="GameSettings.AboutLogfiles" xml:space="preserve"><value>Åpner mappen der spillet skriver loggene sine. Nyttig når du melder fra om et problem.</value></data>
+  <data name="GameSettings.AboutLauncherCache" xml:space="preserve"><value>Sletter sidene og bildene starteren lagrer på denne PC-en. Prøv det når starteren ser feil ut. Du forblir logget inn.</value></data>
+  <data name="GameSettings.AboutGameCache" xml:space="preserve"><value>Sletter sidene spillet lagrer på denne PC-en. Prøv det når menyer i spillet ser feil ut eller er tomme. Lukk spillet først.</value></data>
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Vertens nettverk</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Ikke tilgjengelig ennå</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Du kan ikke bli med i dette spillet: vertens tilkobling støttes ikke (spillet kan ikke koble til via IPv6). Be verten om å oppdatere launcheren og starte spillet på nytt.</value></data>

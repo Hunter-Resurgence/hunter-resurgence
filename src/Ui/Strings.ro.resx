@@ -394,7 +394,6 @@
   <data name="GameSettings.Borderless" xml:space="preserve"><value>Fără margini</value></data>
   <data name="GameSettings.Exclusive" xml:space="preserve"><value>Ecran complet (exclusiv)</value></data>
   <data name="GameSettings.Windowed" xml:space="preserve"><value>În fereastră</value></data>
-  <data name="GameSettings.BorderlessHelp" xml:space="preserve"><value>Acoperă tot ecranul la rezoluția lui. Alt+Tab comută imediat.</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Sincronizare verticală</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Rezoluția ecranului</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
@@ -408,7 +407,6 @@
   <data name="GameSettings.Aniso" xml:space="preserve"><value>Filtrare anisotropică</value></data>
   <data name="GameSettings.ContextHelp" xml:space="preserve"><value>Ajutor contextual</value></data>
   <data name="GameSettings.AudioMemory" xml:space="preserve"><value>Memorie audio extinsă</value></data>
-  <data name="GameSettings.AudioHelp" xml:space="preserve"><value>Folosește cu aproximativ 30 MB mai multă memorie pentru sunet. Se aplică la următoarea pornire.</value></data>
   <data name="GameSettings.Low" xml:space="preserve"><value>Redusă</value></data>
   <data name="GameSettings.Medium" xml:space="preserve"><value>Medie</value></data>
   <data name="GameSettings.High" xml:space="preserve"><value>Ridicată</value></data>
@@ -1924,13 +1922,13 @@ Pentru a remedia, deschideți Setări Windows &gt; Oră și limbă &gt; Dată ș
   <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>Porniți jocul folosind Steam</value></data>
   <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Minimizați launcherul cât timp rulează jocul</value></data>
   <data name="GameSettings.Dxvk" xml:space="preserve"><value>Randare pentru performanță (beta)</value></data>
-  <data name="GameSettings.DxvkHelp" xml:space="preserve"><value>Aproximativ 20% mai multe FPS și mai puține blocări din lipsă de memorie. Folosește cu aproximativ 1 GB mai multă memorie video. Dezactivați-l dacă imaginea arată greșit sau memoria dvs. video este redusă.</value></data>
+  <data name="GameSettings.DxvkHelp" xml:space="preserve"><value>Desenează jocul cu Vulkan. Pe PC-ul nostru de test a dat cam 20% FPS în plus, iar jocul rămâne mai rar fără memorie.
+Folosește mai multă memorie video decât rendererul normal. Dezactivați-l dacă imaginea arată greșit sau jocul începe să sacadeze.</value></data>
   <data name="GameSettings.DxvkNo" xml:space="preserve"><value>Acest PC nu o poate rula, așa că jocul pornește fără ea. Rezultatul verificării: {0}</value></data>
   <data name="GameSettings.DxvkOldDriver" xml:space="preserve"><value>Driverul plăcii video este prea vechi pentru această randare (necesită Vulkan 1.4): actualizați-l. Până atunci, jocul pornește fără ea. Rezultatul verificării: {0}</value></data>
   <data name="GameSettings.MsaaDxvk" xml:space="preserve"><value>Randarea de performanță permite cel mult 4x: la 8x, țintirea peste frunziș scade FPS-ul.</value></data>
   <data name="GameFolder.Change" xml:space="preserve"><value>Schimbați…</value></data>
   <data name="GameSettings.Language" xml:space="preserve"><value>Limba jocului</value></data>
-  <data name="GameSettings.LanguageHelp" xml:space="preserve"><value>Limba meniurilor și a paginilor jocului. Se aplică la următoarea pornire.</value></data>
   <data name="GameSettings.LanguageNote" xml:space="preserve"><value>Limba la următoarea pornire: {0}. Unele texte ale jocului există doar în engleză.</value></data>
   <data name="GameSettings.Units" xml:space="preserve"><value>Unități de măsură</value></data>
   <data name="GameSettings.Metric" xml:space="preserve"><value>Metrice (m, kg)</value></data>
@@ -1939,6 +1937,43 @@ Pentru a remedia, deschideți Setări Windows &gt; Oră și limbă &gt; Dată ș
   <data name="GameSettings.TimeZoneAuto" xml:space="preserve"><value>Automat (browser)</value></data>
   <data name="GameSettings.DateFormat" xml:space="preserve"><value>Format dată</value></data>
   <data name="GameSettings.TimeFormat" xml:space="preserve"><value>Format oră</value></data>
+  <data name="GameSettings.Quality" xml:space="preserve"><value>Calitatea graficii</value></data>
+  <data name="GameSettings.Advanced" xml:space="preserve"><value>Setări avansate</value></data>
+  <data name="GameSettings.GroupDisplay" xml:space="preserve"><value>Ecran și grafică</value></data>
+  <data name="GameSettings.GroupLanguage" xml:space="preserve"><value>Limbă și unități</value></data>
+  <data name="GameSettings.GroupDetails" xml:space="preserve"><value>Detalii grafice</value></data>
+  <data name="GameSettings.GroupStart" xml:space="preserve"><value>Pornirea jocului</value></data>
+  <data name="GameSettings.GroupInGame" xml:space="preserve"><value>În joc</value></data>
+  <data name="GameSettings.GroupDates" xml:space="preserve"><value>Date și ore</value></data>
+  <data name="GameSettings.GroupFiles" xml:space="preserve"><value>Fișiere și reparare</value></data>
+  <data name="GameSettings.SaveFirst" xml:space="preserve"><value>Salvați mai întâi modificările sau anulați-le.</value></data>
+  <data name="GameSettings.Custom" xml:space="preserve"><value>Personalizată</value></data>
+  <data name="GameSettings.AboutHint" xml:space="preserve"><value>Indicați o setare ca să vedeți ce face.</value></data>
+  <data name="GameSettings.AboutDisplay" xml:space="preserve"><value>Fără margini: acoperă tot ecranul la rezoluția lui. Alt+Tab comută imediat.
+Ecran complet: jocul are ecranul doar pentru el. Ieșirea din el durează mai mult.
+În fereastră: jocul rulează într-o fereastră obișnuită.</value></data>
+  <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Câți pixeli desenează jocul și de câte ori pe secundă se reîmprospătează ecranul. O rezoluție mai mică merge mai repede, dar este mai puțin clară.</value></data>
+  <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Setează împreună complexitatea scenei, calitatea texturilor și a umbrelor. Mai jos merge mai repede, mai sus arată mai bine.
+Personalizată: cele trei sunt setate una câte una în setările avansate.</value></data>
+  <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Distanțele și greutățile din joc, din launcher și de pe site: metri și kilograme sau yarzi și livre.</value></data>
+  <data name="GameSettings.AboutTexture" xml:space="preserve"><value>Cât de clare sunt solul, plantele și animalele văzute de aproape. Se aplică la următoarea pornire.</value></data>
+  <data name="GameSettings.AboutShadow" xml:space="preserve"><value>Cât de clare sunt umbrele. Fiecare treaptă le dublează detaliile și dă mai mult de lucru plăcii grafice.</value></data>
+  <data name="GameSettings.AboutMsaa" xml:space="preserve"><value>Netezește marginile zimțate. Valorile mai mari arată mai curat, dar costă cadre pe secundă.</value></data>
+  <data name="GameSettings.AboutAniso" xml:space="preserve"><value>Păstrează solul clar când îl vedeți dintr-un unghi mic, ca o potecă departe în față.</value></data>
+  <data name="GameSettings.AboutVsync" xml:space="preserve"><value>Împiedică ruperea imaginii când vă întoarceți. Cadrele pe secundă nu depășesc atunci frecvența ecranului.</value></data>
+  <data name="GameSettings.AboutFolder" xml:space="preserve"><value>Folderul din care launcherul pornește jocul. Schimbați-l dacă launcherul l-a găsit pe cel greșit sau dacă aveți mai multe copii.</value></data>
+  <data name="GameSettings.AboutSteam" xml:space="preserve"><value>Activat: jocul pornește prin Steam.
+Dezactivat: launcherul îl pornește direct.</value></data>
+  <data name="GameSettings.AboutMinimize" xml:space="preserve"><value>Launcherul merge în bara de activități cât vânați și revine când jocul se închide. Dezactivați ca să rămână deschis, de exemplu pe un al doilea ecran.</value></data>
+  <data name="GameSettings.AboutHints" xml:space="preserve"><value>Afișează în joc sfaturi legate de ceea ce faceți. Util când sunteți la început.</value></data>
+  <data name="GameSettings.AboutAudio" xml:space="preserve"><value>Dă jocului cam 30 MB de memorie în plus pentru sunet. Lăsați dezactivat dacă jocul rămâne fără memorie. Se aplică la următoarea pornire.</value></data>
+  <data name="GameSettings.AboutTimeZone" xml:space="preserve"><value>Fusul orar al orelor din launcher și de pe site. Automat îl folosește pe cel al acestui PC.</value></data>
+  <data name="GameSettings.AboutDates" xml:space="preserve"><value>Cum se scriu datele în launcher și pe site.</value></data>
+  <data name="GameSettings.AboutTimes" xml:space="preserve"><value>Cum se scriu orele în launcher și pe site.</value></data>
+  <data name="GameSettings.AboutSteamOption" xml:space="preserve"><value>Face ca butonul Joacă din Steam să deschidă acest launcher.</value></data>
+  <data name="GameSettings.AboutLogfiles" xml:space="preserve"><value>Deschide folderul în care jocul își scrie jurnalele. Util când raportați o problemă.</value></data>
+  <data name="GameSettings.AboutLauncherCache" xml:space="preserve"><value>Șterge paginile și imaginile pe care launcherul le păstrează pe acest PC. Încercați când launcherul arată greșit. Rămâneți conectat.</value></data>
+  <data name="GameSettings.AboutGameCache" xml:space="preserve"><value>Șterge paginile pe care jocul le păstrează pe acest PC. Încercați când meniurile din joc arată greșit sau rămân goale. Închideți mai întâi jocul.</value></data>
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Rețeaua gazdei</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Încă inaccesibil</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Nu vă puteți alătura acestui joc: conexiunea gazdei nu este acceptată (jocul nu se poate conecta prin IPv6). Rugați gazda să actualizeze launcherul și să pornească jocul din nou.</value></data>

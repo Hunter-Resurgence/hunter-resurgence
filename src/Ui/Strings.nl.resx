@@ -394,7 +394,6 @@
   <data name="GameSettings.Borderless" xml:space="preserve"><value>Randloos</value></data>
   <data name="GameSettings.Exclusive" xml:space="preserve"><value>Volledig scherm (exclusief)</value></data>
   <data name="GameSettings.Windowed" xml:space="preserve"><value>Venster</value></data>
-  <data name="GameSettings.BorderlessHelp" xml:space="preserve"><value>Vult het hele scherm op de eigen resolutie. Alt+Tab wisselt meteen.</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Verticale sync</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Schermresolutie</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
@@ -408,7 +407,6 @@
   <data name="GameSettings.Aniso" xml:space="preserve"><value>Anisotrope filtering</value></data>
   <data name="GameSettings.ContextHelp" xml:space="preserve"><value>Contextuele hulp</value></data>
   <data name="GameSettings.AudioMemory" xml:space="preserve"><value>Uitgebreid audiogeheugen</value></data>
-  <data name="GameSettings.AudioHelp" xml:space="preserve"><value>Gebruikt ongeveer 30 MB meer geheugen voor geluid. Gaat in bij de volgende start.</value></data>
   <data name="GameSettings.Low" xml:space="preserve"><value>Laag</value></data>
   <data name="GameSettings.Medium" xml:space="preserve"><value>Gemiddeld</value></data>
   <data name="GameSettings.High" xml:space="preserve"><value>Hoog</value></data>
@@ -1924,13 +1922,13 @@ Zo los je het op: open Windows-instellingen &gt; Tijd en taal &gt; Datum en tijd
   <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>Start het spel via Steam</value></data>
   <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Minimaliseer de launcher terwijl het spel draait</value></data>
   <data name="GameSettings.Dxvk" xml:space="preserve"><value>Prestatie-renderer (beta)</value></data>
-  <data name="GameSettings.DxvkHelp" xml:space="preserve"><value>Ongeveer 20% meer FPS en minder crashes door geheugentekort. Gebruikt ongeveer 1 GB meer videogeheugen. Zet het uit als het beeld er verkeerd uitziet of je videogeheugen laag is.</value></data>
+  <data name="GameSettings.DxvkHelp" xml:space="preserve"><value>Tekent het spel met Vulkan. Op onze test-pc gaf het ongeveer 20% meer FPS, en het spel komt minder vaak geheugen tekort.
+Gebruikt meer videogeheugen dan de normale renderer. Zet het uit als het beeld er verkeerd uitziet of het spel begint te haperen.</value></data>
   <data name="GameSettings.DxvkNo" xml:space="preserve"><value>Deze pc kan het niet uitvoeren, dus het spel start zonder. Uitkomst van de controle: {0}</value></data>
   <data name="GameSettings.DxvkOldDriver" xml:space="preserve"><value>Je grafische stuurprogramma is te oud voor deze renderer (die vraagt Vulkan 1.4): werk het bij. Tot dan start het spel zonder. Uitkomst van de controle: {0}</value></data>
   <data name="GameSettings.MsaaDxvk" xml:space="preserve"><value>De prestatierenderer staat maximaal 4x toe: bij 8x kost richten over loof framerate.</value></data>
   <data name="GameFolder.Change" xml:space="preserve"><value>Wijzigen…</value></data>
   <data name="GameSettings.Language" xml:space="preserve"><value>Taal van het spel</value></data>
-  <data name="GameSettings.LanguageHelp" xml:space="preserve"><value>Taal van de menu's en pagina's van het spel. Gaat in bij de volgende start.</value></data>
   <data name="GameSettings.LanguageNote" xml:space="preserve"><value>Taal bij de volgende start: {0}. Sommige teksten van het spel zijn alleen in het Engels.</value></data>
   <data name="GameSettings.Units" xml:space="preserve"><value>Eenheden</value></data>
   <data name="GameSettings.Metric" xml:space="preserve"><value>Metrisch (m, kg)</value></data>
@@ -1939,6 +1937,43 @@ Zo los je het op: open Windows-instellingen &gt; Tijd en taal &gt; Datum en tijd
   <data name="GameSettings.TimeZoneAuto" xml:space="preserve"><value>Automatisch (browser)</value></data>
   <data name="GameSettings.DateFormat" xml:space="preserve"><value>Datumnotatie</value></data>
   <data name="GameSettings.TimeFormat" xml:space="preserve"><value>Tijdnotatie</value></data>
+  <data name="GameSettings.Quality" xml:space="preserve"><value>Grafische kwaliteit</value></data>
+  <data name="GameSettings.Advanced" xml:space="preserve"><value>Geavanceerde instellingen</value></data>
+  <data name="GameSettings.GroupDisplay" xml:space="preserve"><value>Beeld en graphics</value></data>
+  <data name="GameSettings.GroupLanguage" xml:space="preserve"><value>Taal en eenheden</value></data>
+  <data name="GameSettings.GroupDetails" xml:space="preserve"><value>Grafische details</value></data>
+  <data name="GameSettings.GroupStart" xml:space="preserve"><value>Spel starten</value></data>
+  <data name="GameSettings.GroupInGame" xml:space="preserve"><value>In het spel</value></data>
+  <data name="GameSettings.GroupDates" xml:space="preserve"><value>Datums en tijden</value></data>
+  <data name="GameSettings.GroupFiles" xml:space="preserve"><value>Bestanden en herstel</value></data>
+  <data name="GameSettings.SaveFirst" xml:space="preserve"><value>Sla je wijzigingen eerst op of annuleer ze.</value></data>
+  <data name="GameSettings.Custom" xml:space="preserve"><value>Aangepast</value></data>
+  <data name="GameSettings.AboutHint" xml:space="preserve"><value>Wijs een instelling aan om te zien wat die doet.</value></data>
+  <data name="GameSettings.AboutDisplay" xml:space="preserve"><value>Randloos: vult het hele scherm op de eigen resolutie. Alt+Tab wisselt meteen.
+Volledig scherm: het spel heeft het scherm voor zich alleen. Wisselen duurt langer.
+Venster: het spel draait in een gewoon venster.</value></data>
+  <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Hoeveel pixels het spel tekent en hoe vaak per seconde het scherm ververst. Een lagere resolutie loopt sneller, maar is minder scherp.</value></data>
+  <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Stelt omgevingscomplexiteit, textures en schaduwen samen in. Lager loopt sneller, hoger ziet er beter uit.
+Aangepast: de drie zijn apart ingesteld bij de geavanceerde instellingen.</value></data>
+  <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Afstanden en gewichten in het spel, de launcher en op de website: meters en kilo's, of yards en ponden.</value></data>
+  <data name="GameSettings.AboutTexture" xml:space="preserve"><value>Hoe scherp de grond, planten en dieren er van dichtbij uitzien. Geldt vanaf de volgende start.</value></data>
+  <data name="GameSettings.AboutShadow" xml:space="preserve"><value>Hoe scherp schaduwen zijn. Elke stap verdubbelt het detail en geeft de grafische kaart meer werk.</value></data>
+  <data name="GameSettings.AboutMsaa" xml:space="preserve"><value>Maakt gekartelde randen glad. Hogere waarden zien er netter uit, maar kosten beelden per seconde.</value></data>
+  <data name="GameSettings.AboutAniso" xml:space="preserve"><value>Houdt de grond scherp waar je er schuin overheen kijkt, zoals een pad ver voor je.</value></data>
+  <data name="GameSettings.AboutVsync" xml:space="preserve"><value>Voorkomt dat het beeld scheurt als je draait. Het aantal beelden per seconde komt dan niet boven de verversing van je scherm.</value></data>
+  <data name="GameSettings.AboutFolder" xml:space="preserve"><value>De map van waaruit de launcher het spel start. Wijzig die als de launcher de verkeerde vond of als je meer kopieën hebt.</value></data>
+  <data name="GameSettings.AboutSteam" xml:space="preserve"><value>Aan: het spel start via Steam.
+Uit: de launcher start het rechtstreeks.</value></data>
+  <data name="GameSettings.AboutMinimize" xml:space="preserve"><value>De launcher gaat naar de taakbalk terwijl je jaagt en komt terug als het spel sluit. Zet dit uit om hem open te houden, bijvoorbeeld op een tweede scherm.</value></data>
+  <data name="GameSettings.AboutHints" xml:space="preserve"><value>Toont in het spel tips bij wat je aan het doen bent. Handig als je net begint.</value></data>
+  <data name="GameSettings.AboutAudio" xml:space="preserve"><value>Geeft het spel ongeveer 30 MB meer geheugen voor geluid. Laat het uit als het spel geheugen tekortkomt. Geldt vanaf de volgende start.</value></data>
+  <data name="GameSettings.AboutTimeZone" xml:space="preserve"><value>De tijdzone van de tijden in de launcher en op de website. Automatisch neemt die van deze pc.</value></data>
+  <data name="GameSettings.AboutDates" xml:space="preserve"><value>Hoe datums in de launcher en op de website worden geschreven.</value></data>
+  <data name="GameSettings.AboutTimes" xml:space="preserve"><value>Hoe tijden in de launcher en op de website worden geschreven.</value></data>
+  <data name="GameSettings.AboutSteamOption" xml:space="preserve"><value>Laat de knop Spelen in Steam deze launcher openen.</value></data>
+  <data name="GameSettings.AboutLogfiles" xml:space="preserve"><value>Opent de map waarin het spel zijn logbestanden schrijft. Handig als je een probleem meldt.</value></data>
+  <data name="GameSettings.AboutLauncherCache" xml:space="preserve"><value>Verwijdert de pagina's en afbeeldingen die de launcher op deze pc bewaart. Probeer het als de launcher er verkeerd uitziet. Je blijft ingelogd.</value></data>
+  <data name="GameSettings.AboutGameCache" xml:space="preserve"><value>Verwijdert de pagina's die het spel op deze pc bewaart. Probeer het als menu's in het spel er verkeerd uitzien of leeg blijven. Sluit eerst het spel.</value></data>
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Netwerk van de host</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Nog niet bereikbaar</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Je mag niet meedoen aan dit spel: de verbinding van de host wordt niet ondersteund (het spel kan niet verbinden via IPv6). Vraag de host de launcher bij te werken en het spel opnieuw te starten.</value></data>
