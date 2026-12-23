@@ -230,6 +230,42 @@ public class CarcassTests : MissionTestBase
         Assert.DoesNotContain(112, coats);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void APickedUpCarcassHasNoHitsOfAnAnimalShotBeforeWithItsNumber(bool elk)
+    {
+        state = New("nohits.db", Catalogue([]), facts: Ranks);
+        Join();
+        var buck = Shot(0);
+        Play(buck);
+        End();
+        state.ConnectReply(B);
+        Play(Seen(0, elk, 0), O($$"""{"event": 3, "base_texture": "{{(elk ? Skin : DoeSkin)}}", "extended_species": 0, "individual": 0}"""));
+        using var con = state.Store.Open(B);
+        List<int> Hits() => [.. con.Rows("SELECT individual, harvest FROM kills WHERE account_id = $a ORDER BY kill_id").ToList()
+            .Select(k => State.KillHits(con, Py.FromSql(k[0]), (string)k[1]).Count)];
+        Assert.Equal([1, 0], Hits());
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void ACarcassSpottedDoesNotUseUpTheNumberOfALivingAnimal(bool elk, bool carcassFirst)
+    {
+        state = New("spotted.db", Catalogue([]), facts: Ranks);
+        Join();
+        JsonNode[] Watched(JsonNode sighting) => [sighting, O("""{"event": 11, "individual": 0, "location": 0}"""), O("""{"event": 12, "individual": 0, "track_type": 2}""")];
+        var carcass = Watched(Seen(0, elk, 0));
+        var buck = Watched(Shot(0)[0]);
+        Play(carcassFirst ? [.. carcass, .. buck] : [.. buck, .. carcass]);
+        End();
+        Assert.Equal((1L, 1L), (Stat(1, "spots"), Stat(1, "tracks")));
+        Assert.Equal(0, Stat(elk ? 38 : 0, "spots") + Stat(elk ? 38 : 0, "tracks"));
+    }
+
     static readonly Facts ElkDaily = Facts.Parse("""
         {"format": 1,
          "reserves": [{"id": 2, "name": "Test Reserve", "species": [38]}],

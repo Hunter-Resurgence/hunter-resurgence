@@ -56,6 +56,8 @@ public sealed partial class State
                 JsonObject e3, page;
                 try { (e3, page) = (Parse(k[2]), Parse(k[3])); }
                 catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException or InvalidCastException) { continue; }
+                if (Facts.IsCarcass(e3))
+                    continue;  // nobody shot it: no member's to take
                 if (con.Rows("SELECT id, ts FROM events WHERE account_id = $a AND event = 3 AND body = ? ORDER BY id DESC LIMIT 1", k[2]).FirstOrDefault() is not { } ev || Dbl(ev[1]) is not { } ts
                     || !Py.IsNum(e3["individual"]) || !Py.IsNum(page["expedition_id"]) || mine.Find(u => u.Id == Py.L(page["expedition_id"])) is not { Reserve: { } reserve } hunt)
                     continue;

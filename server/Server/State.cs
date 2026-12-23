@@ -523,11 +523,13 @@ public sealed partial class State
 
     /// <summary>Hit events (event 1) on the animal of a kill since its latest spawn (individual ids are reused across
     /// sessions). harvest is the kill's stored event 3 JSON, identical to its events row; it is found through `events_individual` (the kill's individual is its event 3's),
-    /// so a lookup costs the animal's own events, not a scan of the account's.</summary>
-    public static List<JsonObject> KillHits(Db con, JsonNode? individual, string harvest) => con.Rows(KillHitsSql, individual, harvest).Select(r => Parse(r[1])).ToList();
+    /// so a lookup costs the animal's own events, not a scan of the account's. A carcass's pick-up has none: nobody shot it, and the shots under its number are another animal's.</summary>
+    public static List<JsonObject> KillHits(Db con, JsonNode? individual, string harvest) =>
+        Facts.IsCarcassText(harvest) ? [] : con.Rows(KillHitsSql, individual, harvest).Select(r => Parse(r[1])).ToList();
 
     /// <summary><see cref="KillHits"/> with each hit's event row id.</summary>
-    public static List<(long Id, JsonObject Body)> KillHitRows(Db con, JsonNode? individual, string harvest) => con.Rows(KillHitsSql, individual, harvest).Select(r => ((long)r[0], Parse(r[1]))).ToList();
+    public static List<(long Id, JsonObject Body)> KillHitRows(Db con, JsonNode? individual, string harvest) =>
+        Facts.IsCarcassText(harvest) ? [] : con.Rows(KillHitsSql, individual, harvest).Select(r => ((long)r[0], Parse(r[1]))).ToList();
 
     static readonly string KillHitsSql =
         "WITH k AS (SELECT MAX(id) AS id FROM events WHERE account_id = $a AND event = 3 AND individual = ?1 AND body = ?2)"
@@ -551,7 +553,7 @@ public sealed partial class State
         if (e7.Count == 0 && StoredSpawn(con, harvest) is { } stored)
             (seen, fallback) = (stored, stored.Count > 0 ? "stored" : null);
         var carcass = Facts.IsCarcass(e3);  // nobody shot it: no hit is its own, and it scores and pays nothing
-        var hits = carcass ? [] : KillHitRows(con, e3["individual"], harvest);
+        var hits = KillHitRows(con, e3["individual"], harvest);
         var hunt = huntRule ?? HarvestEvent(con, harvest);
         Unethical? why = null;
         long? decidedBy = null;
@@ -759,10 +761,15 @@ public sealed partial class State
             }
             else if (Is(ev, 21))
                 Inc(Ammo(e), "misses");
-            else if (seen.Add(Py.Str(ev) + "\n" + Py.Dumps(e["individual"])))
+            else
             {
-                if (LatestSighting(con, e["individual"], eventId) is { } sighting)  // none for a carcass, which counts nowhere
+                // one spot and one track of a number a hunt; a carcass, which counts nowhere and has no sighting here, does not use the number up
+                var key = Py.Str(ev) + "\n" + Py.Dumps(e["individual"]);
+                if (!seen.Contains(key) && LatestSighting(con, e["individual"], eventId) is { } sighting)
+                {
+                    seen.Add(key);
                     Inc(Species(sighting.Body["species"]), Is(ev, 11) ? "spots" : "tracks");
+                }
             }
         }
         // per type, as the original servers: the count, the best score and the scores' sum (a text there, three decimals)

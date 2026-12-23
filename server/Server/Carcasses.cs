@@ -79,7 +79,7 @@ public sealed partial class State
             Line("flag", "event", id, had, "carcass");
         }
         var seen = new HashSet<long>();  // two kills with one harvest text share its events: one each, in order
-        var kills = con.Rows("SELECT k.kill_id, k.species, k.harvest, h.body, k.individual FROM kills k LEFT JOIN harvests h ON h.account_id = $a AND h.kill_id = k.kill_id"
+        var kills = con.Rows("SELECT k.kill_id, k.species, k.harvest, h.body FROM kills k LEFT JOIN harvests h ON h.account_id = $a AND h.kill_id = k.kill_id"
                              + " WHERE k.account_id = $a AND json_extract(k.harvest, '$.base_texture') = ? ORDER BY k.kill_id", Facts.CarcassTexture).ToList();
         var left = kills.GroupBy(k => (string)k[2]).ToDictionary(g => g.Key, g => g.Count());
         foreach (var k in kills)
@@ -92,15 +92,9 @@ public sealed partial class State
             var uncorrected = !Is(was, Facts.CarcassSpecies) || !Is(Py.FromSql(k[1]), Facts.CarcassSpecies);
             if (page is not null && Py.IsNum(page["expedition_id"]))
             {
-                var hits = KillHits(con, Py.FromSql(k[4]), old);
-                var ethical = Ethical(was, page["texture_id"], hits, HarvestEvent(con, old));
-                string[][] paths = hits.Count > 0 ? [["animal", Py.Str(was)], ["weapon", Py.Str(hits[^1]["weapon_id"]), Py.Str(hits[^1]["ammunition_id"])]] : [["animal", Py.Str(was)]];
-                foreach (var path in paths)
-                {
-                    Counted(Py.L(page["expedition_id"]), path, "kills");
-                    if (ethical)
-                        Counted(Py.L(page["expedition_id"]), path, "ethical_kills");
-                }
+                // nobody shot it (KillHits): no weapon counted it, and no hit of it was unethical
+                foreach (var counter in (string[])["kills", "ethical_kills"])
+                    Counted(Py.L(page["expedition_id"]), ["animal", Py.Str(was)], counter);
             }
             var events = con.Rows("SELECT id FROM events WHERE account_id = $a AND event = 3 AND body = ? ORDER BY id", old).Select(r => (long)r[0]).Where(id => !seen.Contains(id)).ToList();
             if (--left[old] > 0 && events.Count > 1)
