@@ -41,7 +41,7 @@ public class GoneBrowserReportsTests
     static Exception LateAnswer() => Assert.Throws<NullReferenceException>(() => Runtime.GetMethod("EndInvokeDotNet", Hidden)!.Invoke(Gone(), BindingFlags.DoNotWrapExceptions, null,
         [new DotNetInvocationInfo(null, "PageShown", 1, "1"), default(DotNetInvocationResult)], null));
 
-    /// <summary>A file upload over the circuit whose browser stopped sending.</summary>
+    /// <summary>A file upload over the circuit that got nothing for the time allowed: the browser stopped sending, or the website stopped reading.</summary>
     static async Task<Exception> Stalled()
     {
         var type = Runtime.Assembly.GetType("Microsoft.AspNetCore.Components.Server.Circuits.RemoteJSDataStream", true)!;
@@ -77,8 +77,8 @@ public class GoneBrowserReportsTests
     [Fact]
     public async Task WhatTheFrameworkThrowsForAGoneBrowserIsNotReported()
     {
-        // as an unobserved task and a circuit's error entry deliver them: inside an AggregateException; the upload's also bare
-        Assert.Empty(await Report(new AggregateException(await Release()), new AggregateException(LateAnswer()), await Stalled()));
+        // as an unobserved task delivers them: inside an AggregateException
+        Assert.Empty(await Report(new AggregateException(await Release()), new AggregateException(LateAnswer())));
     }
 
     sealed class Broken : ComponentBase
@@ -89,18 +89,18 @@ public class GoneBrowserReportsTests
     }
 
     [Fact]
-    public async Task AFaultOfOurOwnCodeIsStillReported()
+    public async Task AFaultThatCanBeOursIsStillReported()
     {
         using var page = new BunitContext();
         var invalid = Assert.Throws<InvalidOperationException>(() => page.Render<Broken>(p => p.Add(b => b.Fault, () => Enumerable.Empty<int>().First())));
         var missing = Assert.Throws<NullReferenceException>(() => page.Render<Broken>(p => p.Add(b => b.Fault, () => ((string)null!).Trim())));
-        var slow = new TimeoutException("The operation has timed out.");
 
-        var sent = await Report(new AggregateException(invalid), new AggregateException(missing), slow, new AggregateException(await Release(), new InvalidOperationException()));
+        var sent = await Report(new AggregateException(invalid), new AggregateException(missing), await Stalled(), new AggregateException(await Release(), new InvalidOperationException()));
 
         Assert.Equal(4, sent.Count);
         Assert.Contains("System.InvalidOperationException", sent[0]);
         Assert.Contains("System.NullReferenceException", sent[1]);
+        Assert.Contains("System.TimeoutException", sent[2]);
     }
 
     sealed class Closing(Exception thrown) : IJSRuntime, IJSObjectReference

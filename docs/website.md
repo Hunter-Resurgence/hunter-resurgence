@@ -248,8 +248,9 @@ An exception that escapes a request is reported and thrown on, so the page answe
 A visitor who leaves, reloads or loses the connection is no report. Blazor itself throws these once a circuit's browser is gone, mostly from tasks nobody awaits, and the SDK's filter drops them, alone or in an `AggregateException` that holds nothing else (`ErrorReports.Configure`):
 
 - `JSDisconnectedException`: a script call after the circuit's end. The framework's upload stream releases its script reference that way.
-- `TimeoutException` `Did not receive any data in the allotted time.`: a file upload over the circuit whose browser sent nothing for a minute. Another timeout is reported.
 - `NullReferenceException` thrown inside `RemoteJSRuntime.EndInvokeDotNet`: an event handler or script-to-.NET call ended after its circuit, and the framework answers a client it no longer has. A `NullReferenceException` from anywhere else is reported.
+
+An upload over the circuit that got nothing for a minute (`TimeoutException` `Did not receive any data in the allotted time.`) is reported: the browser may have gone, but it can also be our side, the website no longer reading the file while the server does not take it (`ServerRestoreService`), and no other report tells of that.
 
 A script of ours used once goes through `ShellScript.ShellAsync` (`src/Ui/ShellScript.cs`), which takes a disconnect during the call or the release as nothing to do. A failed render (above) is still reported: the browser is there and says its page did not take the change (a circuit thrown away cancels its pending changes, which is no error).
 

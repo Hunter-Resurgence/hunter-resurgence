@@ -149,15 +149,14 @@ public static class ErrorReports
         user.Id is { Length: > 0 } id && id.All(char.IsAsciiDigit) ? new SentryUser { Id = id } : new SentryUser();
 
     /// <summary>What Blazor itself throws once the browser of a website circuit is gone (docs/website.md#error-tracking): no fault of the site.
-    /// The SDK asks this of each exception inside an AggregateException too, and drops the whole only when it says yes to all of them.</summary>
+    /// The SDK asks this of each exception inside an AggregateException too, and drops the whole only when it says yes to all of them.
+    /// A circuit upload's <see cref="TimeoutException"/> is not one: it also comes when the website stops reading while the browser is there, so it is reported.</summary>
     sealed class GoneBrowser : IExceptionFilter
     {
         public bool Filter(Exception e) => e switch
         {
             // a script call after the circuit's end. Only Blazor's JS runtime throws it; its upload stream releases its script reference without awaiting it
             Microsoft.JSInterop.JSDisconnectedException => true,
-            // a file upload over the circuit whose browser sent nothing for a minute: the framework's RemoteJSDataStream, known by its message alone
-            TimeoutException { Message: "Did not receive any data in the allotted time." } => true,
             // an async call from the page's script that ended after its circuit: RemoteJSRuntime.EndInvokeDotNet answers a client it no longer has, with no null check
             NullReferenceException => new StackTrace(e).GetFrames().Select(f => f.GetMethod())
                     .FirstOrDefault(m => m?.DeclaringType?.FullName != "Microsoft.AspNetCore.SignalR.ClientProxyExtensions")  // the send itself, when not inlined
