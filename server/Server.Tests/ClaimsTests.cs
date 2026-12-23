@@ -257,12 +257,31 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
         PlayerRows.AddTrophy(con, "Trophy_list", "1", new JsonObject { ["id"] = 1 });
         PlayerRows.AddTrophy(con, "Trophy_list", "2", new JsonObject { ["id"] = 2 });
         con.Exec("INSERT INTO loadouts (account_id, name, color, entries) VALUES ($a, 'mine', 3, '[]')");
+        con.Exec("INSERT INTO missions (account_id, mission_id, state, objectives) VALUES ($a, 7, 3, '[]')");
         PlayerRows.SetExtra(con, "Backup_only.json", new JsonObject { ["kept"] = true });
         con.Exec("INSERT INTO photos (account_id, file, saved) VALUES ($a, 'p.jpg', '{}')");
         PlayerRows.AddAudit(con, new string('b', 64), "my-account", "restored: 1");
         con.Commit();
         Directory.CreateDirectory(Path.Combine(tmp, "photos", account.ToString(CultureInfo.InvariantCulture)));
         File.WriteAllBytes(Path.Combine(tmp, "photos", account.ToString(CultureInfo.InvariantCulture), "p.jpg"), [1, 2, 3]);
+    }
+
+    /// <summary>The claim page warns of it (#2190): an archived profile has no loadouts and no missions, so the account's own go.</summary>
+    [Fact]
+    public void TestAClaimRemovesTheAccountsOwnLoadoutsAndMissions()
+    {
+        var (player, _) = SignedIn("player");
+        using (var con = state.Store.Open(player))
+        {
+            con.Exec("INSERT INTO missions (account_id, mission_id, state, objectives) VALUES ($a, 7, 3, '[]')");
+            con.Exec("INSERT INTO loadouts (account_id, name, color, entries) VALUES ($a, 'mine', 3, ?)", """[{"slot_id": 3, "item_id": 812}]""");
+        }
+
+        ClaimLines(player, mayBeEmpty: true);
+
+        Assert.Equal(0L, Count(player, "missions"));
+        using var after = state.Store.Open(player);
+        Assert.Equal(0L, after.Scalar("SELECT COUNT(*) FROM loadouts WHERE account_id = $a AND (name = 'mine' OR entries != '[]')"));
     }
 
     /// <summary>The console lines of a claim by `player`'s account, fresh.</summary>
@@ -304,6 +323,7 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
         Assert.False(Owns(player, 9001));
         Assert.Equal(2L, Count(player, "trophies"));
         Assert.Equal(1L, Count(player, "loadouts"));
+        Assert.Equal(1L, Count(player, "missions"));  // the backup's completed mission stays
         Eq("""{"em": 50, "gm": 20000}""", state.Wallet(player));
         Assert.Equal("player", state.Store.HandleOf(player));  // the archived name is not taken
         using (var con = state.Store.Open(player))
