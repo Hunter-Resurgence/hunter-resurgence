@@ -145,10 +145,10 @@ public sealed partial class State
         var stored = new Lazy<HashSet<string>>(() => thumbnails ? [.. Photos.List(account).Select(p => p.Name)] : []);  // an account without a picture row lists nothing
         var pages = new Lazy<HashSet<string>>(() => SavedPages(account));  // listed only for a restored picture whose kill is not here
         using var con = Con(account);
-        return [.. con.Rows("SELECT p.id, p.photo_type, p.file, k.species, json_extract(h.body, '$.score'), p.saved, MAX(k.kill_id), p.ts FROM photos p"  // MAX: of two kills that match, SQLite takes the whole row from the newest, the trophy feed's kill (ShotKillSql)
-                            + " LEFT JOIN kills k ON k.account_id = $a AND (k.kill_id = p.kill_id OR k.individual = p.individual AND p.spawn = " + KillSpawn("k.individual", "k.harvest") + ")"
+        return [.. con.Rows("SELECT p.id, p.photo_type, p.file, k.species, json_extract(h.body, '$.score'), p.saved, k.kill_id, p.ts FROM photos p"
+                            + " LEFT JOIN kills k ON k.account_id = $a AND k.kill_id = " + ShotKillSql
                             + " LEFT JOIN harvests h ON h.account_id = $a AND h.kill_id = k.kill_id"
-                            + $" WHERE p.account_id = $a AND p.file IS NOT NULL AND (p.photo_type IN ({GalleryTypes}) OR p.saved IS NOT NULL){(only is null ? "" : " AND p.id = ?")} GROUP BY p.id ORDER BY p.ts DESC, p.id DESC", only is { } one ? new object?[] { one } : [])
+                            + $" WHERE p.account_id = $a AND p.file IS NOT NULL AND (p.photo_type IN ({GalleryTypes}) OR p.saved IS NOT NULL){(only is null ? "" : " AND p.id = ?")} ORDER BY p.ts DESC, p.id DESC", only is { } one ? new object?[] { one } : [])
             .Select(r =>
             {
                 var file = (string)r[2];
@@ -351,10 +351,20 @@ public sealed partial class State
         $"(SELECT MAX(s.id) FROM events s WHERE s.account_id = $a AND s.event = 7 AND s.individual = {individual}"
         + $" AND s.id < (SELECT MAX(t.id) FROM events t WHERE t.account_id = $a AND t.event = 3 AND t.body = {harvest}))";
 
-    /// <summary>The link of the picture of a kill (`killId`): the newest trophy shot among the photos asked for while its animal was the individual, or that another member took of the kill (`kill_id`); null without one. No other photo type is a kill's picture.</summary>
+    /// <summary>The kills of the animal of a picture (a `photos` row `p`): its `individual` and spawn. Two kills can share both.</summary>
+    static readonly string MatchingKills = "FROM kills m WHERE m.account_id = $a AND m.individual = p.individual AND p.spawn = " + KillSpawn("m.individual", "m.harvest");
+
+    /// <summary>SQL of the id of the kill a picture (a `photos` row `p`) shows, the one rule of the gallery, a kill's picture and the trophy feed (#2226): its `kill_id` (another member took the shot of the owner's kill: no spawn, the other game's
+    /// animal number); else, of the kills of its animal (<see cref="MatchingKills"/>), the newest that is not newer than the picture, by when the server received the harvest (`events.ts`, the clock and unit of `photos.ts`; a harvest from before events
+    /// had a time counts as not newer); else, when each is newer (the picture arrived before its kill), the oldest. NULL without one.</summary>
+    static readonly string ShotKillSql = $"COALESCE(p.kill_id, (SELECT MAX(m.kill_id) {MatchingKills}"
+        + " AND COALESCE((SELECT e.ts FROM events e WHERE e.account_id = $a AND e.event = 3 AND e.individual = m.individual AND e.body = m.harvest ORDER BY e.id DESC LIMIT 1), 0) <= p.ts),"
+        + $" (SELECT MIN(m.kill_id) {MatchingKills}))";
+
+    /// <summary>The link of the picture of a kill (`killId`): the newest trophy shot that shows it (<see cref="ShotKillSql"/>) among the photos asked for while its animal was the individual, or that another member took of the kill (`kill_id`); null without one. No other photo type is a kill's picture.</summary>
     string? KillPhoto(Db con, long account, object? individual, string harvest, long killId) =>
-        con.Scalar($"SELECT file FROM photos WHERE account_id = $a AND file IS NOT NULL AND photo_type = {TrophyShot} AND (individual = ?1 AND spawn = {KillSpawn("?1", "?2")} OR kill_id = ?3)"
-                   + " ORDER BY id DESC LIMIT 1", individual, harvest, killId) is string file
+        con.Scalar($"SELECT p.file FROM photos p WHERE p.account_id = $a AND p.file IS NOT NULL AND p.photo_type = {TrophyShot} AND (p.individual = ?1 AND p.spawn = {KillSpawn("?1", "?2")} OR p.kill_id = ?3)"
+                   + $" AND {ShotKillSql} = ?3 ORDER BY p.id DESC LIMIT 1", individual, harvest, killId) is string file
             ? PhotoUrl(account, file) : null;
 
     /// <summary>A harvest <see cref="TryCredit"/> gave the member who shot the animal (`theirs`, after <see cref="CreditHarvest"/> stored his kill `killId` of it) is noted on the harvester's side (`con`), by the animal's

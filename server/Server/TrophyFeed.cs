@@ -42,12 +42,8 @@ public sealed partial class State
     /// <summary>How many shots were skipped, by reason, since the start (also logged at each skip).</summary>
     public ConcurrentDictionary<string, int> TrophySkips { get; } = new();
 
-    /// <summary>SQL of the kill a trophy shot (a `photos` row `p`) shows: its `kill_id` (another member took the shot of the owner's kill: no spawn, the other game's animal number), else the newest kill of its animal, joined by `individual`
-    /// and spawn as the gallery joins them (<see cref="OwnRows"/>); NULL without one.</summary>
-    static readonly string ShotKillSql = "COALESCE(p.kill_id, (SELECT MAX(k.kill_id) FROM kills k WHERE k.account_id = $a AND k.individual = p.individual AND p.spawn = " + KillSpawn("k.individual", "k.harvest") + "))";
-
     /// <summary>Queue the trophy shot `photoId` of `owner` (its file has just arrived): one row per animal, the newest shot replaces the older and pushes the post back; a posted animal stays posted. Only a shot the heartbeat's event 4 made
-    /// (an `individual`, not a picture a restore unpacked: `saved`). The animal is the kill the shot shows: `trophy_posts.individual` holds minus its id, because the game's animal numbers are used again by later hunts.</summary>
+    /// (an `individual`, not a picture a restore unpacked: `saved`). The animal is the kill the shot shows (<see cref="ShotKillSql"/>): `trophy_posts.individual` holds minus its id, because the game's animal numbers are used again by later hunts.</summary>
     void QueueTrophy(long owner, long photoId, TrophyFeedConfig feed)
     {
         using var con = Con(owner);
@@ -61,12 +57,43 @@ public sealed partial class State
         con.Commit();
     }
 
-    /// <summary>Every start (<see cref="Store"/>): a row still keyed by the game's animal number (a database from before #2167, or an older server's after a rollback) is keyed by its shot's kill; one whose shot or kill is gone keeps its number, which no new key meets.</summary>
+    /// <summary>Every start (<see cref="Store"/>): each row is keyed by the kill its shot shows (<see cref="ShotKillSql"/>): a row still keyed by the game's animal number (a database from before #2167, or an older server's after a rollback)
+    /// and a row an earlier server keyed by a newer kill of the animal (#2226). A row whose shot or kill is gone keeps its key. Where the kill has a row already, one row stands for it: the posted (or `deleting`) one, else the `deleted` one,
+    /// else the waiting one, else the one there; the other is dropped, unless it has a message too: it then stays, under a number no kill's key meets. No row's state changes, so nothing is posted again; a second run changes nothing.</summary>
     internal static void KeyTrophyPosts(Db con)
     {
-        foreach (var r in con.Rows("SELECT DISTINCT account_id FROM trophy_posts WHERE individual >= 0"))
-            con.Sharing((long)r[0]).Exec($"UPDATE OR IGNORE trophy_posts SET individual = -COALESCE((SELECT {ShotKillSql} FROM photos p WHERE p.account_id = $a AND p.id = trophy_posts.photo_id), -individual) WHERE account_id = $a AND individual >= 0");
+        foreach (var account in con.Rows("SELECT DISTINCT account_id FROM trophy_posts").Select(r => (long)r[0]))
+        {
+            var own = con.Sharing(account);
+            var wrong = own.Rows($"SELECT individual, state, kill_key FROM (SELECT t.individual, t.state, -(SELECT {ShotKillSql} FROM photos p WHERE p.account_id = $a AND p.id = t.photo_id) AS kill_key"
+                                 + " FROM trophy_posts t WHERE t.account_id = $a) WHERE kill_key <> individual");
+            // first every row under another kill's key leaves it, for a number no kill's key meets: then no row is in another's way only because it has not moved yet
+            foreach (var r in wrong.Where(r => (long)r[0] < 0))
+            {
+                var free = (long)own.Scalar("SELECT MAX(COALESCE(MAX(individual), 0), 0) + 1 FROM trophy_posts WHERE account_id = $a")!;
+                own.Exec("UPDATE trophy_posts SET individual = ? WHERE account_id = $a AND individual = ?", free, r[0]);
+                r[0] = free;
+            }
+            foreach (var r in wrong)
+            {
+                var rank = TrophyRank(r[1]);
+                var there = own.Scalar("SELECT state FROM trophy_posts WHERE account_id = $a AND individual = ?", r[2]);
+                if (there is null || rank > TrophyRank(there))
+                {
+                    own.Exec("DELETE FROM trophy_posts WHERE account_id = $a AND individual = ?", r[2]);
+                    own.Exec("UPDATE trophy_posts SET individual = ? WHERE account_id = $a AND individual = ?", r[2], r[0]);
+                }
+                else if (rank < TrophyRank("posted"))
+                {
+                    own.Exec("DELETE FROM trophy_posts WHERE account_id = $a AND individual = ?", r[0]);
+                    Console.WriteLine("trophy feed: dropped a second row of one kill");
+                }
+            }
+        }
     }
+
+    /// <summary>Which of two rows of one kill stands for it (<see cref="KeyTrophyPosts"/>): the higher; only the highest has a message.</summary>
+    static int TrophyRank(object state) => state switch { "posted" or "deleting" => 3, "deleted" => 2, "waiting" => 1, _ => 0 };
 
     void SkipTrophy(string reason) => Console.WriteLine($"trophy feed: skipped, {reason} ({TrophySkips.AddOrUpdate(reason, 1, (_, n) => n + 1)} so far)");
 
