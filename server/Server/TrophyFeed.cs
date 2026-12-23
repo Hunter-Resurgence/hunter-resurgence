@@ -15,6 +15,9 @@ public sealed partial class State
 {
     const int TrophyTries = 5;
 
+    /// <summary>The first of the spare keys of <see cref="KeyTrophyPosts"/>: above every 32-bit number, so no animal number of the game's (which a server from before #2167 keys its rows by) and no kill's key meets one.</summary>
+    const long FirstSpareTrophyKey = 1L << 40;
+
     volatile TrophyFeedConfig? trophyFeed;
     volatile bool trophyFeedStopped;  // the webhook answered 401, 403 or 404: nothing is posted until the setting is another webhook
     long trophyPausedUntil;  // Unix seconds: Discord asked to wait (429)
@@ -59,26 +62,27 @@ public sealed partial class State
 
     /// <summary>Every start (<see cref="Store"/>): each row is keyed by the kill its shot shows (<see cref="ShotKillSql"/>): a row still keyed by the game's animal number (a database from before #2167, or an older server's after a rollback)
     /// and a row an earlier server keyed by a newer kill of the animal (#2226). A row whose shot or kill is gone keeps its key. Where the kill has a row already, one row stands for it: the posted (or `deleting`) one, else the `deleted` one,
-    /// else the waiting one, else the one there; the other is dropped, unless it has a message too: it then stays, under a number no kill's key meets. No row's state changes, so nothing is posted again; a second run changes nothing.</summary>
+    /// else the waiting one (of two waiting, the newer shot's), else the one there; the other is dropped, unless it has a message too: it then stays, under a number no kill's key meets. No row's state changes, so nothing is posted again; a second run changes nothing.</summary>
     internal static void KeyTrophyPosts(Db con)
     {
         foreach (var account in con.Rows("SELECT DISTINCT account_id FROM trophy_posts").Select(r => (long)r[0]))
         {
             var own = con.Sharing(account);
-            var wrong = own.Rows($"SELECT individual, state, kill_key FROM (SELECT t.individual, t.state, -(SELECT {ShotKillSql} FROM photos p WHERE p.account_id = $a AND p.id = t.photo_id) AS kill_key"
+            var wrong = own.Rows($"SELECT individual, state, kill_key, photo_id FROM (SELECT t.individual, t.state, t.photo_id, -(SELECT {ShotKillSql} FROM photos p WHERE p.account_id = $a AND p.id = t.photo_id) AS kill_key"
                                  + " FROM trophy_posts t WHERE t.account_id = $a) WHERE kill_key <> individual");
             // first every row under another kill's key leaves it, for a number no kill's key meets: then no row is in another's way only because it has not moved yet
             foreach (var r in wrong.Where(r => (long)r[0] < 0))
             {
-                var free = (long)own.Scalar("SELECT MAX(COALESCE(MAX(individual), 0), 0) + 1 FROM trophy_posts WHERE account_id = $a")!;
+                var free = (long)own.Scalar("SELECT MAX(COALESCE(MAX(individual), 0), ? - 1) + 1 FROM trophy_posts WHERE account_id = $a", FirstSpareTrophyKey)!;
                 own.Exec("UPDATE trophy_posts SET individual = ? WHERE account_id = $a AND individual = ?", free, r[0]);
                 r[0] = free;
             }
             foreach (var r in wrong)
             {
                 var rank = TrophyRank(r[1]);
-                var there = own.Scalar("SELECT state FROM trophy_posts WHERE account_id = $a AND individual = ?", r[2]);
-                if (there is null || rank > TrophyRank(there))
+                var there = own.Rows("SELECT state, photo_id FROM trophy_posts WHERE account_id = $a AND individual = ?", r[2]).FirstOrDefault();
+                var held = there is null ? -1 : TrophyRank(there[0]);
+                if (rank > held || rank == held && (string)r[1] == "waiting" && (long)r[3] > (long)there![1])  // photo ids only grow: the higher is the newer shot
                 {
                     own.Exec("DELETE FROM trophy_posts WHERE account_id = $a AND individual = ?", r[2]);
                     own.Exec("UPDATE trophy_posts SET individual = ? WHERE account_id = $a AND individual = ?", r[2], r[0]);

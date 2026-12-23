@@ -348,18 +348,21 @@ public sealed partial class State
 
     /// <summary>SQL of the spawn (event 7) of a kill's animal: the latest of its individual before the kill's event 3, as <see cref="KillHits"/> bounds its hits.</summary>
     static string KillSpawn(string individual, string harvest) =>
-        $"(SELECT MAX(s.id) FROM events s WHERE s.account_id = $a AND s.event = 7 AND s.individual = {individual}"
-        + $" AND s.id < (SELECT MAX(t.id) FROM events t WHERE t.account_id = $a AND t.event = 3 AND t.body = {harvest}))";
+        $"(SELECT MAX(s.id) FROM events s WHERE s.account_id = $a AND s.event = 7 AND s.individual = +{individual}"
+        + $" AND s.id < (SELECT MAX(t.id) FROM events t WHERE t.account_id = $a AND t.event = 3 AND t.individual = +{individual} AND t.body = {harvest}))";
 
     /// <summary>The kills of the animal of a picture (a `photos` row `p`): its `individual` and spawn. Two kills can share both.</summary>
     static readonly string MatchingKills = "FROM kills m WHERE m.account_id = $a AND m.individual = p.individual AND p.spawn = " + KillSpawn("m.individual", "m.harvest");
 
+    // The `+` in the rule's SQL keeps it on the indexes: `events.individual` has no type and `kills.individual` is INTEGER, so comparing them bare converts the events side and `events_individual`
+    // is not used (`+` drops the column's affinity); `MAX(+m.kill_id)` and `MIN` keep SQLite on `kills_individual` instead of walking every kill by id.
+
     /// <summary>SQL of the id of the kill a picture (a `photos` row `p`) shows, the one rule of the gallery, a kill's picture and the trophy feed (#2226): its `kill_id` (another member took the shot of the owner's kill: no spawn, the other game's
     /// animal number); else, of the kills of its animal (<see cref="MatchingKills"/>), the newest that is not newer than the picture, by when the server received the harvest (`events.ts`, the clock and unit of `photos.ts`; a harvest from before events
     /// had a time counts as not newer); else, when each is newer (the picture arrived before its kill), the oldest. NULL without one.</summary>
-    static readonly string ShotKillSql = $"COALESCE(p.kill_id, (SELECT MAX(m.kill_id) {MatchingKills}"
-        + " AND COALESCE((SELECT e.ts FROM events e WHERE e.account_id = $a AND e.event = 3 AND e.individual = m.individual AND e.body = m.harvest ORDER BY e.id DESC LIMIT 1), 0) <= p.ts),"
-        + $" (SELECT MIN(m.kill_id) {MatchingKills}))";
+    static readonly string ShotKillSql = $"COALESCE(p.kill_id, (SELECT MAX(+m.kill_id) {MatchingKills}"
+        + " AND COALESCE((SELECT e.ts FROM events e WHERE e.account_id = $a AND e.event = 3 AND e.individual = +m.individual AND e.body = m.harvest ORDER BY e.id DESC LIMIT 1), 0) <= p.ts),"
+        + $" (SELECT MIN(+m.kill_id) {MatchingKills}))";
 
     /// <summary>The link of the picture of a kill (`killId`): the newest trophy shot that shows it (<see cref="ShotKillSql"/>) among the photos asked for while its animal was the individual, or that another member took of the kill (`kill_id`); null without one. No other photo type is a kill's picture.</summary>
     string? KillPhoto(Db con, long account, object? individual, string harvest, long killId) =>

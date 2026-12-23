@@ -250,6 +250,60 @@ public class TrophyFeedTests : SeasonTestBase
     }
 
     [Fact]
+    public void OfTwoWaitingRowsOfOneKillTheStartKeepsTheNewerShots()
+    {
+        Feed();
+        state.TrophyFeed = null;
+        var older = Trophy(1, 5);
+        clock += 60;
+        var newer = Snap(5);
+        Row(-1, older, "waiting");
+        Row(5, newer, "waiting");  // an older server's after a rollback
+        _ = new Store(Db);
+        var row = Assert.Single(Posts());
+        Assert.Equal((-1L, newer), ((long)row[1], (long)row[2]));
+    }
+
+    [Fact]
+    public void ASecondRowWithAMessageMovesToASpareNumberNoAnimalHasAndStaysThere()
+    {
+        Feed();
+        state.TrophyFeed = null;
+        var one = Trophy(1, 5);
+        clock += 60;
+        Trophy(2, 5, spawned: false);
+        Row(-1, one, "posted", "a");
+        Row(-2, one, "posted", "b");  // the first animal's shot under the second's key
+        _ = new Store(Db);
+        Assert.Equal([1L << 40, -1L], Posts().Select(r => (long)r[1]).Order().Reverse());
+        var keys = Keys();
+        _ = new Store(Db);
+        Assert.Equal(keys, Keys());
+    }
+
+    [Fact]
+    public void AHarvestWithoutATimeCountsAsNotNewerThanAShot()
+    {
+        Feed();
+        state.TrophyFeed = null;
+        Trophy(1, 5);
+        clock += 60;
+        Snap(5);  // between the two harvests
+        clock += 60;
+        Trophy(2, 5, spawned: false);
+        IEnumerable<long> Kills() => state.PublicGallery(20, 1, "https://web.test", 20)["rows"]!.AsArray().Select(r => (long)r!["kill"]!);  // newest shot first
+        void Untimed(long kill)
+        {
+            using var con = state.Store.Open(20);
+            con.Exec("UPDATE events SET ts = NULL WHERE account_id = $a AND event = 3 AND json_extract(body, '$.of') = ?", kill);
+        }
+        Untimed(1);
+        Assert.Equal([2L, 1L, 1L], Kills());
+        Untimed(2);  // both from before events had a time: the newest
+        Assert.Equal([2L, 2L, 2L], Kills());
+    }
+
+    [Fact]
     public void TheStartMovesARowOutOfAnothersWayBeforeItTakesTheKey()
     {
         Feed();
