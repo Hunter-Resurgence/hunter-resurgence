@@ -58,7 +58,9 @@ public class ReferralTests : StateTestBase
         Sql("UPDATE referral_release SET ts = ?", (long)at - 10 * Day);  // the feature is ten days old: an account made now is a new one
     }
 
-    State Open(bool live = true, bool free = false) => new(Db, Py.DumpBytes(CONNECT), BASE, ICON, (JsonObject)JsonNode.Parse(Catalogue)!, LOCALE, TEXTURES, offline: false, facts: Ranks) { Clock = () => at, PlaytimeSince = 0, LiveReferrals = live, AllLicenses = free, UnlimitedAmmo = free };
+    State Open(bool live = true, bool free = false, JsonObject? catalogue = null) => new(Db, Py.DumpBytes(CONNECT), BASE, ICON, catalogue ?? (JsonObject)JsonNode.Parse(Catalogue)!, LOCALE, TEXTURES, offline: false, facts: Ranks,
+        sampleInfos: (JsonArray)JsonNode.Parse("""[{"item_id": 20, "units": 10}]""")!)
+    { Clock = () => at, PlaytimeSince = 0, LiveReferrals = live, AllLicenses = free, UnlimitedAmmo = free };
 
     string SettingsFile => Path.Combine(tmp, "settings.json");
 
@@ -195,6 +197,21 @@ public class ReferralTests : StateTestBase
         var e = Account("erin");
         Assert.Equal("banned", state.EnterReferralCode(e, codeOfC).Status);
         Assert.True((bool)Status(e)["canEnter"]!);  // nothing was recorded
+    }
+
+    [Fact]
+    public void AWeaponGivenAsAReferralRewardComesWithItsAmmunition()
+    {
+        var catalogue = (JsonObject)JsonNode.Parse(Catalogue)!;
+        var rifle = catalogue["items"]!.AsArray().Single(i => (long)i!["id"]! == 0)!;
+        (rifle["cat"], rifle["fit"]) = (1, O("""{"3": [{"id": 20}]}"""));
+        catalogue["items"]!.AsArray().Add(O("""{"id": 20, "name": "Test Round", "cat": 3, "inventory": {}, "fit": {}}"""));
+        state = Open(free: true, catalogue: catalogue);  // unlimited ammunition on
+        var (a, b) = (Account("alice"), Account("bob"));
+        Referral("""{"recruit_reward": {"items": [{"id": 0, "count": 1}]}}""");
+        Recruit(b, a);
+        using var con = state.Store.Open(b);
+        Assert.Equal(["0:0:", "20:0:10"], con.Rows("SELECT item_id, slot, units FROM items WHERE account_id = $a AND item_id IN (0, 20) ORDER BY item_id").Select(r => $"{r[0]}:{r[1]}:{r[2]}"));
     }
 
     [Fact]

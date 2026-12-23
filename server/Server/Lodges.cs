@@ -12,11 +12,15 @@ public sealed partial class State
     internal const string LodgeList = "/game/user/lodges", LodgeOne = "/game/user/lodge";
     const int MaxText = 100, MaxSlots = 200;  // generous (the largest lodge has 163 animal slots): other players download the whole lodge
 
-    /// <summary>Deliver the items (<see cref="Deliver"/>), and a lodge for each unit of a lodge item of the facts file (inside the caller's transaction); the new rows' guids.</summary>
+    /// <summary>Deliver the items (<see cref="Deliver"/>), with <see cref="UnlimitedAmmo"/> a full box of every ammunition their weapons need and the account has no row of (<see cref="MissingAmmo"/>; in the same
+    /// update 10, its slot-0 row is the lodge's stack), and a lodge for each unit of a lodge item of the facts file (inside the caller's transaction); the guids of the rows of <paramref name="itemIds"/>.</summary>
     long[] Give(Db con, IEnumerable<long> itemIds)
     {
         long[] ids = [.. itemIds];
-        var guids = Deliver(con, ids, ItemInfo);
+        List<long> ammo = [];
+        if (UnlimitedAmmo && ids.Any(IsWeapon))  // a weapon bought mid-hunt is usable at once, not only after the next launch
+            ammo = MissingAmmo(ids, [.. ids, .. con.Rows("SELECT DISTINCT item_id FROM items WHERE account_id = $a").Select(r => Convert.ToInt64(r[0]))]);
+        var guids = Deliver(con, [.. ids, .. ammo], ItemInfo)[..ids.Length];
         foreach (var id in ids)
             if (facts.LodgeOfItem(id) is { } type)
                 GrantLodge(con, id, type);

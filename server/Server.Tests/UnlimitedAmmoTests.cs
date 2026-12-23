@@ -9,9 +9,10 @@ namespace Resurgence.Server.Tests;
 public class UnlimitedAmmoTests : StateTestBase
 {
     const long Ammo = 77;
+    static readonly JsonObject Cfg = new(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
     static readonly byte[] BuyAmmo = "item_id=77&amount=1&wallet=GOLD"u8.ToArray(), BuyLure = "item_id=19&amount=1&wallet=GOLD"u8.ToArray();
 
-    State Make(bool on, bool installFit = false, bool? dbOf = null)
+    State Make(bool on, bool installFit = false, bool? dbOf = null, bool offline = true)
     {
         var connect = CONNECT;
         connect["inventory"]!["active_services"] = O("""{"UNLIMITED_FUEL": 1, "STREAK_PROTECTION": 0}""");
@@ -42,7 +43,7 @@ public class UnlimitedAmmoTests : StateTestBase
                 [{"id": 77, "define": "TEST_CARTRIDGE"}, {"id": 78, "define": "TEST_RIFLE", "extra": {"weapon": {"attachments": ["TEST_SCOPE", "TEST_CARTRIDGE"]}}}]
                 """)!;
         }
-        return state = new State(Path.Combine(tmp, $"{dbOf ?? on}.db"), Py.DumpBytes(connect), BASE, ICON, app, LOCALE, TEXTURES, itemDefs: defs, sampleInfos: (JsonArray)JsonNode.Parse("""[{"item_id": 77, "units": 10}, {"item_id": 79, "units": 5}]""")!) { UnlimitedAmmo = on };
+        return state = new State(Path.Combine(tmp, $"{dbOf ?? on}.db"), Py.DumpBytes(connect), BASE, ICON, app, LOCALE, TEXTURES, offline: offline, itemDefs: defs, sampleInfos: (JsonArray)JsonNode.Parse("""[{"item_id": 77, "units": 10}, {"item_id": 79, "units": 5}]""")!) { UnlimitedAmmo = on };
     }
 
     /// <summary>The units of each stack of the ammunition, by guid.</summary>
@@ -340,8 +341,8 @@ public class UnlimitedAmmoTests : StateTestBase
     public void AnEquippedWeaponWithAmmunitionInItsSlotIsLeftAloneAndOffNothingIsGranted()
     {
         Make(true);
+        Assert.True(state.GrantItems(ME, 79, 1));  // before the weapon: a weapon's grant adds no box of an ammunition owned
         Assert.True(state.GrantItems(ME, 78, 1));
-        Assert.True(state.GrantItems(ME, 79, 1));
         SetSlot(78, 2);
         SetSlot(79, 8);
         state.NoteLaunch(ME, "start=100&reserve=2"u8.ToArray());
@@ -402,5 +403,60 @@ public class UnlimitedAmmoTests : StateTestBase
         Assert.Equal("10 10", Stacks());
         var rows = s.StoreCatalogue()["items"]!.AsArray();
         Eq("[true, false]", T(rows.Single(i => (long)i!["id"]! == Ammo)!["buyable"], rows.Single(i => (long)i!["id"]! == Ammo)!["unlimited"]));
+    }
+
+    /// <summary>The account's rows of the test rifle's ammunitions, "item:slot:units" by item.</summary>
+    string Boxes()
+    {
+        using var con = state.Store.Open(ME);
+        return string.Join(" ", con.Rows("SELECT item_id, slot, units FROM items WHERE account_id = $a AND item_id IN (77, 79, 80) ORDER BY item_id, guid").Select(r => $"{r[0]}:{r[1]}:{r[2]}"));
+    }
+
+    /// <summary>Buy one test rifle (78) with `Inventory/buy`, or with `POST /account/buy` as the website's server sends it.</summary>
+    async Task BuyRifle(bool website)
+    {
+        if (!website)
+        {
+            Assert.True((bool)Reply(state.BuyReply(ME, "item_id=78&amount=1&wallet=GOLD"u8.ToArray()))["success"]!);
+            return;
+        }
+        await using var server = await Loopback.StartAsync(new Replay.Game(Cfg, state, tmp), tmp);
+        var reply = await server.SendAsync("POST", "web.test", "/account/buy", [("Content-Type", "application/x-www-form-urlencoded"), ("X-Requested-With", "XMLHttpRequest"),
+            ("Cookie", $"{SignIn.SessionCookie}={state.Store.CreateWebSession(ME, TimeSpan.FromHours(1))}")], "id=78"u8.ToArray());
+        Assert.Equal(200, reply.Status);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ABoughtWeaponBringsABoxOfEachAmmunitionItFitsInTheSameUpdateAndTheNextLaunchAddsNone(bool website)
+    {
+        Make(true, offline: !website);  // the website's routes are off in an offline state
+        Assert.Equal("", Boxes());
+        state.HeartbeatReply(ME, Events());  // whatever waits from before the purchase
+        await BuyRifle(website);
+        Assert.Equal("77:0:10 79:0:5", Boxes());  // 80 has no definition
+        var update = Assert.Single(Reply(state.HeartbeatReply(ME, Events()))["updates"]!.AsArray(), u => Py.Eq(u!["update"], 10))!["items"]!;
+        Assert.Equal(["78:0:", "77:0:10", "79:0:5"], update["items"]!.AsArray().Select(i => $"{i!["item_id"]}:{i["slot"]}:{i["units"]}"));
+        Assert.Equal(3, update["infos"]!.AsArray().Count);
+        state.NoteLaunch(ME, "start=100&reserve=2"u8.ToArray());
+        Assert.Equal("77:0:10 79:0:5", Boxes());
+    }
+
+    [Fact]
+    public async Task ABoughtWeaponAddsNoBoxOfAnAmmunitionTheAccountOwns()
+    {
+        Make(true);
+        SetStacks(3);
+        await BuyRifle(false);
+        Assert.Equal("77:0:3 79:0:5", Boxes());
+    }
+
+    [Fact]
+    public async Task WithUnlimitedAmmunitionOffABoughtWeaponComesAlone()
+    {
+        Make(false);
+        await BuyRifle(false);
+        Assert.Equal("", Boxes());
     }
 }

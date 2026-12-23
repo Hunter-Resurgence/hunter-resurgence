@@ -20,16 +20,25 @@ public class EventMissionRewardsTests : StateTestBase
 
     const string Granted = "6× First Aid Kit, 3× Camping Supplies, Scent Eliminator Mini, Wind Indicator, 2× Face Paint, Halloween 2026 Mission";
 
-    State New(bool unlimitedAmmo, string? file = null, long firstAidLimit = 0)
+    State New(bool unlimitedAmmo, string? file = null, long firstAidLimit = 0, bool rifle = false)
     {
         var app = APP;
         foreach (var (id, name) in new[] { (9001, "Unlimited Ammo Subscription"), (9002, "First Aid Kit"), (9003, "Camping Supplies"), (9004, "Scent Eliminator Mini"), (9005, "Wind Indicator"), (9006, "Face Paint"), (9007, "Test Scope"), (9008, "Face Paint") })
             app["items"]!.AsArray().Add(O($$$"""{"id": {{{id}}}, "name": "{{{name}}}", "inventory": {"weight": 0, "capacity": 0, "slots": []}, "fit": {}{{{(id == 9002 && firstAidLimit > 0 ? $", \"ownLimit\": {firstAidLimit}" : "")}}}}"""));
+        if (rifle)  // "Wind Indicator", a reward of the event mission, becomes a weapon that fits the ammunitions 9009 and 9004 (a reward too)
+        {
+            var weapon = app["items"]!.AsArray().Single(i => (long)i!["id"]! == 9005)!;
+            (weapon["cat"], weapon["fit"]) = (1, O("""{"3": [{"id": 9009}, {"id": 9004}]}"""));
+            app["items"]!.AsArray().Single(i => (long)i!["id"]! == 9004)!["cat"] = 3;
+            app["items"]!.AsArray().Add(O("""{"id": 9009, "name": "Test Round", "cat": 3, "inventory": {"weight": 0, "capacity": 0, "slots": []}, "fit": {}}"""));
+        }
         app["missions"] = JsonNode.Parse($$"""
             [{"id": 1201, "title": "Progressive Pursuits", "dependencies": [], "rewards": {{Rewards}}, "objectives": [{"id": 0, "title": "Harvest a Test Deer"}]},
              {"id": 11, "title": "Regular", "dependencies": [], "rewards": [{"text": "10 gm$"}, {"text": "Test Scope"}], "objectives": [{"id": 0, "title": "Harvest a Test Deer"}]}]
             """);
-        return state = new State(Path.Combine(tmp, file ?? $"{unlimitedAmmo}.db"), Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: Facts.Parse(FactsJson)) { UnlimitedAmmo = unlimitedAmmo };
+        return state = new State(Path.Combine(tmp, file ?? $"{unlimitedAmmo}.db"), Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: Facts.Parse(FactsJson),
+            sampleInfos: (JsonArray)JsonNode.Parse("""[{"item_id": 9004, "units": 10}, {"item_id": 9009, "units": 10}]""")!)
+        { UnlimitedAmmo = unlimitedAmmo };
     }
 
     static JsonNode[] Kill(int individual) => AccountIsolationTests.Harvest(individual, 72270);
@@ -44,6 +53,14 @@ public class EventMissionRewardsTests : StateTestBase
     {
         using var con = state.Store.Open(account);
         return [.. con.Rows("SELECT node FROM trophies WHERE account_id = $a AND source = '/v1/Trophy/list'").Select(r => JsonNode.Parse((string)r[0])!)];
+    }
+
+    [Fact]
+    public void AWeaponGivenAsAMissionRewardComesWithItsAmmunition()
+    {
+        New(unlimitedAmmo: true, rifle: true);
+        Complete();
+        Assert.Equal((1, 1, 1), (Owned()[9005], Owned()[9009], Owned()[9004]));  // 9004 comes in the same grant as the weapon: one box, not two
     }
 
     double Gm() => state.Wallet(ME)["gm"]!.GetValue<double>();
