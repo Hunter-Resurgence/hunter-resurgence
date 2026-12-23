@@ -499,6 +499,57 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
         Assert.Equal(wallet, state.Wallet(player).ToJsonString());
     }
 
+    [Theory]
+    [InlineData("admin grant")]
+    [InlineData("mission")]
+    public void TestAClaimKeepsTheFullestStacksOfAWonItemNotTheOldest(string kind)
+    {
+        WithMissions();
+        var (player, _) = SignedIn("player");
+        using (var con = state.Store.Open(player))  // a start kit's stack, older than the won ones and nearly used
+            con.Exec("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, 800, 9002, 0, '{}', 1)");
+        if (kind == "admin grant")
+            Assert.True(state.GrantItems(player, 9002, 2));
+        else
+        {
+            Activate(player, 1201);
+            Harvest(player, 71);
+        }
+        using (var con = state.Store.Open(player))
+            con.Exec("UPDATE items SET units = 25 WHERE account_id = $a AND item_id = 9002 AND guid > 800");
+
+        ClaimPlayed(player);
+
+        Assert.Equal(["25", "25"], Lines(player, "SELECT units FROM items WHERE account_id = $a AND item_id = 9002"));
+    }
+
+    [Fact]
+    public void TestAnItemGrantAfterAClaimIsNoPlayForARevoke()
+    {
+        WithMissions();
+        var (player, _) = SignedIn("player");
+        ClaimPlayed(player);
+        Assert.True(state.GrantItems(player, 9002));
+
+        var done = Revoke(player, apply: true);
+
+        Assert.Equal((200, true), (done.Status, done.Applied));
+    }
+
+    [Fact]
+    public void TestAClaimKeepsAGrantOfAnAccountThatHadNoGmWallet()
+    {
+        WithMissions();
+        var (player, _) = SignedIn("player");
+        using (var con = state.Store.Open(player))
+            con.Exec("DELETE FROM wallet WHERE account_id = $a AND currency = 'gm'");
+        Assert.True(state.GrantItems(player, 9002));
+
+        ClaimPlayed(player);
+
+        Assert.Equal(["9002"], Rewarded(player));
+    }
+
     [Fact]
     public void TestAClaimKeepsACompetitionTrophyAndThePlaceIsNotPaidAgain()
     {

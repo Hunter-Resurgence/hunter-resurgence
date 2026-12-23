@@ -2626,6 +2626,7 @@ public sealed partial class State
             return false;
         List<long> ids = [.. Enumerable.Repeat(itemId, (int)count)];
         Give(con, ids);
+        con.Exec("INSERT OR IGNORE INTO wallet (account_id, currency, amount) VALUES ($a, 'gm', 0)");  // an account without a gm$ wallet gets one of 0, or there is no row
         AddCurrency(con, "gm", 0, GrantSummary, ids);  // the record an archive claim keeps the copies by (#2206)
         con.Commit();
         return true;
