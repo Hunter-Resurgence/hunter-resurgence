@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Resurgence.Server;
@@ -254,6 +255,7 @@ public class PreviousPageTests : IAsyncLifetime
                 if (!src) return;
                 if (globalThis.noTexts && src.includes("/locale/")) return element.onerror();
                 added.push(src);
+                if (src.includes("/locale/") && globalThis.words) window.hunterSetLocale(globalThis.words);
                 if (src.startsWith("/own/lodge.js")) vm.runInThisContext(served.lodge);
                 if (src.startsWith("/previous/client.js")) {
                   console.log("added " + added.filter(a => a !== src).map(a => a.split("?")[0]).sort().join(" "));
@@ -335,15 +337,52 @@ public class PreviousPageTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task APageThatWaitsForTheGameSaysSoAtOnceAndTheGamesKeyClosesIt()
+    public async Task APageThatWaitsForTheGameSaysSoAfterHalfASecondAndTheGamesKeyClosesIt()
     {
         Assert.SkipUnless(ReplayTests.HasNode(), "node is not installed");
         var printed = await Run("#inventory", """
             globalThis.seeWaiting = true;
+            globalThis.words = { hr_loading: "Laden..." };
             window.hunter.getInventory = () => new Promise(() => {});
-            setTimeout(() => window.ewcallback.closeRequest(), 200);
+            setTimeout(() => console.log("quiet"), 400);
+            setTimeout(() => window.ewcallback.closeRequest(), 800);
             """);
-        Assert.Equal(["shown Loading...|Resume game", "resumed"], printed);
+        Assert.Equal(["quiet", "shown Laden...|Resume game", "resumed"], printed);
+    }
+
+    [Fact]
+    public async Task APageWhoseAnswersComeAtOnceShowsNoWaitingMessage()
+    {
+        Assert.SkipUnless(ReplayTests.HasNode(), "node is not installed");
+        var printed = await Run("#inventory", """
+            globalThis.seeWaiting = true;
+            window.hunter.resumeGame = () => setTimeout(() => process.exit(0), 700);
+            """);
+        Assert.DoesNotContain(printed, line => line.StartsWith("shown", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(401, "")]
+    [InlineData(200, "{\"errorCode\": 5, \"message\": \"token expired\"}")]
+    public async Task ARefusedTokenIsSaidWithTheWayBackToTheGame(int status, string body)
+    {
+        Assert.SkipUnless(ReplayTests.HasNode(), "node is not installed");
+        var printed = await Run("#inventory", """
+            globalThis.XMLHttpRequest = class {
+              constructor() { this.listeners = {}; }
+              addEventListener(name, run) { this.listeners[name] = run; }
+              send() { setTimeout(() => this.listeners.load.call(this)); }
+            };
+            const answer = (status, responseText) => Object.assign(new XMLHttpRequest(), { status, responseText }).send();
+            let calls = 0;
+            window.hunter.resumeGame = () => {
+              if (calls++) { console.log("back"); process.exit(0); }
+              answer(200, '{"errorCode": 50}');
+              setTimeout(() => { console.log("saving"); answer(STATUS, BODY); }, 100);
+            };
+            """.Replace("STATUS", status.ToString()).Replace("BODY", JsonSerializer.Serialize(body)));
+        Assert.Equal(["saving", "warn in-game page: the server refused the token", "shown Something went wrong.|Resume game", "back"],
+            printed.Where(line => !line.StartsWith('{') && !line.StartsWith("added", StringComparison.Ordinal)));
     }
 
     [Theory]

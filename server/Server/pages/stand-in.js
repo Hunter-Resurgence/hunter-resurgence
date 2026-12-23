@@ -81,7 +81,7 @@
   }
   // the failure's message and one line in the browser's log
   function tell(why, kind) {
-    if (shown === "token" || shown === "lost") return;
+    if (shown === "token" || shown === "lost" || shown === "refused") return;
     console.warn("in-game page: " + why);
     show(kind, (strings && strings.hun_web_gui_error) || "Something went wrong.");
   }
@@ -115,7 +115,7 @@
     else if (keymapWrites.test(name)) setTimeout(function () { ask("getActionMap"); }, 100);
   }
 
-  var asked = [askAll(names)];
+  var pending = names.map(function (name) { return ask(name); }), asked = [Promise.all(pending)];
   if (route === "options") asked = asked.concat(page.settings.map(function (id) { return ask("getSettingValue", id); }));
 
   function standIn() {
@@ -134,7 +134,26 @@
       }
     });
     setInterval(function () { askAll(["getAccessToken", "getAuthToken"]); }, 30000);
+    watchRefusals();
     if (has.call(polled, route)) setInterval(function () { askAll(polled[route]); }, 1000);
+  }
+
+  // The page says nothing when the server refuses its token (a save then does nothing): the player is told, with the way back to the game.
+  function watchRefusals() {
+    var request = window.XMLHttpRequest;
+    if (!request) return;
+    var send = request.prototype.send;
+    function answered() {
+      var refused = this.status === 401;
+      try { refused = refused || /"errorCode"\s*:\s*5\b/.test(this.responseText); } catch (e) { } // an answer that is no text
+      if (!refused) return;
+      askAll(["getAccessToken", "getAuthToken"]);
+      tell("the server refused the token", "refused"); // it stays: the page does not try the save again
+    }
+    request.prototype.send = function () {
+      this.addEventListener("load", answered);
+      return send.apply(this, arguments);
+    };
   }
 
   // The game's calls into the page: the page sets them as `window.ewcallback`, or adds to it.
@@ -214,14 +233,22 @@
     return new Promise(function (ok) { setTimeout(ok, 500); }).then(function () { return askAll(list); }).then(function () { return again(times - 1); });
   }
 
+  function wait() { show("waiting", (strings && strings.hr_loading) || "Loading..."); }
+
   function start(styled) {
-    if (main.length) show("waiting", "Loading...");
+    // the language's texts are read as soon as the game says the language; without any the page still starts, with its keys
+    var worded = pending[names.indexOf("getLocale")].then(function () {
+      var code = String(kept.getLocale || "en_us").toLowerCase();
+      return texts(code).catch(function () { return texts("en_us"); }).catch(function () { console.warn("in-game page: no texts"); });
+    });
+    // most answers come at once: the waiting message is only for a game that takes its time
+    var late = main.length && setTimeout(wait, 500);
+    worded.then(function () { if (shown === "waiting") wait(); });
     Promise.all(asked).then(function () { return again(2); }).then(function () {
       standIn();
-      var code = String(kept.getLocale || "en_us").toLowerCase();
-      // without any texts the page still starts, with its keys
-      return Promise.all([styled, texts(code).catch(function () { return texts("en_us"); }).catch(function () { console.warn("in-game page: no texts"); })]);
+      return Promise.all([styled, worded]);
     }).then(function () {
+      clearTimeout(late);
       var lost = unanswered(main);
       if (lost.length) return tell("the game gave no " + lost.join(", "), "lost");
       if (shown === "waiting") hide();
