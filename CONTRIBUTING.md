@@ -78,7 +78,7 @@ git push origin v0.2.0
 - Deploy tags `server-X.Y.Z` cannot be deleted or moved either (tag ruleset "tags: protect server deploys", no bypass): a wrong deploy is fixed with the next version, never by moving a tag.
 - `-rc.N` prereleases are immutable too and stay public, so use them sparingly.
 - Pull requests from forks need the maintainer's approval before CI runs.
-- A pull request merges only when the required checks `build`, `server-ubuntu` and `checks` passed (branch ruleset "main: reviewed changes"); a check skipped by the `changes` job counts as passed. A merged pull request's branch is deleted automatically ("Automatically delete head branches"); workflow artifacts and logs are kept 30 days.
+- A pull request merges only when the required checks `build`, `server-ubuntu`, `checks`, `rust` and `launcher` passed (branch ruleset "main: reviewed changes"); a check skipped by the `changes` job counts as passed. A merged pull request's branch is deleted automatically ("Automatically delete head branches"); workflow artifacts and logs are kept 30 days.
 
 ## CI and updates
 
