@@ -87,6 +87,7 @@ jobs:
     needs: build
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    environment: deploy # the DEPLOY_* secrets: readable by server-* tag runs and main only (docs/deploy.md, "Deploys")
     timeout-minutes: 25
     permissions:
       contents: write # the staging branch

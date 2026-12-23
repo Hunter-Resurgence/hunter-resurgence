@@ -242,7 +242,7 @@ docker compose exec server dotnet server.dll admin maintenance --cancel
 
 Every player in a hunt then gets an in-game notice 30, 10, 5 and 1 minute before, and the website and the launcher show a banner ([Planned downtime](server.md#planned-downtime)). It needs no restart and no schema step. `--cancel` stops it, and so does the time passing: the restart ends it.
 
-Repository secrets, separate from the release secrets in [CONTRIBUTING.md](../CONTRIBUTING.md#releases):
+Secrets of the `deploy` environment, separate from the release secrets in [CONTRIBUTING.md](../CONTRIBUTING.md#releases). The environment accepts only `server-*` tags and `main` (Settings → Environments → `deploy` → Deployment branches and tags), so a workflow changed on a pull request or another branch cannot read them. It has no required reviewer, so a deploy stays one tag push: whoever can push a `server-*` tag can run a workflow that reads them (the tag ruleset stops moving and deleting such a tag, not creating one). The `rollout` job of `deploy-staging.yml` reads the same three from it:
 
 | Secret | Value |
 |---|---|
@@ -264,6 +264,8 @@ An unset secret removes its line; spaces and line breaks around a value are trim
 ## Rollback
 
 Tag an older commit of `main` with the next version and push it: `git tag -a server-1.1.1 <older sha> -m "Roll back to server-1.0.0"`. The deploy rolls that commit out like any other (its image is rebuilt from the commit). A tag is never moved or reused.
+
+**Rolling back to a commit from before the `deploy` environment (#2243):** a tag push runs the tagged commit's own `deploy.yml`, and an older one does not name the environment. Once the repository-level `DEPLOY_*` secrets are deleted, such a run reads none, ends green with the "not set" notice and deploys nothing, and the next deploy's range of changes starts at that tag, which shipped nothing. Roll back to such a commit by hand, with the command at the end of this section. That needs the commit's images to still exist (the newest 20 pushes are kept); when they are gone, put the three repository-level secrets back for that one tag run and delete them again afterwards.
 
 **Rolling back to an image from before the bug bounty (#1560)** once the webhook is in use: the older server does not know `POST /hooks/github`, so it answers 404 (the Caddyfile is separate and still sends the path to it) and GitHub does not send a failed delivery again by itself. Every issue closed while the older image runs is unpaid until someone resends its delivery by hand from the webhook's "Recent Deliveries" (kept 3 days) after the roll-forward, or pays it with `admin bounty pay`. Payments already made stay (wallets, items), and the ledger (`bug_bounty`) and the record of paid issues (`bug_bounty_paid`) stay in the database for the roll-forward; the older server ignores both tables, and since `bug_bounty` has no foreign key a restore that changes an account's id still works on it. To avoid losing track, disable the webhook in the repository's settings before the rollback and note the issues closed meanwhile.
 
@@ -1297,7 +1299,7 @@ The log line names the reason. The first four rows (up to `no successful ci run`
 | `sha is not 40 lowercase hex digits` | a short sha or one with capitals: `git rev-parse <ref>`. |
 | `<sha> does not contain the staging guard ...: merge main into it first` | the commit is older than the server's staging guard, which a build without would run with a real server's settings. Merge `main` into the branch, wait for `ci`, stage the new head. |
 | `no successful ci run of <sha>: nothing built` | `ci` is still running, failed, or never ran on that exact sha (a new push is a new sha). Wait, fix, or run `ci` by hand on the branch. |
-| `DEPLOY_HOST, DEPLOY_USER or DEPLOY_KEY is not set` | the repository secrets of [Deploys](#deploys). |
+| `DEPLOY_HOST, DEPLOY_USER or DEPLOY_KEY is not set` | the `deploy` environment's secrets of [Deploys](#deploys). |
 | `~/staging/.env is missing` | step 5 of [Set it up](#set-it-up). |
 | `SITE_DOMAIN is missing or malformed in ~/staging/.env and ~/web/.env` | put `SITE_DOMAIN=<domain>` in `~/staging/.env`. |
 | `no staging_serverdata volume: reset staging first` and `/data/expires-at of the staging volume is missing, invalid or past: reset staging first` | the copy was never made, was wiped, or has expired: [reset](#reset-the-data), then run again. |
