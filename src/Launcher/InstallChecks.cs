@@ -9,8 +9,8 @@ using Resurgence.Services;
 namespace Resurgence.Launcher;
 
 /// <summary>
-/// The install check (#631, docs/launcher.md#the-install-check): twelve read-only checks of the game's install, one <see cref="InstallCheck"/> each, in the order game, version, files, exe, path, steam,
-/// windows, disk, display, running, dlls, runtime. Nothing is ever written into the game folder (the one fix, <see cref="FixDisplay"/>, writes the graphics file in %APPDATA%). A check whose probe fails (no rights, a vanished file, no network) reports ok: a probe never blocks a start.
+/// The install check (#631, docs/launcher.md#the-install-check): thirteen read-only checks of the game's install, one <see cref="InstallCheck"/> each, in the order game, version, files, exe, path, steam,
+/// windows, disk, display, running, dlls, runtime, content. Nothing is ever written into the game folder (the one fix, <see cref="FixDisplay"/>, writes the graphics file in %APPDATA%). A check whose probe fails (no rights, a vanished file, no network) reports ok: a probe never blocks a start.
 /// The probes after <paramref name="isRunning"/> are what this PC says; a test passes fakes.
 /// </summary>
 /// <param name="install">The game in use (check 1); null or without its exe: none.</param>
@@ -32,7 +32,7 @@ namespace Resurgence.Launcher;
 /// <param name="searched">Where Windows looks for a DLL of the game after the exe's folder, the 32-bit system folder first (check 13); null: <see cref="StartFiles.Searched"/>.</param>
 public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Func<Task<long?>> serverBuild, Func<bool> steamSignedIn, Func<string, bool> isRunning,
     Func<GameInstall, string?>? manifest = null, Func<string, bool>? isNetwork = null, Func<IEnumerable<string>>? oneDrive = null, Func<string, long?>? freeBytes = null, string? temp = null,
-    Func<IEnumerable<string>>? blocks = null, Func<bool>? steamInstalled = null, IReadOnlyDictionary<string, (long Size, string Sha256)>? cleanDlls = null, ScreenProbes? screen = null, Func<bool>? startWithSteam = null, string? systemDrive = null, IReadOnlyList<string>? searched = null)
+    Func<IEnumerable<string>>? blocks = null, Func<bool>? steamInstalled = null, IReadOnlyDictionary<string, (long Size, string Sha256)>? cleanDlls = null, ScreenProbes? screen = null, Func<bool>? startWithSteam = null, string? systemDrive = null, IReadOnlyList<string>? searched = null, Func<bool>? contentUnreadable = null)
 {
     const long LowBytes = 1L << 30;
     const int LongPath = 200, Archives = 12, NamesShown = 5;
@@ -48,6 +48,7 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
         var http = s.ServerUrl is { } server ? LauncherServices.ServerClient(server, TimeSpan.FromSeconds(5)) : null;
         return new(() => env.Install, s.SteamAppId, () => http is null ? Task.FromResult<long?>(null) : FetchBuild(http, env.Clock, env.Direct), () => Steam.ActiveAccount() != 0, exe => GameFiles.ClientBlocks(exe, env.Log, own: GameOwner.Launcher.Ids),
             steamInstalled: Steam.Installed, startWithSteam: () => env.Prefs.StartWithSteam,
+            contentUnreadable: () => HrCore.ContentIn(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), LauncherProfile.Current) == HrCore.Content.PathUnreadable,
             screen: ScreenProbes.Real(s, () => env.Prefs.StartWithSteam ? SteamProbes.Real.PlannedMode() : "nosteam", () => env.Prefs.DisplayMode == DisplayMode.Fullscreen));
     }
 
@@ -89,6 +90,8 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
             Run("running", x => opening && isRunning(x.ClientExe) ? new("running", "block", "Check.Running") : Ok("running")),
             Info("dlls", x => Dlls(x, version.Args?.GetValueOrDefault("build"))),
             Info("runtime", Runtime),
+            // 14: downloaded content the game cannot be told the folder of (hr_core's content folder patch stays off)
+            Info("content", _ => contentUnreadable?.Invoke() == true ? new("content", "warn", "Check.Content.UserName") : Ok("content")),
         ];
     });
 

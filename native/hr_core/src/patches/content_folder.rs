@@ -244,25 +244,74 @@ fn scan_into(dir: &Path, below: usize, walk: &mut Walk) -> Result<(), String> {
     Ok(())
 }
 
-/// The path in the ANSI code page, which for the game's calls is its text when it is plain ASCII, else the 8.3 name of the folder (ASCII too), as long as the game's calls have room for.
-/// ponytail: no conversion of a path that is not ASCII but fits the code page, when the volume has no 8.3 names it is not applied; convert with the code page if players with such a name report it.
+/// The path as the game's calls need it: its ANSI bytes. The game mounts with `_findfirst64i32`, `fopen_s` and `CreateFileA`, which read them with the system's ANSI code page (neither the game nor its
+/// C runtime changes that) and nothing on the way changes a byte above 127.
+/// Both this and the launcher's `HrCore.Spell` assume the system's code page: a compatibility layer that gives the game another one makes this refuse what the launcher accepted, or the reverse.
 fn ansi(dir: &Path) -> Result<Vec<u8>, String> {
+    spell(dir, 0, short_name)
+}
+
+/// The path when it is plain ASCII, else the 8.3 name of the folder (ASCII too), else the path in the code page `page` (0: the system's ANSI one) when that is exact; under `MAX_PATH_BYTES` bytes.
+fn spell(dir: &Path, page: u32, short: fn(&Path) -> Option<String>) -> Result<Vec<u8>, String> {
     let text = match dir.to_str().filter(|t| t.is_ascii()) {
-        Some(t) => t.to_owned(),
-        None => short_name(dir)?,
+        Some(t) => Some(t.as_bytes().to_vec()),
+        None => short(dir)
+            .map(String::into_bytes)
+            .or_else(|| in_code_page(dir, page)),
     };
-    let text = text.trim_end_matches(['\\', '/']);
+    let text =
+        text.ok_or("the folder's path has characters the game cannot read and no short name")?;
     if text.len() >= MAX_PATH_BYTES {
         return Err(format!(
             "the folder's path is {} bytes, the game's calls have room for fewer than {MAX_PATH_BYTES}",
             text.len()
         ));
     }
-    Ok(text.as_bytes().to_vec())
+    Ok(text)
 }
 
+/// `dir` in the code page, only when the bytes read back as exactly the same path (so never a best fit or a `?` for a letter the code page lacks).
 #[cfg(windows)]
-fn short_name(dir: &Path) -> Result<String, String> {
+fn in_code_page(dir: &Path, page: u32) -> Option<Vec<u8>> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Globalization::{MultiByteToWideChar, WideCharToMultiByte};
+    let wide: Vec<u16> = dir.as_os_str().encode_wide().collect();
+    // no code page takes more than 4 bytes for a UTF-16 unit
+    let mut bytes = vec![0u8; wide.len() * 4];
+    let mut back = vec![0u16; bytes.len()];
+    // SAFETY: each call gets its texts with their lengths; a length of 0 (an empty path) makes it fail.
+    unsafe {
+        let n = WideCharToMultiByte(
+            page,
+            0,
+            wide.as_ptr(),
+            wide.len() as i32,
+            bytes.as_mut_ptr(),
+            bytes.len() as i32,
+            core::ptr::null(),
+            core::ptr::null_mut(),
+        );
+        bytes.truncate(n.max(0) as usize);
+        let n = MultiByteToWideChar(
+            page,
+            0,
+            bytes.as_ptr(),
+            bytes.len() as i32,
+            back.as_mut_ptr(),
+            back.len() as i32,
+        );
+        (n > 0 && back[..n as usize] == wide[..]).then_some(bytes)
+    }
+}
+
+#[cfg(not(windows))]
+fn in_code_page(_: &Path, _: u32) -> Option<Vec<u8>> {
+    None
+}
+
+/// The 8.3 name of the folder, `None` when the volume keeps none or it is not ASCII.
+#[cfg(windows)]
+fn short_name(dir: &Path) -> Option<String> {
     use std::os::windows::ffi::{OsStrExt, OsStringExt};
     use windows_sys::Win32::Storage::FileSystem::GetShortPathNameW;
     let wide: Vec<u16> = dir.as_os_str().encode_wide().chain([0]).collect();
@@ -270,20 +319,18 @@ fn short_name(dir: &Path) -> Result<String, String> {
     // SAFETY: `wide` is NUL-ended and `short` holds the 260 units the call is told.
     let n = unsafe { GetShortPathNameW(wide.as_ptr(), short.as_mut_ptr(), short.len() as u32) }
         as usize;
-    let text = OsString::from_wide(&short[..n.min(short.len())])
-        .to_string_lossy()
-        .into_owned();
-    if n == 0 || n >= short.len() || !text.is_ascii() {
-        return Err(
-            "the folder's path has characters the game cannot read and no short name".into(),
-        );
+    if n == 0 || n >= short.len() {
+        return None;
     }
-    Ok(text)
+    OsString::from_wide(&short[..n])
+        .into_string()
+        .ok()
+        .filter(|t| t.is_ascii())
 }
 
 #[cfg(not(windows))]
-fn short_name(_: &Path) -> Result<String, String> {
-    Err("the folder's path has characters the game cannot read and no short name".into())
+fn short_name(_: &Path) -> Option<String> {
+    None
 }
 
 #[cfg(test)]
@@ -634,10 +681,11 @@ mod tests {
         assert_ne!(elsewhere, known);
     }
 
-    /// A non-ASCII folder that exists: its path is the 8.3 name of the same folder, plain ASCII; on a volume with 8.3 names off the refusal is reported instead and the test says it was skipped.
+    /// A non-ASCII folder that exists, spelled as this PC allows: the 8.3 name of the folder; on a volume with 8.3 names off the bytes of the system's code page; refused when that code page lacks the letter.
     #[cfg(windows)]
     #[test]
-    fn a_non_ascii_folder_is_given_by_its_short_name() {
+    fn a_non_ascii_folder_is_given_by_its_short_name_or_in_the_code_page() {
+        use windows_sys::Win32::Globalization::GetACP;
         let base =
             std::env::temp_dir().join(format!("hr-content-{}-\u{fc}ser", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
@@ -645,19 +693,28 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("pack.arc"), b"x").unwrap();
         std::fs::write(dir.join("pack.tab"), b"x").unwrap();
-        match super::resolve(Some(base.clone().into_os_string()), false) {
-            Ok(Some(path)) => {
-                assert!(path.is_ascii() && is_folder(&path, &dir));
-                assert_ne!(PathBuf::from(String::from_utf8(path).unwrap()), dir);
+        let got = super::resolve(Some(base.clone().into_os_string()), false);
+        match (short_name(&dir), in_code_page(&dir, 0)) {
+            (Some(short), _) => {
+                let path = got.unwrap().unwrap();
+                assert_eq!(short.as_bytes(), path);
+                assert!(is_folder(&path, &dir));
+                assert_ne!(PathBuf::from(short), dir);
             }
-            Err(why) => {
-                eprintln!("skipped: this volume has no 8.3 names ({why})");
-                assert_eq!(
-                    "the folder's path has characters the game cannot read and no short name",
-                    why
-                );
+            (None, Some(bytes)) => {
+                assert_eq!(Ok(Some(bytes.clone())), got);
+                // SAFETY: the call takes nothing and only returns the system's code page.
+                if matches!(unsafe { GetACP() }, 1250 | 1252) {
+                    assert!(bytes.contains(&0xFC), "not the code page's u umlaut");
+                }
             }
-            other => panic!("{other:?}"),
+            (None, None) => assert_eq!(
+                Err(
+                    "the folder's path has characters the game cannot read and no short name"
+                        .into()
+                ),
+                got
+            ),
         }
         let _ = std::fs::remove_dir_all(&base);
     }
@@ -671,13 +728,63 @@ mod tests {
             panic!("a path of 200 bytes was accepted")
         };
         assert!(why.contains("fewer than 200"), "{why}");
-        // a name outside ASCII with no 8.3 name to turn to (the folder does not exist)
+    }
+
+    /// The shared spellings (the launcher's `HrCore.Spell` is held to the same ones): a letter of the code page, one outside it, one the code page only fits approximately, double-byte and UTF-8 code pages.
+    #[cfg(windows)]
+    #[test]
+    fn a_path_with_no_8_3_name_is_the_code_pages_bytes_only_when_that_is_exact() {
+        #[derive(serde::Deserialize)]
+        struct Case {
+            path: String,
+            page: u32,
+            /// Absent for page 0: the same as under the system's own code page.
+            #[serde(default)]
+            bytes: Option<Vec<u8>>,
+        }
+        #[derive(serde::Deserialize)]
+        struct File {
+            spellings: Vec<Case>,
+        }
+        let file: File = serde_json::from_str(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests_data/vectors/content_walk.json"
+        )))
+        .unwrap();
+        for c in file.spellings {
+            let got = spell(Path::new(&c.path), c.page, |_| None);
+            let want = match c.page {
+                // SAFETY: the call takes nothing and only returns the system's code page.
+                0 => spell(
+                    Path::new(&c.path),
+                    unsafe { windows_sys::Win32::Globalization::GetACP() },
+                    |_| None,
+                )
+                .ok(),
+                _ => c.bytes,
+            };
+            assert_eq!(want, got.ok(), "{} in {}", c.path, c.page);
+        }
         assert_eq!(
             Err("the folder's path has characters the game cannot read and no short name".into()),
-            ansi(Path::new(
-                r"C:\Üser\no such folder\hunter-resurgence\content"
-            ))
+            spell(Path::new("C:\\\u{416}"), 1252, |_| None)
         );
+        // an ASCII path and an 8.3 name are given as they are, whatever the code page
+        assert_eq!(
+            Ok(b"C:\\a".to_vec()),
+            spell(Path::new(r"C:\a"), 1252, |_| unreachable!())
+        );
+        assert_eq!(
+            Ok(b"C:\\USER~1".to_vec()),
+            spell(Path::new("C:\\\u{e9}"), 1252, |_| Some(r"C:\USER~1".into()))
+        );
+        // the limit counts bytes: 101 characters that are 199 bytes, then 102 that are 201
+        let long = |n| format!(r"C:\{}", "\u{3042}".repeat(n));
+        assert_eq!(
+            199,
+            spell(Path::new(&long(98)), 932, |_| None).unwrap().len()
+        );
+        assert!(spell(Path::new(&long(99)), 932, |_| None).is_err());
     }
 
     /// The folder's own text length the game would be given is a number here, so the limits are tested on exact values, whatever the temp folder is.

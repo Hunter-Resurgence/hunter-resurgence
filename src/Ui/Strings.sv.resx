@@ -1738,6 +1738,7 @@
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Spelfiler har ändrats: {0}. Det kan hindra spelet från att starta. I Steam, Egenskaper, Installerade filer, Verifiera spelfilernas integritet.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>Spelet körs redan: stäng det och starta det sedan härifrån.</value></data>
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>Spelet behöver en komponent som den här datorn inte har: {0} ({1} saknas).</value></data>
+  <data name="Check.Content.UserName" xml:space="preserve"><value>Händelsens innehåll kunde inte läsas in: ditt Windows-användarnamn har bokstäver som spelet inte kan läsa.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Öppna Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Visa alla</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Spelkontroll</value></data>
@@ -1753,6 +1754,7 @@
   <data name="Check.Name.runtime" xml:space="preserve"><value>Spelets komponenter</value></data>
   <data name="Check.Name.exe" xml:space="preserve"><value>Spelets programfil</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Skärm</value></data>
+  <data name="Check.Name.content" xml:space="preserve"><value>Händelsens innehåll</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Varning</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Hindrar start</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Äldre konfiguration hittad</value></data>

@@ -1738,6 +1738,7 @@
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Os ficheiros do jogo foram alterados: {0}. Isto pode impedir o jogo de iniciar. No Steam, Propriedades, Ficheiros instalados, Verificar a integridade dos ficheiros de jogo.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>O jogo já está em execução: feche-o e depois inicie-o a partir daqui.</value></data>
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>O jogo precisa de um componente que este PC não tem: {0} (falta {1}).</value></data>
+  <data name="Check.Content.UserName" xml:space="preserve"><value>Não foi possível carregar o conteúdo do evento: o seu nome de utilizador do Windows tem letras que o jogo não consegue ler.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Abrir o Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Ver tudo</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Verificação do jogo</value></data>
@@ -1753,6 +1754,7 @@
   <data name="Check.Name.runtime" xml:space="preserve"><value>Componentes do jogo</value></data>
   <data name="Check.Name.exe" xml:space="preserve"><value>Ficheiro de programa do jogo</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Ecrã</value></data>
+  <data name="Check.Name.content" xml:space="preserve"><value>Conteúdo do evento</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Aviso</value></data>
   <data name="Check.Level.Block" xml:space="preserve"><value>Impede o arranque</value></data>
   <data name="Cleanup.Title" xml:space="preserve"><value>Configuração antiga encontrada</value></data>

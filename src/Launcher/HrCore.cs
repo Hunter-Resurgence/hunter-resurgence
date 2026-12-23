@@ -43,14 +43,14 @@ public static class HrCore
         public const uint NoDayEnd = 256;
     }
 
-    /// <summary>What hr_core finds in the profile's content folder (<c>hunter-resurgence[-staging]\content</c> below the Windows user's local application data folder): <see cref="Found"/> an archive it will mount, <see cref="Nothing"/>, or <see cref="Refused"/> (a link anywhere, a name or path the game's calls cannot take).</summary>
-    internal enum Content { Nothing, Found, Refused }
+    /// <summary>What hr_core finds in the profile's content folder (<c>hunter-resurgence[-staging]\content</c> below the Windows user's local application data folder): <see cref="Found"/> an archive it will mount, <see cref="Nothing"/>, <see cref="Refused"/> (a link anywhere, a name or path the game's calls cannot take) or <see cref="PathUnreadable"/>: refused because the folder's own path cannot be spelled to the game.</summary>
+    internal enum Content { Nothing, Found, Refused, PathUnreadable }
 
     /// <summary>Whether this PC has content the game will mount: hr_core's rules (<c>content_folder::resolve</c>), which this mirrors and the cases in <c>native/hr_core/tests_data/vectors/content_walk.json</c> pin on both sides (hr_core is 32-bit and runs inside the game, so the launcher cannot call it). The launcher knows only this before the game starts, not whether the fixes will apply on this exe.</summary>
     internal static bool HasContent(string? localAppData, LauncherProfile profile) => ContentIn(localAppData, profile) == Content.Found;
 
-    /// <summary>The walk of <c>content_folder::resolve</c>. Nothing without a base or a folder, and when the walk finds no archive with its table (whatever the folder's spelling). Refused when the base is not absolute, the profile's folder or <c>content</c> is a link (any reparse point), and in the walk (names that start with a dot are checked as entries but not entered) a link, an <c>.arc</c>'s <c>.tab</c> that is a link, a read error; and, only when an archive is found, a folder or archive the walk reaches with a name that is not ASCII, or a folder path over 259 bytes (<c>&lt;folder&gt;\*.*</c>) or an archive's, or a folder with no ASCII spelling (its short name, under 200 bytes). Found: an <c>.arc</c> (lower case) with its <c>.tab</c> beside it, at any depth.</summary>
-    internal static Content ContentIn(string? localAppData, LauncherProfile profile)
+    /// <summary>The walk of <c>content_folder::resolve</c>. Nothing without a base or a folder, and when the walk finds no archive with its table (whatever the folder's spelling). Refused when the base is not absolute, the profile's folder or <c>content</c> is a link (any reparse point), and in the walk (names that start with a dot are checked as entries but not entered) a link, an <c>.arc</c>'s <c>.tab</c> that is a link, a read error; and, only when an archive is found, a folder or archive the walk reaches with a name that is not ASCII, or a folder path over 259 bytes (<c>&lt;folder&gt;\*.*</c>) or an archive's, or a folder path the game cannot be given in under 200 bytes (<see cref="Spell"/>; no spelling at all is <see cref="Content.PathUnreadable"/>). Found: an <c>.arc</c> (lower case) with its <c>.tab</c> beside it, at any depth.</summary>
+    internal static Content ContentIn(string? localAppData, LauncherProfile profile, Func<string, byte[]?>? spell = null)
     {
         const int MaxPathBytes = 200, Longest = 259;
         // a profile with a root is the tests' sandbox: hr_core is told not to look (Flag.NoContent), so there is no content
@@ -68,12 +68,9 @@ public static class HrCore
         if (!Scan(dir, 0, walk)) return Content.Refused;
         if (!walk.Pair) return Content.Nothing;
         if (walk.Unspellable) return Content.Refused;
-        var text = IsAscii(dir) ? dir : ShortName(dir);
-        if (text is null) return Content.Refused;
-        text = text.TrimEnd('\\', '/');
+        var text = spell is null ? Spell(dir, 0, ShortName) : spell(dir);
+        if (text is null) return Content.PathUnreadable;
         return text.Length >= MaxPathBytes || text.Length + walk.Longest > Longest ? Content.Refused : Content.Found;
-
-        static bool IsAscii(string t) => t.All(c => c < 128);
 
         // false: refused
         static bool Scan(string dir, int below, Walk walk)
@@ -113,12 +110,36 @@ public static class HrCore
     /// <summary>What a walk of the content found: an archive with its table, the longest path below the folder's own the game's calls are given (the <c>\*.*</c> pattern of each folder, each archive's name) and a folder or archive the walk reaches whose name is not ASCII.</summary>
     sealed class Walk { public bool Pair, Unspellable; public int Longest = 4; }
 
-    /// <summary>The 8.3 name of a folder whose path has other than ASCII characters, null when it has none or it is not ASCII (the game's calls take ANSI text).</summary>
+    /// <summary>The folder's path as the game's calls get it (<c>content_folder::spell</c>): as it is when plain ASCII, else its 8.3 name, else in the code page <paramref name="codePage"/> (0: the system's ANSI one, which the game reads it with) when that is exact; null when none of these can.</summary>
+    internal static byte[]? Spell(string dir, uint codePage, Func<string, string?> shortName) =>
+        IsAscii(dir) ? System.Text.Encoding.ASCII.GetBytes(dir)
+        : shortName(dir) is { } s ? System.Text.Encoding.ASCII.GetBytes(s)
+        : InCodePage(dir, codePage);
+
+    static bool IsAscii(string t) => t.All(c => c < 128);
+
+    /// <summary>The bytes only when they read back as exactly the same text (so never a best fit or a <c>?</c> for a letter the code page lacks).</summary>
+    static byte[]? InCodePage(string text, uint codePage)
+    {
+        var bytes = new byte[text.Length * 4]; // no code page takes more than 4 bytes for a UTF-16 unit
+        var n = WideCharToMultiByte(codePage, 0, text, text.Length, bytes, bytes.Length, 0, 0);
+        var back = new char[bytes.Length];
+        var m = MultiByteToWideChar(codePage, 0, bytes, n, back, back.Length);
+        return m > 0 && text.AsSpan().SequenceEqual(back.AsSpan(0, m)) ? bytes[..n] : null;
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern int WideCharToMultiByte(uint codePage, uint flags, string wide, int wideLength, [System.Runtime.InteropServices.Out] byte[] bytes, int size, nint defaultChar, nint usedDefault);
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern int MultiByteToWideChar(uint codePage, uint flags, byte[] bytes, int length, [System.Runtime.InteropServices.Out] char[] wide, int size);
+
+    /// <summary>The 8.3 name of a folder whose path has other than ASCII characters, null when it has none or it is not ASCII.</summary>
     static string? ShortName(string path)
     {
         var buffer = new char[260];
         var n = GetShortPathName(path, buffer, (uint)buffer.Length);
-        return n == 0 || n >= buffer.Length || new string(buffer, 0, (int)n) is not { } text || text.Any(c => c >= 128) ? null : text;
+        return n == 0 || n >= buffer.Length || new string(buffer, 0, (int)n) is not { } text || !IsAscii(text) ? null : text;
     }
 
     [System.Runtime.InteropServices.DllImport("kernel32.dll", EntryPoint = "GetShortPathNameW", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]

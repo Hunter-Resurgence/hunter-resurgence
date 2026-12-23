@@ -184,6 +184,45 @@ public class HrCoreTests
         game.Poke(block + HrCore.StatusAt, BitConverter.GetBytes(status));
     };
 
+    // the spellings hr_core's content_folder::spell is tested on too: the two must give the server the same answer (#2186)
+    [Fact]
+    public void TheContentFoldersPathIsSpelledAsHrCoreSpellsItOnTheSharedCases()
+    {
+        var file = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "content_walk.json"))).RootElement;
+        foreach (var c in file.GetProperty("spellings").EnumerateArray())
+        {
+            var (path, page) = (c.GetProperty("path").GetString()!, c.GetProperty("page").GetUInt32());
+            // page 0 has no bytes of its own: the same as under the system's code page
+            var want = page == 0 ? HrCore.Spell(path, GetACP(), _ => null)
+                : c.GetProperty("bytes") is { ValueKind: System.Text.Json.JsonValueKind.Array } b ? b.EnumerateArray().Select(x => x.GetByte()).ToArray() : null;
+            Assert.Equal(want, HrCore.Spell(path, page, _ => null));
+        }
+        Assert.Equal("C:\\a"u8.ToArray(), HrCore.Spell(@"C:\a", 1252, _ => throw new InvalidOperationException()));
+        Assert.Equal("C:\\USER~1"u8.ToArray(), HrCore.Spell("C:\\\u00e9", 1252, _ => @"C:\USER~1"));
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    static extern uint GetACP();
+
+    [Theory]
+    [InlineData(null, 1, "PathUnreadable")]
+    [InlineData(199, 1, "Found")] // the folder's own limit of 200 bytes decides: the short archive leaves room below 259
+    [InlineData(200, 1, "Refused")]
+    [InlineData(154, 100, "Found")] // 259 bytes with the archive below it
+    [InlineData(155, 100, "Refused")]
+    public void TheContentsAnswerFollowsTheBytesOfTheFoldersSpelling(int? bytes, int name, string want)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "hr-spell-" + Guid.NewGuid().ToString("N"));
+        var content = Directory.CreateDirectory(Path.Combine(root, "hunter-resurgence", "content")).FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(content, new string('p', name) + ".arc"), "x");
+            File.WriteAllText(Path.Combine(content, new string('p', name) + ".tab"), "x");
+            Assert.Equal(want, HrCore.ContentIn(root, new LauncherProfile(false), _ => bytes is { } n ? new byte[n] : null).ToString());
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
     // the cases hr_core's content folder module is tested on too (native/hr_core/tests_data/vectors/content_walk.json, linked into this project): the launcher's check and hr_core's cannot disagree
     [Fact]
     public void TheContentFoldersCheckGivesWhatHrCoresWalkGivesOnTheSharedCases()
