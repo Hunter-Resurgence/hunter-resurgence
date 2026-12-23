@@ -85,7 +85,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         return new(new Diagnostics(() => env.Install, settings, env.Version, history.Load, installChecks: () => env.Checks.RunAsync(false).GetAwaiter().GetResult(), launcherLog: LauncherLog.Default.FilePath,
             connection: () => env.Install is { } g ? env.Direct.Describe(g.ClientExe) : null, clockOffset: () => env.Clock.Offset,
             movedFiles: () => GameFolderMods.Newest(GameFolderMods.RootNextTo(env.PrefsPath), env.Install is { } g ? Path.GetDirectoryName(g.ClientExe) : null),
-            webView2: () => Microsoft.Web.WebView2.Core.CoreWebView2Environment.GetAvailableBrowserVersionString(), clientCopies: exe => ClientCopies.Read(exe, true), renderer: env.Dxvk.Describe, dxvkLogs: env.Dxvk.Logs, launcherSettings: () => Prefs.Read(env.PrefsPath) is null ? null : env.Prefs), env.Prefs, env.Save, http, cookie);
+            webView2: System.Windows.Application.Current is null ? null : () => Microsoft.Web.WebView2.Core.CoreWebView2Environment.GetAvailableBrowserVersionString(), clientCopies: exe => ClientCopies.Read(exe, true), renderer: env.Dxvk.Describe, dxvkLogs: env.Dxvk.Logs, launcherSettings: () => Prefs.Read(env.PrefsPath) is null ? null : env.Prefs), env.Prefs, env.Save, http, cookie);
     }
 
     /// <summary>The last game start this watcher saw; null before any.</summary>

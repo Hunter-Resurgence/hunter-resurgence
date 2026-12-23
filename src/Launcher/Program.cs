@@ -24,8 +24,9 @@ static class Program
         var hostsOff = LegacyCleanup.IsHostsOff(args);
         if (!hostsOff) LauncherLog.Default.WatchProcess();
         // first: Velopack runs the install and uninstall hooks here and exits. A downloaded update is applied at start only by the first launcher (a second start, the link or the
-        // elevated --hosts off copy, must not close the open one) and never while the game runs
-        var applyUpdate = !Mutex.TryOpenExisting(Instance, out var other) && !hostsOff && !GameFiles.ClientBlocksNow();
+        // elevated --hosts off copy, must not close the open one) and never while the game runs; not in browser mode (BrowserMode), whose starter waits for this process
+        var browser = args.Contains(BrowserMode.Argument);
+        var applyUpdate = !Mutex.TryOpenExisting(Instance, out var other) && !hostsOff && !browser && !GameFiles.ClientBlocksNow();
         other?.Dispose();
         VelopackApp.Build()
             .SetAutoApplyOnStartup(applyUpdate)
@@ -54,7 +55,7 @@ static class Program
 
         // #1256: the launcher ends here by Windows' own TerminateProcess instead of by returning. A normal exit runs every DLL's thread clean-up, and WebView2's releases its text-input bridge, which on Windows 10 makes
         // CoreMessaging fail fast (c0000602) after "Launcher closed"; the crashed process then stays until Windows Error Reporting is done. Everything is closed and written by now (the files are closed after each write)
-        var code = Launch(args);
+        var code = browser ? BrowserMode.Run(args) : Launch(args);
         TerminateProcess(GetCurrentProcess(), (uint)code);
     }
 

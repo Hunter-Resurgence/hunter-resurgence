@@ -85,6 +85,11 @@
         "resolved": "2.23.0",
         "contentHash": "nWArUZTdU7iqZLycLKWe0TDms48KKGE6pONH2terYNa8REXiqixrMOkf1sk5DHGMaUTqONU2YkS4SAXBhLStgw=="
       },
+      "Microsoft.AspNetCore.App.Internal.Assets": {
+        "type": "Transitive",
+        "resolved": "10.0.16",
+        "contentHash": "DPMkjlJejSekXu0ytgotw4WJIEY4hfBAoFuj/sGHTRCEKLwAs/vLKx0KXyP7Id4f2Bek7hbOmdzDgyNiEQbR2A=="
+      },
       "Microsoft.AspNetCore.Authorization": {
         "type": "Transitive",
         "resolved": "10.0.16",
@@ -775,6 +780,7 @@
       "resurgence-launcher": {
         "type": "Project",
         "dependencies": {
+          "Microsoft.AspNetCore.App.Internal.Assets": "[10.0.16, )",
           "Microsoft.AspNetCore.Components.WebView.Wpf": "[10.0.130, )",
           "Resurgence.Restore": "[1.0.0, )",
           "Resurgence.Ui": "[1.0.0, )",

@@ -389,7 +389,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Settings, Clear launcher cache: the launcher's own browser drops its disk cache and cache storage while it runs; cookies, local storage and settings stay.</summary>
-    public static Task ClearBrowserCache() => Application.Current.Dispatcher.InvokeAsync(() =>
+    public static Task ClearBrowserCache() => Application.Current is null ? Task.CompletedTask : Application.Current.Dispatcher.InvokeAsync(() => // browser mode has no browser of its own
         (((MainWindow)Application.Current.MainWindow).Blazor.WebView.CoreWebView2 ?? throw new InvalidOperationException("the browser has not started"))
             .Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.DiskCache | CoreWebView2BrowsingDataKinds.CacheStorage)).Task.Unwrap();
 }

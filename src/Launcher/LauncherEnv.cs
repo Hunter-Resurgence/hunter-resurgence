@@ -130,6 +130,7 @@ public sealed class LauncherEnv
     /// <summary>The folder the player picked, or null when cancelled; whether it holds the game is up to the caller.</summary>
     public string? PickFolder()
     {
+        if (Application.Current is null) return null; // browser mode has no window: nothing is picked
         return Application.Current.Dispatcher.Invoke(() =>
         {
             var d = new OpenFolderDialog { InitialDirectory = Install?.Folder ?? "" };

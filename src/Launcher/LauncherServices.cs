@@ -18,8 +18,16 @@ static class LauncherServices
     public static ServiceProvider Build(string? mock, Uri? server)
     {
         var services = new ServiceCollection();
-        services.AddLogging(b => b.AddProvider(LauncherLog.Default)); // what the launcher's own classes log goes to launcher.log
         services.AddWpfBlazorWebView();
+        Add(services, mock, server);
+        return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
+    }
+
+    /// <summary>Everything but the window's web view: the window builds these into a provider of its own (<see cref="Build"/>), <see cref="BrowserMode"/> into its web app's. <paramref name="browser"/> mode has no update of its own:
+    /// the restart into a new version closes the window.</summary>
+    public static void Add(IServiceCollection services, string? mock, Uri? server, bool browser = false)
+    {
+        services.AddLogging(b => b.AddProvider(LauncherLog.Default)); // what the launcher's own classes log goes to launcher.log
         var brand = Branding.Load(Settings.FilePath);
         services.AddUiLocalization(brand).AddZoneCascade();
         // the operator's pictures from the website at server_url (docs/images.md): the list is fetched while the window starts; the first slot waits for it.
@@ -37,7 +45,7 @@ static class LauncherServices
         services.AddSingleton<ILocalShots>(new PicturesShots());  // the restore page's "find on this PC": the trophy shots in the Pictures folder
         services.AddSingleton(sp => new HostMode { Launcher = true, Zone = TimeZoneInfo.Local.Id, Mock = mock, Live = server is not null });
         // installed with Velopack: the launcher's own update drives the patch screens; started otherwise (a dev run, the tests) the panel always reports ready
-        var updater = mock is null ? LauncherUpdater.Create() : null;
+        var updater = mock is null && !browser ? LauncherUpdater.Create() : null;
         if (updater is not null) { services.AddSingleton(updater); _ = updater.CheckAsync().ContinueWith(_ => updater.RetryAsync(), TaskScheduler.Default); }
         services.AddSingleton<IPatchService>(updater ?? (IPatchService)new MockPatchService(server is null ? mock : null));
         // the first start after the install looks for what an older setup left (docs/launcher.md#install-and-uninstall)
@@ -72,7 +80,6 @@ static class LauncherServices
         services.AddSingleton<RunningGame>(); // outlives a page loaded again during a hunt (#1171)
         services.AddScoped<ModalService>();
         services.AddScoped<ILanguageSwitcher, LauncherLanguageSwitcher>();
-        return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
     }
 
     /// <summary>Opens the server's sign-in in the player's browser; throws when the shell cannot (the session service logs it and the page offers the address to copy).</summary>
