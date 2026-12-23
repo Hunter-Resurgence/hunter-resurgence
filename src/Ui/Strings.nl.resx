@@ -2003,6 +2003,7 @@ Zo los je het op: open Windows-instellingen &gt; Tijd en taal &gt; Datum en tijd
   <data name="Referral.CopyLink" xml:space="preserve"><value>Uitnodigingslink kopiëren</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Gekopieerd</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Stuur de link naar een vriend. Als hij zich heeft aangemeld en jouw code heeft ingevoerd, zie je zijn voortgang op de uitnodigingspagina.</value></data>
+  <data name="Referral.FriendsOnly" xml:space="preserve"><value>Deel je code met vrienden, niet in de games van andere spelers.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Bekijk de voortgang van je uitgenodigden</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Gekwalificeerde uitgenodigden: {0} · volgende beloningsniveau: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Gekwalificeerde uitgenodigden: {0} · alle beloningsniveaus bereikt</value></data>

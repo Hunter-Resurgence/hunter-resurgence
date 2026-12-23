@@ -2003,6 +2003,7 @@ Para resolver, abra Configurações do Windows &gt; Hora e idioma &gt; Data e ho
   <data name="Referral.CopyLink" xml:space="preserve"><value>Copiar link de convite</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Copiado</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Envie o link para um amigo. Quando ele se cadastrar e digitar seu código, o progresso dele aparece na página de indicações.</value></data>
+  <data name="Referral.FriendsOnly" xml:space="preserve"><value>Compartilhe seu código com amigos, não nas partidas de outros jogadores.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Ver o progresso dos seus convidados</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Convidados qualificados: {0} · próximo nível de recompensa: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Convidados qualificados: {0} · todos os níveis de recompensa alcançados</value></data>
