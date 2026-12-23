@@ -257,6 +257,7 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
         PlayerRows.AddTrophy(con, "Trophy_list", "1", new JsonObject { ["id"] = 1 });
         PlayerRows.AddTrophy(con, "Trophy_list", "2", new JsonObject { ["id"] = 2 });
         con.Exec("INSERT INTO loadouts (account_id, name, color, entries) VALUES ($a, 'mine', 3, '[]')");
+        con.Exec("INSERT INTO missions (account_id, mission_id, state, objectives) VALUES ($a, 7, 3, '[]')");
         PlayerRows.SetExtra(con, "Backup_only.json", new JsonObject { ["kept"] = true });
         con.Exec("INSERT INTO photos (account_id, file, saved) VALUES ($a, 'p.jpg', '{}')");
         PlayerRows.AddAudit(con, new string('b', 64), "my-account", "restored: 1");
@@ -272,7 +273,7 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
         var (player, _) = SignedIn("player");
         using (var con = state.Store.Open(player))
         {
-            con.Exec("INSERT INTO missions (account_id, mission_id, state, objectives) VALUES ($a, 7, 2, '[]')");
+            con.Exec("INSERT INTO missions (account_id, mission_id, state, objectives) VALUES ($a, 7, 3, '[]')");
             con.Exec("INSERT INTO loadouts (account_id, name, color, entries) VALUES ($a, 'mine', 3, ?)", """[{"slot_id": 3, "item_id": 812}]""");
         }
 
@@ -322,6 +323,7 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
         Assert.False(Owns(player, 9001));
         Assert.Equal(2L, Count(player, "trophies"));
         Assert.Equal(1L, Count(player, "loadouts"));
+        Assert.Equal(1L, Count(player, "missions"));  // the backup's completed mission stays
         Eq("""{"em": 50, "gm": 20000}""", state.Wallet(player));
         Assert.Equal("player", state.Store.HandleOf(player));  // the archived name is not taken
         using (var con = state.Store.Open(player))
