@@ -2003,6 +2003,7 @@ Opravíte to takto: otevřete v systému Windows Nastavení &gt; Čas a jazyk &g
   <data name="Referral.CopyLink" xml:space="preserve"><value>Kopírovat odkaz s pozvánkou</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Zkopírováno</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Pošlete odkaz příteli. Až se zaregistruje a zadá váš kód, uvidíte jeho postup na stránce pozvánek.</value></data>
+  <data name="Referral.FriendsOnly" xml:space="preserve"><value>Svůj kód sdílejte s přáteli, ne ve hrách ostatních hráčů.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Zobrazit postup vašich rekrutů</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Kvalifikovaní rekruti: {0} · další úroveň odměny: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Kvalifikovaní rekruti: {0} · všechny úrovně odměn dosaženy</value></data>
