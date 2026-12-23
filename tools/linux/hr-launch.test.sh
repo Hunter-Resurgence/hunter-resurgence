@@ -71,6 +71,12 @@ check '$, * and quotes survive' 0 "$(lines '/opt/a $b/*' '"c" d' run "$launcher"
 check 'the rebuilt line is executed' 0 "$(lines started 'a  b' run "$launcher" --browser 'Z:\g\start.exe')" \
     env HR_DRY_RUN=0 sh "$script" "$stub" 'a  b' run /g/start.exe
 
+printf '%s\n' '#!/bin/sh' 'umask' >"$tmp/stub umask"
+chmod +x "$tmp/stub umask"
+umask 022
+check 'the started command runs with umask 077' 0 0077 \
+    env HR_DRY_RUN=0 sh "$script" "$tmp/stub umask" run /g/start.exe
+
 check 'missing launcher starts nothing' 1 "hr-launch: no launcher at $tmp/none.exe (put it next to this script or set HR_LAUNCHER)" \
     env HR_DRY_RUN=0 HR_LAUNCHER="$tmp/none.exe" sh "$script" "$stub" run /g/start.exe
 

@@ -59,4 +59,6 @@ if [ "${HR_DRY_RUN:-}" = 1 ]; then
     printf '%s\n' "$@"
     exit 0
 fi
+# The launcher's address file and the game's own files of this run are then readable by the player only.
+umask 077
 exec "$@"
