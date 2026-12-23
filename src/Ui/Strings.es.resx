@@ -1950,7 +1950,7 @@ Usa más memoria de vídeo que el renderizador normal. Desactívalo si la imagen
   <data name="GameSettings.Custom" xml:space="preserve"><value>Personalizada</value></data>
   <data name="GameSettings.AboutHint" xml:space="preserve"><value>Señala un ajuste para ver qué hace.</value></data>
   <data name="GameSettings.AboutDisplay" xml:space="preserve"><value>Sin bordes: cubre toda la pantalla con su propia resolución. Alt+Tab cambia al instante.
-Pantalla completa: el juego tiene la pantalla para él solo. Salir de él tarda más.
+Pantalla completa: el juego tiene la pantalla para él solo. Cambiar a otra ventana tarda más.
 En ventana: el juego se ejecuta en una ventana normal.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Cuántos píxeles dibuja el juego y cuántas veces por segundo se actualiza la pantalla. Una resolución más baja va más fluida, pero se ve menos nítida.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Ajusta a la vez la complejidad de la escena, la calidad de las texturas y la de las sombras. Más bajo va más fluido, más alto se ve mejor.

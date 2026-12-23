@@ -1950,7 +1950,7 @@ Folosește mai multă memorie video decât rendererul normal. Dezactivați-l dac
   <data name="GameSettings.Custom" xml:space="preserve"><value>Personalizată</value></data>
   <data name="GameSettings.AboutHint" xml:space="preserve"><value>Indicați o setare ca să vedeți ce face.</value></data>
   <data name="GameSettings.AboutDisplay" xml:space="preserve"><value>Fără margini: acoperă tot ecranul la rezoluția lui. Alt+Tab comută imediat.
-Ecran complet: jocul are ecranul doar pentru el. Ieșirea din el durează mai mult.
+Ecran complet: jocul are ecranul doar pentru el. Trecerea la altă fereastră durează mai mult.
 În fereastră: jocul rulează într-o fereastră obișnuită.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Câți pixeli desenează jocul și de câte ori pe secundă se reîmprospătează ecranul. O rezoluție mai mică merge mai repede, dar este mai puțin clară.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Setează împreună complexitatea scenei, calitatea texturilor și a umbrelor. Mai jos merge mai repede, mai sus arată mai bine.

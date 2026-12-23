@@ -19,7 +19,7 @@ public sealed class GameSettingsModalTests : UiContext
         var why = Render<GameSettingsModal>().Find("#dxvk_why");
         Assert.Contains("graphics driver is too old", why.TextContent);
         Assert.Contains("Example Graphics 630 1.3.215", why.TextContent);
-        Assert.Equal("dxvk", why.ParentElement!.QuerySelector("input")!.Id);
+        Assert.Contains("dxvk_why", why.ParentElement!.QuerySelector("#dxvk")!.GetAttribute("aria-describedby"));
     }
 
     // #1663: the PC check is asked while the box is ticked, not for a box that is off until the player ticks it, and never in the first-start dialog
@@ -144,7 +144,7 @@ public sealed class GameSettingsModalTests : UiContext
         var cut = Render<GameSettingsModal>();
         var controls = cut.FindAll(".rows select, .rows input, .rows button");
         Assert.True(controls.Count > 15);
-        Assert.All(controls, c => Assert.NotEmpty(cut.Find("#" + c.GetAttribute("aria-describedby")).TextContent.Trim()));
+        Assert.All(controls, c => Assert.NotEmpty(cut.Find("#" + c.GetAttribute("aria-describedby")!.Split(' ')[0]).TextContent.Trim()));
         Assert.Equal("Vertical Sync", cut.Find("#" + cut.Find("#vsync").GetAttribute("aria-labelledby")).TextContent);
     }
 
@@ -166,6 +166,20 @@ public sealed class GameSettingsModalTests : UiContext
         Assert.NotNull(modal.Type);
     }
 
+    // the dialog can be used before everything about the account is there
+    [Fact]
+    public async Task AChoiceMadeWhileTheRestLoadsIsUnsavedToo()
+    {
+        var language = new TaskCompletionSource<string>();
+        Services.AddSingleton<IGameSettingsService>(new Unreadable(8192, language.Task));
+        var cut = Render<GameSettingsModal>();
+        cut.Render();
+        cut.Find("#graphics_quality").Change("1");
+        await cut.InvokeAsync(() => language.SetResult("en_US"));
+        cut.Find("#steam-option").Click();
+        Assert.Null(Services.GetRequiredService<ModalService>().Type);
+    }
+
     // a damaged graphics file leaves nothing to edit, but the tools that help with it stay
     [Fact]
     public void AnUnreadableGraphicsFileSaysSoAndKeepsTheTools()
@@ -175,6 +189,7 @@ public sealed class GameSettingsModalTests : UiContext
         Assert.Contains("can't read a settings file", cut.Find("#read-error").TextContent);
         Assert.Equal(4, cut.FindAll(".tools button").Count);
         Assert.Empty(cut.FindAll("select, .btn-primary"));
+        JSInterop.VerifyFocusAsyncInvoke();  // Cancel
         cut.Find("#steam-option").Click();
         Assert.Equal(typeof(SteamOptionModal), Services.GetRequiredService<ModalService>().Type);
     }
@@ -194,12 +209,12 @@ public sealed class GameSettingsModalTests : UiContext
         Assert.Equal(shown, cut.FindAll("#highQualityTextureWarning").Count);
     }
 
-    sealed class Unreadable(int? memory = null) : IGameSettingsService
+    sealed class Unreadable(int? memory = null, Task<string>? language = null) : IGameSettingsService
     {
         public Task<GameSettings> ReadAsync() => Task.FromResult(new GameSettings(new(DisplayMode.Borderless, false, new(1920, 1080, 60), 0, 0, 0, 0, 0, false, false, true, true, false), [new(1920, 1080, 60)], memory ?? 0, memory is null ? "GameSettings.BadFormat" : null));
         public Task<Result> SaveAsync(GameOptions options) => Task.FromResult(Result.Success);
         public Task<bool> FirstStartAsync() => Task.FromResult(false);
-        public Task<string> LanguageAsync() => Task.FromResult("en_US");
+        public Task<string> LanguageAsync() => language ?? Task.FromResult("en_US");
         public Task SetLanguageAsync(string code) => Task.CompletedTask;
         public Task SetHostLanguageAsync(string code) => Task.CompletedTask;
         public Task<string?> HostLanguageAsync() => Task.FromResult<string?>(null);

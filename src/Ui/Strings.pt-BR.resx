@@ -1950,7 +1950,7 @@ Usa mais memória de vídeo que o renderizador normal. Desligue se a imagem pare
   <data name="GameSettings.Custom" xml:space="preserve"><value>Personalizada</value></data>
   <data name="GameSettings.AboutHint" xml:space="preserve"><value>Aponte para uma configuração para ver o que ela faz.</value></data>
   <data name="GameSettings.AboutDisplay" xml:space="preserve"><value>Sem Bordas: cobre a tela inteira na resolução dela. Alt+Tab alterna na hora.
-Tela Cheia: o jogo fica com a tela só para ele. Sair dele demora mais.
+Tela Cheia: o jogo fica com a tela só para ele. Mudar para outra janela demora mais.
 Janela: o jogo roda em uma janela normal.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Quantos pixels o jogo desenha e quantas vezes por segundo a tela atualiza. Uma resolução menor roda mais rápido, mas fica menos nítida.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Ajusta juntas a complexidade do cenário, a qualidade das texturas e a das sombras. Mais baixo roda mais rápido, mais alto fica mais bonito.
@@ -1959,7 +1959,7 @@ Personalizada: as três são ajustadas uma a uma nas configurações avançadas.
   <data name="GameSettings.AboutTexture" xml:space="preserve"><value>A nitidez do chão, das plantas e dos animais vistos de perto. Vale a partir do próximo início.</value></data>
   <data name="GameSettings.AboutShadow" xml:space="preserve"><value>A nitidez das sombras. Cada nível dobra o detalhe e dá mais trabalho à placa de vídeo.</value></data>
   <data name="GameSettings.AboutMsaa" xml:space="preserve"><value>Suaviza bordas serrilhadas. Valores maiores ficam mais limpos, mas custam quadros por segundo.</value></data>
-  <data name="GameSettings.AboutAniso" xml:space="preserve"><value>Mantém o chão nítido quando visto de lado, como uma trilha bem à sua frente.</value></data>
+  <data name="GameSettings.AboutAniso" xml:space="preserve"><value>Mantém o chão nítido quando visto em ângulo raso, como uma trilha bem longe à sua frente.</value></data>
   <data name="GameSettings.AboutVsync" xml:space="preserve"><value>Evita que a imagem se rasgue quando você vira. Os quadros por segundo não passam então da taxa de atualização da tela.</value></data>
   <data name="GameSettings.AboutFolder" xml:space="preserve"><value>A pasta de onde o launcher inicia o jogo. Troque se o launcher achou a errada ou se você tem várias cópias.</value></data>
   <data name="GameSettings.AboutSteam" xml:space="preserve"><value>Ligado: o jogo inicia pela Steam.

@@ -13,7 +13,7 @@
             <p id="read-error" role="alert">@L[problem]</p>
             @Tools
         </div>
-        <div class="buttons"><button class="btn btn-inverse btn-large" @onclick="Cancel">@L["GameSettings.Cancel"]</button></div>
+        <div class="buttons"><button class="btn btn-inverse btn-large" @ref="first" @onclick="Cancel">@L["GameSettings.Cancel"]</button></div>
     }
     else if (settings is not null)
     {
@@ -42,7 +42,7 @@
                 }
                 @* one choice for scene, texture and shadow (#2222): Custom shows, and can only be reached, when they do not match a level *@
                 <label class="row">@Name("graphics_quality", "GameSettings.Quality", About("Quality"))
-                    <select class="field-sel" id="graphics_quality" aria-labelledby="graphics_quality-name" aria-describedby="graphics_quality-about" @bind="Quality">
+                    <select class="field-sel" id="graphics_quality" aria-labelledby="graphics_quality-name" aria-describedby="graphics_quality-about quality-memory" @bind="Quality">
                         @Levels(4)
                         @if (Quality == Custom) { <option value="@Custom">@L["GameSettings.Custom"]</option> }
                     </select>
@@ -50,7 +50,7 @@
                     @if (LowMemory) { <small id="quality-memory" class="warn">@MemoryNeed</small> }
                 </label>
                 @* #1637: the Vulkan renderer (DXVK), off by default; the launcher turns it off by itself after a start that closed, and checking the box again turns it back on *@
-                <label class="row">@Name("dxvk", "GameSettings.Dxvk", L["GameSettings.DxvkHelp"])<input class="tick" type="checkbox" id="dxvk" aria-labelledby="dxvk-name" aria-describedby="dxvk-about" @bind="dxvk" @bind:after="CheckRenderer" />
+                <label class="row">@Name("dxvk", "GameSettings.Dxvk", L["GameSettings.DxvkHelp"])<input class="tick" type="checkbox" id="dxvk" aria-labelledby="dxvk-name" aria-describedby="dxvk-about dxvk_why" @bind="dxvk" @bind:after="CheckRenderer" />
                                 @* #1663: the PC check said no (an old graphics driver, no Vulkan): the game starts without it, and this says why *@
                                 @if (dxvk && renderer is not null) { <small id="dxvk_why" class="warn">@L[renderer.DriverTooOld ? "GameSettings.DxvkOldDriver" : "GameSettings.DxvkNo", renderer.Why]</small> }</label>
             </section>
@@ -165,9 +165,9 @@
     bool focused;
     /// <summary>What the last button of Files and repair did, said under the buttons: an alert would replace this dialog and lose the choices not saved yet.</summary>
     string? tool;
-    /// <summary>What Save would write now, and what it would have written when the dialog opened.</summary>
-    (GameOptions, string, bool, string, string, string) Choices => (Edited, language, imperial, timeZone, dateFormat, timeFormat);
-    (GameOptions, string, bool, string, string, string) opened;
+    /// <summary>The options Save would have written when the dialog opened.</summary>
+    GameOptions? opened;
+    bool Unsaved => (Edited, language, imperial, timeZone, dateFormat, timeFormat) != (opened, savedLanguage, savedImperial, savedTimeZone, savedDateFormat, savedTimeFormat);
     GameOptions Edited => settings!.Options with
     {
         Display = display, Vsync = vsync, Resolution = settings.Resolutions[resolution], Scene = scene, Texture = texture, Shadow = shadow, Msaa = MsaaShown, Aniso = aniso,
@@ -211,6 +211,7 @@
         (display, vsync, resolution, scene, texture, shadow, msaa, aniso, contextual, audio) =
             (o.Display, o.Vsync, Math.Max(0, settings.Resolutions.ToList().IndexOf(o.Resolution)), o.Scene, o.Texture, o.Shadow, o.Msaa, o.Aniso, o.ContextualHelp, o.ExtendedAudio);
         (startWithSteam, minimizeLauncher, dxvk) = (o.StartWithSteam, o.MinimizeLauncher, o.Dxvk);
+        opened = Edited;
         _ = CheckRenderer();
         ignoredMods = Bridge.IgnoredMods;
         language = savedLanguage = await Service.LanguageAsync();
@@ -226,13 +227,12 @@
             if (timeZone.Length > 0 && !zones.Contains(timeZone)) zones = [.. zones, timeZone];
             await module.DisposeAsync();
         }
-        opened = Choices;
     }
 
-    // the first setting has the focus at once: the keyboard starts there, and its explanation shows how the panel works
+    // the first setting (Cancel when there is none) has the focus at once: the keyboard starts there, and its explanation shows how the panel works
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (focused || settings is not { Error: null }) return;
+        if (focused || settings is null) return;
         focused = true;
         await first.FocusAsync();
     }
@@ -244,7 +244,8 @@
 
     /// <summary>A setting's name and what it does: shown beside the list while the pointer or the focus is on its row, and read out as the control's description.</summary>
     RenderFragment Name(string id, string label, string about) => @<text><span id="@(id + "-name")">@L[label]</span>@Explain(id, label, about)</text>;
-    RenderFragment Explain(string id, string label, string about) => @<small id="@(id + "-about")" class="about"><b>@L[label]</b> @about.Replace("\n", "\n\n")</small>;
+    // inside the row's label: without preventDefault a click on the text would tick or untick the setting
+    RenderFragment Explain(string id, string label, string about) => @<small id="@(id + "-about")" class="about" @onclick:preventDefault="true"><b>@L[label]</b> @about.Replace("\n", "\n\n")</small>;
 
     RenderFragment Tools => @<section>
         <h2>@L["GameSettings.GroupFiles"]</h2>
@@ -298,7 +299,7 @@
     /// <summary>Another window takes this one's place and does not come back to it: not while choices are unsaved.</summary>
     void Leave<T>() where T : IComponent
     {
-        if (settings!.Error is null && Choices != opened) error = "GameSettings.SaveFirst";
+        if (settings!.Error is null && Unsaved) error = "GameSettings.SaveFirst";
         else Modal.Show<T>();
     }
 

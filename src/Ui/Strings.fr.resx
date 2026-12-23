@@ -1950,7 +1950,7 @@ Utilise plus de mémoire vidéo que le moteur de rendu normal. Désactivez-le si
   <data name="GameSettings.Custom" xml:space="preserve"><value>Personnalisée</value></data>
   <data name="GameSettings.AboutHint" xml:space="preserve"><value>Pointez un réglage pour voir à quoi il sert.</value></data>
   <data name="GameSettings.AboutDisplay" xml:space="preserve"><value>Fenêtré sans bordure : couvre tout l'écran à sa propre résolution. Alt+Tab bascule aussitôt.
-Plein écran : le jeu a l'écran pour lui seul. En sortir prend plus de temps.
+Plein écran : le jeu a l'écran pour lui seul. Passer à une autre fenêtre prend plus de temps.
 Fenêtré : le jeu tourne dans une fenêtre normale.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Le nombre de pixels que le jeu dessine et le nombre de rafraîchissements de l'écran par seconde. Une résolution plus basse est plus fluide, mais moins nette.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Règle ensemble les détails de l'environnement, ceux des textures et la qualité des ombres. Plus bas, le jeu est plus fluide ; plus haut, il est plus beau.

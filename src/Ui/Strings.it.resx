@@ -1950,7 +1950,7 @@ Usa più memoria video del renderer normale. Disattivalo se l'immagine sembra sb
   <data name="GameSettings.Custom" xml:space="preserve"><value>Personalizzata</value></data>
   <data name="GameSettings.AboutHint" xml:space="preserve"><value>Passa su un'impostazione per vedere a cosa serve.</value></data>
   <data name="GameSettings.AboutDisplay" xml:space="preserve"><value>Senza bordi: copre tutto lo schermo alla sua risoluzione. Alt+Tab cambia finestra all'istante.
-Schermo intero: il gioco ha lo schermo tutto per sé. Uscirne richiede più tempo.
+Schermo intero: il gioco ha lo schermo tutto per sé. Passare a un'altra finestra richiede più tempo.
 In finestra: il gioco gira in una finestra normale.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Quanti pixel disegna il gioco e quante volte al secondo si aggiorna lo schermo. Una risoluzione più bassa è più fluida ma meno nitida.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Regola insieme la complessità della scena, la qualità delle texture e quella delle ombre. Più basso è più fluido, più alto è più bello.
