@@ -148,11 +148,12 @@ public sealed class Facts
     public const string RawSpeciesKey = "client_species";
 
     // The carcasses a game can place dead for a hunter to pick up: the elk wolves have left on the reserve (#2175) and the doe of a content package (#2224). The game gives them no species number (0, 101 and 1852142194
-    // have arrived with the elk), so they are told by what it does send: the pick-up (event 3) by the carcass's own skin; the sighting (event 7), which names no texture, by all of the carcass's coat, female,
-    // population 0 and, for the elk, an elk's weight. Population 0 is also the first reserve's deer's, so the weight is what keeps their coat 6 does out: no whitetail or mule deer doe weighs 150 kg.
+    // have arrived with the elk), so they are told by what it does send: the pick-up (event 3) by the carcass's own skin; the sighting (event 7), which names no texture, by the carcass's coat and female,
+    // and for the elk also by population 0 and an elk's weight. Population 0 is also the first reserve's deer's, so the weight is what keeps their coat 6 does out: no whitetail or mule deer doe weighs 150 kg.
+    // The doe's coat is no other animal's, and its sighting can carry junk for the species, individual and population.
     // It is its species on the hunt page and counts for nothing: no statistics, hunterscore, achievements, missions, challenges, competitions, bests, community goal or gm$.
 
-    /// <summary>A carcass: its skin, its coat, the species stored for it and the least weight of its sighting (0: any).</summary>
+    /// <summary>A carcass: its skin, its coat, the species stored for it and the least weight of its sighting, which then also names population 0 (0: neither is looked at).</summary>
     public sealed record CarcassKind(string Texture, long Coat, long Species, double MinGrams);
 
     /// <summary>The elk's, which `admin carcasses` looks for in what was stored before (<see cref="State.CorrectCarcasses"/>).</summary>
@@ -172,8 +173,8 @@ public sealed class Facts
         e["base_texture"] is JsonValue t && t.TryGetValue<string>(out var name) ? Array.Find(Carcasses, c => c.Texture == name) : null;
 
     static CarcassKind? Sighted(JsonObject e) =>
-        State.Is(e["event"], 7) && State.Is(e["gender"], 1) && State.Is(e["population"], 0)
-            ? Array.Find(Carcasses, c => State.Is(e["texture"], c.Coat) && (c.MinGrams == 0 || Py.IsNum(e["weight_grams"]) && Py.D(e["weight_grams"]) >= c.MinGrams))
+        State.Is(e["event"], 7) && State.Is(e["gender"], 1)
+            ? Array.Find(Carcasses, c => State.Is(e["texture"], c.Coat) && (c.MinGrams == 0 || State.Is(e["population"], 0) && Py.IsNum(e["weight_grams"]) && Py.D(e["weight_grams"]) >= c.MinGrams))
             : null;
 
     /// <summary>Is the harvest event (or its page) <paramref name="e"/> the pick-up of a carcass? Only a harvest has a `base_texture`.</summary>

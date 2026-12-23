@@ -484,12 +484,12 @@ The game's own table that maps a texture layer to its coat number has bad rows. 
 
 ### A picked-up carcass (#2175)
 
-The carcasses lying on a reserve can be picked up: the wolf-kill elk, and the doe of a content package (#2224). The game never sets their species, so the sighting (event 7) and the harvest (event 3) carry whatever its memory held, often 0, which is the whitetail. The server recognises a pick-up by its base texture, and the sighting, which has none, by the coat, female and population 0 (which the first reserve's deer have too), for the elk also by its weight (`State.FoldEvents`, `Facts.IsCarcass`, `Facts.IsCarcassSighting`), and stores the carcass's species:
+The carcasses lying on a reserve can be picked up: the wolf-kill elk, and the doe of a content package (#2224). The game never sets their species, so the sighting (event 7) and the harvest (event 3) carry whatever its memory held, often 0, which is the whitetail. The server recognises a pick-up by its base texture, and the sighting, which has none, by the coat and female, for the elk also by population 0 (which the first reserve's deer have too) and its weight; the doe's sighting can carry junk for the species, individual and population (`State.FoldEvents`, `Facts.IsCarcass`, `Facts.IsCarcassSighting`), and stores the carcass's species:
 
-| Carcass | Base texture | Coat | Stored species | Sighting weight |
+| Carcass | Base texture | Coat | Stored species | Sighting also needs |
 |---|---|---|---|---|
-| elk | `rocky_mountains_elk_tset6_dif.dds` | 6 | Rocky Mountain Elk (38) | at least 150 kg |
-| doe | `deer_female_carcass_dif.dds` | 112 | whitetail (0) | any |
+| elk | `rocky_mountains_elk_tset6_dif.dds` | 6 | Rocky Mountain Elk (38) | population 0, at least 150 kg |
+| doe | `deer_female_carcass_dif.dds` | 112 | whitetail (0) | nothing more |
 
 It is shown as that species, with no coat name, the hunt page says on its card that it does not count, and **it counts for nothing**: no score and no gm$, no hunt statistics (so no achievement and no hunterscore), mission, daily mission, challenge, competition, best, trophy feed post or harvest check (nor against the `harvests_per_hunt` and `harvests_per_hour` limits). A spot or a clue of a carcass counts for no mission, daily mission or statistics either (a carcass is told by a sighting of the same hunt: the next hunt reuses the numbers, and a clue there whose only sighting is that carcass is of an unknown species, counted for none), and gives no skill points (points given before stay; the command below does not touch skills). A carcass cannot be taxidermized ([Taxidermy](#taxidermy)). The kill's score sheet says so too (`carcass: true`). The `harvest_flags` state `carcass` is described below.
 

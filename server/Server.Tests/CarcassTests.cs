@@ -135,6 +135,28 @@ public class CarcassTests : MissionTestBase
         Assert.Empty(state.CorrectCarcasses(apply: false));
     }
 
+    [Fact]
+    public void ADoeCarcassWithJunkNumbersIsACarcass()
+    {
+        state = New("doejunk.db", Catalogue(["Harvest an animal"]), rules: Rules(("1/0", "harvest")), facts: Ranks);
+        Join();
+        state.MissionCall(B, "activate_all_available", []);
+        var gm = Gm(account: B);
+        Play(O("""{"event": 7, "species": 237, "individual": 239, "population": 238, "gender": 1, "texture": 112, "weight_grams": 43725}"""),
+             O($$"""{"event": 3, "base_texture": "{{DoeSkin}}", "extended_species": 237, "individual": 239, "harvest_value": 0, "trophy_integrity": 0, "scale": 0.8, "wound_time": 0}"""));
+        Play(O("""{"event": 7, "species": 0, "individual": 0, "population": 0, "gender": 1, "texture": 112, "weight_grams": 46425}"""),
+             O("""{"event": 11, "individual": 0, "location": 0}"""));
+        Assert.Equal("", Completed(B));
+        Assert.Equal(gm, Gm(account: B));
+        Assert.Equal(0, Count("SELECT species FROM kills WHERE account_id = $a"));
+        Assert.Equal(0, Count("SELECT json_extract(body, '$.species') FROM harvests WHERE account_id = $a"));
+        using (var con = state.Store.Open(B))
+            Assert.Equal("0,0", con.Scalar("SELECT group_concat(json_extract(body, '$.species') ORDER BY id) FROM events WHERE account_id = $a AND event = 7"));
+        Assert.Equal(2, Count("SELECT COUNT(*) FROM harvest_flags WHERE account_id = $a AND state = 'carcass'"));  // the pick-up and the second carcass's spot
+        End();
+        Assert.Equal((0L, 0L, 0L), (Kills(0), Stat(0, "spots"), Hunterscore()));
+    }
+
     static readonly Facts ElkDaily = Facts.Parse("""
         {"format": 1,
          "reserves": [{"id": 2, "name": "Test Reserve", "species": [38]}],
