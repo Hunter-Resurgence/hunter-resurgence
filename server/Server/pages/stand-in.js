@@ -23,6 +23,7 @@
   // what a route's page is built from: asked again when the game does not give it, and without it the page is not started
   var needed = { inventory: ["getInventory"], confirm_kill: ["getConfirmKillInfo"], options: ["getSliderSettings", "getActionMap"], fsm: ["getViewInfo"], fsm_spawn: ["getViewInfo"],
     admin: ["getPlayerList"], localteams: ["getPlayerList", "getGroupList"] };
+  var main = has.call(needed, route) ? needed[route] : [];
   // the game's calls into the page after which the page reads again
   var readsFirst = { updateDrawLines: ["getDrawLines"], groupsUpdated: teams, updateView: ["getActionMap"], updateKeybinding: ["getActionMap"], overrideKeybinding: ["getActionMap"] };
   var keymapWrites = /^(mapAction|saveKeyMapping|cancelKeyMapping|overrideKeyMapping|resetActionMapToDefault)$/;
@@ -35,42 +36,54 @@
     return value;
   }
 
-  // When a token's life ends: at its own `exp`, and no later than its whole life after it came. A player's clock that already calls it dead counts from its arrival.
+  // When a token's life ends, on the page's own steady clock: its whole life (`exp` - `iat`) after it came to the page. The PC's wall clock is not trusted: it may be minutes wrong.
   var ends = {};
   function lifeEnd(token) {
     try {
       var claims = JSON.parse(atob(String(token).split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
-      var now = Date.now() / 1000, last = now + (claims.exp - claims.iat || 900);
-      return claims.exp > now ? Math.min(claims.exp, last) : last;
+      return performance.now() + (claims.exp - claims.iat || 900) * 1000;
     } catch (e) { return Infinity; } // not a token that says its life
   }
 
-  // a token past its life is not handed to the page: the call that needs it fails, and the player is told
+  // a token past its life is not handed to the page: the call that needs it fails, and the player is told until the game gives a new one
   function token(name) {
     var value = kept[name];
-    if (value === undefined || !(Date.now() / 1000 >= ends[value])) return value;
+    if (value === undefined || !(performance.now() >= ends[value])) return value;
     ask(name);
-    tell("the game gave no new token in the old one's life");
+    tell("the game gave no new token in the old one's life", "token");
   }
 
-  var told = false;
-  // one visible message with the way back to the game, and one line in the browser's log
-  function tell(why) {
-    if (told) return;
-    told = true;
-    console.warn("in-game page: " + why);
-    var box = document.createElement("div"), back = document.createElement("button");
-    box.style.cssText = "position:fixed;top:60px;left:50%;transform:translateX(-50%);z-index:99999;padding:15px 20px;border:1px solid #f9560d;border-radius:3px;background:#262626;color:#fff;font:14px Roboto,Arial,sans-serif;text-align:center";
-    box.textContent = (strings && strings.hun_web_gui_error) || "Something went wrong.";
+  function leave() {
+    if (route === "confirm_kill") game.exitConfirmKill(false);
+    else game.resumeGame();
+  }
+
+  // One message over the page, with the way back to the game. `shown`: "waiting" for the game, or why the player was told ("token", "lost").
+  var box = null, shown = "";
+  function hide() {
+    if (box) box.remove();
+    box = null;
+    shown = "";
+  }
+  function show(kind, message) {
+    hide();
+    var back = document.createElement("button");
+    box = document.createElement("div");
+    shown = kind;
+    box.style.cssText = "position:fixed;top:60px;left:50%;transform:translateX(-50%);z-index:99999;padding:15px 20px;border:1px solid " + (kind === "waiting" ? "#666" : "#f9560d") + ";border-radius:3px;background:#262626;color:#fff;font:14px Roboto,Arial,sans-serif;text-align:center";
+    box.textContent = message;
     back.type = "button";
     back.style.cssText = "display:block;margin:10px auto 0;padding:5px 12px;cursor:pointer";
     back.textContent = (strings && strings.cli_resume_game) || "Resume game";
-    back.addEventListener("click", function () {
-      if (route === "confirm_kill") game.exitConfirmKill(false);
-      else game.resumeGame();
-    });
+    back.addEventListener("click", leave);
     box.appendChild(back);
     document.body.appendChild(box);
+  }
+  // the failure's message and one line in the browser's log
+  function tell(why, kind) {
+    if (shown === "token" || shown === "lost") return;
+    console.warn("in-game page: " + why);
+    show(kind, (strings && strings.hun_web_gui_error) || "Something went wrong.");
   }
 
   function ask(name, arg) {
@@ -81,7 +94,10 @@
         if (value !== undefined) {
           value = parsed(value);
           if (name === "getTimer" && value && typeof value === "object") value = value.time; // the game gives {time, running}; the page reads the seconds
-          if ((name === "getAccessToken" || name === "getAuthToken") && !(value in ends)) ends[value] = lifeEnd(value);
+          if ((name === "getAccessToken" || name === "getAuthToken") && !(value in ends)) {
+            ends[value] = lifeEnd(value);
+            if (shown === "token") hide(); // a new one: the game is back
+          }
           kept[arg === undefined ? name : name + " " + arg] = value;
         }
         end();
@@ -122,7 +138,8 @@
   }
 
   // The game's calls into the page: the page sets them as `window.ewcallback`, or adds to it.
-  var theirs = {}, early;
+  // until the page's script runs, the game's own key (`closeRequest`) closes a page that waits for its answers
+  var theirs = main.length ? { closeRequest: leave } : {}, early;
   function hand() {
     if (early === undefined || typeof theirs.setConfirmKillScore !== "function") return;
     var score = early;
@@ -190,7 +207,6 @@
   function texts(code) { return script("/static/app/previous/locale/" + encodeURIComponent(code) + ".js"); }
 
   function unanswered(list) { return list.filter(function (name) { return kept[name] === undefined; }); }
-  var main = has.call(needed, route) ? needed[route] : [];
 
   function again(times) {
     var list = unanswered(main);
@@ -199,6 +215,7 @@
   }
 
   function start(styled) {
+    if (main.length) show("waiting", "Loading...");
     Promise.all(asked).then(function () { return again(2); }).then(function () {
       standIn();
       var code = String(kept.getLocale || "en_us").toLowerCase();
@@ -206,7 +223,9 @@
       return Promise.all([styled, texts(code).catch(function () { return texts("en_us"); }).catch(function () { console.warn("in-game page: no texts"); })]);
     }).then(function () {
       var lost = unanswered(main);
-      if (lost.length) return tell("the game gave no " + lost.join(", "));
+      if (lost.length) return tell("the game gave no " + lost.join(", "), "lost");
+      if (shown === "waiting") hide();
+      if (theirs.closeRequest === leave) delete theirs.closeRequest;
       return script("/previous/client.js?v=" + page.js);
     });
   }

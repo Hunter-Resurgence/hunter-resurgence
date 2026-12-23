@@ -241,6 +241,7 @@ public class PreviousPageTests : IAsyncLifetime
               appendChild(node) { this.children.push(node); return node; }
               replaceChildren(...nodes) { this.own = ""; this.children = nodes; }
               set textContent(v) { this.own = String(v); this.children = []; }
+              remove() { if (this.own.startsWith("Something")) console.log("cleared"); }
               get textContent() { return [this.own, ...this.children.map(c => c.textContent)].filter(t => t).join("|"); }
               set innerHTML(v) { throw new Error("a page puts no markup in"); }
               addEventListener(name, run) { this.listeners[name] = run; }
@@ -271,8 +272,9 @@ public class PreviousPageTests : IAsyncLifetime
               body: { appendChild: element => {
                 if (element.src || element.href) return add(element);
                 if (!element.children.length) return;
-                console.log("shown " + element.textContent);
-                setTimeout(() => element.children[0].click());
+                const failed = element.own.startsWith("Something");
+                if (failed || globalThis.seeWaiting) console.log("shown " + element.textContent);
+                if (failed) setTimeout(() => element.children[0].click());
               } },
               getElementById: () => main,
               createElement: () => new Element(),
@@ -325,33 +327,55 @@ public class PreviousPageTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ARenewedTokenIsHandedOutAndOneOlderThanItsLifeIsNot()
+    public async Task APageThatWaitsForTheGameSaysSoAtOnceAndTheGamesKeyClosesIt()
+    {
+        Assert.SkipUnless(ReplayTests.HasNode(), "node is not installed");
+        var printed = await Run("#inventory", """
+            globalThis.seeWaiting = true;
+            window.hunter.getInventory = () => new Promise(() => {});
+            setTimeout(() => window.ewcallback.closeRequest(), 200);
+            """);
+        Assert.Equal(["shown Loading...|Resume game", "resumed"], printed);
+    }
+
+    [Theory]
+    [InlineData(1000000)]  // the PC's clock is fast
+    [InlineData(-1000000)]  // slow
+    public async Task ARenewedTokenIsHandedOutAndOneOlderThanItsLifeIsNot(int clockAhead)
     {
         Assert.SkipUnless(ReplayTests.HasNode(), "node is not installed");
         var printed = await Run("#pause_menu", """
-            const jwt = n => "h." + Buffer.from(JSON.stringify({ n, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 900 })).toString("base64url") + ".s";
+            const jwt = n => "h." + Buffer.from(JSON.stringify({ n, iat: Math.floor(wall() / 1000), exp: Math.floor(wall() / 1000) + 900 })).toString("base64url") + ".s";
+            const wall = Date.now.bind(Date);
+            Date.now = () => wall() + CLOCK * 1000;
             const which = t => t ? JSON.parse(Buffer.from(t.split(".")[1], "base64url")).n : String(t);
-            let give = () => Promise.resolve(jwt(1));
+            let give = () => Promise.resolve(jwt(1)), ran = false;
             window.hunter.getAccessToken = () => give();
             const every = setInterval;
             globalThis.setInterval = run => every(run, 20); // the page renews every 30 s
             window.hunter.resumeGame = () => {
-              const second = jwt(2);
+              if (ran) return;
+              ran = true;
+              const second = jwt(2), third = jwt(3);
               give = () => Promise.resolve(second);
               setTimeout(() => {
                 console.log("renewed " + which(window.hunter.getAccessToken()));
                 give = () => Promise.reject(new Error("no"));
                 setTimeout(() => {
-                  const now = Date.now;
-                  Date.now = () => now() + 1000000;
+                  const steady = performance.now.bind(performance);
+                  performance.now = () => steady() + 1000000;
                   console.log("expired " + which(window.hunter.getAccessToken()) + " " + which(window.hunter.getAuthToken()));
-                  setTimeout(() => process.exit(0));
+                  give = () => Promise.resolve(third);
+                  setTimeout(() => {
+                    console.log("back " + which(window.hunter.getAccessToken()));
+                    process.exit(0);
+                  }, 100);
                 }, 100);
               }, 100);
             };
-            """);
-        Assert.Equal(["renewed 2", "warn in-game page: the game gave no new token in the old one's life", "shown Something went wrong.|Resume game", "expired undefined undefined"],
-            printed.Where(line => line is not "{}" && !line.StartsWith("added", StringComparison.Ordinal)).Take(4));
+            """.Replace("CLOCK", clockAhead.ToString()));
+        Assert.Equal(["renewed 2", "warn in-game page: the game gave no new token in the old one's life", "shown Something went wrong.|Resume game", "expired undefined undefined", "cleared", "back 3"],
+            printed.Where(line => line is not "{}" && !line.StartsWith("added", StringComparison.Ordinal)));
     }
 
     [Fact]

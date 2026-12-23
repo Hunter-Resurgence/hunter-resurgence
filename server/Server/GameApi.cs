@@ -217,7 +217,7 @@ public static class GameApi
                                 + "carries the tutorial (`mode` 1) and, until the next hunt starts, Inventory/move_multiple2 is ignored.")
                .Body<StartTutorialForm>("application/json").Produces(200, contentType: "application/json");
             // the previous in-game page (PreviousPage.cs) asks this before it reads the catalogue, and keeps a catalogue while the answer is the same
-            api.MapExactPost(game, APPLICATION_TOKEN, r => new(200, JsonAnyOrigin(), Py.DumpBytes(new JsonObject { ["token"] = s.CatalogueVersion(MissionTexts.RequestLanguage(r)) }), "state"))
+            api.MapExactPost(game, APPLICATION_TOKEN, r => new(200, JsonAnyOrigin(), Py.DumpBytes(new JsonObject { ["token"] = s.CatalogueVersion() }), "state"))
                .WithName("ApplicationToken").WithSummary("Whether the in-game pages' catalogue is current")
                .WithDescription("`{token}`: a value that changes with the catalogue; the previous in-game page reads the catalogue again when it differs.")
                .Produces(200, contentType: "application/json");
