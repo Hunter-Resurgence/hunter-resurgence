@@ -175,10 +175,10 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
         return con.Rows("SELECT content FROM messages WHERE account_id = $a AND sender = ? ORDER BY id", State.SYSTEM_SENDER).Select(r => (string)r[0]).ToList();
     }
 
-    long Count(long account, string table)
+    long Count(long account, string table, string where = "1")
     {
         using var con = state.Store.Open(account);
-        return (long)con.Scalar($"SELECT COUNT(*) FROM {table} WHERE account_id = $a")!;
+        return (long)con.Scalar($"SELECT COUNT(*) FROM {table} WHERE account_id = $a AND {where}")!;
     }
 
     async Task<(Reply Reply, JsonNode Body)> Call(string method, string path, string session, string? form = null, bool own = true)
@@ -266,22 +266,149 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
         File.WriteAllBytes(Path.Combine(tmp, "photos", account.ToString(CultureInfo.InvariantCulture), "p.jpg"), [1, 2, 3]);
     }
 
-    /// <summary>The claim page warns of it (#2190): an archived profile has no loadouts and no missions, so the account's own go.</summary>
+    /// <summary>The claim page warns of it (#2190): an archived profile has no loadouts, so the account's own go.</summary>
     [Fact]
-    public void TestAClaimRemovesTheAccountsOwnLoadoutsAndMissions()
+    public void TestAClaimRemovesTheAccountsOwnLoadouts()
     {
         var (player, _) = SignedIn("player");
         using (var con = state.Store.Open(player))
-        {
-            con.Exec("INSERT INTO missions (account_id, mission_id, state, objectives) VALUES ($a, 7, 3, '[]')");
             con.Exec("INSERT INTO loadouts (account_id, name, color, entries) VALUES ($a, 'mine', 3, ?)", """[{"slot_id": 3, "item_id": 812}]""");
-        }
 
         ClaimLines(player, mayBeEmpty: true);
 
-        Assert.Equal(0L, Count(player, "missions"));
         using var after = state.Store.Open(player);
         Assert.Equal(0L, after.Scalar("SELECT COUNT(*) FROM loadouts WHERE account_id = $a AND (name = 'mine' OR entries != '[]')"));
+    }
+
+    void ClaimPlayed(long player) => Assert.Equal("restored", Make().Claim(player, "alpha", useOldName: true, confirmOverwrite: true).Kind);
+
+    /// <summary>The state with missions: the event mission 1201 (two First Aid Kits, a Wind Indicator, a trophy, 100 gm$), 11 (10 gm$), 12 (two objectives) and 13, and an event daily trophy.</summary>
+    void WithMissions()
+    {
+        var app = APP;
+        RestoreKeepTests.AddStoreItems(app);
+        foreach (var (id, name) in new[] { (9002, "First Aid Kit"), (9005, "Wind Indicator") })
+            app["items"]!.AsArray().Add(O($$$"""{"id": {{{id}}}, "name": "{{{name}}}", "inventory": {"weight": 0, "capacity": 0, "slots": []}, "fit": {}}"""));
+        app["missions"] = JsonNode.Parse("""
+            [{"id": 1201, "title": "Event", "dependencies": [], "rewards": [{"text": "100 gm$"}, {"text": "First Aid Kit"}, {"text": "First Aid Kit"}, {"text": "Wind Indicator"}, {"text": "Halloween 2026 Mission"}],
+              "objectives": [{"id": 0, "title": "Harvest a Test Deer"}]},
+             {"id": 11, "title": "Done", "dependencies": [], "rewards": [{"text": "10 gm$"}], "objectives": [{"id": 0, "title": "Harvest a Test Deer"}]},
+             {"id": 12, "title": "Active", "dependencies": [], "rewards": [], "objectives": [{"id": 0, "title": "Harvest a Test Deer"}, {"id": 1, "title": "Harvest a Test Deer"}]},
+             {"id": 13, "title": "Untouched", "dependencies": [11], "rewards": [], "objectives": [{"id": 0, "title": "Harvest a Test Deer"}]}]
+            """);
+        state = new State(Db, Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: Facts.Parse("""
+            {"format": 1, "events": {"halloween_2026": {"title": "Halloween 2026", "missions": [1201], "items": [], "community": [], "mission_trophy": "Halloween 2026 Mission"}},
+             "daily_missions": {"event_trophies": {"halloween_2026": {"count": 3, "name": "Halloween Days", "image": "halloween_days"}}}}
+            """));
+    }
+
+    void Activate(long player, long mission) => Assert.True(state.MissionCall(player, "activate", Encoding.ASCII.GetBytes($"mission_id={mission}")));
+
+    void Harvest(long player, int individual) => state.HeartbeatReply(player, Events(AccountIsolationTests.Harvest(individual, 72270)));
+
+    List<string> Lines(long account, string sql)
+    {
+        using var con = state.Store.Open(account);
+        return [.. con.Rows(sql).Select(r => string.Join("|", r))];
+    }
+
+    const string MissionRows = "SELECT mission_id, state, objectives, since, seen, kept, earlier, rules FROM missions WHERE account_id = $a ORDER BY mission_id";
+
+    /// <summary>The item ids (of the mission rewards) and the named trophies the account holds, one line each.</summary>
+    List<string> Rewarded(long account) => Lines(account, "SELECT item_id FROM items WHERE account_id = $a AND item_id IN (9002, 9005) UNION ALL "
+        + "SELECT json_extract(node, '$.name') FROM trophies WHERE account_id = $a AND source = '/v1/Trophy/list' AND json_extract(node, '$.name') IS NOT NULL ORDER BY 1");
+
+    [Fact]
+    public void TestAClaimKeepsTheMissionsChallengesAndDailyMissionsMadeHere()
+    {
+        WithMissions();
+        var (player, _) = SignedIn("player");
+        Activate(player, 11);
+        Harvest(player, 71);
+        Activate(player, 12);
+        using (var con = state.Store.Open(player))
+        {
+            con.Exec("UPDATE missions SET objectives = '[0]' WHERE account_id = $a AND mission_id = 12");  // one of its two objectives is done
+            con.Exec("INSERT INTO challenges (account_id, challenge_id, objectives, objectives_hash, challenge_date) VALUES ($a, 5, '[]', 'h', '2026-12-01')");
+            con.Exec("""INSERT INTO daily_missions (account_id, body) VALUES ($a, '{"frozen":false,"day":3,"days":{"1":3},"events":{"halloween_2026":3}}')""");
+            PlayerRows.AddTrophy(con, "/v1/Trophy/list", "1", new JsonObject { ["id"] = 1, ["name"] = "Halloween Days", ["ts"] = 1700000000 });
+        }
+        string[] kept = [MissionRows, "SELECT body FROM mission_prefs WHERE account_id = $a", "SELECT challenge_id, challenge_date FROM challenges WHERE account_id = $a", "SELECT body FROM daily_missions WHERE account_id = $a"];
+        var before = kept.Select(sql => Lines(player, sql)).ToList();
+        Assert.Equal(["11|3", "12|2"], before[0].Select(l => string.Join('|', l.Split('|')[..2])));
+
+        ClaimPlayed(player);
+
+        Assert.Equal(before, kept.Select(sql => Lines(player, sql)).ToList());
+        Assert.Equal(["Halloween Days"], Rewarded(player));  // the event's daily trophy stays with the days it counts
+        Activate(player, 13);  // the untouched one, open because 11 stays completed
+    }
+
+    [Fact]
+    public void TestAClaimKeepsTheRewardItemsAndTrophyOfAMissionOnceAndPaysNothingAgain()
+    {
+        WithMissions();
+        var (player, _) = SignedIn("player");
+        Activate(player, 1201);
+        Harvest(player, 71);
+        using (var con = state.Store.Open(player))
+        {
+            con.Exec("DELETE FROM items WHERE account_id = $a AND guid = (SELECT MAX(guid) FROM items WHERE account_id = $a AND item_id = 9002)");  // one kit is used up
+            con.Exec("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, 800, 9005, 0, '{}', NULL)");  // and one indicator was bought
+            con.Exec("INSERT INTO purchases (account_id, guid, item_id, currency, paid, ts, restored) VALUES ($a, 800, 9005, 'gm', 170, 1, 0)");
+        }
+        List<string> held = ["9002", "9005", "9005", "Halloween 2026 Mission"];
+        Assert.Equal(held, Rewarded(player));
+        var wallet = state.Wallet(player).ToJsonString();
+
+        ClaimPlayed(player);
+
+        Assert.Equal(held, Rewarded(player));
+        Assert.Equal(1L, Count(player, "mission_rewards"));
+        Assert.Equal(["1201|3"], Lines(player, "SELECT mission_id, state FROM missions WHERE account_id = $a"));
+        Assert.Equal(1L, Count(player, "purchases", "restored = 0"));  // the bought copy's mark, and none for the reward copies
+        Harvest(player, 72);
+        state.MissionRewardsCatchUp(apply: true);
+        Assert.Equal(held, Rewarded(player));
+        Assert.Equal(wallet, state.Wallet(player).ToJsonString());
+    }
+
+    [Fact]
+    public void TestRevokingAClaimThatKeptMissionsRemovesThemWithWhatTheyGave()
+    {
+        WithMissions();
+        var (player, _) = SignedIn("player");
+        Activate(player, 1201);
+        Harvest(player, 71);
+        using (var con = state.Store.Open(player))
+            con.Exec("UPDATE expeditions SET start_ts = 0 WHERE account_id = $a; UPDATE events SET ts = 0 WHERE account_id = $a; UPDATE wallet_log SET ts = 0 WHERE account_id = $a");  // before the claim
+        ClaimPlayed(player);
+
+        var done = Revoke(player, apply: true);
+
+        Assert.Equal((200, true), (done.Status, done.Applied));
+        Assert.Equal((1L, 1L), (done.Counts["missions"], done.Counts["mission_prefs"]));
+        foreach (var table in new[] { "missions", "mission_prefs", "mission_rewards" }) Assert.Equal(0L, Count(player, table));
+        Assert.Empty(Rewarded(player));
+        Activate(player, 1201);  // open again, and it gives its items once
+        Harvest(player, 72);
+        Assert.Equal(["9002", "9002", "9005", "Halloween 2026 Mission"], Rewarded(player));
+    }
+
+    [Fact]
+    public void TestAnOwnBackupRestoredAfterAClaimBringsItsOwnMissions()
+    {
+        WithMissions();
+        var (player, _) = SignedIn("player");
+        Activate(player, 1201);
+        Harvest(player, 71);
+        ClaimPlayed(player);
+        Assert.Equal(1L, Count(player, "missions"));
+        var account = Restorer.Import(state, TestZip.Own().Write(tmp), player, tmp).Account;
+
+        Assert.DoesNotContain("1201|3", Lines(account, "SELECT mission_id, state FROM missions WHERE account_id = $a"));
+        Assert.Equal(0L, Count(account, "mission_rewards"));
+        Assert.Empty(Rewarded(account));
     }
 
     /// <summary>The console lines of a claim by `player`'s account, fresh.</summary>

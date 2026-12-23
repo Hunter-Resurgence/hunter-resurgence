@@ -14,15 +14,20 @@ public static class PlayerRows
     /// Except, when <see cref="ClearModel"/> keeps the wallet, `event_prizes` (its em$ are still in it) and the `present_prizes` rows that paid gm$ (a gift paid back as gm$ must not be paid twice; one given as items is given again, as the items are).</summary>
     static readonly string[] GivenTables = ["mission_rewards", "event_prizes", "present_prizes"];
 
+    /// <summary>The tables of the two lists above that hold the account's missions, which a plain archive claim keeps (#2199): the archive holds none.</summary>
+    static readonly string[] MissionTables = ["missions", "mission_prefs", "challenges", "mission_rewards"];
+
     /// <summary>Delete the account's profile rows (<see cref="ModelTables"/>: items, wallet, skills, profile, statistics, achievements, trophies,
     /// lodges, extras, loadouts, missions, challenges, and what was recorded as given: <see cref="GivenTables"/>) before a restore writes them again. keepPrizes: the caller keeps the wallet (writes it again), so
     /// `event_prizes` stays: the em$ it paid are in that wallet, and a second `admin event-prizes --apply` must not pay them again (it gives back a missing trophy only); so do the `present_prizes` rows that paid gm$. Hunt history (events, expeditions, kills, harvests, photos,
-    /// messages, pending) and restore_audit stay, and so do the days of daily missions completed here and the days counted for an event (the calendar and streak are made again).</summary>
-    public static void ClearModel(Db con, bool keepPrizes = false)
+    /// messages, pending) and restore_audit stay, and so do the days of daily missions completed here and the days counted for an event (the calendar and streak are made again).
+    /// keepMissions (a plain archive claim): the <see cref="MissionTables"/> and the daily missions' calendar and streak stay as they are.</summary>
+    public static void ClearModel(Db con, bool keepPrizes = false, bool keepMissions = false)
     {
-        foreach (var table in ModelTables.Concat(keepPrizes ? GivenTables.Where(t => t != "event_prizes") : GivenTables))
+        foreach (var table in ModelTables.Concat(keepPrizes ? GivenTables.Where(t => t != "event_prizes") : GivenTables).Except(keepMissions ? MissionTables : []))
             con.Exec($"DELETE FROM {table} WHERE account_id = $a" + (keepPrizes && table == "present_prizes" ? " AND gm = 0" : ""));
-        con.Exec("UPDATE daily_missions SET body = json_object('days', json_extract(body, '$.days'), 'events', json_extract(body, '$.events')) WHERE account_id = $a");
+        if (!keepMissions)
+            con.Exec("UPDATE daily_missions SET body = json_object('days', json_extract(body, '$.days'), 'events', json_extract(body, '$.events')) WHERE account_id = $a");
     }
 
     /// <summary>guid comes from the zip; the client sees it as is. metadata carries anything else the item row has.</summary>
