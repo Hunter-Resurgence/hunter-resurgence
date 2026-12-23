@@ -58,11 +58,11 @@ public sealed record TaxidermyDone(string Done, int Ems, int Gms);
 /// <param name="Sheet">Whether the kill has a score sheet to open (a restored kill has none yet).</param>
 /// <param name="HarvestValue">Null: not known (an older server does not send it); so for <paramref name="Shots"/> and <paramref name="WeaponsUsed"/>, the distinct weapons of the hits.</param>
 /// <param name="Define">The species' define in lower case, which names the animal's picture with <paramref name="Gender"/> (male or female, "" from an older server or for a restored kill that saved none: then no letter in the head and no picture) and <paramref name="Texture"/> (the coat, common for the usual one); "" without a define.
-/// <paramref name="ScoreType"/> is the letter the score carries ("" for none).
+/// <paramref name="ScoreType"/> is the letter the score carries ("" for none). <c>Carcass</c>: a picked-up carcass, which counts for nothing (#2175).
 /// <paramref name="SpeciesId"/> and <paramref name="Organs"/> name the card's X-ray: the outline of the species (with <paramref name="Gender"/>) and one red picture per organ id any hit crossed; 0 and null from an older server, which draws none.</param>
 public sealed record Kill(long Id, string Species, string Weapon, string Ammo, double DistanceM, double Score, double WeightKg, DateTime When, TaxidermyOffer? Taxidermy = null, bool Sheet = true,
     double? HarvestValue = null, int? Shots = null, IReadOnlyList<string>? WeaponsUsed = null, string Define = "", string Gender = "", string Texture = "common", string ScoreType = "",
-    int SpeciesId = 0, IReadOnlyList<int>? Organs = null);
+    int SpeciesId = 0, IReadOnlyList<int>? Organs = null, bool Carcass = false);
 /// <summary>A collectable picked up during an expedition.</summary>
 public sealed record Pickup(string Name, double Score, DateTime When);
 /// <summary>A shed antler picked up during an expedition: <c>Double</c> for a pair, else a single one.</summary>
@@ -126,7 +126,7 @@ public sealed record SheetSponsor(long Item, string Name, string Image);
 public sealed record ScoreSheet(string Kind, string Species, IReadOnlyList<SheetFact> Facts, IReadOnlyList<SheetRow> Rows, IReadOnlyList<(double Right, double Left)> Abnormal,
     IReadOnlyList<SheetFact> Sums, string Weapon, bool Scope, string Ammo, double DistanceM, string State, string BodyPart, string Stance, string Platform,
     double WeightKg, string Type, double WoundTime, int Integrity, string ShotLocation, int Shots, DateTime When, long ExpeditionId, double Score, double? HarvestValue, string Gender = "", int? Reserve = null, IReadOnlyList<SheetHit>? Hits = null, string? Photo = null,
-    IReadOnlyList<SheetShot>? ShotRows = null, IReadOnlyList<SheetSponsor>? Sponsors = null, bool Ethical = true, bool HasScore = true, double? IntegrityExact = null, string Texture = "", IReadOnlyList<(double Right, double Left)>? Crown = null, string Define = "", bool Double = false);
+    IReadOnlyList<SheetShot>? ShotRows = null, IReadOnlyList<SheetSponsor>? Sponsors = null, bool Ethical = true, bool HasScore = true, double? IntegrityExact = null, string Texture = "", IReadOnlyList<(double Right, double Left)>? Crown = null, string Define = "", bool Double = false, bool Carcass = false);
 
 public interface IProfileService
 {

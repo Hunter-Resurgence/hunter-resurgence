@@ -76,6 +76,10 @@ public sealed partial class State
     /// still holds its open counts.</summary>
     const string Unstored = "(end_ts IS NULL OR stats IS NULL OR json_extract(stats, '$.open') = 1)";
 
+    /// <summary>The key of a hunt's stored statistics that says they were counted without carcasses (#2175). A server from before counts them in and writes no such key, so `admin carcasses` takes
+    /// them off exactly the statistics without it: nothing else can make it take a real animal off.</summary>
+    const string CarcassesLeftOut = "noCarcasses";
+
     /// <summary>Store the statistics (<see cref="HuntStatsOf"/>) of every expedition of the account <see cref="Unstored"/>; call it inside a transaction. An open expedition's are flagged `open` and made again every time.</summary>
     void StoreHuntStats(Db con, long account)
     {
@@ -90,11 +94,11 @@ public sealed partial class State
         }
     }
 
-    /// <summary>The kills of the hunt <paramref name="hunt"/> (its harvests' pages name it), newest first: (individual, harvest, the coat the page holds). Read through `harvests_expedition`, not every harvest
+    /// <summary>The kills of the hunt <paramref name="hunt"/> (its harvests' pages name it; a carcass pick-up is none), newest first: (individual, harvest, the coat the page holds). Read through `harvests_expedition`, not every harvest
     /// of the account, under the write lock of each heartbeat with hunt events (#1159); CROSS JOIN keeps the harvests the outer loop (the planner would rather read the account's kills in order than sort).</summary>
     internal static List<object[]> HuntKills(Db con, object hunt) =>
         con.Rows("SELECT k.individual, k.harvest, json_extract(h.body, '$.texture_id') FROM harvests h CROSS JOIN kills k ON k.account_id = $a AND k.kill_id = h.kill_id"
-                 + " WHERE h.account_id = $a AND json_extract(h.body, '$.expedition_id') = ? ORDER BY k.kill_id DESC", hunt);
+                 + $" WHERE h.account_id = $a AND json_extract(h.body, '$.expedition_id') = ? AND {Facts.NotCarcass("h.body")} ORDER BY k.kill_id DESC", hunt);
 
     /// <summary>The statistics (<see cref="HuntStats"/>) of the expedition row `e` (id, start_ts, end_ts, first_event, distance, the next expedition's first_event). Its events end where the next expedition's begin; its kills are its
     /// harvests (event 3): each counts for its species and for the ammo of its last hit, ethical when no hit used an ammo not permitted on its species. An open expedition (no end_ts) lasts until now and has no distance
@@ -116,8 +120,10 @@ public sealed partial class State
         var distance = Py.FromSql(e[4]);
         try
         {
-            return HuntStats(con, Py.FromSql(e[3]), e[5] is long until ? until : long.MaxValue, kills,
-                             Math.Max(0, (long)((e[2] is DBNull ? Clock() : Convert.ToDouble(e[2])) - Convert.ToDouble(e[1]))), Py.Truthy(distance) ? distance : 0);
+            var counted = HuntStats(con, Py.FromSql(e[3]), e[5] is long until ? until : long.MaxValue, kills,
+                                    Math.Max(0, (long)((e[2] is DBNull ? Clock() : Convert.ToDouble(e[2])) - Convert.ToDouble(e[1]))), Py.Truthy(distance) ? distance : 0);
+            counted[CarcassesLeftOut] = true;
+            return counted;
         }
         catch (Exception ex) when (ex is not SqliteException)
         {
@@ -128,17 +134,17 @@ public sealed partial class State
 
     /// <summary>The account's statistics (Statistics/total: `duration`, `distance`, `data`); only its hunts when the
     /// restored ones cannot be read back (logged).</summary>
-    static JsonObject StoredStats(Db con, long account, bool withOpen = true)
+    static JsonObject StoredStats(Db con, long account, bool withOpen = true, IReadOnlyDictionary<long, string>? recounted = null)
     {
         try
         {
-            return (JsonObject)RestoredReads.StatisticsTotal(con, withOpen);
+            return (JsonObject)RestoredReads.StatisticsTotal(con, withOpen, recounted: recounted);
         }
         catch (Exception e) when (e is JsonException or InvalidCastException or InvalidOperationException)
         {
             Console.WriteLine($"hunterscore of account {account}: the restored statistics are not counted: {e.Message}");
             var hunts = new JsonObject();
-            var (distance, duration) = RestoredReads.AddHunts(con, hunts, withOpen);
+            var (distance, duration) = RestoredReads.AddHunts(con, hunts, withOpen, recounted);
             return new JsonObject { ["duration"] = duration, ["distance"] = distance, ["data"] = hunts };
         }
     }
@@ -242,8 +248,7 @@ public sealed partial class State
             var data = (JsonObject)stats["data"]!;
             var archived = ArchivedRanks(con, account);
             var score = Score(facts, data, archived);
-            con.Exec("UPDATE accounts SET account = json_set(account, '$.hunterscore', ?) WHERE id = ?", score, account);
-            con.Exec("UPDATE profile SET body = json_set(body, '$.hunterscore', ?) WHERE account_id = $a", score);
+            StoreScore(con, account, score);
             if (scoreBefore is { } before) RebaseReferral(con, account, before, score);
             // the first time the archived base is counted (a start recount, a heartbeat or a close, whichever comes first: a claim made before this was counted) moves the entry by it: it is never "gained"
             if (archived is not null && PlayerRows.AddExtra(con, RanksBaseCounted, JsonValue.Create(true)) && scoreBefore is null)
@@ -255,6 +260,13 @@ public sealed partial class State
                 AwardAchievements(con, closed, closedAt is null or DBNull ? (long)Clock() : (long)Convert.ToDouble(closedAt));
             }
         }
+    }
+
+    /// <summary>The hunterscore in the account's connect `account` and, for a restored account, its Me/me profile.</summary>
+    static void StoreScore(Db con, long account, long score)
+    {
+        con.Exec("UPDATE accounts SET account = json_set(account, '$.hunterscore', ?) WHERE id = ?", score, account);
+        con.Exec("UPDATE profile SET body = json_set(body, '$.hunterscore', ?) WHERE account_id = $a", score);
     }
 
     /// <summary>The game's category ids of the rank rows, and the names the website's tabs give them (index = category id - 1).</summary>

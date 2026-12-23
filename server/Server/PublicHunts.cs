@@ -139,7 +139,7 @@ public sealed partial class State
     {
         if (JsonNode.Parse(ExpeditionReply(account, "null"u8.ToArray(), id is { } i ? Encoding.UTF8.GetBytes($"expedition_id={i}") : null)) is not JsonObject reply || reply["expedition"] is not JsonObject e)
             return null;
-        HashSet<long> sheets;
+        HashSet<long> sheets, carcasses;
         bool tentHunt, madeHere = false;
         var collectables = new JsonArray();
         var achievements = new JsonArray();
@@ -157,6 +157,8 @@ public sealed partial class State
         {
             sheets = [.. con.Rows("SELECT kill_id FROM kills WHERE account_id = $a").Select(r => (long)r[0])];
             var huntId = Integer(e["id"]);
+            carcasses = [.. con.Rows("SELECT kill_id FROM harvests WHERE account_id = $a AND json_extract(body, '$.expedition_id') = ? AND json_extract(body, '$.base_texture') = ?", huntId, Facts.CarcassTexture)
+                .Select(r => (long)r[0])];
             tentHunt = con.Scalar("SELECT 1 FROM expeditions WHERE account_id = $a AND id = ? AND (tent IS NOT NULL OR host_tent IS NOT NULL)", huntId) is not null;
             if (con.Rows("SELECT first_event FROM expeditions WHERE account_id = $a AND id = ?", huntId).FirstOrDefault() is { } made)  // else a restored hunt
             {
@@ -200,6 +202,8 @@ public sealed partial class State
                 ["organs"] = new JsonArray([.. hits.SelectMany(h => ScorePage.OrganIds(Integer(h["organ"]))).Distinct().Order().Select(o => (JsonNode?)o)]), ["weaponsUsed"] = new JsonArray([.. hits.Select(h => ItemOf(h, "weapon_id")).Where(n => n != "").Distinct().Select(n => (JsonNode?)n)]),
                 ["sheet"] = sheets.Contains(killId) || pages.Value.Contains(SavedPageName(killId)), ["photo"] = KillPhotoLink(info?["photo"], account, viewer, site),
             };
+            if (carcasses.Contains(killId))
+                kill["carcass"] = true;  // the page says so: it counts for nothing (#2175)
             if (offers.TryGetValue(killId, out var offer))
                 kill["taxidermy"] = offer;
             return kill;
@@ -231,8 +235,10 @@ public sealed partial class State
         JsonObject sheet, kill;
         string species, reserve;
         long? reserveId;
+        var carcass = false;
         if (LoadKill(account, killId) is { } k)
         {
+            carcass = k.Carcass;
             sheet = Scoring.SheetData(k.Features is null ? -1 : (int)Py.L(k.Sp), k.Features, k.Kill["weight"]);
             (kill, species, reserve, reserveId) = (k.Kill, k.SpeciesName, k.ReserveName, k.ReserveId);
         }
@@ -252,6 +258,8 @@ public sealed partial class State
         string At(string axis) => info["pos"] is JsonObject pos && pos[axis] is JsonValue ? Py.Str(pos[axis]) : "";
         var texture = ScorePage.Texture(kill["texture"], textures);
         sheet["species"] = species;
+        if (carcass)
+            sheet["carcass"] = true;  // the sheet says so, as the hunt page does (#2175)
         sheet["weapon"] = ItemName(shot?["weapon_id"]);
         sheet["scope"] = ItemName(shot?["scope_id"]) != "";
         sheet["ammo"] = ItemName(shot?["ammo_id"]);

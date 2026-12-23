@@ -1139,6 +1139,7 @@
   <data name="Stat.NoShots" xml:space="preserve"><value>Ingen skud affyret</value></data>
   <data name="Stat.NoShotsExp" xml:space="preserve"><value>Ingen skud affyret under denne ekspedition.</value></data>
   <data name="Stat.NoAnimalsExp" xml:space="preserve"><value>Ingen dyremøder under denne ekspedition.</value></data>
+  <data name="Stat.Carcass" xml:space="preserve"><value>Ådsel efterladt af ulve: tæller ikke som nedlagt vildt.</value></data>
   <data name="Stat.NoKillsExp" xml:space="preserve"><value>Ingen bekræftede nedlagte dyr under denne ekspedition.</value></data>
   <data name="Stat.NoExpeditions" xml:space="preserve"><value>Denne jæger har ikke været på nogen ekspeditioner.</value></data>
   <data name="Stat.Start" xml:space="preserve"><value>Start</value></data>

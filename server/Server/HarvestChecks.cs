@@ -72,11 +72,13 @@ public sealed partial class State
     /// <summary>The harvest checks in force (settings `harvest_checks` and `harvest_bounds`, read again by <see cref="GmBonusWatch"/>).</summary>
     public HarvestRules HarvestRules { get; set; } = HarvestRules.Off;
 
-    /// <summary>The SQL condition that a harvest `h` counts: it has no flag that the operator has not cleared (boards, competitions, the campaign).</summary>
-    internal const string Unflagged = "NOT EXISTS (SELECT 1 FROM harvest_flags f WHERE f.account_id = h.account_id AND f.kill_id = h.kill_id AND f.state <> 'cleared')";
+    /// <summary>The SQL condition that a harvest `h` counts: it has no flag that the operator has not cleared and is no carcass pick-up (boards, competitions, the campaign).</summary>
+    internal const string Unflagged = "NOT EXISTS (SELECT 1 FROM harvest_flags f WHERE f.account_id = h.account_id AND f.kill_id = h.kill_id AND f.state <> 'cleared')"
+                                      + " AND json_extract(h.body, '$.base_texture') IS NOT '" + Facts.CarcassTexture + "'";
 
-    /// <summary>The SQL condition that an event row of `events` counts for the missions: no flag the operator has not cleared (<see cref="RecordedOf"/>, <see cref="StepsOf"/>).</summary>
-    internal const string UnflaggedEvent = "id NOT IN (SELECT event_id FROM harvest_flags WHERE account_id = $a AND state <> 'cleared')";
+    /// <summary>The SQL condition that an event row of `events` counts for the missions: no flag the operator has not cleared (<see cref="RecordedOf"/>, <see cref="StepsOf"/>), and no carcass pick-up.</summary>
+    internal const string UnflaggedEvent = "id NOT IN (SELECT event_id FROM harvest_flags WHERE account_id = $a AND state <> 'cleared')"
+                                           + " AND json_extract(body, '$.base_texture') IS NOT '" + Facts.CarcassTexture + "'";
 
     /// <summary>Whether the account's event (a harvest) has a flag the operator has not cleared: the missions do not count it.</summary>
     static bool Flagged(Db con, long eventId) => con.Scalar("SELECT 1 FROM harvest_flags WHERE account_id = $a AND event_id = ? AND state <> 'cleared'", eventId) is not null;
@@ -138,14 +140,14 @@ public sealed partial class State
             else
             {
                 if (!credited && now is { } at && t.End is { } end && at - end > HEARTBEAT_TIMEOUT) found.Add(new("timing", $"{N(at - end)} s after the hunt ended"));
-                if (rules.Ceiling("harvests_per_hunt") is { } perHunt && (long)con.Scalar("SELECT COUNT(*) FROM events WHERE account_id = $a AND event = 3 AND id > ? AND id <= ?", t.First, eventId)! is var inHunt && inHunt > perHunt)
+                if (rules.Ceiling("harvests_per_hunt") is { } perHunt && (long)con.Scalar($"SELECT COUNT(*) FROM events WHERE account_id = $a AND event = 3 AND id > ? AND id <= ? AND {Facts.NotCarcass("body")}", t.First, eventId)! is var inHunt && inHunt > perHunt)
                     found.Add(new("timing", $"harvest {inHunt} of the hunt, more than {perHunt}"));
             }
             if (now is { } ts && rules.Ceiling("harvests_per_hour") is { } perHour
-                && (long)con.Scalar("SELECT COUNT(*) FROM events WHERE account_id = $a AND event = 3 AND ts > ? AND id <= ?", ts - 3600, eventId)! is var inHour && inHour > perHour)
+                && (long)con.Scalar($"SELECT COUNT(*) FROM events WHERE account_id = $a AND event = 3 AND ts > ? AND id <= ? AND {Facts.NotCarcass("body")}", ts - 3600, eventId)! is var inHour && inHour > perHour)
                 found.Add(new("timing", $"harvest {inHour} of the hour, more than {perHour}"));
         }
-        if (on("duplicates") && con.Scalar("SELECT MIN(id) FROM events WHERE account_id = $a AND event = 3 AND individual = ? AND id > ? AND id < ? AND json_extract(body, '$.extended_species') IS ?",
+        if (on("duplicates") && con.Scalar($"SELECT MIN(id) FROM events WHERE account_id = $a AND event = 3 AND individual = ? AND id > ? AND id < ? AND json_extract(body, '$.extended_species') IS ? AND {Facts.NotCarcass("body")}",
                                            e3["individual"], Math.Max(sighting ?? 0, hunt?.First ?? 0), eventId, e3["extended_species"]) is long earlier)
             found.Add(new("duplicates", $"the same animal was harvested at event {earlier}", true));
         return found;
@@ -192,11 +194,17 @@ public sealed partial class State
         con.Exec("INSERT OR IGNORE INTO harvest_flags (account_id, event_id, kill_id, checks, state, ts) VALUES ($a, ?, ?, ?, ?, ?)", eventId, killId,
                  Py.Dumps(new JsonArray([.. found.Select(f => (JsonNode?)new JsonObject { ["check"] = f.Check, ["reason"] = f.Reason })])), state, (long)Clock());
 
-    /// <summary>`admin harvest-flags`: every flag, oldest first: account, handle, the kill (or pickup event), its state (`flagged`, `refused`, `cleared`, `voided`), when, and the reasons.</summary>
+    /// <summary>The flag of a carcass's event (#2175), no check's finding: it keeps the event out of a rolled-back server's missions and boards.</summary>
+    static void FlagCarcass(Db con, long eventId, long? killId, double now) =>
+        con.Exec("INSERT INTO harvest_flags (account_id, event_id, kill_id, checks, state, ts) VALUES ($a, ?, ?, '[]', 'carcass', ?) ON CONFLICT (account_id, event_id) DO UPDATE SET state = 'carcass'",
+                 eventId, killId, (long)now);
+
+    /// <summary>`admin harvest-flags`: every flag, oldest first: account, handle, the kill (or pickup event), its state (`flagged`, `refused`, `cleared`, `voided`), when, and the reasons.
+    /// The rows of carcasses (state `carcass`, #2175) are no check's finding and are neither listed nor decided: they are there for a rolled-back server, whose missions and boards leave out every flag not cleared.</summary>
     public List<string> HarvestFlagList()
     {
         using var con = Store.Open();
-        return [.. con.Rows("SELECT f.account_id, a.handle, f.kill_id, f.event_id, f.state, f.ts, f.checks FROM harvest_flags f JOIN accounts a ON a.id = f.account_id ORDER BY f.ts, f.account_id, f.event_id")
+        return [.. con.Rows("SELECT f.account_id, a.handle, f.kill_id, f.event_id, f.state, f.ts, f.checks FROM harvest_flags f JOIN accounts a ON a.id = f.account_id WHERE f.state <> 'carcass' ORDER BY f.ts, f.account_id, f.event_id")
             .Select(r => $"{r[0]} {r[1]}\t{(r[2] is long k ? $"kill {k}" : $"pickup event {r[3]}")}\t{r[4]}\t{RewardEvents.Iso((long)r[5])}\t"
                          + string.Join("; ", JsonNode.Parse((string)r[6])!.AsArray().Select(c => $"{c!["check"]}: {c["reason"]}")))];
     }
@@ -208,7 +216,9 @@ public sealed partial class State
         if (AdminApi.ResolveAccount(this, who) is not { } account) return (false, $"no account {who}");
         using var con = Con(account);
         con.Begin();
-        if (con.Rows("SELECT state, event_id, decided FROM harvest_flags WHERE account_id = $a AND kill_id = ?", kill).FirstOrDefault() is not [string was, long eventId, var decided])
+        // a carcass is nothing to decide, also one a check flagged before `admin carcasses` has made its row a carcass's
+        if (con.Rows("SELECT state, event_id, decided FROM harvest_flags WHERE account_id = $a AND kill_id = ? AND state <> 'carcass'"
+                     + $" AND NOT EXISTS (SELECT 1 FROM events e WHERE e.account_id = $a AND e.id = harvest_flags.event_id AND json_extract(e.body, '$.base_texture') = '{Facts.CarcassTexture}')", kill).FirstOrDefault() is not [string was, long eventId, var decided])
         {
             con.Rollback();
             return (false, $"account {account} has no flagged kill {kill}");
@@ -219,7 +229,7 @@ public sealed partial class State
             return (false, $"account {account} kill {kill} is voided: a void is final");
         }
         var now = clear ? "cleared" : "voided";
-        con.Exec("UPDATE harvest_flags SET state = ?, decided = ? WHERE account_id = $a AND kill_id = ?", now, (long)Clock(), kill);
+        con.Exec("UPDATE harvest_flags SET state = ?, decided = ? WHERE account_id = $a AND kill_id = ? AND state <> 'carcass'", now, (long)Clock(), kill);
         Aggregates.Rebuild(con, account);
         if (clear)
         {
@@ -257,7 +267,7 @@ public sealed partial class State
                 var times = new List<double>();
                 var huntCounts = new Dictionary<long, long>();
                 var copies = new Dictionary<(object?, string), int>();  // two kills of one body are its first and its second event, as live stored them
-                foreach (var r in con.Rows("SELECT k.kill_id, k.individual, k.harvest, h.body FROM kills k JOIN harvests h ON h.account_id = $a AND h.kill_id = k.kill_id WHERE k.account_id = $a ORDER BY k.kill_id"))
+                foreach (var r in con.Rows($"SELECT k.kill_id, k.individual, k.harvest, h.body FROM kills k JOIN harvests h ON h.account_id = $a AND h.kill_id = k.kill_id WHERE k.account_id = $a AND {Facts.NotCarcass("h.body")} ORDER BY k.kill_id"))
                 {
                     var (kill, individual, harvest) = ((long)r[0], Py.FromSql(r[1]), (string)r[2]);
                     var nth = copies[(r[1], harvest)] = copies.GetValueOrDefault((r[1], harvest)) + 1;

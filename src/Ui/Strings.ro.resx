@@ -1139,6 +1139,7 @@
   <data name="Stat.NoShots" xml:space="preserve"><value>Niciun foc tras</value></data>
   <data name="Stat.NoShotsExp" xml:space="preserve"><value>Niciun foc tras în această expediție.</value></data>
   <data name="Stat.NoAnimalsExp" xml:space="preserve"><value>Nicio interacțiune cu animalele în această expediție.</value></data>
+  <data name="Stat.Carcass" xml:space="preserve"><value>Carcasă lăsată de lupi: nu se consideră vânat recoltat.</value></data>
   <data name="Stat.NoKillsExp" xml:space="preserve"><value>Nicio doborâre confirmată în această expediție.</value></data>
   <data name="Stat.NoExpeditions" xml:space="preserve"><value>Acest vânător nu a participat la nicio expediție.</value></data>
   <data name="Stat.Start" xml:space="preserve"><value>Start</value></data>

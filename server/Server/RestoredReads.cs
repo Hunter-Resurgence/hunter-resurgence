@@ -46,7 +46,8 @@ public static class RestoredReads
 
     /// <summary>The four per-kind statistic objects plus the distance and duration, as the connect reply and Statistics/total carry
     /// them: the restored ones (the base, which play never changes) plus the account's hunts (<see cref="AddHunts"/>).</summary>
-    static (JsonObject Data, double Distance, double Duration, long? Bust, long? Lane) Statistics(Db con, bool withOpen = true, Resurgence.Restore.StatsBlock? instead = null)
+    static (JsonObject Data, double Distance, double Duration, long? Bust, long? Lane) Statistics(Db con, bool withOpen = true, Resurgence.Restore.StatsBlock? instead = null,
+                                                                                                IReadOnlyDictionary<long, string>? recounted = null)
     {
         var row = instead is null ? con.Rows("SELECT user_stats, distance, duration FROM statistics WHERE account_id = $a").FirstOrDefault()
             : new object[] { Py.Dumps(instead.UserStats), instead.Distance, instead.Duration };  // what the row would hold: a dry run of a restore
@@ -54,7 +55,7 @@ public static class RestoredReads
         if (row is null)  // nothing restored: the empty statistics of a new player; a restored `data` stays as saved (an older reply has no daily_missions)
             foreach (var kind in new[] { "collectables", "weapon", "animal", "daily_missions" })
                 data[kind] = new JsonObject();
-        var (distance, duration) = AddHunts(con, data, withOpen);
+        var (distance, duration) = AddHunts(con, data, withOpen, recounted);
         if (con.Scalar("SELECT json_extract(body, '$.days') FROM daily_missions WHERE account_id = $a") is string days && JsonNode.Parse(days) is JsonObject played)
             Add(data, "daily_missions", new JsonObject(played.Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)new JsonObject { ["days"] = kv.Value?.DeepClone() }))));
         return (data, distance + (row is null ? 0 : Convert.ToDouble(row[1])), duration + (row is null ? 0 : Convert.ToDouble(row[2])),
@@ -74,15 +75,15 @@ public static class RestoredReads
     /// <summary>Add the stored statistics of the account's hunts, the open one's so far included (State.HuntStats), to data's `animal`, `weapon` and `collectables`: counters
     /// add up (a collectable's `sum`, a text, too), a weapon's `distance` (its longest hit) and a collectable's `max` are the largest, a counter of data that is no number is replaced. Returns the
     /// hunts' summed distance and duration; without <paramref name="withOpen"/> the open hunt's counts so far are left out. A hunt that cannot be read back (a number that is not finite) is skipped and logged.</summary>
-    public static (double Distance, double Duration) AddHunts(Db con, JsonObject data, bool withOpen = true)
+    public static (double Distance, double Duration) AddHunts(Db con, JsonObject data, bool withOpen = true, IReadOnlyDictionary<long, string>? recounted = null)
     {
         double distance = 0, duration = 0;
-        foreach (var r in con.Rows("SELECT stats FROM expeditions WHERE account_id = $a AND stats IS NOT NULL" + (withOpen ? "" : " AND json_extract(stats, '$.open') IS NOT 1") + " ORDER BY id"))
+        foreach (var r in con.Rows("SELECT stats, id FROM expeditions WHERE account_id = $a AND stats IS NOT NULL" + (withOpen ? "" : " AND json_extract(stats, '$.open') IS NOT 1") + " ORDER BY id"))
         {
             JsonObject hunt;
             try
             {
-                hunt = JsonNode.Parse((string)r[0])!.AsObject();
+                hunt = JsonNode.Parse(recounted?.GetValueOrDefault((long)r[1]) ?? (string)r[0])!.AsObject();
             }
             catch (JsonException e)
             {
@@ -125,10 +126,11 @@ public static class RestoredReads
 
     public static JsonNode StatisticsTotal(Db con) => StatisticsTotal(con, true);
 
-    /// <summary>`instead`: the restored row the account does not have yet, as if it had it (`admin restore-stats` dry run).</summary>
-    public static JsonNode StatisticsTotal(Db con, bool withOpen, Resurgence.Restore.StatsBlock? instead = null)
+    /// <summary>`instead`: the restored row the account does not have yet, as if it had it (`admin restore-stats` dry run). `recounted`: statistics to read for these expeditions in place of the
+    /// stored ones, as if they were stored (`admin carcasses` dry run).</summary>
+    public static JsonNode StatisticsTotal(Db con, bool withOpen, Resurgence.Restore.StatsBlock? instead = null, IReadOnlyDictionary<long, string>? recounted = null)
     {
-        var s = Statistics(con, withOpen, instead);
+        var s = Statistics(con, withOpen, instead, recounted);
         return new JsonObject { ["duration"] = Number(s.Duration), ["distance"] = Number(s.Distance), ["data"] = s.Data };
     }
 

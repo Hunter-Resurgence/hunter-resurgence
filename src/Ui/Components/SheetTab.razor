@@ -149,7 +149,7 @@
         <div class="info">
             <dl>
                 <div><dt>@L["Sheet.score_weight"]</dt><dd>@Fmt.Weight(sheet.WeightKg, Imperial)</dd></div>
-                <div><dt>@L["Sheet.score_type"]</dt><dd>@TypeText(sheet)</dd></div>
+                <div><dt>@L["Sheet.score_type"]</dt><dd>@(sheet.Carcass ? L["Stat.Carcass"] : TypeText(sheet))</dd></div>
                 <div><dt>@L["Sheet.statistics_wound_time"]</dt><dd>@Fmt.Raw(sheet.WoundTime)</dd></div>
                 <div><dt>@L["Sheet.statistics_trophy_integrity"]</dt><dd>@Fmt.Raw(sheet.IntegrityExact ?? sheet.Integrity)%</dd></div>
                 <div><dt>@L["Sheet.score_locality"]</dt><dd>@sheet.ShotLocation</dd></div>

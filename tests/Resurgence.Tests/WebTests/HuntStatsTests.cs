@@ -81,6 +81,15 @@ public sealed class HuntStatsTests : UiContext
     }
 
     [Fact]
+    public void ACarcassIsShownAndSaidNotToCount()
+    {
+        var carcass = new Kill(5, "Elk", "Rifle A", "Ammo Type 1", 0, 0, 250, Start.AddMinutes(20), Carcass: true);
+        var page = Show(Hunt(kills: carcass));
+        Assert.Contains("Carcass left by wolves: does not count as a harvest.", Assert.Single(page.FindAll("section.kill")).TextContent);
+        Assert.Contains("No confirmed kills during this expedition.", page.Markup);
+    }
+
+    [Fact]
     public void AKillShowsItsAnimalPictureWhichLinksToTheSheetAndNamesItsCoatAndGenderInTheHead()
     {
         var kill = new Kill(5, "Mule Deer (Typical)", "Rifle A", "Ammo Type 1", 120, 100.5, 86, Start.AddMinutes(20), Define: "mule_deer", Gender: "female", Texture: "albino", ScoreType: "T");

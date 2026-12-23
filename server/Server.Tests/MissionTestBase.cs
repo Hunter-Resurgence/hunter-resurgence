@@ -15,6 +15,7 @@ public abstract class MissionTestBase : StateTestBase
     // ids 50 to 53: a rifle and a shotgun, two ammunitions; 60 to 67: weapons of other classes; 70 to 74: ammunition; 80 and 81: sights
     static readonly string[] ExtraSpecies =
     [
+        """{"id": 38, "name": "Test Rocky Elk", "define": "ROCKY_MOUNTAIN_ELK"}""",
         """{"id": 3, "name": "Plains Elk"}""", """{"id": 4, "name": "Hill Elk"}""", """{"id": 5, "name": "Test Fox"}""", """{"id": 6, "name": "Spring Pintail"}""", """{"id": 7, "name": "Test Mallard"}""",
         """{"id": 40, "name": "Water Buffalo"}""", """{"id": 41, "name": "Sambar Deer"}""", """{"id": 42, "name": "Rusa Deer"}""", """{"id": 9, "name": "Snow Ptarmigan"}""", """{"id": 10, "name": "Rock Ptarmigan"}""", """{"id": 36, "name": "Forest Wolf"}""", """{"id": 11, "name": "Alpine Roe"}""",
     ];

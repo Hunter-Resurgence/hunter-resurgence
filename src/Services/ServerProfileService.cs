@@ -162,7 +162,7 @@ public sealed class ServerProfileService(HttpClient http, ServerCookie cookie, I
             : null
         : await GetAsync<ServerSheet>($"{ServerSessionApi.Hunters}/{Uri.EscapeDataString(handle)}{ServerSessionApi.ScoreSuffix}/{id}", "score sheet") is { } s
             ? new(s.Worked?.Kind ?? s.Kind, s.Species, s.Worked?.Facts ?? s.Facts ?? [], s.Worked?.Rows ?? s.Rows ?? [], [.. (s.Worked?.Abnormal ?? s.Abnormal ?? []).Select(a => (a.Right, a.Left))], s.Worked?.Sums ?? s.Sums ?? [], s.Weapon, s.Scope, s.Ammo, s.DistanceM, s.State, s.BodyPart, s.Stance, s.Platform,
-                s.WeightKg, s.Type, s.WoundTime, s.Integrity, s.ShotLocation, s.Shots, Utc(s.When), s.ExpeditionId, s.Score, s.HarvestValue, s.Gender ?? "", s.Reserve, s.Hits ?? [], s.Photo, s.ShotRows ?? [], s.Sponsors ?? [], s.Ethical ?? true, s.HasScore ?? true, s.IntegrityExact, s.Texture ?? "", (s.Worked?.Crown ?? s.Crown) is { } crown ? [.. crown.Select(a => (a.Right, a.Left))] : null)
+                s.WeightKg, s.Type, s.WoundTime, s.Integrity, s.ShotLocation, s.Shots, Utc(s.When), s.ExpeditionId, s.Score, s.HarvestValue, s.Gender ?? "", s.Reserve, s.Hits ?? [], s.Photo, s.ShotRows ?? [], s.Sponsors ?? [], s.Ethical ?? true, s.HasScore ?? true, s.IntegrityExact, s.Texture ?? "", (s.Worked?.Crown ?? s.Crown) is { } crown ? [.. crown.Select(a => (a.Right, a.Left))] : null, Carcass: s.Carcass)
             : null;
     /// <summary><c>GET /hunters/&lt;handle&gt;/gallery?page=n&amp;lang=</c> (the interface's language: the texts of the harvest card links): one page of 24 photos, each with the full picture's address. A failed answer is an empty page.</summary>
     public async Task<Page<Photo>> GalleryAsync(string handle, int page)
@@ -306,7 +306,7 @@ public sealed class ServerProfileService(HttpClient http, ServerCookie cookie, I
                 [.. (h.Collectables ?? []).Select(p => new Pickup(p.Name, p.Score, Utc(p.Ts)))],
                 [.. (h.Achievements ?? []).Select(a => new Achievement(a.Title, a.Description, DateOnly.FromDateTime(Utc(h.End ?? h.Start)), a.Icon, a.Value))],
                 h.DistanceKm, (int)Math.Clamp(h.Seconds, 0, int.MaxValue), [.. (h.Antlers ?? []).Select(a => new ShedAntler(a.Species, a.Double, a.Score, a.Define, a.Ts > 0 ? Utc(a.Ts) : null, a.Id))],
-                [.. (h.Kills ?? []).Select(k => new Kill(k.Id, k.Species, k.Weapon, k.Ammo, k.DistanceM, k.Score, k.WeightKg, Utc(k.When), k.Taxidermy is { } t ? new(t.End.ToUniversalTime(), t.Ems, t.Gms, t.Skull, t.Done) : null, k.Sheet, k.HarvestValue, k.Shots, k.WeaponsUsed, k.Define, k.Gender, k.Texture, k.ScoreType, k.SpeciesId, k.Organs))], h.LodgeUnknown, h.CollectableTypes)
+                [.. (h.Kills ?? []).Select(k => new Kill(k.Id, k.Species, k.Weapon, k.Ammo, k.DistanceM, k.Score, k.WeightKg, Utc(k.When), k.Taxidermy is { } t ? new(t.End.ToUniversalTime(), t.Ems, t.Gms, t.Skull, t.Done) : null, k.Sheet, k.HarvestValue, k.Shots, k.WeaponsUsed, k.Define, k.Gender, k.Texture, k.ScoreType, k.SpeciesId, k.Organs, k.Carcass))], h.LodgeUnknown, h.CollectableTypes)
             : null;
     /// <summary><c>GET /hunters/&lt;handle&gt;/hunts?page=n</c>: one page of 40. A failed answer is an empty page.</summary>
     public async Task<Page<HistoryRow>> HistoryAsync(string handle, int page) =>
