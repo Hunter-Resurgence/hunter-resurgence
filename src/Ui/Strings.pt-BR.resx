@@ -1876,6 +1876,12 @@
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Envie um relatório de problema para que possamos dar uma olhada.</value></data>
   <data name="Exit.ClockAhead" xml:space="preserve"><value>O relógio do seu PC está {0} adiantado: configure-o para atualizar automaticamente.</value></data>
   <data name="Exit.ClockBehind" xml:space="preserve"><value>O relógio do seu PC está {0} atrasado: configure-o para atualizar automaticamente.</value></data>
+  <data name="Clock.Behind" xml:space="preserve"><value>O relógio do seu PC está {0} atrasado. Depois de uns 15 minutos de caçada, nada mais é salvo.
+
+Para resolver, abra Configurações do Windows &gt; Hora e idioma &gt; Data e hora, ative “Definir horário automaticamente” e “Definir fuso horário automaticamente” e clique em “Sincronizar agora”. Depois, comece de novo.</value></data>
+  <data name="Clock.Ahead" xml:space="preserve"><value>O relógio do seu PC está {0} adiantado. O jogo pode então fechar logo depois de abrir ou não salvar nada.
+
+Para resolver, abra Configurações do Windows &gt; Hora e idioma &gt; Data e hora, ative “Definir horário automaticamente” e “Definir fuso horário automaticamente” e clique em “Sincronizar agora”. Depois, comece de novo.</value></data>
   <data name="Exit.Dll" xml:space="preserve"><value>Um arquivo do jogo foi substituído (geralmente steam_api.dll ou a DLL de um mod). Verifique os arquivos do jogo no Steam.</value></data>
   <data name="Exit.Verify" xml:space="preserve"><value>Verificar os arquivos do jogo no Steam</value></data>
   <data name="Exit.Crash" xml:space="preserve"><value>O jogo parou.</value></data>

@@ -9,6 +9,9 @@ namespace Resurgence.Tests.WebTests;
 
 public sealed class LaunchMapTests : UiContext
 {
+    // for the #1748 tests: they wait through thread-pool hops, more than bUnit's 1 s under a loaded full run
+    static readonly TimeSpan Slow = TimeSpan.FromSeconds(30);
+
     [Fact]
     public void EveryReserveButtonSaysTrueOrFalseNeverAnEmptyAttribute()
     {
@@ -344,6 +347,82 @@ public sealed class LaunchMapTests : UiContext
 
         if (starts) cut.WaitForAssertion(() => Assert.Equal((2, 101), service.Started));
         else { cut.WaitForAssertion(() => Assert.Null(cut.Find("button.go").GetAttribute("disabled"))); Assert.Null(service.Started); } // the start ended without a hunt
+    }
+
+    // #1748: a wrong PC clock is told before the hunt; Cancel starts nothing, Start anyway starts
+    [Theory]
+    [InlineData("clock:behind", "1h 1m behind", "nothing is saved", true)]
+    [InlineData("clock:behind", "1h 1m behind", "nothing is saved", false)]
+    [InlineData("clock:ahead", "3h ahead", "close right after it starts", true)]
+    public void PlayWithAWrongClockAsksFirst(string mock, string off, string happens, bool startAnyway)
+    {
+        var service = new Recording();
+        Services.AddSingleton<IServersService>(service);
+        Services.AddSingleton<ILauncherBridge>(new Resurgence.Services.Mocks.MockLauncherBridge(Microsoft.Extensions.Logging.Abstractions.NullLogger<Resurgence.Services.Mocks.MockLauncherBridge>.Instance, mock));
+        var modal = Services.GetRequiredService<Resurgence.Ui.Modals.ModalService>();
+        var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1));
+        cut.WaitForAssertion(() => Assert.Null(cut.Find("button.go").GetAttribute("disabled")), Slow);
+
+        cut.Find("button.go").Click();
+        Assert.True(SpinWait.SpinUntil(() => modal.Type == typeof(Resurgence.Ui.Modals.AlertDialog), Slow));
+        Assert.Null(service.Started); // asked first
+        var text = (string)modal.Parameters!["Text"]!;
+        Assert.Contains(off, text);
+        Assert.Contains(happens, text);
+        Assert.Contains("Sync now", text);
+        ((TaskCompletionSource<bool>)modal.Parameters["Answer"]!).SetResult(startAnyway);
+
+        if (startAnyway) Assert.True(SpinWait.SpinUntil(() => service.Started == (2, 101), Slow));
+        else { cut.WaitForAssertion(() => Assert.Null(cut.Find("button.go").GetAttribute("disabled")), Slow); Assert.Null(service.Started); }
+    }
+
+    // two questions in a row: the first dialog closes itself after its answer, which must not take the second one with it
+    [Fact]
+    public void AWrongClockIsStillAskedAfterTheLowDriveDialog()
+    {
+        var service = new Recording();
+        Services.AddSingleton<IServersService>(service);
+        Services.AddSingleton<ILauncherBridge>(new ServicesTests.BareBridge
+        {
+            Clock = TimeSpan.FromHours(-1),
+            LowDisk = new("disk", "warn", "Check.Disk.System", new Dictionary<string, string> { ["drive"] = @"C:\", ["free"] = "228 MB" }),
+        });
+        var modal = Services.GetRequiredService<Resurgence.Ui.Modals.ModalService>();
+        var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1));
+        cut.WaitForAssertion(() => Assert.Null(cut.Find("button.go").GetAttribute("disabled")), Slow);
+        cut.Find("button.go").Click();
+
+        foreach (var question in new[] { "228 MB", "1h behind" })
+        {
+            Assert.True(SpinWait.SpinUntil(() => (modal.Parameters?["Text"] as string)?.Contains(question) == true, Slow));
+            Assert.Null(service.Started);
+            Render<Resurgence.Ui.Modals.AlertDialog>(p => p.Add(d => d.Text, (string)modal.Parameters!["Text"]!).Add(d => d.Answer, (TaskCompletionSource<bool>)modal.Parameters!["Answer"]!))
+                .Find(".btn-primary").Click();
+        }
+
+        Assert.True(SpinWait.SpinUntil(() => service.Started == (2, 101), Slow));
+    }
+
+    // the tutorials page and the sign-up page's Launch button ask like the launch map
+    [Theory]
+    [InlineData("tutorials")]
+    [InlineData("signup")]
+    public void TheTutorialStartsAskAboutAWrongClockToo(string page)
+    {
+        var bridge = new ServicesTests.BareBridge { Clock = TimeSpan.FromHours(-1) };
+        Services.AddSingleton<ILauncherBridge>(bridge);
+        var modal = Services.GetRequiredService<Resurgence.Ui.Modals.ModalService>();
+        IRenderedComponent<Microsoft.AspNetCore.Components.IComponent> cut = page == "signup" ? Render<Resurgence.Ui.Pages.Signup.Page4>() : Render<Tutorials>();
+        var button = page == "signup" ? ".su-btn.large" : ".btn-primary";
+        cut.WaitForAssertion(() => Assert.False(cut.Find(button).HasAttribute("disabled")), Slow);
+
+        cut.Find(button).Click();
+        Assert.True(SpinWait.SpinUntil(() => (modal.Parameters?["Text"] as string)?.Contains("1h behind") == true, Slow));
+        Assert.Empty(bridge.Started);
+        ((TaskCompletionSource<bool>)modal.Parameters!["Answer"]!).SetResult(false);
+
+        cut.WaitForAssertion(() => Assert.False(cut.Find(button).HasAttribute("disabled")), Slow);
+        Assert.Empty(bridge.Started);
     }
 
     // the tooltip follows the hover of the list as well as of the map, and goes when the pointer leaves; a click only chooses the start

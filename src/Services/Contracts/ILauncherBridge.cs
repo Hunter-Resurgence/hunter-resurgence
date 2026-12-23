@@ -57,6 +57,9 @@ public interface ILauncherBridge
     void ModsAnswered(bool moved, bool dontAsk) { }
     /// <summary>The player closed the "Extra files" dialog (Escape, a click beside it, its help link) without an answer: nothing was started or moved. Logged and named in the problem report like an answer.</summary>
     void ModsClosed() { }
+
+    /// <summary>This PC's clock minus the server's when it is more than 5 minutes off (#1748; positive: ahead, negative: behind); null in step, when the server's time is not known, and on the website.</summary>
+    TimeSpan? ClockOff() => null;
     /// <summary>The names of the files the player chose "Don't ask again" for; null when none (Game settings offers <see cref="AskModsAgain"/>).</summary>
     IReadOnlyList<string>? IgnoredMods => null;
     /// <summary>Forgets <see cref="IgnoredMods"/>: the next Play with these files asks again.</summary>

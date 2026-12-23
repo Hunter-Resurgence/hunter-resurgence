@@ -1876,6 +1876,12 @@
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Send a problem report so we can look.</value></data>
   <data name="Exit.ClockAhead" xml:space="preserve"><value>Your PC's clock is {0} ahead: set it to update automatically.</value></data>
   <data name="Exit.ClockBehind" xml:space="preserve"><value>Your PC's clock is {0} behind: set it to update automatically.</value></data>
+  <data name="Clock.Behind" xml:space="preserve"><value>Your PC's clock is {0} behind. About 15 minutes into a hunt, nothing is saved any more.
+
+To fix it, open Windows Settings &gt; Time &amp; language &gt; Date &amp; time, turn on “Set time automatically” and “Set time zone automatically”, then press “Sync now”. Then start again.</value></data>
+  <data name="Clock.Ahead" xml:space="preserve"><value>Your PC's clock is {0} ahead. The game may then close right after it starts, or save nothing.
+
+To fix it, open Windows Settings &gt; Time &amp; language &gt; Date &amp; time, turn on “Set time automatically” and “Set time zone automatically”, then press “Sync now”. Then start again.</value></data>
   <data name="Exit.Dll" xml:space="preserve"><value>A game file was replaced (often steam_api.dll or a mod's DLL). Verify the game's files in Steam.</value></data>
   <data name="Exit.Verify" xml:space="preserve"><value>Verify the game's files in Steam</value></data>
   <data name="Exit.Crash" xml:space="preserve"><value>The game stopped.</value></data>

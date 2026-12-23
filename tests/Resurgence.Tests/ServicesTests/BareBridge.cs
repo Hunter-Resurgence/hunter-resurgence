@@ -6,6 +6,10 @@ namespace Resurgence.Tests.ServicesTests;
 public sealed class BareBridge : ILauncherBridge
 {
     public List<string> Started { get; } = [];
+    public TimeSpan? Clock { get; set; }
+    public TimeSpan? ClockOff() => Clock;
+    public InstallCheck? LowDisk { get; set; }
+    public InstallCheck? LowSystemDisk() => LowDisk;
     public Result OpenFolder(string kind) => Result.Success;
     public Result ShowFile(string path) => Result.Success;
     public GameInstallInfo GameInstall => new(null, null, []);

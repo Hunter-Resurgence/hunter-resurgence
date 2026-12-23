@@ -1876,6 +1876,12 @@
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Senden Sie einen Problembericht, damit wir es uns ansehen können.</value></data>
   <data name="Exit.ClockAhead" xml:space="preserve"><value>Die Uhr Ihres PCs geht {0} vor: Stellen Sie sie auf automatische Aktualisierung.</value></data>
   <data name="Exit.ClockBehind" xml:space="preserve"><value>Die Uhr Ihres PCs geht {0} nach: Stellen Sie sie auf automatische Aktualisierung.</value></data>
+  <data name="Clock.Behind" xml:space="preserve"><value>Die Uhr Ihres PCs geht {0} nach. Nach etwa 15 Minuten Jagd wird nichts mehr gespeichert.
+
+So beheben Sie das: Öffnen Sie die Windows-Einstellungen &gt; Zeit und Sprache &gt; Datum und Uhrzeit, aktivieren Sie „Uhrzeit automatisch festlegen“ und „Zeitzone automatisch festlegen“ und klicken Sie auf „Jetzt synchronisieren“. Starten Sie danach erneut.</value></data>
+  <data name="Clock.Ahead" xml:space="preserve"><value>Die Uhr Ihres PCs geht {0} vor. Das Spiel kann sich dann gleich nach dem Start schließen oder nichts speichern.
+
+So beheben Sie das: Öffnen Sie die Windows-Einstellungen &gt; Zeit und Sprache &gt; Datum und Uhrzeit, aktivieren Sie „Uhrzeit automatisch festlegen“ und „Zeitzone automatisch festlegen“ und klicken Sie auf „Jetzt synchronisieren“. Starten Sie danach erneut.</value></data>
   <data name="Exit.Dll" xml:space="preserve"><value>Eine Spieldatei wurde ersetzt (oft steam_api.dll oder die DLL einer Mod). Überprüfen Sie die Spieldateien in Steam.</value></data>
   <data name="Exit.Verify" xml:space="preserve"><value>Spieldateien in Steam überprüfen</value></data>
   <data name="Exit.Crash" xml:space="preserve"><value>Das Spiel wurde angehalten.</value></data>

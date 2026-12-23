@@ -1876,6 +1876,12 @@
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Küldj hibajelentést, hogy megnézhessük.</value></data>
   <data name="Exit.ClockAhead" xml:space="preserve"><value>A számítógéped órája siet (eltérés: {0}): állítsd automatikus frissítésre.</value></data>
   <data name="Exit.ClockBehind" xml:space="preserve"><value>A számítógéped órája késik (eltérés: {0}): állítsd automatikus frissítésre.</value></data>
+  <data name="Clock.Behind" xml:space="preserve"><value>A számítógéped órája késik (eltérés: {0}). Körülbelül 15 perc vadászat után már semmi nem mentődik.
+
+A javításhoz nyisd meg a Windows Gépház &gt; Idő és nyelv &gt; Dátum és idő lapot, kapcsold be az „Idő automatikus beállítása” és az „Időzóna automatikus beállítása” lehetőséget, majd nyomd meg a „Szinkronizálás most” gombot. Utána indítsd újra.</value></data>
+  <data name="Clock.Ahead" xml:space="preserve"><value>A számítógéped órája siet (eltérés: {0}). A játék ilyenkor rögtön indulás után bezárulhat, vagy semmit sem ment.
+
+A javításhoz nyisd meg a Windows Gépház &gt; Idő és nyelv &gt; Dátum és idő lapot, kapcsold be az „Idő automatikus beállítása” és az „Időzóna automatikus beállítása” lehetőséget, majd nyomd meg a „Szinkronizálás most” gombot. Utána indítsd újra.</value></data>
   <data name="Exit.Dll" xml:space="preserve"><value>Egy játékfájlt lecseréltek (gyakran a steam_api.dll vagy egy mod DLL-je). Ellenőrizd a játék fájljait a Steamben.</value></data>
   <data name="Exit.Verify" xml:space="preserve"><value>Játékfájlok ellenőrzése a Steamben</value></data>
   <data name="Exit.Crash" xml:space="preserve"><value>A játék leállt.</value></data>

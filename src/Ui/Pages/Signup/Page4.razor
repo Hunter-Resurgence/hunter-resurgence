@@ -75,7 +75,7 @@
         starting = true;
         try
         {
-            if (!await Modal.ModsFirst(Bridge) || !await Modal.LowDiskFirst(Bridge, L) || !await Modal.MaintenanceFirst(Maintenance, L)) return;
+            if (!await Modal.ModsFirst(Bridge) || !await Modal.LowDiskFirst(Bridge, L) || !await Modal.ClockFirst(Bridge, L) || !await Modal.MaintenanceFirst(Maintenance, L)) return;
             var r = await Servers.StartTutorialAsync(1);
             if (!r.Ok) { Modal.StartFailed(r); return; }
             Modal.GameStarted(Bridge, tutorial: true); // watched for the direct connection (docs/launcher.md#direct-connection)

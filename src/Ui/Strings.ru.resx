@@ -1876,6 +1876,12 @@
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Отправьте отчёт о проблеме, чтобы мы могли разобраться.</value></data>
   <data name="Exit.ClockAhead" xml:space="preserve"><value>Часы вашего ПК спешат на {0}: включите автоматическое обновление времени.</value></data>
   <data name="Exit.ClockBehind" xml:space="preserve"><value>Часы вашего ПК отстают на {0}: включите автоматическое обновление времени.</value></data>
+  <data name="Clock.Behind" xml:space="preserve"><value>Часы вашего ПК отстают на {0}. Примерно через 15 минут охоты ничего больше не сохраняется.
+
+Как исправить: откройте «Параметры Windows &gt; Время и язык &gt; Дата и время», включите «Установить время автоматически» и «Установить часовой пояс автоматически», затем нажмите «Синхронизировать». Затем запустите снова.</value></data>
+  <data name="Clock.Ahead" xml:space="preserve"><value>Часы вашего ПК спешат на {0}. Тогда игра может закрыться сразу после запуска или ничего не сохранить.
+
+Как исправить: откройте «Параметры Windows &gt; Время и язык &gt; Дата и время», включите «Установить время автоматически» и «Установить часовой пояс автоматически», затем нажмите «Синхронизировать». Затем запустите снова.</value></data>
   <data name="Exit.Dll" xml:space="preserve"><value>Файл игры был заменён (часто steam_api.dll или DLL мода). Проверьте целостность файлов игры в Steam.</value></data>
   <data name="Exit.Verify" xml:space="preserve"><value>Проверить файлы игры в Steam</value></data>
   <data name="Exit.Crash" xml:space="preserve"><value>Игра остановилась.</value></data>

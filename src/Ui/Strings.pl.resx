@@ -1876,6 +1876,12 @@
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Wyślij raport o problemie, a my to sprawdzimy.</value></data>
   <data name="Exit.ClockAhead" xml:space="preserve"><value>Zegar komputera spieszy się o {0}: ustaw automatyczną aktualizację.</value></data>
   <data name="Exit.ClockBehind" xml:space="preserve"><value>Zegar komputera spóźnia się o {0}: ustaw automatyczną aktualizację.</value></data>
+  <data name="Clock.Behind" xml:space="preserve"><value>Zegar komputera spóźnia się o {0}. Po około 15 minutach polowania nic już się nie zapisuje.
+
+Aby to naprawić, otwórz Ustawienia Windows &gt; Czas i język &gt; Data i godzina, włącz „Ustaw czas automatycznie” i „Ustaw strefę czasową automatycznie”, a potem kliknij „Synchronizuj teraz”. Następnie uruchom ponownie.</value></data>
+  <data name="Clock.Ahead" xml:space="preserve"><value>Zegar komputera spieszy się o {0}. Gra może się wtedy zamknąć zaraz po uruchomieniu albo nic nie zapisać.
+
+Aby to naprawić, otwórz Ustawienia Windows &gt; Czas i język &gt; Data i godzina, włącz „Ustaw czas automatycznie” i „Ustaw strefę czasową automatycznie”, a potem kliknij „Synchronizuj teraz”. Następnie uruchom ponownie.</value></data>
   <data name="Exit.Dll" xml:space="preserve"><value>Plik gry został zastąpiony (często steam_api.dll lub DLL modyfikacji). Zweryfikuj pliki gry w Steam.</value></data>
   <data name="Exit.Verify" xml:space="preserve"><value>Zweryfikuj pliki gry w Steam</value></data>
   <data name="Exit.Crash" xml:space="preserve"><value>Gra została zatrzymana.</value></data>

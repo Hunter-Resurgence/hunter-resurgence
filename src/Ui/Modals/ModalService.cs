@@ -92,6 +92,11 @@ public sealed class ModalService(RunningGame? game = null, ILegacyCleanupService
     public async Task<bool> LowDiskFirst(ILauncherBridge bridge, Microsoft.Extensions.Localization.IStringLocalizer l) =>
         await Task.Run(bridge.LowSystemDisk) is not { } low || await Confirm(l.Text(low), yes: l["Maintenance.StartAnyway"].Value, no: l["Dialog.Cancel"].Value);
 
+    /// <summary>Before a game start with the PC's clock more than a few minutes off the server's (#1748): what goes wrong and how to set the clock, in a Yes/No dialog: Start anyway starts, Cancel does not. False when the start must not go on; true at once with the clock in step or not measured.</summary>
+    public async Task<bool> ClockFirst(ILauncherBridge bridge, Microsoft.Extensions.Localization.IStringLocalizer l) =>
+        bridge.ClockOff() is not { } off || await Confirm(l[off < TimeSpan.Zero ? "Clock.Behind" : "Clock.Ahead", l.HoursMinutes((int)Math.Round(off.Duration().TotalMinutes))].Value,
+            yes: l["Maintenance.StartAnyway"].Value, no: l["Dialog.Cancel"].Value);
+
     /// <summary>Before a hunt starts (docs/server.md#planned-downtime): in the last <see cref="PlannedMaintenance.Soon"/> before an announced downtime the player is asked to start anyway or wait. False when the start must not go on; true at once
     /// when no downtime is that near or the server does not answer.</summary>
     public async Task<bool> MaintenanceFirst(IMaintenanceService service, Microsoft.Extensions.Localization.IStringLocalizer l)
@@ -302,7 +307,8 @@ public sealed class ModalService(RunningGame? game = null, ILegacyCleanupService
     /// <summary>Yes/No dialog; true for Yes. With <paramref name="wait"/> seconds, Yes stays disabled with the seconds left on it until they have passed (the focus is on No); <paramref name="yes"/> and <paramref name="no"/> replace the buttons' texts.</summary>
     public Task<bool> Confirm(string text, int wait = 0, string? yes = null, string? no = null)
     {
-        var answer = new TaskCompletionSource<bool>();
+        // never inline: the dialog closes itself after SetResult, which would close the next question the waiting code opens (#1748)
+        var answer = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         Show<AlertDialog>(new Dictionary<string, object?> { ["Text"] = text, ["Answer"] = answer, [nameof(AlertDialog.Wait)] = wait, [nameof(AlertDialog.YesLabel)] = yes, [nameof(AlertDialog.NoLabel)] = no }, "alert");
         return answer.Task;
     }
