@@ -100,10 +100,12 @@ public sealed partial class State
     List<RewardLine> RecordedRewards(Db con) =>
         [.. con.Rows("SELECT mission_id FROM mission_rewards WHERE account_id = $a").SelectMany(r => missions.TryGetValue((long)r[0], out var m) && Owed(m) is { } owed ? owed.Lines : [])];
 
-    /// <summary>The copies of those missions' reward items the account still holds, for an archive claim to put back as it does the bought ones (<see cref="KeepBought"/>): of each item at most as many as the missions give,
-    /// and none with a `purchases` row (bought or restored). A copy used up is not made again.</summary>
+    /// <summary>The copies of those missions' reward items and of the present gifts given as items (`present_prizes` with `gm` 0) the account still holds, for an archive claim to put back as it does the bought ones
+    /// (<see cref="KeepBought"/>): of each item at most as many as both gave, and none with a `purchases` row (bought or restored). A copy used up is not made again.</summary>
     IEnumerable<Bought> RewardCopies(Db con) =>
-        RecordedRewards(con).Where(l => l.ItemId is not null).GroupBy(l => l.ItemId!.Value).SelectMany(g => con.Rows(
+        RecordedRewards(con).Where(l => l.ItemId is not null).Select(l => (Item: l.ItemId!.Value, Count: (long)l.Count))
+            .Concat(con.Rows("SELECT item, COUNT(*) FROM present_prizes WHERE account_id = $a AND gm = 0 GROUP BY item").Select(r => (Item: (long)r[0]!, Count: (long)r[1]!)))
+            .GroupBy(l => l.Item).SelectMany(g => con.Rows(
             "SELECT i.guid, i.metadata, i.units FROM items i WHERE i.account_id = $a AND i.item_id = ? AND NOT EXISTS (SELECT 1 FROM purchases p WHERE p.account_id = $a AND p.guid = i.guid AND p.item_id = i.item_id) ORDER BY i.guid LIMIT ?",
             g.Key, g.Sum(l => l.Count)).Select(r => new Bought((long)r[0], g.Key, (string)r[1], r[2], null, 0, 0)));
 

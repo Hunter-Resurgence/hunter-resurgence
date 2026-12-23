@@ -272,7 +272,7 @@ public sealed partial class State
     }
 
     /// <summary>A day completed at `at` (Unix seconds) counts for the event that runs then (`daily_missions.event_trophies` of the facts), in the row's `events` (event name to days). The day that makes `count` gives the event's daily trophy,
-    /// a `Trophy/list` row, once: from `count` days on it is given when the account has no trophy of that name (a restore or claim clears the trophies, and the count stays: <see cref="GiveBackTrophies"/> gives it back). Every account is counted, whatever its "Play seasonal events" says (#2027).
+    /// a `Trophy/list` row, once: from `count` days on it is given when the account has no trophy of that name (a restore or a revoked claim clears the trophies, and the count stays: <see cref="GiveBackTrophies"/> gives it back; a plain archive claim puts the trophy back itself). Every account is counted, whatever its "Play seasonal events" says (#2027).
     /// Call inside the transaction that saves the row.</summary>
     void CountForEvent(Db con, JsonObject s, double at)
     {
@@ -284,7 +284,7 @@ public sealed partial class State
         GiveBackTrophies(con, s);
     }
 
-    /// <summary>The event daily trophies the row's `events` counts have reached and the account does not hold are given (after a restore or claim cleared the trophies; the counts stay), also after the event ended.</summary>
+    /// <summary>The event daily trophies the row's `events` counts have reached and the account does not hold are given (after a restore or a revoked claim cleared the trophies; the counts stay), also after the event ended.</summary>
     void GiveBackTrophies(Db con, JsonObject s)
     {
         if (s["events"] is not JsonObject counts)

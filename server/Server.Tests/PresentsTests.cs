@@ -603,7 +603,7 @@ public class PresentsTests : StateTestBase
         }
         long Prizes(string where) { using var con = state.Store.Open(ME); return (long)con.Scalar($"SELECT COUNT(*) FROM present_prizes WHERE account_id = $a {where}")!; }
 
-        Reset(keepWallet: true);  // an archive claim: the wallet stays, with the 40 % in it
+        Reset(keepWallet: true);  // a revoked claim: the wallet stays, with the 40 % in it
         Assert.Equal(1, Prizes(""));  // only the tier paid in gm$ is kept
         var gm = Gm(ME);
         Hb(ME);

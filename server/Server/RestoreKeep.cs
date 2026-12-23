@@ -85,7 +85,7 @@ public sealed partial class State
             }
         }
         lines.Add($"bought here, put back: {kept} kept, {dropped} {(refund ? $"refunded ({em} em, {gm} gm)" : "dropped, not refunded (the zip's wallet replaced the account's)")}");
-        if (rewards > 0) lines.Add($"mission reward items, put back: {rewards}");
+        if (rewards > 0) lines.Add($"mission reward and gift items, put back: {rewards}");
         return result;
     }
 

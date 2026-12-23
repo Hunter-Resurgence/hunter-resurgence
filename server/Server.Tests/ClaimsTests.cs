@@ -283,12 +283,14 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
     void ClaimPlayed(long player) => Assert.Equal("restored", Make().Claim(player, "alpha", useOldName: true, confirmOverwrite: true).Kind);
 
     /// <summary>The state with missions: the event mission 1201 (two First Aid Kits, a Wind Indicator, a trophy, 100 gm$), 11 (10 gm$), 12 (two objectives) and 13, and an event daily trophy.</summary>
-    void WithMissions()
+    void WithMissions(bool oneIndicator = false)
     {
         var app = APP;
         RestoreKeepTests.AddStoreItems(app);
         foreach (var (id, name) in new[] { (9002, "First Aid Kit"), (9005, "Wind Indicator") })
             app["items"]!.AsArray().Add(O($$$"""{"id": {{{id}}}, "name": "{{{name}}}", "inventory": {"weight": 0, "capacity": 0, "slots": []}, "fit": {}}"""));
+        if (oneIndicator)  // no second Wind Indicator, and a present of one the account holds pays 40 % of this price
+            (app["items"]!.AsArray()[^1]!["ownLimit"], app["items"]!.AsArray()[^1]!["silver_price"]) = (1, 1000);
         app["missions"] = JsonNode.Parse("""
             [{"id": 1201, "title": "Event", "dependencies": [], "rewards": [{"text": "100 gm$"}, {"text": "First Aid Kit"}, {"text": "First Aid Kit"}, {"text": "Wind Indicator"}, {"text": "Halloween 2026 Mission"}],
               "objectives": [{"id": 0, "title": "Harvest a Test Deer"}]},
@@ -297,7 +299,8 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
              {"id": 13, "title": "Untouched", "dependencies": [11], "rewards": [], "objectives": [{"id": 0, "title": "Harvest a Test Deer"}]}]
             """);
         state = new State(Db, Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: Facts.Parse("""
-            {"format": 1, "events": {"halloween_2026": {"title": "Halloween 2026", "missions": [1201], "items": [], "community": [], "mission_trophy": "Halloween 2026 Mission"}},
+            {"format": 1, "events": {"halloween_2026": {"title": "Halloween 2026", "missions": [1201], "items": [], "community": [], "mission_trophy": "Halloween 2026 Mission",
+               "presents": {"label": "Test present", "qualify": 1, "types": {"1032": {"colour": "Green", "count": 100, "gm": 10}}, "tiers": [{"level": 1, "min": 1, "items": [9005]}]}}},
              "daily_missions": {"event_trophies": {"halloween_2026": {"count": 3, "name": "Halloween Days", "image": "halloween_days"}}}}
             """));
     }
@@ -371,6 +374,59 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
         state.MissionRewardsCatchUp(apply: true);
         Assert.Equal(held, Rewarded(player));
         Assert.Equal(wallet, state.Wallet(player).ToJsonString());
+    }
+
+    [Fact]
+    public void TestAClaimNeitherLosesNorPaysAgainAPresentGiftThatIsAlsoAMissionsReward()
+    {
+        WithMissions(oneIndicator: true);
+        var (player, _) = SignedIn("player");
+        using (var con = state.Store.Open(player))  // a hunt of its own placed the presents and it picked one up: the gift tier is due
+            con.Exec("INSERT INTO present_hunts (account_id, hunt, event) VALUES ($a, 1, 'halloween_2026@2026'); "
+                + "INSERT INTO present_pickups (account_id, hunt, collectable, event, type, event_id) VALUES ($a, 1, 'c', 'halloween_2026@2026', 1032, 1)");
+        void Beat() => state.HeartbeatReply(player, Events());
+        Beat();  // the present gives the indicator
+        Activate(player, 1201);
+        Harvest(player, 71);  // so the mission, done next, has none to give
+        Assert.Equal(1L, Count(player, "items", "item_id = 9005"));
+        var wallet = state.Wallet(player).ToJsonString();
+
+        ClaimPlayed(player);
+        Beat();
+
+        Assert.Equal(1L, Count(player, "items", "item_id = 9005"));
+        Assert.Equal(wallet, state.Wallet(player).ToJsonString());
+    }
+
+    [Fact]
+    public void TestAClaimThatKeepsMissionsDoesNotDoubleWhatTheArchiveBrings()
+    {
+        using (var con = new SqliteConnection($"Data Source={ArchivePath};Pooling=False"))
+        {
+            con.Open();
+            using var cmd = con.CreateCommand();
+            cmd.CommandText = """
+                UPDATE reply SET body = CAST('{"9005":[{"id":9201,"slot":1,"units":null,"metadata":{}}]}' AS BLOB) WHERE uid = 3001 AND path LIKE 'Inventory_dict%';
+                UPDATE reply SET body = CAST('{"total":1,"trophies":[{"id":81,"name":"Halloween 2026 Mission","ts":1600000000}]}' AS BLOB) WHERE uid = 3001 AND path LIKE 'Trophy_list%';
+                INSERT INTO reply VALUES (3001, 'Challenge_get_user_challenges__user_id=3001.json', '/v1/Challenge/get_user_challenges', '{"user_id":"3001"}', 200,
+                    CAST('{"5":{"completed":1,"challenge_date":"2020-01-01"},"6":{"completed":1,"challenge_date":"2020-01-02"}}' AS BLOB));
+                """;
+            cmd.ExecuteNonQuery();
+        }
+        WithMissions(oneIndicator: true);
+        var (player, _) = SignedIn("player");
+        Activate(player, 1201);
+        Harvest(player, 71);
+        using (var con = state.Store.Open(player))
+            con.Exec("INSERT INTO challenges (account_id, challenge_id, objectives, objectives_hash, challenge_date) VALUES ($a, 5, '[]', 'h', '2026-12-01')");
+        var gm = state.Wallet(player)["gm"]!.ToJsonString();
+
+        ClaimPlayed(player);
+
+        Assert.Equal(1L, Count(player, "items", "item_id = 9005"));  // the archive's fills the limit, the mission's copy is left out
+        Assert.Equal(gm, state.Wallet(player)["gm"]!.ToJsonString());
+        Assert.Equal(["1600000000"], Lines(player, "SELECT json_extract(node, '$.ts') FROM trophies WHERE account_id = $a AND json_extract(node, '$.name') = 'Halloween 2026 Mission'"));
+        Assert.Equal(["5|2026-12-01", "6|2020-01-02"], Lines(player, "SELECT challenge_id, challenge_date FROM challenges WHERE account_id = $a ORDER BY challenge_id"));  // its own row wins
     }
 
     [Fact]

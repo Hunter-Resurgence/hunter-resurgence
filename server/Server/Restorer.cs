@@ -444,11 +444,11 @@ public static class Restorer
         double? Own(string currency) => con.Scalar("SELECT amount FROM wallet WHERE account_id = $a AND currency = ?", currency) is { } v ? Convert.ToDouble(v, System.Globalization.CultureInfo.InvariantCulture) : null;
         var (ownEm, ownGm) = (Own("em"), Own("gm"));
         var archived = sha.StartsWith("archive:", StringComparison.Ordinal);
-        var claim = archived && filled is null;  // a plain archive claim keeps the account's missions (#2199), and with them what they gave: their reward items and trophies
+        var claim = archived && filled is null;  // a plain archive claim keeps the account's missions (#2199), and with them what they and the present gifts gave: items and trophies
         var bought = filled is null ? state.BoughtBefore(con, rewards: claim) : null;
         var missionTrophies = claim ? state.MissionTrophies(con) : [];
         State.KeptLodges? keptLodges = null;
-        if (filled is null) PlayerRows.ClearModel(con, keepPrizes: archived || m.Wallet is null, keepMissions: claim);  // a claim, or a backup without a wallet, keeps the account's wallet, so what paid into it stays recorded
+        if (filled is null) PlayerRows.ClearModel(con, keepPrizes: archived || m.Wallet is null, claim: claim);  // a claim, or a backup without a wallet, keeps the account's wallet, so what paid into it stays recorded
         var lines = new List<string>();
         var dropped = new List<string>();
         var personal = 0;
