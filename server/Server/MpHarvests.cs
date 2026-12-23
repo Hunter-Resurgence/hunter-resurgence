@@ -62,8 +62,7 @@ public sealed partial class State
                     || !Py.IsNum(e3["individual"]) || !Py.IsNum(page["expedition_id"]) || mine.Find(u => u.Id == Py.L(page["expedition_id"])) is not { Reserve: { } reserve } hunt)
                     continue;
                 var eventId = (long)ev[0];
-                var own = con.Scalar("SELECT MAX(id) FROM events WHERE account_id = $a AND event = 1 AND individual = ?1 AND id < ?2 AND id > COALESCE("
-                                     + "(SELECT MAX(id) FROM events WHERE account_id = $a AND event = 7 AND individual = ?1 AND id < ?2 AND " + Facts.AnimalSighting + "), 0)", e3["individual"], eventId) is long last ? last : 0L;
+                var own = con.Scalar("SELECT MAX(id) FROM events WHERE account_id = $a AND event = 1 AND individual = ?1 AND id < ?2 AND id > COALESCE(" + SightingId("?1", "?2") + ", 0)", e3["individual"], eventId) is long last ? last : 0L;
                 harvests.Add(new(account, (long)k[0], k[1] as long?, Py.D(e3["individual"]), (string)k[2], KillEvents(con, e3["individual"], (string)k[2]).E7, eventId, ts, own, reserve, hunt.Id, hunt.Start, hunt.End));
             }
         }
@@ -136,7 +135,7 @@ public sealed partial class State
     JsonObject SpawnOf(MpHit hit)
     {
         using var con = Con(hit.Account);
-        return con.Rows($"SELECT body FROM events WHERE account_id = $a AND event = 7 AND individual = ? AND id < ? AND {Facts.AnimalSighting} ORDER BY id DESC LIMIT 1", hit.Individual, hit.Id).FirstOrDefault() is { } row ? Parse(row[0]) : new JsonObject();
+        return con.Rows($"SELECT body FROM events WHERE account_id = $a AND id = {SightingId("?1", "?2")}", hit.Individual, hit.Id).FirstOrDefault() is { } row ? Parse(row[0]) : new JsonObject();
     }
 
     /// <summary>The mission objectives <see cref="MoveMpHarvests"/> would reopen for the harvester of `h`, read only.</summary>
@@ -161,8 +160,7 @@ public sealed partial class State
         var kill = NextKillId(theirs);
         var page = Parse(con.Scalar("SELECT body FROM harvests WHERE account_id = $a AND kill_id = ?", h.Kill)!);
         page["expedition_id"] = toHunt;
-        var e22 = con.Scalar("SELECT MAX(id) FROM events WHERE account_id = $a AND event = 22 AND individual = ?1 AND id < ?2 AND id > COALESCE("
-                             + "(SELECT MAX(id) FROM events WHERE account_id = $a AND event = 7 AND individual = ?1 AND id < ?2 AND " + Facts.AnimalSighting + "), 0)", h.Individual, h.EventId) as long?;
+        var e22 = con.Scalar("SELECT MAX(id) FROM events WHERE account_id = $a AND event = 22 AND individual = ?1 AND id < ?2 AND id > COALESCE(" + SightingId("?1", "?2") + ", 0)", h.Individual, h.EventId) as long?;
         con.Exec("UPDATE kills SET account_id = ?1, kill_id = ?2, context = NULL WHERE account_id = $a AND kill_id = ?3", to, kill, h.Kill);  // its context names the harvester's hits, wallet row and missions: it has none here (#1965)
         con.Exec("UPDATE harvests SET account_id = ?1, kill_id = ?2, body = ?3 WHERE account_id = $a AND kill_id = ?4", to, kill, Py.Dumps(page), h.Kill);
         con.Exec("UPDATE events SET account_id = ?1 WHERE account_id = $a AND id IN (?2, ?3)", to, h.EventId, e22 ?? h.EventId);  // the trophy measurement goes with the harvest

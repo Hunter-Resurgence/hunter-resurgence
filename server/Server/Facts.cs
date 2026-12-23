@@ -166,17 +166,13 @@ public sealed class Facts
         new("deer_female_carcass_dif.dds", 112, 0),
     ];
 
-    static readonly string[] SkinFields = [.. Carcasses.Select(c => $"\"base_texture\": \"{c.Texture}\"")];
-
-    /// <summary><see cref="IsCarcass"/> of a stored harvest event's text, read as text: a number a player sent can leave it no JSON parser reads.</summary>
-    internal static bool IsCarcassText(string harvest) => Array.Exists(SkinFields, f => harvest.Contains(f, StringComparison.Ordinal));
-
-    /// <summary>The SQL condition that the sighting (event 7) in the column `body` is an animal's, no carcass's (<see cref="IsCarcassSighting"/>). Every lookup of an animal's sighting by its `individual` has it: a carcass can
-    /// carry the number of a living animal of its hunt, and the living animal wins.</summary>
+    /// <summary>The SQL condition that the sighting (event 7) in the column `body` is an animal's, no carcass's (<see cref="IsCarcassSighting"/>). A carcass can carry the number of a living animal of its hunt, and the living animal
+    /// wins (<see cref="State.SightingId"/>).</summary>
     internal static readonly string AnimalSighting = string.Join(" AND ", Carcasses.Select(c =>
         $"NOT (json_extract(body, '$.gender') IS 1 AND json_extract(body, '$.texture') IS {c.Coat}"
         + (c.PopulationZero ? " AND json_extract(body, '$.population') IS 0" : "")
-        + (c.MinGrams > 0 ? $" AND COALESCE(json_extract(body, '$.weight_grams'), 0) >= {c.MinGrams}" : "") + ")"));
+        // a text is above every number to SQLite, so the weight's type is asked too, as <see cref="Sighted"/> does
+        + (c.MinGrams > 0 ? $" AND IFNULL(json_type(body, '$.weight_grams') IN ('integer', 'real'), 0) AND json_extract(body, '$.weight_grams') >= {c.MinGrams}" : "") + ")"));
 
     /// <summary>The SQL condition that the harvest page or harvest event in the JSON column <paramref name="body"/> is no carcass pick-up.</summary>
     internal static string NotCarcass(string body) => string.Join(" AND ", Carcasses.Select(c => $"json_extract({body}, '$.base_texture') IS NOT '{c.Texture}'"));

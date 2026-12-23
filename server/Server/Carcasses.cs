@@ -79,7 +79,7 @@ public sealed partial class State
             Line("flag", "event", id, had, "carcass");
         }
         var seen = new HashSet<long>();  // two kills with one harvest text share its events: one each, in order
-        var kills = con.Rows("SELECT k.kill_id, k.species, k.harvest, h.body FROM kills k LEFT JOIN harvests h ON h.account_id = $a AND h.kill_id = k.kill_id"
+        var kills = con.Rows("SELECT k.kill_id, k.species, k.harvest, h.body, k.individual FROM kills k LEFT JOIN harvests h ON h.account_id = $a AND h.kill_id = k.kill_id"
                              + " WHERE k.account_id = $a AND json_extract(k.harvest, '$.base_texture') = ? ORDER BY k.kill_id", Facts.CarcassTexture).ToList();
         var left = kills.GroupBy(k => (string)k[2]).ToDictionary(g => g.Key, g => g.Count());
         foreach (var k in kills)
@@ -92,9 +92,17 @@ public sealed partial class State
             var uncorrected = !Is(was, Facts.CarcassSpecies) || !Is(Py.FromSql(k[1]), Facts.CarcassSpecies);
             if (page is not null && Py.IsNum(page["expedition_id"]))
             {
-                // nobody shot it (KillHits): no weapon counted it, and no hit of it was unethical
-                foreach (var counter in (string[])["kills", "ethical_kills"])
-                    Counted(Py.L(page["expedition_id"]), ["animal", Py.Str(was)], counter);
+                // what the server before the carcasses were known counted, by its own lookup: the hits since the latest sighting of any kind
+                var hits = con.Rows(HitsSince("(SELECT MAX(id) FROM events WHERE account_id = $a AND event = 7 AND individual = ?1 AND id < k.id)") + " ORDER BY events.id",
+                                    Py.FromSql(k[4]), old).Select(r => Parse(r[1])).ToList();
+                var ethical = Ethical(was, page["texture_id"], hits, HarvestEvent(con, old));
+                string[][] paths = hits.Count > 0 ? [["animal", Py.Str(was)], ["weapon", Py.Str(hits[^1]["weapon_id"]), Py.Str(hits[^1]["ammunition_id"])]] : [["animal", Py.Str(was)]];
+                foreach (var path in paths)
+                {
+                    Counted(Py.L(page["expedition_id"]), path, "kills");
+                    if (ethical)
+                        Counted(Py.L(page["expedition_id"]), path, "ethical_kills");
+                }
             }
             var events = con.Rows("SELECT id FROM events WHERE account_id = $a AND event = 3 AND body = ? ORDER BY id", old).Select(r => (long)r[0]).Where(id => !seen.Contains(id)).ToList();
             if (--left[old] > 0 && events.Count > 1)
@@ -139,7 +147,7 @@ public sealed partial class State
                                        + " AND individual = ?1 AND id > ?2), 9223372036854775807) AND id <= COALESCE((SELECT MIN(first_event) FROM expeditions WHERE account_id = $a AND first_event >= ?2), 9223372036854775807)"
                                        + " ORDER BY id", Py.FromSql(r[2]), r[0]))
             {
-                if (SpawnBefore(con, sighting["individual"], (long)r[0]).Count > 0)
+                if (SpawnBefore(con, sighting["individual"], (long)r[0]) is { Count: > 0 } earlier && !Facts.IsCarcassSighting(earlier))
                     break;  // a living animal had the number first: they are its
                 Flag((long)c[0], null);
                 var counter = (long)c[1] == 11 ? "spots" : "tracks";

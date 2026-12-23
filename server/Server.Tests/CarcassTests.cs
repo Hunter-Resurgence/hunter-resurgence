@@ -129,6 +129,8 @@ public class CarcassTests : MissionTestBase
 
         // the same species counts in every coat, the carcass's too, when the skin is not the carcass's
         Play([.. Doe(1), .. Animal(2, 0, 112, 53_581, 1, "white_tailed_deer_dif.dds")]);
+        var real = Reply(state.HarvestReply(B, Count("SELECT MAX(kill_id) FROM kills WHERE account_id = $a"))!);
+        Assert.Equal((53_581L, 1L, 112L), (Py.L(real["weight"]), Py.L(real["gender"]), Py.L(real["texture_id"])));
         Assert.Equal("1", Completed(B));
         End();
         Assert.Equal((2L, 0L), (Kills(0), Stat(0, "spots") + Stat(0, "tracks")));
@@ -264,6 +266,67 @@ public class CarcassTests : MissionTestBase
         End();
         Assert.Equal((1L, 1L), (Stat(1, "spots"), Stat(1, "tracks")));
         Assert.Equal(0, Stat(elk ? 38 : 0, "spots") + Stat(elk ? 38 : 0, "tracks"));
+    }
+
+    [Fact]
+    public void ARealCowThatMatchesTheElkCarcasssRuleKeepsItsSightingAndMissions()
+    {
+        state = New("match.db", Catalogue(["Harvest a female Test Rocky Elk"]), facts: ElkDaily);
+        Join();
+        state.MissionCall(B, "activate_all_available", []);
+        Play(Animal(1, 38, 6, 60_000, 1, "mule_deer_dif.dds"));  // an earlier hunt had the number
+        End();
+        state.ConnectReply(B);
+        Play(Animal(1, 38, 6, 250_000, 0, "rocky_mountains_elk_tset5_dif.dds"));
+        var page = Reply(state.HarvestReply(B, Count("SELECT MAX(kill_id) FROM kills WHERE account_id = $a"))!);
+        Assert.Equal((250_000L, 1L, 6L), (Py.L(page["weight"]), Py.L(page["gender"]), Py.L(page["texture_id"])));
+        Assert.True(DailyDone());
+    }
+
+    [Fact]
+    public void ACarcassPickUpHasNoTrophyOfALivingAnimalWithItsNumber()
+    {
+        state = New("trophy.db", Catalogue([]), facts: Ranks);
+        Join();
+        Play(Seen(0, elk: false, 0), Shot(0)[0], O("""{"event": 22, "individual": 0, "typical": 1}"""),
+             O($$"""{"event": 3, "base_texture": "{{DoeSkin}}", "extended_species": 0, "individual": 0}"""));
+        using var con = state.Store.Open(B);
+        var (e7, e22) = State.KillEvents(con, 0, (string)con.Scalar("SELECT harvest FROM kills WHERE account_id = $a")!);
+        Assert.Equal((112L, 0), (Py.L(e7["texture"]), e22.Count));
+    }
+
+    [Fact]
+    public void ACarcasssSkinInsideANestedObjectMakesNoCarcass()
+    {
+        state = New("nested.db", Catalogue([]), facts: Ranks);
+        Join();
+        var buck = Shot(0);
+        buck[^1]["more"] = new JsonObject { ["base_texture"] = DoeSkin };
+        Play(buck);
+        using var con = state.Store.Open(B);
+        Assert.Single(State.KillHits(con, 0, (string)con.Scalar("SELECT harvest FROM kills WHERE account_id = $a")!));
+    }
+
+    [Fact]
+    public void TheCommandTakesBackTheWeaponsKillTheOldServerCounted()
+    {
+        state = New("weapon.db", Catalogue([]), facts: Ranks);
+        Join();
+        // as a server from before stored it: shot under the carcass's number and picked up; the skin is renamed afterwards
+        var shot = Shot(0);
+        Play(O("""{"event": 7, "individual": 0, "species": 0, "gender": 1, "weight_grams": 250000, "texture": 6, "population": 1}"""), shot[1],
+             O("""{"event": 3, "individual": 0, "extended_species": 0, "texture_id": 6, "base_texture": "before.dds"}"""));
+        End();
+        using (var con = state.Store.Open(B))
+        {
+            foreach (var (table, column) in new[] { ("kills", "harvest"), ("harvests", "body"), ("events", "body") })
+                con.Exec($"UPDATE {table} SET {column} = replace({column}, 'before.dds', '{Skin}') WHERE account_id = $a");
+            con.Exec("UPDATE events SET body = json_set(body, '$.population', 0) WHERE account_id = $a AND event = 7");
+            con.Exec("UPDATE expeditions SET stats = json_remove(stats, '$.noCarcasses') WHERE account_id = $a");
+        }
+        var statistics = state.CorrectCarcasses(apply: false).Single(l => (string)l["change"]! == "huntStatistics");
+        Assert.Equal(1, (long)statistics["from"]!["weapon.50.52.kills"]!);
+        Assert.Equal(0, (long)statistics["to"]!["weapon.50.52.kills"]!);
     }
 
     static readonly Facts ElkDaily = Facts.Parse("""

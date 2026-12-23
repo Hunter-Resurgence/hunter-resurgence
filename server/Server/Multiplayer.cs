@@ -804,7 +804,7 @@ public sealed partial class State
                         last = (account, (long)r[0]);
                     break;
                 }
-            JsonObject Spawn(Db db, long before) => db.Rows($"SELECT body FROM events WHERE account_id = $a AND event = 7 AND individual = ? AND id < ? AND {Facts.AnimalSighting} ORDER BY id DESC LIMIT 1", individual, before)
+            JsonObject Spawn(Db db, long before) => db.Rows($"SELECT body FROM events WHERE account_id = $a AND id = {SightingId("?1", "?2")}", individual, before)
                 .FirstOrDefault() is { } row ? Parse(row[0]) : new JsonObject();
             foreach (var (_, since, db) in members)
                 if (db.Scalar($"SELECT MAX(id) FROM events WHERE account_id = $a AND event = 3 AND individual = ? AND json_extract(body, '$.extended_species') IS ? AND ts >= ? AND id > ? AND id < ? AND {Facts.NotCarcass("body")}",
