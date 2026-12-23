@@ -187,7 +187,7 @@ public sealed partial class State
             foreach (var id in tier.Items)
             {
                 if (con.Exec("INSERT OR IGNORE INTO present_prizes (event, account_id, level, item, gm, ts) VALUES (?, $a, ?, ?, 0, ?)", eventName, tier.Level, id, (long)Clock()) == 0)
-                    continue;  // this item was given: a restore that kept the wallet keeps the rows of the items it paid back, and gives the others again
+                    continue;  // this item was given: a plain archive claim keeps every row, another restore that kept the wallet those of the items it paid back
                 var item = items[id];
                 var name = Py.Str(G(item, "name", "")).Split(" (")[0];
                 if (Room(con, id) > 0)

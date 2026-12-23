@@ -159,7 +159,7 @@ public sealed class Claims(State state, Archive archive, string dataDir)
             if (!confirmOverwrite && Store.Played(account))
                 return new(409, "confirm", BackupRestored(account)
                     ? "This account has played and restored its own backup. A claim replaces nothing of that backup: it only adds what the backup lacks; hunts, kills and photos made here stay. Confirm to go on."
-                    : "This account has played. A claim replaces its items, skills, achievements, trophies and lodges; items bought in the store here, hunts, kills and photos made here stay. Confirm to go on.");
+                    : "This account has played. A claim replaces its items, skills, achievements, trophies and lodges; items bought in the store here, missions, hunts, kills and photos made here stay. Confirm to go on.");
             if (Store.ProfileHeld(player.Uid) || Store.AccountHeld(account)) return Review(account, player, useOldName, "waiting for the operator: held", website);  // a hold waits as any claim does: same status, same text, same notice; it is the operator's reason even for a score of 10,000 or more
             if (player.Hunterscore >= ReviewScore) return Review(account, player, useOldName, $"waiting for the operator: hunterscore {ReviewScore} or more", website);
             using (var con = Store.Open())

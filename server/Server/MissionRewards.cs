@@ -96,6 +96,39 @@ public sealed partial class State
         return true;
     }
 
+    /// <summary>The item and trophy lines of the event missions `mission_rewards` records as given to the account.</summary>
+    List<RewardLine> RecordedRewards(Db con) =>
+        [.. con.Rows("SELECT mission_id FROM mission_rewards WHERE account_id = $a").SelectMany(r => missions.TryGetValue((long)r[0], out var m) && Owed(m) is { } owed ? owed.Lines : [])];
+
+    /// <summary>The copies of those missions' reward items and of the present gifts given as items (`present_prizes` with `gm` 0) the account still holds, for an archive claim to put back as it does the bought ones
+    /// (<see cref="KeepBought"/>): of each item at most as many as both gave, and none with a `purchases` row (bought or restored). A copy used up is not made again.</summary>
+    IEnumerable<Bought> RewardCopies(Db con) =>
+        RecordedRewards(con).Where(l => l.ItemId is not null).Select(l => (Item: l.ItemId!.Value, Count: (long)l.Count))
+            .Concat(con.Rows("SELECT item, COUNT(*) FROM present_prizes WHERE account_id = $a AND gm = 0 GROUP BY item").Select(r => (Item: (long)r[0]!, Count: (long)r[1]!)))
+            .GroupBy(l => l.Item).SelectMany(g => con.Rows(
+            "SELECT i.guid, i.metadata, i.units FROM items i WHERE i.account_id = $a AND i.item_id = ? AND NOT EXISTS (SELECT 1 FROM purchases p WHERE p.account_id = $a AND p.guid = i.guid AND p.item_id = i.item_id) ORDER BY i.guid LIMIT ?",
+            g.Key, g.Sum(l => l.Count)).Select(r => new Bought((long)r[0], g.Key, (string)r[1], r[2], null, 0, 0)));
+
+    /// <summary>The trophy rows the account holds for those missions and for the event days of its daily missions, as stored: an archive claim puts them back (<see cref="PutBackTrophies"/>), as it keeps what they stand for.</summary>
+    internal List<JsonObject> MissionTrophies(Db con)
+    {
+        var names = RecordedRewards(con).Where(l => l.Kind == "trophy").Select(l => l.Name).Concat(facts.DailyTrophies.Values.Select(t => t.Name)).ToHashSet();
+        return [.. con.Rows("SELECT node FROM trophies WHERE account_id = $a AND source = '/v1/Trophy/list'")
+            .Select(r => JsonNode.Parse((string)r[0])!.AsObject()).Where(t => names.Contains(Py.Str(t["name"])))];
+    }
+
+    /// <summary>The rows of <see cref="MissionTrophies"/> back on the trophies tab, under new ids; one whose name the account holds by now stays out.</summary>
+    internal static void PutBackTrophies(Db con, List<JsonObject> trophies)
+    {
+        foreach (var t in trophies)
+        {
+            if (con.Scalar("SELECT 1 FROM trophies WHERE account_id = $a AND source = '/v1/Trophy/list' AND json_extract(node, '$.name') = ?", Py.Str(t["name"])) is not null)
+                continue;
+            t["id"] = (long)con.Scalar("SELECT COALESCE(MAX(CAST(id AS INTEGER)), 0) + 1 FROM trophies WHERE account_id = $a AND source = '/v1/Trophy/list'")!;
+            PlayerRows.AddTrophy(con, "/v1/Trophy/list", Py.Str(t["id"]), t);
+        }
+    }
+
     /// <summary>`admin mission-rewards [--apply]`: the items and trophy of the event missions an account completed before they were given (#1356: the server before it paid none), once each. A mission a restore marked
     /// completed is the original's, whose rewards the player has: it is skipped. Without `apply` it only lists them.</summary>
     public List<string> MissionRewardsCatchUp(bool apply)

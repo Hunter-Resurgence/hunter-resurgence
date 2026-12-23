@@ -12,18 +12,20 @@ public sealed partial class State
     internal static long? LodgeTypeOf(JsonNode? node) =>
         node?["lodge_type_id"] is { } t ? Py.IsNum(t) ? Py.L(t) : Py.IsStr(t) && long.TryParse((string)t!, out var n) ? n : null : null;
 
-    /// <summary>One copy of an item the account bought in the store here (a `purchases` row that is not `restored`) and still holds, as it was stored.</summary>
-    internal sealed record Bought(long Guid, long ItemId, string Metadata, object Units, string Currency, long Paid, long Ts);
+    /// <summary>One copy of an item the account bought in the store here (a `purchases` row that is not `restored`) and still holds, as it was stored. Currency null (and nothing paid): not a purchase but a mission reward's copy
+    /// (<see cref="RewardCopies"/>), which gets no `purchases` row.</summary>
+    internal sealed record Bought(long Guid, long ItemId, string Metadata, object Units, string? Currency, long Paid, long Ts);
 
     /// <summary>What a restore is about to wipe that was bought here: the copies, oldest first, and the rows of the lodges the server made (ids from <see cref="ServerLodgeBase"/>) when one of the copies is a lodge item.</summary>
     internal sealed record BoughtHere(List<Bought> Copies, List<(string Source, string Id, string Node)> Lodges);
 
-    /// <summary>The copies the account bought here, or null when it has none. Read before <see cref="PlayerRows.ClearModel"/>, inside the restore's transaction.</summary>
-    internal BoughtHere? BoughtBefore(Db con)
+    /// <summary>The copies the account bought here, and with `rewards` the copies of its mission rewards, or null when it has none. Read before <see cref="PlayerRows.ClearModel"/>, inside the restore's transaction.</summary>
+    internal BoughtHere? BoughtBefore(Db con, bool rewards = false)
     {
         List<Bought> copies = [.. con.Rows("SELECT i.guid, i.item_id, i.metadata, i.units, p.currency, p.paid, p.ts FROM items i JOIN purchases p ON p.guid = i.guid AND p.item_id = i.item_id"
                                            + " WHERE i.account_id = $a AND p.account_id = $a AND p.restored = 0 ORDER BY i.guid")
             .Select(r => new Bought((long)r[0], (long)r[1], (string)r[2], r[3], (string)r[4], (long)r[5], (long)r[6]))];
+        if (rewards) copies.AddRange(RewardCopies(con));  // after the bought ones: over an item's limit a purchase is kept first
         if (copies.Count == 0) return null;
         return new(copies, copies.Any(c => facts.LodgeOfItem(c.ItemId) is not null)
             ? [.. LodgeRows(con).Where(r => ExactId(r.Id) >= ServerLodgeBase).Select(r => (r.Source, r.Id, r.Node))] : []);
@@ -48,7 +50,7 @@ public sealed partial class State
     {
         var restored = restoredLodgeTypes.OfType<long>().ToHashSet();
         var lodges = LodgesOfType(held);
-        var (kept, dropped, em, gm) = (0, 0, 0L, 0L);
+        var (kept, dropped, rewards, em, gm) = (0, 0, 0, 0L, 0L);
         var result = new KeptLodges([], []);
         foreach (var g in held.Copies.GroupBy(c => c.ItemId).OrderBy(g => g.Key))
         {
@@ -59,26 +61,31 @@ public sealed partial class State
                 at++;
                 if (lodge && restored.Contains(c.ItemId) || !Unlimited(c.ItemId) && OverOwnLimit(con, c.ItemId, 1))
                 {
-                    dropped++;
+                    if (c.Currency is not null) dropped++;
                     result.Guids[c.Guid] = null;
-                    if (refund && c.Paid > 0 && AddCurrency(con, c.Currency, c.Paid, REFUNDED + ItemName(c.ItemId), [c.ItemId]) is not null)
-                        (em, gm) = c.Currency == "em" ? (em + c.Paid, gm) : (em, gm + c.Paid);
+                    if (refund && c is { Currency: { } money, Paid: > 0 } && AddCurrency(con, money, c.Paid, REFUNDED + ItemName(c.ItemId), [c.ItemId]) is not null)
+                        (em, gm) = money == "em" ? (em + c.Paid, gm) : (em, gm + c.Paid);
                     if (lodgeId is not null)
                         con.Exec("UPDATE restore_keep SET lodge_last = MAX(lodge_last, ?)", ExactId(lodgeId));  // retired: the counter never gives it again
                     continue;
                 }
-                kept++;
                 var metadata = JsonNode.Parse(c.Metadata) as JsonObject ?? [];
                 foreach (var key in new[] { POSITION, DIRECTION, RESERVE, CLONE })  // the restored placements win: a copy comes back to the lodge
                     metadata.Remove(key);
                 var guid = NextId(con, "items", "guid");
                 PlayerRows.AddItem(con, guid, c.ItemId, 0, c.Units is DBNull ? null : c.Units, metadata);  // the units as stored (a whole number or a fraction)
-                PlayerRows.MarkBought(con, guid, c.ItemId, c.Currency, c.Paid, c.Ts);
+                if (c.Currency is { } currency)
+                {
+                    kept++;
+                    PlayerRows.MarkBought(con, guid, c.ItemId, currency, c.Paid, c.Ts);
+                }
+                else rewards++;
                 result.Guids[c.Guid] = guid;
                 result.Rows.AddRange(held.Lodges.Where(l => l.Id == lodgeId));
             }
         }
         lines.Add($"bought here, put back: {kept} kept, {dropped} {(refund ? $"refunded ({em} em, {gm} gm)" : "dropped, not refunded (the zip's wallet replaced the account's)")}");
+        if (rewards > 0) lines.Add($"mission reward and gift items, put back: {rewards}");
         return result;
     }
 

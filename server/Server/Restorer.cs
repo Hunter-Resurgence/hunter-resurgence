@@ -443,9 +443,12 @@ public static class Restorer
         // the account's wallet, and what it bought here, are read before the rows are replaced: a restore without a wallet leaves the wallet, and the copies bought here are put back (#1473)
         double? Own(string currency) => con.Scalar("SELECT amount FROM wallet WHERE account_id = $a AND currency = ?", currency) is { } v ? Convert.ToDouble(v, System.Globalization.CultureInfo.InvariantCulture) : null;
         var (ownEm, ownGm) = (Own("em"), Own("gm"));
-        var bought = filled is null ? state.BoughtBefore(con) : null;
+        var archived = sha.StartsWith("archive:", StringComparison.Ordinal);
+        var claim = archived && filled is null;  // a plain archive claim keeps the account's missions (#2199), and with them what they and the present gifts gave: items and trophies
+        var bought = filled is null ? state.BoughtBefore(con, rewards: claim) : null;
+        var missionTrophies = claim ? state.MissionTrophies(con) : [];
         State.KeptLodges? keptLodges = null;
-        if (filled is null) PlayerRows.ClearModel(con, keepPrizes: sha.StartsWith("archive:", StringComparison.Ordinal) || m.Wallet is null);  // a claim, or a backup without a wallet, keeps the account's wallet, so what paid into it stays recorded
+        if (filled is null) PlayerRows.ClearModel(con, keepPrizes: archived || m.Wallet is null, claim: claim);  // a claim, or a backup without a wallet, keeps the account's wallet, so what paid into it stays recorded
         var lines = new List<string>();
         var dropped = new List<string>();
         var personal = 0;
@@ -553,6 +556,7 @@ public static class Restorer
             personal += Strip(t.Node);
             PlayerRows.AddTrophy(con, t.Source, t.Id, t.Node);
         }
+        State.PutBackTrophies(con, missionTrophies);  // after the restored trophies: one of the same name is not given twice
         foreach (var l in m.Lodges.Where(_ => empty.Contains("lodges")))
         {
             personal += Strip(l.Node);
