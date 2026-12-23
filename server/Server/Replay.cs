@@ -74,6 +74,7 @@ public static class Replay
     public const string START_SINGLE_PLAYER = "/v1/session/start_single_player";
     public const string START_TUTORIAL = "/v1/session/start_tutorial";
     public const string CLIENT_APPLICATION = "/v1/application/client_application";
+    public const string APPLICATION_TOKEN = "/v1/Application/application_token";
     public const string FEED_DATA = "/v1/splash/feed_data";
 
     // the hosts the server answers for: one settings key each
