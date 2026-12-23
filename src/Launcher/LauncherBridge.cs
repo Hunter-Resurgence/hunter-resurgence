@@ -835,12 +835,28 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         return new(code, (int)ran.TotalSeconds, mode, true, cause, File: file, Refused: true, FileKind: kind);
     }
 
-    /// <summary>What the game folder adds to a start-up cause: access denied names the refused file (<see cref="RefusedFile"/>). A changed game DLL there (#1930: a replaced steam_api.dll) is named, and Steam's verify puts it right: it is
+    /// <summary>What the game folder adds to a start-up cause: access denied names the refused file (<see cref="RefusedFile"/>). A changed or absent game DLL there (#1930: a replaced steam_api.dll; #2192) is named, and Steam's verify puts it right: it is
     /// the cause of a DLL not found, of the wrong bitness or without a function (<c>dll</c>), and it comes first in an app control block.</summary>
     (string Cause, string? File, RefusedFileKind Kind) Look(GameInstall g, string cause)
     {
         if (cause == "denied") { var (file, kind) = RefusedFile(g); return (cause, file, kind); }
-        return FindMods(g) is { Changed.Count: > 0 } found ? (cause == "blocked" ? cause : "dll", string.Join(", ", found.Changed), default) : (cause, null, default);
+        var broken = Broken(g);
+        // an absent DLL blocks nothing for app control: it is the cause of the others
+        var absent = cause == "blocked" ? [] : broken.Where(f => f.State == CleanDlls.State.Missing).Select(f => f.File.Name).ToList();
+        if (absent.Count > 0) return ("dll", string.Join(", ", absent), RefusedFileKind.Missing);
+        var changed = broken.Where(f => f.State == CleanDlls.State.Changed).Select(f => f.File.Name).ToList();
+        return changed.Count > 0 ? (cause == "blocked" ? cause : "dll", string.Join(", ", changed), default) : (cause, null, default);
+    }
+
+    /// <summary>The DLLs of a clean install, which a start failure is judged by; a test's own set.</summary>
+    internal IReadOnlyDictionary<string, (long Size, string Sha256)> CleanFiles { get; init; } = CleanDlls.Files;
+
+    /// <summary>The game folder's DLLs against the clean list; none when the folder cannot be listed or the game is not of that list's build (<see cref="GameFolderMods.Judges"/>).</summary>
+    List<(FileInfo File, CleanDlls.State State)> Broken(GameInstall g)
+    {
+        if (!GameFolderMods.Judges(g.ClientExe, startBuild)) return [];
+        try { return CleanDlls.Foreign(Path.GetDirectoryName(g.ClientExe)!, CleanFiles); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
     }
 
     // #1466: access denied at the start is Windows' loader refusing the game a file before any of its code ran: it is named by its full path (a file of the same name may lie in a Windows folder), with where it lies, which
@@ -895,7 +911,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         SteamMissing when retried => "steam",
         Blocked => "blocked",
         AccessDenied => "denied",
-        DllNotFound or BadImage => "runtime",
+        DllNotFound or BadImage or InvalidImage => "runtime",
         EntryPointNotFound => "dll",
         0 => "closed",
         _ => OwnCause(code) ?? "crash",
@@ -997,6 +1013,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     internal const int Blocked = unchecked((int)3236495362u), DllNotFound = unchecked((int)3221225781u), EntryPointNotFound = unchecked((int)3221225785u);
     /// <summary>STATUS_INVALID_IMAGE_FORMAT (3221225595: a DLL of the wrong bitness, as a broken or 64-bit runtime) as Process's signed exit code.</summary>
     internal const int BadImage = unchecked((int)3221225595u);
+    internal const int InvalidImage = unchecked((int)3221225775u); // not a valid image at all, as a DLL of zeros (#2192)
     /// <summary>STATUS_STACK_BUFFER_OVERRUN, also the C runtime's <c>abort</c> (a fast fail), as Process's signed exit code.</summary>
     internal const int StackBufferOverrun = unchecked((int)3221226505u);
     /// <summary>STATUS_ACCESS_DENIED as Process's signed exit code.</summary>

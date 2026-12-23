@@ -406,6 +406,7 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
         string Line((FileInfo File, CleanDlls.State State) f)
         {
             var kind = f.State switch { CleanDlls.State.Changed => "changed", CleanDlls.State.Extra or CleanDlls.State.Original => "extra", _ => "not readable, not compared" };
+            if (f.State == CleanDlls.State.Missing) return $"Game folder DLL: {f.File.Name}, missing";
             try { return $"Game folder DLL: {f.File.Name}, {kind}, {f.File.Length} bytes, version {FileVersionInfo.GetVersionInfo(f.File.FullName).FileVersion ?? "none"}"; }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return $"Game folder DLL: {f.File.Name}, {kind}, size and version not readable"; } // gone since it was listed
         }

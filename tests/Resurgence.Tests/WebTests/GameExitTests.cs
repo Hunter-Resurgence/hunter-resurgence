@@ -47,6 +47,15 @@ public sealed class GameExitTests : UiContext
 
     // a DLL of the wrong bitness keeps the report offer it had as a crash; a changed game DLL under app control gets the verify first
     [Fact]
+    public void AnAbsentGameDllIsNamedWithVerifyAlone()
+    {
+        Use(null);
+        var cut = Render<GameExitDialog>(p => p.Add(x => x.Exit, Early("dll") with { File = "fmodex.dll", FileKind = RefusedFileKind.Missing, ExitCode = unchecked((int)3221225781u) }));
+        Assert.Contains("Game files are missing: fmodex.dll.", cut.Markup);
+        Assert.Equal(["exit-verify", "exit-ok"], cut.FindAll(".actions .btn").Select(b => b.Id));
+    }
+
+    [Fact]
     public void WrongBitnessOffersAReportAndABlockedChangedDllItsVerifyFirst()
     {
         Use(null);

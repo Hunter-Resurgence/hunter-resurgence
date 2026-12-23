@@ -1736,6 +1736,7 @@
   <data name="Check.FixDisplay" xml:space="preserve"><value>Использовать режим моего экрана</value></data>
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>В папке игры лежат файлы, которые не относятся к игре: {0}. Графические утилиты и моды, помещённые туда, могут помешать запуску игры. Уберите их из папки и запустите игру снова.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Файлы игры были изменены: {0}. Это может помешать запуску игры. В Steam откройте Свойства, Установленные файлы, Проверить целостность файлов игры.</value></data>
+  <data name="Check.Dlls.Missing" xml:space="preserve"><value>Не хватает файлов игры: {0}. Это может помешать запуску игры. В Steam откройте Свойства, Установленные файлы, Проверить целостность файлов игры.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>Игра уже запущена: закройте её, затем запустите отсюда.</value></data>
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>Игре нужен компонент, которого нет на этом компьютере: {0} (отсутствует {1}).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>Не удалось загрузить контент события: в имени пользователя Windows есть буквы, которые игра не может прочитать.</value></data>

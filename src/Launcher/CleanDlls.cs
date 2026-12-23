@@ -8,7 +8,7 @@ namespace Resurgence.Launcher;
 public static class CleanDlls
 {
     /// <summary>How a DLL next to the exe differs from a clean install: it is not in the list, it is in it with another size or SHA-256, or it could not be read to tell (gone or locked since it was listed). <see cref="State.Original"/> is an extra one that is byte for byte the clean file of a <see cref="State.Changed"/> one, or of an <see cref="State.Unreadable"/> one that may be changed: what was renamed aside, which the changed DLL may load (#2130).</summary>
-    public enum State { Extra, Changed, Unreadable, Original }
+    public enum State { Extra, Changed, Unreadable, Original, Missing }
 
     public const long Build = 26432499;
 
@@ -60,8 +60,10 @@ public static class CleanDlls
             try { if (Differs(file, clean, dxvk) is { } state) found.Add((file, state)); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { found.Add((file, State.Unreadable)); } // gone or locked since it was listed: the others are still judged
         }
+        // every install of the build has each DLL of the list (the Steam depot's): one that is not there was removed, by a player or a security program (#2192)
+        found.AddRange(clean.Keys.Select(name => new FileInfo(Path.Combine(folder, name))).Where(f => !f.Exists).Select(f => (f, State.Missing)));
         // an unreadable game DLL may be a changed one: when unsure, its original stays
-        var originals = found.Where(f => f.Item2 is State.Changed or State.Unreadable && clean.ContainsKey(f.Item1.Name)).Select(f => clean[f.Item1.Name]).ToList();
+        var originals = found.Where(f => f.Item2 is State.Changed or State.Unreadable or State.Missing && clean.ContainsKey(f.Item1.Name)).Select(f => clean[f.Item1.Name]).ToList();
         for (var i = 0; i < found.Count; i++)
         {
             var (file, state) = found[i];

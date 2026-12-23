@@ -1736,6 +1736,7 @@
   <data name="Check.FixDisplay" xml:space="preserve"><value>Ekranımın modunu kullan</value></data>
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>Oyunun klasöründe oyunun parçası olmayan dosyalar var: {0}. Oraya konan grafik araçları ve modlar oyunun başlamasını engelleyebilir. Bunları klasörün dışına taşıyın ve yeniden başlatın.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Oyun dosyaları değiştirilmiş: {0}. Bu, oyunun başlamasını engelleyebilir. Steam'de Özellikler, Yüklü dosyalar, Oyun dosyalarının bütünlüğünü doğrula.</value></data>
+  <data name="Check.Dlls.Missing" xml:space="preserve"><value>Oyun dosyaları eksik: {0}. Bu, oyunun başlamasını engelleyebilir. Steam'de Özellikler, Yüklü dosyalar, Oyun dosyalarının bütünlüğünü doğrula.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>Oyun zaten çalışıyor: kapatın, sonra buradan başlatın.</value></data>
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>Oyunun bu bilgisayarda bulunmayan bir bileşene ihtiyacı var: {0} ({1} eksik).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>Etkinlik içeriği yüklenemedi: Windows kullanıcı adınızda oyunun okuyamadığı harfler var.</value></data>

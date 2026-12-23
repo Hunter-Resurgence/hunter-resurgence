@@ -1736,6 +1736,7 @@
   <data name="Check.FixDisplay" xml:space="preserve"><value>Použít režim mé obrazovky</value></data>
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>Ve složce hry jsou soubory, které k ní nepatří: {0}. Grafické nástroje a modifikace tam umístěné mohou hře zabránit ve spuštění. Přesuňte je ze složky pryč a spusťte hru znovu.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Herní soubory byly změněny: {0}. To může hře zabránit ve spuštění. Ve Steamu Vlastnosti, Nainstalované soubory, Ověřit integritu herních souborů.</value></data>
+  <data name="Check.Dlls.Missing" xml:space="preserve"><value>Chybí herní soubory: {0}. To může hře zabránit ve spuštění. Ve Steamu Vlastnosti, Nainstalované soubory, Ověřit integritu herních souborů.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>Hra už běží: zavřete ji a spusťte ji odsud.</value></data>
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>Hra potřebuje součást, kterou tento počítač nemá: {0} (chybí {1}).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>Obsah události se nepodařilo načíst: vaše uživatelské jméno ve Windows obsahuje znaky, které hra nedokáže přečíst.</value></data>

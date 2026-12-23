@@ -1736,6 +1736,7 @@
   <data name="Check.FixDisplay" xml:space="preserve"><value>Bruk skjermens modus</value></data>
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>Det ligger filer i spillmappen som ikke hører til spillet: {0}. Grafikkverktøy og modifikasjoner som er lagt der, kan hindre spillet i å starte. Flytt dem ut av mappen og start på nytt.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Spillfiler er endret: {0}. Det kan hindre spillet i å starte. I Steam, Egenskaper, Installerte filer, Verifiser integriteten til spillfilene.</value></data>
+  <data name="Check.Dlls.Missing" xml:space="preserve"><value>Spillfiler mangler: {0}. Det kan hindre spillet i å starte. I Steam, Egenskaper, Installerte filer, Verifiser integriteten til spillfilene.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>Spillet kjører allerede: lukk det, og start det så herfra.</value></data>
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>Spillet trenger en komponent som denne PC-en ikke har: {0} ({1} mangler).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>Innholdet til arrangementet kunne ikke lastes inn: Windows-brukernavnet ditt har bokstaver spillet ikke kan lese.</value></data>

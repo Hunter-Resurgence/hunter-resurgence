@@ -1736,6 +1736,7 @@
   <data name="Check.FixDisplay" xml:space="preserve"><value>Modus meines Bildschirms verwenden</value></data>
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>Im Spielordner liegen Dateien, die nicht zum Spiel gehören: {0}. Grafiktools und Mods an dieser Stelle können verhindern, dass das Spiel startet. Verschieben Sie sie aus dem Ordner und starten Sie erneut.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Spieldateien wurden verändert: {0}. Das kann verhindern, dass das Spiel startet. In Steam Eigenschaften, Installierte Dateien, Integrität der Spieldateien überprüfen.</value></data>
+  <data name="Check.Dlls.Missing" xml:space="preserve"><value>Spieldateien fehlen: {0}. Das kann verhindern, dass das Spiel startet. In Steam Eigenschaften, Installierte Dateien, Integrität der Spieldateien überprüfen.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>Das Spiel läuft schon: schließen Sie es und starten Sie es dann von hier aus.</value></data>
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>Das Spiel braucht eine Komponente, die auf diesem PC fehlt: {0} ({1} fehlt).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>Die Inhalte des Events konnten nicht geladen werden: Ihr Windows-Benutzername enthält Buchstaben, die das Spiel nicht lesen kann.</value></data>

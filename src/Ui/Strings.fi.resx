@@ -1736,6 +1736,7 @@
   <data name="Check.FixDisplay" xml:space="preserve"><value>Käytä näyttöni tilaa</value></data>
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>Pelin kansiossa on tiedostoja, jotka eivät kuulu peliin: {0}. Siellä olevat grafiikkatyökalut ja modit voivat estää pelin käynnistymisen. Siirrä ne pois kansiosta ja käynnistä uudelleen.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Pelin tiedostoja on muutettu: {0}. Tämä voi estää pelin käynnistymisen. Steamissä Ominaisuudet, Asennetut tiedostot, Tarkista pelitiedostojen eheys.</value></data>
+  <data name="Check.Dlls.Missing" xml:space="preserve"><value>Pelin tiedostoja puuttuu: {0}. Tämä voi estää pelin käynnistymisen. Steamissä Ominaisuudet, Asennetut tiedostot, Tarkista pelitiedostojen eheys.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>Peli on jo käynnissä: sulje se ja käynnistä se sitten täältä.</value></data>
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>Peli tarvitsee osan, jota tässä tietokoneessa ei ole: {0} ({1} puuttuu).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>Tapahtuman sisältöä ei voitu ladata: Windows-käyttäjänimessäsi on kirjaimia, joita peli ei pysty lukemaan.</value></data>

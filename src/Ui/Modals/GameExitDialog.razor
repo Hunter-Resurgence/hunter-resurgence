@@ -64,7 +64,7 @@
                 break;
         }
         @* #1930: a refused start's report went out by itself when the player agreed to that; else it is offered here, whatever the cause. Access denied and a DLL of the wrong bitness keep the offer on an early exit too *@
-        @if (Exit.Refused ? Bridge.ReportConsent != "auto" : !reportBusy && (Exit.Cause == "denied" || Exit.ExitCode == BadImage)) { <button class="btn" id="exit-report" @onclick="OpenReport">@L["Exit.Report"]</button> }
+        @if (Exit.Refused ? Bridge.ReportConsent != "auto" : !reportBusy && (Exit.Cause == "denied" || Exit.ExitCode is BadImage or InvalidImage)) { <button class="btn" id="exit-report" @onclick="OpenReport">@L["Exit.Report"]</button> }
         <button class="btn @(Exit.Cause == "closed" && Exit.ClockAhead is not null || Exit.Direct == "offline" ? "btn-primary" : null)" id="exit-ok" autofocus @onclick="Modal.Close">@L["Alert.Ok"]</button>
     </div>
 </div>
@@ -73,7 +73,7 @@
     [Parameter, EditorRequired] public GameExit Exit { get; set; } = null!;
 
     /// <summary>The exit code of a game with a DLL of the wrong bitness (STATUS_INVALID_IMAGE_FORMAT).</summary>
-    const int BadImage = unchecked((int)3221225595u);
+    const int BadImage = unchecked((int)3221225595u), InvalidImage = unchecked((int)3221225775u);
 
     string? error, sendLine, moveLine;
     bool reportBusy; // the automatic report is being built and sent, or went out (its reference is shown): no second send from the button; back only after a failed one
@@ -86,7 +86,7 @@
     // the message: the display warning, the mod files or the file the cause is about where there is one, else the cause's text
     string text => Exit.Display is { } warned ? L.Text(warned) : Exit.Mods is { } mods ? L["Exit.Mods", mods.Named].Value : Exit.Cause switch
     {
-        "dll" when Exit.File is { } changed => L["Check.Dlls.Changed", changed].Value,
+        "dll" when Exit.File is { } broken => L[Exit.FileKind == RefusedFileKind.Missing ? "Check.Dlls.Missing" : "Check.Dlls.Changed", broken].Value,
         "denied" when Exit.File is { } refused => L["Exit.DeniedFile", refused].Value,
         _ => L[message].Value,
     };

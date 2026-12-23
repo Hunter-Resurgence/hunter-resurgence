@@ -1504,6 +1504,7 @@ public class LauncherBridgeTests
     [InlineData(3236495362, true, "blocked")]
     [InlineData(3221225506, false, "denied")] // STATUS_ACCESS_DENIED (#1466)
     [InlineData(3221225781, false, "runtime")]
+    [InlineData(3221225775, false, "runtime")] // STATUS_INVALID_IMAGE_NOT_MZ: a DLL that is no image at all (#2192)
     [InlineData(3221225595, false, "runtime")] // STATUS_INVALID_IMAGE_FORMAT: a runtime DLL of the wrong bitness (#2092)
     [InlineData(3221225785, false, "dll")] // STATUS_ENTRYPOINT_NOT_FOUND: a game file lacks a function another one imports
     [InlineData(0, false, "closed")]

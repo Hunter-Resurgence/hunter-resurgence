@@ -1736,6 +1736,7 @@
   <data name="Check.FixDisplay" xml:space="preserve"><value>Uporabi način mojega zaslona</value></data>
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>V mapi igre so datoteke, ki niso del igre: {0}. Grafična orodja in modifikacije, postavljeni tja, lahko preprečijo zagon igre. Premakni jih iz mape in znova zaženi.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Datoteke igre so bile spremenjene: {0}. To lahko prepreči zagon igre. V Steamu Lastnosti, Nameščene datoteke, Preveri celovitost datotek igre.</value></data>
+  <data name="Check.Dlls.Missing" xml:space="preserve"><value>Manjkajo datoteke igre: {0}. To lahko prepreči zagon igre. V Steamu Lastnosti, Nameščene datoteke, Preveri celovitost datotek igre.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>Igra že teče: zapri jo in jo nato zaženi od tukaj.</value></data>
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>Igra potrebuje komponento, ki je ta računalnik nima: {0} (manjka {1}).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>Vsebine dogodka ni bilo mogoče naložiti: tvoje uporabniško ime v sistemu Windows vsebuje črke, ki jih igra ne more prebrati.</value></data>
