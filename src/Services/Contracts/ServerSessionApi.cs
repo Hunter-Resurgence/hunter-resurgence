@@ -203,7 +203,7 @@ public sealed record ServerAntler(string Species, bool Double, double Score, str
 /// <param name="Shots">The number of hits; <c>WeaponsUsed</c> the distinct weapons of the hits (an older server sends neither).</param>
 public sealed record ServerKill(long Id, string Species, string Weapon, string Ammo, double DistanceM, double Score, double WeightKg, long When, bool Sheet, ServerTaxidermy? Taxidermy = null,
     double? HarvestValue = null, int? Shots = null, string[]? WeaponsUsed = null, string Define = "", string Gender = "", string Texture = "common", string ScoreType = "",
-    int SpeciesId = 0, int[]? Organs = null, bool Carcass = false);
+    int? SpeciesId = null, int[]? Organs = null, bool Carcass = false);
 
 /// <summary>The taxidermy of a harvest of <see cref="ServerKill"/>: <c>End</c> is the harvest plus 72 hours (ISO, UTC), <c>Done</c> is taxidermy or skull once bought.</summary>
 public sealed record ServerTaxidermy(DateTime End, int Ems, int Gms, bool Skull, string? Done);
