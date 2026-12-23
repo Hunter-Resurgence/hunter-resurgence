@@ -394,7 +394,6 @@
   <data name="GameSettings.Borderless" xml:space="preserve"><value>Bez ramki</value></data>
   <data name="GameSettings.Exclusive" xml:space="preserve"><value>Pełny ekran (wyłączny)</value></data>
   <data name="GameSettings.Windowed" xml:space="preserve"><value>W oknie</value></data>
-  <data name="GameSettings.BorderlessHelp" xml:space="preserve"><value>Wypełnia cały ekran w jego własnej rozdzielczości. Alt+Tab przełącza od razu.</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Synchronizacja pionowa</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Rozdzielczość ekranu</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
@@ -408,7 +407,6 @@
   <data name="GameSettings.Aniso" xml:space="preserve"><value>Filtrowanie anizotropowe</value></data>
   <data name="GameSettings.ContextHelp" xml:space="preserve"><value>Pomoc kontekstowa</value></data>
   <data name="GameSettings.AudioMemory" xml:space="preserve"><value>Rozszerzona pamięć audio</value></data>
-  <data name="GameSettings.AudioHelp" xml:space="preserve"><value>Zużywa około 30 MB więcej pamięci na dźwięk. Zadziała przy następnym uruchomieniu.</value></data>
   <data name="GameSettings.Low" xml:space="preserve"><value>Niska</value></data>
   <data name="GameSettings.Medium" xml:space="preserve"><value>Średnia</value></data>
   <data name="GameSettings.High" xml:space="preserve"><value>Wysoka</value></data>
@@ -1924,13 +1922,13 @@ Aby to naprawić, otwórz Ustawienia Windows &gt; Czas i język &gt; Data i godz
   <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>Uruchamiaj grę przez Steam</value></data>
   <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Zminimalizuj launcher, gdy gra jest uruchomiona</value></data>
   <data name="GameSettings.Dxvk" xml:space="preserve"><value>Renderer wydajnościowy (beta)</value></data>
-  <data name="GameSettings.DxvkHelp" xml:space="preserve"><value>Około 20% więcej FPS i mniej awarii z powodu braku pamięci. Zużywa około 1 GB więcej pamięci wideo. Wyłącz, jeśli obraz wygląda źle lub masz mało pamięci wideo.</value></data>
+  <data name="GameSettings.DxvkHelp" xml:space="preserve"><value>Rysuje grę przez Vulkan. Na naszym komputerze testowym dało to około 20% więcej FPS, a grze rzadziej brakuje pamięci.
+Zużywa więcej pamięci wideo niż zwykły renderer. Wyłącz, jeśli obraz wygląda źle albo gra zaczyna się zacinać.</value></data>
   <data name="GameSettings.DxvkNo" xml:space="preserve"><value>Ten komputer nie może go uruchomić, więc gra startuje bez niego. Wynik sprawdzenia: {0}</value></data>
   <data name="GameSettings.DxvkOldDriver" xml:space="preserve"><value>Sterownik karty graficznej jest zbyt stary dla tego renderera (wymaga Vulkan 1.4): zaktualizuj go. Do tego czasu gra startuje bez niego. Wynik sprawdzenia: {0}</value></data>
   <data name="GameSettings.MsaaDxvk" xml:space="preserve"><value>Renderer wydajnościowy pozwala na najwyżej 4x: przy 8x celowanie nad listowiem obniża liczbę klatek na sekundę.</value></data>
   <data name="GameFolder.Change" xml:space="preserve"><value>Zmień…</value></data>
   <data name="GameSettings.Language" xml:space="preserve"><value>Język gry</value></data>
-  <data name="GameSettings.LanguageHelp" xml:space="preserve"><value>Język menu i stron gry. Zmiana zadziała przy następnym uruchomieniu.</value></data>
   <data name="GameSettings.LanguageNote" xml:space="preserve"><value>Język przy następnym uruchomieniu: {0}. Niektóre teksty gry są tylko po angielsku.</value></data>
   <data name="GameSettings.Units" xml:space="preserve"><value>Jednostki</value></data>
   <data name="GameSettings.Metric" xml:space="preserve"><value>Metryczne (m, kg)</value></data>
@@ -1939,6 +1937,43 @@ Aby to naprawić, otwórz Ustawienia Windows &gt; Czas i język &gt; Data i godz
   <data name="GameSettings.TimeZoneAuto" xml:space="preserve"><value>Automatycznie (przeglądarka)</value></data>
   <data name="GameSettings.DateFormat" xml:space="preserve"><value>Format daty</value></data>
   <data name="GameSettings.TimeFormat" xml:space="preserve"><value>Format czasu</value></data>
+  <data name="GameSettings.Quality" xml:space="preserve"><value>Jakość grafiki</value></data>
+  <data name="GameSettings.Advanced" xml:space="preserve"><value>Ustawienia zaawansowane</value></data>
+  <data name="GameSettings.GroupDisplay" xml:space="preserve"><value>Ekran i grafika</value></data>
+  <data name="GameSettings.GroupLanguage" xml:space="preserve"><value>Język i jednostki</value></data>
+  <data name="GameSettings.GroupDetails" xml:space="preserve"><value>Szczegóły grafiki</value></data>
+  <data name="GameSettings.GroupStart" xml:space="preserve"><value>Uruchamianie gry</value></data>
+  <data name="GameSettings.GroupInGame" xml:space="preserve"><value>W grze</value></data>
+  <data name="GameSettings.GroupDates" xml:space="preserve"><value>Daty i godziny</value></data>
+  <data name="GameSettings.GroupFiles" xml:space="preserve"><value>Pliki i naprawa</value></data>
+  <data name="GameSettings.SaveFirst" xml:space="preserve"><value>Najpierw zapisz zmiany albo je anuluj.</value></data>
+  <data name="GameSettings.Custom" xml:space="preserve"><value>Własna</value></data>
+  <data name="GameSettings.AboutHint" xml:space="preserve"><value>Wskaż ustawienie, aby zobaczyć, co robi.</value></data>
+  <data name="GameSettings.AboutDisplay" xml:space="preserve"><value>Bez ramki: wypełnia cały ekran w jego własnej rozdzielczości. Alt+Tab przełącza od razu.
+Pełny ekran: gra ma ekran tylko dla siebie. Przełączanie trwa dłużej.
+W oknie: gra działa w zwykłym oknie.</value></data>
+  <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Ile pikseli rysuje gra i ile razy na sekundę odświeża się ekran. Niższa rozdzielczość działa szybciej, ale obraz jest mniej ostry.</value></data>
+  <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Ustawia razem złożoność sceny, jakość tekstur i jakość cieni. Niżej działa szybciej, wyżej wygląda lepiej.
+Własna: wszystkie trzy są ustawione osobno w ustawieniach zaawansowanych.</value></data>
+  <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Odległości i wagi w grze, launcherze i na stronie: metry i kilogramy albo jardy i funty.</value></data>
+  <data name="GameSettings.AboutTexture" xml:space="preserve"><value>Jak ostro wyglądają z bliska ziemia, rośliny i zwierzęta. Działa od następnego uruchomienia.</value></data>
+  <data name="GameSettings.AboutShadow" xml:space="preserve"><value>Jak ostre są cienie. Każdy stopień podwaja ich szczegółowość i bardziej obciąża kartę graficzną.</value></data>
+  <data name="GameSettings.AboutMsaa" xml:space="preserve"><value>Wygładza postrzępione krawędzie. Wyższe wartości wyglądają czyściej, ale obniżają liczbę klatek.</value></data>
+  <data name="GameSettings.AboutAniso" xml:space="preserve"><value>Utrzymuje ostrość ziemi, gdy widzisz ją pod małym kątem, na przykład ścieżkę daleko przed tobą.</value></data>
+  <data name="GameSettings.AboutVsync" xml:space="preserve"><value>Zapobiega rozrywaniu obrazu przy obracaniu się. Liczba klatek nie przekracza wtedy częstotliwości ekranu.</value></data>
+  <data name="GameSettings.AboutFolder" xml:space="preserve"><value>Folder, z którego launcher uruchamia grę. Zmień go, jeśli launcher znalazł niewłaściwy albo masz kilka kopii.</value></data>
+  <data name="GameSettings.AboutSteam" xml:space="preserve"><value>Włączone: gra uruchamia się przez Steam.
+Wyłączone: launcher uruchamia ją bezpośrednio.</value></data>
+  <data name="GameSettings.AboutMinimize" xml:space="preserve"><value>Podczas polowania launcher chowa się na pasku zadań i wraca po zamknięciu gry. Wyłącz, aby został otwarty, na przykład na drugim ekranie.</value></data>
+  <data name="GameSettings.AboutHints" xml:space="preserve"><value>Pokazuje w grze wskazówki do tego, co właśnie robisz. Przydatne na początku.</value></data>
+  <data name="GameSettings.AboutAudio" xml:space="preserve"><value>Daje grze około 30 MB więcej pamięci na dźwięk. Zostaw wyłączone, jeśli grze brakuje pamięci. Działa od następnego uruchomienia.</value></data>
+  <data name="GameSettings.AboutTimeZone" xml:space="preserve"><value>Strefa czasowa godzin w launcherze i na stronie. Automatycznie oznacza strefę tego komputera.</value></data>
+  <data name="GameSettings.AboutDates" xml:space="preserve"><value>Jak zapisywane są daty w launcherze i na stronie.</value></data>
+  <data name="GameSettings.AboutTimes" xml:space="preserve"><value>Jak zapisywane są godziny w launcherze i na stronie.</value></data>
+  <data name="GameSettings.AboutSteamOption" xml:space="preserve"><value>Sprawia, że przycisk Graj w Steam otwiera ten launcher.</value></data>
+  <data name="GameSettings.AboutLogfiles" xml:space="preserve"><value>Otwiera folder, w którym gra zapisuje swoje dzienniki. Przydatne przy zgłaszaniu problemu.</value></data>
+  <data name="GameSettings.AboutLauncherCache" xml:space="preserve"><value>Usuwa strony i obrazy, które launcher trzyma na tym komputerze. Spróbuj, gdy launcher źle wygląda. Nie wylogowuje cię.</value></data>
+  <data name="GameSettings.AboutGameCache" xml:space="preserve"><value>Usuwa strony, które gra trzyma na tym komputerze. Spróbuj, gdy menu w grze źle wyglądają lub są puste. Najpierw zamknij grę.</value></data>
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Sieć gospodarza</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Jeszcze niedostępna</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Nie możesz dołączyć do tej gry: połączenie gospodarza nie jest obsługiwane (gra nie może łączyć się przez IPv6). Poproś gospodarza o aktualizację launchera i ponowne uruchomienie gry.</value></data>

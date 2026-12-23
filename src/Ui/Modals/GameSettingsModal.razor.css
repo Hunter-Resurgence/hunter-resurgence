@@ -1,14 +1,49 @@
-.gs { --top: 83px; position: absolute; inset: var(--top) 0 auto; display: flex; flex-direction: column; margin-inline: auto; width: min(var(--w-gamesettings), 100% - 2rem); max-height: calc(100dvh - var(--top) - 1rem); }
-h1 { margin: 0 0 7px; font-size: 38.5px; line-height: 50px; font-weight: 400; color: #fff; }
-.rows { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
-.row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; box-sizing: border-box; min-height: 44px; padding: 6px 20px; border-left: 4px solid var(--launcher-accent); border-bottom: 2px solid #111; background: var(--bg-block-3); }
-.row span { font-size: 18px; line-height: 24px; color: var(--text-2); }
-.row span.path { flex: 1 0 100%; box-sizing: border-box; margin-block: 4px 2px; padding: 6px 10px; border: 1px solid var(--line-2); border-radius: var(--r-2); background: var(--surface-1); font: 13px/18px Consolas, monospace; overflow-wrap: anywhere; white-space: normal; color: var(--text-3); }
-.row small { display: block; width: 100%; margin: 2px 0 0; font-size: 13px; line-height: 18px; color: var(--text-1); }
-select { width: auto; min-width: 219px; max-width: 100%; height: 28px; padding: 0 4px; font: 500 13px var(--font-body); }
-select:has(option) { margin: 2px 0; }
-#time_zone { width: 219px; }  /* the zone names are long: the box keeps the width of the other lists */
+.gs { --top: min(64px, 6dvh); --about: 290px; position: absolute; inset: var(--top) 0 auto; display: flex; flex-direction: column; box-sizing: border-box; margin-inline: auto; padding: 18px 0 0; width: min(var(--w-gamesettings) + var(--about), 100% - 2rem); max-height: calc(100dvh - var(--top) - 1rem); background: var(--bg-block-3); }  /* darker than .dialog-card: the boxes and grey buttons have the card's own grey */
+h1 { margin: 0; padding: 0 24px 12px; font-size: 26px; line-height: 32px; font-weight: 400; color: #fff; }
+.body { position: relative; display: flex; flex: 1 1 auto; min-height: 0; border-top: 1px solid var(--line-2); }
+.rows { flex: 1 1 0; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 24px 8px; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
+h2, summary span { font: 700 18px/24px var(--font-heading); color: #fff; }
+/* the group's title stays at the top of the list while its settings scroll */
+h2 { position: sticky; top: 0; z-index: 1; margin: 0 -24px 6px; padding: 5px 24px; border-block: 1px solid var(--line-2); background: #0c0c0c; }
+.rows > section:first-child h2 { border-top: 0; }
+.rows :is(select, input, .btn) { scroll-margin-top: 44px; }  /* a control reached with Tab is not left under the title */
+section + section { margin-top: 24px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 16px; box-sizing: border-box; min-height: 40px; margin-inline: -10px; padding: 4px 10px; border-radius: var(--r-2); }
+.row span { flex: 1 1 0; min-width: 200px; font-size: 16px; line-height: 22px; color: var(--text-1); }
+.row span.path { flex: 1 0 100%; box-sizing: border-box; margin-block: 6px 4px; padding: 6px 10px; border: 1px solid var(--line-2); border-radius: var(--r-2); background: var(--surface-1); font: 13px/18px Consolas, monospace; overflow-wrap: anywhere; white-space: normal; color: var(--text-3); }
+small { display: block; width: 100%; margin: 0; font-size: 13px; line-height: 18px; color: var(--text-3); }
+.warn { padding-bottom: 4px; color: var(--amber); }
+select { width: 219px; max-width: 100%; height: 30px; padding: 0 4px; font: 500 14px var(--font-body); }
 input[type="checkbox"] { margin: 0; }
-.error { margin: 10px 0 0; color: var(--su-error); }
-.buttons { display: flex; justify-content: flex-end; gap: 4px; margin-top: 10px; }
-.buttons .btn { height: 42px; padding: 10px 19px; font-size: 17.5px; line-height: 22px; }
+
+/* what a setting does, beside the list while the pointer or the focus is on it; .rows is not positioned, so it does not clip them */
+.hint, .about { box-sizing: border-box; width: var(--about); margin: 0; padding: 18px 24px; border-inline-start: 1px solid var(--line-2); background: var(--surface-2); font-size: 14px; line-height: 21px; color: var(--text-3); }
+.about { display: none; position: absolute; z-index: 1; inset-block: 0; inset-inline-end: 0; overflow-y: auto; white-space: pre-line; color: var(--text-2); }
+.about b { display: block; margin-bottom: 6px; font-size: 16px; line-height: 22px; font-weight: 500; color: #fff; }
+.row:focus-within .about, .tools .btn:focus + .about, .row:hover .about, .tools .btn:hover + .about { display: block; }
+/* the pointer wins over the focus */
+.rows:has(.row:hover, .tools .btn:hover) :is(.row:focus-within:not(:hover) .about, .tools .btn:focus:not(:hover) + .about) { display: none; }
+@media (hover: hover) { .row:hover { background: var(--surface-5); } summary:hover { color: #fff; text-decoration: underline; } }
+
+details { margin-top: 14px; border-top: 1px solid var(--line-2); }
+summary { padding: 12px 0; cursor: pointer; font-size: 16px; line-height: 22px; color: var(--text-1); }
+summary small { padding-inline-start: 18px; }
+details[open] summary small { display: none; }
+details[open] summary { margin-bottom: 8px; }
+.tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding-block: 6px; }
+.tools .btn { min-height: 36px; white-space: normal; }
+#tool-result { min-height: 18px; color: var(--text-2); }
+.error, #read-error { color: var(--su-error); }
+#read-error { margin: 14px 0; }
+p.error { margin: 0; padding: 10px 24px 0; }
+.buttons { display: flex; justify-content: flex-end; gap: 12px; padding: 12px 24px; border-top: 1px solid var(--line-2); }
+.buttons .btn { height: 38px; padding: 8px 18px; font-size: 16px; line-height: 20px; }
+
+/* no room beside the list: every explanation stays under its setting */
+@media (max-width: 860px) {
+    .gs { --about: 0px; }
+    .hint { display: none; }
+    .about, .rows:has(.row:hover, .tools .btn:hover) :is(.row:focus-within:not(:hover) .about, .tools .btn:focus:not(:hover) + .about) { display: block; position: static; z-index: auto; order: 1; width: 100%; padding: 0 0 4px; border: 0; background: none; font-size: 13px; line-height: 18px; }
+    .about b { display: none; }
+    .tools { grid-template-columns: 1fr; }
+}

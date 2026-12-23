@@ -394,7 +394,6 @@
   <data name="GameSettings.Borderless" xml:space="preserve"><value>Borderless</value></data>
   <data name="GameSettings.Exclusive" xml:space="preserve"><value>Fullscreen (Exclusive)</value></data>
   <data name="GameSettings.Windowed" xml:space="preserve"><value>Windowed</value></data>
-  <data name="GameSettings.BorderlessHelp" xml:space="preserve"><value>Covers the whole screen at its own resolution. Alt+Tab switches at once.</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Vertical Sync</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Screen Resolution</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
@@ -408,7 +407,6 @@
   <data name="GameSettings.Aniso" xml:space="preserve"><value>Anisotropic Filtering</value></data>
   <data name="GameSettings.ContextHelp" xml:space="preserve"><value>Contextual Help</value></data>
   <data name="GameSettings.AudioMemory" xml:space="preserve"><value>Extended Audio Memory</value></data>
-  <data name="GameSettings.AudioHelp" xml:space="preserve"><value>Uses about 30 MB more memory for sound. Applies at the next start.</value></data>
   <data name="GameSettings.Low" xml:space="preserve"><value>Low</value></data>
   <data name="GameSettings.Medium" xml:space="preserve"><value>Medium</value></data>
   <data name="GameSettings.High" xml:space="preserve"><value>High</value></data>
@@ -1924,13 +1922,13 @@ To fix it, open Windows Settings &gt; Time &amp; language &gt; Date &amp; time, 
   <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>Start the game using Steam</value></data>
   <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Minimize the launcher while the game runs</value></data>
   <data name="GameSettings.Dxvk" xml:space="preserve"><value>Performance renderer (beta)</value></data>
-  <data name="GameSettings.DxvkHelp" xml:space="preserve"><value>About 20% more FPS and fewer out-of-memory crashes. Uses about 1 GB more video memory. Turn it off if the picture looks wrong or your video memory is low.</value></data>
+  <data name="GameSettings.DxvkHelp" xml:space="preserve"><value>Draws the game with Vulkan. On our test PC it gave about 20% more FPS, and the game runs out of memory less often.
+It uses more video memory than the normal renderer. Turn it off if the picture looks wrong or the game starts to stutter.</value></data>
   <data name="GameSettings.DxvkNo" xml:space="preserve"><value>This PC cannot run it, so the game starts without it. The check said: {0}</value></data>
   <data name="GameSettings.DxvkOldDriver" xml:space="preserve"><value>Your graphics driver is too old for this renderer (it needs Vulkan 1.4): update it. Until then the game starts without it. The check said: {0}</value></data>
   <data name="GameSettings.MsaaDxvk" xml:space="preserve"><value>The Performance renderer allows up to 4x: at 8x, aiming over foliage costs frame rate.</value></data>
   <data name="GameFolder.Change" xml:space="preserve"><value>Change…</value></data>
   <data name="GameSettings.Language" xml:space="preserve"><value>Game language</value></data>
-  <data name="GameSettings.LanguageHelp" xml:space="preserve"><value>Language of the game's menus and pages. Applies at the next start.</value></data>
   <data name="GameSettings.LanguageNote" xml:space="preserve"><value>Language at the next start: {0}. Some game texts are English only.</value></data>
   <data name="GameSettings.Units" xml:space="preserve"><value>Units</value></data>
   <data name="GameSettings.Metric" xml:space="preserve"><value>Metric (m, kg)</value></data>
@@ -1939,6 +1937,43 @@ To fix it, open Windows Settings &gt; Time &amp; language &gt; Date &amp; time, 
   <data name="GameSettings.TimeZoneAuto" xml:space="preserve"><value>Automatic (browser)</value></data>
   <data name="GameSettings.DateFormat" xml:space="preserve"><value>Date format</value></data>
   <data name="GameSettings.TimeFormat" xml:space="preserve"><value>Time format</value></data>
+  <data name="GameSettings.Quality" xml:space="preserve"><value>Graphics quality</value></data>
+  <data name="GameSettings.Advanced" xml:space="preserve"><value>Advanced settings</value></data>
+  <data name="GameSettings.GroupDisplay" xml:space="preserve"><value>Display and graphics</value></data>
+  <data name="GameSettings.GroupLanguage" xml:space="preserve"><value>Language and units</value></data>
+  <data name="GameSettings.GroupDetails" xml:space="preserve"><value>Graphics details</value></data>
+  <data name="GameSettings.GroupStart" xml:space="preserve"><value>Game start</value></data>
+  <data name="GameSettings.GroupInGame" xml:space="preserve"><value>In the game</value></data>
+  <data name="GameSettings.GroupDates" xml:space="preserve"><value>Dates and times</value></data>
+  <data name="GameSettings.GroupFiles" xml:space="preserve"><value>Files and repair</value></data>
+  <data name="GameSettings.SaveFirst" xml:space="preserve"><value>Save your changes first, or cancel them.</value></data>
+  <data name="GameSettings.Custom" xml:space="preserve"><value>Custom</value></data>
+  <data name="GameSettings.AboutHint" xml:space="preserve"><value>Point at a setting to see what it does.</value></data>
+  <data name="GameSettings.AboutDisplay" xml:space="preserve"><value>Borderless: covers the whole screen at its own resolution. Alt+Tab switches at once.
+Fullscreen: the game has the screen to itself. Switching away takes longer.
+Windowed: the game runs in a normal window.</value></data>
+  <data name="GameSettings.AboutResolution" xml:space="preserve"><value>How many pixels the game draws, and how often the screen refreshes each second. A lower resolution runs faster but looks less sharp.</value></data>
+  <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Sets scene complexity, texture quality and shadow quality together. Lower runs faster, higher looks better.
+Custom: the three are set one by one in Advanced settings.</value></data>
+  <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Distances and weights in the game, the launcher and the website: meters and kilograms, or yards and pounds.</value></data>
+  <data name="GameSettings.AboutTexture" xml:space="preserve"><value>How sharp the ground, plants and animals look up close. Applies at the next start.</value></data>
+  <data name="GameSettings.AboutShadow" xml:space="preserve"><value>How sharp shadows are. Each step up doubles their detail and gives the graphics card more work.</value></data>
+  <data name="GameSettings.AboutMsaa" xml:space="preserve"><value>Smooths jagged edges. Higher values look cleaner but cost frame rate.</value></data>
+  <data name="GameSettings.AboutAniso" xml:space="preserve"><value>Keeps the ground sharp where you see it at a flat angle, such as a trail far ahead of you.</value></data>
+  <data name="GameSettings.AboutVsync" xml:space="preserve"><value>Stops the picture from tearing when you turn. The frame rate then stays at or below your screen's refresh rate.</value></data>
+  <data name="GameSettings.AboutFolder" xml:space="preserve"><value>The folder the launcher starts the game from. Change it when the launcher found the wrong one or you have several copies.</value></data>
+  <data name="GameSettings.AboutSteam" xml:space="preserve"><value>On: the game starts through Steam.
+Off: the launcher starts it directly.</value></data>
+  <data name="GameSettings.AboutMinimize" xml:space="preserve"><value>The launcher goes to the taskbar while you hunt and comes back when the game closes. Turn it off to keep it open, for example on a second screen.</value></data>
+  <data name="GameSettings.AboutHints" xml:space="preserve"><value>Shows hints in the game that fit what you are doing. Useful when you are new to hunting.</value></data>
+  <data name="GameSettings.AboutAudio" xml:space="preserve"><value>Gives the game about 30 MB more memory for sound. Leave it off if the game runs out of memory. Applies at the next start.</value></data>
+  <data name="GameSettings.AboutTimeZone" xml:space="preserve"><value>The time zone of the times in the launcher and on the website. Automatic uses the one of this PC.</value></data>
+  <data name="GameSettings.AboutDates" xml:space="preserve"><value>How dates are written in the launcher and on the website.</value></data>
+  <data name="GameSettings.AboutTimes" xml:space="preserve"><value>How times are written in the launcher and on the website.</value></data>
+  <data name="GameSettings.AboutSteamOption" xml:space="preserve"><value>Makes the Play button in Steam open this launcher.</value></data>
+  <data name="GameSettings.AboutLogfiles" xml:space="preserve"><value>Opens the folder where the game writes its logs. Useful when you report a problem.</value></data>
+  <data name="GameSettings.AboutLauncherCache" xml:space="preserve"><value>Deletes the pages and pictures the launcher keeps on this PC. Try it when the launcher looks wrong. You stay signed in.</value></data>
+  <data name="GameSettings.AboutGameCache" xml:space="preserve"><value>Deletes the pages the game keeps on this PC. Try it when menus in the game look wrong or stay empty. Close the game first.</value></data>
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Host's network</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Not reachable yet</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>You cannot join this game: the host's connection is not supported (the game cannot connect over IPv6). Ask the host to update the launcher and start the game again.</value></data>
