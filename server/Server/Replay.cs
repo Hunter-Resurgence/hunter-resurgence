@@ -659,7 +659,7 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
             return add.Length == 0 ? text : Opening + "\n" + add + text[Opening.Length..];
         }
 
-        /// <summary>The script with the operator's page texts for the language (<see cref="PageTexts.Merge"/>: where the original left English, or has none), then those labels, and for a script from the install <see cref="InstallLabels"/>.</summary>
+        /// <summary>The script with the operator's page texts for the language (<see cref="PageTexts.Merge"/>: where the original left English, or has none), then those labels. A script from the install is first repaired (<see cref="PageTexts.Repaired"/>) and gets <see cref="InstallLabels"/> last.</summary>
         static Reply AddLabels(string path, Reply reply, PageTexts pages)
         {
             var code = Locale.Match(path).Groups[1].Value;
@@ -667,7 +667,7 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
             var served = pages.Serve(code, reply.Body, body =>
             {
                 var text = Encoding.Latin1.GetString(body);
-                var labelled = Labelled(code, pages.Merge(code, ShowFixed(text)));
+                var labelled = Labelled(code, pages.Merge(code, ShowFixed(installed ? PageTexts.Repaired(text) : text)));
                 if (installed) labelled = pages.Fill(code, labelled, InstallLabels);
                 return ReferenceEquals(labelled, text) ? null : Encoding.Latin1.GetBytes(labelled);
             });

@@ -35,6 +35,7 @@ public class InstallFallbackTests : IAsyncLifetime
             (Name("0.jpg"), [], 1), (Full(@"webgui\static\map\v7\tiles\1\0\0.jpg"), Pic("tile"), 0),
             (Name("symbols.ttf"), "a font"u8.ToArray(), 0),
             (Name("de_de.js"), Script, 0),
+            (Name("cs_cz.js"), "hunterSetLocale({\n\"filter\": \"Filtr\",``\n\"done\": \"Hotovo\", x\"\n\"ok\": \"OK\"\n});"u8.ToArray(), 0),  // more after an entry's comma: no JavaScript
             (Name("table.png"), "{}"u8.ToArray(), 0),  // a data file under a picture's name
         ];
         Directory.CreateDirectory(Path.GetDirectoryName(Arc)!);
@@ -124,18 +125,27 @@ public class InstallFallbackTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ALocaleScriptOfTheInstallThatIsNoJavaScriptIsRepaired()
+    {
+        var texts = PageTexts.ReadScript(Encoding.Latin1.GetString((await Get("/static/app/9.9.9/locale/cs_cz.js")).Body));
+
+        Assert.Equal(("Filtr", "Hotovo", "OK"), (texts["filter"], texts["done"], texts["ok"]));
+        Assert.All(Facts.Default.Ranks, r => Assert.NotEmpty(texts[$"rank-{r.Id}-title"]));
+    }
+
+    [Fact]
     public async Task ALocaleScriptFromTheInstallGetsTheLabelsItLacks()
     {
         var folder = Directory.CreateDirectory(Path.Combine(tmp, "page-texts")).FullName;
         File.WriteAllText(Path.Combine(folder, "en.json"), "{\"rank-1-title\": \"One\", \"rank-2-title\": \"Two from en.json\"}");
-        File.WriteAllText(Path.Combine(folder, "de.mt.json"), "{\"rank-1-title\": \"J\u00e4ger eins\", \"rank-category-2-title\": \"Unsere Waffen\", \"rank-3-title\": \"\"}");
+        File.WriteAllText(Path.Combine(folder, "de.mt.json"), "{\"rank-1-title\": \"J\u00e4ger eins\", \"rank-2-title\": \"\", \"rank-category-2-title\": \"Unsere Waffen\", \"rank-3-title\": \"\"}");
         game.PageTexts = PageTexts.Load(folder);
 
         var texts = PageTexts.ReadScript(Encoding.Latin1.GetString((await Get("/static/app/9.9.9/locale/de_de.js")).Body));
 
         Assert.Equal(("Filtern", "Fertig"), (texts["filter"], texts["done"]));
         Assert.Equal("J\u00e4ger eins", texts["rank-1-title"]);  // our text of the language
-        Assert.Equal("Two from en.json", texts["rank-2-title"]);  // else the English of the page texts
+        Assert.Equal("Two from en.json", texts["rank-2-title"]);  // else (our text is empty) the English of the page texts
         Assert.Equal(Facts.Default.Ranks.Single(r => r.Id == 3).Title, texts["rank-3-title"]);  // else the server's own, never an empty one
         Assert.Equal("Unsere Waffen", texts["rank-category-2-title"]);
         Assert.All(Facts.Default.Ranks, r => Assert.NotEmpty(texts[$"rank-{r.Id}-title"]));

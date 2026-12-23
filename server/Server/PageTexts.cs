@@ -17,6 +17,11 @@ public sealed class PageTexts
 
     // one entry a line, as the recorded scripts are written: `"key": "text",`
     static readonly Regex Entry = new(@"\A(""(?:[^""\\]|\\.)*""): (""(?:[^""\\]|\\.)*"")(,?)\z", RegexOptions.CultureInvariant);
+    // an entry's line with more after its comma: no JavaScript, so the browser would reject the whole script
+    static readonly Regex Stray = new(@"^(""(?:[^""\\\n]|\\.)*"": ""(?:[^""\\\n]|\\.)*"",).+$", RegexOptions.Multiline | RegexOptions.CultureInvariant);
+
+    /// <summary>A one-entry-a-line script with what follows an entry's comma on its line dropped; the same string when no line has more.</summary>
+    public static string Repaired(string script) => Stray.Replace(script, "$1");
 
     readonly Dictionary<string, string> english;
     readonly Dictionary<string, Dictionary<string, string>> ours;
@@ -51,7 +56,7 @@ public sealed class PageTexts
                 continue;
             try
             {
-                if (MissionTexts.ReadFile(path) is { Count: > 0 } texts)
+                if (MissionTexts.ReadFile(path).Where(t => t.Value.Length > 0).ToDictionary() is { Count: > 0 } texts)  // an empty text is a missing one, never a blank label
                     ours[FileCode(lang)] = texts;
             }
             catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
@@ -100,7 +105,7 @@ public sealed class PageTexts
             var name = Quote(key) + ":";
             if (script.Contains(name, StringComparison.Ordinal))
                 continue;
-            var text = mine?.GetValueOrDefault(key) is { Length: > 0 } own ? own : english.GetValueOrDefault(key) is { Length: > 0 } en ? en : given;
+            var text = mine?.GetValueOrDefault(key) ?? (english.GetValueOrDefault(key) is { Length: > 0 } en ? en : given);
             add.Append(name).Append(' ').Append(Quote(text)).Append(",\n");
         }
         return add.Length == 0 ? script : script.Insert(Opening.Length + 1, add.ToString());
