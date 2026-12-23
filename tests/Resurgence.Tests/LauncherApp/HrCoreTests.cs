@@ -713,24 +713,35 @@ public class HrCoreTests
         Assert.NotNull(HrCore.ExportRva(dll, "init"));
 
         var log = new LogLines();
-        var game = SuspendedProcess.Create(Info(), log)!;
-        var outcome = GameProcess.Patch(game, null, log, dll: dll);
-        Assert.Null(outcome.Refused);
-        Assert.True(outcome.Resumed);
-        using (var started = game.Started())
+        // the two outcomes and, also after a failure, every line the start logged go to the test's output: the run's log is the proof under Proton (issue #2216)
+        var output = TestContext.Current.TestOutputHelper!;
+        try
         {
-            for (var waited = Stopwatch.StartNew(); started.ExitCode() is null && waited.Elapsed < TimeSpan.FromSeconds(30);) Thread.Sleep(10);
-            Assert.Equal(0, started.ExitCode());
-        }
-        Assert.True(File.Exists(marker));
-        Assert.Contains(log.Seen, l => l.StartsWith("The game's log lock is ", StringComparison.Ordinal));
+            var game = SuspendedProcess.Create(Info(), log)!;
+            var outcome = GameProcess.Patch(game, null, log, dll: dll);
+            output.WriteLine($"start: {outcome}");
+            Assert.Null(outcome.Refused);
+            Assert.True(outcome.Resumed);
+            using (var started = game.Started())
+            {
+                for (var waited = Stopwatch.StartNew(); started.ExitCode() is null && waited.Elapsed < TimeSpan.FromSeconds(30);) Thread.Sleep(10);
+                Assert.Equal(0, started.ExitCode());
+            }
+            Assert.True(File.Exists(marker));
+            Assert.Contains(log.Seen, l => l.StartsWith("The game's log lock is ", StringComparison.Ordinal));
 
-        File.Delete(marker);
-        var direct = SuspendedProcess.Create(Info(), log)!;
-        outcome = GameProcess.Patch(direct, (Canonical, Host), log, dll: dll);
-        Assert.False(outcome.Resumed);
-        Assert.Equal("the game's built-in host name is not game_web_host", outcome.Refused);
-        Thread.Sleep(200);
-        Assert.False(File.Exists(marker));
+            File.Delete(marker);
+            var direct = SuspendedProcess.Create(Info(), log)!;
+            outcome = GameProcess.Patch(direct, (Canonical, Host), log, dll: dll);
+            output.WriteLine($"refused start: {outcome}");
+            Assert.False(outcome.Resumed);
+            Assert.Equal("the game's built-in host name is not game_web_host", outcome.Refused);
+            Thread.Sleep(200);
+            Assert.False(File.Exists(marker));
+        }
+        finally
+        {
+            foreach (var line in log.Seen) output.WriteLine(line);
+        }
     }
 }
