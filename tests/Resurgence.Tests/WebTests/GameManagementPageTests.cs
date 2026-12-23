@@ -113,10 +113,10 @@ public sealed class GameManagementPageTests : UiContext
         Services.AddSingleton<IGameManagementService>(new Fake(new([Feeder("a", 20, 0) with { Status = "inactive", ActiveAt = at }, Feeder("b", 0, 0) with { Status = "inactive" }, Feeder("c", 20, 0)], 0, new(1, 2))));
         var cut = Render<GameManagement>(p => p.Add(g => g.Tab, "bait-sites"));
 
-        var titles = cut.FindAll("article.feeder").Select(a => a.QuerySelector(".status")!.GetAttribute("title")).ToArray();
-        Assert.StartsWith("Active from ", titles[0]);
-        Assert.Contains("2030", titles[0]);
-        Assert.Equal([null, null], titles[1..]);
+        var bars = cut.FindAll("article.feeder").Select(a => a.QuerySelector(".status")!.TextContent).ToArray();
+        Assert.StartsWith("Active from ", bars[0]);
+        Assert.Contains("2030", bars[0]);
+        Assert.Equal(["Inactive", "Active"], bars[1..]);
     }
 
     [Fact]
@@ -126,10 +126,10 @@ public sealed class GameManagementPageTests : UiContext
         Services.AddSingleton<IGameManagementService>(new Fake(new([Feeder("a", 20, 0) with { Status = "penalty", PenaltyUntil = until }, Feeder("b", 20, 0) with { Status = "penalty" }, Feeder("c", 20, 0) with { PenaltyUntil = until }], 0, new(1, 2))));
         var cut = Render<GameManagement>(p => p.Add(g => g.Tab, "bait-sites"));
 
-        var titles = cut.FindAll("article.feeder").Select(a => a.QuerySelector(".status")!.GetAttribute("title")).ToArray();
-        Assert.StartsWith("Penalty until ", titles[0]);
-        Assert.Contains("2030", titles[0]);
-        Assert.Equal([null, null], titles[1..]);  // an older server sends no time
+        var bars = cut.FindAll("article.feeder").Select(a => a.QuerySelector(".status")!.TextContent).ToArray();
+        Assert.StartsWith("Penalty until ", bars[0]);
+        Assert.Contains("2030", bars[0]);
+        Assert.Equal(["Penalty", "Active"], bars[1..]);  // an older server sends no time
     }
 
     [Fact]
