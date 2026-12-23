@@ -234,7 +234,7 @@ else
         starting = true;
         try
         {
-            if (!await Modal.SetUpFirst(GameSettings) || !await Modal.ModsFirst(Bridge) || !await Modal.LowDiskFirst(Bridge, L) || !await Modal.MaintenanceFirst(Maintenance, L)) return;
+            if (!await Modal.SetUpFirst(GameSettings) || !await Modal.ModsFirst(Bridge) || !await Modal.LowDiskFirst(Bridge, L) || !await Modal.ClockFirst(Bridge, L) || !await Modal.MaintenanceFirst(Maintenance, L)) return;
             if (EventHours is not null) seasonal = await Events.GetAsync();  // the event may have ended while the map stayed open: then the day's hour is sent, not an evening one
             var (sent, minutes) = (new LastStart(reserve, marker, hour), SentHour * 60);  // the form may change while the start waits (Steam, the mods question): what is sent is what is saved
             var result = single

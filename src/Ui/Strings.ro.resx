@@ -1874,6 +1874,12 @@
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Trimiteți un raport de problemă ca să putem analiza.</value></data>
   <data name="Exit.ClockAhead" xml:space="preserve"><value>Ceasul PC-ului este cu {0} înainte: setați-l să se actualizeze automat.</value></data>
   <data name="Exit.ClockBehind" xml:space="preserve"><value>Ceasul PC-ului este cu {0} în urmă: setați-l să se actualizeze automat.</value></data>
+  <data name="Clock.Behind" xml:space="preserve"><value>Ceasul PC-ului este cu {0} în urmă. După aproximativ 15 minute de vânătoare nu se mai salvează nimic.
+
+Pentru a remedia, deschideți Setări Windows &gt; Oră și limbă &gt; Dată și oră, activați „Setare automată oră” și „Setare automată fus orar”, apoi apăsați „Sincronizare acum”.</value></data>
+  <data name="Clock.Ahead" xml:space="preserve"><value>Ceasul PC-ului este cu {0} înainte. Jocul se poate închide imediat după pornire sau poate să nu salveze nimic.
+
+Pentru a remedia, deschideți Setări Windows &gt; Oră și limbă &gt; Dată și oră, activați „Setare automată oră” și „Setare automată fus orar”, apoi apăsați „Sincronizare acum”.</value></data>
   <data name="Exit.Dll" xml:space="preserve"><value>Un fișier al jocului a fost înlocuit (adesea steam_api.dll sau DLL-ul unui mod). Verificați fișierele jocului în Steam.</value></data>
   <data name="Exit.Verify" xml:space="preserve"><value>Verificarea fișierelor jocului în Steam</value></data>
   <data name="Exit.Crash" xml:space="preserve"><value>Jocul s-a oprit.</value></data>

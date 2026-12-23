@@ -1874,6 +1874,12 @@
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Send en problemrapport, så vi kan se nærmere på det.</value></data>
   <data name="Exit.ClockAhead" xml:space="preserve"><value>Din pc's ur er {0} forud: indstil det til at opdatere automatisk.</value></data>
   <data name="Exit.ClockBehind" xml:space="preserve"><value>Din pc's ur er {0} bagud: indstil det til at opdatere automatisk.</value></data>
+  <data name="Clock.Behind" xml:space="preserve"><value>Din pc's ur er {0} bagud. Efter cirka 15 minutters jagt bliver intet længere gemt.
+
+Sådan løser du det: Åbn Windows-indstillinger &gt; Tid og sprog &gt; Dato og klokkeslæt, slå “Angiv klokkeslættet automatisk” og “Angiv tidszonen automatisk” til, og tryk på “Synkroniser nu”.</value></data>
+  <data name="Clock.Ahead" xml:space="preserve"><value>Din pc's ur er {0} foran. Spillet kan så lukke lige efter start eller lade være med at gemme.
+
+Sådan løser du det: Åbn Windows-indstillinger &gt; Tid og sprog &gt; Dato og klokkeslæt, slå “Angiv klokkeslættet automatisk” og “Angiv tidszonen automatisk” til, og tryk på “Synkroniser nu”.</value></data>
   <data name="Exit.Dll" xml:space="preserve"><value>En spilfil blev erstattet (ofte steam_api.dll eller en mods DLL). Bekræft spillets filer i Steam.</value></data>
   <data name="Exit.Verify" xml:space="preserve"><value>Bekræft spillets filer i Steam</value></data>
   <data name="Exit.Crash" xml:space="preserve"><value>Spillet stoppede.</value></data>

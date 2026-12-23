@@ -1874,6 +1874,12 @@
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Stuur een probleemrapport, dan kunnen wij ernaar kijken.</value></data>
   <data name="Exit.ClockAhead" xml:space="preserve"><value>De klok van je pc loopt {0} voor: stel hem in op automatisch bijwerken.</value></data>
   <data name="Exit.ClockBehind" xml:space="preserve"><value>De klok van je pc loopt {0} achter: stel hem in op automatisch bijwerken.</value></data>
+  <data name="Clock.Behind" xml:space="preserve"><value>De klok van je pc loopt {0} achter. Na ongeveer 15 minuten jagen wordt er niets meer opgeslagen.
+
+Zo los je het op: open Windows-instellingen &gt; Tijd en taal &gt; Datum en tijd, zet ‘Tijd automatisch instellen’ en ‘Tijdzone automatisch instellen’ aan en klik op ‘Nu synchroniseren’.</value></data>
+  <data name="Clock.Ahead" xml:space="preserve"><value>De klok van je pc loopt {0} voor. Het spel kan dan meteen na het starten sluiten of niets opslaan.
+
+Zo los je het op: open Windows-instellingen &gt; Tijd en taal &gt; Datum en tijd, zet ‘Tijd automatisch instellen’ en ‘Tijdzone automatisch instellen’ aan en klik op ‘Nu synchroniseren’.</value></data>
   <data name="Exit.Dll" xml:space="preserve"><value>Een spelbestand is vervangen (vaak steam_api.dll of de DLL van een mod). Controleer de spelbestanden in Steam.</value></data>
   <data name="Exit.Verify" xml:space="preserve"><value>Spelbestanden in Steam controleren</value></data>
   <data name="Exit.Crash" xml:space="preserve"><value>Het spel is gestopt.</value></data>

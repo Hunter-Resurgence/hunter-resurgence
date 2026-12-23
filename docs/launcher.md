@@ -641,6 +641,12 @@ Tests: `LauncherBridgeTests` (a mod's files, `.asi` alone and a clean folder; a 
 
 **Low system drive at Play (#1707).** Every Play that asks `ModsFirst` then asks `ModalService.LowDiskFirst`: `ILauncherBridge.LowSystemDisk` (`InstallChecks.LowSystemDisk`, a free-space probe of the system drive only, off the UI thread) answers the `Check.Disk.System` warning when the drive has under 1 GB free, and the warning opens as a Yes/No dialog, "Start anyway" or "Cancel"; Cancel starts nothing. With room (or an unknown free space) there is no dialog. It asks at every Play: there is no "Don't ask again".
 
+### Wrong PC clock at Play
+
+**A wrong PC clock at Play (#1748).** Every Play that asks `LowDiskFirst` then asks `ModalService.ClockFirst`: `ILauncherBridge.ClockOff` is `ServerClock.Ahead`, the PC's time minus the server's when it is more than 5 minutes off either way (the measure above; no second request). The game asks for a new access token 300 s before the old one ends, by the PC's clock, and the server's token lives 900 s. So a clock more than 5 minutes behind renews too late, and about 15 minutes into a hunt the server refuses the game's saves; a clock more than 10 minutes ahead makes the game refuse every new token as already ended, from the start. Between 5 and 10 minutes ahead nothing breaks yet; the warning is the same. The dialog (`Clock.Behind` or `Clock.Ahead`, "Start anyway" or "Cancel") says how far off the clock is, what goes wrong and how to set the time and the time zone automatically in Windows; Play is never blocked. Without a measure there is no dialog. A clock set right afterwards is no longer told (the measure moves on by a monotonic time), so the next Play starts without asking.
+
+Tests: `LauncherBridgeTests` (the threshold both ways, one hour behind, an unknown server time), `LaunchMapTests` (the dialog before the start, both answers).
+
 ## Files on the PC
 
 | File | Who writes it | Content |

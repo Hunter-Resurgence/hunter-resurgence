@@ -1874,6 +1874,12 @@
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Bakabilmemiz için bir sorun raporu gönderin.</value></data>
   <data name="Exit.ClockAhead" xml:space="preserve"><value>Bilgisayarınızın saati {0} ileride: otomatik güncellenecek şekilde ayarlayın.</value></data>
   <data name="Exit.ClockBehind" xml:space="preserve"><value>Bilgisayarınızın saati {0} geride: otomatik güncellenecek şekilde ayarlayın.</value></data>
+  <data name="Clock.Behind" xml:space="preserve"><value>Bilgisayarınızın saati {0} geride. Avın yaklaşık 15. dakikasından sonra hiçbir şey kaydedilmez.
+
+Düzeltmek için Windows Ayarları &gt; Saat ve dil &gt; Tarih ve saat bölümünü açın, “Saati otomatik olarak ayarla” ve “Saat dilimini otomatik olarak ayarla” seçeneklerini açın, ardından “Şimdi eşitle” düğmesine basın.</value></data>
+  <data name="Clock.Ahead" xml:space="preserve"><value>Bilgisayarınızın saati {0} ileride. Bu durumda oyun açılır açılmaz kapanabilir ya da hiçbir şey kaydetmeyebilir.
+
+Düzeltmek için Windows Ayarları &gt; Saat ve dil &gt; Tarih ve saat bölümünü açın, “Saati otomatik olarak ayarla” ve “Saat dilimini otomatik olarak ayarla” seçeneklerini açın, ardından “Şimdi eşitle” düğmesine basın.</value></data>
   <data name="Exit.Dll" xml:space="preserve"><value>Bir oyun dosyası değiştirilmiş (çoğunlukla steam_api.dll veya bir modun DLL'si). Steam'de oyunun dosyalarını doğrulayın.</value></data>
   <data name="Exit.Verify" xml:space="preserve"><value>Steam'de oyunun dosyalarını doğrulayın</value></data>
   <data name="Exit.Crash" xml:space="preserve"><value>Oyun durdu.</value></data>

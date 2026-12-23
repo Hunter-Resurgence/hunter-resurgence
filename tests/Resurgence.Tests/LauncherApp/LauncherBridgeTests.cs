@@ -1578,6 +1578,32 @@ public class LauncherBridgeTests
         Assert.Equal(TimeSpan.Zero, clock.Offset);
     }
 
+    // #1748: what Play warns of: the PC's clock more than 5 minutes off either way (the game renews its token 300 s before it ends)
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(-299, false)]
+    [InlineData(-300, false)]
+    [InlineData(-301, true)]
+    [InlineData(-3600, true)]
+    [InlineData(-33085, true)]
+    [InlineData(120, false)]
+    [InlineData(301, true)]
+    [InlineData(10800, true)]
+    public void TheClockIsOffForPlayOnlyBeyondFiveMinutesEitherWay(int pcAhead, bool off)
+    {
+        using var s = new Start();
+        var b = Watching(s, _ => null, clock: ClockOff(TimeSpan.FromSeconds(pcAhead)));
+        Assert.Equal(off ? TimeSpan.FromSeconds(pcAhead) : (TimeSpan?)null, b.ClockOff());
+    }
+
+    [Fact]
+    public void AnUnknownServerTimeNeverWarnsAtPlay()
+    {
+        using var s = new Start();
+        Assert.Null(Watching(s, _ => null, clock: new ServerClock()).ClockOff());
+        Assert.Null(Watching(s, _ => null).ClockOff());
+    }
+
     [Fact]
     public async Task OnlyAnExitZeroNamesTheClockAndAnUnmeasuredClockNeverDoes()
     {

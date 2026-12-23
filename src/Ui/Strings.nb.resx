@@ -1874,6 +1874,12 @@
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Send en problemrapport så vi kan ta en titt.</value></data>
   <data name="Exit.ClockAhead" xml:space="preserve"><value>Klokken på PC-en er {0} foran: sett den til å oppdateres automatisk.</value></data>
   <data name="Exit.ClockBehind" xml:space="preserve"><value>Klokken på PC-en er {0} bak: sett den til å oppdateres automatisk.</value></data>
+  <data name="Clock.Behind" xml:space="preserve"><value>Klokken på PC-en er {0} bak. Etter omtrent 15 minutters jakt blir ingenting lenger lagret.
+
+Slik retter du det: Åpne Windows-innstillinger &gt; Tid og språk &gt; Dato og klokkeslett, slå på «Angi klokkeslett automatisk» og «Angi tidssone automatisk», og trykk «Synkroniser nå».</value></data>
+  <data name="Clock.Ahead" xml:space="preserve"><value>Klokken på PC-en er {0} foran. Spillet kan da lukkes rett etter start, eller la være å lagre.
+
+Slik retter du det: Åpne Windows-innstillinger &gt; Tid og språk &gt; Dato og klokkeslett, slå på «Angi klokkeslett automatisk» og «Angi tidssone automatisk», og trykk «Synkroniser nå».</value></data>
   <data name="Exit.Dll" xml:space="preserve"><value>En spillfil ble erstattet (ofte steam_api.dll eller DLL-en til en mod). Bekreft spillfilene i Steam.</value></data>
   <data name="Exit.Verify" xml:space="preserve"><value>Bekreft spillfilene i Steam</value></data>
   <data name="Exit.Crash" xml:space="preserve"><value>Spillet stoppet.</value></data>

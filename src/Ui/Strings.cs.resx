@@ -1874,6 +1874,12 @@
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Odešlete hlášení o problému, abychom se na to mohli podívat.</value></data>
   <data name="Exit.ClockAhead" xml:space="preserve"><value>Hodiny vašeho počítače předcházejí o {0}: nastavte jim automatickou aktualizaci.</value></data>
   <data name="Exit.ClockBehind" xml:space="preserve"><value>Hodiny vašeho počítače se zpožďují o {0}: nastavte jim automatickou aktualizaci.</value></data>
+  <data name="Clock.Behind" xml:space="preserve"><value>Hodiny vašeho počítače se zpožďují o {0}. Asi po 15 minutách lovu se už nic neukládá.
+
+Opravíte to takto: otevřete v systému Windows Nastavení &gt; Čas a jazyk &gt; Datum a čas, zapněte „Nastavit čas automaticky“ a „Nastavit časové pásmo automaticky“ a stiskněte „Synchronizovat“.</value></data>
+  <data name="Clock.Ahead" xml:space="preserve"><value>Hodiny vašeho počítače se předbíhají o {0}. Hra se pak může zavřít hned po spuštění nebo nic neuloží.
+
+Opravíte to takto: otevřete v systému Windows Nastavení &gt; Čas a jazyk &gt; Datum a čas, zapněte „Nastavit čas automaticky“ a „Nastavit časové pásmo automaticky“ a stiskněte „Synchronizovat“.</value></data>
   <data name="Exit.Dll" xml:space="preserve"><value>Soubor hry byl nahrazen (často steam_api.dll nebo DLL modu). Ověřte soubory hry ve službě Steam.</value></data>
   <data name="Exit.Verify" xml:space="preserve"><value>Ověřit soubory hry ve službě Steam</value></data>
   <data name="Exit.Crash" xml:space="preserve"><value>Hra se zastavila.</value></data>

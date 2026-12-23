@@ -346,6 +346,33 @@ public sealed class LaunchMapTests : UiContext
         else { cut.WaitForAssertion(() => Assert.Null(cut.Find("button.go").GetAttribute("disabled"))); Assert.Null(service.Started); } // the start ended without a hunt
     }
 
+    // #1748: a wrong PC clock is told before the hunt; Cancel starts nothing, Start anyway starts
+    [Theory]
+    [InlineData("clock:behind", "1h 1m behind", "nothing is saved", true)]
+    [InlineData("clock:behind", "1h 1m behind", "nothing is saved", false)]
+    [InlineData("clock:ahead", "3h ahead", "close right after it starts", true)]
+    public void PlayWithAWrongClockAsksFirst(string mock, string off, string happens, bool startAnyway)
+    {
+        var service = new Recording();
+        Services.AddSingleton<IServersService>(service);
+        Services.AddSingleton<ILauncherBridge>(new Resurgence.Services.Mocks.MockLauncherBridge(Microsoft.Extensions.Logging.Abstractions.NullLogger<Resurgence.Services.Mocks.MockLauncherBridge>.Instance, mock));
+        var modal = Services.GetRequiredService<Resurgence.Ui.Modals.ModalService>();
+        var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1));
+        cut.WaitForAssertion(() => Assert.Null(cut.Find("button.go").GetAttribute("disabled")));
+
+        cut.Find("button.go").Click();
+        cut.WaitForAssertion(() => Assert.Equal(typeof(Resurgence.Ui.Modals.AlertDialog), modal.Type));
+        Assert.Null(service.Started); // asked first
+        var text = (string)modal.Parameters!["Text"]!;
+        Assert.Contains(off, text);
+        Assert.Contains(happens, text);
+        Assert.Contains("Sync now", text);
+        ((TaskCompletionSource<bool>)modal.Parameters["Answer"]!).SetResult(startAnyway);
+
+        if (startAnyway) cut.WaitForAssertion(() => Assert.Equal((2, 101), service.Started));
+        else { cut.WaitForAssertion(() => Assert.Null(cut.Find("button.go").GetAttribute("disabled"))); Assert.Null(service.Started); }
+    }
+
     // the tooltip follows the hover of the list as well as of the map, and goes when the pointer leaves; a click only chooses the start
     [Fact]
     public void HoveringALodgeInTheListShowsItsTooltipAndAClickOnlyChoosesTheStart()

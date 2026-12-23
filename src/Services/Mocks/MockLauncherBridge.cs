@@ -5,6 +5,7 @@ namespace Resurgence.Services.Mocks;
 /// <param name="mock">Development states of the "Game folder" window: "folder:two" (a second install seen), "folder:manual" (chosen by the player), "folder:gone" (the chosen folder lost the game), "folder:none" (no game; a start says so),
 /// "folder:refuse" (the picker refuses the folder). "licence:owned", "licence:not_owned" and "licence:unknown" (no game, and the Steam licence the server reports for the account), "licence:nosteam" (no game, no Steam). States of the game check (docs/website.md#the-game-check): "check:old", "check:updating", "check:newer", "check:files", "check:path", "check:steam",
 /// "check:windows", "check:disk", "check:systemdisk" (the system drive is low: the warning, and a dialog with "Start anyway" at Play), "check:running", "check:dlls", "check:runtime", "check:content" (one problem each) and "check:many" (an old game, a path and a disk warning). Opening Steam "fixes" the problem, as the player would in Steam.
+/// "clock:behind" (61 minutes) and "clock:ahead" (3 hours): the PC's clock is off the server's, so Play asks first.
 /// Steam states of a start (docs/website.md#starting-without-steam): "steam:none" (Steam is not installed: the start goes on without it at once) and "steam:wait" (Steam is not signed in: the start waits for it 20 seconds or until "Start without Steam"); "check:steam" is the first one.
 /// "launch:nodirect", "launch:unknown" and "launch:refused": the starts the direct connection refuses (no name announced, a copy of the game the launcher does not know, the host patch refused).
 /// States of a game that is closing (docs/website.md#the-game-check): "leftover:wait" (a start waits 10 seconds for the previous game, "Closing the previous game…", then goes on, without Steam as "steam:none"; Close the game works as slowly), and with the game running "close:slow" (Close the game
@@ -22,6 +23,7 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
 
     static InstallCheck SystemDisk => new("disk", "warn", "Check.Disk.System", new Dictionary<string, string> { ["drive"] = @"C:\", ["free"] = "228 MB" });
     public InstallCheck? LowSystemDisk() => check == "systemdisk" ? SystemDisk : null;
+    public TimeSpan? ClockOff() => mock switch { "clock:behind" => TimeSpan.FromMinutes(-61), "clock:ahead" => TimeSpan.FromHours(3), _ => null };
 
     IReadOnlyList<InstallCheck> Checks()
     {

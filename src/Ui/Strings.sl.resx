@@ -1874,6 +1874,12 @@
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Pošlji poročilo o težavi, da si lahko ogledamo.</value></data>
   <data name="Exit.ClockAhead" xml:space="preserve"><value>Ura tvojega računalnika prehiteva za {0}: nastavi jo na samodejno posodabljanje.</value></data>
   <data name="Exit.ClockBehind" xml:space="preserve"><value>Ura tvojega računalnika zaostaja za {0}: nastavi jo na samodejno posodabljanje.</value></data>
+  <data name="Clock.Behind" xml:space="preserve"><value>Ura tvojega računalnika zaostaja za {0}. Po približno 15 minutah lova se nič več ne shrani.
+
+Kako to popraviš: odpri Nastavitve Windows &gt; Čas in jezik &gt; Datum in ura, vklopi »Samodejno nastavi uro« in »Samodejno nastavi časovni pas«, nato pritisni »Sinhroniziraj zdaj«.</value></data>
+  <data name="Clock.Ahead" xml:space="preserve"><value>Ura tvojega računalnika prehiteva za {0}. Igra se lahko zato zapre takoj po zagonu ali ničesar ne shrani.
+
+Kako to popraviš: odpri Nastavitve Windows &gt; Čas in jezik &gt; Datum in ura, vklopi »Samodejno nastavi uro« in »Samodejno nastavi časovni pas«, nato pritisni »Sinhroniziraj zdaj«.</value></data>
   <data name="Exit.Dll" xml:space="preserve"><value>Datoteka igre je bila zamenjana (pogosto steam_api.dll ali DLL modifikacije). Preveri datoteke igre v Steamu.</value></data>
   <data name="Exit.Verify" xml:space="preserve"><value>Preveri datoteke igre v Steamu</value></data>
   <data name="Exit.Crash" xml:space="preserve"><value>Igra se je ustavila.</value></data>

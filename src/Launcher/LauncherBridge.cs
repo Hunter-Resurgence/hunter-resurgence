@@ -123,6 +123,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         return checks.RunAsync(opening);
     }
     public InstallCheck? LowSystemDisk() => checks is null ? rest.LowSystemDisk() : checks.LowSystemDisk();
+    public TimeSpan? ClockOff() => clock?.Ahead;
     public Result FixDisplay() => checks?.FixDisplay() ?? rest.FixDisplay();
 
     public Result ChooseGameFolder() => chooseFolder?.Invoke() ?? rest.ChooseGameFolder();

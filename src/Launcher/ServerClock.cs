@@ -5,14 +5,14 @@ namespace Resurgence.Launcher;
 
 /// <summary>
 /// How far this PC's clock is from the community server's, from the <c>Date</c> header of a launcher request to the server (the install check's, at the start): <see cref="Observe"/> every answer, read <see cref="Ahead"/>.
-/// One instance per launcher (<see cref="LauncherEnv.Clock"/>); the early-exit window uses it, and the clock warning (#648) can too. The server's time is kept with a monotonic stamp and moved on by it, so a player who corrects the clock afterwards is
+/// One instance per launcher (<see cref="LauncherEnv.Clock"/>); the early-exit window and Play's clock warning (#1748) use it. The server's time is kept with a monotonic stamp and moved on by it, so a player who corrects the clock afterwards is
 /// no longer told it is off. ponytail: the header has whole seconds and the request's own time is not taken off, far below <see cref="Tolerance"/>.
 /// </summary>
 /// <param name="now">This PC's time; a test passes its own.</param>
 /// <param name="uptime">A monotonic time (it does not follow the clock being set); a test passes its own.</param>
 public sealed class ServerClock(Func<DateTimeOffset>? now = null, Func<TimeSpan>? uptime = null)
 {
-    /// <summary>A difference up to this is a clock in step (time zones and daylight saving never differ by minutes).</summary>
+    /// <summary>A difference up to this is a clock in step (time zones and daylight saving never differ by minutes). It is also how long before its token ends the game asks for a new one, by the PC's clock: further behind, it asks too late.</summary>
     public static readonly TimeSpan Tolerance = TimeSpan.FromMinutes(5);
 
     (DateTimeOffset Server, TimeSpan At)? seen;

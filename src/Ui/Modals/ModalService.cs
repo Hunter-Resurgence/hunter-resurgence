@@ -92,6 +92,11 @@ public sealed class ModalService(RunningGame? game = null, ILegacyCleanupService
     public async Task<bool> LowDiskFirst(ILauncherBridge bridge, Microsoft.Extensions.Localization.IStringLocalizer l) =>
         await Task.Run(bridge.LowSystemDisk) is not { } low || await Confirm(l.Text(low), yes: l["Maintenance.StartAnyway"].Value, no: l["Dialog.Cancel"].Value);
 
+    /// <summary>Before a game start with the PC's clock more than a few minutes off the server's (#1748): what goes wrong and how to set the clock, in a Yes/No dialog: Start anyway starts, Cancel does not. False when the start must not go on; true at once with the clock in step or not measured.</summary>
+    public async Task<bool> ClockFirst(ILauncherBridge bridge, Microsoft.Extensions.Localization.IStringLocalizer l) =>
+        bridge.ClockOff() is not { } off || await Confirm(l[off < TimeSpan.Zero ? "Clock.Behind" : "Clock.Ahead", l.HoursMinutes((int)Math.Round(off.Duration().TotalMinutes))].Value,
+            yes: l["Maintenance.StartAnyway"].Value, no: l["Dialog.Cancel"].Value);
+
     /// <summary>Before a hunt starts (docs/server.md#planned-downtime): in the last <see cref="PlannedMaintenance.Soon"/> before an announced downtime the player is asked to start anyway or wait. False when the start must not go on; true at once
     /// when no downtime is that near or the server does not answer.</summary>
     public async Task<bool> MaintenanceFirst(IMaintenanceService service, Microsoft.Extensions.Localization.IStringLocalizer l)

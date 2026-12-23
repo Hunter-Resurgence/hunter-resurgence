@@ -1874,6 +1874,12 @@
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Envoyez un rapport de problème pour que nous puissions regarder.</value></data>
   <data name="Exit.ClockAhead" xml:space="preserve"><value>L'horloge de votre PC avance de {0} : réglez-la sur la mise à jour automatique.</value></data>
   <data name="Exit.ClockBehind" xml:space="preserve"><value>L'horloge de votre PC retarde de {0} : réglez-la sur la mise à jour automatique.</value></data>
+  <data name="Clock.Behind" xml:space="preserve"><value>L'horloge de votre PC retarde de {0}. Après environ 15 minutes de chasse, plus rien n'est enregistré.
+
+Pour corriger : ouvrez Paramètres Windows &gt; Heure et langue &gt; Date et heure, activez « Régler l'heure automatiquement » et « Définir le fuseau horaire automatiquement », puis cliquez sur « Synchroniser maintenant ».</value></data>
+  <data name="Clock.Ahead" xml:space="preserve"><value>L'horloge de votre PC avance de {0}. Le jeu peut alors se fermer juste après son démarrage, ou ne rien enregistrer.
+
+Pour corriger : ouvrez Paramètres Windows &gt; Heure et langue &gt; Date et heure, activez « Régler l'heure automatiquement » et « Définir le fuseau horaire automatiquement », puis cliquez sur « Synchroniser maintenant ».</value></data>
   <data name="Exit.Dll" xml:space="preserve"><value>Un fichier du jeu a été remplacé (souvent steam_api.dll ou la DLL d'un mod). Vérifiez les fichiers du jeu dans Steam.</value></data>
   <data name="Exit.Verify" xml:space="preserve"><value>Vérifier les fichiers du jeu dans Steam</value></data>
   <data name="Exit.Crash" xml:space="preserve"><value>Le jeu s'est arrêté.</value></data>
