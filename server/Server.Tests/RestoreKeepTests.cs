@@ -123,8 +123,9 @@ public class RestoreKeepTests : StateTestBase
         Buy(780);  // lodge 10,000,000
         Assert.Equal(200, state.SaveLodge(ME, 10000000, """{"name": "mine", "animal_slots": [], "weapon_slots": []}"""u8.ToArray()));
 
-        Restorer.Import(state, Zip(Copy(780, 9400), wallet: wallet), ME, tmp);  // the zip's copy gets a new empty lodge
-        Restorer.Import(state, Zip(Copy(780, 9400), wallet: wallet), ME, tmp);
+        var zip = Zip(Copy(780, 9400), wallet: wallet);
+        Restorer.Import(state, zip, ME, tmp);  // the zip's copy gets a new empty lodge
+        Restorer.Import(state, zip, ME, tmp);
 
         Assert.Contains("10000000", LodgeIds());
         Assert.DoesNotContain("10000001", LodgeIds());
