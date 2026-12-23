@@ -115,6 +115,20 @@ public class RestoreKeepTests : StateTestBase
     }
 
     [Theory]
+    [InlineData(null)]  // the lodge is kept
+    [InlineData("""{"id": 61, "lodge_type_id": 780, "name": "Zip lodge", "animal_slots": [], "weapon_slots": []}""")]  // the restore brings a lodge of its type
+    public void TestALodgeRowThatIsNullDoesNotStopARestore(string? restored)
+    {
+        Buy(780);  // lodge 10,000,000
+        using (var con = state.Store.Open(ME))
+            Assert.Equal(1, con.Exec("UPDATE lodges SET node = 'null' WHERE account_id = $a AND id = '10000000' AND source = ?", State.LodgeOne));
+
+        Restorer.Import(state, Zip(lodge: restored), ME, tmp);
+
+        Assert.Equal(restored is null, LodgeIds().Contains("10000000"));
+    }
+
+    [Theory]
     [InlineData(true)]  // an own backup
     [InlineData(false)]  // a public zip
     public void TestARestoreThatBringsALodgeItemWithoutItsLodgeThenRunAgainKeepsTheUsedLodge(bool wallet)

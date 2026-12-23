@@ -32,7 +32,8 @@ public sealed partial class State
             ? [.. LodgeRows(con).Where(r => ExactId(r.Id) >= ServerLodgeBase).Select(r => (r.Source, r.Id, r.Node))] : []);
     }
 
-    /// <summary>What a lodge holds that the player did, over both its rows: the trophies and weapons in its slots (the row that holds more), and one more for a name other than its type's.</summary>
+    /// <summary>What a lodge holds that the player did, over both its rows: the trophies and weapons in its slots (the row that holds more), and one more for a name other than its type's.
+    /// The weapons of a gun rack the account sold count too: they are kept, and the game shows them again once it owns the rack.</summary>
     static int LodgeUse(List<JsonObject> rows, string typeName) =>
         rows.Max(row => Held(key => row[key]).Count())
         + (rows.Any(row => Py.IsStr(row["name"]) && (string)row["name"]! != typeName) ? 1 : 0);
@@ -99,7 +100,7 @@ public sealed partial class State
         var mounted = con.Rows("SELECT node FROM lodges WHERE account_id = $a AND source IN (?, ?)", LodgeList, LodgeOne)
             .SelectMany(r => (JsonNode.Parse((string)r[0])?["animal_slots"] as JsonArray ?? []).OfType<JsonObject>())
             .Select(s => TrophyId(s["trophy_id"])).OfType<JsonNode>().Select(Py.Str).ToHashSet();
-        var lodges = kept.Rows.Select(r => (r.Source, r.Id, Node: (JsonObject)JsonNode.Parse(r.Node)!)).ToList();
+        var lodges = kept.Rows.Select(r => (r.Source, r.Id, Node: (JsonNode.Parse(r.Node) as JsonObject)!)).Where(r => r.Node is not null).ToList();  // an uploaded save can hold `null` for a lodge
         foreach (var (_, _, node) in lodges)
         {
             foreach (var slot in (node["weapon_slots"] as JsonArray ?? []).OfType<JsonObject>())
