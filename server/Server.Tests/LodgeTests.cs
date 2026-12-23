@@ -531,6 +531,27 @@ public class LodgeTests : StateTestBase, IAsyncLifetime
         Assert.False((bool)(await Read(V2, $"/game/user/{OWNER}/lodges/7", viewer))["weapon_slots_unlocked"]!);  // a rack no longer owned
     }
 
+    [Theory]  // #2227: the reply, the save and the sale read one layout number from the two rows (3: the rustic one, its rack not owned)
+    [InlineData("\"3\"", "\"3\"")]  // text in both rows
+    [InlineData("3", null)]          // only the list row names it
+    [InlineData("3", "\"x\"")]       // the single's value is no number
+    [InlineData("\"x\"", "3")]       // the list's value is no number
+    public async Task TestTheLayoutNumberOfEitherRowHidesAndKeepsTheWeapons(string? list, string? one)
+    {
+        const string Weapons = """[{"slot_id": 500, "weapon_id": 41, "rotation": 0}]""";
+        using (var con = state.Store.Open(OWNER))
+            foreach (var (path, engine) in new[] { ("/game/user/lodges", list), ("/game/user/lodge", one) })
+            {
+                var lodge = O($$"""{"id": 7, "name": "l", "locked": false, "style_id": 0, "weapon_slots_unlocked": true, "animal_slots": [], "weapon_slots": {{Weapons}}}""");
+                if (engine is not null) lodge["lodge_engine_id"] = JsonNode.Parse(engine);
+                PlayerRows.AddLodge(con, path, "7", lodge);
+            }
+        Assert.False((bool)(await Read(V2, $"/game/user/{OWNER}/lodges/7", viewer))["weapon_slots_unlocked"]!);
+        Assert.Equal((200, ""), await Call("POST", "api.test", "/v1/game/user/lodges/7", owner, """{"weapon_slots": []}""", Json));
+        Assert.Equal((200, ""), await Call("PUT", V2, "/game/user/lodges/7", owner, """{"weapon_slots": []}"""));
+        Eq(Weapons, (await Read(V2, $"/game/user/{OWNER}/lodges/7", viewer))["weapon_slots"]);
+    }
+
     [Fact]
     public async Task TestASaveWithoutTheGunRackKeepsTheStoredWeapons()  // #2189: the game is told to hide them, so its saves carry none
     {
@@ -563,7 +584,7 @@ public class LodgeTests : StateTestBase, IAsyncLifetime
         Assert.Single(one["animal_slots"]!.AsArray());
         // another lodge's weapon still marks the whole game save as that lodge's (#1913), rack or not
         Assert.Equal(200, (await Call("POST", "api.test", "/v1/game/user/lodges/7", owner, """{"animal_slots": [{"slot_id": 2, "trophy_id": 22}], "weapon_slots": [{"slot_id": 501, "weapon_id": 43}]}""", Json)).Status);
-        Assert.Single((await Read(V2, $"/game/user/{OWNER}/lodges/7", viewer))["animal_slots"]!.AsArray());
+        Assert.Equal(21, (int)Assert.Single((await Read(V2, $"/game/user/{OWNER}/lodges/7", viewer))["animal_slots"]!.AsArray())!["trophy_id"]!);
 
         Eq("[]", (await Put(8))["weapon_slots"]);  // ownership unknown: stored as sent
 
