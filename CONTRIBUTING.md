@@ -51,7 +51,7 @@ The release signs the Setup and the launcher's exes and DLLs (`hr_core.dll` too)
 
 The payload `hr_core.dll` accepts is built into it from two repository variables (not secrets: a public key is public), passed to every build of the release: `HR_CORE_PAYLOAD_KEY` (the Ed25519 public key, 64 hex digits) and `HR_CORE_MIN_PAYLOAD` (the lowest payload build version, 0 when unset). Without a key the DLL accepts no payload; a fork's build has none.
 
-Separately, `.github/workflows/deploy.yml` deploys the website and the community server to the VPS when a `server-X.Y.Z` tag is pushed (see [docs/deploy.md](docs/deploy.md#deploys)). It is its own version, independent of the launcher's `vX.Y.Z`: a merge to `main` deploys nothing, and a launcher release deploys nothing. Its secrets are `DEPLOY_HOST`, `DEPLOY_USER` and `DEPLOY_KEY`; without them it deploys nothing.
+Separately, `.github/workflows/deploy.yml` deploys the website and the community server to the VPS when a `server-X.Y.Z` tag is pushed (see [docs/deploy.md](docs/deploy.md#deploys)). It is its own version, independent of the launcher's `vX.Y.Z`: a merge to `main` deploys nothing, and a launcher release deploys nothing. Its secrets are `DEPLOY_HOST`, `DEPLOY_USER` and `DEPLOY_KEY`, in the `deploy` environment, which only `server-*` tags and `main` can use; without them it deploys nothing.
 
 When a release is published or a deploy succeeds, `.github/workflows/discord-release-threads.yml` tells the Discord threads linked in the pull requests it ships that the fix is out, and after a release `.github/workflows/virustotal.yml` scans the Setup, the update stub and the launcher exe on VirusTotal and appends the result to the release notes; both are described in [docs/deploy.md](docs/deploy.md#discord-threads-at-release) and [docs/deploy.md](docs/deploy.md#virustotal-scan).
 
@@ -78,7 +78,7 @@ git push origin v0.2.0
 - Deploy tags `server-X.Y.Z` cannot be deleted or moved either (tag ruleset "tags: protect server deploys", no bypass): a wrong deploy is fixed with the next version, never by moving a tag.
 - `-rc.N` prereleases are immutable too and stay public, so use them sparingly.
 - Pull requests from forks need the maintainer's approval before CI runs.
-- A pull request merges only when the required checks `build`, `server-ubuntu` and `checks` passed (branch ruleset "main: reviewed changes"); a check skipped by the `changes` job counts as passed. A merged pull request's branch is deleted automatically ("Automatically delete head branches"); workflow artifacts and logs are kept 30 days.
+- A pull request merges only when the required checks `build`, `server-ubuntu`, `checks`, `rust` and `launcher` passed (branch ruleset "main: reviewed changes"); a check skipped by the `changes` job counts as passed. A merged pull request's branch is deleted automatically ("Automatically delete head branches"); workflow artifacts and logs are kept 30 days.
 
 ## CI and updates
 

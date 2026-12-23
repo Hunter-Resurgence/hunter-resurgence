@@ -105,6 +105,75 @@ public class RestoreKeepTests : StateTestBase
         return (string)con.Scalar("SELECT node FROM lodges WHERE account_id = $a AND source = ? AND id = ?", source, id)!;
     }
 
+    /// <summary>The state again, with no limit on the lodge item 780.</summary>
+    void AllowManyLodges()
+    {
+        var app = APP;
+        AddStoreItems(app);
+        app["items"]!.AsArray().First(i => (long)i!["id"]! == 780)!["ownMultiple"] = true;
+        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false);
+    }
+
+    [Theory]
+    [InlineData(null)]  // the lodge is kept
+    [InlineData("""{"id": 61, "lodge_type_id": 780, "name": "Zip lodge", "animal_slots": [], "weapon_slots": []}""")]  // the restore brings a lodge of its type
+    public void TestALodgeRowThatIsNullDoesNotStopARestore(string? restored)
+    {
+        Buy(780);  // lodge 10,000,000
+        using (var con = state.Store.Open(ME))
+            Assert.Equal(1, con.Exec("UPDATE lodges SET node = 'null' WHERE account_id = $a AND id = '10000000' AND source = ?", State.LodgeOne));
+
+        Restorer.Import(state, Zip(lodge: restored), ME, tmp);
+
+        Assert.Equal(restored is null, LodgeIds().Contains("10000000"));
+    }
+
+    [Theory]
+    [InlineData(true)]  // an own backup
+    [InlineData(false)]  // a public zip
+    public void TestARestoreThatBringsALodgeItemWithoutItsLodgeThenRunAgainKeepsTheUsedLodge(bool wallet)
+    {
+        AllowManyLodges();
+        Buy(780);  // lodge 10,000,000
+        Assert.Equal(200, state.SaveLodge(ME, 10000000, """{"name": "mine", "animal_slots": [], "weapon_slots": []}"""u8.ToArray()));
+
+        var zip = Zip(Copy(780, 9400), wallet: wallet);
+        Restorer.Import(state, zip, ME, tmp);  // the zip's copy gets a new empty lodge
+        Restorer.Import(state, zip, ME, tmp);
+
+        Assert.Contains("10000000", LodgeIds());
+        Assert.DoesNotContain("10000001", LodgeIds());
+        Assert.Equal("mine", (string)JsonNode.Parse(Node("10000000"))!["name"]!);
+    }
+
+    const string Renamed = """{"name": "newer", "animal_slots": [], "weapon_slots": []}""";
+    const string Zeros = """{"animal_slots": [{"slot_id": 1, "trophy_id": 0, "pose_id": 0}, {"slot_id": 2, "trophy_id": 0, "pose_id": 0}], "weapon_slots": [{"slot_id": 500, "weapon_id": 0, "rotation": 0}]}""";
+
+    [Theory]
+    [InlineData(true, Renamed, "10000000")]  // the fuller of two used lodges
+    [InlineData(false, Renamed, "10000001")]  // alike: the newer
+    [InlineData(false, null, "10000000")]  // a newer lodge nothing was done with
+    [InlineData(false, Zeros, "10000000")]  // a slot holding 0 is empty
+    public void TestWithOneCopyLeftTheMostUsedLodgeStays(bool olderHoldsATrophy, string? newer, string kept)
+    {
+        AllowManyLodges();
+        Buy(780);  // lodge 10,000,000
+        Buy(780);  // 10,000,001
+        using (var con = state.Store.Open(ME))
+        {
+            con.Exec("INSERT INTO harvests (account_id, kill_id, body) VALUES ($a, 30, ?)", """{"species": 2, "score": 5, "taxidermized": true}""");
+            con.Exec("DELETE FROM items WHERE account_id = $a AND guid = (SELECT MAX(guid) FROM items WHERE account_id = $a AND item_id = 780)");  // more lodges than copies
+        }
+        var trophy = olderHoldsATrophy ? """{"slot_id": 1, "trophy_id": 30, "pose_id": 0}""" : "";
+        Assert.Equal(200, state.SaveLodge(ME, 10000000, System.Text.Encoding.UTF8.GetBytes($$"""{"name": "older", "animal_slots": [{{trophy}}], "weapon_slots": []}""")));
+        if (newer is not null)
+            Assert.Equal(200, state.SaveLodge(ME, 10000001, System.Text.Encoding.UTF8.GetBytes(newer)));
+
+        Restorer.Import(state, Zip(), ME, tmp);  // the zip's lodge 61 is of no type
+
+        Assert.Equal(["61", kept], LodgeIds());
+    }
+
     [Fact]
     public void TestAnUploadKeepsTheItemsBoughtHereAndTheStartKitIsNotDuplicated()
     {

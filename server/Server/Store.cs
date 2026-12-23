@@ -1070,7 +1070,6 @@ public sealed class Store
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'trophy_feed'")! == 0)
             con.Script("ALTER TABLE accounts ADD COLUMN trophy_feed INTEGER");
         con.Script(TrophyPosts);  // #2053, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
-        State.KeyTrophyPosts(con);  // #2167, every start and guarded by the key's sign
         DropTrophyRowsOfGoneAccounts(con);  // #2053, every start: the rows of accounts that are gone (a restore or an older server's delete) are cleaned like DeleteAccount does
         con.Script(StoreSalePicks);  // schema 45 (#1047), every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         // #1159, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above: the hunterscore of every heartbeat with hunt events reads the open hunt's harvests through it (State.HuntStatsOf), not all the account's under the write lock
@@ -1127,6 +1126,7 @@ public sealed class Store
         // #1458, every start and guarded by the column and by its own `ts IS NULL` (not by the version), like the steps above: `photos.ts`, the time the gallery is ordered by, is added and every picture without one gets it (State.FillPhotoTimes); a second start sets none
         if (State.FillPhotoTimes(con) is var (photoTimes, photoTimesImported) && photoTimes > 0)
             Console.WriteLine($"photo times set: {photoTimes} ({photoTimesImported} imported)");
+        State.KeyTrophyPosts(con);  // #2167 and #2226, every start, idempotent; after the photo times, which it reads
         // #1573, every start and guarded by its own IF NOT EXISTS (not by the version): `photo_counter` is the highest photo id ever handed out (State.NextPhotoId), seeded from the photos there are. `photos.id` is a bare
         // rowid, so without it deleting the newest photo lets the next one take its id, and with it the name (a name is made of the account and the id): the deleted photo's public link would open the new picture. An older server ignores the table
         con.Script("CREATE TABLE IF NOT EXISTS photo_counter (last INTEGER NOT NULL); INSERT INTO photo_counter SELECT COALESCE((SELECT MAX(id) FROM photos), 0) WHERE NOT EXISTS (SELECT 1 FROM photo_counter);");

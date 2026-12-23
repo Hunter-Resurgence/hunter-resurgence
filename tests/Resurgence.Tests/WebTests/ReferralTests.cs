@@ -742,6 +742,7 @@ public sealed class ReferralTests : UiContext
         Render<ReferralProgress>(p => p.Add(x => x.Code, "ABCD2345"));
 
         Assert.EndsWith("/auth/steam/login?next=%2Fjoin%2FABCD2345", nav.Uri);
+        Assert.True(Assert.Single(((Bunit.TestDoubles.BunitNavigationManager)nav).History).Options.ForceLoad);  // in a circuit: a full page load, to a page the server serves
     }
 
     [Fact]

@@ -146,8 +146,7 @@
 
     async Task Popover(string function)
     {
-        await using var shell = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Resurgence.Ui/shell.js");
-        await shell.InvokeVoidAsync(function, "friends");
+        await JS.ShellAsync(shell => shell.InvokeVoidAsync(function, "friends"));
     }
 
     public void Dispose() => stop.Cancel();

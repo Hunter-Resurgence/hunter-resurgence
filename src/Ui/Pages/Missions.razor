@@ -89,8 +89,7 @@ else { <div class="skeleton skeleton-page"></div> }
     {
         if (!scrollPending || data is null || Group is not { } id) return;
         scrollPending = false;
-        await using var shell = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Resurgence.Ui/shell.js");
-        await shell.InvokeVoidAsync("scrollToPack", id);
+        await JS.ShellAsync(shell => shell.InvokeVoidAsync("scrollToPack", id));
     }
 
     protected override async Task OnInitializedAsync()

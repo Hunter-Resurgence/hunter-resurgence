@@ -64,14 +64,14 @@ public sealed partial class State
             _ => null,
         };
 
-        /// <summary>Whether the lodge may show its weapons: its gun rack is owned, or unknown to the catalogue (either stored row names the layout).</summary>
+        /// <summary>Whether the lodge may show its weapons: its gun rack is owned, or unknown to the catalogue (<see cref="Layout"/> of its stored rows).</summary>
         bool Shows(object lodge)
         {
             var id = (long)lodge;
             if (shows.TryGetValue(id, out var known)) return known;
-            var engine = con.Rows("SELECT json_extract(CASE WHEN json_valid(node) THEN node ELSE '{}' END, '$.lodge_engine_id') FROM lodges WHERE account_id = $a AND CAST(id AS INTEGER) = ?", id)
-                .Select(r => Whole(r[0])).FirstOrDefault(e => e is not null);
-            return shows[id] = state.RackOwned(con, engine is { } e ? JsonValue.Create(e) : null) != false;
+            var layout = Layout(con.Rows("SELECT source, CASE WHEN json_valid(node) THEN node ELSE '{}' END -> '$.lodge_engine_id' FROM lodges WHERE account_id = $a AND source IN (?, ?) AND CAST(id AS INTEGER) = ? ORDER BY n", LodgeList, LodgeOne, id)
+                .Select(r => ((string)r[0], r[1] is string json ? JsonNode.Parse(json) : null)));  // `->` keeps the value's JSON type
+            return shows[id] = state.RackOwned(con, layout) != false;
         }
 
         public bool OnRack(long guid, long itemId)
