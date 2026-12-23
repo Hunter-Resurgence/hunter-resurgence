@@ -16,7 +16,8 @@ def results(path):
     for r in root.findall(".//{*}UnitTestResult"):
         cls = classes.get(r.get("testId"), "")
         yield (cls.rsplit(".", 1)[-1], r.get("testName", "").removeprefix(cls + "."), r.get("outcome"),
-               r.findtext(".//{*}ErrorInfo/{*}Message") or "", r.findtext(".//{*}StdOut") or "")
+               r.findtext(".//{*}ErrorInfo/{*}Message") or "",
+               "\n".join(m.text or "" for m in r.findall(".//{*}TextMessages/{*}Message")) or r.findtext(".//{*}StdOut") or "")
 
 
 def passed(trx, txt):
