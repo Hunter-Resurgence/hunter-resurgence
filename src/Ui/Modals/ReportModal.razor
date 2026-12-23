@@ -97,8 +97,7 @@
     {
         try
         {
-            await using var shell = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Resurgence.Ui/shell.js");
-            await shell.InvokeVoidAsync("copy", sent!.Reference);
+            await JS.ShellAsync(shell => shell.InvokeVoidAsync("copy", sent!.Reference));
         }
         catch (JSException) { return; } // the clipboard refused: the reference stays selectable in the box
         var click = ++copies;

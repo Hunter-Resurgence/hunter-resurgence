@@ -154,11 +154,9 @@
             timeZone = savedTimeZone = session.TimeZone ?? "";
             dateFormat = savedDateFormat = session.DateFormat ?? DisplayFormats.Dates[0];
             timeFormat = savedTimeFormat = session.TimeFormat ?? DisplayFormats.Times[0];
-            var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Resurgence.Ui/shell.js");
-            zones = await module.InvokeAsync<string[]?>("timeZones") ?? [];
+            await JS.ShellAsync(async shell => zones = await shell.InvokeAsync<string[]?>("timeZones") ?? []);
             // a zone the browser's list lacks (chosen on another PC) stays selectable
             if (timeZone.Length > 0 && !zones.Contains(timeZone)) zones = [.. zones, timeZone];
-            await module.DisposeAsync();
         }
     }
 

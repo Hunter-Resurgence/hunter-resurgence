@@ -262,16 +262,18 @@ else
     async Task ReadInGame()
     {
         quiet = 0;
-        await using var shell = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Resurgence.Ui/shell.js");
-        if (await shell.InvokeAsync<bool>("hidden"))
+        await JS.ShellAsync(async shell =>
         {
-            if (!missed) await shell.InvokeVoidAsync("onceVisible", self ??= DotNetObjectReference.Create(this));
-            missed = true;
-            return;
-        }
-        missed = false;
-        await ReadPlayer();
-        StateHasChanged();
+            if (await shell.InvokeAsync<bool>("hidden"))
+            {
+                if (!missed) await shell.InvokeVoidAsync("onceVisible", self ??= DotNetObjectReference.Create(this));
+                missed = true;
+                return;
+            }
+            missed = false;
+            await ReadPlayer();
+            StateHasChanged();
+        });
     }
 
     /// <summary>The page is shown again after a read it skipped.</summary>
