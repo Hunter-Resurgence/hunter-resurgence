@@ -336,6 +336,35 @@ public class HunterscoreTests : StateTestBase
         Assert.Equal((double)state.PublicSheet(B, (long)kill["id"]!)!["harvestValue"]!, (double)kill["harvestValue"]!);
     }
 
+    /// <summary>The owner's hunt page sums the gm$ paid for its own kills (#2209): every `CSS Reward` row of each, nothing else, and no other viewer gets the figure.</summary>
+    [Fact]
+    public void TestTheOwnersHuntPageSumsWhatItsHarvestsPaid()
+    {
+        state = Online();
+        state.CreateAccount(B, "second");
+        state.ConnectReply(B);
+        state.HeartbeatReply(B, Events(
+            O("""{"event": 7, "individual": 81, "species": 1, "gender": 0, "weight_grams": 1000, "texture": 0}"""),
+            O("""{"event": 3, "individual": 81, "extended_species": 1}"""),
+            O("""{"event": 7, "individual": 82, "species": 1, "gender": 0, "weight_grams": 1000, "texture": 0}"""),
+            O("""{"event": 3, "individual": 82, "extended_species": 1}""")));
+        var ids = state.PublicHunt(B, null)!["kills"]!.AsArray().Select(k => (long)k!["id"]!).ToArray();
+        using (var con = state.Store.Open(B))
+        {
+            con.Exec("DELETE FROM wallet_log WHERE account_id = $a");
+            Assert.Equal(0, (long)state.PublicHunt(B, null, own: true)!["harvestGm"]!);  // played here, paid nothing
+            void Paid(double gm, string summary, double? without = null) =>
+                con.Exec("INSERT INTO wallet_log (account_id, ts, currency, amount, after, summary, item_ids, base) VALUES ($a, 0, 'gm', ?, 0, ?, '[]', ?)", gm, summary, without);
+            Paid(100, $"CSS Reward (Animal Id: {ids[0]})");
+            Paid(30, $"CSS Reward (Animal Id: {ids[0]})");  // the same kill paid again
+            Paid(250, $"CSS Reward (Animal Id: {ids[1]})", 200);  // with a bonus: what was paid counts
+            Paid(500, $"CSS Reward (Animal Id: {ids.Max() + 1})");  // another hunt's kill
+            Paid(1000, "gm$ reward");  // a mission
+        }
+        Assert.Equal(380, (long)state.PublicHunt(B, null, own: true)!["harvestGm"]!);
+        Assert.False(state.PublicHunt(B, null, viewer: 7)!.ContainsKey("harvestGm"));
+    }
+
     /// <summary>A kill gives what its X-ray needs (#1472): the species id of the outline, and the distinct organ ids of all its hits (bit index + 1; a vein, which has no picture, is left out), none for a kill with no organ bits.</summary>
     [Fact]
     public void TestAKillListsTheSpeciesIdAndTheDistinctOrgansOfAllItsHits()

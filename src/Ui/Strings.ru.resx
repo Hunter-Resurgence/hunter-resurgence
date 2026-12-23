@@ -1136,6 +1136,7 @@
   <data name="Stat.Max" xml:space="preserve"><value>Макс.</value></data>
   <data name="Stat.Distance" xml:space="preserve"><value>Пройденное расстояние</value></data>
   <data name="Stat.Duration" xml:space="preserve"><value>Длительность охоты</value></data>
+  <data name="Stat.HarvestGm" xml:space="preserve"><value>gm$, полученные за добычу</value></data>
   <data name="Stat.NoShots" xml:space="preserve"><value>Выстрелов не было</value></data>
   <data name="Stat.NoShotsExp" xml:space="preserve"><value>За эту охоту не сделано ни одного выстрела.</value></data>
   <data name="Stat.NoAnimalsExp" xml:space="preserve"><value>За эту охоту не было контактов с животными.</value></data>

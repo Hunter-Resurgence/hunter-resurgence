@@ -39,6 +39,13 @@ public sealed class HuntStatsTests : UiContext
         Assert.DoesNotContain("Collectables", Show(Hunt() with { CollectableTypes = null }).FindAll("h4").Select(h => h.TextContent));
     }
 
+    [Fact]
+    public void TheGmOfTheHarvestsIsALineUnderMiscOnlyWhenTheServerSendsIt()
+    {
+        Assert.Contains("gm$ earned from harvests1,250 gm$", Show(Hunt() with { HarvestGm = 1250 }).Find("table.misc").TextContent.Replace("\n", "").Replace("  ", ""));
+        Assert.DoesNotContain("gm$", Show(Hunt()).Find("table.misc").TextContent);
+    }
+
     // the achievements' day is the day of the hunt's end in the viewer's zone, like the header's time
     [Fact]
     public void AnAchievementsDayIsTheDayInTheViewersZone()

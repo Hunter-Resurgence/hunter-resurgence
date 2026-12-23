@@ -37,6 +37,7 @@ else
 <table class="misc tbl"><tbody>
     <tr><td>@L["Stat.Distance"]</td><td>@(Hunt.End is null ? "-" : Fmt.Kilometres(L, Hunt.DistanceKm))</td></tr>
     <tr><td>@L["Stat.Duration"]</td><td>@Fmt.Duration(L, Hunt.Seconds)</td></tr>
+    @if (Hunt.HarvestGm is { } gm) { <tr><td>@L["Stat.HarvestGm"]</td><td>@Fmt.Num(gm, "#,##0") gm$</td></tr> }
 </tbody></table>
 <h4 class="gap">@L["Stat.Antlers"]</h4>
 @if (Hunt.Antlers.Count == 0) { <p>@L["Stat.NoAntlersExp"]</p> }

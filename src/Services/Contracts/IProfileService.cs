@@ -73,7 +73,7 @@ public sealed record ShedAntler(string Species, bool Double, double Score, strin
 /// <param name="CollectableTypes">One row per collectable type of the hunt (collected, total and best score), null from an older server.</param>
 /// <param name="Achievements">The thresholds earned when it ended; <c>Date</c> is the day it ended.</param>
 public sealed record Expedition(long Id, string Reserve, string Lodge, DateTime Start, DateTime? End, IReadOnlyList<WeaponStat> Weapons, IReadOnlyList<SpeciesStat> Animals,
-    IReadOnlyList<Pickup> Collectables, IReadOnlyList<Achievement> Achievements, double DistanceKm, int Seconds, IReadOnlyList<ShedAntler> Antlers, IReadOnlyList<Kill> Kills, bool LodgeUnknown = false, IReadOnlyList<CollectableStat>? CollectableTypes = null);
+    IReadOnlyList<Pickup> Collectables, IReadOnlyList<Achievement> Achievements, double DistanceKm, int Seconds, IReadOnlyList<ShedAntler> Antlers, IReadOnlyList<Kill> Kills, bool LodgeUnknown = false, IReadOnlyList<CollectableStat>? CollectableTypes = null, long? HarvestGm = null);
 /// <param name="LodgeUnknown">The hunt started at a place the server's catalogue does not list (<paramref name="Lodge"/> is "" then).</param>
 public sealed record HistoryRow(long Id, DateTime Start, int Seconds, string Reserve, string Lodge, int Collectables, int Kills, bool LodgeUnknown = false);
 /// <param name="Kill">The kill sheet the row links to.</param>

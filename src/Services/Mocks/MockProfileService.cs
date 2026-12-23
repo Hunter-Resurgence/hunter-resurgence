@@ -347,7 +347,7 @@ public sealed class MockProfileService(string? mock = null, IFriendsService? fri
         // an id outside the made-up history (the captured one is a real id) shows the nearest entry
         var n = id is null ? 0 : (int)Math.Clamp(Latest - id.Value, 0, 54);
         var e = Make(id ?? Latest, n);
-        if (handle == Own) e = e with { Kills = [.. e.Kills.Select(k => k with { Taxidermy = Offer((int)(k.Id - FirstKill), k.Id) })] };
+        if (handle == Own) e = e with { HarvestGm = 1250, Kills = [.. e.Kills.Select(k => k with { Taxidermy = Offer((int)(k.Id - FirstKill), k.Id) })] };
         return Task.FromResult<Expedition?>(e);
     }
 

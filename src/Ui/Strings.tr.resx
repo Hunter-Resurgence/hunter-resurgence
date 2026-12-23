@@ -1136,6 +1136,7 @@
   <data name="Stat.Max" xml:space="preserve"><value>En fazla</value></data>
   <data name="Stat.Distance" xml:space="preserve"><value>Katedilen mesafe</value></data>
   <data name="Stat.Duration" xml:space="preserve"><value>Av Süresi</value></data>
+  <data name="Stat.HarvestGm" xml:space="preserve"><value>Avlardan kazanılan gm$</value></data>
   <data name="Stat.NoShots" xml:space="preserve"><value>Hiç atış yapılmadı</value></data>
   <data name="Stat.NoShotsExp" xml:space="preserve"><value>Bu avda hiç atış yapılmadı.</value></data>
   <data name="Stat.NoAnimalsExp" xml:space="preserve"><value>Bu avda hayvanlarla hiçbir etkileşim olmadı.</value></data>

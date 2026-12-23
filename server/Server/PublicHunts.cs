@@ -133,7 +133,7 @@ public sealed partial class State
     /// per-type sums, no pickups), `antlers` its shed antlers `{species, double, score}` (a restored hunt's are its backup's), `achievements` `{title, description, value, icon}` of the thresholds the hunt earned
     /// (the connect definitions' texts): for a hunt made here those whose earn time is its close, so never one a restore or a server start earned; for a restored hunt those its backup lists as earned between its start and its end. `kills` are
     /// `{id, species, speciesId, weapon, ammo, distanceM, score, harvestValue, weightKg, when, shots, organs, weaponsUsed, sheet}`: the weapon, ammo and distance of the last hit, `shots` the number of hits, `weaponsUsed` the distinct weapons of the hits in the order of the first one, `speciesId` the animal's species id (0 is a species; no key where it has none) and `organs` the distinct organ ids (<see cref="ScorePage.OrganIds"/>) of all the hits, ascending, which the card draws over the animal's outline (`/hunters/_organs/<speciesId>/<male|female|organ id>.png`, <see cref="HuntersApi"/>); `sheet` says the kill has a score sheet (`/score/&lt;id&gt;`): a kill made here, or a restored one whose backup saved its page. For the player's own page
-    /// (<paramref name="own"/>) a kill made here also has `taxidermy: {end, ems, gms, skull, done}` (<see cref="TaxidermyOffers"/>); a restored kill and anyone else's page have none. `photo` is the kill's trophy shot (the game's link of
+    /// (<paramref name="own"/>) a kill made here also has `taxidermy: {end, ems, gms, skull, done}` (<see cref="TaxidermyOffers"/>); a restored kill and anyone else's page have none; `harvestGm`, the gm$ the harvests paid (<see cref="HarvestGm"/>), is likewise the player's own only, for a hunt made here. `photo` is the kill's trophy shot (the game's link of
     /// the original) as the website link of <paramref name="viewer"/> (<see cref="DisplayLink"/>) on any page. Each of `antlers` also has the `id` its sheet opens with (`GET /hunters/&lt;handle&gt;/antler/&lt;id&gt;`, <see cref="PublicAntler"/>). Null for an unknown hunt.</summary>
     public JsonObject? PublicHunt(long account, long? id, bool own = false, long viewer = 0, string site = "")
     {
@@ -141,6 +141,7 @@ public sealed partial class State
             return null;
         HashSet<long> sheets, carcasses;
         bool tentHunt, madeHere = false;
+        long? harvestGm = null;  // the owner's only, of a hunt made here: a restored hunt has no payment rows
         var collectables = new JsonArray();
         var achievements = new JsonArray();
         long start = Integer(e["start_ts"]), end = Integer(e["end_ts"]), open = 0;  // open: the seconds since a hunt made here started, while it is open
@@ -163,6 +164,8 @@ public sealed partial class State
             if (con.Rows("SELECT first_event FROM expeditions WHERE account_id = $a AND id = ?", huntId).FirstOrDefault() is { } made)  // else a restored hunt
             {
                 madeHere = true;
+                if (own)
+                    harvestGm = HarvestGm(con, (reply["kills"] as JsonArray ?? []).Select(k => Integer(k?["id"])));
                 var next = con.Scalar("SELECT MIN(first_event) FROM expeditions WHERE account_id = $a AND id > ?", huntId) is long u ? u : long.MaxValue;
                 if (!Py.IsNum(e["end_ts"]))
                     open = Math.Max(0, (long)(Clock() - Real(e["start_ts"])));
@@ -219,6 +222,8 @@ public sealed partial class State
             ["kills"] = new JsonArray([.. (reply["kills"] as JsonArray ?? []).Select(Kill)]),
         };
         hunt["collectableTypes"] = C(view?["collectables"]) ?? new JsonArray();
+        if (harvestGm is { } gm)
+            hunt["harvestGm"] = gm;
         SetStart(hunt, e["location_id"], tentHunt);
         return hunt;
     }
