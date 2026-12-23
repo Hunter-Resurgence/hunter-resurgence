@@ -147,40 +147,61 @@ public sealed class GameManagementPageTests : UiContext
 
     static string Bar(IRenderedComponent<GameManagement> cut) => cut.Find("article.feeder .status").TextContent;
 
+    static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
+    static readonly FeederList Over = new([Feeder("a", 20, 0)], 0, new(1, 2));  // what the server says once the penalty is over
+
     [Fact]
-    public void WhenTheShownEndPassesTheListIsReadAgain()
+    public void WhenTheShownEndHasPassedTheNextTickReadsTheList()
     {
         var (cut, fake, clock) = At(InPenalty(Noon.ToUnixTimeSeconds() + 1));
         Assert.Contains("12:01", Bar(cut));  // rounded up: never before the real end
-        fake.Sent = new([Feeder("a", 20, 0)], 0, new(1, 2));
+        fake.Sent = Over;
 
-        clock.Advance(TimeSpan.FromSeconds(3));
+        clock.Advance(Minute);
 
         cut.WaitForAssertion(() => Assert.Equal("Active", Bar(cut)));
         Assert.Equal(2, fake.Reads);
     }
 
-    [Fact]
-    public async Task APageThatWasLeftReadsNothingMore()
+    [Theory]
+    [InlineData(false)]  // the server's clock is behind: it still says penalty
+    [InlineData(true)]  // the read failed: an empty list
+    public void AReadThatBringsNoNewStatusIsRepeatedAtTheNextTick(bool failed)
     {
-        var (_, fake, clock) = At(InPenalty(Noon.ToUnixTimeSeconds() + 60));
+        var (cut, fake, clock) = At(InPenalty(Noon.ToUnixTimeSeconds() - 60));
+        if (failed) fake.Sent = new([], 0, new(0, 0));
 
-        await DisposeComponentsAsync();
-        clock.Advance(TimeSpan.FromHours(1));
+        clock.Advance(Minute);
+        cut.WaitForAssertion(() => Assert.Equal(2, fake.Reads));
+        Assert.Equal("Penalty", Bar(cut));
+        fake.Sent = Over;
+        clock.Advance(Minute);
+
+        cut.WaitForAssertion(() => Assert.Equal("Active", Bar(cut)));
+        Assert.Equal(3, fake.Reads);
+    }
+
+    [Fact]
+    public async Task NothingIsReadWhileNoEndHasPassed()
+    {
+        var (_, fake, clock) = At(InPenalty(Noon.ToUnixTimeSeconds() + 1800));
+
+        clock.Advance(Minute);
+        await Task.Delay(300, Xunit.TestContext.Current.CancellationToken);  // the page's tick runs after Advance returns
 
         Assert.Equal(1, fake.Reads);
     }
 
     [Fact]
-    public void AnEndThatIsPastShowsTheStatusWordAndIsNotReadAgain()
+    public async Task APageThatWasLeftReadsNothingMore()
     {
-        var (cut, fake, clock) = At(InPenalty(Noon.ToUnixTimeSeconds() + 60));
+        var (_, fake, clock) = At(InPenalty(Noon.ToUnixTimeSeconds() - 60));
 
-        clock.Advance(TimeSpan.FromSeconds(62));  // the server still sends the same end
-        cut.WaitForAssertion(() => Assert.Equal("Penalty", Bar(cut)));
-        clock.Advance(TimeSpan.FromHours(1));
+        await DisposeComponentsAsync();
+        clock.Advance(Minute);
+        await Task.Delay(300, Xunit.TestContext.Current.CancellationToken);  // the page's tick would run after Advance returns
 
-        Assert.Equal(2, fake.Reads);
+        Assert.Equal(1, fake.Reads);
     }
 
     /// <summary>A clock that moves, and fires its timers, when the test says.</summary>
@@ -190,18 +211,23 @@ public sealed class GameManagementPageTests : UiContext
         public override DateTimeOffset GetUtcNow() => now;
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
-            var timer = new Due(this, () => callback(state)) { At = now + dueTime };
+            var timer = new Due(this, () => callback(state)) { At = now + dueTime, Period = period };
             timers.Add(timer);
             return timer;
         }
         public void Advance(TimeSpan by)
         {
             now += by;
-            foreach (var timer in timers.Where(t => t.At <= now).ToList()) { timers.Remove(timer); timer.Fire(); }
+            foreach (var timer in timers.Where(t => t.At <= now).ToList())
+            {
+                if (timer.Period > TimeSpan.Zero) timer.At = now + timer.Period; else timers.Remove(timer);
+                timer.Fire();
+            }
         }
         sealed class Due(Moving clock, Action fire) : ITimer
         {
             public DateTimeOffset At;
+            public TimeSpan Period;
             public Action Fire => fire;
             public bool Change(TimeSpan dueTime, TimeSpan period) { At = clock.GetUtcNow() + dueTime; return true; }
             public void Dispose() => clock.timers.Remove(this);

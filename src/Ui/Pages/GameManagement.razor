@@ -123,13 +123,13 @@
         shown = onBait;
         tabs = [(L["GM.TabLodge"], "/settings/game-management"), (L["GM.TabBait"], "/settings/game-management/bait-sites")];
         (loaded, error, renaming) = (false, null, null);
-        wait?.Cancel();
+        timer?.Dispose();
         if (onBait) feeders = await Service.FeedersAsync(); else lodges = await Service.LodgesAsync();
         loaded = true;
-        ReadAtNextEnd();
+        if (onBait && !disposed) _ = Watch(timer = new(TimeSpan.FromMinutes(1), Time));
     }
 
-    CancellationTokenSource? wait;  // the pending read at the earliest shown end
+    PeriodicTimer? timer;  // ticks while the Bait Sites tab is open
     bool disposed;
 
     TimeProvider Time => Clock ?? TimeProvider.System;
@@ -139,31 +139,24 @@
 
     bool Ahead(long end) => end > Time.GetUtcNow().ToUnixTimeSeconds();
 
-    /// <summary>Waits for the earliest end still ahead and reads the list once; an end already past is never waited for, so a server that repeats it is not asked again.</summary>
-    void ReadAtNextEnd()
+    /// <summary>Each tick reads the list while a site's end has passed: the server has a new status, or will by a later tick (this PC's clock may be ahead).</summary>
+    async Task Watch(PeriodicTimer ticks)
     {
-        wait?.Cancel();
-        if (disposed || !onBait || feeders.Feeders.Select(End).Where(e => e is { } t && Ahead(t)).Min() is not { } end) return;
-        wait = new();
-        _ = ReadAt(DateTimeOffset.FromUnixTimeSeconds(end + 1), wait.Token);
-    }
-
-    async Task ReadAt(DateTimeOffset at, CancellationToken token)
-    {
-        try { await Task.Delay(at - Time.GetUtcNow(), Time, token); }
-        catch (OperationCanceledException) { return; }
-        if (busy) return;  // the refill reads the list itself
-        var next = await Service.FeedersAsync();
-        if (busy || token.IsCancellationRequested) return;  // a refill or another tab since: this answer is old
-        if (next.Feeders.Length > 0) feeders = next;  // none is also what an unreadable answer looks like: keep the list
-        ReadAtNextEnd();
-        StateHasChanged();
+        while (await ticks.WaitForNextTickAsync())
+        {
+            if (busy || !feeders.Feeders.Any(f => End(f) is { } t && !Ahead(t))) continue;
+            var held = feeders;
+            var next = await Service.FeedersAsync();
+            if (busy || feeders != held) continue;  // a refill or another tab since: this answer is old
+            if (next.Feeders.Length > 0) feeders = next;  // none is also what an unreadable answer looks like: keep the list
+            StateHasChanged();
+        }
     }
 
     public void Dispose()
     {
         disposed = true;
-        wait?.Cancel();
+        timer?.Dispose();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -210,7 +203,6 @@
             var r = await Service.RefillAsync(f.Id, currency, topUp, baitCost);
             error = r.Error;
             feeders = await Service.FeedersAsync();  // also after a refusal: the button then shows the cost now
-            ReadAtNextEnd();
         }
         finally { busy = false; }
     }
