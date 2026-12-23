@@ -16,11 +16,15 @@ public sealed partial class State
         public bool Meets(Rule r, long after) => Arrival is { } a ? ArrivesAt(r, a) : (r.Species is null || r.Species == Species) && (r.Gender is null || r.Gender == Gender) && State.Meets(r, Kill, after);
     }
 
-    /// <summary>The animal of an event: the latest spawn (event 7) of its individual before it in its hunt (individual ids are reused by the next hunt); {} when there is none.</summary>
-    static JsonObject SpawnBefore(Db con, JsonNode? individual, long eventId) =>
-        con.Rows("SELECT body FROM events WHERE account_id = $a AND event = 7 AND individual = ?1 AND id < ?2 AND id > COALESCE("
+    /// <summary>The animal of an event: the latest spawn (event 7) of its individual before it in its hunt (individual ids are reused by the next hunt); {} when there is none. A carcass's sighting is no animal's
+    /// (<see cref="Facts.AnimalSighting"/>); with <paramref name="carcass"/> it is the carcass's that is looked for.</summary>
+    static JsonObject SpawnBefore(Db con, JsonNode? individual, long eventId, bool carcass = false) => SpawnRowBefore(con, individual, eventId, carcass)?.Body ?? new JsonObject();
+
+    /// <summary><see cref="SpawnBefore"/> with the event's row id; null when there is none.</summary>
+    static (long Id, JsonObject Body)? SpawnRowBefore(Db con, JsonNode? individual, long eventId, bool carcass = false) =>
+        con.Rows($"SELECT id, body FROM events WHERE account_id = $a AND event = 7 AND individual = ?1 AND id < ?2 AND {(carcass ? "NOT " : "")}({Facts.AnimalSighting}) AND id > COALESCE("
             + "(SELECT first_event FROM expeditions WHERE account_id = $a AND COALESCE(first_event, 0) < ?2 ORDER BY id DESC LIMIT 1), 0) ORDER BY id DESC LIMIT 1", individual, eventId)
-            .Select(r => Parse(r[0])).FirstOrDefault() ?? new JsonObject();
+            .Select(r => ((long)r[0], Parse(r[1]))).Cast<(long, JsonObject)?>().FirstOrDefault();
 
     /// <summary>The harvests and the clues stored after event `after`, in order; with `spots`, the spotted animals (event 11) too, which only the stuck report reads; with `arrivals`, the places
     /// entered (event 101), which only the confirmation at the start reads. Each with its <see cref="Hand"/> (`events.picked` and `events.hand`): a pick, or an event of a multiplayer session. `noShapeIsIn`: <see cref="InPlace"/>.</summary>

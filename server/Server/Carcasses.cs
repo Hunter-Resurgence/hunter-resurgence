@@ -145,6 +145,8 @@ public sealed partial class State
                                        + " AND individual = ?1 AND id > ?2), 9223372036854775807) AND id <= COALESCE((SELECT MIN(first_event) FROM expeditions WHERE account_id = $a AND first_event >= ?2), 9223372036854775807)"
                                        + " ORDER BY id", Py.FromSql(r[2]), r[0]))
             {
+                if (SpawnBefore(con, sighting["individual"], (long)r[0]).Count > 0)
+                    break;  // a living animal had the number first: they are its
                 Flag((long)c[0], null);
                 var counter = (long)c[1] == 11 ? "spots" : "tracks";
                 if (spotted.Add(((long)c[2], (long)c[1], Convert.ToString(r[2], System.Globalization.CultureInfo.InvariantCulture)!)))

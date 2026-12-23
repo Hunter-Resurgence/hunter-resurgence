@@ -26,7 +26,7 @@ public class CarcassTests : MissionTestBase
 
     static JsonNode[] Doe(int individual) => Animal(individual, 0, 0, 60_000, 1, "white_tailed_deer_dif.dds");
 
-    const long B = 8;  // not the recorded player, who gets no hunterscore
+    const long ACC = 7, B = 8;  // not the recorded player, who gets no hunterscore
 
     void Play(params JsonNode[] events) => state.HeartbeatReply(B, Events(events));
 
@@ -155,6 +155,79 @@ public class CarcassTests : MissionTestBase
         Assert.Equal(2, Count("SELECT COUNT(*) FROM harvest_flags WHERE account_id = $a AND state = 'carcass'"));  // the pick-up and the second carcass's spot
         End();
         Assert.Equal((0L, 0L, 0L), (Kills(0), Stat(0, "spots"), Hunterscore()));
+    }
+
+    static JsonNode Seen(int carcass, bool elk, int individual) => O(elk
+        ? $$"""{"event": 7, "individual": {{individual}}, "species": {{carcass}}, "gender": 1, "weight_grams": 250000, "texture": 6, "population": 0}"""
+        : $$"""{"event": 7, "individual": {{individual}}, "species": {{carcass}}, "gender": 1, "weight_grams": 43725, "texture": 112, "population": {{carcass}}}""");
+
+    /// <summary>A buck (species 1) sighted, spotted, tracked, measured, shot and harvested; `carcass` is sighted with its number before the buck or after it (null: none).</summary>
+    (double Gm, string Page, string Completed, string Stats, long Xp, long Toasts, long Flags, int Entries) Buck(string file, int individual, JsonNode? carcass, bool first)
+    {
+        state = New(file, Catalogue(["Harvest an animal"]), rules: Rules(("1/0", "harvest")), facts: Ranks);
+        Join();
+        state.MissionCall(B, "activate_all_available", []);
+        using (var skills = state.Store.Open(B))
+            skills.Exec("INSERT OR IGNORE INTO skills (account_id, kind, key, xp) VALUES ($a, 'spotting', 1, 0), ($a, 'tracking', 1, 0)");
+        var gm = Gm(account: B);
+        var buck = Shot(individual);
+        JsonNode[] sighted = first ? [carcass?.DeepClone()!, buck[0]] : [buck[0], carcass?.DeepClone()!];
+        Play([.. sighted.Where(e => e is not null),
+              O($$"""{"event": 11, "individual": {{individual}}, "location": 0}"""), O($$"""{"event": 12, "individual": {{individual}}, "track_type": 2}"""),
+              O($$"""{"event": 22, "individual": {{individual}}, "typical": 1}"""), .. buck[1..]]);
+        var page = Reply(state.HarvestReply(B, 1)!);
+        var shown = string.Join(" ", new[] { "species", "gender", "weight", "texture_id", "score", "score_type" }.Select(k => $"{k}={page[k]?.ToJsonString()}"));
+        long entries;
+        using (var con = state.Store.Open(B))
+            entries = State.KillEvents(con, individual, (string)con.Scalar("SELECT harvest FROM kills WHERE account_id = $a")!).E22.Count;
+        End();
+        return (Gm(account: B) - gm, shown, Completed(B), $"{Stat(1, "kills")} {Stat(1, "spots")} {Stat(1, "tracks")} {Stat(1, "ethical_kills")} {Hunterscore()}",
+                Count("SELECT CAST(SUM(xp) * 10 AS INTEGER) FROM skills WHERE account_id = $a AND key = 1"), Count("SELECT COUNT(*) FROM messages WHERE account_id = $a"),
+                Count("SELECT COUNT(*) FROM harvest_flags WHERE account_id = $a"), (int)entries);
+    }
+
+    [Theory]
+    [InlineData(false, 0, 0, false)]
+    [InlineData(false, 0, 0, true)]
+    [InlineData(false, 239, 237, false)]
+    [InlineData(false, 239, 237, true)]
+    [InlineData(true, 0, 0, false)]
+    [InlineData(true, 0, 0, true)]
+    public void ALivingAnimalWinsOverACarcassWithItsNumber(bool elk, int individual, int sent, bool first)
+    {
+        var alone = Buck("alone.db", individual, null, first);
+        Assert.NotEqual(0, alone.Entries);
+        Assert.Equal(alone, Buck("carcass.db", individual, Seen(sent, elk, individual), first));
+    }
+
+    [Fact]
+    public void ADoeCarcassSightedByAnotherPlayerDoesNotTakeTheShootersAnimal()
+    {
+        state = New("together.db", Catalogue([]), facts: Ranks);
+        state.ConnectReply(ACC);
+        state.HostGame(ACC, "host-session", Encoding.UTF8.GetBytes("start=101&loctype=LODGE&reserve=2&time=540&loadout_id=0&name=Camp&max_players=3"));
+        state.HeartbeatReply(ACC, Events(O("""{"event": 29, "port": 32303, "guid": "9007199254740993", "color": "c73378"}""")));
+        Join();
+        var network = (long)Reply(state.NetworkListReply())[0]!["id"]!;
+        Assert.Null(state.JoinGame(B, Encoding.UTF8.GetBytes($"start=101&loctype=LODGE&network_id={network}&loadout_id=0")).Error);
+        var buck = Shot(0);
+        Play(buck[0].DeepClone(), buck[1], Seen(237, elk: false, 0));  // the guest shoots it
+        state.HeartbeatReply(ACC, Events(buck[0].DeepClone(), Seen(237, elk: false, 0),
+                                         O($$"""{"event": 3, "base_texture": "{{DoeSkin}}", "extended_species": 237, "individual": 0}"""), buck[^1].DeepClone()));
+        using var con = state.Store.Open(ACC);
+        Assert.Equal(1, Convert.ToInt64(con.Scalar("SELECT COUNT(*) FROM harvests WHERE account_id = $a")));  // the carcass alone: the buck is the shooter's
+        Assert.Equal(1, Count("SELECT COUNT(*) FROM harvests WHERE account_id = $a"));
+        Assert.Equal(1, Count("SELECT json_extract(body, '$.species') FROM harvests WHERE account_id = $a"));
+    }
+
+    [Fact]
+    public void NoContentCoatUsesTheDoeCarcasssCoat()
+    {
+        var facts = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json")))!;
+        var coats = facts["content_coats"]!.AsObject().SelectMany(s => s.Value!["coats"]!.AsArray().Select(c => (long)c!))
+            .Concat(facts["coat_mounts"]!.AsObject().SelectMany(s => s.Value!.AsObject().Select(c => long.Parse(c.Key)))).ToList();
+        Assert.NotEmpty(coats);
+        Assert.DoesNotContain(112, coats);
     }
 
     static readonly Facts ElkDaily = Facts.Parse("""

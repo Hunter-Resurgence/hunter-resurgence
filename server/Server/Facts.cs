@@ -153,8 +153,8 @@ public sealed class Facts
     // The doe's coat is no other animal's, and its sighting can carry junk for the species, individual and population.
     // It is its species on the hunt page and counts for nothing: no statistics, hunterscore, achievements, missions, challenges, competitions, bests, community goal or gm$.
 
-    /// <summary>A carcass: its skin, its coat, the species stored for it and the least weight of its sighting, which then also names population 0 (0: neither is looked at).</summary>
-    public sealed record CarcassKind(string Texture, long Coat, long Species, double MinGrams);
+    /// <summary>A carcass: its skin, its coat and the species stored for it; what its sighting must also hold besides coat and female: population 0 and at least <paramref name="MinGrams"/>.</summary>
+    public sealed record CarcassKind(string Texture, long Coat, long Species, bool PopulationZero = false, long MinGrams = 0);
 
     /// <summary>The elk's, which `admin carcasses` looks for in what was stored before (<see cref="State.CorrectCarcasses"/>).</summary>
     public const long CarcassSpecies = 38, CarcassCoat = 6;
@@ -162,9 +162,16 @@ public sealed class Facts
 
     static readonly CarcassKind[] Carcasses =
     [
-        new(CarcassTexture, CarcassCoat, CarcassSpecies, 150_000),
-        new("deer_female_carcass_dif.dds", 112, 0, 0),
+        new(CarcassTexture, CarcassCoat, CarcassSpecies, PopulationZero: true, MinGrams: 150_000),
+        new("deer_female_carcass_dif.dds", 112, 0),
     ];
+
+    /// <summary>The SQL condition that the sighting (event 7) in the column `body` is an animal's, no carcass's (<see cref="IsCarcassSighting"/>). Every lookup of an animal's sighting by its `individual` has it: a carcass can
+    /// carry the number of a living animal of its hunt, and the living animal wins.</summary>
+    internal static readonly string AnimalSighting = string.Join(" AND ", Carcasses.Select(c =>
+        $"NOT (json_extract(body, '$.gender') IS 1 AND json_extract(body, '$.texture') IS {c.Coat}"
+        + (c.PopulationZero ? " AND json_extract(body, '$.population') IS 0" : "")
+        + (c.MinGrams > 0 ? $" AND COALESCE(json_extract(body, '$.weight_grams'), 0) >= {c.MinGrams}" : "") + ")"));
 
     /// <summary>The SQL condition that the harvest page or harvest event in the JSON column <paramref name="body"/> is no carcass pick-up.</summary>
     internal static string NotCarcass(string body) => string.Join(" AND ", Carcasses.Select(c => $"json_extract({body}, '$.base_texture') IS NOT '{c.Texture}'"));
@@ -174,7 +181,8 @@ public sealed class Facts
 
     static CarcassKind? Sighted(JsonObject e) =>
         State.Is(e["event"], 7) && State.Is(e["gender"], 1)
-            ? Array.Find(Carcasses, c => State.Is(e["texture"], c.Coat) && (c.MinGrams == 0 || State.Is(e["population"], 0) && Py.IsNum(e["weight_grams"]) && Py.D(e["weight_grams"]) >= c.MinGrams))
+            ? Array.Find(Carcasses, c => State.Is(e["texture"], c.Coat) && (!c.PopulationZero || State.Is(e["population"], 0))
+                                         && (c.MinGrams == 0 || Py.IsNum(e["weight_grams"]) && Py.D(e["weight_grams"]) >= c.MinGrams))
             : null;
 
     /// <summary>Is the harvest event (or its page) <paramref name="e"/> the pick-up of a carcass? Only a harvest has a `base_texture`.</summary>

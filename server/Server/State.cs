@@ -232,8 +232,9 @@ public sealed partial class State
             long? killed = null;  // the kill this event made: its missions are recorded in its context (CountedBy)
             var eventId = con.Insert("INSERT INTO events (account_id, event, body, ts) VALUES ($a, ?, ?, ?)", e["event"], Py.Dumps(e), now);
             // a picked-up carcass, or a spot or clue of one seen in this hunt: on the hunt page, and counted nowhere
+            // a spot or a clue is a carcass's only when no living animal with its number was sighted before it in the hunt
             var carcass = Is(e["event"], 3) ? Facts.IsCarcass(e)
-                : (Is(e["event"], 11) || Is(e["event"], 12)) && Facts.IsCarcassSighting(SpawnBefore(con, e["individual"], eventId));
+                : (Is(e["event"], 11) || Is(e["event"], 12)) && SpawnBefore(con, e["individual"], eventId).Count == 0 && SpawnBefore(con, e["individual"], eventId, carcass: true).Count > 0;
             if (Is(e["event"], 3) && !carcass && credit?.Invoke(con, e, eventId, updates) == true)
             {
                 con.Exec("DELETE FROM events WHERE account_id = $a AND id = ?", eventId);  // not this account's harvest: nothing of it stays here
@@ -241,11 +242,8 @@ public sealed partial class State
             }
             if (Is(e["event"], 1) || Is(e["event"], 11) || Is(e["event"], 12))
             {
-                var row = con.Rows("SELECT body, id FROM events WHERE account_id = $a AND event = 7 AND individual = ?"
-                                   + " ORDER BY id DESC LIMIT 1", e["individual"]).FirstOrDefault();
-                var sighting = row is null ? null : Parse(row[0]);
-                if (sighting is not null && Facts.IsCarcassSighting(sighting) && SpawnBefore(con, e["individual"], eventId).Count == 0)
-                    sighting = null;  // a carcass of an earlier hunt had this number: what the animal is now is unknown
+                var seen = carcass ? SpawnRowBefore(con, e["individual"], eventId, carcass: true) : LatestSighting(con, e["individual"], eventId);
+                var sighting = seen?.Body;
                 species = sighting?["species"];
                 var (toasts, hitXp) = carcass ? ([], null) : skillUpdates(con, e, sighting);
                 foreach (var toast in toasts)
@@ -257,7 +255,7 @@ public sealed partial class State
                     con.Exec("INSERT INTO messages (account_id, sender, content, ts) VALUES ($a, ?, ?, ?)", SYSTEM_SENDER, w.Message, (long)Py.Now());
                 }
                 if (Is(e["event"], 1))
-                    recordHit?.Invoke(con, new(e, eventId, sighting is null ? null : ((long)row![1], sighting), huntEvent, warning?.Why, hitXp));
+                    recordHit?.Invoke(con, new(e, eventId, seen, huntEvent, warning?.Why, hitXp));
             }
             else if (Is(e["event"], 21))
                 recordHit?.Invoke(con, new(e, eventId, null, huntEvent, null, null));
@@ -531,11 +529,11 @@ public sealed partial class State
     /// <summary><see cref="KillHits"/> with each hit's event row id.</summary>
     public static List<(long Id, JsonObject Body)> KillHitRows(Db con, JsonNode? individual, string harvest) => con.Rows(KillHitsSql, individual, harvest).Select(r => ((long)r[0], Parse(r[1]))).ToList();
 
-    const string KillHitsSql =
+    static readonly string KillHitsSql =
         "WITH k AS (SELECT MAX(id) AS id FROM events WHERE account_id = $a AND event = 3 AND individual = ?1 AND body = ?2)"
         + " SELECT events.id, body FROM events, k WHERE account_id = $a AND event = 1 AND individual = ?1 AND events.id < k.id"
         + " AND events.id > COALESCE((SELECT MAX(id) FROM events WHERE account_id = $a AND event = 7"
-        + " AND individual = ?1 AND id < k.id), 0) ORDER BY events.id";
+        + $" AND individual = ?1 AND id < k.id AND {Facts.AnimalSighting}), 0) ORDER BY events.id";
 
     /// <summary>The harvest scoring step: the kill's spawn (event 7), whether a hit disqualifies it (the rule of its animal, <see cref="KindOf"/>: its spawn's species and coat, its hunt's event as the
     /// fallback) and why (the first such hit), and (score, score_type, css) from its events and hits. The heartbeat, the missions, <see cref="Rescore"/>, <see cref="MoveMpHarvests"/> and <see cref="JudgeKills"/> use it.
@@ -572,8 +570,19 @@ public sealed partial class State
     /// <see cref="CreditHarvest"/>, has no row of this account), the spawn it judged by, the hits (event rows) it judged, the hunt's event rule, and the hit that disqualified the kill (the first hit outside the permitted list; null: none).</summary>
     public sealed record KillInputs(long? Sighting, long? Trophy, JsonObject Seen, List<(long Id, JsonObject Body)> Hits, HuntRule Hunt, long? DecidedBy, string? Fallback = null, long? FallbackRow = null);
 
+    /// <summary>The sighting (event 7) a hit, a spot or a clue of this individual before the event is about: the latest of the account. When that is a carcass's, the living animal of this hunt with its number, and null
+    /// when there is none: a carcass of an earlier hunt says nothing of what has its number now.</summary>
+    static (long Id, JsonObject Body)? LatestSighting(Db con, JsonNode? individual, long eventId)
+    {
+        if (con.Rows("SELECT id, body FROM events WHERE account_id = $a AND event = 7 AND individual = ? AND id < ? ORDER BY id DESC LIMIT 1", individual, eventId).FirstOrDefault() is not { } row
+            || Parse(row[1]) is not JsonObject latest)
+            return null;
+        return Facts.IsCarcassSighting(latest) ? SpawnRowBefore(con, individual, eventId) : ((long)row[0], latest);
+    }
+
     /// <summary>(event 7, event 22) of a kill: the latest spawn of its individual before its event 3, and the latest event 22 after that spawn
-    /// (individual ids are reused across hunts, and a female deer sends no event 22: an older animal's measurements are not hers); {} when missing.</summary>
+    /// (individual ids are reused across hunts, and a female deer sends no event 22: an older animal's measurements are not hers); {} when missing.
+    /// A carcass's sighting is never a living animal's harvest's; a carcass's pick-up takes a carcass's sighting when it has one.</summary>
     public static (JsonObject E7, JsonObject E22) KillEvents(Db con, JsonNode? individual, string harvest)
     {
         var (e7, e22) = KillEventRows(con, individual, harvest);
@@ -583,13 +592,17 @@ public sealed partial class State
     /// <summary><see cref="KillEvents"/> with each event's row id (0 when the event is missing).</summary>
     public static ((long Id, JsonObject Body) E7, (long Id, JsonObject Body) E22) KillEventRows(Db con, JsonNode? individual, string harvest)
     {
+        var pickUp = Facts.IsCarcass(Parse(harvest));
+        var spawn = pickUp ? "1" : Facts.AnimalSighting;
         (long, JsonObject) Latest(long ev)
         {
             var row = con.Rows(
                 "WITH k AS (SELECT MAX(id) AS id FROM events WHERE account_id = $a AND event = 3 AND body = ?2)"
                 + " SELECT events.id, body FROM events, k WHERE account_id = $a AND event = ?3 AND individual = ?1"
-                + " AND events.id < k.id AND (?3 = 7 OR events.id > COALESCE((SELECT MAX(id) FROM events WHERE account_id = $a AND event = 7"
-                + " AND individual = ?1 AND id < k.id), 0)) ORDER BY events.id DESC LIMIT 1", individual, harvest, ev).FirstOrDefault();
+                + $" AND events.id < k.id AND (?3 = 7 AND ({spawn}) OR ?3 <> 7 AND events.id > COALESCE((SELECT MAX(id) FROM events WHERE account_id = $a AND event = 7"
+                + $" AND individual = ?1 AND id < k.id AND ({spawn})), 0))"
+                // a pick-up takes a carcass's sighting before a living animal's (`+`: after a comma, a bare `events.id` reads as a table to Db's account check)
+                + $" ORDER BY {(pickUp ? $"?3 = 7 AND ({Facts.AnimalSighting}), +" : "")}events.id DESC LIMIT 1", individual, harvest, ev).FirstOrDefault();
             return row is null ? (0, new JsonObject()) : ((long)row[0], Parse(row[1]));
         }
         return (Latest(7), Latest(22));
@@ -748,11 +761,8 @@ public sealed partial class State
                 Inc(Ammo(e), "misses");
             else if (seen.Add(Py.Str(ev) + "\n" + Py.Dumps(e["individual"])))
             {
-                var row = con.Rows("SELECT body FROM events WHERE account_id = $a AND event = 7 AND individual = ? AND id < ? ORDER BY id DESC LIMIT 1",
-                                   e["individual"], eventId).FirstOrDefault();
-                // a carcass counts nowhere: one of this hunt is no animal, and one of an earlier hunt, whose number this hunt's animal has, says nothing of what that is
-                if (row is not null && Parse(row[0]) is JsonObject sighting && !Facts.IsCarcassSighting(sighting))
-                    Inc(Species(sighting["species"]), Is(ev, 11) ? "spots" : "tracks");
+                if (LatestSighting(con, e["individual"], eventId) is { } sighting)  // none for a carcass, which counts nowhere
+                    Inc(Species(sighting.Body["species"]), Is(ev, 11) ? "spots" : "tracks");
             }
         }
         // per type, as the original servers: the count, the best score and the scores' sum (a text there, three decimals)
