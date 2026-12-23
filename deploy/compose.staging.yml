@@ -43,7 +43,6 @@ services:
       - { type: bind, source: "${SERVER_DIR:?production's server folder}/images", target: /srv/images, read_only: true, bind: *ro }
       - { type: bind, source: "${SERVER_DIR:?production's server folder}/avatar-uploads", target: /srv/avatar-uploads, read_only: true, bind: *ro }
       - { type: bind, source: "${SERVER_DIR:?production's server folder}/geoip.mmdb", target: /srv/geoip.mmdb, read_only: true, bind: *ro }
-      - { type: bind, source: "${SERVER_DIR:?production's server folder}/variants.json", target: /srv/variants.json, read_only: true, bind: *ro }
       - { type: bind, source: ./config, target: /srv/config, read_only: true, bind: *ro } # a folder: a single-file bind keeps the old file after an editor replaces it, and the run-time watchers expect a folder
       - natptstate:/natpt:ro # production's punch-through list of clients, for `natpt_clients_file` of the staging settings: multiplayer uses production's punch-through server
     networks:

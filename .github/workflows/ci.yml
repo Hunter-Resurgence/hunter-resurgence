@@ -245,7 +245,7 @@ jobs:
             and ([.volumes[] | select(.external | not) | (.name // "")] | all(startswith("staging_")))
             and (([.services[].volumes[] | select(.read_only != true) | .source] | unique) - ["serverdata", "dataprotection"] == [])
             and ([.services[].volumes[] | select(.type == "bind")] | all(.read_only == true and ((.bind.create_host_path // false) | not)))
-            and (([.services[].volumes[] | select(.type == "bind") | .source] | unique | sort) == ([$c] + ["install", "mirror", "images", "avatar-uploads", "geoip.mmdb", "variants.json"] | map(if . == $c then . else "\($s)/\(.)" end) | sort))
+            and (([.services[].volumes[] | select(.type == "bind") | .source] | unique | sort) == ([$c] + ["install", "mirror", "images", "avatar-uploads", "geoip.mmdb"] | map(if . == $c then . else "\($s)/\(.)" end) | sort))
           ' > /dev/null
       - name: Check the shell scripts
         run: |
@@ -600,7 +600,7 @@ jobs:
       - name: Smoke test
         run: |
           mkdir -p srv/install
-          jq '.install_dir = "install" | del(.variants_file) | .data_dir = "/data" | .listeners = [{address: "0.0.0.0", port: 8080}]' server/Server/settings.example.json > srv/settings.json
+          jq '.install_dir = "install" | .data_dir = "/data" | .listeners = [{address: "0.0.0.0", port: 8080}]' server/Server/settings.example.json > srv/settings.json
           docker volume create serverdata
           docker run -d --name server -p 8080:8080 -v serverdata:/data -v "$PWD/srv:/srv:ro" server:ci
           for _ in $(seq 1 30); do [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/)" != 000 ] && break; sleep 1; done

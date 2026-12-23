@@ -13,7 +13,7 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
     public static readonly TimeSpan Every = TimeSpan.FromSeconds(5);
 
     /// <summary>The keys a running server cannot take (docs/server.md#settings-reload says why for each): a change is logged and the value of the start stays until a restart.</summary>
-    public static readonly string[] RestartKeys = [.. Replay.HostKeys, "nat_host", "game_direct_host", "listeners", "trusted_proxies", "host_header", "max_body_bytes", "data_dir", "archive_db", "install_dir", "mirror_dir", "variants_file",
+    public static readonly string[] RestartKeys = [.. Replay.HostKeys, "nat_host", "game_direct_host", "listeners", "trusted_proxies", "host_header", "max_body_bytes", "data_dir", "archive_db", "install_dir", "mirror_dir",
         "offline_mode", "spawn_named_animals", "photo_store", "sentry_dsn", "sentry_environment", "discord_client_id", "discord_client_secret", "discord_role_bot_token", "discord_guild_id", "discord_role_verified", "discord_role_veteran",
         "discord_veteran_at", "steam_web_api_key", "steam_app_id", "cloudflare_api_token", "cloudflare_zone_id"];
 
