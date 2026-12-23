@@ -286,11 +286,7 @@
     }
 
     // in a small window the part that just opened is below the edge
-    async Task ShowAdvanced()
-    {
-        await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Resurgence.Ui/shell.js");
-        await module.InvokeVoidAsync("showOpened", advanced);
-    }
+    Task ShowAdvanced() => JS.ShellAsync(shell => shell.InvokeVoidAsync("showOpened", advanced));
 
     void Tool(Result r, string name) => tool = r.Ok ? "✓ " + L[name] : L[r.Error!];
 
