@@ -1713,6 +1713,7 @@
   <data name="Signin.Steam" xml:space="preserve"><value>Войти через Steam</value></data>
   <data name="Signin.LinkExpired" xml:space="preserve"><value>Вход не был подтверждён вовремя. Попробуйте ещё раз.</value></data>
   <data name="Signin.LinkFailed" xml:space="preserve"><value>Не удалось связаться с сервером. Попробуйте ещё раз.</value></data>
+  <data name="Session.Unreachable" xml:space="preserve"><value>Сервер недоступен, повторяем попытку…</value></data>
   <data name="Alert.NotNow" xml:space="preserve"><value>Не сейчас</value></data>
   <data name="Check.Ok" xml:space="preserve"><value>Проверка игры: всё в порядке</value></data>
   <data name="Check.Game.NotFound" xml:space="preserve"><value>Игра не найдена.</value></data>

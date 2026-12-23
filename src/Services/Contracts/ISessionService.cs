@@ -12,7 +12,10 @@ namespace Resurgence.Services;
 public sealed record Session(string Handle, int HunterScore, bool Membership = false, string Avatar = Avatars.Default, bool Imperial = false, bool? DiscordLinked = null, int? DiscordVeteranAt = null, string? SteamLicence = null, string? TimeZone = null, string? DateFormat = null, string? TimeFormat = null);
 
 /// <summary>Where the launcher goes at start: on to the game, to the username step of a new account, or to the sign-in.</summary>
-public enum StartOutcome { LoggedIn, NeedsSignup, LoggedOut }
+public enum StartOutcome { LoggedIn, NeedsSignup, LoggedOut, Unreachable }
+
+/// <summary>Whether the last read of the session was answered. <see cref="Down"/>: no answer, a timeout, an error page or a reply that cannot be read. <see cref="Cut"/>: the same, and the player's network looks to be cutting the connection.</summary>
+public enum ServerReach { Answers, Down, Cut }
 
 /// <summary>Sign-in is "Sign in with Steam" (the server identifies players by their Steam id). A session whose Handle is empty is an account that has not picked its username yet.</summary>
 public interface ISessionService
@@ -33,6 +36,9 @@ public interface ISessionService
     /// <summary>Ends a <see cref="SignInWithBrowserAsync"/> that still waits (the player cancelled or left the sign-in).</summary>
     void CancelBrowserSignIn() { }
     Task<Result> SetHandleAsync(string handle);
+    /// <summary>Not <see cref="ServerReach.Answers"/>: nobody knows whether the session still holds, so the player is not signed out (the launcher; the website and the mocks always answer).</summary>
+    ServerReach Reach => ServerReach.Answers;
+    event Action? ReachChanged { add { } remove { } }
     Task<StartOutcome> StartAsync();
     Task SignOutAsync();
     /// <summary>Accounts older than the current agreements have to accept them once before the feed shows; false until they have.</summary>

@@ -445,6 +445,17 @@ The server makes them by itself and enters every player (no sign-up, no attempt 
 
 Without a server, the dev switch `?mock=competitions:auto` ([website.md](website.md#development-switches)) gives the same screens with mock data.
 
+## Server not reachable
+
+A `GET /auth/me` that gets no answer (none within 5 s, a refused or broken connection, any status but 200, 401 and 403, or a body that cannot be read) does not sign the player out (`ServerSessionService.KeepsLast`, `ISessionService.Reach`). Only a 401, a 403 or a 200 without a handle does, and a start with no saved session shows the sign-in page as before.
+
+- The launcher keeps the last session the server named since it started (name and avatar; in memory only) and shows the notice "The server is not reachable, retrying…" with **Try again**, in the place of the [planned-downtime banner](server.md#planned-downtime).
+- The buttons that start a game work as before: the start asks the server itself. A start, a tutorial or a join that gets no answer (or a 5xx) says "The server could not be reached. Please try again."
+- With a saved session and no answer at the start, when no session is known yet, the start screen stays and shows the notice instead of the sign-in page. A page for signed-in players shows the notice instead of the sign-in prompt.
+- After a first read with no answer the launcher asks once more at once; the notice shows only when that one fails too. An older request that ends late never overrides what a newer one was told.
+- While the notice shows, the launcher asks again every 10 s, at once when the window gets the focus, and on **Try again**. An answer takes the notice away without a new sign-in.
+- When the network looks cut (the TLS handshake fails, a reply breaks off or the connection is reset; a server that restarts refuses the connection, times out or answers an error page) the notice adds the Help page's network advice.
+
 ## Linking Discord
 
 For a signed-in hunter who has not linked a Discord account (and a server with Linked Roles on) the launcher shows the same three entry points as the website, which see [website.md](website.md#discord-linked-roles): a card on the feed above the Discord widget, the same slim pill centred between the top bar and the menu bar, and a "Link Discord" Settings menu item. Its pages are local, so they open the community server's `/discord/link` in the player's browser (`ILauncherBridge.OpenExternal`, `LauncherSessionService.DiscordLinkUrl`); the server does the rest. Back in the launcher the entry points are gone at the next page (the shell asks for the session again while they show).

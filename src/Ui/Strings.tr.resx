@@ -1713,6 +1713,7 @@
   <data name="Signin.Steam" xml:space="preserve"><value>Steam ile oturum aç</value></data>
   <data name="Signin.LinkExpired" xml:space="preserve"><value>Giriş zamanında onaylanmadı. Lütfen tekrar deneyin.</value></data>
   <data name="Signin.LinkFailed" xml:space="preserve"><value>Sunucuya ulaşılamadı. Lütfen tekrar deneyin.</value></data>
+  <data name="Session.Unreachable" xml:space="preserve"><value>Sunucuya ulaşılamıyor, yeniden deneniyor…</value></data>
   <data name="Alert.NotNow" xml:space="preserve"><value>Şimdi değil</value></data>
   <data name="Check.Ok" xml:space="preserve"><value>Oyun denetimi: Tamam</value></data>
   <data name="Check.Game.NotFound" xml:space="preserve"><value>Oyun bulunamadı.</value></data>

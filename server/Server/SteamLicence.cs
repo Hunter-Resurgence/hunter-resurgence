@@ -6,7 +6,7 @@ using System.Text.Json.Nodes;
 
 namespace Resurgence.Server;
 
-/// <param name="wait">The longest a caller waits for Steam (default 2 seconds, <see cref="DefaultWait"/>): /auth/me is read with a 5 second limit by the website and the launcher, past it they take the player as signed out. A caller that gives up gets `unknown`; the call goes on and fills the cache for the next one.</param>
+/// <param name="wait">The longest a caller waits for Steam (default 2 seconds, <see cref="DefaultWait"/>): /auth/me is read with a 5 second limit by the website and the launcher, past it the website takes the player as signed out and the launcher as not reachable. A caller that gives up gets `unknown`; the call goes on and fills the cache for the next one.</param>
 public sealed class SteamLicence(HttpClient http, string key, string appId, Func<DateTimeOffset>? clock = null, TimeSpan? wait = null)
 {
     public static readonly TimeSpan DefaultWait = TimeSpan.FromSeconds(2);

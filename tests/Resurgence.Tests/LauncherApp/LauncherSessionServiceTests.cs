@@ -102,6 +102,23 @@ public sealed class LauncherSessionServiceTests : IAsyncLifetime
         new(new HttpClient(new HttpClientHandler { UseCookies = false }) { BaseAddress = new Uri(root) }, cookie, File_, open ?? (_ => { }), log ?? NullLogger.Instance, wait, key is null ? null : () => Task.FromResult<DeviceKey?>(key));
 
     [Fact]
+    public async Task ASavedSessionWithNoAnswerAtStartIsKeptAndComesBackWithoutANewSignIn()
+    {
+        File.WriteAllBytes(File_, ProtectedData.Protect(Encoding.UTF8.GetBytes("secret"), null, DataProtectionScope.CurrentUser));
+        var server = new ServicesTests.ServerReachTests.Server { Next = () => throw new HttpRequestException("refused") };
+        var cookie = new ServerCookie();
+        var service = new LauncherSessionService(new HttpClient(server) { BaseAddress = new Uri("http://server.test") }, cookie, File_, _ => Assert.Fail("no sign-in"), NullLogger.Instance);
+
+        Assert.Equal(StartOutcome.Unreachable, await service.StartAsync());
+        Assert.Equal(ServerReach.Down, service.Reach);
+        Assert.True(File.Exists(File_));
+
+        server.Next = ServicesTests.ServerReachTests.Server.Fox;
+        Assert.Equal(StartOutcome.LoggedIn, await service.StartAsync());
+        Assert.Equal("secret", cookie.Value);
+    }
+
+    [Fact]
     public async Task SignInOpensTheBrowserAnswersItAndKeepsTheCookieProtected()
     {
         var (cookie, opened, answers) = (new ServerCookie(), new List<string>(), new List<string>());

@@ -1713,6 +1713,7 @@
   <data name="Signin.Steam" xml:space="preserve"><value>Log ind med Steam</value></data>
   <data name="Signin.LinkExpired" xml:space="preserve"><value>Login blev ikke bekræftet i tide. Prøv igen.</value></data>
   <data name="Signin.LinkFailed" xml:space="preserve"><value>Serveren kunne ikke nås. Prøv igen.</value></data>
+  <data name="Session.Unreachable" xml:space="preserve"><value>Serveren kan ikke nås, prøver igen…</value></data>
   <data name="Alert.NotNow" xml:space="preserve"><value>Ikke nu</value></data>
   <data name="Check.Ok" xml:space="preserve"><value>Spiltjek: OK</value></data>
   <data name="Check.Game.NotFound" xml:space="preserve"><value>Spillet blev ikke fundet.</value></data>

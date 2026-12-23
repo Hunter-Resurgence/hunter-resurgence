@@ -1713,6 +1713,7 @@
   <data name="Signin.Steam" xml:space="preserve"><value>Inloggen met Steam</value></data>
   <data name="Signin.LinkExpired" xml:space="preserve"><value>De aanmelding is niet op tijd bevestigd. Probeer het opnieuw.</value></data>
   <data name="Signin.LinkFailed" xml:space="preserve"><value>De server is niet bereikbaar. Probeer het opnieuw.</value></data>
+  <data name="Session.Unreachable" xml:space="preserve"><value>De server is niet bereikbaar, opnieuw proberen…</value></data>
   <data name="Alert.NotNow" xml:space="preserve"><value>Niet nu</value></data>
   <data name="Check.Ok" xml:space="preserve"><value>Spelcontrole: OK</value></data>
   <data name="Check.Game.NotFound" xml:space="preserve"><value>Het spel is niet gevonden.</value></data>

@@ -1713,6 +1713,7 @@
   <data name="Signin.Steam" xml:space="preserve"><value>Se connecter avec Steam</value></data>
   <data name="Signin.LinkExpired" xml:space="preserve"><value>La connexion n'a pas été confirmée à temps. Veuillez réessayer.</value></data>
   <data name="Signin.LinkFailed" xml:space="preserve"><value>Le serveur est injoignable. Veuillez réessayer.</value></data>
+  <data name="Session.Unreachable" xml:space="preserve"><value>Le serveur est injoignable, nouvelle tentative…</value></data>
   <data name="Alert.NotNow" xml:space="preserve"><value>Pas maintenant</value></data>
   <data name="Check.Ok" xml:space="preserve"><value>Vérification du jeu : OK</value></data>
   <data name="Check.Game.NotFound" xml:space="preserve"><value>Le jeu est introuvable.</value></data>

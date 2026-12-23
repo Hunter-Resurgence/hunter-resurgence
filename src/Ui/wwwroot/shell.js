@@ -113,6 +113,13 @@ export function watchLaunch() {
 // Ctrl+D in the launcher window opens or closes the developer tools, as the old launcher did (on key up); calls ref.DevTools().
 let keys;
 
+// the launcher's "server not reachable" notice asks again at once when the window gets the focus back
+export function watchFocus(ref) {
+    const asked = () => ref.invokeMethodAsync('Focused');
+    window.addEventListener('focus', asked);
+    return { stop: () => window.removeEventListener('focus', asked) };
+}
+
 export function watchKeys(ref) {
     keys = (e) => { if (e.ctrlKey && e.key.toLowerCase() === 'd') ref.invokeMethodAsync('DevTools'); };
     document.addEventListener('keyup', keys);

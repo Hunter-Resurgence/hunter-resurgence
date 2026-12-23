@@ -34,13 +34,15 @@
     {
     <div class="page @(isPublic ? "public" : "")">
         <MaintenanceBanner />
+        @if (Sessions.Reach != ServerReach.Answers) { <ServerUnreachable /> }
         @* the running event's banner: under the top bar, above the menu, on every page (docs/launcher.md#seasonal-events) *@
         @* the event, like the store and the missions, is for signed-in players; read with the session, so the strip is in the render that shows the page and nothing moves when it arrives (#1610) *@
         @if (!eula && session is not null && seasonal is not null) { <EventPanel Initial="seasonal" /> }
         @if (!eula) { <MenuBar Quick="quick" SignedIn="session is not null" /> }
         <div class="body">
             @* a page for signed-in players only shows the sign-in prompt instead while signed out: the page is not built, so it asks the server nothing *@
-            <main @key="isPublic">@if (!signInFirst) { <CascadingValue Name="Imperial" Value="@(session?.Imperial == true)">@Body</CascadingValue> } else { <SignInRequired /> }</main>
+            @* no answer is not signed out: the notice above stands in for the page and no sign-in is offered *@
+            <main @key="isPublic">@if (!signInFirst) { <CascadingValue Name="Imperial" Value="@(session?.Imperial == true)">@Body</CascadingValue> } else if (Sessions.Reach == ServerReach.Answers) { <SignInRequired /> }</main>
         </div>
         @if (!eula) { <Footer /> }
     </div>
@@ -62,7 +64,7 @@
     /// <summary>What the website's prerender read, handed to the interactive circuit: its first render is then the prerender's again (with the strip, the signed-in bars and the menu in place) instead of a bare one that the answers fill in a moment later and push down (#1610). Null in the launcher and in a circuit that started without a prerender: the shell reads.</summary>
     [PersistentState] public Boot? Prerendered { get; set; }
     public sealed record Boot(Session? Session, SeasonalEvents Events);
-    Action? changed, accountChanged;
+    Action? changed, accountChanged, reachChanged;
     string? readAt;
     /// <summary>Read while rendering: the launcher's late list of pictures (<see cref="AssetImages.Replace"/>) changes <see cref="PicturesVersion"/>, which draws the shell again.</summary>
     string? pageBg => Images.Url("page-bg");
@@ -98,6 +100,17 @@
         if (pageBg is null) Images.NoteMissing("page-bg", new Uri(Nav.Uri).AbsolutePath);
         Sessions.Changed += changed = async () => await InvokeAsync(() => Reload(events: true));
         Account.Changed += accountChanged = async () => await InvokeAsync(() => Reload(events: false));  // the avatar and the units are the account's: only a session change can change the event
+        // back: read what the start could not (the session and the event), so no new sign-in is needed
+        Sessions.ReachChanged += reachChanged = async () => await InvokeAsync(Reached);
+    }
+
+    /// <summary>The server stopped or started answering. An answer takes the notice away as soon as the session is read: the event is not waited for.</summary>
+    async Task Reached()
+    {
+        if (Sessions.Reach != ServerReach.Answers) { StateHasChanged(); return; }
+        session = await Sessions.CurrentAsync();  // the read that was just answered, still remembered
+        StateHasChanged();
+        await Reload(events: true);
     }
 
     async Task Reload(bool events)
@@ -165,6 +178,7 @@
     public async ValueTask DisposeAsync()
     {
         Sessions.Changed -= changed;
+        Sessions.ReachChanged -= reachChanged;
         Account.Changed -= accountChanged;
         self?.Dispose();
         if (module is null) return;

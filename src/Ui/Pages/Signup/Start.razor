@@ -4,11 +4,20 @@
 @inject HostMode Mode
 @inject ISessionService Sessions
 @inject IProfileService Profile
+@implements IDisposable
 
 <PageTitle>@L["Signup.Trying"]</PageTitle>
 
 <div class="su-start">
-    <Paper X="372" Y="310" Width="533" Height="135">@L["Signup.Trying"]</Paper>
+    @if (unreachable)
+    {
+        @* a saved session and no answer: not the sign-in page (docs/launcher.md#server-not-reachable) *@
+        <div class="su-unreachable"><ServerUnreachable /></div>
+    }
+    else
+    {
+        <Paper X="372" Y="310" Width="533" Height="135">@L["Signup.Trying"]</Paper>
+    }
 </div>
 
 @code {
@@ -19,7 +28,20 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender || Mode.Mock == "start:hold") return;
-        var next = await Sessions.StartAsync() switch
+        Sessions.ReachChanged += reachChanged = async () => { if (Sessions.Reach == ServerReach.Answers) await InvokeAsync(Go); };
+        await Go();
+    }
+
+    bool unreachable;
+    Action? reachChanged;
+
+    async Task Go()
+    {
+        var outcome = await Sessions.StartAsync();
+        if (outcome == StartOutcome.Unreachable) { unreachable = true; StateHasChanged(); return; }
+        Dispose();  // once: the start leaves
+        if (unreachable) { unreachable = false; StateHasChanged(); }  // answered: the notice does not wait for what comes next
+        var next = outcome switch
         {
             StartOutcome.LoggedIn => LauncherGuard.Destination(Next) ?? (await Profile.ExpeditionCountAsync() <= 10 ? "/launch-map/1" : "/feed"),
             StartOutcome.NeedsSignup => "/signup/page1",
@@ -27,4 +49,6 @@
         };
         Nav.NavigateTo(next, replace: true);
     }
+
+    public void Dispose() => Sessions.ReachChanged -= reachChanged;
 }

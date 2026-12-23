@@ -1,0 +1,73 @@
+@implements IAsyncDisposable
+@inject ISessionService Sessions
+@inject IJSRuntime JS
+
+@* the launcher's notice while GET /auth/me gets no answer (docs/launcher.md#server-not-reachable); it asks again while it shows: every RetryEvery, at once when the window gets the focus, and on the button *@
+<div id="server-unreachable" role="status">
+    <span class="text">@L["Session.Unreachable"]</span>
+    <button type="button" class="btn btn-primary" @onclick="Retry">@L["Board.Retry"]</button>
+    @if (Sessions.Reach == ServerReach.Cut) { <p>@L["Help.Faq.Net.Text"]</p> }
+</div>
+
+@code {
+    public static readonly TimeSpan RetryEvery = TimeSpan.FromSeconds(10);
+
+    readonly CancellationTokenSource gone = new();
+    IJSObjectReference? module, focus;
+    DotNetObjectReference<ServerUnreachable>? self;
+    Action? reachChanged;
+
+    protected override void OnInitialized()
+    {
+        Sessions.ReachChanged += reachChanged = () => InvokeAsync(StateHasChanged);
+        _ = Loop();
+    }
+
+    async Task Loop()
+    {
+        using var timer = new PeriodicTimer(RetryEvery);
+        try { while (await timer.WaitForNextTickAsync(gone.Token)) await InvokeAsync(Retry); }
+        catch (OperationCanceledException) { } // the notice went
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Resurgence.Ui/shell.js");
+            if (!gone.IsCancellationRequested) focus = await module.InvokeAsync<IJSObjectReference>("watchFocus", self = DotNetObjectReference.Create(this));
+            if (gone.IsCancellationRequested) await Release();  // the notice went while this was being set up
+        }
+        catch (JSException) { } // no focus retry: the timer and the button still ask
+        catch (JSDisconnectedException) { }
+    }
+
+    /// <summary>Called by shell.js when the window gets the focus.</summary>
+    [JSInvokable]
+    public Task Focused() => Retry();
+
+    /// <summary>Reads the session again; an answer sets <see cref="ISessionService.Reach"/>, which takes this notice away.</summary>
+    Task Retry() => Sessions.CurrentAsync();
+
+    public async ValueTask DisposeAsync()
+    {
+        gone.Cancel();
+        Sessions.ReachChanged -= reachChanged;
+        await Release();
+    }
+
+    async Task Release()
+    {
+        var (watching, imported) = (focus, module);
+        (focus, module) = (null, null);
+        try
+        {
+            if (watching is not null) { await watching.InvokeVoidAsync("stop"); await watching.DisposeAsync(); }
+            if (imported is not null) await imported.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { } // the circuit is already gone
+        catch (JSException) { } // launcher: after a reload the JS runtime talks to the new page
+        self?.Dispose();
+    }
+}

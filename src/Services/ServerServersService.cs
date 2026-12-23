@@ -13,6 +13,8 @@ namespace Resurgence.Services;
 public sealed class ServerServersService(HttpClient http, ServerCookie cookie, ServerCache<ServerLaunchCatalogue> cache, ILauncherBridge bridge, IGameSettingsService settings, ILogger<ServerServersService> log) : IServersService
 {
     const string Failed = "Launch.Failed";
+    /// <summary>A start or a map of a game that got no answer: the network error, not the generic failure.</summary>
+    const string Unreached = "Signin.LinkFailed";
 
     public async Task<IReadOnlyList<Reserve>> ReservesAsync() => [.. (await LoadAsync()).Reserves.Select(r => new Reserve(r.Id, r.Name))];
 
@@ -48,6 +50,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
         {
             log.LogWarning("The server did not answer {Path} ({Reason}): no map of the game", path, e.Message);
+            return new(null, e is System.Text.Json.JsonException ? Failed : Unreached);
         }
         return new(null, Failed);
     }
@@ -288,10 +291,12 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
             // a refused join says why; any other refusal is the generic failure
             if (response.StatusCode == System.Net.HttpStatusCode.BadRequest && await response.Content.ReadFromJsonAsync<ServerRefusal>() is { Error: { } why } && Refusals.TryGetValue(why, out var key))
                 return Result.Fail(key, why == "launcher_too_old" && http.BaseAddress is { } site ? new Uri(site, "/download").AbsoluteUri : null);  // the website's Download page, the one place the Setup is linked
+            if ((int)response.StatusCode >= 500) return Result.Fail(Unreached);  // a restart, a deploy: the server's host answers, the server does not
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
         {
             log.LogWarning("The server did not answer {Path} ({Reason})", ServerLaunchApi.Launch, e.Message);
+            return Result.Fail(e is System.Text.Json.JsonException ? Failed : Unreached);
         }
         return Result.Fail(Failed);
     }
