@@ -132,11 +132,15 @@ public class RestoreKeepTests : StateTestBase
         Assert.Equal("mine", (string)JsonNode.Parse(Node("10000000"))!["name"]!);
     }
 
+    const string Renamed = """{"name": "newer", "animal_slots": [], "weapon_slots": []}""";
+    const string Zeros = """{"animal_slots": [{"slot_id": 1, "trophy_id": 0, "pose_id": 0}, {"slot_id": 2, "trophy_id": 0, "pose_id": 0}], "weapon_slots": [{"slot_id": 500, "weapon_id": 0, "rotation": 0}]}""";
+
     [Theory]
-    [InlineData(true, false, "10000000")]  // the fuller of two used lodges
-    [InlineData(false, false, "10000001")]  // alike: the newer
-    [InlineData(false, true, "10000000")]  // a newer lodge nothing was done with
-    public void TestWithOneCopyLeftTheMostUsedLodgeStays(bool olderHoldsATrophy, bool newerUntouched, string kept)
+    [InlineData(true, Renamed, "10000000")]  // the fuller of two used lodges
+    [InlineData(false, Renamed, "10000001")]  // alike: the newer
+    [InlineData(false, null, "10000000")]  // a newer lodge nothing was done with
+    [InlineData(false, Zeros, "10000000")]  // a slot holding 0 is empty
+    public void TestWithOneCopyLeftTheMostUsedLodgeStays(bool olderHoldsATrophy, string? newer, string kept)
     {
         AllowManyLodges();
         Buy(780);  // lodge 10,000,000
@@ -148,8 +152,8 @@ public class RestoreKeepTests : StateTestBase
         }
         var trophy = olderHoldsATrophy ? """{"slot_id": 1, "trophy_id": 30, "pose_id": 0}""" : "";
         Assert.Equal(200, state.SaveLodge(ME, 10000000, System.Text.Encoding.UTF8.GetBytes($$"""{"name": "older", "animal_slots": [{{trophy}}], "weapon_slots": []}""")));
-        if (!newerUntouched)
-            Assert.Equal(200, state.SaveLodge(ME, 10000001, """{"name": "newer", "animal_slots": [], "weapon_slots": []}"""u8.ToArray()));
+        if (newer is not null)
+            Assert.Equal(200, state.SaveLodge(ME, 10000001, System.Text.Encoding.UTF8.GetBytes(newer)));
 
         Restorer.Import(state, Zip(), ME, tmp);  // the zip's lodge 61 is of no type
 
