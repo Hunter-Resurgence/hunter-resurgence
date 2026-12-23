@@ -390,6 +390,7 @@ html:has(.su) { overflow: hidden; }
 .su-installer { position: absolute; left: 0; bottom: 0; width: 1200px; }
 
 .su-paper { position: absolute; }
+.su-unreachable { position: absolute; left: 140px; right: 140px; top: 290px; text-align: start; }
 .su-paper .asset-slot { position: absolute; left: 0; top: 0; }
 .su-paper p { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; box-sizing: border-box; margin: 0; padding: 0 26px; text-align: center; font: 400 14px/20px var(--font-signup); color: #fff; }
 .su-gift { position: absolute; left: 37px; top: 131px; width: 548px; height: 274px; }

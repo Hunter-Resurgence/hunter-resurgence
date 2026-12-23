@@ -1713,6 +1713,7 @@
   <data name="Signin.Steam" xml:space="preserve"><value>Conectare cu Steam</value></data>
   <data name="Signin.LinkExpired" xml:space="preserve"><value>Autentificarea nu a fost confirmată la timp. Încercați din nou.</value></data>
   <data name="Signin.LinkFailed" xml:space="preserve"><value>Serverul nu poate fi contactat. Încercați din nou.</value></data>
+  <data name="Session.Unreachable" xml:space="preserve"><value>Serverul nu poate fi contactat, se reîncearcă…</value></data>
   <data name="Alert.NotNow" xml:space="preserve"><value>Nu acum</value></data>
   <data name="Check.Ok" xml:space="preserve"><value>Verificarea jocului: OK</value></data>
   <data name="Check.Game.NotFound" xml:space="preserve"><value>Jocul nu a fost găsit.</value></data>

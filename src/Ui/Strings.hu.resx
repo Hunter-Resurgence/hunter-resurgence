@@ -1713,6 +1713,7 @@
   <data name="Signin.Steam" xml:space="preserve"><value>Bejelentkezés Steammel</value></data>
   <data name="Signin.LinkExpired" xml:space="preserve"><value>A bejelentkezést nem erősítették meg időben. Próbáld újra.</value></data>
   <data name="Signin.LinkFailed" xml:space="preserve"><value>A szerver nem érhető el. Próbáld újra.</value></data>
+  <data name="Session.Unreachable" xml:space="preserve"><value>A szerver nem érhető el, újrapróbálkozás…</value></data>
   <data name="Alert.NotNow" xml:space="preserve"><value>Most nem</value></data>
   <data name="Check.Ok" xml:space="preserve"><value>Játékellenőrzés: rendben</value></data>
   <data name="Check.Game.NotFound" xml:space="preserve"><value>A játék nem található.</value></data>

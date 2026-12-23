@@ -1713,6 +1713,7 @@
   <data name="Signin.Steam" xml:space="preserve"><value>Prijava s Steamom</value></data>
   <data name="Signin.LinkExpired" xml:space="preserve"><value>Prijava ni bila pravočasno potrjena. Poskusi znova.</value></data>
   <data name="Signin.LinkFailed" xml:space="preserve"><value>Strežnik ni dosegljiv. Poskusi znova.</value></data>
+  <data name="Session.Unreachable" xml:space="preserve"><value>Strežnik ni dosegljiv, ponovno poskušamo…</value></data>
   <data name="Alert.NotNow" xml:space="preserve"><value>Ne zdaj</value></data>
   <data name="Check.Ok" xml:space="preserve"><value>Preverjanje igre: v redu</value></data>
   <data name="Check.Game.NotFound" xml:space="preserve"><value>Igre ni bilo mogoče najti.</value></data>

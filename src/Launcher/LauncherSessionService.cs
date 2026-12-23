@@ -41,7 +41,7 @@ public sealed class LauncherSessionService : ISessionService
     public LauncherSessionService(HttpClient http, ServerCookie cookie, string file, Action<string> open, ILogger log, TimeSpan? wait = null, Func<Task<DeviceKey?>>? device = null)
     {
         (this.http, this.cookie, this.file, this.open, this.log, this.wait, this.device) = (http, cookie, file, open, log, wait ?? TimeSpan.FromMinutes(5), device);
-        inner = new(http, cookie, log);
+        inner = new(http, cookie, log) { KeepsLast = true };
         inner.Changed += () => Changed?.Invoke();
         cookie.Dropped += why => log.LogInformation("The session was dropped, {Why}: signed out", why);
         try
@@ -64,6 +64,10 @@ public sealed class LauncherSessionService : ISessionService
     public bool BrowserOpenFailed => openFailed;
 
     public Task<Session?> CurrentAsync() => inner.CurrentAsync();
+
+    public ServerReach Reach => inner.Reach;
+
+    public event Action? ReachChanged { add => inner.ReachChanged += value; remove => inner.ReachChanged -= value; }
 
     public async Task SignOutAsync()
     {

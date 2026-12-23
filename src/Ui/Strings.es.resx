@@ -1713,6 +1713,7 @@
   <data name="Signin.Steam" xml:space="preserve"><value>Iniciar sesión con Steam</value></data>
   <data name="Signin.LinkExpired" xml:space="preserve"><value>El inicio de sesión no se confirmó a tiempo. Inténtalo de nuevo.</value></data>
   <data name="Signin.LinkFailed" xml:space="preserve"><value>No se pudo contactar con el servidor. Inténtalo de nuevo.</value></data>
+  <data name="Session.Unreachable" xml:space="preserve"><value>No se puede contactar con el servidor, reintentando…</value></data>
   <data name="Alert.NotNow" xml:space="preserve"><value>Ahora no</value></data>
   <data name="Check.Ok" xml:space="preserve"><value>Comprobación del juego: correcta</value></data>
   <data name="Check.Game.NotFound" xml:space="preserve"><value>No se encontró el juego.</value></data>

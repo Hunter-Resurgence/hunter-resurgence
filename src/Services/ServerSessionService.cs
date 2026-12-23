@@ -1,4 +1,6 @@
+using System.Net;
 using System.Net.Http.Json;
+using System.Net.Sockets;
 using Microsoft.Extensions.Logging;
 
 namespace Resurgence.Services;
@@ -117,16 +119,31 @@ public sealed record BrowserHeaders(string? Agent, string? Platform, string? Mob
 
 /// <summary>The session of the community server behind the same domain: the player is whoever the browser's cookie names at <see cref="ServerSessionApi.Me"/>.
 /// Sign-in is a page load of <see cref="SignInUrl"/>, so the handle and license methods have nothing to do here: they fail with a key every language has.</summary>
-/// <param name="http">Base address is the server, <c>UseCookies</c> off (the cookie is the player's, sent by hand); every failure of the network counts as signed out.</param>
+/// <param name="http">Base address is the server, <c>UseCookies</c> off (the cookie is the player's, sent by hand); every failure of the network counts as signed out, unless <see cref="KeepsLast"/>.</param>
 public sealed class ServerSessionService(HttpClient http, ServerCookie cookie, ILogger log) : ISessionService
 {
     public event Action? Changed;
+    public event Action? ReachChanged;
+
+    /// <summary>The launcher's: a read that gets no answer keeps the last known session of the same cookie and sets <see cref="Reach"/>. Only 401, 403 and a 200 without a handle sign out. The website does not: it has nothing to show while the server is down.</summary>
+    public bool KeepsLast { get; init; }
+
+    public ServerReach Reach { get; private set; }
+
+    /// <summary>The last session the server named, and the cookie it named it for; in memory only.</summary>
+    (string Of, Session Session)? last;
 
     public string? DiscordLinkUrl => "/discord/link";
 
     public string? SignInUrl(string next) => $"{ServerSessionApi.SteamLogin}?next={Uri.EscapeDataString(next)}";
 
-    public Task<Session?> CurrentAsync() => cookie.Value is not { } sent ? Task.FromResult<Session?>(null) : cookie.RememberSession(sent, () => ReadAsync(sent));
+    public Task<Session?> CurrentAsync()
+    {
+        if (cookie.Value is { } sent) return cookie.RememberSession(sent, () => ReadAsync(sent));
+        last = null;
+        Set(ServerReach.Answers);  // no session to ask about
+        return Task.FromResult<Session?>(null);
+    }
 
     async Task<Session?> ReadAsync(string sent)
     {
@@ -134,18 +151,60 @@ public sealed class ServerSessionService(HttpClient http, ServerCookie cookie, I
         {
             using var request = cookie.Request(HttpMethod.Get, ServerSessionApi.Me, sent);
             using var response = await http.SendAsync(request);
-            cookie.Refused(response, sent);
-            if (!response.IsSuccessStatusCode) return null;
+            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+            {
+                Heard(sent, null);
+                cookie.Refused(response, sent);
+                return null;
+            }
+            if (!response.IsSuccessStatusCode) return KeepsLast ? Missed(sent, ServerReach.Down, $"HTTP {(int)response.StatusCode}") : null;
             var me = await response.Content.ReadFromJsonAsync<ServerAccount>();
-            if (me is { Handle.Length: > 0 }) cookie.Confirmed = sent;
-            return me is { Handle.Length: > 0 } ? new Session(me.Handle, me.Hunterscore, Avatar: Avatars.Slot(me.Avatar), Imperial: me.Imperial, DiscordLinked: me.DiscordLinked, DiscordVeteranAt: me.DiscordVeteranAt, SteamLicence: me.SteamLicence, TimeZone: me.TimeZone is { Length: > 0 } zone ? zone : null, DateFormat: me.DateFormat, TimeFormat: me.TimeFormat) : null;
+            var session = me is { Handle.Length: > 0 } ? new Session(me.Handle, me.Hunterscore, Avatar: Avatars.Slot(me.Avatar), Imperial: me.Imperial, DiscordLinked: me.DiscordLinked, DiscordVeteranAt: me.DiscordVeteranAt, SteamLicence: me.SteamLicence, TimeZone: me.TimeZone is { Length: > 0 } zone ? zone : null, DateFormat: me.DateFormat, TimeFormat: me.TimeFormat) : null;
+            if (session is not null) cookie.Confirmed = sent;
+            Heard(sent, session);
+            return session;
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
         {
-            log.LogWarning("The server did not answer {Path} ({Reason}): signed out", ServerSessionApi.Me, e.Message);
-            return null;
+            return Missed(sent, LooksCut(e) ? ServerReach.Cut : ServerReach.Down, e.Message);
         }
     }
+
+    /// <summary>A real answer to the read of <paramref name="sent"/>: the session it named, or none.</summary>
+    void Heard(string sent, Session? session)
+    {
+        if (!ReferenceEquals(cookie.Value, sent)) return;  // signed out or in again while the read was in flight
+        last = session is null ? null : (sent, session);
+        if (Reach != ServerReach.Answers) log.LogInformation("The server answers {Path} again", ServerSessionApi.Me);
+        Set(ServerReach.Answers);
+    }
+
+    /// <summary>The read of <paramref name="sent"/> got no answer: the last known session of that cookie (<see cref="KeepsLast"/>), else none.</summary>
+    Session? Missed(string sent, ServerReach how, string reason)
+    {
+        if (!KeepsLast)
+        {
+            log.LogWarning("The server did not answer {Path} ({Reason}): signed out", ServerSessionApi.Me, reason);
+            return null;
+        }
+        if (!ReferenceEquals(cookie.Value, sent)) return null;
+        if (Reach == ServerReach.Answers) log.LogWarning("The server did not answer {Path} ({Reason}): not reachable", ServerSessionApi.Me, reason);
+        cookie.ForgetSession();  // the next read asks again, not the memo
+        Set(how);
+        return last is { } known && known.Of == sent ? known.Session : null;
+    }
+
+    void Set(ServerReach reach)
+    {
+        if (reach == Reach) return;
+        Reach = reach;
+        ReachChanged?.Invoke();
+    }
+
+    /// <summary>A failed TLS handshake, a reply that broke off or a reset connection: what providers that cut our host's connections cause, not a server that restarts (refused, timed out or an error page).</summary>
+    static bool LooksCut(Exception e) =>
+        e is HttpRequestException { HttpRequestError: HttpRequestError.SecureConnectionError or HttpRequestError.ResponseEnded }
+        || e.GetBaseException() is SocketException { SocketErrorCode: SocketError.ConnectionReset };
 
     public async Task SignOutAsync()
     {
@@ -168,7 +227,11 @@ public sealed class ServerSessionService(HttpClient http, ServerCookie cookie, I
     }
 
     public Task<Result> SetHandleAsync(string handle) => Task.FromResult(Result.Fail("Signup.P1.Taken"));
-    public async Task<StartOutcome> StartAsync() => await CurrentAsync() is null ? StartOutcome.LoggedOut : StartOutcome.LoggedIn;
+    public async Task<StartOutcome> StartAsync()
+    {
+        var session = await CurrentAsync();
+        return Reach != ServerReach.Answers ? StartOutcome.Unreachable : session is null ? StartOutcome.LoggedOut : StartOutcome.LoggedIn;
+    }
     /// <summary>The agreements are not asked on the website for now.</summary>
     public Task<bool> LicenseAcceptedAsync() => Task.FromResult(true);
     public Task AcceptLicenseAsync() => Task.CompletedTask;

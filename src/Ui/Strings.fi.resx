@@ -1713,6 +1713,7 @@
   <data name="Signin.Steam" xml:space="preserve"><value>Kirjaudu Steamilla</value></data>
   <data name="Signin.LinkExpired" xml:space="preserve"><value>Kirjautumista ei vahvistettu ajoissa. Yritä uudelleen.</value></data>
   <data name="Signin.LinkFailed" xml:space="preserve"><value>Palvelimeen ei saatu yhteyttä. Yritä uudelleen.</value></data>
+  <data name="Session.Unreachable" xml:space="preserve"><value>Palvelimeen ei saada yhteyttä, yritetään uudelleen…</value></data>
   <data name="Alert.NotNow" xml:space="preserve"><value>Ei nyt</value></data>
   <data name="Check.Ok" xml:space="preserve"><value>Pelin tarkistus: OK</value></data>
   <data name="Check.Game.NotFound" xml:space="preserve"><value>Peliä ei löytynyt.</value></data>

@@ -1713,6 +1713,7 @@
   <data name="Signin.Steam" xml:space="preserve"><value>Přihlásit se přes Steam</value></data>
   <data name="Signin.LinkExpired" xml:space="preserve"><value>Přihlášení nebylo včas potvrzeno. Zkuste to prosím znovu.</value></data>
   <data name="Signin.LinkFailed" xml:space="preserve"><value>Server není dostupný. Zkuste to prosím znovu.</value></data>
+  <data name="Session.Unreachable" xml:space="preserve"><value>Server není dostupný, zkoušíme to znovu…</value></data>
   <data name="Alert.NotNow" xml:space="preserve"><value>Teď ne</value></data>
   <data name="Check.Ok" xml:space="preserve"><value>Kontrola hry: v pořádku</value></data>
   <data name="Check.Game.NotFound" xml:space="preserve"><value>Hra nebyla nalezena.</value></data>
