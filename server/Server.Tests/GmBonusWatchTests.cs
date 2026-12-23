@@ -421,4 +421,15 @@ public class GmBonusWatchTests : StateTestBase
         Assert.Equal(new Version(0, 48, 1), state.GameDirectMinLauncher);
         Assert.StartsWith("settings: not applied, every setting in force stays: game_direct_min_launcher: ", log[^1]);
     }
+
+    [Fact]
+    public void TheAntiCheatServiceSettingsNeedARestart()
+    {
+        var watch = Start(0);
+        watch.Check();
+        Write("""{"attestation": "observe", "attestation_service": "https://service.example", "attestation_service_secret_file": "secret"}""");
+        File.WriteAllText(Path.Combine(tmp, "secret"), Convert.ToBase64String(new byte[32]));  // invented
+        watch.Check();
+        Assert.Equal(["attestation: changed, needs a restart", "attestation_service: changed, needs a restart", "attestation_service_secret_file: changed, needs a restart"], log);
+    }
 }

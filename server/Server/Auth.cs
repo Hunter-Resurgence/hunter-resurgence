@@ -95,12 +95,13 @@ public sealed class GameTokens(Store store, string webHost)
     /// <summary>The launch URL the launcher hands to the game: a fresh session, access and refresh JWT. The scheme
     /// carries the game's name (the client's environment check looks for it anywhere in the URL); the host must not
     /// contain dev or beta. `lang` is the game's language code (<see cref="GameLanguages"/>); none or an unknown one is en_US.</summary>
-    public string LaunchUrl(long account, string? session = null, string? lang = null) => LaunchUrl(account, session, lang, null)!;
+    public string LaunchUrl(long account, string? session = null, string? lang = null) => LaunchUrl(account, session, lang, null, out _)!;
 
-    /// <summary><see cref="LaunchUrl(long,string?,string?)"/> with every token issued under <paramref name="under"/> (the player's cookie session, <see cref="Store.AddTokenUnder"/>): null when it ended meanwhile (Sign out everywhere), nothing of the URL kept.</summary>
-    public string? LaunchUrl(long account, string? session, string? lang, Store.Credential? under)
+    /// <summary><see cref="LaunchUrl(long,string?,string?)"/> with every token issued under <paramref name="under"/> (the player's cookie session, <see cref="Store.AddTokenUnder"/>): null when it ended meanwhile (Sign out everywhere), nothing of the URL kept.
+    /// <paramref name="launch"/> is the launch id the tokens carry.</summary>
+    public string? LaunchUrl(long account, string? session, string? lang, Store.Credential? under, out string launch)
     {
-        var launch = LaunchFor(session, under);
+        launch = LaunchFor(session, under);
         var code = Ours(lang ?? "");
         return SessionOf(account, session, launch, under) is { } s && Sign(account, "access", GameScope, Lifetimes.AccessJwt, launch, under) is { } access && Sign(account, "refresh", GameScope, Lifetimes.Refresh, launch, under) is { } refresh
             ? $"{ProtocolLiterals.LaunchScheme}://{webHost}/{s}/lang/{Spelled(GameLanguages.Contains(code) ? code : "en_US")}/access_token/{access}/refresh_token/{refresh}"
@@ -778,14 +779,33 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     /// and `network_id` (no `reserve`, no `time`) it joins one (<see cref="State.JoinGame"/>, `password`), refused with 400 `{"error": "password" | "full" | "not_allowed" | "own_game" | "banned" | "host_not_ready" | "host_network" | "bad_start" | "gone" | "content_missing"}` (`bad_start`: `host_tent` 1 with a `tent` that is not a tent of the game's host on its reserve; `content_missing`: `species_content` is not 1 and the host's game got the content of an event, see <see cref="State.JoinGame"/>), and answers `{url, host_content}` (`host_content`: the host's game got that content); with `host_tent` 1 the `tent` is one of the host's;
     /// a form with `tutorial` opens that tutorial's session instead; 400 for anything else, and for a tent that is not the player's or not in that reserve. Any of them may carry `lang`, one of
     /// <see cref="GameTokens.GameLanguages"/>, the language the game starts in (the launch URL's `lang` segment; en_US when missing or unknown).</summary>
-    public Reply Launch(Req r, GameTokens tokens)
+    public async Task<Reply> LaunchAsync(Req r, GameTokens tokens)
     {
-        var reply = LaunchReply(r, tokens);
-        if (reply.Status == 200 && claims is not null && Account(r) is { } account) claims.Watch(account, "start game", r.Ip);  // a start that passed its checks, not a refused one (docs/server.md#operator-holds)
+        var launched = new Launched();
+        var reply = LaunchReply(r, tokens, launched);
+        if (reply.Status != 200 || Account(r) is not { } account)
+            return reply;
+        claims?.Watch(account, "start game", r.Ip);  // a start that passed its checks, not a refused one (docs/server.md#operator-holds)
+        // the anti-cheat service hears of the launch once its reply is built, outside the join's lock, and may add fields to it
+        if (state.Seam is { } seam && launched.Body is { } body
+            && await seam.StartAsync(account, launched.Id, launched.Kind, StatsApi.LauncherOf(r.Header("User-Agent"))) is { } extra)
+        {
+            foreach (var (name, value) in extra)
+                body[name] = value?.DeepClone();
+            reply = Json(200, body);
+        }
         return reply;
     }
 
-    Reply LaunchReply(Req r, GameTokens tokens)
+    /// <summary>What a launch reply was built from.</summary>
+    sealed class Launched
+    {
+        public JsonObject? Body;
+        public string? Id;
+        public string Kind = "hunt";
+    }
+
+    Reply LaunchReply(Req r, GameTokens tokens, Launched launched)
     {
         if (!OwnPost(r)) return Json(400, new JsonObject { ["error"] = "not from a page of this server" });
         if (state.Ips.Banned(r.Ip)) return Json(403, new JsonObject { ["error"] = "banned" });  // before the session is looked up: the website's middleware signed the player out already
@@ -801,7 +821,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         // the launch URL of the session (null: a new one); `then` registers the game it starts, only once every token is issued
         Reply Url(string? session = null, Action<string>? then = null, bool? hostContent = null, bool evening = false)
         {
-            if (tokens.LaunchUrl(account, session, F("lang"), under) is not { } url)
+            if (tokens.LaunchUrl(account, session, F("lang"), under, out var launch) is not { } url)
             {
                 if (session is not null) Store.DeleteToken(session);
                 return signedOut;
@@ -811,16 +831,22 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
             then?.Invoke(session!);
             var reply = hostContent is { } content ? new JsonObject { ["url"] = url, ["host_content"] = content } : new JsonObject { ["url"] = url };
             if (evening) reply["day_end"] = false;  // the launcher has the game's end of day moved past midnight
+            (launched.Body, launched.Id) = (reply, launch);
             return Json(200, reply);
         }
         if (F("tutorial") is { Length: > 0 } tutorial)
         {
+            launched.Kind = "tutorial";
             var id = Py.IsDigit(tutorial) && long.TryParse(tutorial, out var n) ? (n == 0 ? 1 : n) : 0;  // 0 is the first tutorial, as at start_tutorial
             if (state.Tutorial(id) is null) return Json(400, new JsonObject { ["error"] = "unknown tutorial" });
             return Store.CreateTokenUnder(under, account, Lifetimes.Session) is { } session ? Url(session, s => state.NoteTutorial(account, s, id)) : signedOut;
         }
         var (mp, reserve, lodge, tent, time, loadout) = (F("mp"), F("reserve"), F("lodge"), F("tent"), F("time"), F("loadout"));
-        if (mp + reserve + lodge + tent + time + loadout == "") return Url();  // the start page sends none: the launch URL alone
+        if (mp + reserve + lodge + tent + time + loadout == "")  // the start page sends none: the launch URL alone
+        {
+            launched.Kind = "none";
+            return Url();
+        }
         static bool Whole(string s, bool optional = false) => s == "" ? optional : long.TryParse(s, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out _);  // digits that fit a long
         var join = mp == "join";  // a joiner's reserve is the session's
         if (mp is not ("" or "host" or "join") || !Whole(reserve, join) || !Whole(lodge, tent != "") || !Whole(tent, lodge != "") || (lodge != "" && tent != "") || !Whole(time, true) || !Whole(loadout, true))

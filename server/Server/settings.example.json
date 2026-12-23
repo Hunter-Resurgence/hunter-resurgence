@@ -41,5 +41,6 @@
   "competitions": [],
   "harvest_checks": {"range": "flag", "distance": "flag", "hits": "off", "timing": "flag", "duplicates": "refuse", "pickups": "flag"},
   "harvest_bounds": {},
-  "write_limits": {}
+  "write_limits": {},
+  "attestation": "off"
 }

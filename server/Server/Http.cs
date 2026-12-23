@@ -22,6 +22,9 @@ public sealed record Req(string Method, string Host, string Path, string Query, 
     public const string AsnHeader = "X-Client-ASN";
     const string StartKey = "started";
 
+    /// <summary>The request's headers, as sent: the request's own collection, so reading it costs only whoever does.</summary>
+    public IEnumerable<KeyValuePair<string, Microsoft.Extensions.Primitives.StringValues>> Headers { get; init; } = [];
+
     /// <summary>The time since the request's handler started reading it (null: not read yet).</summary>
     public static TimeSpan? Elapsed(HttpContext ctx) => ctx.Items[StartKey] is long t ? Stopwatch.GetElapsedTime(t) : null;
 
@@ -43,7 +46,8 @@ public sealed record Req(string Method, string Host, string Path, string Query, 
         var headers = ctx.Request.Headers;
         var req = new Req(ctx.Request.Method, host, q < 0 ? target : target[..q], q < 0 ? "" : target[(q + 1)..],
                           k => headers.TryGetValue(k, out var v) && v.Count > 0 ? v[0] : null, body.ToArray(), ctx.Request.IsHttps, ctx.Items[IpKey] as string,
-                          (ctx.Items[Server.DirectHost.Key] as Server.DirectHost)?.Name, ctx.Items[CountryKey] as string, ctx.Items[AsnKey] as string);
+                          (ctx.Items[Server.DirectHost.Key] as Server.DirectHost)?.Name, ctx.Items[CountryKey] as string, ctx.Items[AsnKey] as string)
+        { Headers = headers };
         ctx.Items[typeof(Req)] = req;
         return req;
     }
