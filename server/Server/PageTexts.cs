@@ -17,10 +17,10 @@ public sealed class PageTexts
 
     // one entry a line, as the recorded scripts are written: `"key": "text",`
     static readonly Regex Entry = new(@"\A(""(?:[^""\\]|\\.)*""): (""(?:[^""\\]|\\.)*"")(,?)\z", RegexOptions.CultureInvariant);
-    // an entry's line with more after its comma: no JavaScript, so the browser would reject the whole script
-    static readonly Regex Stray = new(@"^(""(?:[^""\\\n]|\\.)*"": ""(?:[^""\\\n]|\\.)*"",).+$", RegexOptions.Multiline | RegexOptions.CultureInvariant);
+    // a line's entries followed by text that starts no further one: no JavaScript, so the browser would reject the whole script
+    static readonly Regex Stray = new(@"^((?:""(?:[^""\\\n]|\\.)*"": ""(?:[^""\\\n]|\\.)*"",[ \t]*)+)[^"" \t\r\n}].*$", RegexOptions.Multiline | RegexOptions.CultureInvariant);
 
-    /// <summary>A one-entry-a-line script with what follows an entry's comma on its line dropped; the same string when no line has more.</summary>
+    /// <summary>A script with the stray text after the last entry of a line dropped (further entries and a closing brace stay); the same string when no line has any.</summary>
     public static string Repaired(string script) => Stray.Replace(script, "$1");
 
     readonly Dictionary<string, string> english;

@@ -35,7 +35,7 @@ public class InstallFallbackTests : IAsyncLifetime
             (Name("0.jpg"), [], 1), (Full(@"webgui\static\map\v7\tiles\1\0\0.jpg"), Pic("tile"), 0),
             (Name("symbols.ttf"), "a font"u8.ToArray(), 0),
             (Name("de_de.js"), Script, 0),
-            (Name("cs_cz.js"), "hunterSetLocale({\n\"filter\": \"Filtr\",``\n\"done\": \"Hotovo\", x\"\n\"ok\": \"OK\"\n});"u8.ToArray(), 0),  // more after an entry's comma: no JavaScript
+            (Name("cs_cz.js"), "hunterSetLocale({\n\"filter\": \"Filtr\",``\n\"done\": \"Hotovo\", x\"\n\"ok\": \"OK\", \"go\": \"Go\",\n\"up\": \"Up\", \"in\": \"In\",;\n\"at\": \"At\"\n});"u8.ToArray(), 0),  // stray text after an entry's comma (no JavaScript), and lines of two entries
             (Name("table.png"), "{}"u8.ToArray(), 0),  // a data file under a picture's name
         ];
         Directory.CreateDirectory(Path.GetDirectoryName(Arc)!);
@@ -129,7 +129,7 @@ public class InstallFallbackTests : IAsyncLifetime
     {
         var texts = PageTexts.ReadScript(Encoding.Latin1.GetString((await Get("/static/app/9.9.9/locale/cs_cz.js")).Body));
 
-        Assert.Equal(("Filtr", "Hotovo", "OK"), (texts["filter"], texts["done"], texts["ok"]));
+        Assert.Equal(["Filtr", "Hotovo", "OK", "Go", "Up", "In", "At"], new[] { "filter", "done", "ok", "go", "up", "in", "at" }.Select(k => texts.GetValueOrDefault(k)));
         Assert.All(Facts.Default.Ranks, r => Assert.NotEmpty(texts[$"rank-{r.Id}-title"]));
     }
 
