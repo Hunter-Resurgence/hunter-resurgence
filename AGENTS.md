@@ -6,7 +6,7 @@ This is a public repo. The rules in [CONTRIBUTING.md](CONTRIBUTING.md#rules) app
 
 - The project's words are defined in `GLOSSARY.md`. Use them in code, docs, issues and commits.
 - How to build, test and release, and what CI does: `CONTRIBUTING.md`.
-- One doc per component, in `docs/`: `backup.md`, `launcher.md` (also `src/Services`), `hr-core.md` (`native/`), `website.md` (`src/Web`, `src/Ui`), `restore.md`, `server.md` with `server/*.md`, `mission-cases.md`, `deploy.md` (also the workflows), `images.md`, `guide.md`. Read the one for the part you change: together they are far too large to read.
+- One doc per component, in `docs/`: `backup.md`, `launcher.md` (also `src/Services`), `hr-core.md` (`native/`, `src/Launcher/HrCore.cs`), `website.md` (`src/Web`, `src/Ui`), `restore.md`, `server.md` with `server/*.md`, `mission-cases.md`, `deploy.md` (`deploy/`, `server/natpt`, the workflows), `images.md` (`AssetSlot`, `tools/images`), `guide.md`. Read the sections about the part you change: the docs are far too large to read whole.
 - A change in behaviour updates its doc in the same pull request.
 
 ## Working
