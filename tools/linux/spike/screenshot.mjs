@@ -1,14 +1,13 @@
 // The launcher's first page in browser mode, in the runner's own headless Chrome over its DevTools protocol (issue #2216): a plain --screenshot is taken
-// before Blazor Server has drawn over its websocket. Usage: node --experimental-websocket screenshot.mjs <address file> <png> <html> <cookie file>
-// The address holds the token: it is read from the file and never printed. Also writes <png>.txt: the websocket's frames, the console and the failed requests.
+// before Blazor Server has drawn over its websocket. Usage: node --experimental-websocket screenshot.mjs <address file> <png> <html>
+// The address holds a one-time token: it is read from the file just before use and never printed. Also writes <png>.txt: the websocket's frames, the console and the failed requests.
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const [addressFile, png, html, cookieFile] = process.argv.slice(2);
-const address = readFileSync(addressFile, 'utf8').trim();
-const token = new URL(address).searchParams.get('k');
+const [addressFile, png, html] = process.argv.slice(2);
+let token;
 const clean = text => token ? text.replaceAll(token, '***') : text;
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 
@@ -41,6 +40,8 @@ try {
   const send = (method, params = {}) => new Promise((done, fail) => { waiting.set(++id, [done, fail]); socket.send(JSON.stringify({ id, method, params })); });
 
   for (const domain of ['Page', 'Network', 'Runtime']) await send(`${domain}.enable`);
+  const address = readFileSync(addressFile, 'utf8').trim();
+  token = new URL(address).searchParams.get('k');
   await send('Page.navigate', { url: address });
   // up to a minute for the websocket's first answer, then time for the page to draw and fetch its pictures
   for (let i = 0; !frames && i < 600; i++) await sleep(100);
@@ -48,8 +49,6 @@ try {
 
   writeFileSync(png, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
   writeFileSync(html, clean((await send('Runtime.evaluate', { expression: 'document.documentElement.outerHTML', returnByValue: true })).result.value));
-  const { cookies } = await send('Network.getCookies', { urls: [new URL(address).origin] });
-  writeFileSync(cookieFile, cookies.map(c => `${c.name}=${c.value}`).join('; '));
   const report = clean([`websocket frames received: ${frames}`, ...seen].join('\n'));
   writeFileSync(`${png}.txt`, `${report}\n`);
   console.log(report);

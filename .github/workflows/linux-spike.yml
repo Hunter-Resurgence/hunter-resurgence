@@ -21,6 +21,8 @@ jobs:
       standin: ${{ steps.standin.outcome }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup-sdk
       - name: Install the Rust toolchain
         working-directory: native
@@ -65,6 +67,8 @@ jobs:
       WINEDEBUG: fixme-all
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # this job runs downloaded programs with the checkout in reach
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: linux-spike-build
@@ -96,18 +100,35 @@ jobs:
             echo "TESTS_EXE=$PWD/tests/Resurgence.Tests/bin/Release/net10.0-windows10.0.17763.0/win-x64/Resurgence.Tests.exe"
             echo "LAUNCHER_EXE=$PWD/src/Launcher/bin/Release/net10.0-windows10.0.17763.0/win-x64/publish/resurgence-launcher.exe"
           } >> "$GITHUB_ENV"
-      # the first run downloads GE-Proton (the newest) and the Steam runtime and makes the prefix; the later steps reuse exactly these
+      # GE-Proton (the newest) is fetched here with the job's token: umu's own request to the GitHub API has none and can get nothing.
+      # The first start then downloads the Steam runtime and makes the prefix; the later steps reuse exactly these
       - name: First start of Proton (the prefix)
-        timeout-minutes: 25
+        timeout-minutes: 45
         env:
-          PROTONPATH: GE-Proton
+          GH_TOKEN: ${{ github.token }}
           UMU_LOG: "1"
         run: |
-          timeout -k 30 1200 umu-run wineboot -u 2>&1 | tee out/proton-first-start.log || true
+          download=$RUNNER_TEMP/ge-proton
+          for try in 1 2 3; do
+            rm -rf "$download"
+            if timeout 300 gh release download -R GloriousEggroll/proton-ge-custom --pattern '*-x86_64.tar.gz' --pattern '*-x86_64.sha512sum' -D "$download" &&
+              (cd "$download" && sha512sum -c ./*.sha512sum); then break; fi
+            if [ "$try" = 3 ]; then echo "GE-Proton could not be downloaded"; exit 1; fi
+            sleep 30
+          done
+          mkdir "$download/unpacked"
+          tar -xzf "$download"/*.tar.gz -C "$download/unpacked"
+          PROTONPATH=$(find "$download/unpacked" -mindepth 1 -maxdepth 1 -type d)
+          export PROTONPATH
+          for try in 1 2 3; do
+            timeout -k 30 600 umu-run wineboot -u 2>&1 | tee -a out/proton-first-start.log || true
+            if [ -f "$WINEPREFIX/system.reg" ]; then break; fi
+            sh tools/linux/spike/stop-wine.sh
+            if [ "$try" != 3 ]; then sleep 30; fi
+          done
           test -f "$WINEPREFIX/system.reg"
-          proton=$(find "$HOME/.local/share/Steam/compatibilitytools.d" -mindepth 1 -maxdepth 1 -type d -name 'GE-Proton*' | sort -V | tail -n 1)
-          { cut -d ' ' -f 2 "$proton/version"; echo "umu-launcher $UMU_VERSION"; } | tee out/proton-version.txt
-          { echo "PROTONPATH=$proton"; echo "UMU_RUNTIME_UPDATE=0"; } >> "$GITHUB_ENV"
+          { cut -d ' ' -f 2 "$PROTONPATH/version"; echo "umu-launcher $UMU_VERSION"; } | tee out/proton-version.txt
+          { echo "PROTONPATH=$PROTONPATH"; echo "UMU_RUNTIME_UPDATE=0"; } >> "$GITHUB_ENV"
           sh tools/linux/spike/stop-wine.sh
       # proof "the start without the game": the outcome and the test's output are read from the TRX report; the console is in out/standin-console.txt
       - name: Stand-in start under Proton
@@ -134,17 +155,30 @@ jobs:
             sleep 1
           done
           if [ -s "$file" ]; then
-            url=$(tr -d '\r\n' < "$file")
-            echo "::add-mask::${url##*k=}"
-            base=${url%%/\?*}
+            # the token works once and the launcher then writes a fresh address: the file is read again just before each use
+            address() { tr -d '\r\n' < "$file" 2> /dev/null; }
+            used=$(address)
+            echo "::add-mask::${used##*k=}"
+            base=${used%%/\?*}
             echo "$base" > out/address-seen.txt
-            timeout -k 10 180 node --experimental-websocket tools/linux/spike/screenshot.mjs "$file" out/pages.png out/pages.html "$RUNNER_TEMP/cookie" || echo "the screenshot failed"
-            cookie=$(cat "$RUNNER_TEMP/cookie" 2> /dev/null || true)
-            code() { curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$@" "$base/" || true; }
+            timeout -k 10 180 node --experimental-websocket tools/linux/spike/screenshot.mjs "$file" out/pages.png out/pages.html || echo "the screenshot failed"
+            # the address after the one the browser used; none when it did not use it
+            next=
+            for _ in $(seq 10); do
+              now=$(address || true)
+              if [ -n "$now" ] && [ "$now" != "$used" ]; then next=$now; break; fi
+              sleep 1
+            done
+            if [ -n "$next" ]; then echo "::add-mask::${next##*k=}"; fi
+            jar=$RUNNER_TEMP/cookies
+            code() { curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$@" || true; }
             {
-              echo "no-token $(code)"
-              echo "cookie $(code -H "Cookie: $cookie")"
-              echo "cookie-and-other-host $(code -H "Cookie: $cookie" -H 'Host: evil.example')"
+              # first: it follows the 302 with the cookie, which the refused requests below then carry
+              echo "cookie $(code -c "$jar" -b "$jar" -L "$next")"
+              echo "no-token $(code "$base/")"
+              echo "used-address $(code "$used")"
+              echo "cookie-and-other-host $(code -b "$jar" -H 'Host: evil.example' "$base/")"
+              echo "localhost-host $(code -b "$jar" -H "Host: localhost:${base##*:}" "$base/")"
             } | tee out/loopback.txt
           else
             echo "no browser-address.txt"
@@ -251,8 +285,14 @@ jobs:
             echo "| Released launcher $(first out/released-version.txt '') | launcher.log: $lines lines |"
             echo "| Released launcher with the WebView2 Runtime | $(grep -m 1 '^installed version' out/released-webview2.txt 2> /dev/null || echo 'not run'), launcher.log: $(wc -l 2> /dev/null < out/released-webview2-launcher.log || echo 0) lines |"
           } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      # the logs of umu, Proton and the launcher may hold an address the launcher asked the system to open
+      - name: Take the tokens out of the evidence
+        id: clean
         if: always()
+        run: |
+          if [ -d out ]; then find out -type f ! -name '*.png' -exec sed -i -E 's/([?&]k=)[^[:space:]"<>&]+/\1***/g' {} +; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() && steps.clean.outcome == 'success' }}
         with:
           name: linux-spike
           path: out/
@@ -271,6 +311,8 @@ jobs:
           # an error page is a screenshot too: the pages are there only when Blazor Server answered over its websocket
           grep -qE '^websocket frames received: [1-9]' out/pages.png.txt || wrong "the pages did not connect over their websocket"
           grep -qx 'no-token 401' out/loopback.txt || wrong "a request without the token is not answered 401"
-          grep -qxE 'cookie (200|30[12378])' out/loopback.txt || wrong "a request with the cookie is refused"
+          grep -qx 'cookie 200' out/loopback.txt || wrong "a fresh address and its cookie do not get the page"
+          grep -qx 'used-address 401' out/loopback.txt || wrong "an address used before is not answered 401"
           grep -qx 'cookie-and-other-host 403' out/loopback.txt || wrong "a request with another Host is not answered 403"
+          grep -qx 'localhost-host 403' out/loopback.txt || wrong "a request with the Host localhost is not answered 403"
           exit "$failed"
