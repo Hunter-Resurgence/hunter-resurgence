@@ -132,11 +132,11 @@ public sealed class BrowserModeTests : IAsyncLifetime
     {
         var first = await Send($"/?k={token}");
         Assert.Equal(HttpStatusCode.Redirect, first.StatusCode);
-        Assert.Equal($"{own}/splash", first.Headers.Location!.OriginalString);
+        Assert.Equal("/splash", first.Headers.Location!.OriginalString);
         var set = first.Headers.GetValues("Set-Cookie").Single();
         Assert.Contains("httponly", set, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("samesite=strict", set, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal($"{own}/store?tab=1", (await Send($"/store?tab=1&k={token}")).Headers.Location!.OriginalString);
+        Assert.Equal("/splash", (await Send($"/store?tab=1&k={token}")).Headers.Location!.OriginalString);
 
         var page = await Send("/store", cookie: set.Split(';')[0]);
         Assert.Equal("page", await page.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));

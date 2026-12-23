@@ -155,7 +155,7 @@ static class BrowserMode
 
     internal static bool SameToken(string? given, string token) => given is not null && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(given), Encoding.UTF8.GetBytes(token));
 
-    /// <summary>403 for another <c>Host</c> or <c>Origin</c>. <c>?k=</c> with the token sets the cookie and redirects to the address without it (the root to the splash, where the window starts too); else the cookie must hold the token, or 401.</summary>
+    /// <summary>403 for another <c>Host</c> or <c>Origin</c>. <c>?k=</c> with the token sets the cookie and redirects to <c>/splash</c>, where the window starts too, whatever the path and the other query values; else the cookie must hold the token, or 401.</summary>
     static Task Guard(HttpContext context, string token, RequestDelegate next)
     {
         var request = context.Request;
@@ -166,9 +166,9 @@ static class BrowserMode
         if (request.Query.TryGetValue("k", out var k))
         {
             if (!SameToken(k, token)) return Refuse(StatusCodes.Status401Unauthorized);
-            context.Response.Cookies.Append(cookie, token, new CookieOptions { HttpOnly = true, SameSite = SameSiteMode.Strict });
-            var path = request.Path == "/" ? "/splash" : request.Path.ToUriComponent();
-            context.Response.Redirect($"http://{host}{path}{QueryString.Create(request.Query.Where(q => !q.Key.Equals("k", StringComparison.OrdinalIgnoreCase)))}");
+            // no Secure: the pages are plain http on the loopback address only, and stricter browsers would drop the cookie
+            context.Response.Cookies.Append(cookie, token, new CookieOptions { HttpOnly = true, SameSite = SameSiteMode.Strict, Path = "/", IsEssential = true });
+            context.Response.Redirect("/splash");
             return Task.CompletedTask;
         }
         return SameToken(request.Cookies[cookie], token) ? next(context) : Refuse(StatusCodes.Status401Unauthorized);
