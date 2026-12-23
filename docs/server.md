@@ -984,7 +984,7 @@ The in-game pages (Missions, inventory, store, lodge, options …) take their wo
 
 | File | Holds |
 |---|---|
-| `en.json` | every English text by key: the served English script, the server's labels (`hun_web_gui_hide`, `hun_web_gui_show`, `hr_players_lodges`, `hun_webgui_trophy_lodge_selector_no_lodges_other`, and the confirm-kill page's `hr_shot_by`, `hr_harvest_bonus`, `hr_harvest_bonus_named`) included. Loaded by the server (a text is "left English" when it equals this one) |
+| `en.json` | every English text by key: the served English script, the server's labels (`hun_web_gui_hide`, `hun_web_gui_show`, `hr_players_lodges`, `hr_loading`, `hun_webgui_trophy_lodge_selector_no_lodges_other`, and the confirm-kill page's `hr_shot_by`, `hr_harvest_bonus`, `hr_harvest_bonus_named`) included. Loaded by the server (a text is "left English" when it equals this one) |
 | `<lang>.original.json` | the language's served texts that **differ** from the English one. For the tool only |
 | `<lang>.mt.json` | our translations, in the same keys. Loaded by the server. `{}` until someone translates |
 | `todo/<lang>.json` | the English texts with at least one letter that neither `<lang>.original.json` nor `<lang>.mt.json` has: what is still to translate. A text the original left identical on purpose (a name, "OK") is in it until the translator puts it in `<lang>.mt.json` (the same text is fine) |

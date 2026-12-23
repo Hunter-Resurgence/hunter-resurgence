@@ -165,7 +165,7 @@ public class InstallFallbackTests : IAsyncLifetime
         Assert.Equal(Facts.Default.Ranks.Single(r => r.Id == 3).Title, texts["rank-3-title"]);  // else the server's own, never an empty one
         Assert.Equal("Unsere Waffen", texts["rank-category-2-title"]);
         Assert.All(Facts.Default.Ranks, r => Assert.NotEmpty(texts[$"rank-{r.Id}-title"]));
-        foreach (var key in new[] { "rank-category-1-title", "rank-category-3-title", "auth_required_feed_message", "hun_web_gui_hide", "hr_players_lodges" })
+        foreach (var key in new[] { "rank-category-1-title", "rank-category-3-title", "auth_required_feed_message", "hun_web_gui_hide", "hr_players_lodges", "hr_loading" })
             Assert.NotEmpty(texts[key]);
 
         Put("game_web.test", "/static/app/9.9.9/locale/de_de.js", "hunterSetLocale({\n\"filter\": \"Spiegel\"\n});"u8.ToArray());

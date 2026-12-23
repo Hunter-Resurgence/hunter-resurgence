@@ -646,7 +646,7 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
             ("auth_required_feed_message", "You need to sign in to open that page, so you are on the feed."),
             ("hun_web_gui_trophies_available", "Available"), ("hun_web_gui_trophies_other_lodges", "Other lodges"), ("hun_web_gui_trophies_hidden", "Hidden"),
             ("profile_ranks", "Ranks"),
-            ("hun_web_gui_error", "Something went wrong."),
+            ("hun_web_gui_error", "Something went wrong."), ("hr_loading", "Loading..."),
         ];
 
         static readonly Regex ShowEntry = new(@"(""hun_web_gui_show"":\s*)""(?:[^""\\]|\\.)*""", RegexOptions.CultureInvariant);
