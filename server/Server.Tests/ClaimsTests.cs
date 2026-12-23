@@ -283,13 +283,15 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
     void ClaimPlayed(long player) => Assert.Equal("restored", Make().Claim(player, "alpha", useOldName: true, confirmOverwrite: true).Kind);
 
     /// <summary>The state with missions: the event mission 1201 (two First Aid Kits, a Wind Indicator, a trophy, 100 gm$), 11 (10 gm$), 12 (two objectives) and 13, and an event daily trophy.</summary>
-    void WithMissions(bool oneIndicator = false, SeasonalEvent? season = null)
+    void WithMissions(bool oneIndicator = false, SeasonalEvent? season = null, long? kitLimit = null)
     {
         var app = APP;
         RestoreKeepTests.AddStoreItems(app);
         foreach (var (id, name) in new[] { (9002, "First Aid Kit"), (9005, "Wind Indicator") })
             app["items"]!.AsArray().Add(O($$$"""{"id": {{{id}}}, "name": "{{{name}}}", "inventory": {"weight": 0, "capacity": 0, "slots": []}, "fit": {}}"""));
         app["species"]!.AsArray().Add(O("""{"id": 18, "name": "Test Reindeer"}"""));
+        if (kitLimit is { } most)
+            app["items"]!.AsArray().First(i => (long)i!["id"]! == 9002)!["ownLimit"] = most;
         if (oneIndicator)  // no second Wind Indicator, and a present of one the account holds pays 40 % of this price
             (app["items"]!.AsArray()[^1]!["ownLimit"], app["items"]!.AsArray()[^1]!["silver_price"]) = (1, 1000);
         app["missions"] = JsonNode.Parse("""
@@ -521,6 +523,59 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
         ClaimPlayed(player);
 
         Assert.Equal(["25", "25"], Lines(player, "SELECT units FROM items WHERE account_id = $a AND item_id = 9002"));
+    }
+
+    [Fact]
+    public void TestAClaimKeepsTheFullestStackWhereTheLimitHasRoomForOne()
+    {
+        using (var con = new SqliteConnection($"Data Source={ArchivePath};Pooling=False"))
+        {
+            con.Open();
+            using var cmd = con.CreateCommand();
+            cmd.CommandText = """UPDATE reply SET body = CAST('{"9002":[{"id":9201,"slot":1,"units":null,"metadata":{}}]}' AS BLOB) WHERE uid = 3001 AND path LIKE 'Inventory_dict%'""";
+            cmd.ExecuteNonQuery();
+        }
+        WithMissions(kitLimit: 2);
+        var (player, _) = SignedIn("player");
+        Assert.True(state.GrantItems(player, 9002, 2));
+        using (var con = state.Store.Open(player))
+            con.Exec("UPDATE items SET units = CASE WHEN guid = (SELECT MIN(guid) FROM items WHERE account_id = $a AND item_id = 9002) THEN 1 ELSE 25 END WHERE account_id = $a AND item_id = 9002");
+
+        ClaimPlayed(player);
+
+        Assert.Equal(["25", ""], Lines(player, "SELECT units FROM items WHERE account_id = $a AND item_id = 9002 ORDER BY units DESC"));
+    }
+
+    [Theory]
+    [InlineData("referral")]
+    [InlineData("bug bounty")]
+    [InlineData("daily link")]
+    public void TestAnItemsOnlyRewardAfterAClaimIsPlayForARevoke(string kind)
+    {
+        WithMissions();
+        var (player, _) = SignedIn("player");
+        var (friend, _) = SignedIn("friend");
+        ClaimPlayed(player);
+        if (kind == "referral")
+        {
+            state.LoadReferral(O("""{"recruit_reward": {"items": [{"id": 9002, "count": 2}]}}"""));
+            state.EnterReferralCode(player, (string)state.ReferralStatus(friend, "https://site.test")["code"]!);
+        }
+        else if (kind == "bug bounty")
+        {
+            state.LoadBugBounty(Bounty);
+            state.PayBounty(1, null, player, null, "P3");
+        }
+        else
+        {
+            state.LoadDailyLinks(JsonNode.Parse("""[{"key": "a", "url": "https://example.test/a", "label": "A", "reward": {"items": [{"id": 9002, "count": 2}]}}]"""));
+            state.ClaimDailyLink(player, "a");
+        }
+
+        var done = Revoke(player, apply: true);
+
+        Assert.Equal((409, false), (done.Status, done.Applied));
+        Assert.Equal(["9002", "9002"], Rewarded(player));
     }
 
     [Fact]
