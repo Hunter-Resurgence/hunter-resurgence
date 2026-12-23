@@ -72,7 +72,7 @@ Next time, press **Play** in Steam (or **Hunt now** on the website, or the Start
 
 Planned, with no dates:
 
-- Competitions and antler boards
+- Antler boards
 - The full in-game map
 - Offline / LAN play on your own PC
 
