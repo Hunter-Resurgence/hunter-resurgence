@@ -307,7 +307,8 @@ public sealed class ModalService(RunningGame? game = null, ILegacyCleanupService
     /// <summary>Yes/No dialog; true for Yes. With <paramref name="wait"/> seconds, Yes stays disabled with the seconds left on it until they have passed (the focus is on No); <paramref name="yes"/> and <paramref name="no"/> replace the buttons' texts.</summary>
     public Task<bool> Confirm(string text, int wait = 0, string? yes = null, string? no = null)
     {
-        var answer = new TaskCompletionSource<bool>();
+        // never inline: the dialog closes itself after SetResult, which would close the next question the waiting code opens (#1748)
+        var answer = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         Show<AlertDialog>(new Dictionary<string, object?> { ["Text"] = text, ["Answer"] = answer, [nameof(AlertDialog.Wait)] = wait, [nameof(AlertDialog.YesLabel)] = yes, [nameof(AlertDialog.NoLabel)] = no }, "alert");
         return answer.Task;
     }

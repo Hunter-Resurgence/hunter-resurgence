@@ -11,6 +11,8 @@ namespace Resurgence.Tests.WebTests;
 /// <summary>The multiplayer screens against a service that answers like the server's: the games list, the host form of the launch map and a refused join. Invented players only.</summary>
 public sealed class MultiplayerPagesTests : UiContext
 {
+    static readonly TimeSpan Slow = TimeSpan.FromSeconds(30);
+
     sealed class Fake : IServersService
     {
         public IReadOnlyList<GameServer> Games = [];
@@ -398,6 +400,28 @@ public sealed class MultiplayerPagesTests : UiContext
         Assert.Single(cut.FindAll("span.hunter"));
         cut.Find("button.marker").Click();
         cut.WaitForAssertion(() => Assert.Equal((4000000002L, 101, "letmein"), fake.Joined));
+    }
+
+    // #1748: a wrong PC clock is told before a join; Start anyway joins with the password
+    [Fact]
+    public void AJoinWithAWrongClockAsksFirst()
+    {
+        var fake = new Fake();
+        Services.AddSingleton<IServersService>(fake);
+        Services.AddSingleton<ILauncherBridge>(new ServicesTests.BareBridge { Clock = TimeSpan.FromHours(-1) });
+        var modal = Services.GetRequiredService<ModalService>();
+        var cut = Render<JoinMapModal>(p => p.Add(m => m.Server, Locked with { Roster = [new("HostTwo", 900, 20, 30)] }));
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("form#mp-password-dialog")), Slow);
+        cut.Find("#join-password").Change("letmein");
+        cut.Find("form#mp-password-dialog").Submit();
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("button.marker")), Slow);
+
+        cut.Find("button.marker").Click();
+        Assert.True(SpinWait.SpinUntil(() => (modal.Parameters?["Text"] as string)?.Contains("1h behind") == true, Slow));
+        Assert.Null(fake.Joined);
+        ((TaskCompletionSource<bool>)modal.Parameters!["Answer"]!).SetResult(true);
+
+        Assert.True(SpinWait.SpinUntil(() => fake.Joined == (4000000002L, 101, "letmein"), Slow));
     }
 
     [Fact]

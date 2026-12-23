@@ -1876,10 +1876,10 @@
   <data name="Exit.ClockBehind" xml:space="preserve"><value>Datorns klocka går {0} efter: ställ in den på automatisk uppdatering.</value></data>
   <data name="Clock.Behind" xml:space="preserve"><value>Datorns klocka går {0} efter. Efter ungefär 15 minuters jakt sparas inget längre.
 
-Så här löser du det: öppna Windows-inställningar &gt; Tid och språk &gt; Datum och tid, slå på ”Ställ in tid automatiskt” och ”Ställ in tidszon automatiskt” och tryck på ”Synkronisera nu”.</value></data>
+Så här löser du det: öppna Windows-inställningar &gt; Tid och språk &gt; Datum och tid, slå på ”Ställ in tid automatiskt” och ”Ställ in tidszon automatiskt” och tryck på ”Synkronisera nu”. Starta sedan igen.</value></data>
   <data name="Clock.Ahead" xml:space="preserve"><value>Datorns klocka går {0} före. Spelet kan då stängas direkt efter start eller inte spara något.
 
-Så här löser du det: öppna Windows-inställningar &gt; Tid och språk &gt; Datum och tid, slå på ”Ställ in tid automatiskt” och ”Ställ in tidszon automatiskt” och tryck på ”Synkronisera nu”.</value></data>
+Så här löser du det: öppna Windows-inställningar &gt; Tid och språk &gt; Datum och tid, slå på ”Ställ in tid automatiskt” och ”Ställ in tidszon automatiskt” och tryck på ”Synkronisera nu”. Starta sedan igen.</value></data>
   <data name="Exit.Dll" xml:space="preserve"><value>En spelfil har ersatts (ofta steam_api.dll eller en mods DLL). Verifiera spelets filer i Steam.</value></data>
   <data name="Exit.Verify" xml:space="preserve"><value>Verifiera spelets filer i Steam</value></data>
   <data name="Exit.Crash" xml:space="preserve"><value>Spelet stoppades.</value></data>

@@ -1876,10 +1876,10 @@
   <data name="Exit.ClockBehind" xml:space="preserve"><value>Tietokoneesi kello on {0} jäljessä: aseta se päivittymään automaattisesti.</value></data>
   <data name="Clock.Behind" xml:space="preserve"><value>Tietokoneesi kello on {0} jäljessä. Noin 15 minuutin metsästyksen jälkeen mitään ei enää tallenneta.
 
-Korjaa näin: avaa Windowsin Asetukset &gt; Aika ja kieli &gt; Päivämäärä ja aika, ota käyttöön ”Määritä aika automaattisesti” ja ”Määritä aikavyöhyke automaattisesti” ja paina ”Synkronoi nyt”.</value></data>
+Korjaa näin: avaa Windowsin Asetukset &gt; Aika ja kieli &gt; Päivämäärä ja aika, ota käyttöön ”Määritä aika automaattisesti” ja ”Määritä aikavyöhyke automaattisesti” ja paina ”Synkronoi nyt”. Aloita sen jälkeen uudelleen.</value></data>
   <data name="Clock.Ahead" xml:space="preserve"><value>Tietokoneesi kello on {0} edellä. Peli voi silloin sulkeutua heti käynnistyksen jälkeen tai jättää kaiken tallentamatta.
 
-Korjaa näin: avaa Windowsin Asetukset &gt; Aika ja kieli &gt; Päivämäärä ja aika, ota käyttöön ”Määritä aika automaattisesti” ja ”Määritä aikavyöhyke automaattisesti” ja paina ”Synkronoi nyt”.</value></data>
+Korjaa näin: avaa Windowsin Asetukset &gt; Aika ja kieli &gt; Päivämäärä ja aika, ota käyttöön ”Määritä aika automaattisesti” ja ”Määritä aikavyöhyke automaattisesti” ja paina ”Synkronoi nyt”. Aloita sen jälkeen uudelleen.</value></data>
   <data name="Exit.Dll" xml:space="preserve"><value>Pelitiedosto on korvattu (usein steam_api.dll tai modin DLL). Tarkista pelin tiedostot Steamissa.</value></data>
   <data name="Exit.Verify" xml:space="preserve"><value>Tarkista pelin tiedostot Steamissa</value></data>
   <data name="Exit.Crash" xml:space="preserve"><value>Peli pysähtyi.</value></data>

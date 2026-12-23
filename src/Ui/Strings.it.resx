@@ -1876,10 +1876,10 @@
   <data name="Exit.ClockBehind" xml:space="preserve"><value>L'orologio del PC è indietro di {0}: impostalo sull'aggiornamento automatico.</value></data>
   <data name="Clock.Behind" xml:space="preserve"><value>L'orologio del PC è indietro di {0}. Dopo circa 15 minuti di caccia non viene più salvato nulla.
 
-Per risolvere, apri Impostazioni di Windows &gt; Data/ora e lingua &gt; Data e ora, attiva «Imposta data/ora automaticamente» e «Imposta fuso orario automaticamente», poi premi «Sincronizza ora».</value></data>
+Per risolvere, apri Impostazioni di Windows &gt; Data/ora e lingua &gt; Data e ora, attiva «Imposta data/ora automaticamente» e «Imposta fuso orario automaticamente», poi premi «Sincronizza ora». Poi avvia di nuovo.</value></data>
   <data name="Clock.Ahead" xml:space="preserve"><value>L'orologio del PC è avanti di {0}. Il gioco può allora chiudersi subito dopo l'avvio o non salvare nulla.
 
-Per risolvere, apri Impostazioni di Windows &gt; Data/ora e lingua &gt; Data e ora, attiva «Imposta data/ora automaticamente» e «Imposta fuso orario automaticamente», poi premi «Sincronizza ora».</value></data>
+Per risolvere, apri Impostazioni di Windows &gt; Data/ora e lingua &gt; Data e ora, attiva «Imposta data/ora automaticamente» e «Imposta fuso orario automaticamente», poi premi «Sincronizza ora». Poi avvia di nuovo.</value></data>
   <data name="Exit.Dll" xml:space="preserve"><value>Un file del gioco è stato sostituito (spesso steam_api.dll o la DLL di una mod). Verifica i file del gioco in Steam.</value></data>
   <data name="Exit.Verify" xml:space="preserve"><value>Verifica i file del gioco in Steam</value></data>
   <data name="Exit.Crash" xml:space="preserve"><value>Il gioco si è fermato.</value></data>

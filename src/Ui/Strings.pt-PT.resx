@@ -1876,10 +1876,10 @@
   <data name="Exit.ClockBehind" xml:space="preserve"><value>O relógio do seu PC está {0} atrasado: defina-o para atualizar automaticamente.</value></data>
   <data name="Clock.Behind" xml:space="preserve"><value>O relógio do seu PC está {0} atrasado. Após cerca de 15 minutos de caçada, nada mais é guardado.
 
-Para resolver, abra Definições do Windows &gt; Hora e idioma &gt; Data e hora, ative “Definir a hora automaticamente” e “Definir o fuso horário automaticamente” e clique em “Sincronizar agora”.</value></data>
+Para resolver, abra Definições do Windows &gt; Hora e idioma &gt; Data e hora, ative “Definir a hora automaticamente” e “Definir o fuso horário automaticamente” e clique em “Sincronizar agora”. Depois, comece de novo.</value></data>
   <data name="Clock.Ahead" xml:space="preserve"><value>O relógio do seu PC está {0} adiantado. O jogo pode então fechar logo após o arranque ou não guardar nada.
 
-Para resolver, abra Definições do Windows &gt; Hora e idioma &gt; Data e hora, ative “Definir a hora automaticamente” e “Definir o fuso horário automaticamente” e clique em “Sincronizar agora”.</value></data>
+Para resolver, abra Definições do Windows &gt; Hora e idioma &gt; Data e hora, ative “Definir a hora automaticamente” e “Definir o fuso horário automaticamente” e clique em “Sincronizar agora”. Depois, comece de novo.</value></data>
   <data name="Exit.Dll" xml:space="preserve"><value>Um ficheiro do jogo foi substituído (muitas vezes steam_api.dll ou a DLL de um mod). Verifique os ficheiros do jogo no Steam.</value></data>
   <data name="Exit.Verify" xml:space="preserve"><value>Verificar os ficheiros do jogo no Steam</value></data>
   <data name="Exit.Crash" xml:space="preserve"><value>O jogo parou.</value></data>
