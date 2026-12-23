@@ -1,7 +1,14 @@
 // node --test .github/scripts: which side a pull request changed, from its files, and the reply of each side.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { posted, sides, text, waitsFor } from './discord-release-threads.mjs';
+import { forumKey, posted, sides, text, waitsFor } from './discord-release-threads.mjs';
+
+test('forumKey: a forum is found with or without an emoji before its name; any other channel is not', () => {
+  assert.equal(forumKey('bug-reports'), 'bug-reports');
+  assert.equal(forumKey('🐞-bug-reports'), 'bug-reports');
+  assert.equal(forumKey('💡-ideas'), 'ideas');
+  for (const other of ['bug-reports-old', '🐞-bug-reports-old', 'old-ideas', '🆘-help', '🆕']) assert.equal(forumKey(other), undefined);
+});
 
 test('sides: server, website and deploy are the server; the launcher and the backup tool the launcher; the shared projects both', () => {
   assert.deepEqual([...sides(['server/Server/GameApi.cs', 'docs/server.md'])], ['server']);

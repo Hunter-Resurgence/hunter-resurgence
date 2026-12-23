@@ -1366,7 +1366,7 @@ The files a pull request changes say which side it is on:
 
 `ideas` threads get "✅ Done" in place of "✅ Fixed". A run only touches the threads of a pull request of its own side; the version stays as plain text, and the reply has no link and no preview.
 
-The links are deduplicated. For each one the script checks that the server is the secret's one and that the channel is a thread of a forum named exactly `bug-reports` or `ideas`; any other link (another server, `#announcements`, a normal channel) is logged and skipped. Then, unless the thread already has the tag:
+The links are deduplicated. For each one the script checks that the server is the secret's one and that the channel is a thread of a forum named `bug-reports` or `ideas`, with or without an emoji in front (`🐞-bug-reports`); any other link (another server, `#announcements`, a normal channel) is logged and skipped. Then, unless the thread already has the tag:
 
 - it posts the reply of its side (above), with embeds suppressed, and mentions nobody, unless the bot's own messages in the thread already hold that reply (a re-run posts nothing twice). Only the thread's newest 100 messages are read: in a longer thread a re-run could post its reply again;
 - unless the thread still waits for a side, it sets `Resolved` (`bug-reports`) or `Done` (`ideas`), found by name in the forum's tags, in place of the thread's other status tags of that forum (`In progress`, `Planned`, ...); the thread's other tags stay;
