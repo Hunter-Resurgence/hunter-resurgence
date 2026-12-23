@@ -20,6 +20,55 @@ public sealed class NetLogTests : IDisposable
         return path;
     }
 
+    const string Reply = "V1 <- 200: https://example.invalid/v1/heartbeat | body: ";
+    const string Message = Reply + "{\"updates\": [{\"text\": \"done\", \"update\": 3, \"timer\": -1}], \"err\": 0}\n";
+
+    [Fact]
+    public void AServerMessageInTheRunningGamesNetlogIsSeenOnce()
+    {
+        File.SetCreationTimeUtc(Make(Root, "before.netlog", TimeSpan.Zero, Message), DateTime.UtcNow.AddHours(-1));  // an earlier run's
+        var run = new GameLog.Messages(Root, DateTimeOffset.UtcNow);
+        Assert.False(run.Arrived());
+
+        var path = Path.Combine(Root, "now.netlog");
+        using var game = new StreamWriter(new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read)) { AutoFlush = true };  // held open, as the game holds it
+        game.Write(Reply + "{\"updates\": [], \"err\": 0}\n" + Message[..80]);
+        Assert.False(run.Arrived());  // the game is still writing the line
+        game.Write(Message[80..]);
+        Assert.True(run.Arrived());
+        Assert.False(run.Arrived());
+        game.Write(Reply + "{\"updates\": [{\"amount\": 5, \"update\": 15}]}\n");
+        Assert.False(run.Arrived());
+    }
+
+    [Fact]
+    public void AReplyTheGameCutCountsAsAMessageAtMostOnceInTheGap()
+    {
+        var time = new Seconds();
+        var run = new GameLog.Messages(Root, DateTimeOffset.UtcNow, time);
+        var path = Make(Root, "now.netlog", TimeSpan.Zero, "");
+        var cut = Reply + new string('x', GameLog.Messages.LoggedBody) + "\r\n";
+
+        File.AppendAllText(path, Reply + new string('x', GameLog.Messages.LoggedBody - 1) + "\r\n");
+        Assert.False(run.Arrived());  // a whole reply without a message
+        File.AppendAllText(path, cut);
+        Assert.True(run.Arrived());
+        File.AppendAllText(path, cut);
+        time.Now += 9;
+        Assert.False(run.Arrived());
+        time.Now += 1;
+        Assert.True(run.Arrived());  // held back, not dropped
+        time.Now += 60;
+        Assert.False(run.Arrived());
+    }
+
+    sealed class Seconds : TimeProvider
+    {
+        public long Now = 1;
+        public override long TimestampFrequency => 1;
+        public override long GetTimestamp() => Now;
+    }
+
     [Fact]
     public void SettledNetlogsMoveAndOnlyNetlogsAreTouched()
     {

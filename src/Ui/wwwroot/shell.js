@@ -3,6 +3,22 @@ export function setLang(code) {
     document.documentElement.lang = code;
 }
 
+// True for a background tab or a minimized launcher (it hides its page control); a window that is only covered is not hidden.
+export function hidden() {
+    return document.hidden;
+}
+
+// Calls ref.PageShown() once, when the page is not hidden any more; a ref that is gone by then is ignored.
+export function onceVisible(ref) {
+    const h = () => {
+        if (document.hidden) return;
+        document.removeEventListener('visibilitychange', h);
+        ref.invokeMethodAsync('PageShown').catch(() => { });
+    };
+    document.addEventListener('visibilitychange', h);
+    h();
+}
+
 // #1171: true while a game the launcher started runs (Routes.razor); theme.css then stops every CSS animation of the page.
 export function gameRunning(on) {
     document.documentElement.classList.toggle('game-running', on);
