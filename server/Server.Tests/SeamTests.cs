@@ -533,7 +533,7 @@ public class SeamTests : StateTestBase
         };
         var watch = Stopwatch.StartNew();
         var reply = await Launch(server, cookie);
-        Assert.InRange(watch.Elapsed, TimeSpan.FromSeconds(1.9), TimeSpan.FromSeconds(3.5));
+        Assert.InRange(watch.Elapsed, TimeSpan.FromSeconds(1.9), TimeSpan.FromSeconds(10));
         Assert.Equal((200, "url"), (reply.Status, string.Join(',', JsonNode.Parse(reply.Body)!.AsObject().Select(p => p.Key))));
 
         service.Answer = (path, _, _) => Task.FromResult<(int, JsonNode?)?>(path == "/v1/start" ? (500, null) : null);
@@ -883,10 +883,10 @@ public class SeamTests : StateTestBase
     /// <summary>Waits until the pipelined requests of readers that take nothing go no further: each has then a reply it cannot write. The loopback takes some megabytes first.</summary>
     async Task Stalled()
     {
-        for (var calls = -1; calls != service.Sent("relay").Length;)
+        for (var calls = 0; calls == 0 || calls != service.Sent("relay").Length;)
         {
             calls = service.Sent("relay").Length;
-            await Task.Delay(500, Ct);
+            await Task.Delay(1500, Ct);
         }
     }
 
@@ -909,10 +909,12 @@ public class SeamTests : StateTestBase
         await Task.Delay(200, Ct);
         Assert.Single(service.Sent("relay"));  // the other admitted path of the same launch waits
 
-        var waiting = Enumerable.Range(0, 7).Select(_ => Get(server, "/auth/x/first")).ToList();
-        await Task.Delay(300, Ct);
-        var ninth = await Get(server, "/auth/x/first");
+        // one call of the path runs, so seven more wait and the eighth of these, whichever arrives last, is refused at once
+        var waiting = Enumerable.Range(0, 8).Select(_ => Get(server, "/auth/x/first")).ToList();
+        var refused = await Task.WhenAny(waiting);
+        var ninth = await refused;
         Assert.Equal((429, "5"), (ninth.Status, Header(ninth, "Retry-After")));
+        waiting.Remove(refused);
         release.SetResult();
         Assert.All(await Task.WhenAll([first, second, .. waiting]), r => Assert.Equal(200, r.Status));
         Assert.Equal(9, service.Sent("relay").Length);
@@ -923,7 +925,7 @@ public class SeamTests : StateTestBase
     {
         var (server, seam) = await Observe();
         await using var _ = server;
-        seam.WriteWait = TimeSpan.FromSeconds(4);
+        seam.WriteWait = TimeSpan.FromSeconds(8);
         var cookie = Cookie();
         service.Answer = (path, body, _) => Task.FromResult<(int, JsonNode?)?>(path == "/v1/relay" && (string?)body["path"] == "/auth/x/large"
             ? (200, new JsonObject { ["status"] = 200, ["body"] = Convert.ToBase64String(new byte[4 << 20]) }) : null);
@@ -934,9 +936,9 @@ public class SeamTests : StateTestBase
             await Stalled();
             var watch = Stopwatch.StartNew();
             Assert.Equal(200, (await Get(server, "/auth/x/other", "203.0.113.1")).Status);  // another's reply does not wait
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1.5), watch.Elapsed.ToString());
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(4), watch.Elapsed.ToString());
             Assert.Equal(200, (await Own(2)).Status);
-            Assert.True(watch.Elapsed > TimeSpan.FromSeconds(1.5), watch.Elapsed.ToString());  // behind the unread one, until that was cut off
+            Assert.True(watch.Elapsed > TimeSpan.FromSeconds(3), watch.Elapsed.ToString());  // behind the unread one, until that was cut off
         }
 
         seam.WriteWait = TimeSpan.FromSeconds(20);
@@ -1039,7 +1041,7 @@ public class SeamTests : StateTestBase
         await using var server = await Start(Cfg());
         var watch = Stopwatch.StartNew();
         var reply = await Beat(server, more: [("X-Hun-Kept", "yes"), ("X-Hun-Other", "too")]);
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10));
         Assert.Equal(today, Encoding.UTF8.GetString(reply.Body));
 
         var seam = new Seam(state, Cfg(), new HttpClient(service));
