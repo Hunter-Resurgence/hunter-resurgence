@@ -12,11 +12,12 @@ public sealed partial class State
     internal static long? LodgeTypeOf(JsonNode? node) =>
         node?["lodge_type_id"] is { } t ? Py.IsNum(t) ? Py.L(t) : Py.IsStr(t) && long.TryParse((string)t!, out var n) ? n : null : null;
 
-    /// <summary>One copy of an item the account bought in the store here (a `purchases` row that is not `restored`) and still holds, as it was stored. Currency null (and nothing paid): not a purchase but a mission reward's copy
+    /// <summary>One copy of an item the account bought in the store here (a `purchases` row that is not `restored`) and still holds, as it was stored. Currency null (and nothing paid): not a purchase but a copy won or given here
     /// (<see cref="RewardCopies"/>), which gets no `purchases` row.</summary>
     internal sealed record Bought(long Guid, long ItemId, string Metadata, object Units, string? Currency, long Paid, long Ts);
 
-    /// <summary>What a restore is about to wipe that was bought here: the copies, oldest first, and the rows of the lodges the server made (ids from <see cref="ServerLodgeBase"/>) when one of the copies is a lodge item.</summary>
+    /// <summary>What a restore is about to wipe and puts back: the copies bought here, oldest first, then for an archive claim those won or given here (<see cref="RewardCopies"/>), and the rows of the lodges the server made
+    /// (ids from <see cref="ServerLodgeBase"/>) when one of the copies is a lodge item.</summary>
     internal sealed record BoughtHere(List<Bought> Copies, List<(string Source, string Id, string Node)> Lodges);
 
     /// <summary>The copies the account bought here, and with `rewards` the copies of what it won or was given here (<see cref="RewardCopies"/>), or null when it has none. Read before <see cref="PlayerRows.ClearModel"/>, inside the restore's transaction.</summary>
@@ -31,42 +32,36 @@ public sealed partial class State
             ? [.. LodgeRows(con).Where(r => ExactId(r.Id) >= ServerLodgeBase).Select(r => (r.Source, r.Id, r.Node))] : []);
     }
 
-    /// <summary>The lodge ids (ascending) of each lodge item, from the rows of <see cref="BoughtHere.Lodges"/>: the lodge of a copy is the one at its position among the account's lodges of that type (a lodge has no link to its item copy).</summary>
-    static Dictionary<long, List<string>> LodgesOfType(BoughtHere held) =>
-        held.Lodges.GroupBy(l => l.Id)
-            .Select(g => (Id: g.Key, Type: g.OrderByDescending(l => l.Source == LodgeList).Select(l => LodgeTypeOf(JsonNode.Parse(l.Node))).FirstOrDefault(t => t is not null)))
-            .Where(l => l.Type is not null).OrderBy(l => ExactId(l.Id)).GroupBy(l => l.Type!.Value).ToDictionary(g => g.Key, g => g.Select(l => l.Id).ToList());
+    /// <summary>What a lodge holds that the player did, over both its rows: the trophies and weapons in its slots (the row that holds more), and one more for a name other than its type's.
+    /// The weapons of a gun rack the account sold count too: they are kept, and the game shows them again once it owns the rack.</summary>
+    static int LodgeUse(List<JsonObject> rows, string typeName) =>
+        rows.Max(row => Held(key => row[key]).Count())
+        + (rows.Any(row => Py.IsStr(row["name"]) && (string)row["name"]! != typeName) ? 1 : 0);
 
-    /// <summary>The lodge rows of the copies a restore kept, written after the restore's lodges and trophies (<see cref="KeepLodges"/>), and what became of each copy's old guid: its new guid, or null when the copy was not kept.</summary>
-    internal sealed record KeptLodges(List<(string Source, string Id, string Node)> Rows, Dictionary<long, long?> Guids);
+    /// <summary>What is left for the lodges once the copies are put back (<see cref="KeepLodges"/>, after the restore's lodges and trophies): the rows of <see cref="BoughtHere.Lodges"/>, what became of each copy's old guid (its new guid,
+    /// or null when the copy was not kept), and for each lodge item how many copies were put back, with its type's name.</summary>
+    internal sealed record KeptLodges(List<(string Source, string Id, string Node)> Rows, Dictionary<long, long?> Guids, Dictionary<long, (int Copies, string Name)> Types);
 
-    /// <summary>The copies bought here are put back next to the restored items, inside the restore's transaction, after the restored items and the wallet are written (<see cref="Restorer"/>). Oldest first, a copy is kept (slot 0, a
+    /// <summary>The copies of <paramref name="held"/> (bought here, and for an archive claim won or given here) are put back next to the restored items, inside the restore's transaction, after the restored items and the wallet are written (<see cref="Restorer"/>). In their order, a copy is kept (slot 0, a
     /// stack's units as they were, a new guid) unless it would put the account over its item's limit (<see cref="OverOwnLimit"/>; never an ammunition, a license or a fuel: <see cref="Unlimited"/>), or is a lodge item of a type the restore brings
     /// a lodge of (<paramref name="restoredLodgeTypes"/>). Such a copy is refunded (its price paid back in the currency paid, a wallet row naming the item) only when the restore keeps the account's wallet (<paramref name="refund"/>: a claim,
-    /// a public zip); a restore that replaces the wallet with the zip's drops it with no refund, as the money of the wallet it replaces is lost too. A kept lodge item keeps its lodge, both rows under the id they had (<see cref="KeepLodges"/>);
-    /// a dropped one's lodge goes with it, its id is retired (`restore_keep`) and the trophies mounted in it are the account's again, unmounted (a harvest made here is a trophy by its own row, the lodge's slots were all that held it).
-    /// A restored lodge is never touched.</summary>
+    /// a public zip); a restore that replaces the wallet with the zip's drops it with no refund, as the money of the wallet it replaces is lost too. Which lodges stay with the copies of a lodge item is decided later (<see cref="KeepLodges"/>).</summary>
     internal KeptLodges KeepBought(Db con, BoughtHere held, IEnumerable<long?> restoredLodgeTypes, bool refund, List<string> lines)
     {
         var restored = restoredLodgeTypes.OfType<long>().ToHashSet();
-        var lodges = LodgesOfType(held);
         var (kept, dropped, rewards, em, gm) = (0, 0, 0, 0L, 0L);
-        var result = new KeptLodges([], []);
+        var result = new KeptLodges(held.Lodges, [], []);
         foreach (var g in held.Copies.GroupBy(c => c.ItemId).OrderBy(g => g.Key))
         {
-            var (lodge, ids, at) = (facts.LodgeOfItem(g.Key) is not null, lodges.GetValueOrDefault(g.Key) ?? [], 0);
+            var (lodge, put) = (facts.LodgeOfItem(g.Key), 0);
             foreach (var c in g)
             {
-                var lodgeId = at < ids.Count ? ids[at] : null;
-                at++;
-                if (lodge && restored.Contains(c.ItemId) || !Unlimited(c.ItemId) && OverOwnLimit(con, c.ItemId, 1))
+                if (lodge is not null && restored.Contains(c.ItemId) || !Unlimited(c.ItemId) && OverOwnLimit(con, c.ItemId, 1))
                 {
                     if (c.Currency is not null) dropped++;
                     result.Guids[c.Guid] = null;
                     if (refund && c is { Currency: { } money, Paid: > 0 } && AddCurrency(con, money, c.Paid, REFUNDED + ItemName(c.ItemId), [c.ItemId]) is not null)
                         (em, gm) = money == "em" ? (em + c.Paid, gm) : (em, gm + c.Paid);
-                    if (lodgeId is not null)
-                        con.Exec("UPDATE restore_keep SET lodge_last = MAX(lodge_last, ?)", ExactId(lodgeId));  // retired: the counter never gives it again
                     continue;
                 }
                 var metadata = JsonNode.Parse(c.Metadata) as JsonObject ?? [];
@@ -81,17 +76,21 @@ public sealed partial class State
                 }
                 else rewards++;
                 result.Guids[c.Guid] = guid;
-                result.Rows.AddRange(held.Lodges.Where(l => l.Id == lodgeId));
+                put++;
             }
+            if (lodge is { } type) result.Types[g.Key] = (put, type.Name);
         }
         lines.Add($"bought here, put back: {kept} kept, {dropped} {(refund ? $"refunded ({em} em, {gm} gm)" : "dropped, not refunded (the zip's wallet replaced the account's)")}");
         if (rewards > 0) lines.Add($"items won or given here, put back: {rewards}");
         return result;
     }
 
-    /// <summary>The lodges of the kept copies come back, after the restore's own lodges, items and trophies are written: both rows as they were, except that a slot that no longer holds anything of the account is emptied. A rack slot (`weapon_id`) that
+    /// <summary>The server-made lodges come back, after the restore's own lodges, items and trophies are written. First every slot that no longer holds anything of the account is emptied. A rack slot (`weapon_id`) that
     /// named the old guid of a kept copy names its new guid, one that named a dropped copy is empty, and one that names neither a guid of a copy kept here nor an item id the account owns is empty too (so it never points at a restored copy that
-    /// happens to share the old guid). An animal slot keeps its trophy only when the account still has it (a trophy row or a harvest) and no restored lodge mounts it.</summary>
+    /// happens to share the old guid). An animal slot keeps its trophy only when the account still has it (a trophy row or a harvest) and no restored lodge mounts it.
+    /// Then, of each lodge item's type, as many lodges are written as copies of it were put back, both rows under the id they had: the most used by what stays in them (<see cref="LodgeUse"/>), then the newest. No lodge is tied to one copy:
+    /// the lodges of a type are all alike but for what the player did with them. The others are dropped: their ids are retired (`restore_keep`) and the trophies mounted in them are the account's again, unmounted (a harvest made here is a
+    /// trophy by its own row, the lodge's slots were all that held it). A restored lodge is never touched.</summary>
     internal void KeepLodges(Db con, KeptLodges kept)
     {
         if (kept.Rows.Count == 0) return;
@@ -101,9 +100,9 @@ public sealed partial class State
         var mounted = con.Rows("SELECT node FROM lodges WHERE account_id = $a AND source IN (?, ?)", LodgeList, LodgeOne)
             .SelectMany(r => (JsonNode.Parse((string)r[0])?["animal_slots"] as JsonArray ?? []).OfType<JsonObject>())
             .Select(s => TrophyId(s["trophy_id"])).OfType<JsonNode>().Select(Py.Str).ToHashSet();
-        foreach (var (source, id, text) in kept.Rows)
+        var lodges = kept.Rows.Select(r => (r.Source, r.Id, Node: (JsonNode.Parse(r.Node) as JsonObject)!)).Where(r => r.Node is not null).ToList();  // an uploaded save can hold `null` for a lodge
+        foreach (var (_, _, node) in lodges)
         {
-            var node = JsonNode.Parse(text)!;
             foreach (var slot in (node["weapon_slots"] as JsonArray ?? []).OfType<JsonObject>())
                 if (IdOf(slot["weapon_id"]) is { } w and not 0)
                 {
@@ -116,7 +115,18 @@ public sealed partial class State
                     slot["trophy_id"] = null;
                     slot.Remove("trophy_details");
                 }
-            PlayerRows.AddLodge(con, source, id, node);
+        }
+        foreach (var (type, (copies, name)) in kept.Types)
+        {
+            var ids = lodges.GroupBy(l => l.Id)
+                .Select(g => (Id: g.Key, Rows: g.OrderByDescending(l => l.Source == LodgeList).Select(l => l.Node).ToList()))
+                .Where(l => l.Rows.Select(LodgeTypeOf).FirstOrDefault(t => t is not null) == type)
+                .OrderByDescending(l => LodgeUse(l.Rows, name)).ThenByDescending(l => ExactId(l.Id)).Select(l => l.Id).ToList();
+            var own = ids.Take(copies).ToHashSet();
+            foreach (var (source, id, node) in lodges.Where(l => own.Contains(l.Id)))
+                PlayerRows.AddLodge(con, source, id, node);
+            foreach (var id in ids.Skip(copies))
+                con.Exec("UPDATE restore_keep SET lodge_last = MAX(lodge_last, ?)", ExactId(id));  // retired: the counter never gives it again
         }
     }
 

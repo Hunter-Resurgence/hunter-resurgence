@@ -546,6 +546,101 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
         Assert.Equal(["25", ""], Lines(player, "SELECT units FROM items WHERE account_id = $a AND item_id = 9002 ORDER BY units DESC"));
     }
 
+    [Fact]
+    public void TestAClaimRunAgainKeepsTheNewerRecordedLodgeWithItsNameTrophyAndWeapon()
+    {
+        var app = APP;
+        RestoreKeepTests.AddStoreItems(app);
+        app["items"]!.AsArray().First(i => (long)i!["id"]! == 780)!["ownMultiple"] = true;  // two of the same lodge
+        state = new State(Db, Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false);
+        var (player, _) = SignedIn("player");
+        Assert.True(state.GrantItems(player, 780));  // lodge 10,000,000
+        using (var con = state.Store.Open(player))  // a grant from before grants left a record
+            con.Exec("DELETE FROM wallet_log WHERE account_id = $a AND summary = ?", State.GrantSummary);
+        Assert.True(state.GrantItems(player, 780));  // lodge 10,000,001, recorded
+        Assert.True(state.GrantItems(player, 6101));
+        long bow;
+        using (var con = state.Store.Open(player))
+        {
+            bow = (long)con.Scalar("SELECT guid FROM items WHERE account_id = $a AND item_id = 6101")!;
+            con.Exec("INSERT INTO harvests (account_id, kill_id, body) VALUES ($a, 30, ?)", """{"species": 2, "score": 5, "taxidermized": true}""");
+        }
+        Assert.Equal(200, state.SaveLodge(player, 10000001, Encoding.UTF8.GetBytes(
+            $$"""{"name": "newer", "animal_slots": [{"slot_id": 1, "trophy_id": 30, "pose_id": 0}], "weapon_slots": [{"slot_id": 500, "weapon_id": {{bow}}, "rotation": 0}]}""")));
+
+        ClaimPlayed(player);
+        Assert.Equal("restored", Make().Claim(player, "alpha", useOldName: true, confirmOverwrite: true, byOperator: true).Kind);  // run again: the same lodge is kept
+
+        using (var con = state.Store.Open(player))
+        {
+            Assert.Empty(con.Rows("SELECT id FROM lodges WHERE account_id = $a AND id = '10000000'"));  // one copy is put back: the empty lodge goes, the used one stays
+            var node = JsonNode.Parse((string)con.Scalar("SELECT node FROM lodges WHERE account_id = $a AND id = '10000001' AND source = ?", State.LodgeOne)!)!;
+            Assert.Equal("newer", (string)node["name"]!);
+            Assert.Equal(30L, node["animal_slots"]![0]!["trophy_id"]!.GetValue<long>());
+            Assert.Equal((long)con.Scalar("SELECT guid FROM items WHERE account_id = $a AND item_id = 6101")!, node["weapon_slots"]![0]!["weapon_id"]!.GetValue<long>());
+        }
+    }
+
+    [Fact]
+    public void TestAClaimKeepsTheLodgeThatStillHoldsATrophyNotTheOneWhoseTrophiesItTakes()
+    {
+        var app = APP;
+        RestoreKeepTests.AddStoreItems(app);
+        app["items"]!.AsArray().First(i => (long)i!["id"]! == 780)!["ownMultiple"] = true;
+        state = new State(Db, Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false);
+        var (player, _) = SignedIn("player");
+        Assert.True(state.GrantItems(player, 780));  // lodge 10,000,000
+        using (var con = state.Store.Open(player))  // one of the two copies will be put back
+            con.Exec("DELETE FROM wallet_log WHERE account_id = $a AND summary = ?", State.GrantSummary);
+        Assert.True(state.GrantItems(player, 780));  // lodge 10,000,001
+        using (var con = state.Store.Open(player))
+        {
+            con.Exec("INSERT INTO harvests (account_id, kill_id, body) VALUES ($a, 30, ?)", """{"species": 2, "score": 5, "taxidermized": true}""");
+            foreach (var id in new[] { "41", "42", "43" })  // trophies of an earlier public zip, which the archive does not hold
+                con.Exec("INSERT INTO trophies (account_id, source, id, node) VALUES ($a, '/game/user/trophies', ?, '{}')", id);
+        }
+        Assert.Equal(200, state.SaveLodge(player, 10000000, """{"name": "mine", "animal_slots": [{"slot_id": 1, "trophy_id": 30, "pose_id": 0}], "weapon_slots": []}"""u8.ToArray()));
+        Assert.Equal(200, state.SaveLodge(player, 10000001,
+            """{"animal_slots": [{"slot_id": 1, "trophy_id": 41, "pose_id": 0}, {"slot_id": 2, "trophy_id": 42, "pose_id": 0}, {"slot_id": 3, "trophy_id": 43, "pose_id": 0}], "weapon_slots": []}"""u8.ToArray()));
+
+        ClaimPlayed(player);
+
+        using (var con = state.Store.Open(player))
+        {
+            Assert.Empty(con.Rows("SELECT id FROM lodges WHERE account_id = $a AND id = '10000001'"));
+            var node = JsonNode.Parse((string)con.Scalar("SELECT node FROM lodges WHERE account_id = $a AND id = '10000000' AND source = ?", State.LodgeOne)!)!;
+            Assert.Equal(30L, node["animal_slots"]![0]!["trophy_id"]!.GetValue<long>());
+        }
+    }
+
+    [Fact]
+    public void TestAClaimThatBringsALodgeItemWithoutItsLodgeThenRunAgainKeepsTheUsedLodge()
+    {
+        using (var con = new SqliteConnection($"Data Source={ArchivePath};Pooling=False"))
+        {
+            con.Open();
+            using var cmd = con.CreateCommand();
+            cmd.CommandText = """UPDATE reply SET body = CAST('{"780":[{"id":9201,"slot":0,"units":null,"metadata":{}}]}' AS BLOB) WHERE uid = 3001 AND path LIKE 'Inventory_dict%'""";
+            cmd.ExecuteNonQuery();
+        }
+        var app = APP;
+        RestoreKeepTests.AddStoreItems(app);
+        app["items"]!.AsArray().First(i => (long)i!["id"]! == 780)!["ownMultiple"] = true;
+        state = new State(Db, Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false);
+        var (player, _) = SignedIn("player");
+        Assert.True(state.GrantItems(player, 780));  // lodge 10,000,000
+        Assert.Equal(200, state.SaveLodge(player, 10000000, """{"name": "mine", "animal_slots": [], "weapon_slots": []}"""u8.ToArray()));
+
+        ClaimPlayed(player);  // the archive's copy gets a new empty lodge
+        // weapons of restored items mounted in it: the next claim empties those slots, so they are no use of the lodge
+        Assert.Equal(200, state.SaveLodge(player, 10000001,
+            """{"animal_slots": [], "weapon_slots": [{"slot_id": 500, "weapon_id": 901, "rotation": 0}, {"slot_id": 501, "weapon_id": 902, "rotation": 0}, {"slot_id": 502, "weapon_id": 903, "rotation": 0}]}"""u8.ToArray()));
+        Assert.Equal("restored", Make().Claim(player, "alpha", useOldName: true, confirmOverwrite: true, byOperator: true).Kind);
+
+        using (var con = state.Store.Open(player))
+            Assert.Equal("mine", con.Scalar("SELECT json_extract(node, '$.name') FROM lodges WHERE account_id = $a AND id = '10000000' AND source = ?", State.LodgeOne));
+    }
+
     [Theory]
     [InlineData("referral")]
     [InlineData("bug bounty")]
