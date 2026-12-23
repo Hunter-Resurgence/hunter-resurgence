@@ -91,6 +91,50 @@ public class CarcassTests : MissionTestBase
         Assert.Equal("38,0,38,1", con.Scalar("SELECT group_concat(json_extract(body, '$.species') ORDER BY id) FROM events WHERE account_id = $a AND event = 7"));
     }
 
+    const string DoeSkin = "deer_female_carcass_dif.dds";
+
+    /// <summary>The doe carcass as the game sends it (#2224), its pick-up with junk for a species.</summary>
+    static JsonNode[] DoeCarcass(int sent) =>
+    [
+        O($$"""{"event": 7, "species": {{sent}}, "texture": 112, "gender": 1, "individual": 0, "population": 0, "special": 0, "weight_grams": 53581}"""),
+        O($$"""{"event": 11, "individual": 0, "location": 0}"""),
+        O($$"""{"event": 12, "individual": 0, "track_type": 2}"""),
+        O($$"""{"event": 3, "base_texture": "{{DoeSkin}}", "extended_species": {{sent}}, "individual": 0, "harvest_value": 0, "trophy_integrity": 0, "scale": 0.8, "antlers_score_percentage": 0.509, "fur_texture": "", "wound_time": 6743}"""),
+    ];
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(101)]
+    public void APickedUpDoeCarcassCountsForNothingAndRealDoesStillCount(int sent)
+    {
+        state = New("doecarcass.db", Catalogue(["Harvest an animal"]), rules: Rules(("1/0", "harvest")), facts: Ranks);
+        Join();
+        state.MissionCall(B, "activate_all_available", []);
+        using (var skills = state.Store.Open(B))
+            skills.Exec("INSERT OR IGNORE INTO skills (account_id, kind, key, xp) VALUES ($a, 'spotting', 0, 0), ($a, 'tracking', 0, 0)");
+        var gm = Gm(account: B);
+        Play(DoeCarcass(sent));
+        Assert.Equal("", Completed(B));
+        Assert.Equal(gm, Gm(account: B));
+        Assert.Equal(0, Count("SELECT species FROM kills WHERE account_id = $a"));
+        Assert.Equal(0, Count("SELECT json_extract(body, '$.score') FROM harvests WHERE account_id = $a"));
+        Assert.Equal(0, Count("SELECT (SELECT COUNT(*) FROM bests WHERE account_id = $a) + (SELECT COUNT(*) FROM competition_entries WHERE account_id = $a)"));
+        Assert.Equal(0, Count("SELECT SUM(xp) FROM skills WHERE account_id = $a AND kind IN ('spotting', 'tracking')"));
+        Assert.Equal(3, Count("SELECT COUNT(*) FROM harvest_flags WHERE account_id = $a AND state = 'carcass'"));
+        var first = Count("SELECT MIN(kill_id) FROM kills WHERE account_id = $a");
+        Assert.DoesNotContain(first, state.TaxidermyOffers(B).Keys);
+        Assert.Equal((403, "disqualified"), state.Taxidermize(B, first, State.TAXIDERMY, "em"));
+        Assert.True((bool)state.PublicSheet(B, first)!["carcass"]!);
+        Assert.Equal([first], state.PublicHunt(B, null)!["kills"]!.AsArray().Where(k => k!["carcass"] is not null).Select(k => Py.L(k!["id"])));
+
+        // the same species counts in every coat, the carcass's too, when the skin is not the carcass's
+        Play([.. Doe(1), .. Animal(2, 0, 112, 53_581, 1, "white_tailed_deer_dif.dds")]);
+        Assert.Equal("1", Completed(B));
+        End();
+        Assert.Equal((2L, 0L), (Kills(0), Stat(0, "spots") + Stat(0, "tracks")));
+        Assert.Empty(state.CorrectCarcasses(apply: false));
+    }
+
     static readonly Facts ElkDaily = Facts.Parse("""
         {"format": 1,
          "reserves": [{"id": 2, "name": "Test Reserve", "species": [38]}],

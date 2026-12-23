@@ -2,7 +2,8 @@ using System.Text.Json.Nodes;
 
 namespace Resurgence.Server;
 
-/// <summary>`admin carcasses` (#2175): what was stored of carcass pick-ups (<see cref="Facts.IsCarcass"/>) before the server knew them.</summary>
+/// <summary>`admin carcasses` (#2175): what was stored of elk carcass pick-ups (<see cref="Facts.IsCarcass"/>) before the server knew them.
+/// The doe carcass (#2224) needs no correction: the server knew it before its content package was published, so none was ever stored.</summary>
 public sealed partial class State
 {
     /// <summary>The kinds of row <see cref="CorrectCarcasses"/> changes: each line's `change`.</summary>
