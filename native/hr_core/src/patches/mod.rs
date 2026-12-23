@@ -8,6 +8,7 @@ use crate::game::Game;
 
 pub mod animation_list;
 pub mod antler_location;
+pub mod carcass_feeding;
 pub mod coat_table;
 pub mod confirm_score;
 pub mod content_folder;
@@ -136,6 +137,11 @@ pub fn apply_all(
         report,
         "predator_self",
         predator_self::PredatorSelf::KNOWN.apply(game),
+    );
+    tell(
+        report,
+        "carcass_feeding",
+        carcass_feeding::CarcassFeeding::KNOWN.apply(game),
     );
     tell(report, "rack_draw", rack_draw::RackDraw::KNOWN.apply(game));
     tell(
@@ -328,6 +334,7 @@ mod tests {
         }
         let mut fixes = with_checks!(
             animation_list::AnimationList,
+            carcass_feeding::CarcassFeeding,
             coat_table::CoatTable,
             confirm_score::ConfirmScore,
             day_end::DayEnd,
@@ -375,7 +382,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 30);
+        assert_eq!(fixes.len(), 31);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
