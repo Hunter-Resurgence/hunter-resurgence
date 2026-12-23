@@ -3391,8 +3391,7 @@ public sealed partial class State
     {
         var rows = con.Rows("SELECT item_id, slot FROM items WHERE account_id = $a").Select(r => (Id: Convert.ToInt64(r[0]), Slot: Convert.ToInt64(r[1]))).ToList();
         var owned = rows.Select(r => r.Id).ToHashSet();
-        bool IsWeapon(long id) => (items.GetValueOrDefault(id) ?? installItems.GetValueOrDefault(id)) is { } item && Is(G(item, "cat", null), WeaponCategory);
-        foreach (var ammo in owned.Where(IsWeapon).SelectMany(AmmoFor).Distinct().Where(a => !owned.Contains(a) && IsAmmo(a) && (infos.ContainsKey(a) || ballistics.ContainsKey(a)) && Box(a) is not null).ToList())
+        foreach (var ammo in MissingAmmo(owned, owned))
         {
             con.Exec("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, ?, ?, 0, '{}', ?)", NextId(con, "items", "guid"), ammo, Box(ammo));
             owned.Add(ammo);
@@ -3407,6 +3406,13 @@ public sealed partial class State
             if (Box(id) is { } lodgeBox)
                 con.Exec("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, ?, ?, 0, ?, ?)", NextId(con, "items", "guid"), id, Py.Dumps(new JsonObject { [CLONE] = "launch" }), lodgeBox);
     }
+
+    bool IsWeapon(long id) => (items.GetValueOrDefault(id) ?? installItems.GetValueOrDefault(id)) is { } item && Is(G(item, "cat", null), WeaponCategory);
+
+    /// <summary>The ammunitions that fit a weapon among <paramref name="weapons"/> and are not in <paramref name="owned"/>, those the game has a definition and a box size of: what unlimited ammunition
+    /// gives for a weapon, at its grant (<see cref="Give"/>) and at a hunt's start (<see cref="ArmWeapons"/>).</summary>
+    List<long> MissingAmmo(IEnumerable<long> weapons, HashSet<long> owned) =>
+        [.. weapons.Where(IsWeapon).SelectMany(AmmoFor).Distinct().Where(a => !owned.Contains(a) && IsAmmo(a) && (infos.ContainsKey(a) || ballistics.ContainsKey(a)) && Box(a) is not null)];
 
     JsonObject HarvestPage(Db con, JsonObject e3, JsonObject spawn, JsonNode? expeditionId, JsonNode? reserveId, JsonNode? score, string? scoreType)
     {
