@@ -52,6 +52,7 @@ case $program in
     /*) ;;
     *) program=${PWD%/}/${program#./} ;;
 esac
+# shellcheck disable=SC1003 # the backslash is meant: Wine's path separator
 set -- "$@" "$launcher" --browser "Z:$(printf '%s' "$program" | tr / '\\')"
 
 if [ "${HR_DRY_RUN:-}" = 1 ]; then

@@ -109,7 +109,7 @@ jobs:
           { cut -d ' ' -f 2 "$proton/version"; echo "umu-launcher $UMU_VERSION"; } | tee out/proton-version.txt
           { echo "PROTONPATH=$proton"; echo "UMU_RUNTIME_UPDATE=0"; } >> "$GITHUB_ENV"
           sh tools/linux/spike/stop-wine.sh
-      # proof "the start without the game": passed is the runner's own summary line (Proton's exit code is not relied on)
+      # proof "the start without the game": the outcome and the test's output are read from the TRX report (the exe's console does not come through umu)
       - name: Stand-in start under Proton
         id: standin
         continue-on-error: true
@@ -118,7 +118,7 @@ jobs:
           timeout -k 30 600 umu-run "$TESTS_EXE" -method "Resurgence.Tests.LauncherApp.HrCoreTests.TheProbeRunsAfterHrCoreAndARefusedStartNeverRunsIt" \
             -showLiveOutput -noColor -result-trx "$OUT_WIN\\standin.trx" 2>&1 | tee out/standin-proton.txt || true
           sh tools/linux/spike/stop-wine.sh
-          grep -q 'Total: 1, Errors: 0, Failed: 0' out/standin-proton.txt
+          python3 tools/linux/spike/trx.py passed out/standin.trx out/standin-proton.txt
       # proofs "pages" and "loopback protection"
       - name: The pages in a Linux browser
         continue-on-error: true
@@ -152,6 +152,7 @@ jobs:
           import -window root out/pages-xvfb.png || true
           sh tools/linux/spike/stop-wine.sh
           if [ -f "$DATA_DIR/launcher.log" ]; then sed '/[?&]k=/d' "$DATA_DIR/launcher.log" > out/launcher-browser.log; fi
+          if [ ! -s out/address-seen.txt ]; then tail -n 40 out/launcher-browser.log || echo "no launcher.log"; fi
       # proof "what breaks under Wine": the list is the result, a failing test does not fail the step
       - name: The launcher's tests under Proton
         continue-on-error: true
