@@ -2066,6 +2066,7 @@
   <data name="GM.Full" xml:space="preserve"><value>Fôrautomaten din er full</value></data>
   <data name="GM.AtLimit" xml:space="preserve"><value>Inneholder allerede {0}; øk "{1}".</value></data>
   <data name="GM.ActiveFrom" xml:space="preserve"><value>Aktiv fra {0}</value></data>
+  <data name="GM.PenaltyUntil" xml:space="preserve"><value>Straff til {0}</value></data>
   <data name="GM.Bait" xml:space="preserve"><value>Fôr</value></data>
   <data name="GM.Status" xml:space="preserve"><value>Status</value></data>
   <data name="Menu.Donate" xml:space="preserve"><value>DONER</value></data>

@@ -68,6 +68,7 @@ public class ServerGameManagementServiceTests
         Assert.Equal(("f1", 25, 50, 30, 1900000000L), (feeders.Feeders[0].Id, feeders.Feeders[0].BaitAmount, feeders.Feeders[0].BaitMax, feeders.Feeders[0].BaitOwned, feeders.Feeders[0].EmptyAt));
         Assert.Equal(("Test Bait", 50, new RefillPrice(30, 510)), (feeders.Feeders[0].BaitName, feeders.Feeders[0].BaitUnits, feeders.Feeders[0].BaitPrice));
         Assert.Equal((2, 5, 500), (feeders.Packs, feeders.RefillPrice.Em, feeders.RefillPrice.Gm));
+        Assert.Null(feeders.Feeders[0].PenaltyUntil);  // an older server sends none
     }
 
     [Fact]

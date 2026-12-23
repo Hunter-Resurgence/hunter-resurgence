@@ -120,6 +120,19 @@ public sealed class GameManagementPageTests : UiContext
     }
 
     [Fact]
+    public void AFeederInPenaltySaysWhenThePenaltyEnds()
+    {
+        var until = new DateTimeOffset(2030, 5, 1, 12, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
+        Services.AddSingleton<IGameManagementService>(new Fake(new([Feeder("a", 20, 0) with { Status = "penalty", PenaltyUntil = until }, Feeder("b", 20, 0) with { Status = "penalty" }, Feeder("c", 20, 0) with { PenaltyUntil = until }], 0, new(1, 2))));
+        var cut = Render<GameManagement>(p => p.Add(g => g.Tab, "bait-sites"));
+
+        var titles = cut.FindAll("article.feeder").Select(a => a.QuerySelector(".status")!.GetAttribute("title")).ToArray();
+        Assert.StartsWith("Penalty until ", titles[0]);
+        Assert.Contains("2030", titles[0]);
+        Assert.Equal([null, null], titles[1..]);  // an older server sends no time
+    }
+
+    [Fact]
     public void ABaitThatIsNotSoldInTheCurrencyKeepsItsButtonOff()
     {
         Services.AddSingleton<IGameManagementService>(new Fake(new([Feeder("b", 10, 0) with { BaitPrice = new(30, 0) }], 0, new(1, 2))));
@@ -196,6 +209,6 @@ public sealed class GameManagementPageTests : UiContext
     public void TheMockShowsBothTabsWithTheirEmptyTextsAbsent()
     {
         Assert.Equal(2, Render<GameManagement>().FindAll("li.lodge").Count);
-        Assert.Equal(3, Render<GameManagement>(p => p.Add(g => g.Tab, "bait-sites")).FindAll("article.feeder").Count);
+        Assert.Equal(4, Render<GameManagement>(p => p.Add(g => g.Tab, "bait-sites")).FindAll("article.feeder").Count);
     }
 }

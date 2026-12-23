@@ -2066,6 +2066,7 @@
   <data name="GM.Full" xml:space="preserve"><value>Ihre Futterstelle ist voll</value></data>
   <data name="GM.AtLimit" xml:space="preserve"><value>Enthält bereits {0}; erhöhen Sie "{1}".</value></data>
   <data name="GM.ActiveFrom" xml:space="preserve"><value>Aktiv ab {0}</value></data>
+  <data name="GM.PenaltyUntil" xml:space="preserve"><value>Strafe bis {0}</value></data>
   <data name="GM.Bait" xml:space="preserve"><value>Köder</value></data>
   <data name="GM.Status" xml:space="preserve"><value>Status</value></data>
   <data name="Menu.Donate" xml:space="preserve"><value>SPENDEN</value></data>

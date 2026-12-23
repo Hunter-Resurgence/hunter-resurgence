@@ -2066,6 +2066,7 @@
   <data name="GM.Full" xml:space="preserve"><value>Ваша кормушка полна</value></data>
   <data name="GM.AtLimit" xml:space="preserve"><value>Уже содержит {0}; увеличьте "{1}".</value></data>
   <data name="GM.ActiveFrom" xml:space="preserve"><value>Активна с {0}</value></data>
+  <data name="GM.PenaltyUntil" xml:space="preserve"><value>Штраф до {0}</value></data>
   <data name="GM.Bait" xml:space="preserve"><value>Приманка</value></data>
   <data name="GM.Status" xml:space="preserve"><value>Статус</value></data>
   <data name="Menu.Donate" xml:space="preserve"><value>ПОЖЕРТВОВАНИЯ</value></data>

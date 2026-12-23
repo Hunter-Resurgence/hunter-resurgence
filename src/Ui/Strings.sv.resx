@@ -2066,6 +2066,7 @@
   <data name="GM.Full" xml:space="preserve"><value>Din foderautomat är full</value></data>
   <data name="GM.AtLimit" xml:space="preserve"><value>Innehåller redan {0}; höj "{1}".</value></data>
   <data name="GM.ActiveFrom" xml:space="preserve"><value>Aktiv från {0}</value></data>
+  <data name="GM.PenaltyUntil" xml:space="preserve"><value>Straff till {0}</value></data>
   <data name="GM.Bait" xml:space="preserve"><value>Bete</value></data>
   <data name="GM.Status" xml:space="preserve"><value>Status</value></data>
   <data name="Menu.Donate" xml:space="preserve"><value>DONERA</value></data>

@@ -2066,6 +2066,7 @@
   <data name="GM.Full" xml:space="preserve"><value>O seu comedouro está cheio</value></data>
   <data name="GM.AtLimit" xml:space="preserve"><value>Já tem {0}; aumente "{1}".</value></data>
   <data name="GM.ActiveFrom" xml:space="preserve"><value>Ativo a partir de {0}</value></data>
+  <data name="GM.PenaltyUntil" xml:space="preserve"><value>Penalização até {0}</value></data>
   <data name="GM.Bait" xml:space="preserve"><value>Isco</value></data>
   <data name="GM.Status" xml:space="preserve"><value>Estado</value></data>
   <data name="Menu.Donate" xml:space="preserve"><value>DOAR</value></data>

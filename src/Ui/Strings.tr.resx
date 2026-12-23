@@ -2066,6 +2066,7 @@
   <data name="GM.Full" xml:space="preserve"><value>Yemliğiniz dolu</value></data>
   <data name="GM.AtLimit" xml:space="preserve"><value>Zaten {0} içeriyor; "{1}" değerini artırın.</value></data>
   <data name="GM.ActiveFrom" xml:space="preserve"><value>{0} tarihinden itibaren etkin</value></data>
+  <data name="GM.PenaltyUntil" xml:space="preserve"><value>Ceza bitişi: {0}</value></data>
   <data name="GM.Bait" xml:space="preserve"><value>Yem</value></data>
   <data name="GM.Status" xml:space="preserve"><value>Durum</value></data>
   <data name="Menu.Donate" xml:space="preserve"><value>BAĞIŞ</value></data>

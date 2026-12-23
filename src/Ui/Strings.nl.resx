@@ -2066,6 +2066,7 @@
   <data name="GM.Full" xml:space="preserve"><value>Je voerbak is vol</value></data>
   <data name="GM.AtLimit" xml:space="preserve"><value>Bevat al {0}; verhoog "{1}".</value></data>
   <data name="GM.ActiveFrom" xml:space="preserve"><value>Actief vanaf {0}</value></data>
+  <data name="GM.PenaltyUntil" xml:space="preserve"><value>Straf tot {0}</value></data>
   <data name="GM.Bait" xml:space="preserve"><value>Aas</value></data>
   <data name="GM.Status" xml:space="preserve"><value>Status</value></data>
   <data name="Menu.Donate" xml:space="preserve"><value>DONEREN</value></data>
