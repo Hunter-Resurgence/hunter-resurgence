@@ -1140,7 +1140,7 @@
   <data name="Stat.NoShots" xml:space="preserve"><value>No shots fired</value></data>
   <data name="Stat.NoShotsExp" xml:space="preserve"><value>No shots fired during this expedition.</value></data>
   <data name="Stat.NoAnimalsExp" xml:space="preserve"><value>No animal interactions during this expedition.</value></data>
-  <data name="Stat.Carcass" xml:space="preserve"><value>Carcass left by wolves: does not count as a harvest.</value></data>
+  <data name="Stat.Carcass" xml:space="preserve"><value>Found carcass: does not count as a harvest.</value></data>
   <data name="Stat.NoKillsExp" xml:space="preserve"><value>No confirmed kills during this expedition.</value></data>
   <data name="Stat.NoExpeditions" xml:space="preserve"><value>This hunter hasn't been on any expeditions.</value></data>
   <data name="Stat.Start" xml:space="preserve"><value>Start</value></data>

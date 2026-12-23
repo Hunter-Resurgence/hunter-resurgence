@@ -80,7 +80,7 @@ public class CarcassTests : MissionTestBase
         Assert.Equal(("common", "rocky_mountain_elk", "female"), ((string)shown["texture"]!, (string)shown["define"]!, (string)shown["gender"]!));
         Assert.Contains(page, k => (string)k!["texture"]! == "tset6_blonde");
         Assert.True((bool)state.PublicSheet(B, first)!["carcass"]!);
-        Assert.Contains("Carcass left by wolves", Encoding.UTF8.GetString(state.ScorePageReply(B, first)!));
+        Assert.Contains("Found carcass", Encoding.UTF8.GetString(state.ScorePageReply(B, first)!));
         // no mount for the carcass; one bought before the server knew it stays
         Assert.DoesNotContain(first, state.TaxidermyOffers(B).Keys);
         Assert.Equal((403, "disqualified"), state.Taxidermize(B, first, State.TAXIDERMY, "em"));

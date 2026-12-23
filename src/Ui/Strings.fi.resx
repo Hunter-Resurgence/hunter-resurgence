@@ -1140,7 +1140,7 @@
   <data name="Stat.NoShots" xml:space="preserve"><value>Ei laukauksia</value></data>
   <data name="Stat.NoShotsExp" xml:space="preserve"><value>Tällä retkellä ei ammuttu laukauksia.</value></data>
   <data name="Stat.NoAnimalsExp" xml:space="preserve"><value>Tällä retkellä ei ollut eläinkohtaamisia.</value></data>
-  <data name="Stat.Carcass" xml:space="preserve"><value>Susien jättämä raato: ei lasketa saaliiksi.</value></data>
+  <data name="Stat.Carcass" xml:space="preserve"><value>Löydetty raato: ei lasketa saaliiksi.</value></data>
   <data name="Stat.NoKillsExp" xml:space="preserve"><value>Tällä retkellä ei ollut varmistettuja kaatoja.</value></data>
   <data name="Stat.NoExpeditions" xml:space="preserve"><value>Tämä metsästäjä ei ole vielä tehnyt yhtään retkeä.</value></data>
   <data name="Stat.Start" xml:space="preserve"><value>Aloitus</value></data>
