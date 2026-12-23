@@ -9,9 +9,11 @@
     <h1 id="gs-title">@L[FirstStart ? "GameSettings.Initial" : "GameSettings.Title"]</h1>
     @if (settings?.Error is { } problem)
     {
-        <div class="rows">
-            <p id="read-error" role="alert">@L[problem]</p>
-            @Tools
+        <div class="body">
+            <div class="rows">
+                <p id="read-error" role="alert">@L[problem]</p>
+                @Tools
+            </div>
         </div>
         <div class="buttons"><button class="btn btn-inverse btn-large" @ref="first" @onclick="Cancel">@L["GameSettings.Cancel"]</button></div>
     }
