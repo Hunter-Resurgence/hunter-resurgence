@@ -6,17 +6,7 @@ This is a public repo. The rules in [CONTRIBUTING.md](CONTRIBUTING.md#rules) app
 
 - The project's words are defined in `GLOSSARY.md`. Use them in code, docs, issues and commits.
 - How to build, test and release, and what CI does: `CONTRIBUTING.md`.
-- One doc per component:
-  - `docs/backup.md`: `tools/backup`
-  - `docs/launcher.md`: `src/Launcher`, and the service contracts and mocks of `src/Services` ("The service layer")
-    - `docs/hr-core.md`: `native/` (`hr_core.dll`, the game's fixes and the payload host) and its launcher side, `src/Launcher/HrCore.cs`
-  - `docs/website.md`: `src/Web` and `src/Ui`
-  - `docs/restore.md`: `src/Restore`
-  - `docs/server.md` (index) and `docs/server/*.md`: `server/Server` and `server/facts`
-    - `docs/mission-cases.md`: the mission objectives' cases (the runner in `server/Server.Tests`, an invented sample in `server/Server.Tests/mission-cases`), how to write and run them
-  - `docs/deploy.md`: `deploy/`, `server/natpt` and the workflows
-  - `docs/images.md`: the picture slots of `src/Ui` (`AssetSlot`) and the picture tools in `tools/images`
-  - `docs/guide.md`: the player guide, across the tools and the website
+- One doc per component, in `docs/`: `backup.md`, `launcher.md` (also `src/Services`), `hr-core.md` (`native/`), `website.md` (`src/Web`, `src/Ui`), `restore.md`, `server.md` with `server/*.md`, `mission-cases.md`, `deploy.md` (also the workflows), `images.md`, `guide.md`. Read the one for the part you change: together they are far too large to read.
 - A change in behaviour updates its doc in the same pull request.
 
 ## Working
