@@ -518,19 +518,61 @@ public class LodgeTests : StateTestBase, IAsyncLifetime
             PlayerRows.AddLodge(con, "/game/user/lodge", "7", lodge.DeepClone());
         }
         const string Weapons = """[{"slot_id": 500, "weapon_id": 41, "rotation": 0}, {"slot_id": 525, "weapon_id": 42, "rotation": 1.5}]""";  // a wall slot and a cabinet slot of the layout
-        Assert.Equal((200, ""), await Call("PUT", V2, "/game/user/lodges/7", owner, $$"""{"name": "racks", "weapon_slots": {{Weapons}}}"""));
-        var one = await Read(V2, $"/game/user/{OWNER}/lodges/7", viewer);
-        Eq(Weapons, one["weapon_slots"]);  // saved
-        Assert.False((bool)one["weapon_slots_unlocked"]!);  // no rack owned: the game would hide them
+        Assert.False((bool)(await Read(V2, $"/game/user/{OWNER}/lodges/7", viewer))["weapon_slots_unlocked"]!);  // no rack owned: the game would hide them
         using (var con = state.Store.Open(OWNER))
             con.Exec("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, 70, 7010, 0, '{}', NULL)");
-        one = await Read(V2, $"/game/user/{OWNER}/lodges/7", viewer);
+        Assert.Equal((200, ""), await Call("PUT", V2, "/game/user/lodges/7", owner, $$"""{"name": "racks", "weapon_slots": {{Weapons}}}"""));
+        var one = await Read(V2, $"/game/user/{OWNER}/lodges/7", viewer);
         Assert.True((bool)one["weapon_slots_unlocked"]!);
-        Eq(Weapons, one["weapon_slots"]);
+        Eq(Weapons, one["weapon_slots"]);  // saved
         Assert.True((bool)(await Read(Web, $"/v1/game/user/{OWNER}/lodges/7", viewer))["weapon_slots_unlocked"]!);
         using (var con = state.Store.Open(OWNER))
             con.Exec("DELETE FROM items WHERE account_id = $a AND guid = 70");
         Assert.False((bool)(await Read(V2, $"/game/user/{OWNER}/lodges/7", viewer))["weapon_slots_unlocked"]!);  // a rack no longer owned
+    }
+
+    [Fact]
+    public async Task TestASaveWithoutTheGunRackKeepsTheStoredWeapons()  // #2189: the game is told to hide them, so its saves carry none
+    {
+        const string Weapons = """[{"slot_id": 500, "weapon_id": 41, "rotation": 0}, {"slot_id": 525, "weapon_id": 42, "rotation": 1.5}]""";
+        const string Animals = """[{"slot_id": 1, "trophy_id": 21, "pose_id": 4}]""";
+        using (var con = state.Store.Open(OWNER))
+            foreach (var (id, engine) in new[] { (7, 3), (8, 99), (9, 3) })  // 3: the rustic layout, whose rack item is 7010 here; 99: unknown to the catalogue
+            {
+                var lodge = O($$"""{"id": {{id}}, "name": "l", "locked": false, "style_id": 0, "lodge_engine_id": {{engine}}, "animal_slots": [], "weapon_slots": {{(id == 9 ? "[{\"slot_id\": 501, \"weapon_id\": 43}]" : Weapons)}}}""");
+                PlayerRows.AddLodge(con, "/game/user/lodges", $"{id}", lodge);
+                PlayerRows.AddLodge(con, "/game/user/lodge", $"{id}", lodge.DeepClone());
+            }
+        async Task<JsonNode> Put(int id)
+        {
+            Assert.Equal((200, ""), await Call("PUT", V2, $"/game/user/lodges/{id}", owner, $$"""{"name": "moved", "animal_slots": {{Animals}}, "weapon_slots": []}"""));
+            return await Read(V2, $"/game/user/{OWNER}/lodges/{id}", viewer);
+        }
+        async Task<JsonNode> Post(int id, string weapons)
+        {
+            Assert.Equal((200, ""), await Call("POST", "api.test", $"/v1/game/user/lodges/{id}", owner, $$"""{"animal_slots": {{Animals}}, "weapon_slots": {{weapons}}}""", Json));
+            return await Read(V2, $"/game/user/{OWNER}/lodges/{id}", viewer);
+        }
+
+        var one = await Put(7);
+        Eq(Weapons, one["weapon_slots"]);
+        Assert.Equal(("moved", 21), ((string)one["name"]!, (int)one["animal_slots"]![0]!["trophy_id"]!));  // the rest of the save is applied
+        Eq(Weapons, (await Post(7, "[]"))["weapon_slots"]);
+        one = await Post(7, """[{"slot_id": 500, "weapon_id": 44, "rotation": 2}]""");
+        Eq(Weapons, one["weapon_slots"]);
+        Assert.Single(one["animal_slots"]!.AsArray());
+        // another lodge's weapon still marks the whole game save as that lodge's (#1913), rack or not
+        Assert.Equal(200, (await Call("POST", "api.test", "/v1/game/user/lodges/7", owner, """{"animal_slots": [{"slot_id": 2, "trophy_id": 22}], "weapon_slots": [{"slot_id": 501, "weapon_id": 43}]}""", Json)).Status);
+        Assert.Single((await Read(V2, $"/game/user/{OWNER}/lodges/7", viewer))["animal_slots"]!.AsArray());
+
+        Eq("[]", (await Put(8))["weapon_slots"]);  // ownership unknown: stored as sent
+
+        using (var con = state.Store.Open(OWNER))
+            con.Exec("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, 70, 7010, 0, '{}', NULL)");
+        Eq("""[{"slot_id": 500, "weapon_id": 44, "rotation": 2}, {"slot_id": 525, "weapon_id": 42, "rotation": 1.5}]""",
+            (await Post(7, """[{"slot_id": 500, "weapon_id": 44, "rotation": 2}]"""))["weapon_slots"]);  // the rack owned: the game's save updates its slots
+        Assert.Equal(2, (await Post(7, "[]"))["weapon_slots"]!.AsArray().Count);  // and takes none down, as before
+        Eq("[]", (await Put(7))["weapon_slots"]);  // the editor's empty list does
     }
 
     [Fact]

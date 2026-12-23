@@ -644,18 +644,21 @@ public sealed partial class State
         }
         if (rows.Find(r => r.Source == LodgeOne).Node is not { } contents) return null;
         if (WithTrophies(account, [contents], id, content).FirstOrDefault() is not { } node) return null;
-        if (node is JsonObject lodge && RackOwned(account, lodge["lodge_engine_id"]) is { } unlocked) lodge["weapon_slots_unlocked"] = unlocked;
+        if (node is JsonObject lodge)
+        {
+            using var con = Con(account);
+            if (RackOwned(con, lodge["lodge_engine_id"]) is { } unlocked) lodge["weapon_slots_unlocked"] = unlocked;
+        }
         return Py.DumpBytes(node);
     }
 
     public byte[]? LodgeReply(long account, long id) => LodgeReply(account, id, false, out _);
 
     /// <summary>Whether the account owns the gun rack item of the layout; null when the layout or its rack item is not known.</summary>
-    bool? RackOwned(long account, JsonNode? engine)
+    bool? RackOwned(Db con, JsonNode? engine)
     {
         if (!TryKey(engine, out var layout) || facts.LodgeCatalogue($"lodge/{layout}")?["weapon_slots_item_define"] is not JsonValue define || !Py.IsStr(define)) return null;
         if (items.Values.FirstOrDefault(i => Py.IsStr(i["define"]) && (string)i["define"]! == (string)define!) is not { } rack) return null;
-        using var con = Con(account);
         return con.Scalar("SELECT 1 FROM items WHERE account_id = $a AND item_id = ? LIMIT 1", Py.L(rack["id"])) is not null;
     }
 
@@ -725,7 +728,7 @@ public sealed partial class State
         return [.. elsewhere.Where(e => sent.Contains(e.Held)).Select(e => e.Lodge).Distinct().Order()];
     }
 
-    /// <summary>`PUT lodges/<id>`: the slots (and name) of the account's lodge. 200; 400 for a body that is not as sent; 404 for a lodge the account has not.</summary>
+    /// <summary>`PUT lodges/<id>`: the slots (and name) of the account's lodge; the `weapon_slots` of a lodge whose gun rack is not owned (<see cref="RackOwned"/>) stay as stored. 200; 400 for a body that is not as sent; 404 for a lodge the account has not.</summary>
     public int SaveLodge(long account, long id, byte[] body) => EditLodge(account, id, body, SlotFields);
 
     /// <summary>`POST lodges/<id>` of the game, on leaving a lodge or opening the editor. The game sends JSON `{name, style_id, animal_slots?, weapon_slots?}` of the lodge as it has it (an array only when it holds
@@ -733,7 +736,7 @@ public sealed partial class State
     /// the pose and rotation the player set in the lodge, which only the game knows (the editor sends the pose it loaded, and 0 for a trophy it places). `name` and `style_id` are what the game read when it loaded the lodge,
     /// so taking them would undo a rename or a style saved since (#604). A body with no slots changes nothing. The game sends only the items it managed to build (none for a trophy it has no details or model for),
     /// and inside a lodge it can neither remove nor move one: the slots it sends update the stored slots of the same `slot_id` (<see cref="Merge"/>) and the others stay; removing and moving are the editor's `PUT`.
-    /// A save that is another lodge's contents (<see cref="OtherLodgesOf"/>) is answered 200 and stores nothing. Statuses as <see cref="SaveLodge"/>.</summary>
+    /// A save that is another lodge's contents (<see cref="OtherLodgesOf"/>) is answered 200 and stores nothing. A gun rack not owned keeps the stored `weapon_slots`, as in <see cref="SaveLodge"/>. Statuses as <see cref="SaveLodge"/>.</summary>
     public int SaveLodgeOfGame(long account, long id, byte[] body)
     {
         var text = Encoding.UTF8.GetString(body).TrimStart('\uFEFF', ' ', '\t', '\r', '\n');
@@ -781,6 +784,7 @@ public sealed partial class State
             return 200;  // the game does not read the answer; the transaction is dropped, nothing is stored
         }
         var engine = rows.Select(r => (JsonNode.Parse((string)r[1]) as JsonObject)?["lodge_engine_id"]).FirstOrDefault(Py.IsNum);  // either row names the layout
+        if (RackOwned(con, engine) == false) edits.RemoveAll(e => e.Key == "weapon_slots");  // the game was told to hide them, so its list says nothing about them: the stored ones stay (#2189)
         foreach (var r in rows)
             if (JsonNode.Parse((string)r[1]) is JsonObject node)
             {
