@@ -1736,6 +1736,7 @@
   <data name="Check.FixDisplay" xml:space="preserve"><value>A képernyőm módjának használata</value></data>
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>A játék mappájában olyan fájlok vannak, amelyek nem tartoznak a játékhoz: {0}. Az ide tett grafikai eszközök és modok megakadályozhatják a játék indulását. Vidd ki őket a mappából, és indítsd újra.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Játékfájlok megváltoztak: {0}. Ez megakadályozhatja a játék indulását. A Steamben Tulajdonságok, Telepített fájlok, Játékfájlok épségének ellenőrzése.</value></data>
+  <data name="Check.Dlls.Missing" xml:space="preserve"><value>Játékfájlok hiányoznak: {0}. Ez megakadályozhatja a játék indulását. A Steamben Tulajdonságok, Telepített fájlok, Játékfájlok épségének ellenőrzése.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>A játék már fut: zárd be, majd innen indítsd el.</value></data>
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>A játéknak olyan összetevőre van szüksége, amely ezen a gépen nincs meg: {0} (hiányzik: {1}).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>Az esemény tartalmát nem sikerült betölteni: a Windows-felhasználóneved olyan betűket tartalmaz, amelyeket a játék nem tud elolvasni.</value></data>

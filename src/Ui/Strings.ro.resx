@@ -1736,6 +1736,7 @@
   <data name="Check.FixDisplay" xml:space="preserve"><value>Folosiți modul ecranului meu</value></data>
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>În folderul jocului sunt fișiere care nu fac parte din joc: {0}. Instrumentele grafice și modurile puse acolo pot împiedica pornirea jocului. Mutați-le din folder și porniți din nou.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Fișierele jocului au fost modificate: {0}. Asta poate împiedica pornirea jocului. În Steam, Proprietăți, Fișiere instalate, Verifică integritatea fișierelor jocului.</value></data>
+  <data name="Check.Dlls.Missing" xml:space="preserve"><value>Lipsesc fișiere ale jocului: {0}. Asta poate împiedica pornirea jocului. În Steam, Proprietăți, Fișiere instalate, Verifică integritatea fișierelor jocului.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>Jocul rulează deja: închideți-l, apoi porniți-l de aici.</value></data>
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>Jocul are nevoie de o componentă pe care acest PC nu o are: {0} (lipsește {1}).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>Conținutul evenimentului nu a putut fi încărcat: numele dvs. de utilizator Windows conține litere pe care jocul nu le poate citi.</value></data>

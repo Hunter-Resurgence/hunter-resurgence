@@ -34,7 +34,7 @@ public class InstallChecksTests
         string[]? oneDrive = null, Func<string, long?>? free = null, string[]? events = null, Func<Task<long?>>? serverBuild = null, Func<bool>? steamSignedIn = null, bool? installed = null, IReadOnlyDictionary<string, (long, string)>? clean = null,
         ScreenProbes? screen = null, Func<bool>? startWithSteam = null, Func<string, bool>? isRunning = null, string systemDrive = @"S:\", Func<bool>? contentUnreadable = null, params string[] searched) =>
         new(() => g, "1", serverBuild ?? (() => Task.FromResult(server)), steamSignedIn ?? (() => steam), isRunning ?? (_ => running), _ => manifest, network ?? (_ => false), () => oneDrive ?? [],
-            free ?? (_ => 10 * Gb), @"C:\fictional-temp", () => events ?? [], installed is { } i ? () => i : null, clean, screen, startWithSteam, systemDrive, searched.Length > 0 ? searched : [@"S:\fictional-system"], contentUnreadable);
+            free ?? (_ => 10 * Gb), @"C:\fictional-temp", () => events ?? [], installed is { } i ? () => i : null, clean ?? new Dictionary<string, (long, string)>(), screen, startWithSteam, systemDrive, searched.Length > 0 ? searched : [@"S:\fictional-system"], contentUnreadable);
 
     static readonly (int, int, int)[] Offered = [(1360, 768, 60), (1920, 1080, 60)];
     static readonly DisplayAdapter RealGpu = new("Fictional GPU", true, true, true);
@@ -255,6 +255,11 @@ public class InstallChecksTests
 
         Files.Write(Path.Combine(folder, "steam_api_o.dll"), original); // the clean original, renamed aside: never "move it out"
         Assert.Equal("Check.Dlls.Changed", (await Dlls()).Text);
+        File.Delete(Path.Combine(folder, "steam_api.dll")); // #2192: a game DLL that is not there is named, and the renamed original is still not "move it out"
+        var gone = await Dlls();
+        Assert.Equal(("warn", "Check.Dlls.Missing", "verify-files", "steam_api.dll"), (gone.Level, gone.Text, gone.Fix, gone.Args!["files"]));
+        Rewrite(original);
+        File.Delete(Path.Combine(folder, "steam_api_o.dll"));
 
         Files.Write(Path.Combine(folder, "d3d9.dll"), "wrapper"); // both: the one the player can fix first
         var both = await Dlls();
@@ -306,9 +311,9 @@ public class InstallChecksTests
         using var t = new TempDir("checks-");
         var g = Game(t);
         Files.Write(Path.Combine(Path.GetDirectoryName(g.ClientExe)!, "d3d9.dll"), "wrapper");
-        var all = await Make(g, Manifest(CleanDlls.Build), server: CleanDlls.Build).RunAsync(false);
+        var all = await Make(g, Manifest(CleanDlls.Build), server: CleanDlls.Build, clean: CleanDlls.Files).RunAsync(false);
         Assert.Equal("ok", all.Single(r => r.Id == "version").Level);
-        Assert.Equal("Check.Dlls.Extra", all.Single(r => r.Id == "dlls").Text);
+        Assert.Equal("Check.Dlls.Missing", all.Single(r => r.Id == "dlls").Text); // judged against the list: none of its DLLs is in this folder
     }
 
     /// <summary>The game's exe made into a PE file with just the header fields the check reads: the DOS header's pointer, the PE signature and the time stamp.</summary>

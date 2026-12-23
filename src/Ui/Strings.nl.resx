@@ -1736,6 +1736,7 @@
   <data name="Check.FixDisplay" xml:space="preserve"><value>Modus van mijn scherm gebruiken</value></data>
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>In de map van het spel staan bestanden die er niet bij horen: {0}. Grafische hulpprogramma's en mods die daar staan, kunnen voorkomen dat het spel start. Verplaats ze uit de map en start opnieuw.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Spelbestanden zijn gewijzigd: {0}. Hierdoor kan het spel niet starten. In Steam, Eigenschappen, Geïnstalleerde bestanden, Integriteit van gamebestanden verifiëren.</value></data>
+  <data name="Check.Dlls.Missing" xml:space="preserve"><value>Spelbestanden ontbreken: {0}. Hierdoor kan het spel niet starten. In Steam, Eigenschappen, Geïnstalleerde bestanden, Integriteit van gamebestanden verifiëren.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>Het spel draait al: sluit het af en start het daarna vanaf hier.</value></data>
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>Het spel heeft een onderdeel nodig dat deze pc niet heeft: {0} ({1} ontbreekt).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>De inhoud van het evenement kon niet worden geladen: je Windows-gebruikersnaam bevat letters die het spel niet kan lezen.</value></data>

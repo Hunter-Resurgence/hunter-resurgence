@@ -379,6 +379,6 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
             var names = foreign.Where(f => f.State == state).Select(f => f.File.Name).ToList();
             return new("dlls", "warn", text, new Dictionary<string, string> { ["files"] = string.Join(", ", names.Take(NamesShown)) + (names.Count > NamesShown ? ", …" : "") }, fix);
         }
-        return foreign.Any(f => f.State == CleanDlls.State.Extra) ? Warn("Check.Dlls.Extra", CleanDlls.State.Extra, "open-folder") : foreign.Any(f => f.State == CleanDlls.State.Changed) ? Warn("Check.Dlls.Changed", CleanDlls.State.Changed, "verify-files") : Ok("dlls");
+        return foreign.Any(f => f.State == CleanDlls.State.Missing) ? Warn("Check.Dlls.Missing", CleanDlls.State.Missing, "verify-files") : foreign.Any(f => f.State == CleanDlls.State.Extra) ? Warn("Check.Dlls.Extra", CleanDlls.State.Extra, "open-folder") : foreign.Any(f => f.State == CleanDlls.State.Changed) ? Warn("Check.Dlls.Changed", CleanDlls.State.Changed, "verify-files") : Ok("dlls");
     }
 }

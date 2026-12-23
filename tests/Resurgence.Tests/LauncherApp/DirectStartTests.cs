@@ -97,7 +97,10 @@ public class DirectStartTests
         public LauncherBridge Bridge(ProblemReporter? reports = null, TimeSpan? earlyWithin = null, InstallChecks? checks = null, ILogger? log = null, Func<GameProcess, TimeSpan, Task<bool>>? stopClient = null, TimeSpan? noWindowWithin = null, TimeSpan? routerWithin = null, Func<string?, TimeSpan, bool>? legacyDue = null, Func<bool, (bool, string?)>? display = null, Dxvk? dxvk = null) => new(() => new(dir.Path, Exe), Rest, _ => Listed().Count > 0,
             i => { Starts.Add("plain"); Args.Add(i.Arguments); return Listing(Exited(0)); }, LauncherFakes.Signed, null, poll: TimeSpan.FromMilliseconds(1), history: History, reports: reports, startWithSteam: () => Steam,
             direct: Mode(), earlyWithin: earlyWithin, checks: checks, processes: _ => Listed(), log: log, connectEvery: TimeSpan.FromMilliseconds(1), winHttp: () => { WinHttpCalls++; return WinHttp; }, stopClient: stopClient, noWindowWithin: noWindowWithin, routerWithin: routerWithin, legacyDue: legacyDue, display: display, dxvk: dxvk,
-            startDirect: (i, host, _, _) => { Starts.Add("direct:" + host); Args.Add(i.Arguments); DxvkLogs.Add(i.Environment.TryGetValue("DXVK_LOG_PATH", out var logPath) ? logPath : null); var s = Direct(); return s.Game is { } game ? s with { Game = Listing(game) } : s; });
+            startDirect: (i, host, _, _) => { Starts.Add("direct:" + host); Args.Add(i.Arguments); DxvkLogs.Add(i.Environment.TryGetValue("DXVK_LOG_PATH", out var logPath) ? logPath : null); var s = Direct(); return s.Game is { } game ? s with { Game = Listing(game) } : s; })
+        { CleanFiles = CleanFiles };
+
+        public IReadOnlyDictionary<string, (long Size, string Sha256)> CleanFiles { get; set; } = CleanDlls.Files;
 
         /// <summary>A problem reporter that sends by itself (consent auto) into this PC's folder, to <paramref name="server"/>; without one every send fails.</summary>
         public ProblemReporter Reports(HttpMessageHandler? server = null)
@@ -203,6 +206,9 @@ public class DirectStartTests
     [InlineData(3221225781, "steam_api.dll", "dll", "steam_api.dll")] // with a changed game DLL: that file
     [InlineData(3221225785, null, "dll", null)]
     [InlineData(3221225785, "steam_api.dll", "dll", "steam_api.dll")]
+    [InlineData(3221225781, "-steam_api.dll", "dll", "steam_api.dll")] // #2192: an absent game DLL: named, never "install the components"
+    [InlineData(3221225775, "steam_api.dll", "dll", "steam_api.dll")] // #2192: not a valid image, as the wrong bitness
+    [InlineData(3221225775, null, "runtime", null)]
     [InlineData(3236495362, "steam_api.dll", "blocked", "steam_api.dll")] // app control with a changed game DLL: its verify comes first
     [InlineData(3221225477, null, null, null)]              // any other code: the refusal's own text
     public async Task ARefusalWhoseGameEndedNamesItsCause(long code, string? changed, string? cause, string? file)
@@ -211,12 +217,17 @@ public class DirectStartTests
         var (exit, ran) = (unchecked((int)code), TimeSpan.FromSeconds(2));
         using var pc = new Pc { Direct = () => new(null, why, ExitCode: exit, Ran: ran) };
         InstallChecksTests.Exe(new(pc.Folder, pc.Exe), CleanDlls.ExeStamp);
-        if (changed is not null) File.WriteAllText(Path.Combine(pc.Folder, changed), "not the game's");
+        // the folder's clean set is one DLL: present, replaced, or (a leading "-") removed
+        var dll = Path.Combine(pc.Folder, "steam_api.dll");
+        File.WriteAllText(dll, "clean");
+        pc.CleanFiles = new Dictionary<string, (long, string)> { ["steam_api.dll"] = (5, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(dll)))) };
+        if (changed?.StartsWith('-') == true) File.Delete(dll);
+        else if (changed is not null) File.WriteAllText(dll, "not the game's");
 
         var result = pc.Bridge(pc.Reports()).StartGame("srv://x");
 
         Assert.Equal("Launch.Unsupported", result.Error);
-        Assert.Equal(cause is null ? null : new GameExit(exit, 2, "nosteam", true, cause, File: file, Refused: true), result.Exit);
+        Assert.Equal(cause is null ? null : new GameExit(exit, 2, "nosteam", true, cause, File: file, Refused: true, FileKind: changed?.StartsWith('-') == true ? RefusedFileKind.Missing : default), result.Exit);
         var run = Assert.Single(pc.History.Load());
         Assert.Equal((exit, ran, "refused: " + why), (run.ExitCode, run.Ran, run.HostPatch));
         Assert.Contains("\"trigger\": \"patch\"", await pc.SentReport());

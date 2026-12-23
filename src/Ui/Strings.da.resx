@@ -1736,6 +1736,7 @@
   <data name="Check.FixDisplay" xml:space="preserve"><value>Brug min skærms tilstand</value></data>
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>Der ligger filer i spillets mappe, som ikke hører til spillet: {0}. Grafikværktøjer og mods, der er lagt der, kan forhindre spillet i at starte. Flyt dem ud af mappen, og start igen.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Spilfiler er blevet ændret: {0}. Det kan forhindre spillet i at starte. I Steam, Egenskaber, Installerede filer, Bekræft spilfilernes integritet.</value></data>
+  <data name="Check.Dlls.Missing" xml:space="preserve"><value>Der mangler spilfiler: {0}. Det kan forhindre spillet i at starte. I Steam, Egenskaber, Installerede filer, Bekræft spilfilernes integritet.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>Spillet kører allerede: luk det, og start det så herfra.</value></data>
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>Spillet har brug for en komponent, som denne pc ikke har: {0} ({1} mangler).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>Begivenhedens indhold kunne ikke indlæses: dit Windows-brugernavn har bogstaver, som spillet ikke kan læse.</value></data>

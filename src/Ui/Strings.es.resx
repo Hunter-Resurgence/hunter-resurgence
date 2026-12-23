@@ -1736,6 +1736,7 @@
   <data name="Check.FixDisplay" xml:space="preserve"><value>Usar el modo de mi pantalla</value></data>
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>En la carpeta del juego hay archivos que no forman parte de él: {0}. Las herramientas gráficas y los mods colocados allí pueden impedir que el juego se inicie. Muévelos fuera de la carpeta e inicia de nuevo.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Se modificaron archivos del juego: {0}. Esto puede impedir que el juego se inicie. En Steam, Propiedades, Archivos instalados, Verificar la integridad de los archivos de juego.</value></data>
+  <data name="Check.Dlls.Missing" xml:space="preserve"><value>Faltan archivos del juego: {0}. Esto puede impedir que el juego se inicie. En Steam, Propiedades, Archivos instalados, Verificar la integridad de los archivos de juego.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>El juego ya se está ejecutando: ciérralo y luego inícialo desde aquí.</value></data>
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>El juego necesita un componente que este PC no tiene: {0} (falta {1}).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>No se pudo cargar el contenido del evento: tu nombre de usuario de Windows tiene letras que el juego no puede leer.</value></data>

@@ -1736,6 +1736,7 @@
   <data name="Check.FixDisplay" xml:space="preserve"><value>Użyj trybu mojego ekranu</value></data>
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>W folderze gry są pliki, które nie należą do gry: {0}. Narzędzia graficzne i mody umieszczone w nim mogą uniemożliwić uruchomienie gry. Przenieś je poza folder i uruchom ponownie.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Pliki gry zostały zmienione: {0}. Może to uniemożliwić uruchomienie gry. W Steam, Właściwości, Zainstalowane pliki, Sprawdź spójność plików gry.</value></data>
+  <data name="Check.Dlls.Missing" xml:space="preserve"><value>Brakuje plików gry: {0}. Może to uniemożliwić uruchomienie gry. W Steam, Właściwości, Zainstalowane pliki, Sprawdź spójność plików gry.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>Gra jest już uruchomiona: zamknij ją, a potem uruchom stąd.</value></data>
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>Gra potrzebuje składnika, którego nie ma na tym komputerze: {0} (brakuje {1}).</value></data>
   <data name="Check.Content.UserName" xml:space="preserve"><value>Nie udało się wczytać zawartości wydarzenia: nazwa użytkownika systemu Windows zawiera litery, których gra nie potrafi odczytać.</value></data>

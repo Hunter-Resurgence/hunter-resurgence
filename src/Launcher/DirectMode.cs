@@ -198,7 +198,7 @@ public sealed class DirectMode(Prefs prefs, Action save, string? canonical, Func
         : new(null, "none");
 
     /// <summary>The exit of a game that never reached the network: Windows app control blocked it, a DLL or a DLL's function is missing, or Steam is missing.</summary>
-    static bool StartUp(int code) => code is LauncherBridge.Blocked or LauncherBridge.AccessDenied or LauncherBridge.DllNotFound or LauncherBridge.BadImage or LauncherBridge.EntryPointNotFound or LauncherBridge.SteamMissing;
+    static bool StartUp(int code) => code is LauncherBridge.Blocked or LauncherBridge.AccessDenied or LauncherBridge.DllNotFound or LauncherBridge.BadImage or LauncherBridge.InvalidImage or LauncherBridge.EntryPointNotFound or LauncherBridge.SteamMissing;
 
     /// <summary>What the problem report says of the next start of <paramref name="exe"/>: the mode (direct, or none when it cannot start), why, the announced name and the exe's SHA-256.</summary>
     public Connection Describe(string exe) => Refusal(exe) is { } no ? new("none", no.Why, prefs.DirectHost, Sha(exe)) : new("direct", "the server announces it", Announced, Sha(exe));
