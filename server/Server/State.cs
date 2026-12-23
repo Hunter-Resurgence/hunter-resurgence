@@ -2447,7 +2447,7 @@ public sealed partial class State
                 titles[Py.Str(s!["id"])] = C(s["title"]);
         using var con = Con(account);
         var hunting = HuntAlive(con);
-        var reads = new SellReads(con, all: true);
+        var reads = new SellReads(this, con, all: true);
         var rows = con.Rows("SELECT item_id, slot, units, json_extract(metadata, '$.expires'), guid, metadata FROM items WHERE account_id = $a ORDER BY guid")
             .Select(r => (Id: (long)r[0], Slot: (long)r[1], Units: Py.FromSql(r[2]), Expires: r[3] is long or double ? (JsonNode)(long)Math.Floor(Convert.ToDouble(r[3])) : null, Item: items.GetValueOrDefault((long)r[0]),
                           Guid: (long)r[4], Meta: (string)r[5], Raw: (object?)r[2]));
