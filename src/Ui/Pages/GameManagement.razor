@@ -126,6 +126,7 @@
         timer?.Dispose();
         if (onBait) feeders = await Service.FeedersAsync(); else lodges = await Service.LodgesAsync();
         loaded = true;
+        timer?.Dispose();  // a tab clicked while the other still loaded has started one
         if (onBait && !disposed) _ = Watch(timer = new(TimeSpan.FromMinutes(1), Time));
     }
 

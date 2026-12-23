@@ -11,7 +11,8 @@ public sealed class GameManagementPageTests : UiContext
     {
         public readonly List<(string Name, bool Locked)> Saved = [];
         public readonly List<(string Id, string Currency, int Max, int? Cost)> Refills = [];
-        public Task<IReadOnlyList<LodgeRow>> LodgesAsync() => Task.FromResult<IReadOnlyList<LodgeRow>>([new("1", firstName, false, "Cabin"), new("2", "Made-up Hideaway", true, null)]);
+        public Task<IReadOnlyList<LodgeRow>>? SlowLodges;  // set: the lodges answer when the test says
+        public Task<IReadOnlyList<LodgeRow>> LodgesAsync() => SlowLodges ?? Task.FromResult<IReadOnlyList<LodgeRow>>([new("1", firstName, false, "Cabin"), new("2", "Made-up Hideaway", true, null)]);
         public Task<Result> SaveLodgeAsync(LodgeRow lodge, string name, bool locked) { Saved.Add((name, locked)); return Task.FromResult(Result.Success); }
         public FeederList Sent = feeders;  // what the next read answers
         public int Reads;
@@ -202,6 +203,26 @@ public sealed class GameManagementPageTests : UiContext
         await Task.Delay(300, Xunit.TestContext.Current.CancellationToken);  // the page's tick would run after Advance returns
 
         Assert.Equal(1, fake.Reads);
+    }
+
+    [Fact]
+    public async Task BaitSitesClickedWhileTheLodgesLoadIsReadOnceATick()
+    {
+        var lodges = new TaskCompletionSource<IReadOnlyList<LodgeRow>>();
+        var (fake, clock) = (new Fake(new([InPenalty(Noon.ToUnixTimeSeconds() - 60)], 0, new(1, 2))) { SlowLodges = lodges.Task }, new Moving(Noon));
+        Services.AddSingleton<IGameManagementService>(fake);
+        var cut = Render<GameManagement>(p => p.Add(g => g.Clock, clock));
+        cut.Render(p => p.Add(g => g.Tab, "bait-sites"));
+        await cut.InvokeAsync(() => lodges.SetResult([]));
+
+        clock.Advance(Minute);
+        await Task.Delay(300, Xunit.TestContext.Current.CancellationToken);
+        Assert.Equal(2, fake.Reads);
+        await DisposeComponentsAsync();
+        clock.Advance(Minute);
+        await Task.Delay(300, Xunit.TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, fake.Reads);
     }
 
     /// <summary>A clock that moves, and fires its timers, when the test says.</summary>
