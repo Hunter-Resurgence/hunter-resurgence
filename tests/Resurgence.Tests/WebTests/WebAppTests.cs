@@ -199,6 +199,27 @@ public class WebAppTests(WebSite site) : IClassFixture<WebSite>
         Assert.DoesNotContain(log.Levels, l => l >= LogLevel.Error);
     }
 
+    // the redirect does not throw (#2236), so what the shell draws after it goes into the answer: of a route the website does not have, nothing is drawn and nothing is asked
+    [Theory]
+    [InlineData("/launch-map")]
+    [InlineData("/launch-map/1")]
+    [InlineData("/dashboard")]
+    [InlineData("/tutorials")]
+    [InlineData("/invite-friends")]
+    public async Task SignedOutARouteTheWebsiteDoesNotHaveRedirectsWithoutItsPage(string path)
+    {
+        var seen = new List<string>();
+        using var withServer = site.WithWebHostBuilder(b => b.UseSetting("SERVER_URL", "http://server.test")
+            .ConfigureTestServices(s => s.AddHttpClient("server").ConfigurePrimaryHttpMessageHandler(() => new ServerStub("{}", HttpStatusCode.Unauthorized, seen: seen))));
+
+        var r = await Get(withServer.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = false }), path);
+
+        Assert.Equal(HttpStatusCode.Redirect, r.StatusCode);
+        Assert.Equal("http://localhost/feed", r.Headers.Location?.OriginalString);
+        Assert.DoesNotContain("<main", await Html(r));
+        Assert.Empty(seen);
+    }
+
     /// <summary>A client of the live site signed in as the player of <see cref="ServerStub"/>.</summary>
     static HttpClient SignedIn(WebApplicationFactory<Resurgence.Web.WebLanguageSwitcher> f)
     {

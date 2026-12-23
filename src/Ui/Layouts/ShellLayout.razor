@@ -30,7 +30,7 @@
         <StatusBar @key="eula" Session="session" Quick="quick" Minimal="eula" />
     }
     @* nothing under the top bar until the session and the event are known (the launcher has no prerender to show meanwhile; the website's circuit starts with the prerender's answers, so it is loaded at once): what is drawn is never moved by the strip arriving (#1610) *@
-    @if (loaded)
+    @if (loaded && !blocked)
     {
     <div class="page @(isPublic ? "public" : "")">
         <MaintenanceBanner />
@@ -58,7 +58,7 @@
     DotNetObjectReference<ShellLayout>? self;
     /// <summary>Scrolled past 200 px: the bars that show it render themselves, not the shell (its cascades would set every page's parameters again).</summary>
     readonly QuickNav quick = new();
-    bool alerted, eula, offered, loaded;
+    bool alerted, eula, offered, loaded, blocked;
     Session? session;
     SeasonalEvents? seasonal;
     /// <summary>What the website's prerender read, handed to the interactive circuit: its first render is then the prerender's again (with the strip, the signed-in bars and the menu in place) instead of a bare one that the answers fill in a moment later and push down (#1610). Null in the launcher and in a circuit that started without a prerender: the shell reads.</summary>
@@ -135,7 +135,9 @@
         if (Mode.Launcher && Nav.Uri != readAt && DiscordOffer.Shown(session, Sessions)) { readAt = Nav.Uri; session = await Sessions.CurrentAsync() ?? session; }
         // launcher-only routes are not served to the public website, nor pages of mock data with a community server: back to the feed
         var path = Nav.ToBaseRelativePath(Nav.Uri);
-        if (Mode.Launcher ? Mode.Live && LauncherGuard.MockOnly(path) : LauncherGuard.Blocks(path) || Mode.Live && LauncherGuard.MockOnly(path)) Nav.NavigateTo("/feed", replace: true);
+        // nothing of such a page is drawn: in the server's render the redirect does not throw, and what is drawn after it still goes into the answer (docs/website.md#sign-in)
+        blocked = Mode.Launcher ? Mode.Live && LauncherGuard.MockOnly(path) : LauncherGuard.Blocks(path) || Mode.Live && LauncherGuard.MockOnly(path);
+        if (blocked) { Nav.NavigateTo("/feed", replace: true); return; }
         // a signed-in hunter who has not accepted the current agreements is sent from the feed to the agreements page
         eula = path.Split('?', '#')[0].Trim('/').Equals("eula", StringComparison.OrdinalIgnoreCase);
         if (session is not null && path.Split('?', '#')[0].Trim('/') is "" or "feed" && !await Sessions.LicenseAcceptedAsync()) Nav.NavigateTo("/eula", replace: true);
