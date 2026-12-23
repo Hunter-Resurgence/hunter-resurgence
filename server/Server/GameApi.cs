@@ -639,6 +639,7 @@ public static class GameApi
                 }
                 save.WithName("LodgeSave").WithSummary("Save the own lodge's slots")
                     .WithDescription("Sets the lodge's `name`, `animal_slots` and `weapon_slots` on its stored rows (a key the body lacks stays); the answer is 200 with no body. "
+                                     + "`weapon_slots` is not stored, and the stored ones stay, when the lodge's layout has a gun rack the account does not own. "
                                      + "400 for a body that is not as shown, 404 for a lodge the account has not. Also at `/v1/game/user/lodges/<id>` (the current build).")
                     .PathParams(("id", "lodge id")).Body<LodgeSlotsBody>("text/plain").Produces(200, contentType: "text/plain");
                 settings.WithName("LodgeSettings").WithSummary("Save the own lodge's name, lock and style")
