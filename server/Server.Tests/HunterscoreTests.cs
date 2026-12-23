@@ -355,6 +355,22 @@ public class HunterscoreTests : StateTestBase
         Eq("""[[2, []], [1, [1, 2, 11]]]""", new JsonArray(kills.Select(k => (JsonNode?)T(k!["speciesId"], k["organs"])).ToArray()));
     }
 
+    /// <summary>Species 0 is the Whitetail Deer (#2205): its kill has the id, a kill without a species has no id at all.</summary>
+    [Fact]
+    public void TestAKillOfSpeciesZeroHasItsIdAndAKillWithoutASpeciesHasNone()
+    {
+        state = Online();
+        state.CreateAccount(B, "second");
+        state.ConnectReply(B);
+        state.HeartbeatReply(B, Events(
+            O("""{"event": 7, "individual": 91, "species": 0, "gender": 1, "weight_grams": 1000, "texture": 0}"""),
+            O("""{"event": 3, "individual": 91, "extended_species": 0}"""),
+            O("""{"event": 7, "individual": 92, "gender": 1, "weight_grams": 1000, "texture": 0}"""),
+            O("""{"event": 3, "individual": 92}""")));
+        var ids = state.PublicHunt(B, null)!["kills"]!.AsArray().Select(k => k!.AsObject().TryGetPropertyValue("speciesId", out var id) ? id?.ToJsonString() ?? "null" : "absent").Order();
+        Assert.Equal(["0", "absent"], ids);
+    }
+
     /// <summary>A kill names its animal's picture: the typical species' define (a non-typical rack shows the typical animal), the gender and the texture, "common" for texture 0, 1 and one the website does not know.</summary>
     [Fact]
     public void TestAKillNamesItsPictureBySpeciesGenderAndTexture()

@@ -132,8 +132,8 @@ public sealed class HuntStatsTests : UiContext
         Assert.Equal("#999", blocks[1].QuerySelector("header .species")!.TextContent);  // an older server sends no gender: no letter
     }
 
-    static Kill Hit(IReadOnlyList<int>? organs, int species = 26, string gender = "female") =>
-        new(5, "Mule Deer", "Rifle A", "Ammo Type 1", 120, 100, 85, Start, Define: "mule_deer", Gender: gender, SpeciesId: species, Organs: organs);
+    static Kill Hit(IReadOnlyList<int>? organs, int? species = 26, string gender = "female", string define = "mule_deer") =>
+        new(5, "Mule Deer", "Rifle A", "Ammo Type 1", 120, 100, 85, Start, Define: define, Gender: gender, SpeciesId: species, Organs: organs);
 
     [Fact]
     public void AKillDrawsItsOutlineOnTheRightWithOneRedPicturePerOrganOnceAndHidesWhatTheServerLacks()
@@ -156,9 +156,17 @@ public sealed class HuntStatsTests : UiContext
     }
 
     [Fact]
+    public void AKillOfSpeciesZeroDrawsItsOutline()
+    {
+        var outline = Show(Hunt(kills: Hit([1], species: 0, define: "whitetail_deer"))).Find(".organs img.outline");
+        Assert.Equal("/hunters/_organs/0/female.png", outline.GetAttribute("src"));
+    }
+
+    [Fact]
     public void AKillOfAnOlderServerOrWithNoGenderDrawsNoOutlineAndNoPicture()
     {
-        Assert.Empty(Show(Hunt(kills: Hit([1], species: 0))).FindAll(".organs"));
+        Assert.Empty(Show(Hunt(kills: Hit([1], species: null))).FindAll(".organs"));
+        Assert.Empty(Show(Hunt(kills: Hit([1], species: 0, define: ""))).FindAll(".organs"));  // an older server's "no species"
         Assert.Empty(Show(Hunt(kills: Hit([1], gender: ""))).FindAll(".organs"));
     }
 
