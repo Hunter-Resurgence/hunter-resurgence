@@ -26,6 +26,8 @@ sealed class FakeService : HttpMessageHandler
     public JsonNode? Extra, Admit;
     public string[] Prefixes = ["/auth/x/"];
     public byte[]? File;
+    /// <summary>A path's reply as raw bytes, signed rightly with status 200.</summary>
+    public Func<string, byte[]?>? Raw;
 
     public JsonObject[] Sent(string name) => [.. Calls.Where(c => c.Url.AbsolutePath == "/v1/" + name).Select(c => c.Body)];
 
@@ -47,6 +49,7 @@ sealed class FakeService : HttpMessageHandler
         var path = request.RequestUri!.AbsolutePath;
         var body = JsonNode.Parse(bytes)!.AsObject();
         Calls.Enqueue((request.RequestUri, body, Encoding.UTF8.GetString(bytes)));
+        if (Raw?.Invoke(path) is { } raw) return Signed(Key, request, 200, raw);
         var (status, reply) = (Answer is null ? null : await Answer(path, body, ct)) ?? Default(path, body);
         return Signed(Key, request, status, reply is null ? [] : Encoding.UTF8.GetBytes(reply.ToJsonString()));
     }
@@ -176,6 +179,55 @@ public class SeamClientTests
             Assert.Equal(current, SeamSettings.Secret(file));
         }
         finally { File.Delete(file); }
+    }
+}
+
+public class SeamRefsTests
+{
+    [Fact]
+    public void TheKeyedValuesAreTheSameForTheSameServerKey()
+    {
+        // computed apart, from the invented server key 0..31: a changed label or derivation would make every value the service has stored unknown
+        var refs = new SeamRefs([.. Enumerable.Range(0, 32).Select(i => (byte)i)]);
+        Assert.Equal("0751b216", refs.Fingerprint);
+        Assert.Equal("bd7a4d5c6c3cd65da2bf7635ba455f4e", refs.Player("76561190000002001"));
+        Assert.Equal("354291d25e259c7536fdc2cac99bc841", refs.Run("invented-launch"));
+        Assert.Equal("faf223b8763fd5705f0a99ac2fd65933", refs.Hunt(5, 1700000000.5));
+        Assert.Equal("33dbee7c", refs.Life(1700000000));
+    }
+}
+
+[Collection("ProcessState")]  // the entry point swaps the console, the exit hook and Scoring's config
+public class SeamCommandTests : IDisposable
+{
+    const string Steam = "76561190000002001";  // invented
+
+    readonly ProgramHost host = new();
+
+    public void Dispose() => host.Dispose();
+
+    [Fact]
+    public void ThePlayerRefCommandAnswersAndMakesNoKey()
+    {
+        var state = host.Open();
+        state.CreateAccount(1001, "player_one", Steam);
+        var key = Path.Combine(host.Data, "state.db.jwtkey");
+        File.Delete(key);
+        var (code, _, err) = host.Run(["admin", "player-ref", "--handle", "player_one"]);
+        Assert.Equal(1, code);
+        Assert.Contains("jwtkey", err);
+        Assert.False(File.Exists(key));
+
+        File.WriteAllBytes(key, [.. Enumerable.Range(0, 32).Select(i => (byte)i)]);
+        const string want = """{"ref":"bd7a4d5c6c3cd65da2bf7635ba455f4e","account":1001,"handle":"player_one"}""";
+        foreach (var (option, value) in new[] { ("--handle", "player_one"), ("--account", "1001"), ("--hash", "bd7a4d5c6c3cd65da2bf7635ba455f4e") })
+        {
+            var (ok, text, error) = host.Run(["admin", "player-ref", option, value]);
+            Assert.True(ok == 0, error);
+            Assert.Contains(want, text);
+        }
+        foreach (var words in new[] { new[] { "--handle", "nobody" }, ["--account", "x"], ["--hunt", "999"], ["--handle"], ["--handle", "a", "--account", "1"] })
+            Assert.Equal(1, host.Run(["admin", "player-ref", .. words]).Code);
     }
 }
 
@@ -496,6 +548,43 @@ public class SeamTests : StateTestBase
         Assert.Equal(4, service.Sent("start").Length);
     }
 
+    /// <summary>Replies that are signed rightly and cannot be read: no text in a name or a string (a lone surrogate, bytes that are no UTF-8), no JSON, no object, a name twice.</summary>
+    public static TheoryData<string> Malformed => new()
+    {
+        """{"\ud800":1}""", """{"extra":{"\ud800":1}}""", """{"extra":{"seed":"\ud800"},"admit":[{"path":"\ud800","seconds":1}]}""",
+        """{"list":1,"players":[{"player":"\ud800","life":"a"}]}""", "{\"a\":\"\u00ff\"}", "not json", "[]", """{"a":1,"a":2}""",
+    };
+
+    [Theory]
+    [MemberData(nameof(Malformed))]
+    public async Task AMalformedReplyOfAnyCallIsAFailedCall(string reply)
+    {
+        var (server, seam) = await Observe();
+        await using var _ = server;
+        var cookie = Cookie();
+        // one byte per character: the high one is then no UTF-8
+        service.Raw = _ => Encoding.Latin1.GetBytes(reply);
+        for (var i = 0; i < 4; i++)
+        {
+            var launched = await Launch(server, cookie);
+            Assert.Equal((200, "url"), (launched.Status, string.Join(',', JsonNode.Parse(launched.Body)!.AsObject().Select(p => p.Key))));
+        }
+        Assert.Equal(3, service.Sent("start").Length);  // paused after three
+
+        var relayed = await Get(server, "/auth/x/unknown");
+        Assert.Equal((503, "5"), (relayed.Status, Header(relayed, "Retry-After")));
+
+        var before = service.Sent("sync").Length;
+        await Beat(server);
+        await Until(() => service.Sent("sync").Skip(before).Any(s => s["beats"]!.AsArray().Count == 1));
+        service.Raw = null;
+        await seam.SyncAsync();
+        Assert.Single(service.Sent("sync")[^1]["beats"]!.AsArray());  // kept, and sent again
+
+        service.Raw = _ => Encoding.Latin1.GetBytes(reply);
+        await seam.HourlyAsync();
+    }
+
     [Fact]
     public async Task TwoStartsOfAPlayerRunOneAfterTheOtherAndAHangUpCancelsNeither()
     {
@@ -772,6 +861,150 @@ public class SeamTests : StateTestBase
         Assert.Equal(200, (await Get(server, "/auth/x/first", "203.0.113.5")).Status);
     }
 
+    /// <summary>A request written by hand to the test server, whose reply the caller reads or not.</summary>
+    static async Task<TcpClient> Raw(Loopback server, string head, int address, int times = 1, params string[] headers)
+    {
+        var port = new Uri(server.Services.GetRequiredService<Microsoft.AspNetCore.Hosting.Server.IServer>().Features
+            .Get<Microsoft.AspNetCore.Hosting.Server.Features.IServerAddressesFeature>()!.Addresses.First()).Port;
+        var client = new TcpClient { ReceiveBufferSize = 1024 };
+        await client.ConnectAsync(IPAddress.Loopback, port, Ct);
+        var request = $"{head} HTTP/1.1\r\nHost: web.test\r\nX-Forwarded-For: 198.51.100.{address}\r\n" + string.Concat(headers.Select(h => h + "\r\n")) + "\r\n";
+        await client.GetStream().WriteAsync(Encoding.ASCII.GetBytes(string.Concat(Enumerable.Repeat(request, times))), Ct);
+        return client;
+    }
+
+    static async Task<string> StatusLine(TcpClient client)
+    {
+        var first = new byte[12];
+        await client.GetStream().ReadExactlyAsync(first, Ct);
+        return Encoding.ASCII.GetString(first);
+    }
+
+    /// <summary>Waits until the pipelined requests of readers that take nothing go no further: each has then a reply it cannot write. The loopback takes some megabytes first.</summary>
+    async Task Stalled()
+    {
+        for (var calls = -1; calls != service.Sent("relay").Length;)
+        {
+            calls = service.Sent("relay").Length;
+            await Task.Delay(500, Ct);
+        }
+    }
+
+    [Fact]
+    public async Task APlayersAdmittedCallsRunOneAtATimeAndNoMoreRequestsWaitThanAPathTakesCalls()
+    {
+        service.Admit = new JsonArray(new JsonObject { ["path"] = "/auth/x/first", ["seconds"] = 600 }, new JsonObject { ["path"] = "/auth/x/second", ["seconds"] = 600 });
+        var (server, _) = await Observe();
+        await using var __ = server;
+        await Launch(server, Cookie());
+        var release = new TaskCompletionSource();
+        service.Answer = async (path, _, ct) =>
+        {
+            if (path == "/v1/relay") await release.Task.WaitAsync(ct);
+            return null;
+        };
+        var first = Get(server, "/auth/x/first");
+        await Until(() => service.Sent("relay").Length == 1);
+        var second = Get(server, "/auth/x/second");
+        await Task.Delay(200, Ct);
+        Assert.Single(service.Sent("relay"));  // the other admitted path of the same launch waits
+
+        var waiting = Enumerable.Range(0, 7).Select(_ => Get(server, "/auth/x/first")).ToList();
+        await Task.Delay(300, Ct);
+        var ninth = await Get(server, "/auth/x/first");
+        Assert.Equal((429, "5"), (ninth.Status, Header(ninth, "Retry-After")));
+        release.SetResult();
+        Assert.All(await Task.WhenAll([first, second, .. waiting]), r => Assert.Equal(200, r.Status));
+        Assert.Equal(9, service.Sent("relay").Length);
+    }
+
+    [Fact]
+    public async Task APlayersRepliesAreWrittenOneAtATimeAndNoneWaitsPastTheCutOff()
+    {
+        var (server, seam) = await Observe();
+        await using var _ = server;
+        seam.WriteWait = TimeSpan.FromSeconds(4);
+        var cookie = Cookie();
+        service.Answer = (path, body, _) => Task.FromResult<(int, JsonNode?)?>(path == "/v1/relay" && (string?)body["path"] == "/auth/x/large"
+            ? (200, new JsonObject { ["status"] = 200, ["body"] = Convert.ToBase64String(new byte[4 << 20]) }) : null);
+        Task<Reply> Own(int from) => Get(server, "/auth/x/other", $"203.0.113.{from}", more: ("Cookie", cookie));
+
+        using (await Raw(server, "GET /auth/x/large", 1, 8, "Cookie: " + cookie))
+        {
+            await Stalled();
+            var watch = Stopwatch.StartNew();
+            Assert.Equal(200, (await Get(server, "/auth/x/other", "203.0.113.1")).Status);  // another's reply does not wait
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1.5), watch.Elapsed.ToString());
+            Assert.Equal(200, (await Own(2)).Status);
+            Assert.True(watch.Elapsed > TimeSpan.FromSeconds(1.5), watch.Elapsed.ToString());  // behind the unread one, until that was cut off
+        }
+
+        seam.WriteWait = TimeSpan.FromSeconds(20);
+        using var reader = await Raw(server, "GET /auth/x/large", 2, 8, "Cookie: " + cookie);
+        await Stalled();
+        seam.WriteWait = TimeSpan.FromSeconds(1);
+        var waited = Stopwatch.StartNew();
+        await Assert.ThrowsAsync<HttpRequestException>(() => Own(3));  // the wait for the turn counts: cut off, not kept until the reply ahead is
+        Assert.True(waited.Elapsed < TimeSpan.FromSeconds(5), waited.Elapsed.ToString());
+    }
+
+    [Fact]
+    public async Task ABodyThatDoesNotArriveInTimeAnswers408()
+    {
+        var (server, seam) = await Observe();
+        await using var _ = server;
+        seam.BodyWait = TimeSpan.FromMilliseconds(300);
+        using var sender = await Raw(server, "POST /auth/x/unsent", 1, 1, "Content-Length: 10");
+        Assert.Equal("HTTP/1.1 408", await StatusLine(sender));
+        Assert.Empty(service.Sent("relay"));
+    }
+
+    [Fact]
+    public async Task TooManyOrTooLongSessionHeadersSendNone()
+    {
+        var (server, _) = await Observe();
+        await using var __ = server;
+        async Task<int> Sent(params (string, string)[] headers)
+        {
+            await Get(server, "/auth/x/unknown", more: headers);
+            return service.Sent("relay")[^1]["headers"]!.AsObject().Count;
+        }
+        (string, string)[] Named(int count) => [.. Enumerable.Range(1, count).Select(i => ($"X-Hun-{i}", "v"))];
+        Assert.Equal(8, await Sent(Named(8)));
+        Assert.Equal(0, await Sent(Named(9)));
+        Assert.Equal(1, await Sent(("X-Hun-Long", new string('v', 4096 - "X-Hun-Long".Length))));
+        Assert.Equal(0, await Sent(("X-Hun-Long", new string('v', 4097 - "X-Hun-Long".Length))));
+    }
+
+    [Fact]
+    public async Task AHeartbeatRefusedByTheWriteLimitIsNotQueued()
+    {
+        NewState();
+        state.WriteLimits = State.WriteLimitsOf(JsonNode.Parse("""{"heartbeat": {"minute": 1, "day": 0}}"""));
+        service.Answer = (_, _, _) => Task.FromResult<(int, JsonNode?)?>((500, null));
+        await using var server = await Start(Cfg());
+        Assert.Equal(200, (await Beat(server)).Status);
+        Assert.Equal(429, (await Beat(server)).Status);
+        Assert.Equal(1, server.Services.GetRequiredService<Seam>().Queued);
+    }
+
+    [Fact]
+    public async Task ARunOfRepliesThatCannotBeUsedIsLoggedOnce()
+    {
+        NewState();
+        var seam = new Seam(state, Cfg(), new HttpClient(service), log: log.Enqueue);
+        service.Answer = (_, _, _) => Task.FromResult<(int, JsonNode?)?>((200, new JsonObject { ["changes"] = new JsonArray([.. Enumerable.Range(0, 51).Select(i => (JsonNode)i)]) }));
+        for (var i = 0; i < 5; i++) await seam.SyncAsync();
+        Assert.Single(log, "seam: sync failed: too many changes");
+        foreach (var reply in new[] { """{"prefixes": 5}""", """{"file": "x"}""", """{"file": {"body": "!"}}""", """{"changes": {}}""" })
+        {
+            service.Answer = (_, _, _) => Task.FromResult<(int, JsonNode?)?>((200, JsonNode.Parse(reply)));
+            Assert.False(await seam.SyncAsync());
+            Assert.Null(seam.Prefixes);
+        }
+        Assert.Single(log);
+    }
+
     [Fact]
     public async Task ASlowSenderAndASlowReaderHoldNoSlot()
     {
@@ -779,30 +1012,13 @@ public class SeamTests : StateTestBase
         await using var __ = server;
         service.Answer = (path, body, _) => Task.FromResult<(int, JsonNode?)?>(path == "/v1/relay" && (string?)body["path"] == "/auth/x/large"
             ? (200, new JsonObject { ["status"] = 200, ["body"] = Convert.ToBase64String(new byte[4 << 20]) }) : null);
-        // the port of the test server: the requests that stall are written by hand
-        var port = new Uri(server.Services.GetRequiredService<Microsoft.AspNetCore.Hosting.Server.IServer>().Features
-            .Get<Microsoft.AspNetCore.Hosting.Server.Features.IServerAddressesFeature>()!.Addresses.First()).Port;
         var stalled = new List<TcpClient>();
-        async Task Send(string head, int address)
-        {
-            var client = new TcpClient { ReceiveBufferSize = 1024 };
-            stalled.Add(client);
-            await client.ConnectAsync(IPAddress.Loopback, port, Ct);
-            await client.GetStream().WriteAsync(Encoding.ASCII.GetBytes($"{head} HTTP/1.1\r\nHost: web.test\r\nX-Forwarded-For: 198.51.100.{address}\r\n"
-                + (head.StartsWith("POST", StringComparison.Ordinal) ? "Content-Length: 10\r\n\r\n" : "\r\n")), Ct);
-        }
         for (var address = 1; address <= 8; address++)
         {
-            await Send("POST /auth/x/unsent", address);
-            await Send("GET /auth/x/large", address);
+            stalled.Add(await Raw(server, "POST /auth/x/unsent", address, 1, "Content-Length: 10"));
+            stalled.Add(await Raw(server, "GET /auth/x/large", address, 8));
         }
-        // every large reply has started, so its call is over: the readers take a first piece and no more
-        foreach (var client in stalled.Where((_, i) => i % 2 == 1))
-        {
-            var first = new byte[64];
-            await client.GetStream().ReadExactlyAsync(first, Ct);
-            Assert.StartsWith("HTTP/1.1 200", Encoding.ASCII.GetString(first));
-        }
+        await Stalled();
         for (var address = 1; address <= 8; address++)
             Assert.Equal(200, (await Get(server, "/auth/x/other", $"203.0.113.{address}")).Status);
         foreach (var client in stalled) client.Dispose();
@@ -851,7 +1067,7 @@ public class SeamTests : StateTestBase
         state.NoteLaunch(Player, "lodge_id=100&reserve=2"u8.ToArray());
         var under = Store.Credential.OfToken(state.Store.CreateToken(Player, Lifetimes.Session, launch: "launcha"));
         var body = """{"events": [{"event": 4}, {"event": 4}, {"event": 21}, {"event": "x"}, 5]}"""u8.ToArray();
-        var from = new Req("POST", "gameserver.test", Replay.HEARTBEAT, "", k => k == "X-Hun-Build" ? "7" : null, body, false) { HeaderNames = ["X-Hun-Build", "Accept"] };
+        var from = new Req("POST", "gameserver.test", Replay.HEARTBEAT, "", k => k == "X-Hun-Build" ? "7" : null, body, false) { Headers = [new("X-Hun-Build", "7"), new("Accept", "*/*")] };
         state.HeartbeatReply(Player, body, from, under);
         var many = Encoding.UTF8.GetBytes($$"""{"events": [{{string.Join(',', Enumerable.Range(100, 70).Select(n => $$"""{"event": {{n}}}"""))}}]}""");
         state.HeartbeatReply(Player, many, from, under);

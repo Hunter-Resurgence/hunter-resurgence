@@ -21,7 +21,7 @@ public sealed class SeamQueue
     readonly Dictionary<string, PlayerQueue> players = [];
     /// <summary>The players with entries, in the order a call takes them: one entry each in turn.</summary>
     readonly LinkedList<string> turns = new();
-    /// <summary>The latest `at` of each player: no two of his entries get the same one.</summary>
+    /// <summary>The latest `at` of each player: no two of his entries get the same one. Those before now can give none away and are forgotten.</summary>
     readonly Dictionary<string, long> lastAt = [];
     readonly OrderedDictionary<(string? Run, string Player, string? Hunt), (long Beats, long WithEvents)> lost = [];
     readonly List<string> sent = [], missed = [];
@@ -44,6 +44,10 @@ public sealed class SeamQueue
         lock (gate)
         {
             var at = lastAt.TryGetValue(player, out var last) && now <= last ? last + 1 : now;
+            if (lastAt.Count >= SeamLimits.Notes)
+                foreach (var (other, time) in lastAt)
+                    if (time < now)
+                        lastAt.Remove(other);
             lastAt[player] = at;
             var entry = new SeamEntry(player, run, hunt, noEvents, json(at));
             var queue = Of(player, first: false);

@@ -57,7 +57,7 @@ public sealed partial class Seam
         public int Calls;
     }
 
-    readonly Dictionary<string, Admission> admitted = [];
+    readonly Dictionary<string, Admission> admitted = null!;
 
     /// <summary>The paths a `start` reply admits for this player's launch: at most <see cref="SeamLimits.AdmitPaths"/>, each under /auth/ for at most <see cref="SeamLimits.AdmitSeconds"/>.</summary>
     void Admit(JsonNode? node, string player)
@@ -129,10 +129,13 @@ public sealed partial class Seam
         return routes.Any(m => m.TryMatch(path, []));
     }
 
-    readonly SemaphoreSlim admittedSlots = new(SeamLimits.AdmittedSlots), sharedSlots = new(SeamLimits.SharedSlots);
-    readonly KeyedGate pathTurns = new(), launchTurns = new(), writeTurns = new();
-    readonly AddressLimit addresses = new();
-    readonly byte[] addressKey = RandomNumberGenerator.GetBytes(32);
+    readonly SemaphoreSlim admittedSlots = null!, sharedSlots = null!;
+    readonly KeyedGate pathTurns = null!, launchTurns = null!, writeTurns = null!;
+    readonly AddressLimit addresses = null!;
+    readonly byte[] addressKey = null!;
+
+    /// <summary>How long a relayed request's body may take, and how long a reply may wait for its turn and be written.</summary>
+    internal TimeSpan BodyWait = SeamLimits.BodyWait, WriteWait = SeamLimits.WriteWait;
 
     /// <summary>A GET or POST under /auth/ that no route knows. Under a named prefix (before the first ones are stored: any) it is passed to the service; else it is answered as without this route.</summary>
     async Task<IResult> RelayAsync(HttpContext ctx, Replay.Game game)
@@ -165,7 +168,7 @@ public sealed partial class Seam
             ? await AdmittedAsync(admission, path, request, ctx.RequestAborted)
             : await SharedAsync(from ?? "", request);
         // writing holds no slot: one reply at a time per player
-        return relayed ? new InTurn(reply, writeTurns, player ?? from ?? "") : reply;
+        return relayed ? new InTurn(reply, writeTurns, player ?? from ?? "", WriteWait) : reply;
     }
 
     string? PlayerOf(long account)
@@ -188,7 +191,7 @@ public sealed partial class Seam
     {
         var headers = new JsonObject();
         var bytes = 0;
-        foreach (var name in r.HeaderNames)
+        foreach (var (name, _) in r.Headers)
         {
             if (!name.StartsWith("X-Hun-", StringComparison.OrdinalIgnoreCase) || name.Equals("X-Hun-Session", StringComparison.OrdinalIgnoreCase) || r.Header(name) is not { } value)
                 continue;
@@ -200,11 +203,11 @@ public sealed partial class Seam
         return headers;
     }
 
-    static async Task<(byte[]? Body, int Refused)> BodyAsync(HttpContext ctx)
+    async Task<(byte[]? Body, int Refused)> BodyAsync(HttpContext ctx)
     {
         if (ctx.Request.ContentLength > SeamLimits.RelayBody) return (null, 413);
         using var cut = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted);
-        cut.CancelAfter(SeamLimits.BodyWait);
+        cut.CancelAfter(BodyWait);
         try
         {
             return await SeamClient.ReadAsync(ctx.Request.Body, SeamLimits.RelayBody, (int?)ctx.Request.ContentLength, cut.Token) is { } body ? (body, 0) : (null, 413);
@@ -217,27 +220,39 @@ public sealed partial class Seam
     /// reported as missed; a refusal of the server is not. The call runs to its end without the client.</summary>
     async Task<(Reply Reply, bool Relayed)> AdmittedAsync(Admission admission, string path, byte[] request, CancellationToken gone)
     {
-        if (admission.Calls >= SeamLimits.CallsPerPath) return (Refusal(429, SeamLimits.RetryAfter), false);
-        using var ofPath = await pathTurns.EnterAsync(path, Timeout.InfiniteTimeSpan, gone);
-        if (ofPath is null) return (Refusal(503), false);  // the client is gone
-        using var ofPlayer = await launchTurns.EnterAsync(admission.Player, Timeout.InfiniteTimeSpan, gone);
-        if (ofPlayer is null) return (Refusal(503), false);
-        if (admission.Calls >= SeamLimits.CallsPerPath) return (Refusal(429, SeamLimits.RetryAfter), false);
-        var (at, started) = (state.Clock(), Stopwatch.GetTimestamp());
+        // a place among the path's calls is taken on arrival, so no more requests wait with their bodies than the path takes calls; one that makes no call gives it back
+        if (Interlocked.Increment(ref admission.Calls) > SeamLimits.CallsPerPath)
+        {
+            Interlocked.Decrement(ref admission.Calls);
+            return (Refusal(429, SeamLimits.RetryAfter), false);
+        }
+        var called = false;
         try
         {
-            if (!await admittedSlots.WaitAsync(SeamLimits.RelayWait, gone)) return (Refusal(503, SeamLimits.RetryAfter), false);
+            using var ofPath = await pathTurns.EnterAsync(path, Timeout.InfiniteTimeSpan, gone);
+            if (ofPath is null) return (Refusal(503), false);  // the client is gone
+            using var ofPlayer = await launchTurns.EnterAsync(admission.Player, Timeout.InfiniteTimeSpan, gone);
+            if (ofPlayer is null) return (Refusal(503), false);
+            var (at, started) = (state.Clock(), Stopwatch.GetTimestamp());
+            try
+            {
+                if (!await admittedSlots.WaitAsync(SeamLimits.RelayWait, gone)) return (Refusal(503, SeamLimits.RetryAfter), false);
+            }
+            catch (OperationCanceledException) { return (Refusal(503), false); }
+            try
+            {
+                called = true;
+                var (reply, failed) = await CallRelayAsync(request, SeamLimits.RelayWait - Stopwatch.GetElapsedTime(started));
+                if (failed || state.Clock() - at > SeamLimits.MissedAfter.TotalSeconds)
+                    queue.Missed(path);
+                return (reply, true);
+            }
+            finally { admittedSlots.Release(); }
         }
-        catch (OperationCanceledException) { return (Refusal(503), false); }
-        try
+        finally
         {
-            admission.Calls++;
-            var (reply, failed) = await CallRelayAsync(request, SeamLimits.RelayWait - Stopwatch.GetElapsedTime(started));
-            if (failed || state.Clock() - at > SeamLimits.MissedAfter.TotalSeconds)
-                queue.Missed(path);
-            return (reply, true);
+            if (!called) Interlocked.Decrement(ref admission.Calls);
         }
-        finally { admittedSlots.Release(); }
     }
 
     /// <summary>Any other path under a prefix: the address's own limit, then one of the shared slots, without waiting.</summary>
@@ -272,24 +287,31 @@ public sealed partial class Seam
                     var headers = Sealed();
                     if (answer["retryAfter"] is JsonValue a && a.TryGetValue<int>(out var seconds) && seconds > 0)
                         headers.Add(("Retry-After", seconds.ToString(System.Globalization.CultureInfo.InvariantCulture)));
-                    return (new(status, headers, Str(answer["body"]) is { } body ? Convert.FromBase64String(body) : [], "service"), false);
+                    var reply = new Reply(status, headers, Str(answer["body"]) is { } body ? Convert.FromBase64String(body) : [], "service");
+                    Succeeded("relay");
+                    return (reply, false);
                 }
             }
-            catch (Exception e) when (e is InvalidOperationException or FormatException) { }
+            catch (FormatException) { }
             Failed("relay", "bad reply");
         }
         return (Refusal(503, SeamLimits.RetryAfter), true);
     }
 
-    /// <summary>Written after the turn of its key, and cut off after <see cref="SeamLimits.WriteWait"/>: a slow reader holds only its own turn.</summary>
-    sealed class InTurn(Reply reply, KeyedGate turns, string key) : IResult
+    /// <summary>Written after the turn of its key, and cut off <paramref name="wait"/> after it was ready, the wait for the turn included: a slow reader holds only its own turn, and no reply
+    /// waits for longer than that.</summary>
+    sealed class InTurn(Reply reply, KeyedGate turns, string key, TimeSpan wait) : IResult
     {
         public async Task ExecuteAsync(HttpContext ctx)
         {
-            using var turn = await turns.EnterAsync(key, Timeout.InfiniteTimeSpan, ctx.RequestAborted);
-            if (turn is null) return;
-            using var cut = new CancellationTokenSource(SeamLimits.WriteWait);
+            using var cut = new CancellationTokenSource(wait);
             using var abort = cut.Token.Register(ctx.Abort);
+            using var turn = await turns.EnterAsync(key, wait, ctx.RequestAborted);
+            if (turn is null)
+            {
+                ctx.Abort();
+                return;
+            }
             try
             {
                 await reply.ExecuteAsync(ctx);
@@ -398,32 +420,36 @@ sealed class SeamFiles
         }
     }
 
+    /// <summary>Holds a new file. The disk is written outside the lock, which a launch takes too; only one `sync` at a time offers.</summary>
     public void Offer(byte[] bytes)
     {
         var sha = Sha(bytes);
         lock (held)
+            if (held.Any(h => h.Sha == sha) || held.Count >= SeamLimits.HeldFiles && !held.Any(h => h.NamedUntil <= clock())) return;
+        string? drop = null;
+        try
         {
-            if (held.Any(h => h.Sha == sha)) return;
-            var replaced = held.Count < SeamLimits.HeldFiles ? null : held.Find(h => h.NamedUntil <= clock());
-            if (held.Count >= SeamLimits.HeldFiles && replaced is null) return;
-            try
+            if (folder is not null)
             {
-                if (folder is not null)
+                Directory.CreateDirectory(folder);
+                var part = PathOf(sha) + ".part";
+                File.WriteAllBytes(part, bytes);
+                File.Move(part, PathOf(sha), overwrite: true);
+            }
+            lock (held)
+            {
+                var replaced = held.Count < SeamLimits.HeldFiles ? null : held.Find(h => h.NamedUntil <= clock());
+                if (held.Count >= SeamLimits.HeldFiles && replaced is null)
+                    drop = sha;  // every place was named while the file was written
+                else
                 {
-                    Directory.CreateDirectory(folder);
-                    var part = PathOf(sha) + ".part";
-                    File.WriteAllBytes(part, bytes);
-                    File.Move(part, PathOf(sha), overwrite: true);
-                    if (replaced is not null) File.Delete(PathOf(replaced.Sha));
+                    if (replaced is not null) held.Remove(replaced);
+                    drop = replaced?.Sha;
+                    held.Add(new() { Sha = sha, Bytes = bytes });
                 }
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                log("seam: cannot store a file: " + e.GetType().Name);
-                return;  // the next sync brings it again
-            }
-            if (replaced is not null) held.Remove(replaced);
-            held.Add(new() { Sha = sha, Bytes = bytes });
+            if (folder is not null && drop is not null) File.Delete(PathOf(drop));
         }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log("seam: cannot store a file: " + e.GetType().Name); }  // not held: the next sync brings it again
     }
 }

@@ -9,6 +9,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using System.Text.Unicode;
 
 namespace Resurgence.Server;
 
@@ -89,11 +90,11 @@ public sealed partial class Seam : IHostedService
     readonly Action<string> log;
     readonly SeamClient client = null!;  // only when On, as everything below that uses it
     readonly SeamRefs refs = null!;
-    readonly SeamQueue queue = new();
-    readonly string boot = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
+    readonly SeamQueue queue = null!;
+    readonly string boot = null!;
     long calls, failed, busy;
     /// <summary>The call names whose latest call failed: one log line per run of failures.</summary>
-    readonly ConcurrentDictionary<string, bool> failing = new();
+    readonly ConcurrentDictionary<string, bool> failing = null!;
 
     public Seam(State state, JsonObject cfg, HttpClient? http = null, string? folder = null, Action<string>? log = null)
     {
@@ -108,6 +109,13 @@ public sealed partial class Seam : IHostedService
         files = new(folder, () => state.Clock(), this.log);
         prefixes = LoadPrefixes(folder);
         this.folder = folder;
+        queue = new();
+        boot = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
+        failing = new();
+        (startTurns, syncTurn, stopping) = (new(), new(1), new());
+        (admitted, admittedSlots, sharedSlots) = (new(), new(SeamLimits.AdmittedSlots), new(SeamLimits.SharedSlots));
+        (pathTurns, launchTurns, writeTurns, addresses) = (new(), new(), new(), new());
+        addressKey = RandomNumberGenerator.GetBytes(32);
     }
 
     /// <summary>The configured mode.</summary>
@@ -127,11 +135,7 @@ public sealed partial class Seam : IHostedService
         if (!On) return;
         addresses.Prune(state.Clock());
         try { await ForgetAsync(); }
-        catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException)  // retried the next hour
-        {
-            log("seam: forget failed: " + e.GetType().Name);
-            ErrorReports.Capture(e, "seam forget");
-        }
+        catch (Exception e) { Threw("forget", e); }  // whatever it is: the purge loop goes on, and the next hour tries again
     }
 
     // ---- the calls
@@ -152,21 +156,39 @@ public sealed partial class Seam : IHostedService
 
     void Succeeded(string name) => failing.TryRemove(name, out _);
 
-    /// <summary>The reply's object; a failed call gives null, and so does a reply that is no JSON object.</summary>
+    /// <summary>A call's work ended in an exception nothing expects: a failed call, reported.</summary>
+    void Threw(string name, Exception e)
+    {
+        Failed(name, e.GetType().Name);
+        ErrorReports.Capture(e, "seam " + name);
+    }
+
+    /// <summary>The reply's object; a failed call gives null, and so does a reply that is no JSON object or holds a name or a string that is no text. The caller says
+    /// <see cref="Succeeded"/> once it could use the reply.</summary>
     JsonObject? Answer(string name, SeamSent sent)
     {
         if (sent.Body is null) return null;
         try
         {
-            if (JsonNode.Parse(sent.Body, documentOptions: new() { AllowDuplicateProperties = false }) is JsonObject reply)
-            {
-                Succeeded(name);
+            if (Readable(sent.Body) && JsonNode.Parse(sent.Body, documentOptions: new() { AllowDuplicateProperties = false }) is JsonObject reply)
                 return reply;
-            }
         }
-        catch (JsonException) { }
+        catch (Exception e) when (e is JsonException or InvalidOperationException) { }
         Failed(name, "bad reply");
         return null;
+    }
+
+    /// <summary>Whether every name and string of the JSON is text. The parser takes bytes that are no UTF-8 and lone surrogates, and throws only when one is read.</summary>
+    static bool Readable(ReadOnlySpan<byte> json)
+    {
+        var reader = new Utf8JsonReader(json);
+        while (reader.Read())
+        {
+            if (reader.TokenType is not (JsonTokenType.String or JsonTokenType.PropertyName)) continue;
+            if (reader.ValueIsEscaped) _ = reader.GetString();  // throws on a lone surrogate
+            else if (!Utf8.IsValid(reader.ValueSpan)) return false;
+        }
+        return true;
     }
 
     static byte[] Bytes(JsonObject body) => Encoding.UTF8.GetBytes(body.ToJsonString());
@@ -178,13 +200,30 @@ public sealed partial class Seam : IHostedService
 
     // ---- start
 
-    readonly KeyedGate startTurns = new();
+    readonly KeyedGate startTurns = null!;
     int startFailures;
     double pausedUntil;
 
     /// <summary>Tells the service of a launch whose reply is built and returns the fields it adds to that reply, or null. It never fails the launch. A player's calls run one after the other; the
     /// caller's hang-up does not cancel them.</summary>
     public async Task<JsonObject?> StartAsync(long account, string? launch, string kind, string? launcher)
+    {
+        try { return await TellStartAsync(account, launch, kind, launcher); }
+        catch (Exception e)
+        {
+            Threw("start", e);
+            StartFailed();
+            return null;
+        }
+    }
+
+    void StartFailed()
+    {
+        if (Interlocked.Increment(ref startFailures) >= SeamLimits.StartFailures)
+            pausedUntil = state.Clock() + SeamLimits.StartPause.TotalSeconds;
+    }
+
+    async Task<JsonObject?> TellStartAsync(long account, string? launch, string kind, string? launcher)
     {
         string player, life;
         using (var con = state.Store.Open())
@@ -205,23 +244,16 @@ public sealed partial class Seam : IHostedService
         };
         if (Answer("start", await CallAsync("start", Bytes(body), SeamLimits.StartReply, SeamLimits.StartWait - Stopwatch.GetElapsedTime(started))) is not { } reply)
         {
-            if (Interlocked.Increment(ref startFailures) >= SeamLimits.StartFailures)
-                pausedUntil = state.Clock() + SeamLimits.StartPause.TotalSeconds;
+            StartFailed();
             return null;
         }
+        Admit(reply["admit"], player);
+        var extra = Extra(reply["extra"]);
+        if (extra is not null && run is not null)
+            queue.Sent(run);
         startFailures = 0;
-        try
-        {
-            Admit(reply["admit"], player);
-            var extra = Extra(reply["extra"]);
-            if (extra is not null && run is not null)
-                queue.Sent(run);
-            return extra;
-        }
-        catch (InvalidOperationException)  // a string that is no text: the reply is dropped, never the launch
-        {
-            return null;
-        }
+        Succeeded("start");
+        return extra;
     }
 
     long NowMs() => (long)(state.Clock() * 1000);
@@ -241,15 +273,15 @@ public sealed partial class Seam : IHostedService
 
     // ---- sync
 
-    readonly SemaphoreSlim syncTurn = new(1);
-    readonly CancellationTokenSource stopping = new();
+    readonly SemaphoreSlim syncTurn = null!;
+    readonly CancellationTokenSource stopping = null!;
     int syncLimit = SeamLimits.BatchEntries, syncFailures;
 
     /// <summary>A player's entries in the queue: twice the heartbeats a minute that `write_limits` lets through.</summary>
     int PerPlayer => 2 * (state.WriteLimits["heartbeat"]!["minute"]!.GetValue<int>() is > 0 and var minute ? minute : SeamLimits.Minute);
 
     /// <summary>Entries waiting for a `sync`.</summary>
-    public int Queued => queue.Count;
+    public int Queued => queue?.Count ?? 0;
 
     /// <summary>A heartbeat's facts, after its transaction committed. An account without a Steam id causes no call.</summary>
     public void Queue(SeamBeat beat)
@@ -275,15 +307,22 @@ public sealed partial class Seam : IHostedService
         try
         {
             var batch = queue.Take(syncLimit);
-            var sent = await CallAsync("sync", SyncBody(batch), SeamLimits.SyncReply, limit - Stopwatch.GetElapsedTime(started));
-            if (Answer("sync", sent) is { } reply && Apply(reply))
+            SeamSent? sent = null;
+            try
             {
-                (syncFailures, syncLimit) = (0, SeamLimits.BatchEntries);
-                return batch.More;
+                SeamSent answered = await CallAsync("sync", SyncBody(batch), SeamLimits.SyncReply, limit - Stopwatch.GetElapsedTime(started));
+                sent = answered;
+                if (Answer("sync", answered) is { } reply && Apply(reply))
+                {
+                    Succeeded("sync");
+                    (syncFailures, syncLimit) = (0, SeamLimits.BatchEntries);
+                    return batch.More;
+                }
             }
+            catch (Exception e) { Threw("sync", e); }  // the batch goes back below, as for any failed call
             // a call that was answered wrongly may have choked on an entry: fewer are sent after some such failures in a row, and one that fails alone leaves the queue
             var drop = false;
-            if (!sent.Unreached && batch.Entries.Count > 0)
+            if (sent is not { Unreached: true } && batch.Entries.Count > 0)
             {
                 syncFailures++;
                 if (batch.Entries.Count == 1 && syncLimit == 1)
@@ -339,26 +378,34 @@ public sealed partial class Seam : IHostedService
         return buffer.WrittenSpan.ToArray();
     }
 
-    /// <summary>The reply's prefixes and file. More changes than a call may bring make it a failed call of which nothing is used.</summary>
+    /// <summary>The reply's prefixes and file. More changes than a call may bring, or a field of the wrong kind, make it a failed call of which nothing is used.</summary>
     bool Apply(JsonObject reply)
     {
-        if (reply["changes"] is JsonArray { Count: > SeamLimits.Changes })
+        var (changes, prefixes, file) = (reply["changes"], reply["prefixes"], reply["file"]);
+        if (changes is JsonArray { Count: > SeamLimits.Changes })
         {
             Failed("sync", "too many changes");
             return false;
         }
+        byte[]? bytes = null;
         try
         {
-            if (reply["prefixes"] is JsonArray named)
-                SetPrefixes(named);
-            if (reply["file"] is JsonObject file && Str(file["body"]) is { } body)
-                files!.Offer(Convert.FromBase64String(body));
+            if (changes is not (null or JsonArray) || prefixes is not (null or JsonArray)
+                || file is not null && (file is not JsonObject o || Str(o["body"]) is not { } body || (bytes = Convert.FromBase64String(body)) is null))
+            {
+                Failed("sync", "bad reply");
+                return false;
+            }
         }
-        catch (Exception e) when (e is InvalidOperationException or FormatException)
+        catch (FormatException)
         {
             Failed("sync", "bad reply");
             return false;
         }
+        if (prefixes is JsonArray named)
+            SetPrefixes(named);
+        if (bytes is not null)
+            files!.Offer(bytes);
         return true;
     }
 
@@ -416,6 +463,7 @@ public sealed partial class Seam : IHostedService
         HashSet<(string, string)> accounts;
         using (var con = state.Store.Open())
             accounts = [.. con.Rows("SELECT steam_id64, created_ts FROM accounts WHERE steam_id64 IS NOT NULL").Select(r => (refs.Player((string)r[0]), refs.Life(Convert.ToInt64(r[1]))))];
+        // an entry that is no pair of strings names no account: it is left alone
         var gone = new JsonArray([.. players.OfType<JsonObject>().Select(p => (Player: Str(p["player"]), Life: Str(p["life"])))
             .Where(p => p is { Player: not null, Life: not null } && !accounts.Contains((p.Player, p.Life)))
             .Select(p => (JsonNode)new JsonObject { ["player"] = p.Player, ["life"] = p.Life })]);

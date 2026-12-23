@@ -266,6 +266,8 @@ void Admin(string[] a)
         if (a[1..] is not [var option and ("--hash" or "--account" or "--handle" or "--hunt"), var value]) { Die(AdminUsage); return; }
         var path = Path.Combine(settings.DataDir, "state.db");
         if (!File.Exists(path)) Die($"no database at {path}: the server has not run here yet");
+        // reading the key makes one when there is none, and every value would then be a new one
+        if (!File.Exists(path + ".jwtkey")) Die($"no {path}.jwtkey: no value has been made with this database yet");
         long? number = null;
         if (option is "--account" or "--hunt")
         {
