@@ -1,6 +1,9 @@
 using System.Net;
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Resurgence.Launcher;
 
 namespace Resurgence.Tests.LauncherApp;
@@ -46,6 +49,63 @@ public sealed class BrowserModeTests : IAsyncLifetime
 
     /// <summary>The cookie the address with the token gives, as the browser sends it back.</summary>
     async Task<string> SignedIn() => (await Send($"/?k={token}")).Headers.GetValues("Set-Cookie").Single().Split(';')[0];
+
+    static BrowserMode.RunProtector NewRun() => new(RandomNumberGenerator.GetBytes(32));
+
+    [Fact]
+    public void WhatARunProtectsItReadsBack()
+    {
+        var protector = NewRun().CreateProtector("circuit");
+        byte[] secret = [1, 2, 3];
+
+        var sealed1 = protector.Protect(secret);
+
+        Assert.Equal(secret, protector.Unprotect(sealed1));
+        Assert.NotEqual(sealed1, protector.Protect(secret)); // its own IV each time
+        Assert.Empty(protector.Unprotect(protector.Protect([])));
+    }
+
+    [Fact]
+    public void AChangedOrCutValueIsRefused()
+    {
+        var protector = NewRun().CreateProtector("circuit");
+        var good = protector.Protect([1, 2, 3]);
+
+        for (var i = 0; i < good.Length; i++)
+        {
+            var bad = good.ToArray();
+            bad[i] ^= 1;
+            Assert.Throws<CryptographicException>(() => protector.Unprotect(bad));
+        }
+        Assert.Throws<CryptographicException>(() => protector.Unprotect(good[..^1]));
+        Assert.Throws<CryptographicException>(() => protector.Unprotect([]));
+    }
+
+    [Fact]
+    public void AnotherPurposeAndAnotherRunCannotReadIt()
+    {
+        var run = NewRun();
+        var good = run.CreateProtector("a").CreateProtector("bc").Protect([1]);
+
+        Assert.Throws<CryptographicException>(() => run.CreateProtector("a").Unprotect(good));
+        Assert.Throws<CryptographicException>(() => run.CreateProtector("ab").CreateProtector("c").Unprotect(good));
+        Assert.Throws<CryptographicException>(() => NewRun().CreateProtector("a").CreateProtector("bc").Unprotect(good));
+    }
+
+    // Wine has not the key derivation of ASP.NET Core's data protection: antiforgery and Blazor must get the run's, and no key ring is loaded at start
+    [Fact]
+    public async Task ThePagesUseTheRunsDataProtection()
+    {
+        var builder = BrowserMode.NewBuilder();
+        builder.Services.AddRazorComponents().AddInteractiveServerComponents();
+        BrowserMode.UseRunProtection(builder.Services);
+        Assert.DoesNotContain(builder.Services, s => s.ImplementationType?.Name == "DataProtectionHostedService");
+
+        await using var web = builder.Build();
+        web.UseAntiforgery();
+
+        Assert.IsType<BrowserMode.RunProtector>(web.Services.GetRequiredService<IDataProtectionProvider>());
+    }
 
     [Fact]
     public void ItListensOnLoopbackOnly() => Assert.StartsWith("http://127.0.0.1:", own);

@@ -48,7 +48,7 @@ static class BrowserMode
         builder.Host.UseDefaultServiceProvider(o => (o.ValidateScopes, o.ValidateOnBuild) = (true, true)); // as LauncherServices.Build
         LauncherServices.Add(builder.Services, mock, server, browser: true);
         builder.Services.AddRazorComponents().AddInteractiveServerComponents();
-        builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider(); // nothing to keep between runs
+        UseRunProtection(builder.Services);
         // what stops a page is logged by ASP.NET Core, whose categories launcher.log leaves out
         builder.Logging.AddProvider(new Errors()).AddFilter<Errors>((category, level) => level >= LogLevel.Error && category?.StartsWith("Microsoft.AspNetCore") == true);
 
@@ -103,6 +103,46 @@ static class BrowserMode
     }
 
     internal static string NewToken() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+
+    /// <summary>Replaces ASP.NET Core's data protection (Blazor's circuit ids and antiforgery use it) by <see cref="RunProtector"/>: its key derivation is a Windows one (SP800-108) that Wine does not have. Call after <c>AddRazorComponents</c>.</summary>
+    internal static void UseRunProtection(IServiceCollection services)
+    {
+        services.AddSingleton<IDataProtectionProvider>(new RunProtector(RandomNumberGenerator.GetBytes(32)));
+        // ASP.NET Core's own loads, and makes, its key ring at every start
+        foreach (var hosted in services.Where(s => s.ImplementationType?.Name == "DataProtectionHostedService").ToList()) services.Remove(hosted);
+    }
+
+    /// <summary>AES-256-CBC, then HMAC-SHA256 over the purposes, the IV and the ciphertext, with sub-keys of a key that lives as long as the run.</summary>
+    internal sealed class RunProtector(byte[] key, string purposes = "") : IDataProtector
+    {
+        public IDataProtector CreateProtector(string purpose) => new RunProtector(key, $"{purposes}{purpose.Length}:{purpose}");
+
+        public byte[] Protect(byte[] plaintext)
+        {
+            using var aes = NewAes();
+            var iv = RandomNumberGenerator.GetBytes(16);
+            byte[] body = [.. iv, .. aes.EncryptCbc(plaintext, iv)];
+            return [.. body, .. Mac(body)];
+        }
+
+        public byte[] Unprotect(byte[] protectedData)
+        {
+            var data = protectedData.AsSpan();
+            if (data.Length < 64 || !CryptographicOperations.FixedTimeEquals(Mac(data[..^32]), data[^32..])) throw new CryptographicException("Not protected by this run for this purpose");
+            using var aes = NewAes();
+            return aes.DecryptCbc(data[16..^32], data[..16]);
+        }
+
+        Aes NewAes()
+        {
+            var aes = Aes.Create();
+            aes.Key = SubKey("encrypt");
+            return aes;
+        }
+
+        byte[] SubKey(string label) => HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(label));
+        byte[] Mac(ReadOnlySpan<byte> body) => HMACSHA256.HashData(SubKey("authenticate"), (byte[])[.. SHA256.HashData(Encoding.UTF8.GetBytes(purposes)), .. body]);
+    }
 
     /// <summary>Every request goes through <see cref="Guard"/>; it must come before whatever answers.</summary>
     internal static void Protect(IApplicationBuilder app, string token) => app.Use((context, next) => Guard(context, token, next));
