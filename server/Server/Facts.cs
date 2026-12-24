@@ -65,6 +65,9 @@ public sealed class Facts
             Py.L(t["giver"]!["id"]), (string)t["giver"]!["alias"]!, (string?)t["giver"]!["name"], (string?)t["giver"]!["image"] ?? ((string)t["giver"]!["alias"]!).ToLowerInvariant() + ".jpg", [.. t["objectives"]!.AsArray().Select(o => (string)o!)], (string?)t["event"], t["needs_content"] is JsonValue nc && nc.GetValue<bool>()))];
         foreach (var (name, t) in daily["event_trophies"] as JsonObject ?? [])
             DailyTrophies[name] = new DailyTrophy(Py.L(t!["count"]), (string)t["name"]!, (string)t["image"]!);
+        if (daily["special_rewards"] is JsonObject special)
+            Special = new(Py.L(special["difficulty"]), Py.L(special["em"]), special["steps"]!.AsObject().ToDictionary(s => long.Parse(s.Key, CultureInfo.InvariantCulture),
+                s => s.Value!["trophy"] is { } t ? new SpecialStep(null, new(Py.L(t["id"]), (string)t["name"]!, (string)t["image"]!)) : new SpecialStep(Py.L(s.Value["item"]), null)));
         StoreAvatars = [.. Arr("store_avatars").Select(a => new StoreAvatar(Py.L(a!["item"]), Py.L(a["id"]), (string)a["name"]!, (string)a["gender"]!))];
         foreach (var (type, rule) in Obj("own_limits")["client_types"] as JsonObject ?? [])
             OwnByType[long.Parse(type, CultureInfo.InvariantCulture)] = Py.IsStr(rule) ? null : Py.L(rule);
@@ -466,6 +469,13 @@ public sealed class Facts
     /// <summary>An event's daily trophy (`daily_missions.event_trophies.<event>`): the `count` of daily missions completed while the event runs, the trophy's `name` and picture slot `image`.</summary>
     public sealed record DailyTrophy(long Count, string Name, string Image);
     public readonly Dictionary<string, DailyTrophy> DailyTrophies = [];
+    /// <summary>The special rewards of a streak's Hard missions (`daily_missions.special_rewards`): the difficulty id that counts, and by the count in the streak (`steps`) an `item` or a `trophy` (the original's id, its name
+    /// and picture slot); every other count up to the last step pays `em` em$.</summary>
+    public sealed record SpecialRewards(long Difficulty, long Em, Dictionary<long, SpecialStep> Steps);
+    public sealed record SpecialStep(long? Item, SpecialTrophy? Trophy);
+    public sealed record SpecialTrophy(long Id, string Name, string Image);
+    /// <summary>Null when the file has none.</summary>
+    public readonly SpecialRewards? Special;
 
     /// <summary>An avatar the store sells (`store_avatars`): the catalogue item that unlocks it, the id of its picture (`256/<id>.png`), its name and its `gender` (`m` or `f`).</summary>
     public sealed record StoreAvatar(long Item, long Id, string Name, string Gender);

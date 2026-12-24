@@ -479,6 +479,19 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public void TestAClaimKeepsADailyMissionsSpecialItem()
+    {
+        WithMissions();
+        var (player, _) = SignedIn("player");
+        using (var con = state.Store.Open(player))
+            state.GiveSpecialItem(con, 9002);
+
+        ClaimPlayed(player);
+
+        Assert.Equal(["9002"], Rewarded(player));
+    }
+
+    [Fact]
     public void TestAClaimLeavesOutAGivenItemOverTheLimitTheArchivesCopyFills()
     {
         using (var con = new SqliteConnection($"Data Source={ArchivePath};Pooling=False"))

@@ -267,6 +267,7 @@ public sealed partial class State
             now(new JsonObject { ["update"] = 17, ["mission_id"] = d.Template.Id, ["difficulty_id"] = difficulty.Id });
             Toast(con, lang => MissionTexts.DailyDone(lang, Texts.Text(lang, $"d{d.Template.Id}.title", d.Template.Title)));
             CountForEvent(con, s, paidAt ?? Clock());
+            GiveSpecialReward(con, s, day, now);
         }
         SaveDaily(con, s);
     }
@@ -304,6 +305,7 @@ public sealed partial class State
         s["objectives"] = new JsonArray();
         s["has_broken"] = false;
         s["larger"] = 0;
+        s.Remove("hard");
         s.Remove("protected_day");
         s.Remove("since");
         s.Remove("from");
@@ -486,12 +488,18 @@ public sealed partial class State
         var objectives = today["objectives"] is { } text ? JsonNode.Parse((string)text!)!.AsArray().OfType<JsonObject>().ToList() : [];
         JsonNode? resume = null;  // the card is offered when the catalogue has it: the page shows BUY or USE while the streak is broken
         string? ready = null;  // the date the protection is ready again, null while it is ready
+        string? special = null;  // the next item or trophy of the streak's Hard missions, a line under today's rewards
         using (var con = Con(account))
         {
             if (items.GetValueOrDefault(ResumeItem) is { } card && !Py.Truthy(G(card, "hidden", null)))
                 resume = new JsonObject { ["id"] = ResumeItem, ["name"] = Py.Str(card["name"]), ["owned"] = ResumeCards(con) };
-            if (con.Scalar("SELECT body FROM daily_missions WHERE account_id = $a") is string body && ProtectionFrom(Parse(body)) is { } again && again > DayOf(now))
-                ready = again.ToString(DateFormat);
+            if (con.Scalar("SELECT body FROM daily_missions WHERE account_id = $a") is string body)
+            {
+                var row = Parse(body);
+                if (ProtectionFrom(row) is { } again && again > DayOf(now))
+                    ready = again.ToString(DateFormat);
+                special = NextSpecialReward(row, MissionTexts.Code(lang));
+            }
         }
         return new JsonObject
         {
@@ -507,7 +515,7 @@ public sealed partial class State
                 ["giver"] = d["character"]?["alias"] is { } alias ? Py.Str(alias).ToLowerInvariant() : null,
                 ["objectives"] = new JsonArray([.. objectives.Select(o => (JsonNode?)Py.Str(o["objective_data"]!["title"]))]),
                 ["objectives_done"] = new JsonArray([.. objectives.Select(o => (JsonNode?)(o["objective_data"]!["completed"] is not null))]),
-                ["reserve"] = m["reserves"]!.DeepClone(), ["rewards"] = new JsonArray([.. d["rewards_translations"]!.AsArray().Select(t => (JsonNode?)Py.Str(t!["text"]))]),
+                ["reserve"] = m["reserves"]!.DeepClone(), ["rewards"] = new JsonArray([.. d["rewards_translations"]!.AsArray().Select(t => (JsonNode?)Py.Str(t!["text"])), .. special is not null && (bool)d["today"]! ? [(JsonNode?)special] : Array.Empty<JsonNode?>()]),
                 ["done"] = objectives.Count > 0 && objectives.All(o => o["objective_data"]!["completed"] is not null),
             } : new JsonObject { ["title"] = "", ["desc"] = "", ["objectives"] = new JsonArray(), ["objectives_done"] = new JsonArray(), ["reserve"] = "", ["rewards"] = new JsonArray(), ["species"] = null, ["gender"] = 0, ["giver"] = null, ["done"] = false }))]),
         };
