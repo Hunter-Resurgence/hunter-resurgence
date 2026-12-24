@@ -14,10 +14,13 @@ public sealed record ItemGroup(string Kind, string Name, IReadOnlyList<NeedItem>
 /// <summary>What a mission is, given the items: <see cref="Ready"/> every need is met, <see cref="Blocked"/> they are met but an earlier mission of the pack is not, <see cref="PartlyLocked"/> some are, <see cref="Locked"/> none, <see cref="Done"/> completed.</summary>
 public enum MissionState { Ready, Blocked, PartlyLocked, Locked, Done }
 
-/// <param name="Uses">The missions of the shown packs that need it.</param>
+/// <param name="Missions">The missions of the shown packs that need it. For an item the player has, every mission with a need that accepts it; for one he has not, those not completed with such a need that nothing he has meets.</param>
 /// <param name="Essential">Some mission needs this item and no other (not an "either this or that"): the missions cannot all be done without it.</param>
 /// <param name="Earns">The gm$ of the missions it makes ready by itself, now; 0 for an item the player has.</param>
-public sealed record ItemRow(ItemGroup Group, int Uses, bool Essential, long Earns);
+public sealed record ItemRow(ItemGroup Group, IReadOnlySet<int> Missions, bool Essential, long Earns)
+{
+    public int Uses => Missions.Count;
+}
 
 /// <summary>What the items open: <see cref="Gms"/> of <see cref="GmsAll"/> gm$, missions, packs, all counting a completed mission as open.</summary>
 public sealed record Unlocks(long Gms, long GmsAll, int Missions, int MissionsAll, int Packs, int PacksAll);
@@ -32,9 +35,11 @@ public sealed class MissionNeeds
     readonly Dictionary<(string, string), ItemGroup> groups;
     readonly Dictionary<int, NeedMission> missionById;
     readonly Dictionary<int, ItemGroup[][]> needGroups;  // per mission, per need: the items it accepts by name
+    readonly Dictionary<int, AnimalStats> animals;
 
-    public MissionNeeds(IReadOnlyList<NeedPack> packs, IReadOnlyList<NeedMission> missions, IReadOnlyList<NeedItem> items)
+    public MissionNeeds(IReadOnlyList<NeedPack> packs, IReadOnlyList<NeedMission> missions, IReadOnlyList<NeedItem> items, IReadOnlyList<AnimalStats>? animals = null)
     {
+        this.animals = animals?.ToDictionary(a => a.Id) ?? [];
         Packs = packs;
         Missions = missions;
         missionById = missions.ToDictionary(m => m.Id);
@@ -58,13 +63,16 @@ public sealed class MissionNeeds
 
     public NeedMission? Mission(int id) => missionById.GetValueOrDefault(id);
 
+    /// <summary>The card of an animal an objective's title names (<see cref="NeedObjective.Animals"/>); null when the server sent none.</summary>
+    public AnimalStats? Animal(int species) => animals.GetValueOrDefault(species);
+
     /// <summary>The same without the missions that have ended by <paramref name="now"/> (an event's own) and the packs left empty; this one when none has.</summary>
     public MissionNeeds Without(DateTimeOffset now)
     {
         if (!Missions.Any(m => m.Until <= now)) return this;
         var left = Missions.Where(m => !(m.Until <= now)).ToList();
         var ids = left.Select(m => m.Id).ToHashSet();
-        return new([.. Packs.Select(p => p with { Missions = [.. p.Missions.Where(ids.Contains)] }).Where(p => p.Missions.Count > 0)], left, [.. byId.Values]);
+        return new([.. Packs.Select(p => p with { Missions = [.. p.Missions.Where(ids.Contains)] }).Where(p => p.Missions.Count > 0)], left, [.. byId.Values], [.. animals.Values]);
     }
 
     /// <summary>The items one need accepts (its exact finishes and variants).</summary>
@@ -78,8 +86,12 @@ public sealed class MissionNeeds
     /// <summary>The items a mission needs that nothing else can stand in for, by name.</summary>
     IEnumerable<ItemGroup> Musts(NeedMission m) => needGroups[m.Id].Where(g => g.Length == 1).Select(g => g[0]);
 
-    /// <summary>Whether the mission needs the item (one of the items a need accepts).</summary>
-    public bool Uses(NeedMission m, ItemGroup g) => needGroups[m.Id].Any(n => n.Contains(g));
+    // whether a need of the mission accepts the item
+    bool Accepts(NeedMission m, ItemGroup g) => needGroups[m.Id].Any(n => n.Contains(g));
+
+    // whether the mission needs the item: a need accepts it that nothing the player has meets, and a completed mission needs nothing more. A player who has the item is told everything it serves
+    bool Wants(NeedMission m, ItemGroup g, bool has, IReadOnlySet<int> have, IReadOnlySet<int> done) =>
+        has ? Accepts(m, g) : !done.Contains(m.Id) && Needs(m).Zip(needGroups[m.Id]).Any(n => n.Second.Contains(g) && !Met(n.First, have));
 
     /// <summary>The items every mission of the pack needs for sure (no "either this or that"): what clicking the pack's name selects. A mission in <paramref name="done"/> (completed) needs nothing more.</summary>
     public IReadOnlyList<ItemGroup> MustHaves(NeedPack pack, IReadOnlySet<int>? done = null) => [.. pack.Missions.Select(Mission).OfType<NeedMission>().Where(m => done?.Contains(m.Id) != true).SelectMany(Musts).Distinct().Alphabetical(g => g.Name)];
@@ -127,18 +139,20 @@ public sealed class MissionNeeds
         var rows = new List<ItemRow>();
         foreach (var g in Groups)
         {
-            var uses = 0;
+            var has = g.Unlimited || g.Items.Any(i => have.Contains(i.Id));
+            var wanted = new HashSet<int>();
             var using_ = new List<NeedPack>();
             foreach (var p in shown)
             {
-                var n = p.Missions.Select(Mission).OfType<NeedMission>().Count(m => Uses(m, g));
-                uses += n;
-                if (n > 0) using_.Add(p);
+                var accepting = p.Missions.Select(Mission).OfType<NeedMission>().Where(m => Accepts(m, g)).ToList();
+                if (accepting.Count == 0) continue;
+                using_.Add(p);
+                wanted.UnionWith(accepting.Where(m => Wants(m, g, has, have, done)).Select(m => m.Id));
             }
-            if (uses == 0) continue;
+            if (using_.Count == 0) continue;
             var essential = using_.Any(p => MustHaves(p, done).Contains(g));
             long earns = 0;
-            if (!g.Unlimited && !g.Items.Any(i => have.Contains(i.Id)))
+            if (!has)
             {
                 var after = new HashSet<int>(have);
                 after.UnionWith(g.Items.Select(i => i.Id));
@@ -149,7 +163,7 @@ public sealed class MissionNeeds
                         if (s == MissionState.Ready && now[id] != MissionState.Ready) earns += Mission(id)!.Gms;
                 }
             }
-            rows.Add(new ItemRow(g, uses, essential, earns));
+            rows.Add(new ItemRow(g, wanted, essential, earns));
         }
         var all = shown.SelectMany(p => p.Missions.Select(Mission).OfType<NeedMission>()).ToList();
         var unlocks = new Unlocks(all.Where(m => Open(states[m.Id])).Sum(m => m.Gms), all.Sum(m => m.Gms), all.Count(m => Open(states[m.Id])), all.Count,

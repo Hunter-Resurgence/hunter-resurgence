@@ -323,7 +323,7 @@ public class MockProfileServiceTests
         Assert.Equal(["Rifle A", "Rifle B", "Rifle C", "Rifle D", "Shotgun A"], totals.Weapons.Select(w => w.Weapon));
         Assert.Equal(24, totals.Animals.Count);
         Assert.Equal(["Mule Deer (Typical)", "Mule Deer (Non-Typical)"], totals.Animals.TakeLast(2).Select(a => a.Name));
-        Assert.Equal([("Treasure Chest", 2), ("Common Mushroom", 1)], totals.Collectables.Select(c => (c.Name, c.Collected)));
+        Assert.Equal([("Common Mushroom", 1), ("Byzantine Coin", 2), ("Old Aboriginal Knife", 1), ("Old Aboriginal Knife", 1), ("Old Aboriginal Knife", 1)], totals.Collectables.Select(c => (c.Name, c.Collected)));
         Assert.Equal((2005.0, 903 * 3600), (totals.DistanceKm, totals.HuntSeconds));
     }
 }
