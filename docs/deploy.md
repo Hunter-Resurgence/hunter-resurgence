@@ -444,10 +444,17 @@ for f in "catalogue Application/application" "avatars Avatar/getAvatars" "challe
   jq -j --arg p "/v1/$2" '[.log.entries[] | select((.request.url | split("?")[0] | endswith($p)) and .response.status == 200)] | last | .response.content.text' recordings/$1.* > data-files/$1.json
 done
 cp recordings/mission_rules.json data-files/
-docker run --rm -v web_serverdata:/data -v ~/server/data-files:/in:ro alpine sh -c 'cp /in/*.json /data/'
+chmod -R u=rwX,go=rX ~/server/data-files
+docker run --rm --user 1654 -v web_serverdata:/data -v ~/server/data-files:/in:ro alpine sh -c 'set -e; for f in catalogue avatars challenges mission_rules mission_areas; do [ -e "/in/$f.json" ] || continue; cp "/in/$f.json" /data/; done'
 ```
 
 The file has the same bytes as the recorded text, so the game gets the same replies; check the first start's log for `catalogue.json: read from data_dir (<n> bytes)` and its two siblings, and that `missions: <n> objective rules from mission_rules.json` is still there. `-j` writes no trailing newline; a HAR whose `content` has `"encoding": "base64"` is not this case (the three live files are plain text). Keep `~/server/data-files/` (the volume is not in the `backup` and `rollout.sh` leaves it alone). `recordings/` is read by nothing now: delete it once the conversion is checked. A later change of a file is the same `cp` into `/data` and `cd ~/web && docker compose restart server`; edit `mission_rules.json` and `mission_areas.json` in `~/server/data-files/` and copy them the same way (a copy left in `recordings/` is no longer read). Put `mission_areas.json` ([server.md](server.md#mission-areas)) into `/data` before the server tag that first reads it, so one start checks the missions with it; the start's log then has `missions: <n> shapes from mission_areas.json` with the number of shapes in the file, and no `mission_areas.json: WARNING`.
+
+The copy runs as the server's user (uid 1654) and names the files: `spawn.json` and `named_animals.json` may lie in `data-files/` too ([the operator's copies](#disaster-recovery-on-a-new-vps-from-r2)), but the running server writes them, so an old copy must not replace the live one. If an earlier form of this command ran as root, the server cannot write those two where root owns them (`admin spawn` fails, and so does a start that places a new named animal); give the data files back once, before the next copy:
+
+```
+docker run --rm --user 0 -v web_serverdata:/data alpine sh -c 'chown 1654:1654 /data/*.json'
+```
 
 ## The game's direct host
 
