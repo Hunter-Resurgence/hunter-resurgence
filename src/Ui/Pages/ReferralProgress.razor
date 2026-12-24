@@ -55,6 +55,8 @@ else if (signedIn)
 
     Referral? data;
     bool loaded, signedIn, signedOut;
+    /// <summary>The invitation link came when no code could be entered any more; a code accepted on this page is not that.</summary>
+    bool joinClosed;
 
     protected override async Task OnInitializedAsync()
     {
@@ -73,6 +75,7 @@ else if (signedIn)
     async Task Load()
     {
         data = await Service.GetAsync();
+        joinClosed = Code is not null && data is { CanEnter: false };
         loaded = true;
     }
 
@@ -82,7 +85,7 @@ else if (signedIn)
     RenderFragment Join => @<text>
         @if (data is not null)
         {
-            @if (Code is not null && !data.CanEnter) { <p class="now-row" role="status">@L["Referral.JoinClosed", Code]</p> }
+            @if (joinClosed) { <p class="now-row" role="status">@L["Referral.JoinClosed", Code!]</p> }
             <ReferralEnter Data="data" Prefill="@Code" SayClosed="FormFirst && Code is null" Entered="Reload" />
         }
     </text>;
@@ -115,6 +118,11 @@ else if (signedIn)
                 @if (reward.Items is { Length: > 0 } items) { <ReferralItems Items="items" Look="ReferralItems.Looks.Big" /> }
             }
             else if (next is not null) { <p>(@L["Referral.Tba"])</p> }
+            else if (data.ExtraRecruit?.Reward is { Any: true } extra)
+            {
+                <p class="cash"><Phrase Text="@L["Referral.ExtraTier"].Value"><ReferralCash Reward="extra" /></Phrase></p>
+                @if (extra.Items is { Length: > 0 } items) { <ReferralItems Items="items" Look="ReferralItems.Looks.Big" /> }
+            }
         </div>
         <div class="share">
             <ReferralCopy Id="referral-code" Label="@L["Referral.Code"].Value" Value="@data.Code" Wide />

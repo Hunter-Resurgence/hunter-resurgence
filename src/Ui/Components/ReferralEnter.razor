@@ -1,5 +1,4 @@
 @inject IReferralService Service
-@inject HostMode Mode
 
 @* enters a friend's referral code (once, within the window the server gives). Compact (the news block): the form folded behind a "Got a friend's code?" toggle, the reward in words, nothing once a code was entered or the time is over. On the Rewards page a row of its own: the title, until when, the reward's amounts and the field side by side, the items with their pictures under them; an accepted code takes the field's place and the row then shows what was received. Later one line with the code that was entered, and nothing once the time is over (SayClosed: a line, for a player who came to enter one).
    In the block an entry's result is a short list, one thing received per line (the reward's gm$ and em$, each item given, each item paid in gm$ instead) *@
@@ -11,7 +10,7 @@
         {
             <p>@L["Referral.Received"]</p>
             <ul class="received">
-                @foreach (var (text, _) in L.Received(got)) { <li>@text</li> }
+                @foreach (var text in L.Received(got)) { <li>@text</li> }
             </ul>
         }
         else
@@ -40,7 +39,7 @@ else if (done is not null || Data.CanEnter)
 {
     var reward = done is null ? Data.RecruitReward : done.Reward;
     var instead = done?.Reward?.Instead ?? [];
-    <section class="now-row" aria-labelledby="referral-enter-title">
+    <section class="now-row code-row" aria-labelledby="referral-enter-title">
         <div class="top">
             <div class="what">
                 <h4 id="referral-enter-title">@L["Referral.EnterHead"]</h4>
@@ -51,6 +50,7 @@ else if (done is not null || Data.CanEnter)
                     <p class="gives">@if (done is null) { <Phrase Text="@L["Referral.EnterReward"].Value"><ReferralCash Reward="own" /></Phrase> } else { @L["Referral.Received"]<text> </text><ReferralCash Reward="own" /> }</p>
                 }
                 else { <p class="gives">@(done is null ? L["Referral.EnterReward", ""] : L["Referral.Received"])</p> }
+                @foreach (var i in instead) { <p class="gives instead">@L["Referral.ReceivedInstead", Fmt.Num(i.Gm, "#,##0"), i.Count > 1 ? $"{i.Count}× {i.Name}" : i.Name]</p> }
             </div>
             @if (done is null)
             {
@@ -60,10 +60,9 @@ else if (done is not null || Data.CanEnter)
                     <p id="referral-enter-error" class="error" role="alert">@(error is null ? null : L[error].Value)</p>
                 </form>
             }
-            else { <div class="accepted" role="status"><span class="ok"><Icon Name="check" /></span><span>@L["Referral.Accepted", done.Recruiter]</span></div> }
+            else { <div class="accepted" role="status"><span class="ok"><Icon Name="check" /></span><span>@L["Referral.Accepted", done.Recruiter]</span>@if (reward is { Any: true }) { <span class="sr">@L["Referral.Received"] @string.Join(", ", L.Received(reward))</span> }</div> }
         </div>
         @if (reward?.Items is { Length: > 0 } items) { <ReferralItems Items="items" Look="ReferralItems.Looks.Tile" /> }
-        @foreach (var i in instead) { <p class="instead">@L["Referral.ReceivedInstead", Fmt.Num(i.Gm, "#,##0"), i.Count > 1 ? $"{i.Count}× {i.Name}" : i.Name]</p> }
     </section>
 }
 else if (Data.EnteredCode is not null)

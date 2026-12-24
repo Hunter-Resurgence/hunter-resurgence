@@ -3,7 +3,7 @@
     <div class="top">
         <h3 id="levels-title">@L["Referral.Rewards"]</h3>
         <p class="counts">
-            @if (Data.Tiers.Length > 0) { <span><Phrase Text="@L["Referral.SummaryNone"].Value"><b>@Data.QualifiedCount</b></Phrase></span> }
+            @if (Data.Tiers.Length > 0) { <span><Phrase Text="@L["Referral.SummaryNone"].Value"><b>@Data.CountedCount</b></Phrase></span> }
             @if (Milestones.Length > 0) { <span><Phrase Text="@L["Referral.DiscordCount"].Value"><b>@Data.Discord.LinkedCount</b></Phrase></span> }
         </p>
     </div>
@@ -15,13 +15,11 @@
                 var tier = Data.Tiers.FirstOrDefault(t => t.Recruits == n);
                 var milestone = Milestones.FirstOrDefault(t => t.Recruits == n);
                 <tr class="@Class(tier, nextTier)">
-                    <th scope="row">
-                        @if (tier is not null)
-                        {
-                            <b class="n">@n</b>
-                            <span class="state">@State(tier, nextTier, Data.CountedCount)</span>
-                        }
-                    </th>
+                    @if (tier is not null)
+                    {
+                        <th scope="row"><b class="n">@n</b><span class="state">@State(tier, nextTier, Data.CountedCount)</span></th>
+                    }
+                    else { <td></td> }
                     <td class="money">@if (tier?.Reward is { } r) { <ReferralCash Reward="r" /> }</td>
                     <td class="gear">
                         @if (tier?.Reward?.Items is { Length: > 0 } items) { <ReferralItems Items="items" /> }
@@ -61,8 +59,8 @@
         </tbody>
     </table>
     <div class="further-lines">
-        @if (extra is not null) { <p><Phrase Text="@L["Referral.ExtraTier"].Value"><ReferralCash Reward="extra" /></Phrase></p> }
-        @if (extraDiscord is not null) { <p><Phrase Text="@L["Referral.ExtraDiscord"].Value"><ReferralCash Reward="extraDiscord" /></Phrase></p> }
+        @if (extra is not null) { <p><Phrase Text="@L["Referral.ExtraTier"].Value"><ReferralCash Reward="extra" /></Phrase></p>@if (extra.Items is { Length: > 0 } items) { <ReferralItems Items="items" /> } }
+        @if (extraDiscord is not null) { <p><Phrase Text="@L["Referral.ExtraDiscord"].Value"><ReferralCash Reward="extraDiscord" /></Phrase></p>@if (extraDiscord.Items is { Length: > 0 } gifts) { <ReferralItems Items="gifts" /> } }
     </div>
 </section>
 
@@ -81,7 +79,7 @@
         extraDiscord = Data.Discord.Extra?.Reward is { Any: true } d ? d : null;
     }
 
-    static string? Class(ReferralTier? t, ReferralTier? next) => t is null ? null : t.Reached ? "reached" : t == next ? "next" : null;
+    static string? Class(ReferralTier? t, ReferralTier? next) => t is null ? "discord-only" : t.Reached ? "reached" : t == next ? "next" : null;
 
     RenderFragment State(ReferralTier t, ReferralTier? next, int count) => @<text>
         @if (t.Reached) { <span class="ok"><Icon Name="check" /> @L["Referral.Reached"]</span> }

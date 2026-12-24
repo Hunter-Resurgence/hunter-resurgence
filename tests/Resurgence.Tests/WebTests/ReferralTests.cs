@@ -363,7 +363,9 @@ public sealed class ReferralTests : UiContext
         Shell();
         var cut = Render<ReferralProgress>();
 
-        Assert.Equal("3", cut.Find(".counts b").TextContent);
+        // 3 qualified, but the weekly cap counts 1: the page names that one number everywhere
+        Assert.Equal("1", cut.Find(".counts b").TextContent);
+        Assert.Equal(T("Referral.OfRecruits", 1, 3), cut.Find(".so-far > span").TextContent);
         Assert.Equal("33", cut.Find("section.recruit [role=progressbar]").GetAttribute("aria-valuenow"));
         Assert.Equal(T("Referral.ToGo", 2), cut.Find(".levels tr.next .state").TextContent);
     }
@@ -497,6 +499,11 @@ public sealed class ReferralTests : UiContext
         Assert.Equal(T("Referral.Received") + " 250 em$", row.QuerySelector(".gives")!.TextContent);
         Assert.Equal(8, row.QuerySelectorAll("ul.items li .pic").Length);
         Assert.Equal([T("Referral.ReceivedInstead", "340", "Rifle Scope A")], row.QuerySelectorAll(".instead").Select(p => p.TextContent));
+        // a screen reader is told what was received, not only that the code was accepted
+        var said = row.QuerySelector("[role=status]")!.TextContent;
+        Assert.Contains("250 em$", said);
+        Assert.Contains("Jacket A", said);
+        Assert.Contains(T("Referral.ReceivedInstead", "340", "Rifle Scope A"), said);
     }
 
     [Fact]
@@ -748,6 +755,41 @@ public sealed class ReferralTests : UiContext
         var cut = Render<ReferralProgress>(p => p.Add(x => x.Code, "ABCD2345"));
 
         Assert.Equal("ABCD2345", cut.Find("#referral-enter").GetAttribute("value"));
+    }
+
+    [Fact]
+    public void AnAcceptedInvitationCodeIsNotCalledUnusable()
+    {
+        Use("referral:rewards");
+        Shell();
+        var cut = Render<ReferralProgress>(p => p.Add(x => x.FormFirst, true).Add(x => x.Code, "ABCD2345"));
+
+        cut.Find("form").Submit();
+
+        Assert.Contains(T("Referral.Accepted", "Moss_Walker"), cut.Find(".accepted").TextContent);
+        Assert.DoesNotContain(T("Referral.JoinClosed", "ABCD2345"), cut.Markup);
+    }
+
+    [Fact]
+    public void TheItemsOfTheFurtherRecruitRewardAreInTheRowAndInThePhonesLines()
+    {
+        var page = new MockReferralService("referral:rewards").GetAsync().Result!;
+        Services.AddSingleton<IReferralService>(new Fixed(page with { ExtraRecruit = new(new(0, 0, [new(1215, "Blind A", 1)]), 0) }));
+        Shell();
+        var cut = Render<ReferralProgress>();
+
+        Assert.Equal("Blind A", cut.Find(".levels .further .gear .name").TextContent);
+        Assert.Equal("Blind A", cut.Find(".further-lines .name").TextContent);
+    }
+
+    [Fact]
+    public void WithEveryLevelReachedTheNextRecruitGivesTheFurtherRecruitReward()
+    {
+        var page = new MockReferralService("referral:rewards").GetAsync().Result!;
+        Services.AddSingleton<IReferralService>(new Fixed(page with { Tiers = [.. page.Tiers.Select(t => t with { Reached = true })] }));
+        Shell();
+
+        Assert.Equal(T("Referral.ExtraTier", "1,500 gm$"), Render<ReferralProgress>().Find("section.recruit .gives .cash").TextContent);
     }
 
     [Fact]
