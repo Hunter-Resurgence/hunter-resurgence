@@ -209,6 +209,11 @@ mod tests {
             assert_eq!(target(&mut game, known.quiver), PAGE);
             assert_eq!(target(&mut game, known.flight), PAGE + 64);
         }
+        // the whole of each written call, for the image at 4194304: flight, quiver, bow
+        let mut game = game(IMAGE);
+        assert_eq!(known.apply(&mut game), Ok(()));
+        let calls: Vec<_> = game.writes[1..].iter().map(|w| w.1.clone()).collect();
+        assert_eq!(calls, [h("E8DAF67F03"), h("E8C3DBAF03"), h("E8A844AF03")]);
     }
 
     #[test]
