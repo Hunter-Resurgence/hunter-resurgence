@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 
 namespace Resurgence.Launcher;
@@ -57,8 +58,7 @@ static class GameLog
         {
             if (line.IndexOf("V1 -> POST ", StringComparison.Ordinal) is var q and >= 0 && IsCall(line[(q + 11)..], "/connect"))
                 asked = true;
-            else if (line.IndexOf("V1 <- ", StringComparison.Ordinal) is var a and >= 0 && line[(a + 6)..] is var answer && answer.IndexOf(": ", StringComparison.Ordinal) is var colon and > 0
-                && int.TryParse(answer[..colon], out var s) && IsCall(answer[(colon + 2)..], "/connect"))
+            else if (ConnectAnswer(line, out var s))
             {
                 (asked, status) = (true, s);
                 ok |= s == 200;
@@ -66,6 +66,43 @@ static class GameLog
         }
         return (asked, ok ? 200 : status);
     }
+
+    /// <summary>The line is an answer to the game's connect, with its <paramref name="status"/>.</summary>
+    static bool ConnectAnswer(ReadOnlySpan<char> line, out int status)
+    {
+        status = 0;
+        return line.IndexOf("V1 <- ", StringComparison.Ordinal) is var a and >= 0 && line[(a + 6)..] is var answer && answer.IndexOf(": ", StringComparison.Ordinal) is var colon and > 0
+            && int.TryParse(answer[..colon], out status) && IsCall(answer[(colon + 2)..], "/connect");
+    }
+
+    /// <summary><see cref="ConnectTimedOut(string)"/> of the newest netlog written since <paramref name="since"/>; false when there is none or it cannot be read.</summary>
+    public static bool ConnectTimedOut(string folder, DateTimeOffset since) => Read(folder, since) is { } text && ConnectTimedOut(text);
+
+    /// <summary>
+    /// The game's connect got no reply (<c>V1 &lt;- 0</c>) 60 s or more after its request, by the netlog's own times: the game's receive time-out (#1118), for a start whose connect result was not read from its memory.
+    /// Never when the connect also has a 401 or 500 to 599 answer (the server's own).
+    /// </summary>
+    public static bool ConnectTimedOut(string text)
+    {
+        TimeSpan? asked = null;
+        var timedOut = false;
+        foreach (var line in text.AsSpan().EnumerateLines())
+        {
+            if (line.IndexOf("V1 -> POST ", StringComparison.Ordinal) is var q and >= 0 && IsCall(line[(q + 11)..], "/connect"))
+                asked = Time(line);
+            else if (ConnectAnswer(line, out var status))
+            {
+                if (status is 401 or >= 500 and <= 599) return false;
+                if (status == 0 && asked is { } from && Time(line) is { } to)
+                    timedOut |= (to < from ? to + TimeSpan.FromDays(1) - from : to - from) >= TimeSpan.FromMilliseconds(ReceiveTimeoutMs); // the times have no date
+            }
+        }
+        return timedOut;
+    }
+
+    /// <summary>The time a netlog line starts with (<c>HH:mm:ss.fff</c> and a tab); null when it has none.</summary>
+    static TimeSpan? Time(ReadOnlySpan<char> line) =>
+        line.IndexOf('\t') is var tab and > 0 && TimeSpan.TryParseExact(line[..tab], @"hh\:mm\:ss\.fff", CultureInfo.InvariantCulture, out var time) ? time : null;
 
     /// <summary>The address (up to <c> |</c> or the end of the line) is the game's call to <paramref name="path"/> (<c>/connect</c>, <c>/heartbeat</c>).</summary>
     static bool IsCall(ReadOnlySpan<char> rest, string path)
@@ -98,8 +135,7 @@ static class GameLog
                 return false;
             else if (line.IndexOf("V1 -> POST ", StringComparison.Ordinal) is var q and >= 0 && !IsCall(line[(q + 11)..], "/connect") && line[(q + 11)..].Contains("://", StringComparison.Ordinal))
                 return false;
-            else if (line.IndexOf("V1 <- ", StringComparison.Ordinal) is var a and >= 0 && line[(a + 6)..] is var answer && answer.IndexOf(": ", StringComparison.Ordinal) is var colon and > 0
-                && int.TryParse(answer[..colon], out var status) && IsCall(answer[(colon + 2)..], "/connect") && (status == 401 || status is >= 500 and <= 599))
+            else if (ConnectAnswer(line, out var status) && (status == 401 || status is >= 500 and <= 599))
                 return false;
         }
         return waited;
