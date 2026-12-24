@@ -48,7 +48,7 @@ public sealed partial class State
     /// <summary>What <see cref="SellCheck"/> asks the database for each copy. <paramref name="all"/> (the inventory: a copy per row, thousands for a collector) reads the account's rack weapons, purchases and wallet currencies once for every row;
     /// without it (one sale) each fact is asked for the one copy. A rack slot's `weapon_id` is an item type id, never a copy's guid,
     /// so a racked type keeps every copy of it. The rack of a lodge whose gun rack is known not to be owned keeps nothing (#2198): the game hides its weapons,
-    /// so the player cannot take them down. An id that is not a whole number that fits (decimal, text, 1e20) names no copy, as SQL compares it.</summary>
+    /// so the player cannot take them down. An id that is not a whole number that fits (decimal, text, 1e20) names no item, as SQL compares it.</summary>
     sealed class SellReads(State state, Db con, bool all)
     {
         const string RackIds = "SELECT json_extract(w.value, '$.weapon_id'), CAST(l.id AS INTEGER) FROM lodges l, json_each(CASE WHEN json_valid(l.node) THEN l.node ELSE '{}' END, '$.weapon_slots') w WHERE l.account_id = $a";

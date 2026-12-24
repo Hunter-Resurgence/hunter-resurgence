@@ -100,7 +100,7 @@ public sealed partial class State
         foreach (var (_, _, node) in lodges)
         {
             foreach (var slot in (node["weapon_slots"] as JsonArray ?? []).OfType<JsonObject>())
-                if (IdOf(slot["weapon_id"]) is { } w and not 0 && !items.Contains(w))  // an item type id, never a copy's guid: the new guids of the copies change nothing here
+                if (WireId(slot["weapon_id"], "weapon_id") is { } w and not 0 && !items.Contains(w))  // an item type id, never a copy's guid: the new guids of the copies change nothing here
                     slot["weapon_id"] = null;
             foreach (var slot in (node["animal_slots"] as JsonArray ?? []).OfType<JsonObject>())
                 if (TrophyId(slot["trophy_id"]) is { } t && !(trophies.Contains(Py.Str(t)) && !mounted.Contains(Py.Str(t))))

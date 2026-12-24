@@ -203,7 +203,7 @@ public class SellBackTests : StateTestBase
 
     bool Offered(long guid) => state.WebInventory(ME)["items"]!.AsArray().Single(i => (long)i!["guid"]! == guid)!["sell"] is not null;
 
-    /// <summary>#2198: the game hides the weapons of a lodge without its gun rack, so one that hangs only in such lodges sells, and the sale takes it down. </summary>
+    /// <summary>#2198: the game hides the weapons of a lodge without its gun rack, so one that hangs only in such lodges sells, and the sale takes it down.</summary>
     [Fact]
     public void AWeaponThatHangsOnlyWithoutItsGunRackSellsAndComesDown()
     {
@@ -264,7 +264,7 @@ public class SellBackTests : StateTestBase
         Assert.Equal([[7L], [7L]], Hung(2));
     }
 
-    /// <summary>A rack id that is no whole number the game could mean (1e20, a decimal, a text, null) names no copy: the inventory and a single sale still answer, and the copy beside it sells (#1290).</summary>
+    /// <summary>A rack id that is no whole number the game could mean (1e20, a decimal, a text, null) names no item type: the inventory and a single sale still answer, and the copy beside it sells (#1290).</summary>
     [Fact]
     public void ARackWeaponIdThatIsNoWholeNumberKeepsNoCopyAndBreaksNoRead()
     {
@@ -275,7 +275,7 @@ public class SellBackTests : StateTestBase
             PlayerRows.AddLodge(con, "/game/user/lodge", "1", (JsonObject)JsonNode.Parse($$"""{"id": 1, "animal_slots": [], "weapon_slots": [{"slot_id": 0, "weapon_id": 1e20}, {"slot_id": 1, "weapon_id": 5.5}, {"slot_id": 2, "weapon_id": "13"}, {"slot_id": 3, "weapon_id": null}, {"slot_id": 4, "weapon_id": 7.0}]}""")!);
         }
         var offers = state.WebInventory(ME)["items"]!.AsArray().ToDictionary(i => (long)i!["guid"]!, i => i!["sell"]);
-        Assert.Null(offers[mounted]);  // a whole real names the copy, as in SQL
+        Assert.Null(offers[mounted]);  // a whole real names the type, as in SQL
         Assert.NotNull(offers[spare]);  // a text names nothing
         Refused(mounted, "placed");
         Assert.NotNull(state.WebSell(ME, spare).Offer);
