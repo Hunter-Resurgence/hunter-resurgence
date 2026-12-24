@@ -9,8 +9,8 @@
 .handle:focus-visible { outline: 2px solid var(--primary-bg); }
 .handle.dragging { cursor: grabbing; outline: 2px solid #fff; }
 
-.wait { height: 36px; margin-top: 10px; }
 .bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
+.bar[inert] { opacity: 0; }  /* not visibility: the viewer sets that until the picture has loaded */
 .bar .btn { height: 36px; padding: 0 14px; font-size: 15px; line-height: 20px; }
 .bar ::deep .icon { width: 14px; height: 14px; vertical-align: -2px; }
 

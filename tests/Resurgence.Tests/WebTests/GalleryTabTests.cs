@@ -130,11 +130,12 @@ public sealed class GalleryTabTests : UiPageContext
     {
         var sheet = new TaskCompletionSource<ScoreSheet?>();
         var cut = Viewer("Hunter01", true, 0, () => spy!.Replace[nameof(IProfileService.SheetAsync)] = _ => sheet.Task);
-        Assert.Empty(cut.FindAll(".bar button"));
+        Assert.True(cut.Find(".bar").HasAttribute("inert"));  // the row keeps its room, and takes no click
 
         cut.InvokeAsync(() => sheet.SetResult(null));  // no sheet: the row has Share alone
 
         cut.WaitForAssertion(() => Assert.Equal([T("Prof.Share")], cut.FindAll(".bar button").Select(b => b.TextContent.Trim())), Wait);
+        Assert.False(cut.Find(".bar").HasAttribute("inert"));
     }
 
     [Fact]

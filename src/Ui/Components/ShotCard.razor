@@ -12,17 +12,13 @@
     <canvas @ref="canvas" class="card" aria-hidden="true" hidden="@(!Shown)"></canvas>
     @if (editing) { <div @ref="handle" class="handle" tabindex="0" role="application" aria-label="@L["Card.Drag"]" hidden></div> }
 }
-@* the row comes whole, once the card is read: a button that moved under the pointer could take a click meant for Share; until then its room is kept *@
-@if (loading)
+@* the row comes whole, once the card is read: a button that moved under the pointer could take a click meant for Share; until then the same row is laid out unseen and inert, so it keeps its room in every language *@
+@if (loading || lines is not null || Share is not null)
 {
-    <div class="wait"></div>
-}
-else if (lines is not null || Share is not null)
-{
-    <div class="bar">
-        @if (lines is not null) { <button @key='"info"' type="button" role="switch" class="btn btn-inverse switch @(on ? "on" : "")" aria-checked="@(on ? "true" : "false")" @onclick="() => on = !on">@L["Card.Info"]</button> }
+    <div class="bar" inert="@loading">
+        @if (loading || lines is not null) { <button @key='"info"' type="button" role="switch" class="btn btn-inverse switch @(on ? "on" : "")" aria-checked="@(on ? "true" : "false")" @onclick="() => on = !on">@L["Card.Info"]</button> }
         @if (Share is not null) { <button @key='"share"' type="button" class="btn btn-inverse" @onclick="Share">@L["Prof.Share"]</button> }
-        @if (lines is not null)
+        @if (loading || lines is not null)
         {
             <button type="button" class="btn btn-inverse" disabled="@busy" @onclick="Download"><Icon Name="download" /> @L["Card.Download"]</button>
             if (signedIn) { <button @ref="customizeButton" type="button" class="btn btn-inverse" aria-expanded="@(editing ? "true" : "false")" aria-controls="card-editor" @onclick="ToggleEditor">@L["Card.Customize"]</button> }
@@ -154,11 +150,12 @@ else if (lines is not null || Share is not null)
         loading = kill > 0;  // a picture with no kill has the row's Share button only
         if (!loading) return;
         var session = await Sessions.CurrentAsync();
+        signedIn = session is not null;
+        StateHasChanged();  // the unseen row has its Customize button before the card is read
         var mine = session is null ? card : await Account.HarvestCardAsync();
         // a picture whose kill has no score sheet has no card, so no switch
         var found = await Profile.SheetAsync(hunter, "score", kill);
         if (loaded != key) return;  // the viewer moved on while this was loading: the latest picture's load is the one that shows
-        signedIn = session is not null;
         imperial = session?.Imperial == true;
         card = mine;
         sheet = found;
