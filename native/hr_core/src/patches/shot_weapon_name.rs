@@ -4,7 +4,7 @@ use crate::game::{Game, Outcome, check_all, d, h};
 /// The game's request for that name is pointed at a routine in a page of the game's memory, which asks the same item list for the item's number and hands back the name the reader's own item texts give it.
 /// When the number is not in the reader's texts, its name there is empty, or the reader's game has no item texts, the routine makes the game's own request, so the line shows the shooter's name as before.
 /// A position past the end of another player's list (his game added items and did not announce them, see `box_announce`) is not asked for at all: both lookups would read past the end, so the routine hands back an empty name.
-/// The routine keeps the registers and the stack the game relies on and only reads the game's memory; its one absolute address and its jump back are computed from the image base and the page.
+/// The routine keeps the registers and the stack the game relies on and only reads the game's memory; its two addresses of the image, the empty name's address in the page and its jump back are computed from the image base and the page.
 /// Every place is checked before anything is written; on any other exe or any other value nothing is written.
 #[derive(Debug, Clone, Copy)]
 pub struct ShotWeaponName {
