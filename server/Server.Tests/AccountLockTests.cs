@@ -464,10 +464,10 @@ public class AccountLockTests : SeasonTestBase
         Assert.Equal((403, "locked"), (me.Status, (string)JsonNode.Parse(me.Body)!["error"]!));
         Assert.Equal(401, (await Me(late)).Status);  // once: the session is gone
         var start = Raced();
-        var refused = signIn.Launch(Rq("POST", "/auth/launch", $"hr_session={start}"), tokens);
+        var refused = await signIn.LaunchAsync(Rq("POST", "/auth/launch", $"hr_session={start}"), tokens);
         Assert.Equal((403, "locked"), (refused.Status, (string)JsonNode.Parse(refused.Body)!["error"]!));
         Assert.Equal(0L, Count("tokens", Target));  // no launch URL, no token
-        Assert.Equal(401, signIn.Launch(Rq("POST", "/auth/launch", $"hr_session={before}"), tokens).Status);
+        Assert.Equal(401, (await signIn.LaunchAsync(Rq("POST", "/auth/launch", $"hr_session={before}"), tokens)).Status);
     }
 
     [Fact]

@@ -5,93 +5,141 @@
 @inject IAccountService Account
 @inject IJSRuntime JS
 
-<div class="gs" role="dialog" aria-modal="true" aria-labelledby="gs-title">
+<div class="gs dialog-card" role="dialog" aria-modal="true" aria-labelledby="gs-title">
     <h1 id="gs-title">@L[FirstStart ? "GameSettings.Initial" : "GameSettings.Title"]</h1>
-    @if (settings is not null)
+    @if (settings?.Error is { } problem)
     {
+        <div class="body">
+            <div class="rows">
+                <p id="read-error" role="alert">@L[problem]</p>
+                @Tools
+            </div>
+            <p class="hint" aria-hidden="true">@About("Hint")</p>
+        </div>
+        <div class="buttons"><button class="btn btn-inverse btn-large" @ref="first" @onclick="Cancel">@L["GameSettings.Cancel"]</button></div>
+    }
+    else if (settings is not null)
+    {
+        <div class="body">
         <div class="rows">
-            @* the folder in use; the button opens the Game folder window (not in the first-start dialog: closing that one cancels the pending start) *@
-            <div class="row"><span>@L["Settings.GameFolder"]</span>@if (!FirstStart) { <button type="button" class="btn btn-inverse" id="game-folder" @onclick="() => Modal.Show<GameFolderModal>()">@L["GameFolder.Change"]</button> }<span id="game-folder-path" class="path" title="@path">@path</span></div>
-            <label class="row"><span>@L["GameSettings.StartWithSteam"]</span><input class="tick" type="checkbox" id="start_with_steam" @bind="startWithSteam" /></label>
-            <label class="row"><span>@L["GameSettings.MinimizeLauncher"]</span><input class="tick" type="checkbox" id="minimize_launcher" @bind="minimizeLauncher" /></label>
-            @* #1637: the Vulkan renderer (DXVK), off by default; the launcher turns it off by itself after a start that closed, and checking the box again turns it back on *@
-            <label class="row"><span>@L["GameSettings.Dxvk"]</span><input class="tick" type="checkbox" id="dxvk" @bind="dxvk" @bind:after="CheckRenderer" /><small>@L["GameSettings.DxvkHelp"]</small>
-                @* #1663: the PC check said no (an old graphics driver, no Vulkan): the game starts without it, and this says why *@
-                @if (dxvk && renderer is not null) { <small id="dxvk_why">@L[renderer.DriverTooOld ? "GameSettings.DxvkOldDriver" : "GameSettings.DxvkNo", renderer.Why]</small> }</label>
-            @* #1342: the files Play no longer asks about (the dialog's "Don't ask again for these files") *@
-            @if (ignoredMods is not null) { <div class="row" id="mods-ignored"><span>@L["Mods.PlayTitle"]</span><button type="button" class="btn btn-inverse" id="mods-ask" @onclick="AskModsAgain">@L["Mods.AskAgain"]</button><small>@L["Mods.Ignored", string.Join(", ", ignoredMods)]</small></div> }
-            <label class="row"><span>@L["GameSettings.Language"]</span>
-                <select class="field-sel" id="game_language" @bind="language">
-                    @foreach (var l in GameLanguages.All) { <option value="@l.Code">@l.Name</option> }
-                </select>
-                <small>@L["GameSettings.LanguageHelp"]</small>
-                <small id="game_language_note">@L["GameSettings.LanguageNote", GameLanguages.All.FirstOrDefault(l => l.Code == language).Name ?? ""]</small></label>
-            @* the units are the account's, kept on the server: only a signed-in player has them *@
-            @if (signedIn)
-            {
-                <label class="row"><span>@L["GameSettings.Units"]</span>
-                    <select class="field-sel" id="units" @bind:get="imperial.ToString()" @bind:set="v => imperial = v == bool.TrueString">
-                        <option value="False">@L["GameSettings.Metric"]</option>
-                        <option value="True">@L["GameSettings.Imperial"]</option>
-                    </select>
-                </label>
-                @* the zone of the times the pages show (the harvest time of a score sheet): the browser's unless one is chosen *@
-                <label class="row"><span>@L["GameSettings.TimeZone"]</span>
-                    <select class="field-sel" id="time_zone" @bind="timeZone">
-                        <option value="">@L["GameSettings.TimeZoneAuto"]</option>
-                        @foreach (var z in zones) { <option value="@z">@z</option> }
-                    </select>
-                </label>
-                @* how every date of the pages is written: the labels show today's date in each format, with its pattern (on the 12th of a month day/month and month/day read the same) *@
-                <label class="row"><span>@L["GameSettings.DateFormat"]</span>
-                    <select class="field-sel" id="date_format" @bind="dateFormat">
-                        @foreach (var f in DisplayFormats.Dates) { <option value="@f">@Fmt.Date(Now, f) (@f)</option> }
-                    </select>
-                </label>
-                @* how every time of the pages is written: the labels show the time now in each format *@
-                <label class="row"><span>@L["GameSettings.TimeFormat"]</span>
-                    <select class="field-sel" id="time_format" @bind="timeFormat">
-                        @foreach (var f in DisplayFormats.Times) { <option value="@f">@Fmt.Time(Now, f)</option> }
-                    </select>
-                </label>
-            }
-            <label class="row"><span>@L["GameSettings.Display"]</span>
-                <select class="field-sel" id="window_mode" @bind="display">
+            <section>
+                <h2>@L["GameSettings.GroupDisplay"]</h2>
+                <label class="row">@Name("window_mode", "GameSettings.Display", About("Display"))
+                <select class="field-sel" id="window_mode" @ref="first" aria-labelledby="window_mode-name" aria-describedby="window_mode-about" @bind="display">
                     <option value="@DisplayMode.Borderless">@L["GameSettings.Borderless"]</option>
                     <option value="@DisplayMode.Fullscreen">@L["GameSettings.Exclusive"]</option>
                     <option value="@DisplayMode.Windowed">@L["GameSettings.Windowed"]</option>
-                </select>
+                </select></label>
                 @* Borderless runs at the screen's own resolution: the resolution list is not offered then *@
-                @if (display == DisplayMode.Borderless) { <small>@L["GameSettings.BorderlessHelp"]</small> }</label>
-            <label class="row"><span>@L["GameSettings.Vsync"]</span><input class="tick" type="checkbox" id="vsync" @bind="vsync" /></label>
-            @if (display != DisplayMode.Borderless)
-            {
-                <label class="row"><span>@L["GameSettings.Resolution"]</span>
-                    <select class="field-sel" id="display_mode" @bind="resolution">
-                        @for (var i = 0; i < settings.Resolutions.Count; i++)
-                        {
-                            var r = settings.Resolutions[i];
-                            <option value="@i">@L["GameSettings.ResolutionFormat", r.Width, r.Height, r.Hz]</option>
-                        }
+                @if (display != DisplayMode.Borderless)
+                {
+                    <label class="row">@Name("display_mode", "GameSettings.Resolution", About("Resolution"))
+                        <select class="field-sel" id="display_mode" aria-labelledby="display_mode-name" aria-describedby="display_mode-about" @bind="resolution">
+                            @for (var i = 0; i < settings.Resolutions.Count; i++)
+                            {
+                                var r = settings.Resolutions[i];
+                                <option value="@i">@L["GameSettings.ResolutionFormat", r.Width, r.Height, r.Hz]</option>
+                            }
+                        </select>
+                    </label>
+                }
+                @* one choice for scene, texture and shadow (#2222): Custom shows, and can only be reached, when they do not match a level *@
+                <label class="row">@Name("graphics_quality", "GameSettings.Quality", About("Quality"))
+                    <select class="field-sel" id="graphics_quality" aria-labelledby="graphics_quality-name" aria-describedby="graphics_quality-about quality-memory" @bind="Quality">
+                        @Levels(4)
+                        @if (Quality == Custom) { <option value="@Custom">@L["GameSettings.Custom"]</option> }
                     </select>
+                    @* said here too: the texture list is in the closed part *@
+                    @if (LowMemory) { <small id="quality-memory" class="warn">@MemoryNeed</small> }
                 </label>
-            }
-            <label class="row"><span>@L["GameSettings.Scene"]</span><select class="field-sel" id="scene_complexity" @bind="scene">@Levels(4)</select><small>@L["GameSettings.SceneHelp"]</small></label>
-            <label class="row"><span>@L["GameSettings.Texture"]</span><select class="field-sel" id="texture_quality" @bind="texture">@Levels(3)</select>
-                @* the warning shows only while High is chosen *@
-                @if (texture == 2) { <small id="highQualityTextureWarning">@L["GameSettings.TextureHelp"]@(settings.VideoMemoryMb > 0 ? " " + L["GameSettings.TextureMemory", settings.VideoMemoryMb] : "")</small> }</label>
-            <label class="row"><span>@L["GameSettings.Shadow"]</span><select class="field-sel" id="shadow_quality" @bind="shadow">@Levels(4)</select></label>
-            @* #1679: with the Performance renderer the list stops at 4x (8x costs frame rate when aiming over foliage there); a stored 8x shows as 4x and unticking the box shows it again *@
-            <label class="row"><span>@L["GameSettings.Msaa"]</span><select class="field-sel" id="msaa" @bind="MsaaShown">@Option(0, "Off")@Option(1, "X2")@Option(2, "X4")@if (!dxvk) { @Option(3, "X8") }</select>
-                @if (dxvk) { <small id="msaa_dxvk">@L["GameSettings.MsaaDxvk"]</small> }</label>
-            <label class="row"><span>@L["GameSettings.Aniso"]</span><select class="field-sel" id="anisotropic_filtering" @bind="aniso">@Option(0, "Off")@Option(1, "X2")@Option(2, "X4")@Option(3, "X8")@Option(4, "X16")</select></label>
-            @if (contextual is not null) { <label class="row"><span>@L["GameSettings.ContextHelp"]</span><input class="tick" type="checkbox" id="contextual_help" @bind="contextual" /></label> }
-            @if (audio is not null) { <label class="row"><span>@L["GameSettings.AudioMemory"]</span><input class="tick" type="checkbox" id="extended_audio" @bind="audio" /><small id="extended_audio_note">@L["GameSettings.AudioHelp"]</small></label> }
+                @* #1637: the Vulkan renderer (DXVK), off by default; the launcher turns it off by itself after a start that closed, and checking the box again turns it back on *@
+                <label class="row">@Name("dxvk", "GameSettings.Dxvk", L["GameSettings.DxvkHelp"])<input class="tick" type="checkbox" id="dxvk" aria-labelledby="dxvk-name" aria-describedby="dxvk-about dxvk_why" @bind="dxvk" @bind:after="CheckRenderer" />
+                                @* #1663: the PC check said no (an old graphics driver, no Vulkan): the game starts without it, and this says why *@
+                                @if (dxvk && renderer is not null) { <small id="dxvk_why" class="warn">@L[renderer.DriverTooOld ? "GameSettings.DxvkOldDriver" : "GameSettings.DxvkNo", renderer.Why]</small> }</label>
+            </section>
+            <section>
+                <h2>@L["GameSettings.GroupLanguage"]</h2>
+                <label class="row">@Name("game_language", "GameSettings.Language", L["GameSettings.LanguageNote", GameLanguages.All.FirstOrDefault(l => l.Code == language).Name ?? ""])
+                <select class="field-sel" id="game_language" aria-labelledby="game_language-name" aria-describedby="game_language-about" @bind="language">
+                    @foreach (var l in GameLanguages.All) { <option value="@l.Code">@l.Name</option> }
+                </select></label>
+                @* the units are the account's, kept on the server: only a signed-in player has them *@
+                @if (signedIn)
+                {
+                    <label class="row">@Name("units", "GameSettings.Units", About("Units"))
+                        <select class="field-sel" id="units" aria-labelledby="units-name" aria-describedby="units-about" @bind:get="imperial.ToString()" @bind:set="v => imperial = v == bool.TrueString">
+                            <option value="False">@L["GameSettings.Metric"]</option>
+                            <option value="True">@L["GameSettings.Imperial"]</option>
+                        </select>
+                    </label>
+                }
+            </section>
+            @* everything a player rarely needs; closed at every opening *@
+            <details id="advanced" @ref="advanced" @ontoggle="ShowAdvanced">
+                <summary><span>@L["GameSettings.Advanced"]</span><small>@AdvancedGroups</small></summary>
+                <section>
+                    <h2>@L["GameSettings.GroupDetails"]</h2>
+                    <label class="row">@Name("scene_complexity", "GameSettings.Scene", L["GameSettings.SceneHelp"])<select class="field-sel" id="scene_complexity" aria-labelledby="scene_complexity-name" aria-describedby="scene_complexity-about" @bind="scene">@Levels(4)</select></label>
+                    <label class="row">@Name("texture_quality", "GameSettings.Texture", $"{About("Texture")} {MemoryNeed}")<select class="field-sel" id="texture_quality" aria-labelledby="texture_quality-name" aria-describedby="texture_quality-about" @bind="texture">@Levels(3)</select>
+                    @if (LowMemory) { <small id="highQualityTextureWarning" class="warn">@MemoryNeed</small> }</label>
+                    <label class="row">@Name("shadow_quality", "GameSettings.Shadow", About("Shadow"))<select class="field-sel" id="shadow_quality" aria-labelledby="shadow_quality-name" aria-describedby="shadow_quality-about" @bind="shadow">@Levels(4)</select></label>
+                    @* #1679: with the Performance renderer the list stops at 4x (8x costs frame rate when aiming over foliage there); a stored 8x shows as 4x and unticking the box shows it again *@
+                    <label class="row">@Name("msaa", "GameSettings.Msaa", About("Msaa") + (dxvk ? " " + L["GameSettings.MsaaDxvk"] : ""))<select class="field-sel" id="msaa" aria-labelledby="msaa-name" aria-describedby="msaa-about" @bind="MsaaShown">@Option(0, "Off")@Option(1, "X2")@Option(2, "X4")@if (!dxvk) { @Option(3, "X8") }</select></label>
+                    <label class="row">@Name("anisotropic_filtering", "GameSettings.Aniso", About("Aniso"))<select class="field-sel" id="anisotropic_filtering" aria-labelledby="anisotropic_filtering-name" aria-describedby="anisotropic_filtering-about" @bind="aniso">@Option(0, "Off")@Option(1, "X2")@Option(2, "X4")@Option(3, "X8")@Option(4, "X16")</select></label>
+                    <label class="row">@Name("vsync", "GameSettings.Vsync", About("Vsync"))<input class="tick" type="checkbox" id="vsync" aria-labelledby="vsync-name" aria-describedby="vsync-about" @bind="vsync" /></label>
+                </section>
+                <section>
+                    <h2>@L["GameSettings.GroupStart"]</h2>
+                    @* the folder in use; the button opens the Game folder window (not in the first-start dialog: closing that one cancels the pending start) *@
+                    <div class="row">@Name("game-folder", "Settings.GameFolder", About("Folder"))@if (!FirstStart) { <button type="button" class="btn btn-inverse" id="game-folder" aria-describedby="game-folder-about" @onclick="Leave<GameFolderModal>">@L["GameFolder.Change"]</button> }<span id="game-folder-path" class="path" title="@path">@path</span></div>
+                    <label class="row">@Name("start_with_steam", "GameSettings.StartWithSteam", About("Steam"))<input class="tick" type="checkbox" id="start_with_steam" aria-labelledby="start_with_steam-name" aria-describedby="start_with_steam-about" @bind="startWithSteam" /></label>
+                    <label class="row">@Name("minimize_launcher", "GameSettings.MinimizeLauncher", About("Minimize"))<input class="tick" type="checkbox" id="minimize_launcher" aria-labelledby="minimize_launcher-name" aria-describedby="minimize_launcher-about" @bind="minimizeLauncher" /></label>
+                    @* #1342: the files Play no longer asks about (the dialog's "Don't ask again for these files") *@
+                    @if (ignoredMods is not null) { <div class="row" id="mods-ignored"><span>@L["Mods.PlayTitle"]</span><button type="button" class="btn btn-inverse" id="mods-ask" @onclick="AskModsAgain">@L["Mods.AskAgain"]</button><small>@L["Mods.Ignored", string.Join(", ", ignoredMods)]</small></div> }
+                </section>
+                @if (contextual is not null || audio is not null)
+                {
+                    <section>
+                        <h2>@L["GameSettings.GroupInGame"]</h2>
+                        @if (contextual is not null) { <label class="row">@Name("contextual_help", "GameSettings.ContextHelp", About("Hints"))<input class="tick" type="checkbox" id="contextual_help" aria-labelledby="contextual_help-name" aria-describedby="contextual_help-about" @bind="contextual" /></label> }
+                        @if (audio is not null) { <label class="row">@Name("extended_audio", "GameSettings.AudioMemory", About("Audio"))<input class="tick" type="checkbox" id="extended_audio" aria-labelledby="extended_audio-name" aria-describedby="extended_audio-about" @bind="audio" /></label> }
+                    </section>
+                }
+                @if (signedIn)
+                {
+                    <section>
+                        <h2>@L["GameSettings.GroupDates"]</h2>
+                        @* the zone of the times the pages show (the harvest time of a score sheet): the browser's unless one is chosen *@
+                        <label class="row">@Name("time_zone", "GameSettings.TimeZone", About("TimeZone"))
+                            <select class="field-sel" id="time_zone" aria-labelledby="time_zone-name" aria-describedby="time_zone-about" @bind="timeZone">
+                                <option value="">@L["GameSettings.TimeZoneAuto"]</option>
+                                @foreach (var z in zones) { <option value="@z">@z</option> }
+                            </select>
+                        </label>
+                        @* how every date of the pages is written: the labels show today's date in each format, with its pattern (on the 12th of a month day/month and month/day read the same) *@
+                        <label class="row">@Name("date_format", "GameSettings.DateFormat", About("Dates"))
+                            <select class="field-sel" id="date_format" aria-labelledby="date_format-name" aria-describedby="date_format-about" @bind="dateFormat">
+                                @foreach (var f in DisplayFormats.Dates) { <option value="@f">@Fmt.Date(Now, f) (@f)</option> }
+                            </select>
+                        </label>
+                        @* how every time of the pages is written: the labels show the time now in each format *@
+                        <label class="row">@Name("time_format", "GameSettings.TimeFormat", About("Times"))
+                            <select class="field-sel" id="time_format" aria-labelledby="time_format-name" aria-describedby="time_format-about" @bind="timeFormat">
+                                @foreach (var f in DisplayFormats.Times) { <option value="@f">@Fmt.Time(Now, f)</option> }
+                            </select>
+                        </label>
+                    </section>
+                }
+                @if (!FirstStart) { @Tools }  @* a window opened from here would cancel the pending start *@
+            </details>
+        </div>
+        @* the explanation of the row under the pointer or with the focus covers this (.about in the CSS) *@
+        <p class="hint" aria-hidden="true">@About("Hint")</p>
         </div>
         @if (error is not null) { <p class="error" role="alert">@L[error]</p> }
         <div class="buttons">
             <button class="btn btn-primary btn-large" @onclick="Save">@L[FirstStart ? "GameSettings.StartGame" : "GameSettings.Save"]</button>
-            @if (!FirstStart) { <button class="btn btn-large" @onclick="Cancel">@L["GameSettings.Cancel"]</button> }
+            @if (!FirstStart) { <button class="btn btn-inverse btn-large" @onclick="Cancel">@L["GameSettings.Cancel"]</button> }
         </div>
     }
 </div>
@@ -107,6 +155,27 @@
     int resolution, scene, texture, shadow, msaa, aniso;
     /// <summary>What the list shows and Save writes: at most <see cref="GameOptions.MaxMsaaWithDxvk"/> while the Performance renderer's box is ticked. <c>msaa</c> keeps the stored choice until the player picks another.</summary>
     int MsaaShown { get => dxvk ? Math.Min(msaa, GameOptions.MaxMsaaWithDxvk) : msaa; set => msaa = value; }
+    const int Custom = 4;  // not -1: the list's value is written in the player's culture, and Finnish has another minus sign
+    /// <summary>The level of scene, texture and shadow when they are one of the four, else Custom. Texture stops at High, so Very High takes that. The first-run defaults are Medium.</summary>
+    int Quality
+    {
+        get => texture == Math.Min(scene, 2) && shadow == scene ? scene : Custom;
+        set { if (value != Custom) (scene, texture, shadow) = (value, Math.Min(value, 2), value); }
+    }
+    /// <summary>What the closed Advanced part holds: the names of its groups.</summary>
+    string AdvancedGroups => string.Join(" · ", new[] { ("GroupDetails", true), ("GroupStart", true), ("GroupInGame", contextual is not null || audio is not null), ("GroupDates", signedIn), ("GroupFiles", !FirstStart) }.Where(g => g.Item2).Select(g => L["GameSettings." + g.Item1].Value));
+    ElementReference advanced, first;
+    bool focused;
+    /// <summary>What the last button of Files and repair did, said under the buttons: an alert would replace this dialog and lose the choices not saved yet.</summary>
+    string? tool;
+    /// <summary>The options Save would have written when the dialog opened.</summary>
+    GameOptions? opened;
+    bool Unsaved => (Edited, language, imperial, timeZone, dateFormat, timeFormat) != (opened, savedLanguage, savedImperial, savedTimeZone, savedDateFormat, savedTimeFormat);
+    GameOptions Edited => settings!.Options with
+    {
+        Display = display, Vsync = vsync, Resolution = settings.Resolutions[resolution], Scene = scene, Texture = texture, Shadow = shadow, Msaa = MsaaShown, Aniso = aniso,
+        ContextualHelp = contextual, ExtendedAudio = audio, StartWithSteam = startWithSteam, MinimizeLauncher = minimizeLauncher, Dxvk = dxvk,
+    };
     string language = GameLanguages.Default, savedLanguage = GameLanguages.Default;
     bool signedIn, imperial, savedImperial;
     string timeZone = "", savedTimeZone = "";
@@ -139,12 +208,13 @@
     protected override async Task OnInitializedAsync()
     {
         settings = await Service.ReadAsync();
-        // the files cannot be read: tell why and show nothing to edit
-        if (settings.Error is { } problem) { Modal.Alert(L[problem]); return; }
+        // the files cannot be read: the dialog says why, with nothing to edit, and keeps the tools that help with it
+        if (settings.Error is not null) return;
         var o = settings.Options;
         (display, vsync, resolution, scene, texture, shadow, msaa, aniso, contextual, audio) =
             (o.Display, o.Vsync, Math.Max(0, settings.Resolutions.ToList().IndexOf(o.Resolution)), o.Scene, o.Texture, o.Shadow, o.Msaa, o.Aniso, o.ContextualHelp, o.ExtendedAudio);
         (startWithSteam, minimizeLauncher, dxvk) = (o.StartWithSteam, o.MinimizeLauncher, o.Dxvk);
+        opened = Edited;
         _ = CheckRenderer();
         ignoredMods = Bridge.IgnoredMods;
         language = savedLanguage = await Service.LanguageAsync();
@@ -154,13 +224,40 @@
             timeZone = savedTimeZone = session.TimeZone ?? "";
             dateFormat = savedDateFormat = session.DateFormat ?? DisplayFormats.Dates[0];
             timeFormat = savedTimeFormat = session.TimeFormat ?? DisplayFormats.Times[0];
-            var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Resurgence.Ui/shell.js");
-            zones = await module.InvokeAsync<string[]?>("timeZones") ?? [];
+            await JS.ShellAsync(async shell => zones = await shell.InvokeAsync<string[]?>("timeZones") ?? []);
             // a zone the browser's list lacks (chosen on another PC) stays selectable
             if (timeZone.Length > 0 && !zones.Contains(timeZone)) zones = [.. zones, timeZone];
-            await module.DisposeAsync();
         }
     }
+
+    // the first setting (Cancel when there is none) has the focus at once: the keyboard starts there, and its explanation shows how the panel works
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (focused || settings is null) return;
+        focused = true;
+        await first.FocusAsync();
+    }
+
+    string About(string setting) => L["GameSettings.About" + setting];
+    /// <summary>High textures need up to 768 MB of video memory.</summary>
+    bool LowMemory => texture == 2 && settings!.VideoMemoryMb is > 0 and < 768;
+    string MemoryNeed => L["GameSettings.TextureHelp"] + (settings!.VideoMemoryMb > 0 ? " " + L["GameSettings.TextureMemory", settings.VideoMemoryMb] : "");
+
+    /// <summary>A setting's name and what it does: shown beside the list while the pointer or the focus is on its row, and read out as the control's description.</summary>
+    RenderFragment Name(string id, string label, string about) => @<text><span id="@(id + "-name")">@L[label]</span>@Explain(id, label, about)</text>;
+    // inside the row's label: without preventDefault a click on the text would tick or untick the setting
+    RenderFragment Explain(string id, string label, string about) => @<small id="@(id + "-about")" class="about" @onclick:preventDefault="true"><b>@L[label]</b> @about.Replace("\n", "\n\n")</small>;
+
+    RenderFragment Tools => @<section>
+        <h2>@L["GameSettings.GroupFiles"]</h2>
+        <div class="tools">
+            <button type="button" class="btn btn-inverse" id="steam-option" aria-describedby="steam-option-about" @onclick="Leave<SteamOptionModal>">@L["Settings.SteamOption"]</button>@Explain("steam-option", "Settings.SteamOption", About("SteamOption"))
+            <button type="button" class="btn btn-inverse" id="logfiles" aria-describedby="logfiles-about" @onclick='() => Tool(Bridge.OpenFolder("logs"), "Settings.Logfiles")'>@L["Settings.Logfiles"]</button>@Explain("logfiles", "Settings.Logfiles", About("Logfiles"))
+            <button type="button" class="btn btn-inverse" id="clear-launcher-cache" aria-describedby="clear-launcher-cache-about" @onclick='() => Tool(Bridge.ClearCache("launcher"), "Settings.ClearLauncherCache")'>@L["Settings.ClearLauncherCache"]</button>@Explain("clear-launcher-cache", "Settings.ClearLauncherCache", About("LauncherCache"))
+            <button type="button" class="btn btn-inverse" id="clear-game-cache" aria-describedby="clear-game-cache-about" @onclick='() => Tool(Bridge.ClearCache("game"), "Settings.ClearGameCache")'>@L["Settings.ClearGameCache"]</button>@Explain("clear-game-cache", "Settings.ClearGameCache", About("GameCache"))
+        </div>
+        <small id="tool-result" role="status">@tool</small>
+    </section>;
 
     RenderFragment Levels(int count) => b =>
     {
@@ -173,11 +270,7 @@
 
     async Task Save()
     {
-        var result = await Service.SaveAsync(settings!.Options with
-        {
-            Display = display, Vsync = vsync, Resolution = settings.Resolutions[resolution], Scene = scene, Texture = texture, Shadow = shadow, Msaa = MsaaShown, Aniso = aniso,
-            ContextualHelp = contextual, ExtendedAudio = audio, StartWithSteam = startWithSteam, MinimizeLauncher = minimizeLauncher, Dxvk = dxvk,
-        });
+        var result = await Service.SaveAsync(Edited);
         if (!result.Ok) { error = result.Error; return; }
         if (language != savedLanguage) await Service.SetLanguageAsync(language);  // untouched, it keeps following the launcher's language
         if (signedIn && imperial != savedImperial && await Account.SetImperialAsync(imperial) is { Ok: false } refused) { error = refused.Error; return; }
@@ -193,6 +286,18 @@
     {
         Bridge.AskModsAgain();
         ignoredMods = null;
+    }
+
+    // in a small window the part that just opened is below the edge
+    Task ShowAdvanced() => JS.ShellAsync(shell => shell.InvokeVoidAsync("showOpened", advanced));
+
+    void Tool(Result r, string name) => tool = r.Ok ? "✓ " + L[name] : L[r.Error!];
+
+    /// <summary>Another window takes this one's place and does not come back to it: not while choices are unsaved.</summary>
+    void Leave<T>() where T : IComponent
+    {
+        if (settings!.Error is null && Unsaved) error = "GameSettings.SaveFirst";
+        else Modal.Show<T>();
     }
 
     void Cancel()

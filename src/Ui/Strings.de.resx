@@ -394,7 +394,6 @@
   <data name="GameSettings.Borderless" xml:space="preserve"><value>Randlos</value></data>
   <data name="GameSettings.Exclusive" xml:space="preserve"><value>Vollbild (exklusiv)</value></data>
   <data name="GameSettings.Windowed" xml:space="preserve"><value>Fenster</value></data>
-  <data name="GameSettings.BorderlessHelp" xml:space="preserve"><value>Füllt den ganzen Bildschirm in seiner eigenen Auflösung. Alt+Tab wechselt sofort.</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>V-Sync</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Bildschirmauflösung</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
@@ -408,7 +407,6 @@
   <data name="GameSettings.Aniso" xml:space="preserve"><value>Anisotrope Filterung</value></data>
   <data name="GameSettings.ContextHelp" xml:space="preserve"><value>Kontextbezogene Hilfe</value></data>
   <data name="GameSettings.AudioMemory" xml:space="preserve"><value>Erweiterter Audiospeicher</value></data>
-  <data name="GameSettings.AudioHelp" xml:space="preserve"><value>Belegt etwa 30 MB mehr Speicher für den Ton. Wirkt beim nächsten Start.</value></data>
   <data name="GameSettings.Low" xml:space="preserve"><value>Niedrig</value></data>
   <data name="GameSettings.Medium" xml:space="preserve"><value>Mittel</value></data>
   <data name="GameSettings.High" xml:space="preserve"><value>Hoch</value></data>
@@ -1896,6 +1894,7 @@ So beheben Sie das: Öffnen Sie die Windows-Einstellungen &gt; Zeit und Sprache 
   <data name="Exit.NoWindow" xml:space="preserve"><value>Das Spiel hat kein Fenster geöffnet, deshalb hat der Launcher es beendet. Aktualisieren Sie Ihren Grafiktreiber, schließen Sie alle anderen Kopien des Spiels und starten Sie erneut. Wenn es wieder passiert, senden Sie einen Problembericht.</value></data>
   <data name="Exit.Router" xml:space="preserve"><value>Das Spiel wurde geschlossen, während die Jagd startete. Das kann bis zu 30 Sekunden dauern, während das Spiel nach Ihrem Router sucht, und das Fenster reagiert eventuell nicht. Starten Sie erneut und warten Sie.</value></data>
   <data name="Exit.DirectCut" xml:space="preserve"><value>Der Server hat geantwortet, aber die Antwort hat das Spiel nie erreicht. Ihr Netzwerk unterbricht offenbar große Downloads vom Host unseres Servers (Cloudflare). Ein VPN im Volltunnel-Modus (TUN) oder Cloudflare WARP behebt das; eine VPN-App im Proxy-Modus deckt nur den Launcher ab, nicht das Spiel.</value></data>
+  <data name="Exit.DirectTimeout" xml:space="preserve"><value>Die Verbindung des Spiels zum Server hat das Zeitlimit überschritten. Ihr Netzwerk blockiert oder unterbricht möglicherweise den Datenverkehr zum Host unseres Servers (Cloudflare). Ein VPN im Volltunnel-Modus (TUN) oder Cloudflare WARP kann das beheben; eine VPN-App im Proxy-Modus deckt nur den Launcher ab, nicht das Spiel.</value></data>
   <data name="Exit.Mods" xml:space="preserve"><value>Das Spiel ist wegen Mod-Dateien in seinem Ordner abgestürzt: {0}.</value></data>
   <data name="Exit.MoveMods" xml:space="preserve"><value>Verschieben</value></data>
   <data name="Exit.RestoreMods" xml:space="preserve"><value>Zurücklegen</value></data>
@@ -1924,13 +1923,13 @@ So beheben Sie das: Öffnen Sie die Windows-Einstellungen &gt; Zeit und Sprache 
   <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>Spiel über Steam starten</value></data>
   <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Launcher minimieren, solange das Spiel läuft</value></data>
   <data name="GameSettings.Dxvk" xml:space="preserve"><value>Leistungs-Renderer (Beta)</value></data>
-  <data name="GameSettings.DxvkHelp" xml:space="preserve"><value>Etwa 20 % mehr FPS und weniger Abstürze wegen Speichermangels. Braucht etwa 1 GB mehr Grafikspeicher. Ausschalten, wenn das Bild fehlerhaft aussieht oder der Grafikspeicher knapp ist.</value></data>
+  <data name="GameSettings.DxvkHelp" xml:space="preserve"><value>Zeichnet das Spiel mit Vulkan. Auf unserem Test-PC gab es etwa 20 % mehr FPS, und dem Spiel geht seltener der Speicher aus.
+Braucht mehr Grafikspeicher als der normale Renderer. Schalten Sie es aus, wenn das Bild fehlerhaft aussieht oder das Spiel zu ruckeln beginnt.</value></data>
   <data name="GameSettings.DxvkNo" xml:space="preserve"><value>Dieser PC kann ihn nicht ausführen, das Spiel startet daher ohne ihn. Ergebnis der Prüfung: {0}</value></data>
   <data name="GameSettings.DxvkOldDriver" xml:space="preserve"><value>Der Grafiktreiber ist für diesen Renderer zu alt (er braucht Vulkan 1.4): Treiber aktualisieren. Bis dahin startet das Spiel ohne ihn. Ergebnis der Prüfung: {0}</value></data>
   <data name="GameSettings.MsaaDxvk" xml:space="preserve"><value>Der Leistungs-Renderer erlaubt höchstens 4x: Bei 8x kostet das Zielen über Laub Bildrate.</value></data>
   <data name="GameFolder.Change" xml:space="preserve"><value>Ändern…</value></data>
   <data name="GameSettings.Language" xml:space="preserve"><value>Spielsprache</value></data>
-  <data name="GameSettings.LanguageHelp" xml:space="preserve"><value>Sprache der Menüs und Seiten des Spiels. Wirkt beim nächsten Start.</value></data>
   <data name="GameSettings.LanguageNote" xml:space="preserve"><value>Sprache beim nächsten Start: {0}. Einige Spieltexte gibt es nur auf Englisch.</value></data>
   <data name="GameSettings.Units" xml:space="preserve"><value>Einheiten</value></data>
   <data name="GameSettings.Metric" xml:space="preserve"><value>Metrisch (m, kg)</value></data>
@@ -1939,6 +1938,43 @@ So beheben Sie das: Öffnen Sie die Windows-Einstellungen &gt; Zeit und Sprache 
   <data name="GameSettings.TimeZoneAuto" xml:space="preserve"><value>Automatisch (Browser)</value></data>
   <data name="GameSettings.DateFormat" xml:space="preserve"><value>Datumsformat</value></data>
   <data name="GameSettings.TimeFormat" xml:space="preserve"><value>Zeitformat</value></data>
+  <data name="GameSettings.Quality" xml:space="preserve"><value>Grafikqualität</value></data>
+  <data name="GameSettings.Advanced" xml:space="preserve"><value>Erweiterte Einstellungen</value></data>
+  <data name="GameSettings.GroupDisplay" xml:space="preserve"><value>Anzeige und Grafik</value></data>
+  <data name="GameSettings.GroupLanguage" xml:space="preserve"><value>Sprache und Einheiten</value></data>
+  <data name="GameSettings.GroupDetails" xml:space="preserve"><value>Grafikdetails</value></data>
+  <data name="GameSettings.GroupStart" xml:space="preserve"><value>Spielstart</value></data>
+  <data name="GameSettings.GroupInGame" xml:space="preserve"><value>Im Spiel</value></data>
+  <data name="GameSettings.GroupDates" xml:space="preserve"><value>Datum und Uhrzeit</value></data>
+  <data name="GameSettings.GroupFiles" xml:space="preserve"><value>Dateien und Reparatur</value></data>
+  <data name="GameSettings.SaveFirst" xml:space="preserve"><value>Speichern Sie zuerst Ihre Änderungen oder brechen Sie sie ab.</value></data>
+  <data name="GameSettings.Custom" xml:space="preserve"><value>Benutzerdefiniert</value></data>
+  <data name="GameSettings.AboutHint" xml:space="preserve"><value>Zeigen Sie auf eine Einstellung, um zu sehen, was sie bewirkt.</value></data>
+  <data name="GameSettings.AboutDisplay" xml:space="preserve"><value>Randlos: füllt den ganzen Bildschirm in seiner eigenen Auflösung. Alt+Tab wechselt sofort.
+Vollbild: das Spiel hat den Bildschirm für sich allein. Das Wechseln dauert länger.
+Fenster: das Spiel läuft in einem normalen Fenster.</value></data>
+  <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Wie viele Pixel das Spiel zeichnet und wie oft pro Sekunde der Bildschirm das Bild erneuert. Eine niedrigere Auflösung läuft schneller, sieht aber weniger scharf aus.</value></data>
+  <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Stellt Szenerie-Komplexität, Texturqualität und Schattenqualität zusammen ein. Niedriger läuft schneller, höher sieht besser aus.
+Benutzerdefiniert: die drei sind in den erweiterten Einstellungen einzeln eingestellt.</value></data>
+  <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Entfernungen und Gewichte im Spiel, im Launcher und auf der Website: Meter und Kilogramm oder Yards und Pfund.</value></data>
+  <data name="GameSettings.AboutTexture" xml:space="preserve"><value>Wie scharf Boden, Pflanzen und Tiere aus der Nähe aussehen. Gilt ab dem nächsten Start.</value></data>
+  <data name="GameSettings.AboutShadow" xml:space="preserve"><value>Wie scharf Schatten sind. Jede Stufe verdoppelt ihre Details und gibt der Grafikkarte mehr Arbeit.</value></data>
+  <data name="GameSettings.AboutMsaa" xml:space="preserve"><value>Glättet gezackte Kanten. Höhere Werte sehen sauberer aus, kosten aber Bildrate.</value></data>
+  <data name="GameSettings.AboutAniso" xml:space="preserve"><value>Hält den Boden scharf, wo Sie ihn in flachem Winkel sehen, zum Beispiel einen Weg weit vor Ihnen.</value></data>
+  <data name="GameSettings.AboutVsync" xml:space="preserve"><value>Verhindert, dass das Bild beim Umsehen zerreißt. Die Bildrate bleibt dann höchstens bei der Bildwiederholrate des Bildschirms.</value></data>
+  <data name="GameSettings.AboutFolder" xml:space="preserve"><value>Der Ordner, aus dem der Launcher das Spiel startet. Ändern Sie ihn, wenn der Launcher den falschen gefunden hat oder Sie mehrere Kopien haben.</value></data>
+  <data name="GameSettings.AboutSteam" xml:space="preserve"><value>Ein: das Spiel startet über Steam.
+Aus: der Launcher startet es direkt.</value></data>
+  <data name="GameSettings.AboutMinimize" xml:space="preserve"><value>Der Launcher geht in die Taskleiste, während Sie jagen, und kommt zurück, wenn das Spiel endet. Schalten Sie das aus, damit er offen bleibt, zum Beispiel auf einem zweiten Bildschirm.</value></data>
+  <data name="GameSettings.AboutHints" xml:space="preserve"><value>Zeigt im Spiel Hinweise, die zu dem passen, was Sie gerade tun. Nützlich, wenn Sie neu sind.</value></data>
+  <data name="GameSettings.AboutAudio" xml:space="preserve"><value>Gibt dem Spiel etwa 30 MB mehr Speicher für Ton. Lassen Sie es aus, wenn dem Spiel der Speicher ausgeht. Gilt ab dem nächsten Start.</value></data>
+  <data name="GameSettings.AboutTimeZone" xml:space="preserve"><value>Die Zeitzone der Uhrzeiten im Launcher und auf der Website. Automatisch nimmt die Zeitzone dieses PCs.</value></data>
+  <data name="GameSettings.AboutDates" xml:space="preserve"><value>Wie Daten im Launcher und auf der Website geschrieben werden.</value></data>
+  <data name="GameSettings.AboutTimes" xml:space="preserve"><value>Wie Uhrzeiten im Launcher und auf der Website geschrieben werden.</value></data>
+  <data name="GameSettings.AboutSteamOption" xml:space="preserve"><value>Lässt Steams Play-Taste diesen Launcher öffnen.</value></data>
+  <data name="GameSettings.AboutLogfiles" xml:space="preserve"><value>Öffnet den Ordner, in den das Spiel seine Log-Dateien schreibt. Nützlich, wenn Sie ein Problem melden.</value></data>
+  <data name="GameSettings.AboutLauncherCache" xml:space="preserve"><value>Löscht die Seiten und Bilder, die der Launcher auf diesem PC speichert. Versuchen Sie es, wenn der Launcher falsch aussieht. Sie bleiben angemeldet.</value></data>
+  <data name="GameSettings.AboutGameCache" xml:space="preserve"><value>Löscht die Seiten, die das Spiel auf diesem PC speichert. Versuchen Sie es, wenn Menüs im Spiel falsch aussehen oder leer bleiben. Schließen Sie zuerst das Spiel.</value></data>
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Netzwerk des Gastgebers</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Noch nicht erreichbar</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Sie dürfen diesem Spiel nicht beitreten: Die Verbindung des Gastgebers wird nicht unterstützt (das Spiel kann sich nicht über IPv6 verbinden). Bitten Sie den Gastgeber, den Launcher zu aktualisieren und das Spiel neu zu starten.</value></data>
@@ -2003,6 +2039,7 @@ So beheben Sie das: Öffnen Sie die Windows-Einstellungen &gt; Zeit und Sprache 
   <data name="Referral.CopyLink" xml:space="preserve"><value>Einladungslink kopieren</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Kopiert</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Schicken Sie den Link an einen Freund. Sobald er sich angemeldet und Ihren Code eingegeben hat, sehen Sie seinen Fortschritt auf der Empfehlungsseite.</value></data>
+  <data name="Referral.FriendsOnly" xml:space="preserve"><value>Teilen Sie Ihren Code mit Freunden, nicht in den Spielen anderer Spieler.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Fortschritt Ihrer Empfehlungen ansehen</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Qualifizierte Empfehlungen: {0} · nächste Belohnungsstufe: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Qualifizierte Empfehlungen: {0} · alle Belohnungsstufen erreicht</value></data>

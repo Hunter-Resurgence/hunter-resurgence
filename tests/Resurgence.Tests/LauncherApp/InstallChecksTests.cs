@@ -451,10 +451,11 @@ public class InstallChecksTests
         var defender = await Check(Make(In(@"D:\Games\Hunter"), events: [@"Windows Defender detected malware. Path: file:_D:\Games\Hunter\GAME\Patch.EXE; webfile:_x"]), "windows");
         Assert.Equal("Patch.EXE", Path.GetFileName(defender.Args!["file"]));
 
-        // a read event names itself, its time and what it found from its own fields (any Windows language), never a folder: Defender's threat (not its process), Code Integrity's file and policy, an attack surface reduction rule's id
+        // a read event names itself, its time and what it found from its own fields (any Windows language), never a folder: Defender's threat (not its process), Code Integrity's file (and its policy for 3077), an attack surface reduction rule's id
         var threat = new Dictionary<string, string> { ["Threat ID"] = "2147", ["Threat Name"] = "Behavior:Win32/Example.A!ml", ["Process Name"] = @"C:\Users\someone\x.exe", ["Path"] = @"behavior:_process: C:\Users\someone\Games\Hunter\game\client.exe, pid:4" };
         var at = new DateTime(2026, 12, 20, 21, 10, 0, DateTimeKind.Utc);
         Assert.Equal("1116 2026-12-20 21:10:00Z Behavior:Win32/Example.A!ml", InstallChecks.Summary(1116, at, threat));
+        Assert.Equal("3033 2026-12-20 21:10:00Z crash.dll", InstallChecks.Summary(3033, at, new Dictionary<string, string> { ["FileNameBuffer"] = @"\Device\HarddiskVolume3\Users\someone\AppData\Local\Temp\crash.dll", ["ProcessNameBuffer"] = @"\Device\HarddiskVolume3\Games\Hunter\bin\client.exe" }));
         Assert.Equal("3077 2026-12-20 21:10:00Z crash.dll VerifiedAndReputableDesktop", InstallChecks.Summary(3077, at, new Dictionary<string, string> { ["File Name"] = @"\Device\HarddiskVolume3\Games\Hunter\bin\crash.dll", ["Process Name"] = @"\Device\HarddiskVolume3\Windows\explorer.exe", ["PolicyName"] = "VerifiedAndReputableDesktop" }));
         Assert.Equal("1121 2026-12-20 21:10:00Z {d4f940ab-401b-4efc-aadc-ad5f3c50688a}", InstallChecks.Summary(1121, at, new Dictionary<string, string> { ["ID"] = "{d4f940ab-401b-4efc-aadc-ad5f3c50688a}", ["Process Name"] = @"C:\Users\someone\x.exe" }));
         var named = await Check(Make(In(@"C:\Users\someone\Games\Hunter"), events: [$"event {InstallChecks.Summary(1116, at, threat)}\n{string.Join('\n', threat.Values)}"]), "windows");
@@ -463,6 +464,17 @@ public class InstallChecksTests
         Assert.Equal("ok", (await Check(Make(In(@"C:\Games\Other"), events: [BlockedRow]), "windows")).Level); // another folder
         Assert.Equal("ok", (await Check(Make(In(@"C:\Games\Hunter"), events: []), "windows")).Level);
         Assert.Equal("ok", (await Check(Make(In(@"C:\Games\Hunter"), events: [@"\Device\HarddiskVolume3\Games\Hunter\readme.txt"]), "windows")).Level); // not a program file
+    }
+
+    [Fact]
+    public void AnUnreadableEventIsSkippedAndTheOthersAreStillReported()
+    {
+        var at = new DateTime(2026, 12, 20, 21, 10, 0, DateTimeKind.Utc);
+        var found = new List<string>();
+        InstallChecks.AddEvent(found, 3033, at, "<Event><Data Name=\"FileNameBuffer\">bad\u0001name</Data></Event>");
+        InstallChecks.AddEvent(found, 1121, at, "<Event><Data Name=\"ID\">{d4f940ab-401b-4efc-aadc-ad5f3c50688a}</Data></Event>");
+        var row = Assert.Single(found);
+        Assert.StartsWith("event 1121 2026-12-20 21:10:00Z {d4f940ab-401b-4efc-aadc-ad5f3c50688a}\n", row);
     }
 
     [Fact]

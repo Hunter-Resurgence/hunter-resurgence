@@ -64,6 +64,7 @@ public sealed class ReferralTests : UiContext
         Assert.Equal(["https://example.com/join/K7M2QX9P", "K7M2QX9P"], shell.Invocations["copy"].Select(i => (string?)i.Arguments.Single()));
         Assert.Equal(T("Referral.Copied"), cut.FindAll(".copy button")[0].GetAttribute("aria-label"));
         Assert.Equal("/rewards", cut.Find("section a").GetAttribute("href"));
+        Assert.Contains(T("Referral.FriendsOnly"), cut.FindAll("p.note").Select(p => p.TextContent));
     }
 
     [Fact]
@@ -257,6 +258,7 @@ public sealed class ReferralTests : UiContext
         Shell();
         var cut = Render<ReferralProgress>();
 
+        Assert.Contains(T("Referral.FriendsOnly"), cut.FindAll(".share p.note").Select(p => p.TextContent));
         Assert.Equal(["Ranger_Test", "Elk_Hunter", "Duck_Caller", "Fresh_Boots", "Moss_Walker", "Old_Bear"], cut.FindAll(".recruits li .who a").Select(a => a.TextContent));
         Assert.Equal([false, false, false, false, true, true], cut.FindAll(".recruits li").Select(li => li.ClassList.Contains("qualified")));
         var first = cut.Find(".recruits li");
@@ -740,6 +742,7 @@ public sealed class ReferralTests : UiContext
         Render<ReferralProgress>(p => p.Add(x => x.Code, "ABCD2345"));
 
         Assert.EndsWith("/auth/steam/login?next=%2Fjoin%2FABCD2345", nav.Uri);
+        Assert.True(Assert.Single(((Bunit.TestDoubles.BunitNavigationManager)nav).History).Options.ForceLoad);  // in a circuit: a full page load, to a page the server serves
     }
 
     [Fact]

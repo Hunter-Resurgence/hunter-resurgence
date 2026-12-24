@@ -331,7 +331,7 @@ public static class Restorer
         // the other side of a multiplayer harvest (#1041): the kills of this account a harvester's trophy shot links, and the trophy shots of others' kills this account's game took
         con.Exec("UPDATE harvest_links SET owner = ? WHERE owner = $a", to);
         con.Exec("UPDATE photos SET taker = ? WHERE taker = $a", to);
-        foreach (var table in new[] { "tokens", "web_sessions", "restored_ids", "claims", "claim_lookups", "community_progress", "event_prizes", "competition_voids", "competition_prizes", "harvest_flags", "mission_rewards", "present_hunts", "present_pickups", "present_prizes", "restore_repairs", "bundle_share_payments", "crash_reports", "admin_messages", "discord_links", "discord_rewards", "bug_bounty", "handle_history", "held_renames", "local_shots", "hit_context", "trophy_posts", "species_reports" })
+        foreach (var table in new[] { "tokens", "web_sessions", "restored_ids", "claims", "claim_lookups", "community_progress", "event_prizes", "competition_voids", "competition_prizes", "harvest_flags", "brought_harvests", "mission_rewards", "present_hunts", "present_pickups", "present_prizes", "restore_repairs", "bundle_share_payments", "crash_reports", "admin_messages", "discord_links", "discord_rewards", "bug_bounty", "handle_history", "held_renames", "local_shots", "hit_context", "trophy_posts", "species_reports" })
             con.Exec($"UPDATE {table} SET account_id = ? WHERE account_id = ?", to, from);
         con.Exec("UPDATE accounts SET id = ? WHERE id = ?", to, from);
         con.Exec("UPDATE OR IGNORE account_ips SET account_id = ? WHERE account_id = ?", to, from);  // the addresses (#1758, no foreign key); one the new id has already stays
@@ -440,7 +440,7 @@ public static class Restorer
         // a fill (an archive claim over a restore of the account's own backup) replaces nothing: only a table with no row of the account is written, and an extra only under a path it lacks
         var empty = new[] { "profile", "wallet", "items", "skills", "statistics", "achievements", "trophies", "lodges", "loadouts" }
             .Where(t => filled is null || con.Scalar($"SELECT 1 FROM {t} WHERE account_id = $a") is null).ToHashSet();
-        // the account's wallet, and what it bought here, are read before the rows are replaced: a restore without a wallet leaves the wallet, and the copies bought here are put back (#1473)
+        // the account's wallet, and what it bought here (for an archive claim what it won or was given here too), are read before the rows are replaced: a restore without a wallet leaves the wallet, and those copies are put back (#1473)
         double? Own(string currency) => con.Scalar("SELECT amount FROM wallet WHERE account_id = $a AND currency = ?", currency) is { } v ? Convert.ToDouble(v, System.Globalization.CultureInfo.InvariantCulture) : null;
         var (ownEm, ownGm) = (Own("em"), Own("gm"));
         var archived = sha.StartsWith("archive:", StringComparison.Ordinal);
@@ -503,7 +503,7 @@ public static class Restorer
                 PlayerRows.MarkRestored(con, i.Guid, i.ItemId);
             }
 
-            // the copies of items the account bought here come back next to the restored ones (State.KeepBought); the restored loadouts and equipped slots win
+            // the copies of items the account bought here (for an archive claim won or was given here too) come back next to the restored ones (State.KeepBought); the restored loadouts and equipped slots win
             // a refund of a dropped copy only when the restore keeps the account's wallet: a zip's wallet replaces it, money and all
             if (bought is not null) keptLodges = state.KeepBought(con, bought, m.Lodges.Select(l => State.LodgeTypeOf(l.Node)), refund: m.Wallet is null, lines);
 

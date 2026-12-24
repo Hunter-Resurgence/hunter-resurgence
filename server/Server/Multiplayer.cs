@@ -876,6 +876,8 @@ public sealed partial class State
             var theirs = con.Sharing(credit.Account);
             var (shot, score) = CreditHarvest(theirs, e3, e7, e22, game, e7Row);
             LinkHarvest(con, theirs, e3, Py.L(score["kill_id"]));  // the shooter's kill, before the harvester's copy of the update loses it
+            if (DecisionRefs is { } refs)
+                Decisions.Bring(con, refs, null, credit.Account, Py.L(score["kill_id"]), (long)Clock());
             CountedBy(theirs, Py.L(score["kill_id"]), () => HarvesterEvent(con, theirs, e3, e7, shot, eventId, mine), collector: con, key: "counted_harvester");
             con.Exec("RELEASE credit");
             shooters.Add(credit.Account);

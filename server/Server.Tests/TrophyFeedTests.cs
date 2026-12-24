@@ -92,15 +92,15 @@ public class TrophyFeedTests : SeasonTestBase
         return id;
     }
 
-    /// <summary>A rare coat's kill `kill` of the animal the game numbers `individual` (spawned, event 7, then harvested, event 3), and a trophy shot of it.</summary>
+    /// <summary>A rare coat's kill `kill` of the animal the game numbers `individual` (spawned, event 7, then harvested, event 3, both received now), and a trophy shot of it.</summary>
     long Trophy(long kill, long individual, string score = "50.0000", bool spawned = true)
     {
         Hunter(20, kill, Deer, score, coat: 2);
         using (var con = state.Store.Open(20))
         {
             var harvest = $$"""{"event": 3, "individual": {{individual}}, "extended_species": {{Deer}}, "of": {{kill}}}""";
-            if (spawned) con.Exec("INSERT INTO events (account_id, event, body) VALUES ($a, 7, ?)", $$"""{"event": 7, "individual": {{individual}}}""");
-            con.Exec("INSERT INTO events (account_id, event, body) VALUES ($a, 3, ?)", harvest);
+            if (spawned) con.Exec("INSERT INTO events (account_id, event, body, ts) VALUES ($a, 7, ?, ?)", $$"""{"event": 7, "individual": {{individual}}}""", (double)clock);
+            con.Exec("INSERT INTO events (account_id, event, body, ts) VALUES ($a, 3, ?, ?)", harvest, (double)clock);
             con.Exec("UPDATE kills SET individual = ?, harvest = ? WHERE account_id = $a AND kill_id = ?", individual, harvest, kill);
         }
         return Snap(individual);
@@ -164,6 +164,190 @@ public class TrophyFeedTests : SeasonTestBase
         var last = Parts(hook.Sent.Last(s => s.Method == HttpMethod.Post).Body).Json;
         Assert.Contains("score 60.0000", (string)last["content"]!);
         Assert.Equal(2, PostCount());
+    }
+
+    List<string> PostTexts() => [.. hook.Sent.Where(s => s.Method == HttpMethod.Post).Select(s => (string)Parts(s.Body).Json["content"]!)];
+
+    /// <summary>A row of account 20's `trophy_posts` as an earlier server left it.</summary>
+    void Row(long key, long photo, string status, string? message = null)
+    {
+        using var con = state.Store.Open();
+        con.Exec("INSERT INTO trophy_posts (account_id, individual, photo_id, due_ts, state, message_id, webhook_id) VALUES (20, ?, ?, 0, ?, ?, '1')", key, photo, status, message);
+    }
+
+    List<(long, string, string?)> Keys() => [.. Posts().Select(r => ((long)r[1], StateOf(r), r[5] as string))];
+
+    [Fact]
+    public async Task TwoWaitingShotsOfTwoAnimalsWithOneNumberAndSpawnMakeOnePostEach()
+    {
+        Feed();
+        Trophy(1, 5);
+        clock += 60;
+        Trophy(2, 5, score: "60.0000", spawned: false);  // the first animal's spawn matches both kills
+        var gallery = state.PublicGallery(20, 1, "https://web.test", 20)["rows"]!.AsArray();
+        Assert.Equal([2L, 1L], gallery.Select(r => (long)r!["kill"]!));
+        Assert.All(gallery, r => Assert.Equal((string)r!["url"]!, (string?)state.PublicSheet(20, (long)r["kill"]!, 20, "https://web.test")!["photo"]));
+        await Drain();
+        var texts = PostTexts();
+        Assert.Equal(2, texts.Count);
+        Assert.Single(texts, t => t.Contains("score 50.0000"));
+        Assert.Single(texts, t => t.Contains("score 60.0000"));
+    }
+
+    [Fact]
+    public async Task AShotStoredBeforeItsKillIsStillThatKillsShot()
+    {
+        Feed();
+        Trophy(1, 5);
+        clock -= 5;
+        var early = Snap(5);
+        var row = Assert.Single(Posts());
+        Assert.Equal((-1L, early), ((long)row[1], (long)row[2]));
+        await Drain();
+        Assert.Contains("score 50.0000", Assert.Single(PostTexts()));
+    }
+
+    [Theory]
+    [InlineData(-2)]  // keyed by the newer kill by an earlier start
+    [InlineData(5)]  // still keyed by the game's number
+    public async Task AfterTheStartAnOldPostedRowDoesNotBlockTheShotOfTheNewerAnimal(long key)
+    {
+        Feed();
+        state.TrophyFeed = null;  // the row below is an earlier server's
+        var first = Trophy(1, 5);
+        clock += 60;
+        Trophy(2, 5, score: "60.0000", spawned: false);
+        Row(key, first, "posted", "old");
+        _ = new Store(Db);  // a start
+        Assert.Equal([(-1L, "posted", "old")], Keys());
+        Feed();
+        Snap(5);  // of the newer animal
+        await Drain();
+        Assert.Contains("score 60.0000", Assert.Single(PostTexts()));
+        var keys = Keys();
+        _ = new Store(Db);
+        Assert.Equal(keys, Keys());
+        Assert.Equal([-1L, -2L], keys.Select(k => k.Item1));
+    }
+
+    [Theory]
+    [InlineData("posted", "waiting")]
+    [InlineData("waiting", "posted")]
+    [InlineData("deleted", "failed")]
+    public async Task TheStartLeavesOneRowOfAKillThatHadTwoAndPostsNothingAgain(string keyed, string numbered)
+    {
+        Feed();
+        state.TrophyFeed = null;
+        var shot = Trophy(1, 5);
+        Row(-1, shot, keyed, keyed == "posted" ? "old" : null);
+        Row(5, shot, numbered, numbered == "posted" ? "old" : null);  // an older server's after a rollback
+        _ = new Store(Db);
+        var kept = keyed == "deleted" ? (-1L, "deleted", null) : (-1L, "posted", (string?)"old");
+        Assert.Equal([kept], Keys());
+        Feed();
+        await Drain();
+        Assert.Equal(0, PostCount());
+    }
+
+    [Fact]
+    public void OfTwoWaitingRowsOfOneKillTheStartKeepsTheNewerShots()
+    {
+        Feed();
+        state.TrophyFeed = null;
+        var older = Trophy(1, 5);
+        clock += 60;
+        var newer = Snap(5);
+        Row(-1, older, "waiting");
+        Row(5, newer, "waiting");  // an older server's after a rollback
+        _ = new Store(Db);
+        var row = Assert.Single(Posts());
+        Assert.Equal((-1L, newer), ((long)row[1], (long)row[2]));
+    }
+
+    [Fact]
+    public void OfTwoWaitingRowsOfOneKillTheStartKeepsTheOneWhosePictureExists()
+    {
+        Feed();
+        state.TrophyFeed = null;
+        var kept = Trophy(1, 5);
+        clock += 60;
+        var gone = Snap(5);
+        Row(-1, gone, "waiting");  // the newer shot, but its picture was deleted
+        Row(5, kept, "waiting");
+        using (var con = state.Store.Open(20))
+            con.Exec("DELETE FROM photos WHERE account_id = $a AND id = ?", gone);
+        _ = new Store(Db);
+        var row = Assert.Single(Posts());
+        Assert.Equal((-1L, kept), ((long)row[1], (long)row[2]));
+    }
+
+    [Fact]
+    public void TheNewestKillGoesByTheHarvestsTimeNotByItsId()
+    {
+        Feed();
+        state.TrophyFeed = null;
+        Trophy(1, 5);
+        Trophy(2, 5, spawned: false);
+        using (var con = state.Store.Open(20))  // as `admin mp-harvests` leaves a moved kill: the higher id, the older time
+            con.Exec("UPDATE events SET ts = ? WHERE account_id = $a AND event = 3 AND json_extract(body, '$.of') = 2", (double)(clock - 60));
+        clock -= 600;
+        Snap(5);  // before both harvests: the older one, by time
+        Assert.Equal([1L, 1L, 2L], state.PublicGallery(20, 1, "https://web.test", 20)["rows"]!.AsArray().Select(r => (long)r!["kill"]!));  // newest shot first
+    }
+
+    [Fact]
+    public void ASecondRowWithAMessageMovesToASpareNumberNoAnimalHasAndStaysThere()
+    {
+        Feed();
+        state.TrophyFeed = null;
+        var one = Trophy(1, 5);
+        clock += 60;
+        Trophy(2, 5, spawned: false);
+        Row(-1, one, "posted", "a");
+        Row(-2, one, "posted", "b");  // the first animal's shot under the second's key
+        _ = new Store(Db);
+        Assert.Equal([1L << 40, -1L], Posts().Select(r => (long)r[1]).Order().Reverse());
+        var keys = Keys();
+        _ = new Store(Db);
+        Assert.Equal(keys, Keys());
+    }
+
+    [Fact]
+    public void AHarvestWithoutATimeCountsAsNotNewerThanAShot()
+    {
+        Feed();
+        state.TrophyFeed = null;
+        Trophy(1, 5);
+        clock += 60;
+        Snap(5);  // between the two harvests
+        clock += 60;
+        Trophy(2, 5, spawned: false);
+        IEnumerable<long> Kills() => state.PublicGallery(20, 1, "https://web.test", 20)["rows"]!.AsArray().Select(r => (long)r!["kill"]!);  // newest shot first
+        void Untimed(long kill)
+        {
+            using var con = state.Store.Open(20);
+            con.Exec("UPDATE events SET ts = NULL WHERE account_id = $a AND event = 3 AND json_extract(body, '$.of') = ?", kill);
+        }
+        Untimed(1);
+        Assert.Equal([2L, 1L, 1L], Kills());
+        Untimed(2);  // both from before events had a time: the newest
+        Assert.Equal([2L, 2L, 2L], Kills());
+    }
+
+    [Fact]
+    public void TheStartMovesARowOutOfAnothersWayBeforeItTakesTheKey()
+    {
+        Feed();
+        state.TrophyFeed = null;
+        var one = Trophy(1, 5);
+        clock += 60;
+        var two = Trophy(2, 5, spawned: false);
+        clock += 60;
+        Trophy(3, 5, spawned: false);
+        Row(-2, one, "posted", "a");  // each keyed by the animal after its own
+        Row(-3, two, "posted", "b");
+        _ = new Store(Db);
+        Assert.Equal([(-1L, "posted", "a"), (-2L, "posted", "b")], Keys());
     }
 
     [Fact]

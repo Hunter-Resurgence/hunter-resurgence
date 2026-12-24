@@ -19,12 +19,14 @@ namespace Resurgence.Server;
 /// serve the admin API (null: every listener). SteamHttp and DiscordHttp: how the sign-in asks Steam to confirm an assertion and how Linked Roles talk to
 /// Discord (default: a plain client; tests pass a fake one). LicenceHttp: how the licence check asks Steam's Web API (<see cref="SteamLicence"/>). CloudflareHttp: how the IP bans reach Cloudflare (<see cref="CloudflareRules"/>).
 /// WebsitePeers: the website's own addresses, which tell its requests from a copied cookie's (<see cref="SessionGuard"/>); none: the website-session rule is off.
-/// SentryTransport: where the error reports go with `sentry_dsn` set (default: the DSN's service; tests pass a fake one).</summary>
+/// SentryTransport: where the error reports go with `sentry_dsn` set (default: the DSN's service; tests pass a fake one).
+/// SeamHttp: how the anti-cheat service is called (<see cref="Seam"/>); SeamLog: its server log lines (default: the console).</summary>
 public sealed record ServerOptions(Replay.Game Game, string? WorkDir, bool Console,
     IReadOnlyList<IPNetwork>? TrustedProxies = null, string HostHeader = Settings.DefaultHostHeader, long MaxBodyBytes = Settings.DefaultMaxBodyBytes,
     IReadOnlyList<(IPAddress Address, int Port)>? AdminListeners = null,
     HttpClient? SteamHttp = null, HttpClient? DiscordHttp = null, HttpClient? LicenceHttp = null, HttpClient? CloudflareHttp = null,
-    IReadOnlyList<IPNetwork>? WebsitePeers = null, Sentry.Extensibility.ITransport? SentryTransport = null);
+    IReadOnlyList<IPNetwork>? WebsitePeers = null, Sentry.Extensibility.ITransport? SentryTransport = null,
+    HttpClient? SeamHttp = null, Action<string>? SeamLog = null);
 
 public static class ServerApp
 {
@@ -117,6 +119,14 @@ public static class ServerApp
         }
         if (o.Game.State is { Online: true } && SteamLicence.FromCfg(o.Game.Cfg, o.LicenceHttp ?? new HttpClient { Timeout = TimeSpan.FromSeconds(5), MaxResponseContentBufferSize = 1 << 20 }) is { } licence)
             builder.Services.AddSingleton(licence);  // docs/server.md#steam-licence
+        // the anti-cheat service (docs/server.md#anti-cheat-service): its status line in every mode; calls, the sync loop and the last sync at a stop only when the settings turn it on
+        var seam = o.Game.State is { } asked ? new Seam(asked, o.Game.Cfg, o.SeamHttp, o.WorkDir is null ? null : Path.Combine(o.WorkDir, "seam"), o.SeamLog) : null;
+        if (seam is not null)
+        {
+            o.Game.State!.Seam = seam.On ? seam : null;
+            builder.Services.AddSingleton(seam);
+            builder.Services.AddHostedService(_ => seam);
+        }
         // Linked Roles (docs/server.md#discord-linked-roles): on only with the Discord application's id and secret in the settings; the role bot only with its token, the guild and both roles too
         var roleBot = LinkedRoles.RoleBot.From(o.Game.Cfg);
         if (o.Game.State is { Online: true } linking && (string?)o.Game.Cfg["discord_client_id"] is { } discordId && (string?)o.Game.Cfg["discord_client_secret"] is { } discordSecret)
@@ -286,7 +296,9 @@ public static class ServerApp
                 var (ip, from, network) = (ctx.Items[Req.IpKey] as string, ctx.Items[Req.CountryKey] as string, ctx.Items[Req.AsnKey] as string);
                 // what routing found: a real data endpoint is one with this method that is no catch-all (a stale link, a GET of a POST-only route and the replay's fallback are not)
                 var endpoint = ctx.GetEndpoint() as RouteEndpoint;
-                var dataEndpoint = endpoint is not null && !endpoint.RoutePattern.Parameters.Any(p => p.IsCatchAll) && endpoint.Metadata.GetMetadata<HttpMethodMetadata>() is { } methods && methods.HttpMethods.Contains(ctx.Request.Method);
+                // the anti-cheat service's routes that read the cookie say themselves whether this request is for data (a relayed path comes through a catch-all)
+                var serviceData = endpoint?.Metadata.GetMetadata<SeamData>()?.Is(ctx) == true;
+                var dataEndpoint = serviceData || endpoint is not null && !endpoint.RoutePattern.Parameters.Any(p => p.IsCatchAll) && endpoint.Metadata.GetMetadata<HttpMethodMetadata>() is { } methods && methods.HttpMethods.Contains(ctx.Request.Method);
                 var headers = ctx.Request.Headers;
                 // a browser's document navigation; one without Fetch Metadata (an older browser, a proxy that drops it) asks for HTML
                 var navigation = HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsHead(ctx.Request.Method)
@@ -294,7 +306,7 @@ public static class ServerApp
                       || headers["Sec-Fetch-Mode"].Count == 0 && headers.Accept.ToString().Contains("text/html", StringComparison.OrdinalIgnoreCase) : false;
                 var outcome = signedIn.Ips.WebRequest(cookie, ip) ? SessionGuard.Outcome.Revoked
                     : signedIn.Guard.Before(new(cookie, ctx.Request.Method, ctx.Request.Path.Value ?? "", ctx.Connection.RemoteIpAddress, ctx.Request.Headers.UserAgent.ToString(), WebClient.From(ctx.Request.Headers), ip, from, network, dataEndpoint, navigation,
-                        SignIn.CookieOf(ctx.Request.Headers.Cookie.ToString(), DeviceKeys.Cookie)));
+                        SignIn.CookieOf(ctx.Request.Headers.Cookie.ToString(), DeviceKeys.Cookie), Data: serviceData));
                 if (outcome is SessionGuard.Outcome.Refused or SessionGuard.Outcome.Rejected)
                 {
                     // the website-session rule: the guard answers itself, the route never runs (a route that serves without a session, like the catalogue, would otherwise answer a copied cookie)
@@ -338,6 +350,8 @@ public static class ServerApp
         // the admin API with the requesting origin echoed, and the browser would then send the POST
         app.MapFallback("/{**path}", () => TypedResults.NotFound()).RequireHost(LocalHosts).ExcludeFromDescription();
         app.MapGame(o.Game);
+        if (seam is { On: true })
+            seam.Map(app, o.Game);
         if (o.Game.State?.Ips is { HasCloudflare: true } mirror)  // the one process that talks to Cloudflare (docs/server.md#ip-bans)
             app.Lifetime.ApplicationStarted.Register(() => mirror.StartLoop(app.Lifetime.ApplicationStopping));
         o.Game.State?.MarkReady();  // before the first request: the server's own downtime is no hunt's silence (#2114)
@@ -415,7 +429,7 @@ public static class ServerApp
                     ErrorReports.Capture(e, "purge");
                 }
             }
-            // the read counts (14 days from the day's start), the sessions' browser details (gone with the session, 30 days after its last use) and the device keys (90 days after their last use) go within the hour
+            // the read counts (14 days from the day's start), the sessions' browser details (gone with the session, 30 days after its last use), the device keys (90 days after their last use) and what is due of the anti-cheat decisions (Decisions.Purge) go within the hour
             void PurgeSessions()
             {
                 try
@@ -424,10 +438,11 @@ public static class ServerApp
                     kept.Store.PurgeReadDays(Store.Now());
                     kept.Store.PurgeDevices(Store.Now());
                     kept.Store.PurgeExpired();
+                    Decisions.Purge(kept.Store, Store.Now(), SeamSettings.KeepDays(o.Game.Cfg));
                 }
                 catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException)  // retried within the hour
                 {
-                    Console.Error.WriteLine("purge of read counts, device keys and expired sessions: " + e.Message);
+                    Console.Error.WriteLine("purge of read counts, device keys, expired sessions and anti-cheat decisions: " + e.Message);
                     ErrorReports.Capture(e, "session purge");
                 }
             }
@@ -443,6 +458,7 @@ public static class ServerApp
                     {
                         PurgeSessions();
                         if (tick % 24 == 0) Purge();
+                        await seam!.HourlyAsync();
                     }
                 }
                 catch (OperationCanceledException) { }
@@ -511,10 +527,10 @@ public sealed class Loopback : IAsyncDisposable
 
     public static async Task<Loopback> StartAsync(Replay.Game game, string? workDir = null, IReadOnlyList<IPNetwork>? trustedProxies = null, long maxBodyBytes = Settings.DefaultMaxBodyBytes,
         IReadOnlyList<(IPAddress Address, int Port)>? adminListeners = null, HttpClient? steamHttp = null, HttpClient? discordHttp = null, HttpClient? licenceHttp = null, bool console = false, HttpClient? cloudflareHttp = null,
-        IReadOnlyList<IPNetwork>? websitePeers = null, Sentry.Extensibility.ITransport? sentryTransport = null)
+        IReadOnlyList<IPNetwork>? websitePeers = null, Sentry.Extensibility.ITransport? sentryTransport = null, HttpClient? seamHttp = null, Action<string>? seamLog = null)
     {
         var app = ServerApp.Build(new ServerOptions(game, workDir, Console: console, trustedProxies, MaxBodyBytes: maxBodyBytes, AdminListeners: adminListeners, SteamHttp: steamHttp, DiscordHttp: discordHttp, LicenceHttp: licenceHttp, CloudflareHttp: cloudflareHttp,
-            WebsitePeers: websitePeers, SentryTransport: sentryTransport), k => k.Listen(IPAddress.Loopback, 0));
+            WebsitePeers: websitePeers, SentryTransport: sentryTransport, SeamHttp: seamHttp, SeamLog: seamLog), k => k.Listen(IPAddress.Loopback, 0));
         await app.StartAsync();
         var port = new Uri(app.Urls.First()).Port;
         var http = new HttpClient(new SocketsHttpHandler

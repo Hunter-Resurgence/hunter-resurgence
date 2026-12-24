@@ -74,9 +74,9 @@ import datetime, json, os, re, shutil, sqlite3, sys
 os.umask(0o077)  # the unscrubbed copy in the scratch folder is the server user's alone
 today, backups, prod, scratch, data, settings = sys.argv[1:7]
 GiB = 1 << 30
-# emptied: the tables of Store.cs that hold sessions, addresses, devices and messages; nulled: the columns that hold Discord tokens and the hunts' network data
-EMPTIED = ["web_sessions", "tokens", "devices", "account_ips", "banned_ips", "crash_reports", "read_days", "private_messages", "message_reports", "message_blocks"]
-NULLED = {"discord_links": ["access_token", "refresh_token"], "expeditions": ["ip", "asn", "country"]}
+# emptied: the tables of Store.cs that hold sessions, addresses, devices, messages and the anti-cheat service's decisions; nulled: the columns that hold Discord tokens, the hunts' network data and their marks
+EMPTIED = ["web_sessions", "tokens", "devices", "account_ips", "banned_ips", "crash_reports", "read_days", "private_messages", "message_reports", "message_blocks", "solo_players", "brought_harvests", "brought_decisions", "decision_deletions"]
+NULLED = {"discord_links": ["access_token", "refresh_token"], "expeditions": ["ip", "asn", "country", "shadowed", "shadowed_at"]}
 CONVERSATIONS = "path GLOB 'Chat_conversation*' OR path GLOB 'authenticated/pages/conversation_*/*'"  # the conversations kept with restored profiles
 # the data files of the production volume the backup does not hold: the first three the server cannot play without, the rest as present
 FILES = ["catalogue.json", "avatars.json", "challenges.json"]
@@ -107,12 +107,28 @@ def check_disk(db_size):
             die(f"needs {n} bytes on {path}, which has {free} free and must keep {reserve} (upload_min_free_bytes)")
 
 
+# added by the anti-cheat decisions: a backup made by a server from before them has none of these, and nothing to scrub there; everything else must be in the copy
+NEWER_TABLES = {"solo_players", "brought_harvests", "brought_decisions", "decision_deletions"}
+NEWER_COLUMNS = {"shadowed", "shadowed_at"}
+
+
+def present(con):
+    """The tables to empty and the columns to null that this copy has."""
+    tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    nulled = {}
+    for t, cols in NULLED.items():
+        have = {r[1] for r in con.execute(f"PRAGMA table_info({t})")}
+        nulled[t] = [c for c in cols if c in have or c not in NEWER_COLUMNS]
+    return [t for t in EMPTIED if t in tables or t not in NEWER_TABLES], nulled
+
+
 def scrub(db):
     con = sqlite3.connect(db, isolation_level=None)
+    emptied, nulled = present(con)
     con.execute("BEGIN")
-    for t in EMPTIED:
+    for t in emptied:
         con.execute(f"DELETE FROM {t}")
-    for t, cols in NULLED.items():
+    for t, cols in nulled.items():
         con.execute(f"UPDATE {t} SET " + ", ".join(f"{c} = NULL" for c in cols))
     con.execute(f"DELETE FROM extras WHERE {CONVERSATIONS}")
     con.execute("COMMIT")
@@ -122,8 +138,9 @@ def scrub(db):
 def verify(db):
     con = sqlite3.connect(db)
     con.execute("PRAGMA query_only = 1")
-    left = [f"SELECT COUNT(*) FROM {t}" for t in EMPTIED]
-    left += [f"SELECT COUNT(*) FROM {t} WHERE " + " OR ".join(f"{c} IS NOT NULL" for c in cols) for t, cols in NULLED.items()]
+    emptied, nulled = present(con)
+    left = [f"SELECT COUNT(*) FROM {t}" for t in emptied]
+    left += [f"SELECT COUNT(*) FROM {t} WHERE " + " OR ".join(f"{c} IS NOT NULL" for c in cols) for t, cols in nulled.items()]
     left.append(f"SELECT COUNT(*) FROM extras WHERE {CONVERSATIONS}")
     bad = [q for q in left if con.execute(q).fetchone()[0]]
     con.close()
@@ -221,6 +238,20 @@ INSERT INTO extras VALUES (1, 'Chat_conversations.json', 'MARKER-chat-a'), (1, '
     (1, 'authenticated/pages/conversation_9/response.json', 'MARKER-chat-c'), (1, 'Profile.json', 'KEEP-profile');
 INSERT INTO expeditions VALUES (1, 1, 'MARKER-ip', 'MARKER-asn', 'MARKER-country');
 """)
+if sys.argv[3:] != ["old"]:  # "old": a backup of a server from before the anti-cheat decisions
+    con.executescript("""
+ALTER TABLE expeditions ADD COLUMN shadowed INTEGER;
+ALTER TABLE expeditions ADD COLUMN shadowed_at INTEGER;
+UPDATE expeditions SET shadowed = 'MARKER-shadowed', shadowed_at = 'MARKER-shadowed-at';
+CREATE TABLE solo_players (player TEXT, until INTEGER);
+CREATE TABLE brought_harvests (account_id INTEGER, player TEXT);
+CREATE TABLE brought_decisions (player TEXT, hunt TEXT);
+CREATE TABLE decision_deletions (player TEXT, deleted_at INTEGER);
+INSERT INTO solo_players VALUES ('MARKER-solo', 1);
+INSERT INTO brought_harvests VALUES (1, 'MARKER-bringer');
+INSERT INTO brought_decisions VALUES ('MARKER-decision', '');
+INSERT INTO decision_deletions VALUES ('MARKER-deleted', 1);
+""")
 con.executemany("INSERT INTO private_messages (content) VALUES (?)", [("MARKER-message " + "x" * 200,)] * 500)
 con.commit()
 con.close()
@@ -283,8 +314,8 @@ one = lambda q: con.execute(q).fetchall()
 assert one("SELECT name FROM accounts") == [("KEEP-account",)]
 assert one("SELECT discord_id, access_token, refresh_token FROM discord_links") == [("KEEP-discord-id", None, None)]
 assert one("SELECT path FROM extras") == [("Profile.json",)]
-assert one("SELECT ip, asn, country FROM expeditions") == [(None, None, None)]
-for t in ("web_sessions", "tokens", "devices", "account_ips", "banned_ips", "crash_reports", "read_days", "private_messages", "message_reports", "message_blocks"):
+assert one("SELECT ip, asn, country, shadowed, shadowed_at FROM expeditions") == [(None, None, None, None, None)]
+for t in ("web_sessions", "tokens", "devices", "account_ips", "banned_ips", "crash_reports", "read_days", "private_messages", "message_reports", "message_blocks", "solo_players", "brought_harvests", "brought_decisions", "decision_deletions"):
     assert one(f"SELECT COUNT(*) FROM {t}") == [(0,)], t
 PY
 	for f in catalogue.json avatars.json challenges.json mission_rules.json mission-texts/en.json news/a.png archive/archive.db; do
@@ -293,6 +324,19 @@ PY
 	for f in games.json telemetry.jsonl photos state.db-wal; do
 		[ ! -e "$data/$f" ] || bad "$f is in the staging volume"
 	done
+
+	# a backup of a server from before the newest tables and columns: they are skipped, all else is scrubbed
+	rm "$t/backups/state-20261214.db"
+	fixture "$t" 20261214 old
+	( main ) > /dev/null || bad "the reset failed on a backup without the newest tables"
+	"$py" - "$data/state.db" <<'PY' || bad "the copy of a backup without the newest tables is wrong"
+import sqlite3, sys
+if b"MARKER" in open(sys.argv[1], "rb").read():
+    sys.exit("a marker string is in the published file")
+con = sqlite3.connect(sys.argv[1])
+assert con.execute("SELECT COUNT(*) FROM sqlite_master WHERE name = 'solo_players'").fetchone() == (0,)
+assert con.execute("SELECT name FROM accounts").fetchall() == [("KEEP-account",)]
+PY
 
 	# a failure after the scrub (a data file the server cannot play without is missing), a backup too old and too little free disk: nothing stays in the volume or the scratch folder
 	rm "$t/prod/catalogue.json"

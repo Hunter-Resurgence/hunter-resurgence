@@ -152,9 +152,9 @@ public sealed class SessionGuard(Store store, Func<long> now)
 
     /// <summary>What a request carrying a session cookie shows the guard: its method and path, the TCP peer, its own User-Agent, what the website says about the browser (believed from <see cref="WebsitePeers"/> only), the address
     /// the server worked out for it and the country and network a trusted proxy named (evidence for the alert). <c>DataEndpoint</c>: routing matched a data endpoint (not a catch-all, with this method); <c>Navigation</c>: a browser's document navigation (`Sec-Fetch-Mode: navigate` or `Sec-Fetch-Dest: document`);
-    /// <c>Bound</c>: the device key's proof the request carried (<see cref="DeviceKeys.Cookie"/>).</summary>
+    /// <c>Bound</c>: the device key's proof the request carried (<see cref="DeviceKeys.Cookie"/>); <c>Data</c>: the route itself says the request is for data, whatever its path (the anti-cheat service's routes).</summary>
     public sealed record Probe(string Cookie, string Method, string Path, IPAddress? Peer, string? Agent, WebClient? Web, string? Ip, string? Country, string? Asn,
-        bool DataEndpoint = true, bool Navigation = false, string? Bound = null);
+        bool DataEndpoint = true, bool Navigation = false, string? Bound = null, bool Data = false);
 
     /// <summary>The paths of the data routes (what a browser never asks the server for: its own routes are the exempt ones, see docs/server/sign-in.md#session-guard): `/hunters/*` but the organ pictures, `/leaderboards/*`, `/account/*`, `/catalog/*`,
     /// `/stats/hunting`, `/auth/me`, `/auth/launch`, `/auth/lodge_join` and `/auth/species_content`.</summary>
@@ -195,7 +195,7 @@ public sealed class SessionGuard(Store store, Func<long> now)
         // 1: a website session shown outside the website on a data route (a browser never asks for one; the launcher's session is an app one). Only a request routed to a real data endpoint
         // by a script is revoked; a browser's document navigation, a path with no data endpoint and a method the route does not take are refused with the 401 and the session stays (alert mode
         // and a tripped rule: served). They alert all the same (a script can send the navigation headers too), and never count for the breaker
-        if (cfg.Peers.Count > 0 && s.Kind == "web" && !website && IsDataRoute(p.Path))
+        if (cfg.Peers.Count > 0 && s.Kind == "web" && !website && (p.Data || IsDataRoute(p.Path)))
         {
             if (p.DataEndpoint && !p.Navigation) return Fire(cfg, Rule.WebCookie, s, evidence, "\U0001F36A", "Website session used outside the website", reject: true);
             if (cfg.Modes.WebCookie != RuleMode.Off)

@@ -1,5 +1,6 @@
 # The staging copy of the website and the community server, on the production host beside compose.yml (docs/deploy.md). Run from ~/staging/; values come from the .env there.
 # Own project, own volumes, own network: it never joins production's `edge` or `internal`, so a container of another project cannot reach it, and Caddy (host-only ~/web/compose.override.yml) joins `staging-edge` for it.
+# The one exception is optional: compose.staging.anticheat.yml, added when the host switches it on, puts staging-server on the anti-cheat service's network too.
 # Created once by the operator, with an explicit subnet (Docker refuses fixed addresses on a network without one): docker network create --subnet 172.30.20.0/24 staging-edge
 name: staging
 x-logging: &logging { driver: journald } # the host journal keeps the logs when a roll-out recreates a container
@@ -31,6 +32,7 @@ services:
     logging: *logging
     image: ${SERVER_IMAGE:?a digest reference written by the roll-out}
     restart: unless-stopped
+    stop_grace_period: 30s # as production's server (compose.yml)
     environment:
       SERVER_STAGING: "1" # the guard that tells the server it runs on the staging copy
       SERVER_SETTINGS: /srv/config/settings.json # the staging settings: paths in it are absolute (/srv/install, ...), a relative one would be taken from /srv/config
@@ -43,7 +45,6 @@ services:
       - { type: bind, source: "${SERVER_DIR:?production's server folder}/images", target: /srv/images, read_only: true, bind: *ro }
       - { type: bind, source: "${SERVER_DIR:?production's server folder}/avatar-uploads", target: /srv/avatar-uploads, read_only: true, bind: *ro }
       - { type: bind, source: "${SERVER_DIR:?production's server folder}/geoip.mmdb", target: /srv/geoip.mmdb, read_only: true, bind: *ro }
-      - { type: bind, source: "${SERVER_DIR:?production's server folder}/variants.json", target: /srv/variants.json, read_only: true, bind: *ro }
       - { type: bind, source: ./config, target: /srv/config, read_only: true, bind: *ro } # a folder: a single-file bind keeps the old file after an editor replaces it, and the run-time watchers expect a folder
       - natptstate:/natpt:ro # production's punch-through list of clients, for `natpt_clients_file` of the staging settings: multiplayer uses production's punch-through server
     networks:

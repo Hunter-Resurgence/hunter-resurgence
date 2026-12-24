@@ -22,7 +22,6 @@ public sealed class Settings
     public JsonObject? Raw { get; init; }
     public required string DataDir { get; init; }
     public required string MirrorDir { get; init; }
-    public string? VariantsFile { get; init; }
     public required IReadOnlyList<Listener> Listeners { get; init; }
     /// <summary>The address and port of every listener that serves the admin API.</summary>
     public IReadOnlyList<(IPAddress Address, int Port)> AdminListeners => [.. Listeners.Where(l => l.Admin).Select(l => (l.Address, l.Port))];
@@ -107,8 +106,12 @@ public sealed class Settings
         cfg["bug_bounty"] = ParseBugBounty(root["bug_bounty"]);  // the bug bounty's levels, repository, forum, closers and secret (docs/server.md#bug-bounty), read again by State.LoadBugBounty and when the file changes
         cfg["daily_links"] = ParseDailyLinks(root["daily_links"]);  // the operator's links with a daily reward (docs/server.md#daily-links), read again by State.LoadDailyLinks and when the file changes
         cfg["competitions"] = ParseCompetitions(root["competitions"]);  // the operator's competitions (docs/server.md#competitions), read again by State.LoadCompetitions and when the file changes
+        cfg["client_pages"] = ClientPages.ParseSetting(root["client_pages"]);  // the in-game pages answered with this server's own version (docs/server.md), read at each request
         cfg["harvest_checks"] = HarvestRules.Normalize(root["harvest_checks"], root["harvest_bounds"]);  // the harvest checks and bounds (docs/server.md#harvest-checks), read again by GmBonusWatch
         cfg["write_limits"] = State.WriteLimitsOf(root["write_limits"]);  // the write routes' caps (docs/server.md#harvest-checks), read again by GmBonusWatch
+        SeamSettings.Parse(root, cfg, baseDir);  // the anti-cheat service (docs/server.md#anti-cheat-service), read at the start only
+        if ((string)cfg[SeamSettings.Mode]! == SeamSettings.Enforce && cfg["write_limits"]!["heartbeat"]!["minute"]!.GetValue<int>() == 0)
+            throw new InvalidDataException("attestation: enforce needs write_limits.heartbeat.minute above 0");
         // a seasonal event (docs/server.md#seasonal-events): checked here, read again from cfg by Replay.LoadState
         cfg["event"] = SeasonalEvent.Parse(root["event"]) is null ? null : root["event"]!.DeepClone();
         cfg["event_community_divisor"] = root["event_community_divisor"] switch
@@ -220,7 +223,6 @@ public sealed class Settings
             Raw = root,
             DataDir = dataDir,
             MirrorDir = mirrorDir,
-            VariantsFile = Text(root, "variants_file") is { } v ? Path.GetFullPath(v, baseDir) : null,
             Listeners = listeners,
             TrustedProxies = proxies,
             WebsitePeers = Networks(root, "website_peers", strict: true),

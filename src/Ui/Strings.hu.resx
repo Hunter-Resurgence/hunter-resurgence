@@ -394,7 +394,6 @@
   <data name="GameSettings.Borderless" xml:space="preserve"><value>Keret nélküli</value></data>
   <data name="GameSettings.Exclusive" xml:space="preserve"><value>Teljes képernyő (kizárólagos)</value></data>
   <data name="GameSettings.Windowed" xml:space="preserve"><value>Ablakos</value></data>
-  <data name="GameSettings.BorderlessHelp" xml:space="preserve"><value>A teljes képernyőt kitölti, annak saját felbontásán. Az Alt+Tab azonnal vált.</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Függőleges szinkron</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Képernyőfelbontás</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
@@ -408,7 +407,6 @@
   <data name="GameSettings.Aniso" xml:space="preserve"><value>Anizotrop szűrés</value></data>
   <data name="GameSettings.ContextHelp" xml:space="preserve"><value>Környezetfüggő súgó</value></data>
   <data name="GameSettings.AudioMemory" xml:space="preserve"><value>Bővített hangmemória</value></data>
-  <data name="GameSettings.AudioHelp" xml:space="preserve"><value>Nagyjából 30 MB-tal több memóriát használ a hanghoz. A következő indításkor lép életbe.</value></data>
   <data name="GameSettings.Low" xml:space="preserve"><value>Alacsony</value></data>
   <data name="GameSettings.Medium" xml:space="preserve"><value>Közepes</value></data>
   <data name="GameSettings.High" xml:space="preserve"><value>Magas</value></data>
@@ -1896,6 +1894,7 @@ A javításhoz nyisd meg a Windows Gépház &gt; Idő és nyelv &gt; Dátum és 
   <data name="Exit.NoWindow" xml:space="preserve"><value>A játék nem nyitott ablakot, ezért az indító bezárta. Frissítsd a videokártya illesztőprogramját, zárd be a játék többi példányát, és indítsd újra. Ha megismétlődik, küldj hibajelentést.</value></data>
   <data name="Exit.Router" xml:space="preserve"><value>A játékot bezárták a vadászat indítása közben. Ez akár 30 másodpercig is tarthat, amíg a játék megkeresi az útválasztót, és az ablaka nem biztos, hogy válaszol. Indítsd újra, és várj.</value></data>
   <data name="Exit.DirectCut" xml:space="preserve"><value>A szerver válaszolt, de a válasza soha nem ért el a játékhoz. A hálózatod úgy tűnik, megszakítja a nagy letöltéseket a szerverünk gazdájától (Cloudflare). Teljes alagút módú (TUN) VPN vagy a Cloudflare WARP megoldja; a proxy módú VPN-alkalmazás csak az indítót fedi le, a játékot nem.</value></data>
+  <data name="Exit.DirectTimeout" xml:space="preserve"><value>A játék kapcsolata a szerverrel túllépte az időkorlátot. Lehet, hogy a hálózatod blokkolja vagy megszakítja a forgalmat a szerverünk gazdája (Cloudflare) felé. Teljes alagút módú (TUN) VPN vagy a Cloudflare WARP megoldhatja; a proxy módú VPN-alkalmazás csak az indítót fedi le, a játékot nem.</value></data>
   <data name="Exit.Mods" xml:space="preserve"><value>A játék a mappájában lévő modfájlok miatt összeomlott: {0}.</value></data>
   <data name="Exit.MoveMods" xml:space="preserve"><value>Áthelyezés</value></data>
   <data name="Exit.RestoreMods" xml:space="preserve"><value>Visszahelyezés</value></data>
@@ -1924,13 +1923,13 @@ A javításhoz nyisd meg a Windows Gépház &gt; Idő és nyelv &gt; Dátum és 
   <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>A játék indítása Steamen keresztül</value></data>
   <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Az indító kis méretűre állítása a játék futása közben</value></data>
   <data name="GameSettings.Dxvk" xml:space="preserve"><value>Teljesítmény-megjelenítő (béta)</value></data>
-  <data name="GameSettings.DxvkHelp" xml:space="preserve"><value>Kb. 20%-kal több FPS, és kevesebb memóriahiány miatti összeomlás. Kb. 1 GB-tal több videomemóriát használ. Kapcsold ki, ha a kép hibásnak tűnik, vagy kevés a videomemóriád.</value></data>
+  <data name="GameSettings.DxvkHelp" xml:space="preserve"><value>Vulkannal rajzolja a játékot. A tesztgépünkön körülbelül 20%-kal több FPS-t adott, és a játék ritkábban fogy ki a memóriából.
+Több videomemóriát használ, mint a szokásos megjelenítő. Kapcsolja ki, ha a kép hibás, vagy ha a játék akadozni kezd.</value></data>
   <data name="GameSettings.DxvkNo" xml:space="preserve"><value>Ez a gép nem tudja futtatni, ezért a játék nélküle indul. Az ellenőrzés eredménye: {0}</value></data>
   <data name="GameSettings.DxvkOldDriver" xml:space="preserve"><value>A videókártya-illesztőprogramod túl régi ehhez a teljesítmény-megjelenítőhöz (Vulkan 1.4 kell hozzá): frissítsd. Addig a játék nélküle indul. Az ellenőrzés eredménye: {0}</value></data>
   <data name="GameSettings.MsaaDxvk" xml:space="preserve"><value>A teljesítmény-renderelő legfeljebb 4x-et enged: 8x-nél a lombozat feletti célzás rontja a képkockasebességet.</value></data>
   <data name="GameFolder.Change" xml:space="preserve"><value>Módosítás…</value></data>
   <data name="GameSettings.Language" xml:space="preserve"><value>A játék nyelve</value></data>
-  <data name="GameSettings.LanguageHelp" xml:space="preserve"><value>A játék menüinek és oldalainak nyelve. A következő indításkor lép életbe.</value></data>
   <data name="GameSettings.LanguageNote" xml:space="preserve"><value>Nyelv a következő indításkor: {0}. A játék egyes szövegei csak angolul érhetők el.</value></data>
   <data name="GameSettings.Units" xml:space="preserve"><value>Mértékegységek</value></data>
   <data name="GameSettings.Metric" xml:space="preserve"><value>Metrikus (m, kg)</value></data>
@@ -1939,6 +1938,43 @@ A javításhoz nyisd meg a Windows Gépház &gt; Idő és nyelv &gt; Dátum és 
   <data name="GameSettings.TimeZoneAuto" xml:space="preserve"><value>Automatikus (böngésző)</value></data>
   <data name="GameSettings.DateFormat" xml:space="preserve"><value>Dátumformátum</value></data>
   <data name="GameSettings.TimeFormat" xml:space="preserve"><value>Időformátum</value></data>
+  <data name="GameSettings.Quality" xml:space="preserve"><value>Grafika minősége</value></data>
+  <data name="GameSettings.Advanced" xml:space="preserve"><value>Speciális beállítások</value></data>
+  <data name="GameSettings.GroupDisplay" xml:space="preserve"><value>Képernyő és grafika</value></data>
+  <data name="GameSettings.GroupLanguage" xml:space="preserve"><value>Nyelv és mértékegységek</value></data>
+  <data name="GameSettings.GroupDetails" xml:space="preserve"><value>Grafikai részletek</value></data>
+  <data name="GameSettings.GroupStart" xml:space="preserve"><value>A játék indítása</value></data>
+  <data name="GameSettings.GroupInGame" xml:space="preserve"><value>A játékban</value></data>
+  <data name="GameSettings.GroupDates" xml:space="preserve"><value>Dátumok és időpontok</value></data>
+  <data name="GameSettings.GroupFiles" xml:space="preserve"><value>Fájlok és javítás</value></data>
+  <data name="GameSettings.SaveFirst" xml:space="preserve"><value>Előbb mentse vagy vesse el a módosításokat.</value></data>
+  <data name="GameSettings.Custom" xml:space="preserve"><value>Egyéni</value></data>
+  <data name="GameSettings.AboutHint" xml:space="preserve"><value>Mutasson egy beállításra, és látja, mire való.</value></data>
+  <data name="GameSettings.AboutDisplay" xml:space="preserve"><value>Keret nélküli: a teljes képernyőt kitölti, annak saját felbontásán. Az Alt+Tab azonnal vált.
+Teljes képernyő: a képernyő csak a játéké. Az átváltás tovább tart.
+Ablakos: a játék egy szokásos ablakban fut.</value></data>
+  <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Hány képpontot rajzol a játék, és másodpercenként hányszor frissül a képernyő. A kisebb felbontás gyorsabb, de kevésbé éles.</value></data>
+  <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Együtt állítja a táj összetettségét, a textúrák és az árnyékok minőségét. Alacsonyabban gyorsabb, magasabban szebb.
+Egyéni: a három külön van beállítva a speciális beállításokban.</value></data>
+  <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Távolságok és súlyok a játékban, az indítóban és a weboldalon: méter és kilogramm, vagy yard és font.</value></data>
+  <data name="GameSettings.AboutTexture" xml:space="preserve"><value>Milyen éles közelről a talaj, a növények és az állatok. A következő indítástól érvényes.</value></data>
+  <data name="GameSettings.AboutShadow" xml:space="preserve"><value>Milyen élesek az árnyékok. Minden fokozat megduplázza a részletességüket, és több munkát ad a videokártyának.</value></data>
+  <data name="GameSettings.AboutMsaa" xml:space="preserve"><value>Elsimítja a recés éleket. A nagyobb érték tisztább képet ad, de csökkenti a képkockaszámot.</value></data>
+  <data name="GameSettings.AboutAniso" xml:space="preserve"><value>Élesen tartja a talajt, ha lapos szögben látja, például egy ösvényt messze maga előtt.</value></data>
+  <data name="GameSettings.AboutVsync" xml:space="preserve"><value>Megakadályozza, hogy forduláskor széttörjön a kép. A képkockaszám ilyenkor nem lépi túl a képernyő frissítését.</value></data>
+  <data name="GameSettings.AboutFolder" xml:space="preserve"><value>Az a mappa, ahonnan az indító elindítja a játékot. Módosítsa, ha az indító rosszat talált, vagy ha több példánya van.</value></data>
+  <data name="GameSettings.AboutSteam" xml:space="preserve"><value>Be: a játék a Steamen keresztül indul.
+Ki: az indító közvetlenül indítja.</value></data>
+  <data name="GameSettings.AboutMinimize" xml:space="preserve"><value>Vadászat közben az indító a tálcára kerül, és visszatér, amikor a játék bezárul. Kapcsolja ki, ha nyitva hagyná, például egy második képernyőn.</value></data>
+  <data name="GameSettings.AboutHints" xml:space="preserve"><value>A játékban tippeket ad ahhoz, amit éppen csinál. Kezdőknek hasznos.</value></data>
+  <data name="GameSettings.AboutAudio" xml:space="preserve"><value>Körülbelül 30 MB-tal több memóriát ad a játék hangjának. Hagyja kikapcsolva, ha a játék kifogy a memóriából. A következő indítástól érvényes.</value></data>
+  <data name="GameSettings.AboutTimeZone" xml:space="preserve"><value>Az indítóban és a weboldalon látható időpontok időzónája. Az automatikus ennek a gépnek az időzónája.</value></data>
+  <data name="GameSettings.AboutDates" xml:space="preserve"><value>Hogyan jelennek meg a dátumok az indítóban és a weboldalon.</value></data>
+  <data name="GameSettings.AboutTimes" xml:space="preserve"><value>Hogyan jelennek meg az időpontok az indítóban és a weboldalon.</value></data>
+  <data name="GameSettings.AboutSteamOption" xml:space="preserve"><value>A Steam Játék gombja ezt az indítót nyitja meg.</value></data>
+  <data name="GameSettings.AboutLogfiles" xml:space="preserve"><value>Megnyitja a mappát, ahová a játék a naplóit írja. Hasznos, ha hibát jelent.</value></data>
+  <data name="GameSettings.AboutLauncherCache" xml:space="preserve"><value>Törli az oldalakat és képeket, amelyeket az indító ezen a gépen tárol. Próbálja ki, ha az indító rosszul jelenik meg. Bejelentkezve marad.</value></data>
+  <data name="GameSettings.AboutGameCache" xml:space="preserve"><value>Törli az oldalakat, amelyeket a játék ezen a gépen tárol. Próbálja ki, ha a játék menüi rosszul jelennek meg vagy üresek. Előbb zárja be a játékot.</value></data>
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>A házigazda hálózata</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Még nem elérhető</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Nem csatlakozhatsz ehhez a játékhoz: a házigazda kapcsolata nem támogatott (a játék nem tud IPv6-on csatlakozni). Kérd meg a házigazdát, hogy frissítse a launchert, és indítsa újra a játékot.</value></data>
@@ -2003,6 +2039,7 @@ A javításhoz nyisd meg a Windows Gépház &gt; Idő és nyelv &gt; Dátum és 
   <data name="Referral.CopyLink" xml:space="preserve"><value>Meghívó link másolása</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Átmásolva</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Küldd el a linket egy barátodnak. Ha regisztrált és beírta a kódodat, a haladását a meghívók oldalán látod.</value></data>
+  <data name="Referral.FriendsOnly" xml:space="preserve"><value>A kódodat a barátaiddal oszd meg, ne más játékosok játékaiban.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Meghívottaid haladásának megtekintése</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Teljesítő meghívottak: {0} · következő jutalomszint: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Teljesítő meghívottak: {0} · minden jutalomszint elérve</value></data>

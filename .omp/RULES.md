@@ -1,6 +1,6 @@
 - Public repository (full rules: CONTRIBUTING.md#rules): only README.md and `server/Server/ProtocolLiterals.cs` (the names the client requires) name the game; no real hosts, domains, ids, handles, tokens or emails in any file, commit, issue or PR.
 - No game files or data, and nothing about how knowledge of the game or its servers was obtained.
-- Before your first edit, read AGENTS.md and the docs it links: their rules bind you too.
+- Before your first edit, read the doc of each component you change (AGENTS.md names them): its rules bind you too.
 - Work only in this worktree and its branch. Never commit to `main`.
 - Run git and gh with the bash tool, not from eval or a script. Merge a PR only when the user says so in this conversation, with `gh pr merge <n> --squash --delete-branch`.
 - Run `dotnet build hunter-resurgence.slnx -c Release` and `dotnet test hunter-resurgence.slnx -c Release --no-build` before calling a step done.

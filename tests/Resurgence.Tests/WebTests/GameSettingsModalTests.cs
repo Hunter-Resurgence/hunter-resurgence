@@ -8,17 +8,6 @@ namespace Resurgence.Tests.WebTests;
 
 public sealed class GameSettingsModalTests : UiContext
 {
-    [Theory]
-    [InlineData("0", false)]
-    [InlineData("1", false)]
-    [InlineData("2", true)]
-    public void TheMemoryWarningShowsOnlyOnHighTextures(string quality, bool warning)
-    {
-        var cut = Render<GameSettingsModal>();
-        cut.Find("#texture_quality").Change(quality);
-        Assert.Equal(warning ? 1 : 0, cut.FindAll("#highQualityTextureWarning").Count);
-    }
-
     // #1663: a PC whose driver has Vulkan 1.3 only is told, under the box, that its graphics driver is too old and which devices were found
     [Fact]
     public void TheRendererBoxSaysNothingWhenThePcCanRunIt() => Assert.Empty(Render<GameSettingsModal>().FindAll("#dxvk_why"));
@@ -30,7 +19,7 @@ public sealed class GameSettingsModalTests : UiContext
         var why = Render<GameSettingsModal>().Find("#dxvk_why");
         Assert.Contains("graphics driver is too old", why.TextContent);
         Assert.Contains("Example Graphics 630 1.3.215", why.TextContent);
-        Assert.Equal("dxvk", why.ParentElement!.QuerySelector("input")!.Id);
+        Assert.Contains("dxvk_why", why.ParentElement!.QuerySelector("#dxvk")!.GetAttribute("aria-describedby"));
     }
 
     // #1663: the PC check is asked while the box is ticked, not for a box that is off until the player ticks it, and never in the first-start dialog
@@ -84,12 +73,12 @@ public sealed class GameSettingsModalTests : UiContext
         var cut = Render<GameSettingsModal>();
         Assert.Equal(["0", "1", "2"], cut.FindAll("#msaa option").Select(o => o.GetAttribute("value")));
         Assert.Equal("2", cut.Find("#msaa").GetAttribute("value"));
-        Assert.Contains("up to 4x", cut.Find("#msaa_dxvk").TextContent);
+        Assert.Contains("up to 4x", cut.Find("#msaa-about").TextContent);
 
         cut.Find("#dxvk").Change(false);
         Assert.Equal(["0", "1", "2", "3"], cut.FindAll("#msaa option").Select(o => o.GetAttribute("value")));
         Assert.Equal("3", cut.Find("#msaa").GetAttribute("value"));
-        Assert.Empty(cut.FindAll("#msaa_dxvk"));
+        Assert.DoesNotContain("up to 4x", cut.Find("#msaa-about").TextContent);
 
         cut.Find("#dxvk").Change(true);
         cut.Find(".btn-primary").Click();
@@ -112,6 +101,135 @@ public sealed class GameSettingsModalTests : UiContext
         Assert.Equal("1", cut.Find("#msaa").GetAttribute("value"));
         cut.Find(".btn-primary").Click();
         Assert.Equal(1, spy.Saved.Msaa);
+    }
+
+    // #2222: one quality for scene, texture and shadow (texture has no Very High); a single list changed by hand makes it Custom, and what it does not cover keeps its value
+    [Theory]
+    [InlineData("0", 0, 0, 0)]
+    [InlineData("1", 1, 1, 1)]
+    [InlineData("2", 2, 2, 2)]
+    [InlineData("3", 3, 2, 3)]
+    public async Task AQualitySetsSceneTextureAndShadowAndNothingElse(string quality, int scene, int texture, int shadow)
+    {
+        var spy = new MsaaSpy(3, false);
+        Services.AddSingleton<IGameSettingsService>(spy);
+        var cut = Render<GameSettingsModal>();
+        var before = (await spy.ReadAsync()).Options;
+        cut.Find("#graphics_quality").Change(quality);
+        Assert.Equal(quality, cut.Find("#graphics_quality").GetAttribute("value"));
+        cut.Find(".btn-primary").Click();
+        Assert.Equal(before with { Scene = scene, Texture = texture, Shadow = shadow }, spy.Saved);
+    }
+
+    [Fact]
+    public async Task AMixedQualityIsCustomAndSavedAsItWas()
+    {
+        var spy = new MsaaSpy(3, false);  // scene 2, texture 0, shadow 0
+        Services.AddSingleton<IGameSettingsService>(spy);
+        var cut = Render<GameSettingsModal>();
+        Assert.Equal("4", cut.Find("#graphics_quality").GetAttribute("value"));
+        cut.Find(".btn-primary").Click();
+        Assert.Equal((await spy.ReadAsync()).Options, spy.Saved);
+
+        cut.Find("#graphics_quality").Change("1");
+        Assert.Empty(cut.FindAll("#graphics_quality option[value='4']"));
+        cut.Find("#shadow_quality").Change("3");
+        Assert.Equal("4", cut.Find("#graphics_quality").GetAttribute("value"));
+    }
+
+    // each setting and tool has an explanation, which is also what a screen reader reads after its name
+    [Fact]
+    public void EveryControlHasItsExplanation()
+    {
+        var cut = Render<GameSettingsModal>();
+        var controls = cut.FindAll(".rows select, .rows input, .rows button");
+        Assert.True(controls.Count > 15);
+        Assert.All(controls, c => Assert.NotEmpty(cut.Find("#" + c.GetAttribute("aria-describedby")!.Split(' ')[0]).TextContent.Trim()));
+        Assert.Equal("Vertical Sync", cut.Find("#" + cut.Find("#vsync").GetAttribute("aria-labelledby")).TextContent);
+    }
+
+    // a window that takes this one's place would drop the unsaved choices
+    [Theory]
+    [InlineData("#game-folder")]
+    [InlineData("#steam-option")]
+    public void AnotherWindowOpensOnlyWithoutUnsavedChoices(string button)
+    {
+        var modal = Services.GetRequiredService<ModalService>();
+        var cut = Render<GameSettingsModal>();
+        cut.Find("#graphics_quality").Change("1");
+        cut.Find(button).Click();
+        Assert.Null(modal.Type);
+        Assert.Contains("Save your changes first", cut.Find("p.error").TextContent);
+
+        cut = Render<GameSettingsModal>();
+        cut.Find(button).Click();
+        Assert.NotNull(modal.Type);
+    }
+
+    // the dialog can be used before everything about the account is there
+    [Fact]
+    public async Task AChoiceMadeWhileTheRestLoadsIsUnsavedToo()
+    {
+        var language = new TaskCompletionSource<string>();
+        Services.AddSingleton<IGameSettingsService>(new Unreadable(8192, language.Task));
+        var cut = Render<GameSettingsModal>();
+        cut.Render();
+        cut.Find("#graphics_quality").Change("1");
+        await cut.InvokeAsync(() => language.SetResult("en_US"));
+        cut.Find("#steam-option").Click();
+        Assert.Null(Services.GetRequiredService<ModalService>().Type);
+    }
+
+    // a damaged graphics file leaves nothing to edit, but the tools that help with it stay
+    [Fact]
+    public void AnUnreadableGraphicsFileSaysSoAndKeepsTheTools()
+    {
+        Services.AddSingleton<IGameSettingsService>(new Unreadable());
+        var cut = Render<GameSettingsModal>();
+        Assert.Contains("can't read a settings file", cut.Find("#read-error").TextContent);
+        Assert.Equal(4, cut.FindAll(".tools button").Count);
+        Assert.Empty(cut.FindAll("select, .btn-primary"));
+        JSInterop.VerifyFocusAsyncInvoke();  // Cancel
+        cut.Find("#steam-option").Click();
+        Assert.Equal(typeof(SteamOptionModal), Services.GetRequiredService<ModalService>().Type);
+    }
+
+    // High needs up to 768 MB of video memory: said beside the choice only on a PC with less
+    [Theory]
+    [InlineData(512, "2", 1)]
+    [InlineData(512, "1", 0)]
+    [InlineData(8192, "3", 0)]
+    [InlineData(0, "2", 0)]
+    public void AQualityThePcHasTooLittleMemoryForSaysSo(int memory, string quality, int shown)
+    {
+        Services.AddSingleton<IGameSettingsService>(new Unreadable(memory));
+        var cut = Render<GameSettingsModal>();
+        cut.Find("#graphics_quality").Change(quality);
+        Assert.Equal(shown, cut.FindAll("#quality-memory").Count);
+        Assert.Equal(shown, cut.FindAll("#highQualityTextureWarning").Count);
+    }
+
+    sealed class Unreadable(int? memory = null, Task<string>? language = null) : IGameSettingsService
+    {
+        public Task<GameSettings> ReadAsync() => Task.FromResult(new GameSettings(new(DisplayMode.Borderless, false, new(1920, 1080, 60), 0, 0, 0, 0, 0, false, false, true, true, false), [new(1920, 1080, 60)], memory ?? 0, memory is null ? "GameSettings.BadFormat" : null));
+        public Task<Result> SaveAsync(GameOptions options) => Task.FromResult(Result.Success);
+        public Task<bool> FirstStartAsync() => Task.FromResult(false);
+        public Task<string> LanguageAsync() => language ?? Task.FromResult("en_US");
+        public Task SetLanguageAsync(string code) => Task.CompletedTask;
+        public Task SetHostLanguageAsync(string code) => Task.CompletedTask;
+        public Task<string?> HostLanguageAsync() => Task.FromResult<string?>(null);
+        public Task<LastStart?> LastStartAsync() => Task.FromResult<LastStart?>(null);
+        public Task SetLastStartAsync(LastStart start) => Task.CompletedTask;
+    }
+
+    // the first-start dialog has the same basic part; the tools open windows, which would cancel the pending start
+    [Fact]
+    public void AdvancedIsClosedAndTheFirstStartDialogHasNoTools()
+    {
+        Assert.False(Render<GameSettingsModal>().Find("#advanced").HasAttribute("open"));
+        var first = Render<GameSettingsModal>(p => p.Add(m => m.FirstStart, true));
+        Assert.Single(first.FindAll("#graphics_quality"));
+        Assert.Empty(first.FindAll(".tools"));
     }
 
     sealed class MsaaSpy(int msaa, bool dxvk) : IGameSettingsService
@@ -176,7 +294,7 @@ public sealed class GameSettingsModalTests : UiContext
     {
         var cut = Render<GameSettingsModal>();
         Assert.True(cut.Find("#dxvk").HasAttribute("checked"));
-        Assert.Contains("1 GB more video memory", cut.Find("#dxvk").ParentElement!.TextContent);
+        Assert.Contains("more video memory", cut.Find("#dxvk").ParentElement!.TextContent);
         cut.Find("#dxvk").Change(false);
         cut.Find(".btn-primary").Click();
         Assert.False((await Services.GetRequiredService<IGameSettingsService>().ReadAsync()).Options.Dxvk);
@@ -239,9 +357,9 @@ public sealed class GameSettingsModalTests : UiContext
     public void TheDialogNamesTheLanguageTheGameWillStartIn()
     {
         var cut = Render<GameSettingsModal>();
-        Assert.Contains("English", cut.Find("#game_language_note").TextContent);
+        Assert.Contains("English", cut.Find("#game_language-about").TextContent);
         cut.Find("#game_language").Change("fr_FR");
-        Assert.Contains("Français", cut.Find("#game_language_note").TextContent);
+        Assert.Contains("Français", cut.Find("#game_language-about").TextContent);
     }
 
     sealed class LanguageSpy(IGameSettingsService inner) : IGameSettingsService
@@ -387,7 +505,7 @@ public sealed class GameSettingsModalTests : UiContext
     {
         var cut = Render<GameSettingsModal>();  // the mock has the switch
         Assert.Single(cut.FindAll("#extended_audio"));
-        Assert.Contains("30 MB", cut.Find("#extended_audio_note").TextContent);
+        Assert.Contains("30 MB", cut.Find("#extended_audio-about").TextContent);
     }
 
     [Fact]

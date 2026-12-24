@@ -17,6 +17,33 @@ public static class AdminApi
         var reports = app.Services.GetService<ProblemReports>();
         if (app.Services.GetService<News>() is { } news) admin.MapNewsAdmin(news, () => game.Cfg);
 
+        admin.MapGet("/player-ref", Results<Ok<PlayerRef>, ProblemHttpResult> ([Description("The account's value in the anti-cheat service's calls")] string? hash, [Description("User id")] long? account,
+                                                                              [Description("Handle")] string? handle, [Description("A hunt's id: its account, and the hunt's value")] long? hunt) =>
+            {
+                if (state is null)
+                    return NoState();
+                if (new object?[] { hash, account, handle, hunt }.Count(v => v is not null) != 1)
+                    return TypedResults.Problem("give exactly one of hash, account, handle, hunt", statusCode: 400, title: "One parameter");
+                return PlayerRef.Find(state.Store, hash, account, handle, hunt) is { } found ? TypedResults.Ok(found)
+                    : TypedResults.Problem("no account for it", statusCode: 404, title: "Unknown account");
+            })
+             .WithName("GetPlayerRef").WithSummary("Which account a value of the anti-cheat service's calls is, and back")
+             .WithDescription("`{ref, account, handle}`, with `hunt` (the hunt's value) when `hunt` was asked. `ref` is null for an account without a Steam id. Works in every `attestation` mode and calls nothing.")
+             .ProducesProblem(400).ProducesProblem(404).ProducesProblem(503);
+
+        admin.MapGet("/brought-harvests", Results<Ok<BroughtHarvest[]>, ProblemHttpResult> ([Description("The bringer's value in the anti-cheat service's calls")] string? player) =>
+            {
+                if (state is null)
+                    return NoState();
+                if (string.IsNullOrEmpty(player))
+                    return TypedResults.Problem("player is required", statusCode: 400, title: "Bad request");
+                using var con = state.Store.Open();
+                return TypedResults.Ok(Decisions.List(con, player));
+            })
+             .WithName("GetBroughtHarvests").WithSummary("The harvests one player's game brought to others")
+             .WithDescription("`[{account, handle, kill, ts, hunt, marked, hidden, decidedAt}]`, newest first: the shooter and his kill, the value of the bringer's hunt, whether that hunt is shadowed and whether the kill is left off the boards. Works in every `attestation` mode and calls nothing.")
+             .ProducesProblem(400).ProducesProblem(503);
+
         admin.MapGet("/status", () => TypedResults.Ok(new Status(
                 state is null || workDir is null ? null : Path.Combine(workDir, "state.db"),
                 game.Cfg["install_dir"] is JsonValue dir ? ArcList.ArchiveIndex((string)dir!).Count : 0,

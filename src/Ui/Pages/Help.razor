@@ -40,7 +40,7 @@
                 <h4>@L["Help.Faq.Net.Title"]</h4>
                 <p>@L["Help.Faq.Net.Text"]</p>
                 <h4>@L["Help.Faq.Logs.Title"]</h4>
-                <p>@L.Frag("Help.Faq.Logs.Text", L["Settings.Logfiles"].Value, L["Statusbar.Settings"].Value)</p>
+                <p>@L.Frag("Help.Faq.Logs.Text", L["Settings.Logfiles"].Value, $"{L["Statusbar.Settings"].Value} > {L["Settings.GameSettings"].Value} > {L["GameSettings.Advanced"].Value}")</p>
                 @* #1342: the launcher's Play dialog about extra files in the game folder links here *@
                 @if (Mode.Launcher)
                 {

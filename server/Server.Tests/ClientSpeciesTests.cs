@@ -42,7 +42,7 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     {
         state = Build(EventFacts(), Db);
         bearer = state.Store.CreateToken(ACC, launch: L1);
-        Scoring.Load(O("""{"game_web_host": "static.test"}"""), null);
+        Scoring.Load(O("""{"game_web_host": "static.test"}"""));
         server = await Loopback.StartAsync(new Game(Cfg, state, tmp), tmp);
     }
 

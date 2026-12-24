@@ -221,6 +221,33 @@ public class SellBackTests : StateTestBase
         Assert.True(Offered(other));
     }
 
+    [Theory]  // #2227: the sale reads the layout number as the reply does (3: the rustic one, its rack not owned)
+    [InlineData("\"3\"", "\"3\"", true)]
+    [InlineData("3", null, true)]
+    [InlineData("\"x\"", "3", true)]
+    [InlineData("99", "3", true)]   // the rows differ: the single lodge's wins (99: unknown to the catalogue)
+    [InlineData("3", "99", false)]
+    public void AWeaponSellsWhenTheLodgesLayoutHasAGunRackNotOwned(string? list, string? one, bool sells)
+    {
+        var mounted = Bought(7);
+        using (var con = state.Store.Open(ME))
+            foreach (var (path, engine) in new[] { ("/game/user/lodges", list), ("/game/user/lodge", one) })
+            {
+                var lodge = (JsonObject)JsonNode.Parse($$"""{"id": 1, "animal_slots": [], "weapon_slots": [{"slot_id": 500, "weapon_id": {{mounted}}, "rotation": 0}]}""")!;
+                if (engine is not null) lodge["lodge_engine_id"] = JsonNode.Parse(engine);
+                PlayerRows.AddLodge(con, path, "1", lodge);
+            }
+
+        if (!sells)
+        {
+            Refused(mounted, "placed");
+            return;
+        }
+        Assert.True(Offered(mounted));
+        Assert.NotNull(state.WebSell(ME, mounted).Offer);
+        Assert.Equal([[], []], Hung(1));
+    }
+
     [Fact]
     public void ASlotThatNamesAnotherHeldItemByTheSoldCopysNumberStaysHung()
     {

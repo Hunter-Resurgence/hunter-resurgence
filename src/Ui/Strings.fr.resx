@@ -394,7 +394,6 @@
   <data name="GameSettings.Borderless" xml:space="preserve"><value>Fenêtré sans bordure</value></data>
   <data name="GameSettings.Exclusive" xml:space="preserve"><value>Plein écran (exclusif)</value></data>
   <data name="GameSettings.Windowed" xml:space="preserve"><value>Fenêtré</value></data>
-  <data name="GameSettings.BorderlessHelp" xml:space="preserve"><value>Couvre tout l'écran à sa propre résolution. Alt+Tab bascule aussitôt.</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Synchronisation verticale</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Résolution</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
@@ -408,7 +407,6 @@
   <data name="GameSettings.Aniso" xml:space="preserve"><value>Filtrage anisotrope</value></data>
   <data name="GameSettings.ContextHelp" xml:space="preserve"><value>Aide contextuelle</value></data>
   <data name="GameSettings.AudioMemory" xml:space="preserve"><value>Mémoire audio étendue</value></data>
-  <data name="GameSettings.AudioHelp" xml:space="preserve"><value>Utilise environ 30 Mo de mémoire en plus pour le son. Pris en compte au prochain démarrage.</value></data>
   <data name="GameSettings.Low" xml:space="preserve"><value>Faible</value></data>
   <data name="GameSettings.Medium" xml:space="preserve"><value>Moyen</value></data>
   <data name="GameSettings.High" xml:space="preserve"><value>Élevé</value></data>
@@ -1896,6 +1894,7 @@ Pour corriger : ouvrez Paramètres Windows &gt; Heure et langue &gt; Date et heu
   <data name="Exit.NoWindow" xml:space="preserve"><value>Le jeu n'a ouvert aucune fenêtre, le lanceur l'a donc fermé. Mettez à jour votre pilote graphique, fermez toute autre copie du jeu et relancez-le. Si cela se reproduit, envoyez un rapport de problème.</value></data>
   <data name="Exit.Router" xml:space="preserve"><value>Le jeu a été fermé pendant le démarrage de la chasse. Cela peut prendre jusqu'à 30 secondes pendant que le jeu cherche votre routeur, et sa fenêtre peut ne pas répondre. Relancez et patientez.</value></data>
   <data name="Exit.DirectCut" xml:space="preserve"><value>Le serveur a répondu, mais sa réponse n’est jamais arrivée jusqu’au jeu. Votre réseau semble couper les gros téléchargements depuis l’hébergeur de notre serveur (Cloudflare). Un VPN en mode tunnel complet (TUN) ou Cloudflare WARP règle le problème ; une application VPN en mode proxy ne couvre que le lanceur, pas le jeu.</value></data>
+  <data name="Exit.DirectTimeout" xml:space="preserve"><value>La connexion du jeu au serveur a expiré. Votre réseau bloque ou coupe peut-être le trafic vers l’hébergeur de notre serveur (Cloudflare). Un VPN en mode tunnel complet (TUN) ou Cloudflare WARP peut régler le problème ; une application VPN en mode proxy ne couvre que le lanceur, pas le jeu.</value></data>
   <data name="Exit.Mods" xml:space="preserve"><value>Le jeu a planté à cause de fichiers de mods dans son dossier : {0}.</value></data>
   <data name="Exit.MoveMods" xml:space="preserve"><value>Les déplacer</value></data>
   <data name="Exit.RestoreMods" xml:space="preserve"><value>Les remettre</value></data>
@@ -1924,13 +1923,13 @@ Pour corriger : ouvrez Paramètres Windows &gt; Heure et langue &gt; Date et heu
   <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>Lancer le jeu avec Steam</value></data>
   <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Réduire le launcher pendant que le jeu tourne</value></data>
   <data name="GameSettings.Dxvk" xml:space="preserve"><value>Moteur de rendu performant (bêta)</value></data>
-  <data name="GameSettings.DxvkHelp" xml:space="preserve"><value>Environ 20 % de FPS en plus et moins de plantages par manque de mémoire. Utilise environ 1 Go de mémoire vidéo en plus. Désactivez-le si l’image est anormale ou si votre mémoire vidéo est faible.</value></data>
+  <data name="GameSettings.DxvkHelp" xml:space="preserve"><value>Dessine le jeu avec Vulkan. Sur notre PC de test, environ 20 % de FPS en plus, et le jeu manque moins souvent de mémoire.
+Utilise plus de mémoire vidéo que le moteur de rendu normal. Désactivez-le si l'image est anormale ou si le jeu se met à saccader.</value></data>
   <data name="GameSettings.DxvkNo" xml:space="preserve"><value>Ce PC ne peut pas l’exécuter, le jeu démarre donc sans lui. Résultat de la vérification : {0}</value></data>
   <data name="GameSettings.DxvkOldDriver" xml:space="preserve"><value>Votre pilote graphique est trop ancien pour ce moteur de rendu (il demande Vulkan 1.4) : mettez-le à jour. D’ici là, le jeu démarre sans lui. Résultat de la vérification : {0}</value></data>
   <data name="GameSettings.MsaaDxvk" xml:space="preserve"><value>Le moteur de rendu performant permet 4x au plus : en 8x, viser au-dessus du feuillage coûte des FPS.</value></data>
   <data name="GameFolder.Change" xml:space="preserve"><value>Modifier…</value></data>
   <data name="GameSettings.Language" xml:space="preserve"><value>Langue du jeu</value></data>
-  <data name="GameSettings.LanguageHelp" xml:space="preserve"><value>Langue des menus et des pages du jeu. Pris en compte au prochain démarrage.</value></data>
   <data name="GameSettings.LanguageNote" xml:space="preserve"><value>Langue au prochain démarrage : {0}. Certains textes du jeu n’existent qu’en anglais.</value></data>
   <data name="GameSettings.Units" xml:space="preserve"><value>Unités</value></data>
   <data name="GameSettings.Metric" xml:space="preserve"><value>Métriques (m, kg)</value></data>
@@ -1939,6 +1938,43 @@ Pour corriger : ouvrez Paramètres Windows &gt; Heure et langue &gt; Date et heu
   <data name="GameSettings.TimeZoneAuto" xml:space="preserve"><value>Automatique (navigateur)</value></data>
   <data name="GameSettings.DateFormat" xml:space="preserve"><value>Format de date</value></data>
   <data name="GameSettings.TimeFormat" xml:space="preserve"><value>Format de l'heure</value></data>
+  <data name="GameSettings.Quality" xml:space="preserve"><value>Qualité graphique</value></data>
+  <data name="GameSettings.Advanced" xml:space="preserve"><value>Paramètres avancés</value></data>
+  <data name="GameSettings.GroupDisplay" xml:space="preserve"><value>Affichage et graphismes</value></data>
+  <data name="GameSettings.GroupLanguage" xml:space="preserve"><value>Langue et unités</value></data>
+  <data name="GameSettings.GroupDetails" xml:space="preserve"><value>Détails graphiques</value></data>
+  <data name="GameSettings.GroupStart" xml:space="preserve"><value>Démarrage du jeu</value></data>
+  <data name="GameSettings.GroupInGame" xml:space="preserve"><value>Dans le jeu</value></data>
+  <data name="GameSettings.GroupDates" xml:space="preserve"><value>Dates et heures</value></data>
+  <data name="GameSettings.GroupFiles" xml:space="preserve"><value>Fichiers et réparation</value></data>
+  <data name="GameSettings.SaveFirst" xml:space="preserve"><value>Enregistrez d'abord vos changements, ou annulez-les.</value></data>
+  <data name="GameSettings.Custom" xml:space="preserve"><value>Personnalisée</value></data>
+  <data name="GameSettings.AboutHint" xml:space="preserve"><value>Pointez un réglage pour voir à quoi il sert.</value></data>
+  <data name="GameSettings.AboutDisplay" xml:space="preserve"><value>Fenêtré sans bordure : couvre tout l'écran à sa propre résolution. Alt+Tab bascule aussitôt.
+Plein écran : le jeu a l'écran pour lui seul. Passer à une autre fenêtre prend plus de temps.
+Fenêtré : le jeu tourne dans une fenêtre normale.</value></data>
+  <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Le nombre de pixels que le jeu dessine et le nombre de rafraîchissements de l'écran par seconde. Une résolution plus basse est plus fluide, mais moins nette.</value></data>
+  <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Règle ensemble les détails de l'environnement, ceux des textures et la qualité des ombres. Plus bas, le jeu est plus fluide ; plus haut, il est plus beau.
+Personnalisée : les trois sont réglés un par un dans les paramètres avancés.</value></data>
+  <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Les distances et les poids dans le jeu, le launcher et le site : mètres et kilogrammes, ou yards et livres.</value></data>
+  <data name="GameSettings.AboutTexture" xml:space="preserve"><value>La netteté du sol, des plantes et des animaux vus de près. S'applique au prochain démarrage.</value></data>
+  <data name="GameSettings.AboutShadow" xml:space="preserve"><value>La netteté des ombres. Chaque niveau double leur détail et donne plus de travail à la carte graphique.</value></data>
+  <data name="GameSettings.AboutMsaa" xml:space="preserve"><value>Lisse les bords en escalier. Une valeur plus haute est plus propre, mais coûte des images par seconde.</value></data>
+  <data name="GameSettings.AboutAniso" xml:space="preserve"><value>Garde le sol net quand vous le voyez en biais, comme un sentier loin devant vous.</value></data>
+  <data name="GameSettings.AboutVsync" xml:space="preserve"><value>Empêche l'image de se déchirer quand vous tournez. Le nombre d'images par seconde ne dépasse alors pas la fréquence de l'écran.</value></data>
+  <data name="GameSettings.AboutFolder" xml:space="preserve"><value>Le dossier depuis lequel le launcher démarre le jeu. Changez-le si le launcher a trouvé le mauvais ou si vous avez plusieurs copies.</value></data>
+  <data name="GameSettings.AboutSteam" xml:space="preserve"><value>Activé : le jeu démarre par Steam.
+Désactivé : le launcher le démarre directement.</value></data>
+  <data name="GameSettings.AboutMinimize" xml:space="preserve"><value>Le launcher va dans la barre des tâches pendant la chasse et revient quand le jeu se ferme. Désactivez pour le garder ouvert, par exemple sur un second écran.</value></data>
+  <data name="GameSettings.AboutHints" xml:space="preserve"><value>Affiche dans le jeu des conseils liés à ce que vous faites. Utile quand vous débutez.</value></data>
+  <data name="GameSettings.AboutAudio" xml:space="preserve"><value>Donne au jeu environ 30 Mo de mémoire en plus pour le son. Laissez désactivé si le jeu manque de mémoire. S'applique au prochain démarrage.</value></data>
+  <data name="GameSettings.AboutTimeZone" xml:space="preserve"><value>Le fuseau des heures affichées dans le launcher et sur le site. Automatique prend celui de ce PC.</value></data>
+  <data name="GameSettings.AboutDates" xml:space="preserve"><value>La façon d'écrire les dates dans le launcher et sur le site.</value></data>
+  <data name="GameSettings.AboutTimes" xml:space="preserve"><value>La façon d'écrire les heures dans le launcher et sur le site.</value></data>
+  <data name="GameSettings.AboutSteamOption" xml:space="preserve"><value>Fait ouvrir ce launcher par le bouton Jouer de Steam.</value></data>
+  <data name="GameSettings.AboutLogfiles" xml:space="preserve"><value>Ouvre le dossier où le jeu écrit ses journaux. Utile pour signaler un problème.</value></data>
+  <data name="GameSettings.AboutLauncherCache" xml:space="preserve"><value>Supprime les pages et les images que le launcher garde sur ce PC. À essayer quand le launcher s'affiche mal. Vous restez connecté.</value></data>
+  <data name="GameSettings.AboutGameCache" xml:space="preserve"><value>Supprime les pages que le jeu garde sur ce PC. À essayer quand des menus du jeu s'affichent mal ou restent vides. Fermez d'abord le jeu.</value></data>
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Réseau de l'hôte</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Pas encore joignable</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Vous ne pouvez pas rejoindre cette partie : la connexion de l'hôte n'est pas prise en charge (le jeu ne peut pas se connecter en IPv6). Demandez à l'hôte de mettre à jour le launcher et de relancer la partie.</value></data>
@@ -2003,6 +2039,7 @@ Pour corriger : ouvrez Paramètres Windows &gt; Heure et langue &gt; Date et heu
   <data name="Referral.CopyLink" xml:space="preserve"><value>Copier le lien d'invitation</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Copié</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Envoyez le lien à un ami. Quand il s'est inscrit et a saisi votre code, sa progression s'affiche sur la page de parrainage.</value></data>
+  <data name="Referral.FriendsOnly" xml:space="preserve"><value>Partagez votre code avec vos amis, pas dans les parties des autres joueurs.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Voir la progression de vos recrues</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Recrues qualifiées : {0} · prochain palier de récompense : {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Recrues qualifiées : {0} · tous les paliers de récompense atteints</value></data>

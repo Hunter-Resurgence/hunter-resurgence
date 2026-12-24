@@ -394,7 +394,6 @@
   <data name="GameSettings.Borderless" xml:space="preserve"><value>Kenarlıksız</value></data>
   <data name="GameSettings.Exclusive" xml:space="preserve"><value>Tam Ekran (Özel)</value></data>
   <data name="GameSettings.Windowed" xml:space="preserve"><value>Pencereli</value></data>
-  <data name="GameSettings.BorderlessHelp" xml:space="preserve"><value>Tüm ekranı kendi çözünürlüğünde kaplar. Alt+Tab anında geçiş yapar.</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Dikey Senkronizasyon</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Ekran Çözünürlüğü</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
@@ -408,7 +407,6 @@
   <data name="GameSettings.Aniso" xml:space="preserve"><value>Anizotropik Filtreleme</value></data>
   <data name="GameSettings.ContextHelp" xml:space="preserve"><value>Bağlamsal Yardım</value></data>
   <data name="GameSettings.AudioMemory" xml:space="preserve"><value>Genişletilmiş Ses Belleği</value></data>
-  <data name="GameSettings.AudioHelp" xml:space="preserve"><value>Ses için yaklaşık 30 MB daha fazla bellek kullanır. Bir sonraki başlatmada etkili olur.</value></data>
   <data name="GameSettings.Low" xml:space="preserve"><value>Düşük</value></data>
   <data name="GameSettings.Medium" xml:space="preserve"><value>Orta</value></data>
   <data name="GameSettings.High" xml:space="preserve"><value>Yüksek</value></data>
@@ -1896,6 +1894,7 @@ Düzeltmek için Windows Ayarları &gt; Saat ve dil &gt; Tarih ve saat bölümü
   <data name="Exit.NoWindow" xml:space="preserve"><value>Oyun bir pencere açmadı, bu yüzden başlatıcı onu kapattı. Ekran kartı sürücünüzü güncelleyin, oyunun diğer kopyalarını kapatın ve yeniden başlatın. Yine olursa bir sorun raporu gönderin.</value></data>
   <data name="Exit.Router" xml:space="preserve"><value>Oyun, av başlarken kapatıldı. Oyun yönlendiricinizi ararken bu 30 saniyeye kadar sürebilir ve penceresi yanıt vermeyebilir. Yeniden başlatın ve bekleyin.</value></data>
   <data name="Exit.DirectCut" xml:space="preserve"><value>Sunucu yanıt verdi, ancak yanıtı oyuna hiç ulaşmadı. Ağınız, sunucumuzun barındırıcısından (Cloudflare) gelen büyük indirmeleri kesiyor gibi görünüyor. Tam tünel modunda (TUN) bir VPN veya Cloudflare WARP sorunu çözer; proxy modundaki bir VPN uygulaması yalnızca başlatıcıyı kapsar, oyunu değil.</value></data>
+  <data name="Exit.DirectTimeout" xml:space="preserve"><value>Oyunun sunucuya bağlantısı zaman aşımına uğradı. Ağınız, sunucumuzun barındırıcısına (Cloudflare) giden trafiği engelliyor veya kesiyor olabilir. Tam tünel modunda (TUN) bir VPN veya Cloudflare WARP sorunu çözebilir; proxy modundaki bir VPN uygulaması yalnızca başlatıcıyı kapsar, oyunu değil.</value></data>
   <data name="Exit.Mods" xml:space="preserve"><value>Oyun, klasöründeki mod dosyaları yüzünden çöktü: {0}.</value></data>
   <data name="Exit.MoveMods" xml:space="preserve"><value>Taşı</value></data>
   <data name="Exit.RestoreMods" xml:space="preserve"><value>Geri koy</value></data>
@@ -1924,13 +1923,13 @@ Düzeltmek için Windows Ayarları &gt; Saat ve dil &gt; Tarih ve saat bölümü
   <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>Oyunu Steam ile başlat</value></data>
   <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Oyun çalışırken başlatıcıyı simge durumuna küçült</value></data>
   <data name="GameSettings.Dxvk" xml:space="preserve"><value>Performans oluşturucu (beta)</value></data>
-  <data name="GameSettings.DxvkHelp" xml:space="preserve"><value>Yaklaşık %20 daha fazla FPS ve bellek yetersizliğinden kaynaklanan daha az çökme. Yaklaşık 1 GB daha fazla video belleği kullanır. Görüntü bozuksa veya video belleğiniz azsa kapatın.</value></data>
+  <data name="GameSettings.DxvkHelp" xml:space="preserve"><value>Oyunu Vulkan ile çizer. Test bilgisayarımızda yaklaşık %20 daha fazla FPS verdi ve oyunun belleği daha seyrek yetersiz kalıyor.
+Normal işleyiciden daha fazla video belleği kullanır. Görüntü bozuksa veya oyun takılmaya başlarsa kapatın.</value></data>
   <data name="GameSettings.DxvkNo" xml:space="preserve"><value>Bu bilgisayar onu çalıştıramıyor, bu yüzden oyun onsuz başlıyor. Denetimin sonucu: {0}</value></data>
   <data name="GameSettings.DxvkOldDriver" xml:space="preserve"><value>Ekran kartı sürücünüz bu oluşturucu için çok eski (Vulkan 1.4 gerekiyor): güncelleyin. O zamana kadar oyun onsuz başlıyor. Denetimin sonucu: {0}</value></data>
   <data name="GameSettings.MsaaDxvk" xml:space="preserve"><value>Performans oluşturucu en fazla 4x'e izin verir: 8x'te yapraklıkların üzerinden nişan almak FPS düşürür.</value></data>
   <data name="GameFolder.Change" xml:space="preserve"><value>Değiştir…</value></data>
   <data name="GameSettings.Language" xml:space="preserve"><value>Oyun dili</value></data>
-  <data name="GameSettings.LanguageHelp" xml:space="preserve"><value>Oyunun menü ve sayfalarının dili. Bir sonraki başlatmada geçerli olur.</value></data>
   <data name="GameSettings.LanguageNote" xml:space="preserve"><value>Sonraki başlatmada dil: {0}. Oyunun bazı metinleri yalnızca İngilizce.</value></data>
   <data name="GameSettings.Units" xml:space="preserve"><value>Birimler</value></data>
   <data name="GameSettings.Metric" xml:space="preserve"><value>Metrik (m, kg)</value></data>
@@ -1939,6 +1938,43 @@ Düzeltmek için Windows Ayarları &gt; Saat ve dil &gt; Tarih ve saat bölümü
   <data name="GameSettings.TimeZoneAuto" xml:space="preserve"><value>Otomatik (tarayıcı)</value></data>
   <data name="GameSettings.DateFormat" xml:space="preserve"><value>Tarih biçimi</value></data>
   <data name="GameSettings.TimeFormat" xml:space="preserve"><value>Saat biçimi</value></data>
+  <data name="GameSettings.Quality" xml:space="preserve"><value>Grafik kalitesi</value></data>
+  <data name="GameSettings.Advanced" xml:space="preserve"><value>Gelişmiş ayarlar</value></data>
+  <data name="GameSettings.GroupDisplay" xml:space="preserve"><value>Ekran ve grafik</value></data>
+  <data name="GameSettings.GroupLanguage" xml:space="preserve"><value>Dil ve birimler</value></data>
+  <data name="GameSettings.GroupDetails" xml:space="preserve"><value>Grafik ayrıntıları</value></data>
+  <data name="GameSettings.GroupStart" xml:space="preserve"><value>Oyunun başlatılması</value></data>
+  <data name="GameSettings.GroupInGame" xml:space="preserve"><value>Oyunda</value></data>
+  <data name="GameSettings.GroupDates" xml:space="preserve"><value>Tarih ve saat</value></data>
+  <data name="GameSettings.GroupFiles" xml:space="preserve"><value>Dosyalar ve onarım</value></data>
+  <data name="GameSettings.SaveFirst" xml:space="preserve"><value>Önce değişikliklerinizi kaydedin veya iptal edin.</value></data>
+  <data name="GameSettings.Custom" xml:space="preserve"><value>Özel</value></data>
+  <data name="GameSettings.AboutHint" xml:space="preserve"><value>Ne işe yaradığını görmek için bir ayarın üzerine gelin.</value></data>
+  <data name="GameSettings.AboutDisplay" xml:space="preserve"><value>Kenarlıksız: tüm ekranı kendi çözünürlüğünde kaplar. Alt+Tab anında geçiş yapar.
+Tam Ekran: ekran yalnızca oyuna aittir. Başka pencereye geçmek daha uzun sürer.
+Pencereli: oyun normal bir pencerede çalışır.</value></data>
+  <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Oyunun kaç piksel çizdiği ve ekranın saniyede kaç kez yenilendiği. Düşük çözünürlük daha hızlı çalışır ama daha az net görünür.</value></data>
+  <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Çevre karmaşıklığını, doku kalitesini ve gölge kalitesini birlikte ayarlar. Düşük daha hızlı çalışır, yüksek daha iyi görünür.
+Özel: üçü gelişmiş ayarlarda tek tek ayarlanmıştır.</value></data>
+  <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Oyundaki, başlatıcıdaki ve sitedeki mesafe ve ağırlıklar: metre ve kilogram ya da yarda ve libre.</value></data>
+  <data name="GameSettings.AboutTexture" xml:space="preserve"><value>Zeminin, bitkilerin ve hayvanların yakından ne kadar net göründüğü. Sonraki başlatmada geçerli olur.</value></data>
+  <data name="GameSettings.AboutShadow" xml:space="preserve"><value>Gölgelerin ne kadar net olduğu. Her kademe ayrıntıyı ikiye katlar ve ekran kartına daha çok iş verir.</value></data>
+  <data name="GameSettings.AboutMsaa" xml:space="preserve"><value>Tırtıklı kenarları yumuşatır. Yüksek değerler daha temiz görünür ama kare hızını düşürür.</value></data>
+  <data name="GameSettings.AboutAniso" xml:space="preserve"><value>Dar açıyla baktığınız zemini, örneğin uzağınızdaki bir patikayı net tutar.</value></data>
+  <data name="GameSettings.AboutVsync" xml:space="preserve"><value>Dönerken görüntünün yırtılmasını önler. Kare hızı o zaman ekranın yenileme hızını aşmaz.</value></data>
+  <data name="GameSettings.AboutFolder" xml:space="preserve"><value>Başlatıcının oyunu başlattığı klasör. Başlatıcı yanlış klasörü bulduysa ya da birden çok kopyanız varsa değiştirin.</value></data>
+  <data name="GameSettings.AboutSteam" xml:space="preserve"><value>Açık: oyun Steam üzerinden başlar.
+Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
+  <data name="GameSettings.AboutMinimize" xml:space="preserve"><value>Siz avlanırken başlatıcı görev çubuğuna iner ve oyun kapanınca geri gelir. Örneğin ikinci bir ekranda açık kalması için kapatın.</value></data>
+  <data name="GameSettings.AboutHints" xml:space="preserve"><value>Oyunda o anda yaptığınız işle ilgili ipuçları gösterir. Yeni başlayanlar için yararlıdır.</value></data>
+  <data name="GameSettings.AboutAudio" xml:space="preserve"><value>Oyuna ses için yaklaşık 30 MB daha fazla bellek verir. Oyunun belleği yetmiyorsa kapalı bırakın. Sonraki başlatmada geçerli olur.</value></data>
+  <data name="GameSettings.AboutTimeZone" xml:space="preserve"><value>Başlatıcıdaki ve sitedeki saatlerin saat dilimi. Otomatik, bu bilgisayarın saat dilimini kullanır.</value></data>
+  <data name="GameSettings.AboutDates" xml:space="preserve"><value>Tarihlerin başlatıcıda ve sitede nasıl yazıldığı.</value></data>
+  <data name="GameSettings.AboutTimes" xml:space="preserve"><value>Saatlerin başlatıcıda ve sitede nasıl yazıldığı.</value></data>
+  <data name="GameSettings.AboutSteamOption" xml:space="preserve"><value>Steam'deki Oyna düğmesinin bu başlatıcıyı açmasını sağlar.</value></data>
+  <data name="GameSettings.AboutLogfiles" xml:space="preserve"><value>Oyunun günlüklerini yazdığı klasörü açar. Sorun bildirirken yararlıdır.</value></data>
+  <data name="GameSettings.AboutLauncherCache" xml:space="preserve"><value>Başlatıcının bu bilgisayarda tuttuğu sayfaları ve resimleri siler. Başlatıcı bozuk görünüyorsa deneyin. Oturumunuz açık kalır.</value></data>
+  <data name="GameSettings.AboutGameCache" xml:space="preserve"><value>Oyunun bu bilgisayarda tuttuğu sayfaları siler. Oyundaki menüler bozuk görünüyorsa ya da boş kalıyorsa deneyin. Önce oyunu kapatın.</value></data>
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Ev sahibinin ağı</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Henüz ulaşılamıyor</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Bu oyuna katılamazsınız: ev sahibinin bağlantısı desteklenmiyor (oyun IPv6 üzerinden bağlanamıyor). Ev sahibinden başlatıcıyı güncellemesini ve oyunu yeniden başlatmasını isteyin.</value></data>
@@ -2003,6 +2039,7 @@ Düzeltmek için Windows Ayarları &gt; Saat ve dil &gt; Tarih ve saat bölümü
   <data name="Referral.CopyLink" xml:space="preserve"><value>Davet bağlantısını kopyala</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Kopyalandı</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Bağlantıyı bir arkadaşınıza gönderin. Kaydolup kodunuzu girdiğinde, ilerlemesini davet sayfasında görürsünüz.</value></data>
+  <data name="Referral.FriendsOnly" xml:space="preserve"><value>Kodunuzu arkadaşlarınızla paylaşın, başka oyuncuların oyunlarında değil.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Davet ettiklerinizin ilerlemesini görün</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Koşulu sağlayan davetliler: {0} · sonraki ödül seviyesi: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Koşulu sağlayan davetliler: {0} · tüm ödül seviyelerine ulaşıldı</value></data>

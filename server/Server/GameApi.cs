@@ -59,7 +59,7 @@ public static class GameApi
 
         var gs = Group(app, game.Gs, "Game server (gameserver_host)");
         gs.MapExactPost(game, HEARTBEAT, r => s != null
-                ? Own(game, r, a => { if (WriteLimited(s, a, State.Write.Heartbeat) is { } limited) return limited; log.Seen(r, a); return new(200, Json(), s.HeartbeatReply(a, r.Body), "state"); })
+                ? Own(game, r, (a, under) => { if (WriteLimited(s, a, State.Write.Heartbeat) is { } limited) return limited; log.Seen(r, a); return new(200, Json(), s.HeartbeatReply(a, r.Body, r, under), "state"); })
                 : new(200, Json(), IdleHeartbeat, "stub"))
           .WithName("Heartbeat").WithSummary("Store hunt events, return the queued updates")
           .WithDescription("Every 20–60 s during a hunt. Updates queued by earlier heartbeats come first (trophy score, items, "
@@ -216,6 +216,11 @@ public static class GameApi
                .WithDescription("Like StartSinglePlayer, for the catalogue's tutorial `tutorial_id` (0 is 1; 400 for any other). Opens no expedition: the session's connect "
                                 + "carries the tutorial (`mode` 1) and, until the next hunt starts, Inventory/move_multiple2 is ignored.")
                .Body<StartTutorialForm>("application/json").Produces(200, contentType: "application/json");
+            // the previous in-game page (PreviousPage.cs) asks this before it reads the catalogue, and keeps a catalogue while the answer is the same
+            api.MapExactPost(game, APPLICATION_TOKEN, r => new(200, JsonAnyOrigin(), Py.DumpBytes(new JsonObject { ["token"] = s.CatalogueVersion() }), "state"))
+               .WithName("ApplicationToken").WithSummary("Whether the in-game pages' catalogue is current")
+               .WithDescription("`{token}`: a value that changes with the catalogue; the previous in-game page reads the catalogue again when it differs.")
+               .Produces(200, contentType: "application/json");
             api.MapExactPost(game, CLIENT_APPLICATION, r => new(200, JsonAnyOrigin(), s.ClientApplicationReply(MissionTexts.RequestLanguage(r)), "state"))
                .WithName("ClientApplication").WithSummary("The catalogue the in-game pages read")
                .WithDescription("The species, items, reserves and locations of the player state (missions only with a catalogue file).")
@@ -639,6 +644,7 @@ public static class GameApi
                 }
                 save.WithName("LodgeSave").WithSummary("Save the own lodge's slots")
                     .WithDescription("Sets the lodge's `name`, `animal_slots` and `weapon_slots` on its stored rows (a key the body lacks stays); the answer is 200 with no body. "
+                                     + "`weapon_slots` is not stored, and the stored ones stay, when the lodge's layout has a gun rack the account does not own. "
                                      + "400 for a body that is not as shown, 404 for a lodge the account has not. Also at `/v1/game/user/lodges/<id>` (the current build).")
                     .PathParams(("id", "lodge id")).Body<LodgeSlotsBody>("text/plain").Produces(200, contentType: "text/plain");
                 settings.WithName("LodgeSettings").WithSummary("Save the own lodge's name, lock and style")

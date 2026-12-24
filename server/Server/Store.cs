@@ -1070,7 +1070,6 @@ public sealed class Store
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'trophy_feed'")! == 0)
             con.Script("ALTER TABLE accounts ADD COLUMN trophy_feed INTEGER");
         con.Script(TrophyPosts);  // #2053, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
-        State.KeyTrophyPosts(con);  // #2167, every start and guarded by the key's sign
         DropTrophyRowsOfGoneAccounts(con);  // #2053, every start: the rows of accounts that are gone (a restore or an older server's delete) are cleaned like DeleteAccount does
         con.Script(StoreSalePicks);  // schema 45 (#1047), every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         // #1159, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above: the hunterscore of every heartbeat with hunt events reads the open hunt's harvests through it (State.HuntStatsOf), not all the account's under the write lock
@@ -1091,6 +1090,7 @@ public sealed class Store
         con.Script(EventPrizes);  // #962, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         con.Script(CompetitionTables);  // #1976, the same
         con.Script(HarvestFlagTables);  // #1975, the same; before the aggregates, whose rows leave a flagged harvest out
+        Decisions.Migrate(con);  // #2253, every start and guarded by its own IF NOT EXISTS and column checks (not by the version): the anti-cheat service's decisions
         con.Script(MissionRewards);  // #1356, the same
         con.Script(PresentTables);  // #1977, the same
         MovePresentsOfMovedAccounts(con);
@@ -1127,6 +1127,7 @@ public sealed class Store
         // #1458, every start and guarded by the column and by its own `ts IS NULL` (not by the version), like the steps above: `photos.ts`, the time the gallery is ordered by, is added and every picture without one gets it (State.FillPhotoTimes); a second start sets none
         if (State.FillPhotoTimes(con) is var (photoTimes, photoTimesImported) && photoTimes > 0)
             Console.WriteLine($"photo times set: {photoTimes} ({photoTimesImported} imported)");
+        State.KeyTrophyPosts(con);  // #2167 and #2226, every start, idempotent; after the photo times, which it reads
         // #1573, every start and guarded by its own IF NOT EXISTS (not by the version): `photo_counter` is the highest photo id ever handed out (State.NextPhotoId), seeded from the photos there are. `photos.id` is a bare
         // rowid, so without it deleting the newest photo lets the next one take its id, and with it the name (a name is made of the account and the id): the deleted photo's public link would open the new picture. An older server ignores the table
         con.Script("CREATE TABLE IF NOT EXISTS photo_counter (last INTEGER NOT NULL); INSERT INTO photo_counter SELECT COALESCE((SELECT MAX(id) FROM photos), 0) WHERE NOT EXISTS (SELECT 1 FROM photo_counter);");
@@ -1520,6 +1521,7 @@ public sealed class Store
             con.Exec($"DELETE FROM {table} WHERE account_id = ?", id);  // no foreign key (the tables' comment)
         con.Exec("DELETE FROM daily_link_claims WHERE account_id = ?", id);
         con.Exec("DELETE FROM species_reports WHERE account_id = ?", id);  // no foreign key (the table's comment)
+        Decisions.Delete(con, this, id, at ?? Now());  // no foreign key (the tables' comment); solo_players names no account and stays
         DropTrophyRowsOfGoneAccounts(con, id);  // no foreign key (the table's comment); the account is deleted below, its Discord posts by the feed's loop
         con.Exec("DELETE FROM accounts WHERE id = ?", id);
         Aggregates.Rebuild(con, id);  // no account: its aggregate rows go
@@ -1903,6 +1905,7 @@ public sealed class Store
         // a locked Steam id's new account is locked from its first row (no sign-in makes one, but an operator's import may)
         con.Exec($"INSERT INTO accounts (id, steam_id64, handle, created_ts, start_kit, account, banned) VALUES (?, ?, ?, ?, ?, ?, CASE WHEN ? IN (SELECT steam_id64 FROM locked_accounts) THEN {Locks.Flag} ELSE 0 END)",
                  id, steamId64, handle, Now(), startKit, Py.Dumps(account), steamId64);
+        if (steamId64 is not null) Decisions.Appeared(con, this, steamId64);
         seed?.Invoke(con);
         con.Commit();
     }

@@ -91,7 +91,7 @@
         _ => L[message].Value,
     };
     // a direct start that could not connect (docs/launcher.md#direct-connection): what comes next
-    string? how => Exit.Direct switch { "online" => L["Exit.NoConnect"].Value, "cut" => L["Exit.DirectCut"].Value, "offline" => L["Signin.LinkFailed"].Value, _ => null }
+    string? how => Exit.Direct switch { "online" => L["Exit.NoConnect"].Value, "cut" => L["Exit.DirectCut"].Value, "timeout" => L["Exit.DirectTimeout"].Value, "offline" => L["Signin.LinkFailed"].Value, _ => null }
         ?? (Exit.Display is not null || Exit.Router ? null : Exit.Cause switch
     {
         "blocked" => (Exit.File is { } changed ? L["Exit.BlockedChanged", changed].Value + "\n\n" : "") + L["Exit.BlockedHow"].Value,

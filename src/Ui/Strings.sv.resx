@@ -394,7 +394,6 @@
   <data name="GameSettings.Borderless" xml:space="preserve"><value>Kantlös</value></data>
   <data name="GameSettings.Exclusive" xml:space="preserve"><value>Helskärm (exklusiv)</value></data>
   <data name="GameSettings.Windowed" xml:space="preserve"><value>I fönster</value></data>
-  <data name="GameSettings.BorderlessHelp" xml:space="preserve"><value>Täcker hela skärmen i dess egen upplösning. Alt+Tab växlar direkt.</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Vertikal synkronisering</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Skärmupplösning</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
@@ -408,7 +407,6 @@
   <data name="GameSettings.Aniso" xml:space="preserve"><value>Anisotropisk filtrering</value></data>
   <data name="GameSettings.ContextHelp" xml:space="preserve"><value>Sammanhangsberoende hjälp</value></data>
   <data name="GameSettings.AudioMemory" xml:space="preserve"><value>Utökat ljudminne</value></data>
-  <data name="GameSettings.AudioHelp" xml:space="preserve"><value>Använder cirka 30 MB mer minne till ljud. Gäller vid nästa start.</value></data>
   <data name="GameSettings.Low" xml:space="preserve"><value>Låg</value></data>
   <data name="GameSettings.Medium" xml:space="preserve"><value>Medel</value></data>
   <data name="GameSettings.High" xml:space="preserve"><value>Hög</value></data>
@@ -1896,6 +1894,7 @@ Så här löser du det: öppna Windows-inställningar &gt; Tid och språk &gt; D
   <data name="Exit.NoWindow" xml:space="preserve"><value>Spelet öppnade inget fönster, så startprogrammet avslutade det. Uppdatera grafikdrivrutinen, stäng alla andra kopior av spelet och starta igen. Om det händer igen, skicka en problemrapport.</value></data>
   <data name="Exit.Router" xml:space="preserve"><value>Spelet stängdes medan jakten startade. Det kan ta upp till 30 sekunder medan spelet letar efter din router, och fönstret svarar kanske inte. Starta igen och vänta.</value></data>
   <data name="Exit.DirectCut" xml:space="preserve"><value>Servern svarade, men svaret nådde aldrig spelet. Ditt nätverk verkar avbryta stora nedladdningar från vår servers värd (Cloudflare). Ett VPN i helt tunnelläge (TUN) eller Cloudflare WARP löser det; en VPN-app i proxyläge täcker bara startprogrammet, inte spelet.</value></data>
+  <data name="Exit.DirectTimeout" xml:space="preserve"><value>Spelets anslutning till servern tog för lång tid. Ditt nätverk kanske blockerar eller avbryter trafiken till vår servers värd (Cloudflare). Ett VPN i helt tunnelläge (TUN) eller Cloudflare WARP kan lösa det; en VPN-app i proxyläge täcker bara startprogrammet, inte spelet.</value></data>
   <data name="Exit.Mods" xml:space="preserve"><value>Spelet kraschade på grund av moddfiler i dess mapp: {0}.</value></data>
   <data name="Exit.MoveMods" xml:space="preserve"><value>Flytta dem</value></data>
   <data name="Exit.RestoreMods" xml:space="preserve"><value>Lägg tillbaka dem</value></data>
@@ -1924,13 +1923,13 @@ Så här löser du det: öppna Windows-inställningar &gt; Tid och språk &gt; D
   <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>Starta spelet via Steam</value></data>
   <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Minimera startprogrammet medan spelet körs</value></data>
   <data name="GameSettings.Dxvk" xml:space="preserve"><value>Prestandarenderare (beta)</value></data>
-  <data name="GameSettings.DxvkHelp" xml:space="preserve"><value>Cirka 20 % fler FPS och färre krascher på grund av minnesbrist. Använder cirka 1 GB mer videominne. Stäng av det om bilden ser fel ut eller ditt videominne är lågt.</value></data>
+  <data name="GameSettings.DxvkHelp" xml:space="preserve"><value>Ritar spelet med Vulkan. På vår testdator gav det ungefär 20 % fler FPS, och spelet får mer sällan slut på minne.
+Använder mer grafikminne än den vanliga renderaren. Stäng av om bilden ser fel ut eller om spelet börjar hacka.</value></data>
   <data name="GameSettings.DxvkNo" xml:space="preserve"><value>Den här datorn kan inte köra den, så spelet startar utan den. Kontrollens resultat: {0}</value></data>
   <data name="GameSettings.DxvkOldDriver" xml:space="preserve"><value>Din grafikdrivrutin är för gammal för den här renderaren (den kräver Vulkan 1.4): uppdatera den. Tills dess startar spelet utan den. Kontrollens resultat: {0}</value></data>
   <data name="GameSettings.MsaaDxvk" xml:space="preserve"><value>Prestandarenderaren tillåter högst 4x: vid 8x kostar det bildfrekvens att sikta över lövverk.</value></data>
   <data name="GameFolder.Change" xml:space="preserve"><value>Ändra…</value></data>
   <data name="GameSettings.Language" xml:space="preserve"><value>Spelets språk</value></data>
-  <data name="GameSettings.LanguageHelp" xml:space="preserve"><value>Språk för spelets menyer och sidor. Gäller vid nästa start.</value></data>
   <data name="GameSettings.LanguageNote" xml:space="preserve"><value>Språk vid nästa start: {0}. Vissa av spelets texter finns bara på engelska.</value></data>
   <data name="GameSettings.Units" xml:space="preserve"><value>Enheter</value></data>
   <data name="GameSettings.Metric" xml:space="preserve"><value>Metriska (m, kg)</value></data>
@@ -1939,6 +1938,43 @@ Så här löser du det: öppna Windows-inställningar &gt; Tid och språk &gt; D
   <data name="GameSettings.TimeZoneAuto" xml:space="preserve"><value>Automatisk (webbläsare)</value></data>
   <data name="GameSettings.DateFormat" xml:space="preserve"><value>Datumformat</value></data>
   <data name="GameSettings.TimeFormat" xml:space="preserve"><value>Tidsformat</value></data>
+  <data name="GameSettings.Quality" xml:space="preserve"><value>Grafikkvalitet</value></data>
+  <data name="GameSettings.Advanced" xml:space="preserve"><value>Avancerade inställningar</value></data>
+  <data name="GameSettings.GroupDisplay" xml:space="preserve"><value>Skärm och grafik</value></data>
+  <data name="GameSettings.GroupLanguage" xml:space="preserve"><value>Språk och enheter</value></data>
+  <data name="GameSettings.GroupDetails" xml:space="preserve"><value>Grafikdetaljer</value></data>
+  <data name="GameSettings.GroupStart" xml:space="preserve"><value>Spelstart</value></data>
+  <data name="GameSettings.GroupInGame" xml:space="preserve"><value>I spelet</value></data>
+  <data name="GameSettings.GroupDates" xml:space="preserve"><value>Datum och tider</value></data>
+  <data name="GameSettings.GroupFiles" xml:space="preserve"><value>Filer och reparation</value></data>
+  <data name="GameSettings.SaveFirst" xml:space="preserve"><value>Spara ändringarna först, eller avbryt dem.</value></data>
+  <data name="GameSettings.Custom" xml:space="preserve"><value>Anpassad</value></data>
+  <data name="GameSettings.AboutHint" xml:space="preserve"><value>Peka på en inställning för att se vad den gör.</value></data>
+  <data name="GameSettings.AboutDisplay" xml:space="preserve"><value>Kantlös: täcker hela skärmen i dess egen upplösning. Alt+Tab växlar direkt.
+Helskärm: spelet har skärmen för sig själv. Att växla bort tar längre tid.
+I fönster: spelet körs i ett vanligt fönster.</value></data>
+  <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Hur många pixlar spelet ritar och hur ofta per sekund skärmen uppdateras. En lägre upplösning går snabbare men är mindre skarp.</value></data>
+  <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Ställer in scenkomplexitet, texturkvalitet och skuggkvalitet tillsammans. Lägre går snabbare, högre ser bättre ut.
+Anpassad: de tre är inställda var för sig i de avancerade inställningarna.</value></data>
+  <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Avstånd och vikter i spelet, startprogrammet och på webbplatsen: meter och kilogram, eller yard och pund.</value></data>
+  <data name="GameSettings.AboutTexture" xml:space="preserve"><value>Hur skarpa mark, växter och djur är på nära håll. Gäller från nästa start.</value></data>
+  <data name="GameSettings.AboutShadow" xml:space="preserve"><value>Hur skarpa skuggorna är. Varje steg fördubblar detaljerna och ger grafikkortet mer att göra.</value></data>
+  <data name="GameSettings.AboutMsaa" xml:space="preserve"><value>Jämnar ut taggiga kanter. Högre värden ser renare ut men sänker bildfrekvensen.</value></data>
+  <data name="GameSettings.AboutAniso" xml:space="preserve"><value>Håller marken skarp när du ser den i flack vinkel, till exempel en stig långt framför dig.</value></data>
+  <data name="GameSettings.AboutVsync" xml:space="preserve"><value>Hindrar bilden från att slitas isär när du vänder dig. Bildfrekvensen går då inte över skärmens uppdateringsfrekvens.</value></data>
+  <data name="GameSettings.AboutFolder" xml:space="preserve"><value>Mappen som startprogrammet startar spelet från. Ändra den om startprogrammet hittade fel mapp eller om du har flera kopior.</value></data>
+  <data name="GameSettings.AboutSteam" xml:space="preserve"><value>På: spelet startar via Steam.
+Av: startprogrammet startar det direkt.</value></data>
+  <data name="GameSettings.AboutMinimize" xml:space="preserve"><value>Startprogrammet går ner i aktivitetsfältet medan du jagar och kommer tillbaka när spelet stängs. Stäng av för att ha det öppet, till exempel på en andra skärm.</value></data>
+  <data name="GameSettings.AboutHints" xml:space="preserve"><value>Visar tips i spelet om det du håller på med. Bra när du är ny.</value></data>
+  <data name="GameSettings.AboutAudio" xml:space="preserve"><value>Ger spelet ungefär 30 MB mer minne för ljud. Låt det vara av om spelet får slut på minne. Gäller från nästa start.</value></data>
+  <data name="GameSettings.AboutTimeZone" xml:space="preserve"><value>Tidszonen för tiderna i startprogrammet och på webbplatsen. Automatisk använder den här datorns.</value></data>
+  <data name="GameSettings.AboutDates" xml:space="preserve"><value>Hur datum skrivs i startprogrammet och på webbplatsen.</value></data>
+  <data name="GameSettings.AboutTimes" xml:space="preserve"><value>Hur tider skrivs i startprogrammet och på webbplatsen.</value></data>
+  <data name="GameSettings.AboutSteamOption" xml:space="preserve"><value>Gör att Spela-knappen i Steam öppnar det här startprogrammet.</value></data>
+  <data name="GameSettings.AboutLogfiles" xml:space="preserve"><value>Öppnar mappen där spelet skriver sina loggar. Bra när du rapporterar ett problem.</value></data>
+  <data name="GameSettings.AboutLauncherCache" xml:space="preserve"><value>Tar bort sidor och bilder som startprogrammet sparar på den här datorn. Prova när startprogrammet ser fel ut. Du förblir inloggad.</value></data>
+  <data name="GameSettings.AboutGameCache" xml:space="preserve"><value>Tar bort sidor som spelet sparar på den här datorn. Prova när menyer i spelet ser fel ut eller är tomma. Stäng spelet först.</value></data>
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Värdens nätverk</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Inte nåbar än</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Du kan inte gå med i det här spelet: värdens anslutning stöds inte (spelet kan inte ansluta via IPv6). Be värden uppdatera launchern och starta spelet igen.</value></data>
@@ -2003,6 +2039,7 @@ Så här löser du det: öppna Windows-inställningar &gt; Tid och språk &gt; D
   <data name="Referral.CopyLink" xml:space="preserve"><value>Kopiera inbjudningslänk</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Kopierad</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Skicka länken till en vän. När vännen har registrerat sig och angett din kod ser du hens framsteg på hänvisningssidan.</value></data>
+  <data name="Referral.FriendsOnly" xml:space="preserve"><value>Dela din kod med vänner, inte i andra spelares spel.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Se dina rekryters framsteg</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Kvalificerade rekryter: {0} · nästa belöningsnivå: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Kvalificerade rekryter: {0} · alla belöningsnivåer är nådda</value></data>

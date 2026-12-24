@@ -16,8 +16,7 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender || !offered || Modal.Type is not null) return;
-        await using var shell = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Resurgence.Ui/shell.js");
-        if (await shell.InvokeAsync<bool>("firstTime", "backup_tool")) Open();
+        await JS.ShellAsync(async shell => { if (await shell.InvokeAsync<bool>("firstTime", "backup_tool")) Open(); });
     }
 
     void Open() => Modal.Show<BackupDialog>();

@@ -8,12 +8,12 @@
   "data_dir": "data",
   "mirror_dir": "mirror",
   "images_dir": "images",
-  "variants_file": "variants.json",
   "offline_mode": true,
   "all_licenses": true,
   "unlimited_ammo": true,
   "unlimited_fuel": true,
   "spawn_named_animals": false,
+  "client_pages": {},
   "default_inventory_capacity": 20000,
   "listeners": [
     { "address": "127.0.0.1", "port": 443, "cert": "data/leaf.pem", "key": "data/leaf.key", "admin": true },
@@ -42,5 +42,6 @@
   "competitions": [],
   "harvest_checks": {"range": "flag", "distance": "flag", "hits": "off", "timing": "flag", "duplicates": "refuse", "pickups": "flag"},
   "harvest_bounds": {},
-  "write_limits": {}
+  "write_limits": {},
+  "attestation": "off"
 }

@@ -394,7 +394,6 @@
   <data name="GameSettings.Borderless" xml:space="preserve"><value>Brez robov</value></data>
   <data name="GameSettings.Exclusive" xml:space="preserve"><value>Celozaslonski način (izključni)</value></data>
   <data name="GameSettings.Windowed" xml:space="preserve"><value>V oknu</value></data>
-  <data name="GameSettings.BorderlessHelp" xml:space="preserve"><value>Prekrije cel zaslon v njegovi ločljivosti. Alt+Tab preklopi takoj.</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Vertikalna sinhronizacija</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Ločljivost zaslona</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
@@ -408,7 +407,6 @@
   <data name="GameSettings.Aniso" xml:space="preserve"><value>Anizotropno filtriranje</value></data>
   <data name="GameSettings.ContextHelp" xml:space="preserve"><value>Kontekstna pomoč</value></data>
   <data name="GameSettings.AudioMemory" xml:space="preserve"><value>Razširjen zvočni pomnilnik</value></data>
-  <data name="GameSettings.AudioHelp" xml:space="preserve"><value>Porabi približno 30 MB več pomnilnika za zvok. Začne veljati ob naslednjem zagonu.</value></data>
   <data name="GameSettings.Low" xml:space="preserve"><value>Nizka</value></data>
   <data name="GameSettings.Medium" xml:space="preserve"><value>Srednja</value></data>
   <data name="GameSettings.High" xml:space="preserve"><value>Visoka</value></data>
@@ -1896,6 +1894,7 @@ Kako to popraviš: odpri Nastavitve Windows &gt; Čas in jezik &gt; Datum in ura
   <data name="Exit.NoWindow" xml:space="preserve"><value>Igra ni odprla okna, zato jo je zaganjalnik zaprl. Posodobi gonilnik grafične kartice, zapri vse druge kopije igre in jo znova zaženi. Če se bo ponovilo, pošlji poročilo o težavi.</value></data>
   <data name="Exit.Router" xml:space="preserve"><value>Igra je bila zaprta med začetkom lova. To lahko traja do 30 sekund, medtem ko igra išče tvoj usmerjevalnik, okno pa se morda ne odziva. Zaženi znova in počakaj.</value></data>
   <data name="Exit.DirectCut" xml:space="preserve"><value>Strežnik je odgovoril, vendar njegov odgovor nikoli ni prišel do igre. Videti je, da tvoje omrežje prekinja velike prenose z gostitelja našega strežnika (Cloudflare). Pomaga VPN v načinu polnega tunela (TUN) ali Cloudflare WARP; aplikacija VPN v načinu proxy zajema samo zaganjalnik, ne igre.</value></data>
+  <data name="Exit.DirectTimeout" xml:space="preserve"><value>Povezava igre s strežnikom je potekla. Morda tvoje omrežje blokira ali prekinja promet do gostitelja našega strežnika (Cloudflare). Pomaga lahko VPN v načinu polnega tunela (TUN) ali Cloudflare WARP; aplikacija VPN v načinu proxy zajema samo zaganjalnik, ne igre.</value></data>
   <data name="Exit.Mods" xml:space="preserve"><value>Igra se je sesula zaradi datotek modifikacij v njeni mapi: {0}.</value></data>
   <data name="Exit.MoveMods" xml:space="preserve"><value>Premakni jih</value></data>
   <data name="Exit.RestoreMods" xml:space="preserve"><value>Vrni jih</value></data>
@@ -1924,13 +1923,13 @@ Kako to popraviš: odpri Nastavitve Windows &gt; Čas in jezik &gt; Datum in ura
   <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>Zaženi igro prek Steama</value></data>
   <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Minimiziraj zaganjalnik, medtem ko igra teče</value></data>
   <data name="GameSettings.Dxvk" xml:space="preserve"><value>Upodabljanje za boljšo zmogljivost (beta)</value></data>
-  <data name="GameSettings.DxvkHelp" xml:space="preserve"><value>Približno 20 % več FPS in manj sesutij zaradi pomanjkanja pomnilnika. Porabi približno 1 GB več video pomnilnika. Izklopi, če je slika videti napačna ali imaš malo video pomnilnika.</value></data>
+  <data name="GameSettings.DxvkHelp" xml:space="preserve"><value>Igro riše z Vulkanom. Na našem preizkusnem računalniku je dal približno 20 % več FPS, igri pa redkeje zmanjka pomnilnika.
+Porabi več grafičnega pomnilnika kot običajni izrisovalnik. Izklopite, če je slika videti napačna ali se igra začne zatikati.</value></data>
   <data name="GameSettings.DxvkNo" xml:space="preserve"><value>Ta računalnik ga ne more zagnati, zato se igra zažene brez njega. Rezultat preverjanja: {0}</value></data>
   <data name="GameSettings.DxvkOldDriver" xml:space="preserve"><value>Gonilnik grafične kartice je prestar za to upodabljanje (potrebuje Vulkan 1.4): posodobi ga. Do takrat se igra zažene brez njega. Rezultat preverjanja: {0}</value></data>
   <data name="GameSettings.MsaaDxvk" xml:space="preserve"><value>Zmogljivostni upodabljalnik dovoli največ 4x: pri 8x merjenje čez listje zmanjša sličice na sekundo.</value></data>
   <data name="GameFolder.Change" xml:space="preserve"><value>Spremeni…</value></data>
   <data name="GameSettings.Language" xml:space="preserve"><value>Jezik igre</value></data>
-  <data name="GameSettings.LanguageHelp" xml:space="preserve"><value>Jezik menijev in strani igre. Velja ob naslednjem zagonu.</value></data>
   <data name="GameSettings.LanguageNote" xml:space="preserve"><value>Jezik ob naslednjem zagonu: {0}. Nekatera besedila igre so samo v angleščini.</value></data>
   <data name="GameSettings.Units" xml:space="preserve"><value>Merske enote</value></data>
   <data name="GameSettings.Metric" xml:space="preserve"><value>Metrične (m, kg)</value></data>
@@ -1939,6 +1938,43 @@ Kako to popraviš: odpri Nastavitve Windows &gt; Čas in jezik &gt; Datum in ura
   <data name="GameSettings.TimeZoneAuto" xml:space="preserve"><value>Samodejno (brskalnik)</value></data>
   <data name="GameSettings.DateFormat" xml:space="preserve"><value>Oblika datuma</value></data>
   <data name="GameSettings.TimeFormat" xml:space="preserve"><value>Oblika časa</value></data>
+  <data name="GameSettings.Quality" xml:space="preserve"><value>Kakovost grafike</value></data>
+  <data name="GameSettings.Advanced" xml:space="preserve"><value>Napredne nastavitve</value></data>
+  <data name="GameSettings.GroupDisplay" xml:space="preserve"><value>Zaslon in grafika</value></data>
+  <data name="GameSettings.GroupLanguage" xml:space="preserve"><value>Jezik in enote</value></data>
+  <data name="GameSettings.GroupDetails" xml:space="preserve"><value>Podrobnosti grafike</value></data>
+  <data name="GameSettings.GroupStart" xml:space="preserve"><value>Zagon igre</value></data>
+  <data name="GameSettings.GroupInGame" xml:space="preserve"><value>V igri</value></data>
+  <data name="GameSettings.GroupDates" xml:space="preserve"><value>Datumi in ure</value></data>
+  <data name="GameSettings.GroupFiles" xml:space="preserve"><value>Datoteke in popravilo</value></data>
+  <data name="GameSettings.SaveFirst" xml:space="preserve"><value>Najprej shranite spremembe ali jih prekličite.</value></data>
+  <data name="GameSettings.Custom" xml:space="preserve"><value>Po meri</value></data>
+  <data name="GameSettings.AboutHint" xml:space="preserve"><value>Pokažite na nastavitev, da vidite, kaj naredi.</value></data>
+  <data name="GameSettings.AboutDisplay" xml:space="preserve"><value>Brez robov: prekrije cel zaslon v njegovi ločljivosti. Alt+Tab preklopi takoj.
+Celozaslonski način: igra ima zaslon samo zase. Preklop drugam traja dlje.
+V oknu: igra teče v običajnem oknu.</value></data>
+  <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Koliko pik riše igra in kolikokrat na sekundo se zaslon osveži. Nižja ločljivost teče hitreje, a je slika manj ostra.</value></data>
+  <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Skupaj nastavi kompleksnost scene, kakovost tekstur in kakovost senc. Nižje teče hitreje, višje je videti bolje.
+Po meri: vse tri so nastavljene posebej v naprednih nastavitvah.</value></data>
+  <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Razdalje in teže v igri, zaganjalniku in na spletnem mestu: metri in kilogrami ali jardi in funti.</value></data>
+  <data name="GameSettings.AboutTexture" xml:space="preserve"><value>Kako ostro so od blizu videti tla, rastline in živali. Velja od naslednjega zagona.</value></data>
+  <data name="GameSettings.AboutShadow" xml:space="preserve"><value>Kako ostre so sence. Vsaka stopnja podvoji njihove podrobnosti in bolj obremeni grafično kartico.</value></data>
+  <data name="GameSettings.AboutMsaa" xml:space="preserve"><value>Zgladi nazobčane robove. Višje vrednosti so videti čistejše, a znižajo število sličic.</value></data>
+  <data name="GameSettings.AboutAniso" xml:space="preserve"><value>Ohrani ostra tla, ko jih vidite pod majhnim kotom, na primer pot daleč pred vami.</value></data>
+  <data name="GameSettings.AboutVsync" xml:space="preserve"><value>Prepreči trganje slike med obračanjem. Število sličic potem ne preseže frekvence zaslona.</value></data>
+  <data name="GameSettings.AboutFolder" xml:space="preserve"><value>Mapa, iz katere zaganjalnik zažene igro. Spremenite jo, če je našel napačno ali imate več kopij.</value></data>
+  <data name="GameSettings.AboutSteam" xml:space="preserve"><value>Vklopljeno: igra se zažene prek Steama.
+Izklopljeno: zaganjalnik jo zažene neposredno.</value></data>
+  <data name="GameSettings.AboutMinimize" xml:space="preserve"><value>Med lovom gre zaganjalnik v opravilno vrstico in se vrne, ko se igra zapre. Izklopite, da ostane odprt, na primer na drugem zaslonu.</value></data>
+  <data name="GameSettings.AboutHints" xml:space="preserve"><value>V igri kaže namige o tem, kar pravkar počnete. Koristno za začetnike.</value></data>
+  <data name="GameSettings.AboutAudio" xml:space="preserve"><value>Igri da približno 30 MB več pomnilnika za zvok. Pustite izklopljeno, če igri zmanjkuje pomnilnika. Velja od naslednjega zagona.</value></data>
+  <data name="GameSettings.AboutTimeZone" xml:space="preserve"><value>Časovni pas ur v zaganjalniku in na spletnem mestu. Samodejno uporabi pas tega računalnika.</value></data>
+  <data name="GameSettings.AboutDates" xml:space="preserve"><value>Kako so zapisani datumi v zaganjalniku in na spletnem mestu.</value></data>
+  <data name="GameSettings.AboutTimes" xml:space="preserve"><value>Kako so zapisane ure v zaganjalniku in na spletnem mestu.</value></data>
+  <data name="GameSettings.AboutSteamOption" xml:space="preserve"><value>Gumb Igraj v Steamu bo odprl ta zaganjalnik.</value></data>
+  <data name="GameSettings.AboutLogfiles" xml:space="preserve"><value>Odpre mapo, kamor igra zapisuje svoje dnevnike. Koristno, ko prijavite težavo.</value></data>
+  <data name="GameSettings.AboutLauncherCache" xml:space="preserve"><value>Izbriše strani in slike, ki jih zaganjalnik hrani v tem računalniku. Poskusite, ko je zaganjalnik videti napačen. Ostanete prijavljeni.</value></data>
+  <data name="GameSettings.AboutGameCache" xml:space="preserve"><value>Izbriše strani, ki jih igra hrani v tem računalniku. Poskusite, ko so meniji v igri videti napačni ali prazni. Najprej zaprite igro.</value></data>
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Omrežje gostitelja</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Še ni dosegljiva</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Tej igri se ne moreš pridružiti: povezava gostitelja ni podprta (igra se ne more povezati prek IPv6). Prosi gostitelja, naj posodobi zaganjalnik in igro zažene znova.</value></data>
@@ -2003,6 +2039,7 @@ Kako to popraviš: odpri Nastavitve Windows &gt; Čas in jezik &gt; Datum in ura
   <data name="Referral.CopyLink" xml:space="preserve"><value>Kopiraj povezavo z vabilom</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Kopirano</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Pošlji povezavo prijatelju. Ko se registrira in vnese tvojo kodo, boš njegov napredek videl na strani priporočil.</value></data>
+  <data name="Referral.FriendsOnly" xml:space="preserve"><value>Svojo kodo deli s prijatelji, ne v igrah drugih igralcev.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Poglej napredek svojih povabljencev</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Kvalificirani povabljenci: {0} · naslednja stopnja nagrade: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Kvalificirani povabljenci: {0} · vse stopnje nagrad so dosežene</value></data>

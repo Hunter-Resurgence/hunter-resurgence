@@ -1,5 +1,6 @@
 // Error tracking for the server and the website: Sentry, or a service that takes its events (GlitchTip). Off unless a DSN is set, and then the SDK is never started.
 // Compiled into both apps (server/Server/Server.csproj and src/Web/Resurgence.Web.csproj link this file): what leaves either process is decided here.
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Text.RegularExpressions;
@@ -59,6 +60,7 @@ public static class ErrorReports
         // no log entry becomes an event either: the framework's carry what they like (Blazor's failed navigation the page's whole address); the reports are the middleware's, Capture's and the apps' own
         o.MinimumEventLevel = Microsoft.Extensions.Logging.LogLevel.None;
         o.AddExceptionFilterForType<Microsoft.AspNetCore.Http.BadHttpRequestException>();  // the client's fault (a body over the limit, a malformed request), answered 4xx
+        o.AddExceptionFilter(new GoneBrowser());
         o.SetBeforeSend(Scrub);
     }
 
@@ -145,4 +147,21 @@ public static class ErrorReports
     /// <summary>The user an event may name: the server's numeric account id, nothing else (no name, e-mail or address, and not the SDK's id of the installation).</summary>
     static SentryUser Account(SentryUser user) =>
         user.Id is { Length: > 0 } id && id.All(char.IsAsciiDigit) ? new SentryUser { Id = id } : new SentryUser();
+
+    /// <summary>What Blazor itself throws once the browser of a website circuit is gone (docs/website.md#error-tracking): no fault of the site.
+    /// The SDK asks this of each exception inside an AggregateException too, and drops the whole only when it says yes to all of them.
+    /// A circuit upload's <see cref="TimeoutException"/> is not one: it also comes when the website stops reading while the browser is there, so it is reported.</summary>
+    sealed class GoneBrowser : IExceptionFilter
+    {
+        public bool Filter(Exception e) => e switch
+        {
+            // a script call after the circuit's end. Only Blazor's JS runtime throws it; its upload stream releases its script reference without awaiting it
+            Microsoft.JSInterop.JSDisconnectedException => true,
+            // an async call from the page's script that ended after its circuit: RemoteJSRuntime.EndInvokeDotNet answers a client it no longer has, with no null check
+            NullReferenceException => new StackTrace(e).GetFrames().Select(f => f.GetMethod())
+                    .FirstOrDefault(m => m?.DeclaringType?.FullName != "Microsoft.AspNetCore.SignalR.ClientProxyExtensions")  // the send itself, when not inlined
+                is { Name: "EndInvokeDotNet", DeclaringType.FullName: "Microsoft.AspNetCore.Components.Server.Circuits.RemoteJSRuntime" },
+            _ => false,
+        };
+    }
 }

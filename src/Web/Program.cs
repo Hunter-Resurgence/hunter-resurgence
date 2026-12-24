@@ -15,6 +15,9 @@ var builder = WebApplication.CreateBuilder(args);
 // the framework's request, routing, static-file and HTTP-client lines at Info filled the host journal in hours (docs/deploy.md#logs); the server logs each request once
 builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning).AddFilter("System.Net.Http.HttpClient", LogLevel.Warning);
 
+// a redirect made while a page is rendered on the server is answered as one, not thrown as NavigationException: thrown after an await it also ended the renderer's
+// task of the whole render, which nothing observes (#2236). The code after NavigateTo runs on then
+AppContext.SetSwitch("Microsoft.AspNetCore.Components.Endpoints.NavigationManager.DisableThrowNavigationException", true);
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 // LINK_SOURCE, LINK_DISCORD, SETUP_RELEASE: set by the deploy (docs/deploy.md); each wins over its key in settings.json (link_source, link_discord, setup_release)
 var config = builder.Configuration;

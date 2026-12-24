@@ -80,12 +80,13 @@ public sealed class DeviceKey : IDisposable
     /// <paramref name="misses"/>, a number only; none: never made again). Never throws.</summary>
     public static DeviceKey? Open(ILogger log, string name = DefaultName, IReadOnlyList<CngProvider>? providers = null, string? misses = null) => Open(log, name, providers, misses, Kept);
 
-    /// <summary><see cref="Open(ILogger, string, IReadOnlyList{CngProvider}?, string?)"/> with <paramref name="kept"/> in place of <see cref="Kept"/> (the tests' failing store).</summary>
+    /// <summary><see cref="Open(ILogger, string, IReadOnlyList{CngProvider}?, string?)"/> with <paramref name="kept"/> in place of <see cref="Kept(string, CngProvider)"/> (the tests' failing store).</summary>
     internal static DeviceKey? Open(ILogger log, string name, IReadOnlyList<CngProvider>? providers, string? misses, Func<string, CngProvider, bool?> kept)
     {
         try
         {
             providers ??= Providers;
+            var stores = providers.ToList();  // a new key is made only in a store this PC has
             var unopened = false;
             foreach (var provider in providers)
             {
@@ -100,6 +101,7 @@ public sealed class DeviceKey : IDisposable
                 if (has is null)  // a store this PC does not have (no TPM): the next one
                 {
                     log.LogInformation("Device key: no {Provider}", provider.Provider);
+                    stores.Remove(provider);
                     continue;
                 }
                 if (has == false) continue;
@@ -117,14 +119,14 @@ public sealed class DeviceKey : IDisposable
                     }
                 unopened = true;  // a later store's key may open: the one made when this one was lost
             }
-            if (!unopened) return Make(log, name, providers, overwrite: false);
+            if (!unopened) return Make(log, name, stores, overwrite: false);
             if (!Missed(misses, opened: false))
             {
                 log.LogWarning("Device key: the kept key does not open, none this run");
                 return null;
             }
             log.LogWarning("Device key: the kept key has not opened in {Runs} runs in a row, a new one is made", MissRuns);
-            return Make(log, name, providers, overwrite: true);
+            return Make(log, name, stores, overwrite: true);
         }
         catch (Exception e)
         {
@@ -162,25 +164,47 @@ public sealed class DeviceKey : IDisposable
             catch (Exception e) when (e is not OutOfMemoryException) { }
     }
 
-    // the store's status when it is there but busy: NTE_DEVICE_NOT_READY, TPM_E_RETRY
-    const int NteDeviceNotReady = -2146893776, TpmRetry = -2144860160;
+    // the store's status when it is there but busy: NTE_DEVICE_NOT_READY, TPM_E_RETRY. A PC without a TPM answers the first too (the TPM's store): only then TBS is asked
+    internal const int NteDeviceNotReady = -2146893776, TbsTpmNotFound = -2144845809;  // TbsTpmNotFound: TBS_E_TPM_NOT_FOUND
+    const int TpmRetry = -2144860160;
 
     /// <summary>Whether <paramref name="provider"/> keeps a key named <paramref name="name"/>; null when this PC has no such store (no TPM, no ncrypt.dll). Throws when the store is there but busy or cannot say: a key it may keep.</summary>
-    static bool? Kept(string name, CngProvider provider)
+    static bool? Kept(string name, CngProvider provider) => Kept(name, provider, StoreStatus, TpmInfo);
+
+    /// <summary><see cref="Kept(string, CngProvider)"/> with what Windows answers passed in (the tests' PC without a TPM, or with a busy one): <paramref name="store"/> the status of opening a store, <paramref name="tpm"/> TBS's about the TPM.</summary>
+    internal static bool? Kept(string name, CngProvider provider, Func<string, int> store, Func<int> tpm)
     {
         int status;
-        try
-        {
-            status = NCryptOpenStorageProvider(out var handle, provider.Provider, 0);
-            if (status == 0) NCryptFreeObject(handle);
-        }
+        try { status = store(provider.Provider); }
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { return null; }
+        if (status == NteDeviceNotReady && provider == Platform && NoTpm(tpm)) return null;
         if (status is NteDeviceNotReady or TpmRetry) throw new CryptographicException(status);
         return status == 0 ? CngKey.Exists(name, provider, CngKeyOpenOptions.Silent) : null;
     }
 
+    static int StoreStatus(string provider)
+    {
+        var status = NCryptOpenStorageProvider(out var handle, provider, 0);
+        if (status == 0) NCryptFreeObject(handle);
+        return status;
+    }
+
+    /// <summary>TBS says there is no TPM. Any other answer, or a Windows without TBS, does not: the store counts as busy then.</summary>
+    static bool NoTpm(Func<int> tpm)
+    {
+        try { return tpm() == TbsTpmNotFound; }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { return false; }
+    }
+
+    static int TpmInfo()
+    {
+        Span<uint> info = stackalloc uint[4];  // TPM_DEVICE_INFO, not read
+        return Tbsi_GetDeviceInfo(4 * sizeof(uint), ref info[0]);
+    }
+
     [DllImport("ncrypt.dll", CharSet = CharSet.Unicode)] static extern int NCryptOpenStorageProvider(out nint provider, string name, int flags);
     [DllImport("ncrypt.dll")] static extern int NCryptFreeObject(nint handle);
+    [DllImport("tbs.dll")] static extern int Tbsi_GetDeviceInfo(uint size, ref uint info);
 
     /// <summary>Counts a run whose kept key did not open in <paramref name="path"/>; true at the <see cref="MissRuns"/>th in a row (the count starts again). A run whose key opened clears it. False when the count cannot be kept.</summary>
     internal static bool Missed(string? path, bool opened)
