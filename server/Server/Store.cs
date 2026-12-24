@@ -389,7 +389,7 @@ public sealed class Store
         """;
 
     // the game's crash and error reports (CrashReports): one row per event id and account, kept 30 days; not in PlayerTables, because the purge
-    // runs over every account at once. `frames` is a JSON array of "module+offset" texts, the crashing frame first.
+    // runs over every account at once. `frames` is a JSON array of frame texts (CrashReports.Frame), the crashing one first.
     const string CrashReports = $"""
         CREATE TABLE IF NOT EXISTS crash_reports (
             n INTEGER PRIMARY KEY, {A}, event_id TEXT NOT NULL, ts INTEGER NOT NULL, kind TEXT NOT NULL, module TEXT, frames TEXT NOT NULL, message TEXT NOT NULL, release TEXT,
