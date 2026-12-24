@@ -449,11 +449,11 @@ The 8-character code (letters A-Z and digits 2-9, no look-alikes) every account 
 _Avoid_: invite code, promo code
 
 **Recruit**:
-A player who entered another player's referral code. He gets the recruit reward at once; once he qualifies he counts toward the recruiter's reward levels.
+A player who entered another player's referral code. He gets the recruit reward at once; once he qualifies he is counted toward the recruiter's reward levels, unless the weekly cap or a hold keeps him uncounted for now, or he shared the recruiter's device when he qualified (then never).
 _Avoid_: referral (for the player), invitee
 
 **Recruiter**:
-The player whose referral code a recruit entered; rewarded step by step as his recruits qualify.
+The player whose referral code a recruit entered; rewarded step by step as his recruits are counted.
 _Avoid_: referrer, inviter
 
 **Qualification**:
