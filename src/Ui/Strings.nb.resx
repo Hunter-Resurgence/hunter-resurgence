@@ -1336,6 +1336,8 @@
   <data name="Term.species.10" xml:space="preserve"><value>Villsvin</value></data>
   <data name="Term.species.33" xml:space="preserve"><value>Lirype</value></data>
   <data name="Term.species.57" xml:space="preserve"><value>Storfugl</value></data>
+  <data name="Term.species.59" xml:space="preserve"><value>Jerv</value></data>
+  <data name="Term.species.60" xml:space="preserve"><value>Mandarinand</value></data>
   <data name="Term.collectable.0" xml:space="preserve"><value>Rød fluesopp</value></data>
   <data name="Term.collectable.1" xml:space="preserve"><value>Steinsopp</value></data>
   <data name="Term.collectable.2" xml:space="preserve"><value>Kantarell</value></data>

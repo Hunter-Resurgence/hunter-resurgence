@@ -1336,6 +1336,8 @@
   <data name="Term.species.10" xml:space="preserve"><value>Divji prašič</value></data>
   <data name="Term.species.33" xml:space="preserve"><value>Barjanski jereb</value></data>
   <data name="Term.species.57" xml:space="preserve"><value>Divji petelin</value></data>
+  <data name="Term.species.59" xml:space="preserve"><value>Rosomah</value></data>
+  <data name="Term.species.60" xml:space="preserve"><value>Mandarinka</value></data>
   <data name="Term.collectable.0" xml:space="preserve"><value>Mušnica</value></data>
   <data name="Term.collectable.1" xml:space="preserve"><value>Jesenski goban</value></data>
   <data name="Term.collectable.2" xml:space="preserve"><value>Lisička</value></data>

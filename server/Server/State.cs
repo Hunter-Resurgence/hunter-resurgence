@@ -77,6 +77,31 @@ public sealed partial class State
             con.Exec("INSERT OR IGNORE INTO skills (account_id, kind, key, xp) VALUES ($a, ?, ?, ?)", kind, key, xp);
         foreach (var (key, xp) in OneSkillPerWeaponType(seeded.Where(r => r.Kind == "weapon").Select(r => (r.Key, r.Xp))))
             con.Exec("INSERT OR IGNORE INTO skills (account_id, kind, key, xp) VALUES ($a, ?, ?, ?)", "weapon", key, xp);
+        AddAddonSkills(con);  // the connect sample's lists end before them
+    }
+
+    /// <summary>The tracking and spotting rows of the add-ons' species (facts `addons`) at a new player's XP, for the account of <paramref name="con"/> where it has the slot below and not this one:
+    /// <see cref="SkillNumbers"/> builds its lists by position, so a list is extended only at its end. Writes nothing the second time.</summary>
+    public void AddAddonSkills(Db con)
+    {
+        foreach (var species in facts.Addons.Values.Select(a => a.Species).Order())  // ascending: the second add-on's slot follows the first's
+            con.Exec("INSERT OR IGNORE INTO skills (account_id, kind, key, xp) SELECT $a, kind, ?, ? FROM skills WHERE account_id = $a AND kind IN ('spotting', 'tracking') AND key = ?",
+                     species, Skills.FRESH_XP, species - 1);
+    }
+
+    /// <summary><see cref="AddAddonSkills"/> for every account at once, for the server's start: one read, and when some account lacks a row, one transaction that writes the missing ones alone.</summary>
+    void AddMissingAddonSkills()
+    {
+        var species = facts.Addons.Values.Select(a => a.Species).Order().ToList();
+        if (species.Count == 0) return;
+        using var all = Store.Open();
+        if (all.UncheckedRows("SELECT 1 FROM skills s WHERE s.kind IN ('spotting', 'tracking') AND s.key = " + (species[0] - 1)
+                + " AND (SELECT COUNT(*) FROM skills t WHERE t.account_id = s.account_id AND t.kind = s.kind AND t.key IN (" + string.Join(',', species) + ")) < " + species.Count + " LIMIT 1").Count == 0)
+            return;
+        all.Begin();
+        foreach (var id in species)  // ascending, as AddAddonSkills
+            all.Unchecked(string.Create(CultureInfo.InvariantCulture, $"INSERT OR IGNORE INTO skills (account_id, kind, key, xp) SELECT account_id, kind, {id}, {Skills.FRESH_XP} FROM skills WHERE kind IN ('spotting', 'tracking') AND key = {id - 1}"));
+        all.Commit();
     }
 
     /// <summary>The next id of a table keyed (account_id, id): ids are per account, and restored rows keep the zip's.
@@ -1126,6 +1151,9 @@ public sealed partial class State
     readonly Dictionary<string, long> speciesIds = new(), itemIds = new();  // species and item ids by define (achievement paths)
     readonly Facts facts;
 
+    /// <summary>How many species there are (facts `animals`): the length of an account's tracking and spotting lists.</summary>
+    public int SpeciesCount => facts.Animals.Length;
+
     /// <summary>baseUrl: scheme+host this server answers on; upload and photo URLs point there.
     /// iconUrl: image shown in the toast queued on connect and in skill level-up toasts.
     /// application: the Application/application reply (`catalogue.json`, else the install's: species, items, reserves, locations);
@@ -1210,6 +1238,7 @@ public sealed partial class State
         // a species the connect lists with no ammo (the event creatures, in a sample from before the event) is permitted what the facts file says, not every ammo
         foreach (var (id, ammo) in this.facts.SpeciesAmmo)
         {
+            if (!this.facts.HasSpecies(id, [])) continue;  // an add-on's species: only the connect of a hunt that has it lists it (AddAddonSpecies)
             while (ethicalAmmo.Count <= id) ethicalAmmo.Add(new JsonArray());
             if (!Py.Truthy(ethicalAmmo[id])) ethicalAmmo[id] = new JsonArray([.. ammo.Select(a => (JsonNode?)a)]);
         }
@@ -1275,6 +1304,8 @@ public sealed partial class State
                     con.Commit();
                 }
         }
+        if (upkeep)  // accounts older than an add-on have no skill row for its species
+            AddMissingAddonSkills();
         // `recount` false (the serving start, which runs it after it listens, or not at all while nothing it reads changed: <see cref="StartPasses"/>): the hunterscores are left as stored
         if (upkeep && recount)
             RecountHunterscores();
@@ -1407,11 +1438,12 @@ public sealed partial class State
         : (null, "hunt");
 
     /// <summary>The permitted ammo of a species by its id (a non-typical id uses the typical one's list): the event's list for an animal that event possesses (<paramref name="possessedBy"/>, <see cref="KindOf"/>,
-    /// <see cref="Facts.EventEthical"/>), else its connect `ethical` list; null if it has none (the dogs): no rule.</summary>
+    /// <see cref="Facts.EventEthical"/>), else its connect `ethical` list (an add-on species past that list: its `species_rules`); null if it has none (the dogs): no rule.</summary>
     JsonArray? Allowed(JsonNode? sp, string? possessedBy) =>
         sp is null ? null
         : possessedBy is not null && facts.EventEthical(possessedBy) is { } ev ? ev.Ammo
-        : Mod100(sp) < ethicalAmmo.Count && ethicalAmmo[(int)Mod100(sp)] is JsonArray { Count: > 0 } a ? a : null;
+        : Mod100(sp) < ethicalAmmo.Count && ethicalAmmo[(int)Mod100(sp)] is JsonArray { Count: > 0 } a ? a
+        : !facts.HasSpecies(Mod100(sp), []) && facts.SpeciesAmmo.GetValueOrDefault((int)Mod100(sp)) is { } own ? new JsonArray([.. own.Select(x => (JsonNode?)x)]) : null;
 
     /// <summary>Whether <paramref name="ammo"/> is in <paramref name="allowed"/>. The one rule the kills are judged by and the store shows.</summary>
     static bool Permits(JsonArray allowed, JsonNode? ammo) => allowed.Any(a => Py.Eq(a, ammo));
@@ -1541,7 +1573,7 @@ public sealed partial class State
         else
             return ([], null);
         var row = con.Rows("SELECT xp FROM skills WHERE account_id = $a AND kind = ? AND key = ?", kind, sp).FirstOrDefault();
-        if (row is null)  // a species outside the 59 skill slots
+        if (row is null)  // a species outside the skill slots
             return ([], null);
         con.Exec("UPDATE skills SET xp = ROUND(xp + ?, 1) WHERE account_id = $a AND kind = ? AND key = ?", gain, kind, sp);
         return (LevelUp(LanguageOf(con), kind, lang => SpeciesName(sp) is { } english ? MissionTexts.ToastName(ItemTexts.Species(lang, Py.L(sp), english).Split(" (")[0], english.Split(" (")[0]) : null, Convert.ToDouble(row[0]), gain), null);
@@ -1641,8 +1673,15 @@ public sealed partial class State
     {
         var userId = Form1(Py.ParseQs(Encoding.UTF8.GetString(formBody)), "user_id");
         if (userId != Py.Str(Account(account)["user_id"]))
-            return Online && long.TryParse(userId, out var id) && SeenAccount(account, id) is { } other ? Py.DumpBytes(SkillNumbers(other, Skills.Value)) : null;
-        return Py.DumpBytes(SkillNumbers(account, Skills.Value));
+            return Online && long.TryParse(userId, out var id) && SeenAccount(account, id) is { } other ? Py.DumpBytes(OfferedSkills(other)) : null;
+        return Py.DumpBytes(OfferedSkills(account));
+
+        JsonObject OfferedSkills(long of)
+        {
+            var numbers = SkillNumbers(of, Skills.Value);
+            TrimAddonSkills(numbers, OfferedAddons);
+            return numbers;
+        }
     }
 
     /// <summary>What a profile page's skills tab shows of an account: `species` [{name, image, spotting, tracking}] (the numbers of
@@ -1659,7 +1698,7 @@ public sealed partial class State
         var tracking = n["tracking"]!.AsArray();
         return new JsonObject
         {
-            ["species"] = new JsonArray([.. species.OrderBy(s => s.Key).Where(s => s.Key < spotting.Count && s.Key is not (31 or 56) && !(Py.IsStr(s.Value["define"]) && (string)s.Value["define"]! is "DOG" or "DOG_02" or "DOG_03")).Select(s => (JsonNode?)new JsonObject
+            ["species"] = new JsonArray([.. species.OrderBy(s => s.Key).Where(s => s.Key < spotting.Count && s.Key is not (31 or 56) && facts.HasSpecies(s.Key, OfferedAddons) && !(Py.IsStr(s.Value["define"]) && (string)s.Value["define"]! is "DOG" or "DOG_02" or "DOG_03")).Select(s => (JsonNode?)new JsonObject
                 { ["name"] = C(s.Value["name"]), ["image"] = Py.IsStr(s.Value["define"]) ? ((string)s.Value["define"]!).ToLowerInvariant() : null, ["spotting"] = C(spotting[(int)s.Key]), ["tracking"] = s.Key < tracking.Count ? C(tracking[(int)s.Key]) : null })]),
             ["weapons"] = new JsonArray([.. weapons.Select(w =>
             {
@@ -2165,28 +2204,42 @@ public sealed partial class State
         // versions and its creatures, until a tutorial ends the hunt's judging by it; a species the event does not name (a roe deer) keeps its normal list, and without the event no species but the creatures
         // (`species_rules`) gets silver. So the game's hints agree with the fallback of its animals for the whole hunt
         SeasonalEvent? sent = null;  // the event the hunt sent
-        var hasContent = HasSpeciesContent(account, session is null ? null : Store.LaunchOf(session));  // the launcher reported the game: it has the event's content (ClientSpecies.cs)
+        var thisLaunch = session is null ? null : Store.LaunchOf(session);
+        var hasContent = HasSpeciesContent(account, thisLaunch);  // the launcher reported the game: it has the event's content (ClientSpecies.cs)
+        var gameContent = LaunchReport(account, thisLaunch);  // and what it reported for the add-ons (Addons.cs)
+        string[] addons = [];  // the hunt's add-ons; a tutorial has none
+        var guestHunt = false;  // its set is its host's, whatever the guest's game was started with
         if (tutorial is null)
         {
             using var con = Con(account);
             long? host = mpSession is { } game && game.Game.Host != account ? game.Game.Host : null;  // a guest's first connect takes his host's decision
             // what decides first (the hunt's own record, the host's, the player's or the host's setting), then one clock reading: the event's window is checked at the instant `event_at` records, which for a guest
             // adopting his host's decision is his own adoption time, never before the host's
-            var recorded = EventDecision.Of(con.Rows("SELECT event, event_sent FROM expeditions WHERE account_id = $a AND id = ?", expeditionId).FirstOrDefault(), huntBlocks.GetValueOrDefault((account, Py.L(expeditionId))));
+            var recordedRow = con.Rows("SELECT event, event_sent, addons, event_source FROM expeditions WHERE account_id = $a AND id = ?", expeditionId).FirstOrDefault();
+            var recorded = EventDecision.Of(recordedRow, huntBlocks.GetValueOrDefault((account, Py.L(expeditionId))));
             var hostRecorded = recorded is null && host is { } h ? HostRecorded(h) : null;
             var plays = recorded is null && hostRecorded is null && PlaysEvent(host ?? account);
             var decidedAt = Clock();
             var decision = recorded ?? hostRecorded ?? Decide(plays, host is { } h2 ? AccountHasSpeciesContent(h2) : hasContent || LaunchPredatesReports(account, session), clientReserve, decidedAt);
             sent = EventOf(decision);  // the event as it was when the hunt decided: an edit of settings.json since reaches new hunts only
             if (sent is not null) huntBlocks.TryAdd((account, Py.L(expeditionId)), sent);  // pinned at the first connect of this run that sends one: after a restart, the block in force then
+            // the hunt's add-ons, decided with its event and kept like it (`expeditions.addons`): a guest's are his host's, whatever his own switches say; a hunt that sends an event whose game cannot show them has none
+            var hidden = HidesAddons(decision.Sent);
+            guestHunt = host is not null || recordedRow?[3] as string == "host";
+            addons = hidden ? [] : recorded is not null ? AddonIds(recordedRow![2] as string)
+                : host is not { } owner ? AddonsFor(gameContent, clientReserve)
+                : mpSession is { Game.ContentPinned: true } hosted ? hosted.Game.Addons : HostAddons(owner, clientReserve, decidedAt);
             if (mpSession is { } hosting && hosting.Game.Host == account && session is not null)  // the host's first connect pins the game's mode, plain included: later connects are served the same
-                hasContent = games.PinContent(account, session, hasContent && SendsContent(sent, clientReserve));
+            {
+                var pinned = games.Pin(account, session, hasContent && SendsContent(sent, clientReserve), addons, VersionFor(addons));
+                (hasContent, addons) = (pinned.Content, hidden ? [] : pinned.Addons);
+            }
             if (sent is not null)
                 AddSeasonal(reply, sent, clientReserve, hasContent);
             if (sent is { } presents && facts.PresentsOf(presents.Name)?.On(presents, clientReserve) == true && presents.Running(decidedAt))  // the event's presents (#1977): by the event the hunt sent, as its animals are, and only while the event runs (a pickup after its end pays nothing)
                 PlacePresents(con, reply, presents, Py.L(expeditionId));
-            con.Exec("UPDATE expeditions SET event = ?, event_sent = ?, event_source = ?, event_at = ? WHERE account_id = $a AND id = ? AND event IS NULL",
-                     decision.Event, decision.Sent, host is null ? "connect" : "host", decidedAt, expeditionId);
+            con.Exec("UPDATE expeditions SET event = ?, event_sent = ?, event_source = ?, event_at = ?, addons = ? WHERE account_id = $a AND id = ? AND event IS NULL",
+                     decision.Event, decision.Sent, host is null ? "connect" : "host", decidedAt, string.Join(',', addons), expeditionId);
             if (con.Scalar("SELECT event FROM expeditions WHERE account_id = $a AND id = ? AND event_until IS NULL", expeditionId) is string huntEvent && facts.EventEthical(huntEvent) is { } list
                 && reply["ethical"] is JsonArray ethical)
                 foreach (var sp in list.Species)
@@ -2195,13 +2248,20 @@ public sealed partial class State
                     ethical[(int)sp] = list.Ammo.DeepClone();
                 }
         }
+        // a game is never sent an animal it cannot load: the hunt keeps its set, a game with older content, or one started again without an add-on (its own hunt), is sent less
+        var startedWith = AddonIds(gameContent.Addons);
+        addons = [.. addons.Where(id => CanLoad(id, gameContent.Version) && (guestHunt || startedWith.Contains(id)))];
+        DropAddonRows(reply, addons);
+        TrimAddonSkills(reply["skills"], addons);
+        AddAddonSpecies(reply, addons);
         if (AllLicenses && reply["spawn_licenses"] is JsonArray licensed)  // 2 (not available) stays; 0 and 1 are licensed
             for (var i = 0; i < licensed.Count; i++)
                 if (Py.L(licensed[i]) != 2)
                     licensed[i] = 1;
         if (tutorial is null)
             AddNamedAnimals(account, clientReserve + 1L, reply);
-        Spawns.Apply(account, reply, TryKey(reserve, out var launched) && reserve is not null ? launched : null);
+        Spawns.Apply(account, reply, TryKey(reserve, out var launched) && reserve is not null ? launched : null,
+                     animal => facts.Addons.Values.All(a => facts.Animals[a.Species] != animal || addons.Contains(a.Id)));
         if (sent is not null && hasContent)  // only a game whose launcher reported the content (the connect of any other is the one without it)
             AddClientSpecies(reply, sent, clientReserve);
         return Py.DumpBytes(reply, utf8: true);  // the game draws item, lodge and location names from it, and reads a \uXXXX escape as nothing (#1395); the original sent UTF-8
@@ -2411,6 +2471,7 @@ public sealed partial class State
         {
             facts.Proves(sp!["id"], null, out var creature);
             if (eventName is null ? creature : facts.Possessing(sp["id"], eventName) is null) continue;
+            if (!facts.HasSpecies(Py.L(sp["id"]) % 100, OfferedAddons)) continue;  // an add-on that is not on offer is on no page
             if (Allowed(sp["id"], KindOf(sp["id"], null, new HuntRule(eventName)).Event) is { } allowed)
                 yield return (sp, allowed);
         }
@@ -2795,6 +2856,8 @@ public sealed partial class State
         var sp = G(e3, "extended_species", -1);
         var list = Py.Truthy(connect["species"]) ? connect["species"]!.AsArray() : new JsonArray();
         var m = Mod100(sp);
+        if (m >= list.Count && facts.SpeciesLike.TryGetValue((int)m, out var like))
+            m = like;
         if (!(0 <= m && m < list.Count))
             return null;
         return Scoring.Features((int)Py.L(sp), e7, e22, list[(int)m]!["scale_factor"]);
@@ -3472,6 +3535,14 @@ public sealed partial class State
         (41, "dall_sheep_dif.dds") => 0,
         (41, "") => 1,
         (10, "wild_boar_tset4_dif.dds") => 3,
+        (59, "wolverine_tset0_dif.dds") => 0,
+        (59, "wolverine_tset1_dif.dds") => 1,
+        (59, "wolverine_tset2_dif.dds") => 2,
+        (59, "wolverine_tset4_dif.dds") => 4,
+        (59, "wolverine_tset12_dif.dds") => 12,
+        (60, "mandarin_duck_male_body_dif.dds" or "mandarin_duck_female_body_dif.dds") => 0,
+        (60, "mandarin_duck_male_tset3_dif.dds" or "mandarin_duck_female_tset3_dif.dds") => 2,
+        (60, "mandarin_duck_male_tset16_dif.dds" or "mandarin_duck_female_tset16_dif.dds") => 16,
         _ => C(spawn["texture"]),
     };
 

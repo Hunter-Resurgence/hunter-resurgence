@@ -254,6 +254,7 @@ public static class Replay
     public static void Configure(State state, JsonObject cfg)
     {
         state.CommunityDivisor = cfg["event_community_divisor"] is { } divisor ? (int)Py.L(divisor) : 20;
+        state.OfferedAddons = [.. (cfg["addons"] as JsonArray ?? []).Select(a => (string)a!)];
         state.AllLicenses = (bool?)cfg["all_licenses"] ?? false;
         state.UnlimitedAmmo = (bool?)cfg["unlimited_ammo"] ?? false;
         state.UnlimitedFuel = (bool?)cfg["unlimited_fuel"] ?? false;
