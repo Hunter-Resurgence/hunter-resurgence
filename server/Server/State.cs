@@ -1096,6 +1096,8 @@ public sealed partial class State
     public const long DefaultInventoryCapacity = 20000;
     /// <summary>The Increased Capacity item: each owned row adds its 10000 g to the capacity, so the connect sends one.</summary>
     const long BackpackItem = 92;
+    /// <summary>The five duck callers the game hangs on the Duck Caller Lanyard, at slots 35 to 39.</summary>
+    static readonly long[] LanyardCallers = [779, 234, 549, 235, 569];
     /// <summary>settings.json `default_inventory_capacity`, in grams: what every account carries; the Increased Capacity item adds 10000 more.</summary>
     public long InventoryCapacity { get; set; } = DefaultInventoryCapacity;
     /// <summary>The weapon families: every weapon item of the catalogue is in exactly one, its weapon type (docs/server.md, "Weapon families"). A weapon type has one shooting skill.</summary>
@@ -1981,6 +1983,9 @@ public sealed partial class State
             rows = EnsureFuel(con, Items(con, Clock()));
             if (AllLicenses)
                 UnlimitedLicenses(rows);
+            // a game starting with a caller already on the lanyard cannot equip it; from the backpack it hangs them there itself (#1752)
+            foreach (var held in rows)
+                if (Py.L(held!["slot"]) is >= 35 and <= 39 && LanyardCallers.Contains(Py.L(held["item_id"]))) held["slot"] = 1;
             // the game adds the capacity of every owned Increased Capacity row, so a second copy would add 10 more: it gets one
             var seenBackpack = false;
             foreach (var bag in rows.ToList())
