@@ -85,15 +85,13 @@ mod tests {
         FakeGame::new(image, memory)
     }
 
+    /// The whole rewritten range: remove the question, then run its action.
+    const NEW: &str = "53 8B5E28 50 50 8D562C 52 8B5704 8BC6 E8E4CA0A00 83C408 834704D4 58 33D2 3954240C 0F95C2 52 50 8BCB 8B11 FF12 5B 90909090";
+
     #[test]
     fn the_new_bytes_remove_the_question_first_and_then_run_the_action_with_its_number_and_flag() {
         let code = KNOWN.code();
-        assert_eq!(
-            h(
-                "53 8B5E28 50 50 8D562C 52 8B5704 8BC6 E8E4CA0A00 83C408 834704D4 58 33D2 3954240C 0F95C2 52 50 8BCB 8B11 FF12 5B 90909090"
-            ),
-            code
-        );
+        assert_eq!(h(NEW), code);
         let mut decoder = Decoder::with_ip(
             32,
             &code,
@@ -115,7 +113,7 @@ mod tests {
         }
         // the move's call before the action's call (through the object's table: no fixed target)
         assert_eq!(2, calls.len());
-        assert_eq!(IMAGE + KNOWN.shift, calls[0].1);
+        assert_eq!(IMAGE + 0x1F_E990, calls[0].1);
         assert_eq!("call dword ptr [edx]", text[calls[1].0]);
         assert!(calls[0].0 < calls[1].0);
     }
@@ -126,7 +124,7 @@ mod tests {
             let mut game = game(image);
             let before = game.memory.clone();
             assert_eq!(Ok(()), KNOWN.apply(&mut game));
-            assert_eq!(vec![(image + KNOWN.site, KNOWN.code())], game.writes);
+            assert_eq!(vec![(image + 0x15_1E98, h(NEW))], game.writes);
             assert_eq!(0, game.allocated);
             let site = KNOWN.site as usize;
             for (i, b) in before.iter().enumerate() {
