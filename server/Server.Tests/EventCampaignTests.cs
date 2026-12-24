@@ -814,6 +814,43 @@ public class EventCampaignTests : StateTestBase
         Assert.Contains($"count {A} hunter2 True {(takenBack ? 6 : 5)}", state.CampaignLines(false)!);
     }
 
+    /// <summary>A refill that fails before the table's mark is deleted (as `database is locked` on its first `BEGIN`): the community missions are the previous event's again, and the next call fills the table although its mark still matches.</summary>
+    [Fact]
+    public void TestARefillThatFailsAtItsFirstStepKeepsTheCommunityMissionsAndTheNextLookFillsAgain()
+    {
+        state = New(40, facts: Facts.Parse(CampaignFactsJson.Replace("\"community\": []", """
+            "community": [{"id": 1, "title": "Harvest a Test Deer", "target": 40, "gm": 1, "em": 0}]
+            """)));
+        Hogs(A, 5);
+        var file = Path.Combine(tmp, "settings.json");
+        var edits = 0;
+        void Write(string name)
+        {
+            File.WriteAllText(file, SettingsJson($$$"""{"event": {"name": "{{{name}}}", "define": "SEASON", "reserves": [], "start": "{{{Iso(Start.ToUnixTimeSeconds())}}}", "end": "{{{Iso(End)}}}"}}"""));
+            File.SetLastWriteTimeUtc(file, new DateTime(2031, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(++edits));
+        }
+        Write("season");
+        var watch = new GmBonusWatch(state, file, Settings.Load(file, (long)state.Clock())) { Log = _ => { } };
+        watch.Check();
+        using (var con = state.Store.Open())
+            con.Exec("CREATE TRIGGER broken BEFORE DELETE ON aggregate_marks BEGIN SELECT RAISE(ABORT, 'locked'); END");
+
+        Write("other");
+        watch.Check();
+        Assert.Equal("season", state.Seasonal!.Name);
+        Assert.Single(state.EventPanel(A)!["community"]!.AsArray());
+
+        using (var con = state.Store.Open())
+        {
+            con.Exec("DROP TRIGGER broken");
+            con.Exec("UPDATE event_counts SET count = 99 WHERE account_id = ?", A);  // as a harvest counted by the other rule while the refill ran
+        }
+        Write("season");
+        watch.Check();
+        Assert.Equal(state.CampaignLines(true), state.CampaignLines(false));
+        Assert.Single(state.EventPanel(A)!["community"]!.AsArray());
+    }
+
     /// <summary>A change of the ammunition the event permits changes which hogs count: the next start refills the table without `admin ethics`.</summary>
     [Fact]
     public void TestAChangedAmmunitionListRefillsAtTheNextStart()
