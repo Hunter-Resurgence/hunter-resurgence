@@ -138,9 +138,11 @@ public class GalleryTimeTests : StateTestBase
         Assert.Equal((3, 0), (memory.Calls(nameof(IPhotoStore.Stat)), memory.Calls(nameof(IPhotoStore.List))));
         Assert.Empty(Thumbnails("offset=100&limit=24"));  // past the end
         Assert.Equal((3, 0), (memory.Calls(nameof(IPhotoStore.Stat)), memory.Calls(nameof(IPhotoStore.List))));
-        var all = Thumbnails("");  // no limit: the whole gallery, each folder of its rows listed once
+        Assert.Equal(3, Thumbnails("offset=38").Length);  // no limit, but few rows left: a lookup each, the big folder is not listed
+        Assert.Equal((6, 0), (memory.Calls(nameof(IPhotoStore.Stat)), memory.Calls(nameof(IPhotoStore.List))));
+        var all = Thumbnails("");  // more rows than a page: each folder of its rows listed once
         Assert.Equal((41, $"{own[^1]}-2-thumb.jpg"), (all.Length, all[1]));
-        Assert.Equal((3, 2), (memory.Calls(nameof(IPhotoStore.Stat)), memory.Calls(nameof(IPhotoStore.List))));
+        Assert.Equal((6, 2), (memory.Calls(nameof(IPhotoStore.Stat)), memory.Calls(nameof(IPhotoStore.List))));
     }
 
     /// <summary>The start step on a database that has the pictures but no time yet: a new server starts on it, a second start changes nothing.</summary>

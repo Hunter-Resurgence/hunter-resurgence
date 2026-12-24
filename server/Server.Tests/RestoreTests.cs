@@ -624,7 +624,9 @@ public class RestoreTests : StateTestBase
         var hunt = state.PublicHunt(1001, 9100)!["kills"]!.AsArray();
         Eq("[true, false]", T(hunt[0]!["sheet"], hunt[1]!["sheet"]));
         Assert.Equal(0, memory.Calls(nameof(IPhotoStore.Stat)));
-        Assert.Single(memory.ListedPrefixes, "kills_score_");  // the other listing is of the kill photos
+        Assert.Equal(0, memory.Calls(nameof(IPhotoStore.Read)));
+        Assert.Equal(2, memory.Calls(nameof(IPhotoStore.List)));  // the other one is of the kill photos
+        Assert.Single(memory.ListedPrefixes, "kills_score_");
     }
 
     [Fact]

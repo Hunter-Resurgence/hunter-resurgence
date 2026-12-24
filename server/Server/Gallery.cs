@@ -196,8 +196,8 @@ public sealed partial class State
         var rows = page.ToList();
         foreach (var owned in rows.GroupBy(r => r.Owner, r => r.Row))
         {
-            // a page of up to a website page's rows: a lookup each, whatever the folder holds; a longer one (`limit` missing: the whole gallery) costs fewer calls as one listing of the folder
-            var listed = limit is 0 or > GalleryPageSize ? Photos.List(owned.Key).Select(p => p.Name).ToHashSet() : null;
+            // a page of up to a website page's rows: a lookup each, whatever the folder holds; a longer one (a whole gallery, without a `limit`) costs fewer calls as one listing of the folder
+            var listed = rows.Count > GalleryPageSize ? Photos.List(owned.Key).Select(p => p.Name).ToHashSet() : null;
             foreach (var row in owned)
             {
                 var thumb = ThumbName(Path.GetFileName((string)row["url"]!));
