@@ -1458,7 +1458,7 @@ openssl dgst -sha256 -sign content-key.pem -out list.sig list.json
 docker run --rm --user 1654 -v web_serverdata:/data -v ~/content:/in:ro alpine sh -c 'set -e; mkdir -p /data/content; for f in /in/*.arc /in/*.tab; do [ -e "$f" ] || continue; cp "$f" /data/content/; done; cp /in/list.json /data/content/list.json; cp /in/list.sig /data/content/list.sig'
 ```
 
-The copy runs as the server's user (uid 1654), so that user owns what it writes and the [staging reset](#reset-the-data) can remove it. The source folder and its files must be readable by that user: `chmod 755 ~/content && chmod 644 ~/content/*` first. A missing `/data/content` is created. If root owns it (an earlier form of this command ran as root), the copy stops with `Permission denied`: hand the folder over once (`staging_serverdata` instead of `web_serverdata` on staging), then copy again:
+The copy runs as the server's user (uid 1654), so that user owns what it writes and the [staging reset](#reset-the-data) can remove it. The source folder and its files must be readable by that user: `chmod -R u=rwX,go=rX ~/content` first. A missing `/data/content` is created. On staging, write `staging_serverdata` instead of `web_serverdata` in the copy command (else the test publishes to production) and in the command below. If the copy stops with `can't create '/data/content/…'` (`Permission denied` or `File exists`), root owns the target (an earlier form of this command ran as root): hand the folder over once, then copy again. `can't open '/in/…': Permission denied` or `can't stat '/in/…'` means the source is not readable: run the `chmod`.
 
 ```
 docker run --rm --user 0 -v web_serverdata:/data alpine chown -R 1654:1654 /data/content
