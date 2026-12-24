@@ -409,7 +409,7 @@ public sealed partial class State
         con.Exec("UPDATE missions SET counts = ? WHERE account_id = $a AND mission_id = ?", counts, id);
 
     /// <summary>Counts the account's active missions again from the stored events, in the caller's transaction.</summary>
-    void Recount(Db con)
+    internal void Recount(Db con)
     {
         foreach (var (mission, _, counts) in CountsDue(con))
             SaveCounts(con, mission, counts);
