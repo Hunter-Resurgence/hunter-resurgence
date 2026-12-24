@@ -1,7 +1,7 @@
 use crate::game::{Game, Outcome, check_all, d, h, rel};
 
 /// When Windows takes the graphics device away (a screen switched off or changed, a driver reset) and then refuses to give it back, a single player's game waits: it sleeps and does not update. A multiplayer
-/// game updates the whole world all the same, without a device, after it has released its device's resources, and the first code that locks one of them writes through the null the refused lock returned
+/// game updates the whole world all the same, without a device, after it has released its device's resources, and the first code that locks a picture or buffer writes through the null the refused lock returned
 /// (the in-game browser's picture, the clouds). The main loop's test for a failed restore is pointed at a routine in a page of the game's memory which sends a multiplayer game down the single player's wait
 /// as well, but only while the resources are released: a device that is merely lost (a full-screen game in the background) has released nothing, and the multiplayer update runs on as before, so a
 /// host goes on serving its guests until the first refused reset of that loss; from then on it waits until the device is back. Every place is checked before anything is written, the code the routine relies on included; on any other exe or any other value nothing is written.
