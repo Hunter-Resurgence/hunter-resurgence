@@ -1,5 +1,4 @@
-/* a window too narrow for one line: the items go under the buttons, and break again among themselves if a language needs it */
-.menu { position: relative; z-index: var(--z-menu); display: flex; flex-wrap: wrap; align-items: flex-start; min-height: 51px; margin-top: 20px; border-radius: var(--r-3); background: var(--bg-menu); font-size: var(--fs-menu); }
+.menu { position: relative; z-index: var(--z-menu); display: flex; align-items: flex-start; min-height: 51px; margin-top: 20px; border-radius: var(--r-3); background: var(--bg-menu); font-size: var(--fs-menu); }
 .away { visibility: hidden; }
 .hunt-now { position: relative; margin: 9px 0 0 15px; }
 .hunt-now > a, .menu ::deep .hunt { display: block; box-sizing: border-box; padding: 6px 17px; border-radius: var(--r-2); background-color: var(--primary-bg); box-shadow: 2px 2px rgba(0, 0, 0, .4); color: #fff; line-height: 20px; text-transform: uppercase; white-space: nowrap; }
@@ -13,7 +12,9 @@
 .store { margin-left: 30px; background-color: var(--store-blue); }
 .store:hover { background: linear-gradient(#333, #222); color: #fff; }
 .store ::deep .coin { position: absolute; left: -23px; top: -8px; border-radius: 50%; }
-.items { display: flex; flex-wrap: wrap; margin: 0 0 0 15px; padding: 0; list-style: none; line-height: 51px; white-space: nowrap; }
+.items { display: flex; margin: 0 0 0 15px; padding: 0; list-style: none; line-height: 51px; white-space: nowrap; }
+/* a narrow window: the items go under the buttons, and break again among themselves if a language needs it. Only there: in a wider one the row may run a few pixels past the column (the online counts change its width), and a line break would move the page */
+@media (max-width: 1274px) { .menu, .items { flex-wrap: wrap; } }
 .items li { margin-right: 10px; }
 .items a, .items ::deep a, .items ::deep span { color: #fff; letter-spacing: var(--ls-menu); text-transform: uppercase; text-shadow: 0 1px 2px #666; transition: color var(--t-fast) var(--ease); }
 .items a:hover, .items ::deep a:hover, .items a.active { color: var(--accent); }
@@ -30,8 +31,6 @@
 :lang(de) .items, :lang(es) .items, :lang(fr) .items, :lang(pt) .items, :lang(ro) .items, :lang(ru) .items { --ls-menu: 1px; }
 :lang(de) .items li, :lang(es) .items li, :lang(fr) .items li, :lang(pt) .items li, :lang(ro) .items li, :lang(ru) .items li { margin-right: 7px; }
 :lang(ru) .items { --ls-menu: .5px; }
-/* no gap after the last item: European Portuguese fills the content column to the pixel, and the gap alone broke the line */
-.items li:last-child { margin-right: 0; }
 .items .locked { position: relative; }
 .items .locked .item { color: var(--fg-disabled); text-shadow: none; cursor: not-allowed; }
 .items .locked .item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

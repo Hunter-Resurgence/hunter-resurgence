@@ -4,7 +4,7 @@
 @inject IDonateService Donations
 
 @* the launcher, scrolled past the threshold: the entries live in the status bar (quick-nav) and this menu keeps its place unseen, at whatever height its lines take, so the page below does not move *@
-<nav class="menu @(InBar ? "in-bar" : Quick?.Past == true && Mode.Launcher ? "away" : "")" aria-label="@L["Menu.Label"]">
+<nav class="menu @(InBar ? "in-bar" : Away ? "away" : "")" inert="@Away" aria-label="@L["Menu.Label"]">
     @if (!InBar) { <OnlineNow Place="4" /> }
     @if (Mode.Launcher && SignedIn)
     {
@@ -66,6 +66,8 @@
     [Parameter] public bool SignedIn { get; set; }
 
     Donation? donation;
+
+    bool Away => !InBar && Mode.Launcher && Quick?.Past == true;
 
     // right of Help: Rewards for a signed-in player; then Donate, for a signed-in player while the page is on: a link once the player has played the server's threshold, else greyed out; asked again on each page (the service keeps the answer a minute)
     protected override async Task OnParametersSetAsync() => await ReadDonate();
