@@ -2,10 +2,11 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 
 /// The game asks its camera whether a point is in the picture before a track, a blood trail or a bed can be picked with the HunterMate, before it draws the small birds and insects or presses down the grass at the beds and
 /// feeding places nearby, before it shows another player's name, the range finder's distance or an interface window over a point in the world, and before it plays a location's music. How far to the sides the picture reaches is worked out from the angle of view: the game takes the tangent of half the height's angle times the picture's shape (width / height), where the tangent
-/// times the shape is right. On a 16:9 screen that only makes the test too wide, but from a shape of about 2.77 on (32:9 is 3.56) the angle passes 90 degrees and its tangent turns negative: no point is in the picture (#2293).
+/// times the shape is right. Up to 21:9 that only makes the test too wide. With the walking view (65 degrees high) the angle passes 90 degrees at a shape of about 2.77 and its tangent is negative up to about 5.5 (32:9 is 3.56, 48:9 is 5.33): no point is in the picture (#2293).
+/// Past that the tangent is positive again but at first too small (three 21:9 screens side by side, 7.17): the points near the sides are missed.
 /// Droppings and animals are tested as boxes, another way, so they still work. The call of that tangent is pointed at a routine in a page of the game's memory, which hands back the larger of the game's own value and
-/// the right one: in a picture at least as wide as high the game's value is the larger one wherever it works, so nothing changes there, and where it turned negative the right one is used (as in a picture higher than wide,
-/// where the game's value is a little too small). Every place is checked before anything is written.
+/// the right one: from a picture as wide as high up to 21:9 the game's value is the larger one, so nothing changes there, and wherever the game's value is smaller, not only where it is negative, the right one is used (also in a
+/// picture higher than wide, where the game's value is a little too small). Every place is checked before anything is written.
 pub struct WideView {
     /// The offset of the call of the tangent for the picture's width.
     pub site: u32,
@@ -148,6 +149,15 @@ mod tests {
             let edge = 32.5_f32.to_radians().tan() * shape;
             assert!((reach(65.0, shape) - edge).abs() < 1e-5, "{shape}");
         }
+    }
+
+    #[test]
+    fn a_picture_so_wide_that_the_games_value_is_positive_again_gets_the_right_value() {
+        // three 21:9 screens side by side: 7.17
+        let shape = 10320.0 / 1440.0;
+        let edge = 32.5_f32.to_radians().tan() * shape;
+        assert!(own(65.0, shape) > 0.0 && own(65.0, shape) < edge);
+        assert!((reach(65.0, shape) - edge).abs() < 1e-5);
     }
 
     #[test]
