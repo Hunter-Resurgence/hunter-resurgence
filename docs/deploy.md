@@ -1461,7 +1461,12 @@ No restart: the server reads the folder per request. Check what players get: `cu
 - **Another package stays in the list:** every later start reports content again. The server goes on treating that game as having the event's content: its connect still gets the event's species, and the player can be picked a [daily mission](server.md#event-dailies) he cannot finish, on every remaining day of the event.
 - **The list is empty afterwards:** a player whose last launch reported the content can still be picked a [daily mission](server.md#event-dailies) that needs it until a later start of his gets a launch from the server (a start refused or failed before that does not count, although the launcher may already have removed the content), and at the latest 7 days after that last launch, not after the withdrawal. The day's pick stays: once the content is gone from his game, he cannot finish it that day. No time of day avoids this.
 
-**Normally:** publish the shorter list after the event's `end`, when the last hunts that began before it are over.
+**Ending an event that has content:** two steps, in this order.
+
+1. **The event ends by its `end`** in `settings.json`; nothing has to be published for that. From then on new hunts get no event animals of their own species. The mounts players made keep their look, because a mount's look depends only on the content in the viewer's game, not on the event.
+2. **Then publish the list without the event's seasonal package** (signed and copied as under **Each update** above), when the last hunts that began before the `end` are over. For Christmas this is `xmas_wild`. While it stays published, ordinary hunts on every reserve still show its coats on ordinary animals (most red foxes wear a Santa hat, a few Eurasian lynx a sweater), also with the event off.
+
+**Never withdraw the permanent package (`community`), and never publish an empty list to end an event.** The permanent package holds the models, coats, hats and names that mounts need. With an empty list, at each player's next launch every Christmas mount, his own and those he visits, is shown as the ordinary animal. A list that keeps another package but not this one is worse: the game still reports content, so the server still sends it the mounts' models and coats, which it no longer has. The stored trophies do not change in either case, and the look comes back when the package is published again. A later version of a package may drop a file that only the event's hunts need, never one a mount needs.
 
 **Emergency only** (the content has to go while the event runs): end the event early, for everyone. Besides removing the event's content and daily missions, this:
 
