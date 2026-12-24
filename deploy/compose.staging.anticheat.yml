@@ -1,0 +1,10 @@
+# Optional, on top of compose.staging.yml: staging-server joins the network on which an anti-cheat service of its own compose project answers as `anticheat-service` (docs/deploy.md, "Staging").
+# deploy-staging adds this file only when ~/staging/.env on the host holds JOIN_ANTICHEAT=1. It adds the network and nothing else: no service, no port.
+services:
+  staging-server:
+    networks:
+      anticheat: {}
+networks:
+  anticheat: # created by the operator; `staging-web` never joins it
+    external: true
+    name: anticheat
