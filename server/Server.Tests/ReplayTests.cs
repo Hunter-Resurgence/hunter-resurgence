@@ -694,6 +694,11 @@ public class ReplayTests : IAsyncLifetime
         Assert.Equal<byte>([0x89, (byte)'P', (byte)'N', (byte)'G'], GameAssets.Paw[..4]);
         Assert.Equal((30, 15), (GameAssets.Paw[19], GameAssets.Paw[23]));  // the sheet's sprite: two 15 px paws
         Assert.Equal(404, (await own.SendAsync("GET", "static.test", paths[0])).Status);
+        var page = Path.Combine(mirror, "game_web.test", "static/img/missions/paw_icon.png");
+        Directory.CreateDirectory(Path.GetDirectoryName(page)!);
+        File.WriteAllText(page, "<!DOCTYPE html><html></html>");  // a page saved under the picture's name leaves our drawing (#1498)
+        foreach (var path in paths)
+            Assert.Equal(GameAssets.Paw, (await own.SendAsync("GET", "game_web.test", path)).Body);
         PutMirror("game_web.test", "static/img/missions/paw_icon.png", "original");  // the operator's copy comes first
         foreach (var path in paths)
             Same((Pic("original"), "mirror"), await own.SendAsync("GET", "game_web.test", path));

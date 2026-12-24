@@ -17,34 +17,33 @@ public class MirrorPictureTests : IDisposable
 
     public void Dispose() => Directory.Delete(tmp, true);
 
-    void Put(string path, byte[] body)
+    void Put(string path, byte[] body) => PutAt("static.test", path, body);
+
+    string PutAt(string host, string path, byte[] body)
     {
-        var f = Path.Combine(tmp, "static.test", path);
+        var f = Path.Combine(tmp, host, path);
         Directory.CreateDirectory(Path.GetDirectoryName(f)!);
         File.WriteAllBytes(f, body);
+        return f;
     }
 
-    /// <summary>A server started on the mirror as it is now, and what the start's check of it wrote.</summary>
-    (Game Game, string Log) Start()
-    {
-        Game game = null!;
-        var log = Fixtures.ConsoleText(() => (game = new Game(Cfg, null, tmp)).MirrorChecked.Wait(), mayBeEmpty: true);
-        return (game, log);
-    }
+    /// <summary>A server on the mirror as it is now, and what the start's check of it writes.</summary>
+    (Game Game, string Log) Start() =>
+        (new Game(Cfg, null, tmp), Fixtures.ConsoleText(() => CheckMirror(tmp, TestContext.Current.CancellationToken), mayBeEmpty: true));
 
-    static Reply Get(Game game, string path) => game.Fallback(new("GET", "static.test", path, "", _ => null, [], false));
+    static Reply Get(Game game, string path, string host = "static.test", string method = "GET") => game.Fallback(new(method, host, path, "", _ => null, [], false));
 
-    static void Served(Game game, string path, byte[] body, string type)
+    static void Served(Game game, string path, byte[] body, string type, string host = "static.test", string method = "GET")
     {
-        var reply = Get(game, path);
+        var reply = Get(game, path, host, method);
         Assert.Equal("mirror", reply.Source);
         Assert.Equal(body, reply.Body);
         Assert.Contains(("Content-Type", type), reply.Headers);
     }
 
-    static void Missed(Game game, string path)
+    static void Missed(Game game, string path, string host = "static.test", string method = "GET")
     {
-        var reply = Get(game, path);
+        var reply = Get(game, path, host, method);
         Assert.Equal((404, "miss"), (reply.Status, reply.Source));
         Assert.Empty(reply.Body);
         Assert.Contains(("Cache-Control", "no-store"), reply.Headers);
@@ -61,7 +60,7 @@ public class MirrorPictureTests : IDisposable
     {
         Put(path, Html);
         var (game, log) = Start();
-        Assert.Contains("mirror: WARNING 1 picture file(s)", log);
+        Assert.Contains("mirror: WARNING 1 file(s) with a picture's name that are no picture", log);
         Assert.Contains($"static.test/{path}", log);
         Missed(game, "/" + path);
     }
@@ -80,8 +79,7 @@ public class MirrorPictureTests : IDisposable
     [Theory]
     [InlineData("img/empty.png", new byte[0])]
     [InlineData("img/short.jpg", new byte[] { 0xFF, 0xD8 })]
-    [InlineData("img/png.jpg", new byte[] { 0x89, 0x50, 0x4E, 0x47 })]  // another type's bytes: not what the name says
-    public void AnEmptyCutOffOrMisnamedPictureIsWarnedOfAndMissed(string path, byte[] body)
+    public void AnEmptyOrCutOffPictureIsWarnedOfAndMissed(string path, byte[] body)
     {
         Put(path, body);
         var (game, log) = Start();
@@ -95,9 +93,63 @@ public class MirrorPictureTests : IDisposable
         for (var i = 0; i < 13; i++) Put($"img/{i:00}.jpg", Html);
         Put("img/good.jpg", Jpeg);
         var line = Assert.Single(Start().Log.Split('\n'), l => l.StartsWith("mirror:", StringComparison.Ordinal));
-        Assert.Contains("WARNING 13 picture file(s)", line);
+        Assert.Contains("WARNING 13 file(s)", line);
         Assert.Equal(Enumerable.Range(0, 10).Select(i => $"static.test/img/{i:00}.jpg"), line.TrimEnd('\r')[(line.IndexOf("): ", StringComparison.Ordinal) + 3)..].Split(", ")[..^1]);
         Assert.DoesNotContain("10.jpg", line);
+    }
+
+    [Fact]
+    public void APictureOfAnotherTypeIsListedApartAndStillServedAsItsName()
+    {
+        Put("img/png.jpg", Png);
+        Put("img/page.jpg", Html);
+        var (game, log) = Start();
+        Assert.Contains("WARNING 1 file(s) with a picture's name that are no picture", log);
+        Assert.Contains("delete it): static.test/img/page.jpg; 1 picture(s) of another type than the name says, still served", log);
+        Assert.Contains("there): static.test/img/png.jpg", log);
+        Served(game, "/img/png.jpg", Png, "image/jpeg");
+    }
+
+    [Theory]
+    [InlineData("GET", "/content/img/ui/a.png", "static/img/ui/a.png", "static.test", "static/img/ui/a.png", "image/png")]
+    [InlineData("HEAD", "/content/img/ui/a.png", "static/img/ui/a.png", "static.test", "static/img/ui/a.png", "image/png")]
+    [InlineData("GET", "/content/map/v7/tiles/1/0/0.jpg", "content/map/v7/tiles/1/0/0.jpg", "map.test", "v7/tiles/1/0/0.jpg", "image/jpeg")]
+    [InlineData("HEAD", "/content/map/v7/tiles/1/0/0.jpg", "content/map/v7/tiles/1/0/0.jpg", "map.test", "v7/tiles/1/0/0.jpg", "image/jpeg")]
+    public void APageInOneFolderDoesNotHideTheGoodCopyInTheNext(string method, string address, string own, string host, string other, string type)
+    {
+        var good = type == "image/png" ? Png : Jpeg;
+        PutAt("game_web.test", own, Html);
+        var copy = PutAt(host, other, good);
+        var game = new Game(Cfg, null, tmp);
+        Served(game, address, good, type, "game_web.test", method);
+        File.WriteAllBytes(copy, Html);
+        Missed(game, address, "game_web.test", method);
+    }
+
+    [Fact]
+    public void AFileTheServerMayNotReadIsListedAndMissed()
+    {
+        var f = PutAt("static.test", "img/locked.png", Png);
+        using var held = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.None);
+        var (game, log) = Start();
+        Assert.Contains("static.test/img/locked.png", log);
+        Missed(game, "/img/locked.png");
+    }
+
+    [Fact]
+    public void AFolderTheServerMayNotReadIsCounted()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess, "needs a file mode that shuts this process out");
+        var folder = Path.GetDirectoryName(PutAt("static.test", "closed/a.png", Png))!;
+        Put("img/page.png", Html);
+        File.SetUnixFileMode(folder, UnixFileMode.None);
+        try
+        {
+            var log = Start().Log;
+            Assert.Contains("1 folder(s) unreadable, their files not checked (let the server read them): static.test/closed", log);
+            Assert.Contains("static.test/img/page.png", log);  // the rest is still checked
+        }
+        finally { File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute); }
     }
 
     [Fact]

@@ -115,6 +115,15 @@ public class InstallFallbackTests : IAsyncLifetime
         Assert.Equal(own, reply.Body);
     }
 
+    [Theory]
+    [InlineData("/content/items/256/rifle.png")]
+    [InlineData("/content/map/v7/tiles/1/0/0.jpg")]
+    public async Task APageInThePicturesPlaceLeavesTheInstallsCopy(string path)
+    {
+        Put("game_web.test", path, "<!DOCTYPE html><html></html>"u8.ToArray());  // #1498
+        Assert.Equal("archive", (await Get(path)).Source);
+    }
+
     [Fact]
     public async Task AFontTheMirrorLacksComesFromTheInstall()
     {

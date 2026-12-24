@@ -207,13 +207,13 @@ A game that opens its in-game page more than 120 times in one UTC minute (`GET /
 
 The state answer wins; a handler that has nothing to say returns control to step 3.
 
-<a id="mirror-pictures"></a>**Pictures of the mirror** (#1498). A mirror file named `.jpg`, `.jpeg`, `.png`, `.gif` or `.webp` is served only when its first bytes are those of that type; no other file is checked. The mirror holds what the original site answered, so a picture it had already dropped can be an HTML page under the picture's name, which the game cannot read. Such a file (an empty one too) counts as if the mirror lacked it: the request goes on through step 3, and with nothing else to answer it is a miss. The start looks at every picture of `mirror_dir` beside the serving, reads only the first bytes, writes nothing, and logs one line when it finds any:
+<a id="mirror-pictures"></a>**Pictures of the mirror** (#1498). The mirror holds what the original site answered, so a picture it had already dropped can be an HTML page under the picture's name, which the game cannot read. A mirror file named `.jpg`, `.jpeg`, `.png`, `.gif` or `.webp` is therefore served only when it is a picture, judged by its first bytes; no other file is checked. A file that is none (an empty one too), or that the server may not read, is passed over: the next place of the mirror is asked (the map or static host's folder), then the rest of step 3, and with nothing to answer it is a miss. A picture of another type than the name says (a PNG file named `.jpg`) is served, with the type of the name. When it has started, `serve` looks at every picture of `mirror_dir`, reads only its first bytes, writes nothing, and logs one line when it finds any of these:
 
 ```
-mirror: WARNING 2 picture file(s) not what their names say or unreadable, not served from the mirror (replace each with the real picture, or delete it): <host>/<path>, <host>/<path>
+mirror: WARNING 2 file(s) with a picture's name that are no picture or unreadable, not served from the mirror (replace each with the real picture, or delete it): <host>/<path>, <host>/<path>; 1 picture(s) of another type than the name says, still served (put a picture of the name's type there): <host>/<path>; 1 folder(s) unreadable, their files not checked (let the server read them): <host>/<folder>
 ```
 
-The count is all of them, the paths the first 10. Replace each file with the real picture, or delete it. A picture of another type under the name (a PNG file named `.jpg`) is listed too: give it the bytes of the name's type, since renaming it changes the address it answers. A request judges the file as it reads it, so a replaced file counts at once, without a restart; the warning is from the start only.
+A part without a finding is left out; each count is all of them, the paths the first 10. The first part needs the operator: players get no such file. The second is a tidy-up: the file works, but its bytes and its name disagree, and a picture of the name's type puts that right (renaming it would change the address it answers). The third hides files from the check and from players. A request judges the file as it reads it, so a replaced file counts at once, without a restart; the warning is from the start only.
 
 ## Per-player endpoints
 
