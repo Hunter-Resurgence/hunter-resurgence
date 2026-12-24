@@ -50,7 +50,7 @@ const refused = {
   'a missing cell': [row('[made_up_menu]', { 4: 'A' }).replace(',#D##D#', ''), /not a row/],
   'a blank line': [row('[made_up_menu]', { 4: 'A' }) + '\n' + row('[made_up_score]', { 4: '%d %.1f\\n{name}' }), /line 2: not a row/],
   'no last line end': [row('[made_up_menu]', { 4: 'A' }).slice(0, -1), /no line end/],
-  'CR line ends': [row('[made_up_menu]', { 4: 'A' }).replace('\n', '\r\n'), /CR line ends/],
+  'CR line ends': [row('[made_up_menu]', { 4: 'A' }).replaceAll('\n', '\r\n'), /CR line ends/],
   'a byte order mark': ['\uFEFF' + row('[made_up_menu]', { 4: 'A' }), /byte order mark/],
   'bytes that are not UTF-8': [Buffer.from(row('[made_up_menu]', { 4: 'é' }), 'latin1'), /not UTF-8/],
 };
