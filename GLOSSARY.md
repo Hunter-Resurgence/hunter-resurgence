@@ -338,7 +338,7 @@ A themed event the operator switches on for a window of time on some reserves, w
 A creature that lives only on the reserves of a seasonal event while it runs, such as the werewolf or the wendigo.
 
 **Possessed animal**:
-The seasonal event's version of an ordinary species on its reserves: the event's coat, much more health, and only the event's silver ammunition permitted on it. Players who turn the event off get the normal animals. The coyote and the blacktail deer are possessed in their event coat too (silver only), without the extra health.
+The seasonal event's version of an ordinary species on its reserves: the event's coat, much more health, and only the event's silver ammunition permitted on it. Players who turn the event off get the normal animals. The coyote and the blacktail deer in their event coat are possessed like the others.
 
 **Event animals**:
 The event creatures and the possessed animals together: the animals judged by the event's permitted ammunition (the store's second "Permitted for" table); a normal animal is judged by its species' own list.
