@@ -4,10 +4,9 @@
 
 <PageTitle>@L["Rewards.Title"]</PageTitle>
 
-@* what a player earns outside hunting, one section each (the operator's daily links first, then the referral progress); /referral and /join/<code> (the invitation link) are this page too *@
+@* what a player earns outside hunting: what he can get now (the operator's daily links, a friend's code, the next recruit), every reward level and his recruits; /referral and /join/<code> (the invitation link) are this page too *@
 <div class="page-min">
     <h2 class="page-title">@L["Rewards.Title"]</h2>
-    <DailyRewards />
     <ReferralProgress Code="@Code" FormFirst="@(Code is not null || Enter is not null)" />
 </div>
 
