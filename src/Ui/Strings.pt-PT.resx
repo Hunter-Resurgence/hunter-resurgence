@@ -11,7 +11,6 @@
   <data name="NotFound.Title" xml:space="preserve"><value>Página não encontrada</value></data>
   <data name="NotFound.Lead" xml:space="preserve"><value>Esta página não existe.</value></data>
   <data name="SignIn.Required" xml:space="preserve"><value>Inicie sessão para ver esta página</value></data>
-  <data name="SignIn.Required.Why" xml:space="preserve"><value>Os dados dos jogadores, a loja, as missões e as competições são apenas para caçadores com sessão iniciada.</value></data>
   <data name="Menu.HuntNow" xml:space="preserve"><value>CAÇAR AGORA</value></data>
   <data name="Online.Player" xml:space="preserve"><value>{0} jogador</value></data>
   <data name="Online.Players" xml:space="preserve"><value>{0} jogadores</value></data>
@@ -132,6 +131,7 @@
   <data name="Events.CompOwn" xml:space="preserve"><value>A sua posição: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Missões</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} porcos</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>Nas reservas do evento, um único impacto com munição que não seja de prata torna o abate não ético (desclassificado), incluindo na caça menor e mesmo que a prata o termine. Todos os animais possuídos, incluindo o coiote e o veado-de-cauda-preta, só morrem com prata no coração ou na cabeça, ou através dos dois pulmões. Com outro impacto podem ficar vivos e feridos durante muito tempo, e um gravemente atingido fica parado: acabe com ele com um tiro no coração ou na cabeça.</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Cace os animais do evento em qualquer uma das reservas do evento, sozinho ou com amigos. Cada abate conta para toda a comunidade. Alcance {0} abates para se qualificar para os prémios da comunidade, que são entregues quando o evento termina.</value></data>
   <data name="Events.CommunityLine" xml:space="preserve"><value>Comunidade: {0} abates · faltam {1} para o nível seguinte</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>A sua pontuação: {0} abates · faltam {1} para se qualificar</value></data>
@@ -334,6 +334,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Atualizar</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Mostrar apenas jogos em que posso entrar</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Jogos apresentados: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Jogos ocultos: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Nome do jogo</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Reserva</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Jogadores</value></data>
@@ -1995,6 +1996,7 @@ Desligado: o launcher inicia-o diretamente.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>Este jogo é jogado sem o evento sazonal.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>No multijogador, o jogo segue a caçada do anfitrião, independentemente da sua definição ou das datas do evento.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Banido pelo anfitrião</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>Não pode entrar</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>Não pode entrar neste jogo: o anfitrião baniu-o dos jogos dele.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>Os jogadores que banir com o botão Banir da página de jogadores do jogo não podem entrar nos seus jogos multijogador até remover o banimento.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>Não baniu nenhum jogador.</value></data>
@@ -2089,6 +2091,7 @@ Desligado: o launcher inicia-o diretamente.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>O prazo para introduzir um código terminou.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Este código não pode ser usado.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>O servidor não respondeu. Tente novamente mais tarde.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Demasiadas tentativas. Aguarde um pouco e tente novamente.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Cabana de Troféus</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Locais de Isco</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Seleção da Cabana de Troféus</value></data>
@@ -2402,6 +2405,9 @@ Desligado: o launcher inicia-o diretamente.</value></data>
   <data name="MI.NeededAny" xml:space="preserve"><value>Necessário para estas missões</value></data>
   <data name="MI.Live" xml:space="preserve"><value>Os seus itens e o progresso das missões atualizam-se enquanto esta página estiver aberta.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>Melhor próxima compra: {0} (rende {1} gm$, custa {2} gm$)</value></data>
+  <data name="MI.CardScore" xml:space="preserve"><value>Pontuação: de {0} a {1}</value></data>
+  <data name="MI.CardTaxidermy" xml:space="preserve"><value>Vale a pena empalhar a partir de {0}</value></data>
+  <data name="MI.CardHint" xml:space="preserve"><value>Uma sugestão: 90 % do caminho entre a pontuação mais baixa e a mais alta, não é uma regra do jogo.</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>Remover a configuração de ligação antiga</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>A remover a configuração de ligação antiga</value></data>
   <data name="LegacyNotice.Text" xml:space="preserve"><value>O launcher já não precisa da configuração de ligação antiga (linhas no ficheiro hosts do Windows e o certificado “Hunter Resurgence local CA”). Remove-as agora. Se o Windows pedir confirmação, escolha Sim.</value></data>

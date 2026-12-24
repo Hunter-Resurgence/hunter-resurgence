@@ -1,4 +1,5 @@
 using Bunit;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Resurgence.Services;
 using Resurgence.Services.Mocks;
@@ -93,6 +94,75 @@ public sealed class GalleryTabTests : UiPageContext
         Assert.Equal(typeof(ShareImageModal), Modal.Type);
         Assert.Equal("https://example.test/gallery/5000000.jpg", Modal.Parameters![nameof(ShareImageModal.Url)]);
         Assert.Equal("https://example.test/gallery/card-5000000.jpg", Modal.Parameters[nameof(ShareImageModal.CardUrl)]);  // a picture with a kill also has its card's link
+    }
+
+    // the viewer opened from the tile at `at`, on pictures with addresses; the first also has a kill, so it has a harvest card
+    IRenderedComponent<DynamicComponent> Viewer(string handle, bool own, int at, Action? before = null)
+    {
+        Profile();
+        var mock = new MockProfileService("profile:photos", new MockFriendsService(), new MockWalletState());
+        spy!.Replace[nameof(IProfileService.GalleryAsync)] = a => mock.GalleryAsync((string)a[0]!, (int)a[1]!)
+            .ContinueWith(t => t.Result with { Rows = [.. t.Result.Rows.Select(r => r with { Thumbnail = r.Url, Kill = r.Id == 5000000 ? 100000060 : r.Kill })] });
+        before?.Invoke();
+        var tab = Render<GalleryTab>(p => p.Add(g => g.Handle, handle).Add(g => g.Own, own));
+        tab.WaitForElement("ul.grid > li > a", Wait);
+        tab.FindAll("ul.grid > li > a")[at].Click();
+        tab.WaitForAssertion(() => Assert.Equal(typeof(VideoModal), Modal.Type), Wait);
+        return Render<DynamicComponent>(p => p.Add(c => c.Type, Modal.Type!).Add(c => c.Parameters, Modal.Parameters!));
+    }
+
+    [Fact]
+    public void TheViewerSharesTheOwnPictureBetweenInfoAndDownloadWithItsCardLink()
+    {
+        var cut = Viewer("Hunter01", true, 0);
+        cut.WaitForElement("button[role=switch]", Wait);
+
+        var buttons = cut.FindAll(".bar button");
+        Assert.Equal([T("Card.Info"), T("Prof.Share"), T("Card.Download")], buttons.Take(3).Select(b => b.TextContent.Trim()));
+
+        buttons[1].Click();
+        cut.WaitForAssertion(() => Assert.Equal(typeof(ShareImageModal), Modal.Type), Wait);
+        Assert.Equal("https://example.test/gallery/card-5000000.jpg", Modal.Parameters![nameof(ShareImageModal.CardUrl)]);
+    }
+
+    [Fact]
+    public void ShareWaitsForTheCardSoThatNoButtonMovesUnderTheClick()
+    {
+        var sheet = new TaskCompletionSource<ScoreSheet?>();
+        var cut = Viewer("Hunter01", true, 0, () => spy!.Replace[nameof(IProfileService.SheetAsync)] = _ => sheet.Task);
+        Assert.True(cut.Find(".bar").HasAttribute("inert"));  // the row keeps its room, and takes no click
+
+        cut.InvokeAsync(() => sheet.SetResult(null));  // no sheet: the row has Share alone
+
+        cut.WaitForAssertion(() => Assert.Equal([T("Prof.Share")], cut.FindAll(".bar button").Select(b => b.TextContent.Trim())), Wait);
+        Assert.False(cut.Find(".bar").HasAttribute("inert"));
+    }
+
+    [Fact]
+    public void TheShareDialogPutsTheFocusOnItsCloseButton()
+    {
+        var cut = Render<ShareImageModal>(p => p.Add(s => s.Url, "https://example.test/gallery/1.jpg"));
+
+        Assert.True(cut.Find(".buttons button").HasAttribute("autofocus"));
+    }
+
+    [Fact]
+    public void TheViewerSharesAnOwnPictureThatHasNoCard()
+    {
+        var cut = Viewer("Hunter01", true, 2);
+
+        Assert.Equal([T("Prof.Share")], cut.FindAll(".bar button").Select(b => b.TextContent.Trim()));
+    }
+
+    [Theory]
+    [InlineData("Hunter01", true, 1)]   // another member's multiplayer harvest in the own gallery
+    [InlineData("Hunter02", false, 0)]  // someone else's profile
+    public void TheViewerHasNoShareButtonOnAPictureThatIsNotTheReaders(string handle, bool own, int at)
+    {
+        var cut = Viewer(handle, own, at);
+        cut.WaitForElement("button[role=switch]", Wait);
+
+        Assert.DoesNotContain(T("Prof.Share"), cut.FindAll(".bar button").Select(b => b.TextContent.Trim()));
     }
 
     [Fact]

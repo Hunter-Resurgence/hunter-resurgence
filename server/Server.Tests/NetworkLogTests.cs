@@ -199,7 +199,7 @@ public class NetworkLogTests : StateTestBase, IAsyncLifetime
     static string[] Traffic(Store store, params string[] args)
     {
         StringWriter output = new(), error = new();
-        var code = Resurgence.Server.Traffic.Run(args, store, Now, output, error);
+        var code = Resurgence.Server.Traffic.Run(args, () => store, Now, output, error);
         return [$"exit {code}", .. (code == 0 ? output.ToString() : error.ToString()).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r'))];
     }
 

@@ -1,5 +1,5 @@
-/* the card's canvas lies over the picture: the viewer (.video) is its positioned ancestor and the picture is its top 900:506 */
-.card { position: absolute; left: 0; top: 0; width: 100%; aspect-ratio: 900 / 506; pointer-events: none; }
+/* the card's canvas lies over the picture: the viewer (.video) is its positioned ancestor, and the picture is at its top, --pw wide and centred, in its own shape (VideoModal.razor.css) */
+.card { position: absolute; left: calc(50% - var(--pw) / 2); top: 0; width: var(--pw); aspect-ratio: var(--nw) / var(--nh); pointer-events: none; }
 .card[hidden] { display: none; }
 
 /* the box over the card while it is edited (shell.js sets its place and size): the card is dragged by it, or moved by the arrow keys while it has the focus; a band has none (hidden) */
@@ -10,6 +10,7 @@
 .handle.dragging { cursor: grabbing; outline: 2px solid #fff; }
 
 .bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
+.bar[inert] { opacity: 0; }  /* not visibility: the viewer sets that until the picture has loaded */
 .bar .btn { height: 36px; padding: 0 14px; font-size: 15px; line-height: 20px; }
 .bar ::deep .icon { width: 14px; height: 14px; vertical-align: -2px; }
 
@@ -52,9 +53,9 @@ legend { padding: 0; font-size: 13px; color: var(--text-1); }
 .editor header h2 { flex: 1; }
 .editor .btn.x { padding: 0 10px; font-size: 20px; line-height: 1; }
 
-/* narrow: the editor stands under the picture's buttons (the viewer moves up to make room) so that the card stays in view while it is dragged; its own close button is in its header */
+/* narrow: the editor stands under the picture's buttons, however many rows they take (the viewer moves up to make room), so that the card stays in view while it is dragged; its own close button is in its header */
 @media (max-width: 1100px) {
-    .editor { left: 0; top: calc(100cqw * 506 / 900 + 96px); translate: none; width: 100%; max-height: max(160px, calc(100vh - 100cqw * 506 / 900 - 190px)); }
+    .editor { position: static; translate: none; width: 100%; min-height: 160px; max-height: none; margin-top: 10px; }
 }
 @media (min-width: 1101px) {
     .editor .x { display: none; }

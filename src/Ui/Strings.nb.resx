@@ -11,7 +11,6 @@
   <data name="NotFound.Title" xml:space="preserve"><value>Siden ble ikke funnet</value></data>
   <data name="NotFound.Lead" xml:space="preserve"><value>Denne siden finnes ikke.</value></data>
   <data name="SignIn.Required" xml:space="preserve"><value>Logg inn for å se denne siden</value></data>
-  <data name="SignIn.Required.Why" xml:space="preserve"><value>Spillernes data, butikken, oppdragene og konkurransene er bare for innloggede jegere.</value></data>
   <data name="Menu.HuntNow" xml:space="preserve"><value>JAKT NÅ</value></data>
   <data name="Online.Player" xml:space="preserve"><value>{0} spiller</value></data>
   <data name="Online.Players" xml:space="preserve"><value>{0} spillere</value></data>
@@ -132,6 +131,7 @@
   <data name="Events.CompOwn" xml:space="preserve"><value>Din plassering: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Oppdrag</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} svin</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>I begivenhetens reservater gjør ett eneste treff med annen ammunisjon enn sølv fellingen uetisk (diskvalifisert), også på småvilt og selv om sølv gjør det av med dyret. Alle besatte dyr, også prærieulven og svarthalehjorten, dør bare av sølv i hjertet eller hodet, eller gjennom begge lungene. Andre treff kan la dem leve skadet lenge, og et hardt truffet dyr stopper og blir stående: avliv det med et skudd i hjertet eller hodet.</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Fell arrangementets dyr i et hvilket som helst av reservatene, alene eller sammen med venner. Hver felling teller for hele fellesskapet. Nå {0} fellinger for å kvalifisere deg til fellesskapets premier, som deles ut når arrangementet er over.</value></data>
   <data name="Events.CommunityLine" xml:space="preserve"><value>Fellesskapet: {0} fellinger · {1} til neste nivå</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Din poengsum: {0} fellinger · {1} igjen for å kvalifisere deg</value></data>
@@ -334,6 +334,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Oppdater</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Vis bare spill jeg har lov til å bli med i</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Viser spill: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Skjulte spill: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Spillnavn</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Reservat</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Spillere</value></data>
@@ -1995,6 +1996,7 @@ Av: starteren starter det direkte.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>Dette spillet spilles uten sesongbegivenheten.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>I flerspiller følger spillet vertens jakt, uansett din egen innstilling eller datoene for begivenheten.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Utestengt av verten</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>Kan ikke delta</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>Du kan ikke bli med i dette spillet: verten har utestengt deg fra spillene sine.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>Spillere du utestenger med Utesteng-knappen på spillersiden i spillet, kan ikke bli med i flerspillerspillene dine før du opphever utestengelsen.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>Du har ikke utestengt noen spillere.</value></data>
@@ -2089,6 +2091,7 @@ Av: starteren starter det direkte.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Tiden for å skrive inn en kode er ute.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Denne koden kan ikke brukes.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Serveren svarte ikke. Prøv igjen senere.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>For mange forsøk. Vent en stund og prøv igjen.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Trofèhytte</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Fôringsplasser</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Valg av trofèhytte</value></data>
@@ -2402,6 +2405,9 @@ Av: starteren starter det direkte.</value></data>
   <data name="MI.NeededAny" xml:space="preserve"><value>Trengs til disse oppdragene</value></data>
   <data name="MI.Live" xml:space="preserve"><value>Gjenstandene dine og oppdragsfremgangen oppdateres mens siden er åpen.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>Beste neste kjøp: {0} (gir {1} gm$, koster {2} gm$)</value></data>
+  <data name="MI.CardScore" xml:space="preserve"><value>Poengsum: {0} til {1}</value></data>
+  <data name="MI.CardTaxidermy" xml:space="preserve"><value>Verdt å stoppe ut fra {0}</value></data>
+  <data name="MI.CardHint" xml:space="preserve"><value>Et forslag: 90 % av veien fra laveste til høyeste poengsum, ikke en regel i spillet.</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>Fjern det gamle tilkoblingsoppsettet</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>Fjerner det gamle tilkoblingsoppsettet</value></data>
   <data name="LegacyNotice.Text" xml:space="preserve"><value>Launcheren trenger ikke lenger det gamle tilkoblingsoppsettet (linjer i Windows’ hosts-fil og sertifikatet «Hunter Resurgence local CA»). Den fjerner dem nå. Hvis Windows ber deg bekrefte, velger du Ja.</value></data>
