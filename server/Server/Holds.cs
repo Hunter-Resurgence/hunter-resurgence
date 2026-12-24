@@ -52,8 +52,11 @@ public static class Holds
     public static bool AccountHeld(this Store store, long account)
     {
         using var con = store.Open();
-        return con.Scalar("SELECT 1 FROM accounts a JOIN held_accounts h ON h.steam_id64 = a.steam_id64 WHERE a.id = ?", account) is not null;
+        return con.AccountHeld(account);
     }
+
+    /// <summary>As <see cref="AccountHeld"/>, inside the caller's transaction.</summary>
+    internal static bool AccountHeld(this Db con, long account) => con.Scalar("SELECT 1 FROM accounts a JOIN held_accounts h ON h.steam_id64 = a.steam_id64 WHERE a.id = ?", account) is not null;
 
     internal static string Cut(string? reason, int max = MaxReason)
     {
