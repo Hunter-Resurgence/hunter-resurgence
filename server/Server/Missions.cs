@@ -557,7 +557,7 @@ public sealed partial class State
     {
         var (counted, key) = (CountOf(o.Rule)!, o.Id.ToString(CultureInfo.InvariantCulture));
         var old = counts[key] as JsonObject;
-        if (KeepsBest(counted) && (read.Count == 0 || old?["h"] is { } h && Py.L(h) == hunt && Py.L(old["n"]) >= read.Count))
+        if (KeepsBest(counted) && (read.Count == 0 || old?["n"] is { } n && old["h"] is { } h && Py.L(h) == hunt && Py.L(n) >= read.Count))
             return false;
         if (read.Count == 0)
             return counts.Remove(key);
