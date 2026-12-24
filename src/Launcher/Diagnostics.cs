@@ -6,6 +6,7 @@ using System.Management;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Resurgence.Services;
 
@@ -142,7 +143,20 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
     /// <summary>The same report with the hang dump taken out of its zip.</summary>
     internal static ProblemReport LeaveOutHangDump(ProblemReport report)
     {
-        using (var zip = ZipFile.Open(report.Path, ZipArchiveMode.Update)) zip.GetEntry(HangEntry)?.Delete();
+        using (var zip = ZipFile.Open(report.Path, ZipArchiveMode.Update))
+        {
+            zip.GetEntry(HangEntry)?.Delete();
+            // report.json lists the zip's files
+            if (zip.GetEntry("report.json") is { } about)
+            {
+                JsonNode json;
+                using (var read = about.Open()) json = JsonNode.Parse(read)!;
+                if (json["files"] is JsonArray files && files.FirstOrDefault(f => (string?)f == HangEntry) is { } listed) files.Remove(listed);
+                about.Delete();
+                using var write = zip.CreateEntry("report.json", CompressionLevel.Optimal).Open();
+                JsonSerializer.Serialize(write, json, RunHistory.Json);
+            }
+        }
         return report with { Files = [.. report.Files.Where(f => f != HangEntry)], Bytes = new FileInfo(report.Path).Length };
     }
 
@@ -156,7 +170,7 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
     }
 
     /// <summary>The dump the hang record left next to the launcher's log, when it is of the latest game: of <paramref name="last"/>'s own process, or written after that run ended (a game that still hangs, or one whose end nobody watched).
-    /// Only a report the player sends himself takes it (<see cref="SendsHangDump"/>).</summary>
+    /// Which reports take it: <see cref="SendsHangDump"/>.</summary>
     string? HangDump(List<string> missing, string trigger, GameRun? last)
     {
         if (launcherLog is null || !SendsHangDump(trigger)) return null;

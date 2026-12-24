@@ -116,6 +116,22 @@ public sealed class ProblemReportTests : UiContext
         Assert.Equal(typeof(ReportConsentModal), modal.Type);
     }
 
+    // he answers with "Report a problem"'s box while the notice waits: nothing is asked again
+    [Fact]
+    public async Task AnAnswerGivenWhileTheNoticeWaitsIsNotAskedAgain()
+    {
+        var game = new RunningGame();
+        var modal = new ModalService(game);
+        var bridge = new Bridge("auto") { ReportNoticeDue = true };
+        var run = game.Started();
+        var offer = modal.OfferReportConsentAsync(bridge);
+        (bridge.ReportConsent, bridge.ReportNoticeDue) = ("ask", false);
+        game.Ended(run);
+        modal.Close();
+        await offer;
+        Assert.Null(modal.Type);
+    }
+
     [Theory]
     [InlineData("#notice-with", "auto", true)]
     [InlineData("#notice-without", "auto", false)]
@@ -127,6 +143,8 @@ public sealed class ProblemReportTests : UiContext
         modal.Show<ReportConsentModal>();
         var cut = Render<ReportConsentModal>();
         Assert.Empty(cut.FindAll("#consent-auto"));
+        Assert.DoesNotContain("{0}", cut.Markup); // the privacy page is named
+        Assert.Empty(cut.FindAll("button[autofocus]"));  // Enter agrees to nothing
         cut.Find(button).Click();
         Assert.Equal([(consent, withDump)], bridge.Answers);
         Assert.Null(modal.Type);
@@ -144,7 +162,8 @@ public sealed class ProblemReportTests : UiContext
         Assert.Empty(cut.FindAll("a"));  // no link that would leave the dialog
         Assert.DoesNotContain("password", cut.Markup, StringComparison.OrdinalIgnoreCase);
         Assert.Equal("consent-auto", cut.Find(".btn-primary").Id);  // "Send automatically" is the primary choice
-        Assert.Equal("consent-auto", Assert.Single(cut.FindAll("[autofocus]")).Id);  // so Enter accepts it
+        Assert.Empty(cut.FindAll("button[autofocus]"));  // Enter agrees to nothing
+        Assert.Contains("If the game froze, it can also send a small record", cut.Markup);
 
         cut.Find(button).Click();
         Assert.Equal(consent, bridge.ReportConsent);

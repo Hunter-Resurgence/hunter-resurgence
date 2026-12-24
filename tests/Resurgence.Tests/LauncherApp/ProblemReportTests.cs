@@ -164,10 +164,12 @@ public class ProblemReportTests
         var result = await MainWindow.ReportFromMenu(() => Task.FromResult(built), r => { sent = r; return Task.FromResult(new ReportSent("p1-0a1b2c3d", null)); }, () => { asked++; return answer; });
         Assert.Equal(1, asked);
         Assert.Equal(withDump is null, result is null);
+        Assert.Equal(withDump is not null, File.Exists(built.Path)); // Cancel leaves no packed report behind
         Assert.Equal(withDump, sent?.Files.Contains("game/hang.dmp"));
         if (sent is null) return;
         Assert.Equal(withDump, Read(sent.Path).ContainsKey("game/hang.dmp"));
         Assert.Contains("launcher.log", Read(sent.Path).Keys);
+        Assert.Equal(withDump, Read(sent.Path)["report.json"].Contains("game/hang.dmp"));
     }
 
     [Fact]
@@ -208,7 +210,17 @@ public class ProblemReportTests
         Assert.Equal((false, "auto", true, 1), (reporter.NoticeDue, prefs.ReportConsent, prefs.ReportWithoutDump, saved));
         prefs.ReportText = 0;
         reporter.AnswerNotice("ask", false);
-        Assert.Equal((false, "ask"), (reporter.NoticeDue, prefs.ReportConsent));
+        Assert.Equal((false, "ask", true), (reporter.NoticeDue, prefs.ReportConsent, prefs.ReportWithoutDump));
+        reporter.Consent = "auto"; // the box of "Report a problem" later: still without the dump
+        Assert.Equal((false, true), (reporter.NoticeDue, prefs.ReportWithoutDump));
+
+        // the page reaches this through the bridge
+        prefs.ReportText = 0;
+        var rest = new MockLauncherBridge(NullLogger<MockLauncherBridge>.Instance);
+        var bridge = new LauncherBridge(() => null, rest, _ => false, LauncherFakes.Up, LauncherFakes.Signed, null, reports: reporter);
+        Assert.True(bridge.ReportNoticeDue);
+        bridge.AnswerReportNotice("auto", true);
+        Assert.Equal((false, "auto", false), (bridge.ReportNoticeDue, prefs.ReportConsent, prefs.ReportWithoutDump));
         Assert.False(new ProblemReporter(Make(temp, null), new Prefs(), () => { }).NoticeDue); // never asked: the choice comes instead
     }
 

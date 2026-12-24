@@ -350,7 +350,7 @@ public partial class MainWindow : Window
             {
                 case MessageBoxResult.Yes: break;
                 case MessageBoxResult.No: report = Diagnostics.LeaveOutHangDump(report); break;
-                default: return null;
+                default: File.Delete(report.Path); return null; // the packed report holds the dump he did not agree to send
             }
         return await send(report);
     }

@@ -137,10 +137,11 @@ public sealed class ModalService(RunningGame? game = null, ILegacyCleanupService
     /// <summary>After the other first-sign-in dialogs: the one-time "Send problem reports?" dialog (launcher only) while the player has not chosen yet, or its notice for a player who allowed automatic reports under an older text. It waits for the open dialog and for the game to close, and never replaces one.</summary>
     public async Task OfferReportConsentAsync(ILauncherBridge bridge)
     {
-        if (bridge.ReportConsent != "unset" && !bridge.ReportNoticeDue) return;
+        bool Due() => bridge.ReportConsent == "unset" || bridge.ReportNoticeDue;
+        if (!Due()) return;
         // never over another dialog or a running hunt
         while (Type is not null || GameRunning) await WhenClosedAsync(() => Type is null && !GameRunning);
-        Show<ReportConsentModal>();
+        if (Due()) Show<ReportConsentModal>(); // he may have answered meanwhile, with "Report a problem"'s box
     }
 
     Task WhenClosedAsync(Func<bool> closed)

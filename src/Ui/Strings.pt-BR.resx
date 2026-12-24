@@ -1693,7 +1693,7 @@
   <data name="Data.Intro" xml:space="preserve"><value>O que este servidor guarda sobre você e como se livrar disso.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>O que é guardado</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Sua conta e seus dados de jogo (caçadas, pontuações, mensagens), suas imagens (e as cópias delas com seu cartão de abate para os links de compartilhamento, apagadas do nosso armazenamento junto com a imagem; as pré-visualizações que outros sites guardaram em cache expiram lá por conta própria), os zips de backup e os relatos de problemas que você envia, seu id do Discord se você o vincular e dados de conexão. Outros caçadores veem seu nome, suas caçadas, pontuações e imagens.</value></data>
-  <data name="Data.Stored.Hang" xml:space="preserve"><value>Se o jogo travar, um relatório de problema também pode trazer um pequeno registro técnico: quais partes do jogo estavam rodando, os nomes dos arquivos de programa carregados nele, sua versão do Windows e seu processador. Ele é feito para deixar de fora seus textos, nomes e senhas.</value></data>
+  <data name="Data.Stored.Hang" xml:space="preserve"><value>Se o jogo travar, um relatório de problema também pode trazer um pequeno registro técnico: os arquivos de programa carregados no jogo (nome, versão, tamanho, carimbo de data, lugar na memória e nome do arquivo de símbolos), as threads do jogo e em que ponto do programa cada uma estava, seu processador e sua versão do Windows, e alguns números da memória do jogo. Ele é feito para deixar de fora seus textos, nomes e senhas. Os relatórios de problemas são apagados depois de 30 dias; enquanto uma conta estiver banida ou sob vigilância (hold), seus relatórios são guardados por mais tempo.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Excluindo seus dados</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Entre, abra Restaurar seu backup e use Excluir meus dados. Isso exclui sua conta, seus dados de jogo, imagens e zips, e desconecta você. Alguns registros ficam por pouco tempo ou por segurança (por exemplo, um banimento), e seus dados saem dos nossos backups quando os antigos são excluídos.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Termos de uso</value></data>
@@ -1821,7 +1821,7 @@
   <data name="WebView.Last" xml:space="preserve"><value>A janela do launcher não apareceu, nem mesmo sem aceleração de hardware. Atualize o driver da placa de vídeo e o Microsoft Edge WebView2 e inicie o launcher novamente. O que aconteceu está registrado em launcher.log, na pasta %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Relatar um problema</value></data>
   <data name="Report.Info" xml:space="preserve"><value>Envia os logs e eventos de falha do jogo e do launcher (incluindo o WebView2) ao servidor da comunidade para que possamos ajudar. Se o jogo travou, um pequeno registro da memória dele vai junto. Guardados por 30 dias.</value></data>
-  <data name="Report.HangAsk" xml:space="preserve"><value>Enviar também o registro do travamento? Não envia o relatório sem ele.</value></data>
+  <data name="Report.HangAsk" xml:space="preserve"><value>Enviar também o registro do travamento? Se você escolher Não, o relatório é enviado sem ele.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Reunindo os arquivos…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>O relatório contém estes arquivos:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Estes não puderam ser lidos e ficaram de fora:</value></data>
@@ -1842,7 +1842,7 @@
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Enviar automaticamente</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Perguntar toda vez</value></data>
   <data name="Report.NoticeTitle" xml:space="preserve"><value>Novidade nos relatórios automáticos</value></data>
-  <data name="Report.NoticeText" xml:space="preserve"><value>Você deixa o launcher enviar relatórios de problemas sozinho. Novidade: se o jogo travou, esse relatório agora também traz um pequeno despejo de memória do jogo: quais partes estavam rodando, os nomes dos arquivos de programa carregados nele, sua versão do Windows e seu processador. Ele é feito para deixar de fora seus textos, nomes e senhas.</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Você deixa o launcher enviar relatórios de problemas sozinho. Novidade: se o jogo travou, esse relatório agora também traz um pequeno despejo de memória do jogo. Ele mostra, entre outras coisas, quais partes do jogo estavam rodando e os nomes dos arquivos de programa carregados nele. Ele é feito para deixar de fora seus textos, nomes e senhas. A página “{0}” diz tudo o que ele contém e por quanto tempo é guardado.</value></data>
   <data name="Report.NoticeWith" xml:space="preserve"><value>Enviar também</value></data>
   <data name="Report.NoticeWithout" xml:space="preserve"><value>Enviar relatórios sem ele</value></data>
   <data name="Report.NoticeOff" xml:space="preserve"><value>Parar relatórios automáticos</value></data>

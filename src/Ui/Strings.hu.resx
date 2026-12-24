@@ -1693,7 +1693,7 @@
   <data name="Data.Intro" xml:space="preserve"><value>Mit tart nyilván rólad ez a szerver, és hogyan szabadulhatsz meg tőle.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Mi van tárolva</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>A fiókod és a játékadataid (vadászatok, pontok, üzenetek), a képeid (és a zsákmánykártyáddal készült másolataik a megosztási hivatkozásokhoz, amelyek a képpel együtt törlődnek a tárhelyünkről; a más oldalak által gyorsítótárazott előnézetek ott maguktól lejárnak), az általad küldött mentés-zipek és hibajelentések, a Discord-azonosítód, ha összekapcsolod, és a kapcsolati adatok. A többi vadász látja a nevedet, a vadászataidat, a pontjaidat és a képeidet.</value></data>
-  <data name="Data.Stored.Hang" xml:space="preserve"><value>Ha a játék lefagy, a hibajelentés egy kis műszaki feljegyzést is tartalmazhat: a játék mely részei futottak, a benne betöltött programfájlok neveit, a Windows verzióját és a processzorodat. Úgy készült, hogy a szövegeid, a nevek és a jelszavak kimaradjanak belőle.</value></data>
+  <data name="Data.Stored.Hang" xml:space="preserve"><value>Ha a játék lefagy, a hibajelentés egy kis műszaki feljegyzést is tartalmazhat: a játékba betöltött programfájlokat (név, verzió, méret, időbélyeg, hely a memóriában és a szimbólumfájljuk neve), a játék szálait és azt, hogy mindegyik a program mely pontján volt, a processzorodat és a Windows verzióját, valamint néhány számot a játék memóriájából. Úgy készült, hogy a szövegeid, a nevek és a jelszavak kimaradjanak belőle. A hibajelentéseket 30 nap után töröljük; amíg egy fiók ki van tiltva vagy megfigyelés (hold) alatt áll, a jelentéseit tovább őrizzük.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Adataid törlése</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Jelentkezz be, nyisd meg a(z) Mentés visszaállítása oldalt, és használd a(z) Adataim törlése gombot. Ez törli a fiókodat, a játékadataidat, a képeidet és a zipeket, és kijelentkeztet. Néhány bejegyzés rövid ideig vagy biztonsági okból (például egy kitiltás) megmarad, az adataid pedig akkor tűnnek el a mentéseinkből, amikor a régieket törlik.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Felhasználási feltételek</value></data>
@@ -1821,7 +1821,7 @@
   <data name="WebView.Last" xml:space="preserve"><value>A launcher ablaka hardveres gyorsítás nélkül sem jelent meg. Frissítsd a videokártya-illesztőprogramot és a Microsoft Edge WebView2-t, majd indítsd újra a launchert. A történtek a launcher.log fájlban vannak a %APPDATA%\hunter-resurgence mappában.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Probléma bejelentése</value></data>
   <data name="Report.Info" xml:space="preserve"><value>Elküldi a játék és az indító naplóit és összeomlási eseményeit (a WebView2-ét is) a közösségi szervernek, hogy segíthessünk. Ha a játék lefagyott, a memóriájának egy kis lenyomata is megy velük. 30 napig őrizzük.</value></data>
-  <data name="Report.HangAsk" xml:space="preserve"><value>Elküldi a lefagyásról készült feljegyzést is? A Nem gombbal a jelentés nélküle megy el.</value></data>
+  <data name="Report.HangAsk" xml:space="preserve"><value>Elküldi a lefagyásról készült feljegyzést is? Ha a Nem gombot választja, a jelentés nélküle megy el.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>A fájlok összegyűjtése…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>A jelentés ezeket a fájlokat tartalmazza:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Ezeket nem sikerült beolvasni, ezért kimaradtak:</value></data>
@@ -1842,7 +1842,7 @@
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Küldés automatikusan</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Kérdezz mindig</value></data>
   <data name="Report.NoticeTitle" xml:space="preserve"><value>Újdonság az automatikus hibajelentésekben</value></data>
-  <data name="Report.NoticeText" xml:space="preserve"><value>Engedélyezted, hogy a launcher magától küldjön hibajelentéseket. Újdonság: ha a játék lefagyott, a jelentés mostantól a játék kis memóriakivonatát is tartalmazza: mely részei futottak, a benne betöltött programfájlok neveit, a Windows verzióját és a processzorodat. Úgy készült, hogy a szövegeid, a nevek és a jelszavak kimaradjanak belőle.</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Engedélyezted, hogy a launcher magától küldjön hibajelentéseket. Újdonság: ha a játék lefagyott, a jelentés mostantól a játék kis memóriakivonatát is tartalmazza. Ebből látszik többek között, mely részei futottak, és a benne betöltött programfájlok neve. Úgy készült, hogy a szövegeid, a nevek és a jelszavak kimaradjanak belőle. A(z) „{0}” oldal leírja, mi minden van benne, és meddig őrizzük meg.</value></data>
   <data name="Report.NoticeWith" xml:space="preserve"><value>Azt is küldje</value></data>
   <data name="Report.NoticeWithout" xml:space="preserve"><value>Jelentések küldése nélküle</value></data>
   <data name="Report.NoticeOff" xml:space="preserve"><value>Automatikus jelentések leállítása</value></data>

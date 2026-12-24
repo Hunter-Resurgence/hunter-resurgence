@@ -1693,7 +1693,7 @@
   <data name="Data.Intro" xml:space="preserve"><value>Hva denne serveren lagrer om deg, og hvordan du kan bli kvitt det.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Hva som lagres</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Kontoen din og spilldataene dine (jakter, poeng, meldinger), bildene dine (og kopier av dem med fellingskortet ditt til delingslenker, slettet fra lagringen vår sammen med bildet; forhåndsvisninger som andre nettsteder har bufret, utløper der av seg selv), sikkerhetskopi-zipene og problemrapportene du sender, Discord-ID-en din hvis du knytter den til, og tilkoblingsdata. Andre jegere ser brukernavnet, jaktene, poengene og bildene dine.</value></data>
-  <data name="Data.Stored.Hang" xml:space="preserve"><value>Hvis spillet fryser, kan en feilrapport også inneholde en liten teknisk opptegnelse: hvilke deler av spillet som kjørte, navnene på programfilene som var lastet inn, Windows-versjonen din og prosessoren din. Den er laget for å utelate tekstene, navnene og passordene dine.</value></data>
+  <data name="Data.Stored.Hang" xml:space="preserve"><value>Hvis spillet fryser, kan en feilrapport også inneholde en liten teknisk opptegnelse: programfilene som var lastet inn i spillet (navn, versjon, størrelse, datostempel, plass i minnet og navnet på symbolfilen), spillets tråder og hvor i programmet hver av dem var, prosessoren og Windows-versjonen din og noen tall fra spillets minne. Den er laget for å utelate tekstene, navnene og passordene dine. Feilrapporter slettes etter 30 dager; så lenge en konto er utestengt eller under overvåking (hold), lagres rapportene lenger.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Sletting av dataene dine</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Logg inn, åpne Gjenopprett sikkerhetskopien din og bruk Slett dataene mine. Det sletter kontoen din, spilldataene, bildene og zipene dine, og logger deg ut. Noen få poster blir en kort tid eller av sikkerhetshensyn (for eksempel en utestengelse), og dataene dine forsvinner fra sikkerhetskopiene våre når gamle slettes.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Bruksvilkår</value></data>
@@ -1821,7 +1821,7 @@
   <data name="WebView.Last" xml:space="preserve"><value>Launcherens vindu dukket ikke opp, heller ikke uten maskinvareakselerasjon. Oppdater grafikkdriveren og Microsoft Edge WebView2, og start launcheren på nytt. Det som skjedde, står i launcher.log i mappen %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Rapporter et problem</value></data>
   <data name="Report.Info" xml:space="preserve"><value>Sender logger og krasjhendelser for spillet og launcheren (inkludert WebView2) til fellesskapsserveren slik at vi kan hjelpe. Hvis spillet frøs, sendes et lite utdrag av minnet med. Lagres i 30 dager.</value></data>
-  <data name="Report.HangAsk" xml:space="preserve"><value>Vil du sende opptegnelsen av frysingen også? Nei sender rapporten uten den.</value></data>
+  <data name="Report.HangAsk" xml:space="preserve"><value>Vil du sende opptegnelsen av frysingen også? Hvis du velger Nei, sendes rapporten uten den.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Samler inn filene…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>Rapporten inneholder disse filene:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Disse kunne ikke leses og er utelatt:</value></data>
@@ -1842,7 +1842,7 @@
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Send automatisk</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Spør meg hver gang</value></data>
   <data name="Report.NoticeTitle" xml:space="preserve"><value>Nytt i automatiske feilrapporter</value></data>
-  <data name="Report.NoticeText" xml:space="preserve"><value>Du lar launcheren sende feilrapporter av seg selv. Nytt: hvis spillet frøs, inneholder en slik rapport nå også en liten minnedump av spillet: hvilke deler av det som kjørte, navnene på programfilene som var lastet inn, Windows-versjonen din og prosessoren din. Den er laget for å utelate tekstene, navnene og passordene dine.</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Du lar launcheren sende feilrapporter av seg selv. Nytt: hvis spillet frøs, inneholder en slik rapport nå også en liten minnedump av spillet. Den viser blant annet hvilke deler av spillet som kjørte, og navnene på programfilene som var lastet inn. Den er laget for å utelate tekstene, navnene og passordene dine. Siden «{0}» sier alt den inneholder og hvor lenge den lagres.</value></data>
   <data name="Report.NoticeWith" xml:space="preserve"><value>Send den også</value></data>
   <data name="Report.NoticeWithout" xml:space="preserve"><value>Send rapporter uten den</value></data>
   <data name="Report.NoticeOff" xml:space="preserve"><value>Stopp automatiske rapporter</value></data>

@@ -1693,7 +1693,7 @@
   <data name="Data.Intro" xml:space="preserve"><value>Wat deze server over jou bewaart en hoe je het kunt laten verwijderen.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Wat er wordt opgeslagen</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Je account en spelgegevens (jachten, scores, berichten), je afbeeldingen (en kopieën ervan met je afschotkaart voor deellinks, die samen met de afbeelding uit onze opslag worden verwijderd; voorvertoningen die andere sites in de cache hebben, verlopen daar vanzelf), de back-up-zips en probleemmeldingen die je verstuurt, je Discord-id als je die koppelt, en verbindingsgegevens. Andere jagers zien je handle, jachten, scores en afbeeldingen.</value></data>
-  <data name="Data.Stored.Hang" xml:space="preserve"><value>Als het spel vastloopt, kan een probleemrapport ook een kleine technische opname bevatten: welke onderdelen van het spel draaiden, de namen van de geladen programmabestanden, je Windows-versie en je processor. Ze is zo gemaakt dat je teksten, namen en wachtwoorden erbuiten blijven.</value></data>
+  <data name="Data.Stored.Hang" xml:space="preserve"><value>Als het spel vastloopt, kan een probleemrapport ook een kleine technische opname bevatten: de programmabestanden die in het spel geladen waren (naam, versie, grootte, datumstempel, plaats in het geheugen en de naam van hun symboolbestand), de threads van het spel en waar in het programma elk ervan was, je processor en Windows-versie, en enkele getallen uit het geheugen van het spel. Ze is zo gemaakt dat je teksten, namen en wachtwoorden erbuiten blijven. Probleemrapporten worden na 30 dagen verwijderd; zolang een account geblokkeerd is of onder bewaking (hold) staat, worden de rapporten langer bewaard.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Je gegevens verwijderen</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Log in, open Je back-up herstellen en gebruik Mijn gegevens verwijderen. Dat verwijdert je account, spelgegevens, afbeeldingen en zips, en logt je uit. Een paar gegevens blijven kort bewaard of voor de veiligheid (bijvoorbeeld een ban), en je gegevens verdwijnen uit onze back-ups als oude worden verwijderd.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Gebruiksvoorwaarden</value></data>
@@ -1821,7 +1821,7 @@
   <data name="WebView.Last" xml:space="preserve"><value>Het venster van de launcher is ook zonder hardwareversnelling niet verschenen. Werk het grafische stuurprogramma en Microsoft Edge WebView2 bij en start de launcher opnieuw. Wat er gebeurd is, staat in launcher.log in de map %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Een probleem melden</value></data>
   <data name="Report.Info" xml:space="preserve"><value>Stuurt de logs en crashgebeurtenissen van het spel en de launcher (inclusief WebView2) naar de communityserver zodat we kunnen helpen. Als het spel vastliep, gaat er een kleine momentopname van zijn geheugen mee. 30 dagen bewaard.</value></data>
-  <data name="Report.HangAsk" xml:space="preserve"><value>Ook de opname van het vastlopen meesturen? Bij Nee wordt het rapport zonder verzonden.</value></data>
+  <data name="Report.HangAsk" xml:space="preserve"><value>Ook de opname van het vastlopen meesturen? Als je Nee kiest, wordt het rapport zonder verzonden.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>De bestanden worden verzameld…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>Het rapport bevat deze bestanden:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Deze konden niet worden gelezen en ontbreken:</value></data>
@@ -1842,7 +1842,7 @@
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Automatisch sturen</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Elke keer vragen</value></data>
   <data name="Report.NoticeTitle" xml:space="preserve"><value>Nieuw in automatische probleemrapporten</value></data>
-  <data name="Report.NoticeText" xml:space="preserve"><value>Je laat de launcher zelf probleemrapporten sturen. Nieuw: als het spel vastliep, bevat zo’n rapport nu ook een kleine geheugendump van het spel: welke onderdelen draaiden, de namen van de geladen programmabestanden, je Windows-versie en je processor. Hij is zo gemaakt dat je teksten, namen en wachtwoorden erbuiten blijven.</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Je laat de launcher zelf probleemrapporten sturen. Nieuw: als het spel vastliep, bevat zo’n rapport nu ook een kleine geheugendump van het spel. Die laat onder meer zien welke onderdelen van het spel draaiden en de namen van de geladen programmabestanden. Hij is zo gemaakt dat je teksten, namen en wachtwoorden erbuiten blijven. De pagina ‘{0}’ noemt alles wat erin staat en hoe lang het bewaard wordt.</value></data>
   <data name="Report.NoticeWith" xml:space="preserve"><value>Ook meesturen</value></data>
   <data name="Report.NoticeWithout" xml:space="preserve"><value>Rapporten zonder sturen</value></data>
   <data name="Report.NoticeOff" xml:space="preserve"><value>Automatische rapporten stoppen</value></data>

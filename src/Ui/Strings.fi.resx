@@ -1693,7 +1693,7 @@
   <data name="Data.Intro" xml:space="preserve"><value>Mitä tämä palvelin säilyttää sinusta ja miten pääset niistä eroon.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Mitä tallennetaan</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Tilisi ja pelitietosi (metsästykset, pisteet, viestit), kuvasi (ja niistä jakolinkkejä varten tehdyt kopiot saalikortillasi, jotka poistetaan tallennustilastamme kuvan mukana; muiden sivustojen välimuistiin tallentamat esikatselut vanhenevat siellä itsestään), lähettämäsi varmuuskopio-zipit ja ongelmaraportit, Discord-tunnuksesi jos yhdistät sen, sekä verkkoyhteyden tiedot. Muut metsästäjät näkevät nimimerkkisi, metsästyksesi, pisteesi ja kuvasi.</value></data>
-  <data name="Data.Stored.Hang" xml:space="preserve"><value>Jos peli jumiutuu, ongelmaraportti voi sisältää myös pienen teknisen tallenteen: mitkä pelin osat olivat käynnissä, siihen ladattujen ohjelmatiedostojen nimet, Windows-versiosi ja suorittimesi. Se on tehty jättämään tekstisi, nimet ja salasanat pois.</value></data>
+  <data name="Data.Stored.Hang" xml:space="preserve"><value>Jos peli jumiutuu, ongelmaraportti voi sisältää myös pienen teknisen tallenteen: peliin ladatut ohjelmatiedostot (nimi, versio, koko, aikaleima, paikka muistissa ja symbolitiedoston nimi), pelin säikeet ja missä kohdassa ohjelmaa kukin niistä oli, suorittimesi ja Windows-versiosi sekä joitakin lukuja pelin muistista. Se on tehty jättämään tekstisi, nimet ja salasanat pois. Ongelmaraportit poistetaan 30 päivän kuluttua; kun tili on estetty tai seurannassa (hold), sen raportit säilytetään pidempään.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Tietojesi poistaminen</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Kirjaudu sisään, avaa Palauta varmuuskopiosi ja käytä Poista tietoni. Se poistaa tilisi, pelitietosi, kuvasi ja zipit, ja kirjaa sinut ulos. Muutama tietue säilyy lyhyen aikaa tai turvallisuussyistä (esimerkiksi porttikielto), ja tietosi poistuvat varmuuskopioistamme, kun vanhat poistetaan.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Käyttöehdot</value></data>
@@ -1821,7 +1821,7 @@
   <data name="WebView.Last" xml:space="preserve"><value>Launcherin ikkuna ei tullut näkyviin edes ilman laitteistokiihdytystä. Päivitä näytönohjaimen ajuri ja Microsoft Edge WebView2 ja käynnistä launcher uudelleen. Tapahtunut on kirjattu tiedostoon launcher.log kansiossa %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Ilmoita ongelmasta</value></data>
   <data name="Report.Info" xml:space="preserve"><value>Lähettää pelin ja launcherin lokit ja kaatumistapahtumat (WebView2 mukaan lukien) yhteisöpalvelimelle, jotta voimme auttaa. Jos peli jumiutui, mukaan liitetään pieni tallenne sen muistista. Säilytetään 30 päivää.</value></data>
-  <data name="Report.HangAsk" xml:space="preserve"><value>Lähetetäänkö myös tallenne jumiutumisesta? Ei lähettää raportin ilman sitä.</value></data>
+  <data name="Report.HangAsk" xml:space="preserve"><value>Lähetetäänkö myös tallenne jumiutumisesta? Jos valitset Ei, raportti lähetetään ilman sitä.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Kootaan tiedostoja…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>Raportti sisältää nämä tiedostot:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Näitä ei voitu lukea, ja ne jätettiin pois:</value></data>
@@ -1842,7 +1842,7 @@
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Lähetä automaattisesti</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Kysy joka kerta</value></data>
   <data name="Report.NoticeTitle" xml:space="preserve"><value>Uutta automaattisissa ongelmaraporteissa</value></data>
-  <data name="Report.NoticeText" xml:space="preserve"><value>Olet antanut launcherin lähettää ongelmaraportit itsestään. Uutta: jos peli jumiutui, raportti sisältää nyt myös pienen muistivedoksen pelistä: mitkä sen osat olivat käynnissä, siihen ladattujen ohjelmatiedostojen nimet, Windows-versiosi ja suorittimesi. Se on tehty jättämään tekstisi, nimet ja salasanat pois.</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Olet antanut launcherin lähettää ongelmaraportit itsestään. Uutta: jos peli jumiutui, raportti sisältää nyt myös pienen muistivedoksen pelistä. Siitä näkyy muun muassa, mitkä pelin osat olivat käynnissä, ja siihen ladattujen ohjelmatiedostojen nimet. Se on tehty jättämään tekstisi, nimet ja salasanat pois. Sivu ”{0}” kertoo kaiken, mitä se sisältää ja kuinka kauan se säilytetään.</value></data>
   <data name="Report.NoticeWith" xml:space="preserve"><value>Lähetä myös se</value></data>
   <data name="Report.NoticeWithout" xml:space="preserve"><value>Lähetä raportit ilman sitä</value></data>
   <data name="Report.NoticeOff" xml:space="preserve"><value>Lopeta automaattiset raportit</value></data>

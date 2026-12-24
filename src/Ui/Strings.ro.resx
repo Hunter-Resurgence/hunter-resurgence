@@ -1693,7 +1693,7 @@
   <data name="Data.Intro" xml:space="preserve"><value>Ce păstrează acest server despre dvs. și cum puteți scăpa de aceste date.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Ce este stocat</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Contul și datele dvs. de joc (vânători, scoruri, mesaje), imaginile dvs. (și copiile lor cu cartonașul dvs. de vânătoare pentru linkurile de partajare, șterse din stocarea noastră odată cu imaginea; previzualizările păstrate în cache de alte site-uri expiră acolo de la sine), zip-urile de backup și rapoartele de probleme pe care le trimiteți, id-ul dvs. Discord dacă îl asociați și datele de conexiune. Ceilalți vânători vă văd numele, vânătorile, scorurile și imaginile.</value></data>
-  <data name="Data.Stored.Hang" xml:space="preserve"><value>Dacă jocul se blochează, un raport de problemă poate conține și o mică înregistrare tehnică: ce părți ale jocului rulau, numele fișierelor de program încărcate în el, versiunea dvs. de Windows și procesorul. Este făcută să lase deoparte textele, numele și parolele dvs.</value></data>
+  <data name="Data.Stored.Hang" xml:space="preserve"><value>Dacă jocul se blochează, un raport de problemă poate conține și o mică înregistrare tehnică: fișierele de program încărcate în joc (nume, versiune, mărime, marcă temporală, loc în memorie și numele fișierului lor de simboluri), firele de execuție ale jocului și locul din program în care se afla fiecare, procesorul și versiunea dvs. de Windows, precum și câteva numere din memoria jocului. Este făcută să lase deoparte textele, numele și parolele dvs. Rapoartele de problemă se șterg după 30 de zile; cât timp un cont are ban sau este sub supraveghere (hold), rapoartele lui se păstrează mai mult.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Ștergerea datelor dvs.</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Conectați-vă, deschideți „Restaurați backup-ul” și folosiți „Ștergeți datele mele”. Se șterg contul, datele de joc, imaginile și zip-urile dvs., iar sunteți deconectat. Câteva înregistrări rămân pentru scurt timp sau din motive de securitate (de exemplu o interdicție), iar datele dvs. ies din backup-urile noastre când cele vechi sunt șterse.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Termeni de utilizare</value></data>
@@ -1821,7 +1821,7 @@
   <data name="WebView.Last" xml:space="preserve"><value>Fereastra launcherului nu a apărut nici fără accelerare hardware. Actualizați driverul plăcii video și Microsoft Edge WebView2, apoi porniți din nou launcherul. Ce s-a întâmplat este scris în launcher.log, în folderul %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Raportați o problemă</value></data>
   <data name="Report.Info" xml:space="preserve"><value>Trimite jurnalele și evenimentele de blocare ale jocului și ale launcherului (inclusiv WebView2) serverului comunității ca să vă putem ajuta. Dacă jocul s-a blocat, le însoțește o mică înregistrare a memoriei lui. Păstrate 30 de zile.</value></data>
-  <data name="Report.HangAsk" xml:space="preserve"><value>Trimiți și înregistrarea blocării? Nu trimite raportul fără ea.</value></data>
+  <data name="Report.HangAsk" xml:space="preserve"><value>Trimiteți și înregistrarea blocării? Dacă alegeți Nu, raportul este trimis fără ea.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Se adună fișierele…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>Raportul conține aceste fișiere:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Acestea nu au putut fi citite și au fost omise:</value></data>
@@ -1842,7 +1842,7 @@
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Trimiteți automat</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Întrebați-mă de fiecare dată</value></data>
   <data name="Report.NoticeTitle" xml:space="preserve"><value>Noutate în rapoartele automate</value></data>
-  <data name="Report.NoticeText" xml:space="preserve"><value>Ați permis launcherului să trimită singur rapoarte de problemă. Nou: dacă jocul s-a blocat, un astfel de raport conține acum și un mic dump de memorie al jocului: ce părți ale lui rulau, numele fișierelor de program încărcate în el, versiunea dvs. de Windows și procesorul. Este făcut să lase deoparte textele, numele și parolele dvs.</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Ați permis launcherului să trimită singur rapoarte de problemă. Nou: dacă jocul s-a blocat, un astfel de raport conține acum și un mic dump de memorie al jocului. Arată, printre altele, ce părți ale jocului rulau și numele fișierelor de program încărcate în el. Este făcut să lase deoparte textele, numele și parolele dvs. Pagina „{0}” spune tot ce conține și cât timp se păstrează.</value></data>
   <data name="Report.NoticeWith" xml:space="preserve"><value>Trimite-l și pe el</value></data>
   <data name="Report.NoticeWithout" xml:space="preserve"><value>Trimite rapoarte fără el</value></data>
   <data name="Report.NoticeOff" xml:space="preserve"><value>Oprește rapoartele automate</value></data>

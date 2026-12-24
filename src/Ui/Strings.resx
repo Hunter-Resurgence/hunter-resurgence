@@ -1693,7 +1693,7 @@
   <data name="Data.Intro" xml:space="preserve"><value>What this server keeps about you, and how to get rid of it.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>What is stored</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Your account and game data (hunts, scores, messages), your pictures (and the copies of them with your harvest card for share links, deleted from our storage with the picture; previews that other sites cached expire there on their own), the backup zips and problem reports you send, your Discord id if you link it, and connection data. Other hunters can see your handle, hunts, scores and pictures.</value></data>
-  <data name="Data.Stored.Hang" xml:space="preserve"><value>If the game freezes, a problem report can also hold a small technical record of it: which parts of the game were running, the names of the program files loaded in it, your Windows version and your processor. It is made to leave out your texts, names and passwords.</value></data>
+  <data name="Data.Stored.Hang" xml:space="preserve"><value>If the game freezes, a problem report can also hold a small technical record of it: the program files loaded in the game (name, version, size, date stamp, place in memory and the name of their symbol file), the game's threads and where in the program each of them was, your processor and Windows version, and some numbers from the game's memory. It is made to leave out your texts, names and passwords. Problem reports are deleted after 30 days; while an account is banned or on hold, its reports are kept longer.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Deleting your data</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Sign in, open Restore your backup and use Delete my data. It deletes your account, game data, pictures and zips, and signs you out. A few records stay a short time or for security (for example a ban), and your data leaves our backups as old ones are deleted.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Terms of use</value></data>
@@ -1821,7 +1821,7 @@
   <data name="WebView.Last" xml:space="preserve"><value>The launcher's window did not appear, even without hardware acceleration. Update your graphics driver and Microsoft Edge WebView2, then start the launcher again. What happened is written in launcher.log, in the folder %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Report a problem</value></data>
   <data name="Report.Info" xml:space="preserve"><value>Sends the game's and the launcher's logs and crash events (WebView2's included) to the community server so we can help. If the game froze, a small record of its memory goes with them. Kept 30 days.</value></data>
-  <data name="Report.HangAsk" xml:space="preserve"><value>Send the record of the freeze as well? No sends the report without it.</value></data>
+  <data name="Report.HangAsk" xml:space="preserve"><value>Send the record of the freeze as well? If you choose No, the report is sent without it.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Collecting the files…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>The report holds these files:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>These could not be read and are left out:</value></data>
@@ -1842,7 +1842,7 @@
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Send automatically</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Ask me each time</value></data>
   <data name="Report.NoticeTitle" xml:space="preserve"><value>New in automatic problem reports</value></data>
-  <data name="Report.NoticeText" xml:space="preserve"><value>You let the launcher send problem reports by itself. New: if the game froze, such a report now also holds a small memory dump of the game: which parts of it were running, the names of the program files loaded in it, your Windows version and your processor. It is made to leave out your texts, names and passwords.</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>You let the launcher send problem reports by itself. New: if the game froze, such a report now also holds a small memory dump of the game. Among other things it shows which parts of the game were running and the names of the program files loaded in it. It is made to leave out your texts, names and passwords. The page “{0}” says everything it holds and how long it is kept.</value></data>
   <data name="Report.NoticeWith" xml:space="preserve"><value>Send it too</value></data>
   <data name="Report.NoticeWithout" xml:space="preserve"><value>Send reports without it</value></data>
   <data name="Report.NoticeOff" xml:space="preserve"><value>Stop automatic reports</value></data>
