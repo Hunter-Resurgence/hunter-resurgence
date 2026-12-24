@@ -101,7 +101,12 @@ impl MissionCall {
             call.extend(d(routine.wrapping_sub(site.wrapping_add(5))));
             call.push(0x90);
             if !game.write(site, &call) {
-                return Err("the call to the routine could not be written".into());
+                return Err(if i == 0 {
+                    "the call to the routine could not be written".into()
+                } else {
+                    "the call for mission waterfowl could not be written; the one for mission animals is in place"
+                        .into()
+                });
             }
         }
         Ok(())
@@ -244,5 +249,16 @@ mod tests {
         ] {
             assert_eq!(Err(why.to_string()), MissionCall::KNOWN.apply(game));
         }
+        let mut second = game(IMAGE);
+        second.writes_allowed = 2;
+        let known = MissionCall::KNOWN;
+        let [animal, fowl] = [known.animal, known.waterfowl].map(|p| IMAGE + p.site);
+        let before = second.at(fowl, 6);
+        assert_eq!(
+            Err("the call for mission waterfowl could not be written; the one for mission animals is in place".into()),
+            MissionCall::KNOWN.apply(&mut second)
+        );
+        assert_eq!(232, second.at(animal, 1)[0]);
+        assert_eq!(before, second.at(fowl, 6));
     }
 }
