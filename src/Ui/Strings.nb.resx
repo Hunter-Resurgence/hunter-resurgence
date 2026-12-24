@@ -1819,6 +1819,7 @@
   <data name="WebView.Last" xml:space="preserve"><value>Launcherens vindu dukket ikke opp, heller ikke uten maskinvareakselerasjon. Oppdater grafikkdriveren og Microsoft Edge WebView2, og start launcheren på nytt. Det som skjedde, står i launcher.log i mappen %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Rapporter et problem</value></data>
   <data name="Report.Info" xml:space="preserve"><value>Sender logger og krasjhendelser for spillet og launcheren (inkludert WebView2) til fellesskapsserveren slik at vi kan hjelpe. Hvis spillet frøs, sendes et lite utdrag av minnet med. Lagres i 30 dager.</value></data>
+  <data name="Report.HangAsk" xml:space="preserve"><value>Vil du sende opptegnelsen av frysingen også? Nei sender rapporten uten den.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Samler inn filene…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>Rapporten inneholder disse filene:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Disse kunne ikke leses og er utelatt:</value></data>

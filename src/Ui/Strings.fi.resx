@@ -1819,6 +1819,7 @@
   <data name="WebView.Last" xml:space="preserve"><value>Launcherin ikkuna ei tullut näkyviin edes ilman laitteistokiihdytystä. Päivitä näytönohjaimen ajuri ja Microsoft Edge WebView2 ja käynnistä launcher uudelleen. Tapahtunut on kirjattu tiedostoon launcher.log kansiossa %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Ilmoita ongelmasta</value></data>
   <data name="Report.Info" xml:space="preserve"><value>Lähettää pelin ja launcherin lokit ja kaatumistapahtumat (WebView2 mukaan lukien) yhteisöpalvelimelle, jotta voimme auttaa. Jos peli jumiutui, mukaan liitetään pieni tallenne sen muistista. Säilytetään 30 päivää.</value></data>
+  <data name="Report.HangAsk" xml:space="preserve"><value>Lähetetäänkö myös tallenne jumiutumisesta? Ei lähettää raportin ilman sitä.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Kootaan tiedostoja…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>Raportti sisältää nämä tiedostot:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Näitä ei voitu lukea, ja ne jätettiin pois:</value></data>

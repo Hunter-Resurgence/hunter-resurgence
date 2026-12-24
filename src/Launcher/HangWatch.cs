@@ -56,7 +56,7 @@ static class HangWatch
     /// <summary>The dump of the game process <paramref name="pid"/> in <paramref name="folder"/>.</summary>
     internal static string DumpPath(string folder, int pid) => Path.Combine(folder, $"hang-{pid.ToString(CultureInfo.InvariantCulture)}.dmp");
 
-    /// <summary>The dumps in <paramref name="folder"/> with the id of the process each is of, newest first. At most one game's is there: the next start deletes it (<see cref="Clear"/>).</summary>
+    /// <summary>The dumps in <paramref name="folder"/> with the id of the process each is of, newest first. At most one game's is there: the next try to start deletes it (<see cref="Clear"/>).</summary>
     internal static IEnumerable<(string Path, int Pid)> Dumps(string folder) =>
         Directory.Exists(folder)
             ? new DirectoryInfo(folder).GetFiles("hang-*.dmp").OrderByDescending(f => f.LastWriteTimeUtc)
@@ -81,7 +81,6 @@ static class HangWatch
     {
         if (game is not { Id: > 0 }) return game;
         var folder = LauncherProfile.Current.DataDir;
-        Clear(folder, log);
         if (Wine) return game;
         try
         {

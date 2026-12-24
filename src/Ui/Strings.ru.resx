@@ -1819,6 +1819,7 @@
   <data name="WebView.Last" xml:space="preserve"><value>Окно лаунчера не появилось даже без аппаратного ускорения. Обновите драйвер видеокарты и Microsoft Edge WebView2 и снова запустите лаунчер. Что произошло, записано в файле launcher.log в папке %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Сообщить о проблеме</value></data>
   <data name="Report.Info" xml:space="preserve"><value>Отправляет журналы и события сбоев игры и лаунчера (включая WebView2) на сервер сообщества, чтобы мы могли помочь. Если игра зависла, вместе с ними отправляется небольшой снимок её памяти. Хранятся 30 дней.</value></data>
+  <data name="Report.HangAsk" xml:space="preserve"><value>Отправить также запись о зависании? При ответе «Нет» отчёт будет отправлен без неё.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Сбор файлов…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>В отчёте эти файлы:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Эти файлы не удалось прочитать, они не включены:</value></data>

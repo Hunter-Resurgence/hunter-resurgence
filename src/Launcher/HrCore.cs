@@ -395,7 +395,7 @@ public static class HrCore
     /// <summary>The fixes a player may leave out (<c>skip_patches</c>), each by hr_core's id with what <c>launcher.log</c> calls it: every one of <see cref="Templates"/> but the payload, and the crash reporter's redirect. Never the host patch.</summary>
     internal static readonly Dictionary<string, string> PatchNames = Templates.Where(t => t.Key != "payload")
         .ToDictionary(t => t.Key, t => t.Value.Applied["The game's ".Length..t.Value.Applied.IndexOf(" is ", StringComparison.Ordinal)])
-        .Append(new("crash_redirect", "crash reporter redirect")).ToDictionary();
+        .Append(new("crash_redirect", "crash reporter")).ToDictionary();
 
     /// <summary>
     /// The launch block (<see cref="BlockSize"/> bytes) of a page whose report starts at <paramref name="report"/> and, when the start leaves fixes out, whose list of them is at <paramref name="skip"/>. A seed that is not 16 bytes is left zero; a launch id, a built-in name or a name to use that is not ASCII or longer than its field

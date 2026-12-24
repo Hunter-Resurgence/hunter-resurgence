@@ -155,6 +155,19 @@ public class DirectStartTests
     /// <summary>A hunt, then the player's own quit: a clean quit (<see cref="GameLog.QuitCleanly"/>).</summary>
     const string Hunted = "12:00:05.000\tCGameStateRun::OnEnter()\n12:00:10.000\tCGame::m_ExitGameEvent\n";
 
+    // a support skip is for a start that fails: its line names the patches left out too
+    [Fact]
+    public void AStartThatFailsNamesTheSkippedPatches()
+    {
+        using var pc = new Pc();
+        var log = new LogLines();
+        var b = pc.Bridge(log: log);
+        pc.Direct = () => { GameProcess.SkipNote = ", skipped patches log_lock"; return new(null); };
+        try { Assert.False(b.StartGame("srv://x").Ok); }
+        finally { GameProcess.SkipNote = null; } // the thread's, and the next test on it has a fake start that sets none
+        Assert.EndsWith(", skipped patches log_lock", log.Seen.Last(l => l.StartsWith("The game did not start", StringComparison.Ordinal)));
+    }
+
     [Fact]
     public async Task EveryDirectStartTurnsTheCrashReporterOffAndRedirectsItsReports()
     {

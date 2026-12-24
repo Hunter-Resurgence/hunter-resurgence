@@ -1,5 +1,5 @@
 name: virustotal
-# After the release workflow succeeds (its last step publishes the release), scans the Setup and, from the update package, the update stub and the launcher exe on VirusTotal and appends the result to the release notes (docs/deploy.md, "VirusTotal scan").
+# After the release workflow succeeds (its last step publishes the release), scans the Setup and, from the update package, the update stub, the launcher exe and hr_dump.exe on VirusTotal and appends the result to the release notes (docs/deploy.md, "VirusTotal scan").
 # A separate workflow, so the publish never waits for or fails on VirusTotal. A release published with the workflow's GITHUB_TOKEN does not fire `release: published`, so this follows the release run (workflow_run). By hand: Actions, virustotal, Run workflow, with the tag.
 # The tag comes from the run, never from a shell line. Without the secret VIRUSTOTAL_API_KEY (a fork) the script ends with a notice.
 on:
@@ -38,7 +38,7 @@ jobs:
           mkdir assets
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir assets --pattern HunterResurgence-win-Setup.exe || echo "::notice::No VirusTotal result: the release files could not be downloaded"
       # the update package (full): its exes are what the installed launcher runs and what its updates replace. The stub is lib/app/<app title>_ExecutionStub.exe (the title may have a space), the launcher exe is the <mainExe> of the package's nuspec. No name or version is fixed here. Whatever fails here is a notice and the step still succeeds, so the Setup is scanned in any case.
-      - name: Take the update stub and the launcher exe out of the full package
+      - name: Take the update stub, the launcher exe and hr_dump.exe out of the full package
         if: env.VIRUSTOTAL_API_KEY != ''
         run: |
           set +e

@@ -1819,6 +1819,7 @@
   <data name="WebView.Last" xml:space="preserve"><value>A launcher ablaka hardveres gyorsítás nélkül sem jelent meg. Frissítsd a videokártya-illesztőprogramot és a Microsoft Edge WebView2-t, majd indítsd újra a launchert. A történtek a launcher.log fájlban vannak a %APPDATA%\hunter-resurgence mappában.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Probléma bejelentése</value></data>
   <data name="Report.Info" xml:space="preserve"><value>Elküldi a játék és az indító naplóit és összeomlási eseményeit (a WebView2-ét is) a közösségi szervernek, hogy segíthessünk. Ha a játék lefagyott, a memóriájának egy kis lenyomata is megy velük. 30 napig őrizzük.</value></data>
+  <data name="Report.HangAsk" xml:space="preserve"><value>Elküldi a lefagyásról készült feljegyzést is? A Nem gombbal a jelentés nélküle megy el.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>A fájlok összegyűjtése…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>A jelentés ezeket a fájlokat tartalmazza:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Ezeket nem sikerült beolvasni, ezért kimaradtak:</value></data>

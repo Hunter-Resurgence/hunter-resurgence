@@ -1819,6 +1819,7 @@
   <data name="WebView.Last" xml:space="preserve"><value>A janela do launcher não apareceu, nem mesmo sem aceleração de hardware. Atualize o controlador da placa gráfica e o Microsoft Edge WebView2 e inicie o launcher novamente. O que aconteceu está registado em launcher.log, na pasta %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Comunicar um problema</value></data>
   <data name="Report.Info" xml:space="preserve"><value>Envia os registos e eventos de falha do jogo e do launcher (incluindo o WebView2) para o servidor da comunidade para podermos ajudar. Se o jogo bloqueou, segue também um pequeno registo da memória dele. Guardados durante 30 dias.</value></data>
+  <data name="Report.HangAsk" xml:space="preserve"><value>Enviar também o registo do bloqueio? Não envia o relatório sem ele.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>A reunir os ficheiros…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>O relatório contém estes ficheiros:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Estes não puderam ser lidos e ficaram de fora:</value></data>

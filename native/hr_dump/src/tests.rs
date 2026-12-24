@@ -3,11 +3,18 @@
 use super::clean::{Call, call_before, rebuild};
 use super::dump::{FLAGS, Target, write};
 use std::arch::asm;
+use std::fs::OpenOptions;
 use std::hint::black_box;
 use std::io::{BufRead, BufReader};
+use std::os::windows::fs::OpenOptionsExt;
+use std::os::windows::io::AsRawHandle;
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::time::Duration;
+use windows_sys::Win32::Storage::FileSystem::{
+    FILE_FLAG_BACKUP_SEMANTICS, FILE_NOTIFY_CHANGE_FILE_NAME, ReadDirectoryChangesW,
+};
 use windows_sys::Win32::System::Diagnostics::Debug::MiniDumpWithFullMemory;
 use windows_sys::Win32::System::Threading::GetCurrentThreadId;
 
@@ -92,6 +99,8 @@ fn spin_with(bytes: &[u8; 144], loaded: &mpsc::Sender<()>) -> ! {
     // SAFETY: reads 144 bytes of `bytes`, then loops.
     unsafe {
         asm!(
+            // optimized code keeps data in ebp too
+            "mov ebp, [eax]",
             "movdqu xmm0, [eax]",
             "movdqu xmm1, [eax + 16]",
             "movdqu xmm2, [eax + 32]",
@@ -185,6 +194,71 @@ fn kept_words(dump: &[u8], id: usize) -> Vec<usize> {
         .collect()
 }
 
+/// The names of the files created or renamed in `dir` while `act` runs, as Windows reports them.
+fn files_made_by<T>(dir: &Path, act: impl FnOnce() -> T) -> (T, Vec<String>) {
+    let folder = OpenOptions::new()
+        .read(true)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+        .open(dir)
+        .unwrap();
+    let (seen, names) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut buffer = [0u32; 16 * 1024];
+        loop {
+            let mut got = 0;
+            // SAFETY: the folder is open and the buffer has the given size.
+            let ok = unsafe {
+                ReadDirectoryChangesW(
+                    folder.as_raw_handle(),
+                    buffer.as_mut_ptr().cast(),
+                    size_of_val(&buffer) as u32,
+                    0,
+                    FILE_NOTIFY_CHANGE_FILE_NAME,
+                    &mut got,
+                    std::ptr::null_mut(),
+                    None,
+                )
+            };
+            assert!(ok != 0 && got > 0);
+            let mut at = 0;
+            loop {
+                // an entry: offset of the next one, action, length of the name in bytes, the name
+                let (next, length) = (buffer[at] as usize, buffer[at + 2] as usize);
+                let name: Vec<u16> = buffer[at + 3..]
+                    .iter()
+                    .flat_map(|w| [*w as u16, (*w >> 16) as u16])
+                    .take(length / 2)
+                    .collect();
+                let name = String::from_utf16_lossy(&name);
+                let end = name == "end";
+                if seen.send(name).is_err() || end {
+                    return;
+                }
+                if next == 0 {
+                    break;
+                }
+                at += next / 4;
+            }
+        }
+    });
+    // the watch counts from the first read on: make a file until it is reported
+    let start = dir.join("start");
+    while names.recv_timeout(Duration::from_millis(20)).is_err() {
+        let _ = std::fs::remove_file(&start);
+        std::fs::write(&start, []).unwrap();
+    }
+    let result = act();
+    std::fs::write(dir.join("end"), []).unwrap();
+    let made = names
+        .iter()
+        .take_while(|n| n != "end")
+        .filter(|n| n != "start")
+        .collect();
+    let _ = std::fs::remove_file(&start);
+    let _ = std::fs::remove_file(dir.join("end"));
+    (result, made)
+}
+
 /// Many starts, as Windows puts the modules and stacks elsewhere each time. No run of 4 characters of the texts is anywhere in the file, and the
 /// trace of a thread still names the functions it is in.
 #[test]
@@ -220,16 +294,20 @@ fn nothing_of_the_process_but_its_trace_is_in_the_dump() {
         let full = (start == 0).then(|| {
             let target = Target::open(child.id()).unwrap();
             (
-                target
-                    .raw(&dir.join("full.raw"), MiniDumpWithFullMemory)
-                    .unwrap(),
-                target.raw(&dir.join("stacks.raw"), FLAGS).unwrap(),
+                target.raw(MiniDumpWithFullMemory).unwrap(),
+                target.raw(FLAGS).unwrap(),
             )
         });
-        let written = write(child.id(), &path);
+        let (written, files) = files_made_by(&dir, || write(child.id(), &path));
         let _ = child.kill();
         let _ = child.wait();
         written.unwrap();
+        // Windows' own dump is in no file, not even for a moment
+        let made: Vec<_> = files
+            .iter()
+            .filter(|f| !["test.part", "test.dmp"].contains(&f.as_str()))
+            .collect();
+        assert!(made.is_empty() && !files.is_empty(), "{files:?}");
         let dump = std::fs::read(&path).unwrap();
         // the search does find the texts where they are
         if let Some((full, stacks)) = full {
@@ -248,7 +326,6 @@ fn nothing_of_the_process_but_its_trace_is_in_the_dump() {
                 "start {start}: no return address into the function at {function}; {known:?} {words:x?}"
             );
         }
-        assert!(!dir.join("test.raw").exists() && !dir.join("test.part").exists());
     }
     std::fs::remove_dir_all(&dir).unwrap();
 }
@@ -286,27 +363,15 @@ fn only_a_call_makes_a_return_address() {
     }
 }
 
-/// A made-up dump with a module high and low: whatever is a return address is kept, unless it reads as text, as two UTF-16 letters do in a large
-/// exe; the registers that hold data are zeroed, and streams that are not needed are not carried over.
-#[test]
-fn only_the_return_addresses_and_the_registers_a_trace_needs_are_carried_over() {
-    let text = u32::from(b'A') | u32::from(b'b') << 16;
-    let cyrillic = 0x043f_0440;
-    let stack = [
-        0x7790_1234,
-        text,
-        cyrillic,
-        0x6362_6120,
-        0x0012_f000,
-        0x7790_0001,
-    ];
-    let is_return = |w: u32| [0x7790_1234, text, cyrillic, 0x6362_6120].contains(&w);
-    let mut raw = vec![0u8; 2000];
+/// A made-up dump of an x86 process: a module and its symbol file in a user's folder, a thread with the given stack words and registers, a
+/// thread whose registers are missing, and a stream that is not needed.
+fn made_up(stack: &[u32], ebp: u32) -> Vec<u8> {
+    let mut raw = vec![0u8; 2600];
     let mut put = |at: usize, value: u32| raw[at..at + 4].copy_from_slice(&value.to_le_bytes());
     put(0, u32::from_le_bytes(*b"MDMP"));
     put(8, 4);
     put(12, 32);
-    for (i, (kind, size, at)) in [(7, 56, 100), (4, 4, 200), (3, 52, 300), (15, 8, 1900)]
+    for (i, (kind, size, at)) in [(7, 56, 100), (4, 112, 2000), (3, 100, 300), (15, 8, 1900)]
         .into_iter()
         .enumerate()
     {
@@ -314,29 +379,95 @@ fn only_the_return_addresses_and_the_registers_a_trace_needs_are_carried_over() 
         put(32 + i * 12 + 4, size);
         put(32 + i * 12 + 8, at);
     }
-    put(300, 1);
+    put(300, 2);
     put(304, 77); // thread id
     put(304 + 24, 0x10_0000);
-    put(304 + 32, 24);
+    put(304 + 32, stack.len() as u32 * 4);
     put(304 + 36, 400);
     put(304 + 40, 1000);
     put(304 + 44, 500);
+    put(352, 78); // its context is cut short
+    put(352 + 40, 16);
+    put(352 + 44, 500);
     for (i, &word) in stack.iter().enumerate() {
         put(400 + i * 4, word);
     }
     for at in (500..1500).step_by(4) {
         put(at, 0x5858_5858);
     }
+    put(500 + 180, ebp);
     put(1900, 0x5959_5959);
-    let out = rebuild(&raw, &mut |w| is_return(w)).unwrap();
+    put(2000, 1); // one module
+    put(2004 + 20, 2200); // its name
+    put(2004 + 76, 24 + 40); // its symbol record
+    put(2004 + 80, 2400);
+    let name = utf16(r"C:\Users\Zqxvj Wkpfy\Games/mod\client.exe");
+    put(2200, name.len() as u32);
+    raw[2204..2204 + name.len()].copy_from_slice(&name);
+    raw[2400..2404].copy_from_slice(b"RSDS");
+    let pdb = b"C:\\Users\\Zqxvj Wkpfy\\build/client.pdb";
+    raw[2424..2424 + pdb.len()].copy_from_slice(pdb);
+    raw
+}
+
+#[test]
+fn modules_and_symbol_files_keep_their_name_without_the_folder() {
+    let out = rebuild(&made_up(&[0; 6], 0), &mut |_| false).unwrap();
+    let module = stream(&out, 4) + 4;
+    let name = u32_at(&out, module + 20);
+    assert_eq!(out[name + 4..][..u32_at(&out, name)], utf16("client.exe"));
+    let record = &out[u32_at(&out, module + 80)..][..u32_at(&out, module + 76)];
+    assert_eq!(&record[24..], b"client.pdb\0");
+    for folder in ["Users", "Zqxvj", "Games", "build"] {
+        assert!(!out.windows(folder.len()).any(|w| w == folder.as_bytes()));
+        assert!(!out.windows(2 * folder.len()).any(|w| w == utf16(folder)));
+    }
+}
+
+/// Whatever is a return address is kept, unless it reads as text, as two UTF-16 letters do in a large exe; the registers that hold data are
+/// zeroed, and streams that are not needed are not carried over. The known rest: one word of another script that equals a return address stays.
+#[test]
+fn only_the_return_addresses_and_the_registers_a_trace_needs_are_carried_over() {
+    let text = u32::from(b'A') | u32::from(b'b') << 16;
+    let cyrillic = 0x043f_0440;
+    let chinese = 0x7684_4eba;
+    let stack = [
+        0x7790_1234,
+        text,
+        cyrillic,
+        0x6362_6120,
+        0x0012_f000,
+        chinese,
+    ];
+    let is_return = |w: u32| [0x7790_1234, text, cyrillic, 0x6362_6120, chinese].contains(&w);
+    let out = rebuild(&made_up(&stack, 0x5858_5858), &mut |w| is_return(w)).unwrap();
     assert_eq!(u32_at(&out, 8), 4);
-    assert_eq!(kept_words(&out, 77), [0x7790_1234]);
+    assert_eq!(kept_words(&out, 77), [0x7790_1234, chinese as usize]);
     let thread = stream(&out, 3) + 4;
     let context = &out[u32_at(&out, thread + 44)..][..u32_at(&out, thread + 40)];
     for (at, word) in context.as_chunks::<4>().0.iter().enumerate().skip(1) {
-        let kept = (140..156).contains(&(at * 4)) || (180..204).contains(&(at * 4));
+        let kept = (140..156).contains(&(at * 4)) || (184..204).contains(&(at * 4));
         assert_eq!(word == b"XXXX", kept, "offset {}", at * 4);
     }
     assert!(!out.windows(4).any(|w| w == b"YYYY"));
+    // the other thread is listed, without registers
+    assert_eq!(u32_at(&out, thread + 48), 78);
+    assert_eq!(u32_at(&out, thread + 48 + 40), 0);
+}
+
+#[test]
+fn ebp_is_kept_only_as_an_address_in_the_stack() {
+    for (ebp, kept) in [(0x10_0008, 0x10_0008), (0x10_0018, 0), (0x0f_fffc, 0)] {
+        let out = rebuild(&made_up(&[0; 6], ebp), &mut |_| false).unwrap();
+        let context = u32_at(&out, stream(&out, 3) + 4 + 44);
+        assert_eq!(u32_at(&out, context + 180), kept, "{ebp:x}");
+    }
+}
+
+#[test]
+fn what_is_not_an_x86_dump_is_not_read() {
+    let mut x64 = made_up(&[0; 6], 0);
+    x64[100] = 9; // PROCESSOR_ARCHITECTURE_AMD64
+    assert!(rebuild(&x64, &mut |_| true).is_none());
     assert!(rebuild(b"PK\x03\x04 not a dump", &mut |_| true).is_none());
 }

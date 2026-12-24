@@ -136,7 +136,17 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
 
     const string HangEntry = "game/hang.dmp";
 
-    /// <summary>The one place that decides which reports the hang dump leaves the PC with: those the player sends or saves himself in the dialog, which says so before it sends (<c>Report.Info</c>). No automatic report, whatever <c>report_consent</c> is.</summary>
+    /// <summary>Whether the report's zip holds the hang dump.</summary>
+    internal static bool HoldsHangDump(ProblemReport report) => report.Files.Contains(HangEntry);
+
+    /// <summary>The same report with the hang dump taken out of its zip.</summary>
+    internal static ProblemReport LeaveOutHangDump(ProblemReport report)
+    {
+        using (var zip = ZipFile.Open(report.Path, ZipArchiveMode.Update)) zip.GetEntry(HangEntry)?.Delete();
+        return report with { Files = [.. report.Files.Where(f => f != HangEntry)], Bytes = new FileInfo(report.Path).Length };
+    }
+
+    /// <summary>The one place that decides which reports the hang dump leaves the PC with: those the player sends or saves himself. The dialog of the page says so before it sends (<c>Report.Info</c>); the window menu's "Report a problem" asks first (<c>Report.HangAsk</c>). No automatic report, whatever <c>report_consent</c> is.</summary>
     static bool SendsHangDump(string trigger) => trigger == "manual";
 
     /// <summary>The dump the hang record left next to the launcher's log, when it is of the latest game: of <paramref name="last"/>'s own process, or written after that run ended (a game that still hangs, or one whose end nobody watched).
@@ -450,7 +460,7 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
         var list = Try(() => read(names).ToList(), missing, "events.txt");
         // after a DLL or an entry point is missing Windows writes no Application Error, only this popup; its own probe: another log that cannot be read does not hide it
         if (exe is not null && lastExit is LauncherBridge.EntryPointNotFound or LauncherBridge.DllNotFound && Try(() => (popups ?? ReadPopups)(exe).Take(1).ToList(), missing, "application popup") is { Count: > 0 } popup) list = [.. popup, .. list ?? []];
-        return list is null ? "The Windows event log could not be read." : list.Count == 0 ? $"No Application Error or Windows Error Reporting event of the last {EventDays} days names {string.Join(", ", names)}." : string.Join("\n\n", list);
+        return list is null ? "The Windows event log could not be read." : list.Count == 0 ? $"No Application Error, Windows Error Reporting or Application Hang event of the last {EventDays} days names {string.Join(", ", names)}." : string.Join("\n\n", list);
     }
 
     /// <summary>Runs a probe; a probe that fails (Windows services off, no rights, a vanished file) is listed as missing instead of failing the report.</summary>
@@ -510,6 +520,7 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
     internal static bool HelperExit(WinEvent e, IReadOnlyList<string> names)
     {
         // the faulting module, its PE time stamp, exception code and offset: Application Error 1000 has them at 3, 5, 6 and 7, Windows Error Reporting's APPCRASH (1001) at 8, 10, 11 and 12
+        if (e.Id is not (1000 or 1001)) return false; // a hang (1002) names no faulting module
         var (module, code, offset) = e.Id == 1000 ? (3, 6, 7) : (8, 11, 12);
         string? At(int i) => i < e.Values.Count ? e.Values[i] : null;
         if (e.Id == 1001 && At(2) != "APPCRASH") return false;

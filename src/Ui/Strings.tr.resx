@@ -1819,6 +1819,7 @@
   <data name="WebView.Last" xml:space="preserve"><value>Launcher'ın penceresi donanım hızlandırması olmadan da görünmedi. Ekran kartı sürücüsünü ve Microsoft Edge WebView2'yi güncelleyin, sonra launcher'ı yeniden başlatın. Olanlar %APPDATA%\hunter-resurgence klasöründeki launcher.log dosyasında yazılıdır.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Sorun bildir</value></data>
   <data name="Report.Info" xml:space="preserve"><value>Oyunun ve başlatıcının günlüklerini ve çökme olaylarını (WebView2 dahil) yardım edebilmemiz için topluluk sunucusuna gönderir. Oyun donduysa, belleğinin küçük bir kaydı da gönderilir. 30 gün saklanır.</value></data>
+  <data name="Report.HangAsk" xml:space="preserve"><value>Donma kaydı da gönderilsin mi? Hayır, raporu onsuz gönderir.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Dosyalar toplanıyor…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>Rapor şu dosyaları içerir:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Bunlar okunamadı ve dışarıda bırakıldı:</value></data>

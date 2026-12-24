@@ -1819,6 +1819,7 @@
   <data name="WebView.Last" xml:space="preserve"><value>La ventana del launcher no apareció, ni siquiera sin aceleración por hardware. Actualiza el controlador de la tarjeta gráfica y Microsoft Edge WebView2, y vuelve a iniciar el launcher. Lo ocurrido está escrito en launcher.log, en la carpeta %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Informar de un problema</value></data>
   <data name="Report.Info" xml:space="preserve"><value>Envía los registros y eventos de fallo del juego y del launcher (incluido WebView2) al servidor comunitario para que podamos ayudarte. Si el juego se quedó congelado, se envía también un pequeño registro de su memoria. Se conservan 30 días.</value></data>
+  <data name="Report.HangAsk" xml:space="preserve"><value>¿Enviar también el registro del bloqueo? Si eliges No, el informe se envía sin él.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Recopilando los archivos…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>El informe contiene estos archivos:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Estos no se pudieron leer y se han omitido:</value></data>

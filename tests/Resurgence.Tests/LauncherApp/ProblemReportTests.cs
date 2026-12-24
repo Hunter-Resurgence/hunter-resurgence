@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
+using System.Windows;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -65,7 +66,10 @@ public class ProblemReportTests
     }
 
     // #1443: a hang Windows notes itself (Application Hang, 1002) is in events.txt. The event is written to this PC's Application log, naming an exe that does not exist
-    [Fact]
+    // CI only: the entry stays in the Windows log of the PC that runs this, among the real hangs somebody may look for
+    public static bool OnCi => Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true";
+
+    [Fact(SkipUnless = nameof(OnCi), Skip = "writes to the Windows event log, so only on the CI runner")]
     public void WindowsApplicationHangEventIsRead()
     {
         if (!OperatingSystem.IsWindows()) return;
@@ -144,6 +148,43 @@ public class ProblemReportTests
         Assert.Equal(included, report.Files.Contains("game/hang.dmp"));
         if (included) Assert.Equal("MDMP-hang", Read(report.Path)["game/hang.dmp"]);
         Assert.DoesNotContain(report.Missing, m => m.Contains("hang", StringComparison.Ordinal));
+    }
+
+    // the window menu's "Report a problem" shows nothing before it sends: with the dump it asks, and the dump goes only with a Yes
+    [Theory]
+    [InlineData(MessageBoxResult.Yes, true)]
+    [InlineData(MessageBoxResult.No, false)]
+    [InlineData(MessageBoxResult.Cancel, null)]
+    public async Task TheWindowMenuAsksBeforeItSendsAHangDump(MessageBoxResult answer, bool? withDump)
+    {
+        using var temp = new TempDir("resurgence-test-");
+        var (built, _) = HungReport(temp, "MDMP-hang"u8.ToArray(), [Run(TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(50), 4242)]);
+        var asked = 0;
+        ProblemReport? sent = null;
+        var result = await MainWindow.ReportFromMenu(() => Task.FromResult(built), r => { sent = r; return Task.FromResult(new ReportSent("p1-0a1b2c3d", null)); }, () => { asked++; return answer; });
+        Assert.Equal(1, asked);
+        Assert.Equal(withDump is null, result is null);
+        Assert.Equal(withDump, sent?.Files.Contains("game/hang.dmp"));
+        if (sent is null) return;
+        Assert.Equal(withDump, Read(sent.Path).ContainsKey("game/hang.dmp"));
+        Assert.Contains("launcher.log", Read(sent.Path).Keys);
+    }
+
+    [Fact]
+    public async Task TheWindowMenuSendsAReportWithoutAHangDumpAtOnce()
+    {
+        var report = new ProblemReport("none.zip", ["launcher.log"], [], 1, "manual");
+        var result = await MainWindow.ReportFromMenu(() => Task.FromResult(report), _ => Task.FromResult(new ReportSent("p1-0a1b2c3d", null)), () => throw new InvalidOperationException("asked"));
+        Assert.NotNull(result);
+    }
+
+    [Fact]
+    public void AHangEventIsNeverAHelperExit()
+    {
+        // the values of a helper exit at the places Windows Error Reporting has them
+        var values = new string?[] { null, null, "APPCRASH", null, null, null, null, null, "client.exe", null, CleanDlls.ExeStamp.ToString("x8"), "c0000005", "00005c5a" };
+        Assert.True(Diagnostics.HelperExit(new(null, 1001, "Windows Error Reporting", "", values), ["client.exe"]));
+        Assert.False(Diagnostics.HelperExit(new(null, 1002, "Application Hang", "", values), ["client.exe"]));
     }
 
     [Fact]

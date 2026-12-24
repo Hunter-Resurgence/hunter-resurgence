@@ -69,4 +69,14 @@ public sealed class PatchSkipsTests
         running.Save(path);
         Assert.Empty(Prefs.Load(path).SkipPatches);
     }
+
+    // the name a player copies from launcher.log's line about the redirect ("The game's crash reporter is redirected to ...")
+    [Fact]
+    public void TheCrashReporterIsNamedAsTheLogNamesIt()
+    {
+        using var temp = new TempDir("resurgence-test-");
+        var path = Path.Combine(temp.Path, "launcher.json");
+        File.WriteAllText(path, """{"skip_patches":["crash reporter"]}""");
+        Assert.Equal(["crash_redirect"], PatchSkips.Read(path, null));
+    }
 }

@@ -1819,6 +1819,7 @@
   <data name="WebView.Last" xml:space="preserve"><value>Okno launcheru se nezobrazilo ani bez hardwarové akcelerace. Aktualizujte ovladač grafické karty a Microsoft Edge WebView2 a launcher spusťte znovu. Co se stalo, je zapsáno v souboru launcher.log ve složce %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Nahlásit problém</value></data>
   <data name="Report.Info" xml:space="preserve"><value>Odešle protokoly a události pádu hry a launcheru (včetně WebView2) komunitnímu serveru, abychom mohli pomoci. Pokud hra zamrzla, přidá se k nim malý záznam její paměti. Uchovány 30 dní.</value></data>
+  <data name="Report.HangAsk" xml:space="preserve"><value>Odeslat i záznam o zamrznutí? Volba Ne odešle hlášení bez něj.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Shromažďuji soubory…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>Hlášení obsahuje tyto soubory:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Tyto soubory nešlo přečíst a chybí:</value></data>

@@ -14,6 +14,7 @@ mod clean {
     /// floating-point, vector and general registers hold whatever the thread worked on.
     const KEPT: [(usize, usize); 3] = [(0, 4), (140, 156), (180, 204)];
     const CONTEXT: usize = 716;
+    const EBP: usize = 180;
 
     fn u32_at(d: &[u8], at: usize) -> Option<u32> {
         Some(u32::from_le_bytes(d.get(at..at + 4)?.try_into().ok()?))
@@ -94,7 +95,11 @@ mod clean {
         };
         let modules = list(MODULES, 108)?;
         let threads = list(THREADS, 48)?;
+        // the registers are read as the game's: x86 (processor architecture 0)
         let (system_at, _) = stream(SYSTEM)?;
+        if part(raw, system_at, 2)? != [0, 0] {
+            return None;
+        }
 
         // header and directory, filled in at the end
         let mut out = vec![0u8; 32 + 4 * 12];
@@ -161,6 +166,8 @@ mod clean {
             let mut entry = [0u8; 48];
             entry[..32].copy_from_slice(&thread[..32]);
             let start = u64::from_le_bytes(thread[24..32].try_into().ok()?);
+            // the stack's addresses, for the frame pointer
+            let bounds = start..start + u64::from(u32_at(thread, 32)?);
             let (size, at) = (u32_at(thread, 32)? as usize, u32_at(thread, 36)? as usize);
             // place 0: Windows lists the stack without bytes (seen for a suspended thread)
             if at != 0 && size != 0 {
@@ -180,16 +187,24 @@ mod clean {
                 stacks.extend_from_slice(&entry[24..40]);
             }
             let (size, at) = (u32_at(thread, 40)? as usize, u32_at(thread, 44)? as usize);
-            let context = part(raw, at, size.min(CONTEXT))?;
-            let mut kept = [0u8; CONTEXT];
-            for (from, to) in KEPT {
-                kept[from..to].copy_from_slice(context.get(from..to)?);
+            // a thread without its registers (it was leaving) is listed with none; the others stay
+            let context =
+                part(raw, at, size.min(CONTEXT)).filter(|c| c.len() >= KEPT[KEPT.len() - 1].1);
+            if let Some(context) = context {
+                let mut kept = [0u8; CONTEXT];
+                for (from, to) in KEPT {
+                    kept[from..to].copy_from_slice(&context[from..to]);
+                }
+                // optimized code uses ebp like any register: only an address in the thread's stack is a frame pointer
+                if !bounds.contains(&u64::from(u32_at(&kept, EBP)?)) {
+                    set(&mut kept, EBP, 0);
+                }
+                // no extended state follows
+                let flags = u32_at(&kept, 0)? & !0x40;
+                set(&mut kept, 0, flags);
+                set(&mut entry, 40, CONTEXT as u32);
+                set(&mut entry, 44, put(&mut out, &kept));
             }
-            // no extended state follows
-            let flags = u32_at(&kept, 0)? & !0x40;
-            set(&mut kept, 0, flags);
-            set(&mut entry, 40, CONTEXT as u32);
-            set(&mut entry, 44, put(&mut out, &kept));
             entries.extend_from_slice(&entry);
         }
         let threads_at = (put(&mut out, &entries), entries.len());
@@ -223,20 +238,15 @@ mod clean {
 #[cfg(all(windows, target_arch = "x86"))]
 mod dump {
     use super::clean::{self, Call};
-    use std::fs::{File, OpenOptions};
-    use std::io::{self, Read, Seek};
-    use std::os::windows::fs::OpenOptionsExt;
-    use std::os::windows::io::AsRawHandle;
+    use std::ffi::c_void;
+    use std::io;
     use std::path::Path;
     use std::ptr::null;
-    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
-    use windows_sys::Win32::Storage::FileSystem::{
-        FILE_ATTRIBUTE_TEMPORARY, FILE_FLAG_DELETE_ON_CLOSE, FILE_SHARE_DELETE, FILE_SHARE_READ,
-        FILE_SHARE_WRITE,
-    };
+    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, S_FALSE, S_OK};
     use windows_sys::Win32::System::Diagnostics::Debug::{
-        MINIDUMP_TYPE, MiniDumpFilterModulePaths, MiniDumpNormal, MiniDumpWriteDump,
-        ReadProcessMemory,
+        IoFinishCallback, IoStartCallback, IoWriteAllCallback, MINIDUMP_CALLBACK_INFORMATION,
+        MINIDUMP_CALLBACK_INPUT, MINIDUMP_CALLBACK_OUTPUT, MINIDUMP_TYPE,
+        MiniDumpFilterModulePaths, MiniDumpNormal, MiniDumpWriteDump, ReadProcessMemory,
     };
     use windows_sys::Win32::System::Memory::{
         MEM_IMAGE, MEMORY_BASIC_INFORMATION, PAGE_EXECUTE, PAGE_EXECUTE_READ,
@@ -248,6 +258,36 @@ mod dump {
 
     /// What Windows is asked for: stacks and modules, no heap.
     pub const FLAGS: MINIDUMP_TYPE = MiniDumpNormal | MiniDumpFilterModulePaths;
+
+    /// The dump's output callback: `into` is the `Vec<u8>` the pieces go to.
+    unsafe extern "system" fn into_memory(
+        into: *mut c_void,
+        input: *const MINIDUMP_CALLBACK_INPUT,
+        output: *mut MINIDUMP_CALLBACK_OUTPUT,
+    ) -> i32 {
+        // SAFETY: Windows passes valid structures (packed, hence the unaligned reads), and `into` is the vector `raw` gave; `Io` is what an
+        // IoWriteAll call holds.
+        unsafe {
+            let kind = (&raw const (*input).CallbackType).read_unaligned() as i32;
+            if kind == IoStartCallback {
+                // S_FALSE: the output comes here instead of going to a file
+                (&raw mut (*output).Anonymous.Status).write_unaligned(S_FALSE);
+            } else if kind == IoWriteAllCallback {
+                let io = (&raw const (*input).Anonymous.Io).read_unaligned();
+                let (at, len) = (io.Offset as usize, io.BufferBytes as usize);
+                let raw = &mut *into.cast::<Vec<u8>>();
+                if raw.len() < at + len {
+                    raw.resize(at + len, 0);
+                }
+                std::ptr::copy_nonoverlapping(io.Buffer.cast::<u8>(), raw[at..].as_mut_ptr(), len);
+                (&raw mut (*output).Anonymous.Status).write_unaligned(S_OK);
+            } else if kind == IoFinishCallback {
+                (&raw mut (*output).Anonymous.Status).write_unaligned(S_OK);
+            }
+        }
+        // every other question keeps Windows' own answer
+        1
+    }
 
     /// A process opened for the dump and for reading its code.
     pub struct Target {
@@ -273,36 +313,28 @@ mod dump {
             Ok(Self { handle, pid })
         }
 
-        /// Windows' own dump, by way of `scratch`: that file holds the stacks as they are, so Windows removes it when it is closed, also when
-        /// this process is ended meanwhile.
-        pub fn raw(&self, scratch: &Path, flags: MINIDUMP_TYPE) -> io::Result<Vec<u8>> {
-            let mut file: File = OpenOptions::new()
-                .read(true)
-                .write(true)
-                .create(true)
-                .truncate(true)
-                .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
-                .attributes(FILE_ATTRIBUTE_TEMPORARY)
-                .custom_flags(FILE_FLAG_DELETE_ON_CLOSE)
-                .open(scratch)?;
-            // SAFETY: both handles are open, and the optional parameters are null.
+        /// Windows' own dump, which holds the stacks as they are: handed over piece by piece into memory, so it is never in a file.
+        pub fn raw(&self, flags: MINIDUMP_TYPE) -> io::Result<Vec<u8>> {
+            let mut raw = Vec::new();
+            let callback = MINIDUMP_CALLBACK_INFORMATION {
+                CallbackRoutine: Some(into_memory),
+                CallbackParam: (&raw mut raw).cast(),
+            };
+            // SAFETY: the process handle is open, the callback gets the vector above, which outlives the call, and no file is needed.
             let ok = unsafe {
                 MiniDumpWriteDump(
                     self.handle,
                     self.pid,
-                    file.as_raw_handle().cast(),
+                    std::ptr::null_mut(),
                     flags,
                     null(),
                     null(),
-                    null(),
+                    &callback,
                 )
             };
             if ok == 0 {
                 return Err(io::Error::last_os_error());
             }
-            file.rewind()?;
-            let mut raw = Vec::new();
-            file.read_to_end(&mut raw)?;
             Ok(raw)
         }
 
@@ -356,7 +388,7 @@ mod dump {
     /// The dump of process `pid` in `path`, which exists only when it is complete (written as `<path>.part` first).
     pub fn write(pid: u32, path: &Path) -> io::Result<()> {
         let target = Target::open(pid)?;
-        let raw = target.raw(&path.with_extension("raw"), FLAGS)?;
+        let raw = target.raw(FLAGS)?;
         let mut known = std::collections::HashMap::new();
         let clean = clean::rebuild(&raw, &mut |word| {
             *known.entry(word).or_insert_with(|| target.is_return(word))

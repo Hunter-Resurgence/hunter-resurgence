@@ -85,6 +85,8 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
     public static GameProcess? Start(ProcessStartInfo info, ILogger? log, GameLaunch? launch = null, long now = 0)
     {
         SkipNote = "";
+        // the record of an earlier hung game goes with every try to start, also one that fails
+        HangWatch.Clear(LauncherProfile.Current.DataDir, log);
         var sha = KnownExe.Sha256Of(info.FileName);
         if (sha != KnownExe.Sha256)
         {
@@ -103,6 +105,8 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
     public static GameStart StartDirect(ProcessStartInfo info, string canonical, string host, bool compression, GameLaunch launch, long now, ILogger? log)
     {
         // the crash reporter's redirect (applied by hr_core) is for a start whose arguments turn the reporter off; its DLLs are checked before the game exists (a throw leaves no suspended game), in the folder the loader reads them from
+        SkipNote = "";
+        HangWatch.Clear(LauncherProfile.Current.DataDir, log);
         var off = info.Arguments.Contains(LauncherBridge.NoCrashReports, StringComparison.Ordinal);
         var clean = off && Path.GetDirectoryName(info.FileName) is { } folder && HrCore.ReporterDlls.All(d => CleanDlls.Clean(Path.Combine(folder, d)));
         var skip = ReadSkips(log);

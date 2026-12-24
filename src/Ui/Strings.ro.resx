@@ -1819,6 +1819,7 @@
   <data name="WebView.Last" xml:space="preserve"><value>Fereastra launcherului nu a apărut nici fără accelerare hardware. Actualizați driverul plăcii video și Microsoft Edge WebView2, apoi porniți din nou launcherul. Ce s-a întâmplat este scris în launcher.log, în folderul %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Raportați o problemă</value></data>
   <data name="Report.Info" xml:space="preserve"><value>Trimite jurnalele și evenimentele de blocare ale jocului și ale launcherului (inclusiv WebView2) serverului comunității ca să vă putem ajuta. Dacă jocul s-a blocat, le însoțește o mică înregistrare a memoriei lui. Păstrate 30 de zile.</value></data>
+  <data name="Report.HangAsk" xml:space="preserve"><value>Trimiți și înregistrarea blocării? Nu trimite raportul fără ea.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Se adună fișierele…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>Raportul conține aceste fișiere:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Acestea nu au putut fi citite și au fost omise:</value></data>

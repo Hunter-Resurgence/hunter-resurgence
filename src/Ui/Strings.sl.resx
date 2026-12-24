@@ -1819,6 +1819,7 @@
   <data name="WebView.Last" xml:space="preserve"><value>Okno launcherja se ni prikazalo niti brez strojnega pospeševanja. Posodobi grafični gonilnik in Microsoft Edge WebView2 ter ponovno zaženi launcher. Kaj se je zgodilo, je zapisano v datoteki launcher.log v mapi %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Prijavi težavo</value></data>
   <data name="Report.Info" xml:space="preserve"><value>Pošlje dnevnike in dogodke zrušitev igre in zaganjalnika (vključno z WebView2) strežniku skupnosti, da lahko pomagamo. Če je igra zamrznila, se priloži še majhen zapis njenega pomnilnika. Hranjeni 30 dni.</value></data>
+  <data name="Report.HangAsk" xml:space="preserve"><value>Pošljem tudi zapis o zamrznitvi? Ne pošlje poročilo brez njega.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Zbiranje datotek…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>Poročilo vsebuje te datoteke:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Teh datotek ni bilo mogoče prebrati, zato manjkajo:</value></data>
