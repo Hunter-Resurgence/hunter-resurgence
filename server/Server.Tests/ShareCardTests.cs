@@ -656,6 +656,8 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
     public void ASpeciesIsTranslatedAndAnOrganWithANumberHasItInItsText()
     {
         var sheet = state.PublicSheet(ME, 1)!;
+        // the add-on animals too, under the names the game's catalogue gives them
+        Assert.Equal(("Glouton", "Canard mandarin"), (CardTexts.Species("fr", "Wolverine"), CardTexts.Species("fr", "Mandarin Duck")));
         sheet["species"] = "Alpine Ibex";
         ((JsonArray)((JsonObject)((JsonArray)sheet["shotRows"]!)[0]!)["organKeys"]!).Add("animal_organ_spine:3");
         var lines = state.CardLines(sheet, state.CardInputsOf(ME) with { Settings = HarvestCardSettings.Default with { Fields = ["species", "organs"] } }, "fr");

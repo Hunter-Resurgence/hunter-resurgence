@@ -2,6 +2,8 @@
 @inject IAccountService Service
 @inject ISessionService Sessions
 @inject ModalService Modal
+@inject IAddonsService Addons
+@inject HostMode Mode
 
 <PageTitle>@L["Set.Title"]</PageTitle>
 
@@ -14,7 +16,8 @@
             <ul>
                 @foreach (var (key, label) in tabs)
                 {
-                    @if (key is "avatar" or "name" or "bans" or "profile" or "devices")
+                    @if (key == "addons" && offersAddons != true) { continue; }
+                    @if (key is "avatar" or "name" or "bans" or "profile" or "devices" or "addons")
                     {
                         <li class="@(key == current ? "on" : null)"><a href="@(key == "avatar" ? "/settings" : "/settings/" + key)" data-keep-scroll>@L[label]</a></li>
                     }
@@ -25,7 +28,16 @@
                 }
             </ul>
         </nav>
-        @if (onName)
+        @if (onAddons)
+        {
+            <section class="panel">
+                <h4 class="bar">@L["Addons.Title"]</h4>
+                <div class="pane">
+                    <AddonSwitches Answered="Offer" />
+                </div>
+            </section>
+        }
+        else if (onName)
         {
             <section class="panel">
                 <h4 class="bar">@L["Set.NameTitle"]</h4>
@@ -185,17 +197,19 @@
     static readonly (string Key, string Label)[] tabs =
     [
         ("email", "Set.TabEmail"), ("avatar", "Set.TabAvatar"), ("name", "Set.TabName"), ("language", "Set.TabLocale"), ("purchases", "Wal.History"), ("bans", "Set.TabBans"),
-        ("steam", "Set.TabSteam"), ("profile", "Set.TabProfile"), ("devices", "Set.TabDevices"),
+        ("steam", "Set.TabSteam"), ("profile", "Set.TabProfile"), ("devices", "Set.TabDevices"), ("addons", "Addons.Title"),
     ];
 
-    /// <summary>"bans" shows the multiplayer bans, "name" the rename, "profile" the header picture choice, "devices" the signed-in devices; anything else, the avatar.</summary>
+    /// <summary>"bans" shows the multiplayer bans, "name" the rename, "profile" the header picture choice, "devices" the signed-in devices, "addons" the add-on switches (website only, while the server offers one); anything else, the avatar.</summary>
     [Parameter] public string? Tab { get; set; }
 
     bool onBans => Tab == "bans";
     bool onName => Tab == "name";
     bool onProfile => Tab == "profile";
     bool onDevices => Tab == "devices";
-    string current => onName ? "name" : onBans ? "bans" : onProfile ? "profile" : onDevices ? "devices" : "avatar";
+    bool onAddons => Tab == "addons" && !Mode.Launcher && offersAddons != false;  // the launcher has the switches in its Settings menu's dialog
+    string current => onAddons ? "addons" : onName ? "name" : onBans ? "bans" : onProfile ? "profile" : onDevices ? "devices" : "avatar";
+    bool? offersAddons;  // null: the server has not answered yet
     NameChange? change;
     RenameOutcome? verdict;
     string typed = "";
@@ -213,10 +227,26 @@
 
     protected override async Task OnInitializedAsync() => handle = (await Sessions.CurrentAsync())?.Handle ?? "";
 
+    // no tab waits for the add-ons: their tab appears when the server has answered; on the add-ons tab itself the switches ask and tell
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || Mode.Launcher || onAddons) return;
+        await Offer((await Addons.GetAsync())?.Any(a => !L[$"Addon.{a.Id}.Name"].ResourceNotFound) == true);
+        StateHasChanged();
+    }
+
+    // none on the add-ons tab's own address: the avatar instead, loaded now
+    Task Offer(bool offers)
+    {
+        offersAddons = offers;
+        return OnParametersSetAsync();
+    }
+
     protected override async Task OnParametersSetAsync()
     {
         if (shown == current) return;
         shown = current;
+        if (onAddons) return;  // the switches load themselves
         if (onName) change = await Service.NameChangeAsync();
         else if (onBans) bans = await Service.GameBansAsync();
         else if (onDevices) await LoadDevices();

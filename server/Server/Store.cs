@@ -530,6 +530,10 @@ public sealed class Store
     // keeps what a running game is told. Shared, not in PlayerTables; every start and guarded by IF NOT EXISTS (`Version` unchanged). NO foreign key, like `present_hunts`; `DeleteAccount` drops the account's, `Restorer.Adopt` moves them.
     const string SpeciesReports = "CREATE TABLE IF NOT EXISTS species_reports (account_id INTEGER NOT NULL, launch TEXT NOT NULL, ok INTEGER NOT NULL, PRIMARY KEY (account_id, launch)) WITHOUT ROWID";
 
+    // #2284, what a launch's report says of its game for the add-ons (State.LaunchContent): the version of the permanent content package it mounted (0: none) and the add-ons it was started with, comma-separated. Beside `species_reports`
+    // and written with its row, as a table of its own: an older server writes that one without naming its columns. Kept and moved as that table is.
+    const string AddonReports = "CREATE TABLE IF NOT EXISTS addon_reports (account_id INTEGER NOT NULL, launch TEXT NOT NULL, content_version INTEGER NOT NULL, addons TEXT NOT NULL, PRIMARY KEY (account_id, launch)) WITHOUT ROWID";
+
     // #1729: `bundle_shares` is one row: `since`, when this server first started with the rule that a bundle's copies are tied to their share of the price in `purchases` (State.Charge). `admin backfill-bundle-shares` reads only the
     // payments before it, a later one wrote its own rows. Shared, not in PlayerTables.
     // `bundle_share_payments` is one row per payment (`wallet_log.n`) the back-fill tied, so a sale of one of its copies never reopens it. No foreign key (like `bug_bounty`): an older server after a rollback cannot know to move the rows when its restore gives an account another id, and a deferred key would fail its commit; this server deletes the rows with the account and drops the ones of an id no account has at start.
@@ -833,24 +837,73 @@ public sealed class Store
         return target;
     }
 
-    /// <summary>`migrate` false (a dry run of an admin command, #1337): the database must exist and be this server's schema; nothing is created or migrated, and the schema step's write lock is not taken.</summary>
+    /// <summary>A store on a database in memory, for <see cref="Columns"/> alone: nothing is opened yet.</summary>
+    Store()
+    {
+        path = ":memory:";
+        connectionString = "Data Source=:memory:";
+    }
+
+    /// <summary>Every table and column a start of this server leaves in a database, read off an empty one in memory that <see cref="Migrate"/> ran on, so a new step needs no list of its own.</summary>
+    static readonly Lazy<(string Table, string Column)[]> Expected = new(() =>
+    {
+        (string, string)[] made = [];
+        new Store().Migrate(con => made = Columns(con));
+        return made;
+    });
+
+    static (string Table, string Column)[] Columns(Db con) =>
+        [.. con.Rows("SELECT m.name, p.name FROM sqlite_master m JOIN pragma_table_info(m.name) p WHERE m.type = 'table'").Select(r => ((string)r[0], (string)r[1]))];
+
+    /// <summary>Every table and column a start of this server leaves is there, else <see cref="InvalidOperationException"/>: the additive steps of <see cref="Migrate"/> raise no version, so the schema number alone lets a command in that would fail
+    /// after it has already changed something, such as a picture in the store (#1910). Only reads.</summary>
+    public void RequireComplete()
+    {
+        using var con = Open();
+        var have = Columns(con).ToHashSet();
+        foreach (var (table, column) in Expected.Value)
+            if (!have.Contains((table, column)))
+                throw new InvalidOperationException($"the database has no {table}.{column}, which this server adds: {HowToMigrate}");
+    }
+
+    /// <summary>Why `admin migrate` must leave the file alone, or null for a database with accounts in its schema. Only read, so an empty or foreign file stays as it is (the schema step would make a new database of an empty one).</summary>
+    public static string? WhyNotMigrated(string path)
+    {
+        try
+        {
+            // a lock is waited for by Db's busy timeout, and once more by the provider's retries for DefaultTimeout seconds (30 without it)
+            using var con = new Db(new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadWrite, Pooling = false, DefaultTimeout = 5 }.ToString(), null);
+            return con.Scalar("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'accounts'") is null ? "not a database of this server (empty, or no accounts in it)" : null;
+        }
+        catch (SqliteException e) when (e.SqliteErrorCode is 11 or 26) { return $"not a readable database: {e.Message}"; }  // SQLITE_CORRUPT, SQLITE_NOTADB
+        catch (SqliteException e) { return $"the database cannot be opened or read (rights, a lock): {e.Message}"; }
+    }
+
+    // deploy/rollout.sh looks for this text in an older image's output (of `admin news list`, AdminMigrateTests): it never rolls back onto a migrated database
+    static InvalidOperationException Newer(long version) => new($"the database is from a newer server (schema {version}, this one knows {Version})");
+
+    // why not "start the server": the first pass after a start deletes the Cloudflare rules of the IP bans the database does not name, which on a restored copy are the newest ones
+    const string HowToMigrate = "with the server stopped, run `admin migrate` (on a restored copy, do not start the server before its IP bans are checked: docs/deploy.md, \"Restore for real\")";
+
+    /// <summary>`migrate` false (an admin command beside the live server, #1337, #2201): the database must exist and be this server's schema; nothing is created or migrated, and the schema step's write lock is not taken.</summary>
     void RequireCurrent()
     {
         if (!File.Exists(path)) throw new InvalidOperationException($"no database at {path}");
         using var con = Open();
         var version = (long)con.Scalar("PRAGMA user_version")!;
-        if (version != Version) throw new InvalidOperationException($"the database is at schema {version}, this server's is {Version}: start the server once to migrate it");
+        if (version > Version) throw Newer(version);
+        if (version < Version) throw new InvalidOperationException($"the database is at schema {version}, this server's is {Version}: {HowToMigrate}");
     }
 
-    void Migrate()
+    /// <param name="done">Sees the database on the connection the steps ran on, after them (<see cref="Expected"/>: a database in memory is gone with that connection).</param>
+    void Migrate(Action<Db>? done = null)
     {
         using var con = Open();
         con.Script("PRAGMA journal_mode = WAL");  // persistent: set once, with the schema
         con.Begin();
         var version = (long)con.Scalar("PRAGMA user_version")!;
         if (version > Version)
-            // deploy/rollout.sh looks for this text in an older image's output (pinned by StoreTests): it never rolls back onto a migrated database
-            throw new InvalidOperationException($"the database is from a newer server (schema {version}, this one knows {Version})");
+            throw Newer(version);
         if (version == 0)
         {
             if ((long)con.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE name = 'items'")! > 0)
@@ -1179,10 +1232,18 @@ public sealed class Store
             con.Script("ALTER TABLE kills ADD COLUMN context TEXT");
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'client_version'")! == 0)
             con.Script("ALTER TABLE expeditions ADD COLUMN client_version TEXT");
+        // #2284, the add-ons (docs/server.md#add-on-animals), every start and guarded by its own IF NOT EXISTS and column checks (not by the version, so an older server still opens the database): a launch's report (AddonReports),
+        // the add-ons a player switched off (`accounts.addons_off`, ids with commas) and those a hunt's first connect decided (`expeditions.addons`, ids with commas; NULL: none, the hunts before it too)
+        con.Script(AddonReports);
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'addons_off'")! == 0)
+            con.Script("ALTER TABLE accounts ADD COLUMN addons_off TEXT NOT NULL DEFAULT ''");
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'addons'")! == 0)
+            con.Script("ALTER TABLE expeditions ADD COLUMN addons TEXT");
         if (version < Version)
             con.Script($"PRAGMA user_version = {Version}");
         con.Commit();
         Decisions.Repair(con);  // #2253: rows an older server left astray, in a transaction of their own only when there are any
+        done?.Invoke(con);
     }
 
     /// <summary>Schema 41 (#582): a closed hunt recorded without an event ('') gets the event of <paramref name="facts"/> its sightings (event 7, from its first event to the next hunt's, a tutorial after
@@ -1368,6 +1429,23 @@ public sealed class Store
     {
         using var con = Open();
         con.Exec("UPDATE accounts SET seasonal_events = ? WHERE id = ?", plays ? 1 : 0, id);
+    }
+
+    /// <summary>The ids of the add-ons the account switched off (<see cref="SetAddonOn"/>); every other one is on.</summary>
+    public IReadOnlyList<string> AddonsOff(long id)
+    {
+        using var con = Open();
+        return con.Scalar("SELECT addons_off FROM accounts WHERE id = ?", id) is string { Length: > 0 } off ? off.Split(',') : [];
+    }
+
+    /// <summary>The account's switch of one add-on; it counts from the next start of its game.</summary>
+    public void SetAddonOn(long id, string addon, bool on)
+    {
+        using var con = Open();
+        con.Begin();
+        var off = (con.Scalar("SELECT addons_off FROM accounts WHERE id = ?", id) as string ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Where(a => a != addon);
+        con.Exec("UPDATE accounts SET addons_off = ? WHERE id = ?", string.Join(',', on ? off : off.Append(addon)), id);
+        con.Commit();
     }
 
     /// <summary>Whether the account chose imperial units (yards, pounds) for the game and the pages; metric unless it did (<see cref="SetUsesImperial"/>).</summary>
@@ -1563,6 +1641,7 @@ public sealed class Store
         foreach (var table in new[] { "present_hunts", "present_pickups", "present_prizes" })
             con.Exec($"DELETE FROM {table} WHERE account_id = ?", id);  // no foreign key (the tables' comment)
         con.Exec("DELETE FROM daily_link_claims WHERE account_id = ?", id);
+        con.Exec("DELETE FROM addon_reports WHERE account_id = ?", id);
         con.Exec("DELETE FROM species_reports WHERE account_id = ?", id);  // no foreign key (the table's comment)
         Decisions.Delete(con, this, id, at ?? Now());  // no foreign key (the tables' comment); solo_players names no account and stays
         DropTrophyRowsOfGoneAccounts(con, id);  // no foreign key (the table's comment); the account is deleted below, its Discord posts by the feed's loop
@@ -2366,6 +2445,7 @@ public sealed class Store
         var now = Now();
         con.Exec("DELETE FROM tokens WHERE expires_ts <= ?", now);
         con.Exec("DELETE FROM species_reports WHERE NOT EXISTS (SELECT 1 FROM tokens t WHERE t.account_id = species_reports.account_id AND t.launch = species_reports.launch)");  // a report goes with its launch
+        con.Exec("DELETE FROM addon_reports WHERE NOT EXISTS (SELECT 1 FROM tokens t WHERE t.account_id = addon_reports.account_id AND t.launch = addon_reports.launch)");
         con.Exec("DELETE FROM web_sessions WHERE expires_ts <= ?", now);
         PurgeDeletions(now);
     }
