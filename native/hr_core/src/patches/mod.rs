@@ -9,6 +9,7 @@ use crate::game::Game;
 pub mod animation_list;
 pub mod antler_location;
 pub mod body_remove;
+pub mod caller_sender;
 pub mod coat_table;
 pub mod confirm_score;
 pub mod content_folder;
@@ -26,6 +27,7 @@ pub mod help_hint;
 pub mod host_patch;
 pub mod joint_guard;
 pub mod key_bindings;
+pub mod late_pong;
 pub mod lodge_far;
 pub mod lodge_flag;
 pub mod lodge_join;
@@ -291,6 +293,12 @@ pub fn apply_all(
     );
     tell(
         report,
+        "caller_sender",
+        caller_sender::CallerSender::KNOWN.apply(game),
+    );
+    tell(report, "late_pong", late_pong::LatePong::KNOWN.apply(game));
+    tell(
+        report,
         "device_lost",
         device_lost::DeviceLost::KNOWN.apply(game),
     );
@@ -343,6 +351,7 @@ mod tests {
         let mut fixes = with_checks!(
             animation_list::AnimationList,
             body_remove::BodyRemove,
+            caller_sender::CallerSender,
             coat_table::CoatTable,
             confirm_score::ConfirmScore,
             day_end::DayEnd,
@@ -354,6 +363,7 @@ mod tests {
             guest_clock::GuestClock,
             help_hint::HelpHint,
             joint_guard::JointGuard,
+            late_pong::LatePong,
             lodge_far::LodgeFar,
             lodge_flag::LodgeFlag,
             lodge_join::LodgeJoin,
@@ -392,7 +402,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 33);
+        assert_eq!(fixes.len(), 35);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
