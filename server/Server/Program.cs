@@ -1225,7 +1225,7 @@ void Admin(string[] a)
         {
             var replies = AdminMessages.Replies(loaded.Store, only);
             foreach (var r in replies)
-                Console.WriteLine($"{DateTimeOffset.FromUnixTimeSeconds(r.Ts):u}\taccount {r.Account} {r.Handle}\t{Flat(r.Text)}");
+                Console.WriteLine($"{DateTimeOffset.FromUnixTimeSeconds(r.Ts):u}\taccount {r.Account} {r.Handle}\t{State.Printable(Flat(r.Text), int.MaxValue, '?')}");
             if (replies.Count == 0) Console.WriteLine("no reply");
         }
         return;

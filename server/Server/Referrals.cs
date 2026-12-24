@@ -275,8 +275,14 @@ public sealed partial class State
         return (int)Math.Ceiling(wait);
     }
 
-    /// <summary>The code as entered, for the log: control and line-break characters dropped, at most `max` (32) characters (it is user input).</summary>
-    internal static string Printable(string? raw, int max = 32) => new((raw ?? "").Where(c => !char.IsControl(c) && char.GetUnicodeCategory(c) is not (UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator)).Take(max).ToArray());
+    /// <summary>Text from a player or a client as a log or console line shows it: control, format (right-to-left marks) and line-break characters are dropped, or each becomes <paramref name="instead"/>;
+    /// at most <paramref name="max"/> characters.</summary>
+    internal static string Printable(string? raw, int max = 32, char? instead = null)
+    {
+        static bool Hidden(char c) => char.IsControl(c) || char.GetUnicodeCategory(c) is UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator;
+        var text = raw ?? "";
+        return new((instead is { } mark ? text.Select(c => Hidden(c) ? mark : c) : text.Where(c => !Hidden(c))).Take(max).ToArray());
+    }
 
     (string Status, string? Recruiter, Reward? Reward) Enter(long account, string? raw, string? website)
     {
