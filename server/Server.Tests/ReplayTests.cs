@@ -203,13 +203,21 @@ public class ReplayTests : IAsyncLifetime
 
     [Theory]
     [InlineData("""{"reserves":[{"id":2,"name":"Stored","species":[1]}],"globalApplicationToken":"g","locale":"en_US"}""", "#loading/2")]  // the whole data
-    [InlineData("""{"reserves":[{"id":2,"name":"Stored"}],"locale":"en_US"}""", "#loading/2")]                                            // a list without the mark
     [InlineData("""{"globalApplicationToken":"g","locale":"en_US"}""", "#loading/2")]                                                     // a marked storage gets no partial list
     [InlineData("""{"locale":"en_US"}""", "#inventory")]                                                                                  // a menu page loads the data itself
     public async Task TestTheReserveListNeverReplacesWhatThePageStored(string stored, string hash)
     {
         Assert.SkipUnless(HasNode(), "node is not installed");
         Assert.Equal(stored, (await AtThePagesFirstScript(stored, hash))!.ToJsonString());
+    }
+
+    [Fact]
+    public async Task TestAReserveListWithoutTheDatasMarkIsRefreshed()  // the script's own, from before the server had this reserve
+    {
+        Assert.SkipUnless(HasNode(), "node is not installed");
+        var stored = await AtThePagesFirstScript("""{"reserves":[{"id":1,"name":"Stored"}],"locale":"en_US"}""");
+        Assert.Equal("""[{"id":2,"name":"Test Reserve"}]""", stored!["reserves"]!.ToJsonString());
+        Assert.Equal("en_US", (string)stored["locale"]!);  // the rest of the storage stays
     }
 
     [Fact]

@@ -24,7 +24,7 @@ public static class FirstLoad
 
     /// <summary>The loading page (`/client#loading/&lt;reserve&gt;`) takes the reserve's name, and with it the picture its style sheet has for that reserve, from `reserves` of the page's local storage (`jStorage`), which the page stores only
     /// with the application data a later page loads: an empty profile showed a black "LOADING" (#2265). This head script, after the one that stores the game's language and holds the page's scripts (<see cref="Replay"/>), puts each reserve's id and
-    /// name there first, in that language. It writes only into a storage with neither a list nor the data's mark `globalApplicationToken` and never writes the mark, so the page still loads the whole data and replaces this list. "" without a named reserve.</summary>
+    /// name there first, in that language. It writes only into a storage without the data's mark `globalApplicationToken` (the page stores its list together with it, so a list without it is this script's own, refreshed each time) and never writes the mark, so the page still loads the whole data and replaces this list. "" without a named reserve.</summary>
     public static string ReserveList(IEnumerable<KeyValuePair<long, string?>> reserves, ItemTexts texts)
     {
         var english = reserves.Where(r => !string.IsNullOrEmpty(r.Value)).ToDictionary(r => r.Key, r => r.Value!);
@@ -34,7 +34,7 @@ public static class FirstLoad
             .Select(l => (Code: l, Names: english.Select(r => (r.Key, English: r.Value, Name: texts.Reserve(l, r.Key, r.Value))).Where(n => n.Name != n.English).ToDictionary(n => n.Key, n => n.Name)))
             .Where(l => l.Names.Count > 0).ToDictionary(l => l.Code, l => l.Names);
         return "<script>(function(){if(!/^#loading/.test(location.hash))return;var R=" + JsonSerializer.Serialize(english) + ",T=" + JsonSerializer.Serialize(others)
-            + ";window.hrReady=window.hrReady.then(function(){try{var o={};try{o=JSON.parse(localStorage.getItem(\"jStorage\")||\"{}\")||{}}catch(e){}if(o.reserves||o.globalApplicationToken)return;var n=T[o.locale]||{};"
+            + ";window.hrReady=window.hrReady.then(function(){try{var o={};try{o=JSON.parse(localStorage.getItem(\"jStorage\")||\"{}\")||{}}catch(e){}if(o.globalApplicationToken)return;var n=T[o.locale]||{};"
             + "o.reserves=Object.keys(R).map(function(k){return{id:+k,name:n[k]||R[k]}});localStorage.setItem(\"jStorage\",JSON.stringify(o))}catch(e){}})})()</script>";
     }
 
