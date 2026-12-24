@@ -29,6 +29,8 @@
     <!-- the labels, species and organs texts of the harvest card (ShareCard.cs) -->
     <EmbeddedResource Include="card-texts.json" LogicalName="card-texts.json" />
     <EmbeddedResource Include="inbox-texts.json" LogicalName="inbox-texts.json" />
+    <!-- the scripts of the in-game pages that are this server's own (ClientPages.cs, PreviousPage.cs) -->
+    <EmbeddedResource Include="pages\*" LogicalName="pages/%(Filename)%(Extension)" />
     <!-- error tracking, shared with the website (docs/server.md#error-tracking) -->
     <Compile Include="..\..\src\Shared\ErrorReports.cs" Link="ErrorReports.cs" />
   </ItemGroup>

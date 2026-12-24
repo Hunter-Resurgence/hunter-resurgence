@@ -1710,6 +1710,7 @@ async Task Serve()
     try
     {
         var game = new Replay.Game(settings.Cfg, state, settings.MirrorDir) { PageTexts = PageTexts.Load((string)settings.Cfg["page_texts_dir"]!, Console.Out) };
+        ClientPages.LogChoice(game, Console.Out);
         var app = ServerApp.Build(new ServerOptions(game, settings.DataDir,
             Console: true, settings.TrustedProxies, settings.HostHeader, settings.MaxBodyBytes,
             AdminListeners: settings.AdminListeners, WebsitePeers: settings.WebsitePeers), k =>

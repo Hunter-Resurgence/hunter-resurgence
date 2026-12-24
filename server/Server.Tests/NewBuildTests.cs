@@ -448,6 +448,16 @@ public class NewBuildTests : StateTestBase, IAsyncLifetime
         Assert.Equal("en_us", (string)catalogue["locale"]!);
         Assert.Equal("[241,14]", catalogue["species"]!.AsArray().Single(s => (long)s!["id"]! == 17)!["ethicalAmmo"]!.ToJsonString());  // the permitted ammo of the species
         Assert.Equal(APP["items"]!.AsArray().Count, catalogue["items"]!.AsArray().Count);
+        // the previous in-game page reads the catalogue again only when this differs: it rests on what the texts say, in every language, not on which objects hold them
+        async Task<string> Token() => (string)Body(await Post("/v1/Application/application_token", new JsonObject(), Bearer(access)))["token"]!;
+        MissionTexts German(string text) => new([], new() { ["de"] = new() { ["k1000001.name"] = text } });
+        state.Texts = German("eins");
+        var token = await Token();
+        Assert.NotEmpty(token);
+        state.Texts = German("eins");
+        Assert.Equal(token, await Token());
+        state.Texts = German("zwei");
+        Assert.NotEqual(token, await Token());
 
         var feed = Body(await Get("/v1/splash/feed_data?locale=en_US"));
         Assert.Equal((NoticeSubject, "[]"), ((string)feed["splashes"]![0]!["subject"]!, feed["posts"]!.ToJsonString()));

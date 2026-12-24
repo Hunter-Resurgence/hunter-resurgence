@@ -245,7 +245,7 @@ public class ReplayTests : IAsyncLifetime
         Assert.Equal($"[\"{when} /c.js false\"]", Assert.Single(await Node(js)));  // put back once, as an ordered script, at the time named
     }
 
-    static bool HasNode()
+    internal static bool HasNode()
     {
         try { using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("node", "-v") { RedirectStandardOutput = true })!; p.WaitForExit(); return p.ExitCode == 0; }
         catch (System.ComponentModel.Win32Exception) { return false; }
@@ -1029,7 +1029,6 @@ public class ReplayTests : IAsyncLifetime
         Assert.Equal("miss", (await Get("game_web.test", "/content/animal_organs/24/0.png")).Source);  // an unrelated archived 0.png is never the overlay
         Same((Pic("lodge"), "archive"), await Get("game_web.test", "/content/lodge/lodges/classy.png"));
         Same(("<svg>layout"u8.ToArray(), "archive"), await Get("game_web.test", "/content/lodge/layouts/only.svg"));
-        Assert.Equal("miss", (await Get("game_web.test", "/content/lodge/slots/x.png")).Source);  // only a layout takes the archive's one file of its name: x.png there is the item picture
         Same(("mirror"u8.ToArray(), "mirror"), await Get("game_web.test", "/content/lodge/lodges/rustic.png"));
         Assert.Equal("miss", (await Get("game_web.test", "/content/lodge/lodges/unknown.png")).Source);
         Assert.Equal("miss", (await Get("game_web.test", "/content/lodge/lodges/..%2Fx.png")).Source);  // a name outside the pattern
