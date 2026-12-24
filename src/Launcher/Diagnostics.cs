@@ -20,7 +20,7 @@ namespace Resurgence.Launcher;
 /// <param name="processes">Names of the running processes (without .exe).</param>
 /// <param name="antivirus">Antivirus products as Windows reports them.</param>
 /// <param name="gpu">Graphics card, driver and screen lines.</param>
-/// <param name="events">Application events of the last 7 days naming one of the exes (the game's, the launcher's, WebView2's: the names passed), each one formatted.</param>
+/// <param name="events">Application events of the last 7 days (errors, Windows Error Reporting, hangs) naming one of the exes (the game's, the launcher's, WebView2's: the names passed), each one formatted.</param>
 /// <param name="installChecks">The install check's results (docs/launcher.md#the-install-check): they go into system.txt and report.json.</param>
 /// <param name="popups">The newest Application Popup events (System log, id 26) naming the exe, each one formatted; default this PC's. Read only after a run that ended with STATUS_ENTRYPOINT_NOT_FOUND or STATUS_DLL_NOT_FOUND.</param>
 /// <param name="cleanDlls">The DLLs of a clean install by name (docs/launcher.md#the-install-check); default <see cref="CleanDlls.Files"/>.</param>
@@ -477,7 +477,7 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
             using (o) yield return $"Graphics: {o["Name"]}, driver {o["DriverVersion"]}, screen {o["CurrentHorizontalResolution"]}x{o["CurrentVerticalResolution"]} at {o["CurrentRefreshRate"]} Hz";
     }
 
-    /// <summary>The last <see cref="EventDays"/> days of Application Error (1000) and Windows Error Reporting (1001) events whose text names one of the exes, newest first, at most <see cref="EventsMax"/>, without the game's known helper exits (<see cref="HelperExit"/>).</summary>
+    /// <summary>The last <see cref="EventDays"/> days of Application Error (1000), Windows Error Reporting (1001) and Application Hang (1002) events whose text names one of the exes, newest first, at most <see cref="EventsMax"/>, without the game's known helper exits (<see cref="HelperExit"/>).</summary>
     internal static IEnumerable<string> ReadEvents(IReadOnlyList<string> names) => PickEvents(LogEvents(), names);
 
     /// <summary>One Windows event as read: its text and the values of its properties (the same in every Windows language).</summary>
@@ -486,8 +486,8 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
     static IEnumerable<WinEvent> LogEvents()
     {
         var age = (long)TimeSpan.FromDays(EventDays).TotalMilliseconds;
-        // an event id means something per provider: Application Error is 1000, Windows Error Reporting 1001
-        using var reader = new EventLogReader(new EventLogQuery("Application", PathType.LogName, $"*[System[((Provider[@Name='Application Error'] and EventID=1000) or (Provider[@Name='Windows Error Reporting'] and EventID=1001)) and TimeCreated[timediff(@SystemTime) <= {age}]]]") { ReverseDirection = true });
+        // an event id means something per provider: Application Error is 1000, Windows Error Reporting 1001, Application Hang 1002
+        using var reader = new EventLogReader(new EventLogQuery("Application", PathType.LogName, $"*[System[((Provider[@Name='Application Error'] and EventID=1000) or (Provider[@Name='Windows Error Reporting'] and EventID=1001) or (Provider[@Name='Application Hang'] and EventID=1002)) and TimeCreated[timediff(@SystemTime) <= {age}]]]") { ReverseDirection = true });
         while (reader.ReadEvent() is { } e)
             using (e)
                 if (e.FormatDescription() is { } text)
