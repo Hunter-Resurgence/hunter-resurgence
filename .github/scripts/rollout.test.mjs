@@ -241,10 +241,10 @@ test('the record: the gap between the servers, the hunts cut, and when /stats/on
   assert.equal(rollout(dir, ['wait', folder.split('/')[1]]).out.replaceAll('\r', ''), summary);
 });
 
-test('a server that never answers again: the watch ends after 20 minutes and says what it could not measure', () => {
+test('a server that never answers again: the watch ends after 25 minutes and says what it could not measure', () => {
   const { summary, ended } = measure({ sha: 'abc\n', done: 'failed\n', hunts: '1\n' },
     { 'old.log': request(5), 'new.log': '', plan: '0 000 5.000\n' });
-  assert.ok(ended >= 1200 && ended < 1300, `ended at ${ended} s`);
+  assert.ok(ended >= 1500 && ended < 1600, `ended at ${ended} s`);
   assert.match(summary, /: failed\n/);
   assert.match(summary, /\| Gap: [^|]*\| not measured: no request line of the new server \|/);
   assert.match(summary, /\| Hunts running before \/ cut \| 1 \/ not measured \|/);

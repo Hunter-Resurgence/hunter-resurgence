@@ -101,12 +101,12 @@ PY
 if [ "${1:-}" = wait ]; then
 	record=rollout-record/${2:-}
 	n=0
-	while [ -d "$record" ] && [ ! -f "$record/summary.md" ] && [ "$n" -lt 264 ]; do sleep 5; n=$((n + 1)); done # 22 min: the measurement stops after 20
+	while [ -d "$record" ] && [ ! -f "$record/summary.md" ] && [ "$n" -lt 324 ]; do sleep 5; n=$((n + 1)); done # 27 min: the measurement stops after 25
 	cat "$record/summary.md" 2> /dev/null || echo "No roll-out record: nothing was rolled out, another roll-out started, or the measurement did not finish (docs/deploy.md)."
 	exit 0
 fi
 # `rollout.sh measure <record folder> <server container before the roll-out>`: started by record_start beside the roll-out. It follows that container's log until it stops and asks
-# /stats/online through Caddy every 2 s until the roll-out has ended and 180 s of answers came back under 1 s (20 min at most), then writes <record folder>/summary.md.
+# /stats/online through Caddy every 2 s until the roll-out has ended and 180 s of answers came back under 1 s (25 min at most), then writes <record folder>/summary.md.
 if [ "${1:-}" = measure ]; then
 	record=$2 old=$3
 	domain=$(sed -n 's/^SITE_DOMAIN=//p' .env)
@@ -121,7 +121,7 @@ if [ "${1:-}" = measure ]; then
 	mkfifo "$record/old.pipe" || exit 1 # a pipe, so the follower's process id is at hand
 	awk "$requests" < "$record/old.pipe" > "$record/old.log" &
 	filter=$!
-	timeout -k 5 1500 docker logs -f -t --since 150s "$old" > "$record/old.pipe" 2> /dev/null &
+	timeout -k 5 1800 docker logs -f -t --since 150s "$old" > "$record/old.pipe" 2> /dev/null &
 	follower=$!
 	fast=
 	while [ -d "$record" ]; do # gone: the next roll-out started its own record
@@ -131,7 +131,7 @@ if [ "${1:-}" = measure ]; then
 		case $probe in '200 0.'*) fast=${fast:-$now};; *) fast=;; esac
 		[ -e "$record/done" ] || fast=
 		if [ -n "$fast" ] && [ $((now - fast)) -ge 180 ]; then break; fi
-		[ $((now - start)) -lt 1200 ] || break
+		[ $((now - start)) -lt 1500 ] || break
 		sleep 2
 	done
 	kill "$follower" 2> /dev/null
