@@ -539,6 +539,7 @@ public sealed class GammaTests : IDisposable
             return Task.CompletedTask;
         });
         Assert.Equal(3, reads);
+        Assert.Equal(5, w.Finds); // 30 looks: the game's window is looked for once a second and at the two changes of the front window only
         Assert.Equal(1100, seen.First(s => s.At > 1050 && !s.Tinted).At); // the display's own ramp is back at the next look
         Assert.Equal(2100, seen.First(s => s.At > 2050 && s.Tinted).At); // and the game's at the next look after the return
         Assert.Equal(own, display.Ramps["D1"]);
@@ -881,8 +882,10 @@ public sealed class GammaTests : IDisposable
     {
         public nint Window = 7;
         public bool? Front = true; // null: no foreground window
-        public nint Find(int pid) => pid == 42 ? Window : 0;
-        public bool? Foreground(nint window, out nint front) { front = 0; return Front; }
+        public int Finds;
+        public nint Find(int pid) { Finds++; return pid == 42 ? Window : 0; }
+        // the window in front: the game's, another, or none
+        public bool? Foreground(nint window, out nint front) { front = Front switch { true => Window, false => 99, _ => 0 }; return Front; }
         public bool Framed(nint window) => false;
         public bool Covers(nint window) => false;
         public void Unframe(nint window, bool resize) { }

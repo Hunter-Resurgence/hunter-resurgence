@@ -300,8 +300,9 @@ public sealed class Gamma(IDisplayRamp ramps, Prefs prefs, Func<bool> save, ILog
     }
 
     /// <summary>
-    /// While <paramref name="running"/>: looks after the game's ramp (<see cref="Tick"/>) every <see cref="LookEvery"/> (every <paramref name="step"/> when that is shorter), re-reading <paramref name="value"/> once per <paramref name="step"/> so that a slider moved in game shows;
-    /// a value that cannot be read now is the last one read. Not <paramref name="windowed"/> (the game runs in its exclusive mode): nothing is looked at while it runs, but the end is handled the same way. The display's own ramp is back when the game has ended (the process is gone, a crash too); a restore that did not take is tried again every step
+    /// While <paramref name="running"/>: asks every <see cref="LookEvery"/> (every <paramref name="step"/> when that is shorter) which window is in front, and looks after the game's ramp (<see cref="Tick"/>) when that changed and once per <paramref name="step"/> (the game's window moved, another program set a ramp),
+    /// re-reading <paramref name="value"/> then, so that a slider moved in game shows; a step is counted in pauses, so a PC clock that is set back stops nothing; a value that cannot be read now is the last one read.
+    /// Not <paramref name="windowed"/> (the game runs in its exclusive mode): nothing is looked at while it runs, but the end is handled the same way. The display's own ramp is back when the game has ended (the process is gone, a crash too); a restore that did not take is tried again every step
     /// (at <see cref="RetryEvery"/>) for <paramref name="after"/> (<see cref="AfterExit"/>) once the game has ended, and later at the next game's ticks, the next start and close.
     /// <paramref name="wait"/> is the pause between two looks (<see cref="Task.Delay(TimeSpan)"/>; a test's moves its clock).
     /// </summary>
@@ -312,13 +313,18 @@ public sealed class Gamma(IDisplayRamp ramps, Prefs prefs, Func<bool> save, ILog
         var look = windowed && LookEvery < step ? LookEvery : step;
         try
         {
-            for (var read = DateTime.MinValue; running(); await (wait?.Invoke(look) ?? Task.Delay(look)))
+            nint window = 0, front = 0;
+            for (var since = step; running(); await (wait?.Invoke(look) ?? Task.Delay(look)))
             {
                 if (!windowed) continue;
-                var now = gamma.Now;
-                if (now >= read) (v, read) = (value() ?? v, now + step);
-                var w = windows.Find(pid);
-                gamma.Tick(w, w != 0 && windows.Foreground(w, out _) == true, v);
+                var due = since >= step;
+                since = due ? look : since + look;
+                windows.Foreground(window, out var now); // next to nothing to ask: the window list and the ramp are only looked at again when the answer changed, or the step is over
+                if (!due && now == front) continue;
+                front = now;
+                if (due) v = value() ?? v;
+                window = windows.Find(pid);
+                gamma.Tick(window, window != 0 && windows.Foreground(window, out _) == true, v);
             }
         }
         finally { gamma.Restore(mine); }
