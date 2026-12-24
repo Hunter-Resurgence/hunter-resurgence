@@ -1,7 +1,7 @@
 use crate::game::{Game, Outcome, check_all, d, h, rel};
 
 /// The game could close at the moment of a shot: a weapon with rounds loaded and nothing in its ammunition slot (the backpack page can move a loaded weapon to another weapon slot without its ammunition) fires, and the game counts the shot on the ammunition item that is not there.
-/// The fix asks, for a weapon with rounds and no ammunition item, whether the game counts ammunition here; if so it sets the loaded rounds to 0, and the game takes its own way for an empty weapon (the click; the weapon has to be reloaded). It asks in two places. First at the start of the trigger step: with 0 rounds that step answers "not fired", so no animal reacts to a shot and no "fired at" report is made. Then again in the firing function, one update later: the barrel group or the slot can have changed in between.
+/// The fix asks, for a weapon with rounds and no ammunition item, whether the game counts ammunition here; if so it sets the loaded rounds to 0, and the game takes its own way for an empty weapon (the empty click, which crossbows do not have; the weapon has to be reloaded). It asks in two places. First at the start of the trigger step: with 0 rounds that step answers "not fired", so no animal reacts to a shot and no "fired at" report is made. Then again in the firing function, one update later: the barrel group or the slot can have changed in between.
 /// The game does not count ammunition in a practice zone or in a training mission with unlimited ammunition: there the shot goes on as before. After the last round the game moves the ammunition item to the lodge, also in those places; a third routine leaves that move out when there is no item.
 /// Every place is checked before anything is written; on any other exe or any other value nothing is written.
 #[derive(Debug, Clone, Copy)]
@@ -98,7 +98,7 @@ impl EmptyAmmo {
         let test = page.wrapping_add(Self::TEST_ENTRY);
 
         // the firing function (al: the magazine's size, ecx: the magazine). A magazine with a size and no round: the click, as the game does.
-        // Else the shared test (also for size 0: a crossbow has no size and one round when loaded): it emptied the weapon, the click; else the shot
+        // Else the shared test (also for size 0: a crossbow can have no size and still one round when loaded): it emptied the weapon, the click; else the shot
         c.extend(h("84C0 7406 807914 00 740E"));
         go(&mut c, 0xE8, test);
         c.extend(h("85C0 7505"));
@@ -140,7 +140,7 @@ impl EmptyAmmo {
         c
     }
 
-    /// Checks every place, then writes the routines and points both sites at them; nothing is written unless every check passed.
+    /// Checks every place, then writes the routines and points the three sites at them; nothing is written unless every check passed.
     pub fn apply(&self, game: &mut impl Game) -> Outcome {
         let image = game.image();
         if image == 0 {
