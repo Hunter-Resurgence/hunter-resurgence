@@ -225,6 +225,39 @@ public class HeldHuntReportTests : StateTestBase
     }
 
     [Fact]
+    public void AHuntClosedBeforeTheUpdateAndReopenedAfterItIsPosted()
+    {
+        Hold();
+        OlderHunt(60);  // closed for silence
+        state = Start();
+        state.HeartbeatReply(Suspect, Events());  // it goes on
+        now += 600;
+        state.HeartbeatReply(Suspect, Events());
+        now += 5;
+        Leave();
+        Sweep();
+        Assert.Contains("\nduration: 21 min\n", Assert.Single(posted));
+    }
+
+    [Fact]
+    public void ALineWhoseMarkCannotBeWrittenIsNotPostedAgainAndHoldsUpNoOther()
+    {
+        Hold();
+        Hunt(Suspect, 30, 200);
+        Hunt(Suspect, 40, 100);
+        using (var con = state.Store.Open())
+            con.Script("CREATE TRIGGER no_mark BEFORE UPDATE OF held_reported ON expeditions WHEN old.end_ts - old.start_ts = 1800 BEGIN SELECT RAISE(ABORT, 'no mark'); END");
+        Sweep();
+        Sweep();
+        Assert.Equal(2, posted.Count);
+        using (var con = state.Store.Open()) con.Script("DROP TRIGGER no_mark");
+        Sweep();
+        Assert.Equal(2, posted.Count);
+        using var after = state.Store.Open(Suspect);
+        Assert.Equal(2L, after.Scalar("SELECT COUNT(*) FROM expeditions WHERE account_id = $a AND held_reported = end_ts"));
+    }
+
+    [Fact]
     public void AHuntThatRunsThroughTheUpdateIsPosted()
     {
         Hold();

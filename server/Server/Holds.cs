@@ -29,7 +29,7 @@ public static class Holds
             con.Script("ALTER TABLE handle_history ADD COLUMN asked_ts INTEGER");  // additive, an older server ignores it: when the player asked for a rename the operator approved later (`ts` is when the name changed)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'held_reported'")! == 0)
             con.Script("ALTER TABLE expeditions ADD COLUMN held_reported REAL");  // additive too, the hunt lines of held accounts (State.ReportHeldHunts): 0 not posted, else the end the posted line had; NULL never to be posted
-        // the hunts open at this start end after it: they are reported. Every other NULL ended before the column, or an older server made the hunt
+        // the hunts open at this start end after it: they are reported. Every other NULL ended before the column, or an older server made the hunt (one a late heartbeat reopens is set then, State.Heartbeat)
         con.Script("UPDATE expeditions SET held_reported = 0 WHERE end_ts IS NULL AND held_reported IS NULL");
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('held_accounts') WHERE name = 'note_hold'")! == 0)
             con.Script("ALTER TABLE held_accounts ADD COLUMN note_hold INTEGER");
