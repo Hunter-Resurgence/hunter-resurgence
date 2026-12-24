@@ -1455,7 +1455,13 @@ openssl dgst -sha256 -sign content-key.pem -out list.sig list.json
 `size` is the file's length in bytes and `sha256` the hash of its exact bytes (`sha256sum`). At most 32 packages; a package that is not in the list is gone from every launcher after its next start (with anything else in its content folder, subfolders included: the launcher swaps in a complete new folder), an old version of a package too, so list only the version that is wanted. Every launcher hashes the listed files in full at every start and keeps names exactly as listed (lower case). The list must have exactly the members shown (a member twice, in another case or unknown, or one missing, makes every launcher refuse the list). Then copy the files into the volume, the archives first and the list last. The command stops at the first failed copy (`set -e`) so the list is only copied when every archive was, and it allows an empty glob (a list with no package has no archive):
 
 ```
-docker run --rm -v web_serverdata:/data -v ~/content:/in:ro alpine sh -c 'set -e; mkdir -p /data/content; for f in /in/*.arc /in/*.tab; do [ -e "$f" ] || continue; cp "$f" /data/content/; done; cp /in/list.json /data/content/list.json; cp /in/list.sig /data/content/list.sig'
+docker run --rm --user 1654 -v web_serverdata:/data -v ~/content:/in:ro alpine sh -c 'set -e; mkdir -p /data/content; for f in /in/*.arc /in/*.tab; do [ -e "$f" ] || continue; cp "$f" /data/content/; done; cp /in/list.json /data/content/list.json; cp /in/list.sig /data/content/list.sig'
+```
+
+The copy runs as the server's user (uid 1654), so that user owns what it writes and the [staging reset](#reset-the-data) can remove it. The source folder and its files must be readable by that user: `chmod 755 ~/content && chmod 644 ~/content/*` first. A missing `/data/content` is created. If root owns it (an earlier form of this command ran as root), the copy stops with `Permission denied`: hand the folder over once (`staging_serverdata` instead of `web_serverdata` on staging), then copy again:
+
+```
+docker run --rm --user 0 -v web_serverdata:/data alpine chown -R 1654:1654 /data/content
 ```
 
 The server folder keeps what was copied: the old versions stay there, unused (only listed files are asked for) until the operator removes them, once no launcher can still want them (a launcher fetches the list at each start, so after the new list has been out for a while):
