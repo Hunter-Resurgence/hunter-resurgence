@@ -65,7 +65,7 @@ public static class HrCore
             if (info.Attributes.HasFlag(FileAttributes.ReparsePoint)) return Content.Refused;
         }
         var walk = new Walk();
-        if (!Scan(dir, 0, walk)) return Content.Refused;
+        if (!Scan(dir, walk)) return Content.Refused;
         if (!walk.Pair) return Content.Nothing;
         if (walk.Unspellable) return Content.Refused;
         var text = spell is null ? Spell(dir, 0, ShortName) : spell(dir);
@@ -73,34 +73,39 @@ public static class HrCore
         return text.Length >= MaxPathBytes || text.Length + walk.Longest > Longest ? Content.Refused : Content.Found;
 
         // false: refused
-        static bool Scan(string dir, int below, Walk walk)
+        static bool Scan(string root, Walk walk)
         {
+            // the folders still to read, each with the length of its path below the content folder; one of them is open at a time
+            var folders = new Stack<(string Path, int Below)>([(root, 0)]);
             try
             {
-                foreach (var e in new DirectoryInfo(dir).EnumerateFileSystemInfos())
-                {
-                    if (e.Attributes.HasFlag(FileAttributes.ReparsePoint)) return false;
-                    if (e.Name.StartsWith('.')) continue;
-                    var at = below + 1 + e.Name.Length;
-                    if (e is DirectoryInfo d)
+                while (folders.TryPop(out var folder))
+                    foreach (var e in new DirectoryInfo(folder.Path).EnumerateFileSystemInfos())
                     {
-                        walk.Longest = Math.Max(walk.Longest, at + 4);
-                        walk.Unspellable |= !IsAscii(e.Name);
-                        if (!Scan(d.FullName, at, walk)) return false;
+                        if (e.Attributes.HasFlag(FileAttributes.ReparsePoint)) return false;
+                        if (e.Name.StartsWith('.')) continue;
+                        var at = folder.Below + 1 + e.Name.Length;
+                        if (e is DirectoryInfo d)
+                        {
+                            // a search pattern over the limit even below no path at all: it is not read
+                            if (at + 4 > Longest) return false;
+                            walk.Longest = Math.Max(walk.Longest, at + 4);
+                            walk.Unspellable |= !IsAscii(e.Name);
+                            folders.Push((d.FullName, at));
+                        }
+                        else if (e.Extension == ".arc")
+                        {
+                            // the table is looked at without following a link; only "not found" means none, any other error refuses
+                            FileAttributes table;
+                            try { table = File.GetAttributes(Path.ChangeExtension(e.FullName, ".tab")); }
+                            catch (Exception x) when (x is FileNotFoundException or DirectoryNotFoundException) { continue; }
+                            if (table.HasFlag(FileAttributes.ReparsePoint)) return false;
+                            if (table.HasFlag(FileAttributes.Directory)) continue;
+                            walk.Pair = true;
+                            walk.Longest = Math.Max(walk.Longest, at);
+                            walk.Unspellable |= !IsAscii(e.Name);
+                        }
                     }
-                    else if (e.Extension == ".arc")
-                    {
-                        // the table is looked at without following a link
-                        FileAttributes table;
-                        try { table = File.GetAttributes(Path.ChangeExtension(e.FullName, ".tab")); }
-                        catch (Exception x) when (x is FileNotFoundException or DirectoryNotFoundException) { continue; }
-                        if (table.HasFlag(FileAttributes.ReparsePoint)) return false;
-                        if (table.HasFlag(FileAttributes.Directory)) continue;
-                        walk.Pair = true;
-                        walk.Longest = Math.Max(walk.Longest, at);
-                        walk.Unspellable |= !IsAscii(e.Name);
-                    }
-                }
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
             return true;

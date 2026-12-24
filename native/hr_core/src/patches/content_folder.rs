@@ -112,18 +112,26 @@ pub fn local_app_data() -> Option<OsString> {
 }
 
 /// The content folder below `local_app_data` of the launcher's profile, as the game's calls need it.
-/// Refused, with the reason, when the base is not absolute, when the profile's folder or `content` is a link, or when a link is among the entries the game's walk reaches. When the walk finds an archive
+/// Refused, with the reason, when the base is not absolute, when the profile's folder or `content` is a link, when a link is among the entries the game's walk reaches, when an archive's table cannot be looked at, or when a folder is so deep that no spelling of the content folder leaves room for it. When the walk finds an archive
 /// (a `.arc` with its `.tab`) the mount is also refused for a name there the game's ANSI calls cannot spell, and for a folder or an archive whose path the game's calls have no room for.
-/// A folder with no archive is left alone (`Ok(None)`) whatever its path or names are.
+/// A folder with no archive is otherwise left alone (`Ok(None)`) whatever its path or names are.
 pub fn resolve(local_app_data: Option<OsString>, staging: bool) -> Folder {
-    resolve_with(local_app_data, staging, ansi)
+    resolve_with(local_app_data, staging, ansi, table_metadata)
 }
 
-/// `resolve` with the spelling of the folder's path given to the game (`ansi` in the game), which a test replaces.
+/// Looks at an archive's table without following a link.
+type Look = fn(&Path) -> std::io::Result<Metadata>;
+
+fn table_metadata(tab: &Path) -> std::io::Result<Metadata> {
+    std::fs::symlink_metadata(tab)
+}
+
+/// `resolve` with the spelling of the folder's path given to the game (`ansi` in the game) and the look at a table, which a test replaces.
 fn resolve_with(
     local_app_data: Option<OsString>,
     staging: bool,
     spell: fn(&Path) -> Result<Vec<u8>, String>,
+    look: Look,
 ) -> Folder {
     let Some(base) = local_app_data.filter(|b| !b.is_empty()) else {
         return Ok(None);
@@ -143,7 +151,7 @@ fn resolve_with(
             Ok(_) => {}
         }
     }
-    let walk = scan(&dir)?;
+    let walk = scan(&dir, look)?;
     if !walk.pair {
         return Ok(None);
     }
@@ -154,9 +162,7 @@ fn resolve_with(
     }
     let text = spell(&dir)?;
     if text.len() + walk.longest > LONGEST {
-        return Err(
-            "a folder or an archive of the content has a path too long for the game's calls".into(),
-        );
+        return Err(TOO_LONG.into());
     }
     Ok(Some(text))
 }
@@ -181,67 +187,83 @@ struct Walk {
     unspellable: Option<String>,
 }
 
-/// Whether the `.arc` at `arc` has its `.tab` beside it. The table is looked at without following a link: a link is refused, a missing table means no pair.
-fn has_table(arc: &Path) -> Result<bool, String> {
+const TOO_LONG: &str =
+    "a folder or an archive of the content has a path too long for the game's calls";
+
+/// Whether the `.arc` at `arc` has its `.tab` beside it. The table is looked at without following a link: a link is refused, a table that is not found means no pair, and any other error is refused.
+fn has_table(arc: &Path, look: Look) -> Result<bool, String> {
     let tab = arc.with_extension("tab");
-    match std::fs::symlink_metadata(&tab) {
-        Err(_) => Ok(false),
-        Ok(m) if is_link(&m) => Err(format!(
-            "{} in the content is a link",
-            tab.file_name().unwrap_or_default().to_string_lossy()
+    let name = || {
+        tab.file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned()
+    };
+    match look(&tab) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(format!(
+            "{} in the content could not be looked at: {e}",
+            name()
         )),
+        Ok(m) if is_link(&m) => Err(format!("{} in the content is a link", name())),
         Ok(m) => Ok(m.is_file()),
     }
 }
 
 /// Walks `dir` as the game does: every level is looked into, a name that starts with `.` is skipped with what is below it, and an `.arc` (lower case) counts only with its `.tab` beside it (the game skips an
 /// archive without its table silently). Links are never followed, not even the table's: a link at an entry the walk reaches (a name starting with `.` included) refuses the tree with `Err`, wherever it is and
-/// whether or not an archive is found. What depends on how the folder is spelled to the game is only recorded (see `Walk`), so that a folder with no archive needs none of it.
-fn scan(dir: &Path) -> Result<Walk, String> {
+/// whether or not an archive is found. A folder whose search pattern is over the game's limit even below no path at all ends the walk with `Err` before it is read. What depends on how the folder is spelled
+/// to the game is only recorded (see `Walk`), so that a folder with no archive needs none of it.
+fn scan(dir: &Path, look: Look) -> Result<Walk, String> {
     let mut walk = Walk {
         longest: 4,
         ..Walk::default()
     };
-    scan_into(dir, 0, &mut walk)?;
-    Ok(walk)
-}
-
-fn scan_into(dir: &Path, below: usize, walk: &mut Walk) -> Result<(), String> {
     let read = |e: std::io::Error| format!("the content folder could not be read: {e}");
-    for entry in std::fs::read_dir(dir).map_err(read)? {
-        let entry = entry.map_err(read)?;
-        let meta = entry.metadata().map_err(read)?;
-        let name = entry.file_name();
-        if is_link(&meta) {
-            return Err(format!(
-                "{} in the content is a link",
-                name.to_string_lossy()
-            ));
-        }
-        let ascii = name.to_str().filter(|n| n.is_ascii());
-        let shown = name.to_string_lossy();
-        if shown.starts_with('.') {
-            continue;
-        }
-        let path = entry.path();
-        let at = below + 1 + shown.len();
-        if meta.is_dir() {
-            // the game's `<folder>\*.*`
-            walk.longest = walk.longest.max(at + 4);
-            if ascii.is_none() {
-                walk.unspellable.get_or_insert_with(|| shown.to_string());
+    // the folders still to read, each with the length of its path below `dir`; one of them is open at a time
+    let mut folders = vec![(dir.to_path_buf(), 0)];
+    while let Some((folder, below)) = folders.pop() {
+        for entry in std::fs::read_dir(folder).map_err(read)? {
+            let entry = entry.map_err(read)?;
+            let meta = entry.metadata().map_err(read)?;
+            let name = entry.file_name();
+            if is_link(&meta) {
+                return Err(format!(
+                    "{} in the content is a link",
+                    name.to_string_lossy()
+                ));
             }
-            scan_into(&path, at, walk)?;
-        } else if meta.is_file() && path.extension() == Some(OsStr::new("arc")) && has_table(&path)?
-        {
-            walk.pair = true;
-            walk.longest = walk.longest.max(at);
-            if ascii.is_none() {
-                walk.unspellable.get_or_insert_with(|| shown.to_string());
+            let ascii = name.to_str().filter(|n| n.is_ascii());
+            let shown = name.to_string_lossy();
+            if shown.starts_with('.') {
+                continue;
+            }
+            let path = entry.path();
+            // in UTF-16 units, as the launcher counts; a name where bytes differ is unspellable anyway
+            let at = below + 1 + shown.encode_utf16().count();
+            if meta.is_dir() {
+                // the game's `<folder>\*.*`
+                if at + 4 > LONGEST {
+                    return Err(TOO_LONG.into());
+                }
+                walk.longest = walk.longest.max(at + 4);
+                if ascii.is_none() {
+                    walk.unspellable.get_or_insert_with(|| shown.to_string());
+                }
+                folders.push((path, at));
+            } else if meta.is_file()
+                && path.extension() == Some(OsStr::new("arc"))
+                && has_table(&path, look)?
+            {
+                walk.pair = true;
+                walk.longest = walk.longest.max(at);
+                if ascii.is_none() {
+                    walk.unspellable.get_or_insert_with(|| shown.to_string());
+                }
             }
         }
     }
-    Ok(())
+    Ok(walk)
 }
 
 /// The path as the game's calls need it: its ANSI bytes. The game mounts with `_findfirst64i32`, `fopen_s` and `CreateFileA`, which read them with the system's ANSI code page (neither the game nor its
@@ -347,7 +369,11 @@ mod tests {
     }
 
     fn resolve(base: Option<OsString>, staging: bool) -> Folder {
-        resolve_with(base, staging, verbatim)
+        resolve_with(base, staging, verbatim, table_metadata)
+    }
+
+    fn walk(dir: &Path) -> Walk {
+        scan(dir, table_metadata).unwrap()
     }
     const IMAGE_SIZE: usize = 7_000_000;
     const FOLDER_BYTES: &[u8] = b"C:\\Users\\player\\AppData\\Local\\hunter-resurgence\\content";
@@ -787,38 +813,42 @@ mod tests {
         assert!(spell(Path::new(&long(99)), 932, |_| None).is_err());
     }
 
-    /// The folder's own text length the game would be given is a number here, so the limits are tested on exact values, whatever the temp folder is.
-    fn fits(text_len: usize, walk: &Walk) -> bool {
-        text_len + walk.longest <= LONGEST
+    /// Whether the mount is taken when the game is given `ROOT` bytes as the folder's own path: a number here, so the limits are tested on exact values, whatever the temp folder is.
+    fn mounts<const ROOT: usize>(dir: &Dir) -> bool {
+        match resolve_with(
+            dir.local_app_data(),
+            false,
+            |_| Ok(vec![b'x'; ROOT]),
+            table_metadata,
+        ) {
+            Ok(Some(_)) => true,
+            Err(why) if why == TOO_LONG => false,
+            other => panic!("{other:?}"),
+        }
     }
 
     #[test]
     fn a_path_the_games_calls_have_no_room_for_refuses_the_whole_tree() {
         // `<folder>\*.*` of the folder itself: 4 more bytes than the folder
         let dir = Dir::new("limits");
-        let walk = scan(&dir.content()).unwrap();
-        assert_eq!(4, walk.longest);
-        assert!(!walk.pair);
-        // an archive: the folder, a backslash and the name; its table has the same length
+        let found = walk(&dir.content());
+        assert_eq!((false, 4), (found.pair, found.longest));
+        // an archive: the folder, a backslash and the name (9 bytes); its table has the same length: 259 bytes in all are taken, 260 are not
         dir.file("pack.arc");
-        let walk = scan(&dir.content()).unwrap();
-        assert_eq!((true, 9), (walk.pair, walk.longest));
-        assert!(fits(LONGEST - 9, &walk));
-        assert!(!fits(LONGEST - 8, &walk));
-        // a mixed set: one pair fits, another in a deeper folder does not, and nothing is mounted
+        assert!(mounts::<{ 259 - 9 }>(&dir));
+        assert!(!mounts::<{ 260 - 9 }>(&dir));
+        // a mixed set: one pair fits, another in a deeper folder (30 + 1 + 34 bytes below) does not, and nothing is mounted
         let mixed = Dir::new("mixed");
         mixed.file("fits.arc");
         mixed.file(&format!("{}/{}.arc", "d".repeat(30), "f".repeat(30)));
-        // the deep pair is 30 + 1 + 34 bytes below the folder
-        let walk = scan(&mixed.content()).unwrap();
-        assert_eq!(1 + 30 + 1 + 34, walk.longest);
-        assert!(fits(LONGEST - 66, &walk));
-        assert!(!fits(LONGEST - 65, &walk));
-        // a folder of the walk whose search pattern is the longest, with its archive elsewhere
+        assert!(mounts::<{ 259 - 66 }>(&mixed));
+        assert!(!mounts::<{ 260 - 66 }>(&mixed));
+        // a folder of the walk whose search pattern (1 + 20 + 4) is the longest, with its archive elsewhere
         let pattern = Dir::new("pattern");
         pattern.file("pack.arc");
         std::fs::create_dir_all(pattern.content().join("e".repeat(20))).unwrap();
-        assert_eq!(1 + 20 + 4, scan(&pattern.content()).unwrap().longest);
+        assert!(mounts::<{ 259 - 25 }>(&pattern));
+        assert!(!mounts::<{ 260 - 25 }>(&pattern));
         // names the game skips need no room
         let dots = Dir::new("dots");
         dots.file(&format!(".{}.arc", "h".repeat(100)));
@@ -829,8 +859,43 @@ mod tests {
                 longest: 4,
                 ..Walk::default()
             },
-            scan(&dots.content()).unwrap()
+            walk(&dots.content())
         );
+    }
+
+    #[test]
+    fn a_tree_deeper_than_the_limit_is_refused_without_reading_further() {
+        let dir = Dir::new("deep-end");
+        dir.file("pack.arc");
+        // 1 + 100 + 1 + 100 + 1 + 52 + 4 = 259: the last search pattern fits below an empty path
+        let fits = format!("{}/{}/{}", "d".repeat(100), "e".repeat(100), "f".repeat(52));
+        std::fs::create_dir_all(dir.content().join(&fits)).unwrap();
+        assert_eq!(259, walk(&dir.content()).longest);
+        // one level further down is refused, and nothing in it is looked at: the look at a table there would panic
+        let over = format!("{}/{}/{}", "d".repeat(100), "e".repeat(100), "f".repeat(53));
+        dir.file(&format!("{over}/beyond.arc"));
+        std::fs::remove_file(dir.content().join("pack.arc")).unwrap();
+        assert_eq!(
+            Err(TOO_LONG.to_string()),
+            scan(&dir.content(), |tab| panic!("looked at {tab:?}"))
+        );
+        assert_eq!(Err(TOO_LONG.into()), resolve(dir.local_app_data(), false));
+    }
+
+    #[test]
+    fn a_table_that_cannot_be_looked_at_refuses_the_mount() {
+        use std::io::{Error, ErrorKind};
+        let dir = Dir::new("tab-error");
+        dir.file("pack.arc");
+        let mount = |look: Look| resolve_with(dir.local_app_data(), false, verbatim, look);
+        let Err(why) = mount(|_| Err(Error::from(ErrorKind::PermissionDenied))) else {
+            panic!("an unreadable table was taken as none")
+        };
+        assert!(
+            why.starts_with("pack.tab in the content could not be looked at: "),
+            "{why}"
+        );
+        assert_eq!(Ok(None), mount(|_| Err(Error::from(ErrorKind::NotFound))));
     }
 
     /// The root is spelled by `unspellable` (as a profile under a non-ASCII user name with no short name would be) or too long: only a folder with an archive pair is refused for it.
@@ -849,34 +914,30 @@ mod tests {
         for spell in [unspellable, too_long] {
             // empty, only notes (one outside ASCII), only a dot file, an archive without its table, a folder outside ASCII with nothing in it
             let dir = Dir::new("nothing");
-            assert_eq!(Ok(None), resolve_with(dir.local_app_data(), false, spell));
+            let resolve =
+                |dir: &Dir| resolve_with(dir.local_app_data(), false, spell, table_metadata);
+            assert_eq!(Ok(None), resolve(&dir));
             dir.alone("notes.txt");
             dir.alone("n\u{f6}te.txt");
-            assert_eq!(Ok(None), resolve_with(dir.local_app_data(), false, spell));
+            assert_eq!(Ok(None), resolve(&dir));
             dir.alone(".hidden.arc");
             dir.alone("\u{fc}ber.arc");
             std::fs::create_dir_all(dir.content().join("\u{fc}ber")).unwrap();
-            assert_eq!(Ok(None), resolve_with(dir.local_app_data(), false, spell));
+            assert_eq!(Ok(None), resolve(&dir));
             let only_dot = Dir::new("only-dot");
             only_dot.file(".hidden.arc");
-            assert_eq!(
-                Ok(None),
-                resolve_with(only_dot.local_app_data(), false, spell)
-            );
+            assert_eq!(Ok(None), resolve(&only_dot));
         }
         // with an archive pair the same roots are refused, each with its own reason
         let dir = Dir::new("pair");
         dir.file("pack.arc");
         assert_eq!(
             refused,
-            resolve_with(dir.local_app_data(), false, unspellable)
+            resolve_with(dir.local_app_data(), false, unspellable, table_metadata)
         );
         assert_eq!(
-            Err(
-                "a folder or an archive of the content has a path too long for the game's calls"
-                    .into()
-            ),
-            resolve_with(dir.local_app_data(), false, too_long)
+            Err(TOO_LONG.into()),
+            resolve_with(dir.local_app_data(), false, too_long, table_metadata)
         );
     }
 
@@ -899,7 +960,10 @@ mod tests {
         notes.file("pack.arc");
         notes.alone("n\u{f6}te.txt");
         notes.alone(".\u{fc}ber.arc");
-        assert!(resolve(notes.local_app_data(), false).is_ok());
+        assert!(matches!(
+            resolve(notes.local_app_data(), false),
+            Ok(Some(_))
+        ));
     }
 
     /// A junction (`mklink /J`, no rights needed) from `link` to `target`.
@@ -1016,19 +1080,19 @@ mod tests {
         let dir = Dir::new("tab-link");
         let arc = dir.content().join("pack.arc");
         std::fs::write(&arc, b"x").unwrap();
-        assert_eq!(Ok(false), has_table(&arc));
+        assert_eq!(Ok(false), has_table(&arc, table_metadata));
         let target = dir.0.join("target");
         std::fs::create_dir_all(&target).unwrap();
         junction(&dir.content().join("pack.tab"), &target);
         // a followed link would say "no table" (a folder is no file) or, with the target gone, "no such file"
         assert_eq!(
             Err("pack.tab in the content is a link".into()),
-            has_table(&arc)
+            has_table(&arc, table_metadata)
         );
         std::fs::remove_dir_all(&target).unwrap();
         assert_eq!(
             Err("pack.tab in the content is a link".into()),
-            has_table(&arc)
+            has_table(&arc, table_metadata)
         );
         assert!(resolve(dir.local_app_data(), false).is_err());
     }
@@ -1049,7 +1113,7 @@ mod tests {
         found(resolve(dir.local_app_data(), false), &dir.content());
     }
 
-    /// A linked `.tab` or `.arc` does not count: whenever the link was made the mount is refused. A file link needs a right some PCs do not give (error 1314), and only that error skips the test.
+    /// A linked `.tab` or `.arc` does not count: whenever the link was made the mount is refused. A file link needs a right some PCs do not give (error 1314), and only that error skips the test, never on GitHub Actions (whose Windows runners have the right).
     #[cfg(windows)]
     #[test]
     fn a_linked_table_or_archive_does_not_count() {
@@ -1063,7 +1127,10 @@ mod tests {
                 dir.content().join(linked),
             ) {
                 Ok(()) => {}
-                Err(e) if e.raw_os_error() == Some(1314) => {
+                Err(e)
+                    if e.raw_os_error() == Some(1314)
+                        && std::env::var_os("GITHUB_ACTIONS").is_none() =>
+                {
                     eprintln!("skipped: no right to make file links ({e})");
                     return;
                 }
