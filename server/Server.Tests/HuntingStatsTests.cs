@@ -55,6 +55,22 @@ public class HuntingStatsTests : StateTestBase
     static string Names(JsonNode rows, string key) => string.Join(",", rows.AsArray().Select(r => (string)r![key]!));
 
     [Fact]
+    public void CollectablesAreListedByTypeIdOnTheProfileAndOnAHuntsPage()
+    {
+        state = Online();
+        Players(1);
+        // the order a restored backup keeps, with a key that is no number in the middle
+        var rows = string.Join(", ", new[] { "1019", "1034", "1022", "2038", "note", "2055", "3", "1", "0", "1038" }.Select(type => $"\"{type}\": {{\"collected\": 1}}"));
+        var stats = $$$"""{"collectables": {{{{rows}}}}}""";
+        using (var con = state.Store.Open(First))
+            PlayerRows.SetStatistics(con, O(stats), 0, 0, null, null);
+        Assert.Equal("#0,#1,#3,#1019,#1022,#1034,#1038,#2038,#2055,note", Names(state.StatisticsPage(First, true)["collectables"]!, "name"));
+        state.ConnectReply(First);  // and a hunt's page, its pickups in another order
+        state.HeartbeatReply(First, Events([.. new[] { 1019, 3, 1022, 1 }.Select(type => O($$"""{"event": 24, "collectable_id": {{type}}, "type": {{type}}, "x": 1, "y": 2, "z": 3, "scale": 100}"""))]));
+        Assert.Equal("#1,#3,#1019,#1022", Names(state.PublicHunt(First, null)!["collectableTypes"]!, "name"));
+    }
+
+    [Fact]
     public void ThreeHoursHereAndNineHundredRestoredAreNineHundredThreeInTotalAndThreeHere()
     {
         state = Online();

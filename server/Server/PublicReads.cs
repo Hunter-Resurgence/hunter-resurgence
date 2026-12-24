@@ -374,7 +374,8 @@ public sealed partial class State
                 });
             }
         var collectables = new List<JsonNode?>();
-        foreach (var (type, c) in withCollectables ? total["data"]!["collectables"] as JsonObject ?? [] : [])
+        // ascending by type id, the original's order, not the stored one (#1757); a key that is no number goes last, in its stored order
+        foreach (var (type, c) in (withCollectables ? total["data"]!["collectables"] as JsonObject ?? [] : []).OrderBy(c => long.TryParse(c.Key, out var order) ? order : long.MaxValue))
             collectables.Add(new JsonObject
             {
                 ["name"] = long.TryParse(type, out var id) ? CollectableName(id) : type, ["category"] = long.TryParse(type, out var typeId) ? CollectableCategory(typeId) : "", ["collected"] = Count(N(c, "collected")),
