@@ -70,6 +70,8 @@ public class SpecialRewardTests : StateTestBase
         return [.. con.Rows(sql).Select(r => (T)r[0]!)];
     }
 
+    long Count() => Rows<long>("SELECT json_extract(body, '$.hard') FROM daily_missions WHERE account_id = $a")[0];
+
     List<long> Items() => Rows<long>("SELECT item_id FROM items WHERE account_id = $a AND item_id BETWEEN 1100 AND 1104 ORDER BY guid");
 
     List<string> Trophies() => Rows<string>("SELECT json_extract(node, '$.image') FROM trophies WHERE account_id = $a AND source = '/v1/Trophy/list' ORDER BY CAST(id AS INTEGER)")
@@ -125,19 +127,63 @@ public class SpecialRewardTests : StateTestBase
     }
 
     [Fact]
-    public void TestABrokenStreakStartsTheCountAgain()
+    public void TestANewStreakCountsAgainAndPaysOnlyAboveTheHighestStepRewarded()
     {
         for (var n = 1; n <= 4; n++)
         {
             HardDay(n, D0.AddDays(n));
             Spot();
         }
+        Toasts();
         On(D0.AddDays(10));  // days were skipped: the streak broke
         state.DailyCalendarReply(ME);
         state.DailyActivate(ME);
-        HardDay(5, D0.AddDays(11));  // the streak's 5th Hard day, of a count that started again
+        var em = Em();
+        for (var n = 1; n <= 4; n++)
+        {
+            HardDay(n, D0.AddDays(10 + n));
+            Spot();
+            Assert.Equal(n, Count());
+        }
+        Assert.Equal(em, Em());
+        Assert.Empty(Toasts());
+        HardDay(5, D0.AddDays(20));
+        Spot();
+        Assert.Equal([1100L], Items());
+    }
+
+    [Theory]
+    [InlineData(false, false, 2)]  // the one Hard day completed here is taken as this streak's
+    [InlineData(true, false, 1)]  // the wallet shows it was an earlier streak's
+    [InlineData(true, true, 2)]  // unless a Resume Streak card was got here: the streak may be older than its day says
+    public void TestARunningStreakStartsFromTheHardDaysItDidAndPaysNoneOfThemAfterwards(bool earlierRow, bool card, long step)
+    {
+        HardDay(2, D0);  // the streak's day 32, the 16th one was played
+        Sql("UPDATE daily_missions SET body = json_set(json_remove(body, '$.hard'), '$.days', json('{\"3\": 1}')) WHERE account_id = $a");
+        if (earlierRow)
+            Sql("INSERT INTO wallet_log (account_id, ts, currency, amount, after, summary, item_ids, base) VALUES ($a, 1, 'gm', 1000, 1000, 'Reward for Daily Mission', '[]', 1000)");
+        if (card)
+            Sql("INSERT INTO wallet_log (account_id, ts, currency, amount, after, summary, item_ids, base) VALUES ($a, 1, 'em', -200, 0, 'Payment', '[1051]', -200)");
+        var em = Em();
+        Spot();
+        Assert.Equal(step, Count());
+        Assert.Equal(em + 50, Em());  // this day's step only
+    }
+
+    [Fact]
+    public void TestARestoreThatDropsARewardGivesNoSecondOne()
+    {
+        HardDay(5, D0);
+        Sql("UPDATE daily_missions SET body = json_set(body, '$.hard', 4) WHERE account_id = $a");
+        Spot();
+        Toasts();
+        using (var con = state.Store.Open(ME))
+            PlayerRows.ClearModel(con);  // a restore of a backup zip
+        HardDay(5, D0.AddDays(1));
+        Sql("UPDATE daily_missions SET body = json_set(body, '$.hard', 4) WHERE account_id = $a");
         Spot();
         Assert.Empty(Items());
+        Assert.Empty(Toasts());
     }
 
     [Fact]
@@ -240,10 +286,12 @@ public class SpecialRewardTests : StateTestBase
     }
 
     [Fact]
-    public void TestTheWebsiteShowsTheNextItemOrTrophyAndTheHardMissionsLeft()
+    public void TestTheWebsiteShowsTheNextStepThatPaysAndTheHardMissionsLeft()
     {
         List<string> Rewards() => [.. state.WebDaily(ME)!["missions"]!.AsArray().SelectMany(m => m!["rewards"]!.AsArray()).Select(r => (string)r!)];
         HardDay(1, D0);
+        Assert.Contains("Next special reward: 50 em$. Hard missions to go: 1.", Rewards());
+        Sql("UPDATE daily_missions SET body = json_set(body, '$.hard_paid', 4) WHERE account_id = $a");  // an earlier streak got 4
         Assert.Contains("Next special reward: Reward 1100. Hard missions to go: 5.", Rewards());
         Spot();
         Assert.Contains("Next special reward: Reward 1100. Hard missions to go: 4.", Rewards());

@@ -216,7 +216,7 @@ public sealed class MissionTexts
     static readonly (string Given, string Next) EnglishSpecial = ("Special reward: {0}.", "Next special reward: {0}. Hard missions to go: {1}.");
     static readonly Dictionary<string, (string Given, string Next)> Special = new()
     {
-        ["cs"] = ("Zvláštní odměna: {0}.", "Další zvláštní odměna: {0}. Zbývá těžkých misí: {1}."),
+        ["cs"] = ("Speciální bonus: {0}.", "Další zvláštní odměna: {0}. Zbývá těžkých misí: {1}."),
         ["da"] = ("Særlig belønning: {0}.", "Næste særlige belønning: {0}. Svære missioner tilbage: {1}."),
         ["de"] = ("Sonderbelohnung: {0}.", "Nächste Sonderbelohnung: {0}. Noch schwere Missionen: {1}."),
         ["es"] = ("Recompensa especial: {0}.", "Próxima recompensa especial: {0}. Misiones difíciles restantes: {1}."),

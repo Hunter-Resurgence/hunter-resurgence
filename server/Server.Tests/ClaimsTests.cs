@@ -478,10 +478,20 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
         Assert.Equal(wallet, state.Wallet(player).ToJsonString());
     }
 
-    [Fact]
-    public void TestAClaimKeepsADailyMissionsSpecialItem()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]  // the archive brings the item too, and the account may own one: the claim makes no second copy
+    public void TestAClaimKeepsADailyMissionsSpecialItemOnce(bool archived)
     {
-        WithMissions();
+        if (archived)
+        {
+            using var con = new SqliteConnection($"Data Source={ArchivePath};Pooling=False");
+            con.Open();
+            using var cmd = con.CreateCommand();
+            cmd.CommandText = """UPDATE reply SET body = CAST('{"9002":[{"id":9201,"slot":1,"units":null,"metadata":{}}]}' AS BLOB) WHERE uid = 3001 AND path LIKE 'Inventory_dict%'""";
+            cmd.ExecuteNonQuery();
+        }
+        WithMissions(kitLimit: 1);
         var (player, _) = SignedIn("player");
         using (var con = state.Store.Open(player))
             state.GiveSpecialItem(con, 9002);
