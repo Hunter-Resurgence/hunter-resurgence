@@ -88,14 +88,15 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
         if (url.StartsWith("steam://install/") && mock == "licence:owned") installed = true; // Steam installs the game; the next look for it finds it
     }
     /// <summary>The content packages step of a start, before the launch (as the launcher's): "content:download" shows the download notice for <see cref="Pause"/>.</summary>
-    public void PrepareStart()
+    public MountedContent? PrepareStart(IReadOnlyList<string> addons)
     {
-        if (mock != "content:download") return;
+        if (mock != "content:download") return null;
         ContentDownload = new(12 << 20, 85 << 20);
         StartStateChanged?.Invoke();
         downloadDone.Wait(Pause); // ends early with FinishDownload
         ContentDownload = null;
         StartStateChanged?.Invoke();
+        return null;
     }
     public Result StartGame(GameLaunch launch)
     {

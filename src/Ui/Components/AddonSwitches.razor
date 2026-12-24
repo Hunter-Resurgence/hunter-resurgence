@@ -1,0 +1,45 @@
+@inject IAddonsService Addons
+
+@* the player's add-on switches (docs/website.md#add-ons): in the launcher's "Seasonal events" dialog and on the website's settings page; nothing while the server offers none *@
+@if (switches.Count > 0)
+{
+    <fieldset class="addons">
+        <legend>@L["Addons.Title"]</legend>
+        @foreach (var s in switches)
+        {
+            <label><input type="checkbox" class="tick" id="addon-@s.Id" aria-describedby="addon-@s.Id-text" disabled="@busy" @bind="s.On" @bind:after="() => Save(s)" /> @L[$"Addon.{s.Id}.Name"]</label>
+            <p id="addon-@s.Id-text">@L[$"Addon.{s.Id}.Text"]</p>
+        }
+        <p class="rules">@L["Addons.NextStart"] @L["Addons.Host"]</p>
+        @if (failed) { <p class="error" role="alert">@L["Events.Failed"]</p> }
+    </fieldset>
+}
+
+@code {
+    /// <summary>Told once the server has answered: whether it offers an add-on this version shows.</summary>
+    [Parameter] public EventCallback<bool> Answered { get; set; }
+
+    sealed class Switch(string id, bool on)
+    {
+        public string Id => id;
+        public bool On = on;
+    }
+
+    List<Switch> switches = [];
+    bool busy, failed;
+
+    // an add-on this version has no text for is not shown
+    protected override async Task OnInitializedAsync()
+    {
+        switches = [.. (await Addons.GetAsync() ?? []).Where(a => !L[$"Addon.{a.Id}.Name"].ResourceNotFound).Select(a => new Switch(a.Id, a.On))];
+        await Answered.InvokeAsync(switches.Count > 0);
+    }
+
+    async Task Save(Switch s)
+    {
+        (busy, failed) = (true, false);
+        if (!await Addons.SetAsync(s.Id, s.On))
+            (s.On, failed) = (!s.On, true);
+        busy = false;
+    }
+}

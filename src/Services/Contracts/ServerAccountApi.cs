@@ -72,6 +72,8 @@ public static class ServerAccountApi
     public const string Loadouts = "/account/loadouts";
     /// <summary>GET with the cookie: 200 <see cref="ServerEvents"/>, whether the player plays seasonal events, whether the setting is locked and the event that runs now; POST with <c>X-Requested-With</c> and the form <c>play=1</c> or <c>play=0</c>: stores the setting, 200 like the GET, or 409 <c>locked</c> while the event has no opt-out.</summary>
     public const string Events = "/account/events";
+    /// <summary>GET with the cookie: 200 <see cref="ServerAddons"/>, the add-ons the server offers and the player's switches; POST with <c>X-Requested-With</c> and the form <c>id=</c> and <c>on=1</c> or <c>on=0</c>: stores one, 200, or 400 for an add-on not offered. An older server answers 404.</summary>
+    public const string Addons = "/account/addons";
     /// <summary>POST with <c>X-Requested-With</c> and the form <c>use_imperial=1</c> or <c>use_imperial=0</c>: stores the player's units on the account (the game's <c>account.use_imperial</c>, <see cref="ServerAccount.Imperial"/>), 200; or the form <c>time_zone=Europe/Paris</c> (empty: the browser's): stores the time zone of the pages' times (<see cref="ServerAccount.TimeZone"/>).</summary>
     public const string Settings = "/account/settings";
     /// <summary>GET with the cookie: 200 the player's harvest card, <see cref="HarvestCardSettings"/> (camelCase JSON; the default card until one is saved); POST with <c>X-Requested-With</c> and the form <c>card=</c> the settings as JSON (400 for anything else than the exact shape), or <c>reset=1</c>: stores or clears it, 200 like the GET.</summary>
@@ -137,6 +139,9 @@ public sealed record ServerThread(ServerMessage[] Messages);
 public sealed record ServerEvent(string Name, string Define, int[] Reserves, [property: System.Text.Json.Serialization.JsonPropertyName("start_hours")] int[]? StartHours = null,
     [property: System.Text.Json.Serialization.JsonPropertyName("drawn_reserves")] int[]? Drawn = null);
 
+/// <summary><see cref="ServerAccountApi.Addons"/>: the offered add-ons, in the server's order.</summary>
+public sealed record ServerAddons(Addon[] Addons);
+
 /// <summary><see cref="ServerAccountApi.Events"/>: <c>Event</c> is null when none runs; <c>Locked</c>: every player plays the event and the setting cannot be changed (an older server sends none: false).</summary>
 public sealed record ServerEvents(bool Play, bool Locked, ServerEvent? Event);
 
@@ -194,8 +199,9 @@ public sealed record ServerEventPanel(string? Name, string? Title, long Start, l
     EventPresents? Presents = null, ServerEventCompetition[]? Competitions = null, EventAnimal[]? Animals = null, EventDaily? Daily = null,
     [property: System.Text.Json.Serialization.JsonPropertyName("ended_competitions")] ServerEventCompetition[]? EndedCompetitions = null);
 /// <summary>An item of <see cref="ServerAccountApi.Inventory"/>: <c>Guid</c> names the copy; <c>Units</c> is null for an item that is not counted; <c>Category</c> and <c>CategoryName</c> are the store's sub-category, "" for none; <c>Slot</c> is above 0 when <c>Equipped</c>; <c>Expires</c> is unix seconds, 0 for an unlimited license, null for none;
-/// <c>Sell</c> is what selling the copy back pays now, null when it cannot be sold.</summary>
-public sealed record ServerInventoryItem(int Id, string Name, string Variant, string Category, string CategoryName, int? Units, int Slot, bool Equipped, long? Expires = null, long Guid = 0, ServerSellOffer? Sell = null);
+/// <c>Sell</c> is what selling the copy back pays now, null when it cannot be sold. <c>KindCategory</c> and <c>KindCategoryName</c> are the sub-category of an event item's kind; absent for any other item, and from an older server.</summary>
+public sealed record ServerInventoryItem(int Id, string Name, string Variant, string Category, string CategoryName, int? Units, int Slot, bool Equipped, long? Expires = null, long Guid = 0, ServerSellOffer? Sell = null,
+    string? KindCategory = null, string? KindCategoryName = null);
 
 /// <summary>What selling a copy back pays: <c>Currency</c> is <c>em</c> or <c>gm</c>.</summary>
 public sealed record ServerSellOffer(string Currency, long Refund);

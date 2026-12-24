@@ -331,6 +331,9 @@ The operator's reversible mark that delays and watches without banning. A held a
 **Locked account** (lock):
 An account the operator froze, for a dispute, a legal request or a takeover: its owner cannot sign in, start the game or play (the website and the launcher say "This account is locked"), every other player finds it as a handle that does not exist, and none of its data changes; an unlock gives everything back (the player signs in again). Kept by Steam id, like a ban; not a ban, which ends the account's access for good (its reason is the operator's, never shown to the player). `admin lock-account`, `unlock-account`, `lock --list`; listed by `review list`.
 
+**Add-on**:
+An animal beyond the original game's that a player can switch off for his hunts; not tied to an event.
+
 **Seasonal event**:
 A themed event the operator switches on for a window of time on some reserves, with its own creatures and missions. Each player can turn it off ("Play seasonal events"), unless the operator locked that event.
 
@@ -338,7 +341,7 @@ A themed event the operator switches on for a window of time on some reserves, w
 A creature that lives only on the reserves of a seasonal event while it runs, such as the werewolf or the wendigo.
 
 **Possessed animal**:
-The seasonal event's version of an ordinary species on its reserves: the event's coat, much more health, and only the event's silver ammunition permitted on it. Players who turn the event off get the normal animals. The coyote and the blacktail deer are possessed in their event coat too (silver only), without the extra health.
+The seasonal event's version of an ordinary species on its reserves: the event's coat, much more health, and only the event's silver ammunition permitted on it. Players who turn the event off get the normal animals. The coyote and the blacktail deer in their event coat are possessed like the others.
 
 **Event animals**:
 The event creatures and the possessed animals together: the animals judged by the event's permitted ammunition (the store's second "Permitted for" table); a normal animal is judged by its species' own list.
@@ -446,11 +449,11 @@ The 8-character code (letters A-Z and digits 2-9, no look-alikes) every account 
 _Avoid_: invite code, promo code
 
 **Recruit**:
-A player who entered another player's referral code. He gets the recruit reward at once; once he qualifies he counts toward the recruiter's reward levels.
+A player who entered another player's referral code. He gets the recruit reward at once; once he qualifies he is counted toward the recruiter's reward levels, unless the weekly cap or a hold keeps him uncounted for now, or he shared the recruiter's device when he qualified (then never).
 _Avoid_: referral (for the player), invitee
 
 **Recruiter**:
-The player whose referral code a recruit entered; rewarded step by step as his recruits qualify.
+The player whose referral code a recruit entered; rewarded step by step as his recruits are counted.
 _Avoid_: referrer, inviter
 
 **Qualification**:
