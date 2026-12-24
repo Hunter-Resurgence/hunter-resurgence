@@ -165,7 +165,7 @@ public sealed partial class State
         con.Exec("UPDATE harvests SET account_id = ?1, kill_id = ?2, body = ?3 WHERE account_id = $a AND kill_id = ?4", to, kill, Py.Dumps(page), h.Kill);
         con.Exec("UPDATE events SET account_id = ?1 WHERE account_id = $a AND id IN (?2, ?3)", to, h.EventId, e22 ?? h.EventId);  // the trophy measurement goes with the harvest
         con.Exec("UPDATE harvest_flags SET account_id = ?1, kill_id = ?2 WHERE account_id = $a AND kill_id = ?3", to, kill, h.Kill);  // a flagged harvest stays flagged (HarvestChecks.cs)
-        con.Exec("UPDATE brought_harvests SET account_id = ?1, kill_id = ?2 WHERE account_id = $a AND kill_id = ?3", to, kill, h.Kill);
+        con.Exec("UPDATE brought_harvests SET account_id = ?1, kill_id = ?2, expedition = ?3 WHERE account_id = $a AND kill_id = ?4", to, kill, toHunt, h.Kill);
         if (DecisionRefs is { } refs)
             Decisions.Bring(con, refs, h.Hunt, to, kill, (long)h.Ts);  // the harvester's game brought it (docs/server.md#anti-cheat-service)
         foreach (var l in con.Rows("SELECT n, node FROM lodges WHERE account_id = $a"))  // a mounted trophy is taken down

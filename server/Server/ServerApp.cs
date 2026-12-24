@@ -438,7 +438,7 @@ public static class ServerApp
                     kept.Store.PurgeReadDays(Store.Now());
                     kept.Store.PurgeDevices(Store.Now());
                     kept.Store.PurgeExpired();
-                    Decisions.Purge(kept.Store, Store.Now());
+                    Decisions.Purge(kept.Store, Store.Now(), SeamSettings.KeepDays(o.Game.Cfg));
                 }
                 catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException)  // retried within the hour
                 {

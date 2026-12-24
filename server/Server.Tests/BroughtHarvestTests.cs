@@ -117,7 +117,8 @@ public partial class MpHarvestTests
         now += 60;
         Bring(461, seed: 2);
         var (host, hunt, second) = (Refs.Player(HostSteam), HuntOf(HOST), (long)now * 1000);
-        Assert.True(await seam.Deliver(service, Decided.Brought(host, new string('b', 32), 1, Next()), Decided.Brought(Refs.Player(GuestSteam), null, 1, Next())));
+        // no row of either: the decisions are kept for harvests that get theirs later
+        Assert.False(await seam.Deliver(service, Decided.Brought(host, new string('b', 32), 1, Next()), Decided.Brought(Refs.Player(GuestSteam), null, 1, Next())));
         Assert.False(await seam.Deliver(service, Decided.Brought(host, null, 1, second)));  // not the row of that very second or later
         Assert.Equal([$"{GUEST} 1 0 1 +", $"{GUEST} 2 0 0 +"], Rows());
         await seam.Deliver(service, Decided.Brought(host, hunt, 1, Next()));
@@ -174,6 +175,82 @@ public partial class MpHarvestTests
         Decisions.Purge(state.Store, (long)now + 7 * Day);
         Assert.Equal(["3", "4"], Kept());
         Assert.Equal(4, Rows().Length);
+    }
+
+    [Fact]
+    public async Task ADeletedBringerWhoSignsInAgainKeepsNothingPastItsTimes()
+    {
+        Steams();
+        var seam = Service();
+        Game(GUEST);
+        for (var i = 0; i < 3; i++) Bring(460 + i, seed: 1 + i);
+        const long Day = 86400;
+        var (host, t) = (Refs.Player(HostSteam), (long)now);
+        await seam.Deliver(service, Decided.Solo(host, t + 90 * Day, Next()));
+        using (var con = state.Store.Open())
+            con.Exec("UPDATE brought_harvests SET marked = 1, hidden = 1 WHERE kill_id = 2");
+        state.Store.DeleteAccount(HOST, t);
+        state.CreateAccount(5001, "back_again", HostSteam);
+        using (var con = state.Store.Open())
+            con.Exec("UPDATE brought_harvests SET ts = ?, marked = 1 WHERE kill_id = 3", t + Day);  // brought by the new account
+        long[] Named()
+        {
+            using var con = state.Store.Open();
+            return [.. con.Rows("SELECT kill_id FROM brought_harvests WHERE player IS NOT NULL ORDER BY kill_id").Select(r => (long)r[0])];
+        }
+        long Solos() { using var con = state.Store.Open(); return (long)con.Scalar("SELECT COUNT(*) FROM solo_players")!; }
+        Decisions.Purge(state.Store, t + 7 * Day);
+        Assert.Equal([2, 3], Named());
+        Decisions.Purge(state.Store, t + 179 * Day);
+        Assert.Equal([2, 3], Named());
+        Assert.Equal(1, Solos());  // decided before the delete, its end not 90 days old: the delete's time takes it
+        Decisions.Purge(state.Store, t + 180 * Day);
+        Assert.Equal([3], Named());
+        Assert.Equal(0, Solos());
+        using (var con = state.Store.Open())
+            Assert.Equal(0L, con.Scalar("SELECT COUNT(*) FROM decision_deletions"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AHarvestThatGetsItsRowLaterTakesAnEarlierBroughtDecision(bool movedByTheOperator)
+    {
+        if (movedByTheOperator) Past();
+        Steams();
+        var seam = Service();
+        if (!movedByTheOperator) Game(GUEST);
+        var host = Refs.Player(HostSteam);
+        if (movedByTheOperator) Bring(460);
+        // `Past` runs on the machine's clock
+        await seam.Deliver(service, Decided.Brought(host, null, 1, movedByTheOperator ? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 2000 : Next()));
+        if (movedByTheOperator) Assert.Contains(state.MoveMpHarvests(apply: true), l => l.StartsWith("moved 1 harvests"));
+        else Bring(460);
+        Assert.Equal([$"{GUEST} 1 0 1 +"], Rows());
+    }
+
+    [Fact]
+    public void AStartPutsRightWhatAnOlderServerMovedAndKeepsNoRowWithoutItsHarvest()
+    {
+        Steams();
+        Service();
+        Game(GUEST);
+        Bring(460);
+        Bring(461, seed: 2);
+        using (var con = state.Store.Open(GUEST))
+        {
+            con.Begin();
+            Restorer.Adopt(con, GUEST, 99);
+            con.Commit();
+        }
+        using (var con = state.Store.Open())
+        {
+            // as an older server leaves them: the first row under the id its restore left, the second naming a kill its `mp-harvests` moved on
+            con.Exec("UPDATE brought_harvests SET account_id = ? WHERE kill_id = 1", GUEST);
+            con.Exec("UPDATE brought_harvests SET kill_id = 77 WHERE kill_id = 2");
+        }
+        _ = new Store(Db);
+        Assert.Equal(["99 1 0 0 +"], Rows());
     }
 
     [Theory]

@@ -248,9 +248,9 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
     }
 
     // The archive reads the tables from the schema; it finds an account by the column names of Evidence.AccountColumns and `steam_id64`. A new table that names an account in another way
-    // fails here: add its column name there. A table with no account at all joins this list, and so does `solo_players`: it holds only keyed hashes, and a delete leaves its rows (docs/server.md#anti-cheat-service).
+    // fails here: add its column name there. A table with no account at all joins this list, and so do the anti-cheat decision tables without an account id: they hold only keyed hashes, kept for a bounded time after a delete (docs/server.md#anti-cheat-service).
     static readonly string[] NoAccount =
-        ["aggregate_marks", "banned_ips", "bug_bounty_paid", "bundle_shares", "events_log", "held_profiles", "id_counter", "ip_ban_meta", "maintenance", "news", "news_texts", "own_limit_pass",
+        ["aggregate_marks", "banned_ips", "brought_decisions", "bug_bounty_paid", "bundle_shares", "decision_deletions", "events_log", "held_profiles", "id_counter", "ip_ban_meta", "maintenance", "news", "news_texts", "own_limit_pass",
          "photo_counter", "referral_release", "restore_keep", "schema_marks", "seasons", "solo_players", "store_sale_picks", "taxidermy_grace"];
 
     [Fact]

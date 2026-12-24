@@ -29,6 +29,8 @@ static class Decided
 
     public static JsonObject Brought(string player, string? hunt, int brought, long at) => new() { ["player"] = player, ["hunt"] = hunt, ["brought"] = brought, ["at"] = at };
 
+    static int pages;
+
     public static Task<(int, JsonNode?)?> Page(JsonNode? cursor, bool more, params JsonObject[] changes) => Task.FromResult<(int, JsonNode?)?>((200, new JsonObject
     {
         ["changes"] = new JsonArray([.. changes.Select(c => c.DeepClone())]), ["cursor"] = cursor?.DeepClone(), ["more"] = more, ["prefixes"] = new JsonArray(),
@@ -37,7 +39,7 @@ static class Decided
     /// <summary>One `sync` that brings <paramref name="changes"/> and says more wait: true when none of them wrote anything.</summary>
     public static Task<bool> Deliver(this Seam seam, FakeService service, params JsonObject[] changes)
     {
-        service.Answer = (_, _, _) => Page(null, true, changes);
+        service.Answer = (_, _, _) => Page(Interlocked.Increment(ref pages), true, changes);
         return seam.SyncAsync();
     }
 }
@@ -111,7 +113,7 @@ public class SeamDecisionTests : StateTestBase
         var stored = Stored();
         Assert.Contains($"hunt|{Player}|1|{at}", stored);
         Assert.Contains($"solo|{player}|{(long)now + 3600}|{at}", stored);
-        Assert.Contains($"brought|{Player}|1|{(long)now - 100}|{player}|{hunt}|1|0|{at + 1}", stored);
+        Assert.Contains($"brought|{Player}|1|{(long)now - 100}||{player}|{hunt}|1|{at}|0|{at + 1}", stored);
         now += 60;
         var restarted = NewSeam();
         Assert.True(await restarted.Deliver(service, page));  // sent again
@@ -192,7 +194,7 @@ public class SeamDecisionTests : StateTestBase
             if (path != "/v1/sync") return Task.FromResult<(int, JsonNode?)?>(null);
             times.Enqueue(Stopwatch.GetTimestamp());
             // the first writes, the second is the same again and writes nothing, the third ends the changes
-            return Decided.Page(null, times.Count < 3, solo);
+            return Decided.Page(times.Count, times.Count < 3, solo);
         };
         var seam = NewSeam();
         await ((IHostedService)seam).StartAsync(TestContext.Current.CancellationToken);
@@ -202,6 +204,41 @@ public class SeamDecisionTests : StateTestBase
         var (afterWriting, afterNothing) = (Stopwatch.GetElapsedTime(at[0], at[1]), Stopwatch.GetElapsedTime(at[1], at[2]));
         Assert.InRange(afterWriting.TotalSeconds, 1.8, 8);
         Assert.InRange(afterNothing.TotalSeconds, 0, 1.5);
+    }
+
+    [Fact]
+    public async Task APageThatStaysAtOneCursorIsNotFollowedAtOnce()
+    {
+        var seam = NewSeam();
+        service.Answer = (_, _, _) => Decided.Page("x", true);
+        Assert.True(await seam.SyncAsync());
+        Assert.False(await seam.SyncAsync());
+    }
+
+    [Fact]
+    public async Task APlayerOrHuntThatIsNoValueOfTheCallsIsRefusedAndSoloRowsForUnknownPlayersAreCapped()
+    {
+        var seam = NewSeam();
+        await seam.Deliver(service, Decided.Solo("Not-Hex", (long)now + 60, At), Decided.Solo(new string('a', 65), (long)now + 60, At),
+            Decided.Shadow(player, "NOT-HEX", 1, At), Decided.Brought(player, "NOT-HEX", 1, At));
+        Assert.Equal("", Table(state.Store, "SELECT * FROM solo_players"));
+        Assert.Contains(log, l => l.EndsWith("4 unreadable"));
+        using (var con = state.Store.Open())
+            con.Exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?) INSERT INTO solo_players SELECT printf('%032x', i), 0, 0, 0 FROM n", Decisions.UnknownSolos);
+        await seam.Deliver(service, Decided.Solo(new string('e', 32), (long)now + 60, At), Decided.Solo(player, (long)now + 60, At), Decided.Solo(1.ToString("x32"), (long)now + 60, At));
+        Assert.Equal((long)Decisions.UnknownSolos + 1, long.Parse(Table(state.Store, "SELECT COUNT(*) FROM solo_players")));  // the player an account has, not the unknown one past the cap
+        Assert.Contains(log, l => l.Contains("1 `solo` for players no account has"));
+    }
+
+    [Fact]
+    public async Task ARowsMarkFollowsAnOlderHuntDecisionThatARestoreDoesNotUndo()
+    {
+        var seam = NewSeam();
+        Row(1, (long)now - 100);
+        await seam.Deliver(service, Decided.Shadow(player, hunt, 1, At - 5000));
+        Decisions.Restore(state.Store, player, At);
+        await seam.Deliver(service, Decided.Shadow(player, hunt, 0, At - 1000));
+        Assert.Equal("0|0", Table(state.Store, "SELECT marked, hidden FROM brought_harvests"));
     }
 
     [Fact]
@@ -260,7 +297,10 @@ public class SeamDecisionCommandTests : IDisposable
         var state = host.Open();
         state.CreateAccount(1001, "player_one", "76561190000002001");  // invented
         using (var con = state.Store.Open())
+        {
+            con.Sharing(1001).Exec("INSERT INTO harvests (account_id, kill_id, body) VALUES ($a, 4, '{}')");  // a start keeps a row only with its harvest
             con.Exec("INSERT INTO brought_harvests (account_id, kill_id, ts, player, hunt, marked, hidden, decided_at) VALUES (1001, 4, 100, 'abc', 'def', 1, 1, 5)");
+        }
         long Hidden() { using var con = state.Store.Open(); return (long)con.Scalar("SELECT hidden FROM brought_harvests")!; }
         var (code, listed, _) = host.Run(["admin", "brought-harvests", "abc"]);
         Assert.Equal(0, code);

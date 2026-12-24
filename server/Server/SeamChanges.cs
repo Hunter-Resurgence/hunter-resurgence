@@ -12,26 +12,31 @@ public sealed partial class Seam
     /// <summary>The accounts' Steam ids by their value in the calls; read again at most once per `sync`, when a value is not in it.</summary>
     Dictionary<string, string>? steamIds;
 
-    /// <summary>Applies a reply's changes and keeps its cursor. True when the next call follows at once: more changes wait and none of these wrote anything.</summary>
+    /// <summary>Applies a reply's changes and keeps its cursor. True when the next call follows at once: more changes wait, none of these wrote anything and the cursor moved (a service that stays at one
+    /// place is asked at the usual pace).</summary>
     bool TakeChanges(JsonObject reply)
     {
         var wrote = reply["changes"] is JsonArray changes && Keep(changes);
+        var moved = !JsonNode.DeepEquals(cursor, reply["cursor"]);
         cursor = reply["cursor"]?.DeepClone();
         morePages = reply["more"] is JsonValue m && m.TryGetValue<bool>(out var more) && more;
-        return morePages && !wrote;
+        return morePages && !wrote && moved;
     }
 
     static long? Whole(JsonNode? node) => node is JsonValue v && v.TryGetValue<long>(out var n) ? n : null;
+
+    /// <summary>A value of the calls (SeamRefs): lowercase hex, at most 64 digits.</summary>
+    static string? Hash(JsonNode? node) => Str(node) is { Length: > 0 and <= 64 } s && !s.AsSpan().ContainsAnyExcept("0123456789abcdef") ? s : null;
 
     /// <summary>Stores the changes, one transaction each; true when any of them wrote something. One the server cannot take is left out and counted in the log.</summary>
     bool Keep(JsonArray changes)
     {
         var (wrote, read) = (false, false);
-        var (malformed, ahead, tooLong) = (0, 0, 0);
+        var (malformed, ahead, tooLong, over) = (0, 0, 0, 0);
         var now = state.Clock();
         foreach (var node in changes)
         {
-            if (node is not JsonObject change || Str(change["player"]) is not { Length: > 0 } player || Whole(change["at"]) is not { } at)
+            if (node is not JsonObject change || Hash(change["player"]) is not { } player || Whole(change["at"]) is not { } at)
                 malformed++;
             else if (at > (now + Decisions.FutureSeconds) * 1000)
                 ahead++;
@@ -39,21 +44,22 @@ public sealed partial class Seam
             {
                 if (Whole(change["solo"]) is not (>= 0 and var until)) malformed++;
                 else if (until > now + Decisions.SoloDays * 86400L) tooLong++;
-                else wrote |= Decisions.Solo(state.Store, player, until, at);
+                else if (Decisions.Solo(state.Store, player, until, at, SteamOf(player, ref read) is not null) is { } stored) wrote |= stored;
+                else over++;
             }
             else if (change.ContainsKey("brought"))
             {
-                var hunt = Str(change["hunt"]);
+                var hunt = Hash(change["hunt"]);
                 if (Whole(change["brought"]) is not (>= 0 and <= 1 and var hidden) || !change.ContainsKey("hunt") || hunt is null && change["hunt"] is not null) malformed++;
-                else wrote |= Decisions.Brought(state.Store, player, hunt, hidden == 1, at);
+                else wrote |= Decisions.Brought(state.Store, player, hunt, hidden == 1, at, SteamOf(player, ref read) is not null);
             }
-            else if (Whole(change["shadow"]) is (>= 0 and <= 2 and var shadow) && Str(change["hunt"]) is { } hunt)
+            else if (Whole(change["shadow"]) is (>= 0 and <= 2 and var shadow) && Hash(change["hunt"]) is { } hunt)
                 wrote |= Decisions.Shadow(state.Store, refs, SteamOf(player, ref read), player, hunt, shadow, at);
             else
                 malformed++;
         }
-        if (malformed + ahead + tooLong > 0)
-            log($"seam: sync changes refused: {ahead} with `at` more than {Decisions.FutureSeconds / 60} minutes ahead, {tooLong} with `solo` more than {Decisions.SoloDays} days ahead, {malformed} unreadable");
+        if (malformed + ahead + tooLong + over > 0)
+            log($"seam: sync changes refused: {ahead} with `at` more than {Decisions.FutureSeconds / 60} minutes ahead, {tooLong} with `solo` more than {Decisions.SoloDays} days ahead, {malformed} unreadable" + (over > 0 ? $", {over} `solo` for players no account has, past {Decisions.UnknownSolos}" : ""));
         return wrote;
     }
 
