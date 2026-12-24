@@ -245,18 +245,26 @@ mod tests {
     #[test]
     fn a_failed_write_is_reported_and_nothing_after_it_is_written() {
         let known = CupidArrow::KNOWN;
-        for allowed in 0..3 {
+        for failed in 0..3 {
             let mut game = game(IMAGE);
-            game.writes_allowed = allowed;
-            let why = if allowed == 0 {
+            game.refused = Some(failed);
+            let why = if failed == 0 {
                 "the functions could not be written"
             } else {
                 "the calls could not be written"
             };
             assert_eq!(known.apply(&mut game), Err(why.into()));
-            assert_eq!(game.writes.len(), allowed);
+            // the failed write is the last one asked for
+            assert_eq!(game.writes.len(), failed + 1);
             // the call on the bow is last, so it keeps the game's function
             assert_eq!(target(&mut game, known.bow), IMAGE + known.properties);
+            // the flight call is written before it and stays
+            let flight = if failed == 2 {
+                PAGE + 64
+            } else {
+                IMAGE + known.instance
+            };
+            assert_eq!(target(&mut game, known.flight), flight);
         }
     }
 
@@ -292,6 +300,24 @@ mod tests {
             b"models\\weapons\\RecurveBow01\\RecurveBow01_LOD1-Arrow.rbm\0"
         );
         assert_eq!(page[344..], [0; 8]);
+
+        // every field that holds an address or a distance, for a page at 94830592
+        let other = CupidArrow::KNOWN.code(4194304, 94830592);
+        assert_eq!(
+            other[..51],
+            h(
+                "50 E8 2AE6A9FA 59 85C0 7427 8178FCA3000000 751E 8B4954 8B8914010000 81F98A000000 7408 81F982010000 7505 B8 8000A705 C3"
+            )
+        );
+        assert_eq!(
+            other[64..121],
+            h(
+                "81BDE0000000A3000000 7528 8B8DF4000000 85C9 741E 8B8914010000 81F98A000000 7408 81F982010000 7508 C7442408 BC00A705 E9 673CE2FA"
+            )
+        );
+        let name = h("2001A705 000000000000000000000000 37000000 3F000000 00000000");
+        assert_eq!(other[188..216], name);
+        assert_eq!(other[216..244], name);
     }
 
     #[test]
