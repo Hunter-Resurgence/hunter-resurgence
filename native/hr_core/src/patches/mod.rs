@@ -23,6 +23,7 @@ pub mod goose_call;
 pub mod guest_calls;
 pub mod guest_clock;
 pub mod help_hint;
+pub mod host_answer;
 pub mod host_patch;
 pub mod joint_guard;
 pub mod key_bindings;
@@ -295,6 +296,11 @@ pub fn apply_all(
         device_lost::DeviceLost::KNOWN.apply(game),
     );
     tell(report, "wide_view", wide_view::WideView::KNOWN.apply(game));
+    tell(
+        report,
+        "host_answer",
+        host_answer::HostAnswer::KNOWN.apply(game),
+    );
     tell(report, "log_lock", log_lock::LogLock::KNOWN.apply(game));
     true
 }
@@ -353,6 +359,7 @@ mod tests {
             guest_calls::GuestCalls,
             guest_clock::GuestClock,
             help_hint::HelpHint,
+            host_answer::HostAnswer,
             joint_guard::JointGuard,
             lodge_far::LodgeFar,
             lodge_flag::LodgeFlag,
@@ -392,7 +399,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 33);
+        assert_eq!(fixes.len(), 34);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
