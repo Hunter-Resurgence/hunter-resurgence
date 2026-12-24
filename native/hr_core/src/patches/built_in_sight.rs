@@ -31,7 +31,10 @@ impl BuiltInSight {
             // the wield function's start: it takes the character in eax
             (3088672, "51 0F 57 C0 55 8B 6C 24 0C 56 8B F0"),
             // the weapon's own visibility function skips a part whose mark already has the wanted value
-            (1074849, "8A 48 20 8A 54 24 1C 80 E1 01 3A CA 0F 84 CB 00 00 00"),
+            (
+                1074849,
+                "8A 48 20 8A 54 24 1C 80 E1 01 3A CA 0F 84 CB 00 00 00",
+            ),
         ],
     };
 
