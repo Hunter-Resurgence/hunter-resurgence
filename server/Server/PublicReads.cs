@@ -364,8 +364,13 @@ public sealed partial class State
         string Weapon(string id) => Py.Str(Lookup(items, Key(id))?["name"] ?? id);
         var weapons = new List<JsonNode?>();
         foreach (var (w, ammo) in total["data"]!["weapon"] as JsonObject ?? [])
+        {
+            // the ammunition the weapon loads, as the catalogue's fit list says; empty (an unknown weapon, or no ammunition listed): every row stays
+            var fit = long.TryParse(w, out var weapon) ? AmmoFor(weapon).Where(IsAmmo).ToArray() : [];
             foreach (var (a, c) in ammo as JsonObject ?? [])
             {
+                if (fit.Length > 0 && long.TryParse(a, out var round) && IsAmmo(round) && !fit.Contains(round))
+                    continue;  // a pair no weapon can fire (#2098); the stored statistics and the totals keep it
                 double hits = N(c, "hits"), shots = hits + N(c, "misses"), mm = N(c, "distance");
                 weapons.Add(new JsonObject
                 {
@@ -373,6 +378,7 @@ public sealed partial class State
                     ["kills"] = Count(N(c, "kills")), ["killsPerHit"] = hits > 0 ? Math.Round(N(c, "kills") / hits * 100, 1) : 0, ["longest"] = mm > 0 ? mm / 1000 : null,
                 });
             }
+        }
         var collectables = new List<JsonNode?>();
         // ascending by type id, the original's order, not the stored one (#1757); a key that is no number goes last, in its stored order
         foreach (var (type, c) in (withCollectables ? total["data"]!["collectables"] as JsonObject ?? [] : []).OrderBy(c => long.TryParse(c.Key, out var order) ? order : long.MaxValue))

@@ -71,6 +71,27 @@ public class HuntingStatsTests : StateTestBase
     }
 
     [Fact]
+    public void ARowWhoseAmmunitionTheWeaponCannotLoadIsLeftOutOfTheReplyOnly()
+    {
+        var app = APP;
+        app["items"] = JsonNode.Parse("""
+            [{"id": 1, "name": "Gun", "fit": {"3": [{"id": 10}]}}, {"id": 2, "name": "Bare"},
+             {"id": 10, "name": "Slug", "cat": 3}, {"id": 11, "name": "Bullet", "cat": 3}]
+            """);
+        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false);
+        Players(1);
+        // 9 and 99: a weapon and an ammunition the catalogue does not know
+        const string Shot = """{"hits": 0, "misses": 4, "kills": 0}""";
+        var stats = O($$$$"""{"weapon": {"1": {"10": {{{{Shot}}}}, "11": {{{{Shot}}}}, "99": {{{{Shot}}}}}, "2": {"11": {{{{Shot}}}}}, "9": {"11": {{{{Shot}}}}}}}""");
+        using (var con = state.Store.Open(First))
+            PlayerRows.SetStatistics(con, stats, 0, 0, null, null);
+        var rows = state.StatisticsPage(First)["weapons"]!.AsArray().Select(r => $"{r!["weapon"]}/{r["ammo"]} {r["shots"]}");
+        Assert.Equal(["9/Bullet 4", "Bare/Bullet 4", "Gun/99 4", "Gun/Slug 4"], rows.Order(StringComparer.Ordinal));
+        using var after = state.Store.Open(First);
+        Assert.Equal(Py.Dumps(stats), (string)after.Scalar("SELECT user_stats FROM statistics WHERE account_id = $a")!);
+    }
+
+    [Fact]
     public void ThreeHoursHereAndNineHundredRestoredAreNineHundredThreeInTotalAndThreeHere()
     {
         state = Online();
