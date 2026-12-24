@@ -36,6 +36,14 @@ public class InstallFallbackTests : IAsyncLifetime
             (Name("symbols.ttf"), "a font"u8.ToArray(), 0),
             (Name("de_de.js"), Script, 0),
             (Name("cs_cz.js"), "hunterSetLocale({\n\"filter\": \"Filtr\",``\n\"done\": \"Hotovo\", x\"\n\"ok\": \"OK\", \"go\": \"Go\",\n\"up\": \"Up\", \"in\": \"In\",;\n\"at\": \"At\"\n});"u8.ToArray(), 0),  // stray text after an entry's comma (no JavaScript), and lines of two entries
+            (Name("a_animal.png"), Pic("a lodge's animal"), 0),
+            (Name("a_skull.png"), Pic("a lodge's skull"), 0),
+            (Name("a_weapon.png"), Pic("a lodge's weapon"), 0),
+            (Name("a_slot.png"), Pic("a lodge's slot"), 0),
+            (Name("a_style.png"), Pic("a lodge's style"), 0),
+            (Name("a_layout.png"), Pic("a lodge's layout"), 0),
+            (Name("a_lodge.png"), Pic("a lodge's lodge"), 0),
+            (Name("male.png"), Pic("another species' organs"), 0),
             (Name("table.png"), "{}"u8.ToArray(), 0),  // a data file under a picture's name
         ];
         Directory.CreateDirectory(Path.GetDirectoryName(Arc)!);
@@ -84,6 +92,13 @@ public class InstallFallbackTests : IAsyncLifetime
         { "/content/statistics/animals/hare/hare.png", "statistics" },
         { "/content/achievements/0/first.png", "achievement" },
         { "/content/map/v7/tiles/1/0/0.jpg", "tile" },
+        { "/content/lodge/animals/a_animal.png", "a lodge's animal" },
+        { "/content/lodge/skulls/a_skull.png", "a lodge's skull" },
+        { "/content/lodge/weapons/a_weapon.png", "a lodge's weapon" },
+        { "/content/lodge/slots/a_slot.png", "a lodge's slot" },
+        { "/content/lodge/styles/a_style.png", "a lodge's style" },
+        { "/content/lodge/layouts/a_layout.png", "a lodge's layout" },
+        { "/content/lodge/lodges/a_lodge.png", "a lodge's lodge" },
     };
 
     [Theory, MemberData(nameof(Pictures))]
@@ -117,6 +132,7 @@ public class InstallFallbackTests : IAsyncLifetime
         {
             "/content/items/256/none.png", "/content/loading/0.png", "/content/map/v7/tiles/1/1/0.jpg", "/content/map/v7/tiles/2/3/3.jpg",
             "/static/font/none.woff", "/static/app/9.9.9/locale/fr_fr.js",
+            "/content/lodge/slots/none.png", "/content/animal_organs/1/male.png",  // organs are a species' own: never one of the name alone
         })
         {
             var reply = await Get(path);
@@ -149,7 +165,7 @@ public class InstallFallbackTests : IAsyncLifetime
         Assert.Equal(Facts.Default.Ranks.Single(r => r.Id == 3).Title, texts["rank-3-title"]);  // else the server's own, never an empty one
         Assert.Equal("Unsere Waffen", texts["rank-category-2-title"]);
         Assert.All(Facts.Default.Ranks, r => Assert.NotEmpty(texts[$"rank-{r.Id}-title"]));
-        foreach (var key in new[] { "rank-category-1-title", "rank-category-3-title", "auth_required_feed_message", "hun_web_gui_hide", "hr_players_lodges" })
+        foreach (var key in new[] { "rank-category-1-title", "rank-category-3-title", "auth_required_feed_message", "hun_web_gui_hide", "hr_players_lodges", "hr_loading" })
             Assert.NotEmpty(texts[key]);
 
         Put("game_web.test", "/static/app/9.9.9/locale/de_de.js", "hunterSetLocale({\n\"filter\": \"Spiegel\"\n});"u8.ToArray());

@@ -1,5 +1,7 @@
 // Mission texts in the player's language (docs/server.md, "Mission texts"): titles, descriptions and objectives are display only, the rules always read the English ones.
 // A text is looked up by key in the original's own translation, then in ours (machine translated), else it stays English.
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
@@ -17,6 +19,18 @@ public sealed class MissionTexts
 
     /// <summary>Texts by language code (`fr`, `pt-BR`) and key: <paramref name="original"/> is what the game's original served, <paramref name="ours"/> our translation of what it did not.</summary>
     public MissionTexts(Dictionary<string, Dictionary<string, string>> original, Dictionary<string, Dictionary<string, string>> ours) => (this.original, this.ours) = (original, ours);
+
+    /// <summary>Adds every text, in a fixed order, to <paramref name="hash"/>: equal texts give an equal hash in every run of the server.</summary>
+    public void AddTo(IncrementalHash hash)
+    {
+        foreach (var set in (Dictionary<string, Dictionary<string, string>>[])[original, ours])
+        {
+            foreach (var (lang, texts) in set.OrderBy(l => l.Key, StringComparer.Ordinal))
+                foreach (var (key, text) in texts.OrderBy(t => t.Key, StringComparer.Ordinal))
+                    hash.AppendData(Encoding.UTF8.GetBytes($"{lang}\0{key}\0{text}\0"));
+            hash.AppendData([1]);
+        }
+    }
 
     /// <summary>The texts of the files in <paramref name="dir"/> (setting `mission_texts_dir`, which is not in the repository: it is game text): per language `&lt;code&gt;.original.json` and `&lt;code&gt;.mt.json`.
     /// A missing folder, a missing file or a file that cannot be read as a flat JSON object of texts (broken JSON, a duplicate key, a text that is not a string) means no texts for it (English), never an error;
