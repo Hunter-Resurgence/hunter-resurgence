@@ -249,7 +249,7 @@ public class SeamCommandTests : IDisposable
 public class SeamQueueTests
 {
     static void Add(SeamQueue queue, string player, int number, bool events = true, int perPlayer = 600, int size = 1) =>
-        queue.Add(player, "run", "hunt", !events, 1000, at => [.. Enumerable.Repeat((byte)number, size)], perPlayer);
+        queue.Add(player, "life", "run", "hunt", !events, 1000, at => [.. Enumerable.Repeat((byte)number, size)], perPlayer);
 
     static int[] Numbers(SeamBatch batch) => [.. batch.Entries.Select(e => (int)e.Json[0])];
 
@@ -276,7 +276,7 @@ public class SeamQueueTests
         for (var i = 0; i < SeamLimits.Notes; i++)
             Add(queue, "p" + i, 1);
         Assert.Equal(SeamLimits.Notes, queue.Stamps);
-        queue.Add("late", "run", "hunt", false, 1001, _ => [1], 600);  // every earlier time is past: the clock alone keeps those players' times apart
+        queue.Add("late", "life", "run", "hunt", false, 1001, _ => [1], 600);  // every earlier time is past: the clock alone keeps those players' times apart
         Assert.Equal(1, queue.Stamps);
     }
 
@@ -321,7 +321,7 @@ public class SeamQueueTests
         for (var n = 1; n <= 3; n++)
         {
             var number = n;
-            queue.Add("a", null, null, false, 5000, at => { times.Add(at); return [(byte)number]; }, 600);
+            queue.Add("a", "life", null, null, false, 5000, at => { times.Add(at); return [(byte)number]; }, 600);
         }
         Assert.Equal([5000, 5001, 5002], times);
         var batch = queue.Take(2);
@@ -1113,7 +1113,7 @@ public class SeamTests : StateTestBase
         Assert.Null(sync["cursor"]);
         var refs = new SeamRefs(state.Store.JwtKey);
         var beat = sync["beats"]![0]!.AsObject();
-        Assert.Equal(["run", "player", "hunt", "mode", "at", "headers", "digest", "events"], beat.Select(p => p.Key));
+        Assert.Equal(["run", "player", "life", "hunt", "mode", "at", "headers", "digest", "events"], beat.Select(p => p.Key));
         using (var con = state.Store.Open(Player))
         {
             var hunt = con.Rows("SELECT id, start_ts FROM expeditions WHERE account_id = $a").Single();
@@ -1125,6 +1125,50 @@ public class SeamTests : StateTestBase
         var cut = sync["beats"]![1]!["events"]!.AsArray();
         Assert.Equal((65, 163, null), (cut.Count, (int?)cut[63], (int?)cut[64]));
         Assert.True((long)sync["beats"]![1]!["at"]! > (long)beat["at"]!);
+    }
+
+    [Fact]
+    public async Task EveryEntryCarriesTheLifeOfTheAccountItWasRecordedForAsStartSendsIt()
+    {
+        NewState();
+        state.WriteLimits["heartbeat"]!["minute"] = 1;  // a player holds two entries, the third drops one
+        var seam = new Seam(state, Cfg(), new HttpClient(service));
+        state.Seam = seam;
+        var from = new Req("POST", "gameserver.test", Replay.HEARTBEAT, "", _ => null, [], false);
+        void Beats(long account, int count)
+        {
+            for (var i = 0; i < count; i++) state.HeartbeatReply(account, "{}"u8.ToArray(), from);
+        }
+        async Task<string> Started(long account)
+        {
+            await seam.StartAsync(account, null, "hunt", null);
+            return (string)service.Sent("start")[^1]["life"]!;
+        }
+        using (var con = state.Store.Open(Player))
+            con.Exec("UPDATE accounts SET created_ts = 1700000000 WHERE id = ?", Player);  // apart from the accounts made below
+
+        var first = await Started(Player);
+        Beats(Player, 1);
+        state.Store.DeleteAccount(Player);
+        state.CreateAccount(1002, "player_two", Steam);
+        var second = await Started(1002);
+        Assert.NotEqual(first, second);
+        Beats(1002, 1);
+        await seam.SyncAsync();  // the first entry's account is gone by now
+        Assert.Equal([first, second], service.Sent("sync")[^1]["beats"]!.AsArray().Select(b => (string)b!["life"]!));
+
+        using (var con = state.Store.Open(1002))
+            con.Exec("UPDATE accounts SET created_ts = 1700000001 WHERE id = 1002");
+        second = await Started(1002);
+        Beats(1002, 1);
+        state.Store.DeleteAccount(1002);
+        state.CreateAccount(1003, "player_three", Steam);
+        var third = await Started(1003);
+        Beats(1003, 3);  // drops the deleted account's one entry, then one of its own
+        await seam.SyncAsync();
+        var lost = service.Sent("sync")[^1]["lost"]!.AsArray();
+        Assert.Equal(["run", "player", "life", "hunt", "beats", "withEvents"], lost[0]!.AsObject().Select(p => p.Key));
+        Assert.Equal([(second, 1L), (third, 1L)], lost.Select(l => ((string)l!["life"]!, (long)l["beats"]!)));
     }
 
     [Fact]

@@ -1,4 +1,4 @@
-@* a progress bar (0-100 %): the next reward level in the news block and on the referral page, the combined progress of a recruit *@
+@* a progress bar (0-100 %): the next reward level in the news block and on the referral page, each goal of a recruit *@
 <div class="bar @(Done ? "done" : null)" role="progressbar" aria-label="@Label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@Percent" aria-valuetext="@Text"><i style="width:@(Percent)%"></i></div>
 
 @code {

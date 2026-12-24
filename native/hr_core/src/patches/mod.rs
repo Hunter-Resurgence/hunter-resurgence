@@ -8,12 +8,14 @@ use crate::game::Game;
 
 pub mod animation_list;
 pub mod antler_location;
+pub mod body_remove;
 pub mod coat_table;
 pub mod confirm_score;
 pub mod content_folder;
 pub mod crash_redirect;
 pub mod day_end;
 pub mod decompression;
+pub mod device_lost;
 pub mod dog_answer;
 pub mod empty_fetch;
 pub mod frameless_start;
@@ -121,6 +123,11 @@ pub fn apply_all(
         report,
         "empty_fetch",
         empty_fetch::EmptyFetch::KNOWN.apply(game),
+    );
+    tell(
+        report,
+        "body_remove",
+        body_remove::BodyRemove::KNOWN.apply(game),
     );
     tell(
         report,
@@ -287,6 +294,11 @@ pub fn apply_all(
         "guest_calls",
         guest_calls::GuestCalls::KNOWN.apply(game),
     );
+    tell(
+        report,
+        "device_lost",
+        device_lost::DeviceLost::KNOWN.apply(game),
+    );
     tell(report, "log_lock", log_lock::LogLock::KNOWN.apply(game));
     true
 }
@@ -334,9 +346,11 @@ mod tests {
         }
         let mut fixes = with_checks!(
             animation_list::AnimationList,
+            body_remove::BodyRemove,
             coat_table::CoatTable,
             confirm_score::ConfirmScore,
             day_end::DayEnd,
+            device_lost::DeviceLost,
             dog_answer::DogAnswer,
             empty_fetch::EmptyFetch,
             frameless_start::FramelessStart,
@@ -382,7 +396,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 31);
+        assert_eq!(fixes.len(), 33);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes

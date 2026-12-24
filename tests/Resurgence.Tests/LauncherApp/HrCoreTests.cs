@@ -563,8 +563,8 @@ public class HrCoreTests
         Assert.Equal((32u, 64u), (HrCore.Flag.Staging, HrCore.Flag.NoContent));
     }
 
-    static readonly string[] Fixes = ["goose_call", "rabbit_sound", "coat_table", "dog_answer", "joint_guard", "empty_fetch", "shot_weapon_name", "help_hint", "confirm_score", "predator_self", "rack_draw", "pellet_organs",
-        "lodge_join", "lodge_flag", "lodge_far", "lodge_floor", "lodge_visibility", "lodge_recount", "remote_kill", "spawn_fuel", "lost_track", "migration_spot", "shot_scale", "animation_list", "frameless_start", "day_end", "key_bindings", "decompression", "crash_redirect", "species_slots", "species_kin", "antler_location", "content_folder", "guest_clock", "guest_calls", "log_lock", "payload"];
+    static readonly string[] Fixes = ["goose_call", "rabbit_sound", "coat_table", "dog_answer", "joint_guard", "empty_fetch", "body_remove", "shot_weapon_name", "help_hint", "confirm_score", "predator_self", "rack_draw", "pellet_organs",
+        "lodge_join", "lodge_flag", "lodge_far", "lodge_floor", "lodge_visibility", "lodge_recount", "remote_kill", "spawn_fuel", "lost_track", "migration_spot", "shot_scale", "animation_list", "frameless_start", "day_end", "key_bindings", "decompression", "crash_redirect", "species_slots", "species_kin", "antler_location", "content_folder", "guest_clock", "guest_calls", "device_lost", "log_lock", "payload"];
 
     static (List<string> Lines, List<LogLevel> Levels, HrCore.Outcome Outcome) Logged(string report)
     {
@@ -587,10 +587,10 @@ public class HrCoreTests
         var (applied, levels, outcome) = Logged("host_patch\ta\t\n" + string.Concat(Fixes.Select(id => $"{id}\ta\t\n")));
         Assert.Equal([
             "The game's goose call patch is applied", "The game's rabbit sound patch is applied", "The game's coat table patch is applied", "The game's dog answer patch is applied", "The game's joint guard is applied",
-            "The game's empty fetch patch is applied", "The game's shot weapon name patch is applied", "The game's help hint patch is applied", "The game's confirm kill score patch is applied", "The game's own-predator patch is applied",
+            "The game's empty fetch patch is applied", "The game's body remove guard is applied", "The game's shot weapon name patch is applied", "The game's help hint patch is applied", "The game's confirm kill score patch is applied", "The game's own-predator patch is applied",
             "The game's antler build patch is applied", "The game's pellet organ patch is applied", "The game's lodge join patch is applied", "The game's lodge mark patch is applied", "The game's far lodge patch is applied", "The game's lodge floor patch is applied",
             "The game's lodge visibility patch is applied", "The game's lodge recount patch is applied", "The game's remote kill patch is applied", "The game's spawn fuel patch is applied", "The game's lost track patch is applied", "The game's migration spot patch is applied", "The game's screenshot size patch is applied", "The game's animation list patch is applied",
-            "The game's frameless start patch is applied", "The game's end of day patch is applied", "The game's key binding patch is applied", "The game's decompression patch is applied", "The game's crash reporter is redirected to " + Host, "The game's species slots patch is applied", "The game's species kin patch is applied", "The game's antler location patch is applied", "The game's content folder patch is applied", "The game's guest clock patch is applied", "The game's guest calls patch is applied", "The game's log lock is applied",
+            "The game's frameless start patch is applied", "The game's end of day patch is applied", "The game's key binding patch is applied", "The game's decompression patch is applied", "The game's crash reporter is redirected to " + Host, "The game's species slots patch is applied", "The game's species kin patch is applied", "The game's antler location patch is applied", "The game's content folder patch is applied", "The game's guest clock patch is applied", "The game's guest calls patch is applied", "The game's lost device patch is applied", "The game's log lock is applied",
             "The game's payload is started"], applied);
         Assert.All(levels, l => Assert.Equal(LogLevel.Information, l));
         Assert.Equal(new HrCore.Outcome(true, null, true, true), outcome);
@@ -599,7 +599,7 @@ public class HrCoreTests
         const string Without = ", the game starts without it: ";
         Assert.Equal([
             "The game's goose call patch is not applied" + Without + "no goose_call", "The game's rabbit sound patch is not applied" + Without + "no rabbit_sound", "The game's coat table patch is not applied" + Without + "no coat_table",
-            "The game's dog answer patch is not applied" + Without + "no dog_answer", "The game's joint guard is not applied" + Without + "no joint_guard", "The game's empty fetch patch is not applied" + Without + "no empty_fetch",
+            "The game's dog answer patch is not applied" + Without + "no dog_answer", "The game's joint guard is not applied" + Without + "no joint_guard", "The game's empty fetch patch is not applied" + Without + "no empty_fetch", "The game's body remove guard is not applied" + Without + "no body_remove",
             "The game's shot weapon name patch is not applied" + Without + "no shot_weapon_name", "The game's help hint patch is not applied" + Without + "no help_hint", "The game's confirm kill score patch is not applied" + Without + "no confirm_score",
             "The game's own-predator patch is not applied" + Without + "no predator_self", "The game's antler build patch is not applied" + Without + "no rack_draw", "The game's pellet organ patch is not applied" + Without + "no pellet_organs",
             "The game's lodge join patch is not applied" + Without + "no lodge_join", "The game's lodge mark patch is not applied" + Without + "no lodge_flag", "The game's far lodge patch is not applied: no lodge_far", "The game's lodge floor patch is not applied: no lodge_floor",
@@ -609,7 +609,7 @@ public class HrCoreTests
             "The game's end of day patch is not applied: no day_end",
             "The game's key binding patch is not applied, the game starts anyway (each template keeps its length, a template written calls the pages' callback object, one not written does nothing as before): no key_bindings",
             "The game's decompression patch is not applied" + Without + "no decompression", "The game's crash reporter stays off, the game starts as it is: no crash_redirect", "The game's species slots patch is not applied, the game starts without the content folder: no species_slots",
-            "The game's species kin patch is not applied, the game starts without the content folder: no species_kin", "The game's antler location patch is not applied, the game starts without the content folder: no antler_location", "The game's content folder patch is not applied" + Without + "no content_folder", "The game's guest clock patch is not applied" + Without + "no guest_clock", "The game's guest calls patch is not applied" + Without + "no guest_calls", "The game's log lock is not applied" + Without + "no log_lock",
+            "The game's species kin patch is not applied, the game starts without the content folder: no species_kin", "The game's antler location patch is not applied, the game starts without the content folder: no antler_location", "The game's content folder patch is not applied" + Without + "no content_folder", "The game's guest clock patch is not applied" + Without + "no guest_clock", "The game's guest calls patch is not applied" + Without + "no guest_calls", "The game's lost device patch is not applied" + Without + "no device_lost", "The game's log lock is not applied" + Without + "no log_lock",
             "The game's payload is not started" + Without + "no payload"], refused);
         Assert.All(refusedLevels, l => Assert.Equal(LogLevel.Warning, l));
         Assert.Equal(new HrCore.Outcome(true, null, false, false), refusedOutcome);
