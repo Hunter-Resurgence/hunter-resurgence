@@ -89,7 +89,9 @@ mod tests {
     fn the_new_bytes_remove_the_question_first_and_then_run_the_action_with_its_number_and_flag() {
         let code = KNOWN.code();
         assert_eq!(
-            h("53 8B5E28 50 50 8D562C 52 8B5704 8BC6 E8E4CA0A00 83C408 834704D4 58 33D2 3954240C 0F95C2 52 50 8BCB 8B11 FF12 5B 90909090"),
+            h(
+                "53 8B5E28 50 50 8D562C 52 8B5704 8BC6 E8E4CA0A00 83C408 834704D4 58 33D2 3954240C 0F95C2 52 50 8BCB 8B11 FF12 5B 90909090"
+            ),
             code
         );
         let mut decoder = Decoder::with_ip(
@@ -149,8 +151,9 @@ mod tests {
         assert_eq!(0xE8, all[call]);
         assert_eq!(
             KNOWN.shift,
-            (start + call as u32 + 5)
-                .wrapping_add(u32::from_le_bytes(all[call + 1..call + 5].try_into().unwrap()))
+            (start + call as u32 + 5).wrapping_add(u32::from_le_bytes(
+                all[call + 1..call + 5].try_into().unwrap()
+            ))
         );
         assert_eq!(KNOWN.shift, KNOWN.checks[1].0);
     }
