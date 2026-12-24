@@ -156,6 +156,27 @@ public class ProgramCommandTests : IDisposable
         Assert.Equal(before, Snapshot());
     }
 
+    /// <summary>The additive steps raise no schema version, so `admin avatars --from-game` must see the missing `photo_versions` before it writes: the picture store comes first in its write (#1910).</summary>
+    [Fact]
+    public void TheGameAvatarBackFillWritesNothingWithoutThePictureVersionsTable()
+    {
+        Seed();
+        File.WriteAllText(Path.Combine(host.Data, "avatars.json"), """[{"id": 5, "url": "https://sample.example/media/avatar/256/5.png"}]""");
+        var state = host.Open();
+        Assert.True(state.SetAvatar(Alice, 5));  // an avatar of the list, which the back-fill replaces
+        using (var con = state.Store.Open(Alice)) con.Exec("INSERT INTO photos (id, account_id, photo_type) VALUES (7, $a, 9)");
+        state.Photos.Write(Alice, state.PhotoName(Alice, 7, "9", "thumb"), PhotoJpeg(242, 242));
+        Assert.Contains($"{Alice} alice would set the picture of photo 7", Ok("admin", "avatars", "--from-game", "--account", "alice"));
+        using (var con = state.Store.Open()) con.Script("DROP TABLE photo_versions");
+        string[] Pictures() => [.. Directory.GetFiles(Path.Combine(host.Data, "photos"), "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal)];
+        var (pictures, database) = (Pictures(), Snapshot());
+
+        Assert.Contains("start the server once", Fails("admin", "avatars", "--from-game", "--apply"));
+
+        Assert.Equal(pictures, Pictures());
+        Assert.Equal(database, Snapshot());
+    }
+
     /// <summary>`admin ban --list` prints the bans in force with the operator's reason (private to him: no answer to a player has it), and none once they are lifted.</summary>
     [Fact]
     public void TheBanListShowsTheOperatorsReasonOfEveryBanInForce()

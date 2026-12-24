@@ -245,9 +245,11 @@ static void Die(string message)
 
 // The database of a command run beside the live server (docs/deploy.md#admin-commands-on-the-vps, #2201): an existing one of this server's schema is opened, nothing is created, migrated or filled, so the command holds the write lock only for its own writes.
 // `migrate`: an --apply that is run with the server stopped, which creates or migrates the database as the server's start would.
-State? CommandState(bool readOnly = false, bool migrate = false)
+// `olderCopy`: a read that answers null for a column it does not find, so it also takes a database from before an additive step.
+State? CommandState(bool readOnly = false, bool migrate = false, bool olderCopy = false)
 {
     if (migrate) Directory.CreateDirectory(settings.DataDir);
+    else if (!olderCopy) CommandStore();  // refused before anything is loaded: loading can write the missing bonus-period row
     try { return Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: readOnly, upkeep: false, migrate: migrate); }
     catch (InvalidOperationException e) { Die(e.Message); return null; }
 }
@@ -256,7 +258,12 @@ State? CommandState(bool readOnly = false, bool migrate = false)
 Store CommandStore(bool migrate = false)
 {
     if (migrate) Directory.CreateDirectory(settings.DataDir);
-    try { return new Store(Path.Combine(settings.DataDir, "state.db"), null, upkeep: false, migrate: migrate); }
+    try
+    {
+        var store = new Store(Path.Combine(settings.DataDir, "state.db"), null, upkeep: false, migrate: migrate);
+        if (!migrate) store.RequireComplete();
+        return store;
+    }
     catch (InvalidOperationException e) { Die(e.Message); throw; }
 }
 
@@ -553,7 +560,7 @@ void Admin(string[] a)
         State? loaded;
         var json = Console.Out;
         Console.SetOut(Console.Error);  // the start-up's diagnostics (a refused settings block, an unknown sale) go to stderr: stdout is the one JSON line
-        try { loaded = CommandState(readOnly: true); }  // nothing is created, migrated or written
+        try { loaded = CommandState(readOnly: true, olderCopy: true); }  // nothing is created, migrated or written
         finally { Console.SetOut(json); }
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the player state from"); return; }
         if (AdminApi.ResolveAccount(loaded, a[1]) is not { } owner) { Die($"no account {a[1]}"); return; }

@@ -833,7 +833,36 @@ public sealed class Store
         return target;
     }
 
-    /// <summary>`migrate` false (a dry run of an admin command, #1337): the database must exist and be this server's schema; nothing is created or migrated, and the schema step's write lock is not taken.</summary>
+    /// <summary>A store on a database in memory, for <see cref="Columns"/> alone: nothing is opened yet.</summary>
+    Store()
+    {
+        path = ":memory:";
+        connectionString = "Data Source=:memory:";
+    }
+
+    /// <summary>Every table and column a start of this server leaves in a database, read off an empty one in memory that <see cref="Migrate"/> ran on, so a new step needs no list of its own.</summary>
+    static readonly Lazy<(string Table, string Column)[]> Expected = new(() =>
+    {
+        (string, string)[] made = [];
+        new Store().Migrate(con => made = Columns(con));
+        return made;
+    });
+
+    static (string Table, string Column)[] Columns(Db con) =>
+        [.. con.Rows("SELECT m.name, p.name FROM sqlite_master m JOIN pragma_table_info(m.name) p WHERE m.type = 'table'").Select(r => ((string)r[0], (string)r[1]))];
+
+    /// <summary>Every table and column a start of this server leaves is there, else <see cref="InvalidOperationException"/>: the additive steps of <see cref="Migrate"/> raise no version, so the schema number alone lets a command in that would fail
+    /// after it has already changed something, such as a picture in the store (#1910). Only reads.</summary>
+    public void RequireComplete()
+    {
+        using var con = Open();
+        var have = Columns(con).ToHashSet();
+        foreach (var (table, column) in Expected.Value)
+            if (!have.Contains((table, column)))
+                throw new InvalidOperationException($"the database has no {table}.{column}, which this server adds as it starts: start the server once to migrate it");
+    }
+
+    /// <summary>`migrate` false (an admin command beside the live server, #1337, #2201): the database must exist and be this server's schema; nothing is created or migrated, and the schema step's write lock is not taken.</summary>
     void RequireCurrent()
     {
         if (!File.Exists(path)) throw new InvalidOperationException($"no database at {path}");
@@ -842,7 +871,8 @@ public sealed class Store
         if (version != Version) throw new InvalidOperationException($"the database is at schema {version}, this server's is {Version}: start the server once to migrate it");
     }
 
-    void Migrate()
+    /// <param name="done">Sees the database on the connection the steps ran on, after them (<see cref="Expected"/>: a database in memory is gone with that connection).</param>
+    void Migrate(Action<Db>? done = null)
     {
         using var con = Open();
         con.Script("PRAGMA journal_mode = WAL");  // persistent: set once, with the schema
@@ -1183,6 +1213,7 @@ public sealed class Store
             con.Script($"PRAGMA user_version = {Version}");
         con.Commit();
         Decisions.Repair(con);  // #2253: rows an older server left astray, in a transaction of their own only when there are any
+        done?.Invoke(con);
     }
 
     /// <summary>Schema 41 (#582): a closed hunt recorded without an event ('') gets the event of <paramref name="facts"/> its sightings (event 7, from its first event to the next hunt's, a tutorial after
