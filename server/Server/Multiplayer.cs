@@ -647,10 +647,10 @@ public sealed partial class State
     readonly System.Collections.Concurrent.ConcurrentDictionary<(long Account, long Expedition), SeasonalEvent> huntBlocks = new();
 
     /// <summary>The decision a first connect of a hunt of a player who <paramref name="plays"/> seasonal events (his setting) on the game's reserve number <paramref name="reserve"/> makes at <paramref name="now"/> (the setting, the event's window and the reserve),
-    /// from one reading of the event in force. A game without the event's content (<paramref name="hasContent"/>, <see cref="HasSpeciesContent"/>) gets no event on the event's own reserves (<see cref="SeasonalEvent.Covers"/>) when the event has content (<see cref="Facts.NeedsContent"/>): its own built-in
+    /// from the caller's one reading of the event in force, <paramref name="configured"/>. A game without the event's content (<paramref name="hasContent"/>, <see cref="HasSpeciesContent"/>) gets no event on the event's own reserves (<see cref="SeasonalEvent.Covers"/>) when the event has content (<see cref="Facts.NeedsContent"/>): its own built-in
     /// Christmas settings would draw the event's creatures without the event's changes (red-nosed reindeer).</summary>
-    EventDecision Decide(bool plays, bool hasContent, int reserve, double now) =>
-        plays && Seasonal is { } e && e.Running(now) && (hasContent || !(facts.NeedsContent(e.Name) && e.Covers(reserve))) ? new(ContentOf(e, reserve) is null ? "" : e.Name, e.Name, e) : new("", "");
+    EventDecision Decide(SeasonalEvent? configured, bool plays, bool hasContent, int reserve, double now) =>
+        plays && configured is { } e && e.Running(now) && (hasContent || !(facts.NeedsContent(e.Name) && e.Covers(reserve))) ? new(ContentOf(e, reserve) is null ? "" : e.Name, e.Name, e) : new("", "");
 
     /// <summary>The event a decision sent, as settings.json had it when the decision was made (an edit since reaches new hunts only, #1974); one the run does not know is the event in force of that name; null when it sent none.</summary>
     SeasonalEvent? EventOf(EventDecision d) =>
@@ -662,7 +662,11 @@ public sealed partial class State
 
     /// <summary>The decision of a multiplayer game (#996): the one its host's open hunt recorded at its first connect, and while the host has not connected, the one the server would make for him
     /// (<see cref="Decide"/> at <paramref name="now"/>). A game has one decision whoever joins it: the host's.</summary>
-    EventDecision HostDecision(long host, int reserve, double now) => HostRecorded(host) ?? Decide(PlaysEvent(host), AccountHasSpeciesContent(host), reserve, now);
+    EventDecision HostDecision(long host, int reserve, double now)
+    {
+        var configured = Seasonal;
+        return HostRecorded(host) ?? Decide(configured, PlaysEvent(configured, host), AccountHasSpeciesContent(host), reserve, now);
+    }
 
     /// <summary>The decision the host's open hunt recorded; null while he has none.</summary>
     EventDecision? HostRecorded(long host)
@@ -716,7 +720,8 @@ public sealed partial class State
         var viewerPlace = new Lazy<(double Lat, double Lon)?>(() => Places?.Locate(viewerIp));  // once for the list, and not at all without a database
         var score = caller is { } me ? HunterScore(me) : 0;
         var friends = caller is { } you ? Store.FriendsOf(you, LocalAccount).Friends : [];
-        var callerPlays = website && caller is { } viewer && PlaysEvent(viewer);  // read once for the list, not once per game
+        var listed = Seasonal;
+        var callerPlays = website && caller is { } viewer && PlaysEvent(listed, viewer);  // read once for the list, not once per game
         var callerContent = website && caller is { } reader && AccountHasSpeciesContent(reader);  // the same
         var bannedBy = caller is { } me2 ? Store.BannedBy(me2) : [];
         var starts = new Lazy<Dictionary<long, List<JsonObject>>>(StartLocations);
@@ -758,7 +763,7 @@ public sealed partial class State
                 var gameReserve = (int)g.Reserve - 1;  // the game's own reserve number, as the lodge's / 100
                 var gameEvent = ListedEvent(HostDecision(g.Host, gameReserve, Clock()), gameReserve, g.ContentPinned ? g.Content : AccountHasSpeciesContent(g.Host));  // the host's game as its first connect pinned it
                 list["event"] = gameEvent == "" ? null : gameEvent;
-                list["event_differs"] = caller is not null && ListedEvent(Decide(callerPlays, callerContent, gameReserve, Clock()), gameReserve, callerContent) != gameEvent;
+                list["event_differs"] = caller is not null && ListedEvent(Decide(listed, callerPlays, callerContent, gameReserve, Clock()), gameReserve, callerContent) != gameEvent;
                 list["joins_fail"] = g.JoinsFail;
                 if (addons.Length > 0) list["addons"] = new JsonArray([.. addons.Select(a => (JsonNode?)a)]);
                 list["distance"] = caller is null || g.Host == caller || Places is null ? null : HostDistance.Bucket(viewerPlace.Value, Places.Locate(g.Members[0].Ip));

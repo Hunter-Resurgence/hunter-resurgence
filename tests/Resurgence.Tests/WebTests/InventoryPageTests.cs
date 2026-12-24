@@ -98,6 +98,37 @@ public sealed class InventoryPageTests : UiContext
         Assert.Single(cut.FindAll(".none"));
     }
 
+    // #1581: the server's reply as the page draws it: event weapons with their kind's group, the finish telling them from the standard one; an item with no kind, and every item of an older server, under its event
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AnEventWeaponStandsWithItsKindAndItsFinishIsShown(bool kinds)
+    {
+        static string Row(int id, string name, string variant, string sub, string subName, string? kind = null, string? kindName = null) =>
+            $$"""{"guid": {{id}}, "id": {{id}}, "name": "{{name}}", "variant": "{{variant}}", "category": "{{sub}}", "categoryName": "{{subName}}", "units": null, "slot": 0, "equipped": false, "expires": null, "sell": null{{(kind is null ? "" : $", \"kindCategory\": \"{kind}\", \"kindCategoryName\": \"{kindName}\"")}}}""";
+        var reply = $$"""
+            {"items": [{{Row(95, "Made-up Rifle", "Walnut", "0", "Rifles")}},
+                       {{Row(1212, "Made-up Rifle", "Fiesta", "116", "Summer Fiesta", kinds ? "0" : null, "Rifles")}},
+                       {{Row(967, "Made-up Crossbow", "Wolfsbane", "112", "Halloween", kinds ? "3" : null, "Bows & Crossbows")}},
+                       {{Row(203, "Made-up Trinket", "", "112", "Halloween")}}]}
+            """;
+        Services.AddSingleton<IInventoryService>(new ServerInventoryService(new HttpClient(new Reply(reply)) { BaseAddress = new Uri("http://server.test:8080") },
+            new ServerCookie { Value = "secret", Host = "site.test" }, Microsoft.Extensions.Logging.Abstractions.NullLogger<ServerInventoryService>.Instance));
+
+        var cut = Render<Inventory>();
+
+        cut.WaitForAssertion(() => Assert.Equal(
+            kinds ? ["Bows & Crossbows: Made-up Crossbow Wolfsbane", "Halloween: Made-up Trinket ", "Rifles: Made-up Rifle Fiesta, Made-up Rifle Walnut"]
+                  : ["Halloween: Made-up Crossbow Wolfsbane, Made-up Trinket ", "Rifles: Made-up Rifle Walnut", "Summer Fiesta: Made-up Rifle Fiesta"],
+            cut.FindAll(".group").Select(g => g.QuerySelector("h3")!.TextContent + ": " + string.Join(", ", g.QuerySelectorAll(".card").Select(c => $"{c.QuerySelector(".name")!.TextContent} {c.QuerySelector(".variant")!.TextContent}"))).Order()));
+    }
+
+    sealed class Reply(string json) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json") });
+    }
+
     [Fact]
     public void OnlyACopyTheServerOffersToBuyBackHasASellButtonAndTheConfirmationNamesTheAmountAndTheCurrency()
     {
