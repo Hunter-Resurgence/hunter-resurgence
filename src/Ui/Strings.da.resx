@@ -11,7 +11,6 @@
   <data name="NotFound.Title" xml:space="preserve"><value>Siden blev ikke fundet</value></data>
   <data name="NotFound.Lead" xml:space="preserve"><value>Denne side findes ikke.</value></data>
   <data name="SignIn.Required" xml:space="preserve"><value>Log ind for at se denne side</value></data>
-  <data name="SignIn.Required.Why" xml:space="preserve"><value>Spillernes data, butikken, missionerne og konkurrencerne er kun for jægere, der er logget ind.</value></data>
   <data name="Menu.HuntNow" xml:space="preserve"><value>JAGT NU</value></data>
   <data name="Online.Player" xml:space="preserve"><value>{0} spiller</value></data>
   <data name="Online.Players" xml:space="preserve"><value>{0} spillere</value></data>
@@ -104,6 +103,13 @@
   <data name="Events.Play" xml:space="preserve"><value>Spil sæsonbegivenheder</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Begivenheden er slået fra for dig: dine jagter har intet af dens indhold. Slå „Spil sæsonbegivenheder“ til for at deltage fra din næste jagt.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Indstillingen kunne ikke gemmes. Prøv igen.</value></data>
+  <data name="Addons.Title" xml:space="preserve"><value>Tilføjelser</value></data>
+  <data name="Addons.NextStart" xml:space="preserve"><value>En ændring gælder fra næste gang, spillet startes.</value></data>
+  <data name="Addons.Host" xml:space="preserve"><value>I multiplayer gælder værtens valg.</value></data>
+  <data name="Addon.wolverine.Name" xml:space="preserve"><value>Jærv</value></data>
+  <data name="Addon.wolverine.Text" xml:space="preserve"><value>Tilføjer jærve til dine jagter.</value></data>
+  <data name="Addon.mandarin_duck.Name" xml:space="preserve"><value>Mandarinand</value></data>
+  <data name="Addon.mandarin_duck.Text" xml:space="preserve"><value>Tilføjer mandarinænder til dine jagter.</value></data>
   <data name="Events.Locked" xml:space="preserve"><value>Denne begivenhed kan ikke slås fra.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Åbn begivenheden {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Åbn</value></data>
@@ -125,6 +131,7 @@
   <data name="Events.CompOwn" xml:space="preserve"><value>Din placering: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Missioner</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} svin</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>I begivenhedens reservater gør et enkelt træf med anden ammunition end sølv nedlæggelsen uetisk (diskvalificeret), også på småvildt og selv når sølv gør det af med dyret. Alle besatte dyr, også prærieulven og sorthalehjorten, dør kun af sølv i hjertet eller hovedet, eller gennem begge lunger. Andre træf kan lade dem leve såret i lang tid, og et hårdt ramt dyr stopper og bliver stående: gør det af med et skud i hjertet eller hovedet.</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Nedlæg begivenhedens dyr på et vilkårligt af dens reservater, alene eller sammen med venner. Hver nedlæggelse tæller for hele fællesskabet. Nå {0} nedlæggelser for at kvalificere dig til fællesskabets præmier, som uddeles, når begivenheden slutter.</value></data>
   <data name="Events.CommunityLine" xml:space="preserve"><value>Fællesskab: {0} nedlæggelser · {1} til næste niveau</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Din score: {0} nedlæggelser · {1} til kvalifikation</value></data>
@@ -327,6 +334,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Opdater</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Vis kun spil, jeg må deltage i</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Viser spil: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Skjulte spil: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Spillets navn</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Jagtområde</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Spillere</value></data>
@@ -1988,6 +1996,7 @@ Fra: launcheren starter det direkte.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>Dette spil spilles uden sæsonbegivenheden.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>I multiplayer følger spillet værtens jagt, uanset din egen indstilling eller begivenhedens datoer.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Udelukket af værten</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>Kan ikke deltage</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>Du kan ikke deltage i dette spil: værten har udelukket dig fra sine spil.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>Spillere, du udelukker med knappen Udeluk på spillerlisten i spillet, kan ikke deltage i dine multiplayer-spil, før du ophæver udelukkelsen.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>Du har ikke udelukket nogen spillere.</value></data>
@@ -2082,6 +2091,7 @@ Fra: launcheren starter det direkte.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Tiden til at indtaste en kode er gået.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Denne kode kan ikke bruges.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Serveren svarede ikke. Prøv igen senere.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>For mange forsøg. Prøv igen senere.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Trofæhytte</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Foderpladser</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Valg af trofæhytte</value></data>
@@ -2395,6 +2405,9 @@ Fra: launcheren starter det direkte.</value></data>
   <data name="MI.NeededAny" xml:space="preserve"><value>Nødvendigt til disse missioner</value></data>
   <data name="MI.Live" xml:space="preserve"><value>Dine genstande og din missionsfremgang opdateres, mens siden er åben.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>Bedste næste køb: {0} (indbringer {1} gm$, koster {2} gm$)</value></data>
+  <data name="MI.CardScore" xml:space="preserve"><value>Score: {0} til {1}</value></data>
+  <data name="MI.CardTaxidermy" xml:space="preserve"><value>Værd at udstoppe fra {0}</value></data>
+  <data name="MI.CardHint" xml:space="preserve"><value>Et forslag: 90 % af vejen fra den laveste til den højeste score, ikke en regel i spillet.</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>Fjern den gamle forbindelsesopsætning</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>Fjerner den gamle forbindelsesopsætning</value></data>
   <data name="LegacyNotice.Text" xml:space="preserve"><value>Launcheren har ikke længere brug for den gamle forbindelsesopsætning (linjer i Windows’ hosts-fil og certifikatet “Hunter Resurgence local CA”). Den fjerner dem nu. Hvis Windows beder dig bekræfte, skal du trykke på Ja.</value></data>

@@ -30,6 +30,13 @@ h5 { margin: 12px 0 8px; font-size: 17.5px; line-height: 20px; font-weight: 400;
 .locked span { position: absolute; top: 66px; left: 0; width: 100%; font-size: 12px; line-height: 18px; text-align: center; color: var(--text-2); }
 .avatars + h5 + .avatars { margin-bottom: 70px; }
 .cur { margin: 0 0 28px; }
+/* the add-ons panel's bar already says "Add-ons": the group keeps its name for a screen reader only */
+.pane ::deep legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* a phone: the tabs above the panel, which would have no room beside them */
+@media (max-width: 600px) {
+    .cols { flex-direction: column; align-items: stretch; }
+    .menu { width: auto; }
+}
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .list { margin: 0; padding: 0; list-style: none; }
 .list li { display: flex; align-items: center; gap: 6px; padding: 8px 10px; font-size: 14px; color: var(--text-2); }

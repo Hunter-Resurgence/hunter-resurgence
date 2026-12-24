@@ -105,7 +105,8 @@ public class AmmoTableTests : StateTestBase
         var after = Open(F);
         Assert.Equal(refusedToday ? 1 : 0, Ethical(after));  // the hunt still counts the old verdict
         after.JudgeKills(ME, dryRun: true);
-        Assert.Equal((1, 1), after.Recounted);
+        var hunt = Assert.Single(after.RecountedHunts);
+        Assert.Equal((1L, refusedToday ? 1L : 0L, 1L, refusedToday ? 0L : 1L), (hunt.Kills, hunt.Ethical, hunt.NewKills, hunt.NewEthical));
         after.JudgeKills(ME, dryRun: false);
         Assert.Equal((1, 1), after.Recounted);
         Assert.Equal(refusedToday ? 0 : 1, Ethical(after));

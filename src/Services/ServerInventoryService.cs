@@ -20,7 +20,7 @@ public sealed class ServerInventoryService(HttpClient http, ServerCookie cookie,
             if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<ServerInventory>() is { Items: { } items } read)
             {
                 Hunting = read.Hunting;
-                return [.. items.Select(i => new InventoryItem(i.Id, i.Name, i.Variant, i.Category, i.CategoryName, i.Units, i.Equipped, i.Expires, i.Guid, i.Sell is { } s ? new SellOffer(s.Currency, s.Refund) : null))];
+                return [.. items.Select(i => new InventoryItem(i.Id, i.Name, i.Variant, i.KindCategory ?? i.Category, i.KindCategory is null ? i.CategoryName : i.KindCategoryName ?? "", i.Units, i.Equipped, i.Expires, i.Guid, i.Sell is { } s ? new SellOffer(s.Currency, s.Refund) : null))];
             }
             log.LogWarning("The server answered {Path} with {Status}: no items", ServerAccountApi.Inventory, (int)response.StatusCode);
             cookie.Refused(response, sent);

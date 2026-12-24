@@ -58,7 +58,7 @@ static class GameLog
         {
             if (line.IndexOf("V1 -> POST ", StringComparison.Ordinal) is var q and >= 0 && IsCall(line[(q + 11)..], "/connect"))
                 asked = true;
-            else if (ConnectAnswer(line, out var s))
+            else if (Answer(line, "/connect", out var s))
             {
                 (asked, status) = (true, s);
                 ok |= s == 200;
@@ -67,12 +67,41 @@ static class GameLog
         return (asked, ok ? 200 : status);
     }
 
-    /// <summary>The line is an answer to the game's connect, with its <paramref name="status"/>.</summary>
-    static bool ConnectAnswer(ReadOnlySpan<char> line, out int status)
+    /// <summary>The line is an answer to the game's call to <paramref name="path"/>, with its <paramref name="status"/>.</summary>
+    static bool Answer(ReadOnlySpan<char> line, string path, out int status)
     {
         status = 0;
         return line.IndexOf("V1 <- ", StringComparison.Ordinal) is var a and >= 0 && line[(a + 6)..] is var answer && answer.IndexOf(": ", StringComparison.Ordinal) is var colon and > 0
-            && int.TryParse(answer[..colon], out status) && IsCall(answer[(colon + 2)..], "/connect");
+            && int.TryParse(answer[..colon], out status) && IsCall(answer[(colon + 2)..], path);
+    }
+
+    /// <summary><see cref="HeartbeatLost(string)"/> of the newest netlog written since <paramref name="since"/>; false when there is none or it cannot be read.</summary>
+    public static bool HeartbeatLost(string folder, DateTimeOffset since) => Read(folder, since) is { } text && HeartbeatLost(text);
+
+    /// <summary>
+    /// The hunt ended on the game's heartbeat failure as a network that cuts traffic ends it (issue #1662): the netlog has <c>STATUS_HEARTBEAT_FAILED</c> and every heartbeat that failed since the last good one (200 to 399)
+    /// got no reply (status 0) for a time-out or a broken secure connection, the error the game logs after the answer (<c>ERROR_WINHTTP_TIMEOUT</c>, <c>ERROR_WINHTTP: 12175</c>). Any other error (a refused connection,
+    /// a name not found: a router or Wi-Fi drop) or any other answer (a 5xx while the server restarts, a 401 or 403 that ends the session) means no, and so does a good answer later: the game carried on.
+    /// </summary>
+    public static bool HeartbeatLost(string text)
+    {
+        bool unanswered = false, cut = false, other = false, lost = false;
+        foreach (var line in text.AsSpan().EnumerateLines())
+            if (Answer(line, "/heartbeat", out var status))
+            {
+                unanswered = status == 0;
+                if (status is >= 200 and < 400) cut = other = lost = false;
+                else if (status != 0) (other, lost) = (true, false);
+            }
+            else if (unanswered && line.Contains("ERROR_WINHTTP", StringComparison.Ordinal))
+            {
+                unanswered = false;
+                if (line.EndsWith("ERROR_WINHTTP_TIMEOUT", StringComparison.Ordinal) || line.EndsWith("ERROR_WINHTTP: 12175", StringComparison.Ordinal)) cut = true;
+                else (other, lost) = (true, false);
+            }
+            else if (line.Contains("STATUS_HEARTBEAT_FAILED", StringComparison.Ordinal))
+                lost = cut && !other;
+        return lost;
     }
 
     /// <summary><see cref="ConnectTimedOut(string)"/> of the newest netlog written since <paramref name="since"/>; false when there is none or it cannot be read.</summary>
@@ -90,7 +119,7 @@ static class GameLog
         {
             if (line.IndexOf("V1 -> POST ", StringComparison.Ordinal) is var q and >= 0 && IsCall(line[(q + 11)..], "/connect"))
                 asked = Time(line);
-            else if (ConnectAnswer(line, out var status))
+            else if (Answer(line, "/connect", out var status))
             {
                 if (status is 401 or >= 500 and <= 599) return false;
                 if (status == 0 && asked is { } from && Time(line) is { } to)
@@ -135,7 +164,7 @@ static class GameLog
                 return false;
             else if (line.IndexOf("V1 -> POST ", StringComparison.Ordinal) is var q and >= 0 && !IsCall(line[(q + 11)..], "/connect") && line[(q + 11)..].Contains("://", StringComparison.Ordinal))
                 return false;
-            else if (ConnectAnswer(line, out var status) && (status == 401 || status is >= 500 and <= 599))
+            else if (Answer(line, "/connect", out var status) && (status == 401 || status is >= 500 and <= 599))
                 return false;
         }
         return waited;
