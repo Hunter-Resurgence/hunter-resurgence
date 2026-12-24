@@ -88,6 +88,19 @@ impl ItemPosition {
         jump(&mut c, page, image.wrapping_add(self.slot_back));
         c.push(0x42);
         jump(&mut c, page, image.wrapping_add(self.slot_next));
+        // the one slot (`ecx` the list, the position the first of two arguments; `edx` is loaded again by the game): the same test as the placing
+        c.extend(h(
+            "8B442404 69C0EC000000 7016 8B511C 2B5118 39D0 730C 8B442404 8B4918",
+        ));
+        jump(&mut c, page, image.wrapping_add(self.set_back));
+        c.extend(h("C20800"));
+        // one item's id (`ecx` the list; the arguments are where the text goes and the position): past the end, the text is made empty
+        c.extend(h(
+            "8B442408 69C0EC000000 7016 8B511C 2B5118 39D0 730C 6AFF 68",
+        ));
+        c.extend(d(image.wrapping_add(self.handler)));
+        jump(&mut c, page, image.wrapping_add(self.get_back));
+        c.extend(h("8B442404 C60000 C7401000000000 C740140F000000 C20800"));
         c
     }
 
