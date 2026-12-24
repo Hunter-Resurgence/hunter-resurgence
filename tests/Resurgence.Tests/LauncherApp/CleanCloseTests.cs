@@ -8,15 +8,16 @@ namespace Resurgence.Tests.LauncherApp;
 /// <summary>#1256: the window closes after its clean-up, also when the clean-up is done at once (no page: the restart without hardware acceleration) or hangs.</summary>
 public class CleanCloseTests
 {
-    /// <summary>Closes a window with a <see cref="CleanClose"/> on a UI thread of its own and returns what happened: how often the clean-up ran, whether the window closed, the exception the dispatcher saw, how deep the Closing event was nested at most.</summary>
-    static (int Runs, bool Closed, Exception? Error, int MaxClosingDepth) Run(Func<Task> cleanUp, TimeSpan timeout, int closes = 1)
+    /// <summary>Closes a window with a <see cref="CleanClose"/> on a UI thread of its own and returns what happened: how often the clean-up ran, whether the window closed, the exception the dispatcher saw, how deep the Closing event was nested at most.
+    /// <paramref name="answered"/> is told, on that thread, how many closes the window has answered so far.</summary>
+    static (int Runs, bool Closed, Exception? Error, int MaxClosingDepth) Run(Func<Task> cleanUp, TimeSpan timeout, int closes = 1, Action<int>? answered = null)
     {
-        var (runs, closed, error, depth, maxDepth) = (0, false, (Exception?)null, 0, 0);
+        var (runs, closed, error, depth, maxDepth, answers) = (0, false, (Exception?)null, 0, 0, 0);
         var thread = new Thread(() =>
         {
             var w = new Window { ShowActivated = false, Left = -10000, Top = -10000, Width = 50, Height = 50 };
             var clean = new CleanClose(w, () => { runs++; return cleanUp(); }, timeout, NullLogger.Instance);
-            w.Closing += (_, e) => { maxDepth = Math.Max(maxDepth, ++depth); clean.OnClosing(e); depth--; };
+            w.Closing += (_, e) => { maxDepth = Math.Max(maxDepth, ++depth); clean.OnClosing(e); depth--; answered?.Invoke(++answers); };
             w.Closed += (_, _) => { closed = true; w.Dispatcher.InvokeShutdown(); };
             w.Dispatcher.UnhandledException += (_, e) => { error = e.Exception; e.Handled = true; w.Dispatcher.InvokeShutdown(); };
             w.Show();
@@ -66,7 +67,9 @@ public class CleanCloseTests
     [Fact]
     public void ASecondCloseWhileCleaningUpRunsTheCleanUpOnce()
     {
-        var (runs, closed, _, _) = Run(async () => await Task.Delay(300), TimeSpan.FromSeconds(5), closes: 3);
+        // the clean-up ends once the window has answered the three closes: all of them came while it ran, whatever the PC's load, and no thread of the pool has to end it
+        var cleaned = new TaskCompletionSource();
+        var (runs, closed, _, _) = Run(() => cleaned.Task, TimeSpan.FromSeconds(5), closes: 3, answered: n => { if (n == 3) cleaned.SetResult(); });
         Assert.True(closed);
         Assert.Equal(1, runs);
     }
