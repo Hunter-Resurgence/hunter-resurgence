@@ -1335,6 +1335,8 @@
   <data name="Term.species.10" xml:space="preserve"><value>Вепрь</value></data>
   <data name="Term.species.33" xml:space="preserve"><value>Белая куропатка</value></data>
   <data name="Term.species.57" xml:space="preserve"><value>Глухарь</value></data>
+  <data name="Term.species.59" xml:space="preserve"><value>Росомаха</value></data>
+  <data name="Term.species.60" xml:space="preserve"><value>Мандаринка</value></data>
   <data name="Term.collectable.0" xml:space="preserve"><value>Мухомор красный</value></data>
   <data name="Term.collectable.1" xml:space="preserve"><value>Белый гриб</value></data>
   <data name="Term.collectable.2" xml:space="preserve"><value>Лисичка обыкновенная</value></data>
