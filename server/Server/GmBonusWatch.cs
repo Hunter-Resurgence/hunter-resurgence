@@ -34,6 +34,7 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
         appliedMinLauncher = state.GameDirectMinLauncher is { } min ? JsonValue.Create(min.ToString(3)).ToJsonString() : null,
         appliedMinHunt = state.MinLauncher is { } minHunt ? JsonValue.Create(minHunt.ToString(3)).ToJsonString() : null, appliedCompression = state.GameCompression ? "true" : "false", appliedDonation = state.Donation.ToJsonString(),
         appliedRename = state.RenameCooldownDays.ToString(System.Globalization.CultureInfo.InvariantCulture), appliedGuard = GuardJson(state.Guard.Config).ToJsonString(), appliedReadRefuse = state.ReadRefusePerDay.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    string? appliedEvent = loaded?.Raw?["event"]?.ToJsonString();
     string? appliedLinks = state.DailyLinksJson, appliedCompetitions = state.CompetitionsJson, appliedChecks = (ReferenceEquals(state.HarvestRules, HarvestRules.Off) ? HarvestRules.Normalize(null, null) : state.HarvestRules.Json).ToJsonString()  /* a State not given the settings: a file without them changes nothing */, appliedWriteLimits = state.WriteLimits.ToJsonString();
     string? lastError;
 
@@ -69,8 +70,12 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
                 }
             }
             var directHost = (string?)start.Cfg["game_direct_host"];
-            if (!Same(inForce?.Raw?["event"], root["event"]))
+            if (root["event"]?.ToJsonString() is var eventText && eventText != appliedEvent)
+            {
+                appliedEvent = "failed";  // stays when the refill throws: the next look sets the file's event again, also when the edit is taken back
                 state.SetSeasonal(SeasonalEvent.Parse(cfg["event"]));  // before the sales, which name it; new hunts only; refills event_counts when the campaign's rule changed
+                appliedEvent = eventText;
+            }
             Apply("harvest_gm_bonus", "bonuses", cfg, state.LoadHarvestGmBonuses, ref applied);
             Apply("mission_reward_bonus", "mission bonuses", cfg, state.LoadMissionBonuses, ref appliedMissions);
             Apply("store_sales", "sales", cfg, n => { foreach (var line in state.LoadStoreSales(n)) Log(line); }, ref appliedSales);

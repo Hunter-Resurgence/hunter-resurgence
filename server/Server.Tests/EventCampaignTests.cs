@@ -769,6 +769,51 @@ public class EventCampaignTests : StateTestBase
         Assert.Equal(after, state.CampaignLines(false));
     }
 
+    /// <summary>A refill that fails (#2126) leaves the previous event in force, in memory and in `event_counts`: the watch then sets whatever the file says, the edit taken back or the same edit again.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TestAFailedRefillLeavesThePreviousEventAndTheNextLookSetsWhatTheFileSays(bool takenBack)
+    {
+        state = New(40);
+        Hogs(A, 5);
+        Hogs(C, 4, at: End - 1000);
+        var file = Path.Combine(tmp, "settings.json");
+        var edits = 0;
+        void Write(long end)
+        {
+            File.WriteAllText(file, SettingsJson($$$"""{"event": {"name": "season", "define": "SEASON", "reserves": [], "start": "{{{Iso(Start.ToUnixTimeSeconds())}}}", "end": "{{{Iso(end)}}}"}}"""));
+            File.SetLastWriteTimeUtc(file, new DateTime(2031, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(++edits));
+        }
+        var moved = Start.ToUnixTimeSeconds() + 86400 + 1;  // C's hogs are out
+        Write(End);
+        var log = new List<string>();
+        var watch = new GmBonusWatch(state, file, Settings.Load(file, (long)state.Clock())) { Log = log.Add };
+        watch.Check();
+        var before = state.CampaignLines(false)!;
+        using (var con = state.Store.Open())
+            con.Exec("CREATE TRIGGER broken BEFORE DELETE ON event_counts BEGIN SELECT RAISE(ABORT, 'broken table'); END");  // the refill fails at its swap
+
+        Write(moved);
+        watch.Check();
+        Assert.Contains(log, l => l.StartsWith("settings: not applied") && l.Contains("tried again at the next look") && l.Contains("broken table"));
+        Assert.Equal(End, state.Seasonal!.End.ToUnixTimeSeconds());
+        Assert.Equal(before, state.CampaignLines(false));
+        Hogs(A, 1, at: End - 500);  // counts for the previous event only
+        Assert.Equal(state.CampaignLines(true), state.CampaignLines(false));
+
+        using (var con = state.Store.Open())
+        {
+            con.Exec("DROP TRIGGER broken");
+            con.Exec("UPDATE event_counts SET count = 99 WHERE account_id = ?", C);  // as a harvest counted by the other rule while the refill ran: filled again
+        }
+        if (takenBack) Write(End);  // else the next look tries the same edit again
+        watch.Check();
+        Assert.Equal(takenBack ? End : moved, state.Seasonal!.End.ToUnixTimeSeconds());
+        Assert.Equal(state.CampaignLines(true), state.CampaignLines(false));
+        Assert.Contains($"count {A} hunter2 True {(takenBack ? 6 : 5)}", state.CampaignLines(false)!);
+    }
+
     /// <summary>A change of the ammunition the event permits changes which hogs count: the next start refills the table without `admin ethics`.</summary>
     [Fact]
     public void TestAChangedAmmunitionListRefillsAtTheNextStart()

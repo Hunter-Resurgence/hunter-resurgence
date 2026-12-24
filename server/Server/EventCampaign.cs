@@ -101,16 +101,29 @@ public sealed partial class State : ICampaignCount
     static string AmmoOf(JsonArray? ammo) => ammo is null ? "none" : string.Join(',', ammo.Select(a => a?.ToJsonString() ?? "null").Order(StringComparer.Ordinal));
 
     /// <summary>settings.json `event` changed (<see cref="GmBonusWatch"/>): new hunts decide by <paramref name="e"/>, a hunt that decided already keeps the event it decided under (<see cref="EventOf"/>), the community missions
-    /// are the new event's, and `event_counts` is filled again when its rule changed (what the next start would do).</summary>
+    /// are the new event's, and `event_counts` is filled again when its rule changed (what the next start would do). When that fails, the previous event stays in force and the exception goes to the caller.</summary>
     public void SetSeasonal(SeasonalEvent? e)
     {
+        var (previous, previousCommunity) = (seasonal, community);
         seasonal = e;
-        LoadCommunity();
-        string? mark;
-        using (var con = Store.Open()) mark = con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = ?", EventCountsTable.Instance.Table) as string;
-        if (mark != CountsFingerprint() && RefillCampaignCounts() is { } ms)
-            Console.WriteLine($"event_counts: filled from every account's harvests in {ms} ms (the event changed)");
+        try
+        {
+            LoadCommunity();
+            string? mark;
+            using (var con = Store.Open()) mark = con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = ?", EventCountsTable.Instance.Table) as string;
+            if ((countsStale || mark != CountsFingerprint()) && RefillCampaignCounts() is { } ms)
+                Console.WriteLine($"event_counts: filled from every account's harvests in {ms} ms (the event changed)");
+            countsStale = false;
+        }
+        catch
+        {
+            (seasonal, community) = (previous, previousCommunity);  // the swap was rolled back: the table holds the previous event's rows, as the watcher's log says
+            countsStale = true;  // a harvest stored while the refill ran was counted by the other rule: the next call fills again, even when the mark is still there
+            throw;
+        }
     }
+
+    bool countsStale;
 
     /// <summary>`event_counts` made again from every account's harvests under the rule of today, outside the write lock and swapped in by one short transaction, as the schema step does when the rule changed; returns the milliseconds it took (`admin campaign-check` prints it), null when another refill took over.</summary>
     public long? RefillCampaignCounts()
