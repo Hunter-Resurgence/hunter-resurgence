@@ -327,6 +327,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Vernieuwen</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Alleen spellen tonen waaraan ik mag meedoen</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Getoonde spellen: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Verborgen spellen: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Spelnaam</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Reservaat</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Spelers</value></data>

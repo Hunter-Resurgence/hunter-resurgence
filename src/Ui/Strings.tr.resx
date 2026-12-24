@@ -327,6 +327,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Yenile</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Sadece katılmaya izinli olduğum oyunları göster</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Gösterilen oyun: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Gizlenen oyun: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Oyun adı</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Rezerv</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Oyuncular</value></data>

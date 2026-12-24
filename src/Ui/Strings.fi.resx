@@ -327,6 +327,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Päivitä</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Näytä vain pelit, joihin saan liittyä</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Näytetään pelejä: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Piilotettuja pelejä: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Pelin nimi</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Alue</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Pelaajat</value></data>

@@ -327,6 +327,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Atualizar</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Mostrar apenas jogos em que posso entrar</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Jogos exibidos: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Jogos ocultos: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Nome do jogo</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Reserva</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Jogadores</value></data>

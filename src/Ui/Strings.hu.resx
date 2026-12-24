@@ -327,6 +327,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Frissítés</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Csak azok a játékok jelenjenek meg, amelyekhez csatlakozhatok</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Megjelenített játékok: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Elrejtett játékok: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Játék neve</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Vadászterület</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Játékosok</value></data>

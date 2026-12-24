@@ -327,6 +327,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Refresh</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Show only games I'm allowed to join</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Games shown: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Games hidden: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Game name</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Reserve</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Players</value></data>

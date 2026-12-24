@@ -327,6 +327,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Opdater</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Vis kun spil, jeg må deltage i</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Viser spil: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Skjulte spil: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Spillets navn</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Jagtområde</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Spillere</value></data>

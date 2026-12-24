@@ -327,6 +327,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Reîmprospătați</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Afișați doar jocurile la care mă pot alătura</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Jocuri afișate: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Jocuri ascunse: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Numele jocului</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Rezervație</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Jucători</value></data>

@@ -327,6 +327,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Oppdater</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Vis bare spill jeg har lov til å bli med i</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Viser spill: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Skjulte spill: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Spillnavn</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Reservat</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Spillere</value></data>

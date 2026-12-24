@@ -327,6 +327,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Osveži</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Prikaži samo igre, ki se jim lahko pridružim</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Prikazane igre: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Skrite igre: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Ime igre</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Rezervat</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Igralci</value></data>

@@ -327,6 +327,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Obnovit</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Zobrazit jen hry, ke kterým se mohu připojit</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Zobrazené hry: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Skryté hry: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Název hry</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Obora</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Hráči</value></data>

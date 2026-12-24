@@ -24,9 +24,9 @@ public sealed record GameServer(long Id, string Name, string Description, int Re
 {
     /// <summary>The host limited the hunter score: the game shows its limits (0 and 99999 mean none).</summary>
     public bool Limited => MinScore > 0 || MaxScore < 99999;
-    /// <summary>The filter "games I'm allowed to join" lists these: a game with a password is not one.</summary>
+    /// <summary>The player may join right away: no reason against it and no password to enter. Its preview shows the map.</summary>
     public bool Joinable => Why is null && !Password;
-    /// <summary>The player cannot join and a password would not help: the Join button is off.</summary>
+    /// <summary>The player cannot join and a password would not help: the Join button is off and the filter "games I'm allowed to join" hides the game.</summary>
     public bool Refused => Why is not (null or "password");
 }
 /// <param name="Language">The language the host chose for the game, a code of the launcher's interface languages; empty for none.</param>
