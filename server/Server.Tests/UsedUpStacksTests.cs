@@ -91,8 +91,8 @@ public class UsedUpStacksTests : StateTestBase
         Make();
         Assert.Contains("4", Listed().Split(' '));  // the server still sends them: the game drops them and reports each
         Hb(Enumerable.Range(1, 11).Select(g => O($$"""{"event": 6, "item": "{{g}}", "parent_item": "", "quantity": 0}""")).ToArray());
-        Assert.Equal(Kept, All());  // 4 (backpack) and 5 (slot 15) are gone; ammunition, the free bottle, the non-stack, the weapon and every row with units stay
-        Assert.Equal("1 2 3 6 7 8 9 10 11", Listed());
+        Assert.Equal(Kept.Replace(" 6:0/0", ""), All());  // 4 (backpack), 5 (slot 15) and 6 (an empty box beside the one with rounds, #1746) are gone; the free bottle, the non-stack, the weapon and every row with units stay
+        Assert.Equal("1 2 3 7 8 9 10 11", Listed());
     }
 
     [Fact]
@@ -115,10 +115,10 @@ public class UsedUpStacksTests : StateTestBase
         Make();
         Hb(O("""{"event": 6, "item": "2", "parent_item": "", "quantity": 5}"""), O("""{"event": 6, "item": "11", "parent_item": "", "quantity": 5}"""));
         Assert.Equal("0/0", Row(2));  // the game reports exactly 0 at a connect: a negative count would stay
-        Assert.Equal("0/-4", Row(11));  // ammunition stays (in the lodge, as before)
+        Assert.Equal("0/0", Row(11));  // nor below 0: -1 is an unlimited stack to the game
         Hb(O("""{"event": 6, "item": "2", "parent_item": "", "quantity": 0}"""), O("""{"event": 6, "item": "11", "parent_item": "", "quantity": 0}"""));
         Assert.Null(Row(2));  // a consumable below 0 goes
-        Assert.Equal("0/-4", Row(11));
+        Assert.Equal((null, "0/0"), (Row(11), Row(6)));  // no box has rounds left: the oldest empty one, 6, is the one kept
     }
 
     [Fact]
