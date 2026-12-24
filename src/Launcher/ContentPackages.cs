@@ -197,7 +197,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
         var from = stayed ? Added : Parked;
         var usable = on && add.Count > 0 && Entries(from).Count == add.Count && await Holds(from, add, ct);
         if (!stayed) return usable && Mount(gameRunning);
-        if (!usable) log?.LogWarning("The game mounts {Package} although {Why}: {Addon} is not reported as on", FlocksPackage, on ? "it is not the listed one" : "the add-on is off", FlocksAddon);
+        if (!usable) log?.LogWarning("The game mounts {Package} although {Why}: {Addon} is not reported as on", FlocksPackage, on ? "it is not the listed one" : "the add-on is off or the content's version is not known", FlocksAddon);
         return usable;
     }
 
