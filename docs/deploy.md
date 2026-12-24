@@ -1592,15 +1592,15 @@ The file is UTF-8 without a byte order mark, with LF line ends and no blank line
 en_US de_DE es_ES et_EE fr_FR hr_HR hu_HU nl_NL pl_PL pt_BR pt_PT ru_RU se_SV da_DK cs_CZ no_NO it_IT fi_FI tr_TR si_SI ka_KA ro_RO
 ```
 
-A cell left empty shows the game's own text. A key of the game's table keeps its English cell empty; a key of our own fills all 22. `[hun_toggle_help]` and the body part texts (`[hun_gui_body_part_…]`) stay the game's own. The texts are operator data: neither our file nor the game's table goes into this repository.
+A cell left empty shows the game's own text. A key of the game's table keeps its English cell empty; a key of our own fills all 22. `[hun_toggle_help]` and the body part texts (`[hun_gui_body_part_…]`, `[hun_gui_hair]`) stay the game's own. The texts are operator data: neither our file nor the game's table goes into this repository.
 
-Check the file against the game's table (`Text/client.csv`, taken from your own install) before you build the package:
+Check the file against the table your players' games read before you build the package. A package of yours that holds a `Text/client.csv` (ours: `community`, with rows added for its animals and coats) replaces the game's own, so take the table from the `.arc` of the version you list; only without one is it the `Text/client.csv` of your own install. Our texts are read before either.
 
 ```
 node tools/checks/own-texts.mjs hr_texts.csv client.csv
 ```
 
-It names every row the game would read wrong, every changed English text, every `%d` or `{…}` that is not the English one's, a different number of `\n`, and every cell that only repeats the game's text. Build the package only from a file it accepts.
+It names every row the game would read wrong, every changed English text, every `%` or `{…}` that is not the English one's, a different number of `\n`, a text too long for the game (over 200 bytes, or over the game's own where that is longer), and every cell that only repeats the game's text. Build the package only from a file it accepts, and check it again when the table changes.
 
 List `texts` only **beside** `community` (and, during an event, beside the event's package), never alone: any package in the folder makes a game report content to the server ([Ending an event](#the-content-packages)). To go back to the game's texts, publish the list without `texts`.
 

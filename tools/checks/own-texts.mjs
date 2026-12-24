@@ -6,6 +6,18 @@ import { done } from './lib.mjs';
 // the game's column order: a row is the key, these 22 cells and the end column, each between #D#, separated by commas
 const languages = ['en_US', 'de_DE', 'es_ES', 'et_EE', 'fr_FR', 'hr_HR', 'hu_HU', 'nl_NL', 'pl_PL', 'pt_BR', 'pt_PT', 'ru_RU', 'se_SV', 'da_DK', 'cs_CZ', 'no_NO', 'it_IT', 'fi_FI', 'tr_TR', 'si_SI', 'ka_KA', 'ro_RO'];
 
+// the launcher's help hint patch knows the language by the first text's first letter; the game finds the body part a shot hit by comparing these texts with English names
+// (the launcher's hit_part patch points at exactly these keys, one of them not named body_part)
+const own = new Set([
+  '[hun_toggle_help]',
+  '[hun_gui_hair]',
+  ...['head', 'neck', 'body', 'left_leg', 'left_front_leg', 'right_leg', 'right_front_leg'].map((p) => `[hun_gui_body_part_${p}]`),
+]);
+
+// the game prints some texts, several of them together, into buffers of 256 bytes, and an overrun ends the game; the unit of seconds goes with a number into 64
+const longest = 200;
+const shorter = { '[hun_unit_sec]': 40 };
+
 const [ours, theirs, ...rest] = process.argv.slice(2);
 if (!ours || !theirs || rest.length) {
   console.error('usage: node tools/checks/own-texts.mjs <hr_texts.csv> <client.csv>');
@@ -42,7 +54,11 @@ if (text.includes('\0')) problems.push('the file holds a NUL byte');
 if (!text.endsWith('\n')) problems.push('the last line has no line end');
 
 // what a translation has to keep from the English text: the values the game puts in, in their order; the names in braces; the line breaks
-const values = (s) => (s.match(/%(?:%|[-+#0]*\d*(?:\.\d+)?[diouxXeEfFgGcs])/g) ?? []).join(' ');
+const value = /%(?:%|[-+#0]*\d*(?:\.\d+)?[diouxXeEfFgGcs])/g;
+const values = (s) => (s.match(value) ?? []).join(' ');
+const stray = (s) => s.replace(value, '').includes('%');
+// the bytes the game holds: an escape becomes one
+const size = (s) => Buffer.byteLength(s.replace(/\\[n"\\]/g, ' '), 'utf8');
 const names = (s) => (s.match(/\{[^{}]*\}/g) ?? []).sort().join(' ');
 const breaks = (s) => s.split('\\n').length - 1;
 
@@ -59,8 +75,8 @@ for (const [i, line] of lines.entries()) {
   if (!/^\[[^\]]+\]$/.test(r.key)) bad(`the key ${r.key} is not in [ ]`);
   if (seen.has(key)) bad(`the key ${r.key} is there twice`);
   seen.add(key);
-  // the launcher's help hint patch knows the language by this text's first letter; the game finds the body part a shot hit by comparing these texts with English names
-  if (key === '[hun_toggle_help]' || key.startsWith('[hun_gui_body_part_')) bad(`${r.key} must stay the game's own`);
+  // the other body part keys (ears, hind legs, tail) stay the game's own too
+  if (own.has(key) || key.startsWith('[hun_gui_body_part_')) bad(`${r.key} must stay the game's own`);
   if (r.cells.every((c) => !c)) bad(`${r.key} has no text`);
   const theirCells = original.get(key);
   if (!theirCells) {
@@ -73,7 +89,11 @@ for (const [i, line] of lines.entries()) {
     const at = `${r.key} ${languages[j]}`;
     if (theirCells && j > 0 && cell === theirCells[j]) bad(`${at}: the game's own text; only added or changed texts go in`);
     if (cell.replace(/\\[n"\\]/g, '').includes('\\')) bad(`${at}: a backslash that is not \\n, \\" or \\\\`);
-    if (values(cell) !== values(english)) bad(`${at}: the values (%d, %.1f) are not the English ones in the same order`);
+    if (!cell.trim()) bad(`${at}: only spaces; leave the cell empty for the game's own text`);
+    if (/[\x00-\x1f\x7f-\x9f]/.test(cell)) bad(`${at}: a control character (a tab, ...)`);
+    if (values(cell) !== values(english) || stray(cell)) bad(`${at}: every % must belong to one of the English text's values (%d, %.1f, %%), all of them, in the same order`);
+    const limit = shorter[key] ?? Math.max(longest, ...(theirCells ? [size(theirCells[0]), size(theirCells[j])] : []));
+    if (size(cell) > limit) bad(`${at}: ${size(cell)} bytes, at most ${limit}`);
     if (names(cell) !== names(english)) bad(`${at}: the names in { } are not the English ones`);
     if (breaks(cell) !== breaks(english)) bad(`${at}: not as many line breaks (\\n) as the English text`);
   }

@@ -17,7 +17,7 @@ const row = (key, cells = {}, fill = '') =>
 
 const english = 'Shot %d of %.1f m\\nby {name}';
 const theirs = join(dir, 'client.csv');
-writeFileSync(theirs, row('[made_up_menu]', { 0: 'Open box', 4: 'Ouvrir' }) + row('[made_up_score]', { 0: english }) + row('[hun_toggle_help]', { 0: 'Help' }));
+writeFileSync(theirs, row('[made_up_menu]', { 0: 'Open box', 4: 'Ouvrir' }) + row('[made_up_score]', { 0: english }) + row('[hun_toggle_help]', { 0: 'Help' }) + row('[made_up_share]', { 0: '%d%% of it' }) + row('[made_up_long]', { 0: 'Long', 4: 'é'.repeat(130) }) + row('[hun_unit_sec]', { 0: 'sec' }));
 
 function check(ours) {
   const path = join(dir, 'hr_texts.csv');
@@ -26,7 +26,9 @@ function check(ours) {
 }
 
 test('changed and added texts that keep the values, names and line breaks are accepted', () => {
-  const good = row('[Made_Up_Menu]', { 4: 'Ouvrir la boîte', 7: 'Doos openen' }) + row('[made_up_score]', { 7: '{name}: %d op %.1f m\\n\\"raak\\"' }) + row('[made_up_new]', {}, 'new');
+  // a literal %%; a long text where the game's own is long; 200 bytes in two-byte letters
+  const good = row('[Made_Up_Menu]', { 4: 'Ouvrir la boîte', 7: 'é'.repeat(100) }) + row('[made_up_score]', { 7: '{name}: %d op %.1f m\\n\\"raak\\"' }) + row('[made_up_new]', {}, 'new')
+    + row('[made_up_share]', { 4: '%d%% en tout' }) + row('[made_up_long]', { 4: 'x'.repeat(260) });
   const run = check(good);
   assert.equal(run.stderr, '');
   assert.equal(run.status, 0);
@@ -36,8 +38,16 @@ const refused = {
   'a changed key': [row('[made_up_menus]', { 4: 'Boîte' }), /not a key of the game's table/],
   'a new key without every language': [row('[made_up_new]', { 0: 'New' }), /a new key needs every language/],
   'a changed English cell': [row('[made_up_menu]', { 0: 'Open the box' }), /English text of the game's key is not changed/],
-  'a missing value': [row('[made_up_score]', { 4: '%.1f m\\n{name}' }), /fr_FR: the values/],
-  'values in another order': [row('[made_up_score]', { 4: '%.1f %d\\n{name}' }), /fr_FR: the values/],
+  'a missing value': [row('[made_up_score]', { 4: '%.1f m\\n{name}' }), /fr_FR: every %/],
+  'values in another order': [row('[made_up_score]', { 4: '%.1f %d\\n{name}' }), /fr_FR: every %/],
+  ...Object.fromEntries(['% d', '%n', '%ld', '%S', '%1$s', '%', '%%'].map((v) => [`a stray ${v}`, [row('[made_up_menu]', { 4: `a ${v} b` }), /fr_FR: every %/]])),
+  'a lost %%': [row('[made_up_share]', { 4: '%d en tout' }), /fr_FR: every %/],
+  'a text over 200 bytes': [row('[made_up_menu]', { 4: 'é'.repeat(101) }), /202 bytes, at most 200/],
+  "a text over the game's own long one": [row('[made_up_long]', { 4: 'x'.repeat(261) }), /261 bytes, at most 260/],
+  'a long unit of seconds': [row('[hun_unit_sec]', { 4: 'x'.repeat(41) }), /41 bytes, at most 40/],
+  'a cell of spaces': [row('[made_up_menu]', { 4: '  ' }), /only spaces/],
+  'a tab': [row('[made_up_menu]', { 4: 'a\tb' }), /control character/],
+  'the hair key': [row('[hun_gui_hair]', {}, 'x'), /must stay the game's own/],
   'a changed name in braces': [row('[made_up_score]', { 4: '%d %.1f\\n{nom}' }), /fr_FR: the names/],
   'a lost line break': [row('[made_up_score]', { 4: '%d %.1f {name}' }), /fr_FR: not as many line breaks/],
   'another escape': [row('[made_up_menu]', { 4: 'a\\tb' }), /a backslash/],
