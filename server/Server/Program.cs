@@ -14,6 +14,7 @@ const string AdminUsage = """
     Usage (repo root): dotnet run --project server/Server -- admin item <item_id> [count] | admin em|gm <amount> [--account <id or handle>]
                        dotnet run --project server/Server -- admin spawn <reserve> <animal> <males> [females] [x z radius]
     --account names another account (user id or handle); without it the local account gets it.
+    admin migrate, with the server stopped, brings the database to this server's schema and starts nothing else: the other commands refuse one that is behind (docs/deploy.md#backups).
     admin player-ref --hash <ref> | --account <id> | --handle <name> | --hunt <id> tells which account a value of the anti-cheat service's calls is, and back: one JSON line {"ref", "account", "handle"}, with "hunt" (the hunt's value) for --hunt (docs/server.md#anti-cheat-service). Reads only.
     admin brought-harvests <ref> | admin restore-brought <ref> lists the harvests one player's game brought to others (<ref>: his value in the anti-cheat service's calls), one JSON line each, newest first; restore-brought puts all of them back on the boards, and a decision made before the command does not leave them out again (docs/server.md#anti-cheat-service). brought-harvests reads only; restore-brought writes nothing when there is nothing to restore.
     admin maintenance --at <UTC time> [--minutes <expected length>] [--note "<text>"] | admin maintenance --cancel announces a planned downtime (docs/server.md#planned-downtime): hunting players get an in-game notice 30, 10, 5 and 1 minute before it and the website and the launcher show a banner. Without options it says what is announced.
@@ -271,7 +272,16 @@ void Admin(string[] a)
 {
     if (a.Contains("--help"))  // before anything is opened, as a usage error is
     {
-        Die(a[0] switch { "news" => NewsCommand.Usage, "maintenance" => Maintenance.Usage, "traffic" => Traffic.Usage, _ => AdminUsage });
+        Die(a[0] switch { "news" => NewsCommand.Usage, "maintenance" => Maintenance.Usage, "traffic" => Traffic.Usage, "evidence" => Evidence.Usage, _ => AdminUsage });
+        return;
+    }
+    if (a is ["migrate"])  // the schema step alone, for a database no server may start on yet (a restored copy before its IP bans are checked)
+    {
+        var database = Path.Combine(settings.DataDir, "state.db");
+        if (!File.Exists(database)) { Die($"no database at {database}"); return; }
+        try { _ = new Store(database, upkeep: false); }
+        catch (InvalidOperationException e) { Die(e.Message); return; }
+        Console.WriteLine($"{database}: migrated to this server's schema ({Store.Version}); nothing else was started");
         return;
     }
     if (a.Length > 0 && a[0] == "photos-move")
@@ -1607,7 +1617,7 @@ Claims OpenClaims(State state) => new(state, new Archive((string)settings.Cfg["a
 void ClaimCommand(string[] a)
 {
     var keep = a is [_, _, "--keep-handle"];
-    if (!(a.Length == 2 || keep)) Die(ClaimUsage);
+    if (a.Contains("--help") || !(a.Length == 2 || keep)) { Die(ClaimUsage); return; }
     var state = CommandState();
     if (state == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
     var account = AdminApi.ResolveAccount(state, a[0]);

@@ -132,7 +132,7 @@ public class ProgramCommandTests : IDisposable
         var before = Snapshot();
 
         foreach (var words in new string[][] { ["message", "--account", "alice", "hello"], ["em", "5", "--account", "alice"], ["ban", "alice"], ["maintenance", "--cancel"], ["traffic"], ["news", "list"], ["event", "list"], ["rename", "alice", "carol", "--apply"] })
-            Assert.Contains("start the server once to migrate it", Fails(["admin", .. words]));
+            Assert.Contains("run `admin migrate`", Fails(["admin", .. words]));
 
         Assert.Equal(before, Snapshot());
     }
@@ -171,7 +171,7 @@ public class ProgramCommandTests : IDisposable
         string[] Pictures() => [.. Directory.GetFiles(Path.Combine(host.Data, "photos"), "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal)];
         var (pictures, database) = (Pictures(), Snapshot());
 
-        Assert.Contains("start the server once", Fails("admin", "avatars", "--from-game", "--apply"));
+        Assert.Contains("run `admin migrate`", Fails("admin", "avatars", "--from-game", "--apply"));
 
         Assert.Equal(pictures, Pictures());
         Assert.Equal(database, Snapshot());

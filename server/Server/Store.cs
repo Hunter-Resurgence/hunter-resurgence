@@ -859,8 +859,14 @@ public sealed class Store
         var have = Columns(con).ToHashSet();
         foreach (var (table, column) in Expected.Value)
             if (!have.Contains((table, column)))
-                throw new InvalidOperationException($"the database has no {table}.{column}, which this server adds as it starts: start the server once to migrate it");
+                throw new InvalidOperationException($"the database has no {table}.{column}, which this server adds: {HowToMigrate}");
     }
+
+    // deploy/rollout.sh looks for this text in an older image's output (of `admin news list`, AdminMigrateTests): it never rolls back onto a migrated database
+    static InvalidOperationException Newer(long version) => new($"the database is from a newer server (schema {version}, this one knows {Version})");
+
+    // why not "start the server": the first pass after a start deletes the Cloudflare rules of the IP bans the database does not name, which on a restored copy are the newest ones
+    const string HowToMigrate = "with the server stopped, run `admin migrate` (on a restored copy, do not start the server before its IP bans are checked: docs/deploy.md, \"Restore for real\")";
 
     /// <summary>`migrate` false (an admin command beside the live server, #1337, #2201): the database must exist and be this server's schema; nothing is created or migrated, and the schema step's write lock is not taken.</summary>
     void RequireCurrent()
@@ -868,7 +874,8 @@ public sealed class Store
         if (!File.Exists(path)) throw new InvalidOperationException($"no database at {path}");
         using var con = Open();
         var version = (long)con.Scalar("PRAGMA user_version")!;
-        if (version != Version) throw new InvalidOperationException($"the database is at schema {version}, this server's is {Version}: start the server once to migrate it");
+        if (version > Version) throw Newer(version);
+        if (version < Version) throw new InvalidOperationException($"the database is at schema {version}, this server's is {Version}: {HowToMigrate}");
     }
 
     /// <param name="done">Sees the database on the connection the steps ran on, after them (<see cref="Expected"/>: a database in memory is gone with that connection).</param>
@@ -879,8 +886,7 @@ public sealed class Store
         con.Begin();
         var version = (long)con.Scalar("PRAGMA user_version")!;
         if (version > Version)
-            // deploy/rollout.sh looks for this text in an older image's output (pinned by StoreTests): it never rolls back onto a migrated database
-            throw new InvalidOperationException($"the database is from a newer server (schema {version}, this one knows {Version})");
+            throw Newer(version);
         if (version == 0)
         {
             if ((long)con.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE name = 'items'")! > 0)
