@@ -73,8 +73,8 @@ public sealed class Spawner(string path)
 
     /// <summary>Add the entries of the reply's reserve to its `populations` and release their species in `spawn_licenses`; the account's
     /// <see cref="AppliedOf"/> says where they went.
-    /// launched: the reserve of Launch/start (null after a direct launch: the reserve the populations rows carry).</summary>
-    public void Apply(long account, JsonObject reply, long? launched)
+    /// launched: the reserve of Launch/start (null after a direct launch: the reserve the populations rows carry). An entry whose animal `sends` refuses (an add-on the hunt does not have) is left out.</summary>
+    public void Apply(long account, JsonObject reply, long? launched, Func<string, bool>? sends = null)
     {
         lastApplied[account] = [];
         var entries = List();
@@ -84,7 +84,7 @@ public sealed class Spawner(string path)
             .GroupBy(r => r).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault();
         var (sx, sz) = reply["expedition"] is JsonObject ex ? ((int)Py.D(ex["x"]), (int)Py.D(ex["z"])) : (0, 0);
         var applied = new List<Applied>();
-        foreach (var e in entries.Where(e => e.Reserve == reserve))
+        foreach (var e in entries.Where(e => e.Reserve == reserve && sends?.Invoke(e.Animal) != false))
         {
             var (r0, id) = (e.Reserve - 1, Array.IndexOf(Animals, e.Animal));
             var row = pops.OfType<JsonObject>().FirstOrDefault(p => (string?)p["animal"] == e.Animal && Py.L(p["index"]) / 100 == r0);

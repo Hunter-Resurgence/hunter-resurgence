@@ -1138,7 +1138,7 @@
   <data name="Stat.NoShots" xml:space="preserve"><value>Niciun foc tras</value></data>
   <data name="Stat.NoShotsExp" xml:space="preserve"><value>Niciun foc tras în această expediție.</value></data>
   <data name="Stat.NoAnimalsExp" xml:space="preserve"><value>Nicio interacțiune cu animalele în această expediție.</value></data>
-  <data name="Stat.Carcass" xml:space="preserve"><value>Carcasă lăsată de lupi: nu se consideră vânat recoltat.</value></data>
+  <data name="Stat.Carcass" xml:space="preserve"><value>Carcasă găsită: nu se consideră vânat recoltat.</value></data>
   <data name="Stat.NoKillsExp" xml:space="preserve"><value>Nicio doborâre confirmată în această expediție.</value></data>
   <data name="Stat.NoExpeditions" xml:space="preserve"><value>Acest vânător nu a participat la nicio expediție.</value></data>
   <data name="Stat.Start" xml:space="preserve"><value>Start</value></data>
@@ -1335,6 +1335,8 @@
   <data name="Term.species.10" xml:space="preserve"><value>Mistreț</value></data>
   <data name="Term.species.33" xml:space="preserve"><value>Potârniche polară</value></data>
   <data name="Term.species.57" xml:space="preserve"><value>Cocoș de munte</value></data>
+  <data name="Term.species.59" xml:space="preserve"><value>Gluton</value></data>
+  <data name="Term.species.60" xml:space="preserve"><value>Rață mandarin</value></data>
   <data name="Term.collectable.0" xml:space="preserve"><value>Muscariță</value></data>
   <data name="Term.collectable.1" xml:space="preserve"><value>Hrib</value></data>
   <data name="Term.collectable.2" xml:space="preserve"><value>Gălbiori</value></data>

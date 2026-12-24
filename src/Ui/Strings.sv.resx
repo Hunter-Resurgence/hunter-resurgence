@@ -1138,7 +1138,7 @@
   <data name="Stat.NoShots" xml:space="preserve"><value>Inga skott avfyrade</value></data>
   <data name="Stat.NoShotsExp" xml:space="preserve"><value>Inga skott avfyrades under den här expeditionen.</value></data>
   <data name="Stat.NoAnimalsExp" xml:space="preserve"><value>Inga djurinteraktioner under den här expeditionen.</value></data>
-  <data name="Stat.Carcass" xml:space="preserve"><value>Kadaver lämnat av vargar: räknas inte som fällt vilt.</value></data>
+  <data name="Stat.Carcass" xml:space="preserve"><value>Hittat kadaver: räknas inte som fällt vilt.</value></data>
   <data name="Stat.NoKillsExp" xml:space="preserve"><value>Inga fällningar bekräftades under den här expeditionen.</value></data>
   <data name="Stat.NoExpeditions" xml:space="preserve"><value>Den här jägaren har inte varit ute på några expeditioner.</value></data>
   <data name="Stat.Start" xml:space="preserve"><value>Start</value></data>
@@ -1335,6 +1335,8 @@
   <data name="Term.species.10" xml:space="preserve"><value>Vildsvin</value></data>
   <data name="Term.species.33" xml:space="preserve"><value>Dalripa</value></data>
   <data name="Term.species.57" xml:space="preserve"><value>Tjäder</value></data>
+  <data name="Term.species.59" xml:space="preserve"><value>Järv</value></data>
+  <data name="Term.species.60" xml:space="preserve"><value>Mandarinand</value></data>
   <data name="Term.collectable.0" xml:space="preserve"><value>Röd flugsvamp</value></data>
   <data name="Term.collectable.1" xml:space="preserve"><value>Stensopp</value></data>
   <data name="Term.collectable.2" xml:space="preserve"><value>Kantarell</value></data>

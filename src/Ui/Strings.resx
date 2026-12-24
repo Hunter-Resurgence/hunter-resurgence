@@ -1138,7 +1138,7 @@
   <data name="Stat.NoShots" xml:space="preserve"><value>No shots fired</value></data>
   <data name="Stat.NoShotsExp" xml:space="preserve"><value>No shots fired during this expedition.</value></data>
   <data name="Stat.NoAnimalsExp" xml:space="preserve"><value>No animal interactions during this expedition.</value></data>
-  <data name="Stat.Carcass" xml:space="preserve"><value>Carcass left by wolves: does not count as a harvest.</value></data>
+  <data name="Stat.Carcass" xml:space="preserve"><value>Found carcass: does not count as a harvest.</value></data>
   <data name="Stat.NoKillsExp" xml:space="preserve"><value>No confirmed kills during this expedition.</value></data>
   <data name="Stat.NoExpeditions" xml:space="preserve"><value>This hunter hasn't been on any expeditions.</value></data>
   <data name="Stat.Start" xml:space="preserve"><value>Start</value></data>
@@ -1335,6 +1335,8 @@
   <data name="Term.species.10" xml:space="preserve"><value>Wild Boar</value></data>
   <data name="Term.species.33" xml:space="preserve"><value>Willow Ptarmigan</value></data>
   <data name="Term.species.57" xml:space="preserve"><value>Wood Grouse</value></data>
+  <data name="Term.species.59" xml:space="preserve"><value>Wolverine</value></data>
+  <data name="Term.species.60" xml:space="preserve"><value>Mandarin Duck</value></data>
   <data name="Term.collectable.0" xml:space="preserve"><value>Fly Amanita</value></data>
   <data name="Term.collectable.1" xml:space="preserve"><value>King Bolete</value></data>
   <data name="Term.collectable.2" xml:space="preserve"><value>Golden Chanterelle</value></data>

@@ -1138,7 +1138,7 @@
   <data name="Stat.NoShots" xml:space="preserve"><value>Nessun colpo sparato</value></data>
   <data name="Stat.NoShotsExp" xml:space="preserve"><value>Nessun colpo sparato durante questa spedizione.</value></data>
   <data name="Stat.NoAnimalsExp" xml:space="preserve"><value>Nessuna interazione con gli animali durante questa spedizione.</value></data>
-  <data name="Stat.Carcass" xml:space="preserve"><value>Carcassa lasciata dai lupi: non conta come abbattimento.</value></data>
+  <data name="Stat.Carcass" xml:space="preserve"><value>Carcassa trovata: non conta come abbattimento.</value></data>
   <data name="Stat.NoKillsExp" xml:space="preserve"><value>Nessun abbattimento confermato durante questa spedizione.</value></data>
   <data name="Stat.NoExpeditions" xml:space="preserve"><value>Questo cacciatore non ha ancora fatto nessuna spedizione.</value></data>
   <data name="Stat.Start" xml:space="preserve"><value>Inizio</value></data>
@@ -1335,6 +1335,8 @@
   <data name="Term.species.10" xml:space="preserve"><value>Cinghiale</value></data>
   <data name="Term.species.33" xml:space="preserve"><value>Pernice bianca nordica</value></data>
   <data name="Term.species.57" xml:space="preserve"><value>Gallo cedrone</value></data>
+  <data name="Term.species.59" xml:space="preserve"><value>Ghiottone</value></data>
+  <data name="Term.species.60" xml:space="preserve"><value>Anatra mandarina</value></data>
   <data name="Term.collectable.0" xml:space="preserve"><value>Amanita muscaria</value></data>
   <data name="Term.collectable.1" xml:space="preserve"><value>Porcino</value></data>
   <data name="Term.collectable.2" xml:space="preserve"><value>Gallinaccio dorato</value></data>
