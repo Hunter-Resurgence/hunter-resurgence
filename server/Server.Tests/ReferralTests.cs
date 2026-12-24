@@ -234,6 +234,52 @@ public class ReferralTests : StateTestBase
         for (var i = 0; i <= State.CodeRefusalsPerHour; i++) Assert.Equal("ok", state.EnterReferralCode(Account($"p{i}"), code, address: "203.0.113.9").Status);
     }
 
+    [Fact]
+    public void AnAccountIsLimitedFromAnyAddress()
+    {
+        var (b, c) = (Account("bob"), Account("carol"));
+        for (var i = 0; i < State.CodeRefusalsPerHour; i++) Assert.Equal("unknown", state.EnterReferralCode(b, "ZZZZ2222", address: $"203.0.113.{i}").Status);
+        Assert.Equal("wait", state.EnterReferralCode(b, "ZZZZ2222", address: "198.51.100.1").Status);
+        Assert.Equal("unknown", state.EnterReferralCode(c, "ZZZZ2222", address: "198.51.100.2").Status);
+    }
+
+    [Fact]
+    public void SeveralAccountsOfOneIPv6NetworkShareItsLimitAndTheAlertAndTheLogSaySo()
+    {
+        List<string> alerts = [], lines = [];
+        (state.Guard.Post, state.Guard.Log) = (alerts.Add, lines.Add);
+        for (var i = 0; i < State.CodeRefusalsPerHour; i++) Assert.Equal("unknown", state.EnterReferralCode(Account($"p{i}"), "ZZZZ2222", address: $"2001:db8:1:2::{i + 1}").Status);
+        var last = Account("late");
+        Assert.Equal("wait", state.EnterReferralCode(last, "ZZZZ2222", address: "2001:db8:1:2:ffff::1").Status);
+        Assert.Contains("limit: address: 5 refused codes an hour", Assert.Single(alerts));
+        Assert.Equal($"referral code limit: account {last}: limited by address: 5 refused codes an hour", Assert.Single(lines));
+        Assert.Equal("unknown", state.EnterReferralCode(last, "ZZZZ2222", address: "2001:db8:1:3::1").Status);
+    }
+
+    [Fact]
+    public void SeveralTiersReachedWhileHeldAreEachPaidOnceAfterTheUnhold()
+    {
+        Referral("""{"tiers": [{"recruits": 1, "reward": {"gm": 100}}, {"recruits": 2, "reward": {"gm": 200}}, {"recruits": 3, "reward": {"gm": 400}}]}""");
+        var a = Account("alice");
+        state.Store.HoldAccount("steam-alice", "review");
+        var gm = Gm(a);
+        foreach (var name in new[] { "bob", "carol", "dave" })
+        {
+            var recruit = Account(name);
+            Recruit(recruit, a);
+            Qualify(recruit);
+        }
+        Status(a);
+        Assert.Equal(gm, Gm(a));
+
+        state.Store.UnholdAccount("steam-alice");
+        Status(a);
+        Assert.Equal("paid 3", state.PayReferralMilestones(true)[^1]);
+        Assert.Equal(gm + 700, Gm(a));
+        Assert.Equal(["paid 0"], state.PayReferralMilestones(true));
+        Assert.Equal(gm + 700, Gm(a));
+    }
+
     void Device(long account, string key, double? lastUse = null) =>
         Sql("INSERT INTO devices (account_id, key_jkt, key_kind, first_ts, last_ts) VALUES (?, ?, 'tpm', ?, ?)", account, key, (long)(lastUse ?? at), (long)(lastUse ?? at));
 
@@ -319,6 +365,7 @@ public class ReferralTests : StateTestBase
         Assert.Contains(state.ReferralReport(a), l => l.Contains("bob") && l.Contains("qualified (held)"));
 
         state.Store.UnholdAccount("steam-bob");
+        Assert.Contains(state.ReferralReport(a), l => l.Contains("bob") && l.Contains("qualified (not counted yet)"));
         Assert.Equal(1, (int)Status(a)["countedCount"]!);
         Assert.Equal(gm + 100, Gm(a));
     }
