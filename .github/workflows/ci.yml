@@ -207,7 +207,7 @@ jobs:
         run: |
           set -f # the filter's * are the test runner's, not the shell's
           filter=$(node .github/scripts/server-shards.mjs filter ${{ matrix.shard }})
-          dotnet test --project server/Server.Tests -c Release --no-build --no-ansi --output Detailed $filter | tee "$RUNNER_TEMP/tests.log"
+          dotnet test --project server/Server.Tests -c Release --no-build --no-ansi $filter | tee "$RUNNER_TEMP/tests.log"
           ran=$(sed -n 's/^ *total: \([0-9]*\)$/\1/p' "$RUNNER_TEMP/tests.log")
           echo "ran${{ matrix.shard }}=$ran" | tee -a "$GITHUB_OUTPUT"
   # a required check of the `main: reviewed changes` ruleset: every shard passed and together they ran every test.
