@@ -348,7 +348,7 @@ public sealed partial class State
                 lock (PhotoLock(account))
                 {
                     Photos.Write(account, ImportedAvatar, bytes);
-                    Store.SetAvatar(account, PhotoUrl(account, ImportedAvatar), null);
+                    if (StillThere(account, ImportedAvatar)) Store.SetAvatar(account, PhotoUrl(account, ImportedAvatar), null);
                 }
     }
 

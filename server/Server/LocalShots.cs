@@ -548,8 +548,15 @@ public sealed partial class State
         }
     }
 
-    /// <summary>Keep an accepted file for the operator: `shots/&lt;sha&gt;.jpg` and a `review` row with the proposed kill, if any. The same picture of two accounts is one file.</summary>
+    /// <summary>Keep an accepted file for the operator: `shots/&lt;sha&gt;.jpg` and a `review` row with the proposed kill, if any. The same picture of two accounts is one file.
+    /// Under the account's picture lock: a delete of the account takes the file and its row, or comes first (#1863).</summary>
     UploadOutcome Keep(Db con, long account, byte[] clean, string sha, string name, ShotKill? proposal, string why)
+    {
+        lock (PhotoLock(account))
+            return KeepLocked(con, account, clean, sha, name, proposal, why);
+    }
+
+    UploadOutcome KeepLocked(Db con, long account, byte[] clean, string sha, string name, ShotKill? proposal, string why)
     {
         if ((long)con.Scalar("SELECT COUNT(*) FROM local_shots WHERE account_id = ? AND state = 'review'", account)! >= ShotReviewMax)
             return new(429, "full", $"{ShotReviewMax} of your files wait for the operator already. Send more once he has looked at them.");
