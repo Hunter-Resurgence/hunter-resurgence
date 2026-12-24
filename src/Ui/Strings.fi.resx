@@ -104,6 +104,13 @@
   <data name="Events.Play" xml:space="preserve"><value>Pelaa kausitapahtumia</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Tapahtuma on sinulta pois päältä: metsästyksissäsi ei ole mitään sen sisällöstä. Laita päälle "Pelaa kausitapahtumia", niin pääset mukaan seuraavasta metsästyksestä alkaen.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Asetusta ei voitu tallentaa. Yritä uudelleen.</value></data>
+  <data name="Addons.Title" xml:space="preserve"><value>Lisäosat</value></data>
+  <data name="Addons.NextStart" xml:space="preserve"><value>Muutos tulee voimaan, kun peli käynnistetään seuraavan kerran.</value></data>
+  <data name="Addons.Host" xml:space="preserve"><value>Moninpelissä isännän valinta ratkaisee.</value></data>
+  <data name="Addon.wolverine.Name" xml:space="preserve"><value>Ahma</value></data>
+  <data name="Addon.wolverine.Text" xml:space="preserve"><value>Lisää ahmoja metsästysretkillesi.</value></data>
+  <data name="Addon.mandarin_duck.Name" xml:space="preserve"><value>Mandariinisorsa</value></data>
+  <data name="Addon.mandarin_duck.Text" xml:space="preserve"><value>Lisää mandariinisorsia metsästysretkillesi.</value></data>
   <data name="Events.Locked" xml:space="preserve"><value>Tätä tapahtumaa ei voi poistaa käytöstä.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Avaa tapahtuma {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Avaa</value></data>

@@ -104,6 +104,13 @@
   <data name="Events.Play" xml:space="preserve"><value>Szezonális események játszása</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Az esemény ki van kapcsolva nálad: a vadászataidon nincs semmi a tartalmából. Kapcsold be a „Szezonális események játszása” beállítást, hogy a következő vadászatodtól részt vehess benne.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>A beállítást nem sikerült elmenteni. Próbáld újra.</value></data>
+  <data name="Addons.Title" xml:space="preserve"><value>Kiegészítők</value></data>
+  <data name="Addons.NextStart" xml:space="preserve"><value>A módosítás a játék következő indításától érvényes.</value></data>
+  <data name="Addons.Host" xml:space="preserve"><value>Többjátékos módban a házigazda választása számít.</value></data>
+  <data name="Addon.wolverine.Name" xml:space="preserve"><value>Rozsomák</value></data>
+  <data name="Addon.wolverine.Text" xml:space="preserve"><value>Rozsomákokat ad a vadászataidhoz.</value></data>
+  <data name="Addon.mandarin_duck.Name" xml:space="preserve"><value>Mandarinréce</value></data>
+  <data name="Addon.mandarin_duck.Text" xml:space="preserve"><value>Mandarinrécéket ad a vadászataidhoz.</value></data>
   <data name="Events.Locked" xml:space="preserve"><value>Ez az esemény nem kapcsolható ki.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>{0} esemény megnyitása</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Megnyitás</value></data>
