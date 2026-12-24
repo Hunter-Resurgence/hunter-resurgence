@@ -261,6 +261,22 @@ Repository secrets (Settings, Secrets and variables, Actions, Secrets), the same
 
 An unset secret removes its line; spaces and line breaks around a value are trimmed. The launcher release trims `PLAY_SERVER_URL` and `STEAM_APP_ID` the same way: an unset or blank one, a `PLAY_SERVER_URL` that is not an `https://` address (no spaces) or a `STEAM_APP_ID` that is not digits only fails the release. A `LINK_DISCORD` or `LINK_SOURCE` that is not a plain `https://` URL (no spaces, `'`, `$` or `#`) fails the deploy before the rollout, after the image is pushed. The deploy also ends `.env` with a newline before it appends the lines.
 
+### The roll-out's record
+
+Each roll-out writes its downtime gap, cut hunts and time to normal into the run summary of the deploy (the `record` job). The numbers come from the VPS: the server's console log, the `expeditions` rows of `state.db` (opened read-only) and requests to `/stats/online`. The summary holds counts and seconds only, no account, hunt id or name.
+
+`rollout.sh`, when `deploy.yml` gives it a `ROLLOUT_ID`, notes after the pull and before `up -d` which hunts run and which `server` container runs, and starts a measurement in the background (`~/web/rollout-record/<ROLLOUT_ID>/`, replaced by the next roll-out; `measure.log` has its errors). It follows that container's log until it stops and asks `/stats/online` through Caddy every 2 s, until the roll-out has ended and 180 s of answers each came within 1 s, at most 20 minutes; then it writes the record. Those requests are in the server's log like any other, so the gap is exact to about 2 s even with no player. The `record` job waits for it (usually 3 to 4 minutes after the roll-out), outside the `deploy` concurrency group, so it holds back no next deploy or rollback; the run stays in progress until then, and the [Discord threads](#discord-threads-at-release) follow it. Nothing of the measurement can fail the roll-out, delay its checks or stop its rollback, and a failed `record` job leaves the run successful.
+
+| Line of the record | How it is worked out | When data is missing |
+|---|---|---|
+| Heading | the deployed commit and how `rollout.sh` ended: `healthy`, `rolled back to the previous images`, `in place after a second start` or `failed` | `had not ended`: the 20 minutes passed first |
+| Gap | from the last request the old server logged (any status below 500) to the first one the new server logged | `not measured` when one of the two logs has none; `none` when the server container was not replaced |
+| Hunts running before | the hunts open with a heartbeat in the last 120 s (what `/stats/online` counts), read before `up -d`; a hunt still loading, with no heartbeat yet, is not counted | `not measured` when the database could not be read, or on a host without the `python:3.12-alpine` image (the record downloads it for the next roll-out) |
+| Hunts cut | of those, the hunts with no heartbeat after the old server's last request and not ended by their own game (closed as silent, or by a new launch) | `not measured` without the running hunts or a gap, or when the new server was watched for less than 150 s |
+| `/stats/online` back under 1 s | from the old server's last request to the first probe from which every later one was answered 200 within 1 s | `not reached` with the time watched when the last probe was still slow or failed; `not measured` without a gap or probes |
+
+A record that never came (another roll-out started, or the measurement died) reads `No roll-out record`. A failed `docker compose pull` changes nothing and has no record.
+
 ### Images on the VPS
 
 After a healthy roll-out, `rollout.sh` keeps, in each of the three repositories of `.env` (`WEB_IMAGE`, `SERVER_IMAGE`, `NATPT_IMAGE`), three tags: the running one, the one this roll-out replaced, and the one of the healthy roll-out before that (`~/web/versions` lists them, one `<web tag> <server tag> <natpt tag>` line per healthy roll-out, the newest 20). The other tags are removed with `docker rmi`, never with `-f` or `docker image prune -a`. So a [rollback](#rollback) to either of the two versions before the running one needs no pull, and after a rollback deploy the version rolled back from is still there. While `versions` is short (the first roll-outs), the newest other images fill the three places.

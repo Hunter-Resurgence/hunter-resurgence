@@ -1,8 +1,9 @@
-// node --test .github/scripts: deploy/rollout.sh run whole in a temporary folder against stub docker, curl, date and sleep (the stub clock moves only on sleep): which images a roll-out
-// leaves on the host (docs/deploy.md, "Images on the VPS"). The health check and the rollback are ci.yml's "Roll-out script with stubbed docker".
+// node --test .github/scripts: deploy/rollout.sh run whole in a temporary folder against stub docker, curl, date, sleep and nohup (the stub clock moves only on sleep): which images a
+// roll-out leaves on the host (docs/deploy.md, "Images on the VPS") and what it records (docs/deploy.md, "The roll-out's record"; `docker run` runs the script's own python on a sample
+// database). The health check and the rollback are ci.yml's "Roll-out script with stubbed docker".
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
@@ -11,11 +12,22 @@ import { fileURLToPath } from 'node:url';
 const script = fileURLToPath(new URL('../../deploy/rollout.sh', import.meta.url)).replaceAll('\\', '/');
 const parts = ['web', 'server', 'natpt'];
 const repo = part => `ghcr.io/owner/repo-${part}`;
+const PYTHON = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 
 // containers: "<container id> <image id> <image name>" a line; images-<part>: "<tag> <image id>" a line, newest image first
 const stubs = {
   docker: `echo "docker $*" >> log
 case "$*" in
+  "compose ps -q server") cat server-id 2> /dev/null;;
+  "logs -f "*) cat old.log;;
+  "logs -t "*) cat new.log;;
+  "run "*)
+    [ -z "\${RUNFAIL:-}" ] || exit 125
+    folder=
+    while [ "$1" != -c ]; do case $1 in *:/rec:ro) folder=\${1%:/rec:ro};; esac; shift; done
+    code=$2; mode=$3; shift 4
+    [ "$mode" != report ] || set -- "$folder"
+    exec "$PYTHON" -c "$code" "$mode" state.db "$@";;
   "compose ps -a"*) printf '%b' "\${PS:-web running healthy\\\\nserver running healthy\\\\ncaddy running\\\\n}";;
   "ps -aq") [ -z "\${PSFAIL:-}" ] || exit 1; awk '{print $1}' containers;;
   "inspect "*) awk '{print $2, $3}' containers;;
@@ -28,9 +40,12 @@ case "$*" in
     done
     exit $s;;
 esac`,
-  curl: 'echo 200',
+  // plan: "<from epoch second> <status> <seconds taken>" a line, the last one that has begun answers
+  curl: `[ -f plan ] || { echo 200; exit; }
+awk -v now="$(cat now)" '$1 <= now {r = $2 " " $3} END {print r}' plan`,
   date: 'cat now',
-  sleep: 'echo $(($(cat now) + $1)) > now',
+  sleep: 'echo $(($(cat now) + $1 * ${PACE:-1})) > now',
+  nohup: 'echo "nohup $*" >> log',
 };
 
 const folders = [];
@@ -54,7 +69,7 @@ const read = (dir, name) => readFileSync(join(dir, name), 'utf8');
 
 /** `sh deploy/rollout.sh <args>` in `dir`, the stubs first in PATH (set inside sh: a Windows sh puts its own folders in front of an inherited PATH). */
 function rollout(dir, args, env = {}) {
-  const result = spawnSync('sh', ['-c', 'PATH="$PWD/bin:$PATH" exec sh "$0" "$@"', script, ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, ...env }, timeout: 60_000 });
+  const result = spawnSync('sh', ['-c', 'PATH="$PWD/bin:$PATH" exec sh "$0" "$@"', script, ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, PYTHON, ...env }, timeout: 120_000 });
   return { status: result.status, out: result.stdout + result.stderr };
 }
 
@@ -132,4 +147,100 @@ test('a failed roll-out removes no image and records no version', () => {
   assert.equal(rollout(dir, ['e'], { PS: 'web running healthy\\nserver restarting \\ncaddy running\\n' }).status, 1);
   assert.ok(!read(dir, 'log').includes('docker rmi'));
   assert.equal(read(dir, 'versions'), history('a', 'b', 'c', 'd'));
+});
+
+// ---- the roll-out's record ----
+
+const T = 1_800_000_000; // 2027-01-15T08:00:00Z, the stub clock's start
+const at = seconds => new Date((T + seconds) * 1000).toISOString().replace('Z', '000000Z');
+const request = (seconds, status = 200) => `${at(seconds)} state  ${status} POST play.site.test/heartbeat [account 7, DE]\n`;
+
+/** state.db with these expeditions: [id, end_ts, last_seen], times in seconds from T (null: NULL). */
+function database(dir, hunts) {
+  const code = 'import json, sqlite3, sys\ncon = sqlite3.connect(sys.argv[1])\ncon.execute("CREATE TABLE expeditions (id INTEGER PRIMARY KEY, end_ts REAL, last_seen REAL)")\n'
+    + 'con.executemany("INSERT INTO expeditions VALUES (?, ?, ?)", json.loads(sys.argv[2]))\ncon.commit()';
+  const r = spawnSync(PYTHON, ['-c', code, join(dir, 'state.db'), JSON.stringify(hunts.map(([id, ...times]) => [id, ...times.map(t => t === null ? null : T + t)]))], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+}
+
+/** Runs the background measurement as record_start starts it, on a record folder that holds `record`, and returns the summary. */
+function measure(record, files, hunts) {
+  const dir = host({ files: { 'server-id': 'new\n', ...files } });
+  const folder = 'rollout-record/1-1';
+  mkdirSync(join(dir, folder), { recursive: true });
+  for (const [name, content] of Object.entries(record)) writeFileSync(join(dir, folder, name), content);
+  if (hunts) database(dir, hunts);
+  const r = rollout(dir, ['measure', folder, 'old'], { PACE: '10' });
+  assert.equal(r.status, 0, r.out);
+  // a Windows python ends the lines with \r\n
+  return { dir, folder, summary: read(dir, `${folder}/summary.md`).replaceAll('\r', ''), ended: Number(read(dir, 'now')) - T };
+}
+
+test('the record: the gap between the servers, the hunts cut, and when /stats/online is back under 1 s', () => {
+  const { summary, ended, dir, folder } = measure(
+    { sha: 'e'.repeat(40) + '\n', done: 'healthy\n', hunts: '1\n2\n3\n4\n' },
+    {
+      // the old server's last answer at 5 s (a later warning line and a 502 are none), the new one's first at 55 s
+      'old.log': request(1) + request(5) + `${at(30)} warning: in-game page opened 121 times\n` + request(31, 502),
+      'new.log': `${at(50)} listening on http://0.0.0.0:8080\n` + request(55.2),
+      plan: `0 200 0.010\n${T + 20} 000 5.000\n${T + 60} 200 3.200\n${T + 100} 200 0.050\n`,
+    },
+    // 1 heartbeats again, 2 never, 3 never and was closed by a new launch, 4 ended by its own game, 5 did not run before
+    [[1, null, 200], [2, null, 1], [3, 2, 2], [4, 4, 3], [5, -900, -900]]);
+  assert.match(summary, new RegExp(`^### Roll-out record of ${'e'.repeat(12)}: healthy\n`));
+  assert.match(summary, /\| Gap: [^|]*\| 50 s \|/);
+  assert.match(summary, /\| Hunts running before \/ cut \| 4 \/ 2 \|/);
+  assert.match(summary, /\| `\/stats\/online` back under 1 s \| 95 s after the last answered request \|/);
+  assert.ok(!summary.includes('account'), summary);
+  assert.ok(ended >= 280 && ended < 400, `watched until 180 s of fast answers, ended at ${ended} s`);
+  assert.equal(rollout(dir, ['wait', folder.split('/')[1]]).out.replaceAll('\r', ''), summary);
+});
+
+test('a server that never answers again: the watch ends after 20 minutes and says what it could not measure', () => {
+  const { summary, ended } = measure({ sha: 'abc\n', done: 'failed\n', hunts: '1\n' },
+    { 'old.log': request(5), 'new.log': '', plan: '0 000 5.000\n' });
+  assert.ok(ended >= 1200 && ended < 1300, `ended at ${ended} s`);
+  assert.match(summary, /: failed\n/);
+  assert.match(summary, /\| Gap: [^|]*\| not measured: no request line of the new server \|/);
+  assert.match(summary, /\| Hunts running before \/ cut \| 1 \/ not measured \|/);
+  assert.match(summary, /\| `\/stats\/online` back under 1 s \| not measured \|/);
+});
+
+test('no log, no snapshot and no database: the record says so instead of showing zeros', () => {
+  const { summary } = measure({ done: 'healthy\n' }, { 'old.log': '', 'new.log': '' });
+  assert.match(summary, /\| Gap: [^|]*\| not measured: no request line of the old server \|/);
+  assert.match(summary, /\| Hunts running before \/ cut \| not measured \/ not measured \|/);
+});
+
+test('a roll-out with ROLLOUT_ID notes the running hunts, starts the measurement in the background and records how it ended', () => {
+  const dir = host({ files: { ...images(['e', 'c']), 'server-id': 'old\n' } });
+  // 1 runs; 2 has been silent for longer than HEARTBEAT_TIMEOUT, 3 has ended, 4 never sent a heartbeat
+  database(dir, [[1, null, -10], [2, null, -200], [3, -5, -5], [4, null, null]]);
+  const r = rollout(dir, ['e'], { ROLLOUT_ID: '12-1' });
+  assert.equal(r.status, 0, r.out);
+  assert.equal(read(dir, 'rollout-record/12-1/hunts').trim(), '1');
+  assert.equal(read(dir, 'rollout-record/12-1/done'), 'healthy\n');
+  const log = read(dir, 'log').split('\n');
+  const started = log.findIndex(l => l.startsWith('nohup sh rollout-record/12-1/rollout.sh measure rollout-record/12-1 old'));
+  assert.ok(started >= 0 && started < log.findIndex(l => l.startsWith('docker compose up -d')), 'the measurement starts before the old server stops');
+});
+
+test('a measurement that fails neither fails the roll-out nor stops its rollback', () => {
+  // no server container found, no python image, no database
+  const ok = host({ files: images(['e', 'c']) });
+  const healthy = rollout(ok, ['e'], { ROLLOUT_ID: '12-1', RUNFAIL: '1' });
+  assert.equal(healthy.status, 0, healthy.out);
+  assert.ok(!existsSync(join(ok, 'rollout-record/12-1/hunts')));
+
+  const bad = host({ files: images(['e', 'c']) });
+  const rolled = rollout(bad, ['e'], { ROLLOUT_ID: '12-1', RUNFAIL: '1', PS: 'web running healthy\\nserver restarting \\ncaddy running\\n' });
+  assert.equal(rolled.status, 1, rolled.out);
+  assert.match(read(bad, '.env'), /^SERVER_TAG=c$/m);
+  assert.equal(read(bad, 'rollout-record/12-1/done'), 'rolled back to the previous images\n');
+});
+
+test('wait without a record says so', () => {
+  const r = rollout(host(), ['wait', '99-1']);
+  assert.equal(r.status, 0);
+  assert.match(r.out, /^No roll-out record/);
 });
