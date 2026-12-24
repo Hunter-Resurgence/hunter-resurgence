@@ -3,7 +3,8 @@
 # within $bound seconds of the start, then two real pages answering 200 within 1 s. Otherwise, when the server is what fails and the previous server image opens the database, puts the WEB_TAG, SERVER_TAG and NATPT_TAG that ran before
 # back, starts those and exits 1; in every other case it keeps the new images and exits 1 saying what failed and whether the release is in place (docs/deploy.md, "Deploys").
 # After a healthy roll-out it removes the old images (docs/deploy.md, "Images on the VPS"). With ROLLOUT_ID it also records the downtime gap, the cut hunts and the time until /stats/online
-# answers under 1 s again (docs/deploy.md, "The roll-out's record"); `rollout.sh wait <ROLLOUT_ID>` prints that record.
+# answers under 1 s again (docs/deploy.md, "The roll-out's record"); `rollout.sh wait <ROLLOUT_ID>` prints that record, and `rollout.sh alert <record file>`, on the runner, tells the staff when it is
+# over a limit (docs/deploy.md, "The roll-out's alert").
 # `rollout.sh rollback [<commit sha being left>]` rolls out the healthy version before the running one in the same way, after it checked that the old server may run on the data
 # (docs/deploy.md, "Rollback").
 set -u
@@ -38,7 +39,7 @@ def lines(name):
     except OSError:
         return None
 
-# old.log and new.log: the `docker logs -t` time of each request a server answered, one a line
+# old.log and new.log: the `docker logs -t` time of each request a server answered, one a line; errors.log: of each 5xx; new.start: of the new container's first line
 STAMP = re.compile(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(\.\d+)?Z$")
 
 def answered(name):
@@ -88,6 +89,17 @@ elif hunts and first is not None:
     except sqlite3.Error:
         cut = "not measured: the database could not be read"
 
+start = next(answered("new.start"), None)
+if same:
+    errors = "none: the server container was not replaced"
+elif start is None:
+    errors = "not measured"
+else:
+    errors = sum(t < start + 300 for t in answered("errors.log"))
+    seen = max(0, probes[-1][0] - start) if probes else 0
+    if seen < 300:
+        errors = f"{errors} (watched only {seen:.0f} s)"
+
 sha = (lines("sha") or ["?"])[0][:12]
 verdict = (lines("done") or ["had not ended"])[0]
 print(f"""### Roll-out record of {sha}: {verdict}
@@ -96,7 +108,8 @@ print(f"""### Roll-out record of {sha}: {verdict}
 |---|---|
 | Gap: last answered request to the new server's first | {gap} |
 | Hunts running before / cut | {running} / {cut} |
-| `/stats/online` back under 1 s | {normal} |""")
+| `/stats/online` back under 1 s | {normal} |
+| 5xx answers in the new server's first 5 minutes | {errors} |""")
 PY
 )
 # `rollout.sh wait <ROLLOUT_ID>`: the record of that roll-out, once the measurement has written it, for the deploy run's summary
@@ -108,31 +121,32 @@ if [ "${1:-}" = wait ]; then
 	exit 0
 fi
 # `rollout.sh measure <record folder> <server container before the roll-out>`: started by record_start beside the roll-out. It follows that container's log until it stops and asks
-# /stats/online through Caddy every 2 s until the roll-out has ended and 180 s of answers came back under 1 s (25 min at most), then writes <record folder>/summary.md.
+# /stats/online through Caddy every 2 s until the roll-out has ended, 300 s have passed since and the last 180 s of answers came back under 1 s (25 min at most), then writes <record folder>/summary.md.
 if [ "${1:-}" = measure ]; then
 	record=$2 old=$3
 	domain=$(sed -n 's/^SITE_DOMAIN=//p' .env)
 	start=$(date +%s)
-	# Of `docker logs -t`, only the time of each request line the server answered is kept (`<time> <source> <status> <method> ...`, docs/server.md; a 5xx is no answer): the copies never
-	# hold an account, a path or an address, also when the measurement is killed. They are removed when it ends.
+	# Of `docker logs -t`, only the time of each request line the server answered is kept (`<time> <source> <status> <method> ...`, docs/server.md; a 5xx is no answer, its time goes to
+	# errors.log for the count): the copies never hold an account, a path or an address, also when the measurement is killed. They are removed when it ends.
 	# shellcheck disable=SC2016 # awk's fields
 	requests='$3 ~ /^[1-4][0-9][0-9]$/ && $4 ~ /^[A-Z]+$/ {print $1}'
 	follower=
-	trap '[ -z "$follower" ] || kill "$follower" 2> /dev/null; rm -f "$record/old.pipe" "$record/old.log" "$record/new.log"' EXIT
+	trap '[ -z "$follower" ] || kill "$follower" 2> /dev/null; rm -f "$record/old.pipe" "$record/old.log" "$record/new.log" "$record/errors.log" "$record/new.start"' EXIT
 	trap 'exit 1' HUP INT TERM
 	mkfifo "$record/old.pipe" || exit 1 # a pipe, so the follower's process id is at hand
 	awk "$requests" < "$record/old.pipe" > "$record/old.log" &
 	filter=$!
 	timeout -k 5 1800 docker logs -f -t --since 150s "$old" > "$record/old.pipe" 2> /dev/null &
 	follower=$!
-	fast=
+	fast='' ended=''
 	while [ -d "$record" ]; do # gone: the next roll-out started its own record
 		now=$(date +%s)
 		probe=$(curl -ks -o /dev/null -w '%{http_code} %{time_total}' --max-time 5 --resolve "$domain:443:127.0.0.1" "https://$domain/stats/online")
 		echo "$now $probe" >> "$record/probes"
 		case $probe in '200 0.'*) fast=${fast:-$now};; *) fast=;; esac
-		[ -e "$record/done" ] || fast=
-		if [ -n "$fast" ] && [ $((now - fast)) -ge 180 ]; then break; fi
+		if [ -e "$record/done" ]; then ended=${ended:-$now}; else fast=; fi
+		# 300 s after the end: the new server's first 5 minutes are over
+		if [ -n "$fast" ] && [ $((now - fast)) -ge 180 ] && [ $((now - ended)) -ge 300 ]; then break; fi
 		[ $((now - start)) -lt 1500 ] || break
 		sleep 2
 	done
@@ -143,11 +157,71 @@ if [ "${1:-}" = measure ]; then
 	rm -f "$record/old.pipe"
 	new=$(timeout -k 5 60 docker compose ps -q server)
 	if [ -n "$new" ] && [ "$new" = "$old" ]; then : > "$record/same"; fi
-	timeout -k 5 60 docker logs -t --since "$start" "$new" 2> /dev/null | awk "$requests" > "$record/new.log"
+	# shellcheck disable=SC2016 # awk's fields
+	timeout -k 5 60 docker logs -t --since "$start" "$new" 2> /dev/null | awk -v first="$record/new.start" -v errors="$record/errors.log" \
+		'NR == 1 {print $1 > first} $3 ~ /^[1-5][0-9][0-9]$/ && $4 ~ /^[A-Z]+$/ {if ($3 < 500) print $1; else print $1 > errors}' > "$record/new.log"
 	chmod -R a+rX "$record" # the container's user reads it
 	timeout -k 5 300 docker run --rm --init --network none --user 1654 -v web_serverdata:/data -v "$PWD/$record:/rec:ro" "$py_image" python -c "$record_py" report /data/state.db /rec > "$record/summary.tmp" ||
 		echo "No roll-out record: the report failed (~/web/$record/measure.log)." > "$record/summary.tmp"
 	mv "$record/summary.tmp" "$record/summary.md"
+	exit 0
+fi
+# `rollout.sh alert <record file>`: deploy.yml's `record` job runs it on the runner (no .env, no docker). One message to the staff's Discord webhook ($DEPLOY_ALERT_WEBHOOK) when a number of the
+# record is over its limit or was not measured; a message that was not sent is a warning, not a failure (with DEPLOY_ALERT_TEST, which marks the message as a test, it is one).
+if [ "${1:-}" = alert ]; then
+	file=${2:-}
+	row() { awk -F ' [|] ' -v name="| $1" 'index($0, name) == 1 {sub(/ *[|]\r?$/, "", $2); print $2; exit}' "$file"; }
+	limit() { case $1 in ''|*[!0-9]*) echo "$2";; *) echo "$1";; esac; }
+	seconds_max=$(limit "${DEPLOY_ALERT_SECONDS:-}" 120)
+	errors_max=$(limit "${DEPLOY_ALERT_ERRORS:-}" 20)
+	cut_max=$(limit "${DEPLOY_ALERT_HUNTS_CUT:-}" 5)
+	reasons=
+	why() {
+		echo "::error::roll-out alert: $1"
+		reasons="$reasons
+- $1"
+	}
+	gap=$(row Gap)
+	case $gap in
+		'') why "there is no roll-out record";;
+		none:*) ;; # the server was not replaced: nothing to judge
+		*)
+			# shellcheck disable=SC2016 # the backquotes of the row's name
+			normal=$(row '`/stats/online`')
+			case $normal in
+				[0-9]*) [ "${normal%% *}" -le "$seconds_max" ] || why "/stats/online was back under 1 s only after ${normal%% *} s (limit $seconds_max s)";;
+				*) why "time until /stats/online is back under 1 s: ${normal:-not measured}";;
+			esac
+			cut=$(row 'Hunts running') cut=${cut#* / }
+			case $cut in
+				''|*[!0-9]*) why "hunts cut: ${cut:-not measured}";;
+				*) [ "$cut" -le "$cut_max" ] || why "$cut hunts cut (limit $cut_max)";;
+			esac
+			errors=$(row '5xx answers')
+			case $errors in
+				none:*) ;;
+				''|*[!0-9]*) why "5xx answers in the first 5 minutes: ${errors:-not measured}";;
+				*) [ "$errors" -le "$errors_max" ] || why "$errors 5xx answers in the first 5 minutes (limit $errors_max)";;
+			esac;;
+	esac
+	[ -n "$reasons" ] || { echo "no limit crossed"; exit 0; }
+	lost() {
+		if [ -n "${DEPLOY_ALERT_TEST:-}" ]; then echo "::error::$1"; exit 1; fi
+		echo "::warning::$1"
+		exit 0
+	}
+	[ -n "${DEPLOY_ALERT_WEBHOOK:-}" ] || lost "the alert was not sent: the DEPLOY_ALERT_WEBHOOK secret is not set"
+	verdict=$(sed -n '1s/^### Roll-out record of [^:]*: //p' "$file" 2> /dev/null | tr -d '\r')
+	short=$(printf %.12s "${SHA:-}")
+	message="Deploy alert: ${TAG:-?} ($short)${verdict:+, roll-out $verdict}$reasons
+Run: ${RUN_URL:-?}"
+	[ "$verdict" = 'rolled back to the previous images' ] || message="$message
+To go back to the version before, on the VPS: \`cd ~/web && sh rollout.sh rollback $short\`"
+	[ -z "${DEPLOY_ALERT_TEST:-}" ] || message="TEST, nothing happened. $message"
+	# stderr dropped: curl's errors may name the URL, which is the secret
+	printf %s "$message" | jq -Rs '{content: ., allowed_mentions: {parse: []}}' |
+		curl -fsS --max-time 20 -o /dev/null -H 'Content-Type: application/json' --data-binary @- "$DEPLOY_ALERT_WEBHOOK" 2> /dev/null || lost "the alert was not sent: Discord did not take it"
+	echo "alert sent"
 	exit 0
 fi
 usage() { echo "usage: rollout.sh <commit sha> [<natpt commit sha>] | rollout.sh rollback [<commit sha being left>]" >&2; exit 2; }

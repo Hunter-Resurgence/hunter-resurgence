@@ -1,6 +1,6 @@
 // node --test .github/scripts: deploy/rollout.sh run whole in a temporary folder against stub docker, curl, date, sleep and nohup (the stub clock moves only on sleep): which images a
 // roll-out leaves on the host (docs/deploy.md, "Images on the VPS"), the order it recreates the containers in, the pages it waits for and what it records (docs/deploy.md, "The roll-out's
-// record"; `docker run` runs the script's own python on a sample database). The health check and the automatic rollback are ci.yml's "Roll-out script with stubbed docker".
+// record"; `docker run` runs the script's own python on a sample database), and what its alert posts. The health check and the automatic rollback are ci.yml's "Roll-out script with stubbed docker".
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -52,7 +52,8 @@ case "$*" in
     exit $s;;
 esac`,
   // plan: "<from epoch second> <status> <seconds taken>" a line, the last one that has begun answers
-  curl: `[ ! -f plan ] || { awk -v now="$(cat now)" '$1 <= now {r = $2 " " $3} END {print r}' plan; exit; }
+  curl: `case "$*" in *--data-binary*) cat > sent; [ -z "\${CURLFAIL:-}" ] || { echo "curl: (22) $*" >&2; exit 22; }; exit;; esac
+[ ! -f plan ] || { awk -v now="$(cat now)" '$1 <= now {r = $2 " " $3} END {print r}' plan; exit; }
 case "$*" in *time_total*) ;; *) echo 200; exit;; esac
 for url; do :; done
 echo "curl $url" >> log
@@ -531,6 +532,74 @@ test('a killed measurement leaves no line of the server log with an account on t
     if (signal === 'TERM') assert.ok(!existsSync(copy), r.out);
     else assert.equal(read(dir, 'rollout-record/1-1/old.log').replaceAll('\r', ''), `${at(1)}\n${at(5)}\n`);
   }
+});
+
+test('the record counts the 5xx answers of the new server\'s first 5 minutes', () => {
+  const { summary, dir, folder } = measure({ sha: 'abc\n', done: 'healthy\n' }, {
+    'old.log': request(5) + request(6, 500),
+    'new.log': request(50) + request(60, 502) + request(349, 500) + request(351, 503),
+    plan: `0 000 5.000\n${T + 200} 200 0.050\n`,
+  });
+  assert.match(summary, /\| 5xx answers in the new server's first 5 minutes \| 2 \|/);
+  for (const name of ['errors.log', 'new.start']) assert.ok(!existsSync(join(dir, folder, name)), name);
+});
+
+// ---- the alert ----
+
+const record = ({ verdict = 'healthy', gap = '40 s', hunts = '40 / 5', normal = '120 s after the last answered request', errors = '20' } = {}) =>
+  `### Roll-out record of abc: ${verdict}\n\n| Measure | Value |\n|---|---|\n| Gap: last answered request to the new server's first | ${gap} |\n| Hunts running before / cut | ${hunts} |\n` +
+  `| \`/stats/online\` back under 1 s | ${normal} |\n| 5xx answers in the new server's first 5 minutes | ${errors} |\n`;
+
+/** `rollout.sh alert` on a record (null: none): the exit status, the output and the message posted to Discord (null: none). */
+function alert(text, env = {}) {
+  const dir = host({ files: text === null ? {} : { 'record.md': text } });
+  const r = rollout(dir, ['alert', 'record.md'], { DEPLOY_ALERT_WEBHOOK: 'https://discord.test/secret-hook', TAG: 'server-9.9.9', SHA: 'f'.repeat(40), RUN_URL: 'https://run.test/1', ...env });
+  return { ...r, sent: existsSync(join(dir, 'sent')) ? JSON.parse(read(dir, 'sent')) : null };
+}
+
+test('a record at its limits, or of a roll-out that replaced no server, sends nothing', () => {
+  for (const text of [record(), record({ gap: 'none: the server container was not replaced', normal: 'not measured', errors: 'none: the server container was not replaced' })]) {
+    const r = alert(text);
+    assert.equal(r.status, 0, r.out);
+    assert.equal(r.sent, null, r.out);
+  }
+});
+
+test('each number over its limit is named in one message with the run and the rollback command', () => {
+  const r = alert(record({ hunts: '40 / 6', normal: '121 s after the last answered request', errors: '21' }));
+  assert.equal(r.status, 0, r.out);
+  assert.deepEqual(r.sent.allowed_mentions, { parse: [] });
+  for (const part of ['server-9.9.9 (ffffffffffff), roll-out healthy', 'only after 121 s (limit 120 s)', '6 hunts cut (limit 5)', '21 5xx answers', 'https://run.test/1', 'sh rollout.sh rollback ffffffffffff`'])
+    assert.ok(r.sent.content.includes(part), `${part} in ${r.sent.content}`);
+});
+
+test('the repository variables move the limits; what is not a number leaves the default', () => {
+  const over = record({ hunts: '40 / 6', normal: '121 s after the last answered request', errors: '21' });
+  assert.equal(alert(over, { DEPLOY_ALERT_SECONDS: '121', DEPLOY_ALERT_ERRORS: '21', DEPLOY_ALERT_HUNTS_CUT: '6' }).sent, null);
+  assert.match(alert(over, { DEPLOY_ALERT_SECONDS: 'x', DEPLOY_ALERT_ERRORS: '', DEPLOY_ALERT_HUNTS_CUT: '6' }).sent.content, /limit 120 s[\s\S]*limit 20/);
+});
+
+test('what was not measured alerts too', () => {
+  const r = alert(record({ hunts: '3 / not measured: watched only 40 s of the new server', normal: 'not reached: still slow or unanswered 900 s after the last answered request', errors: '0 (watched only 40 s)' }));
+  for (const part of ['not reached', 'hunts cut: not measured', '0 (watched only 40 s)']) assert.ok(r.sent.content.includes(part), r.sent.content);
+  for (const text of [null, 'No roll-out record: the report failed (~/web/rollout-record/1-1/measure.log).\n']) assert.match(alert(text).sent.content, /there is no roll-out record/);
+});
+
+test('a roll-out that was rolled back gets no rollback command', () => {
+  const r = alert(record({ verdict: 'rolled back to the previous images', errors: '99' }));
+  assert.ok(!r.sent.content.includes('rollout.sh'), r.sent.content);
+});
+
+test('a message that was not sent is a warning without the webhook, and fails only a test', () => {
+  const over = record({ errors: '99' });
+  for (const env of [{ CURLFAIL: '1' }, { DEPLOY_ALERT_WEBHOOK: '' }]) {
+    const r = alert(over, env);
+    assert.equal(r.status, 0, r.out);
+    assert.match(r.out, /::warning::the alert was not sent/);
+    assert.ok(!r.out.includes('secret-hook'), r.out);
+    assert.equal(alert(over, { ...env, DEPLOY_ALERT_TEST: '1' }).status, 1);
+  }
+  assert.match(alert(over, { DEPLOY_ALERT_TEST: '1' }).sent.content, /^TEST, nothing happened\. Deploy alert:/);
 });
 
 test('wait without a record says so', () => {

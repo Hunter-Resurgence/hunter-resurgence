@@ -251,8 +251,9 @@ Secrets of the `deploy` environment, separate from the release secrets in [CONTR
 | `DEPLOY_HOST` | the VPS address |
 | `DEPLOY_USER` | the deploy user |
 | `DEPLOY_KEY` | the private half of that user's SSH key (no passphrase) |
+| `DEPLOY_ALERT_WEBHOOK` | optional: the Discord webhook of the staff channel ([the roll-out's alert](#the-roll-outs-alert)) |
 
-Without them (a fork, or no VPS yet) the run ends with a notice and deploys nothing. The host key is taken with `ssh-keyscan` at every run (trust on first use); the stricter option is a fourth secret with the pinned `known_hosts` line.
+Without the first three (a fork, or no VPS yet) the run ends with a notice and deploys nothing. The host key is taken with `ssh-keyscan` at every run (trust on first use); the stricter option is a fourth secret with the pinned `known_hosts` line.
 
 Repository secrets (Settings, Secrets and variables, Actions, Secrets), the same ones the launcher release reads ([launcher.md](launcher.md#settingsjson)):
 
@@ -265,9 +266,9 @@ An unset secret removes its line; spaces and line breaks around a value are trim
 
 ### The roll-out's record
 
-Each roll-out writes its downtime gap, cut hunts and time to normal into the run summary of the deploy (the `record` job). The numbers come from the VPS: the server's console log, the `expeditions` rows of `state.db` (opened read-only) and requests to `/stats/online`. The summary holds counts and seconds only, no account, hunt id or name.
+Each roll-out writes its downtime gap, cut hunts, time to normal and 5xx answers into the run summary of the deploy (the `record` job). The numbers come from the VPS: the server's console log, the `expeditions` rows of `state.db` (opened read-only) and requests to `/stats/online`. The summary holds counts and seconds only, no account, hunt id or name.
 
-`rollout.sh`, when `deploy.yml` gives it a `ROLLOUT_ID`, notes after the pull and before the first `up -d` which hunts run and which `server` container runs, and starts a measurement in the background (`~/web/rollout-record/<ROLLOUT_ID>/`, replaced by the next roll-out; `measure.log` has its errors). It follows that container's log until it stops and asks `/stats/online` through Caddy every 2 s, until the roll-out has ended and 180 s of answers each came within 1 s, at most 25 minutes; then it writes the record. Those requests are in the server's log like any other, so the gap is exact to about 2 s even with no player. Of the log it copies only the time of each answered request (no account, path or address), and removes the copies when it ends. The `record` job waits for it (usually 3 to 4 minutes after the roll-out), outside the `deploy` concurrency group, so it holds back no next deploy or rollback; the run stays in progress until then, and the [Discord threads](#discord-threads-at-release) follow it. Nothing of the measurement can fail the roll-out, delay its checks or stop its rollback, and a failed `record` job leaves the run successful.
+`rollout.sh`, when `deploy.yml` gives it a `ROLLOUT_ID`, notes after the pull and before the first `up -d` which hunts run and which `server` container runs, and starts a measurement in the background (`~/web/rollout-record/<ROLLOUT_ID>/`, replaced by the next roll-out; `measure.log` has its errors). It follows that container's log until it stops and asks `/stats/online` through Caddy every 2 s, until the roll-out has ended, 300 s have passed since and the last 180 s of answers each came within 1 s, at most 25 minutes; then it writes the record. Those requests are in the server's log like any other, so the gap is exact to about 2 s even with no player. Of the log it copies only the time of each answered request, the 5xx ones apart for their count (no account, path or address), and removes the copies when it ends. The `record` job waits for it (usually 5 to 6 minutes after the roll-out), outside the `deploy` concurrency group, so it holds back no next deploy or rollback; the run stays in progress until then, and the [Discord threads](#discord-threads-at-release) follow it. Nothing of the measurement can fail the roll-out, delay its checks or stop its rollback, and a failed `record` job leaves the run successful.
 
 | Line of the record | How it is worked out | When data is missing |
 |---|---|---|
@@ -276,8 +277,23 @@ Each roll-out writes its downtime gap, cut hunts and time to normal into the run
 | Hunts running before | the hunts open with a heartbeat in the last 120 s (what `/stats/online` counts), read before `up -d`; a hunt still loading, with no heartbeat yet, is not counted | `not measured` when the database could not be read, or on a host without the `python:3.12-alpine` image (the record downloads it for the next roll-out) |
 | Hunts cut | of those, the hunts with no heartbeat after the old server's last request and not ended by their own game (closed as silent, or by a new launch) | `not measured` without the running hunts or a gap, or when the new server was watched for less than 150 s |
 | `/stats/online` back under 1 s | from the old server's last request to the first probe from which every later one was answered 200 within 1 s | `not reached` with the time watched when the last probe was still slow or failed; `not measured` without a gap or probes |
+| 5xx answers in the new server's first 5 minutes | the requests the new server logged with a status of 500 or more, within 300 s of its first log line | `not measured` without a log line of the new server; `none` when the server container was not replaced; the count with `(watched only N s)` when the probes ended sooner |
 
 A record that never came (another roll-out started, or the measurement died) reads `No roll-out record`. A failed `docker compose pull` changes nothing and has no record.
+
+### The roll-out's alert
+
+When a number of the record is over its limit, the `record` job prints an `::error::` line for it and sends one message to the staff's Discord channel: the tag, the commit, how the roll-out ended, the numbers over their limit, a link to the run and, unless the roll-out already put the previous images back, the command of [Rollback](#rollback). No player data. It rolls nothing back by itself, and the run stays successful.
+
+| Limit (a repository variable) | Default: alert when over it |
+|---|---|
+| `DEPLOY_ALERT_SECONDS`: `/stats/online` back under 1 s | 120 |
+| `DEPLOY_ALERT_ERRORS`: 5xx answers in the new server's first 5 minutes | 20 |
+| `DEPLOY_ALERT_HUNTS_CUT`: hunts cut | 5 |
+
+The defaults are not measured values: adjust them after a few recorded deploys. A number that was not measured, was watched for too short a time or never got under 1 s alerts too, and so does a missing record. A roll-out that did not replace the server container sends nothing.
+
+The message goes to the webhook in the `DEPLOY_ALERT_WEBHOOK` secret of the `deploy` environment. Without the secret, or when Discord does not take the message, the job only prints the error lines and a warning. To check the webhook, run the workflow `deploy-alert-test` by hand from `main` (**Actions** → **deploy-alert-test** → **Run workflow**): it posts one message that starts with `TEST`, and fails when it was not sent.
 
 ### Images on the VPS
 
