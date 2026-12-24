@@ -24,6 +24,7 @@ if [ -n "\${STUCK:-}" ]; then
 fi
 case "$*" in
   "compose pull") [ -z "\${PULLFAIL:-}" ] || exit 1;;
+  "image inspect "*) [ -z "\${GONE:-}" ] || exit 1;;
   "compose up -d --no-deps server") [ -z "\${FIRSTFAIL:-}" ] || exit 1;;
   "compose run "*) [ "\${PROBE:-ok}" = ok ] || { echo 'System.InvalidOperationException: the database is from a newer server (schema 9, this one knows 8)'; exit 134; };;
   "compose ps -q server") cat server-id 2> /dev/null;;
@@ -60,6 +61,8 @@ f=answers-\${url##*/}
 head -n 1 $f
 [ "$(wc -l < $f)" -le 1 ] || sed -i 1d $f`,
   date: 'cat now',
+  // LOCKED: another roll-out holds rollout.lock
+  flock: '[ -z "\${LOCKED:-}" ]',
   // KILL: the signal the caller (the measurement) gets while it sleeps
   sleep: `[ -z "\${KILL:-}" ] || kill -$KILL $PPID
 echo $(($(cat now) + $1 * \${PACE:-1})) > now`,
@@ -71,8 +74,8 @@ after(() => { for (const f of folders) rmSync(f, { recursive: true, force: true 
 
 const T = 1_800_000_000; // 2027-01-15T08:00:00Z, the stub clock's start
 
-/** A host folder as ~/web: stubs in bin, the .env of the version that runs (`running`), and files of `files`. */
-function host({ running = 'c', natpt = running, files = {} } = {}) {
+/** A host folder as ~/web: stubs in bin, the .env of the version that runs (`running`, with its rollback level `level`), and files of `files`. */
+function host({ running = 'c', natpt = running, level, files = {} } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'rollout-'));
   folders.push(dir);
   mkdirSync(join(dir, 'bin'));
@@ -81,6 +84,7 @@ function host({ running = 'c', natpt = running, files = {} } = {}) {
     chmodSync(join(dir, 'bin', name), 0o755);
   }
   const env = ['SITE_DOMAIN=site.test', ...parts.flatMap(p => [`${p.toUpperCase()}_IMAGE=${repo(p)}`, `${p.toUpperCase()}_TAG=${p === 'natpt' ? natpt : running}`])];
+  if (level) env.push(`SERVER_LEVEL=${level}`);
   for (const [name, content] of Object.entries({ '.env': env.join('\n') + '\n', containers: '', now: `${T}\n`, log: '', ...files })) writeFileSync(join(dir, name), content);
   return dir;
 }
@@ -263,6 +267,138 @@ test('a slow server after the second start is reported as running, not as missin
   assert.equal(r.status, 1, r.out);
   assert.match(r.out, /::error::the release e runs, and the previous images were not put back, but https:\/\/site\.test\/news \(status 200 after 1\.400 s\) still fails/);
   assert.match(read(dir, '.env'), /^SERVER_TAG=e$/m);
+});
+
+// ---- the rollback level and `rollout.sh rollback` ----
+
+/** `versions` lines of these [version, rollback level] pairs; no level: a version from before it was recorded. */
+const levelled = (...versions) => versions.map(([v, level]) => `${v} ${v} ${v}${level ? ` ${level}` : ''}\n`).join('');
+const runs = (dir, version, level) => {
+  const env = read(dir, '.env');
+  for (const p of parts) assert.match(env, new RegExp(`^${p.toUpperCase()}_TAG=${version}$`, 'm'), p);
+  if (level) assert.match(env, new RegExp(`^SERVER_LEVEL=${level}$`, 'm'));
+};
+
+/** The host after healthy roll-outs of `versions`, running `running` at `level`. */
+const released = (running, level, versions, files = {}) => host({ running, level, files: { ...images(['d', 'c', 'b', 'a']), versions: levelled(...versions), ...files } });
+
+/** `rollout.sh rollback` refuses with `why`, having stopped, pulled and written nothing. */
+function refused(dir, why, args = [], env = {}) {
+  const before = [read(dir, '.env'), existsSync(join(dir, 'versions')) && read(dir, 'versions')];
+  const r = rollout(dir, ['rollback', ...args], env);
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, why);
+  assert.deepEqual([read(dir, '.env'), existsSync(join(dir, 'versions')) && read(dir, 'versions')], before);
+  assert.doesNotMatch(read(dir, 'log'), /compose (pull|up|stop|run)|nohup/);
+}
+
+test('a roll-out records its commit\'s rollback level, and the history of four fields keeps the same images', () => {
+  const dir = released('d', 1, [['a'], ['b', 1], ['c', 1], ['d', 1]], { ...images(['e', 'd', 'c', 'b', 'a']), 'rollback-level': '2\n' });
+  const r = rollout(dir, ['e'], { ROLLOUT_ID: '12-1' });
+  assert.equal(r.status, 0, r.out);
+  runs(dir, 'e', 2);
+  assert.equal(read(dir, 'versions'), levelled(['a'], ['b', 1], ['c', 1], ['d', 1], ['e', 2]));
+  for (const p of parts) assert.deepEqual(left(dir, p), ['c', 'd', 'e'], p);
+});
+
+test('by hand, the copied level file belongs to another commit: the level stays unrecorded', () => {
+  const dir = released('c', 1, [['b', 1], ['c', 1]], { 'rollback-level': '2\n' });
+  assert.equal(rollout(dir, ['d']).status, 0);
+  assert.doesNotMatch(read(dir, '.env'), /SERVER_LEVEL/);
+  assert.equal(read(dir, 'versions'), levelled(['b', 1], ['c', 1], ['d']));
+});
+
+test('a roll-out the server fails puts the previous level back with the previous tags', () => {
+  const dir = released('c', 1, [['c', 1]], { 'rollback-level': '2\n' });
+  assert.equal(rollout(dir, ['e'], { ROLLOUT_ID: '12-1', PACE: '10', PS: restarting }).status, 1);
+  runs(dir, 'c', 1);
+  assert.doesNotMatch(read(dir, '.env'), /SERVER_LEVEL=2/);
+});
+
+test('rollback goes to the healthy version before, with its level, from the images on the host', () => {
+  // the level file on the host is the newer release's
+  const dir = released('c', 1, [['a', 1], ['b', 1], ['c', 1]], { 'rollback-level': '9\n' });
+  const r = rollout(dir, ['rollback']);
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /::notice::rolled back from c to b/);
+  runs(dir, 'b', 1);
+  assert.deepEqual(ups(dir), ['server b', 'all b']);
+  assert.equal(asked(dir, '/news'), 3);
+  assert.equal(read(dir, 'versions'), levelled(['a', 1], ['b', 1], ['c', 1], ['b', 1]));
+  assert.doesNotMatch(read(dir, 'log'), /compose pull/);
+});
+
+test('rollback of a release that failed its checks and stayed goes to the last healthy version', () => {
+  const dir = released('d', 1, [['b', 1], ['c', 1]]);
+  assert.equal(rollout(dir, ['rollback']).status, 0);
+  runs(dir, 'c', 1);
+});
+
+test('a second rollback neither brings the bad release back nor goes two versions back', () => {
+  const dir = released('c', 1, [['a', 1], ['b', 1], ['c', 1]]);
+  assert.equal(rollout(dir, ['rollback']).status, 0);
+  writeFileSync(join(dir, 'log'), '');
+  refused(dir, /no rollback, nothing changed: the running b was itself put back, c is newer/);
+});
+
+test('a rollback whose checks failed cannot be turned around by running it again', () => {
+  const dir = released('c', 1, [['b', 1], ['c', 1]], { 'answers-news': slow });
+  assert.equal(rollout(dir, ['rollback'], { PACE: '10' }).status, 1);
+  runs(dir, 'b', 1);
+  writeFileSync(join(dir, 'log'), '');
+  refused(dir, /the running b was itself put back, c is newer/);
+});
+
+test('rollback named after a release acts only while that release runs', () => {
+  const dir = released('c', 1, [['b', 1], ['c', 1]]);
+  refused(dir, /the server runs c, not d/, ['d']);
+  assert.equal(rollout(dir, ['rollback', 'c']).status, 0);
+  runs(dir, 'b', 1);
+});
+
+test('rollback refuses a version whose level is lower than the running one', () => {
+  refused(released('c', 2, [['b', 1], ['c', 2]]), /b \(rollback level 1\) must not run on the data of c \(level 2\)/);
+});
+
+test('rollback refuses a level nobody recorded, and a host with no earlier version', () => {
+  refused(released('c', 1, [['b'], ['c', 1]]), /the rollback level of b is not recorded/);
+  refused(released('c', undefined, [['b', 1], ['c']]), /the rollback level of the running c is not recorded/);
+  refused(released('c', 1, [['c', 1]]), /no earlier healthy version is listed/);
+  refused(host({ level: 1 }), /no earlier healthy version is listed/);
+});
+
+test('an earlier image that is gone is pulled; when it cannot be, nothing changes', () => {
+  const gone = released('c', 1, [['b', 1], ['c', 1]]);
+  const r = rollout(gone, ['rollback'], { GONE: '1', PULLFAIL: '1' });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /cannot pull the images of b: nothing changed/);
+  runs(gone, 'c', 1);
+  assert.doesNotMatch(read(gone, 'log'), /compose (up|stop)/);
+
+  const pulled = released('c', 1, [['b', 1], ['c', 1]]);
+  assert.equal(rollout(pulled, ['rollback'], { GONE: '1' }).status, 0);
+  assert.match(read(pulled, 'log'), /compose pull/);
+});
+
+test('a version to roll back to that does not start gives way to the one it came from', () => {
+  // the probe runs the newer server's `admin news list`, which opens the database whether it was built before or after #2329
+  const dir = released('c', 1, [['b', 1], ['c', 1]]);
+  const r = rollout(dir, ['rollback'], { PACE: '10', PS: restarting });
+  assert.equal(r.status, 1, r.out);
+  runs(dir, 'c', 1);
+  assert.deepEqual(ups(dir), ['server b', 'all b', 'server c', 'all c']);
+  assert.match(read(dir, 'log'), /^docker compose run .* admin news list \[b\]$/m);
+  assert.equal(read(dir, 'versions'), levelled(['b', 1], ['c', 1]));
+});
+
+test('while another roll-out runs, neither a deploy nor a rollback touches anything', () => {
+  const dir = released('c', 1, [['b', 1], ['c', 1]]);
+  refused(dir, /another roll-out is running in this folder: nothing changed/, [], { LOCKED: '1' });
+  const before = read(dir, '.env');
+  const r = rollout(dir, ['e'], { LOCKED: '1', ROLLOUT_ID: '12-1' });
+  assert.equal(r.status, 1, r.out);
+  assert.equal(read(dir, '.env'), before);
+  assert.doesNotMatch(read(dir, 'log'), /compose (pull|up|stop)/);
 });
 
 // ---- the roll-out's record ----

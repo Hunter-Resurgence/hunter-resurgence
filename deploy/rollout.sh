@@ -4,6 +4,8 @@
 # back, starts those and exits 1; in every other case it keeps the new images and exits 1 saying what failed and whether the release is in place (docs/deploy.md, "Deploys").
 # After a healthy roll-out it removes the old images (docs/deploy.md, "Images on the VPS"). With ROLLOUT_ID it also records the downtime gap, the cut hunts and the time until /stats/online
 # answers under 1 s again (docs/deploy.md, "The roll-out's record"); `rollout.sh wait <ROLLOUT_ID>` prints that record.
+# `rollout.sh rollback [<commit sha being left>]` rolls out the healthy version before the running one in the same way, after it checked that the old server may run on the data
+# (docs/deploy.md, "Rollback").
 set -u
 bound=300 # seconds the server may take from its start to answering, start_period in compose.yml (ci checks they match): about 10 s on the live data, more on the first start after a schema change
 py_image=python:3.12-alpine # the staging scripts use it too
@@ -148,14 +150,50 @@ if [ "${1:-}" = measure ]; then
 	mv "$record/summary.tmp" "$record/summary.md"
 	exit 0
 fi
-sha=${1:-}
-natpt=${2:-$sha}
-case $sha in '') echo "usage: rollout.sh <commit sha> [<natpt commit sha>]" >&2; exit 2;; esac
-case $sha$natpt in *[!0-9a-f]*) echo "usage: rollout.sh <commit sha> [<natpt commit sha>]" >&2; exit 2;; esac
+usage() { echo "usage: rollout.sh <commit sha> [<natpt commit sha>] | rollout.sh rollback [<commit sha being left>]" >&2; exit 2; }
+mode=deploy
+if [ "${1:-}" = rollback ]; then
+	mode=rollback from=${2:-}
+	case $from in *[!0-9a-f]*) usage;; esac
+else
+	sha=${1:-}
+	natpt=${2:-$sha}
+	case $sha in '') usage;; esac
+	case $sha$natpt in *[!0-9a-f]*) usage;; esac
+fi
 domain=$(sed -n 's/^SITE_DOMAIN=//p' .env)
 [ -n "$domain" ] || { echo "SITE_DOMAIN is not set in .env" >&2; exit 2; }
+# one roll-out at a time (#2110): a rollback by hand and a deploy, or two of either, would write .env and recreate containers under each other
+exec 9>> rollout.lock
+flock -n 9 || { echo "::error::another roll-out is running in this folder: nothing changed"; exit 1; }
 prev=$(grep -E '^(WEB|SERVER|NATPT)_TAG=' .env)
 prev_server=$(printf '%s\n' "$prev" | sed -n 's/^SERVER_TAG=//p')
+# The rollback level (#2110): deploy/rollback-level of a version's commit, raised when an older server must not run on the data a newer one wrote. .env holds the running version's
+# (SERVER_LEVEL, also when that version failed its checks), `versions` in its fourth column the healthy ones'. Empty: unknown.
+prev_level=$(sed -n 's/^SERVER_LEVEL=//p' .env)
+level_of() { awk -v s="$1" '$2 == s && $4 ~ /^[0-9]+$/ {l = $4} END {print l}' versions 2> /dev/null; }
+set_level() { sed -i -e '/^SERVER_LEVEL=/d' -e "\$a\\" .env; [ -z "$1" ] || echo "SERVER_LEVEL=$1" >> .env; }
+if [ "$mode" = rollback ]; then
+	refuse() { echo "::error::no rollback, nothing changed: $1"; exit 1; }
+	case $prev_server in "$from"*) ;; *) refuse "the server runs $prev_server, not $from";; esac
+	# the newest healthy version that is not the running one, and whether it first ran after it: then the running one was itself put back, and this would go forward again
+	read -r way sha natpt level <<-EOF
+		$(awk -v s="$prev_server" 'NF >= 3 {if (!($2 in first)) first[$2] = NR; if ($2 != s) t = $0} END {if (t != "") {split(t, f); print ((s in first) && first[s] < first[f[2]] ? "forward" : "back"), f[2], f[3], f[4]}}' versions 2> /dev/null)
+	EOF
+	[ -n "$way" ] || refuse "no earlier healthy version is listed in versions"
+	[ "$way" = back ] || refuse "the running $prev_server was itself put back, $sha is newer; to go forward, deploy a tag"
+	running_level=${prev_level:-$(level_of "$prev_server")}
+	case $level in ''|*[!0-9]*) refuse "the rollback level of $sha is not recorded, so nobody knows whether it may run on today's data (docs/deploy.md, \"Rollback\")";; esac
+	case $running_level in ''|*[!0-9]*) refuse "the rollback level of the running $prev_server is not recorded (docs/deploy.md, \"Rollback\")";; esac
+	[ "$level" -ge "$running_level" ] || refuse "$sha (rollback level $level) must not run on the data of $prev_server (level $running_level): see the notes of the releases in between and docs/deploy.md, \"Rollback\""
+	echo "rolling back from $prev_server to $sha"
+else
+	# the file deploy.yml copied belongs to this commit only in its own run (ROLLOUT_ID); by hand, what is recorded for it
+	level=$(level_of "$sha")
+	[ -n "$level" ] || [ "$sha" != "$prev_server" ] || level=$prev_level
+	[ -n "$level" ] || [ -z "${ROLLOUT_ID:-}" ] || level=$(cat rollback-level 2> /dev/null)
+	case $level in *[!0-9]*) level=;; esac
+fi
 new=$(printf '%s\n' "WEB_TAG=$sha" "SERVER_TAG=$sha" "NATPT_TAG=$natpt")
 # set while the server is stopped for the probe: whatever ends the script then (an error, a cancelled job, a dropped ssh session) removes the probe and starts the server it stopped
 stopped=
@@ -226,7 +264,7 @@ manual() {
 # `versions` in this folder lists the healthy roll-outs, "<web tag> <server tag> <natpt tag>", oldest first.
 retain() {
 	history=$(cat versions 2> /dev/null)
-	{ [ -z "$history" ] || printf '%s\n' "$history"; printf '%s %s %s\n' "$sha" "$sha" "$natpt"; } | tail -n 20 > versions.new && mv versions.new versions
+	{ [ -z "$history" ] || printf '%s\n' "$history"; printf '%s %s %s%s\n' "$sha" "$sha" "$natpt" "${level:+ $level}"; } | tail -n 20 > versions.new && mv versions.new versions
 	# the image id and name of every container, stopped ones and the staging stack included: when they cannot be listed nothing is removed
 	used=
 	# shellcheck disable=SC2086 # a list of container ids
@@ -243,7 +281,7 @@ retain() {
 		old=$({
 			sed -n "s/^${part}_TAG=/o /p" .env
 			printf '%s\n' "$prev" | sed -n "s/^${part}_TAG=/o /p"
-			printf '%s\n' "$history" | awk -v c="$column" 'NF == 3 {v[++n] = $c} END {while (n) print "o", v[n--]}'
+			printf '%s\n' "$history" | awk -v c="$column" 'NF >= 3 {v[++n] = $c} END {while (n) print "o", v[n--]}'
 			printf '%s\n' "$listing" | sed 's/^/t /'
 			printf '%s\n' "$used" | sed 's/^/u /'
 		} | awk -v repo="$repo" '
@@ -277,16 +315,27 @@ record_start() {
 	if timeout -k 5 15 docker run --rm --init --pull never --network none --user 1654 -v web_serverdata:/data "$py_image" python -c "$record_py" snapshot /data/state.db "$(date +%s)" > "$record/hunts.tmp"; then
 		mv "$record/hunts.tmp" "$record/hunts"
 	fi
-	nohup sh "$record/rollout.sh" measure "$record" "$old" > "$record/measure.log" 2>&1 < /dev/null &
+	nohup sh "$record/rollout.sh" measure "$record" "$old" > "$record/measure.log" 2>&1 < /dev/null 9>&- & # without the lock: it outlives the roll-out
+}
+# the three images of the version to roll back to are on the host
+have_images() {
+	for image in "WEB $sha" "SERVER $sha" "NATPT $natpt"; do
+		timeout 60 docker image inspect "$(sed -n "s/^${image% *}_IMAGE=//p" .env):${image#* }" > /dev/null 2>&1 || return 1
+	done
 }
 
 printf '%s\n' "$new" | tags
-docker compose pull || { echo "::error::cannot pull the images of $sha: nothing changed"; printf '%s\n' "$prev" | tags; exit 1; }
+set_level "$level"
+# a rollback to images the host still has needs no registry
+if [ "$mode" != rollback ] || ! have_images; then
+	docker compose pull || { echo "::error::cannot pull the images of $sha: nothing changed"; printf '%s\n' "$prev" | tags; set_level "$prev_level"; exit 1; }
+fi
 record_start
 if start; then
 	verdict=healthy
 	docker image prune -f
 	retain
+	[ "$mode" != rollback ] || echo "::notice::rolled back from $prev_server to $sha (the compose.yml and Caddyfile stay those of the newer release)"
 	exit 0
 fi
 logs
@@ -306,6 +355,7 @@ docker rm -f rollout-probe > /dev/null 2>&1 # timeout stops the compose client, 
 if [ "$status" = 0 ]; then
 	echo "::error::the previous server opens the database: back to the previous images"
 	printf '%s\n' "$prev" | tags
+	set_level "$prev_level"
 	up; stopped=
 	verdict='rolled back to the previous images'
 	exit 1
