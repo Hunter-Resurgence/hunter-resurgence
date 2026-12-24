@@ -1026,8 +1026,7 @@ public sealed partial class State
     public readonly Spawner Spawns;
     readonly JsonArray ethicalAmmo;
     /// <summary>The seasonal event the operator set (settings.json `event`); null: none. <see cref="SetSeasonal"/> changes it.</summary>
-    public SeasonalEvent? Seasonal => seasonal;
-    volatile SeasonalEvent? seasonal;
+    public SeasonalEvent? Seasonal => eventInForce.Event;
     /// <summary>settings.json `all_licenses`: every species is licensed on connect and every license item of the catalogue is owned without end
     /// (<see cref="UnlimitedLicenses"/>); it cannot be bought. Off: licenses are items like any other.</summary>
     public bool AllLicenses { get; set; }
@@ -1174,7 +1173,7 @@ public sealed partial class State
                  bool recount = true, bool migrate = true, JsonArray? missionAreas = null)
     {
         this.facts = facts ?? Facts.Default;
-        this.seasonal = seasonal;
+        eventInForce = new(seasonal, []);
         this.avatars = avatars ?? [];
         this.offline = offline;
         Spawns = new Spawner(Path.Combine(Path.GetDirectoryName(dbPath) ?? "", "spawn.json"));
@@ -2218,9 +2217,10 @@ public sealed partial class State
             var recordedRow = con.Rows("SELECT event, event_sent, addons, event_source FROM expeditions WHERE account_id = $a AND id = ?", expeditionId).FirstOrDefault();
             var recorded = EventDecision.Of(recordedRow, huntBlocks.GetValueOrDefault((account, Py.L(expeditionId))));
             var hostRecorded = recorded is null && host is { } h ? HostRecorded(h) : null;
-            var plays = recorded is null && hostRecorded is null && PlaysEvent(host ?? account);
+            var configured = Seasonal;  // read once: whether the player plays it and what is decided are about the same event
+            var plays = recorded is null && hostRecorded is null && PlaysEvent(configured, host ?? account);
             var decidedAt = Clock();
-            var decision = recorded ?? hostRecorded ?? Decide(plays, host is { } h2 ? AccountHasSpeciesContent(h2) : hasContent || LaunchPredatesReports(account, session), clientReserve, decidedAt);
+            var decision = recorded ?? hostRecorded ?? Decide(configured, plays, host is { } h2 ? AccountHasSpeciesContent(h2) : hasContent || LaunchPredatesReports(account, session), clientReserve, decidedAt);
             sent = EventOf(decision);  // the event as it was when the hunt decided: an edit of settings.json since reaches new hunts only
             if (sent is not null) huntBlocks.TryAdd((account, Py.L(expeditionId)), sent);  // pinned at the first connect of this run that sends one: after a restart, the block in force then
             // the hunt's add-ons, decided with its event and kept like it (`expeditions.addons`): a guest's are his host's, whatever his own switches say; a hunt that sends an event whose game cannot show them has none
@@ -2297,16 +2297,23 @@ public sealed partial class State
     public bool Locked => Seasonal is { OptOut: false };
 
     /// <summary>Whether the account plays the configured event: always while it is <see cref="Locked"/>, else what the player chose (on unless he opted out).</summary>
-    public bool PlaysEvent(long account) => Locked || Store.PlaysEvents(account);
+    public bool PlaysEvent(long account) => PlaysEvent(Seasonal, account);
+
+    /// <summary><see cref="PlaysEvent(long)"/> for the event <paramref name="e"/> the caller read once: its opt-out is that event's, also when the settings change meanwhile.</summary>
+    bool PlaysEvent(SeasonalEvent? e, long account) => e is { OptOut: false } || Store.PlaysEvents(account);
 
     /// <summary>The player's seasonal events setting and the event that runs now: `{play, locked, event}` (`play`: the player's own choice, kept while the event is locked; `locked`: the setting cannot be changed now;
     /// event: `ingame_event`'s object, or null outside the window or with no event set).</summary>
-    public JsonObject EventStatus(long account) => new()
+    public JsonObject EventStatus(long account)
     {
-        ["play"] = Store.PlaysEvents(account),
-        ["locked"] = Locked,
-        ["event"] = Seasonal is { } e && e.Running(Clock()) ? WithDrawn(WithHours(e.Json(), e), e) : null,
-    };
+        var configured = Seasonal;  // read once: `locked` and `event` are of the same event
+        return new()
+        {
+            ["play"] = Store.PlaysEvents(account),
+            ["locked"] = configured is { OptOut: false },
+            ["event"] = configured is { } e && e.Running(Clock()) ? WithDrawn(WithHours(e.Json(), e), e) : null,
+        };
+    }
 
     // the reserves beside the event's own where one of its animals is: a client species drawn there, or an animal the event window names there (`events.<name>.animals`, a normal species with the event's coat too; none listed: every reserve).
     // The launch map's star and the event window's "Where" list them too; the start hours stay on `reserves`, and the games list keeps the client-species rule (EventReserve).
@@ -2326,7 +2333,7 @@ public sealed partial class State
     }
 
     /// <summary>Whether a hunt started now on the launch map's reserve <paramref name="reserve"/> starts in the running event's start hours (the player plays events): its game must not end the day at 19:00 (`day_end: false` in the launch reply).</summary>
-    public bool EventHoursOn(long account, long reserve) => Seasonal is { StartHours: not null } e && e.Running(Clock()) && reserve is > 0 and <= 100 && e.Covers((int)reserve - 1) && PlaysEvent(account);
+    public bool EventHoursOn(long account, long reserve) => Seasonal is { StartHours: not null } e && e.Running(Clock()) && reserve is > 0 and <= 100 && e.Covers((int)reserve - 1) && PlaysEvent(e, account);
 
     /// <summary>update 10 definition: the connect sample's, else the install sample's, else built from the
     /// Application/application record (or, for an item that record lacks, the install's item definitions); null for an unknown item.</summary>
@@ -2524,6 +2531,7 @@ public sealed partial class State
     /// <summary>The signed-in player's own items, `GET /account/inventory`: `{items: [{guid, id, name, variant, category, categoryName, units, slot, equipped, expires, sell}]}`, a row per owned copy oldest first, then (guid 0, no sale) a row per lodge of a lodge item that has no item row.
     /// Name, variant and category (the store's sub-category key and title) are the catalogue's, "" for an item it lacks; `units` is null for an item that is not counted; `equipped` is a slot above 0;
     /// `sell` is null, or `{currency, refund}` when <see cref="WebSell"/> would sell the copy now (never during a hunt: `hunting` is true then, so the page can say why no copy offers a sale).
+    /// An event item of a known kind also has `kindCategory` and `kindCategoryName`, the sub-category of its kind (<see cref="EventKinds"/>); both are left out otherwise.
     /// The account's rack weapons, purchases and wallet are read once for all rows (<see cref="SellReads"/>), not once per row (#1290).</summary>
     public JsonObject WebInventory(long account, string? lang = null)
     {
@@ -2545,6 +2553,7 @@ public sealed partial class State
         var held = rows.ToList();
         rows = held.Concat(LodgeTypeCounts(con).Where(t => facts.LodgeOfItem(t.Key) is not null).SelectMany(t => Enumerable.Repeat(
             (Id: t.Key, Slot: 0L, Units: (JsonNode?)null, Expires: (JsonNode?)null, Item: items.GetValueOrDefault(t.Key), Guid: 0L, Meta: "{}", Raw: (object?)null), Math.Max(0, t.Value - held.Count(r => r.Id == t.Key)))));
+        var kinds = EventKinds;
         return new JsonObject
         {
             ["hunting"] = hunting,
@@ -2552,15 +2561,49 @@ public sealed partial class State
             {
                 var key = r.Item?["subcat"] is JsonObject sub && sub["id"] is { } id ? Py.Str(id) : "";
                 var offer = r.Guid > 0 ? SellCheck(con, reads, r.Guid, r.Id, r.Slot, r.Meta, r.Raw, hunting).Offer : null;
-                return (JsonNode?)new JsonObject
+                var row = new JsonObject
                 {
                     ["guid"] = r.Guid, ["id"] = r.Id, ["name"] = (r.Item is null ? null : ItemTexts.Name(lang, r.Item)) ?? "", ["variant"] = (r.Item is null ? null : ItemTexts.Variant(lang, r.Item)) ?? "",
                     ["category"] = key, ["categoryName"] = C(titles.GetValueOrDefault(key)) ?? "", ["units"] = r.Units, ["slot"] = r.Slot, ["equipped"] = r.Slot > 0, ["expires"] = r.Expires,
                     ["sell"] = offer is null ? null : new JsonObject { ["currency"] = offer.Currency, ["refund"] = offer.Refund },
                 };
+                if (kinds.GetValueOrDefault(r.Id) is { } kind)
+                {
+                    row["kindCategory"] = kind;
+                    row["kindCategoryName"] = C(titles.GetValueOrDefault(kind)) ?? "";
+                }
+                return (JsonNode?)row;
             })]),
         };
     }
+
+    Lazy<Dictionary<long, string>>? eventKinds;
+
+    /// <summary>The sub-category of the kind of each catalogue event item (one of the store's category "Event Items", default 57) that has one, so the inventory page can list an event rifle with the rifles (#1581). The first of these that gives one:
+    /// the standard finish's (the items of the same name outside the event sub-categories, when they agree); for ammunition, that of the other ammunition its weapons take (when they agree); the sub-category that at least three in four of the standard items of its type are in.
+    /// Built once, from the catalogue in memory.</summary>
+    Dictionary<long, string> EventKinds => LazyInitializer.EnsureInitialized(ref eventKinds, () => new(() =>
+    {
+        var events = Arr(G(application, "categories", null)).Where(c => c!["default"] is { } d && Py.Str(d) == "57")
+            .SelectMany(c => Arr(c!["subcategories"])).Select(s => Py.Str(s!["id"])).ToHashSet();
+        var subs = items.Where(i => i.Value["subcat"] is JsonObject s && s["id"] is not null).ToDictionary(i => i.Key, i => Py.Str(i.Value["subcat"]!["id"]));
+        var standard = items.Where(i => subs.TryGetValue(i.Key, out var s) && !events.Contains(s)).ToList();
+        var byName = standard.ToLookup(i => ItemName(i.Key), i => subs[i.Key]);
+        var byType = standard.Where(i => i.Value["type"] is not null).ToLookup(i => Py.Str(i.Value["type"]), i => subs[i.Key]);
+        static string? Agreed(IEnumerable<string> of) => of.Distinct().ToArray() is [var one] ? one : null;
+        static string? Most(IReadOnlyCollection<string> of) => of.GroupBy(s => s).MaxBy(g => g.Count()) is { } top && top.Count() * 4 >= of.Count * 3 ? top.Key : null;
+        long[] Ammo(JsonObject weapon) => [.. Arr((weapon["fit"] as JsonObject)?["3"]).Select(f => Py.L(f!["id"]))];
+        var weapons = items.Values.Where(i => Is(i["cat"], WeaponCategory)).Select(Ammo).ToList();
+        string? Kind(long id, JsonObject item) =>
+            Agreed(byName[ItemName(id)])
+            ?? (Is(item["cat"], AmmoCategory) ? Agreed(weapons.Where(a => a.Contains(id)).SelectMany(a => a).Where(a => subs.TryGetValue(a, out var s) && !events.Contains(s)).Select(a => subs[a])) : null)
+            ?? (item["type"] is { } type ? Most([.. byType[Py.Str(type)]]) : null);
+        var kinds = new Dictionary<long, string>();
+        foreach (var (id, item) in items)
+            if (subs.TryGetValue(id, out var sub) && events.Contains(sub) && Kind(id, item) is { } kind)
+                kinds[id] = kind;
+        return kinds;
+    })).Value;
 
     /// <summary>Whether the catalogue item is a license (type <see cref="LICENSE"/>).</summary>
     static bool IsLicense(JsonObject? item) => item is not null && Is(item["type"], LICENSE);

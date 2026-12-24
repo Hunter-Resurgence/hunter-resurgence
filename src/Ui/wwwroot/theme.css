@@ -266,11 +266,14 @@ a { transition: color var(--t-fast) var(--ease); }
 :where(.tbl-c) th, :where(.tbl-c) td { text-align: center; }
 :where(.tbl-c) :is(th, td):first-child { text-align: left; }
 
-/* popover menus: the browser gives top layer, Esc and click-outside dismissal. .pop opens under the button that invokes it (implicit anchor) */
+/* popover menus: the browser gives top layer, Esc and click-outside dismissal. .pop opens under its button: the button's anchor-name and the list's position-anchor, one name per instance, both set inline (popovertarget's implicit anchor only starts with Chromium 133) */
 [popover] { color: inherit; opacity: 0; transform: translateY(-4px); transition: opacity var(--t-base) var(--ease), transform var(--t-base) var(--ease), overlay var(--t-base) allow-discrete, display var(--t-base) allow-discrete; }
 [popover]:popover-open { opacity: 1; transform: none; }
 @starting-style { [popover]:popover-open { opacity: 0; transform: translateY(-4px); } }
-.pop { position: fixed; position-anchor: auto; inset: auto; top: anchor(bottom); left: anchor(left); min-width: max(158px, anchor-size(width)); margin: 4px 0 0; padding: 6px 0; border: 0; border-radius: var(--r-2); background: var(--surface-3); overflow: auto; }
+.pop { position: fixed; min-width: 158px; padding: 6px 0; border: 0; border-radius: var(--r-2); background: var(--surface-3); overflow: auto; }
+@supports (top: anchor(bottom)) { .pop { inset: auto; top: anchor(bottom); left: anchor(left); min-width: max(158px, anchor-size(width)); margin: 4px 0 0; } }
+/* no anchor positioning (Chromium before 125): the list keeps the browser's own popover place, the middle of the window, and scrolls inside it */
+@supports not (top: anchor(bottom)) { .pop { max-height: calc(100% - 32px); box-shadow: var(--shadow-dropdown); } }
 .pop li { margin: 0; padding: 0; list-style: none; }
 .pop li button { display: block; box-sizing: border-box; width: 100%; padding: 3px 20px; border: 0; background: none; color: var(--fg-muted); font: inherit; line-height: 20px; text-align: left; cursor: pointer; transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
 .pop li button:hover, .pop li button:focus-visible { background: var(--accent); color: #fff; outline: 0; }
