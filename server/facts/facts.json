@@ -1870,7 +1870,7 @@
     "14": {"possessed": [47], "normal": [0, 2, 11, 12, 13]},
     "17": {"possessed": [54], "normal": [0, 1, 4, 16]},
     "21": {"possessed": [48], "normal": [0, 2]},
-    "23": {"possessed": [72], "normal": [0, 23]},
+    "23": {"possessed": [], "normal": [0, 23]},
     "24": {"possessed": [67], "normal": [0, 2, 4, 16]},
     "25": {"possessed": [], "normal": [0, 2]},
     "26": {"possessed": [69], "normal": [0, 2, 4, 16]},
