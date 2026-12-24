@@ -2373,9 +2373,9 @@ Only in `enforce`. In `off` and `observe` every board, page and answer is what i
 
 | Decision | Others | The player himself |
 |---|---|---|
-| a shadowed hunt | its harvests and its hunt figures are left out of the species boards and their windows, personal bests, seasons, the Hall of Fame, the event board and community total (the presents' community total and so their gifts too; a gift already given stays), competitions and their prizes, the Discord trophy feed, the HunterScore ranking, the Discord linked roles, and the HunterScore, ranks and statistics of his profile | sees them everywhere as before, and keeps his own event prize |
+| a shadowed hunt | its harvests and its hunt figures are left out of the species boards and their windows, personal bests, seasons, the Hall of Fame, the event board and community total (the presents' community total and so their gifts too; a gift already given stays), competitions and their prizes, the Discord trophy feed, the trophy pictures of those harvests in every gallery (`Gallery/list` and the website's and launcher's gallery tab, the counts with them; a picture's own link still opens), the HunterScore ranking, the Discord linked roles, and the HunterScore, ranks and statistics of his profile | sees them everywhere as before, and keeps his own event prize |
 | a held hunt | it stays on the boards; its trophy post waits for the next decision, and `admin competition-prizes` names it in its dry run | no change |
-| a left-out brought harvest | off the boards, counts and statistics of others | it stays on its shooter's own views |
+| a left-out brought harvest | off the boards, galleries, counts and statistics of others | it stays on its shooter's own views |
 | solo-only | nobody can join him ([Multiplayer](#multiplayer)) | he joins no game; hosting and a running game are not affected |
 
 Missions, minigames, referral rewards, achievements, wallet, hunt pages, score sheets and public hunt lists are unchanged, and so are the HunterScore limits of multiplayer games and their player lists, which use the real score. A trophy post already sent is removed by the feed when its harvest is left out; a removed or skipped post does not come back.

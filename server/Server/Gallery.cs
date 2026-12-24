@@ -114,10 +114,11 @@ public sealed partial class State
 
     /// <summary>The account's gallery pictures, newest first (by `photos.ts`, then `id`; a NULL `ts` last), each `{id, type, url, thumbnail, label, animal}` with the account whose picture it is (`Owner`): its own (<see cref="OwnRows"/>), and the trophy shots
     /// its game took of other members' kills (`taker`), which are theirs, but not those of a banned member (hidden like everywhere else, <see cref="Store.Listed"/>); with `kills` such a row also has `hunter`, the handle of the member whose kill it shows.
-    /// `thumbnails`: see <see cref="OwnRows"/>.</summary>
-    List<(long Owner, JsonObject Row, double? Ts)> GalleryRows(long account, string? site = null, bool kills = false, bool thumbnails = false)
+    /// A `viewer` other than the account and the picture's owner does not get the trophy shot of a harvest the stored decisions withhold (<see cref="Withheld"/>); null is the account itself. `thumbnails`: see <see cref="OwnRows"/>.</summary>
+    List<(long Owner, JsonObject Row, double? Ts)> GalleryRows(long account, string? site = null, bool kills = false, bool thumbnails = false, long? viewer = null)
     {
-        var rows = OwnRows(account, site, kills, thumbnails).Select(r => (Owner: account, r.Ts, r.Row)).ToList();
+        var others = viewer is { } seen && seen != account;
+        var rows = OwnRows(account, site, kills, thumbnails, others: others).Select(r => (Owner: account, r.Ts, r.Row)).ToList();
         List<object[]> taken;
         using (var con = Con(account))
             taken = con.Rows("SELECT account_id, id FROM photos WHERE taker = $a AND file IS NOT NULL");
@@ -126,7 +127,7 @@ public sealed partial class State
             if (Store.Listed(owner.Key, null) is null)
                 continue;
             var handle = Store.HandleOf(owner.Key);
-            foreach (var row in OwnRows(owner.Key, site, kills, thumbnails).Where(r => owner.Contains((long)r.Row["id"]!)))
+            foreach (var row in OwnRows(owner.Key, site, kills, thumbnails, others: others && viewer != owner.Key).Where(r => owner.Contains((long)r.Row["id"]!)))
             {
                 if (kills) row.Row["hunter"] = handle;
                 rows.Add((owner.Key, row.Ts, row.Row));
@@ -140,15 +141,16 @@ public sealed partial class State
     /// (an operator put a kept trophy shot here with no kill, <see cref="AttachShot"/>) has no kill: its `animal`, `reserve` and local `date` are as saved, its `label` is "" (the number in its file's name is not its score; the saved `label` is never sent), and the row says `imported` (true); `thumbnail` is the
     /// picture's own link when the game sent no thumbnail, and always without `thumbnails` (#1877: finding the thumbnail lists the account's whole folder in the store, thousands of keys, pages of 1,000 one after another in the bucket; only `Gallery/list` sends it);
     /// with `kills`, `kill` is the id of the kill whose score sheet page the website has (<see cref="PublicSheet"/>), else null. The links are on the game's host, or on `site` (the website's) when given. ponytail: the whole gallery is read, and with `thumbnails` the account's pictures are listed once per request (not one lookup per thumbnail); page it in SQL if galleries grow past a few hundred photos.</summary>
-    List<(double? Ts, JsonObject Row)> OwnRows(long account, string? site, bool kills, bool thumbnails, long? only = null)
+    List<(double? Ts, JsonObject Row)> OwnRows(long account, string? site, bool kills, bool thumbnails, long? only = null, bool others = false)
     {
         var stored = new Lazy<HashSet<string>>(() => thumbnails ? [.. Photos.List(account).Select(p => p.Name)] : []);  // an account without a picture row lists nothing
         var pages = new Lazy<HashSet<string>>(() => SavedPages(account));  // listed only for a restored picture whose kill is not here
         using var con = Con(account);
+        var withheld = others && Withholds(con) ? $" AND NOT (h.kill_id IS NOT NULL AND {Withheld})" : "";
         return [.. con.Rows("SELECT p.id, p.photo_type, p.file, k.species, json_extract(h.body, '$.score'), p.saved, k.kill_id, p.ts FROM photos p"
                             + " LEFT JOIN kills k ON k.account_id = $a AND k.kill_id = " + ShotKillSql
                             + " LEFT JOIN harvests h ON h.account_id = $a AND h.kill_id = k.kill_id"
-                            + $" WHERE p.account_id = $a AND p.file IS NOT NULL AND (p.photo_type IN ({GalleryTypes}) OR p.saved IS NOT NULL){(only is null ? "" : " AND p.id = ?")} ORDER BY p.ts DESC, p.id DESC", only is { } one ? new object?[] { one } : [])
+                            + $" WHERE p.account_id = $a AND p.file IS NOT NULL AND (p.photo_type IN ({GalleryTypes}) OR p.saved IS NOT NULL){(only is null ? "" : " AND p.id = ?")}{withheld} ORDER BY p.ts DESC, p.id DESC", only is { } one ? new object?[] { one } : [])
             .Select(r =>
             {
                 var file = (string)r[2];
@@ -181,13 +183,14 @@ public sealed partial class State
     {
         var form = Py.ParseQs(Encoding.UTF8.GetString(formBody));
         long Number(string key) => long.TryParse(Form1(form, key), out var n) && n > 0 ? n : 0;
+        var caller = account;
         if (!IsOwn(account, formBody))
         {
             if (!long.TryParse(Form1(form, "user_id"), out var id) || SeenAccount(account, id) is not { } other)
                 return null;
             account = other;
         }
-        var all = GalleryRows(account, thumbnails: true).Select(r => r.Row).ToList();
+        var all = GalleryRows(account, thumbnails: true, viewer: caller).Select(r => r.Row).ToList();
         var page = all.Skip((int)Math.Min(Number("offset"), int.MaxValue));
         var limit = Number("limit");
         return Py.DumpBytes(new JsonObject { ["total"] = all.Count, ["photos"] = new JsonArray((limit > 0 ? page.Take((int)Math.Min(limit, int.MaxValue)) : page).Cast<JsonNode?>().ToArray()) });
@@ -198,7 +201,7 @@ public sealed partial class State
     /// and `cardShare` (an owner's row with a kill only) the link of the picture with the owner's harvest card on it (<see cref="CardLink"/>, #1962), its texts in `lang` (<see cref="CardLanguage"/>).</summary>
     public JsonObject PublicGallery(long account, int page, string site, long viewer, string? lang = null)
     {
-        var all = GalleryRows(account, site, kills: true);
+        var all = GalleryRows(account, site, kills: true, viewer: viewer);
         var pages = Math.Max(1, (all.Count + GalleryPageSize - 1) / GalleryPageSize);
         page = Math.Clamp(page, 1, pages);
         var rows = all.Skip((page - 1) * GalleryPageSize).Take(GalleryPageSize).ToList();
