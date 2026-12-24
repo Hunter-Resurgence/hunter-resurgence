@@ -287,17 +287,9 @@ public class CommunityMissionTests : StateTestBase
         using (var con = state.Store.Open(B))
             Assert.NotNull(con.Scalar("SELECT 1 FROM mission_prefs WHERE account_id = $a"));
         using var writer = state.Store.Open();
-        writer.Begin();  // a heartbeat or a harvest holds the write lock for a while
-        try
-        {
-            var read = Task.Run(() => state.EventPanel(B)!.ToJsonString());
-            Assert.True(read.Wait(2000), "the panel waited for the write lock");
-            Assert.Equal(first, read.Result);
-        }
-        finally
-        {
-            writer.Rollback();
-        }
+        writer.Begin();  // a heartbeat or a harvest holds the write lock, until this thread has read the panel: one that needed the lock could never get it, and fails with "database is locked"
+        Assert.Equal(first, state.EventPanel(B)!.ToJsonString());
+        writer.Rollback();
     }
 
     [Fact]
