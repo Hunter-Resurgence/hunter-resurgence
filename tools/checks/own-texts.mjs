@@ -44,17 +44,19 @@ for (const line of readFileSync(theirs, 'utf8').split('\n')) {
 }
 if (!original.size) done('own-texts', [`${theirs} holds no rows: not the game's text table`]);
 
+// only the form of the game's own table goes: UTF-8 without a byte order mark, LF line ends, no control bytes, every cell between #D#, commas between, and no more bytes than the table itself
 const bytes = readFileSync(ours);
 const problems = [];
+if (bytes.length > readFileSync(theirs).length) done('own-texts', [`the file has ${bytes.length} bytes, more than the game's whole table`]);
 let text = '';
 try {
   text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
 } catch {
-  done('own-texts', ['the file is not UTF-8']);
+  done('own-texts', ['the file is not UTF-8 (saved in another encoding?)']);
 }
 if (text.startsWith('\uFEFF')) problems.push('the file starts with a byte order mark: the game would not read the first key');
 if (text.includes('\r')) problems.push('the file has CR line ends: the game ends a line with LF only');
-if (text.includes('\0')) problems.push('the file holds a NUL byte');
+if (/[\x00-\x09\x0b\x0c\x0e-\x1f\x7f-\x9f]/.test(text)) problems.push('the file holds a control byte (NUL, a tab, ...)');
 if (!text.endsWith('\n')) problems.push('the last line has no line end');
 
 // what a translation has to keep from the English text: the values the game puts in, in their order; the names in braces; the line breaks
@@ -63,7 +65,8 @@ const values = (s) => (s.match(value) ?? []).join(' ');
 const stray = (s) => s.replace(value, '').includes('%');
 // the bytes the game holds: an escape becomes one
 const size = (s) => Buffer.byteLength(s.replace(/\\[n"\\]/g, ' '), 'utf8');
-const names = (s) => (s.match(/\{[^{}]*\}/g) ?? []).sort().join(' ');
+// the names in braces, lone braces and tags
+const marks = (s) => (s.match(/\{[^{}]*\}|[{}]|<\/?[A-Za-z][^<>]*>?/g) ?? []).join(' ');
 // escapes are read from the left: in \\n the n is a letter after a backslash
 const breaks = (s) => (s.match(/\\./g) ?? []).filter((e) => e === '\\n').length;
 const widest = (cells) => Math.max(...cells.map(size));
@@ -86,7 +89,10 @@ for (const [i, line] of lines.entries()) {
     continue;
   }
   const key = r.key.toLowerCase();
-  if (!/^\[[^\]]+\]$/.test(r.key)) bad(`the key ${r.key} is not in [ ]`);
+  if (!r.key) bad('the key is empty');
+  else if (!/^\[[^\]]+\]$/.test(r.key)) bad(`the key ${r.key} is not in [ ]`);
+  // the game ends a cell at the first #D#: a cell that ends in #D would be cut there
+  if ([r.key, ...r.cells].some((c) => `${c}#D#`.indexOf('#D#') !== c.length)) bad(`${r.key}: a cell that ends in #D`);
   if (seen.has(key)) bad(`the key ${r.key} is there twice`);
   seen.add(key);
   // the other body part keys (ears, hind legs, tail) stay the game's own too
@@ -103,12 +109,12 @@ for (const [i, line] of lines.entries()) {
     const at = `${r.key} ${languages[j]}`;
     if (theirCells && j > 0 && cell === theirCells[j]) bad(`${at}: the game's own text; only added or changed texts go in`);
     if (cell.replace(/\\[n"\\]/g, '').includes('\\')) bad(`${at}: a backslash that is not \\n, \\" or \\\\`);
+    if (cell.endsWith('\\') && !theirCells?.[j].endsWith('\\')) bad(`${at}: a backslash at the end of the cell`);
     if (!cell.trim()) bad(`${at}: only spaces; leave the cell empty for the game's own text`);
-    if (/[\x00-\x1f\x7f-\x9f]/.test(cell)) bad(`${at}: a control character (a tab, ...)`);
     if (values(cell) !== values(english) || stray(cell)) bad(`${at}: every % must belong to one of the English text's values (%d, %.1f, %%), all of them, in the same order`);
     const limit = room(key);
     if (size(cell) > limit) bad(`${at}: ${size(cell)} bytes, at most ${limit}`);
-    if (names(cell) !== names(english)) bad(`${at}: the names in { } are not the English ones`);
+    if (marks(cell) !== marks(english)) bad(`${at}: the { } names and <tags> are not the English ones in the same order`);
     if (breaks(cell) !== breaks(english)) bad(`${at}: not as many line breaks (\\n) as the English text`);
   }
 }

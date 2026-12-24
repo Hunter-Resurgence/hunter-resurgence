@@ -17,7 +17,10 @@ const row = (key, cells = {}, fill = '') =>
 
 const english = 'Shot %d of %.1f m\\nby {name}';
 const theirs = join(dir, 'client.csv');
-writeFileSync(theirs, row('[made_up_menu]', { 0: 'Open box', 4: 'Ouvrir' }) + row('[made_up_score]', { 0: english }) + row('[hun_toggle_help]', { 0: 'Help' }) + row('[made_up_share]', { 0: '%d%% of it' }) + row('[made_up_long]', { 0: 'Long', 4: 'é'.repeat(130) }) + row('[hun_unit_sec]', { 0: 'sec' }) + row('[hun_species_made_up]', { 0: 'x'.repeat(40) }));
+writeFileSync(theirs, row('[made_up_menu]', { 0: 'Open box', 4: 'Ouvrir' }) + row('[made_up_score]', { 0: english }) + row('[hun_toggle_help]', { 0: 'Help' }) + row('[made_up_share]', { 0: '%d%% of it' }) + row('[made_up_long]', { 0: 'Long', 4: 'é'.repeat(130) }) + row('[hun_unit_sec]', { 0: 'sec' }) + row('[hun_species_made_up]', { 0: 'x'.repeat(40) })
+  + row('[made_up_tags]', { 0: '<b>Go</b> {a} {b}' })
+  // the game's table is far longer than our file
+  + Array.from({ length: 40 }, (_, i) => row(`[made_up_filler_${i}]`, {}, 'filler')).join(''));
 
 function check(ours) {
   const path = join(dir, 'hr_texts.csv');
@@ -48,9 +51,27 @@ const refused = {
   'a new key over 200 bytes': [row('[made_up_new]', {}, 'é'.repeat(101)), /202 bytes, at most 200/],
   'a new species name longer than any': [row('[hun_species_made_up_2]', {}, 'x'.repeat(41)), /41 bytes, at most 40/],
   'a cell of spaces': [row('[made_up_menu]', { 4: '  ' }), /only spaces/],
-  'a tab': [row('[made_up_menu]', { 4: 'a\tb' }), /control character/],
+  'a tab': [row('[made_up_menu]', { 4: 'a\tb' }), /control byte/],
   'the hair key': [row('[hun_gui_hair]', {}, 'x'), /must stay the game's own/],
-  'a changed name in braces': [row('[made_up_score]', { 4: '%d %.1f\\n{nom}' }), /fr_FR: the names/],
+  'a changed name in braces': [row('[made_up_score]', { 4: '%d %.1f\\n{nom}' }), /fr_FR: the \{ \} names/],
+  'names in another order': [row('[made_up_tags]', { 4: '<b>Va</b> {b} {a}' }), /fr_FR: the \{ \} names/],
+  'a lost tag': [row('[made_up_tags]', { 4: '<b>Va {a} {b}' }), /fr_FR: the \{ \} names/],
+  'an added tag': [row('[made_up_menu]', { 4: '<i>Va' }), /fr_FR: the \{ \} names/],
+  'an unfinished tag': [row('[made_up_menu]', { 4: 'a <b' }), /fr_FR: the \{ \} names/],
+  'a lone brace': [row('[made_up_menu]', { 4: 'a { b' }), /fr_FR: the \{ \} names/],
+  'UTF-16': [Buffer.from('\uFEFF' + row('[made_up_menu]', { 4: 'A' }), 'utf16le'), /not UTF-8/],
+  'a NUL byte': [row('[made_up_menu]', { 4: 'a\0b' }), /control byte/],
+  'a control byte in a key': [row('[made_up\x01menu]', {}, 'x'), /control byte/],
+  'mixed line ends': [row('[made_up_menu]', { 4: 'A' }).replace('\n', '\r\n') + row('[made_up_score]', { 4: '%d %.1f\\n{name}' }), /CR line ends/],
+  'CR alone as the line end': [row('[made_up_menu]', { 4: 'A' }).replace('\n', '\r'), /CR line ends/],
+  'a short line': [row('[made_up_menu]', { 4: 'A' }) + '#D#\n', /line 2: not a row/],
+  'another separator': [row('[made_up_menu]', { 4: 'A' }).replaceAll(',', ';'), /not a row/],
+  'plain comma columns': ['[made_up_menu]' + ',x'.repeat(23) + '\n', /not a row/],
+  'a column too many': [row('[made_up_menu]', { 4: 'A' }).replace('\n', ',#D##D#\n'), /not a row/],
+  'an empty key': [row('', {}, 'x'), /the key is empty/],
+  'a cell that ends in #D': [row('[made_up_menu]', { 4: 'a#D' }), /ends in #D/],
+  "a backslash at a cell's end": [row('[made_up_menu]', { 4: 'a\\\\' }), /a backslash at the end/],
+  'a file larger than the table': [row('[made_up_menu]', { 4: 'A' }).repeat(2000), /more than the game's whole table/],
   'a lost line break': [row('[made_up_score]', { 4: '%d %.1f {name}' }), /fr_FR: not as many line breaks/],
   'a backslash and n for a line break': [row('[made_up_score]', { 4: '%d %.1f\\\\n{name}' }), /fr_FR: not as many line breaks/],
   'another escape': [row('[made_up_menu]', { 4: 'a\\tb' }), /a backslash/],
