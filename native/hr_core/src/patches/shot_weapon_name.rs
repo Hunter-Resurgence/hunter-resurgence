@@ -286,7 +286,11 @@ mod tests {
             }
         };
         for position in [20, 498, u32::MAX, 0x0100_0000] {
-            assert_eq!((119, Some(PAGE + 127)), run(true, position, 20), "{position}");
+            assert_eq!(
+                (119, Some(PAGE + 127)),
+                run(true, position, 20),
+                "{position}"
+            );
         }
         for position in [0, 19] {
             assert_eq!((40, None), run(true, position, 20), "{position}");

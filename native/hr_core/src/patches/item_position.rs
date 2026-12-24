@@ -122,8 +122,7 @@ mod tests {
         use iced_x86::{Mnemonic, OpKind, Register};
         const RECORD: u32 = 0xEC;
         let code = KNOWN.code(image, page);
-        let mut decoder =
-            Decoder::with_ip(32, &code, page as u64, DecoderOptions::NONE);
+        let mut decoder = Decoder::with_ip(32, &code, page as u64, DecoderOptions::NONE);
         let (mut eax, mut ecx, mut edx, mut edi) = (0u32, 0u32, 7u32, 0u32);
         // the placing: `ecx` the list, its argument on the stack; the slot change: `ecx` the position
         if start != 0 {
