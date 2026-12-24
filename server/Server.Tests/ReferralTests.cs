@@ -234,6 +234,95 @@ public class ReferralTests : StateTestBase
         for (var i = 0; i <= State.CodeRefusalsPerHour; i++) Assert.Equal("ok", state.EnterReferralCode(Account($"p{i}"), code, address: "203.0.113.9").Status);
     }
 
+    void Device(long account, string key, double? lastUse = null) =>
+        Sql("INSERT INTO devices (account_id, key_jkt, key_kind, first_ts, last_ts) VALUES (?, ?, 'tpm', ?, ?)", account, key, (long)(lastUse ?? at), (long)(lastUse ?? at));
+
+    const string PayingTier = """{"tiers": [{"recruits": 1, "reward": {"gm": 100}}]}""";
+
+    [Fact]
+    public void ARecruitOnTheRecruitersDeviceQualifiesButIsNotCountedAndOneOnAnotherDeviceIs()
+    {
+        Referral(PayingTier);
+        var (a, b, c, d) = (Account("alice"), Account("bob"), Account("carol"), Account("dave"));
+        Device(a, "pc-1");
+        Device(b, "pc-1");
+        Device(c, "pc-2");
+        Device(d, "pc-1", at - (DeviceKeys.DeviceDays + 1) * Day);  // last used before the window: counts
+        var gm = Gm(a);
+        Recruit(b, a);
+        Qualify(b);
+        Status(a);
+        Assert.Equal(gm, Gm(a));
+        Assert.Contains(state.ReferralReport(a), l => l.Contains("bob") && l.Contains("qualified (same device)"));
+
+        Recruit(c, a);
+        Qualify(c);
+        Status(a);
+        Assert.Equal(gm + 100, Gm(a));
+        Recruit(d, a);
+        Qualify(d);
+        Assert.Equal(2, (int)Status(a)["countedCount"]!);
+    }
+
+    [Fact]
+    public void TwoAccountsOnOneDeviceThatEnteredEachOthersCodeCountNeitherForTheOther()
+    {
+        Referral(PayingTier);
+        var (a, b) = (Account("alice"), Account("bob"));
+        Device(a, "pc-1");
+        Device(b, "pc-1");
+        Recruit(b, a);
+        Recruit(a, b);
+        var (gmA, gmB) = (Gm(a), Gm(b));
+        Qualify(a);
+        Qualify(b);
+        Assert.Equal((0, 0), ((int)Status(a)["countedCount"]!, (int)Status(b)["countedCount"]!));
+        Assert.Equal((gmA, gmB), (Gm(a), Gm(b)));
+        Assert.Equal("dry run: 0 to pay; add --apply to pay", state.PayReferralMilestones(false)[^1]);
+    }
+
+    [Fact]
+    public void AHeldRecruiterIsPaidNothingAndPayQualifiedPaysTheStepOnceAfterTheUnhold()
+    {
+        Referral(PayingTier);
+        var (a, b) = (Account("alice"), Account("bob"));
+        Recruit(b, a);
+        state.Store.HoldAccount("steam-alice", "review");
+        var gm = Gm(a);
+        Qualify(b);
+        Status(a);
+        Assert.Equal(["paid 0"], state.PayReferralMilestones(true));
+        Assert.Equal(gm, Gm(a));
+        Assert.Contains(state.ReferralReport(a), l => l.Contains("alice") && l.Contains("held: paid nothing"));
+
+        state.Store.UnholdAccount("steam-alice");
+        Status(a);  // a later check does not pay it by itself
+        Assert.Equal(gm, Gm(a));
+        Assert.Equal("paid 1", state.PayReferralMilestones(true)[^1]);
+        Assert.Equal(gm + 100, Gm(a));
+        Assert.Equal(["paid 0"], state.PayReferralMilestones(true));
+        Status(a);
+        Assert.Equal(gm + 100, Gm(a));
+    }
+
+    [Fact]
+    public void AHeldRecruitIsNotCountedUntilTheCheckAfterTheUnhold()
+    {
+        Referral(PayingTier);
+        var (a, b) = (Account("alice"), Account("bob"));
+        Recruit(b, a);
+        state.Store.HoldAccount("steam-bob", "review");
+        var gm = Gm(a);
+        Qualify(b);
+        Assert.Equal(0, (int)Status(a)["countedCount"]!);
+        Assert.Equal(gm, Gm(a));
+        Assert.Contains(state.ReferralReport(a), l => l.Contains("bob") && l.Contains("qualified (held)"));
+
+        state.Store.UnholdAccount("steam-bob");
+        Assert.Equal(1, (int)Status(a)["countedCount"]!);
+        Assert.Equal(gm + 100, Gm(a));
+    }
+
     [Fact]
     public void AWeaponGivenAsAReferralRewardComesWithItsAmmunition()
     {
