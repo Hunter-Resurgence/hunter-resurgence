@@ -3355,9 +3355,13 @@ public sealed partial class State
     /// <summary>How long after a game run's last stored sign its account stays out of <see cref="DeleteEmptyAmmo"/>: a chosen window for a run no hunt shows.</summary>
     const double RecentRunSeconds = 3600;
 
+    /// <summary>How long after its last heartbeat a hunt closed for silence (<see cref="SilentClose"/>) keeps its account out of <see cref="DeleteEmptyAmmo"/>: a chosen limit for how long a game may sleep
+    /// and still wake, as <c>Heartbeat</c> itself reopens such a hunt at any age.</summary>
+    const int ReopenDays = 7;
+
     /// <summary>`admin empty-ammo` (#1746): the ammunition rows with 0 rounds that are a <see cref="SpareRow"/>, wherever they sit, for every account (or `only`): the rows <see cref="DropUsedUp"/> would delete at the
     /// account's next connect. An account is skipped and counted when its game may still hold those boxes and put rounds back into one: it has an open hunt, its latest hunt was closed for silence
-    /// (<see cref="SilentClose"/>, however long ago), or it has a hunt started, heard or closed, or an event, in the last <see cref="RecentRunSeconds"/>. Its next connect removes the boxes. Without `apply` nothing is written. With it each account is one
+    /// (<see cref="SilentClose"/>, last heard within <see cref="ReopenDays"/>), or it has a hunt started, heard or closed, or an event, in the last <see cref="RecentRunSeconds"/>. Its next connect removes the boxes. Without `apply` nothing is written. With it each account is one
     /// transaction, and one JSON line per row, `{account, guid, item, slot, metadata, units, purchase}` (its payment row, null without one), is written to <paramref name="undo"/> and flushed BEFORE the commit (the
     /// record <see cref="RestoreEmptyAmmo"/> undoes the step with); a second run finds none. The returned lines are those lines and then a total line `{rows, accounts, openHunts, items: [{item, name, rows}], applied}`
     /// (`openHunts`: the accounts skipped).</summary>
@@ -3373,11 +3377,11 @@ public sealed partial class State
                 .Where(r => IsAmmo((long)r[1])).ToList();
             if (rows.Count == 0)
                 continue;
-            // an open hunt, a latest hunt a late heartbeat would still reopen (whatever its age), or a stored sign of a game run lately: a hunt's start, heartbeat or close, or the latest event.
+            // an open hunt, a latest hunt closed for silence that was last heard within <see cref="ReopenDays"/>, or a stored sign of a game run lately: a hunt's start, heartbeat or close, or the latest event.
             // Not `HuntAlive`: a hunt outlasts a stopped server
             if (con.Scalar("SELECT 1 FROM expeditions WHERE account_id = $a AND (end_ts IS NULL OR MAX(start_ts, COALESCE(last_seen, 0), end_ts) > ?1"
-                           + " OR " + SilentClose + " AND id = (SELECT MAX(id) FROM expeditions WHERE account_id = $a))"
-                           + " UNION ALL SELECT 1 WHERE (SELECT ts FROM events WHERE account_id = $a ORDER BY id DESC LIMIT 1) > ?1", Clock() - RecentRunSeconds) is not null)
+                           + " OR " + SilentClose + " AND COALESCE(last_seen, start_ts) > ?2 AND id = (SELECT MAX(id) FROM expeditions WHERE account_id = $a))"
+                           + " UNION ALL SELECT 1 WHERE (SELECT ts FROM events WHERE account_id = $a ORDER BY id DESC LIMIT 1) > ?1", Clock() - RecentRunSeconds, Clock() - ReopenDays * 86400) is not null)
             {
                 running++;
                 continue;

@@ -172,8 +172,10 @@ public class EmptyAmmoTests : StateTestBase
         Assert.Equal(skipped ? "1:0/10 2:8/0" : "1:0/10", All());
     }
 
-    [Fact]
-    public void TheCommandLeavesAHuntCutByALongDowntimeThatItsGameCanStillReopen()
+    [Theory]  // a hunt closed for silence: the downtime or the suspended game it survives is 7 days, a chosen limit
+    [InlineData(7 * 86400 - 60, "1:0/10 2:0/3")]
+    [InlineData(7 * 86400 + 60, "1:0/10")]
+    public void TheCommandLeavesAHuntCutByALongDowntimeThatItsGameCanStillReopen(int down, string after)
     {
         Make((1, 803, 0, 10), (2, 803, 8, 3));
         var start = state.Clock();
@@ -182,11 +184,11 @@ public class EmptyAmmoTests : StateTestBase
         using (var con = state.Store.Open(ME))
             con.Exec("INSERT INTO expeditions (account_id, start_ts, last_seen) VALUES ($a, ?, ?)", start, start);
         Hb(Use(2, 3));
-        now = start + 3 * 3600;  // the server was down; after its start the timer closes the hunt at its last heartbeat
+        now = start + down;  // the server was down; after its start the timer closes the hunt at its last heartbeat
         state.CloseStaleHunts();
         state.DeleteEmptyAmmo(apply: true, undo: TextWriter.Null);
         Hb(Use(2, -3));  // the game wakes
-        Assert.Equal("1:0/10 2:0/3", All());
+        Assert.Equal(after, All());
     }
 
     [Theory]  // ammunition stops at 0 whatever the other game runs of the account do
