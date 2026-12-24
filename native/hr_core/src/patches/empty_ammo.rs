@@ -1,11 +1,13 @@
 use crate::game::{Game, Outcome, check_all, d, h, rel};
 
 /// The game could close at the moment of a shot: a weapon with rounds loaded and nothing in its ammunition slot (the backpack page can move a loaded weapon to another weapon slot without its ammunition) fires, and the game counts the shot on the ammunition item that is not there.
-/// The start of the weapon's firing function is pointed at a routine in a page of the game's memory: when the weapon has rounds and no ammunition item, and the game counts ammunition here, it sets the loaded rounds to 0 and takes the game's own way for an empty weapon (the click; the weapon has to be reloaded).
-/// The game does not count ammunition in a practice zone or in a training mission with unlimited ammunition: there the shot goes on as before. After the last round the game moves the ammunition item to the lodge, also in those places; a second routine leaves that move out when there is no item.
+/// The fix asks, for a weapon with rounds and no ammunition item, whether the game counts ammunition here; if so it sets the loaded rounds to 0, and the game takes its own way for an empty weapon (the click; the weapon has to be reloaded). It asks in two places. First at the start of the trigger step: with 0 rounds that step answers "not fired", so no animal reacts to a shot and no "fired at" report is made. Then again in the firing function, one update later: the barrel group or the slot can have changed in between.
+/// The game does not count ammunition in a practice zone or in a training mission with unlimited ammunition: there the shot goes on as before. After the last round the game moves the ammunition item to the lodge, also in those places; a third routine leaves that move out when there is no item.
 /// Every place is checked before anything is written; on any other exe or any other value nothing is written.
 #[derive(Debug, Clone, Copy)]
 pub struct EmptyAmmo {
+    /// The start of the trigger step, whose first six bytes the first routine takes over (the weapon is in eax).
+    pub trigger_site: u32,
     /// The test for an empty magazine at the start of the firing function.
     pub site: u32,
     /// Where the game goes for an empty weapon, and where for a shot.
@@ -27,6 +29,7 @@ pub struct EmptyAmmo {
 
 impl EmptyAmmo {
     pub const KNOWN: Self = Self {
+        trigger_site: 1082896,
         site: 1090056,
         empty: 1090066,
         fire: 1090119,
@@ -38,6 +41,11 @@ impl EmptyAmmo {
         move_on: 1091306,
         move_end: 1091324,
         checks: &[
+            // the whole trigger step, the first site at its start
+            (
+                1082896,
+                "56 8B F0 57 8B FE E8 35 04 00 00 84 C0 74 18 8B C6 E8 FA 1A 00 00 E8 15 FA FF FF 84 C0 74 30 5F B8 01 00 00 00 5E C3 83 BE EC 01 00 00 00 74 1F 8B 86 70 01 00 00 8B 8E 74 01 00 00 8B 14 81 80 7A 14 00 74 0A C7 86 EC 01 00 00 02 00 00 00 5F 33 C0 5E C3",
+            ),
             // the start of the firing function, the site in it
             (
                 1090021,
@@ -70,62 +78,66 @@ impl EmptyAmmo {
         ],
     };
 
-    /// The size of both routines, the whole page.
-    pub const SIZE: usize = 132;
-    /// Where in the page the second routine starts.
-    pub const MOVE_ENTRY: u32 = 112;
+    /// The size of the routines, the whole page.
+    pub const SIZE: usize = 202;
+    /// Where in the page the routines start: the trigger step's (the firing function's is at the start), the move's, and the test the first two share.
+    pub const TRIGGER_ENTRY: u32 = 32;
+    pub const MOVE_ENTRY: u32 = 80;
+    pub const TEST_ENTRY: u32 = 112;
 
     /// The routines for an image loaded at `image`, written at `page`.
     pub fn code(&self, image: u32, page: u32) -> Vec<u8> {
         let at = |offset: u32| image.wrapping_add(offset);
         let mut c = Vec::with_capacity(Self::SIZE);
-        // the shot (al: the magazine's size, ecx: the magazine). No magazine: go on; no round: the click; an ammunition item (-1 is none): go on
-        c.extend(h("84C0 7464 807914 00 7459 51 E8"));
-        c.extend(rel(
-            page.wrapping_add(c.len() as u32 - 1),
-            5,
-            at(self.ammo_item),
+        // a call or a jump (`opcode`) from here to `to`
+        let go = |c: &mut Vec<u8>, opcode: u8, to: u32| {
+            let from = page.wrapping_add(c.len() as u32);
+            c.push(opcode);
+            c.extend(rel(from, 5, to));
+        };
+        let test = page.wrapping_add(Self::TEST_ENTRY);
+
+        // the firing function (al: the magazine's size, ecx: the magazine). No magazine: the shot; no round: the click; else the shared test, then whichever of the two it has left
+        c.extend(h("84C0 7411 807914 00 7410"));
+        go(&mut c, 0xE8, test);
+        c.extend(h("807914 00 7405"));
+        go(&mut c, 0xE9, at(self.fire));
+        go(&mut c, 0xE9, at(self.empty));
+
+        // the trigger step (eax: the weapon). With a magazine that has rounds, the shared test; then the replaced instructions and on
+        c.resize(Self::TRIGGER_ENTRY as usize, 0xCC);
+        c.extend(h(
+            "60 8B8870010000 8B9074010000 8B0C8A 80791600 740B 80791400 7405",
         ));
-        c.extend(h("59 83F8FF 7552"));
+        go(&mut c, 0xE8, test);
+        c.extend(h("61 568BF0 578BFE"));
+        go(&mut c, 0xE9, at(self.trigger_site + 6));
+
+        // after the last round (eax: the item to move): none, leave the move out; else the replaced instructions and on
+        c.resize(Self::MOVE_ENTRY as usize, 0xCC);
+        c.extend(h("83F8FF 740A 8BF0 8B4238"));
+        go(&mut c, 0xE9, at(self.move_on));
+        go(&mut c, 0xE9, at(self.move_end));
+
+        // the shared test (ecx: the magazine, kept). An ammunition item (-1 is none): leave
+        c.resize(Self::TEST_ENTRY as usize, 0xCC);
+        c.push(0x51);
+        go(&mut c, 0xE8, at(self.ammo_item));
+        c.extend(h("59 83F8FF 754D"));
         // no item. The local player, as the game finds him; in a practice zone ammunition is not counted
         c.push(0xA1);
         c.extend(d(at(self.characters)));
         c.extend(h(
-            "85C0 7449 8B5058 3B505C 7441 8B12 F782D8120000 5C020000 7533",
+            "85C0 7444 8B5058 3B505C 743C 8B12 F782D8120000 5C020000 752E",
         ));
         // nor in a training mission with unlimited ammunition
         c.push(0xA1);
         c.extend(d(at(self.scenarios)));
-        c.extend(h("85C0 741F 83B86801000000 7416 51 8BC8 E8"));
-        c.extend(rel(
-            page.wrapping_add(c.len() as u32 - 1),
-            5,
-            at(self.player_spawn),
-        ));
-        c.extend(h("59 85C0 7409 80B8FF000000 00 750B"));
-        // the rounds loaded and last reloaded become 0, then the click; or the shot
-        c.extend(h("66C741140000 E9"));
-        c.extend(rel(
-            page.wrapping_add(c.len() as u32 - 1),
-            5,
-            at(self.empty),
-        ));
-        c.push(0xE9);
-        c.extend(rel(page.wrapping_add(c.len() as u32 - 1), 5, at(self.fire)));
-        c.resize(Self::MOVE_ENTRY as usize, 0xCC);
-        // after the last round (eax: the item to move): none, leave the move out; else the replaced instructions and on
-        c.extend(h("83F8FF 740A 8BF0 8B4238 E9"));
-        c.extend(rel(
-            page.wrapping_add(c.len() as u32 - 1),
-            5,
-            at(self.move_on),
-        ));
-        c.push(0xE9);
-        c.extend(rel(
-            page.wrapping_add(c.len() as u32 - 1),
-            5,
-            at(self.move_end),
-        ));
+        c.extend(h("85C0 741F 83B86801000000 7416 51 8BC8"));
+        go(&mut c, 0xE8, at(self.player_spawn));
+        c.extend(h("59 85C0 7409 80B8FF000000 00 7506"));
+        // counted: the rounds loaded and last reloaded become 0
+        c.extend(h("66C741140000 C3"));
         c
     }
 
@@ -143,17 +155,33 @@ impl EmptyAmmo {
         if !game.write(page, &self.code(image, page)) {
             return Err("the routine could not be written".into());
         }
-        // after the routines, one write for each site; each works without the other: jmp to the page, the rest of the replaced bytes filled
-        for (site, size, routine) in [
-            (self.site, 10, page),
-            (self.move_site, 5, page.wrapping_add(Self::MOVE_ENTRY)),
-        ] {
-            let site = image.wrapping_add(site);
+        // after the routines, one write for each site: jmp to the page, the rest of the replaced bytes filled. A write that fails takes the earlier ones back, so "not applied" is true
+        let sites = [
+            (self.trigger_site, "56 8BF0 57 8BFE", Self::TRIGGER_ENTRY),
+            (self.site, "84C0 743B 80791400 7535", 0),
+            (self.move_site, "8BF0 8B4238", Self::MOVE_ENTRY),
+        ]
+        .map(|(site, replaced, entry)| {
+            (
+                image.wrapping_add(site),
+                h(replaced),
+                page.wrapping_add(entry),
+            )
+        });
+        for (n, (site, replaced, routine)) in sites.iter().enumerate() {
             let mut jump = vec![0xE9];
             jump.extend(d(routine.wrapping_sub(site.wrapping_add(5))));
-            jump.resize(size, 0x90);
-            if !game.write(site, &jump) {
-                return Err("the jump to the routine could not be written".into());
+            jump.resize(replaced.len(), 0x90);
+            if !game.write(*site, &jump) {
+                let mut taken_back = true;
+                for (site, replaced, _) in sites[..n].iter().rev() {
+                    taken_back &= game.write(*site, replaced);
+                }
+                return Err(if taken_back {
+                    "the jump to the routine could not be written".into()
+                } else {
+                    "the jump to the routine could not be written, and the ones already written could not be taken back".into()
+                });
             }
         }
         Ok(())
@@ -213,16 +241,14 @@ mod tests {
             let code = KNOWN.code(image, page);
             assert_eq!(EmptyAmmo::SIZE, code.len());
             let mut want = h(
-                "84C0 7464 80791400 7459 51 E8 00000000 59 83F8FF 7552 A1 00000000 85C0 7449 8B5058 3B505C 7441 8B12 F782D8120000 5C020000 7533 \
-                 A1 00000000 85C0 741F 83B86801000000 7416 51 8BC8 E8 00000000 59 85C0 7409 80B8FF00000000 750B 66C741140000 E9 00000000 E9 00000000 \
-                 CCCCCC 83F8FF 740A 8BF0 8B4238 E9 00000000 E9 00000000",
+                "84C0 7411 80791400 7410 E8 00000000 80791400 7405 E9 00000000 E9 00000000 CC                  60 8B8870010000 8B9074010000 8B0C8A 80791600 740B 80791400 7405 E8 00000000 61 568BF0 578BFE E9 00000000 CCCCCC                  83F8FF 740A 8BF0 8B4238 E9 00000000 E9 00000000 CCCCCCCCCCCCCCCCCCCCCCCC                  51 E8 00000000 59 83F8FF 754D A1 00000000 85C0 7444 8B5058 3B505C 743C 8B12 F782D8120000 5C020000 752E                  A1 00000000 85C0 741F 83B86801000000 7416 51 8BC8 E8 00000000 59 85C0 7409 80B8FF00000000 7506 66C741140000 C3",
             );
-            // the fields that depend on the base
-            for field in [12, 23, 54, 75, 100, 105, 123, 128] {
+            // the fields that depend on the base or on where the page is
+            for field in [11, 22, 27, 61, 73, 91, 96, 114, 125, 156, 177] {
                 want[field..field + 4].copy_from_slice(&code[field..field + 4]);
             }
             assert_eq!(want, code);
-            let absolute: Vec<u32> = [23, 54]
+            let absolute: Vec<u32> = [125, 156]
                 .iter()
                 .map(|at| u32::from_le_bytes(code[*at..at + 4].try_into().unwrap()))
                 .collect();
@@ -236,37 +262,37 @@ mod tests {
     #[test]
     fn every_jump_and_call_of_the_routines_lands_where_it_should() {
         for (image, page) in [(IMAGE, PAGE), (268_435_456, 1_048_576)] {
-            let code = KNOWN.code(image, page);
-            let (shot, rest) = code.split_at(109);
-            let mut all = decode(shot, page);
-            all.extend(decode(&rest[3..], page + EmptyAmmo::MOVE_ENTRY));
+            let all = decode(&KNOWN.code(image, page), page);
             let starts: Vec<u32> = all.iter().map(|i| i.ip32()).collect();
             let (mut inside, mut outside) = (Vec::new(), Vec::new());
             for i in all.iter().filter(|i| {
                 [Mnemonic::Call, Mnemonic::Jmp, Mnemonic::Je, Mnemonic::Jne].contains(&i.mnemonic())
             }) {
                 let to = i.near_branch32();
-                if i.mnemonic() == Mnemonic::Call || i.mnemonic() == Mnemonic::Jmp {
-                    outside.push(to - image);
-                } else {
-                    assert!(starts.contains(&to));
+                if starts.contains(&to) {
                     inside.push(to - page);
+                } else {
+                    assert!(matches!(i.mnemonic(), Mnemonic::Call | Mnemonic::Jmp));
+                    outside.push(to - image);
                 }
             }
             assert_eq!(
                 vec![
-                    KNOWN.ammo_item,
-                    KNOWN.player_spawn,
-                    KNOWN.empty,
                     KNOWN.fire,
+                    KNOWN.empty,
+                    KNOWN.trigger_site + 6,
                     KNOWN.move_on,
-                    KNOWN.move_end
+                    KNOWN.move_end,
+                    KNOWN.ammo_item,
+                    KNOWN.player_spawn
                 ],
                 outside
             );
-            // 104: the shot; 93: the rounds become 0; 99: the click; 127: the move is left out
+            // the firing function: 21 the shot, 26 the click; the trigger step: 65 the registers back; 95: the move is left out; the test: 201 leave, 195 the rounds become 0
             assert_eq!(
-                vec![104, 99, 104, 104, 104, 104, 93, 93, 93, 104, 127],
+                vec![
+                    21, 26, 112, 26, 65, 65, 112, 95, 201, 201, 201, 201, 195, 195, 195, 201
+                ],
                 inside
             );
         }
@@ -276,6 +302,8 @@ mod tests {
     fn the_places_the_routine_returns_to_are_the_ones_the_game_jumps_to() {
         let branch =
             |from: u32, count: usize| decode(&bytes_at(from, count), from)[0].near_branch32();
+        // the trigger step goes on with what follows the replaced bytes, and no jump of its own goes into them
+        assert_eq!(h("56 8BF0 57 8BFE"), bytes_at(KNOWN.trigger_site, 6));
         // the site's own two jumps go to the shot, and it falls through to the click
         assert_eq!(KNOWN.fire, branch(KNOWN.site + 2, 2));
         assert_eq!(KNOWN.fire, branch(KNOWN.site + 8, 2));
@@ -287,21 +315,27 @@ mod tests {
     }
 
     #[test]
-    fn the_page_is_written_first_and_then_the_two_sites() {
+    fn the_page_is_written_first_and_then_the_three_sites() {
         for image in [IMAGE, 134_217_728] {
             let mut game = game(image);
             let before = game.memory.clone();
             assert_eq!(Ok(()), KNOWN.apply(&mut game));
             assert_eq!(
-                vec![PAGE, image + KNOWN.site, image + KNOWN.move_site],
+                vec![
+                    PAGE,
+                    image + KNOWN.trigger_site,
+                    image + KNOWN.site,
+                    image + KNOWN.move_site
+                ],
                 game.writes.iter().map(|w| w.0).collect::<Vec<_>>()
             );
             assert_eq!(EmptyAmmo::SIZE, game.allocated);
             assert!(!game.last_writable);
             assert_eq!(KNOWN.code(image, PAGE), game.writes[0].1);
             for (write, site, size, entry) in [
-                (1, KNOWN.site, 10, PAGE),
-                (2, KNOWN.move_site, 5, PAGE + EmptyAmmo::MOVE_ENTRY),
+                (1, KNOWN.trigger_site, 6, PAGE + EmptyAmmo::TRIGGER_ENTRY),
+                (2, KNOWN.site, 10, PAGE),
+                (3, KNOWN.move_site, 5, PAGE + EmptyAmmo::MOVE_ENTRY),
             ] {
                 let bytes = &game.writes[write].1;
                 assert_eq!(size, bytes.len());
@@ -311,9 +345,13 @@ mod tests {
                 assert_eq!(entry, jump.near_branch32());
             }
             for (i, b) in before.iter().enumerate() {
-                let written = [(KNOWN.site, 10), (KNOWN.move_site, 5)]
-                    .iter()
-                    .any(|(s, n)| (*s as usize..*s as usize + n).contains(&i));
+                let written = [
+                    (KNOWN.trigger_site, 6),
+                    (KNOWN.site, 10),
+                    (KNOWN.move_site, 5),
+                ]
+                .iter()
+                .any(|(s, n)| (*s as usize..*s as usize + n).contains(&i));
                 if !written {
                     assert_eq!(*b, game.memory[i]);
                 }
@@ -351,12 +389,29 @@ mod tests {
         for (allowed, why) in [
             (0, "the routine could not be written"),
             (1, "the jump to the routine could not be written"),
-            (2, "the jump to the routine could not be written"),
+            (
+                2,
+                "the jump to the routine could not be written, and the ones already written could not be taken back",
+            ),
         ] {
             let mut game = game(IMAGE);
             game.writes_allowed = allowed;
             assert_eq!(Err(why.to_string()), KNOWN.apply(&mut game));
-            assert_eq!(h("8B F0 8B 42 38"), game.at(IMAGE + KNOWN.move_site, 5));
+        }
+    }
+
+    #[test]
+    fn a_site_that_cannot_be_written_takes_the_earlier_ones_back() {
+        // the writes are the page, then the three sites
+        for failing in 1..=3 {
+            let mut game = game(IMAGE);
+            let before = game.memory.clone();
+            game.fails_once = Some(failing);
+            assert_eq!(
+                Err("the jump to the routine could not be written".to_string()),
+                KNOWN.apply(&mut game)
+            );
+            assert_eq!(before, game.memory);
         }
     }
 }
