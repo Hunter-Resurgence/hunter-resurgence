@@ -75,7 +75,7 @@ A seed that is not 16 bytes stays zeros; a text that is not ASCII or longer than
 | 2 done | `init` | the report is complete; it waits for `go` |
 | 3 refused | `init` | the host patch refused: nothing after it was applied |
 | 4 load failed | the stub, or `init` | `hr_core.dll`, `init` or a step of the stub failed, or the block's `magic` or `abi` is wrong |
-| 5 tampered | `init` | the payload found the game's memory changed |
+| 5 tampered | `init` | the payload refused the start |
 
 | `flags` | |
 |---|---|
@@ -163,7 +163,7 @@ An optional signed payload: code the server may hand a launch, which `init` runs
 | Return | |
 |---|---|
 | 0 | started: `The game's payload is started` |
-| 1 | it found the game's memory changed: status tampered, the launcher ends the game |
+| 1 | the payload refused the start: status tampered, the launcher ends the game |
 | other | skipped: `the payload did not start (code <n>)` |
 
 A refused or skipped payload leaves the fixes in place: the game starts without it, and the log says why (`The game's payload is not started, the game starts without it: <why>`). A start without a payload has no `payload` line.
@@ -199,7 +199,7 @@ A tagger is `u32 stdcall (u32 number, const u8 *body_sha256, u8 *out, u32 cap)`:
 | The DLL has no payload key (no `payload_keyed` export) and the server names a payload | the payload is not fetched, the game starts with the seed and launch id only, and the launcher logs a warning | nothing |
 | The server sends a malformed seed or launch id, or (when the DLL accepts payloads) a malformed payload hash, or the payload cannot be fetched | nothing is started | `Launch.Failed` |
 | The payload is refused (format, signature, version, expiry, exe) or does not start | the fixes stay applied, the payload is skipped and logged | nothing |
-| The payload finds the game's memory changed | the game is ended (`runs.json`: `host_patch` `tampered`), no report | `Launch.UnknownGame` |
+| The payload refused the start | the game is ended (`runs.json`: `host_patch` `tampered`), no report | `Launch.UnknownGame` |
 
 A refusal is logged as `The direct start was refused, the start fails: <why>` (for example `hr_core.dll is missing or has no init`, `hr_core.dll could not be loaded`, `hr_core did not answer`) and recorded in `runs.json` as `host_patch` `refused: <why>`, with its report (trigger `patch`) sent or offered, as for a refused host patch ([launcher.md](launcher.md#direct-connection)).
 
