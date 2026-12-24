@@ -1,5 +1,6 @@
 # The staging copy of the website and the community server, on the production host beside compose.yml (docs/deploy.md). Run from ~/staging/; values come from the .env there.
 # Own project, own volumes, own network: it never joins production's `edge` or `internal`, so a container of another project cannot reach it, and Caddy (host-only ~/web/compose.override.yml) joins `staging-edge` for it.
+# The one exception is optional: compose.staging.anticheat.yml, added when the host switches it on, puts staging-server on the anti-cheat service's network too.
 # Created once by the operator, with an explicit subnet (Docker refuses fixed addresses on a network without one): docker network create --subnet 172.30.20.0/24 staging-edge
 name: staging
 x-logging: &logging { driver: journald } # the host journal keeps the logs when a roll-out recreates a container
