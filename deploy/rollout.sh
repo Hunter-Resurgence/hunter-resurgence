@@ -274,9 +274,10 @@ if server_healthy; then # the new server runs and may have migrated the database
 	manual
 	exit 1
 fi
-# The server is what fails. The previous server image opens the database once, alone (the new server stopped, so the write lock waits for no one), with its tag in the probe's environment
-# only: .env keeps the new tags until a rollback is certain. Exit 0: the database is not migrated (the probe ran the previous image's start-up passes, which every start runs again); the
-# refusal (Store.Migrate, pinned by StoreTests): migrated; anything else (a timeout, a container that cannot start, a locked database, a settings error): unknown, so no rollback either.
+# The server is what fails. The previous server image opens the database once, alone (the new server stopped, so it waits for no one), with its tag in the probe's environment only: .env keeps
+# the new tags until a rollback is certain. The command only reads (an image from before #2201 also runs its start-up passes, which change nothing its own next start would not). Exit 0: the
+# database is not migrated; "the database is from a newer server" (the schema check in Store, pinned by AdminMigrateTests): migrated; anything else (a timeout, a container that cannot start,
+# a locked database, a settings error): unknown, so no rollback either.
 stopped=1
 timeout 60 docker compose stop server
 probe=$(SERVER_TAG=$prev_server timeout 120 docker compose run --rm --no-deps -T --name rollout-probe --entrypoint dotnet server-backup server.dll admin news list 2>&1); status=$?
