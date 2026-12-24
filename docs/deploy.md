@@ -1570,6 +1570,28 @@ No restart: the server reads the folder per request. Check what players get: `cu
 
 In this order: (1) set `end` in the `event` of `settings.json` to the time now; (2) wait for the log line `event: changed, read from <file>` (no restart); (3) let the running hunts end: a hunt that began before the edit keeps the event, and so does a guest who joins it; (4) publish the list without the seasonal package, never an empty one.
 
+### The texts package
+
+The package `texts` holds one file, `Text/hr_texts.csv`: the game's menu, HUD and hint texts we add or change, which the game reads before its own table ([the own texts patch](launcher.md#own-texts-patch)). It is its own package, so a new text needs only a small download. A launcher without the patch downloads it like any package and its game never asks for the file.
+
+The file is UTF-8 without a byte order mark, with LF line ends and no blank line. One row per text, in the form of the game's own table: the key, then 22 language cells in this order, then `XXXX`, each between `#D#` and separated by commas:
+
+```
+en_US de_DE es_ES et_EE fr_FR hr_HR hu_HU nl_NL pl_PL pt_BR pt_PT ru_RU se_SV da_DK cs_CZ no_NO it_IT fi_FI tr_TR si_SI ka_KA ro_RO
+```
+
+A cell left empty shows the game's own text. A key of the game's table keeps its English cell empty; a key of our own fills all 22. `[hun_toggle_help]` and the body part texts (`[hun_gui_body_part_…]`) stay the game's own. The texts are operator data: neither our file nor the game's table goes into this repository.
+
+Check the file against the game's table (`Text/client.csv`, taken from your own install) before you build the package:
+
+```
+node tools/checks/own-texts.mjs hr_texts.csv client.csv
+```
+
+It names every row the game would read wrong, every changed English text, every `%d` or `{…}` that is not the English one's, a different number of `\n`, and every cell that only repeats the game's text. Build the package only from a file it accepts.
+
+List `texts` only **beside** `community` (and, during an event, beside the event's package), never alone: any package in the folder makes a game report content to the server ([Ending an event](#the-content-packages)). To go back to the game's texts, publish the list without `texts`.
+
 ## The pinned Setup
 
 The download page's button links `HunterResurgence-win-Setup.exe` of one release, the **pinned** one, so every player downloads the same file for weeks instead of a new file after every release. Windows SmartScreen builds a file's reputation from its downloads, and each Setup of the latest release got only a few dozen before the next one replaced it ([#1609](https://github.com/hunter-resurgence/hunter-resurgence/issues/1609)). Whether the publisher's reputation from [code signing](#code-signing) is enough alone is not known; the pin is the second step. It is set to `v0.64.1`, the first signed release (2026-12-11).

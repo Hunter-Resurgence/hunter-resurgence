@@ -1,0 +1,72 @@
+// node --test tools/checks/own-texts.test.mjs: made-up rows only, never the game's text.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const script = fileURLToPath(new URL('own-texts.mjs', import.meta.url));
+const dir = mkdtempSync(join(tmpdir(), 'own-texts-'));
+after(() => rmSync(dir, { recursive: true, force: true }));
+
+// 22 cells: the given ones by column (0 English, 4 French, 7 Dutch), the others `fill`
+const row = (key, cells = {}, fill = '') =>
+  [key, ...Array.from({ length: 22 }, (_, i) => cells[i] ?? fill), 'XXXX'].map((c) => `#D#${c}#D#`).join(',') + '\n';
+
+const english = 'Shot %d of %.1f m\\nby {name}';
+const theirs = join(dir, 'client.csv');
+writeFileSync(theirs, row('[made_up_menu]', { 0: 'Open box', 4: 'Ouvrir' }) + row('[made_up_score]', { 0: english }) + row('[hun_toggle_help]', { 0: 'Help' }));
+
+function check(ours) {
+  const path = join(dir, 'hr_texts.csv');
+  writeFileSync(path, ours);
+  return spawnSync(process.execPath, [script, path, theirs], { encoding: 'utf8' });
+}
+
+test('changed and added texts that keep the values, names and line breaks are accepted', () => {
+  const good = row('[Made_Up_Menu]', { 4: 'Ouvrir la boîte', 7: 'Doos openen' }) + row('[made_up_score]', { 7: '{name}: %d op %.1f m\\n\\"raak\\"' }) + row('[made_up_new]', {}, 'new');
+  const run = check(good);
+  assert.equal(run.stderr, '');
+  assert.equal(run.status, 0);
+});
+
+const refused = {
+  'a changed key': [row('[made_up_menus]', { 4: 'Boîte' }), /not a key of the game's table/],
+  'a new key without every language': [row('[made_up_new]', { 0: 'New' }), /a new key needs every language/],
+  'a changed English cell': [row('[made_up_menu]', { 0: 'Open the box' }), /English text of the game's key is not changed/],
+  'a missing value': [row('[made_up_score]', { 4: '%.1f m\\n{name}' }), /fr_FR: the values/],
+  'values in another order': [row('[made_up_score]', { 4: '%.1f %d\\n{name}' }), /fr_FR: the values/],
+  'a changed name in braces': [row('[made_up_score]', { 4: '%d %.1f\\n{nom}' }), /fr_FR: the names/],
+  'a lost line break': [row('[made_up_score]', { 4: '%d %.1f {name}' }), /fr_FR: not as many line breaks/],
+  'another escape': [row('[made_up_menu]', { 4: 'a\\tb' }), /a backslash/],
+  "a copy of the game's text": [row('[made_up_menu]', { 4: 'Ouvrir' }), /the game's own text/],
+  'the help hint key': [row('[HUN_TOGGLE_HELP]', { 4: 'Aide' }), /must stay the game's own/],
+  'a body part key': [row('[hun_gui_body_part_made_up]', {}, 'x'), /must stay the game's own/],
+  'a key twice': [row('[made_up_menu]', { 4: 'A' }) + row('[MADE_UP_MENU]', { 7: 'B' }), /there twice/],
+  'a row without a text': [row('[made_up_menu]'), /has no text/],
+  'a key without brackets': [row('made_up', {}, 'x'), /is not in \[ \]/],
+  'a missing cell': [row('[made_up_menu]', { 4: 'A' }).replace(',#D##D#', ''), /not a row/],
+  'a blank line': [row('[made_up_menu]', { 4: 'A' }) + '\n' + row('[made_up_score]', { 4: '%d %.1f\\n{name}' }), /line 2: not a row/],
+  'no last line end': [row('[made_up_menu]', { 4: 'A' }).slice(0, -1), /no line end/],
+  'CR line ends': [row('[made_up_menu]', { 4: 'A' }).replace('\n', '\r\n'), /CR line ends/],
+  'a byte order mark': ['\uFEFF' + row('[made_up_menu]', { 4: 'A' }), /byte order mark/],
+  'bytes that are not UTF-8': [Buffer.from(row('[made_up_menu]', { 4: 'é' }), 'latin1'), /not UTF-8/],
+};
+
+for (const [name, [ours, why]] of Object.entries(refused)) {
+  test(`refused: ${name}`, () => {
+    const run = check(ours);
+    assert.equal(run.status, 1);
+    assert.match(run.stderr, why);
+  });
+}
+
+test('a file that is not the game table is not taken for one', () => {
+  const path = join(dir, 'empty.csv');
+  writeFileSync(path, 'no rows\n');
+  const run = spawnSync(process.execPath, [script, path, path], { encoding: 'utf8' });
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /holds no rows/);
+});
