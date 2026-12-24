@@ -79,21 +79,28 @@ static class GameLog
     public static bool HeartbeatLost(string folder, DateTimeOffset since) => Read(folder, since) is { } text && HeartbeatLost(text);
 
     /// <summary>
-    /// The hunt ended on the game's heartbeat failure with nothing answering (issue #1662): the netlog has <c>STATUS_HEARTBEAT_FAILED</c>, every heartbeat answer since the last good one (200 to 399) is 0 (no reply),
-    /// and none comes after it. A server that answers anything else (a 5xx while it restarts, a 401 or 403 that ends the session) is reachable, and so is one that answers again later: the game carried on.
+    /// The hunt ended on the game's heartbeat failure as a network that cuts traffic ends it (issue #1662): the netlog has <c>STATUS_HEARTBEAT_FAILED</c> and every heartbeat that failed since the last good one (200 to 399)
+    /// got no reply (status 0) for a time-out or a broken secure connection, the error the game logs after the answer (<c>ERROR_WINHTTP_TIMEOUT</c>, <c>ERROR_WINHTTP: 12175</c>). Any other error (a refused connection,
+    /// a name not found: a router or Wi-Fi drop) or any other answer (a 5xx while the server restarts, a 401 or 403 that ends the session) means no, and so does a good answer later: the game carried on.
     /// </summary>
     public static bool HeartbeatLost(string text)
     {
-        bool silent = false, answered = false, lost = false;
+        bool unanswered = false, cut = false, other = false, lost = false;
         foreach (var line in text.AsSpan().EnumerateLines())
             if (Answer(line, "/heartbeat", out var status))
             {
-                if (status == 0) silent = true;
-                else if (status is >= 200 and < 400) silent = answered = lost = false;
-                else (answered, lost) = (true, false);
+                unanswered = status == 0;
+                if (status is >= 200 and < 400) cut = other = lost = false;
+                else if (status != 0) (other, lost) = (true, false);
+            }
+            else if (unanswered && line.Contains("ERROR_WINHTTP", StringComparison.Ordinal))
+            {
+                unanswered = false;
+                if (line.EndsWith("ERROR_WINHTTP_TIMEOUT", StringComparison.Ordinal) || line.EndsWith("ERROR_WINHTTP: 12175", StringComparison.Ordinal)) cut = true;
+                else (other, lost) = (true, false);
             }
             else if (line.Contains("STATUS_HEARTBEAT_FAILED", StringComparison.Ordinal))
-                lost = silent && !answered;
+                lost = cut && !other;
         return lost;
     }
 

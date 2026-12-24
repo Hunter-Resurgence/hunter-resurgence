@@ -803,9 +803,12 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
             // #1725: every read of the netlog is done: its file goes into logs\ (the run's own is too fresh now: the pass a minute later takes it)
             if (dir is not null) _ = GameLog.TidyLater(dir, log);
             var ahead = early && code == 0 && !router ? clock?.Ahead : null;
-            // a direct session that did not connect, early or not: the player is told whether the server answers the launcher or not. A hunt the network ended (#1662) is told as a connect that timed out
-            var directOutcome = verdict?.Lost == true ? "timeout" : verdict?.Connected != false ? null : verdict.Cut ? "cut" : verdict.TimedOut ? "timeout" : await direct!.ReachAsync() ? "online" : "offline";
-            if (verdict?.Lost == true) log?.LogWarning("The hunt ended on the game's heartbeat failure ({Seconds} s): the player is told to use a full-tunnel VPN or WARP", (int)elapsed.TotalSeconds);
+            // a direct session that did not connect, early or not: the player is told whether the server answers the launcher or not. A hunt the network ended (#1662) is told as a connect that timed out,
+            // but only when the server answers the launcher: a server that hangs ends every hunt the same way
+            var directOutcome = verdict?.Lost == true ? await direct!.ReachAsync() ? "timeout" : "offline"
+                : verdict?.Connected != false ? null : verdict.Cut ? "cut" : verdict.TimedOut ? "timeout" : await direct!.ReachAsync() ? "online" : "offline";
+            if (verdict?.Lost == true) log?.LogWarning("The hunt ended on the game's heartbeat failure ({Seconds} s): {Outcome}", (int)elapsed.TotalSeconds,
+                directOutcome == "timeout" ? "the server answers the launcher, the player is told to use a full-tunnel VPN or WARP" : "the server does not answer the launcher either");
             else if (directOutcome is not null) log?.LogWarning("The direct start could not connect (exit {Code}, {Seconds} s): {Outcome}", code, (int)elapsed.TotalSeconds, directOutcome switch
             {
                 "cut" => "the server answered but its reply did not reach the game: the network cuts large transfers to the server's CDN, the player is told to use a full-tunnel VPN or WARP",
