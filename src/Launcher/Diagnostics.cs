@@ -411,7 +411,7 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
             $"  language: {Text(p.Language)}", $"  game_language: {Text(p.GameLanguage)}", $"  host_language: {Text(p.HostLanguage)}",
             $"  start_with_steam: {Flag(p.StartWithSteam)}", $"  minimize_while_running: {Flag(p.MinimizeWhileRunning)}",
             $"  dxvk_opt_in: {Flag(p.Dxvk)}", $"  dxvk_fallback: {Text(p.DxvkFallback)}", $"  dxvk_written: {(p.DxvkWritten is null ? "not set" : "set")}",
-            $"  display_mode: {Text(p.DisplayModeText)}", $"  disable_gpu: {Flag(p.DisableGpu)}", $"  compression: {Flag(p.Compression)}",
+            $"  display_mode: {Text(p.DisplayModeText)}", $"  disable_gpu: {Flag(p.DisableGpu)}", $"  compression: {Flag(p.Compression)}", $"  skip_patches: {Text(string.Join(", ", p.SkipPatches))}",
             $"  game_settings_saved: {Flag(p.GameSettingsSaved)}", $"  report_consent: {Text(p.ReportConsent)}",
             $"  mods_answer: {Text(p.ModsAnswer)}", $"  mods_ignored: {Text(p.ModsIgnored)}",
             $"  steam_option_set: {Text(p.SteamOptionSet)}", $"  steam_option_never: {Flag(p.SteamOptionNever)}",

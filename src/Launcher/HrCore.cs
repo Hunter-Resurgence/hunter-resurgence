@@ -165,7 +165,7 @@ public static class HrCore
     /// <summary>Where the parts of the execute-read page start (its <see cref="CodeSize"/> bytes): the routine, then its four texts (<c>LoadLibraryW</c>, <c>ExitProcess</c>, <c>Sleep</c>, then <c>kernel32.dll</c> in the width of the import used).</summary>
     public const int StubAt = 0, LoadLibraryAt = 144, ExitProcessAt = 160, SleepAt = 176, KernelAt = 192, CodeSize = 224;
 
-    /// <summary>Where the read-write page's parts start: the block (<see cref="BlockSize"/> bytes), the DLL's path (UTF-16) and, at the next multiple of 16, the report.</summary>
+    /// <summary>Where the read-write page's parts start: the block (<see cref="BlockSize"/> bytes), the DLL's path (UTF-16), the list of the fixes to leave out (<see cref="Request.Skip"/>) and, at the next multiple of 16, the report.</summary>
     public const int PathAt = 400;
 
     /// <summary>The report's room; hr_core drops a line that does not fit whole.</summary>
@@ -174,8 +174,8 @@ public static class HrCore
     /// <summary>How long the launcher waits for hr_core's answer, and how often it looks.</summary>
     public static readonly TimeSpan AnswerWithin = TimeSpan.FromSeconds(30), Every = TimeSpan.FromMilliseconds(5);
 
-    /// <summary>What one start hands hr_core: the <see cref="Flag"/>s, the names of a direct start (the one the game has built in and the one to use), the server's launch (seed, launch id, payload) and the server's time in seconds since 1970 (0: not known).</summary>
-    public sealed record Request(uint Flags, string? Canonical = null, string? Host = null, GameLaunch? Launch = null, long Now = 0);
+    /// <summary>What one start hands hr_core: the <see cref="Flag"/>s, the names of a direct start (the one the game has built in and the one to use), the server's launch (seed, launch id, payload), the server's time in seconds since 1970 (0: not known) and the ids of the fixes to leave out (<see cref="PatchSkips"/>).</summary>
+    public sealed record Request(uint Flags, string? Canonical = null, string? Host = null, GameLaunch? Launch = null, long Now = 0, IReadOnlyList<string>? Skip = null);
 
     /// <summary>
     /// How a start went. <paramref name="Resumed"/>: the game runs (every other game was ended). <paramref name="Refused"/>: why the game was ended on purpose (the host patch's reason, or why hr_core could not run).
@@ -219,15 +219,18 @@ public static class HrCore
             if (!WriteBack(game, payload, blob)) return Refuse("the payload could not be written");
         }
         var path = Encoding.Unicode.GetBytes(dll + "\0");
-        var reportAt = (PathAt + path.Length + 15) & ~15;
+        var skipAt = PathAt + path.Length;
+        var skip = request.Skip is { Count: > 0 } ids ? Encoding.ASCII.GetBytes(string.Join(',', ids) + "\0") : [];
+        var reportAt = (skipAt + skip.Length + 15) & ~15;
         // the routine and its texts in a page that cannot be written once they are in; the block, the path and the report in one that cannot run
         var code = game.Allocate(CodeSize);
         var data = game.Allocate(reportAt + ReportCap, executable: false);
         if (code == 0 || data == 0) return Refuse("no memory could be allocated in the game");
         byte[] kernel = slots.Wide ? Encoding.Unicode.GetBytes("kernel32.dll\0") : [.. "kernel32.dll\0"u8];
         var page = new byte[reportAt + ReportCap];
-        Block(request, entry, entryBytes, payload, (uint)blob.Length, data + (uint)reportAt).CopyTo(page, 0);
+        Block(request, entry, entryBytes, payload, (uint)blob.Length, data + (uint)reportAt, skip.Length == 0 ? 0 : data + (uint)skipAt).CopyTo(page, 0);
         path.CopyTo(page, PathAt);
+        skip.CopyTo(page, skipAt);
         var text = new byte[CodeSize];
         Stub(code, data, image, slots.GetModule, slots.GetProc, init, entry).CopyTo(text, StubAt);
         "LoadLibraryW\0"u8.CopyTo(text.AsSpan(LoadLibraryAt));
@@ -323,6 +326,11 @@ public static class HrCore
     /// <summary>One line of the report as launcher.log had it when the launcher applied the fix itself. The host patch is not logged here (its refusal is the start's), nor is a start without a payload.</summary>
     static void Tell(ILogger? log, string id, char kind, string why, string? host)
     {
+        if (kind == 's')
+        {
+            log?.LogInformation("The game's {Patch} is not applied (skipped by the player's setting)", PatchNames.GetValueOrDefault(id, id));
+            return;
+        }
         switch (id, kind)
         {
             case ("host_patch", _): return;
@@ -383,11 +391,16 @@ public static class HrCore
         ["payload"] = ("The game's payload is started", "The game's payload is not started, the game starts without it: {Why}"),
     };
 
+    /// <summary>The fixes a player may leave out (<c>skip_patches</c>), each by hr_core's id with what <c>launcher.log</c> calls it: every one of <see cref="Templates"/> but the payload, and the crash reporter's redirect. Never the host patch.</summary>
+    internal static readonly Dictionary<string, string> PatchNames = Templates.Where(t => t.Key != "payload")
+        .ToDictionary(t => t.Key, t => t.Value.Applied["The game's ".Length..t.Value.Applied.IndexOf(" is ", StringComparison.Ordinal)])
+        .Append(new("crash_redirect", "crash reporter redirect")).ToDictionary();
+
     /// <summary>
-    /// The launch block (<see cref="BlockSize"/> bytes) of a page whose report starts at <paramref name="report"/>. A seed that is not 16 bytes is left zero; a launch id, a built-in name or a name to use that is not ASCII or longer than its field
+    /// The launch block (<see cref="BlockSize"/> bytes) of a page whose report starts at <paramref name="report"/> and, when the start leaves fixes out, whose list of them is at <paramref name="skip"/>. A seed that is not 16 bytes is left zero; a launch id, a built-in name or a name to use that is not ASCII or longer than its field
     /// (63, 127, 127) is left empty: hr_core then refuses a name with the reason of a wrong one.
     /// </summary>
-    public static byte[] Block(Request request, uint entry, byte[] entryBytes, uint payload, uint payloadLength, uint report)
+    public static byte[] Block(Request request, uint entry, byte[] entryBytes, uint payload, uint payloadLength, uint report, uint skip = 0)
     {
         var b = new byte[BlockSize];
         "HRLB"u8.CopyTo(b);
@@ -404,6 +417,7 @@ public static class HrCore
         Text(b, 256, 127, request.Host);
         Put(b, 384, report);
         Put(b, 388, ReportCap);
+        Put(b, 396, skip);
         return b;
     }
 

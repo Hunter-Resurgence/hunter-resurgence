@@ -70,6 +70,41 @@ public sealed class Prefs
     public List<GammaSaved?>? GammaOriginals { get; set; }
     /// <summary>The removal of the old connection setup (<see cref="LegacyCleanup"/>): done, put off, what was removed and what stayed; null: never offered.</summary>
     public OldSetupCleanup? OldSetupCleanup { get; set; }
+    /// <summary>A support tool (docs/launcher.md#skip_patches): start-up patches of the game that the next starts leave out, by name (<see cref="PatchSkips"/>). Only the player edits it: the launcher reads it at each game start and a save keeps what the file holds (<see cref="Save"/>).</summary>
+    [JsonConverter(typeof(NameList))]
+    public string[] SkipPatches { get; set; } = [];
+
+    /// <summary>This object with <see cref="SkipPatches"/> as <paramref name="saved"/> (the file, read now) has it: the player may have edited it while the launcher runs.</summary>
+    public Prefs WithSkipPatchesOf(Prefs saved)
+    {
+        SkipPatches = saved.SkipPatches;
+        return this;
+    }
+
+    /// <summary>A list of names typed by hand: anything that is no list of texts reads as what it holds of them, so a slip in it does not turn the whole file into the defaults.</summary>
+    sealed class NameList : JsonConverter<string[]>
+    {
+        public override bool HandleNull => true;
+
+        public override string[] Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
+        {
+            using var value = JsonDocument.ParseValue(ref reader);
+            var root = value.RootElement;
+            return root.ValueKind switch
+            {
+                JsonValueKind.Array => [.. root.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!)],
+                JsonValueKind.String => [root.GetString()!],
+                _ => [],
+            };
+        }
+
+        public override void Write(Utf8JsonWriter writer, string[] value, JsonSerializerOptions options)
+        {
+            writer.WriteStartArray();
+            foreach (var name in value) writer.WriteStringValue(name);
+            writer.WriteEndArray();
+        }
+    }
 
     public static Prefs Load(string path)
     {
@@ -92,6 +127,9 @@ public sealed class Prefs
         lock (SaveLock)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            // the launcher never changes the list: an edit the player made while it runs stays
+            try { if (Read(path) is { } saved) SkipPatches = saved.SkipPatches; }
+            catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { } // a damaged file is replaced, as before
             FileSwap.Replace(path, JsonSerializer.SerializeToUtf8Bytes(this, J));
         }
     }

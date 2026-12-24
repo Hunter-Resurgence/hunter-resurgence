@@ -62,6 +62,14 @@ pub struct Start<'a> {
     pub antler_colour: bool,
     /// The hunt starts in the evening hours of a seasonal event: the game's end of day is moved past midnight (`day_end`).
     pub no_day_end: bool,
+    /// The ids of the fixes the player's support setting leaves out (`skip_patches`), comma-separated. The host patch is applied whatever this says.
+    pub skip: &'a str,
+}
+
+impl Start<'_> {
+    fn skips(&self, id: &str) -> bool {
+        self.skip.split(',').any(|s| s == id)
+    }
 }
 
 pub struct Direct<'a> {
@@ -86,6 +94,16 @@ pub fn apply_all(
             Err(why) => report(id, Line::NotApplied(&why)),
         }
     }
+    // a fix the player leaves out is not even looked at
+    macro_rules! fix {
+        ($id:literal, $outcome:expr $(,)?) => {
+            if start.skips($id) {
+                report($id, Line::Skipped)
+            } else {
+                tell(report, $id, $outcome)
+            }
+        };
+    }
     if let Some(d) = &start.direct {
         let host = host_patch::HostPatch::KNOWN.apply(game, d.canonical, d.host);
         let refused = host.is_err();
@@ -94,133 +112,67 @@ pub fn apply_all(
             return false;
         }
     }
-    tell(
-        report,
-        "goose_call",
-        goose_call::GooseCall::KNOWN.apply(game),
-    );
-    tell(
-        report,
-        "rabbit_sound",
-        rabbit_sound::RabbitSound::KNOWN.apply(game),
-    );
-    tell(
-        report,
-        "coat_table",
-        coat_table::CoatTable::KNOWN.apply(game),
-    );
-    tell(
-        report,
-        "dog_answer",
-        dog_answer::DogAnswer::KNOWN.apply(game),
-    );
-    tell(
-        report,
-        "joint_guard",
-        joint_guard::JointGuard::KNOWN.apply(game),
-    );
-    tell(
-        report,
-        "empty_fetch",
-        empty_fetch::EmptyFetch::KNOWN.apply(game),
-    );
-    tell(
-        report,
-        "body_remove",
-        body_remove::BodyRemove::KNOWN.apply(game),
-    );
-    tell(
-        report,
+    fix!("goose_call", goose_call::GooseCall::KNOWN.apply(game),);
+    fix!("rabbit_sound", rabbit_sound::RabbitSound::KNOWN.apply(game),);
+    fix!("coat_table", coat_table::CoatTable::KNOWN.apply(game),);
+    fix!("dog_answer", dog_answer::DogAnswer::KNOWN.apply(game),);
+    fix!("joint_guard", joint_guard::JointGuard::KNOWN.apply(game),);
+    fix!("empty_fetch", empty_fetch::EmptyFetch::KNOWN.apply(game),);
+    fix!("body_remove", body_remove::BodyRemove::KNOWN.apply(game),);
+    fix!(
         "shot_weapon_name",
         shot_weapon_name::ShotWeaponName::KNOWN.apply(game),
     );
-    tell(report, "help_hint", help_hint::HelpHint::KNOWN.apply(game));
-    tell(
-        report,
+    fix!("help_hint", help_hint::HelpHint::KNOWN.apply(game));
+    fix!(
         "confirm_score",
         confirm_score::ConfirmScore::KNOWN.apply(game),
     );
-    tell(
-        report,
+    fix!(
         "predator_self",
         predator_self::PredatorSelf::KNOWN.apply(game),
     );
-    tell(report, "rack_draw", rack_draw::RackDraw::KNOWN.apply(game));
-    tell(
-        report,
+    fix!("rack_draw", rack_draw::RackDraw::KNOWN.apply(game));
+    fix!(
         "pellet_organs",
         pellet_organs::PelletOrgans::KNOWN.apply(game),
     );
-    tell(
-        report,
-        "lodge_join",
-        lodge_join::LodgeJoin::KNOWN.apply(game),
-    );
-    tell(
-        report,
-        "lodge_flag",
-        lodge_flag::LodgeFlag::KNOWN.apply(game),
-    );
-    tell(report, "lodge_far", lodge_far::LodgeFar::KNOWN.apply(game));
-    tell(
-        report,
+    fix!("lodge_join", lodge_join::LodgeJoin::KNOWN.apply(game),);
+    fix!("lodge_flag", lodge_flag::LodgeFlag::KNOWN.apply(game),);
+    fix!("lodge_far", lodge_far::LodgeFar::KNOWN.apply(game));
+    fix!(
         "lodge_visibility",
         lodge_visibility::LodgeVisibility::KNOWN.apply(game),
     );
-    tell(
-        report,
+    fix!(
         "lodge_recount",
         lodge_recount::LodgeRecount::KNOWN.apply(game),
     );
-    tell(
-        report,
-        "remote_kill",
-        remote_kill::RemoteKill::KNOWN.apply(game),
-    );
-    tell(
-        report,
-        "spawn_fuel",
-        spawn_fuel::SpawnFuel::KNOWN.apply(game),
-    );
-    tell(
-        report,
-        "lost_track",
-        lost_track::LostTrack::KNOWN.apply(game),
-    );
-    tell(
-        report,
+    fix!("remote_kill", remote_kill::RemoteKill::KNOWN.apply(game),);
+    fix!("spawn_fuel", spawn_fuel::SpawnFuel::KNOWN.apply(game),);
+    fix!("lost_track", lost_track::LostTrack::KNOWN.apply(game),);
+    fix!(
         "migration_spot",
         migration_spot::MigrationSpot::KNOWN.apply(game),
     );
-    tell(
-        report,
-        "shot_scale",
-        shot_scale::ShotScale::KNOWN.apply(game),
-    );
-    tell(
-        report,
+    fix!("shot_scale", shot_scale::ShotScale::KNOWN.apply(game),);
+    fix!(
         "animation_list",
         animation_list::AnimationList::KNOWN.apply(game),
     );
     if start.frameless {
-        tell(
-            report,
+        fix!(
             "frameless_start",
             frameless_start::FramelessStart::KNOWN.apply(game),
         );
     }
     if start.no_day_end {
-        tell(report, "day_end", day_end::DayEnd::KNOWN.apply(game));
+        fix!("day_end", day_end::DayEnd::KNOWN.apply(game));
     }
     if let Some(d) = &start.direct {
-        tell(
-            report,
-            "key_bindings",
-            key_bindings::KeyBindings::KNOWN.apply(game),
-        );
+        fix!("key_bindings", key_bindings::KeyBindings::KNOWN.apply(game),);
         if start.compression {
-            tell(
-                report,
+            fix!(
                 "decompression",
                 decompression::Decompression::KNOWN.apply(game),
             );
@@ -228,8 +180,7 @@ pub fn apply_all(
             report("decompression", Line::Off);
         }
         if start.reporter_off {
-            tell(
-                report,
+            fix!(
                 "crash_redirect",
                 crash_redirect::CrashRedirect::KNOWN.apply(game, d.host, start.dlls_clean),
             );
@@ -239,14 +190,25 @@ pub fn apply_all(
     // Without a content folder, none of the three is applied.
     match &start.content {
         Ok(Some(folder)) => {
-            let slots = species_slots::SpeciesSlots::KNOWN.apply(game);
-            let kin = if slots.is_ok() {
+            // a species fix left out holds back the ones after it and the folder, as one that does not apply does
+            let skipped = |id| {
+                start
+                    .skips(id)
+                    .then(|| Err("skipped by the player's setting".into()))
+            };
+            let slots = skipped("species_slots")
+                .unwrap_or_else(|| species_slots::SpeciesSlots::KNOWN.apply(game));
+            let kin = if let Some(o) = skipped("species_kin") {
+                o
+            } else if slots.is_ok() {
                 species_kin::SpeciesKin::KNOWN.apply(game, start.antler_colour)
             } else {
                 Err("the species slots are not applied".into())
             };
             // the location is loaded only when the folder will be mounted: no species write without the rest
-            let location = if slots.is_ok() && kin.is_ok() {
+            let location = if let Some(o) = skipped("antler_location") {
+                o
+            } else if slots.is_ok() && kin.is_ok() {
                 antler_location::AntlerLocation::KNOWN.apply(game)
             } else {
                 Err("the species slots and kin are not both applied".into())
@@ -254,18 +216,17 @@ pub fn apply_all(
             let missing = [&slots, &kin, &location]
                 .into_iter()
                 .find_map(|o| o.as_ref().err().cloned());
-            tell(report, "species_slots", slots);
-            tell(report, "species_kin", kin);
-            tell(report, "antler_location", location);
+            fix!("species_slots", slots);
+            fix!("species_kin", kin);
+            fix!("antler_location", location);
             match missing {
-                None => tell(
-                    report,
-                    "content_folder",
-                    content_folder::ContentFolder::KNOWN.apply(game, folder),
-                ),
-                Some(why) => report(
+                Some(why) if !start.skips("content_folder") => report(
                     "content_folder",
                     Line::NotApplied(&format!("the species fixes are not all applied: {why}")),
+                ),
+                _ => fix!(
+                    "content_folder",
+                    content_folder::ContentFolder::KNOWN.apply(game, folder),
                 ),
             }
         }
@@ -279,23 +240,11 @@ pub fn apply_all(
             }
         }
     }
-    tell(
-        report,
-        "guest_clock",
-        guest_clock::GuestClock::KNOWN.apply(game),
-    );
-    tell(
-        report,
-        "guest_calls",
-        guest_calls::GuestCalls::KNOWN.apply(game),
-    );
-    tell(
-        report,
-        "device_lost",
-        device_lost::DeviceLost::KNOWN.apply(game),
-    );
-    tell(report, "wide_view", wide_view::WideView::KNOWN.apply(game));
-    tell(report, "log_lock", log_lock::LogLock::KNOWN.apply(game));
+    fix!("guest_clock", guest_clock::GuestClock::KNOWN.apply(game),);
+    fix!("guest_calls", guest_calls::GuestCalls::KNOWN.apply(game),);
+    fix!("device_lost", device_lost::DeviceLost::KNOWN.apply(game),);
+    fix!("wide_view", wide_view::WideView::KNOWN.apply(game));
+    fix!("log_lock", log_lock::LogLock::KNOWN.apply(game));
     true
 }
 
@@ -527,6 +476,7 @@ mod tests {
             content,
             antler_colour,
             no_day_end: false,
+            skip: "",
         };
         let mut lines = Vec::new();
         assert!(apply_all(game, &start, &mut |id, line| {
@@ -534,6 +484,7 @@ mod tests {
                 Line::Applied => ('a', String::new()),
                 Line::NotApplied(why) => ('n', why.to_string()),
                 Line::Off => ('o', String::new()),
+                Line::Skipped => ('s', String::new()),
             };
             if id.starts_with("species_") || id == "antler_location" || id == "content_folder" {
                 lines.push((id.to_string(), kind, why));
@@ -684,6 +635,7 @@ mod tests {
                 content: Ok(None),
                 antler_colour: true,
                 no_day_end: asked,
+                skip: "",
             };
             let mut lines = Vec::new();
             assert!(apply_all(&mut game, &start, &mut |id, line| {

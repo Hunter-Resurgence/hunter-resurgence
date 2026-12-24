@@ -700,6 +700,29 @@ public class HrCoreTests
         Assert.Equal(0, Assert.Single(starts).Now);
     }
 
+    // #1836: every name of skip_patches is one the real DLL leaves out, and the log says so
+    [Fact]
+    public void TheRealDllLeavesOutEveryPatchTheSettingNamesAndTheLogSaysWhich()
+    {
+        var release = Repo.Path("native", "target", "i686-pc-windows-msvc", "release");
+        using var dir = new TempDir("hr-core-skip-");
+        var log = new LogLines();
+        var game = SuspendedProcess.Create(new(Path.Combine(release, "hr_core_probe.exe")) { WorkingDirectory = dir.Path }, log)!;
+        var outcome = HrCore.Start(game, new(HrCore.Flag.Frameless | HrCore.Flag.NoDayEnd | HrCore.Flag.NoContent, Skip: [.. HrCore.PatchNames.Keys]), log, Path.Combine(release, "hr_core.dll"));
+        Assert.True(outcome.Resumed);
+        using (var started = game.Started())
+        {
+            for (var waited = Stopwatch.StartNew(); started.ExitCode() is null && waited.Elapsed < TimeSpan.FromSeconds(30);) Thread.Sleep(10);
+            Assert.Equal(0, started.ExitCode());
+        }
+        Assert.Contains("The game's log lock is not applied (skipped by the player's setting)", log.Seen);
+        Assert.Contains("The game's goose call patch is not applied (skipped by the player's setting)", log.Seen);
+        // every patch this start would look at is skipped: none failed, none unknown (the content folder's four say off without a folder)
+        Assert.DoesNotContain(log.Seen, l => l.Contains("is not applied,", StringComparison.Ordinal) || l.Contains("does not know", StringComparison.Ordinal));
+        string[] notThisStart = ["host_patch", "key_bindings", "decompression", "crash_redirect", "species_slots", "species_kin", "antler_location", "content_folder"];
+        Assert.All(HrCore.PatchNames.Where(p => !notThisStart.Contains(p.Key)), p => Assert.Contains($"The game's {p.Value} is not applied (skipped by the player's setting)", log.Seen));
+    }
+
     // the real DLL in a real process: the probe exits 0 only when hr_core was loaded before its own code ran; a refused start is ended before the probe's code runs (it never creates its file)
     [Fact]
     public void TheProbeRunsAfterHrCoreAndARefusedStartNeverRunsIt()

@@ -81,13 +81,13 @@ public class ProblemReportTests
             Language = "fr", GameFolder = @"C:\Users\someone\Games\hunter", StartWithSteam = false, MinimizeWhileRunning = false, Dxvk = true, DxvkFallback = "exit 5", DxvkWritten = new() { Folder = "dxvk-folder-marker" },
             ModsIgnored = "d3d9.dll:1", ModsAnswer = "started anyway\r\n  disable_gpu: false\nfake: line", DirectHost = "direct-host-marker", Compression = false, GameSettingsSaved = true, GameLanguage = "de", HostLanguage = "pt-BR", LastStart = new(3, 2, 14),
             DisplayMode = DisplayMode.Fullscreen, SteamOptionSet = "/steam", SteamOptionBefore = "before-marker", SteamOptionFile = "file-marker", SteamOptionAsked = new(2026, 12, 3, 20, 0, 0, TimeSpan.Zero), SteamOptionNever = true,
-            ReportConsent = "ask", Window = new(11111, 22222, 33333, 44444, true), DisableGpu = true, OldSetupCleanup = new(true, ["old-setup-marker"]),
+            ReportConsent = "ask", Window = new(11111, 22222, 33333, 44444, true), DisableGpu = true, OldSetupCleanup = new(true, ["old-setup-marker"]), SkipPatches = ["log_lock", "goose call"],
         };
         var system = Read(Direct(temp, g.Install, launcherSettings: () => prefs).Build("manual").Path)["system.txt"].Replace("\r", "").Split('\n');
         var block = system.SkipWhile(l => l != "Launcher settings:").Skip(1).TakeWhile(l => l.StartsWith("  ")).ToList();
         Assert.Equal([
             "  language: fr", "  game_language: de", "  host_language: pt-BR", "  start_with_steam: false", "  minimize_while_running: false", "  dxvk_opt_in: true", "  dxvk_fallback: exit 5", "  dxvk_written: set",
-            "  display_mode: fullscreen", "  disable_gpu: true", "  compression: false", "  game_settings_saved: true", "  report_consent: ask", "  mods_answer: started anyway   disable_gpu: false fake: line", "  mods_ignored: d3d9.dll:1",
+            "  display_mode: fullscreen", "  disable_gpu: true", "  compression: false", "  skip_patches: log_lock, goose call", "  game_settings_saved: true", "  report_consent: ask", "  mods_answer: started anyway   disable_gpu: false fake: line", "  mods_ignored: d3d9.dll:1",
             "  steam_option_set: /steam", "  steam_option_never: true", "  steam_option_asked: 2026-12-03", @"  game_folder: C:\Users\<user>\Games\hunter", "  last_start: reserve 3, start 2, hour 14"], block);
         var all = string.Join('\n', system);
         foreach (var left in new[] { "direct-host-marker", "before-marker", "file-marker", "old-setup-marker", "dxvk-folder-marker", "11111", "44444" }) Assert.DoesNotContain(left, all);
