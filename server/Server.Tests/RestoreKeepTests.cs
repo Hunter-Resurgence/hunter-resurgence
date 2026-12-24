@@ -7,7 +7,7 @@ namespace Resurgence.Server.Tests;
 /// <summary>#1473: a restore keeps the items the account bought in the store here (a bow 6101, a sight 6102, a stack 6103, a lamp 6104 that is limited to one, a lodge 780 that is limited to one, a bundle 21),
 /// refunds the ones its limits or its lodges refuse, leaves the wallet alone, and `admin restore-repair` gives back what the restores before the change lost.
 /// ME owns the start items 512 (guid 100) and 10 (guid 200) and has 182 em$ and 33 gm$; the zip's lodge is 61.</summary>
-public class RestoreKeepTests : StateTestBase
+public partial class RestoreKeepTests : StateTestBase
 {
     static JsonObject Item(int id, string name, string fields) => O($$"""
         {"id": {{id}}, "name": "{{name}}", "description": "", "define": "TEST_{{id}}", "type": 1, "group": 1, "cat": 7, "client_type": 99, "image": "x", "variationname": null, "fit": {},
