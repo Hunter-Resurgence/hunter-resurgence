@@ -1692,6 +1692,7 @@
   <data name="Data.Intro" xml:space="preserve"><value>O que este servidor guarda sobre si e como o eliminar.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>O que é guardado</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>A sua conta e os seus dados de jogo (caçadas, pontuações, mensagens), as suas imagens (e as cópias delas com o seu cartão de abate para as ligações de partilha, apagadas do nosso armazenamento com a imagem; as pré-visualizações que outros sites guardaram em cache expiram aí por si), os zips de cópia de segurança e os relatórios de problemas que envia, o seu id do Discord se o associar e dados de ligação. Os outros caçadores veem o seu nome, as suas caçadas, pontuações e imagens.</value></data>
+  <data name="Data.Stored.Hang" xml:space="preserve"><value>Se o jogo bloquear, um relatório de problema também pode incluir um pequeno registo técnico: que partes do jogo estavam a correr, os nomes dos ficheiros de programa carregados nele, a sua versão do Windows e o seu processador. É feito para deixar de fora os seus textos, nomes e palavras-passe.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Eliminar os seus dados</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Inicie sessão, abra Restaurar a cópia de segurança e utilize Eliminar os meus dados. Elimina a sua conta, os dados de jogo, as imagens e os zips, e termina a sua sessão. Alguns registos ficam por pouco tempo ou por segurança (por exemplo, um banimento), e os seus dados saem das nossas cópias de segurança quando as antigas são eliminadas.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Termos de utilização</value></data>
@@ -1835,10 +1836,15 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Não foi possível enviar o relatório de problema: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Algo correu mal? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Enviar relatórios de problemas?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Se o jogo não arrancar, o launcher pode enviar-nos o seu próprio registo, os registos do jogo, os eventos de falha do Windows do jogo, do launcher e do WebView2 e o último despejo de falha do jogo para o corrigirmos.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Se o jogo não arrancar, o launcher pode enviar-nos o seu próprio registo, os registos do jogo, os eventos de falha do Windows do jogo, do launcher e do WebView2 e o último despejo de falha do jogo para o corrigirmos. Se o jogo bloqueou, também pode enviar um pequeno registo da memória do jogo.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Mostrar ficheiros</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Enviar automaticamente</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Perguntar de cada vez</value></data>
+  <data name="Report.NoticeTitle" xml:space="preserve"><value>Novidade nos relatórios automáticos</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Deixa o launcher enviar relatórios de problemas sozinho. Novidade: se o jogo bloqueou, esse relatório passa a incluir também um pequeno despejo de memória do jogo: que partes estavam a correr, os nomes dos ficheiros de programa carregados nele, a sua versão do Windows e o seu processador. É feito para deixar de fora os seus textos, nomes e palavras-passe.</value></data>
+  <data name="Report.NoticeWith" xml:space="preserve"><value>Enviar também</value></data>
+  <data name="Report.NoticeWithout" xml:space="preserve"><value>Enviar relatórios sem ele</value></data>
+  <data name="Report.NoticeOff" xml:space="preserve"><value>Parar relatórios automáticos</value></data>
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Não tem sessão iniciada. Inicie sessão novamente e tente outra vez.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>O servidor da comunidade não aceitou o relatório.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>O relatório é demasiado grande para ser enviado. Guarde-o em vez disso.</value></data>

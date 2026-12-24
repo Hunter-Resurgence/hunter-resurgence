@@ -951,6 +951,8 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     public Task<ProblemReport> BuildReportAsync(string trigger) => reports is null ? rest.BuildReportAsync(trigger) : reports.BuildAsync(trigger);
     public Task<ReportSent> SendReportAsync(ProblemReport report) => reports is null ? rest.SendReportAsync(report) : reports.SendAsync(report);
     public string SaveReport(ProblemReport report) => reports is null ? rest.SaveReport(report) : reports.Save(report);
+    public bool ReportNoticeDue => reports?.NoticeDue ?? rest.ReportNoticeDue;
+    public void AnswerReportNotice(string consent, bool withDump) { if (reports is null) rest.AnswerReportNotice(consent, withDump); else reports.AnswerNotice(consent, withDump); }
     public string ReportConsent
     {
         get => reports?.Consent ?? rest.ReportConsent;

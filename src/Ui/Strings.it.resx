@@ -1692,6 +1692,7 @@
   <data name="Data.Intro" xml:space="preserve"><value>Cosa conserva questo server su di te e come eliminarlo.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Cosa viene memorizzato</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Il tuo account e i dati di gioco (cacce, punteggi, messaggi), le tue immagini (e le copie con la tua scheda di abbattimento per i link di condivisione, eliminate dal nostro archivio insieme all’immagine; le anteprime memorizzate in cache da altri siti scadono lì da sole), gli zip di backup e le segnalazioni di problemi che invii, il tuo id Discord se lo colleghi e i dati di connessione. Gli altri cacciatori vedono il tuo nome, le tue cacce, i punteggi e le immagini.</value></data>
+  <data name="Data.Stored.Hang" xml:space="preserve"><value>Se il gioco si blocca, una segnalazione di problema può contenere anche una piccola registrazione tecnica: quali parti del gioco erano in esecuzione, i nomi dei file di programma caricati, la tua versione di Windows e il tuo processore. È fatta per lasciare fuori i tuoi testi, nomi e password.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Eliminare i tuoi dati</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Accedi, apri Ripristina il tuo backup e usa Elimina i miei dati. Elimina il tuo account, i dati di gioco, le immagini e gli zip, e ti disconnette. Alcuni record restano per poco tempo o per sicurezza (per esempio un ban), e i tuoi dati escono dai nostri backup quando quelli vecchi vengono eliminati.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Termini di utilizzo</value></data>
@@ -1835,10 +1836,15 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Non è stato possibile inviare il rapporto sul problema: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Qualcosa è andato storto? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Inviare i rapporti sui problemi?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Se il gioco non si avvia, il launcher può inviarci il proprio log, i log del gioco, gli eventi di arresto anomalo di Windows del gioco, del launcher e di WebView2 e l'ultimo dump di arresto anomalo del gioco così possiamo risolvere.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Se il gioco non si avvia, il launcher può inviarci il proprio log, i log del gioco, gli eventi di arresto anomalo di Windows del gioco, del launcher e di WebView2 e l'ultimo dump di arresto anomalo del gioco così possiamo risolvere. Se il gioco si è bloccato, può inviare anche una piccola copia della memoria del gioco.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Mostra i file</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Invia automaticamente</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Chiedimelo ogni volta</value></data>
+  <data name="Report.NoticeTitle" xml:space="preserve"><value>Novità nelle segnalazioni automatiche</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Hai lasciato che il launcher invii da sé le segnalazioni di problemi. Novità: se il gioco si è bloccato, la segnalazione ora contiene anche un piccolo dump della memoria del gioco: quali parti erano in esecuzione, i nomi dei file di programma caricati, la tua versione di Windows e il tuo processore. È fatto per lasciare fuori i tuoi testi, nomi e password.</value></data>
+  <data name="Report.NoticeWith" xml:space="preserve"><value>Invia anche quello</value></data>
+  <data name="Report.NoticeWithout" xml:space="preserve"><value>Invia segnalazioni senza</value></data>
+  <data name="Report.NoticeOff" xml:space="preserve"><value>Ferma le segnalazioni automatiche</value></data>
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Non hai effettuato l'accesso. Accedi di nuovo e riprova.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Il server della community non ha accettato il rapporto.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Il rapporto è troppo grande per essere inviato. Salvalo invece.</value></data>

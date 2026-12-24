@@ -1692,6 +1692,7 @@
   <data name="Data.Intro" xml:space="preserve"><value>Mit tart nyilván rólad ez a szerver, és hogyan szabadulhatsz meg tőle.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Mi van tárolva</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>A fiókod és a játékadataid (vadászatok, pontok, üzenetek), a képeid (és a zsákmánykártyáddal készült másolataik a megosztási hivatkozásokhoz, amelyek a képpel együtt törlődnek a tárhelyünkről; a más oldalak által gyorsítótárazott előnézetek ott maguktól lejárnak), az általad küldött mentés-zipek és hibajelentések, a Discord-azonosítód, ha összekapcsolod, és a kapcsolati adatok. A többi vadász látja a nevedet, a vadászataidat, a pontjaidat és a képeidet.</value></data>
+  <data name="Data.Stored.Hang" xml:space="preserve"><value>Ha a játék lefagy, a hibajelentés egy kis műszaki feljegyzést is tartalmazhat: a játék mely részei futottak, a benne betöltött programfájlok neveit, a Windows verzióját és a processzorodat. Úgy készült, hogy a szövegeid, a nevek és a jelszavak kimaradjanak belőle.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Adataid törlése</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Jelentkezz be, nyisd meg a(z) Mentés visszaállítása oldalt, és használd a(z) Adataim törlése gombot. Ez törli a fiókodat, a játékadataidat, a képeidet és a zipeket, és kijelentkeztet. Néhány bejegyzés rövid ideig vagy biztonsági okból (például egy kitiltás) megmarad, az adataid pedig akkor tűnnek el a mentéseinkből, amikor a régieket törlik.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Felhasználási feltételek</value></data>
@@ -1835,10 +1836,15 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>A problémajelentést nem sikerült elküldeni: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Valami elromlott? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Küldjünk problémajelentéseket?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Ha a játék nem indul el, az indító elküldheti nekünk a saját naplóját, a játék naplóit, a játék, az indító és a WebView2 Windows-összeomlási eseményeit, valamint a játék utolsó összeomlási memóriaképét, hogy kijavíthassuk.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Ha a játék nem indul el, az indító elküldheti nekünk a saját naplóját, a játék naplóit, a játék, az indító és a WebView2 Windows-összeomlási eseményeit, valamint a játék utolsó összeomlási memóriaképét, hogy kijavíthassuk. Ha a játék lefagyott, a játék memóriájának egy kis lenyomatát is elküldheti.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Fájlok megjelenítése</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Küldés automatikusan</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Kérdezz mindig</value></data>
+  <data name="Report.NoticeTitle" xml:space="preserve"><value>Újdonság az automatikus hibajelentésekben</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Engedélyezted, hogy a launcher magától küldjön hibajelentéseket. Újdonság: ha a játék lefagyott, a jelentés mostantól a játék kis memóriakivonatát is tartalmazza: mely részei futottak, a benne betöltött programfájlok neveit, a Windows verzióját és a processzorodat. Úgy készült, hogy a szövegeid, a nevek és a jelszavak kimaradjanak belőle.</value></data>
+  <data name="Report.NoticeWith" xml:space="preserve"><value>Azt is küldje</value></data>
+  <data name="Report.NoticeWithout" xml:space="preserve"><value>Jelentések küldése nélküle</value></data>
+  <data name="Report.NoticeOff" xml:space="preserve"><value>Automatikus jelentések leállítása</value></data>
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Nem vagy bejelentkezve. Jelentkezz be újra, és próbáld meg még egyszer.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>A közösségi szerver nem fogadta el a jelentést.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>A jelentés túl nagy a küldéshez. Inkább mentsd el.</value></data>

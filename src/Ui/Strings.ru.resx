@@ -1692,6 +1692,7 @@
   <data name="Data.Intro" xml:space="preserve"><value>Что этот сервер хранит о вас и как это удалить.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Что хранится</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Ваш аккаунт и игровые данные (охоты, очки, сообщения), ваши изображения (и их копии с вашей карточкой добычи для ссылок для обмена, которые удаляются из нашего хранилища вместе с изображением; превью, сохранённые в кэше других сайтов, истекают там сами), zip-архивы резервных копий и отчёты о проблемах, которые вы отправляете, ваш Discord id, если вы его привяжете, и данные о подключении. Другие охотники видят ваше имя, охоты, очки и изображения.</value></data>
+  <data name="Data.Stored.Hang" xml:space="preserve"><value>Если игра зависает, отчёт о проблеме может содержать и небольшую техническую запись: какие части игры работали, названия загруженных в неё программных файлов, вашу версию Windows и процессор. Она сделана так, чтобы ваши тексты, имена и пароли в неё не попадали.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Удаление ваших данных</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Войдите, откройте «Восстановить резервную копию» и нажмите «Удалить мои данные». Это удалит ваш аккаунт, игровые данные, изображения и zip-архивы, и вы выйдете из аккаунта. Несколько записей остаются на короткое время или в целях безопасности (например, бан), а ваши данные исчезают из наших резервных копий, когда старые копии удаляются.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Условия использования</value></data>
@@ -1835,10 +1836,15 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Не удалось отправить отчёт о проблеме: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Что-то пошло не так? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Отправлять отчёты о проблемах?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Если игра не запускается, лаунчер может отправить нам свой журнал, журналы игры, события сбоев Windows для игры, лаунчера и WebView2 и последний дамп сбоя игры, чтобы мы это исправили.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Если игра не запускается, лаунчер может отправить нам свой журнал, журналы игры, события сбоев Windows для игры, лаунчера и WebView2 и последний дамп сбоя игры, чтобы мы это исправили. Если игра зависла, он может отправить и небольшой снимок памяти игры.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Показать файлы</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Отправлять автоматически</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Спрашивать каждый раз</value></data>
+  <data name="Report.NoticeTitle" xml:space="preserve"><value>Новое в автоматических отчётах</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Вы разрешили лаунчеру самому отправлять отчёты о проблемах. Новое: если игра зависла, такой отчёт теперь содержит и небольшой дамп памяти игры: какие её части работали, названия загруженных в неё программных файлов, вашу версию Windows и процессор. Он сделан так, чтобы ваши тексты, имена и пароли в него не попадали.</value></data>
+  <data name="Report.NoticeWith" xml:space="preserve"><value>Отправлять и его</value></data>
+  <data name="Report.NoticeWithout" xml:space="preserve"><value>Отправлять отчёты без него</value></data>
+  <data name="Report.NoticeOff" xml:space="preserve"><value>Отключить автоматические отчёты</value></data>
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Вы не вошли в систему. Войдите снова и повторите попытку.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Сервер сообщества не принял отчёт.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Отчёт слишком велик для отправки. Сохраните его вместо этого.</value></data>

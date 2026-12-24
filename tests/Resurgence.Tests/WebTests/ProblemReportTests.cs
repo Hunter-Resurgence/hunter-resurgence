@@ -37,6 +37,9 @@ public sealed class ProblemReportTests : UiContext
 
         public GameRun? LastRun => run;
         public string ReportConsent { get; set; } = consent;
+        public bool ReportNoticeDue { get; set; }
+        public List<(string Consent, bool WithDump)> Answers { get; } = [];
+        public void AnswerReportNotice(string consent, bool withDump) { Answers.Add((consent, withDump)); (ReportNoticeDue, ReportConsent) = (false, consent); }
         public List<string> Built { get; } = [];
         public int Sent { get; private set; }
         public int Saved { get; private set; }
@@ -90,6 +93,42 @@ public sealed class ProblemReportTests : UiContext
 
         bridge.ReportConsent = "ask";
         await modal.OfferReportConsentAsync(bridge);  // the player chose already: once
+        Assert.Null(modal.Type);
+    }
+
+    // a player who allowed automatic reports under the old text is told again, never over a running hunt; closing is no answer
+    [Fact]
+    public async Task TheNoticeWaitsForTheHuntToEndAndComesAgainUntilItIsAnswered()
+    {
+        var game = new RunningGame();
+        var modal = new ModalService(game);
+        var bridge = new Bridge("auto") { ReportNoticeDue = true };
+        var run = game.Started();
+        var offer = modal.OfferReportConsentAsync(bridge);
+        Assert.False(offer.IsCompleted);
+        Assert.Null(modal.Type);
+        game.Ended(run);
+        modal.Close(); // the dialog of the hunt's end
+        await offer;
+        Assert.Equal(typeof(ReportConsentModal), modal.Type);
+        modal.Close(); // closed without a choice
+        await modal.OfferReportConsentAsync(bridge);
+        Assert.Equal(typeof(ReportConsentModal), modal.Type);
+    }
+
+    [Theory]
+    [InlineData("#notice-with", "auto", true)]
+    [InlineData("#notice-without", "auto", false)]
+    [InlineData("#notice-off", "ask", false)]
+    public void TheNoticeAnswersWithOrWithoutTheDumpOrTurnsAutomaticReportsOff(string button, string consent, bool withDump)
+    {
+        var bridge = Use(new Bridge("auto") { ReportNoticeDue = true });
+        var modal = Services.GetRequiredService<ModalService>();
+        modal.Show<ReportConsentModal>();
+        var cut = Render<ReportConsentModal>();
+        Assert.Empty(cut.FindAll("#consent-auto"));
+        cut.Find(button).Click();
+        Assert.Equal([(consent, withDump)], bridge.Answers);
         Assert.Null(modal.Type);
     }
 

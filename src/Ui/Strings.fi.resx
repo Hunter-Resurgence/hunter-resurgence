@@ -1692,6 +1692,7 @@
   <data name="Data.Intro" xml:space="preserve"><value>Mitä tämä palvelin säilyttää sinusta ja miten pääset niistä eroon.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Mitä tallennetaan</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Tilisi ja pelitietosi (metsästykset, pisteet, viestit), kuvasi (ja niistä jakolinkkejä varten tehdyt kopiot saalikortillasi, jotka poistetaan tallennustilastamme kuvan mukana; muiden sivustojen välimuistiin tallentamat esikatselut vanhenevat siellä itsestään), lähettämäsi varmuuskopio-zipit ja ongelmaraportit, Discord-tunnuksesi jos yhdistät sen, sekä verkkoyhteyden tiedot. Muut metsästäjät näkevät nimimerkkisi, metsästyksesi, pisteesi ja kuvasi.</value></data>
+  <data name="Data.Stored.Hang" xml:space="preserve"><value>Jos peli jumiutuu, ongelmaraportti voi sisältää myös pienen teknisen tallenteen: mitkä pelin osat olivat käynnissä, siihen ladattujen ohjelmatiedostojen nimet, Windows-versiosi ja suorittimesi. Se on tehty jättämään tekstisi, nimet ja salasanat pois.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Tietojesi poistaminen</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Kirjaudu sisään, avaa Palauta varmuuskopiosi ja käytä Poista tietoni. Se poistaa tilisi, pelitietosi, kuvasi ja zipit, ja kirjaa sinut ulos. Muutama tietue säilyy lyhyen aikaa tai turvallisuussyistä (esimerkiksi porttikielto), ja tietosi poistuvat varmuuskopioistamme, kun vanhat poistetaan.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Käyttöehdot</value></data>
@@ -1835,10 +1836,15 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Ongelmaraporttia ei voitu lähettää: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Meni jokin pieleen? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Lähetetäänkö ongelmaraportit?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Jos peli ei käynnisty, launcher voi lähettää meille oman lokinsa, pelin lokit, pelin, launcherin ja WebView2:n Windows-kaatumistapahtumat sekä pelin viimeisimmän kaatumisvedoksen, jotta voimme korjata ongelman.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Jos peli ei käynnisty, launcher voi lähettää meille oman lokinsa, pelin lokit, pelin, launcherin ja WebView2:n Windows-kaatumistapahtumat sekä pelin viimeisimmän kaatumisvedoksen, jotta voimme korjata ongelman. Jos peli jumiutui, se voi lähettää myös pienen tallenteen pelin muistista.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Näytä tiedostot</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Lähetä automaattisesti</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Kysy joka kerta</value></data>
+  <data name="Report.NoticeTitle" xml:space="preserve"><value>Uutta automaattisissa ongelmaraporteissa</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Olet antanut launcherin lähettää ongelmaraportit itsestään. Uutta: jos peli jumiutui, raportti sisältää nyt myös pienen muistivedoksen pelistä: mitkä sen osat olivat käynnissä, siihen ladattujen ohjelmatiedostojen nimet, Windows-versiosi ja suorittimesi. Se on tehty jättämään tekstisi, nimet ja salasanat pois.</value></data>
+  <data name="Report.NoticeWith" xml:space="preserve"><value>Lähetä myös se</value></data>
+  <data name="Report.NoticeWithout" xml:space="preserve"><value>Lähetä raportit ilman sitä</value></data>
+  <data name="Report.NoticeOff" xml:space="preserve"><value>Lopeta automaattiset raportit</value></data>
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Et ole kirjautunut sisään. Kirjaudu uudelleen ja yritä uudestaan.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Yhteisöpalvelin ei hyväksynyt raporttia.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Raportti on liian suuri lähetettäväksi. Tallenna se sen sijaan.</value></data>

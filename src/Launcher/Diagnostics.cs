@@ -146,8 +146,14 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
         return report with { Files = [.. report.Files.Where(f => f != HangEntry)], Bytes = new FileInfo(report.Path).Length };
     }
 
-    /// <summary>The one place that decides which reports the hang dump leaves the PC with: those the player sends or saves himself. The dialog of the page says so before it sends (<c>Report.Info</c>); the window menu's "Report a problem" asks first (<c>Report.HangAsk</c>). No automatic report, whatever <c>report_consent</c> is.</summary>
-    static bool SendsHangDump(string trigger) => trigger == "manual";
+    /// <summary>The one place that decides which reports the hang dump leaves the PC with. Those the player sends or saves himself (the page's dialog says so before it sends, <c>Report.Info</c>; the window menu asks first, <c>Report.HangAsk</c>). Automatic ones when he allowed them knowing that (<see cref="Prefs.ReportTextVersion"/>) and did not leave the dump out; none about a start that never ran (<c>patch</c>).</summary>
+    bool SendsHangDump(string trigger)
+    {
+        if (trigger == "manual") return true;
+        if (trigger == "patch") return false;
+        try { return launcherSettings?.Invoke() is { ReportConsent: "auto", ReportWithoutDump: false, ReportText: >= Prefs.ReportTextVersion }; }
+        catch (Exception e) when (e is not OutOfMemoryException) { return false; }
+    }
 
     /// <summary>The dump the hang record left next to the launcher's log, when it is of the latest game: of <paramref name="last"/>'s own process, or written after that run ended (a game that still hangs, or one whose end nobody watched).
     /// Only a report the player sends himself takes it (<see cref="SendsHangDump"/>).</summary>
@@ -425,7 +431,7 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
             $"  start_with_steam: {Flag(p.StartWithSteam)}", $"  minimize_while_running: {Flag(p.MinimizeWhileRunning)}",
             $"  dxvk_opt_in: {Flag(p.Dxvk)}", $"  dxvk_fallback: {Text(p.DxvkFallback)}", $"  dxvk_written: {(p.DxvkWritten is null ? "not set" : "set")}",
             $"  display_mode: {Text(p.DisplayModeText)}", $"  disable_gpu: {Flag(p.DisableGpu)}", $"  compression: {Flag(p.Compression)}", $"  skip_patches: {Text(string.Join(", ", p.SkipPatches))}",
-            $"  game_settings_saved: {Flag(p.GameSettingsSaved)}", $"  report_consent: {Text(p.ReportConsent)}",
+            $"  game_settings_saved: {Flag(p.GameSettingsSaved)}", $"  report_consent: {Text(p.ReportConsent)}", $"  report_text: {p.ReportText}", $"  report_without_dump: {Flag(p.ReportWithoutDump)}",
             $"  mods_answer: {Text(p.ModsAnswer)}", $"  mods_ignored: {Text(p.ModsIgnored)}",
             $"  steam_option_set: {Text(p.SteamOptionSet)}", $"  steam_option_never: {Flag(p.SteamOptionNever)}",
             $"  steam_option_asked: {(p.SteamOptionAsked is { } a ? a.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "never")}",

@@ -1692,6 +1692,7 @@
   <data name="Data.Intro" xml:space="preserve"><value>Kaj ta strežnik hrani o tebi in kako se tega znebiš.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Kaj je shranjeno</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Tvoj račun in podatki igre (lovi, točke, sporočila), tvoje slike (in njihove kopije s tvojo kartico ulova za povezave za deljenje, izbrisane iz naše shrambe skupaj s sliko; predogledi, ki so jih shranila druga spletna mesta v predpomnilnik, tam potečejo sami), zip-i varnostnih kopij in poročila o težavah, ki jih pošlješ, tvoj Discord id, če ga povežeš, in podatki o povezavi. Drugi lovci vidijo tvoje ime, love, točke in slike.</value></data>
+  <data name="Data.Stored.Hang" xml:space="preserve"><value>Če igra zamrzne, lahko poročilo o težavi vsebuje tudi majhen tehnični zapis: kateri deli igre so tekli, imena v njej naloženih programskih datotek, tvojo različico sistema Windows in procesor. Narejen je tako, da tvoja besedila, imena in gesla izpusti.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Brisanje tvojih podatkov</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Prijavi se, odpri Obnovitev varnostne kopije in uporabi Izbriši moje podatke. Izbriše tvoj račun, podatke igre, slike in zip-e ter te odjavi. Nekaj zapisov ostane za kratek čas ali zaradi varnosti (na primer prepoved), tvoji podatki pa izginejo iz naših varnostnih kopij, ko se stare izbrišejo.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Pogoji uporabe</value></data>
@@ -1835,10 +1836,15 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Poročila o težavi ni bilo mogoče poslati: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Je šlo kaj narobe? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Pošiljam poročila o težavah?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Če se igra ne zažene, nam lahko zaganjalnik pošlje svoj dnevnik, dnevnike igre, dogodke zrušitev sistema Windows za igro, zaganjalnik in WebView2 ter zadnji izpis sesutja igre, da jo popravimo.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Če se igra ne zažene, nam lahko zaganjalnik pošlje svoj dnevnik, dnevnike igre, dogodke zrušitev sistema Windows za igro, zaganjalnik in WebView2 ter zadnji izpis sesutja igre, da jo popravimo. Če je igra zamrznila, lahko pošlje tudi majhen zapis pomnilnika igre.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Pokaži datoteke</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Pošlji samodejno</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Vprašaj me vsakič</value></data>
+  <data name="Report.NoticeTitle" xml:space="preserve"><value>Novost pri samodejnih poročilih</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Zaganjalniku dovoliš, da poročila o težavah pošilja sam. Novo: če je igra zamrznila, tako poročilo zdaj vsebuje tudi majhen izpis pomnilnika igre: kateri njeni deli so tekli, imena v njej naloženih programskih datotek, tvojo različico sistema Windows in procesor. Narejen je tako, da tvoja besedila, imena in gesla izpusti.</value></data>
+  <data name="Report.NoticeWith" xml:space="preserve"><value>Pošiljaj tudi tega</value></data>
+  <data name="Report.NoticeWithout" xml:space="preserve"><value>Pošiljaj poročila brez njega</value></data>
+  <data name="Report.NoticeOff" xml:space="preserve"><value>Ustavi samodejna poročila</value></data>
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Nisi prijavljen. Prijavi se znova in poskusi še enkrat.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Strežnik skupnosti poročila ni sprejel.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Poročilo je preveliko za pošiljanje. Raje ga shrani.</value></data>

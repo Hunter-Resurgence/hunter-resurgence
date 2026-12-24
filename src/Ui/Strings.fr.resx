@@ -1692,6 +1692,7 @@
   <data name="Data.Intro" xml:space="preserve"><value>Ce que ce serveur conserve à votre sujet, et comment s’en débarrasser.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Ce qui est conservé</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Votre compte et vos données de jeu (chasses, scores, messages), vos images (et leurs copies avec la carte de votre prélèvement pour les liens de partage, supprimées de notre stockage avec l’image ; les aperçus que d’autres sites ont mis en cache y expirent d’eux-mêmes), les zips de sauvegarde et les rapports de problème que vous envoyez, votre id Discord si vous le liez, et des données de connexion. Les autres chasseurs voient votre pseudo, vos chasses, scores et images.</value></data>
+  <data name="Data.Stored.Hang" xml:space="preserve"><value>Si le jeu se fige, un rapport de problème peut aussi contenir un petit relevé technique : quelles parties du jeu tournaient, les noms des fichiers programme qu’il avait chargés, votre version de Windows et votre processeur. Il est conçu pour laisser de côté vos textes, noms et mots de passe.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Supprimer vos données</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Connectez-vous, ouvrez « Restaurer votre sauvegarde » et utilisez « Supprimer mes données ». Cela supprime votre compte, vos données de jeu, vos images et vos zips, et vous déconnecte. Quelques enregistrements restent peu de temps ou par sécurité (par exemple un bannissement), et vos données quittent nos sauvegardes quand les anciennes sont supprimées.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Conditions d’utilisation</value></data>
@@ -1835,10 +1836,15 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Le rapport de problème n'a pas pu être envoyé : {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Un souci ? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Envoyer des rapports de problème ?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Si le jeu ne démarre pas, le launcher peut nous envoyer son propre journal, les journaux du jeu, les événements de plantage Windows du jeu, du launcher et de WebView2 et le dernier vidage de plantage du jeu pour que nous le corrigions.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Si le jeu ne démarre pas, le launcher peut nous envoyer son propre journal, les journaux du jeu, les événements de plantage Windows du jeu, du launcher et de WebView2 et le dernier vidage de plantage du jeu pour que nous le corrigions. Si le jeu s’est figé, il peut aussi envoyer un petit relevé de la mémoire du jeu.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Afficher les fichiers</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Envoyer automatiquement</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Me demander à chaque fois</value></data>
+  <data name="Report.NoticeTitle" xml:space="preserve"><value>Nouveau dans les rapports automatiques</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Vous laissez le launcher envoyer des rapports de problème de lui-même. Nouveau : si le jeu s’est figé, un tel rapport contient désormais aussi un petit vidage mémoire du jeu : quelles parties tournaient, les noms des fichiers programme qu’il avait chargés, votre version de Windows et votre processeur. Il est conçu pour laisser de côté vos textes, noms et mots de passe.</value></data>
+  <data name="Report.NoticeWith" xml:space="preserve"><value>L’envoyer aussi</value></data>
+  <data name="Report.NoticeWithout" xml:space="preserve"><value>Envoyer les rapports sans lui</value></data>
+  <data name="Report.NoticeOff" xml:space="preserve"><value>Arrêter les rapports automatiques</value></data>
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Vous n'êtes pas connecté. Reconnectez-vous et réessayez.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Le serveur communautaire n'a pas accepté le rapport.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Le rapport est trop volumineux pour être envoyé. Enregistrez-le plutôt.</value></data>

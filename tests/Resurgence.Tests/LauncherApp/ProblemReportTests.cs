@@ -33,9 +33,9 @@ public class ProblemReportTests
     }
 
     static Diagnostics Make(TempDir temp, GameInstall? install, string[]? settings = null, Func<IEnumerable<string>>? processes = null, Func<IReadOnlyList<GameRun>>? runs = null, string? outFolder = null, Func<string, IEnumerable<string>>? dumps = null,
-        string? launcherLog = null, Func<IReadOnlyList<string>, IEnumerable<string>>? events = null, Func<IReadOnlyList<string>, IEnumerable<Diagnostics.WinEvent>>? faults = null) =>
+        string? launcherLog = null, Func<IReadOnlyList<string>, IEnumerable<string>>? events = null, Func<IReadOnlyList<string>, IEnumerable<Diagnostics.WinEvent>>? faults = null, Func<Prefs?>? launcherSettings = null) =>
         new(() => install, settings ?? [], "1.2.3", runs ?? (() => []), outFolder ?? Path.Combine(temp.Path, "out"), processes ?? (() => ["explorer"]), () => ["Test Antivirus"], () => ["Graphics: Test GPU"],
-            events ?? (names => names.Select(n => $"event 1000 {n} crashed")), dumps: dumps, launcherLog: launcherLog, faults: faults ?? (_ => []));
+            events ?? (names => names.Select(n => $"event 1000 {n} crashed")), dumps: dumps, launcherLog: launcherLog, faults: faults ?? (_ => []), launcherSettings: launcherSettings);
 
     static Dictionary<string, string> Read(string zip)
     {
@@ -112,20 +112,20 @@ public class ProblemReportTests
         var block = system.SkipWhile(l => l != "Launcher settings:").Skip(1).TakeWhile(l => l.StartsWith("  ")).ToList();
         Assert.Equal([
             "  language: fr", "  game_language: de", "  host_language: pt-BR", "  start_with_steam: false", "  minimize_while_running: false", "  dxvk_opt_in: true", "  dxvk_fallback: exit 5", "  dxvk_written: set",
-            "  display_mode: fullscreen", "  disable_gpu: true", "  compression: false", "  skip_patches: log_lock, goose call", "  game_settings_saved: true", "  report_consent: ask", "  mods_answer: started anyway   disable_gpu: false fake: line", "  mods_ignored: d3d9.dll:1",
+            "  display_mode: fullscreen", "  disable_gpu: true", "  compression: false", "  skip_patches: log_lock, goose call", "  game_settings_saved: true", "  report_consent: ask", "  report_text: 0", "  report_without_dump: false", "  mods_answer: started anyway   disable_gpu: false fake: line", "  mods_ignored: d3d9.dll:1",
             "  steam_option_set: /steam", "  steam_option_never: true", "  steam_option_asked: 2026-12-03", @"  game_folder: C:\Users\<user>\Games\hunter", "  last_start: reserve 3, start 2, hour 14"], block);
         var all = string.Join('\n', system);
         foreach (var left in new[] { "direct-host-marker", "before-marker", "file-marker", "old-setup-marker", "dxvk-folder-marker", "11111", "44444" }) Assert.DoesNotContain(left, all);
     }
 
     /// <summary>A report of <paramref name="runs"/> with the launcher's log, and next to it what the hang record left.</summary>
-    static (ProblemReport Report, string Folder) HungReport(TempDir temp, byte[] dump, IReadOnlyList<GameRun> runs, string trigger = "manual", int pid = 4242)
+    static (ProblemReport Report, string Folder) HungReport(TempDir temp, byte[] dump, IReadOnlyList<GameRun> runs, string trigger = "manual", int pid = 4242, Func<Prefs?>? settings = null)
     {
         var folder = Path.Combine(temp.Path, "data");
         var log = Path.Combine(folder, "launcher.log");
         Files.Write(log, "a line");
         File.WriteAllBytes(HangWatch.DumpPath(folder, pid), dump);
-        return (Make(temp, NewGame(temp).Install, runs: () => runs, launcherLog: log).Build(trigger), folder);
+        return (Make(temp, NewGame(temp).Install, runs: () => runs, launcherLog: log, launcherSettings: settings).Build(trigger), folder);
     }
 
     static GameRun Run(TimeSpan started, TimeSpan ran, int? pid) => new(DateTimeOffset.Now - started, ran, -805306369, true, Pid: pid);
@@ -176,6 +176,40 @@ public class ProblemReportTests
         var report = new ProblemReport("none.zip", ["launcher.log"], [], 1, "manual");
         var result = await MainWindow.ReportFromMenu(() => Task.FromResult(report), _ => Task.FromResult(new ReportSent("p1-0a1b2c3d", null)), () => throw new InvalidOperationException("asked"));
         Assert.NotNull(result);
+    }
+
+    // an automatic report takes the dump only of a player who allowed it knowing that; one sent by hand always does
+    [Theory]
+    [InlineData("auto", 0, false, "exitcode", false)] // allowed under the old text, not told yet
+    [InlineData("auto", 1, false, "exitcode", true)]
+    [InlineData("auto", 1, false, "nowindow", true)]
+    [InlineData("auto", 1, true, "exitcode", false)]  // kept automatic reports without it
+    [InlineData("ask", 1, false, "exitcode", false)]
+    [InlineData("auto", 1, false, "patch", false)]
+    [InlineData("auto", 0, false, "manual", true)]
+    [InlineData("auto", 1, true, "manual", true)]
+    public void AnAutomaticReportTakesTheHangDumpOnlyAfterTheNotice(string consent, int text, bool without, string trigger, bool included)
+    {
+        using var temp = new TempDir("resurgence-test-");
+        var prefs = new Prefs { ReportConsent = consent, ReportText = text, ReportWithoutDump = without };
+        var (report, _) = HungReport(temp, "MDMP-hang"u8.ToArray(), [Run(TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(50), 4242)], trigger, settings: () => prefs);
+        Assert.Equal(included, report.Files.Contains("game/hang.dmp"));
+    }
+
+    [Fact]
+    public void TheNoticeIsDueOnlyForAutomaticReportsOfTheOldTextAndItsAnswerIsKept()
+    {
+        using var temp = new TempDir("resurgence-test-");
+        var prefs = new Prefs { ReportConsent = "auto" };
+        var saved = 0;
+        var reporter = new ProblemReporter(Make(temp, null), prefs, () => saved++);
+        Assert.True(reporter.NoticeDue);
+        reporter.AnswerNotice("auto", false);
+        Assert.Equal((false, "auto", true, 1), (reporter.NoticeDue, prefs.ReportConsent, prefs.ReportWithoutDump, saved));
+        prefs.ReportText = 0;
+        reporter.AnswerNotice("ask", false);
+        Assert.Equal((false, "ask"), (reporter.NoticeDue, prefs.ReportConsent));
+        Assert.False(new ProblemReporter(Make(temp, null), new Prefs(), () => { }).NoticeDue); // never asked: the choice comes instead
     }
 
     [Fact]

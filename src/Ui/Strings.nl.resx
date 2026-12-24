@@ -1692,6 +1692,7 @@
   <data name="Data.Intro" xml:space="preserve"><value>Wat deze server over jou bewaart en hoe je het kunt laten verwijderen.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Wat er wordt opgeslagen</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Je account en spelgegevens (jachten, scores, berichten), je afbeeldingen (en kopieën ervan met je afschotkaart voor deellinks, die samen met de afbeelding uit onze opslag worden verwijderd; voorvertoningen die andere sites in de cache hebben, verlopen daar vanzelf), de back-up-zips en probleemmeldingen die je verstuurt, je Discord-id als je die koppelt, en verbindingsgegevens. Andere jagers zien je handle, jachten, scores en afbeeldingen.</value></data>
+  <data name="Data.Stored.Hang" xml:space="preserve"><value>Als het spel vastloopt, kan een probleemrapport ook een kleine technische opname bevatten: welke onderdelen van het spel draaiden, de namen van de geladen programmabestanden, je Windows-versie en je processor. Ze is zo gemaakt dat je teksten, namen en wachtwoorden erbuiten blijven.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Je gegevens verwijderen</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Log in, open Je back-up herstellen en gebruik Mijn gegevens verwijderen. Dat verwijdert je account, spelgegevens, afbeeldingen en zips, en logt je uit. Een paar gegevens blijven kort bewaard of voor de veiligheid (bijvoorbeeld een ban), en je gegevens verdwijnen uit onze back-ups als oude worden verwijderd.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Gebruiksvoorwaarden</value></data>
@@ -1835,10 +1836,15 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Het probleemrapport kon niet worden verzonden: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Is er iets misgegaan? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Probleemrapporten sturen?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Als het spel niet start, kan de launcher ons zijn eigen log, de logs van het spel, Windows-crashgebeurtenissen van het spel, de launcher en WebView2 en de laatste crashdump van het spel sturen zodat we het kunnen oplossen.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Als het spel niet start, kan de launcher ons zijn eigen log, de logs van het spel, Windows-crashgebeurtenissen van het spel, de launcher en WebView2 en de laatste crashdump van het spel sturen zodat we het kunnen oplossen. Als het spel vastliep, kan hij ook een kleine momentopname van het geheugen van het spel sturen.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Bestanden tonen</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Automatisch sturen</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Elke keer vragen</value></data>
+  <data name="Report.NoticeTitle" xml:space="preserve"><value>Nieuw in automatische probleemrapporten</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Je laat de launcher zelf probleemrapporten sturen. Nieuw: als het spel vastliep, bevat zo’n rapport nu ook een kleine geheugendump van het spel: welke onderdelen draaiden, de namen van de geladen programmabestanden, je Windows-versie en je processor. Hij is zo gemaakt dat je teksten, namen en wachtwoorden erbuiten blijven.</value></data>
+  <data name="Report.NoticeWith" xml:space="preserve"><value>Ook meesturen</value></data>
+  <data name="Report.NoticeWithout" xml:space="preserve"><value>Rapporten zonder sturen</value></data>
+  <data name="Report.NoticeOff" xml:space="preserve"><value>Automatische rapporten stoppen</value></data>
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Je bent niet aangemeld. Meld je opnieuw aan en probeer het nog eens.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>De communityserver heeft het rapport niet geaccepteerd.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Het rapport is te groot om te verzenden. Sla het in plaats daarvan op.</value></data>

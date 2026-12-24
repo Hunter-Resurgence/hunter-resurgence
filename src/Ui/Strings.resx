@@ -1692,6 +1692,7 @@
   <data name="Data.Intro" xml:space="preserve"><value>What this server keeps about you, and how to get rid of it.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>What is stored</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Your account and game data (hunts, scores, messages), your pictures (and the copies of them with your harvest card for share links, deleted from our storage with the picture; previews that other sites cached expire there on their own), the backup zips and problem reports you send, your Discord id if you link it, and connection data. Other hunters can see your handle, hunts, scores and pictures.</value></data>
+  <data name="Data.Stored.Hang" xml:space="preserve"><value>If the game freezes, a problem report can also hold a small technical record of it: which parts of the game were running, the names of the program files loaded in it, your Windows version and your processor. It is made to leave out your texts, names and passwords.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Deleting your data</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Sign in, open Restore your backup and use Delete my data. It deletes your account, game data, pictures and zips, and signs you out. A few records stay a short time or for security (for example a ban), and your data leaves our backups as old ones are deleted.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Terms of use</value></data>
@@ -1835,10 +1836,15 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>The problem report could not be sent: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Something went wrong? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Send problem reports?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>If the game fails to start, the launcher can send us its own log, the game's logs, Windows crash events of the game, the launcher and WebView2, and the game's last crash dump so we can fix it.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>If the game fails to start, the launcher can send us its own log, the game's logs, Windows crash events of the game, the launcher and WebView2, and the game's last crash dump so we can fix it. If the game froze, it can also send a small record of the game's memory.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Show files</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Send automatically</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Ask me each time</value></data>
+  <data name="Report.NoticeTitle" xml:space="preserve"><value>New in automatic problem reports</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>You let the launcher send problem reports by itself. New: if the game froze, such a report now also holds a small memory dump of the game: which parts of it were running, the names of the program files loaded in it, your Windows version and your processor. It is made to leave out your texts, names and passwords.</value></data>
+  <data name="Report.NoticeWith" xml:space="preserve"><value>Send it too</value></data>
+  <data name="Report.NoticeWithout" xml:space="preserve"><value>Send reports without it</value></data>
+  <data name="Report.NoticeOff" xml:space="preserve"><value>Stop automatic reports</value></data>
   <data name="Report.ErrSignIn" xml:space="preserve"><value>You are not signed in. Sign in again and try once more.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>The community server did not accept the report.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>The report is too big to send. Save it instead.</value></data>

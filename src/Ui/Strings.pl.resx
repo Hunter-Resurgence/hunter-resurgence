@@ -1692,6 +1692,7 @@
   <data name="Data.Intro" xml:space="preserve"><value>Co ten serwer przechowuje o Tobie i jak się tego pozbyć.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Co jest przechowywane</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Twoje konto i dane z gry (polowania, wyniki, wiadomości), Twoje obrazy (oraz ich kopie z Twoją kartą trofeum dla linków do udostępniania, usuwane z naszego magazynu razem z obrazem; podglądy zapisane w pamięci podręcznej innych serwisów wygasają tam samoczynnie), wysyłane przez Ciebie zipy kopii zapasowych i zgłoszenia problemów, Twój identyfikator Discord, jeśli go połączysz, oraz dane o połączeniu. Inni myśliwi widzą Twój pseudonim, polowania, wyniki i obrazy.</value></data>
+  <data name="Data.Stored.Hang" xml:space="preserve"><value>Jeśli gra się zawiesi, zgłoszenie problemu może zawierać także mały zapis techniczny: które części gry działały, nazwy załadowanych w niej plików programu, twoją wersję Windows i procesor. Jest zrobiony tak, by pominąć twoje teksty, nazwy i hasła.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Usuwanie Twoich danych</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Zaloguj się, otwórz Przywróć kopię zapasową i użyj Usuń moje dane. Usuwa to Twoje konto, dane z gry, obrazy i zipy oraz wylogowuje Cię. Kilka zapisów zostaje na krótko lub ze względów bezpieczeństwa (na przykład ban), a Twoje dane znikają z naszych kopii zapasowych, gdy stare są usuwane.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Warunki korzystania</value></data>
@@ -1835,10 +1836,15 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Nie udało się wysłać raportu o problemie: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Coś poszło nie tak? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Wysyłać raporty o problemach?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Jeśli gra się nie uruchomi, launcher może wysłać nam własny dziennik, dzienniki gry, zdarzenia awarii gry, launchera i WebView2 w systemie Windows oraz ostatni zrzut awaryjny gry, żebyśmy mogli to naprawić.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Jeśli gra się nie uruchomi, launcher może wysłać nam własny dziennik, dzienniki gry, zdarzenia awarii gry, launchera i WebView2 w systemie Windows oraz ostatni zrzut awaryjny gry, żebyśmy mogli to naprawić. Jeśli gra się zawiesiła, może też wysłać mały zapis pamięci gry.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Pokaż pliki</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Wysyłaj automatycznie</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Pytaj za każdym razem</value></data>
+  <data name="Report.NoticeTitle" xml:space="preserve"><value>Nowość w automatycznych zgłoszeniach</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Pozwalasz launcherowi samemu wysyłać zgłoszenia problemów. Nowość: jeśli gra się zawiesiła, takie zgłoszenie zawiera teraz także mały zrzut pamięci gry: które jej części działały, nazwy załadowanych w niej plików programu, twoją wersję Windows i procesor. Jest zrobiony tak, by pominąć twoje teksty, nazwy i hasła.</value></data>
+  <data name="Report.NoticeWith" xml:space="preserve"><value>Wysyłaj też zrzut</value></data>
+  <data name="Report.NoticeWithout" xml:space="preserve"><value>Wysyłaj zgłoszenia bez niego</value></data>
+  <data name="Report.NoticeOff" xml:space="preserve"><value>Wyłącz automatyczne zgłoszenia</value></data>
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Nie jesteś zalogowany. Zaloguj się ponownie i spróbuj jeszcze raz.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Serwer społeczności nie przyjął raportu.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Raport jest za duży, by go wysłać. Zapisz go zamiast tego.</value></data>

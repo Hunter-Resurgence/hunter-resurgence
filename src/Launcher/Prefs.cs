@@ -62,6 +62,12 @@ public sealed class Prefs
     public bool SteamOptionNever { get; set; }
     /// <summary>Problem reports: "unset" (never asked), "auto" (sent by itself after a failed start) or "ask" (only offered).</summary>
     public string ReportConsent { get; set; } = "unset";
+    /// <summary>The version of the consent texts the player answered (<see cref="ReportTextVersion"/>); 0: the text before it named the dump of a hung game.</summary>
+    public int ReportText { get; set; }
+    /// <summary>The player keeps automatic reports, without the dump of a hung game.</summary>
+    public bool ReportWithoutDump { get; set; }
+    /// <summary>The consent texts as they are now: raise it when what an automatic report takes grows, and the players who agreed to less are asked again.</summary>
+    internal const int ReportTextVersion = 1;
     /// <summary>Where the launcher window was when it last closed (its normal size, and whether it was maximized); null: centred at the default size.</summary>
     public WindowPlace? Window { get; set; }
     /// <summary>The launcher's browser starts without hardware acceleration (<see cref="WebViewStart.NoGpuArgument"/>): set when the player accepts the restart that is offered after a start that failed or a page that did not load (<see cref="WebViewStart"/>). Nothing clears it but the player editing launcher.json.</summary>

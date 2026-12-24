@@ -1692,6 +1692,7 @@
   <data name="Data.Intro" xml:space="preserve"><value>Ce păstrează acest server despre dvs. și cum puteți scăpa de aceste date.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Ce este stocat</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Contul și datele dvs. de joc (vânători, scoruri, mesaje), imaginile dvs. (și copiile lor cu cartonașul dvs. de vânătoare pentru linkurile de partajare, șterse din stocarea noastră odată cu imaginea; previzualizările păstrate în cache de alte site-uri expiră acolo de la sine), zip-urile de backup și rapoartele de probleme pe care le trimiteți, id-ul dvs. Discord dacă îl asociați și datele de conexiune. Ceilalți vânători vă văd numele, vânătorile, scorurile și imaginile.</value></data>
+  <data name="Data.Stored.Hang" xml:space="preserve"><value>Dacă jocul se blochează, un raport de problemă poate conține și o mică înregistrare tehnică: ce părți ale jocului rulau, numele fișierelor de program încărcate în el, versiunea dvs. de Windows și procesorul. Este făcută să lase deoparte textele, numele și parolele dvs.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Ștergerea datelor dvs.</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Conectați-vă, deschideți „Restaurați backup-ul” și folosiți „Ștergeți datele mele”. Se șterg contul, datele de joc, imaginile și zip-urile dvs., iar sunteți deconectat. Câteva înregistrări rămân pentru scurt timp sau din motive de securitate (de exemplu o interdicție), iar datele dvs. ies din backup-urile noastre când cele vechi sunt șterse.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Termeni de utilizare</value></data>
@@ -1835,10 +1836,15 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Raportul de problemă nu a putut fi trimis: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Ceva nu a mers bine? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Trimiteți rapoarte de probleme?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Dacă jocul nu pornește, launcherul ne poate trimite jurnalul propriu, jurnalele jocului, evenimentele de blocare Windows ale jocului, ale launcherului și ale WebView2 și ultimul dump de blocare al jocului ca să remediem problema.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Dacă jocul nu pornește, launcherul ne poate trimite jurnalul propriu, jurnalele jocului, evenimentele de blocare Windows ale jocului, ale launcherului și ale WebView2 și ultimul dump de blocare al jocului ca să remediem problema. Dacă jocul s-a blocat, poate trimite și o mică înregistrare a memoriei jocului.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Arătați fișierele</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Trimiteți automat</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Întrebați-mă de fiecare dată</value></data>
+  <data name="Report.NoticeTitle" xml:space="preserve"><value>Noutate în rapoartele automate</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Ați permis launcherului să trimită singur rapoarte de problemă. Nou: dacă jocul s-a blocat, un astfel de raport conține acum și un mic dump de memorie al jocului: ce părți ale lui rulau, numele fișierelor de program încărcate în el, versiunea dvs. de Windows și procesorul. Este făcut să lase deoparte textele, numele și parolele dvs.</value></data>
+  <data name="Report.NoticeWith" xml:space="preserve"><value>Trimite-l și pe el</value></data>
+  <data name="Report.NoticeWithout" xml:space="preserve"><value>Trimite rapoarte fără el</value></data>
+  <data name="Report.NoticeOff" xml:space="preserve"><value>Oprește rapoartele automate</value></data>
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Nu sunteți autentificat. Autentificați-vă din nou și încercați încă o dată.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Serverul comunității nu a acceptat raportul.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Raportul este prea mare pentru a fi trimis. Salvați-l în schimb.</value></data>
