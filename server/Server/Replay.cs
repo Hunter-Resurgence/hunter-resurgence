@@ -116,6 +116,45 @@ public static class Replay
         catch (ArgumentException) { return null; }
     }
 
+    /// <summary>Whether a file served as `type` starts as one: a JPEG (`.jpg`, `.jpeg`), PNG, GIF or WebP file by its first bytes. A file of any other type is not checked. The mirror holds what the original site answered, which for a picture it had dropped was an HTML page under the picture's name; the game cannot read that and shows another picture it has (#1498).</summary>
+    static bool StartsAs(string type, ReadOnlySpan<byte> start) => type switch
+    {
+        "image/jpeg" => start is [0xFF, 0xD8, 0xFF, ..],
+        "image/png" => start is [0x89, 0x50, 0x4E, 0x47, ..],
+        "image/gif" => start is [0x47, 0x49, 0x46, 0x38, ..],
+        "image/webp" => start is [0x52, 0x49, 0x46, 0x46, _, _, _, _, 0x57, 0x45, 0x42, 0x50, ..],
+        _ => true,
+    };
+
+    /// <summary>The start's look at the mirror: one warning with the count and the first 10 paths of the picture files that <see cref="StartsAs"/> refuses (an empty or unreadable one too); no line when there is none. Only the first bytes of each are read and nothing is written. A request judges the bytes it reads itself, so this is only the operator's notice.</summary>
+    static void CheckMirror(string mirrorDir)
+    {
+        if (!Directory.Exists(mirrorDir)) return;
+        var wrong = new List<string>();
+        Span<byte> start = stackalloc byte[12];
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(mirrorDir, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 }))  // hidden files are served too
+            {
+                var type = ContentType(file);
+                if (!type.StartsWith("image/", StringComparison.Ordinal)) continue;  // not opened
+                var read = 0;
+                try
+                {
+                    using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize: 0);  // the operator may replace it meanwhile
+                    read = stream.ReadAtLeast(start, start.Length, throwOnEndOfStream: false);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }  // unreadable: no bytes, so it is listed
+                if (!StartsAs(type, start[..read])) wrong.Add(System.IO.Path.GetRelativePath(mirrorDir, file).Replace('\\', '/'));
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Console.WriteLine($"mirror: WARNING the picture check stopped: {e.Message}"); }
+        if (wrong.Count == 0) return;
+        wrong.Sort(StringComparer.Ordinal);
+        Console.WriteLine($"mirror: WARNING {wrong.Count} picture file(s) not what their names say or unreadable, not served from the mirror (replace each with the real picture, or delete it): "
+            + string.Join(", ", wrong.Take(10)) + (wrong.Count > 10 ? ", …" : ""));
+    }
+
     static readonly Regex PictureUrl = new(@"\A/content/(animal_organs/\d{1,4}/(?:male|female|\d{1,3})\.png|lodge/(?:animals|skulls|weapons|slots|styles|layouts|lodges)/[a-z0-9][\w.-]{0,79})\z", RegexOptions.ECMAScript);
 
     /// <summary>The current build's browser reads every picture whose address contains `static/img` from the game's install and never asks the network, so the in-game page's style sheets (`client.css`, `libs.css`) are served with their pictures under
@@ -710,6 +749,8 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
         public event Action<JsonObject>? Reloaded;
         public readonly State? State;
         public readonly string MirrorDir;
+        /// <summary>The check of the mirror's pictures (<see cref="CheckMirror"/>), which runs beside the serving, so it delays no start.</summary>
+        public readonly Task MirrorChecked;
         /// <summary>Web: our website's domain (sign-in, account pages). GameWeb: the game's own web host, where all of the current build's traffic arrives.</summary>
         public readonly string Gs, Apiv2, Api, Web, GameWeb, Signup;
         public readonly HashSet<string> Sinks;
@@ -725,6 +766,7 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
         public Game(JsonObject cfg, State? state, string mirrorDir)
         {
             (this.cfg, State, MirrorDir) = (cfg, state, mirrorDir);
+            MirrorChecked = Task.Run(() => CheckMirror(mirrorDir));
             Gs = S(cfg, "gameserver_host").ToLowerInvariant();
             Apiv2 = S(cfg, "apiv2_host").ToLowerInvariant();
             Api = S(cfg, "api_host").ToLowerInvariant();
@@ -838,7 +880,7 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
             return null;
         }
 
-        /// <summary>Everything the player state does not answer, in order: archive file pinned to the URL's directory, mirror, archive file found by basename,
+        /// <summary>Everything the player state does not answer, in order: archive file pinned to the URL's directory, mirror (a picture file only when its first bytes are its type's, <see cref="StartsAs"/>), archive file found by basename,
         /// else on a community server the empty reply of a per-player endpoint (<see cref="EmptyReplies"/>), else a miss. The in-game page's files are added after its load on a `#loading` page and before its load ends on the menus, and a no-cache reply can be answered 304 (<see cref="FirstLoad"/>). Which page `/client` is: <see cref="ClientPages"/>.</summary>
         public Reply Fallback(Req r)
         {
@@ -865,7 +907,12 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
                 if (AvatarPicture(r) is { } avatar) return new(200, [("Content-Type", avatar.Type)], avatar.Body, "image");
                 if (r.Host == GameWeb && GameAssets.Find(r.Path) is { } font) return new(200, [("Content-Type", font.Type), ("Cache-Control", "public, max-age=604800")], font.Body, "font");
                 var f = MirrorPath(MirrorDir, r.Host, r.Path) ?? MapTile(r) ?? PictureMirror(r);
-                if (f != null) return new(200, [("Content-Type", ContentType(System.IO.Path.GetFileName(f)))], File.ReadAllBytes(f), "mirror");
+                if (f != null)
+                {
+                    var type = ContentType(System.IO.Path.GetFileName(f));
+                    var body = File.ReadAllBytes(f);  // judged as read, so a file the operator replaced counts at once
+                    if (StartsAs(type, body)) return new(200, [("Content-Type", type)], body, "mirror");
+                }
                 data = ArchiveFile(Cfg, r.Host, archived, exact: false);
                 if (data != null) return new(200, [("Content-Type", ContentType(r.Path))], data, "archive");
                 if (r.Host == GameWeb && archived == GameAssets.PawIcon) return new(200, [("Content-Type", "image/png")], GameAssets.Paw, "image");
