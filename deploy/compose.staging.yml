@@ -31,6 +31,7 @@ services:
     logging: *logging
     image: ${SERVER_IMAGE:?a digest reference written by the roll-out}
     restart: unless-stopped
+    stop_grace_period: 30s # as production's server (compose.yml)
     environment:
       SERVER_STAGING: "1" # the guard that tells the server it runs on the staging copy
       SERVER_SETTINGS: /srv/config/settings.json # the staging settings: paths in it are absolute (/srv/install, ...), a relative one would be taken from /srv/config

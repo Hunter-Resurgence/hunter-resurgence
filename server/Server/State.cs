@@ -3026,6 +3026,9 @@ public sealed partial class State
     /// <summary>The anti-cheat service, when the settings turn it on (null: off).</summary>
     public Seam? Seam { get; set; }
 
+    /// <summary>The keys of the service's values, set while its decisions are stored (observe or enforce with an address); null: no row is added to `brought_harvests`.</summary>
+    public SeamRefs? DecisionRefs { get; set; }
+
     /// <summary><paramref name="from"/> and <paramref name="under"/>: the game's request and the token it came with, for the facts the anti-cheat service gets after the commit.</summary>
     public byte[] HeartbeatReply(long account, byte[] body, Req? from = null, Store.Credential? under = null)
     {
@@ -3700,6 +3703,9 @@ public sealed partial class State
     {
         var confirm = DateTime.ParseExact((string)page["timestamp"]!, "yyyy-MM-dd'T'HH:mm:ss'Z'", null,
                                           DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
+        // The original showed 0 for a bird of the A/G species shot on the ground; the game sends a value all the same (#1108).
+        var lastState = hits.LastOrDefault()?["animal_state"];
+        var groundBird = Py.IsNum(page["species"]) && Scoring.BIRDS_AG.Contains((int)Py.L(page["species"])) && Py.IsNum(lastState) && !Scoring.InFlying(lastState);
         return new JsonObject
         {
             ["hits"] = new JsonArray(hits.Select(h => (JsonNode?)new JsonObject
@@ -3717,7 +3723,7 @@ public sealed partial class State
                 ["score"] = Py.Truthy(page["score"]) ? C(page["score"]) : null,
                 ["wound_time"] = Py.D(G(e3, "wound_time", 0)) / 1000,
                 ["confirmTs"] = new DateTimeOffset(confirm).ToUnixTimeSeconds(),
-                ["photo"] = photo, ["harvest_value"] = Py.D(G(e3, "harvest_value", 0)) / 1000,
+                ["photo"] = photo, ["harvest_value"] = groundBird ? 0 : Py.D(G(e3, "harvest_value", 0)) / 1000,
                 ["scoreType"] = Py.Truthy(page["score_type"]) ? C(page["score_type"]) : null,
             },
             ["userId"] = C(userId), ["species"] = C(page["species"]),

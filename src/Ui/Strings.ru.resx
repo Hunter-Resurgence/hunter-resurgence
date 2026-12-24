@@ -1894,6 +1894,7 @@
   <data name="Exit.NoWindow" xml:space="preserve"><value>Игра не открыла окно, поэтому лаунчер её закрыл. Обновите драйвер видеокарты, закройте другие копии игры и запустите её снова. Если это повторится, отправьте отчёт о проблеме.</value></data>
   <data name="Exit.Router" xml:space="preserve"><value>Игра была закрыта во время начала охоты. Это может занять до 30 секунд, пока игра ищет ваш роутер, и её окно может не отвечать. Запустите игру снова и подождите.</value></data>
   <data name="Exit.DirectCut" xml:space="preserve"><value>Сервер ответил, но его ответ так и не дошёл до игры. Похоже, ваша сеть обрывает большие загрузки с хоста нашего сервера (Cloudflare). Поможет VPN в режиме полного туннеля (TUN) или Cloudflare WARP; приложение VPN в режиме прокси охватывает только лаунчер, но не игру.</value></data>
+  <data name="Exit.DirectTimeout" xml:space="preserve"><value>Время ожидания соединения игры с сервером истекло. Возможно, ваша сеть блокирует или обрывает трафик к хосту нашего сервера (Cloudflare). Может помочь VPN в режиме полного туннеля (TUN) или Cloudflare WARP; приложение VPN в режиме прокси охватывает только лаунчер, но не игру.</value></data>
   <data name="Exit.Mods" xml:space="preserve"><value>Игра вылетела из-за файлов модов в её папке: {0}.</value></data>
   <data name="Exit.MoveMods" xml:space="preserve"><value>Убрать их</value></data>
   <data name="Exit.RestoreMods" xml:space="preserve"><value>Вернуть их</value></data>

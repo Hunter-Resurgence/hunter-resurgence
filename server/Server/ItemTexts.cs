@@ -12,6 +12,9 @@ public sealed class ItemTexts(MissionTexts texts)
     /// <summary>The texts of the folder `item_texts_dir` (game text: not in the repository); a missing folder or file means English for it, as for <see cref="MissionTexts.Load"/>.</summary>
     public static ItemTexts Load(string dir, TextWriter? log = null) => new(MissionTexts.Load(dir, log, "item"));
 
+    /// <summary>As <see cref="MissionTexts.AddTo"/>.</summary>
+    public void AddTo(System.Security.Cryptography.IncrementalHash hash) => texts.AddTo(hash);
+
     // the fields of an item and of a bundle that have a text, with the end of their keys
     static readonly (string Field, string Key)[] ItemFields = [("name", "name"), ("variationname", "variant"), ("description", "desc")], BundleFields = [("name", "name"), ("description", "desc")], NameField = [("name", "name")];
 

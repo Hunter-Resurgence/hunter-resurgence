@@ -216,6 +216,11 @@ public static class GameApi
                .WithDescription("Like StartSinglePlayer, for the catalogue's tutorial `tutorial_id` (0 is 1; 400 for any other). Opens no expedition: the session's connect "
                                 + "carries the tutorial (`mode` 1) and, until the next hunt starts, Inventory/move_multiple2 is ignored.")
                .Body<StartTutorialForm>("application/json").Produces(200, contentType: "application/json");
+            // the previous in-game page (PreviousPage.cs) asks this before it reads the catalogue, and keeps a catalogue while the answer is the same
+            api.MapExactPost(game, APPLICATION_TOKEN, r => new(200, JsonAnyOrigin(), Py.DumpBytes(new JsonObject { ["token"] = s.CatalogueVersion() }), "state"))
+               .WithName("ApplicationToken").WithSummary("Whether the in-game pages' catalogue is current")
+               .WithDescription("`{token}`: a value that changes with the catalogue; the previous in-game page reads the catalogue again when it differs.")
+               .Produces(200, contentType: "application/json");
             api.MapExactPost(game, CLIENT_APPLICATION, r => new(200, JsonAnyOrigin(), s.ClientApplicationReply(MissionTexts.RequestLanguage(r)), "state"))
                .WithName("ClientApplication").WithSummary("The catalogue the in-game pages read")
                .WithDescription("The species, items, reserves and locations of the player state (missions only with a catalogue file).")

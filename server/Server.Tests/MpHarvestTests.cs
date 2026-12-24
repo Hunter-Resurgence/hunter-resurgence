@@ -8,7 +8,7 @@ namespace Resurgence.Server.Tests;
 
 /// <summary>In a multiplayer game a harvest counts for the player who shot the animal last, and only for that player (#857): `State.CreditOf` and `CreditHarvest`, and the cleanup of past harvests
 /// (`admin mp-harvests`, `State.MoveMpHarvests`). The players are invented; the mule deer buck scores 168.8186 and pays round(66.4) gm$, as in `StateTests`.</summary>
-public class MpHarvestTests : StateTestBase
+public partial class MpHarvestTests : StateTestBase
 {
     const long HOST = 11, GUEST = 12, THIRD = 13;
     const string Start = "start=101&loctype=LODGE&reserve=2&time=540&loadout_id=0";

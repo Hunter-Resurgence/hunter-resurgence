@@ -1,6 +1,7 @@
 // What a community server's account shows of itself where no restore filled the rows: Me/me from the account, Inventory/list
 // from the items table. A local server never calls these.
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -623,6 +624,23 @@ public sealed partial class State
     {
         using var con = Con(account);
         return C(MeOf(con, account)["avatar"]);
+    }
+
+    volatile Tuple<(MissionTexts, ItemTexts, long, string), string>? catalogueVersion;
+
+    /// <summary>A value that changes with <see cref="ClientApplicationReply"/> in any language: a hash of the English reply and of the loaded texts. Made again only for other texts,
+    /// another season or another running mission bonus.</summary>
+    public string CatalogueVersion()
+    {
+        var key = (Texts, ItemTexts, Online ? (long)Store.Seasons().Last().No : 0L, Boosted(1000, Clock()).Mark);
+        if (catalogueVersion is { } made && made.Item1.Equals(key)) return made.Item2;
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        hash.AppendData(ClientApplicationReply());
+        key.Item1.AddTo(hash);
+        key.Item2.AddTo(hash);
+        var value = Convert.ToHexStringLower(hash.GetHashAndReset(), 0, 16);
+        catalogueVersion = Tuple.Create(key, value);
+        return value;
     }
 
     /// <summary>The in-game pages' catalogue: the keys they read of the application catalogue (species with the permitted ammo of

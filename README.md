@@ -50,6 +50,7 @@ Next time, press **Play** in Steam (or **Hunt now** on the website, or the Start
 **Your progress**
 - Skills, statistics, achievements, ranks, milestones and personal bests; HunterScore.
 - Leaderboards by season (score and range per species, Hall of Fame, personal bests) and the minigame boards.
+- Competitions while the operator runs them: every harvest that fits the rules counts, with no sign-up.
 - Lodges you can edit, taxidermy and trophies, the gallery, dogs and their level rewards.
 - Game Management on the website and in the launcher: rename and lock your lodges, refill your bait sites. Placed items, pick-ups and stack transfers work in the game.
 - Loadouts, saved and chosen at launch.
@@ -72,7 +73,7 @@ Next time, press **Play** in Steam (or **Hunt now** on the website, or the Start
 
 Planned, with no dates:
 
-- Competitions and antler boards
+- Antler boards
 - The full in-game map
 - Offline / LAN play on your own PC
 

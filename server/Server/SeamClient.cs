@@ -15,8 +15,9 @@ public static class SeamLimits
     /// <summary>After <see cref="StartFailures"/> failed `start` calls in a row, no `start` call for <see cref="StartPause"/>.</summary>
     public const int StartFailures = 3;
     public static readonly TimeSpan StartPause = TimeSpan.FromSeconds(10);
-    /// <summary>The next `sync`: after <see cref="SyncSoon"/> while anything waits, else after <see cref="SyncIdle"/>; at an orderly stop one last one of at most <see cref="StopWait"/>.</summary>
-    public static readonly TimeSpan SyncSoon = TimeSpan.FromSeconds(2), SyncIdle = TimeSpan.FromSeconds(15), StopWait = TimeSpan.FromSeconds(5);
+    /// <summary>The next `sync`: after <see cref="SyncSoon"/> while anything waits, else after <see cref="SyncIdle"/>; at an orderly stop one last one of at most <see cref="StopWait"/>. A `sync` that follows at once waits <see cref="PageGap"/>.</summary>
+    public static readonly TimeSpan SyncSoon = TimeSpan.FromSeconds(2), SyncIdle = TimeSpan.FromSeconds(15), StopWait = TimeSpan.FromSeconds(5),
+                                    PageGap = TimeSpan.FromMilliseconds(100);
     public const int StartReply = 8 << 10, RelayReply = 8 << 20, SyncReply = 12 << 20, ForgetReply = 4 << 20;
 
     /// <summary>The headers a call may carry: at most this many names and bytes (names and values), else none.</summary>
@@ -52,13 +53,13 @@ public static class SeamLimits
     public const int SecretBytes = 32;
 }
 
-/// <summary>The settings `attestation`, `attestation_service` and `attestation_service_secret_file`, read at the start only.</summary>
+/// <summary>The settings `attestation`, `attestation_service`, `attestation_service_secret_file` and `attestation_keep_days`, read at the start only.</summary>
 public static class SeamSettings
 {
     public const string Mode = "attestation", Service = "attestation_service", SecretFile = "attestation_service_secret_file";
     public const string Off = "off", Observe = "observe", Enforce = "enforce";
 
-    /// <summary>Checks the three keys of <paramref name="root"/> and puts them in <paramref name="cfg"/> (the file's path made absolute); InvalidDataException says what is wrong.</summary>
+    /// <summary>Checks these keys of <paramref name="root"/> and puts them in <paramref name="cfg"/> (the file's path made absolute); InvalidDataException says what is wrong.</summary>
     public static void Parse(JsonObject root, JsonObject cfg, string baseDir)
     {
         var mode = root[Mode] switch
@@ -84,7 +85,22 @@ public static class SeamSettings
         cfg[Mode] = mode;
         cfg[Service] = address;
         cfg[SecretFile] = file;
+        cfg[Keep] = root[Keep] switch
+        {
+            null => DefaultKeepDays,
+            JsonValue v when v.TryGetValue<int>(out var days) && days >= Decisions.HashDays && days <= 3650 => days,
+            _ => throw new InvalidDataException($"{Keep}: a whole number of days from {Decisions.HashDays} to 3650"),
+        };
     }
+
+    /// <summary>`attestation_keep_days`: how long after an account's deletion the decisions still name it (Decisions.Purge).</summary>
+    public const string Keep = "attestation_keep_days";
+    public const int DefaultKeepDays = 180;
+
+    public static int KeepDays(JsonObject cfg) => (int?)cfg[Keep] ?? DefaultKeepDays;
+
+    /// <summary>Whether the settings turn the service on: a mode other than off and an address.</summary>
+    public static bool Calls(JsonObject cfg) => ((string?)cfg[Mode] ?? Off) != Off && (string?)cfg[Service] is not null;
 
     static bool Address(string text)
     {

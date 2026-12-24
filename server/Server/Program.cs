@@ -15,6 +15,7 @@ const string AdminUsage = """
                        dotnet run --project server/Server -- admin spawn <reserve> <animal> <males> [females] [x z radius]
     --account names another account (user id or handle); without it the local account gets it.
     admin player-ref --hash <ref> | --account <id> | --handle <name> | --hunt <id> tells which account a value of the anti-cheat service's calls is, and back: one JSON line {"ref", "account", "handle"}, with "hunt" (the hunt's value) for --hunt (docs/server.md#anti-cheat-service). Reads only.
+    admin brought-harvests <ref> | admin restore-brought <ref> lists the harvests one player's game brought to others (<ref>: his value in the anti-cheat service's calls), one JSON line each, newest first; restore-brought puts all of them back on the boards, and a decision made before the command does not leave them out again (docs/server.md#anti-cheat-service). brought-harvests reads only; restore-brought writes nothing when there is nothing to restore.
     admin maintenance --at <UTC time> [--minutes <expected length>] [--note "<text>"] | admin maintenance --cancel announces a planned downtime (docs/server.md#planned-downtime): hunting players get an in-game notice 30, 10, 5 and 1 minute before it and the website and the launcher show a banner. Without options it says what is announced.
     admin traffic [--country <XX>] [--since <ISO time>] [--gap <seconds>] prints, per country of the hunts since then (default 7 days; `-`: no country recorded), the hunts, the ones that never connected, the ones whose connect got no heartbeat, the ones under 60 s, the ones that ended by silence, the ones with a silence between two heartbeats over --gap seconds (default 60) and the failed % (docs/server.md#network-logs); --country shows one.
     admin faces [--apply] makes every account's face a 3D face of its body's gender (dry run without --apply: prints the counts).
@@ -274,10 +275,40 @@ void Admin(string[] a)
             if (!long.TryParse(value, out var parsed)) { Die($"{option} takes a number, not {value}"); return; }
             number = parsed;
         }
-        var found = PlayerRef.Find(new Store(path, null, upkeep: false), option == "--hash" ? value : null, option == "--account" ? number : null,
+        Store reading;
+        try { reading = new Store(path, null, upkeep: false, migrate: false); }  // a read: nothing is created, migrated or written
+        catch (InvalidOperationException e) { Die(e.Message); return; }
+        reading.ReadOnly();
+        var found = PlayerRef.Find(reading, option == "--hash" ? value : null, option == "--account" ? number : null,
                                    option == "--handle" ? value : null, option == "--hunt" ? number : null);
         if (found is null) { Die($"no account for {option} {value}"); return; }
         Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(found, System.Text.Json.JsonSerializerOptions.Web));
+        return;
+    }
+    if (a.Length > 0 && a[0] is "brought-harvests" or "restore-brought")
+    {
+        // the harvests one player's game brought to others (docs/server.md#anti-cheat-service), by his value in the service's calls; the deployed server has no admin listener
+        if (a[1..] is not [var bringer]) { Die(AdminUsage); return; }
+        var path = Path.Combine(settings.DataDir, "state.db");
+        if (!File.Exists(path)) Die($"no database at {path}: the server has not run here yet");
+        Store store;
+        try { store = new Store(path, null, upkeep: false, migrate: false); }  // the server's start makes the tables; neither command does
+        catch (InvalidOperationException e) { Die(e.Message); return; }
+        BroughtHarvest[]? rows;
+        if (a[0] == "restore-brought")
+            rows = Decisions.Restore(store, bringer, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        else
+        {
+            store.ReadOnly();
+            using var con = store.Open();
+            rows = Decisions.List(con, bringer);
+        }
+        foreach (var row in rows ?? [])
+            Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(row, System.Text.Json.JsonSerializerOptions.Web));
+        if (rows is null)
+            Console.WriteLine("nothing to restore: no harvest, decision or shadowed hunt is stored for this value; nothing written");
+        else if (a[0] == "restore-brought")
+            Console.WriteLine($"restored {rows.Length} brought harvests, {rows.Count(r => r.Hidden)} of them were left out (listed above as they were)");
         return;
     }
     if (a.Length > 0 && a[0] == "maintenance")
@@ -1085,6 +1116,7 @@ void Admin(string[] a)
         Directory.CreateDirectory(settings.DataDir);
         var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
+        if (SeamSettings.Calls(settings.Cfg)) loaded.DecisionRefs = new(loaded.Store.JwtKey);  // a harvest moved here gets its brought row, as a credited one
         foreach (var line in loaded.MoveMpHarvests(a.Contains("--apply"))) Console.WriteLine(line);
         return;
     }
@@ -1678,6 +1710,7 @@ async Task Serve()
     try
     {
         var game = new Replay.Game(settings.Cfg, state, settings.MirrorDir) { PageTexts = PageTexts.Load((string)settings.Cfg["page_texts_dir"]!, Console.Out) };
+        ClientPages.LogChoice(game, Console.Out);
         var app = ServerApp.Build(new ServerOptions(game, settings.DataDir,
             Console: true, settings.TrustedProxies, settings.HostHeader, settings.MaxBodyBytes,
             AdminListeners: settings.AdminListeners, WebsitePeers: settings.WebsitePeers), k =>

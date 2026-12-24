@@ -32,6 +32,7 @@ services:
     environment:
       LINK_DISCORD: ${LINK_DISCORD:-} # the Discord invite on the launcher's start page, written into .env by every deploy; empty: settings.json decides
       SENTRY_RELEASE: ${SERVER_TAG:-} # the deployed commit, the release its error reports are filed under (they are on with sentry_dsn of settings.json, docs/deploy.md#error-tracking)
+    stop_grace_period: 30s # an orderly stop may wait 10 s for the anti-cheat service (docs/deploy.md#deploys)
     volumes:
       - serverdata:/data # the SQLite databases (ADR 0001); the image gives /data to the app user
       - ${SERVER_DIR}:/srv:ro # the operator's files, never committed: settings.json, the game install, mirror (docs/deploy.md); the data files are in the data volume
