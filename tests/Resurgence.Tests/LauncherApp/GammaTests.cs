@@ -521,6 +521,30 @@ public sealed class GammaTests : IDisposable
     }
 
     [Fact]
+    public async Task TheDesktopHasItsColoursBackWithinATenthOfASecondWhileTheOptionsFileIsReadOnceASecond()
+    {
+        var start = new DateTime(2030, 1, 1);
+        var now = start;
+        var g = new Gamma(display, prefs, () => true, clock: () => now);
+        var w = new FakeWindow();
+        var own = display.Ramps["D1"];
+        var reads = 0;
+        List<(double At, bool Tinted)> seen = []; // at every pause: what the display holds since the look before it
+        await Gamma.KeepAsync(w, g, () => { reads++; return 80; }, 42, () => now - start < TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(1), wait: pause =>
+        {
+            seen.Add(((now - start).TotalMilliseconds, !display.Ramps["D1"].SequenceEqual(own)));
+            now += pause;
+            var t = (now - start).TotalMilliseconds;
+            w.Front = t is < 1050 or >= 2050; // the player leaves the game just after a look and comes back
+            return Task.CompletedTask;
+        });
+        Assert.Equal(3, reads);
+        Assert.Equal(1100, seen.First(s => s.At > 1050 && !s.Tinted).At); // the display's own ramp is back at the next look
+        Assert.Equal(2100, seen.First(s => s.At > 2050 && s.Tinted).At); // and the game's at the next look after the return
+        Assert.Equal(own, display.Ramps["D1"]);
+    }
+
+    [Fact]
     public void ANewGameTakesOverFromThePreviousRunsRetriesAndEndOfRunRestore()
     {
         var a = gamma.Begin();
