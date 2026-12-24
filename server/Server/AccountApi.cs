@@ -744,7 +744,7 @@ public static class AccountApi
             .WithName("AccountReferralCode").WithSummary("Enter a referral code (JSON `{code}`)")
             .WithDescription("Once per account, never changed. The code is read without case, spaces and dashes. Answers `{status: ok, recruiter, reward}` (the recruiter's handle; `reward` the recruit reward paid at once, null when none is set; its `gm` includes the price of items paid in gm$ instead, listed in `instead`; the game gets it with its next heartbeat or connect), "
                              + "or 409 `{status}` with `unknown` (no such code), `own` (his own), `already` (he entered one), `expired` (the window closed) or `banned` (the code's owner is banned); 400 `invalid` for another body; 401 `signed_out`; "
-                             + "429 `rate_limited` with `Retry-After` after 5 refused codes in an hour of the account or of its address.")
+                             + "429 `rate_limited` with `Retry-After` after 5 refused codes in an hour of the account or 20 of its address.")
             .Produces(200, contentType: "application/json");
 
         group.MapGet("/daily-links", (HttpContext ctx) =>

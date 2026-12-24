@@ -212,14 +212,14 @@ public sealed partial class State
 
     /// <summary>The player enters a code (POST /account/referral/code): `ok` with the recruiter's handle and the reward paid at once (null: none is set), or why not: `already`, `expired`, `unknown`, `own`
     /// or `banned` (the code's owner); a refusal is written to the log. His hunterscore and server playtime now are the start of what the qualification counts.
-    /// After <see cref="CodeRefusalsPerHour"/> refusals in the last hour of the account or of `address` (an IPv6 one as its /64): `wait`, the code is not looked at and nothing is written, a log line says which of the two is at the limit (one an hour per account) and the review channel is alerted (#1786).</summary>
+    /// After <see cref="CodeRefusalsPerHour"/> refusals in the last hour of the account, or <see cref="AddressCodeRefusalsPerHour"/> of `address` (an IPv6 one as its /64): `wait`, the code is not looked at and nothing is written, a log line says which of the two is at the limit (one an hour per account) and the review channel is alerted (#1786).</summary>
     public (string Status, string? Recruiter, Reward? Reward) EnterReferralCode(long account, string? raw, string? website = null, string? address = null)
     {
         var now = Clock();
         var keys = CodeKeys(account, address);
         if (CountCodeAttempt(keys, now) is { } limited)
         {
-            var hit = $"{limited}: {CodeRefusalsPerHour} refused codes an hour";
+            var hit = $"{limited.Whose}: {limited.Limit} refused codes an hour";
             if (Guard.Once("referral limit " + account, 3600)) Guard.Log($"referral code limit: account {account}: limited by {hit}");  // the record when the alert limiter drops the alert
             Guard.Raise(account, "\U0001F6A8", "Referral code limit hit", fields: [("limit", hit)]);
             return ("wait", null, null);
@@ -230,32 +230,33 @@ public sealed partial class State
         {
             if (result.Status is null or "ok")  // only a refusal stays counted
                 lock (codeRefusals)
-                    foreach (var key in keys) codeRefusals.GetValueOrDefault(key)?.Remove(now);
+                    foreach (var (key, _) in keys) codeRefusals.GetValueOrDefault(key)?.Remove(now);
         }
         if (result.Status != "ok") Console.WriteLine($"referral code refused: account {account}: {result.Status}, entered \"{Printable(raw)}\"");
         return result;
     }
 
-    /// <summary>The refused codes an account, and an address, may have in an hour.</summary>
-    public const int CodeRefusalsPerHour = 5;
+    /// <summary>The refused codes an account may have in an hour, and an address: more for an address, which several players of one home share.</summary>
+    public const int CodeRefusalsPerHour = 5, AddressCodeRefusalsPerHour = 20;
 
     // ponytail: in memory, so a restart forgets the refusals
     readonly Dictionary<string, List<double>> codeRefusals = [];
 
-    static string[] CodeKeys(long account, string? address) =>
-        IpRange.Parse(address) is { } range ? [$"account {account}", $"address {range}"] : [$"account {account}"];  // an IPv6 address is its /64, as the IP bans take it
+    static (string Key, int Limit)[] CodeKeys(long account, string? address) =>
+        IpRange.Parse(address) is { } range ? [($"account {account}", CodeRefusalsPerHour), ($"address {range}", AddressCodeRefusalsPerHour)]  // an IPv6 address is its /64, as the IP bans take it
+            : [($"account {account}", CodeRefusalsPerHour)];
 
-    /// <summary>Counts an attempt under every key before the code is looked at, so parallel guesses cannot pass the limit (an accepted one is given back); null when counted, else nothing is counted and the answer says whose limit is reached: `account` or `address`.</summary>
-    string? CountCodeAttempt(string[] keys, double now)
+    /// <summary>Counts an attempt under every key before the code is looked at, so parallel guesses cannot pass a limit (an accepted one is given back); null when counted, else nothing is counted and the answer says whose limit is reached (`account` or `address`) and the limit.</summary>
+    (string Whose, int Limit)? CountCodeAttempt((string Key, int Limit)[] keys, double now)
     {
         lock (codeRefusals)
         {
             if (codeRefusals.Count > 10_000)
                 foreach (var (key, times) in codeRefusals.ToList())
                     if (times.All(t => now - t >= 3600)) codeRefusals.Remove(key);
-            foreach (var key in keys)
-                if (codeRefusals.TryGetValue(key, out var times) && times.RemoveAll(t => now - t >= 3600) >= 0 && times.Count >= CodeRefusalsPerHour) return key[..key.IndexOf(' ')];
-            foreach (var key in keys)
+            foreach (var (key, limit) in keys)
+                if (codeRefusals.TryGetValue(key, out var times) && times.RemoveAll(t => now - t >= 3600) >= 0 && times.Count >= limit) return (key[..key.IndexOf(' ')], limit);
+            foreach (var (key, _) in keys)
             {
                 if (!codeRefusals.TryGetValue(key, out var times)) codeRefusals[key] = times = [];
                 times.Add(now);
@@ -269,8 +270,8 @@ public sealed partial class State
     {
         var (now, wait) = (Clock(), 1.0);
         lock (codeRefusals)
-            foreach (var key in CodeKeys(account, address))
-                if (codeRefusals.TryGetValue(key, out var times) && times.Count >= CodeRefusalsPerHour) wait = Math.Max(wait, times.Min() + 3600 - now);
+            foreach (var (key, limit) in CodeKeys(account, address))
+                if (codeRefusals.TryGetValue(key, out var times) && times.Count >= limit) wait = Math.Max(wait, times.Min() + 3600 - now);
         return (int)Math.Ceiling(wait);
     }
 

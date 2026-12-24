@@ -215,14 +215,15 @@ public class ReferralTests : StateTestBase
         var sixth = await Enter(b, code);
         Assert.Equal((429, "rate_limited"), (sixth.Status, (string)JsonNode.Parse(sixth.Body)!["status"]!));
         Assert.Equal("3600", sixth.Headers.Single(h => h.Item1 == "Retry-After").Item2);
-        Assert.Equal(429, (await Enter(c, code)).Status);  // the same address, another account
         Assert.Null(Status(b)["enteredCode"]);
-        Assert.Null(Status(c)["enteredCode"]);
-        Assert.Equal(2, alerts.Count);  // one for each account that was stopped
-        Assert.Equal(429, (await Enter(b, code)).Status);
-        Assert.Equal(2, alerts.Count);  // once an hour
+        Assert.Single(alerts);
+        at += 600;
+        Assert.Equal("3000", (await Enter(b, code)).Headers.Single(h => h.Item1 == "Retry-After").Item2);
+        Assert.Single(alerts);  // once an hour
+        Assert.Equal(409, (await Enter(c, "ZZZZ2222")).Status);  // the same address, another account: its own count
+        Assert.Equal(200, (await Enter(c, code)).Status);
 
-        at += Hour;
+        at += Hour - 600;
         Assert.Equal(200, (await Enter(b, code)).Status);
         Assert.Equal("alice", (string)Status(b)["recruiter"]!);
     }
@@ -231,7 +232,7 @@ public class ReferralTests : StateTestBase
     public void AnAcceptedCodeIsNotCountedAgainstItsAddress()
     {
         var code = Code(Account("alice"));
-        for (var i = 0; i <= State.CodeRefusalsPerHour; i++) Assert.Equal("ok", state.EnterReferralCode(Account($"p{i}"), code, address: "203.0.113.9").Status);
+        for (var i = 0; i <= State.AddressCodeRefusalsPerHour; i++) Assert.Equal("ok", state.EnterReferralCode(Account($"p{i}"), code, address: "203.0.113.9").Status);
     }
 
     [Fact]
@@ -244,16 +245,25 @@ public class ReferralTests : StateTestBase
     }
 
     [Fact]
-    public void SeveralAccountsOfOneIPv6NetworkShareItsLimitAndTheAlertAndTheLogSaySo()
+    public void TheTwentiethRefusalOfAnAddressStopsEveryAccountThereForTheRestOfTheHour()
     {
         List<string> alerts = [], lines = [];
         (state.Guard.Post, state.Guard.Log) = (alerts.Add, lines.Add);
-        for (var i = 0; i < State.CodeRefusalsPerHour; i++) Assert.Equal("unknown", state.EnterReferralCode(Account($"p{i}"), "ZZZZ2222", address: $"2001:db8:1:2::{i + 1}").Status);
+        var code = Code(Account("alice"));
+        var first = Account("p0");
+        for (var i = 0; i < State.AddressCodeRefusalsPerHour; i++)  // one IPv6 /64, an account each
+            Assert.Equal("unknown", state.EnterReferralCode(i == 0 ? first : Account($"p{i}"), "ZZZZ2222", address: $"2001:db8:1:2::{i + 1}").Status);
         var last = Account("late");
-        Assert.Equal("wait", state.EnterReferralCode(last, "ZZZZ2222", address: "2001:db8:1:2:ffff::1").Status);
-        Assert.Contains("limit: address: 5 refused codes an hour", Assert.Single(alerts));
-        Assert.Equal($"referral code limit: account {last}: limited by address: 5 refused codes an hour", Assert.Single(lines));
+        at += 600;
+        Assert.Equal("wait", state.EnterReferralCode(last, code, address: "2001:db8:1:2:ffff::1").Status);
+        Assert.Equal(3000, state.ReferralCodeRetryAfter(last, "2001:db8:1:2:ffff::1"));
+        Assert.Contains("limit: address: 20 refused codes an hour", Assert.Single(alerts));
+        Assert.Equal($"referral code limit: account {last}: limited by address: 20 refused codes an hour", Assert.Single(lines));
+        Assert.Equal("wait", state.EnterReferralCode(first, code, address: "2001:db8:1:2::1").Status);
         Assert.Equal("unknown", state.EnterReferralCode(last, "ZZZZ2222", address: "2001:db8:1:3::1").Status);
+
+        at += Hour - 600;
+        Assert.Equal("ok", state.EnterReferralCode(first, code, address: "2001:db8:1:2::1").Status);
     }
 
     [Fact]
