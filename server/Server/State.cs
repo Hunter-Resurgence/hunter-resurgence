@@ -2524,6 +2524,7 @@ public sealed partial class State
     /// <summary>The signed-in player's own items, `GET /account/inventory`: `{items: [{guid, id, name, variant, category, categoryName, units, slot, equipped, expires, sell}]}`, a row per owned copy oldest first, then (guid 0, no sale) a row per lodge of a lodge item that has no item row.
     /// Name, variant and category (the store's sub-category key and title) are the catalogue's, "" for an item it lacks; `units` is null for an item that is not counted; `equipped` is a slot above 0;
     /// `sell` is null, or `{currency, refund}` when <see cref="WebSell"/> would sell the copy now (never during a hunt: `hunting` is true then, so the page can say why no copy offers a sale).
+    /// An event item of a known kind also has `kindCategory` and `kindCategoryName`, the sub-category of its kind (<see cref="EventKinds"/>); both are left out otherwise.
     /// The account's rack weapons, purchases and wallet are read once for all rows (<see cref="SellReads"/>), not once per row (#1290).</summary>
     public JsonObject WebInventory(long account, string? lang = null)
     {
@@ -2552,15 +2553,49 @@ public sealed partial class State
             {
                 var key = r.Item?["subcat"] is JsonObject sub && sub["id"] is { } id ? Py.Str(id) : "";
                 var offer = r.Guid > 0 ? SellCheck(con, reads, r.Guid, r.Id, r.Slot, r.Meta, r.Raw, hunting).Offer : null;
-                return (JsonNode?)new JsonObject
+                var row = new JsonObject
                 {
                     ["guid"] = r.Guid, ["id"] = r.Id, ["name"] = (r.Item is null ? null : ItemTexts.Name(lang, r.Item)) ?? "", ["variant"] = (r.Item is null ? null : ItemTexts.Variant(lang, r.Item)) ?? "",
                     ["category"] = key, ["categoryName"] = C(titles.GetValueOrDefault(key)) ?? "", ["units"] = r.Units, ["slot"] = r.Slot, ["equipped"] = r.Slot > 0, ["expires"] = r.Expires,
                     ["sell"] = offer is null ? null : new JsonObject { ["currency"] = offer.Currency, ["refund"] = offer.Refund },
                 };
+                if (EventKinds.GetValueOrDefault(r.Id) is { } kind)
+                {
+                    row["kindCategory"] = kind;
+                    row["kindCategoryName"] = C(titles.GetValueOrDefault(kind)) ?? "";
+                }
+                return (JsonNode?)row;
             })]),
         };
     }
+
+    Lazy<Dictionary<long, string>>? eventKinds;
+
+    /// <summary>The sub-category of the kind of each catalogue event item (one of the store's category "Event Items", default 57) that has one, so the inventory page can list an event rifle with the rifles (#1581). The first of these that gives one:
+    /// the standard finish's (the items of the same name outside the event sub-categories, when they agree); for ammunition, that of the other ammunition its weapons take (when they agree); the sub-category that at least three in four of the standard items of its type are in.
+    /// Built once, from the catalogue in memory.</summary>
+    Dictionary<long, string> EventKinds => LazyInitializer.EnsureInitialized(ref eventKinds, () => new(() =>
+    {
+        var events = Arr(G(application, "categories", null)).Where(c => c!["default"] is { } d && Py.Str(d) == "57")
+            .SelectMany(c => Arr(c!["subcategories"])).Select(s => Py.Str(s!["id"])).ToHashSet();
+        var subs = items.Where(i => i.Value["subcat"] is JsonObject s && s["id"] is not null).ToDictionary(i => i.Key, i => Py.Str(i.Value["subcat"]!["id"]));
+        var standard = items.Where(i => subs.TryGetValue(i.Key, out var s) && !events.Contains(s)).ToList();
+        var byName = standard.ToLookup(i => ItemName(i.Key), i => subs[i.Key]);
+        var byType = standard.Where(i => i.Value["type"] is not null).ToLookup(i => Py.Str(i.Value["type"]), i => subs[i.Key]);
+        static string? Agreed(IEnumerable<string> of) => of.Distinct().ToArray() is [var one] ? one : null;
+        static string? Most(IReadOnlyCollection<string> of) => of.GroupBy(s => s).MaxBy(g => g.Count()) is { } top && top.Count() * 4 >= of.Count * 3 ? top.Key : null;
+        long[] Ammo(JsonObject weapon) => [.. Arr((weapon["fit"] as JsonObject)?["3"]).Select(f => Py.L(f!["id"]))];
+        var weapons = items.Values.Where(i => Is(i["cat"], WeaponCategory)).Select(Ammo).ToList();
+        string? Kind(long id, JsonObject item) =>
+            Agreed(byName[ItemName(id)])
+            ?? (Is(item["cat"], AmmoCategory) ? Agreed(weapons.Where(a => a.Contains(id)).SelectMany(a => a).Where(a => subs.TryGetValue(a, out var s) && !events.Contains(s)).Select(a => subs[a])) : null)
+            ?? (item["type"] is { } type ? Most([.. byType[Py.Str(type)]]) : null);
+        var kinds = new Dictionary<long, string>();
+        foreach (var (id, item) in items)
+            if (subs.TryGetValue(id, out var sub) && events.Contains(sub) && Kind(id, item) is { } kind)
+                kinds[id] = kind;
+        return kinds;
+    })).Value;
 
     /// <summary>Whether the catalogue item is a license (type <see cref="LICENSE"/>).</summary>
     static bool IsLicense(JsonObject? item) => item is not null && Is(item["type"], LICENSE);
