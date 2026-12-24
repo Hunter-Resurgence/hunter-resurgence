@@ -54,7 +54,7 @@ legend { padding: 0; font-size: 13px; color: var(--text-1); }
 
 /* narrow: the editor stands under the picture's buttons, however many rows they take (the viewer moves up to make room), so that the card stays in view while it is dragged; its own close button is in its header */
 @media (max-width: 1100px) {
-    .editor { position: static; translate: none; width: 100%; margin-top: 10px; max-height: max(160px, calc(100dvh - var(--pw) * var(--nh) / var(--nw) - 220px)); }
+    .editor { position: static; translate: none; width: 100%; min-height: 160px; max-height: none; margin-top: 10px; }
 }
 @media (min-width: 1101px) {
     .editor .x { display: none; }

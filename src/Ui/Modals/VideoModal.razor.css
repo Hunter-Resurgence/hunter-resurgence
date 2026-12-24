@@ -10,7 +10,8 @@
     .video.picture.editing { left: calc(50% - 182px); --side: 476px; }
 }
 @media (max-width: 1100px) {
-    .video.picture.editing { top: 56px; translate: -50% 0; --pw: min(var(--max) * 1px, 100dvw - var(--side), max(240px, (100dvh - 400px) * var(--nw) / var(--nh))); }
+    /* a column no taller than the window: the editor takes what the picture and the buttons leave, and scrolls */
+    .video.picture.editing { display: flex; flex-direction: column; max-height: calc(100dvh - 64px); top: 56px; translate: -50% 0; --pw: min(var(--max) * 1px, 100dvw - var(--side), max(240px, (100dvh - 400px) * var(--nw) / var(--nh))); }
 }
 .close { position: absolute; right: -4px; top: -44px; font-size: 36px; line-height: 40px; color: #fff; }
 .frame ::deep .asset-slot { display: block; width: 100% !important; height: auto !important; aspect-ratio: 900 / 506; }
