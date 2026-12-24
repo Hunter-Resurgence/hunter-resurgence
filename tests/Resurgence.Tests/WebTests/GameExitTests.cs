@@ -107,14 +107,15 @@ public sealed class GameExitTests : UiContext
         void Await(bool[] calls) => Assert.True(SpinWait.SpinUntil(() => Calls().SequenceEqual(calls), TimeSpan.FromSeconds(5)), string.Join(",", Calls()));
         var exit = new TaskCompletionSource<GameExit?>();
         modal.GameStarted(exit.Task, tutorial: true);
+        EventHandler? drawn = null;
+        // the page is drawn when its last render says so, however late the renderer gets to it
+        Task Open(string page, bool signIn) => Until(() => { nav.NavigateTo(page); return null; }, () => root.FindAll(".si").Count > 0 == signIn, h => root.OnAfterRender += drawn = (_, _) => h(), _ => root.OnAfterRender -= drawn);
         Await([true]);
-        nav.NavigateTo("/signin/done");
-        root.WaitForAssertion(() => Assert.NotEmpty(root.FindAll(".si")));
+        await Open("/signin/done", signIn: true);
         await End(Services.GetRequiredService<RunningGame>(), exit, appeared ? new GameExit(0, 1800, "steam", false, null) : null);
         Await([true, false]);
         Assert.False(modal.GameRunning);
-        nav.NavigateTo("/help");
-        root.WaitForAssertion(() => Assert.Empty(root.FindAll(".si")));
+        await Open("/help", signIn: false);
         Assert.Equal([true, false], Calls());
     }
 
