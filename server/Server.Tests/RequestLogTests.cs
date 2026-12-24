@@ -82,6 +82,8 @@ public class RequestLogTests : IDisposable
             Assert.Contains($" {status} GET web.test{path}", Printed(status));
         Assert.Contains($" 200 POST web.test{path}", Printed(200, "POST"));
         Assert.Contains($" 200 GET game_web.test{path}", Printed(200, host: "game_web.test"));
+        foreach (var longer in new[] { path + "/12", path + "/" })
+            Assert.Contains($" 200 GET web.test{longer}", ConsoleOf(R(200, "{}"), longer, host: "web.test"));
     }
 
     [Fact]

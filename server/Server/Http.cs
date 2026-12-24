@@ -176,13 +176,13 @@ public sealed class RequestLog(bool console, string? missesPath, string? telemet
         }
     }
 
+    bool IsQuietPoll(Req r, int status) => status is 200 or 304 && r.Method is "GET" or "HEAD" && r.Host == webHost
+        && r.Path is "/auth/me" or "/account/friends" or "/account/messages" or "/account/events" or "/account/donate" or "/stats/online";
+
     /// <summary>The one console line of a connect (#1052: the game that cannot read its reply says only "parse failed" and not what it got): the status, the size, the content type, the content encoding and transfer
     /// as the response actually carries them (the reverse proxy in front is not seen here), the time since the request was read (the wait for the database included), the direct host (`via` and its name) when the game used it,
     /// <paramref name="cut"/> when the reply did not get through (a write that threw, or a client that was gone when the write ended: Kestrel then drops the bytes without an error; a cut after the bytes reached the socket stays invisible),
     /// and the shape of the body (<see cref="Shape"/>), never its content. Written after the body was written.</summary>
-    bool IsQuietPoll(Req r, int status) => status is 200 or 304 && r.Method is "GET" or "HEAD" && r.Host == webHost
-        && r.Path is "/auth/me" or "/account/friends" or "/account/messages" or "/account/events" or "/account/donate" or "/stats/online";
-
     public void ConnectSent(Req r, Reply reply, HttpResponse sent, TimeSpan? elapsed, string? cut)
     {
         if (!console)
