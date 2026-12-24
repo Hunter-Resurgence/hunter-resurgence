@@ -2917,7 +2917,7 @@ public sealed partial class State
     [
         ("tent", "Tent", TentDefine), ("caller", "Caller", new("ELECTRONIC_CALLER")), ("waterfowlblind", "Blind", new("WATERFOWL_BLIND")), ("groundblind", "Blind", new("GROUND_BLIND")),
         ("treestand", "Stand", new("TREE_STAND")), ("tripod", "Tripod", new("TRIPOD_STAND")), ("deployabletower", "Tower", new("DEPLOYABLE_HUNTING_TOWER")),
-        ("climbing", "Rope", new("CLIMBING_GEAR")),
+        ("climbing", "Rope", new("CLIMBING_GEAR")), ("decoy", "Decoy", new("_DECOY")),
     ];
 
     /// <summary>The map kind of a catalogue item (or an install definition), or null for an item the map does not show.</summary>

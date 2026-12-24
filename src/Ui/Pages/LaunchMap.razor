@@ -125,7 +125,7 @@ else
 
     // "patching" ends when the launcher reports its ready state, which PatchWatcher keeps current
     bool ready => Status.State is PatchState.Ready or PatchState.Done;
-    static readonly MarkerKind[] strips = [MarkerKind.Tower, MarkerKind.Campsite, MarkerKind.Interest, MarkerKind.Bait, MarkerKind.Feeder, MarkerKind.TreeStand, MarkerKind.GroundBlind, MarkerKind.WaterfowlBlind, MarkerKind.Caller, MarkerKind.Tripod, MarkerKind.DeployableTower, MarkerKind.Climbing];
+    static readonly MarkerKind[] strips = [MarkerKind.Tower, MarkerKind.Campsite, MarkerKind.Interest, MarkerKind.Bait, MarkerKind.Feeder, MarkerKind.TreeStand, MarkerKind.GroundBlind, MarkerKind.WaterfowlBlind, MarkerKind.Caller, MarkerKind.Tripod, MarkerKind.DeployableTower, MarkerKind.Climbing, MarkerKind.Decoy];
 
     /// <summary>Lodges or tents of the reserve as a list; hovering shows the marker's label on the map.</summary>
     RenderFragment Starts(MarkerKind kind) => @<ul>
@@ -186,7 +186,7 @@ else
         var last = await GameSettings.LastStartAsync();
         (reserve, hour) = (last is not null && reserves.Any(r => r.Id == last.Reserve) ? last.Reserve : 2, last is not null && hours.Contains($"{last.Hour:00}:00") ? last.Hour : 9);
         hover = null;
-        markers = await Service.MarkersAsync(reserve);
+        markers = MapPlaceholder.Spreads(reserve, await Service.MarkersAsync(reserve));
         // the start ids are the server's: begin at the first lodge of the reserve, not at a number of the mock
         if (markers.FirstOrDefault(m => m.Kind == MarkerKind.Lodge) is { } lodge) marker = lodge.Id;
         if (last is not null && markers.Any(m => m.Id == last.Start && m.Kind is MarkerKind.Lodge or MarkerKind.Tent)) marker = last.Start;
@@ -204,7 +204,7 @@ else
     async Task Choose(int id)
     {
         (reserve, hover) = (id, null);
-        markers = await Service.MarkersAsync(id);
+        markers = MapPlaceholder.Spreads(id, await Service.MarkersAsync(id));
         if (markers.FirstOrDefault(m => m.Kind == MarkerKind.Lodge) is { } lodge) marker = lodge.Id;
     }
 

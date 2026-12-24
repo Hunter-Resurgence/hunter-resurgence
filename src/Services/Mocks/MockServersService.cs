@@ -50,7 +50,7 @@ public sealed class MockServersService(ILogger<MockServersService> log, ILaunche
             new(201, MarkerKind.Lodge, "Homestead Lodge", 26, 30, Description: "The mock's second lodge.<br/><br/><b>Common Prey</b><br/>Feral Hog, Bobcat"),
         ];
 
-    /// <summary>Two lodges (<see cref="Lodges"/>), a tent-capable campsite, towers, feeders, one of each placed kind (stand, blinds, tripod, tower, rope, caller) and points of interest at fixed spots; with mock "tents" two tents of the player.</summary>
+    /// <summary>Two lodges (<see cref="Lodges"/>), a tent-capable campsite, towers, feeders, one of each placed kind (stand, blinds, tripod, tower, rope, caller), a spread of four decoys and one decoy apart, and points of interest at fixed spots; with mock "tents" two tents of the player.</summary>
     public Task<IReadOnlyList<MapMarker>> MarkersAsync(int reserve) =>
         Task.FromResult<IReadOnlyList<MapMarker>>(
         [
@@ -61,6 +61,8 @@ public sealed class MockServersService(ILogger<MockServersService> log, ILaunche
             new(12, MarkerKind.Feeder, "Feeder", 40, 74), new(13, MarkerKind.Feeder, "Feeder", 74, 52), new(14, MarkerKind.TreeStand, "Tree stand", 30, 46), new(15, MarkerKind.GroundBlind, "Ground blind", 58, 28),
             new(17, MarkerKind.Tripod, "Tripod stand", 22, 38), new(18, MarkerKind.DeployableTower, "Deployable hunting tower", 62, 48), new(19, MarkerKind.Climbing, "Climbing rope", 34, 70),
             new(20, MarkerKind.Caller, "Electronic caller", 56, 60), new(21, MarkerKind.WaterfowlBlind, "Waterfowl blind", 46, 34),
+            new(22, MarkerKind.Decoy, "Canada Goose Decoy", 60, 40), new(23, MarkerKind.Decoy, "Canada Goose Decoy", 60.08, 40.05), new(24, MarkerKind.Decoy, "Canada Goose Decoy", 59.93, 40.06), new(25, MarkerKind.Decoy, "Canada Goose Decoy", 60.02, 39.92),
+            new(26, MarkerKind.Decoy, "Mallard Decoy", 68, 63),
             .. mock == "tents" ? (MapMarker[])[new(11, MarkerKind.Tent, "Tent One", 48, 66), new(16, MarkerKind.Tent, "Tent Two", 80, 44)] : [],
         ]);
 
