@@ -102,6 +102,9 @@ public class MissionCountTests : MissionTestBase
         Assert.Equal("2/3", Shown());
         At(100 + 311);  // every clue's time is over
         Assert.Equal("0/3", Shown());
+        Hb([.. Clue(4, 2), .. Clue(5, 2), .. Clue(6, 2)]);
+        Assert.Equal("1", Completed());
+        Assert.Equal("", Shown());
     }
 
     [Fact]
@@ -138,6 +141,10 @@ public class MissionCountTests : MissionTestBase
         Assert.Equal("0/3", Shown());
         Hb(Clue(1, 2));  // a new hunt's animal of the same number
         Assert.Equal("1/3", Shown());
+        Hb(Clue(1, 2));
+        Hb(Clue(1, 2));
+        Assert.Equal("1", Completed());
+        Assert.Equal("", Shown());
     }
 
     [Fact]
