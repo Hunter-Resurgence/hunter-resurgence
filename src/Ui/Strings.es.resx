@@ -1335,6 +1335,8 @@
   <data name="Term.species.10" xml:space="preserve"><value>Jabalí</value></data>
   <data name="Term.species.33" xml:space="preserve"><value>Perdiz nival de la tundra</value></data>
   <data name="Term.species.57" xml:space="preserve"><value>Urogallo</value></data>
+  <data name="Term.species.59" xml:space="preserve"><value>Glotón</value></data>
+  <data name="Term.species.60" xml:space="preserve"><value>Pato mandarín</value></data>
   <data name="Term.collectable.0" xml:space="preserve"><value>Amanita muscaria</value></data>
   <data name="Term.collectable.1" xml:space="preserve"><value>Boleto comestible</value></data>
   <data name="Term.collectable.2" xml:space="preserve"><value>Rebozuelo dorado</value></data>
