@@ -335,6 +335,19 @@ public sealed class MapPlaceholderTests : UiContext
 
     // a lodge with a text shows it above its marker while it is hovered; the text is drawn by hand: its line breaks and bold stay, any other markup is shown as text
     [Fact]
+    public void APointedMarkersNameIsDrawnOverTheMapWhereTheZoomedPlaneCannotCutIt()
+    {
+        var cut = Render<MapPlaceholder>(p => p.Add(m => m.Markers, [new MapMarker(-1, MarkerKind.Decoy, "Test Decoy x2", 98, 2)]).Add(m => m.Reserve, 5));
+
+        cut.Find("button.k-decoy").MouseEnter();
+
+        Assert.Equal("Test Decoy x2", cut.Find(".namewrap [role=tooltip]").TextContent);
+        Assert.Empty(cut.FindAll(".plane [role=tooltip]"));
+        cut.Find("button.k-decoy").MouseLeave();
+        Assert.Empty(cut.FindAll("[role=tooltip]"));
+    }
+
+    [Fact]
     public void AHoveredLodgeShowsItsNameAndItsTextWithOnlyLineBreaksAndBold()
     {
         MapMarker[] markers =
@@ -377,8 +390,7 @@ public sealed class MapPlaceholderTests : UiContext
 
         cut.FindAll("button.k-lodge")[1].MouseEnter();  // no text: the name as before
         Assert.Empty(cut.FindAll(".tip"));
-        Assert.Equal("Lodge 2", cut.FindAll("button.k-lodge")[1].GetAttribute("data-tip"));
-        Assert.Null(cut.FindAll("button.k-lodge")[0].GetAttribute("data-tip"));  // the tooltip has the name
+        Assert.Equal("Lodge 2", cut.Find("[role=tooltip]").TextContent);
     }
 
     // the text of a lodge the catalogue knows is the launcher's own in its language (Term.lodge.<id>); the server's text stays for a lodge without one
