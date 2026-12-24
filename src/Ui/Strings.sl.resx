@@ -2038,7 +2038,7 @@ Izklopljeno: zaganjalnik jo zažene neposredno.</value></data>
   <data name="Referral.Copy" xml:space="preserve"><value>Kopiraj</value></data>
   <data name="Referral.CopyLink" xml:space="preserve"><value>Kopiraj povezavo z vabilom</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Kopirano</value></data>
-  <data name="Referral.Share" xml:space="preserve"><value>Pošlji povezavo prijatelju. Ko se registrira in vnese tvojo kodo, boš njegov napredek videl na strani priporočil.</value></data>
+  <data name="Referral.Share" xml:space="preserve"><value>Pošlji povezavo prijatelju. Ko se registrira in vnese tvojo kodo, boš njegov napredek videl tukaj.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Svojo kodo deli s prijatelji, ne v igrah drugih igralcev.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Poglej napredek svojih povabljencev</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Kvalificirani povabljenci: {0} · naslednja stopnja nagrade: {1}</value></data>
@@ -2061,7 +2061,7 @@ Izklopljeno: zaganjalnik jo zažene neposredno.</value></data>
   <data name="Referral.Qualification" xml:space="preserve"><value>Povabljenec se kvalificira po {0} igranja na tem strežniku in {1} pridobljenih točkah HunterScore, oboje šteto od vnosa kode.</value></data>
   <data name="Referral.NoRecruits" xml:space="preserve"><value>Tvoje kode še nihče ni vnesel.</value></data>
   <data name="Referral.Qualified" xml:space="preserve"><value>Kvalificiran</value></data>
-  <data name="Referral.DiscordLinked" xml:space="preserve"><value>Discord povezan</value></data>
+  <data name="Referral.AtDiscord" xml:space="preserve"><value>{0} s povezanim Discordom</value></data>
   <data name="Referral.Played" xml:space="preserve"><value>Čas igranja</value></data>
   <data name="Referral.Gained" xml:space="preserve"><value>Pridobljeni HunterScore</value></data>
   <data name="Referral.OfHours" xml:space="preserve"><value>{0} od {1}</value></data>
@@ -2070,14 +2070,10 @@ Izklopljeno: zaganjalnik jo zažene neposredno.</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Vse stopnje so dosežene.</value></data>
   <data name="Referral.TierHead" xml:space="preserve"><value>Kvalificirani povabljenci</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Doseženo</value></data>
-  <data name="Referral.Next" xml:space="preserve"><value>Naslednja</value></data>
-  <data name="Referral.NextAt" xml:space="preserve"><value>Naslednja stopnja nagrade: {0}</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Nagrada bo objavljena</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Vsak naslednji povabljenec: {0}</value></data>
   <data name="Referral.ExtraDiscord" xml:space="preserve"><value>Vsak naslednji povabljenec s povezanim Discordom: {0}</value></data>
   <data name="Referral.Discord" xml:space="preserve"><value>Mejniki Discorda</value></data>
-  <data name="Referral.DiscordAll" xml:space="preserve"><value>Vsi mejniki Discorda so doseženi.</value></data>
-  <data name="Referral.DiscordHead" xml:space="preserve"><value>Povabljenci s povezanim Discordom</value></data>
   <data name="Referral.Error.unknown" xml:space="preserve"><value>Te kode ni. Preveri jo in poskusi znova.</value></data>
   <data name="Referral.Error.own" xml:space="preserve"><value>To je tvoja lastna koda.</value></data>
   <data name="Referral.Error.already" xml:space="preserve"><value>Kodo si že vnesel.</value></data>
@@ -2425,9 +2421,27 @@ Izklopljeno: zaganjalnik jo zažene neposredno.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Igra se ni mogla povezati s strežnikom skupnosti, čeprav strežnik launcherju odgovarja.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>NAGRADE</value></data>
   <data name="Rewards.Title" xml:space="preserve"><value>Nagrade</value></data>
+  <data name="Rewards.Now" xml:space="preserve"><value>Kaj lahko dobiš zdaj</value></data>
+  <data name="Referral.EnterHead" xml:space="preserve"><value>Vnesi kodo prijatelja</value></data>
+  <data name="Referral.ToGo" xml:space="preserve"><value>Naslednja: še {0}</value></data>
+  <data name="Referral.Linked" xml:space="preserve"><value>Povezan</value></data>
+  <data name="Referral.NotLinked" xml:space="preserve"><value>Ni povezan</value></data>
+  <data name="Referral.NotQualified" xml:space="preserve"><value>Še ni kvalificiran</value></data>
+  <data name="Referral.Money" xml:space="preserve"><value>Denar</value></data>
+  <data name="Referral.Gear" xml:space="preserve"><value>Oprema</value></data>
+  <data name="Referral.Further" xml:space="preserve"><value>Vsak naslednji povabljenec</value></data>
+  <data name="Referral.WithDiscord" xml:space="preserve"><value>s povezanim Discordom</value></data>
+  <data name="Referral.DiscordCount" xml:space="preserve"><value>Povabljenci s povezanim Discordom: {0}</value></data>
+  <data name="Referral.OfRecruits" xml:space="preserve"><value>Kvalificirani povabljenci: {0} od {1}</value></data>
+  <data name="DailyLinks.ClaimedReward" xml:space="preserve"><value>{0} prevzeto</value></data>
+  <data name="Referral.MoreTo.One" xml:space="preserve"><value>Še {0} povabljenec do stopnje {1}</value></data>
+  <data name="Referral.MoreTo.Two" xml:space="preserve"><value>Še {0} povabljenca do stopnje {1}</value></data>
+  <data name="Referral.MoreTo.Few" xml:space="preserve"><value>Še {0} povabljenci do stopnje {1}</value></data>
+  <data name="Referral.MoreTo.Many" xml:space="preserve"><value>Še {0} povabljencev do stopnje {1}</value></data>
+  <data name="Referral.MoreTo.Other" xml:space="preserve"><value>Še {0} povabljencev do stopnje {1}</value></data>
   <data name="Referral.NextReward" xml:space="preserve"><value>Naslednja nagrada</value></data>
   <data name="DailyLinks.Title" xml:space="preserve"><value>Dnevne nagrade</value></data>
-  <data name="DailyLinks.Note" xml:space="preserve"><value>Te povezave so operaterjeve. Vodijo z tega spletnega mesta.</value></data>
+  <data name="DailyLinks.Note" xml:space="preserve"><value>Te povezave vodijo s tega spletnega mesta.</value></data>
   <data name="DailyLinks.Visit" xml:space="preserve"><value>Obišči</value></data>
   <data name="DailyLinks.Claimed" xml:space="preserve"><value>Prevzeto</value></data>
   <data name="DailyLinks.Next" xml:space="preserve"><value>Naslednja nagrada: {0}</value></data>

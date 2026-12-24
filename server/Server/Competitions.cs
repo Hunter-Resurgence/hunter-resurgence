@@ -212,55 +212,79 @@ sealed class CompetitionEntriesTable : IAggregate
 
     public string Table => "competition_entries";
 
+    public string Own => "competition_entries_own";
+
     public string Schema => """
         CREATE TABLE IF NOT EXISTS competition_entries (
             account_id INTEGER NOT NULL, competition INTEGER NOT NULL, kill INTEGER NOT NULL, value REAL NOT NULL, ts INTEGER NOT NULL,
             PRIMARY KEY (competition, account_id, kill)) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS competition_entries_account ON competition_entries (account_id);
+        CREATE TABLE IF NOT EXISTS competition_entries_own (
+            account_id INTEGER NOT NULL, competition INTEGER NOT NULL, kill INTEGER NOT NULL, value REAL NOT NULL, ts INTEGER NOT NULL,
+            PRIMARY KEY (competition, account_id, kill)) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS competition_entries_own_account ON competition_entries_own (account_id);
         """;
 
-    public string? Fingerprint(Db con) => con.Campaign?.Competitions is { } list ? Competition.Fingerprint(list) : null;
+    public string? Fingerprint(Db con) => con.Campaign?.Competitions is { } list ? Competition.Fingerprint(list) + (con.Filtering ? ";counted" : "") : null;
 
     /// <summary>Adds the kill to each competition it counts for and queues the `update 3` notice of each for the account's next heartbeat (with the new place when it changed).</summary>
     public void OnHarvest(Db con, long kill)
     {
         if (con.Campaign is not { Competitions: { Count: > 0 } list } server) return;
-        if (State.CompetitionHarvests(con, h => list.Any(c => c.FitsPage(h)), kill).FirstOrDefault() is not { } h) return;  // a harvest outside every rule's page: its hits are not read
+        // the owner's view: a harvest left out for others still counts for him, and his notices are of the board as he sees it
+        if (State.CompetitionHarvests(con, h => list.Any(c => c.FitsPage(h)), kill, own: true).FirstOrDefault() is not { } h) return;  // a harvest outside every rule's page: its hits are not read
         var voided = Voided(con);
+        var hits = new List<(Competition C, double Value, bool Shown, long? Before)>();
         foreach (var c in list)
             if (!voided.Contains((c.Id, 0)) && !voided.Contains((c.Id, kill)) && c.Value(h) is { } value)
             {
                 var shown = c.VisibleAt(server.Now);
-                var before = shown ? server.CompetitionPlace(con, c) : null;
-                con.Exec("INSERT OR REPLACE INTO competition_entries (account_id, competition, kill, value, ts) VALUES (?, ?, ?, ?, ?)", con.Account, c.Id, kill, value, h.Ts);
-                if (!shown) continue;  // hidden: counted, not told
-                var after = server.CompetitionPlace(con, c);
-                var text = server.CountedToast(con, c, after is { } place && place != before ? place : null);
-                con.Exec("INSERT INTO pending (account_id, body) VALUES ($a, ?)", Py.Dumps(server.Toast(text)));
+                hits.Add((c, value, shown, shown ? server.CompetitionPlace(con, c) : null));  // every place is read before any row is written
             }
+        if (hits.Count == 0) return;
+        if (State.Withholds(con)) Rebuild(con);  // two views: one rebuild writes every competition's rows
+        else
+            foreach (var (c, value, _, _) in hits)
+                con.Exec("INSERT OR REPLACE INTO competition_entries (account_id, competition, kill, value, ts) VALUES (?, ?, ?, ?, ?)", con.Account, c.Id, kill, value, h.Ts);
+        foreach (var (c, _, shown, before) in hits)
+        {
+            if (!shown) continue;  // hidden: counted, not told
+            var after = server.CompetitionPlace(con, c);
+            var text = server.CountedToast(con, c, after is { } place && place != before ? place : null);
+            con.Exec("INSERT INTO pending (account_id, body) VALUES ($a, ?)", Py.Dumps(server.Toast(text)));
+        }
     }
 
     public void Rebuild(Db con)
     {
         var account = con.Account!.Value;
         con.Exec("DELETE FROM competition_entries WHERE account_id = ?", account);
+        con.Exec("DELETE FROM competition_entries_own WHERE account_id = ?", account);
         if (con.Scalar("SELECT banned FROM accounts WHERE id = ?", account) is not 0L) return;  // deleted or banned: no rows
         if (con.Campaign?.Competitions is not { } list)
         {
             con.Exec("DELETE FROM aggregate_marks WHERE name = ?", Table);  // the rows cannot be made here: the next read of the definitions fills the table again
             return;
         }
-        foreach (var (competition, kill, value, ts) in Entries(con, list))
-            con.Exec("INSERT INTO competition_entries (account_id, competition, kill, value, ts) VALUES (?, ?, ?, ?, ?)", account, competition, kill, value, ts);
+        var rows = Entries(con, list);
+        Insert("competition_entries", rows);
+        if (State.Withholds(con) && Entries(con, list, own: true) is var own && own.Count != rows.Count)
+            Insert("competition_entries_own", own);
+
+        void Insert(string table, List<(long Competition, long Kill, double Value, long Ts)> entries)
+        {
+            foreach (var (competition, kill, value, ts) in entries)
+                con.Exec($"INSERT INTO {table} (account_id, competition, kill, value, ts) VALUES (?, ?, ?, ?, ?)", account, competition, kill, value, ts);
+        }
     }
 
     /// <summary>The rows of the account of <paramref name="con"/>, made from its harvests: what <see cref="Rebuild"/> writes and `admin competition-check` compares the table with.</summary>
-    internal static List<(long Competition, long Kill, double Value, long Ts)> Entries(Db con, IReadOnlyList<Competition> list)
+    internal static List<(long Competition, long Kill, double Value, long Ts)> Entries(Db con, IReadOnlyList<Competition> list, bool own = false)
     {
         var rows = new List<(long, long, double, long)>();
         if (list.Count == 0) return rows;
         var voided = Voided(con);
-        foreach (var h in State.CompetitionHarvests(con, h => list.Any(c => c.FitsPage(h))))
+        foreach (var h in State.CompetitionHarvests(con, h => list.Any(c => c.FitsPage(h)), own: own))
             foreach (var c in list)
                 if (!voided.Contains((c.Id, 0)) && !voided.Contains((c.Id, h.Kill)) && c.Value(h) is { } value)
                     rows.Add((c.Id, h.Kill, value, h.Ts));
@@ -278,17 +302,19 @@ public sealed partial class State
     /// weight in grams, and of the killing (last) hit its distance in cm, weapon and ammunition, and the number of hits.</summary>
     internal sealed record CompetitionHarvest(long Kill, long Species, long? ClientSpecies, long Coat, long? Gender, long? Reserve, long Ts, double Score, double Grams, double Cm, long? Weapon, long? Ammo, int Hits);
 
+    const string CompetitionHarvestSql = "SELECT k.individual, k.harvest, h.body, k.kill_id FROM kills k JOIN harvests h ON h.account_id = $a AND h.kill_id = k.kill_id WHERE k.account_id = $a AND h.hidden = 0 AND ";
 
     /// <summary>The account's harvests a species board would count (not hidden, with a score) whose page passes <paramref name="page"/>, with their hits read; the one source of the rows.</summary>
-    internal static IEnumerable<CompetitionHarvest> CompetitionHarvests(Db con, Func<CompetitionHarvest, bool> page, long? kill = null)
+    internal static IEnumerable<CompetitionHarvest> CompetitionHarvests(Db con, Func<CompetitionHarvest, bool> page, long? kill = null, bool own = false)
     {
-        foreach (var r in kill is { } k ? con.Rows(CompetitionHarvestSql + " AND k.kill_id = ?", k) : con.Rows(CompetitionHarvestSql + " ORDER BY k.kill_id"))
+        var sql = CompetitionHarvestSql + Counted(con, own);
+        foreach (var r in kill is { } k ? con.Rows(sql + " AND k.kill_id = ?", k) : con.Rows(sql + " ORDER BY k.kill_id"))
             if (CompetitionHarvestOf(con, r, page) is { } h)
                 yield return h;
     }
 
     /// <summary>One harvest of the account of <paramref name="con"/> as <see cref="CompetitionHarvests"/> reads it; null when it does not count on a board.</summary>
-    internal static CompetitionHarvest? CompetitionHarvestOf(Db con, long kill) => CompetitionHarvests(con, _ => true, kill).FirstOrDefault();
+    internal static CompetitionHarvest? CompetitionHarvestOf(Db con, long kill, bool own = false) => CompetitionHarvests(con, _ => true, kill, own).FirstOrDefault();
 
     static CompetitionHarvest? CompetitionHarvestOf(Db con, object[] r, Func<CompetitionHarvest, bool> page)
     {
@@ -329,7 +355,7 @@ public sealed partial class State
 
     double ICampaignCount.Now => Clock();
 
-    long? ICampaignCount.CompetitionPlace(Db con, Competition c) => CompetitionBoard(con, c).FindIndex(s => s.Account == con.Account) is >= 0 and var i ? i + 1 : null;
+    long? ICampaignCount.CompetitionPlace(Db con, Competition c) => CompetitionBoard(con, c, con.Account).FindIndex(s => s.Account == con.Account) is >= 0 and var i ? i + 1 : null;
 
     string ICampaignCount.CountedToast(Db con, Competition c, long? place) => MissionTexts.ForToast(lang =>
         Texts.Say(lang, "toast.comp", "Harvest counted for competition {0}", MissionTexts.ToastName(CompetitionName(lang, c), c.Name)) + (place is { } p ? Texts.Say(lang, "toast.comp.place", ": you are now in place {0}", $"{p}") : ""), LanguageOf(con));
@@ -416,9 +442,14 @@ public sealed partial class State
 
     /// <summary>The board of <paramref name="c"/> from `competition_entries` (<see cref="Competition.Board"/>), banned accounts and the recorded player's account left out.
     /// ponytail: ranks every row of the competition in memory on each read; a table of standings if a board grows past some thousands of hunters.</summary>
-    List<Competition.Standing> CompetitionBoard(Db con, Competition c) =>
-        c.Board(con.Rows("SELECT e.account_id, a.handle, e.kill, e.value, e.ts FROM competition_entries e JOIN accounts a ON a.id = e.account_id WHERE e.competition = ? AND a.banned = 0 AND a.id IS NOT ?", c.Id, LocalAccount)
+    List<Competition.Standing> CompetitionBoard(Db con, Competition c, long? viewer = null)
+    {
+        // a viewer with harvests left out for others has his own rows in place of the public ones (`competition_entries_own`)
+        var from = viewer is { } v && con.Filtering && con.Scalar("SELECT 1 FROM competition_entries_own WHERE account_id = ? LIMIT 1", v) is not null
+            ? $"(SELECT * FROM competition_entries WHERE account_id IS NOT {v} UNION ALL SELECT * FROM competition_entries_own WHERE account_id = {v})" : "competition_entries";
+        return c.Board(con.Rows($"SELECT e.account_id, a.handle, e.kill, e.value, e.ts FROM {from} e JOIN accounts a ON a.id = e.account_id WHERE e.competition = ? AND a.banned = 0 AND a.id IS NOT ?", c.Id, LocalAccount)
             .Select(r => ((long)r[0], (string)r[1], (long)r[2], Convert.ToDouble(r[3], CultureInfo.InvariantCulture), (long)r[4])));
+    }
 
     internal List<Competition.Standing> CompetitionBoard(Competition c)
     {
@@ -470,7 +501,7 @@ public sealed partial class State
     public JsonObject CompetitionsList(long account, string? lang = null)
     {
         using var con = Store.Open();
-        return new() { ["competitions"] = new JsonArray([.. Competitions.Where(c => c.VisibleAt(Clock())).OrderByDescending(c => c.From).ThenBy(c => c.Id).Select(c => (JsonNode?)CompetitionJson(c, Own(c, CompetitionBoard(con, c), account), lang))]) };
+        return new() { ["competitions"] = new JsonArray([.. Competitions.Where(c => c.VisibleAt(Clock())).OrderByDescending(c => c.From).ThenBy(c => c.Id).Select(c => (JsonNode?)CompetitionJson(c, Own(c, CompetitionBoard(con, c, account), account), lang))]) };
     }
 
     /// <summary>`GET /account/competitions/<id>?page=`: the competition and `{page, pages, total, rows: [{rank, handle, avatar, value, kill, ts}]}`, <see cref="CompetitionPageSize"/> a page; null for no such competition.</summary>
@@ -479,7 +510,7 @@ public sealed partial class State
         if (Competitions.FirstOrDefault(c => c.Id == id && c.VisibleAt(Clock())) is not { } c) return null;
         List<Competition.Standing> board;
         using (var con = Store.Open())
-            board = CompetitionBoard(con, c);
+            board = CompetitionBoard(con, c, account);
         var pages = Math.Max(1, (board.Count + CompetitionPageSize - 1) / CompetitionPageSize);
         page = Math.Clamp(page, 1, pages);
         var o = CompetitionJson(c, Own(c, board, account), lang);
@@ -503,7 +534,7 @@ public sealed partial class State
         using var con = Store.Open();
         return new([.. Competitions.Where(c => (endedSince is { } since ? c.Until <= now && c.Until > since : now < c.Until) && c.VisibleAt(now)).OrderBy(c => c.From).ThenBy(c => c.Id).Select(c =>
         {
-            var board = now >= c.From ? CompetitionBoard(con, c) : [];
+            var board = now >= c.From ? CompetitionBoard(con, c, account) : [];
             return (JsonNode?)new JsonObject
             {
                 ["id"] = c.Id, ["name"] = CompetitionName(lang, c), ["state"] = c.StateAt(now), ["from"] = c.From, ["until"] = c.Until, ["metric"] = c.Rule.Metric, ["order"] = c.Rule.Lowest ? "lowest" : "highest",

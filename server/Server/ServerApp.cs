@@ -409,6 +409,7 @@ public static class ServerApp
         // crash reports and problem reports are kept 30 days, a hunt's address 14 days, a Steam id's deletion record 24 h: purged before the server serves and once a day
         if (o.Game.State is { } kept)
         {
+            var keepDays = SeamSettings.KeepDays(o.Game.Cfg);  // read at the start, as the setting says
             void Purge()
             {
                 try { kept.Store.ClearOldIps(Store.Now()); }  // first and on its own: a failure of the others never skips the privacy rule
@@ -438,7 +439,7 @@ public static class ServerApp
                     kept.Store.PurgeReadDays(Store.Now());
                     kept.Store.PurgeDevices(Store.Now());
                     kept.Store.PurgeExpired();
-                    Decisions.Purge(kept.Store, Store.Now(), SeamSettings.KeepDays(o.Game.Cfg));
+                    Decisions.Purge(kept.Store, Store.Now(), keepDays);
                 }
                 catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException)  // retried within the hour
                 {

@@ -2038,7 +2038,7 @@ Av: starteren starter det direkte.</value></data>
   <data name="Referral.Copy" xml:space="preserve"><value>Kopier</value></data>
   <data name="Referral.CopyLink" xml:space="preserve"><value>Kopier invitasjonslenke</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Kopiert</value></data>
-  <data name="Referral.Share" xml:space="preserve"><value>Send lenken til en venn. Når vennen har registrert seg og skrevet inn koden din, ser du fremgangen på henvisningssiden.</value></data>
+  <data name="Referral.Share" xml:space="preserve"><value>Send lenken til en venn. Når vennen har registrert seg og skrevet inn koden din, ser du fremgangen her.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Del koden din med venner, ikke i andre spilleres spill.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Se fremgangen til rekruttene dine</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Kvalifiserte rekrutter: {0} · neste belønningsnivå: {1}</value></data>
@@ -2061,7 +2061,7 @@ Av: starteren starter det direkte.</value></data>
   <data name="Referral.Qualification" xml:space="preserve"><value>En rekrutt kvalifiserer seg etter {0} spilt på denne serveren og {1} HunterScore opptjent, begge regnet fra koden ble skrevet inn.</value></data>
   <data name="Referral.NoRecruits" xml:space="preserve"><value>Ingen har skrevet inn koden din ennå.</value></data>
   <data name="Referral.Qualified" xml:space="preserve"><value>Kvalifisert</value></data>
-  <data name="Referral.DiscordLinked" xml:space="preserve"><value>Discord koblet</value></data>
+  <data name="Referral.AtDiscord" xml:space="preserve"><value>{0} med Discord koblet</value></data>
   <data name="Referral.Played" xml:space="preserve"><value>Spilletid</value></data>
   <data name="Referral.Gained" xml:space="preserve"><value>Opptjent HunterScore</value></data>
   <data name="Referral.OfHours" xml:space="preserve"><value>{0} av {1}</value></data>
@@ -2070,14 +2070,10 @@ Av: starteren starter det direkte.</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Alle nivåer er nådd.</value></data>
   <data name="Referral.TierHead" xml:space="preserve"><value>Kvalifiserte rekrutter</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Nådd</value></data>
-  <data name="Referral.Next" xml:space="preserve"><value>Neste</value></data>
-  <data name="Referral.NextAt" xml:space="preserve"><value>Neste belønningsnivå: {0}</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Belønning kunngjøres senere</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Hver ekstra rekrutt: {0}</value></data>
   <data name="Referral.ExtraDiscord" xml:space="preserve"><value>Hver ekstra rekrutt med Discord koblet: {0}</value></data>
   <data name="Referral.Discord" xml:space="preserve"><value>Discord-milepæler</value></data>
-  <data name="Referral.DiscordAll" xml:space="preserve"><value>Alle Discord-milepæler er nådd.</value></data>
-  <data name="Referral.DiscordHead" xml:space="preserve"><value>Rekrutter med Discord koblet</value></data>
   <data name="Referral.Error.unknown" xml:space="preserve"><value>Denne koden finnes ikke. Sjekk den og prøv igjen.</value></data>
   <data name="Referral.Error.own" xml:space="preserve"><value>Dette er din egen kode.</value></data>
   <data name="Referral.Error.already" xml:space="preserve"><value>Du har allerede skrevet inn en kode.</value></data>
@@ -2425,9 +2421,27 @@ Av: starteren starter det direkte.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Spillet kunne ikke koble til fellesskapsserveren, selv om serveren svarer launcheren.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>BELØNNINGER</value></data>
   <data name="Rewards.Title" xml:space="preserve"><value>Belønninger</value></data>
+  <data name="Rewards.Now" xml:space="preserve"><value>Dette kan du få nå</value></data>
+  <data name="Referral.EnterHead" xml:space="preserve"><value>Skriv inn en venns kode</value></data>
+  <data name="Referral.ToGo" xml:space="preserve"><value>Neste: {0} til</value></data>
+  <data name="Referral.Linked" xml:space="preserve"><value>Koblet</value></data>
+  <data name="Referral.NotLinked" xml:space="preserve"><value>Ikke koblet</value></data>
+  <data name="Referral.NotQualified" xml:space="preserve"><value>Ikke kvalifisert ennå</value></data>
+  <data name="Referral.Money" xml:space="preserve"><value>Penger</value></data>
+  <data name="Referral.Gear" xml:space="preserve"><value>Utstyr</value></data>
+  <data name="Referral.Further" xml:space="preserve"><value>Hver ekstra rekrutt</value></data>
+  <data name="Referral.WithDiscord" xml:space="preserve"><value>med Discord koblet</value></data>
+  <data name="Referral.DiscordCount" xml:space="preserve"><value>Rekrutter med Discord koblet: {0}</value></data>
+  <data name="Referral.OfRecruits" xml:space="preserve"><value>Kvalifiserte rekrutter: {0} av {1}</value></data>
+  <data name="DailyLinks.ClaimedReward" xml:space="preserve"><value>{0} hentet</value></data>
+  <data name="Referral.MoreTo.One" xml:space="preserve"><value>{0} rekrutt til for nivå {1}</value></data>
+  <data name="Referral.MoreTo.Two" xml:space="preserve"><value>{0} rekrutter til for nivå {1}</value></data>
+  <data name="Referral.MoreTo.Few" xml:space="preserve"><value>{0} rekrutter til for nivå {1}</value></data>
+  <data name="Referral.MoreTo.Many" xml:space="preserve"><value>{0} rekrutter til for nivå {1}</value></data>
+  <data name="Referral.MoreTo.Other" xml:space="preserve"><value>{0} rekrutter til for nivå {1}</value></data>
   <data name="Referral.NextReward" xml:space="preserve"><value>Neste belønning</value></data>
   <data name="DailyLinks.Title" xml:space="preserve"><value>Daglige belønninger</value></data>
-  <data name="DailyLinks.Note" xml:space="preserve"><value>Disse lenkene er operatørens egne. De fører bort fra dette nettstedet.</value></data>
+  <data name="DailyLinks.Note" xml:space="preserve"><value>Disse lenkene fører bort fra dette nettstedet.</value></data>
   <data name="DailyLinks.Visit" xml:space="preserve"><value>Besøk</value></data>
   <data name="DailyLinks.Claimed" xml:space="preserve"><value>Hentet</value></data>
   <data name="DailyLinks.Next" xml:space="preserve"><value>Neste belønning: {0}</value></data>

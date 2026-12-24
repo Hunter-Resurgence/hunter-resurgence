@@ -80,9 +80,6 @@ public sealed partial class State
     internal static readonly string UnflaggedEvent = "id NOT IN (SELECT event_id FROM harvest_flags WHERE account_id = $a AND state <> 'cleared')"
                                            + " AND " + Facts.NotCarcass("body");
 
-    // here, not by its users: a partial class's static fields have a set order only within one file, and this one reads Unflagged
-    static readonly string CompetitionHarvestSql = "SELECT k.individual, k.harvest, h.body, k.kill_id FROM kills k JOIN harvests h ON h.account_id = $a AND h.kill_id = k.kill_id WHERE k.account_id = $a AND h.hidden = 0 AND " + Unflagged;
-
     /// <summary>Whether the account's event (a harvest) has a flag the operator has not cleared: the missions do not count it.</summary>
     static bool Flagged(Db con, long eventId) => con.Scalar("SELECT 1 FROM harvest_flags WHERE account_id = $a AND event_id = ? AND state <> 'cleared'", eventId) is not null;
 

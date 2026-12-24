@@ -1,19 +1,24 @@
 @inject HostMode Mode
 
-@* the items of a reward: each one's store picture (no text alternative: the name is the text beside it) linked to the item's page, with its count and name; Large (the next level to reach): bigger pictures, the name under each *@
-<ul class="items @(Large ? "large" : null)">
+@* the items of a reward: each one's store picture (no text alternative: the name is the text beside it) linked to the item's page, with its name, and its count when it is more than one. Beside: the name beside the picture (five or more: under it, so they fit one row); Tile and Big: a grid of pictures, the name under each (a friend's code; the next level) *@
+<ul class="items @Look.ToString().ToLowerInvariant() @(Look == Looks.Beside && Items.Length > 4 ? "many" : null)">
     @foreach (var i in Items)
     {
         <li>
             <a href="/store/item/@i.Id">
-                <AssetSlot Name="@Mode.ItemSlot(i.Id)" Alt="" Width="@(Large ? 112 : 56)" Height="@(Large ? 82 : 41)" Class="pic" />
-                <span class="name">@($"{i.Count}× {i.Name}")</span>
+                <AssetSlot Name="@Mode.ItemSlot(i.Id)" Alt="" Width="@Size.Width" Height="@Size.Height" Class="pic" />
+                <span class="name">@(i.Count > 1 ? $"{i.Count}× {i.Name}" : i.Name)</span>
             </a>
         </li>
     }
 </ul>
 
 @code {
+    public enum Looks { Beside, Tile, Big }
+
     [Parameter, EditorRequired] public ReferralItem[] Items { get; set; } = [];
-    [Parameter] public bool Large { get; set; }
+    [Parameter] public Looks Look { get; set; }
+
+    /// <summary>The room a picture has before it loads; the styles then give it its height and its own width.</summary>
+    (int Width, int Height) Size => Look switch { Looks.Tile => (118, 84), Looks.Big => (168, 132), _ => (64, 64) };
 }

@@ -121,6 +121,22 @@ public class CrashReportTests : StateTestBase, IAsyncLifetime
             Assert.DoesNotContain(leak, everything);
     }
 
+    [Fact]
+    public void TestAFrameWithAModuleAndAFunctionKeepsBothAndTheOffset()
+    {
+        var e = Event("e0000001", "fatal", player);
+        e["exception"]!["values"]![0]!["stacktrace"]!["frames"] = new JsonArray(
+            new JsonObject { ["function"] = "main", ["module"] = "nowhere" },  // no address in a loaded image: the name alone
+            new JsonObject { ["instruction_addr"] = Addr(268435456 + 4096) },
+            new JsonObject { ["instruction_addr"] = Addr(4194304 + 26), ["function"] = "Present" });
+        var body = Envelope(("event", e));
+        Assert.Equal(1, CrashReports.Keep(state.Store, body, Now));
+        Assert.Equal(0, CrashReports.Keep(state.Store, body, Now));  // the same crash sent again is still one report
+        var row = Assert.Single(Rows(player));
+        Assert.Equal("game.exe", row[2]);
+        Eq("""["game.exe+1a (Present)", "other.dll+1000", "main"]""", JsonNode.Parse((string)row[3]));
+    }
+
     [Theory]
     [InlineData("opened C:\\Users\\Bob\\x.dll: access denied", "opened x.dll: access denied")]
     [InlineData("C:/Games/My Game/data/core.pak is bad", "core.pak is bad")]

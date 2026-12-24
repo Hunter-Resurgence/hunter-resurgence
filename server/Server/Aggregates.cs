@@ -14,6 +14,9 @@ public interface IAggregate
     /// <summary>`CREATE TABLE` and `CREATE INDEX` statements, each with IF NOT EXISTS.</summary>
     string Schema { get; }
 
+    /// <summary>A second table of the same columns, made by <see cref="Schema"/> and written by <see cref="Rebuild"/>: the rows an account sees of itself where they differ from what others see (Withheld.cs); null for none.</summary>
+    string? Own => null;
+
     /// <summary>A text that changes when the rules that shape the rows change (a version constant of the code the rebuild reads, a table of facts it consults, the event setting): the start fills the table again when it differs from the one it was filled under.
     /// Null when this connection cannot tell (an aggregate that needs the server state, <see cref="Db.Campaign"/>, on a store opened without one): the table is then created if it is missing and otherwise left as it is.</summary>
     string? Fingerprint(Db con);
@@ -37,8 +40,8 @@ public interface ICampaignCount
     /// <summary>The rule that shapes the counts: the event, its window, the campaign's animal and its possessed coats, and the version of the counting code. A change of it refills the table at the next start.</summary>
     string Rule { get; }
 
-    /// <summary>How many of the harvests of the account of <paramref name="con"/> count for <see cref="Event"/>: all of them, or only the kill <paramref name="kill"/>.</summary>
-    long Count(Db con, long? kill);
+    /// <summary>How many of the harvests of the account of <paramref name="con"/> count for <see cref="Event"/>: all of them, or only the kill <paramref name="kill"/>; with <paramref name="own"/> false without those left out for others.</summary>
+    long Count(Db con, long? kill, bool own);
 
     /// <summary>The server's clock (Unix seconds): a competition before its `visible_from` is not told to the player.</summary>
     double Now { get; }
@@ -46,7 +49,10 @@ public interface ICampaignCount
     /// <summary>The competitions of settings.json in force (<see cref="CompetitionEntriesTable"/>); null until the state has read them.</summary>
     IReadOnlyList<Competition>? Competitions { get; }
 
-    /// <summary>The place of the account of <paramref name="con"/> on the board of <paramref name="c"/>, read in the caller's transaction; null when it is not on it.</summary>
+    /// <summary>Writes the hunterscore others see of the account of <paramref name="con"/> (Withheld.cs), in the caller's transaction.</summary>
+    void StoreShownScore(Db con);
+
+    /// <summary>The place of the account of <paramref name="con"/> on the board of <paramref name="c"/> as that account sees it, read in the caller's transaction; null when it is not on it.</summary>
     long? CompetitionPlace(Db con, Competition c);
 
     /// <summary>The text of the notice that a harvest counted for <paramref name="c"/> (and, when <paramref name="place"/> is set, that the account's place changed), in the account's language.</summary>
@@ -79,6 +85,9 @@ public static class Aggregates
         Touched(con, account);
         foreach (var aggregate in All)
             aggregate.Rebuild(mine);
+        if (!mine.Filtering) return;
+        mine.Campaign?.StoreShownScore(mine);
+        Decisions.Withdraw(mine);
     }
 
     /// <summary>The schema step (every start, guarded by the tables and their fingerprints): an aggregate whose table does not exist, or whose <see cref="IAggregate.Fingerprint"/> differs from the one it was filled under
@@ -93,6 +102,7 @@ public static class Aggregates
         {
             var made = (long)con.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?", aggregate.Table)! > 0;
             var fingerprint = aggregate.Fingerprint(con);
+            if (made) con.Script(aggregate.Schema);  // a table added to an aggregate that is there already
             if (made && (fingerprint is null || con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = ?", aggregate.Table) is string mark && mark == fingerprint)) continue;
             if (fingerprint is null)
             {
@@ -111,6 +121,7 @@ public static class Aggregates
     {
         con.Script(aggregate.Schema);
         con.Exec($"DELETE FROM {aggregate.Table}");
+        if (aggregate.Own is { } own) con.Exec($"DELETE FROM {own}");
         con.Exec("DELETE FROM aggregate_touched WHERE aggregate = ?", aggregate.Table);  // what a server killed during a swapped fill left
         foreach (var id in con.Rows("SELECT id FROM accounts ORDER BY id").Select(r => (long)r[0]).ToList())
             aggregate.Rebuild(con.Sharing(id));
@@ -131,6 +142,7 @@ public static class Aggregates
     internal static long? FillSwapped(Store store, IAggregate aggregate, string fingerprint, bool log = true)
     {
         var table = aggregate.Table;
+        string[] tables = aggregate.Own is { } own ? [table, own] : [table];
         var fill = Random.Shared.NextInt64();
         lock (FillLock)
         {
@@ -143,7 +155,8 @@ public static class Aggregates
                 con.Exec("INSERT INTO aggregate_touched (aggregate, account_id, fill) VALUES (?, 0, ?)", table, fill);
                 con.Commit();
                 con.Script(aggregate.Schema);
-                con.Script($"DROP TABLE IF EXISTS temp.{table}; CREATE TEMP TABLE {table} AS SELECT * FROM main.{table} WHERE 0; CREATE INDEX temp.fill_account ON {table} (account_id)");
+                foreach (var t in tables)
+                    con.Script($"DROP TABLE IF EXISTS temp.{t}; CREATE TEMP TABLE {t} AS SELECT * FROM main.{t} WHERE 0; CREATE INDEX temp.fill_{t} ON {t} (account_id)");
                 var accounts = con.Rows("SELECT id FROM accounts ORDER BY id").Select(r => (long)r[0]).ToList();
                 // ponytail: at most CatchUpRounds rounds outside the lock, then what is still touched (more than CatchUpLeft only when harvests come faster than the rounds) is built again in the swap's write transaction
                 for (var round = 0; ; round++)
@@ -167,9 +180,12 @@ public static class Aggregates
                         con.Commit();
                         continue;
                     }
-                    con.Exec($"DELETE FROM main.{table}");
-                    con.Exec($"INSERT INTO main.{table} SELECT * FROM temp.{table}");
-                    con.Script($"DROP TABLE temp.{table}");
+                    foreach (var t in tables)
+                    {
+                        con.Exec($"DELETE FROM main.{t}");
+                        con.Exec($"INSERT INTO main.{t} SELECT * FROM temp.{t}");
+                        con.Script($"DROP TABLE temp.{t}");
+                    }
                     foreach (var id in accounts)
                         aggregate.Rebuild(con.Sharing(id));
                     con.Exec("DELETE FROM aggregate_touched WHERE aggregate = ?", table);
@@ -184,7 +200,8 @@ public static class Aggregates
                 try { con.Rollback(); } catch (Microsoft.Data.Sqlite.SqliteException) { }  // none open after a good fill
                 try
                 {
-                    con.Script($"DROP TABLE IF EXISTS temp.{table}");
+                    foreach (var t in tables)
+                        con.Script($"DROP TABLE IF EXISTS temp.{t}");
                     // stop the recording of a fill that failed; if the database stays locked the next fill of the table clears it
                     con.Exec("DELETE FROM aggregate_touched WHERE aggregate = ?1 AND EXISTS (SELECT 1 FROM aggregate_touched WHERE aggregate = ?1 AND account_id = 0 AND fill = ?2)", table, fill);
                 }

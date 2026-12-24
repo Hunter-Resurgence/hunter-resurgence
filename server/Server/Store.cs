@@ -389,7 +389,7 @@ public sealed class Store
         """;
 
     // the game's crash and error reports (CrashReports): one row per event id and account, kept 30 days; not in PlayerTables, because the purge
-    // runs over every account at once. `frames` is a JSON array of "module+offset" texts, the crashing frame first.
+    // runs over every account at once. `frames` is a JSON array of frame texts (CrashReports.Frame), the crashing one first.
     const string CrashReports = $"""
         CREATE TABLE IF NOT EXISTS crash_reports (
             n INTEGER PRIMARY KEY, {A}, event_id TEXT NOT NULL, ts INTEGER NOT NULL, kind TEXT NOT NULL, module TEXT, frames TEXT NOT NULL, message TEXT NOT NULL, release TEXT,
@@ -675,13 +675,54 @@ public sealed class Store
         Campaign = campaign;
         connectionString = new SqliteConnectionStringBuilder { DataSource = path, Pooling = true }.ToString();
         if (migrate) Migrate();
-        else RequireCurrent();
+        else
+        {
+            RequireCurrent();
+            using var con = Open();
+            Filtering = Decisions.Marked(con);
+        }
         if (upkeep)
             Upkeep();
     }
 
     /// <summary>A pooled connection for one account (null: only the shared tables, accounts and tokens).</summary>
-    public Db Open(long? account = null) => new(connectionString, account) { Campaign = Campaign };
+    public Db Open(long? account = null) => new(connectionString, account) { Campaign = Campaign, Filtering = Filtering };
+
+    /// <summary>Others see the boards without what the anti-cheat service's decisions leave out (Withheld.cs): the mode is `enforce`. Read from `boards_mark` as the store opens; the server sets it (<see cref="Filter"/>).</summary>
+    public bool Filtering { get; private set; }
+
+    /// <summary>The server's start: whether decisions are applied, kept in the database. A change refills the aggregate tables from every account's data, and the shown hunterscores and posted trophies of the
+    /// accounts with something left out are brought up to date, in one transaction. A server that never applied them writes nothing.</summary>
+    public void Filter(bool on)
+    {
+        if (!on && !Filtering) return;
+        using var con = Open();
+        con.Begin();
+        con.Script(on ? "CREATE TABLE IF NOT EXISTS boards_mark (enforce INTEGER PRIMARY KEY); INSERT OR IGNORE INTO boards_mark VALUES (1)" : "DELETE FROM boards_mark");
+        Filtering = con.Filtering = on;
+        Aggregates.Migrate(con);
+        con.Exec("UPDATE accounts SET shown_hunterscore = NULL WHERE shown_hunterscore IS NOT NULL");
+        if (on)
+            foreach (var id in Decisions.Withholding(con))
+            {
+                var mine = con.Sharing(id);
+                Campaign?.StoreShownScore(mine);
+                Decisions.Withdraw(mine);
+            }
+        con.Commit();
+    }
+
+    /// <summary>The key file of the values of the anti-cheat service's calls exists (reading <see cref="JwtKey"/> makes one when it does not).</summary>
+    internal bool HasKey => jwtKey is not null || File.Exists(path + ".jwtkey");
+
+    /// <summary>The hunterscore of the account row <paramref name="a"/> as <paramref name="viewer"/> sees it (null: another player): its own for the viewer's row, else the shown one.</summary>
+    internal string ScoreSql(string a, long? viewer = null)
+    {
+        var real = $"COALESCE(json_extract({a}.account, '$.hunterscore'), 0)";
+        if (!Filtering) return real;
+        var shown = $"COALESCE({a}.shown_hunterscore, json_extract({a}.account, '$.hunterscore'), 0)";
+        return viewer is { } v ? $"(CASE WHEN {a}.id = {v} THEN {real} ELSE {shown} END)" : shown;
+    }
 
     /// <summary>Every connection opened after this one is read-only (SQLite's read-only mode), or writable again: a dry run on the live database that cannot write by mistake.</summary>
     public void ReadOnly(bool on = true) =>
@@ -1091,6 +1132,7 @@ public sealed class Store
         con.Script(CompetitionTables);  // #1976, the same
         con.Script(HarvestFlagTables);  // #1975, the same; before the aggregates, whose rows leave a flagged harvest out
         Decisions.Migrate(con);  // #2253, every start and guarded by its own IF NOT EXISTS and column checks (not by the version): the anti-cheat service's decisions
+        con.Filtering = Filtering = Decisions.Marked(con);  // before the aggregates, whose rows depend on it
         con.Script(MissionRewards);  // #1356, the same
         con.Script(PresentTables);  // #1977, the same
         MovePresentsOfMovedAccounts(con);
@@ -1140,6 +1182,7 @@ public sealed class Store
         if (version < Version)
             con.Script($"PRAGMA user_version = {Version}");
         con.Commit();
+        Decisions.Repair(con);  // #2253: rows an older server left astray, in a transaction of their own only when there are any
     }
 
     /// <summary>Schema 41 (#582): a closed hunt recorded without an event ('') gets the event of <paramref name="facts"/> its sightings (event 7, from its first event to the next hunt's, a tutorial after
@@ -1728,21 +1771,21 @@ public sealed class Store
 
     /// <summary>The account's place on the hunterscore board among the accounts not banned, except `excluded`: 1 for the highest;
     /// equal hunterscores are numbered in account id order (a missing hunterscore is 0).</summary>
-    public long Rank(long id, long? excluded = null)
+    public long Rank(long id, long? excluded = null, long? viewer = null)
     {
         using var con = Open();
+        var (theirs, mine) = (ScoreSql("o", viewer), ScoreSql("a", viewer));
         return (long)con.Scalar("SELECT 1 + COUNT(*) FROM accounts o JOIN accounts a ON a.id = ?1"
                                 + " WHERE o.banned = 0 AND o.id IS NOT ?2 AND o.id <> a.id"
-                                + " AND (COALESCE(json_extract(o.account, '$.hunterscore'), 0) > COALESCE(json_extract(a.account, '$.hunterscore'), 0)"
-                                + " OR (COALESCE(json_extract(o.account, '$.hunterscore'), 0) = COALESCE(json_extract(a.account, '$.hunterscore'), 0) AND o.id < a.id))",
+                                + $" AND ({theirs} > {mine} OR ({theirs} = {mine} AND o.id < a.id))",
                                 id, excluded)!;
     }
 
     /// <summary>Rows of the hunterscore board (the order of Rank) from `offset`, at most `limit`.</summary>
-    public List<(long Rank, long Id, string Handle, long Hunterscore)> Board(long? excluded, int offset, int limit)
+    public List<(long Rank, long Id, string Handle, long Hunterscore)> Board(long? excluded, int offset, int limit, long? viewer = null)
     {
         using var con = Open();
-        return con.Rows("SELECT id, handle, COALESCE(json_extract(account, '$.hunterscore'), 0) AS hs FROM accounts"
+        return con.Rows($"SELECT id, handle, {ScoreSql("accounts", viewer)} AS hs FROM accounts"
                         + " WHERE banned = 0 AND id IS NOT ? ORDER BY hs DESC, id LIMIT ? OFFSET ?", excluded, limit, offset)
             .Select((r, i) => (offset + i + 1L, (long)r[0], (string)r[1], Convert.ToInt64(r[2]))).ToList();
     }

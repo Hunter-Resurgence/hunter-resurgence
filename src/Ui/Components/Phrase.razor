@@ -1,0 +1,16 @@
+@* a translated sentence whose {0} has a look of its own (a time, an amount); the value stays on one line, with the full stop after it *@
+@before<span style="white-space:nowrap">@ChildContent@stop</span>@after
+
+@code {
+    [Parameter, EditorRequired] public string Text { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    string before = "", stop = "", after = "";
+
+    protected override void OnParametersSet()
+    {
+        var parts = Text.Split("{0}", 2);
+        before = parts[0];
+        (stop, after) = parts is [_, "."] ? (".", "") : ("", parts.ElementAtOrDefault(1) ?? "");
+    }
+}
