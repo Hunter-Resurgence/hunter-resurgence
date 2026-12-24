@@ -263,7 +263,7 @@ public class RestoreTests : StateTestBase
         Eq("""{"em": 12.5, "gm": 20000.25}""", state.Wallet(1001));
         using var con = state.Store.Open(1001);
         Assert.DoesNotContain(con.Rows("SELECT path FROM extras WHERE account_id = $a"), r => (string)r[0] is "loadout.json" or "Me_me.json");
-        Assert.Equal(120L, Count(1001, "skills"));  // tracking and spotting of 59 species and the two weapon rows of the first zip
+        Assert.Equal(124L, Count(1001, "skills"));  // tracking and spotting of 59 species and the two add-ons, and the two weapon rows of the first zip
         Assert.Equal(2L, Count(1001, "restore_audit"));
     }
 

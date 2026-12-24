@@ -1138,7 +1138,7 @@
   <data name="Stat.NoShots" xml:space="preserve"><value>Nie oddano strzałów</value></data>
   <data name="Stat.NoShotsExp" xml:space="preserve"><value>Nie oddano strzałów podczas tej wyprawy.</value></data>
   <data name="Stat.NoAnimalsExp" xml:space="preserve"><value>Brak interakcji ze zwierzętami podczas tej wyprawy.</value></data>
-  <data name="Stat.Carcass" xml:space="preserve"><value>Padlina zostawiona przez wilki: nie liczy się jako upolowana zwierzyna.</value></data>
+  <data name="Stat.Carcass" xml:space="preserve"><value>Znaleziona padlina: nie liczy się jako upolowana zwierzyna.</value></data>
   <data name="Stat.NoKillsExp" xml:space="preserve"><value>Nie potwierdzono zdobyczy podczas tej wyprawy.</value></data>
   <data name="Stat.NoExpeditions" xml:space="preserve"><value>Ten myśliwy nie był jeszcze na żadnych wyprawach.</value></data>
   <data name="Stat.Start" xml:space="preserve"><value>Start</value></data>
@@ -1335,6 +1335,8 @@
   <data name="Term.species.10" xml:space="preserve"><value>Dzik</value></data>
   <data name="Term.species.33" xml:space="preserve"><value>Pardwa Mszarna</value></data>
   <data name="Term.species.57" xml:space="preserve"><value>Głuszec</value></data>
+  <data name="Term.species.59" xml:space="preserve"><value>Rosomak</value></data>
+  <data name="Term.species.60" xml:space="preserve"><value>Mandarynka</value></data>
   <data name="Term.collectable.0" xml:space="preserve"><value>Muchomor Czerwony</value></data>
   <data name="Term.collectable.1" xml:space="preserve"><value>Borowik Szlachetny</value></data>
   <data name="Term.collectable.2" xml:space="preserve"><value>Kurka</value></data>

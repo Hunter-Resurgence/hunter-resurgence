@@ -60,7 +60,7 @@ public sealed partial class State
             var held = con.Rows("SELECT kind, key, xp FROM skills WHERE account_id = $a AND kind IN ('tracking', 'spotting')").ToDictionary(r => ((string)r[0], (long)r[1]), r => Convert.ToDouble(r[2]));
             var lines = new List<string>();
             var kept = last.Report.Contains(SkillsKept, StringComparison.Ordinal);
-            for (var species = 0L; species < 59; species++)
+            for (var species = 0L; species < facts.Animals.Length; species++)
             {
                 var estimate = Skills.Estimate(animal?[species.ToString(CultureInfo.InvariantCulture)]);
                 var line = new JsonObject { ["account"] = account, ["species"] = species, ["name"] = SpeciesName(species) };

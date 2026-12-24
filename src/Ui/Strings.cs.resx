@@ -1138,7 +1138,7 @@
   <data name="Stat.NoShots" xml:space="preserve"><value>Žádné výstřely</value></data>
   <data name="Stat.NoShotsExp" xml:space="preserve"><value>Během této výpravy nepadl jediný výstřel.</value></data>
   <data name="Stat.NoAnimalsExp" xml:space="preserve"><value>Během této výpravy nedošlo k žádnému kontaktu se zvěří.</value></data>
-  <data name="Stat.Carcass" xml:space="preserve"><value>Mršina zanechaná vlky: nepočítá se jako úlovek.</value></data>
+  <data name="Stat.Carcass" xml:space="preserve"><value>Nalezená mršina: nepočítá se jako úlovek.</value></data>
   <data name="Stat.NoKillsExp" xml:space="preserve"><value>Během této výpravy nebyly žádné potvrzené úlovky.</value></data>
   <data name="Stat.NoExpeditions" xml:space="preserve"><value>Tento lovec zatím nevyrazil na žádnou výpravu.</value></data>
   <data name="Stat.Start" xml:space="preserve"><value>Začátek</value></data>
@@ -1335,6 +1335,8 @@
   <data name="Term.species.10" xml:space="preserve"><value>Prase divoké</value></data>
   <data name="Term.species.33" xml:space="preserve"><value>Bělokur rousný</value></data>
   <data name="Term.species.57" xml:space="preserve"><value>Tetřev hlušec</value></data>
+  <data name="Term.species.59" xml:space="preserve"><value>Rosomák</value></data>
+  <data name="Term.species.60" xml:space="preserve"><value>Kachnička mandarinská</value></data>
   <data name="Term.collectable.0" xml:space="preserve"><value>Muchomůrka červená</value></data>
   <data name="Term.collectable.1" xml:space="preserve"><value>Hřib smrkový</value></data>
   <data name="Term.collectable.2" xml:space="preserve"><value>Kuřátko obecné</value></data>

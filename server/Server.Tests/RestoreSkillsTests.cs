@@ -31,7 +31,7 @@ public class RestoreSkillsTests : StateTestBase
         Assert.Equal((null, null), Skills.Estimate(O("""{"spots":"5","tracks":"5"}""")));  // a count in text is none
     }
 
-    /// <summary>The preview and the report (HasSkillCounts) and the estimate read the counts and the slot keys the same way: JSON numbers only, canonical slot keys 0 to 58.</summary>
+    /// <summary>The preview and the report (HasSkillCounts) and the estimate read the counts and the slot keys the same way: JSON numbers only, canonical slot keys 0 to 60.</summary>
     [Fact]
     public void TestThePreviewAndTheEstimateAgreeOnTextCountsAndOddSlotKeys()
     {
@@ -40,7 +40,7 @@ public class RestoreSkillsTests : StateTestBase
         [
             """{"5":{"spots":"5","tracks":"5"}}""",  // counts in text
             """{"05":{"spots":5,"tracks":5}}""",  // a key the restore never looks up
-            """{"59":{"spots":5}}""",  // no skill slot
+            """{"61":{"spots":5}}""",  // no skill slot
             """{"5":{"spots":0,"tracks":-3,"kills":9}}""",
             """{"5":{"spots":true}}""",
         ];

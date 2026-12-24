@@ -331,7 +331,7 @@ public static class Restorer
         // the other side of a multiplayer harvest (#1041): the kills of this account a harvester's trophy shot links, and the trophy shots of others' kills this account's game took
         con.Exec("UPDATE harvest_links SET owner = ? WHERE owner = $a", to);
         con.Exec("UPDATE photos SET taker = ? WHERE taker = $a", to);
-        foreach (var table in new[] { "tokens", "web_sessions", "restored_ids", "claims", "claim_lookups", "community_progress", "event_prizes", "competition_voids", "competition_prizes", "harvest_flags", "brought_harvests", "mission_rewards", "present_hunts", "present_pickups", "present_prizes", "restore_repairs", "bundle_share_payments", "crash_reports", "admin_messages", "discord_links", "discord_rewards", "bug_bounty", "handle_history", "held_renames", "local_shots", "hit_context", "trophy_posts", "species_reports" })
+        foreach (var table in new[] { "tokens", "web_sessions", "restored_ids", "claims", "claim_lookups", "community_progress", "event_prizes", "competition_voids", "competition_prizes", "harvest_flags", "brought_harvests", "mission_rewards", "present_hunts", "present_pickups", "present_prizes", "restore_repairs", "bundle_share_payments", "crash_reports", "admin_messages", "discord_links", "discord_rewards", "bug_bounty", "handle_history", "held_renames", "local_shots", "hit_context", "trophy_posts", "species_reports", "addon_reports" })
             con.Exec($"UPDATE {table} SET account_id = ? WHERE account_id = ?", to, from);
         con.Exec("UPDATE accounts SET id = ? WHERE id = ?", to, from);
         con.Exec("UPDATE OR IGNORE account_ips SET account_id = ? WHERE account_id = ?", to, from);  // the addresses (#1758, no foreign key); one the new id has already stays
@@ -543,7 +543,7 @@ public static class Restorer
             // no Skill/list: tracking and spotting follow the statistics' counts where there are any (Skills.Estimate), a new player's level elsewhere; the weapon skills are a new player's
             var animal = m.Stats?.UserStats["animal"] as JsonObject;
             var estimated = 0;
-            for (var k = 0; k < 59; k++)
+            for (var k = 0; k < state.SpeciesCount; k++)
             {
                 var (tracking, spotting) = Skills.Estimate(animal?[k.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
                 SkillXp("tracking", k, tracking ?? Skills.Xp(1));
@@ -552,6 +552,8 @@ public static class Restorer
             }
             dropped.Add(estimated == 0 ? SkillsNotInTheZip : SkillsNotInTheZipEstimated);
         }
+        if (empty.Contains("skills"))
+            state.AddAddonSkills(con);  // a Skill/list of an older game ends before the add-ons
 
         if (filled is null && state.KeepSkills(con, ownSkills) is > 0 and var higher)
             lines.Add($"{State.SkillsKept}{higher} higher rows of the account");
