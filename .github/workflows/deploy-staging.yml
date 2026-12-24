@@ -98,11 +98,11 @@ jobs:
       SERVER_IMAGE: ${{ needs.build.outputs.server }}
     steps:
       - run: '[ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::this workflow runs from refs/heads/main only"; exit 1; }'
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (main: the compose file and nothing of the candidate)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (main: the compose files and nothing of the candidate)
         with:
           persist-credentials: false
       # Under the host lock (staging-reset and staging-wipe take it too): the domain is read and the data's expiry checked (by a trusted image, not the candidate's) before anything is written, then
-      # the compose file of main and .env are replaced by renames after the images are pulled with the validated copies, `up` runs with this build's digests, the running images are compared with them, the probes go straight to the services' fixed
+      # the compose files of main and .env are replaced by renames after the images are pulled with the validated copies, `up` runs with this build's digests, the running images are compared with them, the probes go straight to the services' fixed
       # addresses on staging-edge (not through Cloudflare: the VPS must never be on the operator's address list). The workflow removes no image (no rm, no prune): old staging images are the operator's step (docs/deploy.md).
       # The log of this job names no host, no address and no service output: a failed probe says the service, the path and the kind of failure, and the logs stay on the VPS.
       - name: Roll out
@@ -119,18 +119,26 @@ jobs:
           trap 'rm -f ~/.ssh/deploy' EXIT
           (umask 077; printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy)
           ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2> /dev/null
-          # main's compose file goes over with the script, so nothing is written on the VPS before the lock is held
+          # main's compose files go over with the script, so nothing is written on the VPS before the lock is held
           compose=$(base64 -w0 deploy/compose.staging.yml)
+          anticheat=$(base64 -w0 deploy/compose.staging.anticheat.yml)
           # a script argument of bash -c, not stdin: a command in it that reads stdin would eat the rest of the script
           script=$(cat <<'REMOTE'
           set -eu
           cd ~/staging
-          sha=$1 web=$2 server=$3 compose=$4
+          sha=$1 web=$2 server=$3 compose=$4 anticheat=$5
           die() { echo "::error::$*"; exit 1; }
-          trap 'rm -f .env.new compose.new.yml' EXIT
-          # compose takes a variable of the shell before .env: the new digests are given to every call, and the copied file is the one used
-          dc() { WEB_IMAGE=$web SERVER_IMAGE=$server docker compose -p staging -f "$PWD/compose.yml" "$@"; }
+          trap 'rm -f .env.new compose.new.yml compose.anticheat.new.yml' EXIT
+          # compose takes a variable of the shell before .env: the new digests are given to every call, and the copied files are the ones used
+          dc() { WEB_IMAGE=$web SERVER_IMAGE=$server docker compose -p staging -f "$PWD/compose.yml" ${join:+-f "$PWD/compose.anticheat.yml"} "$@"; }
           [ -f .env ] || die "~/staging/.env is missing"
+          # the host's switch (docs/deploy.md): JOIN_ANTICHEAT=1 adds compose.anticheat.yml. Compose refuses a missing external network only at `up`, so it is looked for before anything changes
+          join=$(sed -n 's/^JOIN_ANTICHEAT=//p' .env | tail -n 1)
+          case $join in
+            ''|0) join= ;;
+            1) docker network inspect anticheat > /dev/null 2>&1 || die "JOIN_ANTICHEAT=1 in ~/staging/.env, but there is no Docker network anticheat: create it or remove the line; nothing changed" ;;
+            *) die "JOIN_ANTICHEAT in ~/staging/.env is neither 1 nor 0: nothing changed" ;;
+          esac
           # the base domain of the Caddy sites (staging.<domain>): ~/staging/.env, else the production host's ~/web/.env (read, never written); resolved before anything changes
           domain=$(sed -n 's/^SITE_DOMAIN=//p' .env ~/web/.env 2> /dev/null | head -1)
           [[ $domain =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]] || die "SITE_DOMAIN is missing or malformed in ~/staging/.env and ~/web/.env"
@@ -150,12 +158,14 @@ jobs:
           [ "$verdict" = keep ] || die "/data/expires-at of the staging volume is missing, invalid or past: reset staging first"
           # the replacements are complete files beside the old ones, validated, then renamed: an interruption leaves the previous configuration
           printf '%s' "$compose" | base64 -d > compose.new.yml
+          [ -z "$join" ] || printf '%s' "$anticheat" | base64 -d > compose.anticheat.new.yml
           cp -p .env .env.new
           { grep -Ev '^(WEB_IMAGE|SERVER_IMAGE)=' .env || [ $? = 1 ]; printf 'WEB_IMAGE=%s\nSERVER_IMAGE=%s\n' "$web" "$server"; } > .env.new
           [ "$(sed -n 's/^WEB_IMAGE=//p' .env.new)" = "$web" ] && [ "$(sed -n 's/^SERVER_IMAGE=//p' .env.new)" = "$server" ] || die ".env.new is wrong"
-          WEB_IMAGE=$web SERVER_IMAGE=$server docker compose -p staging -f compose.new.yml --env-file .env.new config -q > /dev/null 2>&1 || die "the compose file of main does not validate with the new .env"
+          WEB_IMAGE=$web SERVER_IMAGE=$server docker compose -p staging -f compose.new.yml ${join:+-f compose.anticheat.new.yml} --env-file .env.new config -q > /dev/null 2>&1 || die "the compose file of main does not validate with the new .env"
           # pulled with the validated copies, before they replace the working configuration: a failed pull changes nothing
-          WEB_IMAGE=$web SERVER_IMAGE=$server docker compose -p staging -f "$PWD/compose.new.yml" --env-file .env.new pull || die "cannot pull the images of $sha: nothing changed"
+          WEB_IMAGE=$web SERVER_IMAGE=$server docker compose -p staging -f "$PWD/compose.new.yml" ${join:+-f "$PWD/compose.anticheat.new.yml"} --env-file .env.new pull || die "cannot pull the images of $sha: nothing changed"
+          [ -z "$join" ] || mv -f compose.anticheat.new.yml compose.anticheat.yml
           mv -f compose.new.yml compose.yml
           mv -f .env.new .env
           dc up -d --wait --wait-timeout 360
@@ -188,7 +198,7 @@ jobs:
           )
           # flock -E 75: a lock still held after 10 minutes (a reset or a wipe) is its own message
           rc=0
-          ssh -i ~/.ssh/deploy "$DEPLOY_USER@$DEPLOY_HOST" "flock -w 600 -E 75 ~/staging/.lock bash -c \"\$(echo $(printf '%s' "$script" | base64 -w0) | base64 -d)\" _ $SHA $WEB_IMAGE $SERVER_IMAGE $compose" || rc=$?
+          ssh -i ~/.ssh/deploy "$DEPLOY_USER@$DEPLOY_HOST" "flock -w 600 -E 75 ~/staging/.lock bash -c \"\$(echo $(printf '%s' "$script" | base64 -w0) | base64 -d)\" _ $SHA $WEB_IMAGE $SERVER_IMAGE $compose $anticheat" || rc=$?
           if [ "$rc" = 75 ]; then echo "::error::~/staging/.lock is still held after 10 minutes (a staging reset or wipe is running?): nothing changed"; fi
           [ "$rc" = 0 ] || exit "$rc"
           {

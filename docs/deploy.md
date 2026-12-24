@@ -1092,7 +1092,7 @@ A private copy of the stack on the production VPS, where the operator tries any 
 
 ### What it is
 
-- **The stack.** The compose project `staging` in `~/staging/` (`compose.yml` is `deploy/compose.staging.yml`): `staging-web` (0.5 CPU, 1 GB) and `staging-server` (1 CPU, 2 GB), on the external network `staging-edge` and nowhere else, with no published port. Caddy of the production stack reaches them there; nothing on production's `edge` or `internal` can. There is no `natpt`, no `server-backup` and no `server-warm`: multiplayer uses production's punch-through server (below), and nothing is backed up. `SENTRY_DSN` is not set, so a staging error never reaches production's error tracking.
+- **The stack.** The compose project `staging` in `~/staging/` (`compose.yml` is `deploy/compose.staging.yml`): `staging-web` (0.5 CPU, 1 GB) and `staging-server` (1 CPU, 2 GB), on the external network `staging-edge` and nowhere else (unless the host switches on the [anti-cheat network](#the-anti-cheat-service-network)), with no published port. Caddy of the production stack reaches them there; nothing on production's `edge` or `internal` can. There is no `natpt`, no `server-backup` and no `server-warm`: multiplayer uses production's punch-through server (below), and nothing is backed up. `SENTRY_DSN` is not set, so a staging error never reaches production's error tracking.
 - **The hosts.** `staging.<domain>` (the website, and the server's paths as [routing](#the-community-server) lists them) and `play-staging.<domain>` (the game's direct host, [The game's direct host](#the-games-direct-host)), served by `sites/staging.caddy` of the production Caddy with the same origin certificate. Two gates, so that neither is the only one: a Cloudflare WAF rule blocks both hosts unless the visitor's address is in the operator's list, and the site file's `staging_gate` answers 403 to every other address before anything is proxied (an unedited copy lets nobody in). Cloudflare Access is not used: the game's own HTTP requests cannot do its login.
 - **What it reads of production**, all read-only:
 
@@ -1124,6 +1124,7 @@ The compose file, the scripts, the workflow and the launcher use these exactly.
 | Guard variable | `SERVER_STAGING=1` on `staging-server` |
 | Host lock | `flock ~/staging/.lock` (the reset, the wipe and the roll-out) |
 | Expiry stamp | `/data/expires-at`: one line, UTC, `YYYY-MM-DDTHH:MM:SSZ` = the source backup's date + 7 days − 1 hour |
+| Optional network of the anti-cheat service | external `anticheat`, the service on it as `anticheat-service`; switch `JOIN_ANTICHEAT=1` in `~/staging/.env` ([The anti-cheat service network](#the-anti-cheat-service-network)) |
 | Hosts | `staging.<domain>`, `play-staging.<domain>` |
 | Launcher profile | `settings.json` key `profile`, value `staging` |
 
@@ -1217,6 +1218,16 @@ Once, from an empty VPS that already runs production ([VPS prerequisites](#vps-p
 
     Then the game: build the staging launcher ([launcher.md](launcher.md#the-staging-profile): `server_url` `https://staging.<domain>`) and hunt with it beside the real one; the hunt shows in `docker compose logs staging-server` and in the copy.
 
+### The anti-cheat service network
+
+Optional, and off until the host switches it on. An anti-cheat service runs as its own compose project on the same host and publishes no port; `staging-server`, never `staging-web`, can join the external network `anticheat`, on which the service answers as `anticheat-service`. The switch is the line `JOIN_ANTICHEAT=1` in `~/staging/.env`: with it, a roll-out sends `main`'s `deploy/compose.staging.anticheat.yml` to `~/staging/compose.anticheat.yml` and runs compose with both files. Without the line (or with `0`) the composed project is `compose.yml` alone.
+
+- **On.** The network must exist first (`docker network create --internal anticheat`, once per host) and the service must be on it. Add the line to `~/staging/.env` and [stage a commit](#stage-a-commit) (the one already there is fine). A roll-out with the line and no such network fails before anything is changed or stopped.
+- **The server's settings** are keys of the staging `settings.json` (`attestation`, `attestation_service`, `attestation_service_secret_file`). The secret file lies in `~/staging/config/`, readable by the server's user (uid 1654), and is named by the container's path, `/srv/config/…`.
+- **Off.** Remove the line and the service's keys from the staging `settings.json`, and stage a commit again. Do this before the network is removed: a container whose network is gone does not start.
+- **By hand.** With the switch on, a `docker compose up` in `~/staging` needs `-f compose.yml -f compose.anticheat.yml`, or it takes `staging-server` off the network. `ps`, `logs`, `exec` and `restart` need no `-f`.
+- **One network per host.** When production's `server` is on `anticheat` too, the two servers can reach each other over it, so the staged commit can reach production's server. Leave the switch off for a commit that should not.
+
 ### Reset the data
 
 `sh ~/staging/staging-reset.sh`, on the VPS, as `deploy`. Run it for the first setup, after every [wipe](#wipe) and to start again from the live data, and right before staging a commit that migrates the data, so that the migration runs on a fresh copy. It takes `~/staging/.lock` (it waits for a roll-out, a wipe or another reset, for an hour at most, and says so when it gives up). It:
@@ -1232,7 +1243,7 @@ It **refuses a backup more than one day old** (its date is in its name), or one 
 
 1. **Checks** (nothing is built before they pass): the run is on `main` (the workflow file that runs is `main`'s, so a pushed commit's own workflow files never get the deploy key); `sha` is 40 lowercase hex digits; the commit contains the staging guard (`git merge-base --is-ancestor`, the merge commit of the server's guard); and `ci` has a successful run of that exact sha (any event: a pull request's head counts).
 2. **Build:** the two images are built from the commit and pushed as `-web:staging` and `-server:staging` (never `:latest`; the layer cache is only read, `buildcache` is written by pushes to `main`), and the roll-out uses their digests, so a re-run of an old roll-out deploys the old images and never a newer build.
-3. **Roll-out,** on the VPS under `flock ~/staging/.lock` (it waits up to 10 minutes): reads the domain, checks that `staging_serverdata` exists and that `/data/expires-at` is a valid stamp in the future (read by a trusted image, never the candidate's), writes the new `compose.yml` and `.env` as complete files beside the old ones and validates them, pulls the images, renames the files into place, runs `docker compose up -d --wait` (up to 360 s), checks that the running containers hold exactly this build's images and probes both services on their fixed addresses on `staging-edge` (not through Cloudflare): `staging-web` `/` and `staging-server` `/stats/game`, whose `direct_host` must be `play-staging.<domain>`. It removes no image. The log of the job names no host, no address and no service output; the logs stay on the VPS.
+3. **Roll-out,** on the VPS under `flock ~/staging/.lock` (it waits up to 10 minutes): reads the domain, checks that `staging_serverdata` exists and that `/data/expires-at` is a valid stamp in the future (read by a trusted image, never the candidate's), writes the new `compose.yml` and `.env` (and `compose.anticheat.yml`, with the [switch](#the-anti-cheat-service-network) on) as complete files beside the old ones and validates them, pulls the images, renames the files into place, runs `docker compose up -d --wait` (up to 360 s), checks that the running containers hold exactly this build's images and probes both services on their fixed addresses on `staging-edge` (not through Cloudflare): `staging-web` `/` and `staging-server` `/stats/game`, whose `direct_host` must be `play-staging.<domain>`. It removes no image. The log of the job names no host, no address and no service output; the logs stay on the VPS.
 4. **Record:** the sha goes to `~/staging/deployed-sha` and to the `staging` branch of the repository (created at the first run). When GitHub refuses to move the branch (a change under `.github/workflows` can be refused for `GITHUB_TOKEN`), the run only warns and goes on: the sha is in `~/staging/deployed-sha`.
 
 The probes check the start only. A change that migrates data is checked in the staging server's log: `cd ~/staging && docker compose logs staging-server`. The summary of the run lists both images. The roll-out has no rollback: after a failure the new files are in place and the containers may be unhealthy; fix the cause and run the workflow again (the same sha is fine), or stage another commit.
@@ -1315,6 +1326,7 @@ The log line names the reason. The first four rows (up to `no successful ci run`
 | `DEPLOY_HOST, DEPLOY_USER or DEPLOY_KEY is not set` | the `deploy` environment's secrets of [Deploys](#deploys). |
 | `~/staging/.env is missing` | step 5 of [Set it up](#set-it-up). |
 | `SITE_DOMAIN is missing or malformed in ~/staging/.env and ~/web/.env` | put `SITE_DOMAIN=<domain>` in `~/staging/.env`. |
+| `JOIN_ANTICHEAT=1 in ~/staging/.env, but there is no Docker network anticheat ...` or `JOIN_ANTICHEAT in ~/staging/.env is neither 1 nor 0` | [The anti-cheat service network](#the-anti-cheat-service-network): create the network, or correct or remove the line. Nothing changed. |
 | `no staging_serverdata volume: reset staging first` and `/data/expires-at of the staging volume is missing, invalid or past: reset staging first` | the copy was never made, was wiped, or has expired: [reset](#reset-the-data), then run again. |
 | `the compose file of main does not validate with the new .env` | `~/staging/.env` lacks `SERVER_DIR` or holds a malformed line. |
 | `cannot pull the images of <sha>: nothing changed` | the VPS cannot reach GHCR, or the package is not public ([First start](#first-start), step 2). |
