@@ -8,6 +8,7 @@ use crate::game::Game;
 
 pub mod animation_list;
 pub mod antler_location;
+pub mod body_remove;
 pub mod coat_table;
 pub mod confirm_score;
 pub mod content_folder;
@@ -121,6 +122,11 @@ pub fn apply_all(
         report,
         "empty_fetch",
         empty_fetch::EmptyFetch::KNOWN.apply(game),
+    );
+    tell(
+        report,
+        "body_remove",
+        body_remove::BodyRemove::KNOWN.apply(game),
     );
     tell(
         report,
@@ -334,6 +340,7 @@ mod tests {
         }
         let mut fixes = with_checks!(
             animation_list::AnimationList,
+            body_remove::BodyRemove,
             coat_table::CoatTable,
             confirm_score::ConfirmScore,
             day_end::DayEnd,
@@ -382,7 +389,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 31);
+        assert_eq!(fixes.len(), 32);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
