@@ -1025,6 +1025,274 @@ public sealed class ContentPackagesTests : IDisposable
         Assert.Throws<InvalidDataException>(() => ContentPackages.Parse(Encoding.UTF8.GetBytes(List(33))));
     }
 
+    static readonly string[] FlockFiles = ["flocks.arc", "flocks.tab"], NoFiles = [];
+    /// <summary>Where the add-on's package is while the game is to mount it, and while it is not.</summary>
+    string Mounted => Path.Combine(Folder, "mandarin_flocks");
+    string Parked => Folder + ".flocks";
+
+    static string[] CommunityFiles(int version) => [$"community_v{version}.arc", $"community_v{version}.tab"];
+
+    /// <summary>Publishes the permanent package in <paramref name="version"/> and, unless <paramref name="flocks"/> is false, the add-on's package.</summary>
+    void PublishAddOn(int version, bool flocks = true, string permanent = "community")
+    {
+        List<(string Name, Dictionary<string, byte[]> Files)> packages = [(permanent, new() { [$"community_v{version}.arc"] = [1, (byte)version], [$"community_v{version}.tab"] = [2] })];
+        if (flocks) packages.Add(("mandarin_flocks", new() { ["flocks.arc"] = [3], ["flocks.tab"] = [4] }));
+        var entries = packages.Select(p => $$"""{"name":"{{p.Name}}","version":{{(p.Name == permanent ? version : 1)}},"files":[{{string.Join(",", p.Files.Select(f => $$"""{"name":"{{f.Key}}","size":{{f.Value.Length}},"sha256":"{{Sha(f.Value)}}"}"""))}}]}""");
+        PublishList(Encoding.UTF8.GetBytes($$"""{"packages":[{{string.Join(",", entries)}}]}"""));
+        foreach (var (name, body) in packages.SelectMany(p => p.Files)) server.Bodies["/content/files/" + name] = body;
+    }
+
+    /// <summary>A file of the mounted add-on's package held open: its folder cannot be renamed.</summary>
+    FileStream HoldFlocks() => new(Path.Combine(Mounted, "flocks.arc"), FileMode.Open, FileAccess.Read, FileShare.Read);
+
+    // the package that cannot be moved out stays mounted: with the switch on it is reported, with it off it is not and the log says so
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]  // no list published
+    [InlineData(false, false)]
+    public async Task AHeldAddOnsPackageStaysMountedAndIsReportedOnlyWithTheSwitchOn(bool on, bool published)
+    {
+        PublishAddOn(15);
+        var packages = Packages();
+        Assert.Null(await packages.SyncAsync(() => false, flocks: true));
+        if (!published) server.Bodies.Clear();
+        using var held = HoldFlocks();
+
+        Assert.Null(await packages.SyncAsync(() => false, flocks: on));
+
+        Assert.Equal((15, on), packages.Mounted);
+        Assert.Equal(CommunityFiles(15), Names());
+        Assert.Equal(FlockFiles, NamesIn(Mounted));
+        Assert.Contains(log.Seen, l => l.Contains("could not be moved out"));
+        Assert.Equal(!on, log.Seen.Any(l => l.Contains("is not reported as on")));
+    }
+
+    [Fact]
+    public async Task TheAddOnsPackageIsNotMountedWhenThePermanentOneIsNotKnown()
+    {
+        PublishAddOn(15, permanent: "other");
+        var packages = Packages();
+
+        Assert.Null(await packages.SyncAsync(() => false, flocks: true));
+
+        Assert.Equal((0, false), packages.Mounted);
+        Assert.False(Directory.Exists(Mounted));
+    }
+
+    [Fact]
+    public async Task TheListBesideTheFolderIsWrittenOnlyWhenItChangesAndAFailedWriteKeepsTheOldOne()
+    {
+        PublishAddOn(15);
+        var packages = Packages();
+        Assert.Null(await packages.SyncAsync(() => false));
+        var record = Folder + ".list";
+        var untouched = new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(record, untouched);
+        Assert.Null(await packages.SyncAsync(() => false));
+        Assert.Equal(untouched, File.GetLastWriteTimeUtc(record));
+
+        var old = File.ReadAllBytes(record);
+        PublishAddOn(16);
+        using (new FileStream(record, FileMode.Open, FileAccess.Read, FileShare.Read))
+            Assert.Null(await packages.SyncAsync(() => false));
+
+        Assert.Equal((16, false), packages.Mounted);
+        Assert.Equal(old, File.ReadAllBytes(record));
+    }
+
+    [Fact]
+    public async Task TheCheckAfterATimeOutIsUnderTheSameLimit()
+    {
+        PublishAddOn(15);
+        Assert.Null(await Packages().SyncAsync(() => false));
+        var packages = Packages();
+        packages.Reached = (step, limit) => { if (step == "hash") limit.Cancel(); };
+
+        Assert.Equal("it took too long", await packages.SyncAsync(() => false));
+
+        Assert.Equal(0, packages.Mounted.Version);
+    }
+
+    [Fact]
+    public async Task TheCheckAfterAFailureDoesNotHashAFileAgain()
+    {
+        PublishAddOn(15);
+        Assert.Null(await Packages().SyncAsync(() => false));
+        File.Delete(Path.Combine(Parked, "flocks.arc"));
+        server.Status["/content/files/flocks.arc"] = HttpStatusCode.InternalServerError;
+        var packages = Packages();
+        var hashed = 0;
+        packages.Reached = (step, _) => { if (step == "hash") hashed++; };
+
+        Assert.NotNull(await packages.SyncAsync(() => false));
+
+        Assert.Equal(15, packages.Mounted.Version);
+        Assert.Equal(3, hashed);  // the two files of the permanent package and the one left of the add-on's
+    }
+
+    /// <summary>The content folder holds the permanent package, and the add-on's package is in it (<paramref name="on"/>) or outside it, whole.</summary>
+    void Holds(int version, bool on)
+    {
+        Assert.Equal(CommunityFiles(version), Names());
+        Assert.Equal(on ? FlockFiles : NoFiles, NamesIn(Mounted));
+        Assert.Equal(on ? NoFiles : FlockFiles, NamesIn(Parked));
+    }
+
+    [Fact]
+    public async Task TheAddOnsPackageIsInTheContentFolderOnlyWhileItsSwitchIsOnAndASwitchMovesNothingElse()
+    {
+        PublishAddOn(15);
+        var packages = Packages();
+        Assert.Null(await packages.SyncAsync(() => false));
+        Assert.Equal((15, false), packages.Mounted);
+        Holds(15, on: false);
+        var untouched = new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(Path.Combine(Folder, "community_v15.arc"), untouched);
+        server.Asked.Clear();
+
+        foreach (var on in new[] { true, true, false, true, false })
+        {
+            Assert.Null(await packages.SyncAsync(() => false, flocks: on));
+
+            Assert.Equal((15, on), packages.Mounted);
+            Holds(15, on);
+        }
+
+        // moved: nothing is downloaded or built again
+        Assert.DoesNotContain(server.Asked, p => p.StartsWith("/content/files/"));
+        Assert.Equal(untouched, File.GetLastWriteTimeUtc(Path.Combine(Folder, "community_v15.arc")));
+        Assert.Empty(Retired());
+    }
+
+    [Theory]
+    [InlineData(true)]  // mounted, and now switched off
+    [InlineData(false)]  // outside, and now switched on
+    public async Task TheAddOnsPackageIsNotMovedWhileAGameRuns(bool on)
+    {
+        PublishAddOn(15);
+        var packages = Packages();
+        Assert.Null(await packages.SyncAsync(() => false, flocks: on));
+
+        Assert.Equal("a game runs", await packages.SyncAsync(() => true, flocks: !on));
+
+        Assert.Equal(0, packages.Mounted.Version);
+        Holds(15, on);
+    }
+
+    [Fact]
+    public async Task AGameThatStartsDuringTheSyncKeepsTheAddOnsPackageOutside()
+    {
+        PublishAddOn(15);
+        var packages = Packages();
+        Assert.Null(await packages.SyncAsync(() => false));
+        var asked = 0;
+
+        Assert.Null(await packages.SyncAsync(() => ++asked > 1, flocks: true));  // the folder is in step: the second question is the one before the move
+
+        Assert.Equal((15, false), packages.Mounted);
+        Holds(15, on: false);
+    }
+
+    [Theory]
+    [InlineData("left mounted")]  // ended before the package was moved out, and the switch is off now
+    [InlineData("package half there")]
+    [InlineData("between the renames of the swap")]
+    [InlineData("record cut short")]
+    public async Task AStartThatEndedBetweenTheStepsIsHealedByTheNextOne(string left)
+    {
+        PublishAddOn(15);
+        var packages = Packages();
+        Assert.Null(await packages.SyncAsync(() => false, flocks: true));
+        switch (left)
+        {
+            case "package half there": Directory.Move(Mounted, Parked); File.Delete(Path.Combine(Parked, "flocks.tab")); break;
+            case "between the renames of the swap": Directory.Move(Folder, Folder + ".old-0123abcd"); break;
+            case "record cut short": File.WriteAllText(Folder + ".list", "{\"pack"); break;
+        }
+        var on = left != "left mounted";
+
+        Assert.Null(await packages.SyncAsync(() => false, flocks: on));
+
+        Assert.Equal((15, on), packages.Mounted);
+        Holds(15, on);
+        Assert.Empty(Retired());
+        // and the record of what the folder holds is whole again: without the server's list it is known and the switch is followed
+        server.Bodies.Clear();
+        Assert.Null(await packages.SyncAsync(() => false, flocks: on));
+        Assert.Equal((15, on), packages.Mounted);
+    }
+
+    [Fact]
+    public async Task AListWithoutTheAddOnsPackageMountsNoneAndDropsTheOneOfAnEarlierList()
+    {
+        PublishAddOn(15);
+        var packages = Packages();
+        Assert.Null(await packages.SyncAsync(() => false, flocks: true));
+        PublishAddOn(14, flocks: false);
+
+        Assert.Null(await packages.SyncAsync(() => false, flocks: true));
+
+        Assert.Equal((14, false), packages.Mounted);
+        Assert.Equal(CommunityFiles(14), Names());
+        Assert.False(Directory.Exists(Mounted));
+        Assert.False(Directory.Exists(Parked));
+    }
+
+    // a start that cannot bring the folder to the server's list still moves the package by the switch, and says the version of the files that are there
+    [Theory]
+    [InlineData("/content/list")]  // the server is not reached
+    [InlineData("/content/files/community_v16.arc")]  // an update that fails
+    public async Task AFailedSyncStillFollowsTheSwitchAndSaysTheVersionThatIsInTheFolder(string broken)
+    {
+        PublishAddOn(15);
+        var packages = Packages();
+        Assert.Null(await packages.SyncAsync(() => false, flocks: true));
+        PublishAddOn(16);
+        server.Status[broken] = HttpStatusCode.InternalServerError;
+
+        Assert.NotNull(await packages.SyncAsync(() => false));
+        Assert.Equal((15, false), packages.Mounted);
+        Holds(15, on: false);
+
+        Assert.NotNull(await packages.SyncAsync(() => false, flocks: true));
+        Assert.Equal((15, true), packages.Mounted);
+        Holds(15, on: true);
+    }
+
+    [Fact]
+    public async Task AnAddOnsPackageThatCannotBeFetchedStaysOffAndTheRestIsUpdated()
+    {
+        PublishAddOn(15);
+        server.Status["/content/files/flocks.arc"] = HttpStatusCode.InternalServerError;
+        var packages = Packages();
+
+        Assert.NotNull(await packages.SyncAsync(() => false, flocks: true));
+
+        Assert.Equal((15, false), packages.Mounted);
+        Assert.Equal(CommunityFiles(15), Names());
+        Assert.False(Directory.Exists(Mounted));
+    }
+
+    [Fact]
+    public async Task TheVersionIsOnlyThatOfFilesSeenInTheFolder()
+    {
+        var packages = Packages();
+        Old("community_v15.arc", "from nowhere");
+        Assert.Null(await packages.SyncAsync(() => false));  // no list published
+        Assert.Equal(0, packages.Mounted.Version);
+
+        PublishAddOn(15);
+        Assert.Null(await packages.SyncAsync(() => false));
+        server.Bodies.Clear();
+        Assert.Null(await packages.SyncAsync(() => false));  // the list is gone: the folder stays, and what it holds is known
+        Assert.Equal(15, packages.Mounted.Version);
+
+        File.WriteAllBytes(Path.Combine(Folder, "community_v15.arc"), [9, 9]);
+        Assert.Null(await packages.SyncAsync(() => false));
+        Assert.Equal(0, packages.Mounted.Version);
+    }
+
     [Fact]
     public void TheKeyIsABase64PublicKeyAndNothingElse()
     {

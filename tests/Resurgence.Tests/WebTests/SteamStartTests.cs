@@ -49,7 +49,7 @@ public sealed class SteamStartTests : UiContext
         bridge.Pause = Timeout.InfiniteTimeSpan;
         var cut = Render<SteamStart>();
         var downloading = Until(bridge, () => bridge.ContentDownload is not null);
-        var start = OwnThread(() => { bridge.PrepareStart(); return true; });  // the content step of a start, before the launch
+        var start = OwnThread(() => { bridge.PrepareStart([]); return true; });  // the content step of a start, before the launch
         await downloading;
         await cut.InvokeAsync(() => Assert.Equal("Downloading game content… (12 / 85 MB)", cut.Find("#content-download .text").TextContent));
         bridge.FinishDownload(); // the notice stays until now, however late the page renders on a loaded runner

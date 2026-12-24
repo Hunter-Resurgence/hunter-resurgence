@@ -354,6 +354,11 @@
     // ---- the overview: the campaign, the animals, the presents, the live competitions (and the rail: where, daily, the mission)
 
     RenderFragment Overview() => @<div class="page">
+        @* only an event whose animals need their own ammunition has the key (Halloween) *@
+        @if (T("Ammo") is { ResourceNotFound: false } ammo)
+        {
+            <section class="card ammo"><p class="note">@ammo</p></section>
+        }
         @if (panel!.Campaign is { } campaign) { @Hero(campaign, false) }
         @if (panel.Animals is { Count: > 0 } animals)
         {

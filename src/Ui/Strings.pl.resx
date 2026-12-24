@@ -11,7 +11,6 @@
   <data name="NotFound.Title" xml:space="preserve"><value>Nie znaleziono strony</value></data>
   <data name="NotFound.Lead" xml:space="preserve"><value>Ta strona nie istnieje.</value></data>
   <data name="SignIn.Required" xml:space="preserve"><value>Zaloguj się, aby zobaczyć tę stronę</value></data>
-  <data name="SignIn.Required.Why" xml:space="preserve"><value>Dane graczy, sklep, misje i zawody są tylko dla zalogowanych myśliwych.</value></data>
   <data name="Menu.HuntNow" xml:space="preserve"><value>POLOWANIE</value></data>
   <data name="Online.Player" xml:space="preserve"><value>Gracze: {0}</value></data>
   <data name="Online.Players" xml:space="preserve"><value>Gracze: {0}</value></data>
@@ -104,6 +103,13 @@
   <data name="Events.Play" xml:space="preserve"><value>Graj w wydarzenia sezonowe</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Wydarzenie jest dla ciebie wyłączone: twoje polowania nie mają nic z jego zawartości. Włącz „Graj w wydarzenia sezonowe”, aby dołączyć od następnego polowania.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Nie udało się zapisać ustawienia. Spróbuj ponownie.</value></data>
+  <data name="Addons.Title" xml:space="preserve"><value>Dodatki</value></data>
+  <data name="Addons.NextStart" xml:space="preserve"><value>Zmiana obowiązuje od następnego uruchomienia gry.</value></data>
+  <data name="Addons.Host" xml:space="preserve"><value>W grze wieloosobowej liczy się wybór gospodarza.</value></data>
+  <data name="Addon.wolverine.Name" xml:space="preserve"><value>Rosomak</value></data>
+  <data name="Addon.wolverine.Text" xml:space="preserve"><value>Dodaje rosomaki do twoich polowań.</value></data>
+  <data name="Addon.mandarin_duck.Name" xml:space="preserve"><value>Mandarynka</value></data>
+  <data name="Addon.mandarin_duck.Text" xml:space="preserve"><value>Dodaje mandarynki (kaczki) do twoich polowań.</value></data>
   <data name="Events.Locked" xml:space="preserve"><value>Tego wydarzenia nie można wyłączyć.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Otwórz wydarzenie {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Otwórz</value></data>
@@ -125,6 +131,7 @@
   <data name="Events.CompOwn" xml:space="preserve"><value>Twoje miejsce: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Misje</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} świń</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>W rezerwatach wydarzenia jedno trafienie amunicją inną niż srebrna czyni odstrzał nieetycznym (zdyskwalifikowanym), także u drobnej zwierzyny i nawet jeśli srebro go dobije. Wszystkie opętane zwierzęta, również kojot i jeleń czarnoogoniasty, giną tylko od srebra w serce lub głowę albo przez oba płuca. Po innym trafieniu mogą długo żyć ranne, a ciężko trafione staje w miejscu: dobij je strzałem w serce lub głowę.</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Poluj na zwierzęta wydarzenia w dowolnym z jego rezerwatów, sam lub ze znajomymi. Każde upolowane zwierzę liczy się dla całej społeczności. Upoluj {0} zwierząt, aby zakwalifikować się do nagród społeczności, które zostaną przyznane po zakończeniu wydarzenia.</value></data>
   <data name="Events.CommunityLine" xml:space="preserve"><value>Społeczność: {0} zwierząt · {1} do następnego poziomu</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Twój wynik: {0} zwierząt · {1} do kwalifikacji</value></data>
@@ -327,6 +334,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Odśwież</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Pokaż tylko gry, do których mogę dołączyć</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Wyświetlone gry: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Ukryte gry: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Nazwa gry</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Rezerwat</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Gracze</value></data>
@@ -1988,6 +1996,7 @@ Wyłączone: launcher uruchamia ją bezpośrednio.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>W tę grę gra się bez wydarzenia sezonowego.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>W grze wieloosobowej gra podąża za polowaniem gospodarza, niezależnie od twojego ustawienia i terminów wydarzenia.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Zbanowany przez gospodarza</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>Nie można dołączyć</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>Nie możesz dołączyć do tej gry: gospodarz zbanował cię w swoich grach.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>Gracze, których zbanujesz przyciskiem Zbanuj na stronie graczy w grze, nie mogą dołączać do twoich gier wieloosobowych, dopóki nie zdejmiesz bana.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>Nie zbanowałeś żadnego gracza.</value></data>
@@ -2082,6 +2091,7 @@ Wyłączone: launcher uruchamia ją bezpośrednio.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Czas na wpisanie kodu minął.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Tego kodu nie można użyć.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Serwer nie odpowiedział. Spróbuj ponownie później.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Zbyt wiele prób. Spróbuj ponownie później.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Chata trofeów</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Miejsca nęcenia</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Wybór chaty trofeów</value></data>
@@ -2395,6 +2405,9 @@ Wyłączone: launcher uruchamia ją bezpośrednio.</value></data>
   <data name="MI.NeededAny" xml:space="preserve"><value>Potrzebne do tych misji</value></data>
   <data name="MI.Live" xml:space="preserve"><value>Twoje przedmioty i postęp misji aktualizują się, gdy ta strona jest otwarta.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>Najlepszy następny zakup: {0} (zysk {1} gm$, koszt {2} gm$)</value></data>
+  <data name="MI.CardScore" xml:space="preserve"><value>Wynik: od {0} do {1}</value></data>
+  <data name="MI.CardTaxidermy" xml:space="preserve"><value>Warto wypchać od {0}</value></data>
+  <data name="MI.CardHint" xml:space="preserve"><value>To tylko sugestia: 90 % drogi od najniższego do najwyższego wyniku, nie zasada gry.</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>Usuń starą konfigurację połączenia</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>Usuwanie starej konfiguracji połączenia</value></data>
   <data name="LegacyNotice.Text" xml:space="preserve"><value>Launcher nie potrzebuje już starej konfiguracji połączenia (wierszy w pliku hosts systemu Windows i certyfikatu „Hunter Resurgence local CA”). Usuwa ją teraz. Jeśli Windows poprosi o potwierdzenie, wybierz Tak.</value></data>

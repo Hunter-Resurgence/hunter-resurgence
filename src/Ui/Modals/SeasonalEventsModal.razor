@@ -8,6 +8,7 @@
     <label class="play"><input type="checkbox" class="tick" id="play-events" disabled="@(!loaded || busy || locked)" @bind="play" @bind:after="Save" /> @L["Events.Play"]</label>
     @if (locked) { <p class="locked">@L["Events.Locked"]</p> }
     @if (failed) { <p class="error" role="alert">@L["Events.Failed"]</p> }
+    <AddonSwitches />
     <div class="buttons">
         <button type="button" class="btn btn-primary" autofocus @onclick="Modal.Close">@L["Alert.Close"]</button>
     </div>
