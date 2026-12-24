@@ -109,14 +109,17 @@ public static class CrashReports
 
     static string? Release(JsonObject o) => (T(o["release"]) ?? T(Obj(o, "attrs")?["release"])) is { } r ? Clean(r) : null;
 
-    // a frame as "module!function" or "module+offset" (the module found by the address; the offset in hex), else what the report names it
+    // a frame as "module+offset (function)" or "module+offset" (the module found by the address; the offset in hex), else what the report names it
     static (string Text, string? Module) Frame(JsonObject f, List<Image> images)
     {
         var addr = Hex(T(f["instruction_addr"]));
         var image = addr is { } a ? images.FirstOrDefault(i => a >= i.Start && a - i.Start < i.Size) : null;
         var function = T(f["function"]) is { } fn ? Clean(fn) : null;
         if (image is not null)
-            return (function is not null ? $"{image.Name}!{function}" : $"{image.Name}+{addr!.Value - image.Start:x}", image.Name);
+        {
+            var at = $"{image.Name}+{addr!.Value - image.Start:x}";
+            return (function is null ? at : $"{at} ({function})", image.Name);
+        }
         return (function ?? ((T(f["module"]) ?? T(f["package"])) is { } m ? Clean(m).Split('\\', '/')[^1] : Clean(T(f["instruction_addr"]) ?? "?")), null);
     }
 

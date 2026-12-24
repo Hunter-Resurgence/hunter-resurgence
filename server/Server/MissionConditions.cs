@@ -231,7 +231,7 @@ public sealed partial class State
     }
 
     // the event id after which the events of the animal `?1` of the event `?2` are: the later of its spawn (the latest event 7 before) and the first event of its hunt
-    const string AnimalFrom = "MAX(COALESCE((SELECT MAX(id) FROM events WHERE account_id = $a AND event = 7 AND individual = ?1 AND id < ?2), 0),"
+    static readonly string AnimalFrom = $"MAX(COALESCE({SightingId("?1", "?2")}, 0),"
         + " COALESCE((SELECT first_event FROM expeditions WHERE account_id = $a AND COALESCE(first_event, 0) < ?2 ORDER BY id DESC LIMIT 1), 0))";
 
     /// <summary>The hits (event 1) on the animal of the harvest stored as event `harvestId`, in order.</summary>
@@ -242,7 +242,7 @@ public sealed partial class State
     /// next spawn, so the animal of the same number in a later hunt has its own; one sent after the harvest counts. {} when there is none.</summary>
     static JsonObject TrophyOf(Db con, JsonNode? individual, long harvestId) =>
         con.Rows("SELECT body FROM events WHERE account_id = $a AND event = 22 AND individual = ?1 AND id > " + AnimalFrom
-            + " AND id < COALESCE((SELECT MIN(id) FROM events WHERE account_id = $a AND event = 7 AND individual = ?1 AND id > ?2), 9223372036854775807)"
+            + $" AND id < COALESCE((SELECT MIN(id) FROM events WHERE account_id = $a AND event = 7 AND individual = ?1 AND id > ?2 AND {Facts.AnimalSighting}), 9223372036854775807)"
             + " AND id <= COALESCE((SELECT MIN(first_event) FROM expeditions WHERE account_id = $a AND first_event >= ?2), 9223372036854775807) ORDER BY id DESC LIMIT 1",
             individual, harvestId).Select(r => Parse(r[0])).FirstOrDefault() ?? new JsonObject();
 
