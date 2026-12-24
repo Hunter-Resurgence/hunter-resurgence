@@ -2080,7 +2080,7 @@ Wyłączone: launcher uruchamia ją bezpośrednio.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Czas na wpisanie kodu minął.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Tego kodu nie można użyć.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Serwer nie odpowiedział. Spróbuj ponownie później.</value></data>
-  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Zbyt wiele prób. Odczekaj chwilę i spróbuj ponownie.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Zbyt wiele prób. Spróbuj ponownie później.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Chata trofeów</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Miejsca nęcenia</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Wybór chaty trofeów</value></data>

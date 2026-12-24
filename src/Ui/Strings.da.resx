@@ -2080,7 +2080,7 @@ Fra: launcheren starter det direkte.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Tiden til at indtaste en kode er gået.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Denne kode kan ikke bruges.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Serveren svarede ikke. Prøv igen senere.</value></data>
-  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>For mange forsøg. Vent lidt, og prøv igen.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>For mange forsøg. Prøv igen senere.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Trofæhytte</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Foderpladser</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Valg af trofæhytte</value></data>

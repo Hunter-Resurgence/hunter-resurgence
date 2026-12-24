@@ -2080,7 +2080,7 @@ Uit: de launcher start het rechtstreeks.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>De tijd om een code in te voeren is voorbij.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Deze code kan niet worden gebruikt.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>De server antwoordde niet. Probeer het later opnieuw.</value></data>
-  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Te veel pogingen. Wacht even en probeer het dan opnieuw.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Te veel pogingen. Probeer het later opnieuw.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Trofeeënhut</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Voerplaatsen</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Selectie van trofeeënhut</value></data>
