@@ -1722,6 +1722,7 @@ async Task Serve()
             var bonuses = new GmBonusWatch(state, settingsFile, settings, game) { Alert = text => Alerts.Review(game.Cfg, text) };  // every setting again within 5 s of a change of the file (docs/server.md#settings-reload)
             app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(() => bonuses.Run(app.Lifetime.ApplicationStopping)));
         }
+        app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(() => Replay.CheckMirror(settings.MirrorDir, app.Lifetime.ApplicationStopping)));  // the mirror's pictures are looked at beside the serving (docs/server.md#mirror-pictures)
         await app.StartAsync();
         if (state is not null)  // the server answers while the stamp is decided and the passes run: each account in transactions of its own (docs/server.md, "The start passes")
             _ = Task.Run(() =>
