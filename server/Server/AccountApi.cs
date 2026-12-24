@@ -564,6 +564,27 @@ public static class AccountApi
             .WithDescription("Stored for the account; the game's next connect carries no event for a player who turned it off (a running hunt keeps the event it started with). Answers like `GET /account/events`. 409 `locked`, nothing stored, while the event's `opt_out` is false.")
             .Produces(200, contentType: "application/json");
 
+        group.MapGet("/addons", (HttpContext ctx) => Account(ctx) is { } account
+                ? Json(200, state.AddonStatus(account))
+                : Refuse(401, "signed_out", "Sign in first."))
+            .WithName("AccountAddons").WithSummary("The add-on animals on offer and the player's switches")
+            .WithDescription("`{addons: [{id, on}]}`: the add-ons of settings.json `addons` in the facts file's order (none on offer: an empty list) and the player's switch of each, on until he turns it off (docs/server.md#add-on-animals).")
+            .Produces(200, contentType: "application/json");
+
+        group.MapPost("/addons", async (HttpContext ctx) =>
+            {
+                if (!OwnPost(ctx)) return Refuse(400, "invalid", "This request is not from a page of this server.");
+                if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
+                var form = Py.ParseQs(await new StreamReader(ctx.Request.Body, Encoding.UTF8).ReadToEndAsync());
+                if (!form.TryGetValue("id", out var id) || !state.OfferedAddons.Contains(id[0]) || !form.TryGetValue("on", out var on) || on[0] is not ("1" or "0"))
+                    return Refuse(400, "invalid", "This needs id=<an add-on on offer> and on=1 or on=0.");
+                state.Store.SetAddonOn(account, id[0], on[0] == "1");
+                return Json(200, state.AddonStatus(account));
+            })
+            .WithName("AccountAddonsSet").WithSummary("Switch an add-on animal on or off (form `id=<add-on>` and `on=1` or `on=0`)")
+            .WithDescription("Stored for the account; it counts from the next start of the game, and in multiplayer the host's choice counts. Answers like `GET /account/addons`. 400 `invalid`, nothing stored, for an id that is unknown or not on offer.")
+            .Produces(200, contentType: "application/json");
+
         group.MapGet("/trophy-feed", (HttpContext ctx) => Account(ctx) is { } account
                 ? Json(200, new JsonObject { ["post"] = state.Store.TrophyFeedOn(account) })
                 : Refuse(401, "signed_out", "Sign in first."))

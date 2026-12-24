@@ -20,7 +20,7 @@ public class ServerServicesWithoutAnswerTests
         new(http, Cookie(), new MockSessionService(), new MockProfileService(), NullLogger<ServerProfileService>.Instance);
 
     static ServerServersService Servers(HttpClient http) =>
-        new(http, Cookie(), new ServerCache<ServerLaunchCatalogue>(), new MockLauncherBridge(NullLogger<MockLauncherBridge>.Instance), new MockGameSettingsService(NullLogger<MockGameSettingsService>.Instance), NullLogger<ServerServersService>.Instance);
+        new(http, Cookie(), new ServerCache<ServerLaunchCatalogue>(), new MockLauncherBridge(NullLogger<MockLauncherBridge>.Instance), new MockGameSettingsService(NullLogger<MockGameSettingsService>.Instance), new MockAddonsService(), NullLogger<ServerServersService>.Instance);
 
     [Fact]
     public async Task TheProfileOfADownServerHasNoPhotoToDeleteNoTaxidermyAndNoGalleryFile()

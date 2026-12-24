@@ -104,6 +104,13 @@
   <data name="Events.Play" xml:space="preserve"><value>Jogar eventos sazonais</value></data>
   <data name="Events.Off" xml:space="preserve"><value>O evento está desativado para você: suas caçadas não têm nada do conteúdo dele. Ative "Jogar eventos sazonais" para participar a partir da sua próxima caçada.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Não foi possível salvar a configuração. Tente novamente.</value></data>
+  <data name="Addons.Title" xml:space="preserve"><value>Complementos</value></data>
+  <data name="Addons.NextStart" xml:space="preserve"><value>Uma mudança vale a partir da próxima vez que o jogo for iniciado.</value></data>
+  <data name="Addons.Host" xml:space="preserve"><value>No multijogador, vale a escolha do anfitrião.</value></data>
+  <data name="Addon.wolverine.Name" xml:space="preserve"><value>Carcaju</value></data>
+  <data name="Addon.wolverine.Text" xml:space="preserve"><value>Adiciona carcajus às suas caçadas.</value></data>
+  <data name="Addon.mandarin_duck.Name" xml:space="preserve"><value>Pato-mandarim</value></data>
+  <data name="Addon.mandarin_duck.Text" xml:space="preserve"><value>Adiciona patos-mandarins às suas caçadas.</value></data>
   <data name="Events.Locked" xml:space="preserve"><value>Este evento não pode ser desativado.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Abrir o evento {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Abrir</value></data>
@@ -1335,6 +1342,8 @@
   <data name="Term.species.10" xml:space="preserve"><value>Javali</value></data>
   <data name="Term.species.33" xml:space="preserve"><value>Lagópode-Escocês</value></data>
   <data name="Term.species.57" xml:space="preserve"><value>Galo-Selvagem</value></data>
+  <data name="Term.species.59" xml:space="preserve"><value>Carcaju</value></data>
+  <data name="Term.species.60" xml:space="preserve"><value>Pato-mandarim</value></data>
   <data name="Term.collectable.0" xml:space="preserve"><value>Amanita-Muscária</value></data>
   <data name="Term.collectable.1" xml:space="preserve"><value>Porcini</value></data>
   <data name="Term.collectable.2" xml:space="preserve"><value>Cantarelo-Dourado</value></data>
