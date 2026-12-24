@@ -118,8 +118,8 @@ public sealed class PictureCommandTests : IDisposable
         Assert.Contains($"approved {kept}", approved.Out);
 
         var state = host.Open();
-        var now = state.Store.AccountByHandle("shooter") ?? id;
-        state.Store.HoldAccount(state.Store.SteamId64(now)!, "watched");
+        var now = id;  // an account that has played keeps its id
+        state.Store.HoldAccount(ProgramHost.Steam, "watched");
         var deleted = host.Run(["admin", "revoke", now.ToString(), "--delete", "--force", "--apply"]);
         Assert.True(deleted.Code == 0, deleted.Err + deleted.Out);
         Assert.Contains($"evidence kept: account {now}", deleted.Out);  // the archive's name reaches the operator, not only the server's log
