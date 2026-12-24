@@ -15,6 +15,8 @@ public static class Evidence
 {
     public const string Folder = "evidence";
 
+    public const string Usage = "usage: admin evidence list | admin evidence delete <file>";
+
     // the account's folders under data_dir, each as <folder>/<account id>; its pictures (`photos/<name>` entries) come from the photo store
     static readonly string[] Folders = ["reports", "restores", "refused"];
 
@@ -151,7 +153,7 @@ public static class Evidence
                 output.WriteLine($"deleted {file}");
                 return 0;
             default:
-                error.WriteLine("usage: admin evidence list | admin evidence delete <file>");
+                error.WriteLine(Usage);
                 return 1;
         }
     }

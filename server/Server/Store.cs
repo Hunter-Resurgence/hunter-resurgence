@@ -837,24 +837,73 @@ public sealed class Store
         return target;
     }
 
-    /// <summary>`migrate` false (a dry run of an admin command, #1337): the database must exist and be this server's schema; nothing is created or migrated, and the schema step's write lock is not taken.</summary>
+    /// <summary>A store on a database in memory, for <see cref="Columns"/> alone: nothing is opened yet.</summary>
+    Store()
+    {
+        path = ":memory:";
+        connectionString = "Data Source=:memory:";
+    }
+
+    /// <summary>Every table and column a start of this server leaves in a database, read off an empty one in memory that <see cref="Migrate"/> ran on, so a new step needs no list of its own.</summary>
+    static readonly Lazy<(string Table, string Column)[]> Expected = new(() =>
+    {
+        (string, string)[] made = [];
+        new Store().Migrate(con => made = Columns(con));
+        return made;
+    });
+
+    static (string Table, string Column)[] Columns(Db con) =>
+        [.. con.Rows("SELECT m.name, p.name FROM sqlite_master m JOIN pragma_table_info(m.name) p WHERE m.type = 'table'").Select(r => ((string)r[0], (string)r[1]))];
+
+    /// <summary>Every table and column a start of this server leaves is there, else <see cref="InvalidOperationException"/>: the additive steps of <see cref="Migrate"/> raise no version, so the schema number alone lets a command in that would fail
+    /// after it has already changed something, such as a picture in the store (#1910). Only reads.</summary>
+    public void RequireComplete()
+    {
+        using var con = Open();
+        var have = Columns(con).ToHashSet();
+        foreach (var (table, column) in Expected.Value)
+            if (!have.Contains((table, column)))
+                throw new InvalidOperationException($"the database has no {table}.{column}, which this server adds: {HowToMigrate}");
+    }
+
+    /// <summary>Why `admin migrate` must leave the file alone, or null for a database with accounts in its schema. Only read, so an empty or foreign file stays as it is (the schema step would make a new database of an empty one).</summary>
+    public static string? WhyNotMigrated(string path)
+    {
+        try
+        {
+            // a lock is waited for by Db's busy timeout, and once more by the provider's retries for DefaultTimeout seconds (30 without it)
+            using var con = new Db(new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadWrite, Pooling = false, DefaultTimeout = 5 }.ToString(), null);
+            return con.Scalar("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'accounts'") is null ? "not a database of this server (empty, or no accounts in it)" : null;
+        }
+        catch (SqliteException e) when (e.SqliteErrorCode is 11 or 26) { return $"not a readable database: {e.Message}"; }  // SQLITE_CORRUPT, SQLITE_NOTADB
+        catch (SqliteException e) { return $"the database cannot be opened or read (rights, a lock): {e.Message}"; }
+    }
+
+    // deploy/rollout.sh looks for this text in an older image's output (of `admin news list`, AdminMigrateTests): it never rolls back onto a migrated database
+    static InvalidOperationException Newer(long version) => new($"the database is from a newer server (schema {version}, this one knows {Version})");
+
+    // why not "start the server": the first pass after a start deletes the Cloudflare rules of the IP bans the database does not name, which on a restored copy are the newest ones
+    const string HowToMigrate = "with the server stopped, run `admin migrate` (on a restored copy, do not start the server before its IP bans are checked: docs/deploy.md, \"Restore for real\")";
+
+    /// <summary>`migrate` false (an admin command beside the live server, #1337, #2201): the database must exist and be this server's schema; nothing is created or migrated, and the schema step's write lock is not taken.</summary>
     void RequireCurrent()
     {
         if (!File.Exists(path)) throw new InvalidOperationException($"no database at {path}");
         using var con = Open();
         var version = (long)con.Scalar("PRAGMA user_version")!;
-        if (version != Version) throw new InvalidOperationException($"the database is at schema {version}, this server's is {Version}: start the server once to migrate it");
+        if (version > Version) throw Newer(version);
+        if (version < Version) throw new InvalidOperationException($"the database is at schema {version}, this server's is {Version}: {HowToMigrate}");
     }
 
-    void Migrate()
+    /// <param name="done">Sees the database on the connection the steps ran on, after them (<see cref="Expected"/>: a database in memory is gone with that connection).</param>
+    void Migrate(Action<Db>? done = null)
     {
         using var con = Open();
         con.Script("PRAGMA journal_mode = WAL");  // persistent: set once, with the schema
         con.Begin();
         var version = (long)con.Scalar("PRAGMA user_version")!;
         if (version > Version)
-            // deploy/rollout.sh looks for this text in an older image's output (pinned by StoreTests): it never rolls back onto a migrated database
-            throw new InvalidOperationException($"the database is from a newer server (schema {version}, this one knows {Version})");
+            throw Newer(version);
         if (version == 0)
         {
             if ((long)con.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE name = 'items'")! > 0)
@@ -1194,6 +1243,7 @@ public sealed class Store
             con.Script($"PRAGMA user_version = {Version}");
         con.Commit();
         Decisions.Repair(con);  // #2253: rows an older server left astray, in a transaction of their own only when there are any
+        done?.Invoke(con);
     }
 
     /// <summary>Schema 41 (#582): a closed hunt recorded without an event ('') gets the event of <paramref name="facts"/> its sightings (event 7, from its first event to the next hunt's, a tutorial after

@@ -51,6 +51,7 @@ public interface IReferralService
     Task<Referral?> GetAsync();
 
     /// <summary>Enters <paramref name="code"/> (case, spaces and dashes do not matter). The error is a text key: <c>Referral.Error.</c> and the server's reason <c>unknown</c>, <c>own</c>, <c>already</c>,
-    /// <c>expired</c> or <c>banned</c>; <c>Referral.Error.failed</c> for an answer that does not come.</summary>
+    /// <c>expired</c> or <c>banned</c>; <c>Referral.Error.rate_limited</c> when the server says to wait (429);
+    /// <c>Referral.Error.failed</c> for an answer that does not come.</summary>
     Task<Result<ReferralEntered>> EnterAsync(string code);
 }

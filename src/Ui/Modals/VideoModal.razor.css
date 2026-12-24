@@ -1,11 +1,18 @@
 .video { position: absolute; top: 50%; left: 50%; translate: -50% -50%; width: min(900px, 100vw - 112px, (100vh - 140px) * 900 / 506); outline: 0; color: #fff; container-type: inline-size; }
-/* with the harvest card's buttons under the caption the picture is a little smaller; while its editor is open on a wide window the viewer stands left of it (on a narrow one the viewer moves up and the editor stands under it) */
-.video.with-card { width: min(900px, 100vw - 112px, (100vh - 200px) * 900 / 506); }
+/* a picture takes the room the window gives it, in its own shape (--nw by --nh, set as it loads, VideoModal.razor; before that only the close button is shown, the rest, ShotCard's buttons included, is laid out unseen) and never larger than its own pixels (#1993): --pw is its width, beside the arrows
+   (--side) and above the caption and the buttons (--chrome). The viewer is no narrower than the buttons need. While the card's editor is open on a wide window the viewer stands left of it (on a narrow one
+   the viewer moves up and the editor stands under it) */
+.video.picture { --nw: 900; --nh: 506; --max: 100000; --side: 112px; --chrome: 140px; --pw: min(var(--max) * 1px, 100dvw - var(--side), (100dvh - var(--chrome)) * var(--nw) / var(--nh)); width: max(var(--pw), min(560px, 100dvw - var(--side))); }
+.video.picture.with-card { --chrome: 200px; }
+.picture ::deep > :not(.close) { visibility: var(--shown, hidden); }
+.picture .frame { width: var(--pw); margin-inline: auto; }
+.picture .frame ::deep .asset-slot { aspect-ratio: var(--nw) / var(--nh); }
 @media (min-width: 1101px) {
-    .video.editing { left: calc(50% - 182px); width: min(900px, 100vw - 112px - 364px, (100vh - 200px) * 900 / 506); }
+    .video.picture.editing { left: calc(50% - 182px); --side: 476px; }
 }
 @media (max-width: 1100px) {
-    .video.editing { top: 56px; translate: -50% 0; width: min(900px, 100vw - 112px, max(240px, (100vh - 400px) * 900 / 506)); }
+    /* a column no taller than the window: the editor takes what the picture and the buttons leave, and scrolls */
+    .video.picture.editing { display: flex; flex-direction: column; max-height: calc(100dvh - 64px); top: 56px; translate: -50% 0; --pw: min(var(--max) * 1px, 100dvw - var(--side), max(240px, (100dvh - 400px) * var(--nw) / var(--nh))); }
 }
 .close { position: absolute; right: -4px; top: -44px; font-size: 36px; line-height: 40px; color: #fff; }
 .frame ::deep .asset-slot { display: block; width: 100% !important; height: auto !important; aspect-ratio: 900 / 506; }
@@ -13,4 +20,13 @@ p { margin: 10px 0 0; font-size: 16px; text-align: center; }
 .nav { position: absolute; top: calc(50cqw * 506 / 900 - 20px); width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .6); color: #fff; cursor: pointer; }
 .nav.prev { left: -56px; }
 .nav.next { right: -56px; }
+.picture .nav { top: calc(var(--pw) * var(--nh) / var(--nw) / 2 - 20px); }
+.picture .nav.prev { left: calc(50% - var(--pw) / 2 - 56px); }
+.picture .nav.next { right: calc(50% - var(--pw) / 2 - 56px); }
+/* a narrow window: the picture is as wide as the window, with the arrows inside it */
+@media (max-width: 600px) {
+    .video.picture { --side: 16px; }
+    .picture .nav.prev { left: calc(50% - var(--pw) / 2 + 8px); }
+    .picture .nav.next { right: calc(50% - var(--pw) / 2 + 8px); }
+}
 .nav ::deep .icon { width: 16px; height: 16px; }

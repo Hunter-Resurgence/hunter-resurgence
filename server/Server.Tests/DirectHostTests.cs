@@ -295,7 +295,7 @@ public class DirectHostTests : StateTestBase, IAsyncLifetime
     [InlineData("/static/favicon.png", "?a=1", "static/favicon.png")]
     public async Task TestTheWebsitesPathsRedirectToTheProjectsSiteOnTheDirectHostOnly(string path, string query, string file)
     {
-        var body = Encoding.ASCII.GetBytes("the website's https://" + Canonical + "/");
+        byte[] body = [0x89, 0x50, 0x4E, 0x47, .. Encoding.ASCII.GetBytes("the website's https://" + Canonical + "/")];  // a .png of the mirror is served only when it starts as one (#1498)
         var mirrored = Path.Combine(tmp, "mirror", Canonical, file);
         Directory.CreateDirectory(Path.GetDirectoryName(mirrored)!);
         File.WriteAllBytes(mirrored, body);
