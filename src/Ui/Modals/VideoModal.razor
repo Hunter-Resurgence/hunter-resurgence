@@ -1,6 +1,7 @@
 @inject ModalService Modal
+@inject IJSRuntime JS
 
-<div class="video @(HasCard ? "with-card" : "") @(editing ? "editing" : "")" role="dialog" aria-modal="true" tabindex="0" @onkeydown="Key" @ref="box">
+<div class="video @(IsPicture ? "picture" : "") @(HasBar ? "with-card" : "") @(editing ? "editing" : "")" role="dialog" aria-modal="true" tabindex="0" @onkeydown="Key" @ref="box">
     <button type="button" class="close" aria-label="@L["Store.Close"]" @onclick="Modal.Close">&times;</button>
     <div class="frame">
         @if (Index < Urls.Count) { <img class="asset-slot has-image" src="@Urls[Index]" style="width:900px;height:506px" width="900" height="506" alt="" /> }
@@ -13,7 +14,7 @@
     }
     <p>@(Titles.Count > 0 ? Titles[Index] : Title)</p>
     @* a trophy shot of a kill: the harvest card, on or off over the picture, its download and its editor (#1961) *@
-    @if (HasCard) { <ShotCard Hunter="@Kills[Index].Hunter" Kill="@Kills[Index].Kill" Url="@Urls[Index]" OnEdit="e => editing = e" /> }
+    @if (HasBar) { <ShotCard Hunter="@(HasCard ? Kills[Index].Hunter : "")" Kill="@(HasCard ? Kills[Index].Kill : 0)" Url="@Urls[Index]" Share="Share" OnEdit="e => editing = e" /> }
 </div>
 
 @code {
@@ -30,10 +31,16 @@
     [Parameter] public IReadOnlyList<string> Urls { get; set; } = [];
     /// <summary>The kill each of <see cref="Titles"/>' pictures shows: its hunter's handle and its id (0: none, no harvest card).</summary>
     [Parameter] public IReadOnlyList<(string Hunter, long Kill)> Kills { get; set; } = [];
+    /// <summary>What the Share button does for each of <see cref="Titles"/>' pictures: null (or none at all) for a picture the reader may not share, which has no button.</summary>
+    [Parameter] public IReadOnlyList<Func<Task>?> Shares { get; set; } = [];
     [Parameter] public int Index { get; set; }
 
     bool editing;
-    bool HasCard => Index < Kills.Count && Kills[Index].Kill > 0 && Index < Urls.Count;
+    // a picture with an address takes the room the window gives it, in its own shape (#1993); a video keeps its 900:506 frame
+    bool IsPicture => Index < Urls.Count;
+    bool HasCard => IsPicture && Index < Kills.Count && Kills[Index].Kill > 0;
+    Func<Task>? Share => IsPicture && Index < Shares.Count ? Shares[Index] : null;
+    bool HasBar => HasCard || Share is not null;
 
     void Prev() { Index = (Index + Titles.Count - 1) % Titles.Count; editing = false; }
     void Next() { Index = (Index + 1) % Titles.Count; editing = false; }
@@ -48,6 +55,8 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender) await box.FocusAsync();
+        if (!firstRender) return;
+        await box.FocusAsync();
+        if (Urls.Count > 0) await JS.ShellAsync(shell => shell.InvokeVoidAsync("fitPicture", box));
     }
 }

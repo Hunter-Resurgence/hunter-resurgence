@@ -11,11 +11,21 @@
 {
     <canvas @ref="canvas" class="card" aria-hidden="true" hidden="@(!Shown)"></canvas>
     @if (editing) { <div @ref="handle" class="handle" tabindex="0" role="application" aria-label="@L["Card.Drag"]" hidden></div> }
+}
+@if (lines is not null || Share is not null)
+{
     <div class="bar">
-        <button type="button" role="switch" class="btn btn-inverse switch @(on ? "on" : "")" aria-checked="@(on ? "true" : "false")" @onclick="() => on = !on">@L["Card.Info"]</button>
-        <button type="button" class="btn btn-inverse" disabled="@busy" @onclick="Download"><Icon Name="download" /> @L["Card.Download"]</button>
-        @if (signedIn) { <button @ref="customizeButton" type="button" class="btn btn-inverse" aria-expanded="@(editing ? "true" : "false")" aria-controls="card-editor" @onclick="ToggleEditor">@L["Card.Customize"]</button> }
+        @if (lines is not null) { <button @key='"info"' type="button" role="switch" class="btn btn-inverse switch @(on ? "on" : "")" aria-checked="@(on ? "true" : "false")" @onclick="() => on = !on">@L["Card.Info"]</button> }
+        @if (Share is not null) { <button @key='"share"' type="button" class="btn btn-inverse" @onclick="Share">@L["Prof.Share"]</button> }
+        @if (lines is not null)
+        {
+            <button type="button" class="btn btn-inverse" disabled="@busy" @onclick="Download"><Icon Name="download" /> @L["Card.Download"]</button>
+            if (signedIn) { <button @ref="customizeButton" type="button" class="btn btn-inverse" aria-expanded="@(editing ? "true" : "false")" aria-controls="card-editor" @onclick="ToggleEditor">@L["Card.Customize"]</button> }
+        }
     </div>
+}
+@if (lines is not null)
+{
     @* the card as text, for a screen reader (the canvas is only a picture) *@
     <ul class="sr" aria-live="polite">@if (Shown) { foreach (var line in lines) { <li>@(line.Key == "species" ? line.Value : line.Label + ": " + line.Value)</li> } }</ul>
     @if (failed) { <p class="failed" role="alert">@L["Card.Failed"]</p> }
@@ -116,6 +126,8 @@
     [Parameter, EditorRequired] public long Kill { get; set; }
     /// <summary>The picture's own link, which the download reads at its full size.</summary>
     [Parameter, EditorRequired] public string Url { get; set; } = "";
+    /// <summary>The Share button of the picture, in the same row; null: no button.</summary>
+    [Parameter] public Func<Task>? Share { get; set; }
     /// <summary>The editor opened or closed: the viewer makes room beside the picture.</summary>
     [Parameter] public EventCallback<bool> OnEdit { get; set; }
 
@@ -134,6 +146,7 @@
         sheet = null;
         lines = null;
         if (editing) await ToggleEditor();  // the editor is for the picture it was opened on
+        if (kill <= 0) return;  // a picture with no kill has the row's Share button only
         var session = await Sessions.CurrentAsync();
         var mine = session is null ? card : await Account.HarvestCardAsync();
         // a picture whose kill has no score sheet has no card, so no switch

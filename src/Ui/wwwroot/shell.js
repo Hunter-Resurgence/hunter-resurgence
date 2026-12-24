@@ -405,12 +405,30 @@ function contained(w, h, nw, nh) {
     return { x: (w - nw * k) / 2, y: (h - nh * k) / 2, w: nw * k, h: nh * k };
 }
 
+// The viewer's picture keeps its own shape and is never drawn larger than its own pixels (VideoModal.razor.css reads the three values).
+function shape(box, img) {
+    if (!img?.naturalWidth || !img.naturalHeight) return;
+    box.style.setProperty('--nw', img.naturalWidth);
+    box.style.setProperty('--nh', img.naturalHeight);
+    box.style.setProperty('--max', img.naturalWidth);
+}
+
+// The viewer keeps one img and changes its address at the arrows: every load sets the shape anew.
+export function fitPicture(box) {
+    const img = box?.querySelector('.frame img');
+    if (!img) return;
+    img.addEventListener('load', () => shape(box, img));
+    shape(box, img);
+}
+
 // Draws the card on its canvas, which lies over the viewer's picture box: the card sits on the picture's own rectangle in it (a 4:3 picture leaves bands at its sides).
 // While the card is edited, `handle` (a focusable box over the card) follows it and moves it: dragged with a mouse or a finger, or with the arrow keys while it has the focus. The new place is told to `dotnet` (`CardMoved`) once it settles.
 export async function drawCard(canvas, card, lines, mark, handle, dotnet) {
     await cardFonts();
-    const img = canvas.closest('.video')?.querySelector('.frame img');
+    const box = canvas.closest('.video');
+    const img = box?.querySelector('.frame img');
     if (img && !img.complete) { img.addEventListener('load', () => drawCard(canvas, card, lines, mark, handle, dotnet), { once: true }); return; }
+    if (img) shape(box, img);  // before the canvas is measured: the script may run before fitPicture
     const r = canvas.getBoundingClientRect(), k = window.devicePixelRatio || 1;
     canvas.width = Math.round(r.width * k); canvas.height = Math.round(r.height * k);
     const own = img?.naturalWidth && img.naturalHeight ? contained(canvas.width, canvas.height, img.naturalWidth, img.naturalHeight) : { x: 0, y: 0, w: canvas.width, h: canvas.height };
@@ -431,7 +449,7 @@ function redraw(canvas, state) {
     handle.hidden = !plan;
     if (handle.hidden) return;
     const { x, y, w, h } = plan.box;
-    Object.assign(handle.style, { left: `${x / k}px`, top: `${y / k}px`, width: `${w / k}px`, height: `${h / k}px` });
+    Object.assign(handle.style, { left: `${canvas.offsetLeft + x / k}px`, top: `${canvas.offsetTop + y / k}px`, width: `${w / k}px`, height: `${h / k}px` });
 }
 
 function bindHandle(canvas, handle, dotnet) {
