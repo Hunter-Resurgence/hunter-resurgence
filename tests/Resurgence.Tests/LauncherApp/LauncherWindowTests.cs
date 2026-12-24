@@ -378,6 +378,36 @@ public class LauncherWindowTests
         }
     }
 
+    // #2172: "unresponsive" is raised while a PC is busy; a page that answers again is not built again the next time the window comes back
+    [Fact]
+    public void APageThatAnswersAgainIsNotLeftAlone()
+    {
+        var f = new Fake();
+        var now = DateTime.UtcNow;
+        for (var i = 0; i < 3; i++) f.Window.PageFailed(MainWindow.Recovery.Reload, now);
+        f.Window.PageAnswered();
+        f.State = WindowState.Minimized; f.Window.Changed();
+        f.State = WindowState.Normal; f.Window.Changed();
+        Assert.False(f.Window.NeedsRedraw);
+    }
+
+    // #2172: loading the page again keeps the old control, so it brings no drawing back that a graphics failure took
+    [Fact]
+    public void APageLoadedAgainLaterKeepsTheWayBackOfAGraphicsFailure()
+    {
+        var f = new Fake();
+        var now = DateTime.UtcNow;
+        for (var i = 0; i < 3; i++)
+        {
+            f.Window.PageFailed(MainWindow.Recovery.Redraw, now);
+            if (f.Window.NeedsRedraw) f.Window.Redrawn();
+        }
+        Assert.Equal(MainWindow.Recovery.Reload, f.Window.PageFailed(MainWindow.Recovery.Reload, now + GameWindow.FailureRow + TimeSpan.FromSeconds(1)));
+        f.State = WindowState.Minimized; f.Window.Changed();
+        f.State = WindowState.Normal; f.Window.Changed();
+        Assert.True(f.Window.NeedsRedraw);
+    }
+
     // #2172: a driver reset may raise a display change too, which must not start the count of failures again
     [Fact]
     public void ADisplayChangeDoesNotStartTheCountOfFailuresAgain()

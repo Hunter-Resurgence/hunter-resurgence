@@ -28,8 +28,8 @@ public sealed class GameWindow(RunningGame game, Func<bool> enabled, Func<Window
     // #2172: the recoveries after failed processes of the page are counted on their own, by time only: a display change, which a driver reset may raise too, does not start the count again
     int recoveries;
     DateTime lastFailure;
-    /// <summary>The window is minimized; a page was left as it is after a row of failures; its graphics process failed and the page itself still runs, so a rebuild waits for a sign-in.</summary>
-    bool minimized, leftAlone, pageLives;
+    /// <summary><c>graphics</c>: a graphics process failed and no new control has replaced the page since (its rebuild is due, or it was left alone). <c>dead</c>: the page was left alone after its renderer or browser process failed.</summary>
+    bool minimized, graphics, dead;
     const string AfterDisplayChange = "The page lost its drawing after a display change";
 
     /// <summary>How long the display and the window have to be quiet before the page control is built again (<see cref="NeedsRedraw"/>): a game ending changes the display mode a moment after its window has gone.</summary>
@@ -57,22 +57,25 @@ public sealed class GameWindow(RunningGame game, Func<bool> enabled, Func<Window
         lastFailure = now;
         if (recoveries >= MaxRebuilds)
         {
-            leftAlone = true;
-            pageLives = wanted == MainWindow.Recovery.Redraw;
+            if (wanted == MainWindow.Recovery.Redraw) graphics = true;
+            else dead = true;
             return MainWindow.Recovery.None;
         }
-        leftAlone = false;
         if (wanted == MainWindow.Recovery.Redraw)
         {
             rebuilds = 0; // a display change's rebuilds do not use up this one
-            pageLives = true; // the recovery is counted when it happens (Redrawn): several failures before it are one
+            graphics = true; // the recovery is counted when it happens (Redrawn): several failures before it are one
             Lost("The page's graphics process ended");
             return wanted;
         }
         recoveries++;
-        if (wanted == MainWindow.Recovery.Recreate) drawingLost = pageLives = false; // a new control
+        dead = false;
+        if (wanted == MainWindow.Recovery.Recreate) drawingLost = graphics = false; // a new control; a page loaded again keeps the old control, and what its drawing lost
         return wanted;
     }
+
+    /// <summary>The page that stopped responding answers again: it is not dead.</summary>
+    public void PageAnswered() => dead = false;
 
     /// <summary>#1325: WebView2's control rebuilds its Direct3D devices on a display change, and cannot while the window is minimized (a game starting or ending switches the display mode then, #1279): the page stays black once the window is back.</summary>
     public void DisplayChanged() { rebuilds = 0; if (get() == WindowState.Minimized) Lost(AfterDisplayChange); }
@@ -89,13 +92,13 @@ public sealed class GameWindow(RunningGame game, Func<bool> enabled, Func<Window
     public bool CapReached => drawingLost && rebuilds >= MaxRebuilds && !Asking && get() != WindowState.Minimized;
 
     /// <summary>The rebuild is due but waits: it would cancel the sign-in that the living page waits for (#2172). Asked again when the rebuild is about to happen; a page whose renderer or browser is gone is not held.</summary>
-    public bool HeldBySignIn => pageLives && NeedsRedraw && signingIn?.Invoke() == true;
+    public bool HeldBySignIn => graphics && !dead && NeedsRedraw && signingIn?.Invoke() == true;
 
     /// <summary>The page control was built again.</summary>
     public void Redrawn()
     {
-        if (pageLives) recoveries++;
-        drawingLost = leftAlone = pageLives = false;
+        if (graphics) recoveries++;
+        drawingLost = graphics = dead = false;
         rebuilds++;
     }
 
@@ -106,7 +109,7 @@ public sealed class GameWindow(RunningGame game, Func<bool> enabled, Func<Window
         if (now == WindowState.Minimized) { minimized = true; return; }
         Maximized = now == WindowState.Maximized;
         // #2172: a page left alone is black and offers nothing to click: each time the window comes back it gets one more rebuild (the player's own doing, so no loop)
-        if (minimized && leftAlone) { leftAlone = false; rebuilds = 0; Lost("The page was left alone after failures in a row"); }
+        if (minimized && !drawingLost && (graphics || dead)) { rebuilds = 0; Lost("The page was left alone after failures in a row"); }
         minimized = false;
     }
 

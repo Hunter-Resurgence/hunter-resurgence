@@ -260,7 +260,16 @@ public partial class MainWindow : Window
             case Recovery.Recreate: RecreatePage(); break;
             case Recovery.Redraw: RedrawSoon(); break;
         }
+        // raised again every few seconds while the page is busy, which can end by itself
+        if (kind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive && now == Recovery.None && !clean.Cleaning) _ = NoteWhenAnswered();
     });
+
+    /// <summary>The script runs once the page responds again; a page that is gone answers nothing and stays left alone.</summary>
+    async Task NoteWhenAnswered()
+    {
+        try { if (await Blazor.WebView.CoreWebView2.ExecuteScriptAsync("1") == "1") gameWindow.PageAnswered(); }
+        catch (Exception e) when (e is InvalidOperationException or System.Runtime.InteropServices.COMException or ObjectDisposedException) { }
+    }
 
     /// <summary>Replaces the page control by a new one that opens at the route the old one showed (the app restores the rest from the services, which belong to the launcher, not to the page). The old control's cleanup may wait for a browser that is gone: it runs on in the background, a failure is only logged.</summary>
     void RecreatePage()
