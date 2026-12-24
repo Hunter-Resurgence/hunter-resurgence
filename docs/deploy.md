@@ -591,13 +591,13 @@ Optional, and `off` by default: the server is complete without it ([server/anti-
 
 **Check.** `docker compose logs server | grep seam:` shows `effective observe, address set, client yes`; the counts in later hourly lines show whether calls fail. `docker ps` shows no published port for the service. A server with `off` and no address, which is how production is set, logs `seam: configured off, effective off, address unset, client none, calls 0, failed 0, busy 0`.
 
-**The mode.** `attestation` is `off`, `observe` or `enforce` ([Modes](server/anti-cheat.md#modes)). **Do not leave `off` on a server that has players until the delete dialog and the website's "Your data" page say**, in every language, what the check sends from the player's PC, that the service gets pseudonymous data and posts alerts, what is kept after an account is deleted while the mode is on (a solo-only limit, and the hashes on brought harvests that were marked or left out) and for how long, and how the rest is deleted.
+**The mode.** `attestation` is `off`, `observe` or `enforce` ([Modes](server/anti-cheat.md#modes)). **Do not leave `off` on a server that has players until the delete dialog and the website's "Your data" page say**, in every language, what is sent and kept while the mode is on, and how it is deleted.
 
 **Downtime of a mode change.** The first start in `enforce`, and a start that leaves it, fills the boards again before the server serves ([Rollback](#rollback), "Boards filtered by decisions"): on a copy of the live data about a minute. Plan it like a deploy.
 
 **Rotating the secret.** Give the service both secrets (the new one first), then give the server the new one and restart it, then drop the old one from the service. The server's file may also hold two lines (current, previous): it signs with the first and takes a reply signed with either.
 
-**The key file.** The hashes by which the service knows players and hunts are made with `state.db.jwtkey` in the `serverdata` volume, which the daily backup does not hold. Losing or changing it makes every player new to the service; the decisions already stored stay.
+**The key file.** The hashes by which the service knows players and hunts are made with `state.db.jwtkey` in the `serverdata` volume, which the daily backup does not hold. Losing or changing it changes every hash; the decisions already stored stay.
 
 **Outage.** While the service is down, a launch takes about 2 s longer and starts without its extra fields (after three failures in a row the call is skipped for 10 s), the service is not told of that launch later, heartbeats are unaffected, relayed requests answer 503, stored decisions stay and no new ones arrive, and a solo-only limit still ends on time. The queued heartbeat facts are sent once it is back, as far as the queue held them; a restart of the server drops the queue.
 

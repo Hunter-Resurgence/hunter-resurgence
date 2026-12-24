@@ -23,7 +23,7 @@ A launch made while the service is down is not told to it later. The routes the 
 
 ## What is stored
 
-The server's database holds, by keyed hashes where a player or hunt is named: each hunt's mark (shown, shadowed or held), the solo-only limits, the brought harvests, the operator-made decisions on them and the times of deleted accounts. Decisions are stored in `observe` and `enforce` and stay when the mode is `off` again. What each table holds, which of two decisions counts, how long rows stay and what an account delete leaves: [Anti-cheat decisions](../server.md#anti-cheat-decisions). A service that loses its storage sends no new decisions and the stored ones stay.
+The server's database holds, by keyed hashes where a player or hunt is named: each hunt's mark (shown, shadowed or held), the solo-only limits, the brought harvests, the decisions on them and the times of deleted accounts. Decisions are stored in `observe` and `enforce` and stay when the mode is `off` again. What each table holds, which of two decisions counts, how long rows stay and what an account delete leaves: [Anti-cheat decisions](../server.md#anti-cheat-decisions). The stored decisions stay, whatever happens to the service's own storage.
 
 ## What a decision does
 
