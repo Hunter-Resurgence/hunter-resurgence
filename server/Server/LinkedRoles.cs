@@ -302,7 +302,7 @@ public sealed class LinkedRoles(State state, HttpClient http, string clientId, s
     {
         object[]? row;
         using (var con = store.Open())
-            row = con.Rows("SELECT l.discord_id, l.access_token, l.refresh_token, l.expires_ts, a.handle, COALESCE(json_extract(a.account, '$.hunterscore'), 0) FROM discord_links l"
+            row = con.Rows($"SELECT l.discord_id, l.access_token, l.refresh_token, l.expires_ts, a.handle, {store.ScoreSql("a")} FROM discord_links l"
                            + " JOIN accounts a ON a.id = l.account_id WHERE l.account_id = ?1 AND l.refresh_token IS NOT NULL", account).FirstOrDefault();
         if (row is null) return false;  // read under the gate: an account deleted meanwhile (UnlinkAsync) has no row
         var (discordId, expires, handle, score) = ((string)row[0], (long)row[3], (string)row[4], Convert.ToInt64(row[5], CultureInfo.InvariantCulture));
@@ -357,7 +357,7 @@ public sealed class LinkedRoles(State state, HttpClient http, string clientId, s
         {
             using var con = store.Open();
             due = [.. con.Rows("SELECT l.account_id FROM discord_links l JOIN accounts a ON a.id = l.account_id WHERE l.refresh_token IS NOT NULL AND a.banned = 0"
-                               + " AND (l.pushed_score IS NOT COALESCE(json_extract(a.account, '$.hunterscore'), 0) OR l.pushed_handle IS NOT a.handle)").Select(r => (long)r[0])];
+                               + $" AND (l.pushed_score IS NOT {store.ScoreSql("a")} OR l.pushed_handle IS NOT a.handle)").Select(r => (long)r[0])];
             linked = bot is null ? [] : [.. con.Rows("SELECT l.account_id FROM discord_links l JOIN accounts a ON a.id = l.account_id WHERE a.banned = 0").Select(r => (long)r[0])];
         }
         catch (SqliteException e)
@@ -418,7 +418,7 @@ public sealed class LinkedRoles(State state, HttpClient http, string clientId, s
         if (bot is null) return;
         object[]? row;
         using (var con = store.Open())
-            row = con.Rows("SELECT l.discord_id, COALESCE(json_extract(a.account, '$.hunterscore'), 0) FROM discord_links l JOIN accounts a ON a.id = l.account_id WHERE l.account_id = ?1", account).FirstOrDefault();
+            row = con.Rows($"SELECT l.discord_id, {store.ScoreSql("a")} FROM discord_links l JOIN accounts a ON a.id = l.account_id WHERE l.account_id = ?1", account).FirstOrDefault();
         if (row is null) return;
         var (discordId, score) = ((string)row[0], Convert.ToInt64(row[1], CultureInfo.InvariantCulture));
         var member = $"/guilds/{bot.Guild}/members/{discordId}";

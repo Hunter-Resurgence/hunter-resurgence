@@ -296,7 +296,13 @@ void Admin(string[] a)
         catch (InvalidOperationException e) { Die(e.Message); return; }
         BroughtHarvest[]? rows;
         if (a[0] == "restore-brought")
-            rows = Decisions.Restore(store, bringer, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        {
+            // where decisions count, the boards are rebuilt with the command's rows: that needs the server's rules (the event and the competitions)
+            if (store.Filtering && Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false, migrate: false) is { } rules)
+                store = rules.Store;
+            try { rows = Decisions.Restore(store, bringer, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()); }
+            catch (InvalidOperationException e) { Die(e.Message); return; }
+        }
         else
         {
             store.ReadOnly();

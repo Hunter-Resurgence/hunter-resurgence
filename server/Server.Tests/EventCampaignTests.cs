@@ -71,6 +71,26 @@ public class EventCampaignTests : StateTestBase
 
     JsonObject Campaign(long account = A) => state.EventPanel(account, null, "https://site.test")!["campaign"]!.AsObject();
 
+    [Fact]
+    public void AShadowedHuntsAnimalsCountForTheirHunterAlone()
+    {
+        state = New();
+        Hogs(A, 2);
+        using (var con = state.Store.Open(A))
+        {
+            con.Exec("INSERT INTO expeditions (account_id, id, start_ts, shadowed) VALUES ($a, 77, ?, 1)", Start.ToUnixTimeSeconds());
+            con.Exec("UPDATE harvests SET body = json_set(body, '$.expedition_id', 77) WHERE account_id = $a");
+        }
+        Hogs(B, 1);
+        state.Store.Filter(true);
+        Assert.Equal((2L, 1L), ((long)Campaign(A)["own"]!, (long)Campaign(B)["community"]!));
+        Assert.Equal(["second"], Campaign(B)["leaderboard"]!["rows"]!.AsArray().Select(r => (string)r!["handle"]!));
+        Assert.Equal(["hunter2", "second"], Campaign(A)["leaderboard"]!["rows"]!.AsArray().Select(r => (string)r!["handle"]!));
+        Hogs(A, 1);  // a harvest stored after the decision, outside that hunt
+        Assert.Equal((3L, 2L), ((long)Campaign(A)["own"]!, (long)Campaign(B)["community"]!));
+        Assert.Equal(state.CampaignLines(recount: true), state.CampaignLines(recount: false));
+    }
+
     long Em(long account) => (long)Py.D(state.Wallet(account)["em"]);
 
     /// <summary>The `Trophy/list` row the prize gave A (the connection is closed at once, or the folder cannot be deleted).</summary>

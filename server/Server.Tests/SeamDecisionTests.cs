@@ -431,6 +431,7 @@ public class SeamDecisionCommandTests : IDisposable
     {
         var state = host.Open();
         state.CreateAccount(1001, "player_one", "76561190000002001");  // invented
+        _ = state.Store.JwtKey;  // the server's key, which made the stored hashes
         using (var con = state.Store.Open())
         {
             con.Sharing(1001).Exec("INSERT INTO harvests (account_id, kill_id, body) VALUES ($a, 4, '{}')");  // a start keeps a row only with its harvest

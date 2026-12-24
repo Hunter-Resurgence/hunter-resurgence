@@ -237,6 +237,7 @@ public class CompetitionTests : StateTestBase
     {
         public string Table => inner.Table;
         public string Schema => inner.Schema;
+        public string? Own => inner.Own;
         public string? Fingerprint(Db con) => inner.Fingerprint(con);
         public void OnHarvest(Db con, long kill) => inner.OnHarvest(con, kill);
         public int InTheSwap;  // rebuilds made after the temporary table is gone: the ones under the write lock
