@@ -169,6 +169,21 @@ public class HeldHuntReportTests : StateTestBase
     }
 
     [Fact]
+    public void KillsAreNamedFromTheirOwnHuntAndCountALateHeartbeats()
+    {
+        Hold();
+        using (var con = state.Store.Open(Suspect))  // an earlier hunt's animal with the number the next one's kill has
+        {
+            con.Exec("INSERT INTO events (account_id, event, body, ts) VALUES ($a, 7, ?, ?)", "{\"event\": 7, \"individual\": 5, \"species\": 2}", now - 90_000);
+        }
+        Hunt(Suspect, 30, 100);
+        using (var con = state.Store.Open(Suspect))  // received after the close
+            con.Exec("INSERT INTO events (account_id, event, body, ts) VALUES ($a, 2, ?, ?)", "{\"event\": 2, \"individual\": 5}", now - 50);
+        Sweep();
+        Assert.Contains("\nkills: unknown 1\n", Assert.Single(posted));
+    }
+
+    [Fact]
     public void ASweepPostsAFewLinesAndTheRestLater()
     {
         Hold();

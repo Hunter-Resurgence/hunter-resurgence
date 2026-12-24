@@ -37,6 +37,7 @@ public sealed partial class State
         public int Kills, Harvests, Top;
         public Dictionary<long, int>? HarvestsBy;
         public List<(object Individual, string Harvest)>? Shot;
+        public Dictionary<object, long>? SpeciesOf;  // of the harvested animals, by individual: the kills' stored species
     }
 
     /// <summary>The server's figures of one reserve: its hunts of at least 20 minutes of the last 14 days, without the held and the banned accounts.</summary>
@@ -214,7 +215,7 @@ public sealed partial class State
         var rewards = new Dictionary<string, HuntFigures>();  // the wallet row's summary of each kill
         if (detail)
             foreach (var h in hunts)
-                (h.HarvestsBy, h.Shot) = ([], []);
+                (h.HarvestsBy, h.Shot, h.SpeciesOf) = ([], [], []);
         // CROSS JOIN keeps the harvests the outer loop, as in HuntKills
         foreach (var r in con.Rows("SELECT json_extract(h.body, '$.expedition_id'), k.kill_id, k.species, json_extract(h.body, '$.score')" + (detail ? ", k.individual, k.harvest" : "")
                                    + " FROM harvests h CROSS JOIN kills k ON k.account_id = $a AND k.kill_id = h.kill_id WHERE h.account_id = $a"
@@ -228,6 +229,7 @@ public sealed partial class State
             {
                 hunt.HarvestsBy![species] = hunt.HarvestsBy.GetValueOrDefault(species) + 1;
                 hunt.Shot!.Add((r[4], (string)r[5]));
+                if (species >= 0) hunt.SpeciesOf![r[4]] = species;
             }
             var score = r[3] is long or double ? Convert.ToDouble(r[3]) : 0;
             if (!(score > 0)) continue;
@@ -242,16 +244,25 @@ public sealed partial class State
                 rewards[(string)w[0]].Gm += Convert.ToDouble(w[1]);
     }
 
-    /// <summary>The animals killed in the hunt (event 2), by the species of each one's sighting.</summary>
+    /// <summary>The rows of the hunt's events: after `First` and up to `Until`, where the next hunt's begin, as its statistics take them (HuntStatsOf) — also those a late heartbeat brought after the close.</summary>
+    static (long First, long Until) HuntEventRows(Db con, HuntFigures h) =>
+        con.Rows("SELECT first_event, (SELECT MIN(n.first_event) FROM expeditions n WHERE n.account_id = $a AND n.id > e.id) FROM expeditions e WHERE e.account_id = $a AND e.id = ?", h.Id) is [var r] && r[0] is long first
+            ? (first, r[1] as long? ?? long.MaxValue) : (long.MaxValue, long.MaxValue);
+
+    /// <summary>The animals killed in the hunt (event 2), by species: of its harvest in this hunt, else of its sighting in this hunt (individual ids are reused across hunts).</summary>
     Dictionary<long, int> KillsBy(Db con, HuntFigures h)
     {
         var by = new Dictionary<long, int>();
-        foreach (var r in con.Rows("SELECT id, body FROM events WHERE account_id = $a AND event = 2 AND ts >= ? AND ts <= ?", h.Start, h.End ?? Clock()))
+        var (first, until) = HuntEventRows(con, h);
+        foreach (var r in con.Rows("SELECT id, body FROM events WHERE account_id = $a AND event = 2 AND id > ? AND id <= ?", first, until))
         {
             long species = -1;
             try
             {
-                if (LatestSighting(con, Parse(r[1])["individual"], (long)r[0]) is { } sighting)
+                var individual = Parse(r[1])["individual"];
+                if (individual is not null && h.SpeciesOf!.TryGetValue(Py.Sql(individual), out var harvested))
+                    species = harvested;
+                else if (LatestSighting(con, individual, (long)r[0]) is { } sighting && sighting.Id > first)
                 {
                     if (Facts.IsCarcassSighting(sighting.Body)) continue;
                     if (Py.IsNum(sighting.Body["species"])) species = Py.L(sighting.Body["species"]);
@@ -332,7 +343,10 @@ public sealed partial class State
             AddHarvests(con, counted, detail: false, pay: medians);
             if (medians)
                 foreach (var h in counted)
-                    h.Kills = (int)(long)con.Scalar("SELECT COUNT(*) FROM events WHERE account_id = $a AND event = 2 AND ts >= ? AND ts <= ?", h.Start, h.End!.Value)!;
+                {
+                    var (first, until) = HuntEventRows(con, h);
+                    h.Kills = (int)(long)con.Scalar("SELECT COUNT(*) FROM events WHERE account_id = $a AND event = 2 AND id > ? AND id <= ?", first, until)!;
+                }
             population.AddRange(counted);
         }
         foreach (var on in population.GroupBy(h => h.Reserve!.Value))

@@ -651,6 +651,9 @@ public class OperatorHoldsCommandTests : IDisposable
         Assert.Contains("message 1", Assert.Single(Ok("admin", "hold", "--list")));
         Assert.Contains(Ok("admin", "hold", "--report", "alice", "--days", "7"), l => l == "no hunt in the last 7 days");
         Fails("admin", "hold", "--report", "alice", "--days", "0");
+        using (var con = host.Open().Store.Open()) con.Script("DROP TABLE held_notes");  // a database from before the notes
+        Assert.StartsWith("the database has no held_notes.", Fails("admin", "hold-note", "alice", "message 2"));
+        Assert.StartsWith("the database has no held_notes.", Fails("admin", "hold", "--report", "alice"));
     }
 
     [Fact]
