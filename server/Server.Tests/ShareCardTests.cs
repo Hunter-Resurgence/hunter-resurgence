@@ -12,7 +12,7 @@ namespace Resurgence.Server.Tests;
 public class ShareCardTests : StateTestBase, IAsyncLifetime
 {
     static readonly JsonObject Cfg = new(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
-    static readonly Facts Boxed = Facts.Parse("""{"format": 1, "reserves": [{"id": 2, "name": "Test Reserve", "map": [-10000, 4000, -6000, 8000]}]}""");
+    static readonly Facts Boxed = Fixtures.FactsNotJudgingAmmo("""{"format": 1, "reserves": [{"id": 2, "name": "Test Reserve", "map": [-10000, 4000, -6000, 8000]}]}""");
     Loopback server = null!;
     readonly MemoryPhotoStore memory = new();  // under the name list the server runs with: a test that counts the store's listings sees what a bucket would be asked
 

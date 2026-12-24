@@ -192,7 +192,7 @@ public class WeaponSkillTests : StateTestBase
             [{"id": 13, "category": 1, "group": 0, "group_title": "Rifle", "value": "weapon.TEST_RIFLE.*.ethical_kills", "triggers": [1]},
              {"id": 14, "category": 1, "group": 1, "group_title": "Variant", "value": "weapon.TEST_RIFLE_VARIANT.*.ethical_kills", "triggers": [1]}]
             """);
-        Make(online: true, facts: Facts.Parse("""{"format": 1, "ranks": {"cap": 1000, "rows": [{"id": 3, "title": "Five", "category": "weapon", "items": [5, 706]}]}}"""), connect: connect);
+        Make(online: true, facts: Fixtures.FactsNotJudgingAmmo("""{"format": 1, "ranks": {"cap": 1000, "rows": [{"id": 3, "title": "Five", "category": "weapon", "items": [5, 706]}]}}"""), connect: connect);
         state.CreateAccount(B, "second");
         state.ConnectReply(B);
         state.HeartbeatReply(B, Events(
