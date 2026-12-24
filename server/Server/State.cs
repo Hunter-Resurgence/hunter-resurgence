@@ -89,6 +89,21 @@ public sealed partial class State
                      species, Skills.FRESH_XP, species - 1);
     }
 
+    /// <summary><see cref="AddAddonSkills"/> for every account at once, for the server's start: one read, and when some account lacks a row, one transaction that writes the missing ones alone.</summary>
+    void AddMissingAddonSkills()
+    {
+        var species = facts.Addons.Values.Select(a => a.Species).Order().ToList();
+        if (species.Count == 0) return;
+        using var all = Store.Open();
+        if (all.UncheckedRows("SELECT 1 FROM skills s WHERE s.kind IN ('spotting', 'tracking') AND s.key = " + (species[0] - 1)
+                + " AND (SELECT COUNT(*) FROM skills t WHERE t.account_id = s.account_id AND t.kind = s.kind AND t.key IN (" + string.Join(',', species) + ")) < " + species.Count + " LIMIT 1").Count == 0)
+            return;
+        all.Begin();
+        foreach (var id in species)  // ascending, as AddAddonSkills
+            all.Unchecked(string.Create(CultureInfo.InvariantCulture, $"INSERT OR IGNORE INTO skills (account_id, kind, key, xp) SELECT account_id, kind, {id}, {Skills.FRESH_XP} FROM skills WHERE kind IN ('spotting', 'tracking') AND key = {id - 1}"));
+        all.Commit();
+    }
+
     /// <summary>The next id of a table keyed (account_id, id): ids are per account, and restored rows keep the zip's.
     /// Call inside a transaction.</summary>
     static long NextId(Db con, string table, string column) =>
@@ -1270,9 +1285,7 @@ public sealed partial class State
                 }
         }
         if (upkeep)  // accounts older than an add-on have no skill row for its species
-            foreach (var id in Store.AccountIds())
-                using (var con = Store.Open(id))
-                    AddAddonSkills(con);
+            AddMissingAddonSkills();
         // `recount` false (the serving start, which runs it after it listens, or not at all while nothing it reads changed: <see cref="StartPasses"/>): the hunterscores are left as stored
         if (upkeep && recount)
             RecountHunterscores();
@@ -1540,7 +1553,7 @@ public sealed partial class State
         else
             return ([], null);
         var row = con.Rows("SELECT xp FROM skills WHERE account_id = $a AND kind = ? AND key = ?", kind, sp).FirstOrDefault();
-        if (row is null)  // a species outside the 59 skill slots
+        if (row is null)  // a species outside the skill slots
             return ([], null);
         con.Exec("UPDATE skills SET xp = ROUND(xp + ?, 1) WHERE account_id = $a AND kind = ? AND key = ?", gain, kind, sp);
         return (LevelUp(LanguageOf(con), kind, lang => SpeciesName(sp) is { } english ? MissionTexts.ToastName(ItemTexts.Species(lang, Py.L(sp), english).Split(" (")[0], english.Split(" (")[0]) : null, Convert.ToDouble(row[0]), gain), null);
@@ -2175,13 +2188,14 @@ public sealed partial class State
         var hasContent = HasSpeciesContent(account, thisLaunch);  // the launcher reported the game: it has the event's content (ClientSpecies.cs)
         var gameContent = LaunchReport(account, thisLaunch);  // and what it reported for the add-ons (Addons.cs)
         string[] addons = [];  // the hunt's add-ons; a tutorial has none
+        var guestHunt = false;  // its set is its host's, whatever the guest's game was started with
         if (tutorial is null)
         {
             using var con = Con(account);
             long? host = mpSession is { } game && game.Game.Host != account ? game.Game.Host : null;  // a guest's first connect takes his host's decision
             // what decides first (the hunt's own record, the host's, the player's or the host's setting), then one clock reading: the event's window is checked at the instant `event_at` records, which for a guest
             // adopting his host's decision is his own adoption time, never before the host's
-            var recordedRow = con.Rows("SELECT event, event_sent, addons FROM expeditions WHERE account_id = $a AND id = ?", expeditionId).FirstOrDefault();
+            var recordedRow = con.Rows("SELECT event, event_sent, addons, event_source FROM expeditions WHERE account_id = $a AND id = ?", expeditionId).FirstOrDefault();
             var recorded = EventDecision.Of(recordedRow, huntBlocks.GetValueOrDefault((account, Py.L(expeditionId))));
             var hostRecorded = recorded is null && host is { } h ? HostRecorded(h) : null;
             var plays = recorded is null && hostRecorded is null && PlaysEvent(host ?? account);
@@ -2191,8 +2205,9 @@ public sealed partial class State
             if (sent is not null) huntBlocks.TryAdd((account, Py.L(expeditionId)), sent);  // pinned at the first connect of this run that sends one: after a restart, the block in force then
             // the hunt's add-ons, decided with its event and kept like it (`expeditions.addons`): a guest's are his host's, whatever his own switches say; a hunt that sends an event whose game cannot show them has none
             var hidden = HidesAddons(decision.Sent);
+            guestHunt = host is not null || recordedRow?[3] as string == "host";
             addons = hidden ? [] : recorded is not null ? AddonIds(recordedRow![2] as string)
-                : host is not { } owner ? AddonsFor(gameContent)
+                : host is not { } owner ? AddonsFor(gameContent, clientReserve)
                 : mpSession is { Game.ContentPinned: true } hosted ? hosted.Game.Addons : HostAddons(owner, clientReserve, decidedAt);
             if (mpSession is { } hosting && hosting.Game.Host == account && session is not null)  // the host's first connect pins the game's mode, plain included: later connects are served the same
             {
@@ -2213,8 +2228,9 @@ public sealed partial class State
                     ethical[(int)sp] = list.Ammo.DeepClone();
                 }
         }
-        // a game is never sent an animal it cannot load: the hunt keeps its set, a game with older content is sent less
-        addons = [.. addons.Where(id => CanLoad(id, gameContent.Version))];
+        // a game is never sent an animal it cannot load: the hunt keeps its set, a game with older content, or one started again without an add-on (its own hunt), is sent less
+        var startedWith = AddonIds(gameContent.Addons);
+        addons = [.. addons.Where(id => CanLoad(id, gameContent.Version) && (guestHunt || startedWith.Contains(id)))];
         DropAddonRows(reply, addons);
         TrimAddonSkills(reply["skills"], addons);
         AddAddonSpecies(reply, addons);

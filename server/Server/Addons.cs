@@ -60,11 +60,12 @@ public sealed partial class State
     /// <summary>The lowest content version that loads every add-on of the set; 0 for an empty one.</summary>
     int VersionFor(IEnumerable<string> addons) => addons.Select(id => facts.Addons.TryGetValue(id, out var a) ? a.MinContentVersion : 0).DefaultIfEmpty().Max();
 
-    /// <summary>What a first connect decides for a hunt whose game reported <paramref name="game"/>: the add-ons on offer that it was started with and whose content it has.</summary>
-    string[] AddonsFor(LaunchContent game)
+    /// <summary>What a first connect decides for a hunt on the game's reserve number <paramref name="reserve"/> whose game reported <paramref name="game"/>: the add-ons on offer that have a population row there, that the game was
+    /// started with and whose content it has. So a game asks its guests for no content its reserve's animals do not need.</summary>
+    string[] AddonsFor(LaunchContent game, int reserve)
     {
         var started = AddonIds(game.Addons);
-        return [.. OfferedAddons.Where(id => started.Contains(id) && CanLoad(id, game.Version))];
+        return [.. OfferedAddons.Where(id => facts.Addons.TryGetValue(id, out var a) && a.Reserves.Contains(reserve) && started.Contains(id) && CanLoad(id, game.Version))];
     }
 
     /// <summary>The events during whose hunts the game cannot show an add-on's animal: a hunt that sends one has no add-on.</summary>
@@ -78,7 +79,7 @@ public sealed partial class State
         using (var con = Con(host))
             if (con.Rows("SELECT event, addons FROM expeditions WHERE account_id = $a AND end_ts IS NULL ORDER BY id DESC LIMIT 1").FirstOrDefault() is [string, var recorded])
                 return AddonIds(recorded as string);
-        return OfferedAddons.Count > 0 && NewestLaunchReport(host) is { } game && !HidesAddons(HostDecision(host, reserve, now).Sent) ? AddonsFor(game) : [];
+        return OfferedAddons.Count > 0 && NewestLaunchReport(host) is { } game && !HidesAddons(HostDecision(host, reserve, now).Sent) ? AddonsFor(game, reserve) : [];
     }
 
     /// <summary>Takes out the population rows of every add-on that is not among <paramref name="ids"/>.</summary>

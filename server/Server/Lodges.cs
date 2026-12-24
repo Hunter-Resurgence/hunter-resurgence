@@ -840,7 +840,11 @@ public sealed partial class State
                     {
                         Carry(slots, stored);
                         if (keep && (fresh = Merge(slots, stored)) is JsonArray { Count: > MaxSlots }) return 400;  // the merged list is capped like a saved one; the transaction is dropped, nothing is stored
-                        if (key == "animal_slots" && unbuildable is { } unsent) KeepUnbuilt((JsonArray)fresh, stored, unsent, Trophies);
+                        if (key == "animal_slots" && unbuildable is { } unsent)
+                        {
+                            KeepUnbuilt((JsonArray)fresh, stored, unsent, Trophies);
+                            if (fresh is JsonArray { Count: > MaxSlots }) return 400;  // the kept mounts count too, and none is dropped for the cap; nothing is stored
+                        }
                     }
                     node[key] = fresh;
                 }

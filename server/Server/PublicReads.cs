@@ -534,9 +534,13 @@ public sealed partial class State
     }
 
     /// <summary>`/game/user/trophies`: the restored rows, the animals mounted in the restored lodges and the harvests made here, each as the viewer's game can show it (<see cref="Facts.ForViewer"/>, <paramref name="content"/>).</summary>
-    public byte[] TrophiesReply(long account, bool content = false)
+    public byte[] TrophiesReply(long account, bool content = false, int contentVersion = 0)
     {
         var rows = TrophyRows(account);
+        if (UnbuildableMount(contentVersion) is { } unbuildable)  // the editor could place it, and the next lodge reply would leave the slot out (<see cref="LodgesReply"/>)
+            for (var i = rows.Count - 1; i >= 0; i--)
+                if (rows[i] is JsonObject trophy && WireId(trophy["species"], "species") == unbuildable)
+                    rows.RemoveAt(i);
         foreach (var row in rows.OfType<JsonObject>())
         {
             row.Remove(Facts.RawSpeciesKey);  // the placing list shows the species itself
@@ -653,8 +657,14 @@ public sealed partial class State
             reply[key] = C(application[key]) ?? key switch { "locale" => JsonValue.Create("en_us"), "season" => JsonValue.Create(0), _ => new JsonArray() };
         if (Online) reply["season"] = Store.Seasons().Last().No;  // the current leaderboard season, not the recorded one
         foreach (var sp in reply["species"]!.AsArray().OfType<JsonObject>())
-            if (sp["ethicalAmmo"] is null && Py.L(sp["id"]) is >= 0 and var id && id < ethicalAmmo.Count)
-                sp["ethicalAmmo"] = C(ethicalAmmo[(int)id]);
+            if (sp["ethicalAmmo"] is null && Py.L(sp["id"]) is >= 0 and var id)
+                if (facts.Addons.Values.FirstOrDefault(a => a.Species == id) is { } addon)  // past the connect sample's lists: the facts' own, while the add-on is on offer
+                {
+                    if (OfferedAddons.Contains(addon.Id) && facts.SpeciesAmmo.TryGetValue(addon.Species, out var own))
+                        sp["ethicalAmmo"] = new JsonArray([.. own.Select(x => (JsonNode?)x)]);
+                }
+                else if (id < ethicalAmmo.Count)
+                    sp["ethicalAmmo"] = C(ethicalAmmo[(int)id]);
         foreach (var dependencies in (reply["missions"] as JsonArray ?? []).OfType<JsonObject>().Select(m => m["dependencies"]).OfType<JsonArray>())  // the in-game page lists a locked mission's prerequisites from these: the ones the server ignores must not show (#1012)
             for (var i = dependencies.Count - 1; i >= 0; i--)
                 if (TryKey(dependencies[i], out _) && Beginner.Contains(Py.L(dependencies[i])))

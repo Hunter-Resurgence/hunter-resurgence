@@ -55,19 +55,19 @@ public class AddonTests : StateTestBase
     static string Added(JsonNode reply) => string.Join(",", reply["populations"]!.AsArray().Select(p => (int)Py.L(p!["index"])).Where(i => i is 308 or 611).Order());
 
     /// <summary>The host, whose game was started with <paramref name="addons"/>, opens a game on Redfeather and connects to it; its network id.</summary>
-    long Open(string addons)
+    long Open(string addons, string start = Redfeather)
     {
         var session = Session(Host, 16, addons);
-        state.HostGame(Host, session, Encoding.UTF8.GetBytes($"{Redfeather}&name=Camp&max_players=3"));
+        state.HostGame(Host, session, Encoding.UTF8.GetBytes($"{start}&name=Camp&max_players=3"));
         Connect(session);
         state.HeartbeatReply(Host, Events(O("""{"event": 29, "port": 32303, "guid": "9007199254740993", "color": "c73378"}""")));
         return (long)Reply(state.NetworkListReply())[0]!["id"]!;
     }
 
     /// <summary>The mate joins: its launcher declares this content version (null: none) and, as after a real start, the join's session gets its launch.</summary>
-    (string? Error, string? Session) Join(long network, int? version)
+    (string? Error, string? Session) Join(long network, int? version, string start = Redfeather)
     {
-        var join = state.JoinGame(Mate, Encoding.UTF8.GetBytes($"{Redfeather}&network_id={network}" + (version is { } v ? $"&content_version={v}" : "")));
+        var join = state.JoinGame(Mate, Encoding.UTF8.GetBytes($"{start}&network_id={network}" + (version is { } v ? $"&content_version={v}" : "")));
         if (join.Session is { } session) state.Store.SetLaunch(session, $"launch{++launches}");
         return join;
     }
@@ -84,6 +84,93 @@ public class AddonTests : StateTestBase
         Assert.Equal(rougarou, Added(Hunt(session, Rougarou)));
         var plain = Hunt(Session(Host, null), Elsewhere)["populations"]!.ToJsonString();
         Assert.Equal(plain, Hunt(session, Elsewhere)["populations"]!.ToJsonString());  // no other reserve changes
+    }
+
+    [Theory]
+    [InlineData(Redfeather, 60, 59)]
+    [InlineData(Rougarou, 61, 60)]  // no wolverine there: its place is filled, as not available
+    [InlineData(Elsewhere, 59, 0)]
+    public void AHuntsListsReachItsAddonAndNoFurther(string start, int places, int added)
+    {
+        var reply = Hunt(Session(Host, 16, Both), start);
+        var lists = new[] { reply["ethical"], reply["spawn_licenses"], reply["global"]!["hearing"], reply["global"]!["smell"], reply["global"]!["vision"], reply["skills"]!["spotting"], reply["skills"]!["tracking"] };
+        Assert.All(lists, list => Assert.Equal(places, list!.AsArray().Count));
+        var rows = reply["species"]!.AsArray().Select(r => Py.L(r!["variant_id"])).ToList();
+        var ammo = reply["species_ammo"]!.AsArray().Select(r => (string)r!["species_id"]!).ToList();
+        foreach (var species in new[] { 59, 60 })
+        {
+            Assert.Equal(species == added, rows.Contains(species));
+            Assert.Equal(species == added, ammo.Contains(species.ToString()));
+            if (species >= places) continue;
+            Eq(species == added ? $"[{string.Join(",", Facts.Default.SpeciesAmmo[species])}]" : "[]", reply["ethical"]![species]);
+            Assert.Equal(species == added ? 1 : 2, Py.L(reply["spawn_licenses"]![species]));
+            Assert.Equal(100, Py.L(reply["global"]!["hearing"]![species]));
+        }
+    }
+
+    [Fact]
+    public void AHuntPickedUpByAGameStartedWithoutAnAddonIsNotSentIt()
+    {
+        var session = Session(Host, 16, Both);
+        Assert.Equal("611", Added(Hunt(session, Rougarou)));
+        Assert.Equal("", Added(Connect(Session(Host, 16, "wolverine"))));  // the duck switched off, the game started again
+        Assert.Equal("611", Added(Connect(session)));  // the hunt's set stays
+    }
+
+    [Fact]
+    public void AnEventThatStartsDuringAHuntLeavesItsAddons()
+    {
+        var session = Session(Host, 16, Both, ok: true);
+        Assert.Equal("308", Added(Hunt(session, Redfeather)));
+        var at = DateTimeOffset.FromUnixTimeSeconds((long)Now);
+        state.SetSeasonal(new SeasonalEvent("halloween_brr", "HALLOWEEN_BRR", [3, 6], at.AddDays(-1), at.AddDays(1)));
+        var reply = Connect(session);
+        Assert.Null(reply["ingame_event"]);
+        Assert.Equal("308", Added(reply));
+    }
+
+    [Fact]
+    public void AReportAfterTheFirstConnectChangesNothingOfTheHunt()
+    {
+        var session = Session(Host, null);
+        Assert.Equal("", Added(Hunt(session, Redfeather)));
+        Assert.Equal(State.SpeciesReport.Taken, state.SetSpeciesContent(Host, session, false, new(16, Both)));
+        Assert.Equal("", Added(Connect(session)));
+    }
+
+    [Fact]
+    public void ASpawnerEntryOfAnAddonAnimalIsPlacedOnlyForAHuntWithIt()
+    {
+        state.Spawns.Add(new Spawner.Request(4, "wolverine", 1, 0, null, null, null, null, null, null, null));
+        var with = Hunt(Session(Host, 16, Both), Redfeather);
+        Assert.Single(state.Spawns.AppliedOf(Host));
+        var without = Hunt(Session(Host, 16, ""), Redfeather);
+        Assert.Empty(state.Spawns.AppliedOf(Host));
+        Assert.DoesNotContain(without["populations"]!.AsArray(), p => (string?)p!["animal"] == "wolverine");
+        Assert.Contains(with["populations"]!.AsArray(), p => (string?)p!["animal"] == "wolverine");
+    }
+
+    [Fact]
+    public void AHostedGameKeepsItsAddonsThroughARestart()
+    {
+        var file = Path.Combine(tmp, "games.json");
+        state.KeepGames(file);
+        var game = Open(Both);
+        state = New();
+        state.KeepGames(file);
+        Assert.Equal("""["wolverine"]""", Reply(state.NetworkListReply(Mate, website: true))[0]!["addons"]!.ToJsonString());
+        Assert.Equal("content_missing", Join(game, 14).Error);
+        Assert.Null(Join(game, 15).Error);
+    }
+
+    [Fact]
+    public void TheCatalogueHasAnAddonsAmmunitionWhileItIsOnOffer()
+    {
+        JsonNode? Ammo(int species) => Reply(state.ClientApplicationReply())["species"]!.AsArray().Single(s => Py.L(s!["id"]) == species)!["ethicalAmmo"];
+        foreach (var species in new[] { 59, 60 })
+            Eq($"[{string.Join(",", Facts.Default.SpeciesAmmo[species])}]", Ammo(species));
+        state.OfferedAddons = [];
+        Assert.Null(Ammo(59));
     }
 
     [Theory]
@@ -143,7 +230,7 @@ public class AddonTests : StateTestBase
     [InlineData(15, null)]
     public void AGuestNeedsTheContentOfTheHostsAddons(int? version, string? refused)
     {
-        var game = Open("wolverine");
+        var game = Open(Both);  // on Redfeather Falls the duck is not asked for
         Session(Mate, version);  // the guest's newest launch, for the list
         var row = Reply(state.NetworkListReply(Mate, website: true))[0]!;
         Assert.Equal("""["wolverine"]""", row["addons"]!.ToJsonString());
@@ -163,6 +250,17 @@ public class AddonTests : StateTestBase
         state.SetSpeciesContent(Mate, session, false, new(14, ""));
         Assert.True(state.RefuseUnreportedJoin(Mate, session));
         Assert.Null(state.Store.ResolveToken(session));
+    }
+
+    [Theory]
+    [InlineData(Elsewhere, null, true)]
+    [InlineData(Elsewhere, 14, true)]
+    [InlineData(Rougarou, 15, false)]
+    [InlineData(Rougarou, 16, true)]
+    public void AGuestIsAskedOnlyForTheContentOfTheReservesAnimals(string start, int? version, bool let)
+    {
+        var game = Open(Both, start);
+        Assert.Equal(let ? null : "content_missing", Join(game, version, start).Error);
     }
 
     [Fact]
@@ -252,6 +350,16 @@ public class AddonTests : StateTestBase
         Assert.Equal("1:1 2:2", Slots(state.LodgesReply(Host, contentVersion: 15)));  // the stored slot stays
     }
 
+    [Fact]
+    public void TheGamesTrophyListHasNoWolverineForAGameWithoutTheContent()
+    {
+        MountBoth();
+        Assert.Equal(200, state.SaveLodge(Host, 7, "{\"animal_slots\": [{\"slot_id\": 1, \"trophy_id\": 1, \"pose_id\": 1}, {\"slot_id\": 2, \"trophy_id\": 2, \"pose_id\": 1}]}"u8.ToArray(), 15));
+        string Listed(int version) => string.Join(",", Reply(state.TrophiesReply(Host, contentVersion: version)).AsArray().Select(r => Py.L(r!["species"])).Order());
+        Assert.Equal("60", Listed(14));
+        Assert.Equal("59,60", Listed(15));
+    }
+
     [Theory]
     [InlineData("""{"slot_id": 2, "trophy_id": 2, "pose_id": 1}""", "1:1 2:2")]  // the editor saves what it was sent
     [InlineData("""{"slot_id": 1, "trophy_id": 2, "pose_id": 1}""", "1:2")]  // another trophy takes the slot
@@ -261,6 +369,15 @@ public class AddonTests : StateTestBase
         MountBoth();
         Assert.Equal(200, state.SaveLodge(Host, 7, Encoding.UTF8.GetBytes($$"""{"animal_slots": [{{sent}}]}"""), 14));
         Assert.Equal(stored, Slots(state.LodgesReply(Host, contentVersion: 15)));
+    }
+
+    [Fact]
+    public void ASaveWithNoRoomForTheKeptMountIsRefusedAndChangesNothing()
+    {
+        MountBoth();
+        var full = string.Join(',', Enumerable.Range(3, 200).Select(i => $$"""{"slot_id": {{i}}}"""));
+        Assert.Equal(400, state.SaveLodge(Host, 7, Encoding.UTF8.GetBytes($$"""{"animal_slots": [{{full}}]}"""), 14));
+        Assert.Equal("1:1 2:2", Slots(state.LodgesReply(Host, contentVersion: 15)));
     }
 
     [Fact]

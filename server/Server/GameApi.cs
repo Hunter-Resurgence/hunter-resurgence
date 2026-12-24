@@ -579,7 +579,7 @@ public static class GameApi
                 long? owner = own ? a : !lodges.Success ? null : s.IsUser(a, lodges.Groups[1].Value) ? a
                     : long.TryParse(lodges.Groups[1].Value, out var userId) ? s.LodgeOwner(a, userId) : null;  // the player's own lodges, else those of a friend or a player he is in a game with
                 var hidden = false;  // another player's locked lodge
-                var (body, type) = trophies ? (s.TrophiesReply(a, content), "application/json")  // ponytail: the trophy list's own media type is not known
+                var (body, type) = trophies ? (s.TrophiesReply(a, content, version), "application/json")  // ponytail: the trophy list's own media type is not known
                     : owner is not { } o ? (null, "")
                     : own || !lodges.Groups[2].Success ? (s.LodgesReply(o, o != a, content, version), "application/vnd.game.user.trophy_lodge.lodge+json; type=collection")
                     : (long.TryParse(lodges.Groups[2].Value, out var lodge) ? s.LodgeReply(o, lodge, o != a, out hidden, content, version) : null, "application/vnd.game.user.trophy_lodge.lodge+json");

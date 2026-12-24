@@ -121,13 +121,14 @@ public sealed class Facts
                 throw new InvalidDataException($"{at}.species: {species} is no species of `animals` of its own");
             int[] rows = [.. Arr("reserves").SelectMany(r => r!["populations"] as JsonArray ?? []).Where(p => Py.Str(p?["animal"]) == Animals[species]).Select(p => (int)Py.L(p!["index"]))];
             if (rows.Length == 0) throw new InvalidDataException($"{at}: no population row names {Animals[species]}");
-            addons[id] = new(id, (int)species, (int)Py.L(d["min_content_version"]), rows);
+            int[] on = [.. Arr("reserves").Where(r => (r!["populations"] as JsonArray ?? []).Any(p => Py.Str(p?["animal"]) == Animals[species])).Select(r => (int)Py.L(r!["id"]) - 1)];
+            addons[id] = new(id, (int)species, (int)Py.L(d["min_content_version"]), rows, on);
         }
         Addons = addons;
     }
 
-    /// <summary>An animal a player can switch off for his hunts (`addons`): its species, the first version of the permanent content package that holds it, and the population rows that name it.</summary>
-    public sealed record Addon(string Id, int Species, int MinContentVersion, IReadOnlyList<int> Rows);
+    /// <summary>An animal a player can switch off for his hunts (`addons`): its species, the first version of the permanent content package that holds it, and the population rows that name it, and the game reserve numbers those rows are on.</summary>
+    public sealed record Addon(string Id, int Species, int MinContentVersion, IReadOnlyList<int> Rows, IReadOnlyList<int> Reserves);
 
     /// <summary>`addons` by id, in the file's order.</summary>
     public IReadOnlyDictionary<string, Addon> Addons { get; }
