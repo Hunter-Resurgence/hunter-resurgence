@@ -548,12 +548,12 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
     {
         var link = CardLink(Photo(Picture()))!;
         var (reads, writes) = (memory.Calls("Read"), memory.Calls("Write"));
-        List<Task<Reply>> asks;
+        List<Task<State.CardReply>> asks;
         using (var turns = new Turns())
         {
-            asks = [.. Enumerable.Range(0, 6).Select(_ => Get(link))];
-            await Until(() => HarvestCardPainter.Waiting == 1);  // one fill waits for its turn; the others wait for that fill
-            await Task.Delay(300);
+            // asked as the route asks, without the network: each call has joined the fill (or begun its own) when it returns, while a request a loaded PC serves late would come after the fill and read the stored copy
+            asks = [.. Enumerable.Range(0, 6).Select(_ => state.CardPictureAsync(ME, Path.GetFileName(link)))];
+            Assert.Equal(1, HarvestCardPainter.Waiting);  // one fill waits for its turn; the others wait for that fill
             Assert.All(asks, t => Assert.False(t.IsCompleted));
             Assert.Equal(reads + 1, memory.Calls("Read"));  // the one look for the copy, shared by the six: nothing else was read before the turn
             turns.Release();
@@ -563,6 +563,10 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
         Assert.All(replies, r => Assert.Equal(replies[0].Body, r.Body));
         Assert.Equal(reads + 2, memory.Calls("Read"));  // the copy (missing, one look for the six) and the original
         Assert.Equal(writes + 1, memory.Calls("Write"));  // the copy
+        var late = await Get(link);  // a request after the fill, over the network: the stored copy, read once and not drawn again
+        Assert.Equal(200, late.Status);
+        Assert.Equal(replies[0].Body, late.Body);
+        Assert.Equal((reads + 3, writes + 1), (memory.Calls("Read"), memory.Calls("Write")));
     }
 
     [Fact]
