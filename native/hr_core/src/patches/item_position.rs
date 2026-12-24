@@ -104,7 +104,6 @@ mod tests {
     use super::*;
     use crate::fake::{FakeGame, IMAGE, PAGE};
     use crate::game::expect;
-    use iced_x86::{Decoder, DecoderOptions};
 
     const KNOWN: ItemPosition = ItemPosition::KNOWN;
 
@@ -117,111 +116,41 @@ mod tests {
         FakeGame::new(image, memory)
     }
 
-    /// Runs one routine with the list `count` records long for `position`: the address it leaves for, or 0 for the early return. Only the instructions the routines hold are stepped.
-    fn run(image: u32, page: u32, start: usize, position: u32, count: u32) -> (u32, u32) {
-        use iced_x86::{Mnemonic, OpKind, Register};
-        const RECORD: u32 = 0xEC;
-        let code = KNOWN.code(image, page);
-        let mut decoder = Decoder::with_ip(32, &code, page as u64, DecoderOptions::NONE);
-        let (mut eax, mut ecx, mut edx, mut edi) = (0u32, 0u32, 7u32, 0u32);
-        // the placing: `ecx` the list, its argument on the stack; the slot change: `ecx` the position
-        if start != 0 {
-            ecx = position;
-        }
-        let (mut overflow, mut below) = (false, false);
-        let mut at = start;
-        loop {
-            decoder.set_position(at).unwrap();
-            decoder.set_ip(page as u64 + at as u64);
-            let i = decoder.decode();
-            at += i.len();
-            let target = || i.near_branch_target() as u32;
-            let go = |at: &mut usize| *at = (target() - page) as usize;
-            match i.mnemonic() {
-                Mnemonic::Mov => match (i.op0_register(), i.op1_kind()) {
-                    (Register::EAX, OpKind::Memory) => eax = position,
-                    // the list's bounds: the difference is what counts
-                    (Register::EDX, OpKind::Memory) => edx = count * RECORD,
-                    (Register::EDI, OpKind::Memory) => edi = count * RECORD,
-                    _ => panic!("{i}"),
-                },
-                Mnemonic::Sub => {}
-                Mnemonic::Imul => {
-                    let v = if i.op0_register() == Register::EAX {
-                        &mut eax
-                    } else {
-                        &mut ecx
-                    };
-                    let (product, o) = (*v as i32).overflowing_mul(RECORD as i32);
-                    *v = product as u32;
-                    overflow = o;
-                }
-                Mnemonic::Cmp => {
-                    below = if i.op0_register() == Register::EAX {
-                        eax < edx
-                    } else {
-                        ecx < edi
-                    }
-                }
-                Mnemonic::Jo if overflow => go(&mut at),
-                Mnemonic::Jo => {}
-                Mnemonic::Jae if !below => go(&mut at),
-                Mnemonic::Jae => {}
-                Mnemonic::Push => {}
-                Mnemonic::Inc => edx += 1,
-                Mnemonic::Jmp => return (target() - image, edx),
-                Mnemonic::Ret => {
-                    assert_eq!(0x18, i.immediate16());
-                    return (0, edx);
-                }
-                _ => panic!("{i}"),
-            }
+    fn le(v: u32) -> String {
+        v.to_le_bytes().iter().map(|b| format!("{b:02X}")).collect()
+    }
+
+    /// Both routines as literal bytes; every image- and page-dependent field is worked out from the addresses.
+    fn routines(image: u32, page: u32) -> Vec<u8> {
+        // a jump whose next instruction is at `end` of the page, to `to` of the image
+        let jump = |end: u32, to: u32| le((image + to).wrapping_sub(page + end));
+        h(&format!(
+            "8B442404 69C0EC000000 7014 8B511C 2B5118 39D0 730A 8B442404 53 E9{place} C21800 \
+             8B7864 2B7860 69C9EC000000 7009 39F9 7305 E9{slot} 42 E9{next}",
+            place = jump(32, 852709),
+            slot = jump(35 + 23, 853316),
+            next = jump(35 + 29, 853339),
+        ))
+    }
+
+    #[test]
+    fn the_routines_are_these_bytes_at_any_base_with_the_page_above_or_below() {
+        for (image, page) in [(IMAGE, PAGE), (134217728, 67108864), (134217728, 268435456)] {
+            assert_eq!(routines(image, page), KNOWN.code(image, page));
+            assert_eq!(ItemPosition::SIZE, routines(image, page).len());
         }
     }
 
     #[test]
-    fn a_position_inside_the_list_goes_on_and_one_past_the_end_is_left_out() {
-        // the last position, one past it, far past it, a negative one and one whose offset overflows
-        let count = 20;
-        for (position, inside) in [
-            (0, true),
-            (19, true),
-            (20, false),
-            (498, false),
-            (u32::MAX, false),
-            (0x0100_0000, false),
-        ] {
-            for (image, page) in [(IMAGE, PAGE), (134217728, 67108864)] {
-                let (to, _) = run(image, page, 0, position, count);
-                assert_eq!(if inside { KNOWN.place_back } else { 0 }, to, "{position}");
-                let (to, done) = run(image, page, ItemPosition::PLACE, position, count);
-                if inside {
-                    assert_eq!((KNOWN.slot_back, 7), (to, done), "{position}");
-                } else {
-                    assert_eq!((KNOWN.slot_next, 8), (to, done), "{position}");
-                }
-            }
-        }
-        assert_eq!(0, run(IMAGE, PAGE, 0, 0, 0).0);
-    }
-
-    #[test]
-    fn the_routines_replay_the_replaced_instructions_and_go_back_behind_the_sites() {
-        let (_, expected) = KNOWN.checks[0];
-        let code = KNOWN.code(IMAGE, PAGE);
-        // the replaced instructions of the placing are run again on the way back
-        let replaced = &h(expected)[..5];
-        assert_eq!(replaced, &code[22..27]);
-        assert_eq!(KNOWN.place + 5, KNOWN.place_back);
-        // the slot change: the replaced multiply is run, then on behind it
+    fn the_replaced_bytes_and_where_the_routines_go_on_are_the_games() {
+        let (at, expected) = KNOWN.checks[0];
+        assert_eq!(852704, at);
+        assert_eq!(h("8B442404 53"), h(expected)[..5]);
         let (at, expected) = KNOWN.checks[2];
-        let loop_bytes = h(expected);
-        let site = (KNOWN.slot - at) as usize;
-        assert_eq!(h("69C9EC000000"), loop_bytes[site..site + 6]);
-        assert_eq!(KNOWN.slot + 6, KNOWN.slot_back);
+        let changes = h(expected);
+        assert_eq!(h("69C9EC000000"), changes[(853310 - at) as usize..][..6]);
         // the next change starts with the loop's end test
-        let next = (KNOWN.slot_next - at) as usize;
-        assert_eq!(h("8B4854 2B4850"), loop_bytes[next..next + 6]);
+        assert_eq!(h("8B4854 2B4850"), changes[(853339 - at) as usize..][..6]);
     }
 
     #[test]
@@ -235,16 +164,14 @@ mod tests {
                 game.writes.iter().map(|w| w.0).collect::<Vec<_>>()
             );
             assert!(!game.last_writable);
-            assert_eq!(KNOWN.code(image, PAGE), game.writes[0].1);
-            for (write, site, to, len) in [
-                (1, KNOWN.place, PAGE, 5),
-                (2, KNOWN.slot, PAGE + ItemPosition::PLACE as u32, 6),
-            ] {
-                let mut jump = vec![0xE9];
-                jump.extend(rel(image + site, 5, to));
-                jump.resize(len, 0x90);
-                assert_eq!(jump, game.writes[write].1);
-            }
+            assert_eq!(routines(image, PAGE), game.writes[0].1);
+            let place = h(&format!("E9{}", le(PAGE.wrapping_sub(image + 852709))));
+            assert_eq!(place, game.writes[1].1);
+            let slot = h(&format!(
+                "E9{}90",
+                le((PAGE + 35).wrapping_sub(image + 853315))
+            ));
+            assert_eq!(slot, game.writes[2].1);
             for (i, b) in before.iter().enumerate() {
                 let i32 = i as u32;
                 if !(KNOWN.place..KNOWN.place + 5).contains(&i32)

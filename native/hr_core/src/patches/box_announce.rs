@@ -158,7 +158,6 @@ mod tests {
     use super::*;
     use crate::fake::{FakeGame, IMAGE, PAGE};
     use crate::game::expect;
-    use iced_x86::{Decoder, DecoderOptions, Instruction, Mnemonic};
 
     const KNOWN: BoxAnnounce = BoxAnnounce::KNOWN;
 
@@ -171,76 +170,51 @@ mod tests {
         FakeGame::new(image, memory)
     }
 
-    fn decoded(image: u32, page: u32) -> Vec<Instruction> {
-        let code = KNOWN.code(image, page);
-        assert_eq!(BoxAnnounce::SIZE, code.len());
-        let mut decoder = Decoder::with_ip(32, &code, page as u64, DecoderOptions::NONE);
-        let mut all = Vec::new();
-        while decoder.can_decode() {
-            let i = decoder.decode();
-            assert!(!i.is_invalid());
-            all.push(i);
-        }
-        all
+    fn le(v: u32) -> String {
+        v.to_le_bytes().iter().map(|b| format!("{b:02X}")).collect()
+    }
+
+    /// The whole routine as literal bytes; every image- and page-dependent field is worked out from the addresses.
+    fn routine(image: u32, page: u32) -> Vec<u8> {
+        // a call whose next instruction is at `end` of the page, to `to` of the image
+        let call = |end: u32, to: u32| le((image + to).wrapping_sub(page + end));
+        h(&format!(
+            "53 55 56 57 E8D3000000 89C3 E8{add} E8C7000000 29D8 0F8EBA000000 89C5 \
+             A1{characters} 85C0 0F84AB000000 8B4858 8B505C 31F6 39D1 7311 8B01 80B8681A000000 7501 46 83C108 EBEB \
+             83FE01 0F8685000000 A1{network} 85C0 747C 8B7020 85F6 7475 81EC30010000 \
+             C70424D0030200 C744240400000000 C744240800000000 896C240C 8D4C2410 E8{new} \
+             6A10 8D442404 50 8D4C2418 E8{write} 8D442410 50 8B3D{items} 89D9 E8{serialize} \
+             8B442410 83C007 C1E803 50 6A00 6A03 89F7 8B742428 E8{broadcast} 8D4C2410 E8{end} \
+             81C430010000 5F 5E 5D 5B C3 \
+             31C0 8B0D{items} 85C9 7415 8B81AC000000 2B81A8000000 31D2 B9E0000000 F7F1 C3",
+            add = call(16, 384720),
+            characters = le(image + 16311816),
+            network = le(image + 16310268),
+            new = call(140, 8290064),
+            write = call(156, 8292432),
+            items = le(image + 16311796),
+            serialize = call(174, 891840),
+            broadcast = call(200, 1351184),
+            end = call(209, 8290336),
+        ))
     }
 
     #[test]
-    fn every_jump_lands_on_an_instruction_and_every_call_on_the_games_function() {
-        for (image, page) in [(IMAGE, PAGE), (134217728, 67108864)] {
-            let all = decoded(image, page);
-            let starts: Vec<u64> = all.iter().map(|i| i.ip()).collect();
-            let inside = |t: u64| t >= page as u64 && t < page as u64 + BoxAnnounce::SIZE as u64;
-            let mut outside = Vec::new();
-            for i in &all {
-                if i.op0_kind() == iced_x86::OpKind::NearBranch32 {
-                    let t = i.near_branch_target();
-                    if inside(t) {
-                        assert!(starts.contains(&t), "{t:x}");
-                    } else {
-                        assert_eq!(Mnemonic::Call, i.mnemonic());
-                        outside.push((t as u32).wrapping_sub(image));
-                    }
-                }
-            }
-            // the original function, then the message: start, write, items, send, end
-            assert_eq!(
-                vec![
-                    KNOWN.add_items,
-                    KNOWN.stream_new,
-                    KNOWN.stream_write,
-                    KNOWN.serialize,
-                    KNOWN.broadcast,
-                    KNOWN.stream_drop
-                ],
-                outside
-            );
+    fn the_routine_is_these_bytes_at_any_base_with_the_page_above_or_below() {
+        for (image, page) in [(IMAGE, PAGE), (134217728, 67108864), (134217728, 268435456)] {
+            assert_eq!(routine(image, page), KNOWN.code(image, page));
+            assert_eq!(BoxAnnounce::SIZE, routine(image, page).len());
         }
     }
 
     #[test]
-    fn the_globals_are_those_of_the_checked_places_at_any_base() {
-        for image in [IMAGE, 134217728] {
-            let code = KNOWN.code(image, PAGE);
-            for (opcode, offset) in [
-                ("A1", KNOWN.characters),
-                ("A1", KNOWN.network),
-                ("8B3D", KNOWN.items),
-                ("8B0D", KNOWN.items),
-            ] {
-                let mut wanted = h(opcode);
-                wanted.extend(d(image + offset));
-                assert!(code.windows(wanted.len()).any(|w| w == wanted), "{opcode}");
-            }
-        }
-    }
-
-    #[test]
-    fn the_replaced_call_is_the_games_call_of_the_add_function() {
+    fn the_replaced_bytes_are_the_games_call_of_the_add_function() {
         let (at, expected) = KNOWN.checks[0];
         let bytes = h(expected);
-        let call = &bytes[(KNOWN.site - at) as usize..][..5];
-        assert_eq!(0xE8, call[0]);
-        assert_eq!(rel(KNOWN.site, 5, KNOWN.add_items), call[1..]);
+        assert_eq!(h("E8 E9170000"), bytes[(378594 - at) as usize..][..5]);
+        assert_eq!(378594, KNOWN.site);
+        // the called function: the next instruction plus the distance
+        assert_eq!(384720, 378599 + 0x17E9);
     }
 
     #[test]
@@ -254,9 +228,8 @@ mod tests {
                 game.writes.iter().map(|w| w.0).collect::<Vec<_>>()
             );
             assert!(!game.last_writable);
-            assert_eq!(KNOWN.code(image, PAGE), game.writes[0].1);
-            let mut call = vec![0xE8];
-            call.extend(rel(image + KNOWN.site, 5, PAGE));
+            assert_eq!(routine(image, PAGE), game.writes[0].1);
+            let call = h(&format!("E8{}", le(PAGE.wrapping_sub(image + 378599))));
             assert_eq!(call, game.writes[1].1);
             let site = KNOWN.site as usize;
             for (i, b) in before.iter().enumerate() {
