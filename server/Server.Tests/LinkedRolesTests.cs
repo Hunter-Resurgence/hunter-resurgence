@@ -479,6 +479,19 @@ public class LinkedRolesTests : StateTestBase, IAsyncLifetime
     // ---- the refresh token and the hunterscore
 
     [Fact]
+    public async Task TheRoleGetsTheScoreOthersSee()
+    {
+        Assert.Equal(Redirect + "linked", await Callback(SessionOf(8)));
+        discord.Asked.Clear();
+        SetHunterscore(8, 21000);
+        state.Store.Filter(true);
+        using (var con = state.Store.Open())
+            con.Exec("UPDATE accounts SET shown_hunterscore = 500 WHERE id = 8");  // part of his score is left out for others
+        Assert.True(await Roles.PushAsync(8));
+        Assert.Equal(500, (int)discord.Asked.Single().Json!["metadata"]!["hunterscore"]!);
+    }
+
+    [Fact]
     public async Task TestAnExpiredAccessTokenIsRefreshedWithTheStoredRefreshTokenAndTheNewOnesAreKept()
     {
         Assert.Equal(Redirect + "linked", await Callback(SessionOf(8)));

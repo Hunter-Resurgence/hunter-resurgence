@@ -104,6 +104,7 @@ public sealed partial class Seam : IHostedService
         Mode = (string?)cfg[SeamSettings.Mode] ?? SeamSettings.Off;
         address = (string?)cfg[SeamSettings.Service];
         On = SeamSettings.Calls(cfg) && state.Online;
+        state.Store.Filter(On && Mode == SeamSettings.Enforce);  // stored decisions count in `enforce` alone (Withheld.cs)
         if (!On) return;
         client = new(http ?? SeamClient.DefaultHttp(), new Uri(address!), SeamSettings.Secrets((string?)cfg[SeamSettings.SecretFile]), () => state.Clock());
         refs = new(state.Store.JwtKey);
@@ -118,6 +119,7 @@ public sealed partial class Seam : IHostedService
         (admitted, admittedSlots, sharedSlots) = (new(), new(SeamLimits.AdmittedSlots), new(SeamLimits.SharedSlots));
         (pathTurns, launchTurns, writeTurns, addresses) = (new(), new(), new(), new());
         addressKey = RandomNumberGenerator.GetBytes(32);
+        ReadSolo();
     }
 
     /// <summary>The configured mode.</summary>
@@ -299,7 +301,7 @@ public sealed partial class Seam : IHostedService
         }), PerPlayer);
     }
 
-    /// <summary>One `sync` call, at most <paramref name="wait"/> with the turn: true when it succeeded and the next follows at once, because more entries wait or because more changes do and this page wrote
+    /// <summary>One `sync` call, at most <paramref name="wait"/> with the turn: true when it succeeded and the next follows 100 ms later, because more entries wait or because more changes do and this page wrote
     /// nothing. A failed one keeps what it held; changes that could not be stored are asked for again, with the cursor as before.</summary>
     public async Task<bool> SyncAsync(TimeSpan? wait = null)
     {
