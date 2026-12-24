@@ -104,6 +104,13 @@
   <data name="Events.Play" xml:space="preserve"><value>Igraj sezonske dogodke</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Dogodek je zate izklopljen: v tvojih lovih ni ničesar iz njegove vsebine. Vklopi "Igraj sezonske dogodke", da sodeluješ od naslednjega lova.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Nastavitve ni bilo mogoče shraniti. Poskusi znova.</value></data>
+  <data name="Addons.Title" xml:space="preserve"><value>Dodatki</value></data>
+  <data name="Addons.NextStart" xml:space="preserve"><value>Sprememba velja od naslednjega zagona igre.</value></data>
+  <data name="Addons.Host" xml:space="preserve"><value>V večigralskem načinu šteje izbira gostitelja.</value></data>
+  <data name="Addon.wolverine.Name" xml:space="preserve"><value>Rosomah</value></data>
+  <data name="Addon.wolverine.Text" xml:space="preserve"><value>V tvoje love doda rosomahe.</value></data>
+  <data name="Addon.mandarin_duck.Name" xml:space="preserve"><value>Mandarinka</value></data>
+  <data name="Addon.mandarin_duck.Text" xml:space="preserve"><value>V tvoje love doda mandarinke.</value></data>
   <data name="Events.Locked" xml:space="preserve"><value>Tega dogodka ni mogoče izklopiti.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Odpri dogodek {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Odpri</value></data>
@@ -1335,6 +1342,8 @@
   <data name="Term.species.10" xml:space="preserve"><value>Divji prašič</value></data>
   <data name="Term.species.33" xml:space="preserve"><value>Barjanski jereb</value></data>
   <data name="Term.species.57" xml:space="preserve"><value>Divji petelin</value></data>
+  <data name="Term.species.59" xml:space="preserve"><value>Rosomah</value></data>
+  <data name="Term.species.60" xml:space="preserve"><value>Mandarinka</value></data>
   <data name="Term.collectable.0" xml:space="preserve"><value>Mušnica</value></data>
   <data name="Term.collectable.1" xml:space="preserve"><value>Jesenski goban</value></data>
   <data name="Term.collectable.2" xml:space="preserve"><value>Lisička</value></data>

@@ -104,6 +104,13 @@
   <data name="Events.Play" xml:space="preserve"><value>Graj w wydarzenia sezonowe</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Wydarzenie jest dla ciebie wyłączone: twoje polowania nie mają nic z jego zawartości. Włącz „Graj w wydarzenia sezonowe”, aby dołączyć od następnego polowania.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Nie udało się zapisać ustawienia. Spróbuj ponownie.</value></data>
+  <data name="Addons.Title" xml:space="preserve"><value>Dodatki</value></data>
+  <data name="Addons.NextStart" xml:space="preserve"><value>Zmiana obowiązuje od następnego uruchomienia gry.</value></data>
+  <data name="Addons.Host" xml:space="preserve"><value>W grze wieloosobowej liczy się wybór gospodarza.</value></data>
+  <data name="Addon.wolverine.Name" xml:space="preserve"><value>Rosomak</value></data>
+  <data name="Addon.wolverine.Text" xml:space="preserve"><value>Dodaje rosomaki do twoich polowań.</value></data>
+  <data name="Addon.mandarin_duck.Name" xml:space="preserve"><value>Mandarynka</value></data>
+  <data name="Addon.mandarin_duck.Text" xml:space="preserve"><value>Dodaje mandarynki (kaczki) do twoich polowań.</value></data>
   <data name="Events.Locked" xml:space="preserve"><value>Tego wydarzenia nie można wyłączyć.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Otwórz wydarzenie {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Otwórz</value></data>
@@ -1335,6 +1342,8 @@
   <data name="Term.species.10" xml:space="preserve"><value>Dzik</value></data>
   <data name="Term.species.33" xml:space="preserve"><value>Pardwa Mszarna</value></data>
   <data name="Term.species.57" xml:space="preserve"><value>Głuszec</value></data>
+  <data name="Term.species.59" xml:space="preserve"><value>Rosomak</value></data>
+  <data name="Term.species.60" xml:space="preserve"><value>Mandarynka</value></data>
   <data name="Term.collectable.0" xml:space="preserve"><value>Muchomor Czerwony</value></data>
   <data name="Term.collectable.1" xml:space="preserve"><value>Borowik Szlachetny</value></data>
   <data name="Term.collectable.2" xml:space="preserve"><value>Kurka</value></data>

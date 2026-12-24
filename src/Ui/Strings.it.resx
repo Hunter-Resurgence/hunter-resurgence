@@ -104,6 +104,13 @@
   <data name="Events.Play" xml:space="preserve"><value>Partecipa agli eventi stagionali</value></data>
   <data name="Events.Off" xml:space="preserve"><value>L'evento è disattivato per te: le tue cacce non ne hanno alcun contenuto. Attiva «Partecipa agli eventi stagionali» per parteciparvi dalla tua prossima caccia.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Impossibile salvare l'impostazione. Riprova.</value></data>
+  <data name="Addons.Title" xml:space="preserve"><value>Contenuti aggiuntivi</value></data>
+  <data name="Addons.NextStart" xml:space="preserve"><value>Una modifica vale dal prossimo avvio del gioco.</value></data>
+  <data name="Addons.Host" xml:space="preserve"><value>In multigiocatore conta la scelta dell'host.</value></data>
+  <data name="Addon.wolverine.Name" xml:space="preserve"><value>Ghiottone</value></data>
+  <data name="Addon.wolverine.Text" xml:space="preserve"><value>Aggiunge ghiottoni alle tue battute di caccia.</value></data>
+  <data name="Addon.mandarin_duck.Name" xml:space="preserve"><value>Anatra mandarina</value></data>
+  <data name="Addon.mandarin_duck.Text" xml:space="preserve"><value>Aggiunge anatre mandarine alle tue battute di caccia.</value></data>
   <data name="Events.Locked" xml:space="preserve"><value>Questo evento non può essere disattivato.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Apri l'evento {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Apri</value></data>
@@ -1335,6 +1342,8 @@
   <data name="Term.species.10" xml:space="preserve"><value>Cinghiale</value></data>
   <data name="Term.species.33" xml:space="preserve"><value>Pernice bianca nordica</value></data>
   <data name="Term.species.57" xml:space="preserve"><value>Gallo cedrone</value></data>
+  <data name="Term.species.59" xml:space="preserve"><value>Ghiottone</value></data>
+  <data name="Term.species.60" xml:space="preserve"><value>Anatra mandarina</value></data>
   <data name="Term.collectable.0" xml:space="preserve"><value>Amanita muscaria</value></data>
   <data name="Term.collectable.1" xml:space="preserve"><value>Porcino</value></data>
   <data name="Term.collectable.2" xml:space="preserve"><value>Gallinaccio dorato</value></data>

@@ -104,6 +104,13 @@
   <data name="Events.Play" xml:space="preserve"><value>Jugar eventos de temporada</value></data>
   <data name="Events.Off" xml:space="preserve"><value>El evento está desactivado para ti: tus cacerías no tienen nada de su contenido. Activa «Jugar eventos de temporada» para participar desde tu próxima cacería.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>No se pudo guardar el ajuste. Inténtalo de nuevo.</value></data>
+  <data name="Addons.Title" xml:space="preserve"><value>Complementos</value></data>
+  <data name="Addons.NextStart" xml:space="preserve"><value>Un cambio se aplica a partir del próximo inicio del juego.</value></data>
+  <data name="Addons.Host" xml:space="preserve"><value>En multijugador cuenta la elección del anfitrión.</value></data>
+  <data name="Addon.wolverine.Name" xml:space="preserve"><value>Glotón</value></data>
+  <data name="Addon.wolverine.Text" xml:space="preserve"><value>Añade glotones a tus cacerías.</value></data>
+  <data name="Addon.mandarin_duck.Name" xml:space="preserve"><value>Pato mandarín</value></data>
+  <data name="Addon.mandarin_duck.Text" xml:space="preserve"><value>Añade patos mandarines a tus cacerías.</value></data>
   <data name="Events.Locked" xml:space="preserve"><value>Este evento no se puede desactivar.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Abrir el evento {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Abrir</value></data>
@@ -1335,6 +1342,8 @@
   <data name="Term.species.10" xml:space="preserve"><value>Jabalí</value></data>
   <data name="Term.species.33" xml:space="preserve"><value>Perdiz nival de la tundra</value></data>
   <data name="Term.species.57" xml:space="preserve"><value>Urogallo</value></data>
+  <data name="Term.species.59" xml:space="preserve"><value>Glotón</value></data>
+  <data name="Term.species.60" xml:space="preserve"><value>Pato mandarín</value></data>
   <data name="Term.collectable.0" xml:space="preserve"><value>Amanita muscaria</value></data>
   <data name="Term.collectable.1" xml:space="preserve"><value>Boleto comestible</value></data>
   <data name="Term.collectable.2" xml:space="preserve"><value>Rebozuelo dorado</value></data>

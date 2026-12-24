@@ -654,23 +654,26 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     /// The content packages follow the server's signed list while no game runs (docs/launcher.md#content-packages). Asked before the server's launch endpoint, so that the server's grace for a multiplayer start and the launch's access token do not age while a download holds the start, and
     /// so that everything the launch looks at (the join flag, the species report) sees the final folder. Holds the game-start lock (another start on this PC leaves the folder alone) and never fails: whatever the content step throws is logged and the start goes on with the files there are.
     /// </summary>
-    public void PrepareStart()
+    public MountedContent? PrepareStart(IReadOnlyList<string> addons)
     {
-        if (content is null || install() is not { } g || !File.Exists(g.ClientExe)) return;
+        if (content is null || install() is not { } g || !File.Exists(g.ClientExe)) return null;
         // this launcher is starting while it downloads: a second Play says "already starting" (RefuseStart, StartGame)
-        if (Interlocked.Exchange(ref starting, 1) == 1) return;
+        if (Interlocked.Exchange(ref starting, 1) == 1) return null;
         try
         {
             using var held = startLock?.Invoke();
-            if (startLock is not null && held is null) { log?.LogInformation("The content packages are not checked: another launcher is starting the game"); return; }
-            Task.Run(() => SyncContent(content, g.ClientExe)).GetAwaiter().GetResult();
+            if (startLock is not null && held is null) { log?.LogInformation("The content packages are not checked: another launcher is starting the game"); return null; }
+            Task.Run(() => SyncContent(content, g.ClientExe, addons.Contains(ContentPackages.FlocksAddon))).GetAwaiter().GetResult();
+            var (version, flocks) = content.Mounted;
+            // every add-on is in the permanent package; the ducks also need their flocks' package
+            return version > 0 ? new(version, [.. addons.Where(a => flocks || a != ContentPackages.FlocksAddon)]) : null;
         }
         finally { Volatile.Write(ref starting, 0); }
     }
 
-    async Task SyncContent(ContentPackages packages, string exe)
+    async Task SyncContent(ContentPackages packages, string exe, bool flocks)
     {
-        try { await packages.SyncAsync(() => isRunning(exe), (done, total) => { download = new(new(done, total)); StartStateChanged?.Invoke(); }); }
+        try { await packages.SyncAsync(() => isRunning(exe), (done, total) => { download = new(new(done, total)); StartStateChanged?.Invoke(); }, flocks); }
         // the content step never fails a start, whatever it throws
         catch (Exception e) { log?.LogWarning(e, "The content packages were not updated, the game starts anyway"); }
         finally { if (Interlocked.Exchange(ref download, null) is not null) StartStateChanged?.Invoke(); }

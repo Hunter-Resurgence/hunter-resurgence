@@ -104,6 +104,13 @@
   <data name="Events.Play" xml:space="preserve"><value>Spil sæsonbegivenheder</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Begivenheden er slået fra for dig: dine jagter har intet af dens indhold. Slå „Spil sæsonbegivenheder“ til for at deltage fra din næste jagt.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Indstillingen kunne ikke gemmes. Prøv igen.</value></data>
+  <data name="Addons.Title" xml:space="preserve"><value>Tilføjelser</value></data>
+  <data name="Addons.NextStart" xml:space="preserve"><value>En ændring gælder fra næste gang, spillet startes.</value></data>
+  <data name="Addons.Host" xml:space="preserve"><value>I multiplayer gælder værtens valg.</value></data>
+  <data name="Addon.wolverine.Name" xml:space="preserve"><value>Jærv</value></data>
+  <data name="Addon.wolverine.Text" xml:space="preserve"><value>Tilføjer jærve til dine jagter.</value></data>
+  <data name="Addon.mandarin_duck.Name" xml:space="preserve"><value>Mandarinand</value></data>
+  <data name="Addon.mandarin_duck.Text" xml:space="preserve"><value>Tilføjer mandarinænder til dine jagter.</value></data>
   <data name="Events.Locked" xml:space="preserve"><value>Denne begivenhed kan ikke slås fra.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Åbn begivenheden {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Åbn</value></data>
@@ -1335,6 +1342,8 @@
   <data name="Term.species.10" xml:space="preserve"><value>Vildsvin</value></data>
   <data name="Term.species.33" xml:space="preserve"><value>Dalrype</value></data>
   <data name="Term.species.57" xml:space="preserve"><value>Tjur</value></data>
+  <data name="Term.species.59" xml:space="preserve"><value>Jærv</value></data>
+  <data name="Term.species.60" xml:space="preserve"><value>Mandarinand</value></data>
   <data name="Term.collectable.0" xml:space="preserve"><value>Rød fluesvamp</value></data>
   <data name="Term.collectable.1" xml:space="preserve"><value>Karl Johan</value></data>
   <data name="Term.collectable.2" xml:space="preserve"><value>Gylden kantarel</value></data>
