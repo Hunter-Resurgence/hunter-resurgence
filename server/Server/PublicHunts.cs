@@ -158,7 +158,7 @@ public sealed partial class State
         {
             sheets = [.. con.Rows("SELECT kill_id FROM kills WHERE account_id = $a").Select(r => (long)r[0])];
             var huntId = Integer(e["id"]);
-            carcasses = [.. con.Rows("SELECT kill_id FROM harvests WHERE account_id = $a AND json_extract(body, '$.expedition_id') = ? AND json_extract(body, '$.base_texture') = ?", huntId, Facts.CarcassTexture)
+            carcasses = [.. con.Rows($"SELECT kill_id FROM harvests WHERE account_id = $a AND json_extract(body, '$.expedition_id') = ? AND NOT ({Facts.NotCarcass("body")})", huntId)
                 .Select(r => (long)r[0])];
             tentHunt = con.Scalar("SELECT 1 FROM expeditions WHERE account_id = $a AND id = ? AND (tent IS NOT NULL OR host_tent IS NOT NULL)", huntId) is not null;
             if (con.Rows("SELECT first_event FROM expeditions WHERE account_id = $a AND id = ?", huntId).FirstOrDefault() is { } made)  // else a restored hunt

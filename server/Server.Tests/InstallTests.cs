@@ -309,6 +309,28 @@ public class InstallTests : IDisposable
         Assert.NotNull(state.ItemInfo(14));  // the catalogue is built from the install's archives
     }
 
+    /// <summary>The real app tells the request log its web host (#1895): a successful poll writes no line, another request does.</summary>
+    [Fact]
+    public async Task ASuccessfulPollOfTheWebHostWritesNoLineInTheRunningServer()
+    {
+        cfg["offline_mode"] = false;  // the polls are a community server's routes
+        var state = LoadState(cfg, tmp)!;
+        await using var server = await Loopback.StartAsync(new Game(cfg, state, Path.Combine(tmp, "mirror")), console: true);
+        var (old, output) = (Console.Out, new StringWriter());
+        Console.SetOut(output);
+        try
+        {
+            Assert.Equal(200, (await server.SendAsync("GET", "web.test", "/stats/online")).Status);
+            await server.SendAsync("GET", "web.test", "/nope");
+        }
+        finally
+        {
+            Console.SetOut(old);
+        }
+        Assert.DoesNotContain("/stats/online", output.ToString());
+        Assert.Contains(" GET web.test/nope", output.ToString());
+    }
+
     /// <summary>The connect route's two console lines (#1052): the reply written, and a connect that throws (here a broken table), which the game gets as an empty 500.</summary>
     [Fact]
     public async Task AConnectIsLoggedByTheRouteWhenItIsAnsweredAndWhenItThrows()
