@@ -34,8 +34,8 @@ public sealed partial class State
 
     /// <summary>The account's hunts made here since <see cref="PlaytimeSince"/>. A hunt's seconds: a closed one from its start to its end, an open one from its start to its last heartbeat (so far: the stale close
     /// ends a hunt that stopped beating, and one that never got a heartbeat is closed at its start after <see cref="State.NoHeartbeatTimeout"/>, so "until now" would grow until then); a hunt with no heartbeat after its start counts 0 rather than a guess.</summary>
-    List<ServerHunt> ServerHunts(Db con) =>
-        [.. con.Rows("SELECT id, reserve, start_ts, end_ts, last_seen FROM expeditions WHERE account_id = $a AND start_ts >= ?", PlaytimeSince).Select(r =>
+    List<ServerHunt> ServerHunts(Db con, bool others = false) =>
+        [.. con.Rows("SELECT id, reserve, start_ts, end_ts, last_seen FROM expeditions WHERE account_id = $a AND start_ts >= ?" + (others && con.Filtering ? " AND shadowed IS NOT 1" : ""), PlaytimeSince).Select(r =>
         {
             var start = Convert.ToDouble(r[2]);
             var open = r[3] is DBNull;
@@ -45,7 +45,7 @@ public sealed partial class State
         })];
 
     /// <summary>The seconds the account hunted on this server since <see cref="PlaytimeSince"/> (`huntSecondsHere`); the open hunt up to its last heartbeat.</summary>
-    public long HuntSecondsHere(Db con) => (long)ServerHunts(con).Sum(h => h.Seconds);
+    public long HuntSecondsHere(Db con, bool others = false) => (long)ServerHunts(con, others).Sum(h => h.Seconds);
 
     /// <summary><see cref="HuntSecondsHere"/> of one account, for the Donate page: the hours there are this server's playtime, not the restored time of the original.</summary>
     public long HuntSecondsHereOf(long account)

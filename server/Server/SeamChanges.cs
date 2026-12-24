@@ -13,7 +13,7 @@ public sealed partial class Seam
     Dictionary<string, string> steamIds = [];
     string? accountsRead;
 
-    /// <summary>Applies a reply's changes and keeps its cursor. True when the next call follows at once: more changes wait, none of these wrote anything and the cursor moved (a service that stays at one
+    /// <summary>Applies a reply's changes and keeps its cursor. True when the next call follows 100 ms later: more changes wait, none of these wrote anything and the cursor moved (a service that stays at one
     /// place is asked at the usual pace).</summary>
     bool TakeChanges(JsonObject reply)
     {
@@ -21,6 +21,7 @@ public sealed partial class Seam
         var moved = !JsonNode.DeepEquals(cursor, reply["cursor"]);
         cursor = reply["cursor"]?.DeepClone();
         morePages = reply["more"] is JsonValue m && m.TryGetValue<bool>(out var more) && more;
+        ReadSolo();
         return morePages && !wrote && moved;
     }
 
@@ -67,6 +68,21 @@ public sealed partial class Seam
         if (malformed + ahead + tooLong > 0)
             log($"seam: sync changes refused: {ahead} with `at` more than {Decisions.FutureSeconds / 60} minutes ahead, {tooLong} with `solo` more than {Decisions.SoloDays} days ahead, {malformed} unreadable");
         return wrote;
+    }
+
+    /// <summary>The Steam ids under a solo-only limit now (<see cref="State.SoloUntil"/>), from the stored decisions; none unless decisions count (`enforce`). Read at the start and after each good `sync`, so an account made since is found by the next one.</summary>
+    void ReadSolo()
+    {
+        if (Mode != SeamSettings.Enforce) return;
+        var limited = new Dictionary<string, long>();
+        using (var con = state.Store.Open())
+        {
+            var read = false;
+            foreach (var r in con.Rows("SELECT player, until FROM solo_players WHERE until > ?", (long)state.Clock()))
+                if (SteamOf((string)r[0], ref read) is { } steam)
+                    limited[steam] = (long)r[1];
+        }
+        state.SoloUntil = limited;
     }
 
     /// <summary>The Steam id behind a player's value, null for one no account has. <paramref name="read"/>: the accounts were looked at in this page; the map is made anew only when they are not the ones it
