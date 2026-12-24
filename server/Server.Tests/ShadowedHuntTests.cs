@@ -35,9 +35,16 @@ public partial class MpHarvestTests
             Encoding.UTF8.GetString(state.RanksReply(HOST, reader == HOST)));
     }
 
-    /// <summary>What a decision never changes, of the host: his hunts, his wallet, his achievements and his own account.</summary>
-    string Unchanged() => Py.Dumps(Reply(state.ExpeditionReply(HOST, "{}"u8.ToArray()))) + state.Wallet(HOST).ToJsonString() + Py.Dumps(state.Store.AccountJson(HOST))
-                          + Encoding.UTF8.GetString(state.AchievementReply(HOST, Encoding.UTF8.GetBytes($"user_id={Py.Str(state.Store.AccountJson(HOST)["user_id"])}")) ?? []);
+    /// <summary>What a decision never changes, of the host: his hunts, hunt pages and score sheets, missions, referrals, wallet, achievements and own account.</summary>
+    string Unchanged()
+    {
+        long kill;
+        using (var con = state.Store.Open(HOST))
+            kill = (long)con.Scalar("SELECT MAX(kill_id) FROM harvests WHERE account_id = $a")!;
+        return Py.Dumps(Reply(state.ExpeditionReply(HOST, "{}"u8.ToArray()))) + state.PublicHunts(HOST, 1).ToJsonString() + state.PublicSheet(HOST, kill)!.ToJsonString()
+               + Encoding.UTF8.GetString(state.MissionsReply(HOST) ?? []) + state.ReferralStatus(HOST, "https://web.test").ToJsonString() + state.Wallet(HOST).ToJsonString()
+               + Py.Dumps(state.Store.AccountJson(HOST)) + Encoding.UTF8.GetString(state.AchievementReply(HOST, Encoding.UTF8.GetBytes($"user_id={Py.Str(state.Store.AccountJson(HOST)["user_id"])}")) ?? []);
+    }
 
     [Fact]
     public async Task AShadowedHuntIsLeftOutForOthersAndKeptForItsOwnerUntilItIsShown()
