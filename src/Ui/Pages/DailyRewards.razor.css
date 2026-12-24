@@ -1,17 +1,32 @@
-/* the first section of the page: 32px below it, 8px between its title and its line, 16px between the cards */
-section { margin-bottom: 32px; }
-h3 { margin: 0 0 8px; color: #fff; font-size: var(--fs-h3); line-height: 32px; font-weight: 400; }
+/* the title, then the links beside it with a line before each; they wrap when there are many. A link has the room of a claimed one, so a claim moves nothing */
+section { display: flex; align-items: center; gap: 20px; }
+.now-row { padding-block: 14px; }
+.head { flex: 0 1 auto; max-width: 256px; }
+h4 { margin: 0; color: #fff; font-size: 19px; line-height: 25px; font-weight: 400; }
+p { margin: 0; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.note { margin: 0 0 16px; color: var(--text-2); line-height: 20px; }
+.note { font-size: 14px; line-height: 22px; }
+.links { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px 20px; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.card { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; padding: 0 0 0 20px; border-left: 1px solid var(--line-2); }
+.what { min-width: 0; min-height: 62px; }
+.name { color: var(--text-1); font-weight: 500; line-height: 22px; overflow-wrap: anywhere; }
+.reward { color: var(--text-1); font-size: 14px; line-height: 20px; }
+.ok { color: var(--success); font-size: 14px; line-height: 22px; font-weight: 500; }
+.back { font-size: 13px; line-height: 18px; }
+.card .btn { flex: none; }
+.card.done .btn { background: transparent; border-color: var(--line-2); color: var(--text-2); }
+.card.done .btn:hover { border-color: #777; color: #fff; }
 
-/* the cards wrap when the page is narrow, nothing is clipped; the button sits at the foot of every card, so a row of cards lines up */
-.links { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
-.card { box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 16px 19px; border: 1px solid var(--line-2); }
-.card.done { padding-inline-start: 16px; border-inline-start: 3px solid var(--success); }
-.card p { margin: 0; line-height: 20px; }
-.name { color: #fff; font-size: var(--fs-h4); line-height: 24px; overflow-wrap: anywhere; }
-.reward { color: var(--text-1); }
-.card ::deep .items { grid-template-columns: 1fr; }  /* one item a row: a name is never squeezed into a third of the card */
-.back { color: var(--text-3); font-size: 13px; }
-.ok { color: var(--success); }
-.card .btn { align-self: flex-start; margin-top: auto; }
+/* a phone: the links side by side, each with its button under the reward */
+@media (max-width: 700px) {
+    section { display: block; }
+    .now-row { padding-block: 16px; }
+    .head { max-width: none; margin: 0 0 10px; }
+    .links { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 12px 10px; }
+    .card { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; min-height: 130px; padding: 0; border: 0; }
+    .what { display: contents; }
+    .name { font-size: 14px; line-height: 20px; }
+    .reward, .ok { font-size: 13px; line-height: 17px; padding: 2px 0 1px; }
+    .card .btn { order: 1; margin: 6px 0; }
+    .back { order: 2; line-height: 17px; }
+}

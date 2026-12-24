@@ -2,6 +2,7 @@ name: deploy
 # On a server-X.Y.Z tag of a commit of main whose ci passed: build the website and server images, push them to GHCR as <sha> and latest, roll them out on the VPS (docs/deploy.md).
 # The launcher's vX.Y.Z tags are release.yml's and never deploy. A merge to main deploys nothing by itself.
 # Without the three DEPLOY_* secrets (a fork, or no VPS yet) the job ends with a notice. The repository secrets LINK_SOURCE and LINK_DISCORD (the ones the release uses too) become the website's links, and the repository variable SETUP_RELEASE (optional) the release whose Setup the download page links.
+# The `record` job then writes the roll-out's downtime gap, cut hunts and time to normal into the run summary (docs/deploy.md, "The roll-out's record"); its failure does not fail the run.
 on:
   push:
     tags: ["server-*"]
@@ -16,6 +17,8 @@ jobs:
       cancel-in-progress: false
     runs-on: ubuntu-latest
     environment: deploy # the DEPLOY_* secrets: readable by server-* tag runs and main only (docs/deploy.md, "Deploys")
+    outputs:
+      record: ${{ steps.roll.outputs.record }}
     env:
       SHA: ${{ github.sha }}
       TAG: ${{ github.ref_name }}
@@ -76,6 +79,7 @@ jobs:
           done
       # the running versions are recorded on the host: WEB_TAG=<sha>, SERVER_TAG=<sha> and NATPT_TAG=<sha of the last commit that changed server/natpt> in ~/web/.env; deploy/rollout.sh writes them, checks the new containers and puts the old ones back if the server fails on a database the old one still opens
       - name: Roll out
+        id: roll
         if: steps.secrets.outputs.ok
         timeout-minutes: 25 # rollout.sh ends within about 18 min at worst (docs/deploy.md, "Deploys"), plus the pull
         env:
@@ -103,6 +107,30 @@ jobs:
           (umask 077; printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy)
           ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2> /dev/null
           scp -i ~/.ssh/deploy deploy/compose.yml deploy/Caddyfile deploy/rollout.sh "$DEPLOY_USER@$DEPLOY_HOST:web/"
-          ssh -i ~/.ssh/deploy "$DEPLOY_USER@$DEPLOY_HOST" "cd web && sed -i -e '/^\(LINK_DISCORD\|LINK_SOURCE\|SETUP_RELEASE\)=/d' -e '\$a\\' .env$extra && sh rollout.sh $SHA $NATPT_SHA"
+          rollout_id=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT # names the folder of the roll-out's record on the VPS
+          echo "record=$rollout_id" >> "$GITHUB_OUTPUT"
+          ssh -i ~/.ssh/deploy "$DEPLOY_USER@$DEPLOY_HOST" "cd web && sed -i -e '/^\(LINK_DISCORD\|LINK_SOURCE\|SETUP_RELEASE\)=/d' -e '\$a\\' .env$extra && ROLLOUT_ID=$rollout_id sh rollout.sh $SHA $NATPT_SHA"
       - if: always()
         run: rm -f ~/.ssh/deploy
+  # The measurement runs on the VPS beside the roll-out (rollout.sh); this job only waits for its result, outside the `deploy` concurrency group, so it holds back no next deploy and no rollback.
+  record:
+    needs: deploy
+    if: ${{ !cancelled() && needs.deploy.outputs.record != '' }} # a failed or rolled-back roll-out has a record too
+    continue-on-error: true
+    permissions: {} # no checkout and no token
+    runs-on: ubuntu-latest
+    environment: deploy
+    timeout-minutes: 25
+    env:
+      ROLLOUT_ID: ${{ needs.deploy.outputs.record }}
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+    steps:
+      - name: Write the roll-out's record into the run summary
+        run: |
+          install -m 700 -d ~/.ssh
+          trap 'rm -f ~/.ssh/deploy' EXIT
+          (umask 077; printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy)
+          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2> /dev/null
+          ssh -i ~/.ssh/deploy -o ServerAliveInterval=30 "$DEPLOY_USER@$DEPLOY_HOST" "cd web && sh rollout.sh wait $ROLLOUT_ID" >> "$GITHUB_STEP_SUMMARY"

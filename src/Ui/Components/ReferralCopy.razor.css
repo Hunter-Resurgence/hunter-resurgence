@@ -18,3 +18,8 @@ label { color: var(--text-3); font-size: 12px; line-height: 16px; }
     .swap.on .ico { scale: .25; filter: blur(4px); }
     .swap.on .ck { scale: 1; filter: none; }
 }
+/* the Rewards page's field and its button; a button keeps the width of the longer of its two texts */
+.wide { display: flex; flex-wrap: wrap; gap: 8px; }
+.wide .field { flex: 1 1 130px; width: 130px; height: auto; min-height: 40px; padding: 0 12px; border: 1px solid #666; border-radius: var(--r-2); background: #0c0c0c; font-size: 17px; line-height: 22px; letter-spacing: .1em; }
+.st { display: inline-block; }
+.st::after { content: attr(data-other); display: block; height: 0; overflow: hidden; visibility: hidden; }
