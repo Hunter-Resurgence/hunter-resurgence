@@ -181,7 +181,7 @@ jobs:
     strategy:
       fail-fast: false # one run shows every failed test
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     runs-on: ubuntu-latest
     env:
       RestoreLockedMode: "true"
@@ -189,6 +189,7 @@ jobs:
       all: ${{ steps.all.outputs.all }}
       ran1: ${{ steps.tests.outputs.ran1 }}
       ran2: ${{ steps.tests.outputs.ran2 }}
+      ran3: ${{ steps.tests.outputs.ran3 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-sdk
@@ -225,7 +226,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: The shards ran every test
         env:
-          COUNTS: ${{ needs.server-tests.outputs.all }} ${{ needs.server-tests.outputs.ran1 }} ${{ needs.server-tests.outputs.ran2 }}
+          COUNTS: ${{ needs.server-tests.outputs.all }} ${{ needs.server-tests.outputs.ran1 }} ${{ needs.server-tests.outputs.ran2 }} ${{ needs.server-tests.outputs.ran3 }}
         run: node .github/scripts/server-shards.mjs check $COUNTS
   # the workflows, the compose file, the firewall script and the proxy's routes: errors here show only on main, on a tag or on the VPS
   scripts:
