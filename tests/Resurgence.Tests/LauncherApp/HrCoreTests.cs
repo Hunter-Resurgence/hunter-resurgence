@@ -563,7 +563,7 @@ public class HrCoreTests
         Assert.Equal((32u, 64u), (HrCore.Flag.Staging, HrCore.Flag.NoContent));
     }
 
-    static readonly string[] Fixes = ["goose_call", "rabbit_sound", "coat_table", "dog_answer", "joint_guard", "empty_fetch", "body_remove", "shot_weapon_name", "help_hint", "confirm_score", "predator_self", "rack_draw", "pellet_organs",
+    static readonly string[] Fixes = ["goose_call", "rabbit_sound", "coat_table", "dog_answer", "cupid_arrow", "joint_guard", "empty_fetch", "body_remove", "shot_weapon_name", "help_hint", "confirm_score", "predator_self", "rack_draw", "pellet_organs",
         "lodge_join", "lodge_flag", "lodge_far", "lodge_visibility", "lodge_recount", "remote_kill", "spawn_fuel", "lost_track", "migration_spot", "shot_scale", "animation_list", "frameless_start", "day_end", "key_bindings", "decompression", "crash_redirect", "species_slots", "species_kin", "antler_location", "content_folder", "guest_clock", "guest_calls", "device_lost", "wide_view", "log_lock", "payload"];
 
     static (List<string> Lines, List<LogLevel> Levels, HrCore.Outcome Outcome) Logged(string report)
@@ -586,7 +586,7 @@ public class HrCoreTests
     {
         var (applied, levels, outcome) = Logged("host_patch\ta\t\n" + string.Concat(Fixes.Select(id => $"{id}\ta\t\n")));
         Assert.Equal([
-            "The game's goose call patch is applied", "The game's rabbit sound patch is applied", "The game's coat table patch is applied", "The game's dog answer patch is applied", "The game's joint guard is applied",
+            "The game's goose call patch is applied", "The game's rabbit sound patch is applied", "The game's coat table patch is applied", "The game's dog answer patch is applied", "The game's Cupid arrow patch is applied", "The game's joint guard is applied",
             "The game's empty fetch patch is applied", "The game's body remove guard is applied", "The game's shot weapon name patch is applied", "The game's help hint patch is applied", "The game's confirm kill score patch is applied", "The game's own-predator patch is applied",
             "The game's antler build patch is applied", "The game's pellet organ patch is applied", "The game's lodge join patch is applied", "The game's lodge mark patch is applied", "The game's far lodge patch is applied",
             "The game's lodge visibility patch is applied", "The game's lodge recount patch is applied", "The game's remote kill patch is applied", "The game's spawn fuel patch is applied", "The game's lost track patch is applied", "The game's migration spot patch is applied", "The game's screenshot size patch is applied", "The game's animation list patch is applied",
@@ -599,7 +599,7 @@ public class HrCoreTests
         const string Without = ", the game starts without it: ";
         Assert.Equal([
             "The game's goose call patch is not applied" + Without + "no goose_call", "The game's rabbit sound patch is not applied" + Without + "no rabbit_sound", "The game's coat table patch is not applied" + Without + "no coat_table",
-            "The game's dog answer patch is not applied" + Without + "no dog_answer", "The game's joint guard is not applied" + Without + "no joint_guard", "The game's empty fetch patch is not applied" + Without + "no empty_fetch", "The game's body remove guard is not applied" + Without + "no body_remove",
+            "The game's dog answer patch is not applied" + Without + "no dog_answer", "The game's Cupid arrow patch is not applied" + Without + "no cupid_arrow", "The game's joint guard is not applied" + Without + "no joint_guard", "The game's empty fetch patch is not applied" + Without + "no empty_fetch", "The game's body remove guard is not applied" + Without + "no body_remove",
             "The game's shot weapon name patch is not applied" + Without + "no shot_weapon_name", "The game's help hint patch is not applied" + Without + "no help_hint", "The game's confirm kill score patch is not applied" + Without + "no confirm_score",
             "The game's own-predator patch is not applied" + Without + "no predator_self", "The game's antler build patch is not applied" + Without + "no rack_draw", "The game's pellet organ patch is not applied" + Without + "no pellet_organs",
             "The game's lodge join patch is not applied" + Without + "no lodge_join", "The game's lodge mark patch is not applied" + Without + "no lodge_flag", "The game's far lodge patch is not applied: no lodge_far",
