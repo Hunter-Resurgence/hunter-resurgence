@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace Resurgence.Server;
@@ -21,6 +22,22 @@ public static class FirstLoad
         + "if(o.tagName===\"LINK\"){n.rel=\"stylesheet\";n.href=o.getAttribute(\"href\")}else{n.async=false;n.src=o.getAttribute(\"data-hr-src\")}o.parentNode.replaceChild(n,o)})}"
         + "if(/^#loading/.test(location.hash))addEventListener(\"load\",function(){Promise.resolve(window.hrReady).then(function(){setTimeout(put)})});else document.addEventListener(\"DOMContentLoaded\",put)})()</script>";
 
+    /// <summary>The loading page (`/client#loading/&lt;reserve&gt;`) takes the reserve's name, and with it the picture its style sheet has for that reserve, from `reserves` of the page's local storage (`jStorage`), which the page stores only
+    /// with the application data a later page loads: an empty profile showed a black "LOADING" (#2265). This head script, after the one that stores the game's language and holds the page's scripts (<see cref="Replay"/>), puts each reserve's id and
+    /// name there first, in that language. It writes only into a storage with neither a list nor the data's mark `globalApplicationToken` and never writes the mark, so the page still loads the whole data and replaces this list. "" without a named reserve.</summary>
+    public static string ReserveList(IEnumerable<KeyValuePair<long, string?>> reserves, ItemTexts texts)
+    {
+        var english = reserves.Where(r => !string.IsNullOrEmpty(r.Value)).ToDictionary(r => r.Key, r => r.Value!);
+        if (english.Count == 0) return "";
+        // by the page's language code, the names that differ from the English ones; the serialiser's default escaping keeps every name inside the script, and in ASCII (the page is rewritten as Latin1)
+        var others = GameTokens.PageLanguages
+            .Select(l => (Code: l, Names: english.Select(r => (r.Key, English: r.Value, Name: texts.Reserve(l, r.Key, r.Value))).Where(n => n.Name != n.English).ToDictionary(n => n.Key, n => n.Name)))
+            .Where(l => l.Names.Count > 0).ToDictionary(l => l.Code, l => l.Names);
+        return "<script>(function(){if(!/^#loading/.test(location.hash))return;var R=" + JsonSerializer.Serialize(english) + ",T=" + JsonSerializer.Serialize(others)
+            + ";window.hrReady=window.hrReady.then(function(){try{var o={};try{o=JSON.parse(localStorage.getItem(\"jStorage\")||\"{}\")||{}}catch(e){}if(o.reserves||o.globalApplicationToken)return;var n=T[o.locale]||{};"
+            + "o.reserves=Object.keys(R).map(function(k){return{id:+k,name:n[k]||R[k]}});localStorage.setItem(\"jStorage\",JSON.stringify(o))}catch(e){}})})()</script>";
+    }
+
     public static Reply Apply(Req r, Reply reply)
     {
         if (reply.Status != 200 || r.Method != "GET") return reply;
@@ -39,5 +56,20 @@ public static class FirstLoad
         var page = Src.Replace(Sheet.Replace(was, "${1}hr-defer"), "${1}data-hr-src=");
         var head = page.IndexOf("</head>", StringComparison.OrdinalIgnoreCase);
         return page == was || head < 0 ? reply : reply with { Body = Encoding.Latin1.GetBytes(page.Insert(head, Loader)), Source = "patch" };
+    }
+}
+
+public sealed partial class State
+{
+    volatile Tuple<ItemTexts, string>? reserveList;
+
+    /// <summary><see cref="FirstLoad.ReserveList"/> of this server's reserves; made again only for other item texts.</summary>
+    public string ReserveListScript()
+    {
+        var texts = ItemTexts;
+        if (reserveList is { } made && made.Item1 == texts) return made.Item2;
+        var script = FirstLoad.ReserveList(reserves, texts);
+        reserveList = Tuple.Create(texts, script);
+        return script;
     }
 }

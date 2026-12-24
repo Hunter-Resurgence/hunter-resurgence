@@ -153,12 +153,63 @@ public class ReplayTests : IAsyncLifetime
         Assert.Contains("data-hr-src=\"/static/app/9.9.9/client.js", page);
     }
 
-    async Task<string> ServedInGamePage()
+    async Task<string> ServedInGamePage(Loopback? from = null)
     {
         var f = Path.Combine(mirror, "game_web.test", "client/index.html");
         Directory.CreateDirectory(Path.GetDirectoryName(f)!);
         File.WriteAllText(f, "<html><head><title>x</title></head><body><script src=\"/static/app/9.9.9/client.js?t=v1\"></script></body></html>");
-        return Encoding.UTF8.GetString((await R("GET", "game_web.test", "/client")).Body);
+        return Encoding.UTF8.GetString((await (from ?? server).SendAsync("GET", "game_web.test", "/client")).Body);
+    }
+
+    /// <summary>Runs the served `/client` head (its scripts that hold or add the page's files) in node on a page with the hash, the local storage and a game that answers <paramref name="getLocale"/>, and returns the storage
+    /// as it is when the page's first script is put back (null: nothing stored).</summary>
+    async Task<System.Text.Json.Nodes.JsonObject?> AtThePagesFirstScript(string? stored, string hash = "#loading/2", string getLocale = "en_US", ItemTexts? texts = null, bool storageThrows = false)
+    {
+        var state = new State(Path.Combine(tmp, $"{Guid.NewGuid():N}.db"), Py.DumpBytes(Fixtures.CONNECT), Fixtures.BASE, Fixtures.ICON, Fixtures.APP, Fixtures.LOCALE, Fixtures.TEXTURES);
+        if (texts is not null) state.ItemTexts = texts;
+        await using var withState = await Loopback.StartAsync(new Game(Cfg, state, mirror));
+        var page = await ServedInGamePage(withState);
+        var scripts = System.Text.RegularExpressions.Regex.Matches(page, "<script>(.*?)</script>", System.Text.RegularExpressions.RegexOptions.Singleline)
+            .Select(m => m.Groups[1].Value).Where(s => s.Contains("hrReady"));
+        var js = "var window=globalThis,hooks={},store={};" + (stored is null ? "" : "store.jStorage=" + System.Text.Json.JsonSerializer.Serialize(stored) + ";")
+            + "var localStorage={getItem:function(k){return store[k]===undefined?null:store[k]},setItem:function(k,v){if(" + (storageThrows ? "true" : "false") + ")throw new Error('full');store[k]=v}};"
+            + "var location={hash:" + System.Text.Json.JsonSerializer.Serialize(hash) + "};window.hunter={getLocale:function(){return " + System.Text.Json.JsonSerializer.Serialize(getLocale) + "}};"
+            + "var addEventListener=function(n,f){hooks[n]=f};var src={tagName:'SCRIPT',getAttribute:function(){return 'client.js'},parentNode:{replaceChild:function(){console.log(store.jStorage===undefined?'null':store.jStorage)}}};"
+            + "var document={querySelectorAll:function(){return[src]},createElement:function(){return{}},addEventListener:addEventListener};"
+            + string.Join(";", scripts) + ";(hooks.load||hooks.DOMContentLoaded)();";
+        return System.Text.Json.Nodes.JsonNode.Parse(Assert.Single(await Node(js)))?.AsObject();
+    }
+
+    // #2265: the loading page takes the reserve's name, and with it its picture, from the stored list, which only a later page wrote: an empty profile showed a black "LOADING"
+    [Theory]
+    [InlineData("de_de", "Tal \"</script>\" Ö")]  // the language the page is stored in, and a name that must neither end the script nor lose a letter
+    [InlineData("fr_fr", "Test Reserve")]         // no text for the language
+    public async Task TestAnEmptyProfilesLoadingPageHasTheReservesBeforeItsScriptsRun(string getLocale, string name)
+    {
+        Assert.SkipUnless(HasNode(), "node is not installed");
+        var texts = new ItemTexts(new(new() { ["de"] = new() { ["r2.name"] = "Tal \"</script>\" Ö" } }, []));
+        var stored = await AtThePagesFirstScript(null, getLocale: getLocale, texts: texts);
+        var reserve = Assert.Single(stored!["reserves"]!.AsArray())!;
+        Assert.Equal((2, name), ((int)reserve["id"]!, (string)reserve["name"]!));
+        Assert.Null(stored["globalApplicationToken"]);  // without the data's mark a later page loads the whole data over this list
+    }
+
+    [Theory]
+    [InlineData("""{"reserves":[{"id":2,"name":"Stored","species":[1]}],"globalApplicationToken":"g","locale":"en_US"}""", "#loading/2")]  // the whole data
+    [InlineData("""{"reserves":[{"id":2,"name":"Stored"}],"locale":"en_US"}""", "#loading/2")]                                            // a list without the mark
+    [InlineData("""{"globalApplicationToken":"g","locale":"en_US"}""", "#loading/2")]                                                     // a marked storage gets no partial list
+    [InlineData("""{"locale":"en_US"}""", "#inventory")]                                                                                  // a menu page loads the data itself
+    public async Task TestTheReserveListNeverReplacesWhatThePageStored(string stored, string hash)
+    {
+        Assert.SkipUnless(HasNode(), "node is not installed");
+        Assert.Equal(stored, (await AtThePagesFirstScript(stored, hash))!.ToJsonString());
+    }
+
+    [Fact]
+    public async Task TestAStorageThatRefusesTheReserveListStillGetsThePagesScripts()
+    {
+        Assert.SkipUnless(HasNode(), "node is not installed");
+        Assert.Null(await AtThePagesFirstScript(null, storageThrows: true));
     }
 
     /// <summary>Runs the served head script in node with a stub `window`, `localStorage` and the game's `getLocale` (<paramref name="getLocale"/>: JS source of its body, null: no `window.hunter`), and returns what it left: `{stored, ready, ms}`.</summary>
