@@ -1,6 +1,6 @@
 #!/bin/sh
 # Rolls the stack in the current folder (~/web: compose.yml, .env) out to the images of commit $1 (the punch-through image of commit $2, default $1: the last commit that changed server/natpt, so an unchanged natpt is not recreated) and checks it: every container running, the website and the server answering through Caddy
-# within $bound seconds of the start. Otherwise, when the server is what fails and the previous server image opens the database, puts the WEB_TAG, SERVER_TAG and NATPT_TAG that ran before
+# within $bound seconds of the start, then two real pages answering 200 within 1 s. Otherwise, when the server is what fails and the previous server image opens the database, puts the WEB_TAG, SERVER_TAG and NATPT_TAG that ran before
 # back, starts those and exits 1; in every other case it keeps the new images and exits 1 saying what failed and whether the release is in place (docs/deploy.md, "Deploys").
 # After a healthy roll-out it removes the old images (docs/deploy.md, "Images on the VPS"). With ROLLOUT_ID it also records the downtime gap, the cut hunts and the time until /stats/online
 # answers under 1 s again (docs/deploy.md, "The roll-out's record"); `rollout.sh wait <ROLLOUT_ID>` prints that record.
@@ -175,18 +175,37 @@ answers() { # host path
 	case $code in 000|502|503|504) return 1;; esac
 }
 healthy() { [ -z "$(bad)" ] && answers "$domain" / && answers "$domain" /stats/game && answers "play.$domain" /; } # the website, the server's own path, the game's direct host
-failing() { bad; for u in "$domain/" "$domain/stats/game" "play.$domain/"; do answers "${u%%/*}" "/${u#*/}" || echo "https://$u"; done; } # what healthy finds wrong
+# what healthy, and then ready, finds wrong
+failing() { bad; for u in "$domain/" "$domain/stats/game" "play.$domain/"; do answers "${u%%/*}" "/${u#*/}" || echo "https://$u"; done; [ -z "$slow" ] || echo "$slow"; }
+# Ready for players (#2108): /news, which reads the database on every request, and /stats/online, the page players see, each answer 200 within 1 s, three rounds in a row, 5 s apart. It asks
+# until $end; rounds in a row that began before it may finish. $slow names the pages of the last round that did not.
+ready() {
+	good=0
+	while :; do
+		slow=
+		for path in /news /stats/online; do
+			probe=$(curl -ks -o /dev/null -w '%{http_code} %{time_total}' --max-time 5 --resolve "$domain:443:127.0.0.1" "https://$domain$path")
+			case $probe in '200 0.'*) ;; *) slow="$slow${slow:+ }https://$domain$path (status ${probe% *} after ${probe#* } s)";; esac
+		done
+		if [ -z "$slow" ]; then good=$((good + 1)); else good=0; fi
+		[ "$good" -lt 3 ] || return 0
+		[ "$good" -gt 0 ] || [ "$(date +%s)" -lt "$end" ] || return 1
+		sleep 5
+	done
+}
 # The server first, alone (#2101): one `up -d` stops the old server, recreates every other changed container and only then starts the new one. The second command decides (it waits for the
 # server's health check), so a failed first one changes nothing.
 up() { timeout 90 docker compose up -d --no-deps server; timeout $((bound + 60)) docker compose up -d; }
 # the new tags: up -d, the Caddy reload even when up -d failed (new images that answer late run with the new Caddyfile), then the checks every 5 s until $bound s after the start
 start() {
 	end=$(($(date +%s) + bound))
+	slow=
 	up; ok=$?
 	stopped=
 	timeout 60 docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile || ok=1
 	[ "$ok" = 0 ] || return 1
 	until healthy; do [ "$(date +%s)" -lt "$end" ] || return 1; sleep 5; done
+	ready
 }
 logs() { # what failed and the logs of the failed containers, before an up -d recreates them
 	what=$(failing | tr '\n' ' ')
@@ -303,6 +322,10 @@ if start; then
 	exit 1
 fi
 logs
-echo "::error::the release $sha is NOT in place and the previous images were not put back: $what still fails $bound s after the second start. On the VPS, in ~/web:"
+if server_healthy; then
+	echo "::error::the release $sha runs, and the previous images were not put back, but $what still fails $bound s after the second start. On the VPS, in ~/web:"
+else
+	echo "::error::the release $sha is NOT in place and the previous images were not put back: $what still fails $bound s after the second start. On the VPS, in ~/web:"
+fi
 manual
 exit 1
