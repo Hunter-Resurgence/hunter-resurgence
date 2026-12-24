@@ -862,15 +862,17 @@ public sealed class Store
                 throw new InvalidOperationException($"the database has no {table}.{column}, which this server adds: {HowToMigrate}");
     }
 
-    /// <summary>Whether the file is a database with accounts in its schema; only read, so an empty or foreign file stays as it is (`admin migrate` would else make a new database of an empty one).</summary>
-    public static bool HoldsAccounts(string path)
+    /// <summary>Why `admin migrate` must leave the file alone, or null for a database with accounts in its schema. Only read, so an empty or foreign file stays as it is (the schema step would make a new database of an empty one).</summary>
+    public static string? WhyNotMigrated(string path)
     {
         try
         {
-            using var con = new Db(new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadWrite, Pooling = false }.ToString(), null);
-            return con.Scalar("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'accounts'") is not null;
+            // a lock is waited for by Db's busy timeout, and once more by the provider's retries for DefaultTimeout seconds (30 without it)
+            using var con = new Db(new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadWrite, Pooling = false, DefaultTimeout = 5 }.ToString(), null);
+            return con.Scalar("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'accounts'") is null ? "not a database of this server (empty, or no accounts in it)" : null;
         }
-        catch (SqliteException) { return false; }
+        catch (SqliteException e) when (e.SqliteErrorCode is 11 or 26) { return $"not a readable database: {e.Message}"; }  // SQLITE_CORRUPT, SQLITE_NOTADB
+        catch (SqliteException e) { return $"the database cannot be opened or read (rights, a lock): {e.Message}"; }
     }
 
     // deploy/rollout.sh looks for this text in an older image's output (of `admin news list`, AdminMigrateTests): it never rolls back onto a migrated database

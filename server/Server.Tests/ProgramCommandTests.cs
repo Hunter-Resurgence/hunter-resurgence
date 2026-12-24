@@ -119,9 +119,12 @@ public class ProgramCommandTests : IDisposable
         Ok("admin", "em", "5", "--account", "alice");
         Ok("admin", "maintenance", "--cancel");
         Ok("admin", "traffic");
+        using (var con = state.Store.Open()) con.Exec("INSERT OR REPLACE INTO aggregate_marks (name, fingerprint) VALUES ('event_counts', 'stale')");
+        host.Run(["admin", "event-prizes"]);  // the dry run: it fills no counts beside a live server, whatever it says about the event
 
         using var check = state.Store.Open();
         Assert.Equal(1L, check.Scalar("SELECT COUNT(*) FROM daily_link_claims"));
+        Assert.Equal("stale", check.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = 'event_counts'"));
     }
 
     [Fact]

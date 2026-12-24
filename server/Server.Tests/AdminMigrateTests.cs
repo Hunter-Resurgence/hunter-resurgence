@@ -59,9 +59,9 @@ public class AdminMigrateTests : IDisposable
     }
 
     [Theory]
-    [InlineData("")]
-    [InlineData("not a database, a text file that lies where the copy should")]
-    public void AdminMigrateRefusesAFileThatIsNoDatabaseAndLeavesItAsItIs(string content)
+    [InlineData("", "not a database of this server")]
+    [InlineData("not a database, a text file that lies where the copy should", "file is not a database")]
+    public void AdminMigrateRefusesAFileThatIsNoDatabaseAndLeavesItAsItIs(string content, string reason)
     {
         Directory.CreateDirectory(host.Data);
         File.WriteAllText(Database, content);
@@ -69,9 +69,42 @@ public class AdminMigrateTests : IDisposable
         var (code, _, error) = host.Run(["admin", "migrate"]);
 
         Assert.Equal(1, code);
-        Assert.Contains("is not a database of this server", error);
+        Assert.Contains(reason, error);
         Assert.Equal(content, File.ReadAllText(Database));
         Assert.Equal([Database], Directory.GetFiles(host.Data, "state.db*"));
+    }
+
+    [Fact]
+    public void AdminMigrateSaysThatALockedDatabaseCannotBeReadAndWhy()
+    {
+        Directory.CreateDirectory(host.Data);
+        using var other = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={Database};Pooling=False");
+        other.Open();
+        using var command = other.CreateCommand();
+        command.CommandText = "CREATE TABLE accounts (id); BEGIN EXCLUSIVE";
+        command.ExecuteNonQuery();
+
+        var (code, _, error) = host.Run(["admin", "migrate"]);
+
+        Assert.Equal(1, code);
+        Assert.Contains("cannot be opened or read", error);
+        Assert.Contains("database is locked", error);
+    }
+
+    [Theory]
+    [InlineData("event-prizes", "--apply")]
+    [InlineData("mp-harvests", "--apply")]
+    [InlineData("backfill-rewards", "--events", "events.json", "--apply")]
+    public void ACommandThatMigratesMakesNoDatabaseWhereThereIsNone(params string[] words)
+    {
+        File.WriteAllText(Path.Combine(host.Root, "events.json"), "[]");
+        words = [.. words.Select(w => w == "events.json" ? Path.Combine(host.Root, w) : w)];
+
+        var (code, _, error) = host.Run(["admin", .. words]);
+
+        Assert.Equal(1, code);
+        Assert.Contains("no database at", error);
+        Assert.False(File.Exists(Database));
     }
 
     [Fact]

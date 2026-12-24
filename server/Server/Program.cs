@@ -14,7 +14,7 @@ const string AdminUsage = """
     Usage (repo root): dotnet run --project server/Server -- admin item <item_id> [count] | admin em|gm <amount> [--account <id or handle>]
                        dotnet run --project server/Server -- admin spawn <reserve> <animal> <males> [females] [x z radius]
     --account names another account (user id or handle); without it the local account gets it.
-    admin migrate, with the server stopped, brings the database to this server's schema and starts nothing else: the other commands refuse one that is behind (docs/deploy.md#backups).
+    admin migrate, with the server stopped, brings the database to this server's schema and starts nothing else: the other commands refuse one that is behind (docs/deploy.md#backups). It does not check that the server is stopped; beside a running one it can clear the mark of the competition counts and leave them behind until a restart fills them again.
     admin player-ref --hash <ref> | --account <id> | --handle <name> | --hunt <id> tells which account a value of the anti-cheat service's calls is, and back: one JSON line {"ref", "account", "handle"}, with "hunt" (the hunt's value) for --hunt (docs/server.md#anti-cheat-service). Reads only.
     admin brought-harvests <ref> | admin restore-brought <ref> lists the harvests one player's game brought to others (<ref>: his value in the anti-cheat service's calls), one JSON line each, newest first; restore-brought puts all of them back on the boards, and a decision made before the command does not leave them out again (docs/server.md#anti-cheat-service). brought-harvests reads only; restore-brought writes nothing when there is nothing to restore.
     admin maintenance --at <UTC time> [--minutes <expected length>] [--note "<text>"] | admin maintenance --cancel announces a planned downtime (docs/server.md#planned-downtime): hunting players get an in-game notice 30, 10, 5 and 1 minute before it and the website and the launcher show a banner. Without options it says what is announced.
@@ -245,20 +245,27 @@ static void Die(string message)
 }
 
 // The database of a command run beside the live server (docs/deploy.md#admin-commands-on-the-vps, #2201): an existing one of this server's schema is opened, nothing is created, migrated or filled, so the command holds the write lock only for its own writes.
-// `migrate`: an --apply that is run with the server stopped, which creates or migrates the database as the server's start would.
+// `migrate`: an --apply that is run with the server stopped, which migrates the database as the server's start would; no command makes a new one.
 // `olderCopy`: a read that answers null for a column it does not find, so it also takes a database from before an additive step.
 State? CommandState(bool readOnly = false, bool migrate = false, bool olderCopy = false)
 {
-    if (migrate) Directory.CreateDirectory(settings.DataDir);
+    if (migrate) RequireDatabase();
     else if (!olderCopy) CommandStore();  // refused before anything is loaded: loading can write the missing bonus-period row
     try { return Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: readOnly, upkeep: false, migrate: migrate); }
     catch (InvalidOperationException e) { Die(e.Message); return null; }
 }
 
+// a command that migrates would make a new, empty database where there is none (the other opens refuse that themselves, Store.RequireCurrent)
+void RequireDatabase()
+{
+    var path = Path.Combine(settings.DataDir, "state.db");
+    if (!File.Exists(path)) Die($"no database at {path}");
+}
+
 // the same for a command that needs no player state; `olderCopy`: it answers without the tables a database from before an additive step lacks
 Store CommandStore(bool migrate = false, bool olderCopy = false)
 {
-    if (migrate) Directory.CreateDirectory(settings.DataDir);
+    if (migrate) RequireDatabase();
     try
     {
         var store = new Store(Path.Combine(settings.DataDir, "state.db"), null, upkeep: false, migrate: migrate);
@@ -279,9 +286,10 @@ void Admin(string[] a)
     {
         var database = Path.Combine(settings.DataDir, "state.db");
         if (!File.Exists(database)) { Die($"no database at {database}"); return; }
-        if (!Store.HoldsAccounts(database)) { Die($"{database} is not a database of this server (empty or damaged): nothing was changed"); return; }
+        if (Store.WhyNotMigrated(database) is { } why) { Die($"{database}: {why}: nothing was changed"); return; }
         try { _ = new Store(database, upkeep: false); }
         catch (InvalidOperationException e) { Die(e.Message); return; }
+        catch (Microsoft.Data.Sqlite.SqliteException e) { Die($"{database}: not migrated: {e.Message}"); return; }
         Console.WriteLine($"{database}: migrated to this server's schema ({Store.Version}); nothing else was started");
         return;
     }
