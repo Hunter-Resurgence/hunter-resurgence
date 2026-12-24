@@ -42,6 +42,7 @@ pub mod rack_draw;
 pub mod remote_kill;
 pub mod shot_scale;
 pub mod shot_weapon_name;
+pub mod sound_device;
 pub mod spawn_fuel;
 pub mod species_kin;
 pub mod species_slots;
@@ -300,6 +301,11 @@ pub fn apply_all(
         "device_lost",
         device_lost::DeviceLost::KNOWN.apply(game),
     );
+    tell(
+        report,
+        "sound_device",
+        sound_device::SoundDevice::KNOWN.apply(game),
+    );
     tell(report, "wide_view", wide_view::WideView::KNOWN.apply(game));
     tell(report, "log_lock", log_lock::LogLock::KNOWN.apply(game));
     true
@@ -375,6 +381,7 @@ mod tests {
             remote_kill::RemoteKill,
             shot_scale::ShotScale,
             shot_weapon_name::ShotWeaponName,
+            sound_device::SoundDevice,
             spawn_fuel::SpawnFuel,
             wide_view::WideView,
         );
@@ -399,7 +406,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 34);
+        assert_eq!(fixes.len(), 35);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
