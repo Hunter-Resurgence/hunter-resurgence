@@ -553,51 +553,23 @@ The `natpt` service of `deploy/compose.yml` is the multiplayer feature's punch-t
 
 ## Anti-cheat service
 
-Optional, and `off` by default: the server is complete without it ([server/anti-cheat.md](server/anti-cheat.md)). The service is not part of this repository or of its deploy. It runs beside the stack as **its own compose project**, shares one network with the server that nothing else joins, **publishes no port** and has no site in Caddy. Docker publishes ports past the host firewall ([Firewall](#firewall)), so a `ports:` entry would put the service on the internet.
+Optional, and `off` by default: the server is complete without it ([server/anti-cheat.md](server/anti-cheat.md)). The service is not part of this repository or of its deploy. It runs beside a server as **its own compose project**, **publishes no port** and has no site in Caddy: Docker publishes ports past the host firewall ([Firewall](#firewall)), so a `ports:` entry would put it on the internet.
 
-**Set it up**, on the VPS:
+**Production** does not run it: `attestation` stays absent or `off` and `attestation_service` unset. `docker compose logs server | grep seam:` then shows `seam: configured off, effective off, address unset, client none, calls 0, failed 0, busy 0`.
 
-1. Create the shared network once: `docker network create --internal anticheat`.
-2. In the service's compose project, join that network (`external: true`) under a one-word name, here `anticheat-service`, and give it no `ports:`. The network is internal: a service that has to reach something outside also joins a network of its own project.
-3. Make the secret, readable only by the server's user (uid 1654) with mode 0400. It is one line of at least 32 random bytes in base64, or two during a rotation. The service gets its own copy, readable by its user.
-
-   ```
-   cd ~/server && (umask 077; openssl rand -base64 32 > anticheat.secret)
-   docker run --rm -v "$PWD":/s alpine sh -c 'chown 1654 /s/anticheat.secret && chmod 400 /s/anticheat.secret'
-   ```
-
-4. The server joins the network through `~/web/compose.override.yml` (host-only, [VPS prerequisites](#vps-prerequisites); when the file exists, add these keys to it). Deploys never overwrite it.
-
-   ```yaml
-   services:
-     server:
-       networks:
-         anticheat: {}
-   networks:
-     anticheat:
-       external: true
-       name: anticheat
-   ```
-
-5. In the server's `settings.json`, with the port the service listens on:
-
-   ```json
-   "attestation": "observe",
-   "attestation_service": "http://anticheat-service:8080",
-   "attestation_service_secret_file": "/srv/anticheat.secret"
-   ```
-
-6. Start the service's project, then `cd ~/web && docker compose up -d server`. The server takes a changed value or a changed secret only at a restart (`docker compose restart server`). It also checks the secret file at every [settings reread](server.md#settings-reload), and while the file is missing, unreadable or short no other edit of `settings.json` is applied.
-
-**Check.** `docker compose logs server | grep seam:` shows `effective observe, address set, client yes`; the counts in later hourly lines show whether calls fail. `docker ps` shows no published port for the service. A server with `off` and no address, which is how production is set, logs `seam: configured off, effective off, address unset, client none, calls 0, failed 0, busy 0`.
+**Where a service runs** is the staging copy ([The anti-cheat service network](#the-anti-cheat-service-network) has the steps). The network `anticheat` of a host is for staging only: production's `server` must never join a network a staging server is on, because staging runs commits that are not merged.
 
 **The mode.** `attestation` is `off`, `observe` or `enforce` ([Modes](server/anti-cheat.md#modes)). **Do not leave `off` on a server that has players until the delete dialog and the website's "Your data" page say**, in every language, what is sent and kept while the mode is on, and how it is deleted.
 
 **Downtime of a mode change.** The first start in `enforce`, and a start that leaves it, fills the boards again before the server serves ([Rollback](#rollback), "Boards filtered by decisions"): on a copy of the live data about a minute. Plan it like a deploy.
 
-**Rotating the secret.** Give the service both secrets (the new one first), then give the server the new one and restart it, then drop the old one from the service. The server's file may also hold two lines (current, previous): it signs with the first and takes a reply signed with either.
+**Rotating the secret.** Each side's file may hold two lines. Give the service the old secret, then the new one; give the server the new one, then the old one, and restart it; give the service the new one only; last, remove the old line from the server's file and restart it. The server signs with its first line, takes a reply signed with either, and takes a changed secret only at a restart. It also checks the file at every [settings reread](server.md#settings-reload), and while the file is missing, unreadable or short no other edit of `settings.json` is applied.
 
-**The key file.** The hashes by which the service knows players and hunts are made with `state.db.jwtkey` in the `serverdata` volume, which the daily backup does not hold. Losing or changing it changes every hash; the decisions already stored stay.
+**The key file.** The hashes by which the service knows players and hunts, and by which the decisions about players are stored, are made with `state.db.jwtkey`, next to the database; the daily backup does not hold it. **Keep it with the database: back it up with it, and never replace it while decisions are stored.** With another key, every hash is new:
+
+- solo-only limits stop applying from that start;
+- the server's next hourly purge, in every mode, takes every stored player who had an account for deleted: it drops the kept `brought` decisions, clears the hashes of the brought harvests that are neither marked nor left out once they are 7 days old, and after `attestation_keep_days` clears the rest and removes the ended solo-only limits;
+- the marks on hunts stay, and so does the state of the brought harvests already marked or left out.
 
 **Outage.** While the service is down, a launch takes about 2 s longer and starts without its extra fields (after three failures in a row the call is skipped for 10 s), the service is not told of that launch later, heartbeats are unaffected, relayed requests answer 503, stored decisions stay and no new ones arrive, and a solo-only limit still ends on time. The queued heartbeat facts are sent once it is back, as far as the queue held them; a restart of the server drops the queue.
 
@@ -1304,11 +1276,29 @@ Once, from an empty VPS that already runs production ([VPS prerequisites](#vps-p
 
 Optional, and off until the host switches it on. An anti-cheat service runs as its own compose project on the same host and publishes no port; `staging-server`, never `staging-web`, can join the external network `anticheat`, on which the service answers as `anticheat-service`. The switch is the line `JOIN_ANTICHEAT=1` in `~/staging/.env`: with it, a roll-out sends `main`'s `deploy/compose.staging.anticheat.yml` to `~/staging/compose.anticheat.yml` and runs compose with both files. Without the line (or with `0`) the composed project is `compose.yml` alone.
 
-- **On.** The network must exist first (`docker network create --internal anticheat`, once per host) and the service must be on it. Add the line to `~/staging/.env` and [stage a commit](#stage-a-commit) (the one already there is fine). A roll-out with the line and no such network fails before anything is changed or stopped.
-- **The server's settings** are keys of the staging `settings.json` (`attestation`, `attestation_service`, `attestation_service_secret_file`). The secret file lies in `~/staging/config/`, readable by the server's user (uid 1654), and is named by the container's path, `/srv/config/…`.
+- **The network,** once per host: `docker network create --internal anticheat`.
+- **The service,** in its own compose project, joins it (`external: true`) under the name `anticheat-service` and has no `ports:`. The network is internal: a service that has to reach something outside also joins a network of its own project.
+- **The secret** is one line of at least 32 random bytes in base64 (two during a [rotation](#anti-cheat-service)), readable only by the server's user (uid 1654) with mode 0400; the service gets its own copy, readable by its user:
+
+  ```
+  cd ~/staging/config && (umask 077; openssl rand -base64 32 > anticheat.secret)
+  docker run --rm -v "$PWD":/s alpine sh -c 'chown 1654 /s/anticheat.secret && chmod 400 /s/anticheat.secret'
+  ```
+
+- **On.** The network must exist and the service be on it. Add the line to `~/staging/.env` and [stage a commit](#stage-a-commit) (the one already there is fine). A roll-out with the line and no such network fails before anything is changed or stopped.
+- **The server's settings** are keys of the staging `~/staging/config/settings.json`, with the port the service listens on and the secret by the container's path:
+
+  ```json
+  "attestation": "observe",
+  "attestation_service": "http://anticheat-service:8080",
+  "attestation_service_secret_file": "/srv/config/anticheat.secret"
+  ```
+
+  They are read at start only: after a change, `cd ~/staging && docker compose restart staging-server`.
+- **Check.** `cd ~/staging && docker compose logs staging-server | grep seam:` shows `effective observe, address set, client yes`; the counts in later hourly lines show whether calls fail. `docker ps` shows no published port for the service.
 - **Off.** Remove the line and the service's keys from the staging `settings.json`, and stage a commit again. Do this before the network is removed: a container whose network is gone does not start.
 - **By hand.** With the switch on, a `docker compose up` in `~/staging` needs `-f compose.yml -f compose.anticheat.yml`, or it takes `staging-server` off the network. `ps`, `logs`, `exec` and `restart` need no `-f`.
-- **One network per host.** When production's `server` is on `anticheat` too, the two servers can reach each other over it, so the staged commit can reach production's server. Leave the switch off for a commit that should not.
+- **Staging only.** Production's `server` never joins `anticheat`: the staged commit could reach it over that network.
 
 ### Reset the data
 

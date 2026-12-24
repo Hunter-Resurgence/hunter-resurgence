@@ -356,7 +356,7 @@ _Avoid_: seasonal event (a themed event of creatures and missions, not a leaderb
 A closed program, not part of this repository, that the operator may run beside the community server; the server passes it bytes and facts and applies its decisions ([docs/server/anti-cheat.md](docs/server/anti-cheat.md)).
 
 **Shadowed hunt**:
-A hunt the anti-cheat service marked to be left out of what others see; its owner still sees it.
+A hunt the anti-cheat service marked to be left out of the boards, rankings, galleries and statistics others see; its owner still sees it there.
 _Avoid_: deleted or banned hunt
 
 **Held hunt**:

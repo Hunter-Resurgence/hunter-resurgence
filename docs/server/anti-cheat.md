@@ -4,7 +4,7 @@ Part of the [server](../server.md) docs.
 
 The community server can call a separate, closed **anti-cheat service** that the operator runs beside it ([deploy](../deploy.md#anti-cheat-service), [ADR 0013](../adr/0013-a-closed-anti-cheat-service-beside-the-server.md)). The service is not part of this repository, is not compiled into the server and has its own storage. The server passes it bytes and a few facts and applies the decisions that come back: a hunt is shown, shadowed or held, and a player can be limited to solo play. The server holds no rule that decides any of this, and how the service decides is not described here. Calls go only from the server to the service; the service never calls the server and publishes no port. With the mode `off`, the default, the server is complete without it.
 
-The settings, the calls with their times, caps and signatures, what they carry about a player, the routes the service adds and their limits: [server.md](../server.md#anti-cheat-service). The three keys are also in its [settings table](../server.md#run-it). This page has the modes, what is stored, what a decision does and what the operator can do.
+The settings, the calls with their times, caps and signatures, what they carry about a player, the routes the service adds and their limits: [server.md](../server.md#anti-cheat-service). Its four keys (`attestation`, `attestation_service`, `attestation_service_secret_file` and `attestation_keep_days`, how long after an account's deletion the decisions still name it by its hashes) are in the [settings table](../server.md#run-it). This page has the modes, what is stored, what a decision does and what the operator can do.
 
 ## Modes
 
@@ -23,7 +23,7 @@ A launch made while the service is down is not told to it later. The routes the 
 
 ## What is stored
 
-The server's database holds, by keyed hashes where a player or hunt is named: each hunt's mark (shown, shadowed or held), the solo-only limits, the brought harvests, the decisions on them and the times of deleted accounts. Decisions are stored in `observe` and `enforce` and stay when the mode is `off` again. What each table holds, which of two decisions counts, how long rows stay and what an account delete leaves: [Anti-cheat decisions](../server.md#anti-cheat-decisions). The stored decisions stay, whatever happens to the service's own storage.
+The server's database holds each hunt's mark (shown, shadowed or held) on the hunt's own row, which names the account. The solo-only limits (`solo_players`), the decisions on brought harvests (`brought_decisions`) and the times of deleted accounts (`decision_deletions`) name a player by keyed hash only. A brought harvest (`brought_harvests`) names the player who brought it, and that player's hunt, by hash, and the shooter by account id, with the kill and the shooter's hunt. Decisions are stored in `observe` and `enforce` and stay when the mode is `off` again. What each table holds, which of two decisions counts, how long rows stay and what an account delete leaves: [Anti-cheat decisions](../server.md#anti-cheat-decisions). The stored decisions stay, whatever happens to the service's own storage.
 
 ## What a decision does
 
