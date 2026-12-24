@@ -24,7 +24,13 @@ public static class AccountApi
     static Reply? WriteLimited(State state, long account, State.Write route)
     {
         if (state.WriteRetryAfter(account, route) is not (var wait and > 0)) return null;
-        var r = Refuse(429, "rate_limited", wait > 60 ? "Too many requests today: wait until 00:00 UTC." : "Too many requests: wait a minute.");
+        return TooMany(wait > 60 ? "Too many requests today: wait until 00:00 UTC." : "Too many requests: wait a minute.", wait);
+    }
+
+    /// <summary>The 429 `rate_limited` with its `Retry-After`.</summary>
+    static Reply TooMany(string message, int wait)
+    {
+        var r = Refuse(429, "rate_limited", message);
         r.Headers.Add(("Retry-After", wait.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         return r;
     }
@@ -707,14 +713,17 @@ public static class AccountApi
                 catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException) { code = null; }
                 if (code is null) return Refuse(400, "invalid", "This needs a JSON body {\"code\": \"ABCD2345\"}.");
                 if (WriteLimited(state, account, State.Write.Reward) is { } limited) return limited;
-                var (status, recruiter, reward) = state.EnterReferralCode(account, code, Lang(ctx));
+                var address = ctx.Items[Req.IpKey] as string;
+                var (status, recruiter, reward) = state.EnterReferralCode(account, code, Lang(ctx), address);
+                if (status == "wait") return TooMany("Too many requests: wait a minute.", state.ReferralCodeRetryAfter(account, address));
                 return status == "ok"
                     ? Json(200, new JsonObject { ["status"] = "ok", ["recruiter"] = recruiter, ["reward"] = state.RewardJson(reward) })
                     : Json(409, new JsonObject { ["status"] = status });
             })
             .WithName("AccountReferralCode").WithSummary("Enter a referral code (JSON `{code}`)")
             .WithDescription("Once per account, never changed. The code is read without case, spaces and dashes. Answers `{status: ok, recruiter, reward}` (the recruiter's handle; `reward` the recruit reward paid at once, null when none is set; its `gm` includes the price of items paid in gm$ instead, listed in `instead`; the game gets it with its next heartbeat or connect), "
-                             + "or 409 `{status}` with `unknown` (no such code), `own` (his own), `already` (he entered one), `expired` (the window closed) or `banned` (the code's owner is banned); 400 `invalid` for another body; 401 `signed_out`.")
+                             + "or 409 `{status}` with `unknown` (no such code), `own` (his own), `already` (he entered one), `expired` (the window closed) or `banned` (the code's owner is banned); 400 `invalid` for another body; 401 `signed_out`; "
+                             + "429 `rate_limited` with `Retry-After` after 5 refused codes in an hour of the account or of its address.")
             .Produces(200, contentType: "application/json");
 
         group.MapGet("/daily-links", (HttpContext ctx) =>

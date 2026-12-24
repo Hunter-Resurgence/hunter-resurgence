@@ -200,6 +200,41 @@ public class ReferralTests : StateTestBase
     }
 
     [Fact]
+    public async Task TheSixthRefusedCodeInAnHourIs429AndStoresNothingAndTheRightCodeWorksAfterTheHour()
+    {
+        await using var server = await Loopback.StartAsync(new Replay.Game(Cfg, state, tmp), tmp);
+        List<string> alerts = [];
+        state.Guard.Post = alerts.Add;
+        var (a, b, c) = (Account("alice"), Account("bob"), Account("carol"));
+        var code = Code(a);
+        Task<Reply> Enter(long who, string typed) => server.SendAsync("POST", "web.test", "/account/referral/code",
+            [("Cookie", $"{SignIn.SessionCookie}={state.Store.CreateWebSession(who, TimeSpan.FromHours(1))}"), ("X-Requested-With", "XMLHttpRequest"), ("Content-Type", "application/json")],
+            Encoding.UTF8.GetBytes($$"""{"code": "{{typed}}"}"""));
+
+        for (var i = 0; i < State.CodeRefusalsPerHour; i++) Assert.Equal(409, (await Enter(b, "ZZZZ2222")).Status);
+        var sixth = await Enter(b, code);
+        Assert.Equal((429, "rate_limited"), (sixth.Status, (string)JsonNode.Parse(sixth.Body)!["status"]!));
+        Assert.Equal("3600", sixth.Headers.Single(h => h.Item1 == "Retry-After").Item2);
+        Assert.Equal(429, (await Enter(c, code)).Status);  // the same address, another account
+        Assert.Null(Status(b)["enteredCode"]);
+        Assert.Null(Status(c)["enteredCode"]);
+        Assert.Equal(2, alerts.Count);  // one for each account that was stopped
+        Assert.Equal(429, (await Enter(b, code)).Status);
+        Assert.Equal(2, alerts.Count);  // once an hour
+
+        at += Hour;
+        Assert.Equal(200, (await Enter(b, code)).Status);
+        Assert.Equal("alice", (string)Status(b)["recruiter"]!);
+    }
+
+    [Fact]
+    public void AnAcceptedCodeIsNotCountedAgainstItsAddress()
+    {
+        var code = Code(Account("alice"));
+        for (var i = 0; i <= State.CodeRefusalsPerHour; i++) Assert.Equal("ok", state.EnterReferralCode(Account($"p{i}"), code, address: "203.0.113.9").Status);
+    }
+
+    [Fact]
     public void AWeaponGivenAsAReferralRewardComesWithItsAmmunition()
     {
         var catalogue = (JsonObject)JsonNode.Parse(Catalogue)!;

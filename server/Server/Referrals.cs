@@ -207,12 +207,64 @@ public sealed partial class State
     }
 
     /// <summary>The player enters a code (POST /account/referral/code): `ok` with the recruiter's handle and the reward paid at once (null: none is set), or why not: `already`, `expired`, `unknown`, `own`
-    /// or `banned` (the code's owner); a refusal is written to the log. His hunterscore and server playtime now are the start of what the qualification counts.</summary>
-    public (string Status, string? Recruiter, Reward? Reward) EnterReferralCode(long account, string? raw, string? website = null)
+    /// or `banned` (the code's owner); a refusal is written to the log. His hunterscore and server playtime now are the start of what the qualification counts.
+    /// After <see cref="CodeRefusalsPerHour"/> refusals in the last hour of the account or of `address`: `wait`, the code is not looked at and nothing is written, and the review channel is alerted (#1786).</summary>
+    public (string Status, string? Recruiter, Reward? Reward) EnterReferralCode(long account, string? raw, string? website = null, string? address = null)
     {
-        var result = Enter(account, raw, website);
+        var now = Clock();
+        var keys = CodeKeys(account, address);
+        if (!CountCodeAttempt(keys, now))
+        {
+            Guard.Raise(account, "\U0001F6A8", "Referral code limit hit", fields: [("limit", $"{CodeRefusalsPerHour} refused codes an hour")]);
+            return ("wait", null, null);
+        }
+        (string Status, string? Recruiter, Reward? Reward) result = default;
+        try { result = Enter(account, raw, website); }
+        finally
+        {
+            if (result.Status is null or "ok")  // only a refusal stays counted
+                lock (codeRefusals)
+                    foreach (var key in keys) codeRefusals.GetValueOrDefault(key)?.Remove(now);
+        }
         if (result.Status != "ok") Console.WriteLine($"referral code refused: account {account}: {result.Status}, entered \"{Printable(raw)}\"");
         return result;
+    }
+
+    /// <summary>The refused codes an account, and an address, may have in an hour.</summary>
+    public const int CodeRefusalsPerHour = 5;
+
+    // ponytail: in memory, so a restart forgets the refusals
+    readonly Dictionary<string, List<double>> codeRefusals = [];
+
+    static string[] CodeKeys(long account, string? address) => address is null ? [$"account {account}"] : [$"account {account}", $"address {address}"];
+
+    /// <summary>Counts an attempt under every key before the code is looked at, so parallel guesses cannot pass the limit (an accepted one is given back); false, nothing counted, when a key is at the limit.</summary>
+    bool CountCodeAttempt(string[] keys, double now)
+    {
+        lock (codeRefusals)
+        {
+            if (codeRefusals.Count > 10_000)
+                foreach (var (key, times) in codeRefusals.ToList())
+                    if (times.All(t => now - t >= 3600)) codeRefusals.Remove(key);
+            foreach (var key in keys)
+                if (codeRefusals.TryGetValue(key, out var times) && times.RemoveAll(t => now - t >= 3600) >= 0 && times.Count >= CodeRefusalsPerHour) return false;
+            foreach (var key in keys)
+            {
+                if (!codeRefusals.TryGetValue(key, out var times)) codeRefusals[key] = times = [];
+                times.Add(now);
+            }
+            return true;
+        }
+    }
+
+    /// <summary>The seconds until the account can try a code again from this address (the `Retry-After` of the 429).</summary>
+    public int ReferralCodeRetryAfter(long account, string? address)
+    {
+        var (now, wait) = (Clock(), 1.0);
+        lock (codeRefusals)
+            foreach (var key in CodeKeys(account, address))
+                if (codeRefusals.TryGetValue(key, out var times) && times.Count >= CodeRefusalsPerHour) wait = Math.Max(wait, times.Min() + 3600 - now);
+        return (int)Math.Ceiling(wait);
     }
 
     /// <summary>The code as entered, for the log: control and line-break characters dropped, at most `max` (32) characters (it is user input).</summary>
