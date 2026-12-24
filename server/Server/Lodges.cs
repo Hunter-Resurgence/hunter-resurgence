@@ -91,14 +91,14 @@ public sealed partial class State
         return isInt ? v : JsonValue.Create((long)d);
     }
 
-    /// <summary>The antler seed sent or stored instead of one the game cannot use (#1946).</summary>
+    /// <summary>The antler seed sent or stored instead of a suspect one (#1946).</summary>
     const long FallbackAntlerSeed = 31375;
 
-    /// <summary>Whether the game can use the antler seed. Its generator never finishes seeding with a multiple of 2147483647 (0, 2147483647, -2147483647): the game hangs while the lodge loads (#1946).
+    /// <summary>Whether to send the seed as it is. From the client's code a multiple of 2147483647 is suspected to stop its antler generator; not confirmed in the game (#1946).
     /// A missing or unreadable seed counts as 0.</summary>
     static bool UsableAntlerSeed(JsonNode? seed) => seed is not null && Readable(seed, Read.Signed, "antlers_seed") is { } v && Py.L(v) is not (0 or -2147483647);  // 2147483647 itself is out of Read.Signed's range
 
-    /// <summary>A trophy or harvest page on its way to the game: a seed the game cannot use becomes <see cref="FallbackAntlerSeed"/>, any other is left as it is. The same for every species.</summary>
+    /// <summary>A trophy or harvest page on its way to the game: a suspect seed becomes <see cref="FallbackAntlerSeed"/>, any other is left as it is. The same for every species.</summary>
     static void FixAntlerSeed(JsonObject trophy)
     {
         if (!UsableAntlerSeed(trophy["antlers_seed"])) trophy["antlers_seed"] = FallbackAntlerSeed;

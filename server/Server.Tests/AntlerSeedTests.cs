@@ -4,7 +4,7 @@ using static Resurgence.Server.Tests.Fixtures;
 
 namespace Resurgence.Server.Tests;
 
-/// <summary>#1946: the game hangs on an antler seed that is a multiple of 2147483647, so none is stored with a new kill's page or sent in a reply.</summary>
+/// <summary>#1946: as a precaution (not confirmed in the game), no new kill's page stores and no reply sends an antler seed that is a multiple of 2147483647.</summary>
 public class AntlerSeedTests : StateTestBase
 {
     const long P = 8;
