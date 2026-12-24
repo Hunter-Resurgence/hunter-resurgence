@@ -104,21 +104,26 @@ public sealed partial class State : ICampaignCount
     /// are the new event's, and `event_counts` is filled again when its rule changed (what the next start would do). When that fails, the previous event stays in force and the exception goes to the caller.</summary>
     public void SetSeasonal(SeasonalEvent? e)
     {
-        var (previous, previousCommunity) = (seasonal, community);
-        seasonal = e;
+        var previous = season;
         try
         {
-            LoadCommunity();
+            season = SeasonOf(e);
             string? mark;
             using (var con = Store.Open()) mark = con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = ?", EventCountsTable.Instance.Table) as string;
-            if ((countsStale || mark != CountsFingerprint()) && RefillCampaignCounts() is { } ms)
-                Console.WriteLine($"event_counts: filled from every account's harvests in {ms} ms (the event changed)");
+            if (countsStale || mark != CountsFingerprint())
+                Console.WriteLine($"event_counts: filled from every account's harvests in {RefillCampaignCounts() ?? throw new InvalidOperationException("event_counts: another refill took over")} ms (the event changed)");
             countsStale = false;
         }
         catch
         {
-            (seasonal, community) = (previous, previousCommunity);  // the swap was rolled back: the table holds the previous event's rows, as the watcher's log says
+            season = previous;  // the swap did not happen: the table holds no rows of this refill, as the watcher's log says
             countsStale = true;  // a harvest stored while the refill ran was counted by the other rule: the next call fills again, even when the mark is still there
+            try  // and so does the next start, when the database lets the mark go
+            {
+                using var con = Store.Open();
+                con.Exec("DELETE FROM aggregate_marks WHERE name = ?", EventCountsTable.Instance.Table);
+            }
+            catch (Microsoft.Data.Sqlite.SqliteException) { }
             throw;
         }
     }

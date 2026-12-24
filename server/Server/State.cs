@@ -982,8 +982,7 @@ public sealed partial class State
     public readonly Spawner Spawns;
     readonly JsonArray ethicalAmmo;
     /// <summary>The seasonal event the operator set (settings.json `event`); null: none. <see cref="SetSeasonal"/> changes it.</summary>
-    public SeasonalEvent? Seasonal => seasonal;
-    volatile SeasonalEvent? seasonal;
+    public SeasonalEvent? Seasonal => season.Event;
     /// <summary>settings.json `all_licenses`: every species is licensed on connect and every license item of the catalogue is owned without end
     /// (<see cref="UnlimitedLicenses"/>); it cannot be bought. Off: licenses are items like any other.</summary>
     public bool AllLicenses { get; set; }
@@ -1127,7 +1126,7 @@ public sealed partial class State
                  bool recount = true, bool migrate = true, JsonArray? missionAreas = null)
     {
         this.facts = facts ?? Facts.Default;
-        this.seasonal = seasonal;
+        season = new(seasonal, []);
         this.avatars = avatars ?? [];
         this.offline = offline;
         Spawns = new Spawner(Path.Combine(Path.GetDirectoryName(dbPath) ?? "", "spawn.json"));

@@ -19,11 +19,11 @@ public class CommunityMissionTests : StateTestBase
 
     static readonly DateTimeOffset Start = new(2031, 3, 10, 0, 0, 0, TimeSpan.Zero);
 
-    State New(int divisor = 20, string db = "state.db", bool optOut = true)
+    State New(int divisor = 20, string db = "state.db", bool optOut = true, Facts? facts = null)
     {
         var app = APP;
         app["missions"] = JsonNode.Parse("""[{"id": 1, "title": "Personal", "dependencies": [], "rewards": [{"text": "50 gm$"}, {"text": "Test Scope"}], "objectives": [{"id": 0, "title": "Harvest a Test Deer"}, {"id": 1, "title": "Spot a Test Deer"}]}]""");
-        var s = new State(Path.Combine(tmp, db), Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: EventFacts,
+        var s = new State(Path.Combine(tmp, db), Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: facts ?? EventFacts,
                           seasonal: new("season", "SEASON", [], Start, Start.AddDays(10), OptOut: optOut))
         { CommunityDivisor = divisor };
         s.Clock = () => Start.ToUnixTimeSeconds() + 3600;
@@ -104,6 +104,46 @@ public class CommunityMissionTests : StateTestBase
         Assert.Equal(MissionTexts.CommunityDone("cs", "Harvest a Test Deer"), Toast(ME));
         Hb(B);  // the other contributor is paid at their next heartbeat
         Assert.Equal(MissionTexts.CommunityDone("ru", "Harvest a Test Deer"), Toast(B));
+    }
+
+    [Fact]
+    public void TestAnEventSwitchWhileThePaymentWaitsForTheWriteLockPaysTheOldEventsReward()
+    {
+        var facts = Facts.Parse("""
+            {"format": 1, "events": {
+              "season": {"title": "Season", "missions": [], "items": [], "community": [{"id": 1, "title": "Harvest a Test Deer", "target": 41, "gm": 100, "em": 5}]},
+              "other": {"title": "Other", "missions": [], "items": [], "community": [{"id": 1, "title": "Harvest a Test Deer", "target": 41, "gm": 999, "em": 0}]}}}
+            """);
+        state = New(facts: facts);
+        Hb(B, Kill(1));
+        Hb(ME, Kill(2));
+        Hb(ME, Kill(3));  // done: B is paid at their next heartbeat
+        var before = (long)Py.D(state.Wallet(B)["gm"]);
+        var clock = state.Clock;
+        Task? change = null;
+        state.Clock = () =>
+        {
+            // the heartbeat's own transaction is committed and the payment is next: hold the write lock, switch the event while the payment waits for it
+            if (change is null && Environment.StackTrace.Contains("MaintenanceToast"))
+            {
+                var blocker = state.Store.Open();
+                blocker.Begin();
+                change = Task.Run(() =>
+                {
+                    using (blocker)
+                    {
+                        Thread.Sleep(500);
+                        state.SetSeasonal(new("other", "OTHER", [], Start, Start.AddDays(10)));
+                        blocker.Commit();
+                    }
+                });
+            }
+            return clock();
+        };
+        Hb(B);
+        change!.Wait();
+        Assert.Equal("other", state.Seasonal!.Name);
+        Assert.Equal(before + 100, (long)Py.D(state.Wallet(B)["gm"]));
     }
 
     [Fact]

@@ -769,11 +769,15 @@ public class EventCampaignTests : StateTestBase
         Assert.Equal(after, state.CampaignLines(false));
     }
 
+    const string SwapFails = "BEFORE DELETE ON event_counts BEGIN SELECT RAISE(ABORT, 'broken table'); END";
+
     /// <summary>A refill that fails (#2126) leaves the previous event in force, in memory and in `event_counts`: the watch then sets whatever the file says, the edit taken back or the same edit again.</summary>
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void TestAFailedRefillLeavesThePreviousEventAndTheNextLookSetsWhatTheFileSays(bool takenBack)
+    [InlineData(true, SwapFails)]
+    [InlineData(false, SwapFails)]
+    [InlineData(false, "AFTER INSERT ON aggregate_touched WHEN NEW.account_id = 0 BEGIN UPDATE aggregate_touched SET fill = 0 WHERE account_id = 0; END")]  // another process's refill takes over
+    [InlineData(true, "BEFORE INSERT ON aggregate_touched BEGIN SELECT RAISE(ABORT, 'locked'); END")]  // the first step: rolled back, the mark with it
+    public void TestAFailedRefillLeavesThePreviousEventAndTheNextLookSetsWhatTheFileSays(bool takenBack, string broken)
     {
         state = New(40);
         Hogs(A, 5);
@@ -792,13 +796,15 @@ public class EventCampaignTests : StateTestBase
         watch.Check();
         var before = state.CampaignLines(false)!;
         using (var con = state.Store.Open())
-            con.Exec("CREATE TRIGGER broken BEFORE DELETE ON event_counts BEGIN SELECT RAISE(ABORT, 'broken table'); END");  // the refill fails at its swap
+            con.Exec("CREATE TRIGGER broken " + broken);
 
         Write(moved);
         watch.Check();
-        Assert.Contains(log, l => l.StartsWith("settings: not applied") && l.Contains("tried again at the next look") && l.Contains("broken table"));
+        Assert.Contains(log, l => l.StartsWith("settings: not applied") && l.Contains("tried again at the next look"));
         Assert.Equal(End, state.Seasonal!.End.ToUnixTimeSeconds());
         Assert.Equal(before, state.CampaignLines(false));
+        using (var con = state.Store.Open())
+            Assert.Null(con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = 'event_counts'"));  // a start would fill again
         Hogs(A, 1, at: End - 500);  // counts for the previous event only
         Assert.Equal(state.CampaignLines(true), state.CampaignLines(false));
 
