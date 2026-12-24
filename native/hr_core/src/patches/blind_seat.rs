@@ -116,14 +116,15 @@ mod tests {
     fn the_routine_skips_a_seat_of_the_local_player_and_else_writes_as_before() {
         for image in [IMAGE, 134217728] {
             let code = KNOWN.code(image);
-            assert_eq!(BlindSeat::SIZE, code.len());
+            // the network object at its place in this image
+            let network = hex(&(image + 0xF8_DFFC).to_le_bytes());
             assert_eq!(
                 format!(
-                    "8B93E40000008B4424288B0D{}8B49208B89A00100003BC1740A394C3A0C740489443A0CC3",
-                    hex(&d(image + KNOWN.network))
+                    "8B93E40000008B4424288B0D{network}8B49208B89A00100003BC1740A394C3A0C740489443A0CC3"
                 ),
                 hex(&code)
             );
+            assert_eq!(BlindSeat::SIZE, code.len());
             let mut decoder = Decoder::with_ip(32, &code, u64::from(PAGE), DecoderOptions::NONE);
             let mut starts = vec![];
             let mut jumps = vec![];
@@ -152,28 +153,22 @@ mod tests {
             game.page_at = page;
             let before = game.memory.clone();
             assert_eq!(Ok(()), KNOWN.apply(&mut game));
-            assert_eq!(
-                vec![page, image + KNOWN.sites[0], image + KNOWN.sites[1]],
-                game.writes.iter().map(|w| w.0).collect::<Vec<_>>()
-            );
+            assert_eq!(3, game.writes.len());
+            assert_eq!(page, game.writes[0].0);
             assert_eq!(BlindSeat::SIZE, game.allocated);
             assert!(!game.last_writable);
             assert_eq!(KNOWN.code(image), game.writes[0].1);
-            for (n, site) in KNOWN.sites.iter().enumerate() {
-                let call = &game.writes[n + 1].1;
-                assert_eq!(14, call.len());
-                assert_eq!(0xE8, call[0]);
-                let target = (image + site + 5)
-                    .wrapping_add(u32::from_le_bytes(call[1..5].try_into().unwrap()));
-                assert_eq!(page, target);
-                assert_eq!([0x90; 9], call[5..]);
+            for (write, site) in game.writes[1..].iter().zip([0x14_4A31u32, 0x14_4A9D]) {
+                // the call's displacement counts from the instruction after it
+                let to = page.wrapping_sub(image + site + 5);
+                assert_eq!(image + site, write.0);
+                assert_eq!(
+                    format!("E8{}909090909090909090", hex(&to.to_le_bytes())),
+                    hex(&write.1)
+                );
             }
             for (i, b) in before.iter().enumerate() {
-                if !KNOWN
-                    .sites
-                    .iter()
-                    .any(|s| (*s as usize..*s as usize + 14).contains(&i))
-                {
+                if !(0x14_4A31..0x14_4A3F).contains(&i) && !(0x14_4A9D..0x14_4AAB).contains(&i) {
                     assert_eq!(*b, game.memory[i]);
                 }
             }
