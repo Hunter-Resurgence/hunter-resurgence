@@ -33,7 +33,7 @@ public class EventCampaignTests : StateTestBase
     int kills;
     readonly Dictionary<long, long> em0 = [];  // each account's em$ when the state was made (the local account's wallet is the recording's)
 
-    State New(int divisor = 20, Facts? facts = null, string rewards = """[{"text": "50 gm$"}]""", string? db = null, SeasonalEvent? season = null, JsonObject? connect = null)
+    State New(int divisor = 20, Facts? facts = null, string rewards = """[{"text": "50 gm$"}]""", string? db = null, SeasonalEvent? season = null, JsonObject? connect = null, bool deferRefills = false)
     {
         var app = APP;
         foreach (var (id, name) in new[] { (9001, "Unlimited Ammo Subscription"), (9002, "First Aid Kit"), (9003, "Camping Supplies"), (9004, "Scent Eliminator Mini"), (9005, "Wind Indicator"), (9006, "Face Paint") })
@@ -43,7 +43,7 @@ public class EventCampaignTests : StateTestBase
                 app["species"]!.AsArray().Add(O($$"""{"id": {{id}}, "name": "{{name}}"}"""));
         app["missions"] = JsonNode.Parse($$"""[{"id": 1, "title": "Personal", "dependencies": [], "rewards": {{rewards}}, "objectives": [{"id": 0, "title": "Harvest a Test Deer"}]}]""");
         var s = new State(db ?? Path.Combine(tmp, "state.db"), Py.DumpBytes(connect ?? CONNECT), BASE, ICON, app, LOCALE, new() { [2] = "albino", [87] = "hearth", [88] = "evergreen", [89] = "solstice", [90] = "clarice" }, offline: false, facts: facts ?? CampaignFacts,
-                          seasonal: season ?? new("season", "SEASON", [], Start, Start.AddSeconds(End - Start.ToUnixTimeSeconds())))
+                          seasonal: season ?? new("season", "SEASON", [], Start, Start.AddSeconds(End - Start.ToUnixTimeSeconds())), deferRefills: deferRefills)
         { CommunityDivisor = divisor };
         s.Clock = () => Start.ToUnixTimeSeconds() + 3600;
         if (db is null)  // a database of an earlier state has its accounts
@@ -71,6 +71,51 @@ public class EventCampaignTests : StateTestBase
     }
 
     JsonObject Campaign(long account = A) => state.EventPanel(account, null, "https://site.test")!["campaign"]!.AsObject();
+
+    static readonly Facts OneCoatFacts = Facts.Parse(CampaignFactsJson.Replace("\"possessed\": [45, 79]", "\"possessed\": [45]"));
+
+    /// <summary>A first server's standing, then a start of a server whose facts count one coat less, as `serve` makes it.</summary>
+    List<string> UpdatedToOneCoat()
+    {
+        state = New();
+        Hogs(A, 2, coat: 79);
+        Hogs(B, 1);
+        var before = state.CampaignLines(recount: false)!;
+        state = New(facts: OneCoatFacts, db: Path.Combine(tmp, "state.db"), deferRefills: true);
+        return before;
+    }
+
+    [Fact]
+    public void AStartThatListensFirstServesTheStandingItHadUntilTheCountsAreFilledAgain()
+    {
+        var before = UpdatedToOneCoat();
+        Assert.Equal(before, state.CampaignLines(recount: false));
+        Hogs(C, 1);  // a harvest between the listen and the refill
+        state.RefillDeferred();
+        var after = state.CampaignLines(recount: false)!;
+        Assert.Equal(state.CampaignLines(recount: true), after);
+        Assert.DoesNotContain(after, l => l.StartsWith($"count {A} "));  // the coat that no longer counts
+        Assert.Contains(after, l => l.StartsWith($"count {C} "));
+    }
+
+    [Fact]
+    public void AnEventEditWhileTheRefillWaitsFillsUnderTheEditAndStays()
+    {
+        UpdatedToOneCoat();
+        state.SetSeasonal(new("season", "SEASON", [], Start, Start.AddDays(20)));
+        Assert.Equal(state.CampaignLines(recount: true), state.CampaignLines(recount: false));
+        state.RefillDeferred();
+        Assert.Equal(state.CampaignLines(recount: true), state.CampaignLines(recount: false));
+    }
+
+    [Fact]
+    public void AnotherEventIsCountedBeforeTheServerListens()
+    {
+        state = New();
+        Hogs(A, 2);
+        state = New(facts: CampaignFactsOf("other"), season: new("other", "OTHER", [], Start, Start.AddDays(10)), db: Path.Combine(tmp, "state.db"), deferRefills: true);
+        Assert.Contains(state.CampaignLines(recount: false)!, l => l.StartsWith($"count {A} "));
+    }
 
     [Fact]
     public void AShadowedHuntsAnimalsCountForTheirHunterAlone()

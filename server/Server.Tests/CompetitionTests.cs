@@ -15,7 +15,7 @@ public class CompetitionTests : StateTestBase
 
     int kills;
 
-    State New(SeasonalEvent? season = null)
+    State New(SeasonalEvent? season = null, string? extraItem = null, bool deferRefills = false)
     {
         var app = APP;
         foreach (var species in new[] { """{"id": 18, "name": "Test Reindeer"}""", """{"id": 8, "name": "Test Moose"}""", """{"id": 49, "name": "Test Lynx"}""" })
@@ -26,10 +26,14 @@ public class CompetitionTests : StateTestBase
                      """{"id": 64, "name": "Test Crossbow", "cat": 1, "subcat": {"name": "Bows & Crossbows"}}""", """{"id": 52, "name": "Test Round", "cat": 3}""",
                  })
             app["items"]!.AsArray().Add(JsonNode.Parse(item));
-        var s = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, new() { [2] = "albino", [90] = "clarice", [87] = "hearth", [109] = "yule_grey", [110] = "yule_melanistic" }, offline: false, seasonal: season);
+        if (extraItem is not null)
+            app["items"]!.AsArray().Add(JsonNode.Parse(extraItem));
+        var s = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, new() { [2] = "albino", [90] = "clarice", [87] = "hearth", [109] = "yule_grey", [110] = "yule_melanistic" }, offline: false, seasonal: season,
+                          deferRefills: deferRefills);
         s.Clock = () => W0 + 3600;
         foreach (var (id, handle) in new[] { (A, "alpha"), (B, "bravo"), (C, "charlie"), (D, "delta"), (E, "echo") })
-            s.CreateAccount(id, handle);
+            if (!s.Store.AccountExists(id))  // a second start on the database has them
+                s.CreateAccount(id, handle);
         return s;
     }
 
@@ -232,6 +236,93 @@ public class CompetitionTests : StateTestBase
         Assert.Contains("1 rows recounted, 1 in competition_entries, 0 differ", output.ToString());
     }
 
+    // a rule that excludes rifles, and a catalogue update that adds a second one: the same definitions, another fingerprint at the next start
+    static readonly string NoRifles = Def(1_000_001, """{"species": 18, "weapons": {"exclude": ["rifle"]}, "metric": "score"}""");
+    const string SecondRifle = """{"id": 51, "name": "Test Second Rifle", "cat": 1, "subcat": {"name": "Rifles"}}""";
+
+    /// <summary>A first server's board, with one kill the updated catalogue leaves out.</summary>
+    void BeforeTheUpdate()
+    {
+        state = New();
+        Load(NoRifles);
+        Kill(A, 100, weapon: Longbow);
+        Kill(B, 90, weapon: 51);
+        Assert.Equal("alpha:100 bravo:90", Board(1_000_001));
+    }
+
+    /// <summary>A start of the updated server, as `serve` makes it.</summary>
+    void Updated()
+    {
+        state = New(extraItem: SecondRifle, deferRefills: true);
+        Load(NoRifles);
+    }
+
+    [Fact]
+    public void AStartThatListensFirstServesTheBoardItHadWithTheNewKillsUntilItIsFilledAgain()
+    {
+        BeforeTheUpdate();
+        Updated();
+        Assert.Equal("alpha:100 bravo:90", Board(1_000_001));  // not empty, not half made
+        Kill(C, 80, weapon: Longbow);  // a harvest between the listen and the refill
+        Assert.Equal("alpha:100 bravo:90 charlie:80", Board(1_000_001));
+        state.RefillDeferred();
+        Assert.Equal("alpha:100 charlie:80", Board(1_000_001));
+        Updated();  // the next start finds it filled under this rule
+        Assert.Equal("alpha:100 charlie:80", Board(1_000_001));
+    }
+
+    [Fact]
+    public void AServerStoppedBeforeTheRefillIsFilledBeforeTheNextOneListens()
+    {
+        BeforeTheUpdate();
+        Updated();  // and stopped here
+        Updated();
+        Assert.Equal("alpha:100", Board(1_000_001));  // no refill asked for
+    }
+
+    [Fact]
+    public void ARollbackBeforeTheRefillFillsThePreviousServersBoardAgain()
+    {
+        BeforeTheUpdate();
+        Updated();
+        Kill(C, 80, weapon: 51);  // judged by the new catalogue, which leaves it out
+        state = New();  // the previous image
+        Load(NoRifles);
+        Assert.Equal("alpha:100 bravo:90 charlie:80", Board(1_000_001));
+    }
+
+    [Fact]
+    public void ASettingsEditWhileTheRefillWaitsFillsUnderTheNewDefinitionsAndStays()
+    {
+        BeforeTheUpdate();
+        Updated();
+        var weight = Def(1_000_001, """{"species": 18, "weapons": {"exclude": ["rifle"]}, "metric": "weight"}""");
+        Load(weight);
+        Assert.Equal("alpha:100", Board(1_000_001));  // kg of the one kill the rule keeps
+        state.RefillDeferred();
+        Assert.Equal("alpha:100", Board(1_000_001));
+        using var con = state.Store.Open();
+        Assert.Equal(CompetitionEntriesTable.Instance.Fingerprint(con), con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = 'competition_entries'"));
+    }
+
+    [Fact]
+    public void ANewCompetitionIsFilledBeforeTheServerListens()
+    {
+        BeforeTheUpdate();
+        state = New(deferRefills: true);
+        Load(NoRifles, Def(1_000_002, """{"species": 18, "metric": "score"}""", "Second Cup"));
+        Assert.Equal("alpha:100 bravo:90", Board(1_000_002));
+    }
+
+    [Fact]
+    public void TurningEnforcementOnWhileTheRefillWaitsFillsAtOnce()
+    {
+        BeforeTheUpdate();
+        Updated();
+        state.Store.Filter(true);
+        Assert.Equal("alpha:100", Board(1_000_001));
+    }
+
     /// <summary>An aggregate whose rebuilds wait, to hold a refill open: every rebuild waits for <c>go</c> once done, and <c>started</c> is set when the first one is (#2055).</summary>
     sealed class SlowFill(IAggregate inner, ManualResetEventSlim started, ManualResetEventSlim go) : IAggregate
     {
@@ -388,7 +479,7 @@ public class CompetitionTests : StateTestBase
     {
         var context = new AssemblyLoadContext("another process", isCollectible: true);
         var server = context.LoadFromAssemblyPath(typeof(Store).Assembly.Location);
-        var store = Activator.CreateInstance(server.GetType(typeof(Store).FullName!)!, Db, null, false, false, null)!;
+        var store = Activator.CreateInstance(server.GetType(typeof(Store).FullName!)!, Db, null, false, false, null, false)!;
         var open = store.GetType().GetMethod("Open")!;
         using var con = (IDisposable)open.Invoke(store, [(long?)account])!;
         var db = con.GetType();

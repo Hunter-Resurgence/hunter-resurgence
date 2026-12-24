@@ -115,6 +115,29 @@ public class ProgramServeTests : IDisposable
 
     [Fact]
     [Trait("Category", "Integration")]
+    public async Task ATableWhoseRuleChangedIsFilledAgainAfterThePortsOpen()
+    {
+        await using (var first = await host.ServeAsync())
+            await first.StopAsync();
+        var store = new Store(Path.Combine(host.Data, "state.db"), null, upkeep: false, migrate: false);
+        using (var con = store.Open())
+            con.Exec("UPDATE aggregate_marks SET fingerprint = fingerprint || ':0' WHERE name = 'bests'");  // the same boards under other bands
+
+        await using var second = await host.ServeAsync();
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        while (!second.Out.Contains("bests: filled", StringComparison.Ordinal))
+        {
+            Assert.True(waited.Elapsed < TimeSpan.FromSeconds(60), second.Out);
+            await Task.Delay(20);
+        }
+        Assert.True(second.Out.IndexOf("bests: its rule changed", StringComparison.Ordinal) < second.Out.IndexOf("start: listening", StringComparison.Ordinal));
+        Assert.True(second.Out.IndexOf("start: listening", StringComparison.Ordinal) < second.Out.IndexOf("bests: filled", StringComparison.Ordinal));
+        using var after = store.Open();
+        Assert.False(((string)after.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = 'bests'")!).EndsWith(":0", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
     public void AListenerWhoseCertificateFileIsMissingStopsTheStart()
     {
         host.Config["listeners"] = new JsonArray(new JsonObject { ["address"] = "127.0.0.1", ["port"] = host.Port, ["cert"] = "none.pem", ["key"] = "none.key" });
