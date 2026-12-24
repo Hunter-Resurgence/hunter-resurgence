@@ -444,10 +444,17 @@ for f in "catalogue Application/application" "avatars Avatar/getAvatars" "challe
   jq -j --arg p "/v1/$2" '[.log.entries[] | select((.request.url | split("?")[0] | endswith($p)) and .response.status == 200)] | last | .response.content.text' recordings/$1.* > data-files/$1.json
 done
 cp recordings/mission_rules.json data-files/
-docker run --rm -v web_serverdata:/data -v ~/server/data-files:/in:ro alpine sh -c 'cp /in/*.json /data/'
+chmod -R u=rwX,go=rX ~/server/data-files
+docker run --rm --user 1654 -v web_serverdata:/data -v ~/server/data-files:/in:ro alpine sh -c 'set -e; for f in catalogue avatars challenges mission_rules mission_areas; do [ -e "/in/$f.json" ] || continue; cp "/in/$f.json" /data/; done'
 ```
 
 The file has the same bytes as the recorded text, so the game gets the same replies; check the first start's log for `catalogue.json: read from data_dir (<n> bytes)` and its two siblings, and that `missions: <n> objective rules from mission_rules.json` is still there. `-j` writes no trailing newline; a HAR whose `content` has `"encoding": "base64"` is not this case (the three live files are plain text). Keep `~/server/data-files/` (the volume is not in the `backup` and `rollout.sh` leaves it alone). `recordings/` is read by nothing now: delete it once the conversion is checked. A later change of a file is the same `cp` into `/data` and `cd ~/web && docker compose restart server`; edit `mission_rules.json` and `mission_areas.json` in `~/server/data-files/` and copy them the same way (a copy left in `recordings/` is no longer read). Put `mission_areas.json` ([server.md](server.md#mission-areas)) into `/data` before the server tag that first reads it, so one start checks the missions with it; the start's log then has `missions: <n> shapes from mission_areas.json` with the number of shapes in the file, and no `mission_areas.json: WARNING`.
+
+The copy runs as the server's user (uid 1654) and names the files: `spawn.json` and `named_animals.json` may lie in `data-files/` too ([the operator's copies](#disaster-recovery-on-a-new-vps-from-r2)), but the running server writes them, so an old copy must not replace the live one. If an earlier form of this command ran as root, the server cannot write those two where root owns them (`admin spawn` fails, and so does a start that places a new named animal); give the data files back once, before the next copy:
+
+```
+docker run --rm --user 0 -v web_serverdata:/data alpine sh -c 'chown 1654:1654 /data/*.json'
+```
 
 ## The game's direct host
 
@@ -1455,7 +1462,13 @@ openssl dgst -sha256 -sign content-key.pem -out list.sig list.json
 `size` is the file's length in bytes and `sha256` the hash of its exact bytes (`sha256sum`). At most 32 packages; a package that is not in the list is gone from every launcher after its next start (with anything else in its content folder, subfolders included: the launcher swaps in a complete new folder), an old version of a package too, so list only the version that is wanted. Every launcher hashes the listed files in full at every start and keeps names exactly as listed (lower case). The list must have exactly the members shown (a member twice, in another case or unknown, or one missing, makes every launcher refuse the list). Then copy the files into the volume, the archives first and the list last. The command stops at the first failed copy (`set -e`) so the list is only copied when every archive was, and it allows an empty glob (a list with no package has no archive):
 
 ```
-docker run --rm -v web_serverdata:/data -v ~/content:/in:ro alpine sh -c 'set -e; mkdir -p /data/content; for f in /in/*.arc /in/*.tab; do [ -e "$f" ] || continue; cp "$f" /data/content/; done; cp /in/list.json /data/content/list.json; cp /in/list.sig /data/content/list.sig'
+docker run --rm --user 1654 -v web_serverdata:/data -v ~/content:/in:ro alpine sh -c 'set -e; mkdir -p /data/content; for f in /in/*.arc /in/*.tab; do [ -e "$f" ] || continue; cp "$f" /data/content/; done; cp /in/list.json /data/content/list.json; cp /in/list.sig /data/content/list.sig'
+```
+
+The copy runs as the server's user (uid 1654), so that user owns what it writes and the [staging reset](#reset-the-data) can remove it. The source folder and its files must be readable by that user: `chmod -R u=rwX,go=rX ~/content` first. A missing `/data/content` is created. On staging, write `staging_serverdata` instead of `web_serverdata` in the copy command (else the test publishes to production) and in the command below. If the copy stops with `can't create '/data/content/…'` (`Permission denied` or `File exists`), root owns the target (an earlier form of this command ran as root): hand the folder over once, then copy again. `can't open '/in/…': Permission denied` or `can't stat '/in/…'` means the source is not readable: run the `chmod`.
+
+```
+docker run --rm --user 0 -v web_serverdata:/data alpine chown -R 1654:1654 /data/content
 ```
 
 The server folder keeps what was copied: the old versions stay there, unused (only listed files are asked for) until the operator removes them, once no launcher can still want them (a launcher fetches the list at each start, so after the new list has been out for a while):
