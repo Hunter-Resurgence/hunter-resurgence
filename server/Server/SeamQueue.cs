@@ -4,10 +4,10 @@ using System.Globalization;
 namespace Resurgence.Server;
 
 /// <summary>One `sync`'s share of the queue. More: entries stay behind, so the next call follows at once.</summary>
-public sealed record SeamBatch(List<SeamEntry> Entries, List<((string? Run, string Player, string? Hunt) Of, long Beats, long WithEvents)> Lost, List<string> Sent, List<string> Missed, long Busy, bool More);
+public sealed record SeamBatch(List<SeamEntry> Entries, List<((string? Run, string Player, string Life, string? Hunt) Of, long Beats, long WithEvents)> Lost, List<string> Sent, List<string> Missed, long Busy, bool More);
 
 /// <summary>One heartbeat's facts as they are sent (<see cref="Json"/>), with what the queue drops and counts it by.</summary>
-public sealed record SeamEntry(string Player, string? Run, string? Hunt, bool NoEvents, byte[] Json);
+public sealed record SeamEntry(string Player, string Life, string? Run, string? Hunt, bool NoEvents, byte[] Json);
 
 public sealed class SeamQueue
 {
@@ -23,7 +23,7 @@ public sealed class SeamQueue
     readonly LinkedList<string> turns = new();
     /// <summary>The latest `at` of each player: no two of his entries get the same one. Those before now can give none away and are forgotten.</summary>
     readonly Dictionary<string, long> lastAt = [];
-    readonly OrderedDictionary<(string? Run, string Player, string? Hunt), (long Beats, long WithEvents)> lost = [];
+    readonly OrderedDictionary<(string? Run, string Player, string Life, string? Hunt), (long Beats, long WithEvents)> lost = [];
     readonly List<string> sent = [], missed = [];
     long bytes, busy;
 
@@ -45,7 +45,7 @@ public sealed class SeamQueue
     }
 
     /// <summary>Adds one entry of a player, who may hold <paramref name="perPlayer"/>; <paramref name="json"/> is told the entry's time (Unix milliseconds).</summary>
-    public void Add(string player, string? run, string? hunt, bool noEvents, long now, Func<long, byte[]> json, int perPlayer)
+    public void Add(string player, string life, string? run, string? hunt, bool noEvents, long now, Func<long, byte[]> json, int perPlayer)
     {
         lock (gate)
         {
@@ -55,7 +55,7 @@ public sealed class SeamQueue
                     if (time < now)
                         lastAt.Remove(other);
             lastAt[player] = at;
-            var entry = new SeamEntry(player, run, hunt, noEvents, json(at));
+            var entry = new SeamEntry(player, life, run, hunt, noEvents, json(at));
             var queue = Of(player, first: false);
             queue.Entries.AddLast(entry);
             bytes += entry.Json.Length;
@@ -109,10 +109,10 @@ public sealed class SeamQueue
     public void Lose(SeamEntry entry)
     {
         lock (gate)
-            Note((entry.Run, entry.Player, entry.Hunt), 1, entry.NoEvents ? 0 : 1);
+            Note((entry.Run, entry.Player, entry.Life, entry.Hunt), 1, entry.NoEvents ? 0 : 1);
     }
 
-    void Note((string?, string, string?) of, long beats, long withEvents)
+    void Note((string?, string, string, string?) of, long beats, long withEvents)
     {
         var (b, w) = lost.GetValueOrDefault(of);
         lost[of] = (b + beats, w + withEvents);
