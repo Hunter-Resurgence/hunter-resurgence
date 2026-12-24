@@ -106,7 +106,7 @@ public sealed partial class State
             lines.Add(Invariant($"hunt {h.Id}\t{HuntTime(h.Start)}\t{HuntReserve(h)}\t{(h.End is null ? "open" : h.End >= since ? "held" : "before the hold")}")
                       + Invariant($"\t{h.Seconds / 60:0} min ({Median(s?.Seconds / 60, "0")})\tkills {SpeciesCounts(KillsBy(con, h))} ({Median(s?.Kills)})")
                       + Invariant($"\tharvests {SpeciesCounts(h.HarvestsBy!)} ({Median(s?.HarvestsPerHunt)}), {rate:0.#}/h ({Median(s?.Rate)})")
-                      + Invariant($"\tgm$ {h.Gm:0} ({Median(s?.Gm, "0")})\tbest {TrophyText(h)} ({Median(s?.BestRating * 100, "0")}% of range)")
+                      + Invariant($"\tgm$ {h.Gm:0} ({Median(s?.Gm, "0")})\tbest {TrophyText(h)} ({Median(s?.BestRating * 100, "0")}%)")
                       + (flags.Count > 0 ? "\t\u26A0 " + string.Join("; ", flags) : ""));
         }
         foreach (var (reserve, s) in server.OrderBy(r => r.Key))
@@ -256,9 +256,9 @@ public sealed partial class State
             var hunts = HuntsFigures(con, detail: false);
             var counted = hunts.Where(h => h.End >= since && h.Start >= PlaytimeSince && h.Seconds >= FlagMinSeconds && h.Reserve is { } r && reserves.Contains(r)).ToList();
             if (counted.Count == 0) continue;
-            // the kills of all of them in one read of the account's death rows (index events_individual), each put into its hunt by the row ids
+            // the kills of all of them in one read of the account's death rows, each put into its hunt by the row ids
             var i = 0;
-            foreach (var death in con.Rows("SELECT id FROM events WHERE account_id = $a AND event = 2 AND id > ? ORDER BY id", counted[0].FirstEvent))
+            foreach (var death in con.Rows("SELECT id FROM events WHERE account_id = $a AND event = 2 AND id > ? ORDER BY id", counted.Min(h => h.FirstEvent)))
             {
                 var id = (long)death[0];
                 while (i < counted.Count && counted[i].UntilEvent < id) i++;
