@@ -2405,6 +2405,9 @@ Désactivé : le launcher le démarre directement.</value></data>
   <data name="MI.NeededAny" xml:space="preserve"><value>Nécessaire pour ces missions</value></data>
   <data name="MI.Live" xml:space="preserve"><value>Vos objets et la progression de vos missions se mettent à jour tant que cette page est ouverte.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>Meilleur prochain achat : {0} (rapporte {1} gm$, coûte {2} gm$)</value></data>
+  <data name="MI.CardScore" xml:space="preserve"><value>Score : de {0} à {1}</value></data>
+  <data name="MI.CardTaxidermy" xml:space="preserve"><value>Mérite la naturalisation à partir de {0}</value></data>
+  <data name="MI.CardHint" xml:space="preserve"><value>Une suggestion : 90 % du chemin entre le score le plus bas et le plus haut, pas une règle du jeu.</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>Supprimer l’ancienne configuration de connexion</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>Suppression de l’ancienne configuration de connexion</value></data>
   <data name="LegacyNotice.Text" xml:space="preserve"><value>Le launcher n’a plus besoin de l’ancienne configuration de connexion (des lignes dans le fichier hosts de Windows et le certificat « Hunter Resurgence local CA »). Il les supprime maintenant. Si Windows vous demande de confirmer, choisissez Oui.</value></data>

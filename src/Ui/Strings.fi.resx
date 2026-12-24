@@ -2405,6 +2405,9 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="MI.NeededAny" xml:space="preserve"><value>Tarvitaan näihin tehtäviin</value></data>
   <data name="MI.Live" xml:space="preserve"><value>Esineesi ja tehtäväedistymisesi päivittyvät, kun tämä sivu on auki.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>Paras seuraava ostos: {0} (tuottaa {1} gm$, maksaa {2} gm$)</value></data>
+  <data name="MI.CardScore" xml:space="preserve"><value>Pisteet: {0}–{1}</value></data>
+  <data name="MI.CardTaxidermy" xml:space="preserve"><value>Kannattaa täyttää alkaen {0}</value></data>
+  <data name="MI.CardHint" xml:space="preserve"><value>Vain ehdotus: 90 % matkasta alimmista pisteistä korkeimpiin, ei pelin sääntö.</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>Poista vanha yhteysasetus</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>Vanhan yhteysasetuksen poistaminen</value></data>
   <data name="LegacyNotice.Text" xml:space="preserve"><value>Käynnistin ei enää tarvitse vanhaa yhteysasetusta (rivejä Windowsin hosts-tiedostossa ja varmenne ”Hunter Resurgence local CA”). Se poistaa ne nyt. Jos Windows pyytää vahvistamaan, valitse Kyllä.</value></data>

@@ -2405,6 +2405,9 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="MI.NeededAny" xml:space="preserve"><value>Bu görevler için gerekli</value></data>
   <data name="MI.Live" xml:space="preserve"><value>Eşyalarınız ve görev ilerlemeniz bu sayfa açıkken güncellenir.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>En iyi sonraki alım: {0} ({1} gm$ kazandırır, {2} gm$ tutar)</value></data>
+  <data name="MI.CardScore" xml:space="preserve"><value>Puan: {0} – {1}</value></data>
+  <data name="MI.CardTaxidermy" xml:space="preserve"><value>{0} puandan itibaren doldurmaya değer</value></data>
+  <data name="MI.CardHint" xml:space="preserve"><value>Yalnızca bir öneri: en düşük puandan en yükseğe giden yolun %90'ı; oyunun bir kuralı değildir.</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>Eski bağlantı kurulumunu kaldır</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>Eski bağlantı kurulumu kaldırılıyor</value></data>
   <data name="LegacyNotice.Text" xml:space="preserve"><value>Başlatıcının artık eski bağlantı kurulumuna ihtiyacı yok (Windows hosts dosyasındaki satırlar ve “Hunter Resurgence local CA” sertifikası). Şimdi bunları kaldırıyor. Windows onay isterse Evet’i seçin.</value></data>

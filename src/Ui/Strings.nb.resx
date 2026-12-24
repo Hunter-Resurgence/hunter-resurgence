@@ -2405,6 +2405,9 @@ Av: starteren starter det direkte.</value></data>
   <data name="MI.NeededAny" xml:space="preserve"><value>Trengs til disse oppdragene</value></data>
   <data name="MI.Live" xml:space="preserve"><value>Gjenstandene dine og oppdragsfremgangen oppdateres mens siden er åpen.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>Beste neste kjøp: {0} (gir {1} gm$, koster {2} gm$)</value></data>
+  <data name="MI.CardScore" xml:space="preserve"><value>Poengsum: {0} til {1}</value></data>
+  <data name="MI.CardTaxidermy" xml:space="preserve"><value>Verdt å stoppe ut fra {0}</value></data>
+  <data name="MI.CardHint" xml:space="preserve"><value>Et forslag: 90 % av veien fra laveste til høyeste poengsum, ikke en regel i spillet.</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>Fjern det gamle tilkoblingsoppsettet</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>Fjerner det gamle tilkoblingsoppsettet</value></data>
   <data name="LegacyNotice.Text" xml:space="preserve"><value>Launcheren trenger ikke lenger det gamle tilkoblingsoppsettet (linjer i Windows’ hosts-fil og sertifikatet «Hunter Resurgence local CA»). Den fjerner dem nå. Hvis Windows ber deg bekrefte, velger du Ja.</value></data>

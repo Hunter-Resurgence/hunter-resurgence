@@ -2405,6 +2405,9 @@ Desligado: o launcher inicia o jogo diretamente.</value></data>
   <data name="MI.NeededAny" xml:space="preserve"><value>Necessário para estas missões</value></data>
   <data name="MI.Live" xml:space="preserve"><value>Seus itens e o progresso das missões são atualizados enquanto esta página estiver aberta.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>Melhor próxima compra: {0} (rende {1} gm$, custa {2} gm$)</value></data>
+  <data name="MI.CardScore" xml:space="preserve"><value>Pontuação: de {0} a {1}</value></data>
+  <data name="MI.CardTaxidermy" xml:space="preserve"><value>Vale a pena empalhar a partir de {0}</value></data>
+  <data name="MI.CardHint" xml:space="preserve"><value>Uma sugestão: 90 % do caminho entre a menor e a maior pontuação, não é uma regra do jogo.</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>Remover a configuração de conexão antiga</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>Removendo a configuração de conexão antiga</value></data>
   <data name="LegacyNotice.Text" xml:space="preserve"><value>O launcher não precisa mais da configuração de conexão antiga (linhas no arquivo hosts do Windows e o certificado “Hunter Resurgence local CA”). Ele as remove agora. Se o Windows pedir confirmação, escolha Sim.</value></data>

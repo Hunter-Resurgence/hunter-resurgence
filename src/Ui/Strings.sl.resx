@@ -2405,6 +2405,9 @@ Izklopljeno: zaganjalnik jo zažene neposredno.</value></data>
   <data name="MI.NeededAny" xml:space="preserve"><value>Potrebno za te misije</value></data>
   <data name="MI.Live" xml:space="preserve"><value>Tvoji predmeti in napredek misij se posodabljajo, dokler je stran odprta.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>Najboljši naslednji nakup: {0} (zasluži {1} gm$, stane {2} gm$)</value></data>
+  <data name="MI.CardScore" xml:space="preserve"><value>Točke: od {0} do {1}</value></data>
+  <data name="MI.CardTaxidermy" xml:space="preserve"><value>Vredno nagačiti od {0}</value></data>
+  <data name="MI.CardHint" xml:space="preserve"><value>Le predlog: 90 % poti od najnižjega do najvišjega števila točk, ne pravilo igre.</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>Odstrani staro nastavitev povezave</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>Odstranjevanje stare nastavitve povezave</value></data>
   <data name="LegacyNotice.Text" xml:space="preserve"><value>Launcher stare nastavitve povezave ne potrebuje več (vrstic v datoteki hosts sistema Windows in potrdila »Hunter Resurgence local CA«). Zdaj jih odstrani. Če te Windows prosi za potrditev, izberi Da.</value></data>
