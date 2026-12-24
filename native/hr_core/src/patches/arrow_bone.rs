@@ -1,7 +1,7 @@
 use crate::game::{Game, Outcome, check_all, d, h};
 
 /// An arrow that hits an animal is stuck into the bone of the body part it hit. For a body that is not one of the animal's, the lookup answers "no bone" (-1); the bullet's code tests for that, the arrow's did not, and the game closed with an access violation.
-/// The call that takes the answer is pointed at a routine that, on "no bone", drops the call and leaves the "stick the arrow into the animal" step by the way out the game takes for an animal without a movable body; any other answer goes on to the game's function. The hit and its damage are handled after this step, so only the arrow stuck in the animal is missing.
+/// The call that takes the answer is pointed at a routine that, on "no bone", drops the call empties the animal the arrow has already stored and leaves the "stick the arrow into the animal" step by the step's own way out; any other answer goes on to the game's function. The hit and its damage are handled after this step. The arrow stays where it hit and is not carried by the animal (left in the arrow, the animal would give it an invalid place at every update, as its bones were never filled in).
 /// Every place is checked before anything is written; on any other exe or any other value nothing is written.
 #[derive(Debug, Clone, Copy)]
 pub struct ArrowBone {
@@ -41,15 +41,16 @@ impl ArrowBone {
     };
 
     /// The size of the routine, the whole page.
-    pub const SIZE: usize = 20;
+    pub const SIZE: usize = 27;
 
     /// The routine for an image loaded at `image`, written at `page`.
     pub fn code(&self, image: u32, page: u32) -> Vec<u8> {
-        // no bone: drop the return address and the argument, jump to the way out; else jump on to the game's function
-        let mut c = h("837C2404FF 7508 83C408 E9");
+        // no bone: empty the arrow's stored animal (ebx is the arrow), drop the return address and the argument, jump to the way out;
+        // else jump on to the game's function
+        let mut c = h("837C2404FF 750F 83A33801000000 83C408 E9");
         c.extend(d(image
             .wrapping_add(self.exit)
-            .wrapping_sub(page.wrapping_add(15))));
+            .wrapping_sub(page.wrapping_add(22))));
         c.extend(h("E9"));
         c.extend(d(image
             .wrapping_add(self.target)
@@ -139,6 +140,9 @@ mod tests {
             assert_eq!(-1, test.immediate8to32());
             let other = decoder.decode();
             assert_eq!(iced_x86::Mnemonic::Jne, other.mnemonic());
+            let clear = decoder.decode();
+            assert_eq!(iced_x86::Mnemonic::And, clear.mnemonic());
+            assert_eq!(0, clear.immediate8to32());
             let drop = decoder.decode();
             assert_eq!(iced_x86::Mnemonic::Add, drop.mnemonic());
             assert_eq!(8, drop.immediate8to32());
@@ -153,6 +157,26 @@ mod tests {
             );
             assert_eq!(ArrowBone::SIZE, decoder.position());
         }
+    }
+
+    // the arrow has stored the animal before the lookup: the routine empties the field that store writes, through the same register
+    #[test]
+    fn no_bone_empties_the_field_the_game_stored_the_animal_in() {
+        use iced_x86::{Decoder, DecoderOptions, MemorySize, Mnemonic, Register};
+        let known = ArrowBone::KNOWN;
+        let before = h(known.checks[0].1);
+        let store = Decoder::with_ip(32, &before[16..22], 0, DecoderOptions::NONE).decode();
+        assert_eq!(Mnemonic::Mov, store.mnemonic());
+        let code = known.code(IMAGE, PAGE);
+        let clear = Decoder::with_ip(32, &code[7..14], 0, DecoderOptions::NONE).decode();
+        assert_eq!(Mnemonic::And, clear.mnemonic());
+        assert_eq!(0, clear.immediate8to32());
+        assert_eq!(MemorySize::UInt32, clear.memory_size());
+        assert_eq!(Register::EBX, store.memory_base());
+        assert_eq!(
+            (store.memory_base(), store.memory_displacement32()),
+            (clear.memory_base(), clear.memory_displacement32())
+        );
     }
 
     #[test]
