@@ -259,7 +259,7 @@ public sealed partial class State
         var seen = RecordedOf(con, since, spots: true).Where(h => h.Ts >= begun && h.Ts < begun + 86400 && h.Kind is Kind.Harvest or Kind.Spot or Kind.Track).ToList();  // a harvest picked up counts, as it does live (Counts: the daily mission's rules are no mission's)
         var replayed = Replay(d.Def, finished, seen, from);
         finished.AddRange(replayed.Select(m => m.Objective.Id));
-        SetDailyCounts(s, CountsFrom(d.Def, finished, from, LatestHunt(con), Enumerable.Reverse(seen)));
+        SetDailyCounts(s, CountsFrom(d.Def, finished, from, LatestHunt(con), kind => Enumerable.Reverse(seen).Where(e => e.Kind == kind)));
         if (finished.Count == count)
             SaveDaily(con, s);
         else

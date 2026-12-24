@@ -114,6 +114,9 @@ public class MissionCountTests : MissionTestBase
         Assert.Equal("2/3", Shown());
         Hb(MissionSequenceTests.DeerShot(3, 8));
         Assert.Equal("2/3", Shown());
+        Sql("UPDATE missions SET counts = NULL WHERE account_id = $a");
+        state.ConfirmMissions();  // counted again: the later shot's one does not hide the earlier shot's two
+        Assert.Equal("2/3", Shown());
         Launch();
         Assert.Equal("0/3", Shown());
         Hb([.. MissionSequenceTests.DeerShot(4, 9), .. MissionSequenceTests.DeerShot(5, 9), .. MissionSequenceTests.DeerShot(6, 9)]);

@@ -202,7 +202,6 @@ public sealed partial class State
             return [];
         var such = steps.Where(s => s.Id == k.Id || Counts(rule, s.Hand) && Such(rule, s.Kill, after)).ToList();
         bool InWindow(Step s) => double.IsPositiveInfinity(t.Max) || s.Ts >= self.Ts - t.Max - Grace;
-        static double? ShotOf(Kill x) => NumOf(x.Hits.Value.LastOrDefault(), "shot_id");
         switch (t.Check)
         {
             case Check.Each:
@@ -218,6 +217,9 @@ public sealed partial class State
                 return such.FindAll(InWindow);
         }
     }
+
+    /// <summary>The shot that killed: the killing hit's `shot_id`.</summary>
+    static double? ShotOf(Kill x) => NumOf(x.Hits.Value.LastOrDefault(), "shot_id");
 
     /// <summary>Does an earlier event of a sequence meet the rule's species, gender and conditions but the sequences?</summary>
     static bool Such(Rule rule, Kill k, long after) =>

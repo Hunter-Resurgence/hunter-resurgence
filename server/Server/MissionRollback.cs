@@ -350,27 +350,38 @@ public sealed partial class State
 
     /// <summary>The counts of `m` as the events of `newestFirst` give them (all after `after`): for each open counted objective the readings the heartbeat takes, from the newest back to the first that settles it
     /// (of one hunt's count: the latest hunt's events only; the clues of an animal and one shot: the best of that hunt). Nothing is finished.</summary>
-    static JsonObject CountsFrom(MissionDef m, List<long> done, long after, long hunt, IEnumerable<Recorded> newestFirst)
+    static JsonObject CountsFrom(MissionDef m, List<long> done, long after, long hunt, Func<Kind, IEnumerable<Recorded>> newestFirst)
     {
         var counts = new JsonObject();
         foreach (var o in m.Objectives)
         {
             if (done.Contains(o.Id) || CountOf(o.Rule) is not { } counted)
                 continue;
-            var from = counted.Across ? after : Math.Max(after, hunt);
-            foreach (var e in newestFirst)
+            var from = CountedFrom(counted, after, hunt);
+            var events = newestFirst(o.Rule.Kind).TakeWhile(e => e.Id > from);
+            // one shot: only a shot with more harvests than the best count so far can beat it, and each reading loads the hunt's harvests
+            Dictionary<double, int>? shots = null;
+            if (counted.Check == Check.SameShot)
             {
-                if (e.Id <= from)
-                    break;
-                if (e.Kind != o.Rule.Kind || !Counts(o.Rule, e.Hand) || e.Read(o.Rule, after) is not { } reading)
+                var all = events.ToList();
+                (events, shots) = (all, all.Select(e => ShotOf(e.Kill)).OfType<double>().CountBy(s => s).ToDictionary());
+            }
+            var best = 0;
+            foreach (var e in events)
+            {
+                if (!Counts(o.Rule, e.Hand) || shots is not null && !(ShotOf(e.Kill) is { } shot && shots[shot] > best) || e.Read(o.Rule, after) is not { } reading)
                     continue;
                 Tally(counts, o, reading, hunt);
+                best = Math.Max(best, reading.Count);
                 if (!KeepsBest(counted))
                     break;
             }
         }
         return counts;
     }
+
+    /// <summary>The event a count of the test starts after: the mission's mark (`after`), and for a count of one hunt the latest hunt's first event (`hunt`) when that is later.</summary>
+    static long CountedFrom(Test counted, long after, long hunt) => counted.Across ? after : Math.Max(after, hunt);
 
     /// <summary>The account's active missions whose stored counts are not what the stored events give (<see cref="CountsFrom"/>), each with the counts to store (null: none) and what they were counted
     /// from (<see cref="CountBasis"/>). Reads only.</summary>
@@ -383,17 +394,21 @@ public sealed partial class State
         if (work.Count == 0)
             return due;
         var hunt = LatestHunt(con);
-        var events = EventRows(con, work.Min(r => marks[r.Key].Seen), spots: true, arrivals: false);
+        // no event before the first one some open count reads: a count of one hunt needs the latest hunt's events only
+        var first = work.SelectMany(r => missions[r.Key].Objectives.Where(o => !r.Value.Done.Contains(o.Id)).Select(o => CountOf(o.Rule)).OfType<Test>()
+            .Select(t => CountedFrom(t, marks[r.Key].Seen, hunt))).DefaultIfEmpty(long.MaxValue).Min();
+        var events = EventRows(con, first, spots: true, arrivals: false);
         var built = new Recorded?[events.Count];
-        IEnumerable<Recorded> NewestFirst()  // each event made ready only when a count looks that far back
+        IEnumerable<Recorded> NewestFirst(Kind kind)  // each event made ready only when a count of its kind looks that far back
         {
+            var type = kind == Kind.Harvest ? 3 : kind == Kind.Spot ? 11 : 12;
             for (var i = events.Count - 1; i >= 0; i--)
-                if ((built[i] ??= RecordedFrom(con, events[i])) is { } e)
+                if ((long)events[i][1] == type && (built[i] ??= RecordedFrom(con, events[i])) is { } e)
                     yield return e;
         }
         foreach (var (id, (_, done)) in work)
         {
-            var counts = CountsFrom(missions[id], done, marks[id].Seen, hunt, NewestFirst());
+            var counts = CountsFrom(missions[id], done, marks[id].Seen, hunt, NewestFirst);
             var text = counts.Count == 0 ? null : Py.Dumps(counts);
             if (text != marks[id].Counts)
                 due.Add((id, CountBasis(con, id), text));
