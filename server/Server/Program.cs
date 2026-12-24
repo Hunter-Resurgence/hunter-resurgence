@@ -254,14 +254,14 @@ State? CommandState(bool readOnly = false, bool migrate = false, bool olderCopy 
     catch (InvalidOperationException e) { Die(e.Message); return null; }
 }
 
-// the same for a command that needs no player state
-Store CommandStore(bool migrate = false)
+// the same for a command that needs no player state; `olderCopy`: it answers without the tables a database from before an additive step lacks
+Store CommandStore(bool migrate = false, bool olderCopy = false)
 {
     if (migrate) Directory.CreateDirectory(settings.DataDir);
     try
     {
         var store = new Store(Path.Combine(settings.DataDir, "state.db"), null, upkeep: false, migrate: migrate);
-        if (!migrate) store.RequireComplete();
+        if (!migrate && !olderCopy) store.RequireComplete();
         return store;
     }
     catch (InvalidOperationException e) { Die(e.Message); throw; }
@@ -304,7 +304,7 @@ void Admin(string[] a)
             if (!long.TryParse(value, out var parsed)) { Die($"{option} takes a number, not {value}"); return; }
             number = parsed;
         }
-        var reading = CommandStore();  // a read: nothing is created, migrated or written
+        var reading = CommandStore(olderCopy: true);  // a read: nothing is created, migrated or written
         reading.ReadOnly();
         var found = PlayerRef.Find(reading, option == "--hash" ? value : null, option == "--account" ? number : null,
                                    option == "--handle" ? value : null, option == "--hunt" ? number : null);
@@ -318,7 +318,7 @@ void Admin(string[] a)
         if (a[1..] is not [var bringer]) { Die(AdminUsage); return; }
         var path = Path.Combine(settings.DataDir, "state.db");
         if (!File.Exists(path)) Die($"no database at {path}: the server has not run here yet");
-        var store = CommandStore();  // the server's start makes the tables; neither command does
+        var store = CommandStore(olderCopy: true);  // the server's start makes the tables; neither command does
         BroughtHarvest[]? rows;
         if (a[0] == "restore-brought")
         {
