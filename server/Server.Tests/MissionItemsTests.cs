@@ -1,5 +1,7 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Resurgence.Server;
+using Resurgence.Services;
 using static Resurgence.Server.Tests.Fixtures;
 
 namespace Resurgence.Server.Tests;
@@ -254,6 +256,35 @@ public class MissionItemsTests : MissionTestBase
 
         Assert.DoesNotContain("permitted", state.RuleLines().Single(), StringComparison.Ordinal);
         Assert.Equal(["ammo:52"], Needs(state.WebMissionItems()!, 1));
+    }
+
+    /// <summary>A calibre named by its ammunition is every weapon that fires it (#2087): a player who has one of them is ready for those missions, and the other weapon's row counts and earns only what nothing else does.</summary>
+    [Fact]
+    public void TestAWeaponOfTheCalibreIsEnoughAndTheOtherGetsNothingForItsMissions()
+    {
+        var catalogue = Catalogue(["Harvest a Test Deer using 7mm Test Round ammunition", "Harvest a male Test Deer using 7mm Test Round ammunition", "Harvest a Test Deer with the 7mm Test Break Action Rifle"]);
+        state = New("calibre.db", catalogue[..^1] + """, "mission_groups": [{"id": 10, "title": "First", "missions": [1]}, {"id": 11, "title": "Second", "missions": [2]}, {"id": 12, "title": "Third", "missions": [3]}]}""", items:
+        [
+            """{"id": 460, "name": "7mm Test Bullpup Rifle", "cat": 1, "subcat": {"id": 0, "name": "Rifles"}, "silver_price": 100}""",
+            """{"id": 461, "name": "7mm Test Break Action Rifle", "cat": 1, "subcat": {"id": 0, "name": "Rifles"}, "silver_price": 100}""",
+            """{"id": 462, "name": "7mm Test Round", "cat": 3, "fit": {"1": [{"id": 460}, {"id": 461}]}, "silver_price": 5}""",
+        ]);
+        var page = state.WebMissionItems()!;
+        Assert.Equal(["weapon:460,461", "ammo:462"], Needs(page, 1));
+        Assert.Equal(["weapon:460,461", "ammo:462"], Needs(page, 2));
+        Assert.Equal(["weapon:461"], Needs(page, 3));
+
+        var reply = page.Deserialize<ServerMissionItems>(JsonSerializerOptions.Web)!;
+        var data = new MissionNeeds([.. reply.Packs!.Select(p => new NeedPack(p.Id, p.Title, p.Missions))],
+            [.. reply.Missions!.Select(m => new NeedMission(m.Id, m.Title, m.Gms, m.Ems, m.Reserves, [.. m.Objectives.Select(o => new NeedObjective(o.Id, o.Title, [.. o.Needs.Select(n => new Need(n.Kind, n.Ids))]))]))],
+            [.. reply.Items!.Select(i => new NeedItem(i.Id, i.Name, i.Variant, i.Kind, i.Ems, i.Gms, i.Buyable, i.Unlimited, i.Group))]);
+        var evaluation = data.Evaluate(new HashSet<int>(), new HashSet<int> { 460, 462 }, new HashSet<int>());
+
+        Assert.Equal([MissionState.Ready, MissionState.Ready, MissionState.Locked], new[] { 1, 2, 3 }.Select(i => evaluation.States[i]));
+        var breakAction = evaluation.Rows.Single(r => r.Group.Name == "7mm Test Break Action Rifle");
+        Assert.Equal([3], breakAction.Missions);
+        Assert.Equal(10, breakAction.Earns);
+        Assert.Equal([1, 2], evaluation.Rows.Single(r => r.Group.Name == "7mm Test Bullpup Rifle").Missions.Order());  // an owned item: all it serves
     }
 
     /// <summary>A mission of an event on an animal the event possesses is judged with the event's list: the silver slug stays and the normal one goes; a regular mission the other way round (#2095).</summary>
