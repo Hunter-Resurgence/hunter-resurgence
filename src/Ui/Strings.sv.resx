@@ -124,6 +124,7 @@
   <data name="Events.CompOwn" xml:space="preserve"><value>Din placering: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Uppdrag</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} svin</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>I händelsens reservat gör en enda träff med annan ammunition än silver fällningen oetisk (diskvalificerad), även på småvilt och även om silvret avslutar den. Alla besatta djur, även prärievargen och svartsvanshjorten, dör bara av silver i hjärtat eller huvudet, eller genom båda lungorna. Efter andra träffar kan de leva skadade länge, och ett svårt träffat djur stannar och blir stående: avliva det med ett skott i hjärtat eller huvudet.</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Fäll eventets djur i vilket av dess reservat som helst, själv eller med vänner. Varje fällning räknas för hela communityn. Nå {0} fällningar för att kvalificera dig för communityns priser, som delas ut när eventet slutar.</value></data>
   <data name="Events.CommunityLine" xml:space="preserve"><value>Community: {0} fällningar · {1} till nästa nivå</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Ditt resultat: {0} fällningar · {1} kvar för att kvalificera dig</value></data>

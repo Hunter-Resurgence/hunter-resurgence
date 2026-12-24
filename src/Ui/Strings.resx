@@ -124,6 +124,7 @@
   <data name="Events.CompOwn" xml:space="preserve"><value>Your place: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Missions</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} hogs</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>On the event's reserves, one hit with anything but silver ammunition disqualifies the kill, small game too, even if silver finishes it. All possessed animals, coyote and blacktail deer included, die only from silver in the heart or head, or through both lungs. Any other hit may leave them wounded and alive for a long time, and a badly hit one stops and stands: finish it with a heart or head shot.</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Hunt the event's animals on any of its reserves, alone or with friends. Every kill counts for the whole community. Reach {0} kills to qualify for the community prizes, which are given out when the event ends.</value></data>
   <data name="Events.CommunityLine" xml:space="preserve"><value>Community: {0} kills · {1} until next level</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Your score: {0} kills · {1} to qualify</value></data>

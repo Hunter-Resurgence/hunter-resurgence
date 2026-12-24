@@ -124,6 +124,7 @@
   <data name="Events.CompOwn" xml:space="preserve"><value>A sua posição: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Missões</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} porcos</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>Nas reservas do evento, um único impacto com munição que não seja de prata torna o abate não ético (desclassificado), incluindo na caça menor e mesmo que a prata o termine. Todos os animais possuídos, incluindo o coiote e o veado-de-cauda-preta, só morrem com prata no coração ou na cabeça, ou através dos dois pulmões. Com outro impacto podem ficar vivos e feridos durante muito tempo, e um gravemente atingido fica parado: acabe com ele com um tiro no coração ou na cabeça.</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Cace os animais do evento em qualquer uma das reservas do evento, sozinho ou com amigos. Cada abate conta para toda a comunidade. Alcance {0} abates para se qualificar para os prémios da comunidade, que são entregues quando o evento termina.</value></data>
   <data name="Events.CommunityLine" xml:space="preserve"><value>Comunidade: {0} abates · faltam {1} para o nível seguinte</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>A sua pontuação: {0} abates · faltam {1} para se qualificar</value></data>

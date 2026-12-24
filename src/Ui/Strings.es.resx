@@ -124,6 +124,7 @@
   <data name="Events.CompOwn" xml:space="preserve"><value>Tu puesto: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Misiones</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} cerdos</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>En las reservas del evento, un solo impacto con una munición que no sea de plata hace que la caza no sea ética (descalificada), también en la caza menor y aunque la plata la remate. Todos los animales poseídos, incluidos el coyote y el ciervo de cola negra, solo mueren con plata en el corazón o la cabeza, o atravesando los dos pulmones. Con cualquier otro impacto pueden seguir vivos y heridos mucho tiempo, y uno malherido se queda parado: remátalo con un tiro al corazón o a la cabeza.</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Caza los animales del evento en cualquiera de sus reservas, solo o con amigos. Cada pieza cuenta para toda la comunidad. Consigue {0} piezas para optar a los premios de la comunidad, que se entregan al terminar el evento.</value></data>
   <data name="Events.CommunityLine" xml:space="preserve"><value>Comunidad: {0} piezas · faltan {1} para el siguiente nivel</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Tu puntuación: {0} piezas · faltan {1} para clasificarte</value></data>

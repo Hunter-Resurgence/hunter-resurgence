@@ -124,6 +124,7 @@
   <data name="Events.CompOwn" xml:space="preserve"><value>Ваше место: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Миссии</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} свиней</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>В угодьях события одно попадание не серебряными боеприпасами делает добычу неэтичной (дисквалифицированной), в том числе мелкую дичь и даже если её добивает серебро. Все одержимые животные, включая койота и чернохвостого оленя, умирают только от серебра в сердце или голову либо сквозь оба лёгких. После других попаданий они могут долго оставаться живыми и ранеными, а тяжело раненное животное останавливается и стоит: добейте его выстрелом в сердце или голову.</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Охотьтесь на животных события в любых его угодьях, в одиночку или с друзьями. Каждый зверь идёт в зачёт всему сообществу. Добудьте {0} зверей, чтобы претендовать на призы сообщества, которые вручаются по окончании события.</value></data>
   <data name="Events.CommunityLine" xml:space="preserve"><value>Сообщество: {0} зверей · ещё {1} до следующего уровня</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Ваш счёт: {0} зверей · ещё {1} до квалификации</value></data>
