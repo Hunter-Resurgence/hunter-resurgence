@@ -496,6 +496,7 @@ public class ReplayTests : IAsyncLifetime
         Assert.Contains("body#client_missions_page .set-row.hr-open .state-icon-container i,html body#client_missions_page .mission-row.hr-open .state-icon-container i{display:inline-block;transform:rotate(90deg)}", page);  // the arrow of an open pack or mission turns
         Assert.Contains("#lodge-main-view .inventory-item{content-visibility:auto}", page);  // the lodge's items out of view are not painted
         Assert.Contains(".inventory-bottom .backpack-view-container>.backpack-view{overflow-y:auto}.inventory-bottom .backpack-view-container>.backpack-view>.backpack-slot{align-self:flex-start;min-height:100%}", page);  // a full backpack scrolls (#1039)
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(page, System.Text.RegularExpressions.Regex.Escape(Replay.TimerFix.DragFix)));  // a scrollbar can be dragged (#1958)
         var style = page[page.IndexOf("<style>", StringComparison.Ordinal)..];
         Assert.DoesNotContain("px", style);  // nothing in it is a fixed size
         Assert.Contains(("Cache-Control", "no-cache"), reply.Headers);
@@ -783,6 +784,7 @@ public class ReplayTests : IAsyncLifetime
         Assert.EndsWith("g();})();</script>", page);
         Assert.DoesNotContain("<script src=\"/dist/main.js\">", page);  // the page's own tag is replaced: the script is added once the answers are in, under the new token
         Assert.Contains("s.src=\"/dist/main.js?t=urls2\"", page);
+        Assert.DoesNotContain(Replay.TimerFix.DragFix, page);  // only the in-game page gets the scrollbar script
         Assert.Contains("window.hunter.getAuthToken()", page);
         Assert.Contains("hunterSetLocale", page);
         Assert.Contains("window.setURL(u)", page);  // the game asks the frame for the editor's route as soon as it has loaded, before the script: a stand-in keeps it and hands it to the script's own
