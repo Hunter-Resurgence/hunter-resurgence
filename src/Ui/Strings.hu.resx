@@ -1002,7 +1002,7 @@
   <data name="Msg.Report" xml:space="preserve"><value>Jelentés</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Jelentve. A szerver üzemeltetője el fogja olvasni az üzenetet.</value></data>
   <data name="Msg.ReportTitle" xml:space="preserve"><value>Jelented ezt az üzenetet?</value></data>
-  <data name="Msg.ReportReason" xml:space="preserve"><value>Ok (nem kötelező)</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Indok (nem kötelező)</value></data>
   <data name="Msg.ReportNone" xml:space="preserve"><value>Nincs megadva</value></data>
   <data name="Msg.ReportSpam" xml:space="preserve"><value>Kéretlen üzenet vagy reklám</value></data>
   <data name="Msg.ReportAbuse" xml:space="preserve"><value>Sértegetés vagy zaklatás</value></data>

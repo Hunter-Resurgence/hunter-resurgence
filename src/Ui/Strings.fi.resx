@@ -1003,7 +1003,7 @@
   <data name="Msg.Reported" xml:space="preserve"><value>Ilmoitettu. Palvelimen ylläpitäjä lukee viestin.</value></data>
   <data name="Msg.ReportTitle" xml:space="preserve"><value>Ilmoitetaanko tämä viesti?</value></data>
   <data name="Msg.ReportReason" xml:space="preserve"><value>Syy (valinnainen)</value></data>
-  <data name="Msg.ReportNone" xml:space="preserve"><value>Ei ilmoitettu</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Ei määritetty</value></data>
   <data name="Msg.ReportSpam" xml:space="preserve"><value>Roskaposti tai mainonta</value></data>
   <data name="Msg.ReportAbuse" xml:space="preserve"><value>Loukkaukset tai häirintä</value></data>
   <data name="Msg.ReportThreat" xml:space="preserve"><value>Uhkailu</value></data>

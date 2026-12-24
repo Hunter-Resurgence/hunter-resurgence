@@ -292,6 +292,18 @@ public sealed class MessagesPageTests : UiPageContext
         Assert.Equal(T("Msg.Reported"), AlertText);
     }
 
+    [Fact]
+    public void ASecondQuickConfirmSendsNothingMore()
+    {
+        var sent = 0;
+        var dialog = Render<ReportMessageDialog>(p => p.Add(d => d.Text, "rude words").Add(d => d.Send, (string? _) => sent++));
+
+        dialog.Find("#report-confirm").Click();
+        dialog.Find("#report-confirm").Click();  // the second click of a double click, before the closed dialog is gone
+
+        Assert.Equal(1, sent);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
