@@ -360,7 +360,7 @@ public class ReferralTests : StateTestBase
         state.Store.HoldAccount("steam-carol", "review");
         Qualify(b);
         Qualify(c);
-        Sql("UPDATE referrals SET same_device = NULL");  // as a server from before the column left them
+        Sql("UPDATE referrals SET same_device = NULL");  // as an older image leaves them after a rollback
         Device(a, "pc-1");
         Device(b, "pc-1");
         Status(a);

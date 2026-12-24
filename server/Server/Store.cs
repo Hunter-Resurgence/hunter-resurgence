@@ -282,16 +282,16 @@ public sealed class Store
         """;
 
     // the launchers' device keys of an account (#1761, docs/server/sign-in.md#device-key): the RFC 7638 thumbprint of a key, its kind (`tpm`, `soft`) and its first and last use, purged <see cref="DeviceKeys.DeviceDays"/> days after the last one.
-    /// <summary>The one SQL test of "same device" (#1954): do the accounts `recruit` and `recruiter` (columns or parameters) share a device key, each used after `since` (the callers pass now less <see cref="DeviceKeys.DeviceDays"/> days, the two-accounts alert's window)?</summary>
-    internal static string SharedDevice(string recruit, string recruiter, string since) =>
-        $"EXISTS (SELECT 1 FROM devices a JOIN devices b ON b.key_jkt = a.key_jkt WHERE a.account_id = {recruit} AND b.account_id = {recruiter} AND a.last_ts > {since} AND b.last_ts > {since})";
-
     // No foreign key, like `read_days`: DeleteAccount drops the rows and Restorer.Adopt moves them
     const string DevicesTable = """
         CREATE TABLE IF NOT EXISTS devices (
             account_id INTEGER NOT NULL, key_jkt TEXT NOT NULL, key_kind TEXT NOT NULL, first_ts INTEGER NOT NULL, last_ts INTEGER NOT NULL, PRIMARY KEY (account_id, key_jkt)) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS devices_key ON devices (key_jkt);
         """;
+
+    /// <summary>The one SQL test of "same device" (#1954): do the accounts `recruit` and `recruiter` (columns or parameters) share a device key, each used after `since` (the callers pass now less <see cref="DeviceKeys.DeviceDays"/> days, the two-accounts alert's window)?</summary>
+    internal static string SharedDevice(string recruit, string recruiter, string since) =>
+        $"EXISTS (SELECT 1 FROM devices a JOIN devices b ON b.key_jkt = a.key_jkt WHERE a.account_id = {recruit} AND b.account_id = {recruiter} AND a.last_ts > {since} AND b.last_ts > {since})";
 
     /// <summary>The accounts under an operator's lock (by the lock row, not the flag: a ban on top of a lock sets the flag to 1 and the lock stays): a lock freezes their rows, so the purges that age rows out leave theirs (<see cref="Locks"/>).</summary>
     const string LockedAccounts = "SELECT a.id FROM accounts a JOIN locked_accounts l ON l.steam_id64 = a.steam_id64";
