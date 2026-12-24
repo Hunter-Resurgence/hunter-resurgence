@@ -57,7 +57,7 @@ public sealed partial class Seam
                     SteamOf(player, ref read) is { } steam && (hunt is null || HuntsOf(steam).ContainsKey(hunt)));  // a decision for later harvests is kept only for a hunt he had
             }
             else if (Whole(change["shadow"]) is (>= 0 and <= 2 and var shadow) && Hash(change["hunt"]) is { } hunt)
-                {
+            {
                 var steam = SteamOf(player, ref read);
                 wrote |= Decisions.Shadow(state.Store, refs, steam, player, hunt, shadow, at, steam is null ? null : HuntsOf(steam));
             }
