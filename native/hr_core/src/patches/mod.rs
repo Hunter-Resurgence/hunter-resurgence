@@ -35,6 +35,7 @@ pub mod lodge_visibility;
 pub mod log_lock;
 pub mod lost_track;
 pub mod migration_spot;
+pub mod mission_call;
 pub mod pellet_organs;
 pub mod predator_self;
 pub mod rabbit_sound;
@@ -220,6 +221,11 @@ pub fn apply_all(
         "arrow_bone",
         arrow_bone::ArrowBone::KNOWN.apply(game),
     );
+    tell(
+        report,
+        "mission_call",
+        mission_call::MissionCall::KNOWN.apply(game),
+    );
     if start.frameless {
         tell(
             report,
@@ -380,6 +386,7 @@ mod tests {
             lodge_visibility::LodgeVisibility,
             lost_track::LostTrack,
             migration_spot::MigrationSpot,
+            mission_call::MissionCall,
             pellet_organs::PelletOrgans,
             predator_self::PredatorSelf,
             rabbit_sound::RabbitSound,
@@ -413,7 +420,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 36);
+        assert_eq!(fixes.len(), 37);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes

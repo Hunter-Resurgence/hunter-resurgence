@@ -19,7 +19,10 @@ impl TrackFade {
                 "F6 46 08 04 74 4B 8B 46 3C 85 C0 74 44 83 78 24 02 75 3E 8B 46 58 8B 4E 5C 2B C8 C1 F9 03 33 D2 85 C9 74 2D 8B 0C D0",
             ),
             // the replaced bytes: the mark's flags are read through the entry, the fade flag is set
-            (2515879, "8A 81 1C 01 00 00 A8 04 75 08 0C 04 88 81 1C 01 00 00"),
+            (
+                2515879,
+                "8A 81 1C 01 00 00 A8 04 75 08 0C 04 88 81 1C 01 00 00",
+            ),
             // the rest of the loop: the fade's start value, the next entry, the return
             (
                 2515897,
@@ -66,10 +69,7 @@ mod tests {
             let mut game = game(image);
             let before = game.memory.clone();
             assert_eq!(Ok(()), TrackFade::KNOWN.apply(&mut game));
-            assert_eq!(
-                vec![(image + 2515879, h(TrackFade::PATCH))],
-                game.writes
-            );
+            assert_eq!(vec![(image + 2515879, h(TrackFade::PATCH))], game.writes);
             assert_eq!(0, game.allocated);
             for (i, b) in before.iter().enumerate() {
                 if !(2515879..2515879 + 18).contains(&i) {
@@ -83,7 +83,8 @@ mod tests {
     fn an_empty_entry_jumps_to_the_next_one_and_every_instruction_ends_at_the_loop_s_own_code() {
         let code = h(TrackFade::PATCH);
         let site = 2515879u64;
-        let mut decoder = iced_x86::Decoder::with_ip(32, &code, site, iced_x86::DecoderOptions::NONE);
+        let mut decoder =
+            iced_x86::Decoder::with_ip(32, &code, site, iced_x86::DecoderOptions::NONE);
         let test = decoder.decode();
         assert_eq!(iced_x86::Mnemonic::Test, test.mnemonic());
         let skip = decoder.decode();
