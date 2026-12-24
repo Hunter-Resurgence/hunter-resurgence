@@ -245,6 +245,25 @@ public class ReplayTests : IAsyncLifetime
         Assert.Equal($"[\"{when} /c.js false\"]", Assert.Single(await Node(js)));  // put back once, as an ordered script, at the time named
     }
 
+    [Fact]
+    public async Task AScrollbarsSliderIsDraggedAndTheRestOfTheBarStaysTheBrowsers()
+    {
+        Assert.SkipUnless(HasNode(), "node is not installed");
+        var script = Replay.TimerFix.DragFix["<script>".Length..^"</script>".Length];
+        // boxes of the missions list's size and one too low for a slider, their bars right of x 100; at the top the slider covers y 15 to 115
+        var js = "var on={},addEventListener=function(t,f){on[t]=f},document={documentElement:{}};" + script + ";"
+            + "function box(h,sh){return{clientHeight:h,scrollHeight:sh,scrollTop:0,clientWidth:100,clientLeft:0,clientTop:0,getBoundingClientRect:function(){return{left:0,top:0}}}}"
+            + "function fire(n,t,x,y){on[n]({target:t,button:0,clientX:x,clientY:y})}"
+            + "var a=box(986,9325);fire('mousedown',a,104,60);fire('mousemove',a,104,160);fire('mouseup',a,104,160);console.log(Math.round(a.scrollTop));"
+            + "a.scrollTop=0;fire('mousedown',a,104,500);a.scrollTop=863;fire('mousemove',a,104,501);fire('mouseup',a,104,501);console.log(a.scrollTop);"  // the browser's page step, then a hand's 1
+            + "a.scrollTop=0;fire('mousedown',a,104,5);fire('mousemove',a,104,6);console.log(a.scrollTop);"
+            + "fire('mousedown',a,50,60);fire('mousemove',a,50,160);console.log(a.scrollTop);"
+            + "var b=box(986,9325);fire('mousedown',a,104,60);fire('mousedown',b,50,300);fire('mousemove',b,50,340);console.log(a.scrollTop+' '+b.scrollTop);"  // the release was lost
+            + "fire('mousedown',a,104,60);on.blur();fire('mousemove',a,104,160);console.log(a.scrollTop);"
+            + "var c=box(40,200);fire('mousedown',c,104,20);fire('mousemove',c,104,22);console.log(c.scrollTop);";
+        Assert.Equal(["975", "863", "0", "0", "0 0", "0", "0"], await Node(js));
+    }
+
     internal static bool HasNode()
     {
         try { using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("node", "-v") { RedirectStandardOutput = true })!; p.WaitForExit(); return p.ExitCode == 0; }
@@ -781,10 +800,10 @@ public class ReplayTests : IAsyncLifetime
         Assert.Contains("body .TfqS ._2nkM,body ._1P0L .XHcy{height:auto}", page);  // both scripts' names
         Assert.Contains("body ._2JVh ._2Ubp,body ._2JVh .w3T7,body ._3eN0 ._30FN,body ._3eN0 ._1UXP{zoom:calc(1/var(--z,1))}", page);  // the tooltips stay where the icon's measured position puts them inside the zoomed map
         Assert.Contains("img[src*=\"lodge/layouts/\"]", page);  // the map is scaled to the room that is left
-        Assert.EndsWith("g();})();</script>", page);
+        Assert.EndsWith("g();})();</script>" + Replay.TimerFix.DragFix, page);  // the frame is a document of its own: its lists' scrollbars get the script too (#1958)
         Assert.DoesNotContain("<script src=\"/dist/main.js\">", page);  // the page's own tag is replaced: the script is added once the answers are in, under the new token
         Assert.Contains("s.src=\"/dist/main.js?t=urls2\"", page);
-        Assert.DoesNotContain(Replay.TimerFix.DragFix, page);  // only the in-game page gets the scrollbar script
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(page, System.Text.RegularExpressions.Regex.Escape(Replay.TimerFix.DragFix)));
         Assert.Contains("window.hunter.getAuthToken()", page);
         Assert.Contains("hunterSetLocale", page);
         Assert.Contains("window.setURL(u)", page);  // the game asks the frame for the editor's route as soon as it has loaded, before the script: a stand-in keeps it and hands it to the script's own
