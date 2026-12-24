@@ -625,9 +625,8 @@ public sealed class LaunchMapTests : UiContext
         Assert.Equal("8.0235", cut.Find(".map").GetAttribute("data-s"));  // zoomed into the reserve's box
         Assert.Equal($"Starting at {start}", cut.Find(".start-label").TextContent);
         var settings = Services.GetRequiredService<IGameSettingsService>();
-        var remembered = Until(() => settings.LastStartAsync().Result is not null, h => cut.OnAfterRender += (_, _) => h());  // the checks before a start run on the thread pool: the page draws again when it is through
-        Click(cut, "button.go");
-        await remembered;
+        EventHandler drawn = null!;  // the checks before a start run on the thread pool: the page draws again when it is through
+        await Until(() => { Click(cut, "button.go"); return null; }, () => settings.LastStartAsync().Result is not null, h => cut.OnAfterRender += drawn = (_, _) => h(), _ => cut.OnAfterRender -= drawn);
         Assert.Equal((5, id), service.Started);
         Assert.Equal(new LastStart(5, id, 9), await settings.LastStartAsync());  // the start that was clicked is the one remembered
     }

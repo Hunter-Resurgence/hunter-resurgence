@@ -115,7 +115,7 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
             skipWait.Reset();
             WaitingForSteam = true;
             StartStateChanged?.Invoke();
-            skipWait.Wait(TimeSpan.FromSeconds(20)); // the launcher's longest wait
+            skipWait.Wait(SteamWait);
             WaitingForSteam = false;
         }
         LastStartMode = check is "steam" or "steam-none" ? "nosteam" : "steam";
@@ -145,6 +145,8 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
     }
     /// <summary>How long the closing states last: long enough to look at the progress text.</summary>
     public TimeSpan Pause { get; set; } = TimeSpan.FromSeconds(10);
+    /// <summary>How long "steam:wait" waits for Steam unless the button ends it: the launcher's longest wait.</summary>
+    public TimeSpan SteamWait { get; set; } = TimeSpan.FromSeconds(20);
     public bool WaitingForSteam { get; private set; }
     public void StartWithoutSteam() => skipWait.Set();
     /// <summary>Ends the content download of <see cref="PrepareStart"/> now (a test looks at the notice for as long as it needs).</summary>

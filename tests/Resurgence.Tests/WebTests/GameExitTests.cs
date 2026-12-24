@@ -34,6 +34,10 @@ public sealed class GameExitTests : UiContext
     static bool[] RunningCalls(IRenderedComponent<Resurgence.Launcher.Routes> root, BunitJSModuleInterop shell) =>
         root.InvokeAsync(() => shell.Invocations["gameRunning"].Select(i => (bool)i.Arguments.Single()!).ToArray()).GetAwaiter().GetResult();
 
+    /// <summary>The game ends and its watch has heard it: the page, which heard it first, has made its call or asked its renderer for it.</summary>
+    static Task End(RunningGame game, TaskCompletionSource<GameExit?> exit, GameExit? how) =>
+        Until(() => { exit.SetResult(how); return null; }, () => !game.Running, h => game.Changed += h, h => game.Changed -= h);
+
     // #1466: access denied: the refused file and its one action, by where the file is; without one the four checks. The report is offered in each
     [Theory]
     [InlineData(null, RefusedFileKind.Game, "#exit-security", "CodeIntegrity")]
@@ -91,7 +95,7 @@ public sealed class GameExitTests : UiContext
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void ThePageStopsItsAnimationsWhileTheStartedGameRunsWhateverTheLayout(bool appeared)
+    public async Task ThePageStopsItsAnimationsWhileTheStartedGameRunsWhateverTheLayout(bool appeared)
     {
         var shell = JSInterop.SetupModule("./_content/Resurgence.Ui/shell.js");
         var modal = Services.GetRequiredService<ModalService>();
@@ -106,7 +110,7 @@ public sealed class GameExitTests : UiContext
         Await([true]);
         nav.NavigateTo("/signin/done");
         root.WaitForAssertion(() => Assert.NotEmpty(root.FindAll(".si")));
-        exit.SetResult(appeared ? new GameExit(0, 1800, "steam", false, null) : null);
+        await End(Services.GetRequiredService<RunningGame>(), exit, appeared ? new GameExit(0, 1800, "steam", false, null) : null);
         Await([true, false]);
         Assert.False(modal.GameRunning);
         nav.NavigateTo("/help");
@@ -117,7 +121,7 @@ public sealed class GameExitTests : UiContext
     // #1171: a page loaded again during a hunt (a language switch, a recovered renderer, GPU or browser process) is a new scope with a new ModalService: it still sets the class,
     // and the old page's watch clears it when the game closes
     [Fact]
-    public void APageLoadedAgainWhileTheGameRunsStopsItsAnimationsToo()
+    public async Task APageLoadedAgainWhileTheGameRunsStopsItsAnimationsToo()
     {
         var shell = JSInterop.SetupModule("./_content/Resurgence.Ui/shell.js");
         var game = Services.GetRequiredService<RunningGame>();
@@ -131,7 +135,7 @@ public sealed class GameExitTests : UiContext
         Assert.NotSame(before, Services.GetRequiredService<ModalService>());
         Assert.True(Services.GetRequiredService<ModalService>().GameRunning);
         Await([true]);
-        exit.SetResult(new GameExit(0, 1800, "steam", false, null));
+        await End(game, exit, new GameExit(0, 1800, "steam", false, null));
         Await([true, false]);
     }
 
@@ -282,17 +286,19 @@ public sealed class GameExitTests : UiContext
             signup.Find(".su-btn.large").Click();
         }
         Assert.True(SpinWait.SpinUntil(() => bridge.LastRun is not null, TimeSpan.FromSeconds(15)));
-        Thread.Sleep(300); // the watch's continuation
+        var game = Services.GetRequiredService<RunningGame>();
+        Assert.True(SpinWait.SpinUntil(() => !game.Running, Guard)); // the watch heard it, however late a loaded PC gave it a thread
+        Thread.Sleep(300); // the watch opens the dialog next, on the same thread, if at all
         Assert.Null(modal.Type);
     }
 
     [Fact]
-    public void ATutorialsDirectFailureOpensItsDialog()
+    public async Task ATutorialsDirectFailureOpensItsDialog()
     {
         Use(null);
         var modal = Services.GetRequiredService<ModalService>();
-        modal.GameStarted(Task.FromResult<GameExit?>(new(0, 1800, "steam", false, null)), tutorial: true);
-        Assert.False(SpinWait.SpinUntil(() => modal.Type is not null, TimeSpan.FromMilliseconds(300)));
+        await Ran(() => modal.GameStarted(Task.FromResult<GameExit?>(new(0, 1800, "steam", false, null)), tutorial: true));
+        Assert.Null(modal.Type);
         modal.GameStarted(Task.FromResult<GameExit?>(Late("online")), tutorial: true);
         Assert.True(SpinWait.SpinUntil(() => modal.Type is not null, TimeSpan.FromSeconds(5)));
         Assert.Equal(typeof(GameExitDialog), modal.Type);
