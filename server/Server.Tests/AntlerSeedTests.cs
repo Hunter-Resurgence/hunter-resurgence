@@ -99,16 +99,21 @@ public class AntlerSeedTests : StateTestBase
             PlayerRows.AddTrophy(con, "/game/user/trophies", "61", O("""{"id": 61, "species": 1, "antlers_seed": 7062}"""));
             foreach (var source in new[] { "/game/user/lodges", "/game/user/lodge" })
                 con.Exec("INSERT INTO lodges (account_id, source, id, node) VALUES ($a, ?, '5', ?)", source,
-                         """{"id": 5, "animal_slots": [{"slot_id": 1, "trophy_id": 999}, {"slot_id": 2, "trophy_id": null}, {"slot_id": 3}, {"slot_id": 4, "trophy_id": 61}]}""");
+                         """{"id": 5, "animal_slots": [{"slot_id": 1, "trophy_id": 999}, {"slot_id": 2, "trophy_id": null}, {"slot_id": 3}, {"slot_id": 4, "trophy_id": 61}, {"slot_id": 5, "trophy_id": 61, "trophy_details": "x"}, {"slot_id": 6, "trophy_id": 61, "trophy_details": []}]}""");
+            foreach (var source in new[] { "/game/user/lodges", "/game/user/lodge" })
+                con.Exec("INSERT INTO lodges (account_id, source, id, node) VALUES ($a, ?, '7', ?)", source, """{"id": 7, "animal_slots": {"0": {"slot_id": 1, "trophy_id": 61}}}""");
         }
         foreach (var shared in new[] { false, true })  // the owner and a visitor
         {
-            foreach (var lodge in new[] { JsonNode.Parse(state.LodgesReply(P, shared))![0]!, JsonNode.Parse(state.LodgeReply(P, 5, shared, out _)!)! })
+            var list = JsonNode.Parse(state.LodgesReply(P, shared))!;
+            foreach (var lodge in new[] { list[0]!, JsonNode.Parse(state.LodgeReply(P, 5, shared, out _)!)! })
             {
-                var slot = Assert.Single(lodge["animal_slots"]!.AsArray())!;
-                Assert.Equal(4, (int)slot["slot_id"]!);
-                Assert.Equal(7062, Sent(slot["trophy_details"]));
+                var slots = lodge["animal_slots"]!.AsArray();
+                Assert.Equal([4, 5, 6], slots.Select(s => (int)s!["slot_id"]!));
+                Assert.All(slots, s => Assert.Equal(7062, Sent(s!["trophy_details"])));
             }
+            foreach (var lodge in new[] { list[1]!, JsonNode.Parse(state.LodgeReply(P, 7, shared, out _)!)! })
+                Assert.False(lodge.AsObject().ContainsKey("animal_slots"));
         }
     }
 }

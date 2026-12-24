@@ -683,15 +683,15 @@ public sealed partial class State
     }
 
     /// <summary>Fill each mounted slot's `trophy_details` from the account's trophy row of that id (a hidden one too: the owner mounted it),
-    /// unless the slot came with some; then every lodge goes through <see cref="Sendable(long, JsonObject, int, long?)"/> (`requested`: the id of a single-lodge reply), and an
-    /// animal slot without a `trophy_details` object is left out of the reply (#1946). `content`: the viewer's launcher reported the content of the event (<see cref="Facts.ForViewer"/>).</summary>
+    /// unless the slot came with an object of them; then every lodge goes through <see cref="Sendable(long, JsonObject, int, long?)"/> (`requested`: the id of a single-lodge reply), and an
+    /// animal slot without a `trophy_details` object is left out of the reply, as is an `animal_slots` that is not an array (#1946). `content`: the viewer's launcher reported the content of the event (<see cref="Facts.ForViewer"/>).</summary>
     List<JsonNode?> WithTrophies(long account, List<JsonNode?> lodges, long? requested = null, bool content = false)
     {
         Dictionary<string, JsonNode?>? trophies = null;
         foreach (var slot in lodges.SelectMany(l => l?["animal_slots"] as JsonArray ?? []).OfType<JsonObject>())
         {
             long? kin = null;  // the client-side species a harvest's record names: only for details filled in from the account's own harvest
-            if (TrophyId(slot["trophy_id"]) is { } id && slot["trophy_details"] is null)
+            if (TrophyId(slot["trophy_id"]) is { } id && slot["trophy_details"] is not JsonObject)
             {
                 if (trophies is null)
                 {
@@ -714,9 +714,12 @@ public sealed partial class State
             if (lodges[i] is JsonObject lodge)
             {
                 Sendable(account, lodge, i, requested);
-                if (lodge["animal_slots"] is not JsonArray slots) continue;
-                for (var j = slots.Count - 1; j >= 0; j--)
-                    if ((slots[j] as JsonObject)?["trophy_details"] is not JsonObject) slots.RemoveAt(j);
+                if (lodge["animal_slots"] is JsonArray slots)
+                {
+                    for (var j = slots.Count - 1; j >= 0; j--)
+                        if ((slots[j] as JsonObject)?["trophy_details"] is not JsonObject) slots.RemoveAt(j);
+                }
+                else lodge.Remove("animal_slots");
             }
         return lodges;
     }
