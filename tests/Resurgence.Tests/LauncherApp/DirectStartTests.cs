@@ -1125,10 +1125,13 @@ public class DirectStartTests
         var running = new GameConnectTests.Fake(16170, 0);
         var games = new Queue<GameProcess>([running.Game(() => false), new GameConnectTests.Fake(0, 12029).Game()]);
         pc.Direct = () => new(games.Dequeue());
-        var b = pc.Bridge();
+        var log = new LogLines();
+        var b = pc.Bridge(log: log);
+        async Task Until(Func<bool> reached) { for (var i = 0; !reached() && i < 1000; i++) await Task.Delay(10); Assert.True(reached()); }
         Assert.True(b.StartGame("srv://x").Ok);
+        await Until(() => running.Reads > 0); // the read runs beside the start: under load the next start could come first
         Assert.True(b.StartGame("srv://x").Ok);
-        await Task.Delay(200);
+        await Until(() => log.Seen.ToArray().Any(l => l.StartsWith("The game's connect result was not read", StringComparison.Ordinal))); // the first game's read says it ended: the second one has a result
         var reads = running.Reads;
         Assert.True(reads > 0);
         await Task.Delay(200);
@@ -1236,9 +1239,9 @@ public class DirectStartTests
     {
         var probed = new TaskCompletionSource();
         var beside = false;
-        using var pc = new Pc { PreflightWithin = TimeSpan.FromMilliseconds(50) };
+        using var pc = new Pc { PreflightWithin = TimeSpan.Zero }; // over at once: the start takes the pre-flight's result only when it is there as the read ends, and a time-out in the read's time needs a thread a loaded PC may give too late
         pc.Probe = _ => { probed.TrySetResult(); return new TaskCompletionSource<Preflight>().Task; }; // never answers
-        pc.Read = async () => { beside = await Task.WhenAny(probed.Task, Task.Delay(TimeSpan.FromSeconds(5))) == probed.Task; await Task.Delay(300); return true; }; // the pre-flight has timed out when the read ends
+        pc.Read = async () => { beside = await Task.WhenAny(probed.Task, Task.Delay(TimeSpan.FromSeconds(5))) == probed.Task; return true; };
         var b = pc.Bridge();
         Assert.True((await Task.Run(() => b.StartGame("srv://x")).WaitAsync(TimeSpan.FromSeconds(10))).Ok);
         Assert.True(beside);
