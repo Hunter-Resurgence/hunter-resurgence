@@ -379,6 +379,7 @@ public static class HrCore
         ["guest_calls"] = ("The game's guest calls patch is applied", "The game's guest calls patch is not applied, the game starts without it: {Why}"),
         ["caller_sender"] = ("The game's unknown caller patch is applied", "The game's unknown caller patch is not applied, the game starts without it: {Why}"),
         ["late_pong"] = ("The game's late answer patch is applied", "The game's late answer patch is not applied, the game starts without it: {Why}"),
+        ["lost_page"] = ("The game's missed reconnect patch is applied", "The game's missed reconnect patch is not applied, the game starts without it: {Why}"),
         ["device_lost"] = ("The game's lost device patch is applied", "The game's lost device patch is not applied, the game starts without it: {Why}"),
         ["wide_view"] = ("The game's wide view patch is applied", "The game's wide view patch is not applied, the game starts without it: {Why}"),
         ["log_lock"] = ("The game's log lock is applied", "The game's log lock is not applied, the game starts without it: {Why}"),
