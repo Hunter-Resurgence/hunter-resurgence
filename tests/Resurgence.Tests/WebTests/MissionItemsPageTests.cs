@@ -66,9 +66,12 @@ public sealed class MissionItemsPageTests : UiContext
         var cut = Render<MissionItems>();
         Assert.Empty(cut.FindAll("button.box.flash"));
 
-        Item(cut, "Test Longbow").MouseEnter();
+        Item(cut, "Test Shotgun").MouseEnter();
+        Assert.Contains("flash", Box(cut, "Test Boar 03").ClassList);
+        Assert.DoesNotContain("flash", Box(cut, "Test Boar 04").ClassList);  // needs no shotgun
 
-        Assert.Equal(2, cut.FindAll("button.box.flash").Count);  // Test Fox 02 and 03
+        Item(cut, "Test Longbow").MouseEnter();  // only Test Fox 02 and 03 need it, and the player completed them
+        Assert.Empty(cut.FindAll("button.box.flash"));
     }
 
     [Fact]

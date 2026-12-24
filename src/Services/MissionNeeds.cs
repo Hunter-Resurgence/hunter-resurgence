@@ -14,7 +14,7 @@ public sealed record ItemGroup(string Kind, string Name, IReadOnlyList<NeedItem>
 /// <summary>What a mission is, given the items: <see cref="Ready"/> every need is met, <see cref="Blocked"/> they are met but an earlier mission of the pack is not, <see cref="PartlyLocked"/> some are, <see cref="Locked"/> none, <see cref="Done"/> completed.</summary>
 public enum MissionState { Ready, Blocked, PartlyLocked, Locked, Done }
 
-/// <param name="Missions">The missions of the shown packs that need it. For an item the player has, every mission with a need that accepts it; for one he has not, those with such a need that nothing he has meets.</param>
+/// <param name="Missions">The missions of the shown packs that need it. For an item the player has, every mission with a need that accepts it; for one he has not, those not completed with such a need that nothing he has meets.</param>
 /// <param name="Essential">Some mission needs this item and no other (not an "either this or that"): the missions cannot all be done without it.</param>
 /// <param name="Earns">The gm$ of the missions it makes ready by itself, now; 0 for an item the player has.</param>
 public sealed record ItemRow(ItemGroup Group, IReadOnlySet<int> Missions, bool Essential, long Earns)
@@ -89,9 +89,9 @@ public sealed class MissionNeeds
     // whether a need of the mission accepts the item
     bool Accepts(NeedMission m, ItemGroup g) => needGroups[m.Id].Any(n => n.Contains(g));
 
-    // whether the mission needs the item: a need accepts it that nothing the player has meets. A player who has the item is told everything it serves
-    bool Wants(NeedMission m, ItemGroup g, bool has, IReadOnlySet<int> have) =>
-        has ? Accepts(m, g) : Needs(m).Zip(needGroups[m.Id]).Any(n => n.Second.Contains(g) && !Met(n.First, have));
+    // whether the mission needs the item: a need accepts it that nothing the player has meets, and a completed mission needs nothing more. A player who has the item is told everything it serves
+    bool Wants(NeedMission m, ItemGroup g, bool has, IReadOnlySet<int> have, IReadOnlySet<int> done) =>
+        has ? Accepts(m, g) : !done.Contains(m.Id) && Needs(m).Zip(needGroups[m.Id]).Any(n => n.Second.Contains(g) && !Met(n.First, have));
 
     /// <summary>The items every mission of the pack needs for sure (no "either this or that"): what clicking the pack's name selects. A mission in <paramref name="done"/> (completed) needs nothing more.</summary>
     public IReadOnlyList<ItemGroup> MustHaves(NeedPack pack, IReadOnlySet<int>? done = null) => [.. pack.Missions.Select(Mission).OfType<NeedMission>().Where(m => done?.Contains(m.Id) != true).SelectMany(Musts).Distinct().Alphabetical(g => g.Name)];
@@ -147,7 +147,7 @@ public sealed class MissionNeeds
                 var accepting = p.Missions.Select(Mission).OfType<NeedMission>().Where(m => Accepts(m, g)).ToList();
                 if (accepting.Count == 0) continue;
                 using_.Add(p);
-                wanted.UnionWith(accepting.Where(m => Wants(m, g, has, have)).Select(m => m.Id));
+                wanted.UnionWith(accepting.Where(m => Wants(m, g, has, have, done)).Select(m => m.Id));
             }
             if (using_.Count == 0) continue;
             var essential = using_.Any(p => MustHaves(p, done).Contains(g));
