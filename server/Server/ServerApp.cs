@@ -151,6 +151,7 @@ public static class ServerApp
         if (o.Game.State is { Online: true } state && o.WorkDir is not null)
         {
             state.TrophyAlert = text => Alerts.Review(o.Game.Cfg, text);
+            state.HuntAlert = text => Alerts.Review(o.Game.Cfg, text);
             state.ListStrayTrophyPosts();  // the settings were applied before the alert existed: the posts of an older webhook that wait for a hand delete are alerted at the start
             state.ReadAlert = (account, limit) => state.Guard.Raise(account, "\U0001F6A8", "Read limit hit", fields: [("limit", limit)]);
             state.WriteAlert = (account, limit) => Alerts.Review(o.Game.Cfg, Alerts.Text("\U0001F6A6", "Write limit hit", $"review diagnostics {account}",
@@ -362,7 +363,7 @@ public static class ServerApp
                 try
                 {
                     while (await tick.WaitForNextTickAsync(app.Lifetime.ApplicationStopping))
-                        try { hunts.CloseStaleHunts(); }
+                        try { hunts.CloseStaleHunts(); hunts.ReportHeldHunts(); }  // the hunts of held accounts, after they are stored: the sweep also finds those a disconnect or a restart closed
                         catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException)  // retried at the next tick
                         {
                             Console.Error.WriteLine("stale hunts: " + e.Message);

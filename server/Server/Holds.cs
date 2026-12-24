@@ -1,5 +1,5 @@
 // The operator's holds (docs/server.md#operator-holds): a held archived profile has every claim wait for the operator; a held account (by its Steam id, like a ban) has its claims, renames and uploads wait
-// and posts an alert for each sign-in, start and claim lookup. A hold watches and delays, it never refuses or bans. Set by `admin hold-profile` / `hold-account`, listed by `review list` and `admin hold --list`.
+// and posts an alert for each sign-in, start, claim lookup and hunt (HoldReport.cs). A hold watches and delays, it never refuses or bans. Set by `admin hold-profile` / `hold-account`, listed by `review list` and `admin hold --list`.
 using System.Globalization;
 
 namespace Resurgence.Server;
@@ -9,13 +9,15 @@ public static class Holds
     // held_profiles: the archived uids whose claims wait. held_accounts: the Steam ids watched (not tied to an account row, so a delete of the account or a new account of the same Steam id stays held, as banned_steam).
     // held_renames: the rename of a held account, waiting for the operator. `id` is the request's own number (never reused: the operator decides that exact request); one request per account while it waits
     // (the wait counts as the account's last own rename: the cooldown). No foreign key, like handle_history: DeleteAccount drops the row and Restorer.Adopt moves it. Every start, guarded by IF NOT EXISTS (Store.Version unchanged).
+    // held_notes: the operator's dated notes on a held account, part of the hold record: kept by Steam id through a delete, removed by the unhold.
     const string Tables = """
         CREATE TABLE IF NOT EXISTS held_profiles (archived_uid INTEGER PRIMARY KEY, handle TEXT NOT NULL, ts INTEGER NOT NULL, reason TEXT NOT NULL) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS held_accounts (steam_id64 TEXT PRIMARY KEY, ts INTEGER NOT NULL, reason TEXT NOT NULL) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS held_renames (id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER NOT NULL UNIQUE, handle TEXT NOT NULL, ts INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS held_notes (id INTEGER PRIMARY KEY, steam_id64 TEXT NOT NULL, ts INTEGER NOT NULL, note TEXT NOT NULL);
         """;
 
-    public const int MaxReason = 200;
+    public const int MaxReason = 200, MaxNote = 500;
 
     /// <summary>At every start: make the tables, and turn the hand-written placeholder rows of `claims` (state `held`, written before the holds existed) into profile holds and delete them.
     /// A real claim is never in that state, so the check is the state alone; a second run finds none.</summary>
@@ -24,6 +26,8 @@ public static class Holds
         con.Script(Tables);
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('handle_history') WHERE name = 'asked_ts'")! == 0)
             con.Script("ALTER TABLE handle_history ADD COLUMN asked_ts INTEGER");  // additive, an older server ignores it: when the player asked for a rename the operator approved later (`ts` is when the name changed)
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'held_reported'")! == 0)
+            con.Script("ALTER TABLE expeditions ADD COLUMN held_reported INTEGER");  // additive too: 1 once the hunt's line of a held account was posted (State.ReportHeldHunts)
         foreach (var r in con.Rows("SELECT account_id, archived_uid, handle FROM claims WHERE state = 'held' ORDER BY id"))  // one line each: the account id of a placeholder is lost with the row
             Console.WriteLine($"holds: placeholder claim of account {r[0]} became a hold of archived profile {r[1]} ({r[2]})");
         con.Script("""
@@ -45,10 +49,18 @@ public static class Holds
         return con.Scalar("SELECT 1 FROM accounts a JOIN held_accounts h ON h.steam_id64 = a.steam_id64 WHERE a.id = ?", account) is not null;
     }
 
-    internal static string Cut(string? reason)
+    internal static string Cut(string? reason, int max = MaxReason)
     {
         var r = (reason ?? "").Trim();
-        return r.Length > MaxReason ? r[..MaxReason] : r;
+        return r.Length > max ? r[..max] : r;
+    }
+
+    /// <summary>`admin hold-note`: append a dated note to the hold of the Steam id, on one line. False: it is not held, nothing was written.</summary>
+    public static bool AddHoldNote(this Store store, string steam, string note)
+    {
+        using var con = store.Open();
+        return con.Exec("INSERT INTO held_notes (steam_id64, ts, note) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM held_accounts WHERE steam_id64 = ?1)",
+            steam, Store.Now(), Cut(string.Concat(note.Select(c => char.IsControl(c) ? ' ' : c)), MaxNote)) > 0;
     }
 
     public static void HoldProfile(this Store store, ArchivedPlayer p, string? reason)
@@ -85,6 +97,7 @@ public static class Holds
         using var con = store.Open();
         con.Begin();
         var lifted = con.Exec("DELETE FROM held_accounts WHERE steam_id64 = ?", steam) > 0;
+        con.Exec("DELETE FROM held_notes WHERE steam_id64 = ?", steam);  // the notes are the hold record's
         con.Commit();
         return lifted;
     }
@@ -99,15 +112,17 @@ public static class Holds
         return state.Store.SteamId64(id) is { } steam ? (steam, 200, null) : (null, 409, $"account {who} has no Steam id: nothing to {what}");
     }
 
-    /// <summary>The holds as the lines `review list` and `admin hold --list` print: kind, target, time and reason, tab separated; profiles first, then accounts, each oldest first.</summary>
+    /// <summary>The holds as the lines `review list` and `admin hold --list` print: kind, target, time and reason, then an account's newest note, tab separated; profiles first, then accounts, each oldest first.</summary>
     public static List<string> Lines(this Store store)
     {
         static string At(long ts) => DateTimeOffset.FromUnixTimeSeconds(ts).ToString("u", CultureInfo.InvariantCulture);
         using var con = store.Open();
         var lines = con.Rows("SELECT archived_uid, handle, ts, reason FROM held_profiles ORDER BY ts, archived_uid")
             .Select(r => $"held profile\tarchived {r[0]}\thandle {r[1]}\t{At((long)r[2])}\t{r[3]}").ToList();
-        lines.AddRange(con.Rows("SELECT h.steam_id64, (SELECT a.id FROM accounts a WHERE a.steam_id64 = h.steam_id64), h.ts, h.reason FROM held_accounts h ORDER BY h.ts, h.steam_id64")
-            .Select(r => $"held account\tsteam id {r[0]}\taccount {(r[1] is long a ? a.ToString(CultureInfo.InvariantCulture) : "none")}\t{At((long)r[2])}\t{r[3]}"));
+        lines.AddRange(con.Rows("SELECT h.steam_id64, (SELECT a.id FROM accounts a WHERE a.steam_id64 = h.steam_id64), h.ts, h.reason, n.ts, n.note FROM held_accounts h"
+                                + " LEFT JOIN held_notes n ON n.id = (SELECT MAX(m.id) FROM held_notes m WHERE m.steam_id64 = h.steam_id64) ORDER BY h.ts, h.steam_id64")
+            .Select(r => $"held account\tsteam id {r[0]}\taccount {(r[1] is long a ? a.ToString(CultureInfo.InvariantCulture) : "none")}\t{At((long)r[2])}\t{r[3]}"
+                         + (r[4] is long noted ? $"\tnote {At(noted)}: {r[5]}" : "")));
         return lines;
     }
 
