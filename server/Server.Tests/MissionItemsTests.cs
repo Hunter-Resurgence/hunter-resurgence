@@ -261,7 +261,7 @@ public class MissionItemsTests : MissionTestBase
     public void TestAnEventsMissionKeepsTheAmmunitionTheEventsAnimalsPermit()
     {
         state = New("silver.db", WithPacks(Catalogue([SlugTitles[2], SlugTitles[2]])), permitted: [430], listed: [430], items: [.. Extra, .. WeaponItems, .. SlugItems],
-            facts: Facts.Parse("""{"format": 1, "events": {"season": {"title": "Season", "missions": [2], "items": [], "creatures": [], "ethical": {"ammo": [433], "species": [1]}}}}"""));
+            facts: Facts.Parse("""{"format": 1, "events": {"season": {"title": "Season", "missions": [2], "items": [], "creatures": [], "ethical": {"ammo": [433], "species": [1]}}}, "species_rules": {"1": {"ammo": [430]}}}"""));
         state.SetSeasonal(new("season", "SEASON", [], EventStart, EventStart.AddDays(10)));
         state.Clock = () => EventStart.ToUnixTimeSeconds();
         var page = state.WebMissionItems()!;

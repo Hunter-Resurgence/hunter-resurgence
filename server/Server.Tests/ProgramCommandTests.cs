@@ -16,9 +16,9 @@ public class ProgramCommandTests : IDisposable
     public void Dispose() => host.Dispose();
 
     /// <summary>Two accounts on the data folder, made the way the sign-in makes them.</summary>
-    State Seed()
+    State Seed(Facts? facts = null)
     {
-        var state = host.Open();
+        var state = host.Open(facts);
         state.CreateAccount(Alice, "alice", AliceSteam);
         state.CreateAccount(Bob, "bob", "76561190000000012");
         return state;
@@ -310,19 +310,16 @@ public class ProgramCommandTests : IDisposable
     [Trait("Category", "Integration")]
     public void EthicsListsTheKillAChangedRuleNowPermitsAndApplyScoresAndPaysItOnce()
     {
-        var state = Seed();
+        // the kill is harvested under an older rule (a rabbit permits 14 and 15 only); the commands judge by the shipped facts, which permit 86
+        var state = Seed(Fixtures.FactsWithLists(JsonNode.Parse(File.ReadAllText(host.SampleFile))!.AsObject()));
         state.NoteLaunch(Alice, "start=0&reserve=1"u8.ToArray());
-        state.HeartbeatReply(Alice, ProgramHost.Events(ProgramHost.RabbitKill(81, ammo: 10)));  // ammunition 10 is not permitted on a rabbit
-        Assert.Equal(["{\"changes\":{},\"flags\":{},\"reasons\":{},\"lostScore\":0,\"boards\":0,\"boardRows\":0,\"top10\":0,\"unscored\":0,\"gmsKept\":0,\"gmsPaid\":0,\"recountHunts\":0,\"recountAccounts\":0,\"huntStored\":0,\"applied\":false}",
-                      "dry run: nothing written; add --apply to write"], Ok("admin", "ethics"));
-
-        File.WriteAllText(host.SampleFile, File.ReadAllText(host.SampleFile).Replace("[14, 15]]", "[14, 15, 10]]"));
+        state.HeartbeatReply(Alice, ProgramHost.Events(ProgramHost.RabbitKill(81, ammo: 86)));
         var dry = Ok("admin", "ethics");
         Assert.Equal(3, dry.Count);
         Assert.StartsWith($"{{\"account\":{Alice},\"kill\":1,\"species\":17,\"change\":\"requalify\"", dry[0]);
         Assert.Contains("\"score\":1200,", dry[0]);
         Assert.Contains("\"context\":{", dry[0]);
-        Assert.Contains("\"verdict\":{\"disqualified\":true,\"reason\":\"not_permitted\",\"ammo\":10", dry[0]);  // what the kill stored at its harvest, beside today's "requalify"
+        Assert.Contains("\"verdict\":{\"disqualified\":true,\"reason\":\"not_permitted\",\"ammo\":86", dry[0]);  // what the kill stored at its harvest, beside today's "requalify"
         Assert.Contains("\"changes\":{\"requalify\":1}", dry[1]);
         Assert.Equal("dry run: nothing written; add --apply to write", dry[2]);
         using (var con = state.Store.Open(Alice))

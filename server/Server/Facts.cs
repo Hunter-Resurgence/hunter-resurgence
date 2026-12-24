@@ -24,7 +24,17 @@ public sealed class Facts
             foreach (var id in ids!.AsArray())
                 Families[(int)Py.L(id)] = family;
         foreach (var (id, rule) in Obj("species_rules"))
-            SpeciesAmmo[int.Parse(id, CultureInfo.InvariantCulture)] = [.. (rule!["ammo"] as JsonArray ?? []).Select(Py.L)];
+        {
+            var at = $"facts: species_rules.{id}";
+            // an empty list is refused: no list means no rule, which only `no_rule` may say
+            if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var species) || species > 99 || rule is not JsonObject o
+                || (o["ammo"] is null ? !Py.IsStr(o["no_rule"]) : o["no_rule"] is not null || o["ammo"] is not JsonArray { Count: > 0 } list || !list.All(WholeId)))
+                throw new InvalidDataException($"{at}: a species id below 100 with either `ammo` (a non-empty list of item ids) or `no_rule` (why it has none)");
+            SpeciesAmmo[species] = [.. (o["ammo"] as JsonArray ?? []).Select(Py.L)];
+        }
+        for (var i = 0; i < Animals.Length; i++)
+            if (!SpeciesAmmo.ContainsKey(i))
+                throw new InvalidDataException($"facts: species_rules: no row for species {i} ({Animals[i]})");
         foreach (var (id, v) in Obj("variants"))
             Variants[int.Parse(id, CultureInfo.InvariantCulture)] = (Py.D(v!["min_score"]), Py.D(v["max_score"]), Py.D(v["css_multiplier"]));
         foreach (var (id, def) in Section("collectables"))
@@ -320,8 +330,13 @@ public sealed class Facts
     /// <summary>Species id → score family (Scoring).</summary>
     public readonly Dictionary<int, string> Families = [];
 
-    /// <summary>The permitted ammo of a species whose connect lists none (`species_rules`, by species id): today the event creatures.</summary>
+    /// <summary>The permitted ammunition of each species (`species_rules`, by species id), which kills are judged by and the store shows; empty for a species that has no rule by design
+    /// (`no_rule`: the dogs, ...). A species without an entry is one the file does not know.</summary>
     public readonly Dictionary<int, long[]> SpeciesAmmo = [];
+
+    /// <summary><see cref="SpeciesAmmo"/> as the connect reply's `ethical`: a list per species id, empty where the species has no rule or no row.</summary>
+    public JsonArray AmmoTable() => new([.. Enumerable.Range(0, SpeciesAmmo.Count == 0 ? 0 : SpeciesAmmo.Keys.Max() + 1)
+        .Select(id => (JsonNode?)new JsonArray([.. SpeciesAmmo.GetValueOrDefault(id, []).Select(a => (JsonNode?)a)]))]);
 
     /// <summary>Per variant id (the species id, or 100 and up for a non-typical one): the min and max score of its trophies and the css multiplier of its gm$ (`variants`). A species with no row is not scored (the dogs, the sasquatch).</summary>
     public readonly Dictionary<int, (double Lo, double Hi, double Mult)> Variants = [];

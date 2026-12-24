@@ -980,7 +980,8 @@ public sealed partial class State
     readonly Dictionary<int, JsonObject> reserveData = new();
     /// <summary>Admin spawner entries (spawn.json), added to the connect reply.</summary>
     public readonly Spawner Spawns;
-    readonly JsonArray ethicalAmmo;
+    readonly JsonArray ethicalAmmo;  // the facts file's permitted ammo by species id (Facts.AmmoTable), the connect's `ethical`
+    readonly System.Collections.Concurrent.ConcurrentDictionary<long, bool> unruled = new();  // species without a `species_rules` row that were logged
     /// <summary>The seasonal event the operator set (settings.json `event`); null: none. <see cref="SetSeasonal"/> changes it.</summary>
     public SeasonalEvent? Seasonal => seasonal;
     volatile SeasonalEvent? seasonal;
@@ -1186,14 +1187,11 @@ public sealed partial class State
             if (info["fitItems"] is JsonArray listed && (items.GetValueOrDefault(id) ?? installItems.GetValueOrDefault(id))?["fit"] is JsonObject catalogued)
                 foreach (var weapon in catalogued.SelectMany(g => Arr(g.Value)).Select(w => w!["id"]).Where(w => !listed.Any(l => Py.Eq(l, w))).ToList())
                     listed.Add(C(weapon));
-        // permitted ammo per species id, all species (species_ammo is the reserve's subset)
-        ethicalAmmo = G(connect, "ethical", null) as JsonArray ?? new JsonArray();
-        // a species the connect lists with no ammo (the event creatures, in a sample from before the event) is permitted what the facts file says, not every ammo
-        foreach (var (id, ammo) in this.facts.SpeciesAmmo)
-        {
-            while (ethicalAmmo.Count <= id) ethicalAmmo.Add(new JsonArray());
-            if (!Py.Truthy(ethicalAmmo[id])) ethicalAmmo[id] = new JsonArray([.. ammo.Select(a => (JsonNode?)a)]);
-        }
+        // permitted ammo per species id, all species (species_ammo is the reserve's subset): the facts file's, whatever the sample lists or lacks
+        connect["ethical"] = ethicalAmmo = this.facts.AmmoTable();
+        // a species of the catalogue the facts file has no row for is named now, not at its first kill
+        foreach (var id in species.Keys.Order())
+            HasAmmoRow(this.facts.Folded(id) % 100);
         var avatarUrl = Py.Str(G(AccountTemplate(), "avatar_url", ""));
         var (scheme, netloc) = SchemeNetloc(avatarUrl);
         // the sample account's picture is `<base>/256/<id>.png`: where an uploaded avatar is fetched from when `avatar_uploads` is unset (AvatarFetchUrl); every picture this server hands out is on its own host (MediaUrl)
@@ -1388,11 +1386,24 @@ public sealed partial class State
         : (null, "hunt");
 
     /// <summary>The permitted ammo of a species by its id (a non-typical id uses the typical one's list): the event's list for an animal that event possesses (<paramref name="possessedBy"/>, <see cref="KindOf"/>,
-    /// <see cref="Facts.EventEthical"/>), else its connect `ethical` list; null if it has none (the dogs): no rule.</summary>
-    JsonArray? Allowed(JsonNode? sp, string? possessedBy) =>
-        sp is null ? null
-        : possessedBy is not null && facts.EventEthical(possessedBy) is { } ev ? ev.Ammo
-        : Mod100(sp) < ethicalAmmo.Count && ethicalAmmo[(int)Mod100(sp)] is JsonArray { Count: > 0 } a ? a : null;
+    /// <see cref="Facts.EventEthical"/>), else the facts file's list of the species; null if it has none (`no_rule`: the dogs, ...) or no row (<see cref="HasAmmoRow"/>): the ammunition is not judged.</summary>
+    JsonArray? Allowed(JsonNode? sp, string? possessedBy)
+    {
+        if (sp is null) return null;
+        if (possessedBy is not null && facts.EventEthical(possessedBy) is { } ev) return ev.Ammo;
+        var id = Mod100(sp);
+        return HasAmmoRow(id) && ethicalAmmo[(int)id] is JsonArray { Count: > 0 } a ? a : null;
+    }
+
+    /// <summary>Whether the facts file has a `species_rules` row for the species; one it lacks is logged, once. Its kills are not judged by their ammunition and are not disqualified: the facts file has no score
+    /// family or variant for such a species either, so they score nothing.</summary>
+    bool HasAmmoRow(long id)
+    {
+        if (facts.SpeciesAmmo.ContainsKey((int)id)) return true;
+        if (unruled.TryAdd(id, true))
+            Console.WriteLine($"harvest rule: species {id} {SpeciesName(JsonValue.Create(id))} has no row in the facts file (species_rules): its ammunition is not judged");
+        return false;
+    }
 
     /// <summary>Whether <paramref name="ammo"/> is in <paramref name="allowed"/>. The one rule the kills are judged by and the store shows.</summary>
     static bool Permits(JsonArray allowed, JsonNode? ammo) => allowed.Any(a => Py.Eq(a, ammo));
@@ -2144,7 +2155,7 @@ public sealed partial class State
         // connect of a joiner takes his host's decision (HostDecision), whatever the joiner's own setting is; any other first connect decides by the player's own.
         // The decision's `Event` is the hunt's event, the fallback of its kills whose coat proves nothing (KindOf, HuntEvent): this reply's `ethical` carries that event's list (silver) for the species it names, its possessed
         // versions and its creatures, until a tutorial ends the hunt's judging by it; a species the event does not name (a roe deer) keeps its normal list, and without the event no species but the creatures
-        // (`species_rules`) gets silver. So the game's hints agree with the fallback of its animals for the whole hunt
+        // gets silver. So the game's hints agree with the fallback of its animals for the whole hunt
         SeasonalEvent? sent = null;  // the event the hunt sent
         var hasContent = HasSpeciesContent(account, session is null ? null : Store.LaunchOf(session));  // the launcher reported the game: it has the event's content (ClientSpecies.cs)
         if (tutorial is null)

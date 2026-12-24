@@ -14,7 +14,8 @@ public class HunterscoreTests : StateTestBase
         {"format": 1, "ranks": {"cap": 1000, "rows": [
           {"id": 1, "title": "One", "category": "animal", "species": 1},
           {"id": 2, "title": "Rabbit", "category": "animal", "species": 17},
-          {"id": 3, "title": "Five", "category": "weapon", "items": [5]}]}}
+          {"id": 3, "title": "Five", "category": "weapon", "items": [5]}]},
+         "species_rules": {"17": {"ammo": [241, 14]}}}
         """);
 
     State Online() => new(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false, facts: Ranks);

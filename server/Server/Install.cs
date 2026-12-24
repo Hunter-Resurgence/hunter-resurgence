@@ -43,7 +43,7 @@ public static class Install
     /// <summary>The connect reply a new account starts from, or null when the install has no connect sample. The
     /// sample is a reply of a test account: everything of that account is replaced (identity, e-mail, address, stats,
     /// inventory, wallet, skills) by the neutral start of the facts file; the game data of the reply (species, items
-    /// text, locations, store, ethical ammo, ...) stays. cfg's hosts replace the sample's domains.</summary>
+    /// text, locations, store, ...) stays; its `ethical` table is replaced by the facts file's (<see cref="State"/>). cfg's hosts replace the sample's domains.</summary>
     public static byte[]? Connect(JsonObject cfg, Facts facts, JsonArray itemDefinitions)
     {
         var file = Path.Combine((string)cfg["install_dir"]!, "game", ConnectSample);

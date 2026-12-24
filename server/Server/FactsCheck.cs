@@ -1,5 +1,6 @@
-// `check-facts`: the facts file's item numbers and collectable score ranges against the install's item.json and collectable.json, for when the operator updates the install
+// `check-facts`: the facts file's item numbers, collectable score ranges and permitted ammunition against the install's item.json, collectable.json and connect sample, for when the operator updates the install
 // (docs/server.md#the-facts-file). One line per difference, then a count; exit 1 when there is any. A collectable type only the facts file holds is no difference: it is a type the install does not define.
+using System.Text;
 using System.Text.Json.Nodes;
 
 namespace Resurgence.Server;
@@ -33,12 +34,34 @@ public static class FactsCheck
         return found;
     }
 
+    /// <summary>Where the facts file's permitted ammunition (`species_rules`) and the `ethical` of the install's connect sample differ, one line per species, in id order. A sample that lists no ammunition for an
+    /// event's creature is no difference: it is from before that event.</summary>
+    public static List<string> AmmoDifferences(Facts facts, JsonArray ethical)
+    {
+        var found = new List<string>();
+        foreach (var id in facts.SpeciesAmmo.Keys.Union(Enumerable.Range(0, ethical.Count)).Order())
+        {
+            long[] theirs = id < ethical.Count && ethical[id] is JsonArray list ? [.. list.Select(Py.L)] : [];
+            if (!facts.SpeciesAmmo.TryGetValue(id, out var ours)) { found.Add($"ammunition of species {id}: not in the facts file"); continue; }
+            facts.Proves(JsonValue.Create(id), null, out var creature);
+            if (theirs.Length == 0 && creature) continue;
+            var (mine, install) = (ours.Except(theirs).Order().ToArray(), theirs.Except(ours).Order().ToArray());
+            if (mine.Length > 0 || install.Length > 0)
+                found.Add($"ammunition of species {id}: only the facts file [{string.Join(", ", mine)}], only the install [{string.Join(", ", install)}]");
+        }
+        return found;
+    }
+
     public static int Run(string installDir, TextWriter output)
     {
         var items = Install.ArchiveJson(installDir, "item.json");
         var collectables = Install.ArchiveJson(installDir, "collectable.json");
-        if (items is null && collectables is null) { output.WriteLine("check-facts: the install has no item.json and no collectable.json"); return 1; }
-        var found = Differences(Facts.Default, items ?? [], collectables ?? []);
+        var sample = Path.Combine(installDir, "game", Install.ConnectSample);
+        var ethical = File.Exists(sample) ? JsonNode.Parse(File.ReadAllText(sample, Encoding.UTF8))?["ethical"] as JsonArray : null;
+        if (items is null && collectables is null && ethical is null) { output.WriteLine("check-facts: the install has no item.json, no collectable.json and no connect sample with an `ethical` table"); return 1; }
+        var found = items is null && collectables is null ? [] : Differences(Facts.Default, items ?? [], collectables ?? []);
+        if (ethical is null) output.WriteLine("check-facts: no connect sample with an `ethical` table: the permitted ammunition is not compared");
+        else found.AddRange(AmmoDifferences(Facts.Default, ethical));
         foreach (var line in found) output.WriteLine(line);
         output.WriteLine($"check-facts: {found.Count} differences");
         return found.Count == 0 ? 0 : 1;

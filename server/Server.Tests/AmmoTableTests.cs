@@ -1,0 +1,77 @@
+using System.Text.Json.Nodes;
+using Resurgence.Server;
+using static Resurgence.Server.Tests.Fixtures;
+
+namespace Resurgence.Server.Tests;
+
+/// <summary>The permitted ammunition of every species is the facts file's (#2247): the install's sample changes neither a kill's verdict nor the table the game is told.</summary>
+public class AmmoTableTests : StateTestBase
+{
+    static readonly Facts F = Facts.Default;
+
+    /// <summary>The table as the game's sample carries it: the facts file's lists, none for the two creatures, which are younger than the sample.</summary>
+    static JsonArray SampleTable()
+    {
+        var table = F.AmmoTable();
+        (table[50], table[58]) = (new JsonArray(), new JsonArray());
+        return table;
+    }
+
+    State Server(JsonNode? sample)
+    {
+        var connect = CONNECT;
+        if (sample is null) connect.Remove("ethical");
+        else connect["ethical"] = sample;
+        return new State(Path.Combine(tmp, Guid.NewGuid().ToString("N") + ".db"), Py.DumpBytes(connect), BASE, ICON, APP, LOCALE, TEXTURES, offline: false, facts: F);
+    }
+
+    [Theory]
+    [InlineData("present")]
+    [InlineData("empty")]
+    [InlineData("missing")]
+    [InlineData("another install's")]
+    public void EverySpeciesAndAmmunitionPairIsJudgedByTheFactsWhateverTheSample(string sample)
+    {
+        var s = Server(sample switch
+        {
+            "present" => SampleTable(),
+            "empty" => new JsonArray(),
+            "missing" => null,
+            _ => new JsonArray([.. Enumerable.Range(0, 59).Select(_ => (JsonNode?)new JsonArray(999999))]),
+        });
+        // the species no ammunition is judged for, by design: the dogs, the sasquatch and the Tyrannosaurus
+        Assert.Equal([22, 31, 32, 48, 56], F.SpeciesAmmo.Where(r => r.Value.Length == 0).Select(r => r.Key).Order());
+        var event_ = F.EventEthical("halloween_2026")!.Value;
+        var silver = event_.Ammo.Select(a => Py.L(a)).ToArray();
+        long[] all = [.. F.SpeciesAmmo.Values.SelectMany(a => a).Concat(silver).Append(999999).Distinct()];
+        var wrong = new List<string>();
+        // a non-typical id takes its typical species' list
+        foreach (var (id, row) in Enumerable.Range(0, F.Animals.Length).Select(i => (i, i)).Append((100, 0)).Append((101, 1)).Append((106, 6)))
+            foreach (var ammo in all)
+            {
+                var hit = new JsonObject { ["ammunition_id"] = ammo };
+                var permitted = F.SpeciesAmmo[row];
+                if ((s.AmmoCheck(hit, id, null, default) is null) != (permitted.Length == 0 || permitted.Contains(ammo)))
+                    wrong.Add($"species {id}, ammunition {ammo}");
+                // a possessed animal (and the event's creatures) permit the event's list only
+                if (event_.Species.Contains(row) && (s.AmmoCheck(hit, id, null, new State.HuntRule("halloween_2026")) is null) != silver.Contains(ammo))
+                    wrong.Add($"possessed species {id}, ammunition {ammo}");
+            }
+        Assert.Empty(wrong);
+        // the game is told the same table: the sample's lists in their order, the creatures' silver added
+        Assert.Equal(F.AmmoTable().ToJsonString(), Reply(s.ConnectReply(ME))["ethical"]!.ToJsonString());
+    }
+
+    [Fact]
+    public void ASpeciesWithoutARowIsNotDisqualified()  // no kill is taken for a gap in the file; the gap is logged
+    {
+        var s = Server(SampleTable());
+        Assert.Null(s.AmmoCheck(new JsonObject { ["ammunition_id"] = 241 }, 59, null, default));
+    }
+
+    [Fact]
+    public void EverySpeciesThatCanBeScoredHasARow()  // a species without a row must score nothing
+    {
+        Assert.Empty(F.Families.Keys.Concat(F.Variants.Keys).Select(id => id % 100).Where(id => !F.SpeciesAmmo.ContainsKey(id)));
+    }
+}
