@@ -2091,6 +2091,7 @@ Izklopljeno: zaganjalnik jo zažene neposredno.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Čas za vnos kode je potekel.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Te kode ni mogoče uporabiti.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Strežnik ni odgovoril. Poskusi znova pozneje.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Preveč poskusov. Počakaj nekaj časa in poskusi znova.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Lovska koča s trofejami</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Mesta za vabo</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Izbira lovske koče s trofejami</value></data>

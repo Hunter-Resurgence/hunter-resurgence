@@ -2091,6 +2091,7 @@ Desligado: o launcher inicia o jogo diretamente.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>O prazo para digitar um código acabou.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Este código não pode ser usado.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>O servidor não respondeu. Tente novamente mais tarde.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Tentativas demais. Aguarde um pouco e tente novamente.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Cabana de Troféus</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Locais de Isca</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Seleção da Cabana de Troféus</value></data>

@@ -2091,6 +2091,7 @@ Disattivo: il launcher lo avvia direttamente.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Il tempo per inserire un codice è scaduto.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Questo codice non può essere usato.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Il server non ha risposto. Riprova più tardi.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Troppi tentativi. Aspetta un po', poi riprova.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Casa dei trofei</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Siti di esca</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Selezione della casa dei trofei</value></data>

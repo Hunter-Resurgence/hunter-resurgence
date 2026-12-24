@@ -2091,6 +2091,7 @@ Desactivado: el launcher lo inicia directamente.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Se acabó el plazo para introducir un código.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Este código no se puede usar.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>El servidor no ha respondido. Inténtalo más tarde.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Demasiados intentos. Espera un rato y vuelve a intentarlo.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Refugio de trofeos</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Cebaderos</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Selección de refugio de trofeos</value></data>

@@ -2091,6 +2091,7 @@ Av: startprogrammet startar det direkt.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Tiden för att ange en kod är slut.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Den här koden kan inte användas.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Servern svarade inte. Försök igen senare.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>För många försök. Vänta en stund och försök igen.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Trofékoja</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Åtelplatser</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Val av trofékoja</value></data>

@@ -2091,6 +2091,7 @@ Désactivé : le launcher le démarre directement.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Le délai pour saisir un code est dépassé.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Ce code ne peut pas être utilisé.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Le serveur n'a pas répondu. Réessayez plus tard.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Trop de tentatives. Patientez un moment, puis réessayez.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Pavillon de trophées</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Sites d'appâtage</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Sélection du pavillon de trophées</value></data>

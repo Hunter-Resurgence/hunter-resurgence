@@ -2091,6 +2091,7 @@
   <data name="Referral.Error.expired" xml:space="preserve"><value>Время для ввода кода истекло.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Этот код нельзя использовать.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Сервер не ответил. Повторите попытку позже.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Слишком много попыток. Подождите немного и повторите попытку.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Охотничий домик</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Места прикормки</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Выбор охотничьего домика</value></data>

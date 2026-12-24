@@ -2091,6 +2091,7 @@ Ki: az indító közvetlenül indítja.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>A kód beírásának ideje lejárt.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Ez a kód nem használható.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>A szerver nem válaszolt. Próbáld újra később.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Túl sok próbálkozás. Várj egy ideig, majd próbáld újra.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Trófeaház</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Etetőhelyek</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Trófeaház kiválasztása</value></data>

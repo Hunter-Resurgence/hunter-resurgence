@@ -2091,6 +2091,7 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Koodin syöttämisen aika on päättynyt.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Tätä koodia ei voi käyttää.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Palvelin ei vastannut. Yritä myöhemmin uudelleen.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Liian monta yritystä. Yritä myöhemmin uudelleen.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Trofeemaja</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Ruokintapaikat</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Trofeemajan valinta</value></data>
