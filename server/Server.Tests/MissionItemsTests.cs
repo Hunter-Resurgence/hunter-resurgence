@@ -299,6 +299,8 @@ public class MissionItemsTests : MissionTestBase
             "Harvest two Test Foxes",            // a plural
             "Harvest a Test Mallard",            // no score range
             "Harvest a Test Deer at dawn",       // translated: the name lies in the longer one of an animal not asked for
+            "Then arrive at Test Deer Bay",      // judged by the place alone
+            "Start at Test Deer Lodge",
         ];
         static Dictionary<string, Dictionary<string, string>> German(Dictionary<string, string> texts) => new() { ["de"] = texts };
         state = New("animals.db", Catalogue(titles), facts: Facts.Parse("""{"format": 1, "variants": {"1": {"min_score": 10, "max_score": 110, "css_multiplier": 1}, "5": {"min_score": 12, "max_score": 24, "css_multiplier": 1}}}"""),
@@ -316,6 +318,8 @@ public class MissionItemsTests : MissionTestBase
         Assert.Equal(["Test Deer=1"], Named(page, 3));
         Assert.Equal([], Named(page, 4));
         Assert.Equal([], Named(page, 5));
+        Assert.Equal([], Named(page, 7));
+        Assert.Equal([], Named(page, 8));
         Assert.Equal(["1:Test Deer 10-110 100", "5:Test Fox 12-24 22.8"], page["species"]!.AsArray().Select(s => $"{s!["id"]}:{s["name"]} {s["min"]}-{s["max"]} {s["taxidermy"]}"));
 
         var german = state.WebMissionItems("de")!;

@@ -88,13 +88,14 @@ public sealed partial class State
     static bool InWord(char c) => char.IsLetterOrDigit(c) || c == '-' || char.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark;
 
     /// <summary>Where an objective's text names an animal its rule asks for, as `(at, length, species)` in the text: whole words only, any letter case, the longest name first, each animal once (where it is named first).
-    /// An animal with no score range (<see cref="Facts.Variants"/>) has nothing to show and is left as text, as is a name of an animal the rule does not ask for.</summary>
+    /// An animal with no score range (<see cref="Facts.Variants"/>) has nothing to show and is left as text, as is a name of an animal the rule does not ask for.
+    /// An arrival or a start is met by its place alone, so an animal's name in the place's name is text too.</summary>
     IEnumerable<(int At, int Length, long Species)> Mentions(string text, Rule r, (string Name, long[] Ids)[] names)
     {
         var asked = (r.Tests ?? []).Where(t => t.Check is Check.Species or Check.EachSpecies).SelectMany(t => t.Ids!).ToHashSet();
         if (r.Species is { } one)
             asked.Add(one);
-        if (asked.Count == 0)
+        if (asked.Count == 0 || r.Kind is Kind.Arrive or Kind.Start)
             yield break;
         var named = new HashSet<long>();
         for (var at = 0; at < text.Length; at++)
