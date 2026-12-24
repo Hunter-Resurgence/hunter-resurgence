@@ -192,7 +192,7 @@ Real today:
 
   <a id="trophy-drag-patch"></a>**The trophy drag guard** (`trophy_drag`, [hr-core.md](hr-core.md), issue #2300), applied at every start of the known exe (no setting). Dragging the animal in the trophy camera could close the game with an access violation when the button had been pressed on a posed animal and the pose ended. Such a drag now does nothing until the button is let go. Not tested in the game yet.
 
-  <a id="arrow-bone-patch"></a>**The arrow bone guard** (`arrow_bone`, [hr-core.md](hr-core.md), issue #2302), applied at every start of the known exe (no setting). An arrow that hit a part of an animal the game has no bone for could close the game with an access violation. The hit now counts; the arrow stays where it hit and is not carried by the animal. Not tested in the game yet.
+  <a id="arrow-bone-patch"></a>**The arrow bone guard** (`arrow_bone`, [hr-core.md](hr-core.md), issue #2302), applied at every start of the known exe (no setting). An arrow that hit a part of an animal the game has no bone for could close the game with an access violation. The hit now counts; the arrow stays where it hit, is not carried by the animal and fades about a minute after the shot. Not tested in the game yet.
 
   <a id="mission-call-patch"></a>**The mission call guard** (`mission_call`, [hr-core.md](hr-core.md), issue #2303), applied at every start of the known exe (no setting). While a mission waited for its animal's call to end, the game could close with an access violation if that animal had been removed. The call is now ignored and the hunt goes on. Not tested in the game yet.
 
