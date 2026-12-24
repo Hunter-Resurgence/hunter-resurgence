@@ -27,8 +27,17 @@ public partial class MpHarvestTests
             state.PublicBest(HOST, 0, reader == HOST).ToJsonString(),
             Encoding.UTF8.GetString(state.BoardsAllReply(false, "https://web.test", caller)),
             Encoding.UTF8.GetString(state.BoardsAllReply(true, "https://web.test", caller)),
-            state.CompetitionsList(caller).ToJsonString());
+            state.CompetitionsList(caller).ToJsonString(),
+            Encoding.UTF8.GetString(state.HallOfFameReply(season, "https://web.test", caller)),
+            Encoding.UTF8.GetString(state.BoardDetailsReply(false, 1, "https://web.test", caller) ?? []),
+            Encoding.UTF8.GetString(state.CurrentPersonalReply(caller, long.Parse(Py.Str(state.Store.AccountJson(HOST)["user_id"])))),
+            Encoding.UTF8.GetString(state.UserProfileReply(HOST, reader == HOST)),
+            Encoding.UTF8.GetString(state.RanksReply(HOST, reader == HOST)));
     }
+
+    /// <summary>What a decision never changes, of the host: his hunts, his wallet, his achievements and his own account.</summary>
+    string Unchanged() => Py.Dumps(Reply(state.ExpeditionReply(HOST, "{}"u8.ToArray()))) + state.Wallet(HOST).ToJsonString() + Py.Dumps(state.Store.AccountJson(HOST))
+                          + Encoding.UTF8.GetString(state.AchievementReply(HOST, Encoding.UTF8.GetBytes($"user_id={Py.Str(state.Store.AccountJson(HOST)["user_id"])}")) ?? []);
 
     [Fact]
     public async Task AShadowedHuntIsLeftOutForOthersAndKeptForItsOwnerUntilItIsShown()
@@ -40,10 +49,12 @@ public partial class MpHarvestTests
         Beat(HOST, Shot(470));
         Beat(HOST, Skinned(470, seed: 9));
         var (owner, other, nobody) = (Seen(HOST), Seen(GUEST), Seen(null));
+        var unchanged = Unchanged();
         var (host, hunt) = (Refs.Player(HostSteam), HuntOf(HOST));
 
         await seam.Deliver(service, Decided.Shadow(host, hunt, 1, Next()));
         Assert.Equal(owner, Seen(HOST));
+        Assert.Equal(unchanged, Unchanged());
         Assert.NotEqual(other, Seen(GUEST));
         Assert.NotEqual(nobody, Seen(null));
         Assert.DoesNotContain(BoardCheck.Lines(state.Boards.All()), l => l.Contains(" host "));
@@ -90,6 +101,8 @@ public partial class MpHarvestTests
         {
             var player = Refs.Player(steam);
             await seam.Deliver(service, Decided.Solo(player, (long)now + 120, Next()));
+            var listed = Reply(state.NetworkListReply(GUEST))[0]!;
+            Assert.Equal((!limited, limited ? "punch" : null), ((bool)listed["joinable"]!, (string?)listed["why"]));
             Assert.Equal(limited ? "host_not_ready" : null, state.JoinGame(GUEST, join).Error);
             await seam.Deliver(service, Decided.Solo(player, 0, Next()));
             Assert.Null(state.JoinGame(GUEST, join).Error);

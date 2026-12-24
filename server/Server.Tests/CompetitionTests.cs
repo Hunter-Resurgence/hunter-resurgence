@@ -360,6 +360,30 @@ public class CompetitionTests : StateTestBase
     }
 
     /// <summary>What an admin command run beside the server does: <paramref name="sql"/> and the account's rebuild in one transaction, by a second copy of the server assembly, which shares no static with this one, only the database.</summary>
+    [Fact]
+    public void TestAShadowedEntryIsOffTheBoardAndTheDryRunNamesItAndTheHeldOne()
+    {
+        state = New();
+        var shadowed = Kill(A, 100);
+        Kill(A, 60);
+        var held = Kill(B, 80);
+        foreach (var (account, kill, mark) in ((long, long, int)[])[(A, shadowed, 1), (B, held, 2)])
+        {
+            using var con = state.Store.Open(account);
+            con.Exec("INSERT INTO expeditions (account_id, id, start_ts, shadowed) VALUES ($a, ?, ?, ?)", 70 + mark, W0, mark);
+            con.Exec("UPDATE harvests SET body = json_set(body, '$.expedition_id', ?) WHERE account_id = $a AND kill_id = ?", 70 + mark, kill);
+        }
+        state.Store.Filter(true);
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}""", prizes: """[{"place": 1, "em": 400}]"""));
+        string Board(long viewer) => string.Join(" ", state.CompetitionsList(viewer)["competitions"]![0]!["own"]!.ToJsonString());
+        Assert.Contains("\"value\":100", Board(A));
+        state.Clock = () => W1;
+        var dry = state.CompetitionPrizes(false);
+        Assert.Contains($"1000001 Test Cup: left off the board: account {A} kill {shadowed}", dry);
+        Assert.Contains($"1000001 Test Cup: held, look before its prizes: account {B} kill {held}", dry);
+        Assert.Contains(dry, l => l.StartsWith($"1000001 Test Cup: place 1: {B} "));
+    }
+
     void AnotherProcess(long account, string sql)
     {
         var context = new AssemblyLoadContext("another process", isCollectible: true);

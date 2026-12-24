@@ -417,6 +417,24 @@ public class TrophyFeedTests : SeasonTestBase
 
     static string StateOf(object[] row) => (string)row[3];
 
+    [Fact]
+    public async Task APostAlreadySentIsRemovedWhenItsHuntIsShadowed()
+    {
+        Feed();
+        Trophy(1, 5);
+        await Drain();
+        Assert.Equal("posted", StateOf(Posts().Single()));
+        using (var con = state.Store.Open(20))
+        {
+            con.Exec("INSERT INTO expeditions (account_id, id, start_ts, shadowed) VALUES ($a, 77, ?, 1)", (double)clock);
+            con.Exec("UPDATE harvests SET body = json_set(body, '$.expedition_id', 77) WHERE account_id = $a");
+        }
+        state.Store.Filter(true);
+        await Drain();
+        Assert.Equal("deleted", StateOf(Posts().Single()));
+        Assert.Equal([Hook + "/messages/m1"], Deleted());
+    }
+
     [Theory]
     [InlineData(0, "posted", 1)]
     [InlineData(1, "skipped", 0)]
