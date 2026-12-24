@@ -14,9 +14,13 @@ const own = new Set([
   ...['head', 'neck', 'body', 'left_leg', 'left_front_leg', 'right_leg', 'right_front_leg'].map((p) => `[hun_gui_body_part_${p}]`),
 ]);
 
-// the game prints some texts, several of them together, into buffers of 256 bytes, and an overrun ends the game; the unit of seconds goes with a number into 64
+// The game prints texts, several of them together, into fixed buffers, and an overrun ends the game. A text of the game's key is proven to fit up to the longest one the game has for it
+// in any language (and up to `floor` where that is very short). The unit of seconds goes with a number into a small buffer. A key of our own gets `longest`, or, for the names the game
+// prints beside other texts, the longest of its kind.
+const floor = 32;
 const longest = 200;
-const shorter = { '[hun_unit_sec]': 40 };
+const seconds = '[hun_unit_sec]';
+const kinds = ['[hun_species_', '[hun_texture_', '[hun_reserve_'];
 
 const [ours, theirs, ...rest] = process.argv.slice(2);
 if (!ours || !theirs || rest.length) {
@@ -60,7 +64,17 @@ const stray = (s) => s.replace(value, '').includes('%');
 // the bytes the game holds: an escape becomes one
 const size = (s) => Buffer.byteLength(s.replace(/\\[n"\\]/g, ' '), 'utf8');
 const names = (s) => (s.match(/\{[^{}]*\}/g) ?? []).sort().join(' ');
-const breaks = (s) => s.split('\\n').length - 1;
+// escapes are read from the left: in \\n the n is a letter after a backslash
+const breaks = (s) => (s.match(/\\./g) ?? []).filter((e) => e === '\\n').length;
+const widest = (cells) => Math.max(...cells.map(size));
+// the most bytes a cell of this key may have
+function room(key) {
+  const cells = original.get(key);
+  if (cells) return key === seconds ? Math.min(widest(cells), 40) : Math.max(widest(cells), floor);
+  const kind = kinds.find((k) => key.startsWith(k));
+  const same = kind ? [...original].filter(([k]) => k.startsWith(kind)).flatMap(([, c]) => c) : [];
+  return same.length ? Math.max(widest(same), floor) : longest;
+}
 
 const seen = new Set();
 const lines = text.replace(/^\uFEFF/, '').replace(/\r/g, '').replace(/\n$/, '').split('\n');
@@ -92,7 +106,7 @@ for (const [i, line] of lines.entries()) {
     if (!cell.trim()) bad(`${at}: only spaces; leave the cell empty for the game's own text`);
     if (/[\x00-\x1f\x7f-\x9f]/.test(cell)) bad(`${at}: a control character (a tab, ...)`);
     if (values(cell) !== values(english) || stray(cell)) bad(`${at}: every % must belong to one of the English text's values (%d, %.1f, %%), all of them, in the same order`);
-    const limit = shorter[key] ?? Math.max(longest, ...(theirCells ? [size(theirCells[0]), size(theirCells[j])] : []));
+    const limit = room(key);
     if (size(cell) > limit) bad(`${at}: ${size(cell)} bytes, at most ${limit}`);
     if (names(cell) !== names(english)) bad(`${at}: the names in { } are not the English ones`);
     if (breaks(cell) !== breaks(english)) bad(`${at}: not as many line breaks (\\n) as the English text`);

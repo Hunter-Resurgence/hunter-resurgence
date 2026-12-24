@@ -17,7 +17,7 @@ const row = (key, cells = {}, fill = '') =>
 
 const english = 'Shot %d of %.1f m\\nby {name}';
 const theirs = join(dir, 'client.csv');
-writeFileSync(theirs, row('[made_up_menu]', { 0: 'Open box', 4: 'Ouvrir' }) + row('[made_up_score]', { 0: english }) + row('[hun_toggle_help]', { 0: 'Help' }) + row('[made_up_share]', { 0: '%d%% of it' }) + row('[made_up_long]', { 0: 'Long', 4: 'é'.repeat(130) }) + row('[hun_unit_sec]', { 0: 'sec' }));
+writeFileSync(theirs, row('[made_up_menu]', { 0: 'Open box', 4: 'Ouvrir' }) + row('[made_up_score]', { 0: english }) + row('[hun_toggle_help]', { 0: 'Help' }) + row('[made_up_share]', { 0: '%d%% of it' }) + row('[made_up_long]', { 0: 'Long', 4: 'é'.repeat(130) }) + row('[hun_unit_sec]', { 0: 'sec' }) + row('[hun_species_made_up]', { 0: 'x'.repeat(40) }));
 
 function check(ours) {
   const path = join(dir, 'hr_texts.csv');
@@ -26,9 +26,9 @@ function check(ours) {
 }
 
 test('changed and added texts that keep the values, names and line breaks are accepted', () => {
-  // a literal %%; a long text where the game's own is long; 200 bytes in two-byte letters
-  const good = row('[Made_Up_Menu]', { 4: 'Ouvrir la boîte', 7: 'é'.repeat(100) }) + row('[made_up_score]', { 7: '{name}: %d op %.1f m\\n\\"raak\\"' }) + row('[made_up_new]', {}, 'new')
-    + row('[made_up_share]', { 4: '%d%% en tout' }) + row('[made_up_long]', { 4: 'x'.repeat(260) });
+  // a literal %%; as long as the game's own longest of the key in any language; 32 bytes where that is very short; a backslash before an n beside the line break
+  const good = row('[Made_Up_Menu]', { 4: 'Ouvrir la boîte', 7: 'é'.repeat(16) }) + row('[made_up_score]', { 7: '{name}: %d op %.1f m\\n\\\\n' }) + row('[made_up_new]', {}, 'é'.repeat(100))
+    + row('[made_up_share]', { 4: '%d%% en tout' }) + row('[made_up_long]', { 7: 'x'.repeat(260) }) + row('[hun_species_made_up_2]', {}, 'x'.repeat(40));
   const run = check(good);
   assert.equal(run.stderr, '');
   assert.equal(run.status, 0);
@@ -42,14 +42,17 @@ const refused = {
   'values in another order': [row('[made_up_score]', { 4: '%.1f %d\\n{name}' }), /fr_FR: every %/],
   ...Object.fromEntries(['% d', '%n', '%ld', '%S', '%1$s', '%', '%%'].map((v) => [`a stray ${v}`, [row('[made_up_menu]', { 4: `a ${v} b` }), /fr_FR: every %/]])),
   'a lost %%': [row('[made_up_share]', { 4: '%d en tout' }), /fr_FR: every %/],
-  'a text over 200 bytes': [row('[made_up_menu]', { 4: 'é'.repeat(101) }), /202 bytes, at most 200/],
-  "a text over the game's own long one": [row('[made_up_long]', { 4: 'x'.repeat(261) }), /261 bytes, at most 260/],
-  'a long unit of seconds': [row('[hun_unit_sec]', { 4: 'x'.repeat(41) }), /41 bytes, at most 40/],
+  'a text over the floor of a short key, counted in bytes': [row('[made_up_menu]', { 4: 'é'.repeat(17) }), /34 bytes, at most 32/],
+  "a text over the game's own long one": [row('[made_up_long]', { 7: 'x'.repeat(261) }), /261 bytes, at most 260/],
+  'a long unit of seconds, which gets no floor': [row('[hun_unit_sec]', { 4: 'xxxx' }), /4 bytes, at most 3/],
+  'a new key over 200 bytes': [row('[made_up_new]', {}, 'é'.repeat(101)), /202 bytes, at most 200/],
+  'a new species name longer than any': [row('[hun_species_made_up_2]', {}, 'x'.repeat(41)), /41 bytes, at most 40/],
   'a cell of spaces': [row('[made_up_menu]', { 4: '  ' }), /only spaces/],
   'a tab': [row('[made_up_menu]', { 4: 'a\tb' }), /control character/],
   'the hair key': [row('[hun_gui_hair]', {}, 'x'), /must stay the game's own/],
   'a changed name in braces': [row('[made_up_score]', { 4: '%d %.1f\\n{nom}' }), /fr_FR: the names/],
   'a lost line break': [row('[made_up_score]', { 4: '%d %.1f {name}' }), /fr_FR: not as many line breaks/],
+  'a backslash and n for a line break': [row('[made_up_score]', { 4: '%d %.1f\\\\n{name}' }), /fr_FR: not as many line breaks/],
   'another escape': [row('[made_up_menu]', { 4: 'a\\tb' }), /a backslash/],
   "a copy of the game's text": [row('[made_up_menu]', { 4: 'Ouvrir' }), /the game's own text/],
   'the help hint key': [row('[HUN_TOGGLE_HELP]', { 4: 'Aide' }), /must stay the game's own/],

@@ -1600,7 +1600,7 @@ Check the file against the table your players' games read before you build the p
 node tools/checks/own-texts.mjs hr_texts.csv client.csv
 ```
 
-It names every row the game would read wrong, every changed English text, every `%` or `{…}` that is not the English one's, a different number of `\n`, a text too long for the game (over 200 bytes, or over the game's own where that is longer), and every cell that only repeats the game's text. Build the package only from a file it accepts, and check it again when the table changes.
+It names every row the game would read wrong, every changed English text, every `%` or `{…}` that is not the English one's, a different number of `\n`, a text too long for the game, and every cell that only repeats the game's text. A text of the game's key may have as many bytes as the longest the game has for that key in any language (at least 32; the unit of seconds at most 40), and a key of our own 200 (a species, texture or reserve name: as the longest of its kind). Build the package only from a file it accepts, and check it again when the table changes.
 
 List `texts` only **beside** `community` (and, during an event, beside the event's package), never alone: any package in the folder makes a game report content to the server ([Ending an event](#the-content-packages)). To go back to the game's texts, publish the list without `texts`.
 
