@@ -1170,7 +1170,7 @@ public sealed partial class State
                  Dictionary<long, string> textures, JsonArray? sampleInfos = null,
                  Dictionary<int, byte[]>? reserveConnects = null, JsonArray? itemDefs = null, bool offline = true,
                  Facts? facts = null, JsonArray? avatars = null, JsonArray? challenges = null, SeasonalEvent? seasonal = null, JsonObject? missionRules = null, bool spawnNamedAnimals = false, bool writeNamedAnimals = true, bool upkeep = true,
-                 bool recount = true, bool migrate = true, JsonArray? missionAreas = null, StartLog? startLog = null)
+                 bool recount = true, bool migrate = true, JsonArray? missionAreas = null, StartLog? startLog = null, bool deferRefills = false)
     {
         this.facts = facts ?? Facts.Default;
         eventInForce = new(seasonal, []);
@@ -1271,7 +1271,7 @@ public sealed partial class State
                     names.Add(new JsonObject { ["define"] = C(i["define"]), ["item_id"] = C(i["id"]), ["name"] = C(i["name"]), ["variationName"] = C(i["variationname"]) });
         }
         startLog?.Step("items and facts");
-        Store = new Store(dbPath, this, upkeep, migrate, startLog);  // the aggregates of its connections, and the fill of the schema step, judge the campaign's harvests by this state's ammunition rule (EventCountsTable)
+        Store = new Store(dbPath, this, upkeep, migrate, startLog, deferRefills);  // the aggregates of its connections, and the fill of the schema step, judge the campaign's harvests by this state's ammunition rule (EventCountsTable)
         games.Hidden = Store.HiddenAmong;
         games.Solo = Solo;
         if (upkeep)
@@ -1321,6 +1321,19 @@ public sealed partial class State
                 using var con = Store.Open(id);
                 UpdateHunterscore(con, id);
             });
+    }
+
+    /// <summary>After the start (`serve`, the ports open): the aggregate tables the start left with the previous rule's rows (`deferRefills`) are filled again, each outside the write lock and swapped in at once. A table whose fill fails
+    /// keeps those rows and has no mark: the next change of its setting, or the next start before it listens, fills it.</summary>
+    public void RefillDeferred()
+    {
+        foreach (var table in Store.TakeDeferred())
+            try { StartPasses.Retry(() => Aggregates.Refill(Store, table)); }
+            catch (Exception e)
+            {
+                Console.Error.WriteLine($"{table.Table}: not filled again, the rows of the previous rule stay: {e.Message}");
+                Resurgence.ErrorReports.Capture(e, "refill after the start");
+            }
     }
 
     /// <summary>The start's `account`: the template of every new account. Never the sample's.</summary>

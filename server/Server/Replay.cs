@@ -343,7 +343,7 @@ public static class Replay
     /// labels, the texture names and the populations of every reserve. The operator's data files in `data_dir` (`DataFile`): `catalogue.json` (the application catalogue: species, items, reserves, locations, missions; without it the install's
     /// catalogue, so no missions and no bundles), `avatars.json` (the avatar list), `challenges.json` (the challenge definitions), `mission_rules.json` and `mission_areas.json`. Null when there is no connect
     /// sample in the install. `upkeep` false (an admin command): the start's writing passes are left out (<see cref="State"/>), so the command never holds the write lock the running server's players wait for (#1199). `recount` false: only the hunterscore recount is left out (the serving start runs it itself, <see cref="StartPasses"/>).</summary>
-    public static State? LoadState(JsonObject cfg, string workDir, TextWriter? log = null, bool readOnly = false, bool upkeep = true, bool recount = true, bool migrate = true, StartLog? start = null)
+    public static State? LoadState(JsonObject cfg, string workDir, TextWriter? log = null, bool readOnly = false, bool upkeep = true, bool recount = true, bool migrate = true, StartLog? start = null, bool deferRefills = false)
     {
         var facts = Facts.Default;
         var item = Install.ItemDefinitions(S(cfg, "install_dir"));  // the item definitions the game keeps in its archives: the `parent` chain groups weapon variants into the family that shares one weapon skill
@@ -373,7 +373,7 @@ public static class Replay
             avatars: avatarsJson as JsonArray,
             challenges: challengesJson as JsonArray,
             seasonal: SeasonalEvent.Parse(cfg["event"]), missionRules: File.Exists(missionRules) ? State.ReadMissionRules(missionRules) : null,
-            spawnNamedAnimals: (bool?)cfg["spawn_named_animals"] ?? false, writeNamedAnimals: !readOnly, upkeep: upkeep, recount: recount, migrate: migrate, startLog: start,
+            spawnNamedAnimals: (bool?)cfg["spawn_named_animals"] ?? false, writeNamedAnimals: !readOnly, upkeep: upkeep, recount: recount, migrate: migrate, startLog: start, deferRefills: deferRefills,
             missionAreas: File.Exists(missionAreas) ? State.ReadMissionAreas(missionAreas) : null)
         {
             CatalogueFile = catalogue, AvatarsFile = avatarsFile, ChallengesFile = challengesFile, Photos = PhotoStores.Open(cfg, workDir),

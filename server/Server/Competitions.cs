@@ -227,6 +227,16 @@ sealed class CompetitionEntriesTable : IAggregate
 
     public string? Fingerprint(Db con) => con.Campaign?.Competitions is { } list ? Competition.Fingerprint(list) + (con.Filtering ? ";counted" : "") : null;
 
+    /// <summary>Old rows stand in when every competition in force had rows under the same counting version and the same id, time and rule: only the weapons the rule's picks resolve to may differ, or a competition may be gone.
+    /// A new or redefined competition would show an empty or another board.</summary>
+    public bool StandsIn(string filledUnder, string fingerprint)
+    {
+        string[] was = filledUnder.Split(';', 2), now = fingerprint.Split(';', 2);  // the version, then one entry a competition (Competition.Fingerprint)
+        static IEnumerable<string> Defined(string entries) => entries.Split('|', StringSplitOptions.RemoveEmptyEntries)
+            .Select(e => e[..e.LastIndexOf(';', e.LastIndexOf(';') - 1)]);  // without the included and excluded item ids
+        return was[0] == now[0] && !Defined(now[1]).Except(Defined(was[1])).Any();
+    }
+
     /// <summary>Adds the kill to each competition it counts for and queues the `update 3` notice of each for the account's next heartbeat (with the new place when it changed).</summary>
     public void OnHarvest(Db con, long kill)
     {
@@ -374,7 +384,7 @@ public sealed partial class State
         competitions = [.. Competition.Parse(cfg).Select(Resolve)];
         try
         {
-            if (fill) FillCompetitions(false);  // fills under the new list (the hook points read it from this state)
+            if (fill && !DeferCompetitions()) FillCompetitions(false);  // fills under the new list (the hook points read it from this state)
         }
         catch
         {
@@ -382,6 +392,16 @@ public sealed partial class State
             throw;
         }
         CompetitionsJson = cfg?.ToJsonString();
+    }
+
+    bool DeferCompetitions()
+    {
+        if (Store.Deferred is not { } deferred) return false;  // after the start, or a command: filled here
+        using var con = Store.Open();
+        con.Begin();
+        var later = Aggregates.Defer(con, CompetitionEntriesTable.Instance, CompetitionEntriesTable.Instance.Fingerprint(con)!, deferred);
+        con.Commit();
+        return later;
     }
 
     Competition Resolve(Competition c)

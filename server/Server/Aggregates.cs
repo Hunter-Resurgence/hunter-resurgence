@@ -21,6 +21,10 @@ public interface IAggregate
     /// Null when this connection cannot tell (an aggregate that needs the server state, <see cref="Db.Campaign"/>, on a store opened without one): the table is then created if it is missing and otherwise left as it is.</summary>
     string? Fingerprint(Db con);
 
+    /// <summary>Whether the rows filled under <paramref name="filledUnder"/> may be served until they are filled under <paramref name="fingerprint"/> (both without the `;counted` mark), so that the start can listen first
+    /// (<see cref="Aggregates.Defer"/>): they must be a complete board for everything the new rule shows. False (the default): filled before the server listens.</summary>
+    bool StandsIn(string filledUnder, string fingerprint) => false;
+
     /// <summary>A harvest was stored as <paramref name="kill"/> of the account of <paramref name="con"/>, in the harvest's transaction: update the rows it changes. Cheaper than <see cref="Rebuild"/>, and equal to it.</summary>
     void OnHarvest(Db con, long kill);
 
@@ -92,7 +96,7 @@ public static class Aggregates
 
     /// <summary>The schema step (every start, guarded by the tables and their fingerprints): an aggregate whose table does not exist, or whose <see cref="IAggregate.Fingerprint"/> differs from the one it was filled under
     /// (`aggregate_marks`), is created and filled for every account, from the data its rebuild reads. The harvests after it keep it right; a change of the rules that shape its rows refills it at the next start.</summary>
-    public static void Migrate(Db con)
+    public static void Migrate(Db con, List<IAggregate>? deferred = null)
     {
         con.Script("""
             CREATE TABLE IF NOT EXISTS aggregate_marks (name TEXT PRIMARY KEY, fingerprint TEXT NOT NULL) WITHOUT ROWID;
@@ -100,6 +104,7 @@ public static class Aggregates
             """);
         foreach (var aggregate in All)
         {
+            if (deferred?.Contains(aggregate) == true) continue;  // filled after the start: it has no mark meanwhile
             var made = (long)con.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?", aggregate.Table)! > 0;
             var fingerprint = aggregate.Fingerprint(con);
             if (made) con.Script(aggregate.Schema);  // a table added to an aggregate that is there already
@@ -109,10 +114,43 @@ public static class Aggregates
                 con.Script(aggregate.Schema);
                 continue;
             }
+            if (made && Defer(con, aggregate, fingerprint, deferred)) continue;
             var timer = System.Diagnostics.Stopwatch.StartNew();
             Fill(con, aggregate, fingerprint);
             if (con.Scalar("SELECT 1 FROM accounts LIMIT 1") is not null)  // not on an empty database, so not on the one in memory Store.Expected reads: it would end up in a command's output
                 Console.WriteLine($"{aggregate.Table}: filled from every account's data in {timer.ElapsedMilliseconds} ms (new table or new rule)");
+        }
+    }
+
+    /// <summary>In the caller's transaction, at a start that may fill after it listens (<paramref name="deferred"/>: `serve`): a table that was filled whole under another rule, whose rows stand in under this one
+    /// (<see cref="IAggregate.StandsIn"/>), is left as it is and added to <paramref name="deferred"/> for <see cref="Refill"/>. Its mark goes with this transaction, so a server stopped before the refill, or a rollback to the previous one,
+    /// finds no mark and fills the table before it listens. Never across a change of who is counted (`;counted`): those rows would show others what is left out for them.</summary>
+    internal static bool Defer(Db con, IAggregate aggregate, string fingerprint, List<IAggregate>? deferred)
+    {
+        const string counted = ";counted";
+        if (deferred is null || con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = ?", aggregate.Table) is not string mark || mark == fingerprint
+            || mark.EndsWith(counted, StringComparison.Ordinal) != fingerprint.EndsWith(counted, StringComparison.Ordinal)
+            || !aggregate.StandsIn(mark.Replace(counted, ""), fingerprint.Replace(counted, ""))) return false;
+        con.Exec("DELETE FROM aggregate_marks WHERE name = ?", aggregate.Table);
+        deferred.Add(aggregate);
+        Console.WriteLine($"{aggregate.Table}: its rule changed: the rows of the previous one are served until it is filled again after the start");
+        return true;
+    }
+
+    /// <summary>The fill a start left for after it (<see cref="Defer"/>): swapped in by <see cref="FillSwapped"/> under the rule of this moment, unless another process filled the table under it meanwhile.</summary>
+    internal static void Refill(Store store, IAggregate aggregate)
+    {
+        lock (FillLock)  // the rule is read inside it: a settings edit's fill waits for this one, so the mark says what was filled
+        {
+            string fingerprint;
+            using (var con = store.Open())
+            {
+                fingerprint = aggregate.Fingerprint(con)!;
+                if (con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = ?", aggregate.Table) is string mark && mark == fingerprint) return;
+            }
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            if (FillSwapped(store, aggregate, fingerprint) is not null)  // null: another process took over, and writes the table and its mark
+                Console.WriteLine($"{aggregate.Table}: filled from every account's data in {timer.ElapsedMilliseconds} ms after the start");
         }
     }
 

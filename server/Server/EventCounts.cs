@@ -22,6 +22,13 @@ sealed class EventCountsTable : IAggregate
 
     public string? Fingerprint(Db con) => con.Campaign is { } campaign ? campaign.Rule + (con.Filtering ? ";counted" : "") : null;
 
+    /// <summary>Old rows stand in for the same campaign (counting version, event, start, animal), whose end, coats or ammunition moved; another event has no rows yet, and would show an empty board.</summary>
+    public bool StandsIn(string filledUnder, string fingerprint)
+    {
+        string[] was = filledUnder.Split(';'), now = fingerprint.Split(';');
+        return was.Length == now.Length && now.Length > 4 && (was[0], was[1], was[2], was[4]) == (now[0], now[1], now[2], now[4]);
+    }
+
     public void OnHarvest(Db con, long kill)
     {
         if (con.Campaign is not { Event: { } e } campaign || campaign.Count(con, kill, own: true) == 0) return;

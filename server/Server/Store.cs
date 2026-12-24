@@ -677,9 +677,10 @@ public sealed class Store
     readonly string path;
 
     /// <summary><paramref name="campaign"/>: the counter of the campaign's harvests every connection carries (<see cref="EventCountsTable"/> needs the ammunition rule of the <see cref="State"/>); a store opened without one (an admin tool) leaves `event_counts` as it is.</summary>
-    public Store(string path, ICampaignCount? campaign = null, bool upkeep = true, bool migrate = true, StartLog? start = null)
+    public Store(string path, ICampaignCount? campaign = null, bool upkeep = true, bool migrate = true, StartLog? start = null, bool deferRefills = false)
     {
         this.path = path;
+        Deferred = deferRefills ? [] : null;
         Campaign = campaign;
         connectionString = new SqliteConnectionStringBuilder { DataSource = path, Pooling = true }.ToString();
         if (migrate) Migrate(start: start);
@@ -696,6 +697,16 @@ public sealed class Store
         }
     }
 
+    /// <summary>The aggregate tables the start left with the rows of their previous rule, for <see cref="State.RefillDeferred"/> (<see cref="Aggregates.Defer"/>); null when this store fills every table as it opens, or once they are taken.</summary>
+    internal List<IAggregate>? Deferred { get; private set; }
+
+    internal List<IAggregate> TakeDeferred()
+    {
+        var taken = Deferred ?? [];
+        Deferred = null;  // from here on every fill is made where it is asked for
+        return taken;
+    }
+
     /// <summary>A pooled connection for one account (null: only the shared tables, accounts and tokens).</summary>
     public Db Open(long? account = null) => new(connectionString, account) { Campaign = Campaign, Filtering = Filtering };
 
@@ -707,11 +718,12 @@ public sealed class Store
     public void Filter(bool on)
     {
         if (!on && !Filtering) return;
+        if (on != Filtering) Deferred?.Clear();  // rows of the other view stand in for nothing: every table is filled here
         using var con = Open();
         con.Begin();
         con.Script(on ? "CREATE TABLE IF NOT EXISTS boards_mark (enforce INTEGER PRIMARY KEY); INSERT OR IGNORE INTO boards_mark VALUES (1)" : "DELETE FROM boards_mark");
         Filtering = con.Filtering = on;
-        Aggregates.Migrate(con);
+        Aggregates.Migrate(con, Deferred);
         con.Exec("UPDATE accounts SET shown_hunterscore = NULL WHERE shown_hunterscore IS NOT NULL");
         if (on)
             foreach (var id in Decisions.Withholding(con))
@@ -1217,7 +1229,7 @@ public sealed class Store
         // #1159, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above: a heartbeat's challenge reads the deaths of the last minutes (Challenges.cs, DeathRows) and the harvests by receive time through it, not all the account's events under the write lock
         con.Script("CREATE INDEX IF NOT EXISTS events_ts ON events (account_id, event, ts)");
         start?.Step("database: schema");
-        Aggregates.Migrate(con);  // schema 54 (#747), every start and guarded by its tables (not by the version), like the steps above: the per-player aggregates (`bests`, ...) are made and filled once
+        Aggregates.Migrate(con, Deferred);  // schema 54 (#747), every start and guarded by its tables (not by the version), like the steps above: the per-player aggregates (`bests`, ...) are made and filled once
         start?.Step("database: aggregate tables");
         con.Script(PrivateMessageTables);  // schema 55 (#1545), every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         Holds.Migrate(con);  // #1760, every start and guarded by its own IF NOT EXISTS and by the placeholder rows themselves (not by the version): the operator's holds, and the hand-written `held` claim rows turned into profile holds

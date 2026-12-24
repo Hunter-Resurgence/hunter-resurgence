@@ -1671,7 +1671,7 @@ async Task Serve()
     start.Step("process and settings");
     Console.WriteLine($"archives: {ArcList.ArchiveIndex((string)settings.Cfg["install_dir"]!).Count} entries");
     start.Step("archive index");
-    var state = Replay.LoadState(settings.Cfg, settings.DataDir, Console.Out, recount: false, start: start);  // the recount is one of the start passes (StartPasses)
+    var state = Replay.LoadState(settings.Cfg, settings.DataDir, Console.Out, recount: false, start: start, deferRefills: true);  // the recount is one of the start passes (StartPasses); a table whose rule changed may be filled after the listen
     Console.WriteLine("player state: " + (state != null ? Path.Combine(settings.DataDir, "state.db") : "off (no connect sample in the install)"));
     if (state != null) Console.WriteLine(PhotoStores.StartLine(settings.Cfg, settings.DataDir));
     if (state is { Online: true })
@@ -1725,12 +1725,17 @@ async Task Serve()
         if (DirectHost.StartLine(settings.Cfg) is { } direct) Console.WriteLine(direct);  // docs/server.md#the-game-without-the-player-kit
         if (state is { Online: true })
             Console.WriteLine($"leaderboards: {state.UnsureRestored} restored trophies could be non-typical racks (their score fits both) and rank on the typical boards");
+        var refilled = new TaskCompletionSource();  // the settings are read again only after the start's own refills: a settings edit never meets one half-made
         if (state is not null)
         {
             // LiveReferrals stays off until the start passes have decided and run
             state.SettingsStart = settings.Raw!.ToJsonString();  // with the bonuses in force at a decision, the settings version a kill records
             var bonuses = new GmBonusWatch(state, settingsFile, settings, game) { Alert = text => Alerts.Review(game.Cfg, text) };  // every setting again within 5 s of a change of the file (docs/server.md#settings-reload)
-            app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(() => bonuses.Run(app.Lifetime.ApplicationStopping)));
+            app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
+            {
+                await refilled.Task;
+                await bonuses.Run(app.Lifetime.ApplicationStopping);
+            }));
         }
         app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(() => Replay.CheckMirror(settings.MirrorDir, app.Lifetime.ApplicationStopping)));  // the mirror's pictures are looked at beside the serving (docs/server.md#mirror-pictures)
         start.Step("server built");
@@ -1740,6 +1745,8 @@ async Task Serve()
         if (state is not null)  // the server answers while the stamp is decided and the passes run: each account in transactions of its own (docs/server.md, "The start passes")
             _ = Task.Run(() =>
             {
+                state.RefillDeferred();  // before the passes, not beside them: they read the boards, and share the CPU
+                refilled.SetResult();
                 try { StartPasses.RunIfChanged(state, settings.DataDir, settings.Cfg); }
                 catch (Exception e)
                 {
