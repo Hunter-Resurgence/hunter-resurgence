@@ -11,7 +11,7 @@ public static class PlayerRows
     public static readonly string[] ModelTables = ["items", "purchases", "wallet", "skills", "profile", "statistics", "achievements", "trophies", "lodges", "extras", "loadouts", "missions", "mission_prefs", "challenges"];
 
     /// <summary>The shared tables that record what an account was given: `mission_rewards` (#1356), `event_prizes` (#962) and `present_prizes` (#1977) go with the items, wallet and trophies they gave, so a completion after the reset gives them once more.
-    /// Except: a restore puts the items back (#1924), so it keeps `mission_rewards` and the `present_prizes` rows of gifts given as items; and when the wallet is kept, `event_prizes` (its em$ are still in it) and the `present_prizes` rows that paid gm$ (a gift paid back as gm$ must not be paid twice).</summary>
+    /// Except: a restore puts the items and trophies back (#1924), so it keeps `mission_rewards`, `event_prizes` (with its trophy) and the `present_prizes` rows of gifts given as items; and when the wallet is kept, `event_prizes` (its em$ are still in it) and the `present_prizes` rows that paid gm$ (a gift paid back as gm$ must not be paid twice).</summary>
     static readonly string[] GivenTables = ["mission_rewards", "event_prizes", "present_prizes"];
 
     /// <summary>The tables of the two lists above that a plain archive claim keeps (#2199): the missions, which the archive does not hold, and the records of what missions and present gifts gave here (the items still held are put back, so nothing is given or paid again). The other records of what was won or given here are in neither list and always stay.</summary>
@@ -19,7 +19,7 @@ public static class PlayerRows
 
     /// <summary>Delete the account's profile rows (<see cref="ModelTables"/>: items, wallet, skills, profile, statistics, achievements, trophies,
     /// lodges, extras, loadouts, missions, challenges, and what was recorded as given: <see cref="GivenTables"/>) before a restore writes them again. keepPrizes: the caller keeps the wallet (writes it again), so
-    /// `event_prizes` stays: the em$ it paid are in that wallet, and a second `admin event-prizes --apply` must not pay them again (it gives back a missing trophy only); so do the `present_prizes` rows that paid gm$. Hunt history (events, expeditions, kills, harvests, photos,
+    /// `event_prizes` stays (as it does in every restore): the em$ it paid are in that wallet, and a second `admin event-prizes --apply` must not pay them again (it gives back a missing trophy only); so do the `present_prizes` rows that paid gm$. Hunt history (events, expeditions, kills, harvests, photos,
     /// messages, pending) and restore_audit stay, and so do the days of daily missions completed here and the days counted for an event (the calendar and streak are made again).
     /// restore: a restore, not a reset to a new account, so the records of the items given here stay (<see cref="GivenTables"/>).
     /// claim (a plain archive claim): the <see cref="ClaimKeeps"/> and the daily missions' calendar and streak stay as they are.</summary>
@@ -27,7 +27,7 @@ public static class PlayerRows
     {
         foreach (var table in ModelTables.Concat(GivenTables).Except(claim ? ClaimKeeps : []))
         {
-            if (keepPrizes && table == "event_prizes" || restore && (table == "mission_rewards" || keepPrizes && table == "present_prizes")) continue;
+            if (keepPrizes && table == "event_prizes" || restore && (table is "mission_rewards" or "event_prizes" || keepPrizes && table == "present_prizes")) continue;
             con.Exec($"DELETE FROM {table} WHERE account_id = $a" + (table != "present_prizes" ? "" : restore ? " AND gm > 0" : keepPrizes ? " AND gm = 0" : ""));
         }
         if (!claim)

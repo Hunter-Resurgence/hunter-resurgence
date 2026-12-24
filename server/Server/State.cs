@@ -1311,6 +1311,7 @@ public sealed partial class State
     {
         var wallet = keepWallet ? con.Rows("SELECT currency, amount FROM wallet WHERE account_id = $a").Select(r => ((string)r[0], Convert.ToDouble(r[1], CultureInfo.InvariantCulture))).ToList() : [];
         PlayerRows.ClearModel(con, keepPrizes: keepWallet);
+        con.Exec("INSERT OR REPLACE INTO restore_repairs (account_id, payment, ts, given) VALUES ($a, 0, ?, 0)", Store.Now());  // what was given before this is taken for good (State.RevokedAt)
         Seed(con, start);
         foreach (var (currency, amount) in wallet) PlayerRows.SetWallet(con, currency, amount);
         con.Exec("UPDATE accounts SET handle = ?, account = ?, start_kit = ? WHERE id = ?", handle, Py.Dumps(NewAccount(id, handle)), facts.StartVersion(), id);

@@ -577,10 +577,10 @@ public class RestoreKeepTests : StateTestBase
         Assert.Empty(Parts(state.RepairRestores(apply: true, undo: TextWriter.Null)).Items);
 
         var lines = undo.ToString().Split('\n');
-        Assert.Equal("""{"restored":3,"skipped":0,"applied":false}""", state.UndoRepair(lines, apply: false));
-        Assert.Equal("""{"restored":3,"skipped":0,"applied":true}""", state.UndoRepair(lines, apply: true));
+        Assert.Equal("""{"restored":3,"skipped":0,"applied":false}""", state.UndoRepair(lines, apply: false)[^1]);
+        Assert.Equal("""{"restored":3,"skipped":0,"applied":true}""", state.UndoRepair(lines, apply: true)[^1]);
         Assert.Equal(before, (string.Join(";", Held()), string.Join(";", LodgeIds())));
-        Assert.Equal("""{"restored":0,"skipped":3,"applied":true}""", state.UndoRepair(lines, apply: true));
+        Assert.Equal("""{"restored":0,"skipped":3,"applied":true}""", state.UndoRepair(lines, apply: true)[^1]);
         Assert.Equal(3, Parts(state.RepairRestores(apply: false)).Items.Length);  // the restore is judged again
     }
 
@@ -591,5 +591,144 @@ public class RestoreKeepTests : StateTestBase
         Restorer.Import(state, Zip(), ME, tmp);
         Sql("DELETE FROM items WHERE account_id = $a AND item_id = 6106");  // taken away by an operator afterwards
         Assert.Empty(Parts(state.RepairRestores(apply: true, undo: TextWriter.Null)).Items);
+    }
+
+    // ---- review round 1 of #2342
+
+    /// <summary>A copy the schema step that made `purchases` could not mark (the account had paid for the item too) is not taken for one got here.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]  // and one given since the old restore is still kept
+    public void TestACopyOfAnOldRestoreThatTheBackfillLeftWithoutARowIsNotAdded(bool givenSince)
+    {
+        var zip = Zip(Copy(6106, 9201));
+        Restorer.Import(state, zip, ME, tmp);
+        Buy(6106);
+        Sql("UPDATE restore_audit SET ts = ts - 2000 WHERE account_id = $a");  // the restore and the purchase are older than `purchases`
+        Sql("UPDATE restore_audit SET report = replace(report, ?, '') WHERE account_id = $a", State.GotHerePutBack);
+        Sql("UPDATE wallet_log SET ts = ts - 1000 WHERE account_id = $a");
+        Sql("DELETE FROM purchases WHERE account_id = $a");
+        using (var con = state.Store.Open())
+            con.Script(Store.RestoredBackfill);
+        if (givenSince) Assert.True(state.GrantItems(ME, 6106));
+
+        Restorer.Import(state, zip, ME, tmp);
+
+        Assert.Equal(givenSince ? 2 : 1, Owned(6106).Length);
+    }
+
+    [Fact]
+    public void TestGivenCopiesOfAStartItemStayThroughAnyNumberOfRestores()
+    {
+        Assert.True(state.GrantItems(ME, 512, 3));
+        var zip = Zip();
+        for (var run = 0; run < 4; run++)
+        {
+            Restorer.Import(state, zip, ME, tmp);
+            Assert.Equal(3, Owned(512).Length);
+        }
+    }
+
+    [Fact]
+    public void TestAGivenCopyOfAStartItemStaysWhenTheKitsCopyIsGone()
+    {
+        Sql("DELETE FROM items WHERE account_id = $a AND item_id = 512");
+        Assert.True(state.GrantItems(ME, 512));
+        Restorer.Import(state, Zip(), ME, tmp);
+        Assert.Single(Owned(512));
+    }
+
+    [Fact]
+    public void TestAKitARestoreAddedIsNotKeptNextToTheCopyOfALaterBackup()
+    {
+        Restorer.Import(state, Zip(), ME, tmp);  // the zip holds no 512: the kit's pass adds it
+        var second = TestZip.Own().Replace("Inventory_dict.json", $$"""{{{Copy(512, 9201)}}}""").Write(tmp, "second.zip");
+        Restorer.Import(state, second, ME, tmp);
+        Assert.Equal([9201L], Owned(512));
+    }
+
+    [Fact]
+    public void TestTheUndoLeavesACopyThatOnlyReusesTheGuidAndKeepsItsPaymentHandled()
+    {
+        Buy(6106);
+        OldRestore();
+        var undo = new StringWriter();
+        state.RepairRestores(apply: true, undo: undo);
+        var guid = Assert.Single(Owned(6106));
+        Sql("DELETE FROM items WHERE account_id = $a AND item_id = 6106");  // sold
+        Sql("DELETE FROM purchases WHERE account_id = $a AND guid = ?", guid);
+        Sql("UPDATE wallet_log SET ts = ts - 1000 WHERE account_id = $a");
+        Buy(6106);
+        Sql("UPDATE purchases SET ts = ts + 1 WHERE account_id = $a AND guid = ?", guid);
+        Assert.Equal([guid], Owned(6106));
+        Sql("UPDATE pending SET body = ? WHERE account_id = $a", """{"newer": 1}""");  // ids of delivered updates are used again
+        var pending = (long)One("SELECT COUNT(*) FROM pending WHERE account_id = $a")!;
+
+        var lines = state.UndoRepair(undo.ToString().Split('\n'), apply: true);
+
+        Assert.Equal([guid], Owned(6106));
+        Assert.Equal("""{"restored":0,"skipped":1,"applied":true}""", lines[^1]);
+        Assert.Contains(lines, l => l.Contains("\"skipped\""));
+        Assert.Contains(lines, l => l.Contains("\"kept\""));
+        Assert.Equal(pending, (long)One("SELECT COUNT(*) FROM pending WHERE account_id = $a")!);
+        Assert.Empty(Parts(state.RepairRestores(apply: false)).Items);
+    }
+
+    [Fact]
+    public void TestTheRepairListsWhatItCannotDecideForAnAccountThatWasGivenTheItemAgain()
+    {
+        Assert.True(state.GrantItems(ME, 6106));
+        DroppedByAnOlderRestore(6106);
+        Assert.True(state.GrantItems(ME, 6106));  // given again since
+
+        var (items, _, total) = Parts(state.RepairRestores(apply: false));
+
+        var line = Assert.Single(items);
+        Assert.Equal((0, 1), ((int)line["given"]!, (int)line["undecided"]!));
+        Assert.Equal(1, (int)total["undecided"]!);
+    }
+
+    [Fact]
+    public void TestNothingARevokeTookIsGivenBackByTheRepairOrARestore()
+    {
+        Assert.True(state.GrantItems(ME, 6106));
+        Assert.True(state.GrantItems(ME, 6120));
+        using (var con = state.Store.Open(ME))
+        {
+            con.Begin();
+            state.ResetToStart(con, ME, "sample", keepWallet: true);
+            con.Commit();
+        }
+        Sql("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, 700, 6120, 0, '{}', 10)");  // a free box since
+        OldRestore();
+        Assert.Empty(Parts(state.RepairRestores(apply: false)).Items);
+        Assert.Equal(0, (int)Parts(state.RepairRestores(apply: false)).Total["skippedConsumables"]!);
+        Sql("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, 700, 6120, 0, '{}', 10)");
+        Restorer.Import(state, Zip(), ME, tmp);
+        Assert.Empty(Owned(6120));
+    }
+
+    [Fact]
+    public void TestAnOwnBackupKeepsTheCommunityPrizesRecordWithItsTrophy()
+    {
+        Sql("INSERT INTO event_prizes (event, account_id, level, em, ts) VALUES ('campaign', $a, 1, 150, 1)");
+        using (var con = state.Store.Open(ME))
+            PlayerRows.AddTrophy(con, "/v1/Trophy/list", "77", O("""{"id": 77, "name": "Test Lantern", "prize": "campaign", "ts": 1}"""));
+
+        Restorer.Import(state, Zip(), ME, tmp);
+
+        Assert.Equal((1L, 1L), ((long)One("SELECT COUNT(*) FROM event_prizes WHERE account_id = $a")!, (long)One("SELECT COUNT(*) FROM trophies WHERE account_id = $a AND node LIKE '%Test Lantern%'")!));
+    }
+
+    [Fact]
+    public void TestASkillAboveTheTopLevelCountsAsTheTopLevel()
+    {
+        using (var con = state.Store.Open(ME))
+        {
+            PlayerRows.SetSkill(con, "tracking", 5, Skills.Xp(999));
+            PlayerRows.SetSkill(con, "spotting", 5, Skills.Xp(999));
+        }
+        Restorer.Import(state, Zip(), ME, tmp);
+        Assert.Equal((Skills.Xp(Skills.MAX_LEVEL), Skills.Xp(Skills.MAX_LEVEL)), (Xp("tracking", 5), Xp("spotting", 5)));
     }
 }

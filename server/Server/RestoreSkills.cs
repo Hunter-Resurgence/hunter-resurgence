@@ -18,16 +18,18 @@ public sealed partial class State
         [.. con.Rows("SELECT kind, key, xp FROM skills WHERE account_id = $a").Select(r => ((string)r[0], (long)r[1], Convert.ToDouble(r[2])))];
 
     /// <summary>A restore never lowers a skill (#1924): after the restored rows are written, each row the account had (<paramref name="own"/>, the weapon rows one per weapon type) that is higher than the stored one, and than a fresh skill, is written back.
-    /// Returns how many.</summary>
+    /// A value above the top level counts, and is written back, as the top level. Returns how many.</summary>
     internal int KeepSkills(Db con, List<(string Kind, long Key, double Xp)> own)
     {
         var stored = SkillRows(con).ToDictionary(r => (r.Kind, r.Key), r => r.Xp);
         var rows = own.Where(r => r.Kind != "weapon")
             .Concat(OneSkillPerWeaponType(own.Where(r => r.Kind == "weapon").Select(r => (r.Key, r.Xp))).Select(r => (Kind: "weapon", r.Key, r.Xp)));
         var kept = 0;
-        foreach (var (kind, key, xp) in rows)
+        var top = Skills.Xp(Skills.MAX_LEVEL);
+        foreach (var (kind, key, held) in rows)
         {
-            if (xp <= Math.Max(Skills.FRESH_XP, stored.GetValueOrDefault((kind, key)))) continue;
+            var xp = Math.Min(held, top);
+            if (xp <= Math.Max(Skills.FRESH_XP, Math.Min(stored.GetValueOrDefault((kind, key)), top))) continue;
             PlayerRows.SetSkill(con, kind, key, xp);
             kept++;
         }

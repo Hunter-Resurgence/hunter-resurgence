@@ -1027,7 +1027,8 @@ void Admin(string[] a)
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         if (restoreFile is not null)
         {
-            Console.WriteLine(loaded.UndoRepair(File.ReadLines(restoreFile), apply));
+            foreach (var line in loaded.UndoRepair(File.ReadLines(restoreFile), apply))
+                Console.WriteLine(line);
             return;
         }
         long? only = null;

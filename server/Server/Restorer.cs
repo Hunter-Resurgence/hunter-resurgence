@@ -510,8 +510,13 @@ public static class Restorer
             if (filled is null) lines.Add(State.GotHerePutBack + (keptLodges?.GotHere ?? 0));  // also 0: `admin restore-repair` takes a restore with this line to have dropped nothing got here
 
             // every restore leaves at least the starting kit: each start item id the account lacks is added as a new account gets it (its slot unless taken, else the backpack)
-            var added = PlayerRows.AddMissingStart(con, kit, con.Rows("SELECT item_id, slot FROM items WHERE account_id = $a").Select(r => ((long)r[0], (long)r[1])), (long)con.Scalar("SELECT COALESCE(MAX(guid), 0) FROM items WHERE account_id = $a")!);
+            var last = (long)con.Scalar("SELECT COALESCE(MAX(guid), 0) FROM items WHERE account_id = $a")!;
+            var added = PlayerRows.AddMissingStart(con, kit, con.Rows("SELECT item_id, slot FROM items WHERE account_id = $a").Select(r => ((long)r[0], (long)r[1])), last);
             if (added > 0) lines.Add($"start items added: {added}");
+            // the kit a restore adds is marked as brought by it: the next restore replaces it and does not take it for a copy got here (State.KitCopies)
+            if (added > 0 && filled is null)
+                foreach (var r in con.Rows("SELECT guid, item_id FROM items WHERE account_id = $a AND guid > ?", last))
+                    PlayerRows.MarkRestored(con, (long)r[0], (long)r[1]);
 
             // one weapon to a weapon slot and one fitting ammunition to its ammunition slot (the zip's two inventory replies can each hold one): the others go to the lodge (#1009)
             var lodged = state.SettleEquipped(con);
