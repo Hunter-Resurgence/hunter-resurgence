@@ -784,7 +784,7 @@ public class DirectStartTests
 
     static string Failed(string at, int status = 0) => $"{at}\tV1 <- {status}: {ConnectUrl} | body: \n{at}\tApplyLoadCompletion - success: false\n";
 
-    // #1118: the advice by the connect's own result, 12002, not by the netlog's "60000 ms elapsed" line. reach: whether the server answers the launcher
+    // #1118: the advice by the connect's own result, 12002 (or, unread, the netlog's times), not by its "60000 ms elapsed" line. reach: whether the server answers the launcher
     public static TheoryData<string, string, int, uint?, int, bool, string?> ConnectEnds => new()
     {
         { "timed out before 60 s", NoReply(3, Failed("12:00:48.000")), 0, 12002u, DirectMode.CouldNotConnect, true, "timeout" },
@@ -793,7 +793,11 @@ public class DirectStartTests
         { "the game closed before the connect ended", NoReply(2, "12:00:40.000\tWM_CLOSE\n"), 0, null, 0, true, null },
         { "a crash before the connect ended", NoReply(1, ""), 0, null, unchecked((int)3221225477u), true, null },
         { "a refused sign-in", NoReply(0, Failed("12:00:01.450", 401)), 401, 0u, 0, true, null },
-        { "a server that is down", NoReply(1, Failed("12:00:22.000")), 0, 12002u, DirectMode.CouldNotConnect, false, "offline" },
+        { "timed out, the launcher's check failing too", NoReply(1, Failed("12:00:22.000")), 0, 12002u, DirectMode.CouldNotConnect, false, "timeout" },
+        { "timed out at 60 s, no result read", NoReply(3, Failed("12:01:01.210")), 0, null, DirectMode.CouldNotConnect, false, "timeout" },
+        { "no reply before 60 s, no result read", NoReply(3, Failed("12:00:48.000")), 0, null, DirectMode.CouldNotConnect, true, "online" },
+        { "a server that is down: refused", NoReply(1, Failed("12:00:22.000")), 0, 12029u, DirectMode.CouldNotConnect, false, "offline" },
+        { "a server that is down: 502", NoReply(3, Failed("12:00:51.000", 502)), 502, 0u, DirectMode.CouldNotConnect, false, null },
         { "a server that refuses the connection", NoReply(1, Failed("12:00:22.000")), 0, 12029u, DirectMode.CouldNotConnect, true, "online" },
     };
 
@@ -826,6 +830,11 @@ public class DirectStartTests
         Assert.False(DirectMode.Verdict((true, 403), 0, ran, timedOut).TimedOut);
         Assert.False(DirectMode.Verdict((true, null), 0, ran).TimedOut);
         Assert.False(DirectMode.Verdict((true, null), DirectMode.CouldNotConnect, ran).TimedOut);
+        // the netlog's times count only for a result that was not read
+        Assert.True(DirectMode.Verdict((true, 0), 0, ran, netlogTimedOut: true).TimedOut);
+        Assert.False(DirectMode.Verdict((true, 0), 0, ran, new ConnectResult(0, 12029), netlogTimedOut: true).TimedOut);
+        Assert.True(GameLog.ConnectTimedOut($"23:59:30.000\tV1 -> POST {ConnectUrl}\n00:00:30.009\tV1 <- 0: {ConnectUrl} | body: \n")); // over midnight
+        Assert.False(GameLog.ConnectTimedOut(NoReply(3, Failed("12:00:31.000", 503) + Failed("12:01:01.210"))));
     }
 
     [Fact]
