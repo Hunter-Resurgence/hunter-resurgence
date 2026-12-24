@@ -44,6 +44,7 @@ pub mod shot_weapon_name;
 pub mod spawn_fuel;
 pub mod species_kin;
 pub mod species_slots;
+pub mod track_fade;
 #[cfg(test)]
 mod vectors;
 pub mod wide_view;
@@ -201,6 +202,11 @@ pub fn apply_all(
         report,
         "animation_list",
         animation_list::AnimationList::KNOWN.apply(game),
+    );
+    tell(
+        report,
+        "track_fade",
+        track_fade::TrackFade::KNOWN.apply(game),
     );
     if start.frameless {
         tell(
@@ -369,6 +375,7 @@ mod tests {
             shot_scale::ShotScale,
             shot_weapon_name::ShotWeaponName,
             spawn_fuel::SpawnFuel,
+            track_fade::TrackFade,
             wide_view::WideView,
         );
         fixes.push(fix(
@@ -392,7 +399,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 33);
+        assert_eq!(fixes.len(), 34);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
