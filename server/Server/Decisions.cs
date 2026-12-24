@@ -44,6 +44,8 @@ public static class Decisions
                 con.Script($"ALTER TABLE {table} ADD COLUMN {column} {type}");
         // the cap on rows of unknown players finds the oldest by this, not by reading them all
         con.Script("CREATE INDEX IF NOT EXISTS solo_players_unknown ON solo_players (stored DESC, at DESC) WHERE known = 0");
+        // the shadowed hunts are read whole (the presents' community total, what is left out): few of many hunts
+        con.Script("CREATE INDEX IF NOT EXISTS expeditions_shadowed ON expeditions (shadowed) WHERE shadowed = 1");
     }
 
     // Whether the brought row's harvest is that account's: the same kill, in the same hunt, made at the same time (a hunt id is used again after its hunt is deleted). A row from before `harvested` has no time.
@@ -60,10 +62,11 @@ public static class Decisions
         // taken aside first, so that no row is in another's way, whatever id it goes to
         con.Script("CREATE TEMP TABLE moved AS SELECT * FROM brought_harvests WHERE 0");
         con.Unchecked("INSERT INTO temp.moved SELECT * FROM brought_harvests WHERE " + Astray);
+        var left = con.UncheckedRows("SELECT DISTINCT account_id FROM temp.moved");  // where the rows were: what they left out there counts again
         con.Unchecked("UPDATE temp.moved SET account_id = (SELECT h.account_id FROM expeditions e JOIN harvests h ON h.account_id = e.account_id AND "
                       + Same.Replace("brought_harvests.", "moved.") + " WHERE e.id = moved.expedition)" + " WHERE expedition IS NOT NULL");
         con.Unchecked("DELETE FROM brought_harvests WHERE " + Astray);
-        var accounts = con.UncheckedRows("SELECT DISTINCT account_id FROM temp.moved WHERE account_id IS NOT NULL").Select(r => (long)r[0]).ToList();
+        var accounts = left.Concat(con.UncheckedRows("SELECT DISTINCT account_id FROM temp.moved WHERE account_id IS NOT NULL")).Select(r => (long)r[0]).Distinct().ToList();
         // a row without an owner keeps its old id, under which it names no harvest: not put back
         con.Unchecked("INSERT OR IGNORE INTO brought_harvests SELECT * FROM temp.moved WHERE EXISTS (SELECT 1 FROM harvests h WHERE h.account_id = moved.account_id AND " + Same.Replace("brought_harvests.", "moved.") + ")");
         con.Script("DROP TABLE temp.moved");

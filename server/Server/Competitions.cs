@@ -234,19 +234,25 @@ sealed class CompetitionEntriesTable : IAggregate
         // the owner's view: a harvest left out for others still counts for him, and his notices are of the board as he sees it
         if (State.CompetitionHarvests(con, h => list.Any(c => c.FitsPage(h)), kill, own: true).FirstOrDefault() is not { } h) return;  // a harvest outside every rule's page: its hits are not read
         var voided = Voided(con);
-        var twoViews = State.Withholds(con);
+        var hits = new List<(Competition C, double Value, bool Shown, long? Before)>();
         foreach (var c in list)
             if (!voided.Contains((c.Id, 0)) && !voided.Contains((c.Id, kill)) && c.Value(h) is { } value)
             {
                 var shown = c.VisibleAt(server.Now);
-                var before = shown ? server.CompetitionPlace(con, c) : null;
-                if (twoViews) Rebuild(con);
-                else con.Exec("INSERT OR REPLACE INTO competition_entries (account_id, competition, kill, value, ts) VALUES (?, ?, ?, ?, ?)", con.Account, c.Id, kill, value, h.Ts);
-                if (!shown) continue;  // hidden: counted, not told
-                var after = server.CompetitionPlace(con, c);
-                var text = server.CountedToast(con, c, after is { } place && place != before ? place : null);
-                con.Exec("INSERT INTO pending (account_id, body) VALUES ($a, ?)", Py.Dumps(server.Toast(text)));
+                hits.Add((c, value, shown, shown ? server.CompetitionPlace(con, c) : null));  // every place is read before any row is written
             }
+        if (hits.Count == 0) return;
+        if (State.Withholds(con)) Rebuild(con);  // two views: one rebuild writes every competition's rows
+        else
+            foreach (var (c, value, _, _) in hits)
+                con.Exec("INSERT OR REPLACE INTO competition_entries (account_id, competition, kill, value, ts) VALUES (?, ?, ?, ?, ?)", con.Account, c.Id, kill, value, h.Ts);
+        foreach (var (c, _, shown, before) in hits)
+        {
+            if (!shown) continue;  // hidden: counted, not told
+            var after = server.CompetitionPlace(con, c);
+            var text = server.CountedToast(con, c, after is { } place && place != before ? place : null);
+            con.Exec("INSERT INTO pending (account_id, body) VALUES ($a, ?)", Py.Dumps(server.Toast(text)));
+        }
     }
 
     public void Rebuild(Db con)

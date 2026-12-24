@@ -48,6 +48,13 @@ public sealed partial class State
     /// <summary>Account id to the end of its solo-only limit (Unix seconds), as last read from the stored decisions (<see cref="Seam"/>).</summary>
     internal volatile IReadOnlyDictionary<long, long> SoloUntil = new Dictionary<long, long>();
 
+    /// <summary>A restore gave the account <paramref name="from"/> the user id <paramref name="to"/>: its solo-only limit goes with it, without waiting for the next `sync`.</summary>
+    internal void MoveSolo(long from, long to)
+    {
+        if (SoloUntil.TryGetValue(from, out var until))
+            SoloUntil = new Dictionary<long, long>(SoloUntil) { [to] = until };
+    }
+
     /// <summary>Whether the account may only play solo now.</summary>
     public bool Solo(long account) => SoloUntil.TryGetValue(account, out var until) && until > Clock();
 }

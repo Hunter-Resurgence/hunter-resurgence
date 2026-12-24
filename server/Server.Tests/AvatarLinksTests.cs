@@ -326,6 +326,20 @@ public class AvatarLinksTests : StateTestBase
     }
 
     [Fact]
+    public async Task ASoloOnlyLimitGoesWithAnAccountAnApproveGivesAnotherUserId()
+    {
+        var uploads = new Uploads(state, tmp) { MinFreeBytes = 0 };
+        var player = state.Store.NextServerId();
+        state.CreateAccount(player, "player", "76561190000000001");  // invented
+        var id = uploads.Start(player)!;
+        await uploads.Part(player, id, 0, new MemoryStream(File.ReadAllBytes(SectionZip())));
+        Assert.Equal("review", (await uploads.Finish(player, id)).Kind);
+        state.SoloUntil = new Dictionary<long, long> { [player] = long.MaxValue };
+        Assert.Equal("restored", uploads.Approve(Row(player)).Kind);
+        Assert.True(state.Solo(1001));  // the never-played account took the zip's user id
+    }
+
+    [Fact]
     public void ImportPicturesCompletesAPicturesZipThatLacksLinks()
     {
         var zip = SectionZip();

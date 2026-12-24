@@ -33,7 +33,7 @@ sealed class BestsTable : IAggregate
         """;
 
     /// <summary>The version of what <see cref="State.Candidates"/> counts (raise it when that changes) and the variant bounds that put a restored rack on a board (<see cref="State.RestoredBoard"/>).</summary>
-    public string? Fingerprint(Db con) => "candidates-1;" + string.Join(';', Scoring.Variants.OrderBy(v => v.Key).Select(v => FormattableString.Invariant($"{v.Key}:{v.Value.Lo:R}:{v.Value.Hi:R}")));
+    public string? Fingerprint(Db con) => "candidates-1;" + string.Join(';', Scoring.Variants.OrderBy(v => v.Key).Select(v => FormattableString.Invariant($"{v.Key}:{v.Value.Lo:R}:{v.Value.Hi:R}"))) + (con.Filtering ? ";counted" : "");
 
     public void OnHarvest(Db con, long kill)
     {

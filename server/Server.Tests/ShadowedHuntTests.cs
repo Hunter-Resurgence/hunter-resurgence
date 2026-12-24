@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using Resurgence.Server;
+using static Resurgence.Server.Tests.Fixtures;
 
 namespace Resurgence.Server.Tests;
 
@@ -166,5 +167,162 @@ public partial class MpHarvestTests
         Decisions.Purge(state.Store, (long)now + 5);
         using var after = state.Store.Open();
         Assert.Equal((long)now + 5, after.Scalar("SELECT MAX(deleted_at) FROM decision_deletions WHERE player = ?", host));
+    }
+
+    void Restarted(string mode)
+    {
+        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false) { Clock = () => now };
+        Cup();
+        Decided.Seam(state, service, tmp, mode);
+    }
+
+    public static TheoryData<string, string> TransitionsOfTheHuntTables()
+    {
+        var data = new TheoryData<string, string>();
+        foreach (var table in (string[])["bests", "competition_entries", "shown_hunterscore"])
+            foreach (var name in TransitionWalk.Names)
+                data.Add(table, name);
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(TransitionsOfTheHuntTables))]
+    public void APrecomputedTableIsFilledAgainAtEveryChangeOfWhatIsLeftOut(string table, string transition)
+    {
+        Steams();
+        Restarted("off");
+        Game(GUEST);
+        Beat(HOST, Shot(470));
+        Beat(HOST, Skinned(470, seed: 9));
+        var (player, hunt) = (Refs.Player(HostSteam), HuntOf(HOST));
+        var real = (long)state.PublicUser(HOST, reader: HOST)["hunterscore"]!;
+        Assert.True(real > 0);
+
+        bool Listed(long? viewer) => table == "bests"
+            ? BoardCheck.Lines(state.Boards.All(viewer)).Any(l => l.Contains(" host "))
+            : state.CompetitionDetails(1000001, viewer ?? -1, 1, "")!["rows"]!.AsArray().Any(r => (string)r!["handle"]! == "host");
+
+        TransitionWalk.Run(transition, Restarted, v => Assert.True(Decisions.Shadow(state.Store, Refs, HostSteam, player, hunt, v, Next())),
+            () =>
+            {
+                TransitionWalk.PreviousRelease(state);
+                if (table != "shown_hunterscore") Assert.True(Listed(GUEST));  // that release reads the table and leaves nothing out
+            }, hidden =>
+            {
+                if (table == "shown_hunterscore")
+                {
+                    var seen = (long)state.PublicUser(HOST, reader: GUEST)["hunterscore"]!;
+                    if (hidden) Assert.True(seen < real);
+                    else Assert.Equal(real, seen);
+                    Assert.Equal(real, (long)state.PublicUser(HOST, reader: HOST)["hunterscore"]!);
+                    return;
+                }
+                Assert.Equal(!hidden, Listed(GUEST));
+                Assert.True(Listed(HOST));
+            });
+    }
+
+    [Fact]
+    public void AShadowedPlayerIsToldOfEveryCompetitionAsAnyoneElse()
+    {
+        Steams();
+        Service("enforce");
+        state.LoadCompetitions(JsonNode.Parse("""
+            [{"id": 1000001, "name": "Cup", "from": "2000-01-01T00:00:00Z", "until": "2100-01-01T00:00:00Z", "rule": {"species": 1, "metric": "score"}, "prizes": []},
+             {"id": 1000002, "name": "Dup", "from": "2000-01-01T00:00:00Z", "until": "2100-01-01T00:00:00Z", "rule": {"species": 1, "metric": "score"}, "prizes": []}]
+            """));
+        Game(GUEST);
+        Beat(HOST, Shot(470));
+        Assert.True(Decisions.Shadow(state.Store, Refs, HostSteam, Refs.Player(HostSteam), HuntOf(HOST), 1, Next()));
+        var updates = Beat(HOST, Skinned(470, seed: 9)).Concat(Beat(HOST, []));
+        var toasts = updates.Where(u => Py.Eq(u!["update"], 3)).Select(u => (string)u!["text"]!).Where(t => t.Contains("Cup") || t.Contains("Dup")).Order().ToList();
+        Assert.Equal(2, toasts.Count);
+        Assert.Equal(toasts[0].Replace("Cup", "Dup"), toasts[1]);
+        Assert.Contains("place 1", toasts[0]);
+    }
+
+    string[] Brought(long account)
+    {
+        using var con = state.Store.Open(account);
+        return [.. con.Rows("SELECT kill_id, expedition FROM brought_harvests WHERE account_id = $a").Select(r => $"{r[0]} {r[1]}")];
+    }
+
+    [Fact]
+    public void AStartKeepsAMovedRowWhereTheIdItGoesBackToHoldsAnOrphanOfTheSameKill()
+    {
+        Steams();
+        Service("enforce");
+        Game(GUEST);
+        Bring(460);
+        var kept = Brought(GUEST);
+        var kill = long.Parse(kept[0].Split(' ')[0]);
+        using (var con = state.Store.Open(GUEST))
+        {
+            con.Exec("UPDATE brought_harvests SET account_id = 999 WHERE account_id = $a");
+            con.Exec("INSERT INTO brought_harvests (account_id, kill_id, ts, expedition, harvested) VALUES ($a, ?, 1, 424242, 'x')", kill);
+        }
+        using (var con = state.Store.Open())
+            Decisions.Repair(con);
+        Assert.Equal(kept, Brought(GUEST));
+    }
+
+    [Fact]
+    public void AStartMovesNoRowToAnotherPlayerWhoseHuntTookTheSameId()
+    {
+        Steams();
+        Service("enforce");
+        Game(GUEST);
+        Bring(460);
+        var row = Brought(GUEST)[0].Split(' ');
+        using (var con = state.Store.Open(GUEST))
+        {
+            // the shooter's hunt is deleted and its id used again, by a harvest under the same kill id
+            con.Exec("UPDATE expeditions SET account_id = ? WHERE account_id = $a AND id = ?", THIRD, long.Parse(row[1]));
+            con.Exec("UPDATE harvests SET account_id = ?, body = json_set(body, '$.timestamp', '2001-01-01T00:00:00Z') WHERE account_id = $a AND kill_id = ?", THIRD, long.Parse(row[0]));
+        }
+        using (var con = state.Store.Open())
+            Decisions.Repair(con);
+        Assert.Empty(Brought(THIRD));
+    }
+
+    [Fact]
+    public void AStartThatMovesARowBackPutsTheHarvestOfTheIdItLeftBackOnTheBoards()
+    {
+        Steams();
+        Service("enforce");
+        Game(GUEST);
+        Beat(THIRD, Shot(470));
+        Beat(THIRD, Skinned(470, seed: 9));
+        Bring(460);
+        var kill = long.Parse(Brought(GUEST)[0].Split(' ')[0]);
+        using (var con = state.Store.Open(THIRD))
+            Assert.Equal(kill, con.Scalar("SELECT kill_id FROM harvests WHERE account_id = $a"));
+        using (var con = state.Store.Open(GUEST))
+            con.Exec("UPDATE brought_harvests SET account_id = ?, hidden = 1 WHERE account_id = $a", THIRD);  // as an older server's restore leaves it
+        using (var con = state.Store.Open())
+            Aggregates.Rebuild(con, THIRD);
+        bool Listed() => BoardCheck.Lines(state.Boards.All()).Any(l => l.Contains(" third "));
+        Assert.False(Listed());
+        using (var con = state.Store.Open())
+            Decisions.Repair(con);
+        Assert.True(Listed());
+    }
+
+    [Fact]
+    public async Task ADecisionOrAStartThatWritesNothingTakesNoWriteLock()
+    {
+        Steams();
+        var seam = Service("enforce");
+        Game(GUEST);
+        Bring(460);
+        var (player, hunt, at) = (Refs.Player(HostSteam), HuntOf(HOST), Next());
+        await seam.Deliver(service, Decided.Shadow(player, hunt, 1, at), Decided.Brought(player, null, 1, at), Decided.Solo(player, (long)now + 60, at));
+        using var holder = state.Store.Open();
+        holder.Begin();  // another writer: what writes nothing must not wait for it
+        using (var con = state.Store.Open())
+            Decisions.Repair(con);
+        Assert.False(Decisions.Shadow(state.Store, Refs, HostSteam, player, hunt, 1, at));
+        Assert.False(Decisions.Brought(state.Store, player, null, true, at));
+        Assert.False(Decisions.Solo(state.Store, player, (long)now + 60, at));
     }
 }

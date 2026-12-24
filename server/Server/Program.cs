@@ -298,8 +298,15 @@ void Admin(string[] a)
         if (a[0] == "restore-brought")
         {
             // where decisions count, the boards are rebuilt with the command's rows: that needs the server's rules (the event and the competitions)
-            if (store.Filtering && Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false, migrate: false) is { } rules)
+            if (store.Filtering)
+            {
+                if (Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false, migrate: false) is not { } rules)
+                {
+                    Die("decisions count here and the server's rules cannot be loaded (install_dir): the boards could not be rebuilt, nothing written");
+                    return;
+                }
                 store = rules.Store;
+            }
             try { rows = Decisions.Restore(store, bringer, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()); }
             catch (InvalidOperationException e) { Die(e.Message); return; }
         }
