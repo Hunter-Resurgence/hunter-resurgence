@@ -134,6 +134,7 @@ public class PreviousPageTests : IAsyncLifetime
         Assert.Contains("<title>t</title>", page);
         Assert.DoesNotContain("var inline", page);
         Assert.DoesNotContain("compiled_client", page);
+        Assert.Single(Regex.Matches(page, Regex.Escape(Replay.TimerFix.DragFix)));  // a scrollbar can be dragged (#1958)
         Assert.Equal(["lodge_select", "lodge_edit"], JsonNode.Parse(Table(page))!.AsObject().Select(p => p.Key));
         var lodge = (string)JsonNode.Parse(Table(page))!["lodge_edit"]!;
         Assert.Contains("\"/game-management/lodge-edit\"", await Text(lodge));
@@ -268,7 +269,7 @@ public class PreviousPageTests : IAsyncLifetime
                 if (element.onload) element.onload();
               });
             }
-            globalThis.addEventListener = (name, run) => setTimeout(run);
+            globalThis.addEventListener = (name, run) => { if (!name.startsWith("mouse")) setTimeout(run); };  // nobody moves the mouse here
             globalThis.document = {
               head: { appendChild: add, insertBefore: add, querySelector: () => null },
               body: { appendChild: element => {
