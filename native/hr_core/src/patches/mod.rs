@@ -10,6 +10,7 @@ pub mod animation_list;
 pub mod antler_location;
 pub mod blind_seat;
 pub mod body_remove;
+pub mod carcass_feeding;
 pub mod coat_table;
 pub mod confirm_score;
 pub mod content_folder;
@@ -145,6 +146,11 @@ pub fn apply_all(
         report,
         "predator_self",
         predator_self::PredatorSelf::KNOWN.apply(game),
+    );
+    tell(
+        report,
+        "carcass_feeding",
+        carcass_feeding::CarcassFeeding::KNOWN.apply(game),
     );
     tell(report, "rack_draw", rack_draw::RackDraw::KNOWN.apply(game));
     tell(
@@ -350,6 +356,7 @@ mod tests {
             animation_list::AnimationList,
             blind_seat::BlindSeat,
             body_remove::BodyRemove,
+            carcass_feeding::CarcassFeeding,
             coat_table::CoatTable,
             confirm_score::ConfirmScore,
             day_end::DayEnd,
@@ -399,7 +406,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 34);
+        assert_eq!(fixes.len(), 35);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
