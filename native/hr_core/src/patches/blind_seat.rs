@@ -2,7 +2,7 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 
 /// Every game keeps its own list of who sits in which blind, stand, tripod or mat. A player's own enter and exit reach the others as a message that flips his entry, and after a guest changes his equipment his game
 /// also sends its whole list, which the receiver copies over its own, the receiver's own seat included. A list written before the news of the host's exit (or entry) reached the guest sets the host back, the next
-/// flip then goes the wrong way, and he sits in a blind that does not list him: his dog has no place for its owner and the bird it carries is lost. The two places that copy a seat of a received list are each
+/// flip then goes the wrong way, and he sits in a blind that does not list him: his dog has no place for its owner and the bird it carries can be lost. The two places that copy a seat of a received list are each
 /// pointed at one routine in a page of the game's memory: it skips the write when the new value or the present value is the local player's id, so only his own enter and exit change his own seat.
 /// Every place is checked before anything is written; on any other exe or any other value nothing is written.
 #[derive(Debug, Clone, Copy)]
@@ -207,6 +207,40 @@ mod tests {
         }
         assert!(game.writes.is_empty());
         assert_eq!(0, game.allocated);
+    }
+
+    #[test]
+    fn a_failed_allocation_or_write_is_reported_and_no_site_calls_a_missing_routine() {
+        let mut none = game(IMAGE);
+        none.can_allocate = false;
+        let before = none.memory.clone();
+        assert_eq!(
+            Err("no memory could be allocated in the game".into()),
+            KNOWN.apply(&mut none)
+        );
+        assert!(none.writes.is_empty());
+        assert_eq!(before, none.memory);
+        for (writes, why) in [
+            (0, "the routine could not be written"),
+            (1, "the call of the routine could not be written"),
+            (2, "the call of the routine could not be written"),
+        ] {
+            let mut game = game(IMAGE);
+            game.writes_allowed = writes;
+            assert_eq!(Err(why.into()), KNOWN.apply(&mut game));
+            assert_eq!(writes, game.writes.len());
+            // only the sites written before the failure differ: with two writes, the first site calls the written routine
+            let mut expected = before.clone();
+            for (at, call) in game.writes.iter().skip(1) {
+                let at = (at - IMAGE) as usize;
+                expected[at..at + call.len()].copy_from_slice(call);
+            }
+            assert_eq!(expected, game.memory);
+            if writes == 2 {
+                assert_eq!(IMAGE + 0x14_4A31, game.writes[1].0);
+                assert_eq!(KNOWN.code(IMAGE), game.writes[0].1);
+            }
+        }
     }
 
     #[test]
