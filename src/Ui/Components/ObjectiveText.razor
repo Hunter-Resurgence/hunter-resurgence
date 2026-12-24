@@ -1,0 +1,22 @@
+@* A mission objective's text, the animals it names opening their card on hover, tap and keyboard focus (#1959): the figures are the server's, the taxidermy score its suggestion *@
+@{ var at = 0; var i = 0; }
+@foreach (var mention in Objective.Animals ?? [])
+{
+    if (Data.Animal(mention.Species) is not { } animal) continue;
+    var card = $"{id}-{i++}";
+    var before = Objective.Title[at..mention.At];
+    var name = Objective.Title.Substring(mention.At, mention.Length);
+    at = mention.At + mention.Length;
+    @before<span class="animal" tabindex="0" aria-describedby="@card">@name<span id="@card" role="tooltip" class="card"><b>@animal.Name</b><span>@L["MI.CardScore", Fmt.Raw(animal.Min), Fmt.Raw(animal.Max)]</span><span class="taxi">@L["MI.CardTaxidermy", Fmt.Raw(animal.Taxidermy)]</span><small>@L["MI.CardHint"]</small></span></span>
+}
+@Objective.Title[at..]
+
+@code {
+    [Parameter, EditorRequired] public NeedObjective Objective { get; set; } = null!;
+
+    /// <summary>The list the objective is of: it holds the animals' cards.</summary>
+    [Parameter, EditorRequired] public MissionNeeds Data { get; set; } = null!;
+
+    // one objective can be on the page twice (a mission's card and the agenda): each instance names its cards its own way
+    readonly string id = $"animal-{Guid.NewGuid():n}";
+}

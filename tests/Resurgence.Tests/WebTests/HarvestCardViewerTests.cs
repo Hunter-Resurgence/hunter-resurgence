@@ -367,6 +367,23 @@ public sealed class HarvestCardViewerTests : UiPageContext
     }
 
     [Fact]
+    public void ADownloadClickThatArrivesWhileTheNextCardIsReadDoesNothing()
+    {
+        var shell = JSInterop.SetupModule("./_content/Resurgence.Ui/shell.js");
+        shell.Mode = JSRuntimeMode.Loose;
+        Services.AddSingleton(ServiceSpy<IProfileService>.Wrap(Mock(), out var spy));
+        var cut = Card();
+        cut.WaitForElement(".bar", Wait);
+        spy.Replace[nameof(IProfileService.SheetAsync)] = _ => new TaskCompletionSource<ScoreSheet?>().Task;
+        cut.Render(p => p.Add(c => c.Kill, Kill + 1));  // the viewer moved on
+
+        Click(cut, ".bar button:nth-of-type(2)");
+
+        Assert.Empty(shell.Invocations["downloadCard"]);
+        Assert.Empty(cut.FindAll("p.failed"));
+    }
+
+    [Fact]
     public async Task AScriptThatFailsToLoadIsSaidOnceAndDoesNotBreakTheViewerClosing()
     {
         var shell = new SlowShell();
