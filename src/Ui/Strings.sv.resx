@@ -104,6 +104,13 @@
   <data name="Events.Play" xml:space="preserve"><value>Spela säsongshändelser</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Händelsen är avstängd för dig: dina jakter har inget av dess innehåll. Slå på "Spela säsongshändelser" för att delta från din nästa jakt.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Inställningen kunde inte sparas. Försök igen.</value></data>
+  <data name="Addons.Title" xml:space="preserve"><value>Tillägg</value></data>
+  <data name="Addons.NextStart" xml:space="preserve"><value>En ändring gäller från nästa gång spelet startas.</value></data>
+  <data name="Addons.Host" xml:space="preserve"><value>I flerspelarläge gäller värdens val.</value></data>
+  <data name="Addon.wolverine.Name" xml:space="preserve"><value>Järv</value></data>
+  <data name="Addon.wolverine.Text" xml:space="preserve"><value>Lägger till järvar i dina jakter.</value></data>
+  <data name="Addon.mandarin_duck.Name" xml:space="preserve"><value>Mandarinand</value></data>
+  <data name="Addon.mandarin_duck.Text" xml:space="preserve"><value>Lägger till mandarinänder i dina jakter.</value></data>
   <data name="Events.Locked" xml:space="preserve"><value>Den här händelsen kan inte stängas av.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Öppna eventet {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Öppna</value></data>

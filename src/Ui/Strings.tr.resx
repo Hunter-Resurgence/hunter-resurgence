@@ -104,6 +104,13 @@
   <data name="Events.Play" xml:space="preserve"><value>Sezonluk etkinlikleri oyna</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Etkinlik sizin için kapalı: avlarınızda içeriğinden hiçbir şey yok. Katılmak için "Sezonluk etkinlikleri oyna" seçeneğini açın; bir sonraki avdan itibaren geçerli olur.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Ayar kaydedilemedi. Tekrar deneyin.</value></data>
+  <data name="Addons.Title" xml:space="preserve"><value>Eklentiler</value></data>
+  <data name="Addons.NextStart" xml:space="preserve"><value>Değişiklik, oyunun bir sonraki başlatılışından itibaren geçerli olur.</value></data>
+  <data name="Addons.Host" xml:space="preserve"><value>Çok oyunculu oyunda ev sahibinin seçimi geçerlidir.</value></data>
+  <data name="Addon.wolverine.Name" xml:space="preserve"><value>Kutup porsuğu</value></data>
+  <data name="Addon.wolverine.Text" xml:space="preserve"><value>Avlarınıza kutup porsukları ekler.</value></data>
+  <data name="Addon.mandarin_duck.Name" xml:space="preserve"><value>Mandarin ördeği</value></data>
+  <data name="Addon.mandarin_duck.Text" xml:space="preserve"><value>Avlarınıza mandarin ördekleri ekler.</value></data>
   <data name="Events.Locked" xml:space="preserve"><value>Bu etkinlik kapatılamaz.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>{0} etkinliğini aç</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Aç</value></data>

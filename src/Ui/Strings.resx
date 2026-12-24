@@ -104,6 +104,13 @@
   <data name="Events.Play" xml:space="preserve"><value>Play seasonal events</value></data>
   <data name="Events.Off" xml:space="preserve"><value>The event is off for you: your hunts have none of its content. Turn on "Play seasonal events" to join it from your next hunt.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>The setting could not be saved. Try again.</value></data>
+  <data name="Addons.Title" xml:space="preserve"><value>Add-ons</value></data>
+  <data name="Addons.NextStart" xml:space="preserve"><value>A change counts from the next start of the game.</value></data>
+  <data name="Addons.Host" xml:space="preserve"><value>In multiplayer, the host's choice counts.</value></data>
+  <data name="Addon.wolverine.Name" xml:space="preserve"><value>Wolverine</value></data>
+  <data name="Addon.wolverine.Text" xml:space="preserve"><value>Adds wolverines to your hunts.</value></data>
+  <data name="Addon.mandarin_duck.Name" xml:space="preserve"><value>Mandarin Duck</value></data>
+  <data name="Addon.mandarin_duck.Text" xml:space="preserve"><value>Adds mandarin ducks to your hunts.</value></data>
   <data name="Events.Locked" xml:space="preserve"><value>This event can't be turned off.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Open the {0} event</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Open</value></data>

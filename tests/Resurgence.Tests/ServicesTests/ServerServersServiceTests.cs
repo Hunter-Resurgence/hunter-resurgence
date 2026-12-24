@@ -53,7 +53,9 @@ public class ServerServersServiceTests
         public List<string> Order { get; } = [];
         public Result? RefuseStart() { Order.Add("refuse"); return Refusal; }
         public Action? OnPrepare;
-        public void PrepareStart() { Order.Add("content"); OnPrepare?.Invoke(); }
+        public MountedContent? Mounted;
+        public List<IReadOnlyList<string>> Prepared { get; } = [];
+        public MountedContent? PrepareStart(IReadOnlyList<string> addons) { Order.Add("content"); Prepared.Add(addons); OnPrepare?.Invoke(); return Mounted; }
         public List<GameLaunch> Launches { get; } = [];
         public Result StartGame(GameLaunch launch) { Order.Add("start"); Started.Add(launch.Url); Launches.Add(launch); return Next; }
         public TaskCompletionSource<GameExit?> Exits { get; } = new();  // the game runs on until a test ends it
@@ -94,9 +96,17 @@ public class ServerServersServiceTests
         _ => Json(HttpStatusCode.NotFound, "{}"),
     };
 
-    static ServerServersService Make(Fake fake, Bridge bridge, string? session = "secret", IGameSettingsService? settings = null, ServerCookie? cookie = null) =>
+    /// <summary>The add-on switches: each question gets the next answer, the last one again; null as from a server without add-ons.</summary>
+    sealed class Switches(params Addon[]?[] answers) : IAddonsService
+    {
+        int asked;
+        public Task<IReadOnlyList<Addon>?> GetAsync() => Task.FromResult<IReadOnlyList<Addon>?>(answers.Length == 0 ? null : answers[Math.Min(asked++, answers.Length - 1)]);
+        public Task<bool> SetAsync(string id, bool on) => Task.FromResult(true);
+    }
+
+    static ServerServersService Make(Fake fake, Bridge bridge, string? session = "secret", IGameSettingsService? settings = null, ServerCookie? cookie = null, IAddonsService? addons = null) =>
         new(new HttpClient(fake) { BaseAddress = new Uri("http://server.test:8080") }, cookie ?? new ServerCookie { Value = session, Host = "site.test" }, new ServerCache<ServerLaunchCatalogue>(), bridge,
-            settings ?? new Resurgence.Services.Mocks.MockGameSettingsService(NullLogger<Resurgence.Services.Mocks.MockGameSettingsService>.Instance), NullLogger<ServerServersService>.Instance);
+            settings ?? new Resurgence.Services.Mocks.MockGameSettingsService(NullLogger<Resurgence.Services.Mocks.MockGameSettingsService>.Instance), addons ?? new Switches(), NullLogger<ServerServersService>.Instance);
 
     [Fact]
     public async Task TheReservesAndTheirStartsAreTheServers()
@@ -324,6 +334,57 @@ public class ServerServersServiceTests
         var without = new Fake(Answer);
         Assert.True((await Make(without, new Bridge()).JoinAsync(4000000002, 101, null, 4)).Ok);
         Assert.Equal("mp=join&network_id=4000000002&lodge=101&loadout=4&lang=en_US", without.Seen[0].Body);
+    }
+
+    // what the content step mounted goes with the join and with the start's report, the same set in both even when the switches are different by then
+    [Fact]
+    public async Task TheJoinAndTheReportSayTheMountedVersionAndAddOns()
+    {
+        var fake = new Fake(Answer);
+        var bridge = new Bridge { HasContentFolder = true, Mounted = new(16, ["wolverine", "mandarin_duck"]) };
+        var switches = new Switches([new("wolverine", true), new("mandarin_duck", true), new("other", false)], [new("wolverine", false)]);
+
+        Assert.True((await Make(fake, bridge, addons: switches).JoinAsync(4000000002, 101, null, 4)).Ok);
+        Assert.Equal(SpeciesVerdict.Run, bridge.Launches[0].SpeciesReport!(true));
+
+        Assert.Equal(["wolverine", "mandarin_duck"], bridge.Prepared.Single());  // the ones that are on
+        Assert.Equal("mp=join&network_id=4000000002&lodge=101&loadout=4&species_content=1&content_version=16&addons=wolverine%2Cmandarin_duck&lang=en_US", fake.Seen[0].Body);
+        Assert.Equal($"session={Session}&ok=1&content_version=16&addons=wolverine%2Cmandarin_duck", fake.Seen.Single(s => s.Path == ServerLaunchApi.SpeciesContent).Body);
+    }
+
+    [Fact]
+    public async Task WithoutMountedContentOrAddOnsTheJoinAndTheReportSayNone()
+    {
+        async Task<(string? Join, string? Report)> Start(MountedContent? mounted, bool folder, bool ok)
+        {
+            var fake = new Fake(Answer);
+            var bridge = new Bridge { HasContentFolder = folder, Mounted = mounted };
+            Assert.True((await Make(fake, bridge).JoinAsync(4000000002, 101, null, 4)).Ok);
+            bridge.Launches[0].SpeciesReport!(ok);
+            return (fake.Seen[0].Body, fake.Seen.Single(s => s.Path == ServerLaunchApi.SpeciesContent).Body);
+        }
+        const string Join = "mp=join&network_id=4000000002&lodge=101&loadout=4";
+
+        // the version is not known
+        Assert.Equal(($"{Join}&species_content=1&lang=en_US", $"session={Session}&ok=1"), await Start(null, folder: true, ok: true));
+        // no add-on is mounted: the version alone
+        Assert.Equal(($"{Join}&species_content=1&content_version=16&lang=en_US", $"session={Session}&ok=1&content_version=16"), await Start(new(16, []), folder: true, ok: true));
+        // the game finds no archive in the folder, or runs without the content
+        Assert.Equal(($"{Join}&lang=en_US", $"session={Session}&ok=0"), await Start(new(16, ["wolverine"]), folder: false, ok: false));
+    }
+
+    // a server without add-ons (or older: 404) starts the game with every switch off
+    [Fact]
+    public async Task AServerWithoutTheAddOnsEndpointStartsWithNone()
+    {
+        var fake = new Fake(Answer);  // /account/addons is 404
+        var bridge = new Bridge { HasContentFolder = true, Mounted = new(16, []) };
+        var addons = new ServerAddonsService(new HttpClient(fake) { BaseAddress = new Uri("http://server.test:8080") }, new ServerCookie { Value = "secret", Host = "site.test" }, NullLogger<ServerAddonsService>.Instance);
+
+        Assert.True((await Make(fake, bridge, addons: addons).JoinAsync(4000000002, 101, null, 4)).Ok);
+
+        Assert.Empty(bridge.Prepared.Single());
+        Assert.Equal("mp=join&network_id=4000000002&lodge=101&loadout=4&species_content=1&content_version=16&lang=en_US", fake.Seen.Single(s => s.Path == ServerLaunchApi.Launch).Body);
     }
 
     // the species_content field of a join is read after the content step: a first download that creates the folder counts
@@ -821,7 +882,7 @@ public class ServerServersServiceTests
         var fake = PayloadServer(LaunchedWith(sha: malformed ?? BlobSha), () => Bytes(Blob));
         var log = new Lines();
         var service = new ServerServersService(new HttpClient(fake) { BaseAddress = new Uri("http://server.test:8080") }, new ServerCookie { Value = "secret", Host = "site.test" }, new ServerCache<ServerLaunchCatalogue>(), bridge,
-            new Resurgence.Services.Mocks.MockGameSettingsService(NullLogger<Resurgence.Services.Mocks.MockGameSettingsService>.Instance), log);
+            new Resurgence.Services.Mocks.MockGameSettingsService(NullLogger<Resurgence.Services.Mocks.MockGameSettingsService>.Instance), new Switches(), log);
         Assert.True((await service.StartTutorialAsync(1)).Ok);
         var launch = Assert.Single(bridge.Launches);
         Assert.Equal(Convert.FromHexString(Seed), launch.Seed);

@@ -104,6 +104,13 @@
   <data name="Events.Play" xml:space="preserve"><value>Spill sesongbegivenheter</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Begivenheten er slått av for deg: jaktene dine har ingenting av innholdet. Slå på «Spill sesongbegivenheter» for å delta fra neste jakt.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Innstillingen kunne ikke lagres. Prøv igjen.</value></data>
+  <data name="Addons.Title" xml:space="preserve"><value>Tillegg</value></data>
+  <data name="Addons.NextStart" xml:space="preserve"><value>En endring gjelder fra neste gang spillet startes.</value></data>
+  <data name="Addons.Host" xml:space="preserve"><value>I flerspiller er det vertens valg som gjelder.</value></data>
+  <data name="Addon.wolverine.Name" xml:space="preserve"><value>Jerv</value></data>
+  <data name="Addon.wolverine.Text" xml:space="preserve"><value>Legger til jerv på jaktturene dine.</value></data>
+  <data name="Addon.mandarin_duck.Name" xml:space="preserve"><value>Mandarinand</value></data>
+  <data name="Addon.mandarin_duck.Text" xml:space="preserve"><value>Legger til mandarinender på jaktturene dine.</value></data>
   <data name="Events.Locked" xml:space="preserve"><value>Denne begivenheten kan ikke slås av.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Åpne arrangementet {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Åpne</value></data>
