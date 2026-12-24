@@ -121,7 +121,7 @@ jobs:
     permissions: {} # no checkout and no token
     runs-on: ubuntu-latest
     environment: deploy
-    timeout-minutes: 25
+    timeout-minutes: 35 # rollout.sh wait gives up after 27
     env:
       ROLLOUT_ID: ${{ needs.deploy.outputs.record }}
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
