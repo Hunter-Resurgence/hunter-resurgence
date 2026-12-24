@@ -1149,6 +1149,16 @@ public class MultiplayerTests : StateTestBase, IAsyncLifetime
         Assert.Equal("full", Why(GUEST, 150, true, "pw"));
         g.Members.RemoveAt(1);
         Assert.Null(Why(GUEST, 150, true, "pw"));
+        // the solo-only limit, of either side, is said only where the player would join
+        foreach (var limited in (long[])[GUEST, HOST])
+        {
+            string? Solo(string? password) => Games.Why(g, GUEST, 150, _ => true, _ => false, password, solo: who => who == limited);
+            Assert.Equal("punch", Solo("pw"));
+            Assert.Equal("password", Solo("wrong"));
+            g.Members.Add(new(THIRD, "t", 0));
+            Assert.Equal("full", Solo("pw"));
+            g.Members.RemoveAt(1);
+        }
     }
 
     /// <summary>#1970: the launcher's end of a hunt closes the caller's own hunt only and leaves the session and the other member's hunt as the stale timer leaves them: a host's exit keeps the guest's hunt and the session, a guest's keeps the host's.</summary>

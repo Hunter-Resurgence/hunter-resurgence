@@ -28,6 +28,7 @@ public partial class MpHarvestTests
             Encoding.UTF8.GetString(state.BoardsAllReply(false, "https://web.test", caller)),
             Encoding.UTF8.GetString(state.BoardsAllReply(true, "https://web.test", caller)),
             state.CompetitionsList(caller).ToJsonString(),
+            reader is { } searcher ? state.WebFriendSearch(searcher, "host", "https://web.test").ToJsonString() : "",
             Encoding.UTF8.GetString(state.HallOfFameReply(season, "https://web.test", caller)),
             Encoding.UTF8.GetString(state.BoardDetailsReply(false, 1, "https://web.test", caller) ?? []),
             Encoding.UTF8.GetString(state.CurrentPersonalReply(caller, long.Parse(Py.Str(state.Store.AccountJson(HOST)["user_id"])))),
@@ -64,6 +65,9 @@ public partial class MpHarvestTests
         Assert.Equal(unchanged, Unchanged());
         Assert.NotEqual(other, Seen(GUEST));
         Assert.NotEqual(nobody, Seen(null));
+        var real = (long)state.PublicUser(HOST, reader: HOST)["hunterscore"]!;
+        Assert.True((long)state.PublicUser(HOST, reader: GUEST)["hunterscore"]! < real);
+        Assert.Equal(real, (long)state.PublicUser(HOST, reader: HOST)["hunterscore"]!);
         Assert.DoesNotContain(BoardCheck.Lines(state.Boards.All()), l => l.Contains(" host "));
         Assert.Contains(BoardCheck.Lines(state.Boards.All(HOST)), l => l.Contains(" host "));
         Assert.DoesNotContain("\"rank\":1", state.CompetitionsList(GUEST).ToJsonString());
