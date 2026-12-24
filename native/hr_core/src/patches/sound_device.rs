@@ -4,7 +4,7 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 /// ignores it, and the sound is gone until the next start. The game gives the library a routine in a page of its memory to tell it so: the routine notes the message and passes every message on to the game's own
 /// answer. The game's call of the sound's update goes through a second routine, which does nothing more than that call as long as nothing is noted. Else, half a second after the last message, it asks the library
 /// for the current default device before the update, on the thread and under the lock of the update, where the library allows it. The loaded sounds stay. It asks up to four times, a second apart, and
-/// the last time takes any device that opens (a game started in surround sound cannot play on a stereo headset). Then it waits for the next message, so a PC without a device costs nothing.
+/// the last time takes the first device in the list that opens, which need not be the one it played on (a game started in surround sound can only play on a device with as many channels). Then it waits for the next message, so a PC without a device costs nothing.
 /// Every place is checked before anything is written; on any other exe or any other value nothing is written.
 #[derive(Debug, Clone, Copy)]
 pub struct SoundDevice {
