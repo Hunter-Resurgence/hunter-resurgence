@@ -17,16 +17,16 @@ public class CleanCloseTests
         {
             var w = new Window { ShowActivated = false, Left = -10000, Top = -10000, Width = 50, Height = 50 };
             var clean = new CleanClose(w, () => { runs++; return cleanUp(); }, timeout, NullLogger.Instance);
-            w.Closing += (_, e) => { maxDepth = Math.Max(maxDepth, ++depth); clean.OnClosing(e); depth--; answered?.Invoke(++answers); };
+            // a close that never comes is a failed test, not a hang. Its time counts anew from each close the window answers: a PC that stood still before one has not used it up
+            var guard = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
+            guard.Tick += (_, _) => w.Dispatcher.InvokeShutdown();
+            w.Closing += (_, e) => { guard.Stop(); guard.Start(); maxDepth = Math.Max(maxDepth, ++depth); clean.OnClosing(e); depth--; answered?.Invoke(++answers); };
             w.Closed += (_, _) => { closed = true; w.Dispatcher.InvokeShutdown(); };
             w.Dispatcher.UnhandledException += (_, e) => { error = e.Exception; e.Handled = true; w.Dispatcher.InvokeShutdown(); };
             w.Show();
             // the title bar's X: WM_CLOSE
             var handle = new System.Windows.Interop.WindowInteropHelper(w).Handle;
             for (var i = 0; i < closes; i++) PostMessage(handle, 0x0010, 0, 0);
-            // a close that never comes is a failed test, not a hang
-            var guard = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
-            guard.Tick += (_, _) => w.Dispatcher.InvokeShutdown();
             guard.Start();
             Dispatcher.Run();
         });
