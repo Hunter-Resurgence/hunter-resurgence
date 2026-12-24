@@ -28,7 +28,10 @@ impl CupidArrow {
         instance: 4799712,
         checks: &[
             // on the bow: the magazine to eax, its weapon kept, the call, the result kept
-            (1096522, "8B 03 8B 70 54 89 74 24 1C E8 D8 2A 00 00 89 44 24 30 85 C0"),
+            (
+                1096522,
+                "8B 03 8B 70 54 89 74 24 1C E8 D8 2A 00 00 89 44 24 30 85 C0",
+            ),
             // what it reads of the result: size and place of the first model name, size and place of the second
             (1096828, "39 7B 4C"),
             (1096857, "8D 43 3C"),
@@ -50,7 +53,10 @@ impl CupidArrow {
                 "3B F8 73 13 8B 8E F8 06 00 00 69 FF A4 00 00 00 8D 44 0F 04 5F 5E C3 5F 33 C0 5E C3",
             ),
             // the model function's start reads no register it was given
-            (4799712, "55 8B EC 83 E4 F8 6A FF 68 @8961701 64 A1 00 00 00 00 50"),
+            (
+                4799712,
+                "55 8B EC 83 E4 F8 6A FF 68 @8961701 64 A1 00 00 00 00 50",
+            ),
         ],
     };
 
@@ -211,7 +217,12 @@ mod tests {
         for (i, (at, expected)) in known.checks.iter().enumerate() {
             for last in [false, true] {
                 let mut game = game(IMAGE);
-                let at = *at as usize + if last { expect(expected, IMAGE).len() - 1 } else { 0 };
+                let at = *at as usize
+                    + if last {
+                        expect(expected, IMAGE).len() - 1
+                    } else {
+                        0
+                    };
                 game.memory[at] = game.memory[at].wrapping_add(1);
                 assert_eq!(
                     known.apply(&mut game),
@@ -267,13 +278,17 @@ mod tests {
         // the call to the game's function, the Cupid arrow and the two bows, the stand-in's address
         assert_eq!(
             page[..51],
-            h("50 E8 2AE650FC 59 85C0 7427 8178FCA3000000 751E 8B4954 8B8914010000 81F98A000000 7408 81F982010000 7505 B8 80000004 C3")
+            h(
+                "50 E8 2AE650FC 59 85C0 7427 8178FCA3000000 751E 8B4954 8B8914010000 81F98A000000 7408 81F982010000 7505 B8 80000004 C3"
+            )
         );
         assert_eq!(page[51..64], [0xCC; 13]);
         // the arrow's item and bow, the new name's address, the jump to the game's function
         assert_eq!(
             page[64..121],
-            h("81BDE0000000A3000000 7528 8B8DF4000000 85C9 741E 8B8914010000 81F98A000000 7408 81F982010000 7508 C7442408 BC000004 E9 673C89FC")
+            h(
+                "81BDE0000000A3000000 7528 8B8DF4000000 85C9 741E 8B8914010000 81F98A000000 7408 81F982010000 7508 C7442408 BC000004 E9 673C89FC"
+            )
         );
         assert_eq!(page[121..128], [0xCC; 7]);
         // the properties: zero but for the two names
