@@ -564,7 +564,7 @@ public class HrCoreTests
     }
 
     static readonly string[] Fixes = ["goose_call", "rabbit_sound", "coat_table", "dog_answer", "joint_guard", "empty_fetch", "shot_weapon_name", "help_hint", "confirm_score", "predator_self", "rack_draw", "pellet_organs",
-        "lodge_join", "lodge_flag", "lodge_far", "lodge_visibility", "lodge_recount", "remote_kill", "spawn_fuel", "lost_track", "migration_spot", "shot_scale", "animation_list", "frameless_start", "day_end", "key_bindings", "decompression", "crash_redirect", "species_slots", "species_kin", "antler_location", "content_folder", "guest_clock", "guest_calls", "log_lock", "payload"];
+        "lodge_join", "lodge_flag", "lodge_far", "lodge_floor", "lodge_visibility", "lodge_recount", "remote_kill", "spawn_fuel", "lost_track", "migration_spot", "shot_scale", "animation_list", "frameless_start", "day_end", "key_bindings", "decompression", "crash_redirect", "species_slots", "species_kin", "antler_location", "content_folder", "guest_clock", "guest_calls", "log_lock", "payload"];
 
     static (List<string> Lines, List<LogLevel> Levels, HrCore.Outcome Outcome) Logged(string report)
     {
@@ -588,7 +588,7 @@ public class HrCoreTests
         Assert.Equal([
             "The game's goose call patch is applied", "The game's rabbit sound patch is applied", "The game's coat table patch is applied", "The game's dog answer patch is applied", "The game's joint guard is applied",
             "The game's empty fetch patch is applied", "The game's shot weapon name patch is applied", "The game's help hint patch is applied", "The game's confirm kill score patch is applied", "The game's own-predator patch is applied",
-            "The game's antler build patch is applied", "The game's pellet organ patch is applied", "The game's lodge join patch is applied", "The game's lodge mark patch is applied", "The game's far lodge patch is applied",
+            "The game's antler build patch is applied", "The game's pellet organ patch is applied", "The game's lodge join patch is applied", "The game's lodge mark patch is applied", "The game's far lodge patch is applied", "The game's lodge floor patch is applied",
             "The game's lodge visibility patch is applied", "The game's lodge recount patch is applied", "The game's remote kill patch is applied", "The game's spawn fuel patch is applied", "The game's lost track patch is applied", "The game's migration spot patch is applied", "The game's screenshot size patch is applied", "The game's animation list patch is applied",
             "The game's frameless start patch is applied", "The game's end of day patch is applied", "The game's key binding patch is applied", "The game's decompression patch is applied", "The game's crash reporter is redirected to " + Host, "The game's species slots patch is applied", "The game's species kin patch is applied", "The game's antler location patch is applied", "The game's content folder patch is applied", "The game's guest clock patch is applied", "The game's guest calls patch is applied", "The game's log lock is applied",
             "The game's payload is started"], applied);
@@ -602,7 +602,7 @@ public class HrCoreTests
             "The game's dog answer patch is not applied" + Without + "no dog_answer", "The game's joint guard is not applied" + Without + "no joint_guard", "The game's empty fetch patch is not applied" + Without + "no empty_fetch",
             "The game's shot weapon name patch is not applied" + Without + "no shot_weapon_name", "The game's help hint patch is not applied" + Without + "no help_hint", "The game's confirm kill score patch is not applied" + Without + "no confirm_score",
             "The game's own-predator patch is not applied" + Without + "no predator_self", "The game's antler build patch is not applied" + Without + "no rack_draw", "The game's pellet organ patch is not applied" + Without + "no pellet_organs",
-            "The game's lodge join patch is not applied" + Without + "no lodge_join", "The game's lodge mark patch is not applied" + Without + "no lodge_flag", "The game's far lodge patch is not applied: no lodge_far",
+            "The game's lodge join patch is not applied" + Without + "no lodge_join", "The game's lodge mark patch is not applied" + Without + "no lodge_flag", "The game's far lodge patch is not applied: no lodge_far", "The game's lodge floor patch is not applied: no lodge_floor",
             "The game's lodge visibility patch is not applied: no lodge_visibility", "The game's lodge recount patch is not applied" + Without + "no lodge_recount", "The game's remote kill patch is not applied" + Without + "no remote_kill",
             "The game's spawn fuel patch is not applied" + Without + "no spawn_fuel", "The game's lost track patch is not applied" + Without + "no lost_track", "The game's migration spot patch is not applied" + Without + "no migration_spot", "The game's screenshot size patch is not applied" + Without + "no shot_scale", "The game's animation list patch is not fully applied: no animation_list",
             "The game's frameless start patch is not applied, the window is made borderless after it opens: no frameless_start",
