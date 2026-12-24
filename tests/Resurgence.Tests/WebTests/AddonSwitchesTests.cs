@@ -16,9 +16,14 @@ public sealed class AddonSwitchesTests : UiPageContext
         readonly Addon[]? addons = offered;
         public bool Saves = true;
         public TaskCompletionSource? Hold;
+        public TaskCompletionSource? Answer;  // set: the list waits for it
         public List<(string Id, bool On)> Set { get; } = [];
 
-        public Task<IReadOnlyList<Addon>?> GetAsync() => Task.FromResult<IReadOnlyList<Addon>?>(addons is null ? null : [.. addons]);
+        public async Task<IReadOnlyList<Addon>?> GetAsync()
+        {
+            if (Answer is not null) await Answer.Task;
+            return addons is null ? null : [.. addons];
+        }
 
         public async Task<bool> SetAsync(string id, bool on)
         {
@@ -123,5 +128,21 @@ public sealed class AddonSwitchesTests : UiPageContext
         var page = Render<Settings>(p => p.Add(s => s.Tab, "addons"));
         Assert.DoesNotContain(page.FindAll("nav.menu li a"), a => a.GetAttribute("href") == "/settings/addons");
         Assert.Empty(page.FindAll(".addons"));
+        Assert.NotEmpty(page.FindAll(".avatars"));  // the avatar tab instead, loaded
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("addons")]
+    public void NoTabWaitsForTheAddonsAnswer(string? tab)
+    {
+        var fake = Offer(new Addon("wolverine", true));
+        fake.Answer = new();
+        var page = Render<Settings>(p => p.Add(s => s.Tab, tab));
+        Assert.NotEmpty(page.FindAll("nav.menu li a[href='/settings/name']"));
+        Assert.Empty(page.FindAll("nav.menu li a[href='/settings/addons']"));
+        Assert.Equal(tab is null, page.FindAll(".avatars").Count > 0);  // only the add-ons panel waits
+        fake.Answer.SetResult();
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("nav.menu li a[href='/settings/addons']")));
     }
 }

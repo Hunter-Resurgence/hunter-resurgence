@@ -16,7 +16,7 @@
             <ul>
                 @foreach (var (key, label) in tabs)
                 {
-                    @if (key == "addons" && !offersAddons) { continue; }
+                    @if (key == "addons" && offersAddons != true) { continue; }
                     @if (key is "avatar" or "name" or "bans" or "profile" or "devices" or "addons")
                     {
                         <li class="@(key == current ? "on" : null)"><a href="@(key == "avatar" ? "/settings" : "/settings/" + key)" data-keep-scroll>@L[label]</a></li>
@@ -33,7 +33,7 @@
             <section class="panel">
                 <h4 class="bar">@L["Addons.Title"]</h4>
                 <div class="pane">
-                    <AddonSwitches />
+                    <AddonSwitches Answered="Offer" />
                 </div>
             </section>
         }
@@ -207,9 +207,9 @@
     bool onName => Tab == "name";
     bool onProfile => Tab == "profile";
     bool onDevices => Tab == "devices";
-    bool onAddons => Tab == "addons" && offersAddons;
+    bool onAddons => Tab == "addons" && !Mode.Launcher && offersAddons != false;  // the launcher has the switches in its Settings menu's dialog
     string current => onAddons ? "addons" : onName ? "name" : onBans ? "bans" : onProfile ? "profile" : onDevices ? "devices" : "avatar";
-    bool offersAddons;
+    bool? offersAddons;  // null: the server has not answered yet
     NameChange? change;
     RenameOutcome? verdict;
     string typed = "";
@@ -225,11 +225,21 @@
     string handle = "";
     string? shown;  // the tab last loaded: the shell sets the parameters again whenever it renders
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnInitializedAsync() => handle = (await Sessions.CurrentAsync())?.Handle ?? "";
+
+    // no tab waits for the add-ons: their tab appears when the server has answered; on the add-ons tab itself the switches ask and tell
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        handle = (await Sessions.CurrentAsync())?.Handle ?? "";
-        // the launcher has the switches in its Settings menu's dialog
-        if (!Mode.Launcher) offersAddons = (await Addons.GetAsync())?.Any(a => !L[$"Addon.{a.Id}.Name"].ResourceNotFound) == true;
+        if (!firstRender || Mode.Launcher || onAddons) return;
+        await Offer((await Addons.GetAsync())?.Any(a => !L[$"Addon.{a.Id}.Name"].ResourceNotFound) == true);
+        StateHasChanged();
+    }
+
+    // none on the add-ons tab's own address: the avatar instead, loaded now
+    Task Offer(bool offers)
+    {
+        offersAddons = offers;
+        return OnParametersSetAsync();
     }
 
     protected override async Task OnParametersSetAsync()

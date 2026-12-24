@@ -16,6 +16,9 @@
 }
 
 @code {
+    /// <summary>Told once the server has answered: whether it offers an add-on this version shows.</summary>
+    [Parameter] public EventCallback<bool> Answered { get; set; }
+
     sealed class Switch(string id, bool on)
     {
         public string Id => id;
@@ -26,8 +29,11 @@
     bool busy, failed;
 
     // an add-on this version has no text for is not shown
-    protected override async Task OnInitializedAsync() =>
+    protected override async Task OnInitializedAsync()
+    {
         switches = [.. (await Addons.GetAsync() ?? []).Where(a => !L[$"Addon.{a.Id}.Name"].ResourceNotFound).Select(a => new Switch(a.Id, a.On))];
+        await Answered.InvokeAsync(switches.Count > 0);
+    }
 
     async Task Save(Switch s)
     {

@@ -89,17 +89,20 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
     string Installed => live + ".list";
 
     CancellationTokenSource? running;
+    /// <summary>The SHA-256 of each file this sync has looked at, by its path.</summary>
+    readonly Dictionary<string, string> seen = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>Tests only: called at "hash" (before each file is hashed), at "remove" (before each entry of a cleanup is looked at), at "swap" (right before the last look at the time limit) and at "release" (the checked folders are let go, the renames follow) with the source of the one token that bounds the whole sync.</summary>
     internal Action<string, CancellationTokenSource>? Reached { get; set; }
 
-    /// <summary>What the last <see cref="SyncAsync"/> left for the game to mount, from the files it saw on disk: the version of <see cref="CommunityPackage"/> (0: not there, or not known) and whether <see cref="FlocksPackage"/> is in the folder.</summary>
+    /// <summary>What the last <see cref="SyncAsync"/> left for the game to mount, from the files it saw on disk: the version of <see cref="CommunityPackage"/> (0: not there, or not known) and whether <see cref="FlocksPackage"/> is mounted for the add-on: the add-on is on for this start, and the package is in the folder with its files as the list has them. With the add-on off it is false, also when the package could not be moved out.</summary>
     public (int Version, bool Flocks) Mounted { get; private set; }
 
     /// <summary>Brings the folder to the signed list. Null: it is in step (or the server publishes no list: the folder is left alone); else why it was left as it was. <paramref name="progress"/> gets the bytes done and the bytes to download when a download starts and then about once per MiB.
-    /// <paramref name="gameRunning"/> is asked at the start and again at the commit boundary, after the last hash. With <paramref name="flocks"/> the add-on <see cref="FlocksAddon"/> is on for the start that follows, so the game is to mount <see cref="FlocksPackage"/> too; else that package stays outside the folder.</summary>
+    /// <paramref name="gameRunning"/> is asked at the start and again at the commit boundary, after the last hash. With <paramref name="flocks"/> the add-on <see cref="FlocksAddon"/> is on for the start that follows, so the game is to mount <see cref="FlocksPackage"/> too; else that package is moved out of the folder; when it cannot be (a file of it is held open) it stays mounted and a warning is logged.</summary>
     public async Task<string?> SyncAsync(Func<bool> gameRunning, Action<long, long>? progress = null, bool flocks = false)
     {
         Mounted = default;
+        seen.Clear();
         // the game keeps its archives open for the whole session
         if (gameRunning()) { log?.LogInformation("The content packages are not checked: a game runs"); return "a game runs"; }
         if (!Path.IsPathFullyQualified(live)) { log?.LogWarning("The content packages are not checked: {Folder} is not an absolute path", folder); return "the content folder is not an absolute path"; }
@@ -123,18 +126,25 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
             if (await Get("/content/list", MaxList, ct) is not { } list)
             {
                 log?.LogInformation("The server publishes no content list: the content folder is left as it is");
-                await UseInstalled(flocks, gameRunning);
+                await UseInstalled(flocks, gameRunning, ct);
                 return null;
             }
             var signature = await Get("/content/list.sig", MaxSignature, ct) ?? throw new InvalidDataException("the list has no signature");
             if (!key.VerifyData(list, signature, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence)) throw new CryptographicException("the list's signature is not valid");
             var packages = Parse(list);
             var add = FilesOf(packages.Where(p => p.Name == FlocksPackage));
-            await Bring(live, FilesOf(packages.Where(p => p.Name != FlocksPackage)), gameRunning, progress, ct);
+            if (Directory.Exists(Added) && !gameRunning()) Park(ct);  // once more: what held a file may have let go
+            // a package that still cannot be moved is left where it is: a swap would fail on the same file, so it alone is no reason for one
+            await Bring(live, FilesOf(packages.Where(p => p.Name != FlocksPackage)), gameRunning, progress, ct, keep: Directory.Exists(Added) ? FlocksPackage : null);
             Record(list);
-            if (add.Count > 0) await Bring(Parked, add, gameRunning, progress: null, ct);
-            else if (Directory.Exists(Parked)) Remove(new DirectoryInfo(Parked), ct, defer: true);
-            Mounted = (packages.Find(p => p.Name == CommunityPackage)?.Version ?? 0, flocks && add.Count > 0 && Mount(gameRunning));
+            if (!Directory.Exists(Added))
+            {
+                if (add.Count > 0) await Bring(Parked, add, gameRunning, progress: null, ct);
+                else if (Directory.Exists(Parked)) Remove(new DirectoryInfo(Parked), ct, defer: true);
+            }
+            var version = packages.Find(p => p.Name == CommunityPackage)?.Version ?? 0;
+            Mounted = (version, false);
+            Mounted = (version, await Place(flocks && version > 0, add, gameRunning, ct));
             return null;
         }
         catch (Exception e) when (e is HttpRequestException or IOException or UnauthorizedAccessException or CryptographicException or JsonException or InvalidDataException or OperationCanceledException)
@@ -142,7 +152,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
             // what was built in a staging folder stays (a part that was cut short is resumed at the next start); a failure before the swap leaves the folder as it was, one during it says in its message what it left
             var why = e is OperationCanceledException ? "it took too long" : e.Message;
             log?.LogWarning("The content packages were not updated and the game starts: {Why}", why);
-            await UseInstalled(flocks, gameRunning);
+            await UseInstalled(flocks, gameRunning, limit.Token);
             return why;
         }
         finally
@@ -152,7 +162,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
         }
     }
 
-    /// <summary>Moves the add-on's package out of the content folder, in one rename of its folder (a link in either place is removed as a link). When it cannot be moved that is logged, and the swap removes it as an entry the folder must not hold.</summary>
+    /// <summary>Moves the add-on's package out of the content folder, in one rename of its folder (a link in either place is removed as a link). When it cannot be moved (a file of it is held open) that is logged and it stays where it is.</summary>
     void Park(CancellationToken ct)
     {
         if (IsLink(Parked)) Remove(At(Parked), ct, defer: false);
@@ -160,7 +170,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
         if (!Directory.Exists(Added)) return;
         if (Directory.Exists(Parked) && !Remove(new DirectoryInfo(Parked), ct, defer: false)) return;
         try { Directory.Move(Added, Parked); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log?.LogWarning("The content folder keeps {Package}: {Why}", FlocksPackage, e.Message); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log?.LogWarning("The content folder keeps {Package}, which could not be moved out: {Why}", FlocksPackage, e.Message); }
     }
 
     /// <summary>Moves the add-on's package into the content folder, in one rename: it is there whole or not at all. False when a game runs or the rename fails: it stays outside and the start goes on.</summary>
@@ -180,33 +190,50 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
         }
     }
 
-    /// <summary>For a start that did not bring the folder to the server's list (none published, or a failure): the folder by the last list it was brought to. <see cref="Mounted"/> gets that list's version only when the permanent package's files are there, and the add-on's package is mounted only together with them.</summary>
-    async Task UseInstalled(bool flocks, Func<bool> gameRunning)
+    /// <summary>Puts the add-on's package where this start wants it and says whether it is mounted for the add-on (<paramref name="on"/>). One that could not be moved out counts when its files are as <paramref name="add"/> lists them; with the add-on off, or other files, it stays mounted all the same, the add-on is not reported and a warning is logged.</summary>
+    async Task<bool> Place(bool on, List<ListedFile> add, Func<bool> gameRunning, CancellationToken ct)
+    {
+        var stayed = Directory.Exists(Added);
+        var from = stayed ? Added : Parked;
+        var usable = on && add.Count > 0 && Entries(from).Count == add.Count && await Holds(from, add, ct);
+        if (!stayed) return usable && Mount(gameRunning);
+        if (!usable) log?.LogWarning("The game mounts {Package} although {Why}: {Addon} is not reported as on", FlocksPackage, on ? "it is not the listed one" : "the add-on is off", FlocksAddon);
+        return usable;
+    }
+
+    /// <summary>For a start that did not bring the folder to the server's list (none published, or a failure): the folder by the last list it was brought to. <see cref="Mounted"/> gets that list's version only when the permanent package's files are there, and the add-on's package is mounted only together with them. The files are looked at under the sync's time limit (<paramref name="ct"/>; a hash this start already made is not made again): when it runs out, the version is not known.</summary>
+    async Task UseInstalled(bool flocks, Func<bool> gameRunning, CancellationToken ct)
     {
         try
         {
+            if (!flocks && Directory.Exists(Added) && !gameRunning()) Park(CancellationToken.None);  // once more; a rename takes no time
             if (!File.Exists(Installed)) return;
-            var packages = Parse(File.ReadAllBytes(Installed));
-            if (packages.Find(p => p.Name == CommunityPackage) is not { } community || !await Holds(live, FilesOf([community]))) return;
-            var add = FilesOf(packages.Where(p => p.Name == FlocksPackage));
-            Mounted = (community.Version, flocks && add.Count > 0 && Entries(Parked).Count == add.Count && await Holds(Parked, add) && Mount(gameRunning));
+            var packages = Parse(FileSwap.ReadAll(Installed));
+            if (packages.Find(p => p.Name == CommunityPackage) is not { } community || !await Holds(live, FilesOf([community]), ct)) return;
+            Mounted = (community.Version, false);
+            Mounted = (community.Version, await Place(flocks && community.Version > 0, FilesOf(packages.Where(p => p.Name == FlocksPackage)), gameRunning, ct));
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or OperationCanceledException)
         {
-            log?.LogWarning("The version of the content in the folder is not known: {Why}", e.Message);
+            log?.LogWarning("The content in the folder could not be checked: {Why}", e is OperationCanceledException ? "it took too long" : e.Message);
         }
     }
 
-    /// <summary>Keeps the list the content folder was just brought to, beside it.</summary>
+    /// <summary>Keeps the list the content folder was just brought to, beside it. It is written only when it changes, to a temporary file that then takes its place: when that fails (a full disk, a held file) the old one stays and the sync goes on.</summary>
     void Record(byte[] list)
     {
-        File.Delete(Installed);  // a link is deleted as a link, never written through
-        using var file = new FileStream(Installed, FileMode.CreateNew);
-        file.Write(list);
+        try
+        {
+            if (IsLink(Installed)) File.Delete(Installed);  // a link is deleted as a link, never written through
+            else if (File.Exists(Installed) && FileSwap.ReadAll(Installed).AsSpan().SequenceEqual(list)) return;
+            File.Delete(Installed + ".part");
+            FileSwap.Replace(Installed, list);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log?.LogWarning("The list of the content folder was not saved: {Why}", e.Message); }
     }
 
-    /// <summary>Makes <paramref name="target"/> hold exactly <paramref name="files"/>: nothing to do when it does, else the new set is built complete in its <c>.new</c> sibling and swapped in. Throws when it cannot.</summary>
-    async Task Bring(string target, List<ListedFile> files, Func<bool> gameRunning, Action<long, long>? progress, CancellationToken ct)
+    /// <summary>Makes <paramref name="target"/> hold exactly <paramref name="files"/>: nothing to do when it does, else the new set is built complete in its <c>.new</c> sibling and swapped in. Throws when it cannot. An entry named <paramref name="keep"/> does not count against the folder being in step.</summary>
+    async Task Bring(string target, List<ListedFile> files, Func<bool> gameRunning, Action<long, long>? progress, CancellationToken ct, string? keep = null)
     {
         var staging = target + ".new";
         HeldFolder? stagingDir = null, liveDir = null;
@@ -219,7 +246,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
             var liveOk = new HashSet<string>(StringComparer.Ordinal);
             foreach (var f in files)
                 if (current.GetValueOrDefault(f.Name!) is FileInfo { LinkTarget: null } i && await Matches(i, f, ct)) liveOk.Add(f.Name!);
-            if (current.Count == files.Count && liveOk.Count == files.Count)
+            if (current.Count - (keep is not null && current.ContainsKey(keep) ? 1 : 0) == files.Count && liveOk.Count == files.Count)
             {
                 if (Directory.Exists(staging) || IsLink(staging)) Remove(At(staging), ct, defer: true);
                 return;
@@ -235,8 +262,8 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
                 if (staged.GetValueOrDefault(f.Name!) is FileInfo { LinkTarget: null } s && await Matches(s, f, ct)) stagedOk.Add(f.Name!);
             var download = files.Where(f => !stagedOk.Contains(f.Name!) && !liveOk.Contains(f.Name!)).ToList();
             // what stays in the staging folder: the files that are right, and a part only for a file that still has to be downloaded (a part of any other is dead weight that would fail the final membership check every time)
-            var keep = stagedOk.Concat(download.Select(f => f.Name + ".part")).ToHashSet(StringComparer.Ordinal);
-            foreach (var e in staged.Values.Where(e => e is DirectoryInfo || !keep.Contains(e.Name)).ToList()) Remove(e, ct, defer: false);
+            var wanted = stagedOk.Concat(download.Select(f => f.Name + ".part")).ToHashSet(StringComparer.Ordinal);
+            foreach (var e in staged.Values.Where(e => e is DirectoryInfo || !wanted.Contains(e.Name)).ToList()) Remove(e, ct, defer: false);
             foreach (var f in files.Where(f => !stagedOk.Contains(f.Name!) && liveOk.Contains(f.Name!)))
                 await Copy(Path.Combine(target, f.Name!), Path.Combine(staging, f.Name!), ct);
             var estimates = download.Select(f => PartLength(Path.Combine(staging, f.Name + ".part"), f.Size)).ToList();
@@ -271,6 +298,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
             liveDir?.Dispose();
             Reached?.Invoke("release", running!);
             Swap(target, staging, liveId, ct);
+            foreach (var f in files) seen[new FileInfo(Path.Combine(target, f.Name!)).FullName] = f.Sha256!;
             log?.LogInformation("The content packages are up to date in {Folder}: {Count} file(s) downloaded, {Total} in it", Path.GetFileName(target), download.Count, files.Count);
         }
         finally
@@ -423,17 +451,21 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
         {
             if (file.Length != f.Size) return false;
             await using var s = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
-            return (await Hash(s, ct)).Equals(f.Sha256, StringComparison.OrdinalIgnoreCase);
+            var sha = seen[file.FullName] = await Hash(s, ct);
+            return sha.Equals(f.Sha256, StringComparison.OrdinalIgnoreCase);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
-    /// <summary>Whether every one of <paramref name="files"/> is in <paramref name="target"/> as listed.</summary>
-    async Task<bool> Holds(string target, List<ListedFile> files)
+    /// <summary>Whether every one of <paramref name="files"/> is in <paramref name="target"/> as listed. A file this sync already hashed (or put there, checked) is not read again.</summary>
+    async Task<bool> Holds(string target, List<ListedFile> files, CancellationToken ct)
     {
         var there = Entries(target);
         foreach (var f in files)
-            if (there.GetValueOrDefault(f.Name!) is not FileInfo { LinkTarget: null } i || !await Matches(i, f, CancellationToken.None)) return false;
+        {
+            if (there.GetValueOrDefault(f.Name!) is not FileInfo { LinkTarget: null } i) return false;
+            if (seen.TryGetValue(i.FullName, out var sha) ? i.Length != f.Size || !sha.Equals(f.Sha256, StringComparison.OrdinalIgnoreCase) : !await Matches(i, f, ct)) return false;
+        }
         return true;
     }
 

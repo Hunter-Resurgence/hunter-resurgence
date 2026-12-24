@@ -1033,13 +1033,102 @@ public sealed class ContentPackagesTests : IDisposable
     static string[] CommunityFiles(int version) => [$"community_v{version}.arc", $"community_v{version}.tab"];
 
     /// <summary>Publishes the permanent package in <paramref name="version"/> and, unless <paramref name="flocks"/> is false, the add-on's package.</summary>
-    void PublishAddOn(int version, bool flocks = true)
+    void PublishAddOn(int version, bool flocks = true, string permanent = "community")
     {
-        List<(string Name, Dictionary<string, byte[]> Files)> packages = [("community", new() { [$"community_v{version}.arc"] = [1, (byte)version], [$"community_v{version}.tab"] = [2] })];
+        List<(string Name, Dictionary<string, byte[]> Files)> packages = [(permanent, new() { [$"community_v{version}.arc"] = [1, (byte)version], [$"community_v{version}.tab"] = [2] })];
         if (flocks) packages.Add(("mandarin_flocks", new() { ["flocks.arc"] = [3], ["flocks.tab"] = [4] }));
-        var entries = packages.Select(p => $$"""{"name":"{{p.Name}}","version":{{(p.Name == "community" ? version : 1)}},"files":[{{string.Join(",", p.Files.Select(f => $$"""{"name":"{{f.Key}}","size":{{f.Value.Length}},"sha256":"{{Sha(f.Value)}}"}"""))}}]}""");
+        var entries = packages.Select(p => $$"""{"name":"{{p.Name}}","version":{{(p.Name == permanent ? version : 1)}},"files":[{{string.Join(",", p.Files.Select(f => $$"""{"name":"{{f.Key}}","size":{{f.Value.Length}},"sha256":"{{Sha(f.Value)}}"}"""))}}]}""");
         PublishList(Encoding.UTF8.GetBytes($$"""{"packages":[{{string.Join(",", entries)}}]}"""));
         foreach (var (name, body) in packages.SelectMany(p => p.Files)) server.Bodies["/content/files/" + name] = body;
+    }
+
+    /// <summary>A file of the mounted add-on's package held open: its folder cannot be renamed.</summary>
+    FileStream HoldFlocks() => new(Path.Combine(Mounted, "flocks.arc"), FileMode.Open, FileAccess.Read, FileShare.Read);
+
+    // the package that cannot be moved out stays mounted: with the switch on it is reported, with it off it is not and the log says so
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]  // no list published
+    [InlineData(false, false)]
+    public async Task AHeldAddOnsPackageStaysMountedAndIsReportedOnlyWithTheSwitchOn(bool on, bool published)
+    {
+        PublishAddOn(15);
+        var packages = Packages();
+        Assert.Null(await packages.SyncAsync(() => false, flocks: true));
+        if (!published) server.Bodies.Clear();
+        using var held = HoldFlocks();
+
+        Assert.Null(await packages.SyncAsync(() => false, flocks: on));
+
+        Assert.Equal((15, on), packages.Mounted);
+        Assert.Equal(CommunityFiles(15), Names());
+        Assert.Equal(FlockFiles, NamesIn(Mounted));
+        Assert.Contains(log.Seen, l => l.Contains("could not be moved out"));
+        Assert.Equal(!on, log.Seen.Any(l => l.Contains("is not reported as on")));
+    }
+
+    [Fact]
+    public async Task TheAddOnsPackageIsNotMountedWhenThePermanentOneIsNotKnown()
+    {
+        PublishAddOn(15, permanent: "other");
+        var packages = Packages();
+
+        Assert.Null(await packages.SyncAsync(() => false, flocks: true));
+
+        Assert.Equal((0, false), packages.Mounted);
+        Assert.False(Directory.Exists(Mounted));
+    }
+
+    [Fact]
+    public async Task TheListBesideTheFolderIsWrittenOnlyWhenItChangesAndAFailedWriteKeepsTheOldOne()
+    {
+        PublishAddOn(15);
+        var packages = Packages();
+        Assert.Null(await packages.SyncAsync(() => false));
+        var record = Folder + ".list";
+        var untouched = new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(record, untouched);
+        Assert.Null(await packages.SyncAsync(() => false));
+        Assert.Equal(untouched, File.GetLastWriteTimeUtc(record));
+
+        var old = File.ReadAllBytes(record);
+        PublishAddOn(16);
+        using (new FileStream(record, FileMode.Open, FileAccess.Read, FileShare.Read))
+            Assert.Null(await packages.SyncAsync(() => false));
+
+        Assert.Equal((16, false), packages.Mounted);
+        Assert.Equal(old, File.ReadAllBytes(record));
+    }
+
+    [Fact]
+    public async Task TheCheckAfterATimeOutIsUnderTheSameLimit()
+    {
+        PublishAddOn(15);
+        Assert.Null(await Packages().SyncAsync(() => false));
+        var packages = Packages();
+        packages.Reached = (step, limit) => { if (step == "hash") limit.Cancel(); };
+
+        Assert.Equal("it took too long", await packages.SyncAsync(() => false));
+
+        Assert.Equal(0, packages.Mounted.Version);
+    }
+
+    [Fact]
+    public async Task TheCheckAfterAFailureDoesNotHashAFileAgain()
+    {
+        PublishAddOn(15);
+        Assert.Null(await Packages().SyncAsync(() => false));
+        File.Delete(Path.Combine(Parked, "flocks.arc"));
+        server.Status["/content/files/flocks.arc"] = HttpStatusCode.InternalServerError;
+        var packages = Packages();
+        var hashed = 0;
+        packages.Reached = (step, _) => { if (step == "hash") hashed++; };
+
+        Assert.NotNull(await packages.SyncAsync(() => false));
+
+        Assert.Equal(15, packages.Mounted.Version);
+        Assert.Equal(3, hashed);  // the two files of the permanent package and the one left of the add-on's
     }
 
     /// <summary>The content folder holds the permanent package, and the add-on's package is in it (<paramref name="on"/>) or outside it, whole.</summary>
