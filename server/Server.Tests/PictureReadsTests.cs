@@ -290,9 +290,9 @@ public class PictureReadLimitsServerTests : StateTestBase, IAsyncLifetime
         return reply.StatusCode;
     }
 
-    async Task<(HttpStatusCode Status, byte[] Body)> Post(string path, byte[] body)
+    async Task<(HttpStatusCode Status, byte[] Body)> Post(string path, byte[] body, string host = "gameserver.test")
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, "http://gameserver.test" + path) { Content = new ByteArrayContent(body) };
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"http://{host}{path}") { Content = new ByteArrayContent(body) };
         request.Headers.Add("Authorization", "Bearer " + token);
         using var reply = await server!.Http.SendAsync(request, TestContext.Current.CancellationToken).WaitAsync(HeldBucket.Patience, TestContext.Current.CancellationToken);
         return (reply.StatusCode, await reply.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
@@ -376,7 +376,7 @@ public class PictureReadLimitsServerTests : StateTestBase, IAsyncLifetime
         Assert.Equal(HttpStatusCode.InternalServerError, await Get(link));
         var asked = held.Asked;
 
-        Assert.Equal(HttpStatusCode.InternalServerError, (await Post(path, Encoding.ASCII.GetBytes(form))).Status);
+        Assert.Equal(HttpStatusCode.InternalServerError, (await Post(path, Encoding.ASCII.GetBytes(form), "api.test")).Status);
         Assert.Equal(asked, held.Asked);
     }
 
