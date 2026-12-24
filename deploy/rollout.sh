@@ -2,8 +2,152 @@
 # Rolls the stack in the current folder (~/web: compose.yml, .env) out to the images of commit $1 (the punch-through image of commit $2, default $1: the last commit that changed server/natpt, so an unchanged natpt is not recreated) and checks it: every container running, the website and the server answering through Caddy
 # within $bound seconds of the start. Otherwise, when the server is what fails and the previous server image opens the database, puts the WEB_TAG, SERVER_TAG and NATPT_TAG that ran before
 # back, starts those and exits 1; in every other case it keeps the new images and exits 1 saying what failed and whether the release is in place (docs/deploy.md, "Deploys").
+# After a healthy roll-out it removes the old images (docs/deploy.md, "Images on the VPS"). With ROLLOUT_ID it also records the downtime gap, the cut hunts and the time until /stats/online
+# answers under 1 s again (docs/deploy.md, "The roll-out's record"); `rollout.sh wait <ROLLOUT_ID>` prints that record.
 set -u
 bound=300 # seconds the server may take from its start to answering, start_period in compose.yml (ci checks they match): about 10 s on the live data, more on the first start after a schema change
+py_image=python:3.12-alpine # the staging scripts use it too
+# The record's two reads of the server's data, in $py_image: `snapshot <state.db> <now>` prints the ids of the hunts running, `report <state.db> <record folder> ...` the summary. The database is
+# opened read-only and no account is read or printed.
+record_py=$(cat <<'PY'
+import datetime, re, sqlite3, sys
+
+mode, db = sys.argv[1:3]
+
+def rows(sql, args):
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=5)
+    try:
+        return con.execute(sql, args).fetchall()
+    finally:
+        con.close()
+
+if mode == "snapshot":
+    # running as /stats/online counts it (State.HEARTBEAT_TIMEOUT): open, with a heartbeat in the last 120 s
+    for (hunt,) in rows("SELECT id FROM expeditions WHERE end_ts IS NULL AND last_seen >= ?", [float(sys.argv[3]) - 120]):
+        print(hunt)
+    sys.exit()
+
+record = sys.argv[3]
+
+def lines(name):
+    try:
+        with open(f"{record}/{name}", errors="replace") as f:
+            return f.read().splitlines()
+    except OSError:
+        return None
+
+# old.log and new.log: the `docker logs -t` time of each request a server answered, one a line
+STAMP = re.compile(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(\.\d+)?Z$")
+
+def answered(name):
+    for line in lines(name) or []:
+        if m := STAMP.match(line):
+            yield datetime.datetime.fromisoformat(m[1] + "+00:00").timestamp() + float(m[2] or 0)
+
+same = lines("same") is not None
+last = max(answered("old.log"), default=None)
+first = None if same or last is None else min((t for t in answered("new.log") if t > last), default=None)
+if same:
+    gap = "none: the server container was not replaced"
+elif last is None:
+    gap = "not measured: no request line of the old server"
+elif first is None:
+    gap = "not measured: no request line of the new server"
+else:
+    gap = f"{first - last:.0f} s"
+
+# one `<epoch second> <HTTP status> <seconds taken>` line per probe of /stats/online
+probes = [(int(p[0]), p[1] == "200" and float(p[2]) < 1) for p in (l.split() for l in lines("probes") or []) if len(p) == 3]
+since = [] if first is None else [p for p in probes if p[0] >= int(first)]
+fast = None
+for t, ok in reversed(since):
+    if not ok:
+        break
+    fast = t
+if not since:
+    normal = "not measured"
+elif fast is None:
+    normal = f"not reached: still slow or unanswered {since[-1][0] - last:.0f} s after the last answered request"
+else:
+    normal = f"{max(fast, first) - last:.0f} s after the last answered request"
+
+hunts = lines("hunts")
+running, cut = ("not measured",) * 2 if hunts is None else (len(hunts), "not measured")
+watched = since[-1][0] - first if since else 0
+if hunts == []:
+    cut = 0
+elif hunts and first is not None and watched < 150:  # a heartbeat that comes back does so within HEARTBEAT_TIMEOUT
+    cut = f"not measured: watched only {watched:.0f} s of the new server"
+elif hunts and first is not None:
+    # cut: no heartbeat after the old server's last answer, and not ended by its own game (a disconnect ends it later than its last heartbeat; a stale close and a new launch end it there)
+    try:
+        found = rows(f"SELECT last_seen, end_ts FROM expeditions WHERE id IN ({','.join('?' * len(hunts))})", [int(h) for h in hunts])
+        cut = sum(1 for seen, end in found if seen <= last and (end is None or end == seen))
+    except sqlite3.Error:
+        cut = "not measured: the database could not be read"
+
+sha = (lines("sha") or ["?"])[0][:12]
+verdict = (lines("done") or ["had not ended"])[0]
+print(f"""### Roll-out record of {sha}: {verdict}
+
+| Measure | Value |
+|---|---|
+| Gap: last answered request to the new server's first | {gap} |
+| Hunts running before / cut | {running} / {cut} |
+| `/stats/online` back under 1 s | {normal} |""")
+PY
+)
+# `rollout.sh wait <ROLLOUT_ID>`: the record of that roll-out, once the measurement has written it, for the deploy run's summary
+if [ "${1:-}" = wait ]; then
+	record=rollout-record/${2:-}
+	n=0
+	while [ -d "$record" ] && [ ! -f "$record/summary.md" ] && [ "$n" -lt 264 ]; do sleep 5; n=$((n + 1)); done # 22 min: the measurement stops after 20
+	cat "$record/summary.md" 2> /dev/null || echo "No roll-out record: nothing was rolled out, another roll-out started, or the measurement did not finish (docs/deploy.md)."
+	exit 0
+fi
+# `rollout.sh measure <record folder> <server container before the roll-out>`: started by record_start beside the roll-out. It follows that container's log until it stops and asks
+# /stats/online through Caddy every 2 s until the roll-out has ended and 180 s of answers came back under 1 s (20 min at most), then writes <record folder>/summary.md.
+if [ "${1:-}" = measure ]; then
+	record=$2 old=$3
+	domain=$(sed -n 's/^SITE_DOMAIN=//p' .env)
+	start=$(date +%s)
+	# Of `docker logs -t`, only the time of each request line the server answered is kept (`<time> <source> <status> <method> ...`, docs/server.md; a 5xx is no answer): the copies never
+	# hold an account, a path or an address, also when the measurement is killed. They are removed when it ends.
+	# shellcheck disable=SC2016 # awk's fields
+	requests='$3 ~ /^[1-4][0-9][0-9]$/ && $4 ~ /^[A-Z]+$/ {print $1}'
+	follower=
+	trap '[ -z "$follower" ] || kill "$follower" 2> /dev/null; rm -f "$record/old.pipe" "$record/old.log" "$record/new.log"' EXIT
+	trap 'exit 1' HUP INT TERM
+	mkfifo "$record/old.pipe" || exit 1 # a pipe, so the follower's process id is at hand
+	awk "$requests" < "$record/old.pipe" > "$record/old.log" &
+	filter=$!
+	timeout -k 5 1500 docker logs -f -t --since 150s "$old" > "$record/old.pipe" 2> /dev/null &
+	follower=$!
+	fast=
+	while [ -d "$record" ]; do # gone: the next roll-out started its own record
+		now=$(date +%s)
+		probe=$(curl -ks -o /dev/null -w '%{http_code} %{time_total}' --max-time 5 --resolve "$domain:443:127.0.0.1" "https://$domain/stats/online")
+		echo "$now $probe" >> "$record/probes"
+		case $probe in '200 0.'*) fast=${fast:-$now};; *) fast=;; esac
+		[ -e "$record/done" ] || fast=
+		if [ -n "$fast" ] && [ $((now - fast)) -ge 180 ]; then break; fi
+		[ $((now - start)) -lt 1200 ] || break
+		sleep 2
+	done
+	kill "$follower" 2> /dev/null
+	wait "$filter"
+	follower=
+	[ -d "$record" ] || exit 0
+	rm -f "$record/old.pipe"
+	new=$(timeout -k 5 60 docker compose ps -q server)
+	if [ -n "$new" ] && [ "$new" = "$old" ]; then : > "$record/same"; fi
+	timeout -k 5 60 docker logs -t --since "$start" "$new" 2> /dev/null | awk "$requests" > "$record/new.log"
+	chmod -R a+rX "$record" # the container's user reads it
+	timeout -k 5 300 docker run --rm --init --network none --user 1654 -v web_serverdata:/data -v "$PWD/$record:/rec:ro" "$py_image" python -c "$record_py" report /data/state.db /rec > "$record/summary.tmp" ||
+		echo "No roll-out record: the report failed (~/web/$record/measure.log)." > "$record/summary.tmp"
+	mv "$record/summary.tmp" "$record/summary.md"
+	exit 0
+fi
 sha=${1:-}
 natpt=${2:-$sha}
 case $sha in '') echo "usage: rollout.sh <commit sha> [<natpt commit sha>]" >&2; exit 2;; esac
@@ -15,7 +159,10 @@ prev_server=$(printf '%s\n' "$prev" | sed -n 's/^SERVER_TAG=//p')
 new=$(printf '%s\n' "WEB_TAG=$sha" "SERVER_TAG=$sha" "NATPT_TAG=$natpt")
 # set while the server is stopped for the probe: whatever ends the script then (an error, a cancelled job, a dropped ssh session) removes the probe and starts the server it stopped
 stopped=
-trap '[ -z "$stopped" ] || { docker rm -f rollout-probe; docker compose start server; } > /dev/null 2>&1' EXIT
+# the folder of this roll-out's record (empty: none), and how the roll-out ended, for it
+record=
+verdict='failed (see the log of the deploy job)'
+trap '[ -z "$stopped" ] || { docker rm -f rollout-probe; docker compose start server; } > /dev/null 2>&1; [ -z "$record" ] || echo "$verdict" > "$record/done"' EXIT
 trap 'exit 1' HUP INT TERM PIPE
 
 tags() { while IFS='=' read -r k v; do sed -i "s/^$k=.*/$k=$v/" .env; done; } # KEY=value lines on stdin
@@ -54,10 +201,71 @@ manual() {
 	echo "  the previous images only with the database copy from before the deploy when the new server migrated it: docs/deploy.md, \"Rollback\""
 }
 
+# Of each of the three repositories, the images of the running version and of the two that ran before it stay; its other tags go. Only after a healthy roll-out, and nothing here fails it.
+# `versions` in this folder lists the healthy roll-outs, "<web tag> <server tag> <natpt tag>", oldest first.
+retain() {
+	history=$(cat versions 2> /dev/null)
+	{ [ -z "$history" ] || printf '%s\n' "$history"; printf '%s %s %s\n' "$sha" "$sha" "$natpt"; } | tail -n 20 > versions.new && mv versions.new versions
+	# the image id and name of every container, stopped ones and the staging stack included: when they cannot be listed nothing is removed
+	used=
+	# shellcheck disable=SC2086 # a list of container ids
+	{ ids=$(timeout 60 docker ps -aq) && { [ -z "$ids" ] || used=$(timeout 60 docker inspect -f '{{.Image}} {{.Config.Image}}' $ids); }; } ||
+		{ echo "::warning::the old images stay: cannot list what the containers use"; return; }
+	column=0
+	for part in WEB SERVER NATPT; do
+		column=$((column + 1))
+		repo=$(sed -n "s/^${part}_IMAGE=//p" .env)
+		[ -n "$repo" ] || continue
+		listing=$(timeout 60 docker images --no-trunc --format '{{.Tag}} {{.ID}}' "$repo") || { echo "::warning::the old images of $repo stay: cannot list them"; continue; }
+		# o: the versions in the order they are kept (the running one, the one this roll-out replaced, earlier healthy ones, newest first); t: the tags, newest image first, which fill
+		# the three while `versions` is short; u: what the containers use. A tag of a used image goes only when a kept tag names the same image, so the image stays.
+		old=$({
+			sed -n "s/^${part}_TAG=/o /p" .env
+			printf '%s\n' "$prev" | sed -n "s/^${part}_TAG=/o /p"
+			printf '%s\n' "$history" | awk -v c="$column" 'NF == 3 {v[++n] = $c} END {while (n) print "o", v[n--]}'
+			printf '%s\n' "$listing" | sed 's/^/t /'
+			printf '%s\n' "$used" | sed 's/^/u /'
+		} | awk -v repo="$repo" '
+			$1 == "o" {order[++n] = $2}
+			$1 == "t" && $2 != "<none>" && $2 != "" {id[$2] = $3; tag[++m] = $2}
+			$1 == "u" {busy[$2] = 1; named[$3] = 1}
+			END {
+				for (i = 1; i <= n && kept < 3; i++) if ((order[i] in id) && !(order[i] in keep)) {keep[order[i]] = 1; kept++}
+				for (i = 1; i <= m && kept < 3; i++) if (!(tag[i] in keep)) {keep[tag[i]] = 1; kept++}
+				for (t in keep) safe[id[t]] = 1
+				for (i = 1; i <= m; i++) {t = tag[i]; if (!(t in keep) && !((repo ":" t) in named) && (!(id[t] in busy) || (id[t] in safe))) print t}
+			}')
+		[ -n "$old" ] || continue
+		set --
+		for t in $old; do set -- "$@" "$repo:$t"; done
+		timeout 120 docker rmi "$@" || echo "::warning::not every old image of $repo was removed (see above)"
+	done
+}
+
+# The record of this roll-out: the hunts running and the server container now, then the measurement in the background, where neither its failure nor its time reaches the roll-out.
+# Every command here is bounded, a client that ignores SIGTERM too (-k; --init lets it end the python in the container); a failed one leaves its value "not measured".
+record_start() {
+	case ${ROLLOUT_ID:-} in ''|*[!0-9-]*) return;; esac
+	rm -rf rollout-record
+	mkdir -p "rollout-record/$ROLLOUT_ID" || return
+	record=rollout-record/$ROLLOUT_ID
+	echo "$sha" > "$record/sha"
+	cp "$0" "$record/rollout.sh" # the next deploy's scp overwrites $0 while the measurement may still run
+	old=$(timeout -k 5 10 docker compose ps -q server)
+	# --pull never: no download holds the roll-out; a host without the image gets it from the report, for the next one
+	if timeout -k 5 15 docker run --rm --init --pull never --network none --user 1654 -v web_serverdata:/data "$py_image" python -c "$record_py" snapshot /data/state.db "$(date +%s)" > "$record/hunts.tmp"; then
+		mv "$record/hunts.tmp" "$record/hunts"
+	fi
+	nohup sh "$record/rollout.sh" measure "$record" "$old" > "$record/measure.log" 2>&1 < /dev/null &
+}
+
 printf '%s\n' "$new" | tags
 docker compose pull || { echo "::error::cannot pull the images of $sha: nothing changed"; printf '%s\n' "$prev" | tags; exit 1; }
+record_start
 if start; then
+	verdict=healthy
 	docker image prune -f
+	retain
 	exit 0
 fi
 logs
@@ -77,6 +285,7 @@ if [ "$status" = 0 ]; then
 	echo "::error::the previous server opens the database: back to the previous images"
 	printf '%s\n' "$prev" | tags
 	up; stopped=
+	verdict='rolled back to the previous images'
 	exit 1
 fi
 if printf '%s\n' "$probe" | grep -q 'the database is from a newer server'; then
@@ -87,6 +296,7 @@ else
 fi
 if start; then
 	echo "::error::the release $sha is in place and healthy after a second start; the first start's logs above say why it failed"
+	verdict='in place after a second start'
 	exit 1
 fi
 logs
