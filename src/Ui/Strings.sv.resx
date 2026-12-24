@@ -1000,6 +1000,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>Du har blockerat den här spelaren: meddelanden som hen skickar till dig levereras inte.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Rapportera</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Rapporterat. Serverns operatör läser meddelandet.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Rapportera det här meddelandet?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Anledning (valfritt)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Ingen angiven</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Skräppost eller reklam</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Förolämpningar eller trakasserier</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Hot</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Annat</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Meddelanden från servern kan inte besvaras här.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Kontoinställningar</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Avatar</value></data>

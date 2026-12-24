@@ -1000,6 +1000,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>Ați blocat acest jucător: mesajele pe care vi le trimite nu vă sunt livrate.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Raportați</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Raportat. Operatorul acestui server va citi mesajul.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Raportați acest mesaj?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Motiv (opțional)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Nespecificat</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Spam sau publicitate</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Insulte sau hărțuire</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Amenințări</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Altul</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Notificările serverului nu pot primi răspuns aici.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Setări cont</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Avatar</value></data>

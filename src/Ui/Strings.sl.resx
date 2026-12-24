@@ -1000,6 +1000,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>Tega igralca si blokiral: sporočila, ki ti jih pošlje, se ne dostavijo.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Prijavi</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Prijavljeno. Upravljavec tega strežnika bo sporočilo prebral.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Želiš prijaviti to sporočilo?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Razlog (neobvezno)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Ni navedeno</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Neželena sporočila ali oglaševanje</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Žalitve ali nadlegovanje</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Grožnje</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Drugo</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Na obvestila strežnika tukaj ni mogoče odgovoriti.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Nastavitve računa</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Avatar</value></data>

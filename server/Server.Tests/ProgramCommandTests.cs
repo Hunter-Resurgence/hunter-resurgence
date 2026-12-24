@@ -651,7 +651,7 @@ public class ProgramCommandTests : IDisposable
         Assert.Equal(["maintenance cancelled: no more notices"], Ok("admin", "maintenance", "--cancel"));
     }
 
-    /// <summary>`review messages` lists what players reported of the messages between friends, and `dismiss` closes one (#1545).</summary>
+    /// <summary>`review messages` lists what players reported of the messages between friends with the reason (#1677), and `dismiss` closes one (#1545).</summary>
     [Fact]
     public void ReviewMessagesListsTheReportedMessagesAndDismissesOne()
     {
@@ -660,12 +660,18 @@ public class ProgramCommandTests : IDisposable
         long sent = 1_800_000_000;
         using (var con = state.Store.Open())
         {
+            con.Exec("ALTER TABLE message_reports DROP COLUMN reason");  // a database of the server before reasons, with a stored report: the command's start adds the column and keeps the report
             con.Exec("INSERT INTO private_messages (sender, recipient, content, ts) VALUES (?, ?, 'rude' || char(10) || 'words', ?)", Bob, Alice, sent);
             con.Exec("INSERT INTO message_reports (ts, reporter, sender, message_id, content, sent_ts) VALUES (?, ?, ?, 1, 'rude' || char(10) || 'words', ?)", sent + 60, Alice, Bob, sent);
         }
 
         var line = Assert.Single(Ok("review", "messages")).Split('\t');
-        Assert.Equal(["1", $"reported by account {Alice} alice", $"sent by account {Bob} bob", $"sent {DateTimeOffset.FromUnixTimeSeconds(sent):u}", $"reported {DateTimeOffset.FromUnixTimeSeconds(sent + 60):u}", "rude\\nwords"], line);
+        Assert.Equal(["1", $"reported by account {Alice} alice", $"sent by account {Bob} bob", $"sent {DateTimeOffset.FromUnixTimeSeconds(sent):u}", $"reported {DateTimeOffset.FromUnixTimeSeconds(sent + 60):u}", "no reason", "rude\\nwords"], line);
+        using (var con = state.Store.Open())
+            con.Exec("INSERT INTO message_reports (ts, reporter, sender, message_id, content, sent_ts, reason) VALUES (?, ?, ?, 2, 'x', ?, NULL), (?, ?, ?, 3, 'y', ?, 'threat')", sent, Alice, Bob, sent, sent, Alice, Bob, sent);
+        Assert.Equal(["reason threat", "no reason", "no reason"], Ok("review", "messages").Select(l => l.Split('\t')[^2]));  // newest first
+        Assert.Equal(["3 dismissed"], Ok("review", "messages", "3", "dismiss"));
+        Assert.Equal(["2 dismissed"], Ok("review", "messages", "2", "dismiss"));
         using (var con = state.Store.Open())  // a text with an escape sequence, a bell and a tab must not reach the operator's terminal as such
             con.Exec("UPDATE message_reports SET content = 'a' || char(27) || '[31mred' || char(7) || char(9) || 'tab' WHERE id = 1");
         Assert.Equal("a[31mredtab", Assert.Single(Ok("review", "messages")).Split('\t')[^1]);
