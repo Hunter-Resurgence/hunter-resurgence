@@ -244,6 +244,7 @@
 
     async Task Download()
     {
+        if (lines is null) return;  // a click sent before Next reached the browser: the next picture's card is not read yet
         // what was clicked, before the script loads: Next may move the viewer on while it does
         var (url, kill, shown, rows, surface) = (Url, Kill, card, lines, canvas);
         failed = false;
