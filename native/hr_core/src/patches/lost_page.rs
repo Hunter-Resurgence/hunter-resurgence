@@ -1,8 +1,8 @@
 use crate::game::{Game, Outcome, check_all, d, h, rel};
 
-/// In a multiplayer game a guest whose pings are not answered for a moment gets the "lost connection to the host" page. The game tells the page when the answers return, but only once, and a page that is
-/// still loading does not hear it (it takes a second or longer to load), so it stays until its own countdown ends although the connection is back and the game behind it never stopped. This patch has the
-/// game resume by itself in exactly that case: when the host's answers return while the page is open, the guest notes the number of the page it has, and each frame it calls the page's own "resume" once
+/// In a multiplayer game a guest whose pings are not answered for a moment gets the "lost connection to the host" page. The game tells the page who is missing as it starts loading the page, so the message
+/// is lost: the new page has nobody in its list, starts no countdown and never asks the game to go on, and it stays until the player quits, although the connection came back and the game behind it never
+/// stopped. This patch has the game resume by itself: when the host's answers return while the page is open, the guest notes the number of the page it has, and each frame it calls the page's own "resume" once
 /// when all hold: the state is still the lost connection one, no main server was reported lost since the state was entered, the page noted is still the current one and has finished loading, no connection
 /// is on the dropped list, and the host is a known player who is not being removed. Only the host's own return counts: the host also relays the return of every other guest.
 ///
@@ -599,6 +599,17 @@ mod tests {
         world.set(IMAGE + KNOWN.state, 9);
         assert!(!world.frame());
         assert_eq!(vec!["update"], world.calls);
+    }
+
+    #[test]
+    fn answers_returning_after_the_page_has_loaded_resume_in_the_next_frame() {
+        let mut world = World::new();
+        world.lose_ping();
+        world.loading(false);
+        assert!(!world.frame(), "nothing returned yet");
+        world.answers_return(HOST);
+        assert!(world.frame());
+        assert_eq!(0, world.mark());
     }
 
     #[test]
