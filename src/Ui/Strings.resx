@@ -1894,6 +1894,7 @@ To fix it, open Windows Settings &gt; Time &amp; language &gt; Date &amp; time, 
   <data name="Exit.NoWindow" xml:space="preserve"><value>The game did not open a window, so the launcher ended it. Update your graphics driver, close any other copy of the game and start again. If it happens again, send a problem report.</value></data>
   <data name="Exit.Router" xml:space="preserve"><value>The game was closed while it was starting the hunt. That can take up to 30 seconds while the game looks for your router, and its window may not respond. Start again and wait.</value></data>
   <data name="Exit.DirectCut" xml:space="preserve"><value>The server answered, but its reply never reached the game. Your network seems to cut large downloads from our server's host (Cloudflare). A VPN in full-tunnel (TUN) mode or Cloudflare WARP fixes it; a VPN app in proxy mode only covers the launcher, not the game.</value></data>
+  <data name="Exit.DirectTimeout" xml:space="preserve"><value>The game's connection to the server timed out. Your network may be blocking or cutting traffic to our server's host (Cloudflare). A VPN in full-tunnel (TUN) mode or Cloudflare WARP can fix it; a VPN app in proxy mode only covers the launcher, not the game.</value></data>
   <data name="Exit.Mods" xml:space="preserve"><value>The game crashed because of mod files in its folder: {0}.</value></data>
   <data name="Exit.MoveMods" xml:space="preserve"><value>Move them</value></data>
   <data name="Exit.RestoreMods" xml:space="preserve"><value>Put them back</value></data>

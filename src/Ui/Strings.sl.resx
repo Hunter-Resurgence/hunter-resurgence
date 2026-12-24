@@ -1894,6 +1894,7 @@ Kako to popraviš: odpri Nastavitve Windows &gt; Čas in jezik &gt; Datum in ura
   <data name="Exit.NoWindow" xml:space="preserve"><value>Igra ni odprla okna, zato jo je zaganjalnik zaprl. Posodobi gonilnik grafične kartice, zapri vse druge kopije igre in jo znova zaženi. Če se bo ponovilo, pošlji poročilo o težavi.</value></data>
   <data name="Exit.Router" xml:space="preserve"><value>Igra je bila zaprta med začetkom lova. To lahko traja do 30 sekund, medtem ko igra išče tvoj usmerjevalnik, okno pa se morda ne odziva. Zaženi znova in počakaj.</value></data>
   <data name="Exit.DirectCut" xml:space="preserve"><value>Strežnik je odgovoril, vendar njegov odgovor nikoli ni prišel do igre. Videti je, da tvoje omrežje prekinja velike prenose z gostitelja našega strežnika (Cloudflare). Pomaga VPN v načinu polnega tunela (TUN) ali Cloudflare WARP; aplikacija VPN v načinu proxy zajema samo zaganjalnik, ne igre.</value></data>
+  <data name="Exit.DirectTimeout" xml:space="preserve"><value>Povezava igre s strežnikom je potekla. Morda tvoje omrežje blokira ali prekinja promet do gostitelja našega strežnika (Cloudflare). Pomaga lahko VPN v načinu polnega tunela (TUN) ali Cloudflare WARP; aplikacija VPN v načinu proxy zajema samo zaganjalnik, ne igre.</value></data>
   <data name="Exit.Mods" xml:space="preserve"><value>Igra se je sesula zaradi datotek modifikacij v njeni mapi: {0}.</value></data>
   <data name="Exit.MoveMods" xml:space="preserve"><value>Premakni jih</value></data>
   <data name="Exit.RestoreMods" xml:space="preserve"><value>Vrni jih</value></data>

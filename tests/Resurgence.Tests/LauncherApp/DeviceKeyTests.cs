@@ -97,6 +97,53 @@ public sealed class DeviceKeyTests
         }
     }
 
+    /// <summary><see cref="DeviceKey.Kept(string, CngProvider, Func{string, int}, Func{int})"/> on a PC whose TPM store is not ready and whose TBS answers <paramref name="tbs"/>; the software store is the real one.</summary>
+    static Func<string, CngProvider, bool?> NotReadyTpm(Func<int> tbs) => (name, provider) =>
+        DeviceKey.Kept(name, provider, store => store == CngProvider.MicrosoftSoftwareKeyStorageProvider.Provider ? 0 : DeviceKey.NteDeviceNotReady, tbs);
+
+    static readonly CngProvider[] TpmThenSoftware = [new("Microsoft Platform Crypto Provider"), CngProvider.MicrosoftSoftwareKeyStorageProvider];
+
+    [Fact]
+    public void APcWithoutATpmGetsItsSoftwareKeyAtTheFirstStartAndKeepsIt()
+    {
+        var name = "HunterResurgence.Tests." + Guid.NewGuid().ToString("N");
+        var path = Path.Combine(Path.GetTempPath(), $"hr-device-misses-{Guid.NewGuid():N}.txt");
+        DeviceKey? made = null;
+        try
+        {
+            made = DeviceKey.Open(NullLogger.Instance, name, TpmThenSoftware, path, NotReadyTpm(() => DeviceKey.TbsTpmNotFound));
+            Assert.Equal("soft", made?.Kind);
+            Assert.False(File.Exists(path));  // no missed start
+            using var again = DeviceKey.Open(NullLogger.Instance, name, TpmThenSoftware, path, NotReadyTpm(() => DeviceKey.TbsTpmNotFound));
+            Assert.Equal(made!.Jwk, again?.Jwk);
+        }
+        finally
+        {
+            made?.Delete();
+            made?.Dispose();
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void ATpmStoreThatIsNotReadyWithoutTbsSayingThereIsNoTpmIsBusyAndNoSoftwareKeyIsMade()
+    {
+        var name = "HunterResurgence.Tests." + Guid.NewGuid().ToString("N");
+        const int TbsSuccess = 0, TbsInternalError = -2144845823;  // TBS_E_INTERNAL_ERROR
+        Func<int>[] answers = [() => TbsSuccess, () => TbsInternalError, () => throw new DllNotFoundException("tbs.dll")];
+        foreach (var tbs in answers)
+        {
+            var path = Path.Combine(Path.GetTempPath(), $"hr-device-misses-{Guid.NewGuid():N}.txt");
+            try
+            {
+                Assert.Null(DeviceKey.Open(NullLogger.Instance, name, TpmThenSoftware, path, NotReadyTpm(tbs)));
+                Assert.False(CngKey.Exists(name, CngProvider.MicrosoftSoftwareKeyStorageProvider));  // the TPM may hold the player's key
+                Assert.Equal("1", File.ReadAllText(path));
+            }
+            finally { File.Delete(path); }
+        }
+    }
+
     /// <summary>The server's device routes as the launcher sees them; every other request is recorded with its cookie.</summary>
     sealed class Server : HttpMessageHandler
     {

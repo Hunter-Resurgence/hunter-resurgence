@@ -53,13 +53,16 @@ public class DirectStartTests
         int netlogs;
 
         /// <summary>A direct game that wrote its netlog (<see cref="Netlog"/>, then <paramref name="tail"/>) beside the exe and exited with <paramref name="code"/>.</summary>
-        public GameStart Session(int? status, int code = 0, string tail = "")
+        public GameStart Session(int? status, int code = 0, string tail = "") => Logged(Netlog(status) + tail, Exited(code));
+
+        /// <summary><paramref name="game"/>, which wrote <paramref name="netlog"/> beside the exe.</summary>
+        public GameStart Logged(string netlog, GameProcess game)
         {
             var path = Path.Combine(dir.Path, $"{++netlogs}_20261101_1200.netlog");
-            File.WriteAllText(path, Netlog(status) + tail);
+            File.WriteAllText(path, netlog);
             // written after the start, whatever this PC's clock says
             File.SetLastWriteTimeUtc(path, new DateTime(2100, 1, 1, 0, 0, netlogs, DateTimeKind.Utc));
-            return new(Exited(code));
+            return new(game);
         }
 
         public string Folder => dir.Path;
@@ -772,6 +775,66 @@ public class DirectStartTests
         var run = pc.History.Load()[0];
         Assert.Equal("false", run.Connected);
         Assert.StartsWith("reply cut", run.ConnectEvidence);
+    }
+
+    /// <summary>A connect that got no reply: the request, the game's WAITING line every 15 s for <paramref name="waits"/> of them, then <paramref name="end"/>.</summary>
+    static string NoReply(int waits, string end) =>
+        "12:00:00.100\tLog initialized at local time: TZ(Romance Standard Time) 13:00:00.100 + Bias(-60)min = UTC\n12:00:01.200\tCGameStateInit::OnEnter()\n" +
+        $"12:00:01.201\tV1 -> POST {ConnectUrl}\n12:00:01.201\tV1 -> body: {{\"client_version\":1}}\n" + string.Concat(CutWaits.Split('\n').Take(waits).Select(l => l + "\n")) + end;
+
+    static string Failed(string at, int status = 0) => $"{at}\tV1 <- {status}: {ConnectUrl} | body: \n{at}\tApplyLoadCompletion - success: false\n";
+
+    // #1118: the advice by the connect's own result, 12002 (or, unread, the netlog's times), not by its "60000 ms elapsed" line. reach: whether the server answers the launcher
+    public static TheoryData<string, string, int, uint?, int, bool, string?> ConnectEnds => new()
+    {
+        { "timed out before 60 s", NoReply(3, Failed("12:00:48.000")), 0, 12002u, DirectMode.CouldNotConnect, true, "timeout" },
+        { "timed out at 60 s without the elapsed line", NoReply(3, Failed("12:01:01.210")), 0, 12002u, DirectMode.CouldNotConnect, true, "timeout" },
+        { "the reply cut on its way", CutNetlog(0), 0, 12002u, 0, true, "cut" },
+        { "the game closed before the connect ended", NoReply(2, "12:00:40.000\tWM_CLOSE\n"), 0, null, 0, true, null },
+        { "a crash before the connect ended", NoReply(1, ""), 0, null, unchecked((int)3221225477u), true, null },
+        { "a refused sign-in", NoReply(0, Failed("12:00:01.450", 401)), 401, 0u, 0, true, null },
+        { "timed out, the launcher's check failing too", NoReply(1, Failed("12:00:22.000")), 0, 12002u, DirectMode.CouldNotConnect, false, "timeout" },
+        { "timed out at 60 s, no result read", NoReply(3, Failed("12:01:01.210")), 0, null, DirectMode.CouldNotConnect, false, "timeout" },
+        { "no reply before 60 s, no result read", NoReply(3, Failed("12:00:48.000")), 0, null, DirectMode.CouldNotConnect, true, "online" },
+        { "a server that is down: refused", NoReply(1, Failed("12:00:22.000")), 0, 12029u, DirectMode.CouldNotConnect, false, "offline" },
+        { "a server that is down: 502", NoReply(3, Failed("12:00:51.000", 502)), 502, 0u, DirectMode.CouldNotConnect, false, null },
+        { "a server that refuses the connection", NoReply(1, Failed("12:00:22.000")), 0, 12029u, DirectMode.CouldNotConnect, true, "online" },
+    };
+
+    [Theory]
+    [MemberData(nameof(ConnectEnds))]
+    public async Task OnlyAConnectThatTimedOutGetsTheTimeOutAdvice(string name, string netlog, int status, uint? error, int code, bool reach, string? direct)
+    {
+        var answers = true;
+        using var pc = new Pc { Read = () => Task.FromResult(answers) };
+        pc.Direct = () => pc.Logged(netlog, new GameConnectTests.Fake(error is null ? null : status, error ?? 0).Game(code: code));
+        var b = pc.Bridge();
+        Assert.True(b.StartGame("srv://x").Ok, name);
+        answers = reach;
+        Assert.Equal((name, direct), (name, (await b.WhenGameExitsAsync())?.Direct));
+    }
+
+    [Fact]
+    public void ATimeOutIsTheConnectsOwnResultAloneWhateverTheNetlogHolds()
+    {
+        var ran = TimeSpan.FromSeconds(48);
+        var timedOut = new ConnectResult(0, 12002);
+        foreach (var netlog in new (bool, int?)?[] { null, (false, null), (true, null), (true, 0) })
+        {
+            var verdict = DirectMode.Verdict(netlog, 0, ran, timedOut);
+            Assert.Equal((false, false, true), (verdict.Connected, verdict.Cut, verdict.TimedOut));
+        }
+        // an answer in the netlog wins over the read; without a result (closed or crashed while it waited) there is no time-out
+        Assert.False(DirectMode.Verdict((true, 200), 0, ran, timedOut).TimedOut);
+        Assert.False(DirectMode.Verdict((true, 503), 0, ran, timedOut).TimedOut);
+        Assert.False(DirectMode.Verdict((true, 403), 0, ran, timedOut).TimedOut);
+        Assert.False(DirectMode.Verdict((true, null), 0, ran).TimedOut);
+        Assert.False(DirectMode.Verdict((true, null), DirectMode.CouldNotConnect, ran).TimedOut);
+        // the netlog's times count only for a result that was not read
+        Assert.True(DirectMode.Verdict((true, 0), 0, ran, netlogTimedOut: true).TimedOut);
+        Assert.False(DirectMode.Verdict((true, 0), 0, ran, new ConnectResult(0, 12029), netlogTimedOut: true).TimedOut);
+        Assert.True(GameLog.ConnectTimedOut($"23:59:30.000\tV1 -> POST {ConnectUrl}\n00:00:30.009\tV1 <- 0: {ConnectUrl} | body: \n")); // over midnight
+        Assert.False(GameLog.ConnectTimedOut(NoReply(3, Failed("12:00:31.000", 503) + Failed("12:01:01.210"))));
     }
 
     [Fact]
