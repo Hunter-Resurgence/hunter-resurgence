@@ -26,7 +26,7 @@ public sealed record ServerOptions(Replay.Game Game, string? WorkDir, bool Conso
     IReadOnlyList<(IPAddress Address, int Port)>? AdminListeners = null,
     HttpClient? SteamHttp = null, HttpClient? DiscordHttp = null, HttpClient? LicenceHttp = null, HttpClient? CloudflareHttp = null,
     IReadOnlyList<IPNetwork>? WebsitePeers = null, Sentry.Extensibility.ITransport? SentryTransport = null,
-    HttpClient? SeamHttp = null, Action<string>? SeamLog = null);
+    HttpClient? SeamHttp = null, Action<string>? SeamLog = null, StartLog? Start = null);
 
 public static class ServerApp
 {
@@ -447,8 +447,10 @@ public static class ServerApp
                     ErrorReports.Capture(e, "session purge");
                 }
             }
+            o.Start?.Step("server services and routes");
             Purge();
             PurgeSessions();
+            o.Start?.Step("purges");
             app.Lifetime.ApplicationStopping.Register(kept.FlushReadDays);  // a restart loses at most what the day counted since the last purge if the process is killed
             app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
             {

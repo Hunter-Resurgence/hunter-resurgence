@@ -196,6 +196,11 @@ A staging server runs a copy of the live data beside production ([deploy.md](dep
 - **While it runs**: the same check runs every time the file is read again ([Settings reload](#settings-reload)), so an edit that brings a refused key back refuses the file; the refusal is logged and every setting in force stays.
 - **The copy expires**: `serve` with `SERVER_STAGING=1` refuses to start when `<data_dir>/expires-at` (one line, UTC, `2026-12-21T05:00:00Z`) is missing, unreadable, not that form or not in the future. The stamp is checked only at the start: a running server is stopped by the wipe, not by the server. The admin commands do not read it, so a stopped copy can still be looked at.
 
+<a id="start-log"></a>
+### The start log
+
+`serve` logs what each step of its start took (#2102), as `start: <step>: <ms> ms`, each line the time since the one before it (the first: since the process started), and `start: listening <ms> ms after the process started` once the ports are open. Nothing is answered before that last line. A step that takes long is named by its line: `database: opened, write lock taken` is the wait for another process's write transaction, `database: aggregate tables` a table filled again from every account's data, `database: trophy post keys` the step that keys every post of the trophy feed by its kill, `database: data passes` the passes of every start over accounts, `purges` the deletion of what is past its keep time. An admin command logs none of these.
+
 ## How a request is answered
 
 1. A request for `telemetry_host` or `crash_host` gets 204. With player state, the crash host's fatal and error reports are kept per account ([Crash reports](#crash-reports)) and everything else it sends is dropped; the telemetry host's requests (and the crash host's, without player state) are kept in `telemetry.jsonl`.

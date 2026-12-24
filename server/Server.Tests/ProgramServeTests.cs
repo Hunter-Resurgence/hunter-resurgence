@@ -57,6 +57,20 @@ public class ProgramServeTests : IDisposable
         Assert.True(File.Exists(Path.Combine(host.Data, "state.db")));
     }
 
+    /// <summary>A slow start is read off these lines (docs/server.md#start-log): every step with its own time, in the order they ran, the whole time last.</summary>
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task TheStartLogsEveryStepWithItsTimeAndTheTimeToListening()
+    {
+        await using var server = await host.ServeAsync();
+        var lines = server.Out.Split('\n').Select(l => l.TrimEnd('\r')).Where(l => l.StartsWith("start: ", StringComparison.Ordinal)).ToList();
+        Assert.All(lines.SkipLast(1), l => Assert.Matches(@"^start: .+: \d+ ms$", l));
+        Assert.Matches(@"^start: listening \d+ ms after the process started$", lines[^1]);
+        var steps = lines.SkipLast(1).Select(l => l[7..l.LastIndexOf(':')]).ToList();
+        foreach (var step in new[] { "database: schema", "database: aggregate tables", "database: trophy post keys", "database: data passes", "competitions", "lodge backfill", "ownership limits", "purges", "ports opened" })
+            Assert.Contains(step, steps);
+    }
+
     [Fact]
     [Trait("Category", "Integration")]
     public async Task TheAdminApiAnswersOnTheAdminListenerAndAGameHostDoesNotGetIt()

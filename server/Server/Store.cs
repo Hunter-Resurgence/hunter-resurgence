@@ -677,12 +677,12 @@ public sealed class Store
     readonly string path;
 
     /// <summary><paramref name="campaign"/>: the counter of the campaign's harvests every connection carries (<see cref="EventCountsTable"/> needs the ammunition rule of the <see cref="State"/>); a store opened without one (an admin tool) leaves `event_counts` as it is.</summary>
-    public Store(string path, ICampaignCount? campaign = null, bool upkeep = true, bool migrate = true)
+    public Store(string path, ICampaignCount? campaign = null, bool upkeep = true, bool migrate = true, StartLog? start = null)
     {
         this.path = path;
         Campaign = campaign;
         connectionString = new SqliteConnectionStringBuilder { DataSource = path, Pooling = true }.ToString();
-        if (migrate) Migrate();
+        if (migrate) Migrate(start: start);
         else
         {
             RequireCurrent();
@@ -690,7 +690,10 @@ public sealed class Store
             Filtering = Decisions.Marked(con);
         }
         if (upkeep)
+        {
             Upkeep();
+            start?.Step("database: data passes");
+        }
     }
 
     /// <summary>A pooled connection for one account (null: only the shared tables, accounts and tokens).</summary>
@@ -900,11 +903,12 @@ public sealed class Store
     }
 
     /// <param name="done">Sees the database on the connection the steps ran on, after them (<see cref="Expected"/>: a database in memory is gone with that connection).</param>
-    void Migrate(Action<Db>? done = null)
+    void Migrate(Action<Db>? done = null, StartLog? start = null)
     {
         using var con = Open();
         con.Script("PRAGMA journal_mode = WAL");  // persistent: set once, with the schema
         con.Begin();
+        start?.Step("database: opened, write lock taken");
         var version = (long)con.Scalar("PRAGMA user_version")!;
         if (version > Version)
             throw Newer(version);
@@ -1212,7 +1216,9 @@ public sealed class Store
         con.Script($"INSERT INTO restore_keep SELECT * FROM (SELECT COALESCE(MAX(CAST(id AS INTEGER)), 0), {Now()} FROM lodges) WHERE NOT EXISTS (SELECT 1 FROM restore_keep)");
         // #1159, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above: a heartbeat's challenge reads the deaths of the last minutes (Challenges.cs, DeathRows) and the harvests by receive time through it, not all the account's events under the write lock
         con.Script("CREATE INDEX IF NOT EXISTS events_ts ON events (account_id, event, ts)");
+        start?.Step("database: schema");
         Aggregates.Migrate(con);  // schema 54 (#747), every start and guarded by its tables (not by the version), like the steps above: the per-player aggregates (`bests`, ...) are made and filled once
+        start?.Step("database: aggregate tables");
         con.Script(PrivateMessageTables);  // schema 55 (#1545), every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         Holds.Migrate(con);  // #1760, every start and guarded by its own IF NOT EXISTS and by the placeholder rows themselves (not by the version): the operator's holds, and the hand-written `held` claim rows turned into profile holds
         Locks.Migrate(con);  // the same, guarded by its own IF NOT EXISTS: the operator's account locks
@@ -1233,7 +1239,9 @@ public sealed class Store
         // #1458, every start and guarded by the column and by its own `ts IS NULL` (not by the version), like the steps above: `photos.ts`, the time the gallery is ordered by, is added and every picture without one gets it (State.FillPhotoTimes); a second start sets none
         if (State.FillPhotoTimes(con) is var (photoTimes, photoTimesImported) && photoTimes > 0)
             Console.WriteLine($"photo times set: {photoTimes} ({photoTimesImported} imported)");
+        start?.Step("database: schema after the aggregate tables");
         State.KeyTrophyPosts(con);  // #2167 and #2226, every start, idempotent; after the photo times, which it reads
+        start?.Step("database: trophy post keys");
         // #1573, every start and guarded by its own IF NOT EXISTS (not by the version): `photo_counter` is the highest photo id ever handed out (State.NextPhotoId), seeded from the photos there are. `photos.id` is a bare
         // rowid, so without it deleting the newest photo lets the next one take its id, and with it the name (a name is made of the account and the id): the deleted photo's public link would open the new picture. An older server ignores the table
         con.Script("CREATE TABLE IF NOT EXISTS photo_counter (last INTEGER NOT NULL); INSERT INTO photo_counter SELECT COALESCE((SELECT MAX(id) FROM photos), 0) WHERE NOT EXISTS (SELECT 1 FROM photo_counter);");
@@ -1254,6 +1262,7 @@ public sealed class Store
             con.Script($"PRAGMA user_version = {Version}");
         con.Commit();
         Decisions.Repair(con);  // #2253: rows an older server left astray, in a transaction of their own only when there are any
+        start?.Step("database: rest of the schema step, commit");
         done?.Invoke(con);
     }
 
