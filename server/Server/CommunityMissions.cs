@@ -11,9 +11,9 @@ public sealed partial class State
     sealed record CommunityDef(long Id, string Title, Rule Rule, long Target, long Gm, long Em);
 
     /// <summary>The configured event and its community missions, one value replaced in one write (<see cref="SetSeasonal"/>): whatever uses both reads it once.</summary>
-    sealed record Season(SeasonalEvent? Event, IReadOnlyList<CommunityDef> Community);
+    sealed record EventInForce(SeasonalEvent? Event, IReadOnlyList<CommunityDef> Community);
 
-    volatile Season season = new(null, []);
+    volatile EventInForce eventInForce = new(null, []);
 
     /// <summary>settings.json `event_community_divisor` (at least 1): a community mission needs ceil(target / divisor).</summary>
     public int CommunityDivisor { get; set; } = 20;
@@ -23,7 +23,7 @@ public sealed partial class State
     Func<string, Rule>? communityRule;  // the mission reader's, kept from the start for an event read again (SetSeasonal)
 
     /// <summary><paramref name="e"/> with its community missions (none without an event or facts for it, and none on a local server, which reads no missions and so has no <see cref="communityRule"/>).</summary>
-    Season SeasonOf(SeasonalEvent? e)
+    EventInForce EventInForceOf(SeasonalEvent? e)
     {
         var list = new List<CommunityDef>();
         if (communityRule is { } rule)
@@ -44,11 +44,11 @@ public sealed partial class State
     /// record (no connect) counts for a player who plays events.</summary>
     void CommunityCount(Db con, Kind kind, Func<Rule, bool> meets, long eventId)
     {
-        var (e, community) = season;
+        var (e, community) = eventInForce;
         if (community.Count == 0 || e is null || !e.Running(Clock()))
             return;
         if (HuntEventSent(con, eventId) is { } recorded
-                ? recorded != e.Name : !Locked && con.Scalar("SELECT seasonal_events FROM accounts WHERE id = ?", con.Account) is 0L)
+                ? recorded != e.Name : e.OptOut && con.Scalar("SELECT seasonal_events FROM accounts WHERE id = ?", con.Account) is 0L)
             return;
         foreach (var c in community.Where(c => c.Rule.Kind == kind && meets(c.Rule)).ToList())
             if (Progress(con, e.Name, c) < Needed(c))
@@ -63,7 +63,7 @@ public sealed partial class State
     /// <see cref="AddCurrency"/>, update 15 into `updates`, a toast. A hunt changes only its own player's wallet, so every contributor is paid at their own next heartbeat.</summary>
     void CommunityPay(Db con, JsonArray updates)
     {
-        var (e, community) = season;  // read before the wait for the write lock: progress of one event is never paid by another's missions
+        var (e, community) = eventInForce;  // read before the wait for the write lock: progress of one event is never paid by another's missions
         if (community.Count == 0 || e is null
             || con.Scalar("SELECT 1 FROM community_progress WHERE event = ? AND account_id = $a AND paid = 0 AND count > 0", e.Name) is null)
             return;
@@ -91,8 +91,8 @@ public sealed partial class State
 
     JsonObject? EventPanelOf(long account, string? lang, string site, Func<SeasonalEvent, Standing> standing, Action<string>? lap = null)
     {
-        var (e, community) = season;
-        if (e is null || !e.Running(Clock()) || !PlaysEvent(account))
+        var (e, community) = eventInForce;
+        if (e is null || !e.Running(Clock()) || !PlaysEvent(e, account))
             return null;
         lang = MissionTexts.Code(lang);  // the request's language, read once: each text asks for it again
         var content = facts.EventOf(e.Name);

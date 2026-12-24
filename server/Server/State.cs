@@ -982,7 +982,7 @@ public sealed partial class State
     public readonly Spawner Spawns;
     readonly JsonArray ethicalAmmo;
     /// <summary>The seasonal event the operator set (settings.json `event`); null: none. <see cref="SetSeasonal"/> changes it.</summary>
-    public SeasonalEvent? Seasonal => season.Event;
+    public SeasonalEvent? Seasonal => eventInForce.Event;
     /// <summary>settings.json `all_licenses`: every species is licensed on connect and every license item of the catalogue is owned without end
     /// (<see cref="UnlimitedLicenses"/>); it cannot be bought. Off: licenses are items like any other.</summary>
     public bool AllLicenses { get; set; }
@@ -1126,7 +1126,7 @@ public sealed partial class State
                  bool recount = true, bool migrate = true, JsonArray? missionAreas = null)
     {
         this.facts = facts ?? Facts.Default;
-        season = new(seasonal, []);
+        eventInForce = new(seasonal, []);
         this.avatars = avatars ?? [];
         this.offline = offline;
         Spawns = new Spawner(Path.Combine(Path.GetDirectoryName(dbPath) ?? "", "spawn.json"));
@@ -2154,9 +2154,10 @@ public sealed partial class State
             // adopting his host's decision is his own adoption time, never before the host's
             var recorded = EventDecision.Of(con.Rows("SELECT event, event_sent FROM expeditions WHERE account_id = $a AND id = ?", expeditionId).FirstOrDefault(), huntBlocks.GetValueOrDefault((account, Py.L(expeditionId))));
             var hostRecorded = recorded is null && host is { } h ? HostRecorded(h) : null;
-            var plays = recorded is null && hostRecorded is null && PlaysEvent(host ?? account);
+            var configured = Seasonal;  // read once: whether the player plays it and what is decided are about the same event
+            var plays = recorded is null && hostRecorded is null && PlaysEvent(configured, host ?? account);
             var decidedAt = Clock();
-            var decision = recorded ?? hostRecorded ?? Decide(plays, host is { } h2 ? AccountHasSpeciesContent(h2) : hasContent || LaunchPredatesReports(account, session), clientReserve, decidedAt);
+            var decision = recorded ?? hostRecorded ?? Decide(configured, plays, host is { } h2 ? AccountHasSpeciesContent(h2) : hasContent || LaunchPredatesReports(account, session), clientReserve, decidedAt);
             sent = EventOf(decision);  // the event as it was when the hunt decided: an edit of settings.json since reaches new hunts only
             if (sent is not null) huntBlocks.TryAdd((account, Py.L(expeditionId)), sent);  // pinned at the first connect of this run that sends one: after a restart, the block in force then
             if (mpSession is { } hosting && hosting.Game.Host == account && session is not null)  // the host's first connect pins the game's mode, plain included: later connects are served the same
@@ -2217,16 +2218,23 @@ public sealed partial class State
     public bool Locked => Seasonal is { OptOut: false };
 
     /// <summary>Whether the account plays the configured event: always while it is <see cref="Locked"/>, else what the player chose (on unless he opted out).</summary>
-    public bool PlaysEvent(long account) => Locked || Store.PlaysEvents(account);
+    public bool PlaysEvent(long account) => PlaysEvent(Seasonal, account);
+
+    /// <summary><see cref="PlaysEvent(long)"/> for the event <paramref name="e"/> the caller read once: its opt-out is that event's, also when the settings change meanwhile.</summary>
+    bool PlaysEvent(SeasonalEvent? e, long account) => e is { OptOut: false } || Store.PlaysEvents(account);
 
     /// <summary>The player's seasonal events setting and the event that runs now: `{play, locked, event}` (`play`: the player's own choice, kept while the event is locked; `locked`: the setting cannot be changed now;
     /// event: `ingame_event`'s object, or null outside the window or with no event set).</summary>
-    public JsonObject EventStatus(long account) => new()
+    public JsonObject EventStatus(long account)
     {
-        ["play"] = Store.PlaysEvents(account),
-        ["locked"] = Locked,
-        ["event"] = Seasonal is { } e && e.Running(Clock()) ? WithDrawn(WithHours(e.Json(), e), e) : null,
-    };
+        var configured = Seasonal;  // read once: `locked` and `event` are of the same event
+        return new()
+        {
+            ["play"] = Store.PlaysEvents(account),
+            ["locked"] = configured is { OptOut: false },
+            ["event"] = configured is { } e && e.Running(Clock()) ? WithDrawn(WithHours(e.Json(), e), e) : null,
+        };
+    }
 
     // the reserves beside the event's own where one of its animals is: a client species drawn there, or an animal the event window names there (`events.<name>.animals`, a normal species with the event's coat too; none listed: every reserve).
     // The launch map's star and the event window's "Where" list them too; the start hours stay on `reserves`, and the games list keeps the client-species rule (EventReserve).
@@ -2246,7 +2254,7 @@ public sealed partial class State
     }
 
     /// <summary>Whether a hunt started now on the launch map's reserve <paramref name="reserve"/> starts in the running event's start hours (the player plays events): its game must not end the day at 19:00 (`day_end: false` in the launch reply).</summary>
-    public bool EventHoursOn(long account, long reserve) => Seasonal is { StartHours: not null } e && e.Running(Clock()) && reserve is > 0 and <= 100 && e.Covers((int)reserve - 1) && PlaysEvent(account);
+    public bool EventHoursOn(long account, long reserve) => Seasonal is { StartHours: not null } e && e.Running(Clock()) && reserve is > 0 and <= 100 && e.Covers((int)reserve - 1) && PlaysEvent(e, account);
 
     /// <summary>update 10 definition: the connect sample's, else the install sample's, else built from the
     /// Application/application record (or, for an item that record lacks, the install's item definitions); null for an unknown item.</summary>

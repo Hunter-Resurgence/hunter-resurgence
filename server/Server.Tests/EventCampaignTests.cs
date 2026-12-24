@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Resurgence.Server;
@@ -769,6 +770,65 @@ public class EventCampaignTests : StateTestBase
         Assert.Equal(after, state.CampaignLines(false));
     }
 
+    [Fact]
+    public void TestARefillTakenOverByOneOfTheSameRuleIsASuccess()
+    {
+        state = New(40);
+        Hogs(A, 5);
+        var first = state.Seasonal!;
+        var moved = first with { End = Start.AddSeconds(86400 + 1) };
+        string Mark()
+        {
+            using var con = state.Store.Open();
+            return (string)con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = 'event_counts'")!;
+        }
+        state.SetSeasonal(moved);
+        var rule = Mark();
+        state.SetSeasonal(first);
+        using (var con = state.Store.Open())  // another process takes the fill over and writes the mark of the same rule
+            con.Script($"CREATE TRIGGER taken AFTER INSERT ON aggregate_touched WHEN NEW.account_id = 0 BEGIN UPDATE aggregate_touched SET fill = 0 WHERE account_id = 0; INSERT OR REPLACE INTO aggregate_marks (name, fingerprint) VALUES ('event_counts', '{rule.Replace("'", "''")}'); END");
+
+        state.SetSeasonal(moved);
+
+        Assert.Equal(moved, state.Seasonal);
+        Assert.Equal(rule, Mark());
+    }
+
+    [Fact]
+    public void TestAnEventThatCannotBeBuiltKeepsTheMarkAndAsksForNoRefill()
+    {
+        state = New(40, facts: Facts.Parse(CampaignFactsJson.Replace("\"events\": {", "\"events\": {\"other\": {\"title\": \"Other\", \"missions\": [], \"items\": [], \"community\": [{\"title\": \"Harvest a Test Deer\"}]}, ")));
+        Hogs(A, 5);
+        var first = state.Seasonal!;
+        using (var con = state.Store.Open())
+            con.Exec("UPDATE event_counts SET count = 99 WHERE account_id = ?", A);  // a refill would write it again
+
+        Assert.ThrowsAny<Exception>(() => state.SetSeasonal(first with { Name = "other" }));
+        Assert.Equal(first, state.Seasonal);
+        state.SetSeasonal(first);
+
+        using var after = state.Store.Open();
+        Assert.Equal(99L, after.Scalar("SELECT count FROM event_counts WHERE account_id = ?", A));
+    }
+
+    /// <summary>The panel reads the event once: an edit that locks the event while the panel is built does not put a hunter who opted out on its board.</summary>
+    [Fact]
+    public void TestThePanelsBoardIsOfTheEventThePanelStartedWith()
+    {
+        state = New(40);
+        Hogs(A, 5);
+        Hogs(C, 4);
+        state.Store.SetPlaysEvents(C, false);
+        var build = typeof(State).GetMethod("EventPanelOf", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var standing = typeof(State).GetMethod("CampaignStanding", BindingFlags.NonPublic | BindingFlags.Instance)!.CreateDelegate(build.GetParameters()[3].ParameterType, state);
+        Action<string> lap = part => { if (part == "open") state.SetSeasonal(state.Seasonal! with { OptOut = false }); };
+
+        var panel = (JsonObject)build.Invoke(state, [A, null, "", standing, lap])!;
+
+        Assert.True(state.Locked);
+        Assert.Single(panel["campaign"]!["leaderboard"]!["rows"]!.AsArray());
+    }
+
     const string SwapFails = "BEFORE DELETE ON event_counts BEGIN SELECT RAISE(ABORT, 'broken table'); END";
 
     /// <summary>A refill that fails (#2126) leaves the previous event in force, in memory and in `event_counts`: the watch then sets whatever the file says, the edit taken back or the same edit again.</summary>
@@ -776,6 +836,7 @@ public class EventCampaignTests : StateTestBase
     [InlineData(true, SwapFails)]
     [InlineData(false, SwapFails)]
     [InlineData(false, "AFTER INSERT ON aggregate_touched WHEN NEW.account_id = 0 BEGIN UPDATE aggregate_touched SET fill = 0 WHERE account_id = 0; END")]  // another process's refill takes over
+    [InlineData(false, "AFTER INSERT ON aggregate_touched WHEN NEW.account_id = 0 BEGIN UPDATE aggregate_touched SET fill = 0 WHERE account_id = 0; INSERT OR REPLACE INTO aggregate_marks (name, fingerprint) VALUES ('event_counts', 'another rule'); END")]
     [InlineData(true, "BEFORE INSERT ON aggregate_touched BEGIN SELECT RAISE(ABORT, 'locked'); END")]  // the first step: rolled back, the mark with it
     public void TestAFailedRefillLeavesThePreviousEventAndTheNextLookSetsWhatTheFileSays(bool takenBack, string broken)
     {
