@@ -1126,6 +1126,9 @@ public sealed class Store
         // additive column (#1558), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: when the recruit's welcome reward was paid (NULL: not paid, `admin referral pay-welcome` pays it)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('referrals') WHERE name = 'welcome_ts'")! == 0)
             con.Script("ALTER TABLE referrals ADD COLUMN welcome_ts INTEGER");
+        // additive column (#1954), as `welcome_ts`: whether the recruit shared a device with the recruiter when he qualified (1: he never counts; 0: not; NULL: not judged yet, the next check judges a qualified one)
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('referrals') WHERE name = 'same_device'")! == 0)
+            con.Script("ALTER TABLE referrals ADD COLUMN same_device INTEGER");
         con.Script(DailyLinkTables);  // #1563, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         con.Exec("DELETE FROM daily_link_claims WHERE day < ?", DateTime.UnixEpoch.AddSeconds(Now() - 30 * 86400).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
         con.Script(EventPrizes);  // #962, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above

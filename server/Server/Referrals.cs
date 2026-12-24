@@ -184,7 +184,7 @@ public sealed partial class State
     /// <summary>Banned or locked: nothing is paid to it (a lock freezes the wallet and the inbox; the steps it reaches during the lock are paid after the unlock only by `admin referral pay-qualified --apply`, a recruit's skipped welcome reward only by `admin referral pay-welcome --apply`, not by a later settlement).</summary>
     internal static bool PaysNothing(Db con, long account) => con.Scalar($"SELECT 1 FROM accounts a WHERE a.id = ? AND ({Locks.Of()} OR {BannedAccount})", account) is not null;
 
-    /// <summary>Do the two accounts share a device key (`devices`, the launcher's: the same PC and Windows user), each used within the <see cref="DeviceKeys.DeviceDays"/> days of the two-accounts alert? Such a recruit is not counted (#1954).</summary>
+    /// <summary>Do the two accounts share a device key (`devices`, the launcher's: the same PC and Windows user), each used within the <see cref="DeviceKeys.DeviceDays"/> days of the two-accounts alert? Such a recruit is never counted (#1954): the answer at his qualification is stored (`referrals.same_device`), since the keys are purged.</summary>
     static bool SameDevice(Db con, long recruit, long recruiter, long now)
     {
         var since = now - DeviceKeys.DeviceDays * 86400L;
@@ -391,7 +391,7 @@ public sealed partial class State
          (long)con.Scalar("SELECT COUNT(*) FROM referrals r WHERE r.recruiter_id = ? AND r.paid_ts IS NOT NULL AND EXISTS (SELECT 1 FROM discord_links l WHERE l.account_id = r.recruit_id)", recruiter)!);
 
     /// <summary>Brings a recruiter's recruits up to date, inside the caller's transaction: an unpaid recruit who is banned is dropped; one who now has the hours and the score qualifies; a qualified one is paid (counted)
-    /// while fewer than `weekly_cap` were in the last 7 days, he is not held and he does not share the recruiter's device (<see cref="SameDevice"/>); then, unless the recruiter is banned, locked or held, each tier and Discord milestone the counts reach is written down and its reward, when one is set, paid. Only a step above what the recruiter had **before this
+    /// while fewer than `weekly_cap` were in the last 7 days, he is not held and he did not share the recruiter's device when he qualified (<see cref="SameDevice"/>, judged once and stored with the qualification); then, unless the recruiter is banned, locked or held, each tier and Discord milestone the counts reach is written down and its reward, when one is set, paid. Only a step above what the recruiter had **before this
     /// check** is paid (the highest step on record or the count before the check, whichever is higher): a step the settings put within reach later (a reward set after the recruits were counted, a tier listed or an extra reward
     /// started later, a last tier lowered or raised) is written down unpaid and left to `admin referral pay-qualified`, whose dry run the operator reads first. `linkedNow`: the recruit whose new Discord link this check follows
     /// (he counts as not linked before it).</summary>
@@ -402,7 +402,7 @@ public sealed partial class State
         var (countedBefore, linkedBefore) = ReferralCounts(con, recruiter);
         if (linkedNow is { } fresh && con.Scalar("SELECT 1 FROM referrals WHERE recruit_id = ? AND recruiter_id = ? AND paid_ts IS NOT NULL", fresh, recruiter) is not null) linkedBefore--;
         var paidThisWeek = (long)con.Scalar("SELECT COUNT(*) FROM referrals WHERE recruiter_id = ? AND paid_ts > ?", recruiter, now - 7 * 86400)!;
-        foreach (var r in con.Rows("SELECT recruit_id, score_at_entry, seconds_at_entry, qualified_ts FROM referrals WHERE recruiter_id = ? AND revoked = 0 AND paid_ts IS NULL ORDER BY COALESCE(qualified_ts, 1 << 62), recruit_id", recruiter))
+        foreach (var r in con.Rows("SELECT recruit_id, score_at_entry, seconds_at_entry, qualified_ts, same_device FROM referrals WHERE recruiter_id = ? AND revoked = 0 AND paid_ts IS NULL ORDER BY COALESCE(qualified_ts, 1 << 62), recruit_id", recruiter))
         {
             var recruit = (long)r[0];
             if (IsBanned(con, recruit)) { con.Exec("UPDATE referrals SET revoked = 1 WHERE recruit_id = ?", recruit); continue; }
@@ -412,7 +412,10 @@ public sealed partial class State
                 if (hours < cfg.QualifyHours || score < cfg.QualifyScore) continue;
                 con.Exec("UPDATE referrals SET qualified_ts = ? WHERE recruit_id = ?", now, recruit);
             }
-            if (paidThisWeek >= cfg.WeeklyCap || con.AccountHeld(recruit) || SameDevice(con, recruit, recruiter, now)) continue;  // qualified and uncounted: looked at again at the next check
+            var shared = r[4] as long?;
+            if (shared is null)  // at the qualification; one who qualified before the column was there, once at his next check
+                con.Exec("UPDATE referrals SET same_device = ? WHERE recruit_id = ?", shared = SameDevice(con, recruit, recruiter, now) ? 1 : 0, recruit);
+            if (shared == 1 || paidThisWeek >= cfg.WeeklyCap || con.AccountHeld(recruit)) continue;  // qualified and uncounted: the same device for good, the cap and a hold looked at again at the next check
             con.Exec("UPDATE referrals SET paid_ts = ? WHERE recruit_id = ?", now, recruit);
             paidThisWeek++;
         }
@@ -529,7 +532,7 @@ public sealed partial class State
     }
 
     /// <summary>`admin referral list`: for the recruiters (or the one account, as recruiter and as recruit) a line with the code and the counts, a line per recruit with his progress and state (`waiting`, `qualified` over the weekly cap
-    /// and not yet counted, `qualified (not counted yet)` the cap not reached: the next check counts him, `qualified (same device)` and `qualified (held)` not counted for those reasons, `paid` counted, `dropped`), and the milestones reached with whether their reward was paid. A held recruiter's line says so.</summary>
+    /// and not yet counted, `qualified (not counted yet)` the cap not reached: the next check counts him, `qualified (same device)` never counted, `qualified (same device, not stored yet)` what the next check will store for one who qualified before it was stored, `qualified (held)` not counted while held, `paid` counted, `dropped`), and the milestones reached with whether their reward was paid. A held recruiter's line says so.</summary>
     public List<string> ReferralReport(long? only)
     {
         var cfg = referral;
@@ -543,11 +546,12 @@ public sealed partial class State
             var (counted, linked) = ReferralCounts(con, recruiter);
             var capped = (long)con.Scalar("SELECT COUNT(*) FROM referrals WHERE recruiter_id = ? AND paid_ts > ?", recruiter, (long)Clock() - 7 * 86400)! >= cfg.WeeklyCap;
             lines.Add($"{Name(recruiter)}: code {con.Scalar("SELECT code FROM referral_codes WHERE account_id = ?", recruiter)}, {counted} counted, {linked} with Discord linked{(con.AccountHeld(recruiter) ? "; held: paid nothing" : "")}");
-            foreach (var r in con.Rows("SELECT recruit_id, score_at_entry, seconds_at_entry, qualified_ts, paid_ts, revoked, welcome_ts FROM referrals WHERE recruiter_id = ? ORDER BY entered_ts, recruit_id", recruiter))
+            foreach (var r in con.Rows("SELECT recruit_id, score_at_entry, seconds_at_entry, qualified_ts, paid_ts, revoked, welcome_ts, same_device FROM referrals WHERE recruiter_id = ? ORDER BY entered_ts, recruit_id", recruiter))
             {
                 var (hours, score) = ReferralProgress(con, (long)r[0], Convert.ToDouble(r[1]), Convert.ToDouble(r[2]));
                 var state = (long)r[5] == 1 ? "dropped" : r[4] is not DBNull ? "paid" : r[3] is DBNull ? "waiting"
-                    : SameDevice(con, (long)r[0], recruiter, (long)Clock()) ? "qualified (same device)" : con.AccountHeld((long)r[0]) ? "qualified (held)" : capped ? "qualified (over the weekly cap)" : "qualified (not counted yet)";
+                    : r[7] is 1L ? "qualified (same device)" : r[7] is DBNull && SameDevice(con, (long)r[0], recruiter, (long)Clock()) ? "qualified (same device, not stored yet)"
+                    : con.AccountHeld((long)r[0]) ? "qualified (held)" : capped ? "qualified (over the weekly cap)" : "qualified (not counted yet)";
                 lines.Add($"  {Name((long)r[0])}: {hours.ToString("0.##", CultureInfo.InvariantCulture)} of {cfg.QualifyHours.ToString(CultureInfo.InvariantCulture)} h, score +{score.ToString("0.##", CultureInfo.InvariantCulture)} of {cfg.QualifyScore}: {state}; welcome reward {Welcome(r[6])}");
             }
             foreach (var p in con.Rows("SELECT kind, recruits, paid FROM referral_payouts WHERE recruiter_id = ? ORDER BY kind DESC, recruits", recruiter))

@@ -328,6 +328,66 @@ public class ReferralTests : StateTestBase
     }
 
     [Fact]
+    public void ARecruitOnTheSameDeviceAtQualificationNeverCountsAlsoAfterTheDeviceRecordsAreGone()
+    {
+        Referral(PayingTier);
+        var (a, b) = (Account("alice"), Account("bob"));
+        Device(a, "pc-1");
+        Device(b, "pc-1");
+        Recruit(b, a);
+        Recruit(a, b);
+        var (gmA, gmB) = (Gm(a), Gm(b));
+        Qualify(a);
+        Qualify(b);
+        Sql("DELETE FROM devices");
+        state.Store.HoldAccount("steam-bob", "review");
+        Status(a);
+        state.Store.UnholdAccount("steam-bob");
+        Assert.Equal((0, 0), ((int)Status(a)["countedCount"]!, (int)Status(b)["countedCount"]!));
+        Assert.Equal(["paid 0"], state.PayReferralMilestones(true));
+        Assert.Equal((gmA, gmB), (Gm(a), Gm(b)));
+        Assert.Contains(state.ReferralReport(a), l => l.Contains("bob") && l.EndsWith("qualified (same device); welcome reward not paid"));
+    }
+
+    [Fact]
+    public void ARecruitWhoQualifiedBeforeTheDecisionWasStoredIsDecidedOnce()
+    {
+        Referral(PayingTier);
+        var (a, b, c) = (Account("alice"), Account("bob"), Account("carol"));
+        Recruit(b, a);
+        Recruit(c, a);
+        state.Store.HoldAccount("steam-bob", "review");  // both stay qualified and uncounted
+        state.Store.HoldAccount("steam-carol", "review");
+        Qualify(b);
+        Qualify(c);
+        Sql("UPDATE referrals SET same_device = NULL");  // as a server from before the column left them
+        Device(a, "pc-1");
+        Device(b, "pc-1");
+        Status(a);
+        Sql("DELETE FROM devices");
+        Device(a, "pc-1");
+        Device(c, "pc-1");  // a key shared only after carol's decision changes nothing
+        state.Store.UnholdAccount("steam-bob");
+        state.Store.UnholdAccount("steam-carol");
+        Assert.Equal(1, (int)Status(a)["countedCount"]!);
+        var report = state.ReferralReport(a);
+        Assert.Contains(report, l => l.Contains("bob") && l.Contains("qualified (same device)"));
+        Assert.Contains(report, l => l.Contains("carol") && l.Contains(": paid;"));
+    }
+
+    [Fact]
+    public void TheSameDeviceColumnIsAddedToADatabaseWithoutItAndOnlyOnce()
+    {
+        var (a, b) = (Account("alice"), Account("bob"));
+        Recruit(b, a);
+        Sql("ALTER TABLE referrals DROP COLUMN same_device");
+        state = Open();
+        state = Open();
+        using var con = state.Store.Open();
+        Assert.Equal([$"{b}:{a}:"], con.Rows("SELECT recruit_id, recruiter_id, same_device FROM referrals").Select(r => $"{r[0]}:{r[1]}:{r[2]}"));
+    }
+
+    [Fact]
     public void AHeldRecruiterIsPaidNothingAndPayQualifiedPaysTheStepOnceAfterTheUnhold()
     {
         Referral(PayingTier);
