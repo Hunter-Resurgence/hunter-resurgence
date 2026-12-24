@@ -262,7 +262,15 @@ public class CarcassTests : MissionTestBase
         Assert.Equal(before, Stored());
         Assert.Equal("achievement:1 flag:4 harvestEvent:2 harvestPage:2 huntStatistics:1 hunterscore:1 kill:2 sighting:1",
                      string.Join(" ", dry.GroupBy(l => (string)l["change"]!).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key}:{g.Count()}")));
+        // something of his is left out for others, so the score they see is stored beside his own
+        using (var con = state.Store.Open(B))
+            con.Exec("INSERT INTO expeditions (account_id, id, start_ts, end_ts, first_event, shadowed) VALUES ($a, 999999, 0, 0, 999999999, 1)");
+        state.Store.Filter(true);
+        long Shown() => Count("SELECT shown_hunterscore FROM accounts WHERE id = $a");
+        var (shown, real) = (Shown(), Hunterscore());
         Assert.Equal(Text(dry), Text(state.CorrectCarcasses(apply: true)));
+        Assert.Equal(real - Hunterscore(), shown - Shown());
+        Assert.True(shown > Shown());
         Assert.Equal((2L, 2L, 1L, before.Item4 - 2, 2L), Stored());  // the later hunts' spot and kill stay, and no clue of an unknown animal is an elk's
         Assert.Equal(5, Kills(1));
         Assert.Empty(state.HarvestFlagList());

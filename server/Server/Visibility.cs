@@ -25,7 +25,7 @@ public sealed partial class State
         if (caller == other) return true;
         if (Store.Listed(other, LocalAccount) is null) return false;
         if (Store.FriendsOf(caller, LocalAccount).Friends.Contains(other)) return true;
-        if (OnView(Store.Rank(other, LocalAccount), Store.Rank(caller, LocalAccount))) return true;
+        if (OnView(Store.Rank(other, LocalAccount, caller), Store.Rank(caller, LocalAccount, caller))) return true;
         if (Boards.Shows(caller, other)) return true;
         return Store.GameIds.Keys.Any(kind => Shows(Store.GameBoard(kind, LocalAccount).Select(r => r.Id), caller, other));
     }

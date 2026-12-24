@@ -104,6 +104,47 @@ public class GalleryTimeTests : StateTestBase
         Assert.Equal(1, memory.Calls(nameof(IPhotoStore.List)));
     }
 
+    /// <summary>#1889: the shots the account took of another member's kills are the only rows of his that are built: his restored pictures, which are not shown, cost no listing of his saved score pages.</summary>
+    [Fact]
+    public void TheGalleryTabListsNoScorePagesOfAnotherMemberWhoseRestoredPicturesAreNotShown()
+    {
+        var memory = new MemoryPhotoStore();
+        state = new State(Path.Combine(tmp, "others.db"), Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES) { Photos = memory };
+        state.CreateAccount(A, "alpha", "76561190000000001");
+        state.CreateAccount(B, "bravo", "76561190000000002");
+        var theirs = Photo(B, 200, taker: A);
+        Photo(B, 100, """{"kill_id": "701", "animal": "Test Deer", "label": "1"}""");  // restored, its kill not here: would list his pages if built
+
+        Assert.Equal([theirs], Ids(state.PublicGallery(A, 1, "https://web.test", A)["rows"]!.AsArray()));
+        Assert.Equal(0, memory.Calls(nameof(IPhotoStore.List)));
+    }
+
+    /// <summary>#1889: `Gallery/list` looks for the thumbnails of the page's rows alone, so one page of a big folder costs the same calls as one of a small one, and the thumbnail values stay those of the folder, the other member's too.</summary>
+    [Fact]
+    public void GalleryListAsksTheStoreForTheThumbnailsOfItsPageOnly()
+    {
+        var memory = new MemoryPhotoStore();
+        state = new State(Path.Combine(tmp, "thumbs.db"), Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES) { Photos = memory };
+        state.CreateAccount(A, "alpha", "76561190000000001");
+        state.CreateAccount(B, "bravo", "76561190000000002");
+        var own = Enumerable.Range(1, 40).Select(i => Photo(A, 100 + i)).ToList();
+        var theirs = Photo(B, 200, taker: A);
+        memory.Write(A, $"{own[^1]}-2-thumb.jpg", [1]);
+        memory.Write(B, $"{theirs}-2-thumb.jpg", [1]);
+
+        string[] Thumbnails(string form) => [.. JsonNode.Parse(state.GalleryListReply(A, System.Text.Encoding.UTF8.GetBytes(form))!)!["photos"]!.AsArray().Select(p => Path.GetFileName((string)p!["thumbnail"]!))];
+
+        Assert.Equal([$"{theirs}-2-thumb.jpg", $"{own[^1]}-2-thumb.jpg", $"{own[^2]}-2.jpg"], Thumbnails("limit=3"));
+        Assert.Equal((3, 0), (memory.Calls(nameof(IPhotoStore.Stat)), memory.Calls(nameof(IPhotoStore.List))));
+        Assert.Empty(Thumbnails("offset=100&limit=24"));  // past the end
+        Assert.Equal((3, 0), (memory.Calls(nameof(IPhotoStore.Stat)), memory.Calls(nameof(IPhotoStore.List))));
+        Assert.Equal(3, Thumbnails("offset=38").Length);  // no limit, but few rows left: a lookup each, the big folder is not listed
+        Assert.Equal((6, 0), (memory.Calls(nameof(IPhotoStore.Stat)), memory.Calls(nameof(IPhotoStore.List))));
+        var all = Thumbnails("");  // more rows than a page: each folder of its rows listed once
+        Assert.Equal((41, $"{own[^1]}-2-thumb.jpg"), (all.Length, all[1]));
+        Assert.Equal((6, 2), (memory.Calls(nameof(IPhotoStore.Stat)), memory.Calls(nameof(IPhotoStore.List))));
+    }
+
     /// <summary>The start step on a database that has the pictures but no time yet: a new server starts on it, a second start changes nothing.</summary>
     [Fact]
     public void TheStartStepSetsTheTimeOfImportedMatchedAndUnmatchedPicturesAndASecondStartChangesNothing()

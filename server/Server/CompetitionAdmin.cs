@@ -39,6 +39,7 @@ public sealed partial class State
                 continue;
             }
             var board = CompetitionBoard(c);
+            lines.AddRange(HarvestChecksOf(c, head));
             foreach (var p in c.Prizes)
             {
                 var at = $"{head}: place {p.Place}";
@@ -111,6 +112,24 @@ public sealed partial class State
 
     /// <summary>`admin competition-void <competition id> <account> [--kill <kill id>] [reason]`: takes one kill of the account (or, without a kill, the account) off the competition's board, at once and for every later rebuild
     /// (`competition_voids`). Returns the line to print, or the error.</summary>
+    /// <summary>The entries of <paramref name="c"/> the stored decisions touch: those left off its board, and those on it whose hunt is held for a look before the prizes are given.</summary>
+    IEnumerable<string> HarvestChecksOf(Competition c, string head)
+    {
+        using var con = Store.Open();
+        if (!con.Filtering) return [];
+        var left = con.UncheckedRows($"""
+            SELECT o.account_id, o.kill FROM competition_entries_own o WHERE o.competition = {c.Id} AND NOT EXISTS
+            (SELECT 1 FROM competition_entries e WHERE e.competition = o.competition AND e.account_id = o.account_id AND e.kill = o.kill) ORDER BY 1, 2
+            """).Select(r => $"{head}: left off the board: account {r[0]} kill {r[1]}");
+        var held = con.UncheckedRows($"""
+            SELECT e.account_id, e.kill FROM competition_entries e
+            JOIN harvests h ON h.account_id = e.account_id AND h.kill_id = e.kill
+            JOIN expeditions x ON x.account_id = h.account_id AND x.id = json_extract(h.body, '$.expedition_id')
+            WHERE e.competition = {c.Id} AND x.shadowed = 2 ORDER BY 1, 2
+            """).Select(r => $"{head}: held, look before its prizes: account {r[0]} kill {r[1]}");
+        return [.. left, .. held];
+    }
+
     public (bool Ok, string Line) CompetitionVoid(long competition, string who, long? kill, string reason)
     {
         if (Competitions.FirstOrDefault(c => c.Id == competition) is not { } c) return (false, $"no competition {competition} in settings.json");
@@ -142,9 +161,17 @@ public static class CompetitionCheck
         using (var con = state.Store.Open())
         {
             foreach (var (id, banned) in con.Rows("SELECT id, banned FROM accounts ORDER BY id").Select(r => ((long)r[0], (long)r[1] != 0)).ToList())
-                if (!banned)
-                    counted.AddRange(CompetitionEntriesTable.Entries(con.Sharing(id), list).Select(e => Line(e.Competition, id, e.Kill, e.Value, e.Ts)));
-            stored = [.. con.Rows("SELECT competition, account_id, kill, value, ts FROM competition_entries").Select(r => Line((long)r[0], (long)r[1], (long)r[2], Convert.ToDouble(r[3], CultureInfo.InvariantCulture), (long)r[4]))];
+            {
+                if (banned) continue;
+                var theirs = con.Sharing(id);
+                var rows = CompetitionEntriesTable.Entries(theirs, list).Select(e => Line(e.Competition, id, e.Kill, e.Value, e.Ts)).ToList();
+                counted.AddRange(rows);
+                if (State.Withholds(theirs) && CompetitionEntriesTable.Entries(theirs, list, own: true) is var own && own.Count != rows.Count)  // his own view, kept beside it
+                    counted.AddRange(own.Select(e => "own " + Line(e.Competition, id, e.Kill, e.Value, e.Ts)));
+            }
+            stored = [.. Stored("competition_entries", ""), .. Stored("competition_entries_own", "own ")];
+            IEnumerable<string> Stored(string table, string view) => con.Rows($"SELECT competition, account_id, kill, value, ts FROM {table}")
+                .Select(r => view + Line((long)r[0], (long)r[1], (long)r[2], Convert.ToDouble(r[3], CultureInfo.InvariantCulture), (long)r[4]));
         }
         output.WriteLine($"{list.Count} competitions; rows made again from every account's harvests in {timer.ElapsedMilliseconds} ms");
         foreach (var c in list.OrderBy(c => c.Id))

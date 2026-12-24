@@ -109,7 +109,7 @@ public static class ServerApp
         var telemetryFile = o.WorkDir is null ? null : Path.Combine(o.WorkDir, "telemetry.jsonl");
         if (telemetryFile is not null && crashHost is not null)
             CrashReports.TrimTelemetry(telemetryFile, crashHost, o.Game.State!.Store, Store.Now());
-        builder.Services.AddSingleton(new RequestLog(o.Console, o.WorkDir is null ? null : Path.Combine(o.WorkDir, "misses.jsonl"), telemetryFile, crashHost, o.Game.State?.Store));
+        builder.Services.AddSingleton(new RequestLog(o.Console, o.WorkDir is null ? null : Path.Combine(o.WorkDir, "misses.jsonl"), telemetryFile, crashHost, o.Game.State?.Store, o.Game.Web));
         builder.Services.AddSingleton(new SteamOpenId(o.SteamHttp ?? new HttpClient { Timeout = TimeSpan.FromSeconds(10) }));
         if (o.Game.State is { } ipState) IpBans.For(ipState, o.TrustedProxies, o.Game.Cfg, o.CloudflareHttp);  // the bans of addresses: the trusted proxies are never banned, the Cloudflare rule mirrors them (docs/server.md#network-logs)
         if (o.Game.State is { } guarded)  // the rules against a copied cookie session, and their alerts to the review channel (docs/server/sign-in.md#session-guard)
@@ -409,6 +409,7 @@ public static class ServerApp
         // crash reports and problem reports are kept 30 days, a hunt's address 14 days, a Steam id's deletion record 24 h: purged before the server serves and once a day
         if (o.Game.State is { } kept)
         {
+            var keepDays = SeamSettings.KeepDays(o.Game.Cfg);  // read at the start, as the setting says
             void Purge()
             {
                 try { kept.Store.ClearOldIps(Store.Now()); }  // first and on its own: a failure of the others never skips the privacy rule
@@ -438,7 +439,7 @@ public static class ServerApp
                     kept.Store.PurgeReadDays(Store.Now());
                     kept.Store.PurgeDevices(Store.Now());
                     kept.Store.PurgeExpired();
-                    Decisions.Purge(kept.Store, Store.Now(), SeamSettings.KeepDays(o.Game.Cfg));
+                    Decisions.Purge(kept.Store, Store.Now(), keepDays);
                 }
                 catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException)  // retried within the hour
                 {

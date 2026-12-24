@@ -612,6 +612,23 @@ public class RestoreTests : StateTestBase
         Assert.Equal(TestZip.Jpeg("old"), state.PhotoBytes(Link(gallery[1]!["url"]))!);
     }
 
+    /// <summary>#1890: a hunt's page finds the saved score pages of the kills not made here with one listing of their prefix, never one lookup per kill (a bucket answers each in about 120 ms).</summary>
+    [Fact]
+    public void TheHuntPageFindsTheSavedScorePagesWithOneListingAndNoLookupPerKill()
+    {
+        Restorer.Import(state, Zip(TestZip.Own().Pictures()), null, tmp);
+        var memory = new MemoryPhotoStore();
+        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false) { Photos = memory };
+        memory.Write(1001, "kills_score_777.html", [1]);  // the backup saved the first kill's page only
+
+        var hunt = state.PublicHunt(1001, 9100)!["kills"]!.AsArray();
+        Eq("[true, false]", T(hunt[0]!["sheet"], hunt[1]!["sheet"]));
+        Assert.Equal(0, memory.Calls(nameof(IPhotoStore.Stat)));
+        Assert.Equal(0, memory.Calls(nameof(IPhotoStore.Read)));
+        Assert.Equal(2, memory.Calls(nameof(IPhotoStore.List)));  // the other one is of the kill photos
+        Assert.Single(memory.ListedPrefixes, "kills_score_");
+    }
+
     [Fact]
     public void TestARestoredKillIsLinkedToItsSavedPictureAndScoreSheetPage()
     {

@@ -326,6 +326,24 @@ public class AvatarLinksTests : StateTestBase
     }
 
     [Fact]
+    public async Task ASoloOnlyLimitGoesWithAnAccountAnApproveGivesAnotherUserId()
+    {
+        var uploads = new Uploads(state, tmp) { MinFreeBytes = 0 };
+        var player = state.Store.NextServerId();
+        state.CreateAccount(player, "player", "76561190000000001");  // invented
+        var id = uploads.Start(player)!;
+        await uploads.Part(player, id, 0, new MemoryStream(File.ReadAllBytes(SectionZip())));
+        Assert.Equal("review", (await uploads.Finish(player, id)).Kind);
+        state.SoloUntil = new Dictionary<string, long> { ["76561190000000001"] = long.MaxValue };
+        Assert.True(state.Solo(player));
+        // `review approve` is a process of its own: a second state on the database stands in for it, and the running one is told nothing
+        var command = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false);
+        Assert.Equal("restored", new Uploads(command, tmp) { MinFreeBytes = 0 }.Approve(Row(player)).Kind);
+        Assert.True(state.Solo(1001));  // the never-played account took the zip's user id
+        Assert.False(state.Solo(player));
+    }
+
+    [Fact]
     public void ImportPicturesCompletesAPicturesZipThatLacksLinks()
     {
         var zip = SectionZip();

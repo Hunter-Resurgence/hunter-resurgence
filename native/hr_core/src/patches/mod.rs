@@ -46,6 +46,7 @@ pub mod species_kin;
 pub mod species_slots;
 #[cfg(test)]
 mod vectors;
+pub mod wide_view;
 
 /// What a start asks for, from the launch block's flags.
 pub struct Start<'a> {
@@ -293,6 +294,7 @@ pub fn apply_all(
         "device_lost",
         device_lost::DeviceLost::KNOWN.apply(game),
     );
+    tell(report, "wide_view", wide_view::WideView::KNOWN.apply(game));
     tell(report, "log_lock", log_lock::LogLock::KNOWN.apply(game));
     true
 }
@@ -367,6 +369,7 @@ mod tests {
             shot_scale::ShotScale,
             shot_weapon_name::ShotWeaponName,
             spawn_fuel::SpawnFuel,
+            wide_view::WideView,
         );
         fixes.push(fix(
             "content_folder",
@@ -389,7 +392,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 32);
+        assert_eq!(fixes.len(), 33);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes

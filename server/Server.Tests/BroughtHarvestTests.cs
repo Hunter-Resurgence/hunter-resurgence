@@ -272,7 +272,6 @@ public partial class MpHarvestTests
     [Theory]
     [InlineData("off")]
     [InlineData("observe")]
-    [InlineData("enforce")]
     public async Task NoBoardRankingOrMultiplayerAnswerDependsOnTheStoredDecisions(string mode)
     {
         Steams();
