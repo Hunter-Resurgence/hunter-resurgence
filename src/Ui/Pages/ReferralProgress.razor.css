@@ -1,36 +1,70 @@
-/* spacing: 8px inside a group, 16px between the cards and the form, 32px between sections */
-h3 { margin: 0 0 16px; color: #fff; font-size: var(--fs-h3); line-height: 32px; font-weight: 400; }
-h4 { margin: 32px 0 8px; color: #fff; font-size: var(--fs-h4); line-height: 24px; font-weight: 400; }
-h5 { margin: 24px 0 8px; color: var(--text-1); font-size: var(--fs-h5); line-height: 20px; font-weight: 400; }
-p { margin: 0 0 8px; line-height: 20px; }
-.note { color: var(--text-2); }
-.error { color: var(--su-error); }
-.count { margin-inline-start: 4px; padding: 0 7px; border-radius: var(--r-pill); background: var(--surface-6); color: var(--text-2); font-size: 12px; line-height: 18px; }
+section + section { margin-top: 40px; }
+h3 { margin: 0 0 18px; color: #fff; font-size: var(--fs-h3); line-height: 30px; font-weight: 400; }
+section:first-of-type > h3 { margin-bottom: 14px; }
+h4 { margin: 0; color: #fff; font-size: 19px; line-height: 25px; font-weight: 400; }
+p { margin: 0; }
+.note { color: var(--text-2); line-height: 20px; }
+.error { margin: 0 0 8px; color: var(--su-error); }
 
-/* the three summary cards: they wrap when the page is narrow, nothing is clipped */
-.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; margin: 0 0 16px; }
-.card { box-sizing: border-box; min-width: 0; padding: 16px 19px; border: 1px solid var(--line-2); }
-.share { display: flex; flex-direction: column; gap: 8px; }
-.share .note { margin: 0; color: var(--text-3); font-size: 13px; }
-.stat { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
-.stat p { margin: 0; }
-.label { color: var(--text-3); font-size: 12px; line-height: 16px; }
-.big { color: #fff; font-size: var(--fs-h2); line-height: 40px; }
-.stat .note { color: var(--text-3); font-size: 13px; }
-.join { margin-top: 32px; }
-.enter-box { max-width: 520px; margin: 0 0 8px; }
+/* "What you can get now": one box, a row per thing to do (the rows of DailyRewards and ReferralEnter too), a line between the rows */
+.now { border-radius: 6px; background: #191919; color: var(--text-2); font-size: 15px; line-height: 22px; }
+.now ::deep .now-row { box-sizing: border-box; margin: 0; padding-inline: 20px; }
+.now ::deep .now-row:not([aria-labelledby=daily-title]) { padding-block: 18px 20px; }
+.now ::deep .now-row + .now-row { border-top: 1px solid var(--line-2); }
+.now ::deep .btn { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 40px; padding: 6px 16px; border: 1px solid #555; border-radius: var(--r-2); font-family: inherit; font-weight: 500; line-height: 26px; }
+.now ::deep .btn-inverse { background-color: #2b2b2b; }
+.now ::deep .btn-inverse:hover { background-color: #3a3a3a; }
+.now ::deep .btn-primary { border-color: var(--primary-bg); }
+.now ::deep .btn.did { border-color: var(--success); }
 
-/* the recruits: one row each, who on the left, one bar and the two numbers on the right; the qualified are a group of their own */
-.recruits { margin: 0 0 8px; padding: 0; list-style: none; border: 1px solid var(--line-2); border-radius: var(--r-3); overflow: hidden; }
-.recruits li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 12px 16px; border-top: 1px solid var(--line-2); }
-.recruits li:first-child { border-top: 0; }
-.recruits li.qualified { padding-inline-start: 13px; border-inline-start: 3px solid var(--success); background: var(--surface-2); }
-.who { display: flex; flex: 1 1 200px; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; overflow-wrap: anywhere; }
-.who a { color: var(--accent-text); }
-.who a:hover { color: #fff; }
-.tag { padding: 0 7px; border-radius: var(--r-pill); background: var(--surface-6); color: var(--text-2); font-size: 12px; line-height: 18px; }
-.tag.done { background: var(--success); color: #111; }
-.when { color: var(--text-3); font-size: 12px; }
-.progress { display: grid; flex: 2 1 280px; gap: 4px; min-width: 0; }
-.nums { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; margin: 0; color: var(--text-3); font-size: 12px; line-height: 16px; }
-.nums b { color: var(--text-1); font-weight: 400; white-space: nowrap; }
+/* the next recruit: how far, what it gives, what to send */
+.recruit { display: grid; grid-template-columns: 256px minmax(0, 1fr) 270px; gap: 28px; align-items: start; }
+.goal, .gives, .share { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.so-far { display: grid; gap: 10px; font-size: 14px; }
+.rule { color: var(--text-1); font-size: 14px; line-height: 20px; }
+.cash { font-size: 18px; }
+.share ::deep label { color: var(--text-1); font-size: 14px; line-height: 20px; }
+.share .note { font-size: 13px; line-height: 18px; }
+
+/* the recruits */
+.recruits { width: 100%; border-collapse: separate; border-spacing: 0; color: var(--text-2); font-size: 15px; line-height: 22px; }
+.recruits :is(th, td) { padding: 14px 16px 14px 0; border-top: 1px solid var(--line-2); text-align: left; font-weight: 400; }
+.recruits thead th { width: 22%; padding-top: 0; border-top: 0; color: var(--text-3); font-size: 13px; font-weight: 500; }
+.recruits thead th:nth-child(4) { width: 16%; }
+.recruits thead th:nth-child(5) { width: 18%; }
+.recruits th { font-family: inherit; }
+.recruits tbody th { font-weight: 500; overflow-wrap: anywhere; }
+.recruits a { color: var(--text-1); font-weight: inherit; }
+.recruits a:hover { color: var(--accent-text); }
+.goal-cell > span { display: block; margin: 0 0 6px; }
+.goal-cell ::deep .bar { max-width: 150px; }
+.ok { color: var(--success); font-size: 14px; font-weight: 500; white-space: nowrap; }
+
+@media (max-width: 1000px) {
+    .recruit { grid-template-columns: minmax(0, 1fr) 270px; }
+    .goal { grid-column: span 2; }
+}
+/* a phone: the box goes across the whole page; the invitation comes before the explanations; a block per recruit, the goals side by side under the name and the status */
+@media (max-width: 700px) {
+    section + section { margin-top: 34px; }
+    h3 { margin-bottom: 10px; font-size: 22px; line-height: 28px; }
+    section:first-of-type > h3 { margin-bottom: 10px; font-size: 20px; line-height: 25px; }
+    .now { margin-inline: -20px; border-radius: 0; }
+    .now ::deep .now-row, .now ::deep .now-row:not([aria-labelledby=daily-title]) { padding: 16px 20px; }
+    .now ::deep .btn { min-height: 44px; line-height: 30px; }
+    .now ::deep .wide .field { min-height: 44px; }
+    .recruit { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+    .goal, .share { display: contents; }
+    .so-far.none { display: none; }
+    .rule { order: 1; }
+    .share .note { order: 2; }
+    .recruits, .recruits tbody { display: block; }
+    .recruits thead { display: none; }
+    .recruits tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; padding: 12px 0; border-top: 1px solid var(--line-2); }
+    .recruits :is(th, td) { padding: 0; border: 0; }
+    .recruits .status { grid-area: 1 / 2; text-align: right; }
+    .recruits td[data-label]::before { content: attr(data-label); display: block; color: var(--text-3); font-size: 13px; line-height: 18px; }
+    .recruits .linked { grid-column: span 2; }
+    .recruits .linked::before { display: inline !important; margin-right: 8px; }
+    .goal-cell ::deep .bar { max-width: none; }
+}

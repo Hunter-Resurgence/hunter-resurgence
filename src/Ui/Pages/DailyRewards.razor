@@ -4,32 +4,34 @@
 @inject HostMode Mode
 @inject ModalService Modal
 
-@* the "Daily rewards" section of the Rewards page: one card per link the operator set (its name, the reward with the items' pictures, one button); a claimed link shows a check mark and when it can be claimed again, its button still opens it.
+@* the "Daily rewards" row of the Rewards page: its title, then each link the operator set (its name, the reward with the items' pictures, one button); a claimed link shows a check mark and when it can be claimed again, its button still opens it.
    The button opens the link (a new tab on the website, the player's browser in the launcher) and claims the reward; the link opens whether the claim works or not. Nothing shows signed out, without an answer or with no link set. *@
 @if (data is { Links.Length: > 0 })
 {
-    <section aria-labelledby="daily-title">
-        <h3 id="daily-title">@L["DailyLinks.Title"]</h3>
-        <p class="note">@L["DailyLinks.Note"]</p>
+    <section class="now-row" aria-labelledby="daily-title">
+        <div class="head">
+            <h4 id="daily-title">@L["DailyLinks.Title"]</h4>
+            <p class="note">@L["DailyLinks.Note"]</p>
+        </div>
         <p class="visually-hidden" role="status" aria-live="polite">@announce</p>
         <ul class="links">
             @foreach (var link in data.Links)
             {
-                <li class="panel card @(link.Claimed ? "done" : null)">
-                    <p class="name" id="daily-name-@link.Key">@link.Label</p>
-                    @if (Fmt.Cash(link.Reward) is { Length: > 0 } cash) { <p class="reward">@cash</p> }
-                    @if (link.Reward.Items is { Length: > 0 }) { <ReferralItems Items="link.Reward.Items" /> }
-                    @if (link.Claimed)
-                    {
-                        <p class="back"><span class="ok" role="img" aria-label="@L["DailyLinks.Claimed"]">✓</span> @L["DailyLinks.Next", Fmt.Clock(DateTimeOffset.FromUnixTimeSeconds(data.ResetAt).UtcDateTime, Zone, DateFormat, TimeFormat)]</p>
-                    }
+                <li class="card @(link.Claimed ? "done" : null)">
+                    <div class="what">
+                        <p class="name" id="daily-name-@link.Key">@link.Label</p>
+                        @if (Fmt.Cash(link.Reward) is var cash && link.Claimed) { <p class="ok"><Icon Name="check" /> @(cash.Length > 0 ? L["DailyLinks.ClaimedReward", cash] : L["DailyLinks.Claimed"])</p> }
+                        else if (cash.Length > 0) { <p class="reward">@cash</p> }
+                        @if (!link.Claimed && link.Reward.Items is { Length: > 0 }) { <ReferralItems Items="link.Reward.Items" /> }
+                        @if (link.Claimed) { <p class="back"><Phrase Text="@L["DailyLinks.Next"].Value">@Fmt.Clock(DateTimeOffset.FromUnixTimeSeconds(data.ResetAt).UtcDateTime, Zone, DateFormat, TimeFormat)</Phrase></p> }
+                    </div>
                     @if (Mode.Launcher)
                     {
-                        <a class="btn @(link.Claimed ? "btn-inverse" : "btn-primary")" href="@link.Url" aria-describedby="daily-name-@link.Key" @onclick="() => Visit(link)" @onclick:preventDefault>@L["DailyLinks.Visit"]</a>
+                        <a class="btn btn-inverse" href="@link.Url" aria-describedby="daily-name-@link.Key" @onclick="() => Visit(link)" @onclick:preventDefault>@L["DailyLinks.Visit"]</a>
                     }
                     else
                     {
-                        <a class="btn @(link.Claimed ? "btn-inverse" : "btn-primary")" href="@link.Url" target="_blank" rel="noopener noreferrer" aria-describedby="daily-name-@link.Key" @onclick="() => Claim(link)">@L["DailyLinks.Visit"]</a>
+                        <a class="btn btn-inverse" href="@link.Url" target="_blank" rel="noopener noreferrer" aria-describedby="daily-name-@link.Key" @onclick="() => Claim(link)">@L["DailyLinks.Visit"]</a>
                     }
                 </li>
             }

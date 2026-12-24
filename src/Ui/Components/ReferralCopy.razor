@@ -1,8 +1,16 @@
 @inject IJSRuntime JS
 
-@* copies a referral value (the news block and the referral page): with a Label, the value in a read-only chip with a copy icon button; with a Text, one button that carries the Text and shows no value *@
+@* copies a referral value (the news block and the referral page): with a Label, the value in a read-only chip with a copy icon button; with Wide too, the value in a field and a Copy button beside it; with a Text, one button that carries the Text and shows no value *@
 <div class="copy">
-    @if (Text is null)
+    @if (Text is null && Wide)
+    {
+        <label for="@Id">@Label</label>
+        <div class="wide">
+            <input id="@Id" class="field code" type="text" readonly value="@Value" />
+            <button type="button" class="btn btn-inverse @Did" @onclick="Copy"><span class="st" data-other="@L["Referral.Copied"]" aria-live="polite">@L[copied ? "Referral.Copied" : "Referral.Copy"]</span></button>
+        </div>
+    }
+    else if (Text is null)
     {
         <label for="@Id">@Label</label>
         <div class="chip">
@@ -17,7 +25,7 @@
     }
     else
     {
-        <button type="button" class="btn btn-inverse" @onclick="Copy">@(copied ? L["Referral.Copied"] : Text)</button>
+        <button type="button" class="btn @(Primary ? "btn-primary" : "btn-inverse") @Did" @onclick="Copy"><span class="st" data-other="@L["Referral.Copied"]" aria-live="polite">@(copied ? L["Referral.Copied"] : Text)</span></button>
     }
 </div>
 
@@ -30,7 +38,15 @@
     /// <summary>The text of the single button that copies the value, without showing it.</summary>
     [Parameter] public string? Text { get; set; }
 
+    /// <summary>The <see cref="Text"/> button is the main one of its page.</summary>
+    [Parameter] public bool Primary { get; set; }
+
+    /// <summary>The Rewards page: a field and a Copy button instead of the chip with its icon.</summary>
+    [Parameter] public bool Wide { get; set; }
+
     bool copied;
+
+    string? Did => copied ? "did" : null;
 
     async Task Copy()
     {
