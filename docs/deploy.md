@@ -253,7 +253,7 @@ Secrets of the `deploy` environment, separate from the release secrets in [CONTR
 | `DEPLOY_KEY` | the private half of that user's SSH key (no passphrase) |
 | `DEPLOY_ALERT_WEBHOOK` | optional: the Discord webhook of the staff channel ([the roll-out's alert](#the-roll-outs-alert)) |
 
-Without the first three (a fork, or no VPS yet) the run ends with a notice and deploys nothing. The host key is taken with `ssh-keyscan` at every run (trust on first use); the stricter option is a fourth secret with the pinned `known_hosts` line.
+Without the first three (a fork, or no VPS yet) the run ends with a notice and deploys nothing. The host key is taken with `ssh-keyscan` at every run (trust on first use); the stricter option is one more secret with the pinned `known_hosts` line.
 
 Repository secrets (Settings, Secrets and variables, Actions, Secrets), the same ones the launcher release reads ([launcher.md](launcher.md#settingsjson)):
 
