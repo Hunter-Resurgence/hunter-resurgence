@@ -69,7 +69,8 @@ mod tests {
             let mut game = game(image);
             let before = game.memory.clone();
             assert_eq!(Ok(()), TrackFade::KNOWN.apply(&mut game));
-            assert_eq!(vec![(image + 2515879, h(TrackFade::PATCH))], game.writes);
+            let bytes = h("85 C9 74 16 80 89 1C 01 00 00 04 0F 1F 80 00 00 00 00");
+            assert_eq!(vec![(image + 2515879, bytes)], game.writes);
             assert_eq!(0, game.allocated);
             for (i, b) in before.iter().enumerate() {
                 if !(2515879..2515879 + 18).contains(&i) {

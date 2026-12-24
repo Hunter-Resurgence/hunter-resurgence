@@ -171,6 +171,13 @@ mod tests {
             let known = MissionCall::KNOWN;
             let code = known.code(image, page);
             assert_eq!(MissionCall::SIZE, code.len());
+            let expected = [
+                h("8B 91 6C 12 00 00 85 D2 74 01 C3 83 C4 04 E9"),
+                d((image + 99570).wrapping_sub(page + 19)).to_vec(),
+                h("8B 8A 6C 12 00 00 85 C9 74 01 C3 83 C4 04 E9"),
+                d((image + 145892).wrapping_sub(page + 38)).to_vec(),
+            ];
+            assert_eq!(expected.concat(), code);
             let mut decoder =
                 iced_x86::Decoder::with_ip(32, &code, page as u64, iced_x86::DecoderOptions::NONE);
             for (place, loaded) in [

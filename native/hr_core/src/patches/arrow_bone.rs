@@ -1,7 +1,7 @@
 use crate::game::{Game, Outcome, check_all, d, h};
 
 /// An arrow that hits an animal is stuck into the bone of the body part it hit. For a body that is not one of the animal's, the lookup answers "no bone" (-1); the bullet's code tests for that, the arrow's did not, and the game closed with an access violation.
-/// The call that takes the answer is pointed at a routine that, on "no bone", drops the call empties the animal the arrow has already stored and leaves the "stick the arrow into the animal" step by the step's own way out; any other answer goes on to the game's function. The hit and its damage are handled after this step. The arrow stays where it hit and is not carried by the animal (left in the arrow, the animal would give it an invalid place at every update, as its bones were never filled in).
+/// The call that takes the answer is pointed at a routine that, on "no bone", drops the call, empties the animal the arrow has already stored and leaves the "stick the arrow into the animal" step by the step's own way out; any other answer goes on to the game's function. The hit and its damage are handled after this step. The arrow stays where it hit and is not carried by the animal (left in the arrow, the animal would give it an invalid place at every update, as its bones were never filled in).
 /// Every place is checked before anything is written; on any other exe or any other value nothing is written.
 #[derive(Debug, Clone, Copy)]
 pub struct ArrowBone {
@@ -132,6 +132,13 @@ mod tests {
             let known = ArrowBone::KNOWN;
             let code = known.code(image, page);
             assert_eq!(ArrowBone::SIZE, code.len());
+            let expected = [
+                h("83 7C 24 04 FF 75 0F 83 A3 38 01 00 00 00 83 C4 08 E9"),
+                d((image + 4202172).wrapping_sub(page + 22)).to_vec(),
+                h("E9"),
+                d((image + 5092560).wrapping_sub(page + 27)).to_vec(),
+            ];
+            assert_eq!(expected.concat(), code);
             let mut decoder =
                 iced_x86::Decoder::with_ip(32, &code, page as u64, iced_x86::DecoderOptions::NONE);
             let test = decoder.decode();
