@@ -26,7 +26,7 @@ public sealed record GameServer(long Id, string Name, string Description, int Re
     public bool Limited => MinScore > 0 || MaxScore < 99999;
     /// <summary>The player may join right away: no reason against it and no password to enter. Its preview shows the map.</summary>
     public bool Joinable => Why is null && !Password;
-    /// <summary>The player cannot join and a password would not help: the Join button is off and the filter "games I'm allowed to join" hides the game.</summary>
+    /// <summary>The player cannot join and a password would not help: the Join button is off and the filter "games I'm allowed to join" hides the game (not the player's own).</summary>
     public bool Refused => Why is not (null or "password");
 }
 /// <param name="Language">The language the host chose for the game, a code of the launcher's interface languages; empty for none.</param>

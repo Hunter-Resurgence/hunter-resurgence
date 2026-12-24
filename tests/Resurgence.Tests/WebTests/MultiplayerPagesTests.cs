@@ -132,6 +132,7 @@ public sealed class MultiplayerPagesTests : UiContext
     [InlineData("own", "Your game")]
     [InlineData("banned", "Banned by the host")]
     [InlineData("starting", "Starting…")]
+    [InlineData("a_later_reason", "Can't join")]  // a newer server's: never "Join Game" on a grey button
     public void ARefusedGamesJoinButtonIsGreyedOffAndNamedByItsReason(string why, string reason)
     {
         Services.AddSingleton<IPatchService>(new Resurgence.Services.Mocks.MockPatchService("patch:done"));
@@ -140,6 +141,7 @@ public sealed class MultiplayerPagesTests : UiContext
         ShowAll(cut);
 
         Assert.Equal(reason, cut.Find("table.tbl td.name .why").TextContent);
+        Click(cut, "table.tbl tbody tr");  // the own game is never picked by itself
         var button = cut.Find("aside.preview .btn-block");
         Assert.True(button.HasAttribute("disabled"));
         Assert.Contains("refused", button.ClassList);
@@ -205,6 +207,84 @@ public sealed class MultiplayerPagesTests : UiContext
         Input(cut, ".search input", "");
         ShowAll(cut);
         Assert.Equal("Games shown: 3", Count());
+    }
+
+    [Fact]
+    public void TheFilterKeepsThePlayersOwnGameWithItsNoteAndNeverPicksIt()
+    {
+        var own = Open with { Id = 1, Name = "My game", Why = "own", JoinsFail = true };
+        Services.AddSingleton<IServersService>(new Fake { Games = [own] });
+        var cut = Render<Servers>();
+
+        cut.WaitForAssertion(() => Assert.Equal(["My game"], Listed(cut)));
+        Assert.Contains("Joins often fail", cut.Find("td.name").TextContent);
+        Assert.Equal("Games shown: 1", cut.Find(".tools span").TextContent.Trim());
+        Assert.Empty(cut.FindAll("aside.preview"));
+        Click(cut, "table.tbl tbody tr");
+        Assert.Contains("more info about connections", cut.Find("aside.preview").TextContent);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheAutomaticPickMovesOnWhenItsGameFillsAndDoesNotComeBack(bool filter)
+    {
+        var first = Open with { Id = 1, Name = "First" };
+        var second = Open with { Id = 2, Name = "Second" };
+        var fake = new Fake { Games = [first, second] };
+        Services.AddSingleton<IServersService>(fake);
+        var cut = Render<Servers>();
+        if (!filter) ShowAll(cut);
+        string Preview() => cut.Find("aside.preview h3").TextContent;
+        void Refresh(params GameServer[] games) { fake.Games = games; Click(cut, "#serverListRefresh"); }
+
+        cut.WaitForAssertion(() => Assert.Equal("First", Preview()));
+        Refresh(first with { Why = "full" }, second);
+        Assert.Equal("Second", Preview());
+        Refresh(first, second);
+        Assert.Equal("Second", Preview());
+        Refresh(first);  // ended
+        Assert.Equal("First", Preview());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ThePlayersPickStaysWhenItsGameFillsOrReopensAndGivesWayWhenItEnds(bool filter)
+    {
+        var first = Open with { Id = 1, Name = "First" };
+        var second = Open with { Id = 2, Name = "Second" };
+        var fake = new Fake { Games = [first, second] };
+        Services.AddSingleton<IServersService>(fake);
+        var cut = Render<Servers>();
+        if (!filter) ShowAll(cut);
+        string Preview() => cut.Find("aside.preview h3").TextContent;
+        string Button() => cut.Find("aside.preview .btn-block").TextContent.Trim();
+        void Refresh(params GameServer[] games) { fake.Games = games; Click(cut, "#serverListRefresh"); }
+
+        cut.WaitForAssertion(() => Assert.Equal(2, Listed(cut).Length));
+        Click(cut, "table.tbl tbody tr:nth-child(2)");
+        Refresh(first, second with { Why = "full" });
+        Assert.Equal(("Second", "Full"), (Preview(), Button()));
+        Assert.Equal(["First", "Second"], Listed(cut));
+        Refresh(first, second);
+        Assert.Equal("Second", Preview());
+        Refresh(first);
+        Assert.Equal("First", Preview());
+    }
+
+    [Fact]
+    public void SwitchingTheFilterOnDropsAPickedGameItHides()
+    {
+        Services.AddSingleton<IServersService>(new Fake { Games = [Open, Open with { Id = 1, Name = "Strangers", Why = "friends" }] });
+        var cut = Render<Servers>();
+        ShowAll(cut);
+        Click(cut, "table.tbl tbody tr:nth-child(2)");
+
+        Change(cut, "#onlyAllowed", true);
+
+        Assert.Equal(["Test game"], Listed(cut));
+        Assert.Equal("Test game", cut.Find("aside.preview h3").TextContent);
     }
 
     [Fact]
