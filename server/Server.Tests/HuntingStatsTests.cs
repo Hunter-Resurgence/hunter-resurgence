@@ -92,6 +92,23 @@ public class HuntingStatsTests : StateTestBase
     }
 
     [Fact]
+    public void ARiflesReplacedAmmunitionKeepsItsRow()
+    {
+        var app = APP;
+        app["items"] = JsonNode.Parse("""
+            [{"id": 129, "fit": {"3": [{"id": 975}]}}, {"id": 638, "fit": {"3": [{"id": 975}]}}, {"id": 637, "fit": {"3": [{"id": 975}]}},
+             {"id": 67, "fit": {"3": [{"id": 607}]}}, {"id": 1143, "fit": {"3": [{"id": 113}]}},
+             {"id": 68, "cat": 3}, {"id": 113, "cat": 3}, {"id": 131, "cat": 3}, {"id": 607, "cat": 3}, {"id": 975, "cat": 3}]
+            """);
+        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false);
+        Players(1);
+        using (var con = state.Store.Open(First))
+            PlayerRows.SetStatistics(con, O("""{"weapon": {"129": {"131": {}}, "67": {"68": {}}, "638": {"131": {}}, "637": {"131": {}}, "1143": {"113": {}, "975": {}}}}"""), 0, 0, null, null);
+        var rows = state.StatisticsPage(First)["weapons"]!.AsArray().Select(r => $"{r!["weaponId"]}/{r["ammoId"]}");
+        Assert.Equal(["1143/113", "129/131", "637/131", "638/131", "67/68"], rows.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void ThreeHoursHereAndNineHundredRestoredAreNineHundredThreeInTotalAndThreeHere()
     {
         state = Online();
