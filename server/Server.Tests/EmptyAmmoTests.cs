@@ -111,6 +111,27 @@ public class EmptyAmmoTests : StateTestBase
         Assert.Equal("1:0/10 2:0/3", All());
     }
 
+    [Fact]
+    public void TheCommandWaitsForAHuntClosedForSilenceThatALateHeartbeatStillReopens()
+    {
+        Make((1, 803, 0, 10), (2, 803, 8, 3));
+        using (var con = state.Store.Open(ME))
+            con.Exec("INSERT INTO expeditions (account_id, start_ts, last_seen) VALUES ($a, 1, 2)");
+        Hb(Use(2, 3));
+        var silent = state.Clock() + 400;
+        state.Clock = () => silent;
+        state.CloseStaleHunts();
+        Assert.Contains("\"openHunts\":1", Assert.Single(state.DeleteEmptyAmmo(apply: true, undo: TextWriter.Null)));
+        Hb(Use(2, -3));  // the late heartbeat
+        Assert.Equal("1:0/10 2:0/3", All());
+
+        Hb(Use(2, 3));
+        state.Clock = () => silent + 8000;  // closed again, and over an hour silent
+        state.CloseStaleHunts();
+        state.DeleteEmptyAmmo(apply: true, undo: TextWriter.Null);
+        Assert.Equal("1:0/10", All());
+    }
+
     [Theory]  // a restore and a claim put back only the boxes bought here: the box that stays as proof is one of them
     [InlineData(false)]
     [InlineData(true)]

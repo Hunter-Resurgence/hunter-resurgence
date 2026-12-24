@@ -3341,8 +3341,12 @@ public sealed partial class State
         return lines;
     }
 
+    /// <summary>How long after its last heartbeat a hunt closed for silence keeps its account out of <see cref="DeleteEmptyAmmo"/>. A late heartbeat reopens such a hunt with no time limit, so this is a chosen window.</summary>
+    const double ReopenWindowSeconds = 3600;
+
     /// <summary>`admin empty-ammo` (#1746): the ammunition rows with 0 rounds that are a <see cref="SpareRow"/>, wherever they sit, for every account (or `only`): the rows <see cref="DropUsedUp"/> would delete at the
-    /// account's next connect. An account with an open hunt is skipped and counted: its game still holds those boxes and may put rounds back into one. Without `apply` nothing is written. With it each account is one
+    /// account's next connect. An account with an open hunt, or whose latest hunt was closed for silence in the last <see cref="ReopenWindowSeconds"/>, is skipped and counted: its game may still hold those boxes and put
+    /// rounds back into one; a later run takes it. Without `apply` nothing is written. With it each account is one
     /// transaction, and one JSON line per row, `{account, guid, item, slot, metadata, units, purchase}` (its payment row, null without one), is written to <paramref name="undo"/> and flushed BEFORE the commit (the
     /// record <see cref="RestoreEmptyAmmo"/> undoes the step with); a second run finds none. The returned lines are those lines and then a total line `{rows, accounts, openHunts, items: [{item, name, rows}], applied}`
     /// (`openHunts`: the accounts skipped).</summary>
@@ -3358,9 +3362,11 @@ public sealed partial class State
                 .Where(r => IsAmmo((long)r[1])).ToList();
             if (rows.Count == 0)
                 continue;
-            if (con.Scalar("SELECT 1 FROM expeditions WHERE account_id = $a AND end_ts IS NULL") is not null)
+            // open, or the latest hunt as a late heartbeat still reopens it (see Heartbeat); not `HuntAlive`: a hunt outlasts a stopped server
+            if (con.Scalar("SELECT 1 FROM expeditions WHERE account_id = $a AND (end_ts IS NULL OR (end_ts = last_seen OR last_seen IS NULL AND end_ts = start_ts)"
+                           + " AND COALESCE(last_seen, start_ts) > ? AND id = (SELECT MAX(id) FROM expeditions WHERE account_id = $a))", Clock() - ReopenWindowSeconds) is not null)
             {
-                running++;  // the hunt, not `HuntAlive`: a hunt outlasts a stopped server
+                running++;
                 continue;
             }
             var mine = rows.Select(r => new JsonObject
