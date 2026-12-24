@@ -21,7 +21,8 @@ public sealed partial class State
     /// <summary>Posts the hunt line of a held account and says why it was not accepted (null: it was); unset: nothing is reported.</summary>
     public Func<string, Task<string?>>? HuntPost { get; set; }
 
-    readonly Dictionary<(long Account, long Hunt), int> huntTries = [];  // the lines that failed; the sweep's alone, which never runs twice at once
+    readonly Dictionary<(long Account, long Hunt), int> huntTries = [];  // the lines that failed; the sweep's alone, which never runs twice at once, as the next
+    readonly Dictionary<(long Account, long Hunt), double> huntUnmarked = [];  // the lines that are out (or given up) whose mark could not be written yet: the end each had
 
     /// <summary>A closed hunt whose line is due: it ended at <c>End</c>; <c>Posted</c> is the end an earlier line of it had, 0 without one.</summary>
     readonly record struct DueHunt(long Account, long Hunt, double End, double Posted, long? Reserve);
@@ -46,7 +47,9 @@ public sealed partial class State
     public async Task ReportHeldHunts()
     {
         if (HuntPost is not { } post) return;
-        var due = DueHunts().OrderBy(d => huntTries.GetValueOrDefault((d.Account, d.Hunt))).ThenBy(d => d.End).Take(HuntLinesPerSweep).ToList();  // a failing one never holds up the others
+        foreach (var (hunt, end) in huntUnmarked.ToList()) MarkHunt(hunt, end);
+        var due = DueHunts().Select(d => huntUnmarked.TryGetValue((d.Account, d.Hunt), out var sent) ? d with { Posted = sent } : d).Where(d => d.End != d.Posted)  // never the same line again for want of its mark
+            .OrderBy(d => huntTries.GetValueOrDefault((d.Account, d.Hunt))).ThenBy(d => d.End).Take(HuntLinesPerSweep).ToList();  // a failing one never holds up the others
         if (due.Count == 0) return;
         var server = ServerFigures([.. due.Where(d => d.Reserve is not null).Select(d => d.Reserve!.Value)], medians: false);
         foreach (var d in due)
@@ -70,8 +73,27 @@ public sealed partial class State
                 Console.Error.WriteLine($"held hunts: account {d.Account} hunt {d.Hunt}: its line was not posted in {tries} tries and is given up ({why}); `admin hold --report {d.Account}` shows the hunt");
             }
             huntTries.Remove(key);
-            using var con = Con(d.Account);
-            con.Exec("UPDATE expeditions SET held_reported = ? WHERE account_id = $a AND id = ?", d.End, d.Hunt);  // the end the line had: a hunt that goes on after it differs, and gets the corrected line
+            MarkHunt(key, d.End);
+        }
+    }
+
+    /// <summary>Store the end the hunt's line had: a hunt that goes on after it differs, and gets the corrected line. A mark that cannot be written is logged once, kept and tried again at each sweep.</summary>
+    void MarkHunt((long Account, long Hunt) key, double end)
+    {
+        try
+        {
+            using var con = Con(key.Account);
+            con.Exec("UPDATE expeditions SET held_reported = ? WHERE account_id = $a AND id = ?", end, key.Hunt);
+            huntUnmarked.Remove(key);
+        }
+        catch (Exception e)
+        {
+            if (!huntUnmarked.ContainsKey(key))
+            {
+                Console.Error.WriteLine($"held hunts: account {key.Account} hunt {key.Hunt}: its mark could not be written, tried again at each sweep: {e.GetType().Name}: {e.Message}");
+                ErrorReports.Capture(e, "held hunts");
+            }
+            huntUnmarked[key] = end;
         }
     }
 
