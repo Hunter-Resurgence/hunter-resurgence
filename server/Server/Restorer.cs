@@ -530,7 +530,7 @@ public static class Restorer
             PlayerRows.SetSkill(con, kind, key, xp);
             skills++;
         }
-        void Skill(string kind, long key, double number) => SkillXp(kind, key, Skills.Xp(number));
+        void Skill(string kind, long key, double number) => SkillXp(kind, key, Skills.Xp(Math.Min(number, Skills.MAX_LEVEL)));  // a backup's value is at most the top level
         if (m.Skills is { } s)
         {
             // one weapon skill per weapon type: the variants a zip holds at different levels end with the highest, under the family's representative

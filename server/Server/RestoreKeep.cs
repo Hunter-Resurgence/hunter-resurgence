@@ -34,13 +34,14 @@ public sealed partial class State
 
     /// <summary>The copies the account holds that it got here without buying them (rewards of missions, presents, referrals, the bug bounty and daily links, admin grants): those no `purchases` row names (a bought copy and one a restore brought have one).
     /// Of an item the server makes copies of by itself or that is used up (<see cref="Counted"/>) at most as many as its records say it gave (<see cref="GivenHere"/>), the fullest first and then the newest, never a hunt's copy (<see cref="CLONE"/>);
-    /// so too of an item whose copies of an old restore may have no row (<see cref="Unmarked"/>), counted by the records since that restore. Of every other item all of them, but the start kit's (<see cref="KitCopies"/>).</summary>
+    /// so too of an item whose copies of an old restore may have no row (<see cref="Unmarked"/>), counted by the records since that restore. Of every other item all of them, but the start kit's (<see cref="KitCopies"/>).
+    /// Only the records a held copy can come from count (<see cref="RecordsFrom"/>).</summary>
     IEnumerable<Bought> GotHere(Db con)
     {
-        var revoked = RevokedAt(con);
-        var given = GivenHere(con, revoked);
+        var from = RecordsFrom(con);
+        var given = GivenHere(con, from);
         var old = Unmarked(con);
-        var since = old is { } o ? GivenHere(con, Math.Max(o.At, revoked)) : [];
+        var since = old is { } o ? GivenHere(con, Math.Max(o.At, from)) : [];
         var kit = KitCopies(con, given);
         return Rowless(con).SelectMany(g => old is { } u && u.Items.Contains(g.Key) ? NoClones(g).Take((int)since.GetValueOrDefault(g.Key))
             : Counted(g.Key) ? NoClones(g).Take((int)given.GetValueOrDefault(g.Key))
@@ -67,13 +68,21 @@ public sealed partial class State
     }
 
     /// <summary>The items whose copies without a row may be an old restore's. When `purchases` was made, the copies restores had brought were marked, except of the items the account had also paid for (<see cref="Store.RestoredBackfill"/>).
-    /// So while the latest restore that replaced the profile is older than the keeping rules (`restore_keep.since`), a copy of such an item without a row may be its own: `At` is that restore's time. Null when there is no such doubt.</summary>
+    /// So while the account got its whole set of items from a backup no later than the keeping rules (`restore_keep.since`), a copy of such an item without a row may be that backup's. A backup's items came into an account by a restore that created it (`account: created`),
+    /// replaced its profile (`account: profile replaced`) or filled what a claim's account lacked (`account: profile kept, ...`); a merge brings no items. `At` is the time of the latest such restore before the rules; null when there is no such doubt:
+    /// none was made before them, or one since replaced or created the items.</summary>
     static (long At, HashSet<long> Items)? Unmarked(Db con)
     {
-        if (con.Scalar("SELECT ts FROM restore_audit WHERE account_id = $a AND report LIKE ? ORDER BY id DESC LIMIT 1", "%account: profile replaced%") is not long at
-            || at >= (long)con.Scalar("SELECT since FROM restore_keep")!) return null;
+        if (con.Rows("SELECT MAX(ts), (SELECT MAX(ts) FROM restore_audit WHERE account_id = $a AND (report LIKE ?1 OR report LIKE ?2)) FROM restore_audit WHERE account_id = $a AND mode <> 'merge' AND ts < (SELECT since FROM restore_keep)",
+                     "%account: profile replaced%", "%account: created%") is not [var r] || r[0] is not long at || r[1] is long whole && whole >= (long)con.Scalar("SELECT since FROM restore_keep")!) return null;
         return (at, [.. con.Rows("SELECT DISTINCT j.value FROM wallet_log w, json_each(w.item_ids) j WHERE w.account_id = $a AND w.amount < 0 AND w.ts < (SELECT since FROM restore_keep)").Select(r => (long)r[0])]);
     }
+
+    /// <summary>The time after which a record of something given can stand for a copy held: not before an operator's revoke, and not before the latest restore that replaced the profile and dropped what had been given, as every one made before the keeping rules did,
+    /// except an archive claim whose report says it put won or given items back.</summary>
+    static long RecordsFrom(Db con) =>
+        Math.Max(RevokedAt(con), (long)con.Scalar("SELECT COALESCE(MAX(ts), 0) FROM restore_audit WHERE account_id = $a AND report LIKE ? AND report NOT LIKE ? AND report NOT LIKE ?",
+                                                  "%account: profile replaced%", $"%{GotHerePutBack}%", "%items won or given here, put back: %")!);
 
     /// <summary>When an operator last revoked a restore of the account, 0 for never: what was given before it is taken away for good. A revoke writes it as the `restore_repairs` row of payment 0; an older claim revoke left it on the claim's row.</summary>
     static long RevokedAt(Db con) =>
@@ -296,7 +305,7 @@ public sealed partial class State
         var given = GivenHere(con, revoked, restoredAt);
         var after = GivenHere(con, Math.Max(restoredAt, revoked));
         var old = Unmarked(con);
-        var kit = KitCopies(con, GivenHere(con, revoked));
+        var kit = KitCopies(con, GivenHere(con, RecordsFrom(con)));
         var held = Rowless(con).ToDictionary(g => g.Key, g => g.Count() - kit(g.Key, g.Count()));
         var (items, consumables, services) = (new List<(long, int, int, int)>(), 0, 0);
         foreach (var (item, count) in given.OrderBy(g => g.Key))
@@ -341,13 +350,14 @@ public sealed partial class State
             if (plan is null && got is null) continue;
             long[] Counts(string restore) => counts.TryGetValue(restore, out var known) ? known : counts[restore] = new long[7];
             var listed = false;
-            void Line(string restore, long item, int given, int overLimit, int? undecided)
+            void Line(string restore, long item, int given, int overLimit, int? undecided, bool recorded = false)
             {
                 var line = new JsonObject
                 {
                     ["account"] = account, ["restore"] = restore, ["item"] = item, ["name"] = ItemName(item), ["count"] = given + overLimit, ["given"] = given, ["overLimit"] = overLimit,
                 };
                 if (undecided is { } u) (line["undecided"], line["from"]) = (u, "got here");
+                if (recorded) line["recorded"] = "in the undo file";
                 lines.Add(line.ToJsonString(LineJson));
                 var c = Counts(restore);
                 (c[1], c[2], c[6]) = (c[1] + given, c[2] + overLimit, c[6] + (undecided ?? 0));
@@ -359,6 +369,7 @@ public sealed partial class State
             var payments = new List<long>();
             var paid = new Dictionary<long, long>();  // the guid of a bought copy given back to its payment
             long? marked = null;
+            var open = new JsonArray();
             if (plan is not null)
             {
                 var c = Counts(plan.Restore);
@@ -384,12 +395,15 @@ public sealed partial class State
             {
                 var c = Counts(got.Restore);
                 (c[3], c[4]) = (c[3] + got.Consumables, c[4] + got.Services);
+                // the mark ends the listing of this restore, so what stays undecided goes into the undo file
+                var mark = apply && got.Items.Any(i => i.Given + i.OverLimit > 0);
                 foreach (var (item, given, overLimit, undecided) in got.Items)
                 {
-                    Line(got.Restore, item, given, overLimit, undecided);
+                    Line(got.Restore, item, given, overLimit, undecided, mark && undecided > 0);
                     if (apply && given > 0) Give(con, Enumerable.Repeat(item, given));
+                    if (mark && undecided > 0) open.Add(new JsonArray(item, undecided));
                 }
-                if (apply && got.Items.Any(i => i.Given + i.OverLimit > 0))
+                if (mark)
                 {
                     con.Exec("UPDATE restore_audit SET report = report || ? WHERE account_id = $a AND id = ?", $"{GotHereRepairedMark}{Environment.NewLine}", got.Audit);
                     marked = got.Audit;
@@ -411,6 +425,7 @@ public sealed partial class State
                     ["pending"] = New("SELECT id, body FROM pending WHERE account_id = $a AND id > ?", pending),
                     ["payments"] = new JsonArray([.. payments.Distinct().Select(p => (JsonNode)p)]),
                     ["audit"] = marked,
+                    ["undecided"] = open,  // [item, copies]: for the operator to read, the undo does not use it
                 }.ToJsonString());
                 undo.Flush();  // the record is on its way to the disk before the rows change
             }

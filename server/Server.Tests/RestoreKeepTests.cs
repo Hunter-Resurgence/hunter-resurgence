@@ -597,15 +597,18 @@ public class RestoreKeepTests : StateTestBase
 
     /// <summary>A copy the schema step that made `purchases` could not mark (the account had paid for the item too) is not taken for one got here.</summary>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]  // and one given since the old restore is still kept
-    public void TestACopyOfAnOldRestoreThatTheBackfillLeftWithoutARowIsNotAdded(bool givenSince)
+    [InlineData(false, "profile replaced")]
+    [InlineData(true, "profile replaced")]  // and one given since the old restore is still kept
+    [InlineData(false, "created")]  // `import backup` made the account
+    [InlineData(true, "created")]
+    public void TestACopyOfAnOldRestoreThatTheBackfillLeftWithoutARowIsNotAdded(bool givenSince, string header)
     {
         var zip = Zip(Copy(6106, 9201));
         Restorer.Import(state, zip, ME, tmp);
         Buy(6106);
         Sql("UPDATE restore_audit SET ts = ts - 2000 WHERE account_id = $a");  // the restore and the purchase are older than `purchases`
         Sql("UPDATE restore_audit SET report = replace(report, ?, '') WHERE account_id = $a", State.GotHerePutBack);
+        Sql("UPDATE restore_audit SET report = replace(report, 'account: profile replaced', ?) WHERE account_id = $a", "account: " + header);
         Sql("UPDATE wallet_log SET ts = ts - 1000 WHERE account_id = $a");
         Sql("DELETE FROM purchases WHERE account_id = $a");
         using (var con = state.Store.Open())
@@ -720,15 +723,96 @@ public class RestoreKeepTests : StateTestBase
         Assert.Equal((1L, 1L), ((long)One("SELECT COUNT(*) FROM event_prizes WHERE account_id = $a")!, (long)One("SELECT COUNT(*) FROM trophies WHERE account_id = $a AND node LIKE '%Test Lantern%'")!));
     }
 
+    // ---- review round 2 of #2342
+
+    /// <summary>A fill made since the rules replaced nothing, so the copies an older restore left without a row are still in doubt.</summary>
     [Fact]
-    public void TestASkillAboveTheTopLevelCountsAsTheTopLevel()
+    public void TestAFillSinceTheRulesLeavesAnOldRestoresCopiesInDoubt()
+    {
+        var zip = Zip(Copy(6106, 9201));
+        Restorer.Import(state, zip, ME, tmp);
+        Buy(6106);
+        Sql("UPDATE restore_audit SET ts = ts - 2000, report = replace(report, ?, '') WHERE account_id = $a", State.GotHerePutBack);
+        Sql("UPDATE wallet_log SET ts = ts - 1000 WHERE account_id = $a");
+        Sql("DELETE FROM purchases WHERE account_id = $a");
+        using (var con = state.Store.Open())
+            con.Script(Store.RestoredBackfill);
+        using (var con = state.Store.Open(ME))
+            PlayerRows.AddAudit(con, "archive:1", "public by handle", "account: profile kept, only what it had no row for was added\n");
+
+        Restorer.Import(state, zip, ME, tmp);
+
+        Assert.Single(Owned(6106));
+    }
+
+    /// <summary>A start item given once, dropped by an older restore whose kit pass added the kit's copy back.</summary>
+    void GiftOfAStartItemDroppedByAnOlderRestore()
+    {
+        Assert.True(state.GrantItems(ME, 512));
+        Sql("DELETE FROM items WHERE account_id = $a AND item_id = 512");
+        Sql("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, 900, 512, 0, '{}', NULL)");
+        OldRestore();
+    }
+
+    [Fact]
+    public void TestTheKitsCopyDoesNotPassForAGiftAnOlderRestoreDropped()
+    {
+        GiftOfAStartItemDroppedByAnOlderRestore();
+        var line = Assert.Single(Parts(state.RepairRestores(apply: false)).Items);
+        Assert.Equal((512L, 1), ((long)line["item"]!, (int)line["given"]!));
+    }
+
+    [Theory]
+    [InlineData(true)]  // the operator gave it back with a record
+    [InlineData(false)]  // and without one
+    public void TestAGiftOfAStartItemReturnedByHandIsNotDoubled(bool recorded)
+    {
+        GiftOfAStartItemDroppedByAnOlderRestore();
+        if (recorded) Assert.True(state.GrantItems(ME, 512));
+        else Sql("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, 901, 512, 0, '{}', NULL)");
+
+        Restorer.Import(state, TestZip.Own().Replace("Inventory_dict.json", $$"""{{{Copy(512, 9201)}}}""").Write(tmp, "second.zip"), ME, tmp);
+
+        Assert.Equal(2, Owned(512).Length);  // the zip's and the returned one
+    }
+
+    [Fact]
+    public void TestAStartItemAnOlderClaimPutBackIsNotGivenAgain()
+    {
+        Assert.True(state.GrantItems(ME, 512));
+        Sql("DELETE FROM items WHERE account_id = $a AND item_id = 512 AND guid = 100");  // the claim put the given copy back, so its kit pass added none
+        OldRestore();
+        Sql("UPDATE restore_audit SET report = report || ? WHERE account_id = $a", "items won or given here, put back: 1\n");
+
+        Assert.Empty(Parts(state.RepairRestores(apply: false)).Items.Where(l => (int)l["given"]! > 0));
+        Restorer.Import(state, Zip(), ME, tmp);
+        Assert.Single(Owned(512));
+    }
+
+    [Fact]
+    public void TestWhatStaysUndecidedAfterAnApplyIsInTheUndoFile()
+    {
+        Assert.True(state.GrantItems(ME, 6106));
+        Assert.True(state.GrantItems(ME, 6101));
+        DroppedByAnOlderRestore(6106, 6101);
+        Assert.True(state.GrantItems(ME, 6106));  // given again since: undecided
+        var undo = new StringWriter();
+
+        var (items, _, _) = Parts(state.RepairRestores(apply: true, undo: undo));
+
+        Assert.Equal("in the undo file", (string)items.Single(l => (long)l["item"]! == 6106)["recorded"]!);
+        Assert.Equal("[[6106,1]]", JsonNode.Parse(undo.ToString())!["undecided"]!.ToJsonString());
+    }
+
+    [Fact]
+    public void TestASkillTheAccountHoldsAboveTheTopLevelIsNotLoweredAndABackupsValueIsCapped()
     {
         using (var con = state.Store.Open(ME))
-        {
             PlayerRows.SetSkill(con, "tracking", 5, Skills.Xp(999));
-            PlayerRows.SetSkill(con, "spotting", 5, Skills.Xp(999));
-        }
-        Restorer.Import(state, Zip(), ME, tmp);
-        Assert.Equal((Skills.Xp(Skills.MAX_LEVEL), Skills.Xp(Skills.MAX_LEVEL)), (Xp("tracking", 5), Xp("spotting", 5)));
+        var zip = TestZip.Own().Replace("Skill_list.json", $$"""{"weapon":{},"tracking":[{{TestZip.Zeros(59, "999")}}],"spotting":[{{TestZip.Zeros(59, "999")}}]}""").Write(tmp, "high.zip");
+
+        Restorer.Import(state, zip, ME, tmp);
+
+        Assert.Equal((Skills.Xp(999), Skills.Xp(Skills.MAX_LEVEL)), (Xp("tracking", 5), Xp("spotting", 5)));
     }
 }
