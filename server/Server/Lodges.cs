@@ -91,6 +91,19 @@ public sealed partial class State
         return isInt ? v : JsonValue.Create((long)d);
     }
 
+    /// <summary>The antler seed sent or stored instead of one the game cannot use (#1946).</summary>
+    const long FallbackAntlerSeed = 31375;
+
+    /// <summary>Whether the game can use the antler seed. Its generator never finishes seeding with a multiple of 2147483647 (0, 2147483647, -2147483647): the game hangs while the lodge loads (#1946).
+    /// A missing or unreadable seed counts as 0.</summary>
+    static bool UsableAntlerSeed(JsonNode? seed) => seed is not null && Readable(seed, Read.Signed, "antlers_seed") is { } v && Py.L(v) is not (0 or -2147483647);  // 2147483647 itself is out of Read.Signed's range
+
+    /// <summary>A trophy or harvest page on its way to the game: a seed the game cannot use becomes <see cref="FallbackAntlerSeed"/>, any other is left as it is. Every species: one without antlers ignores the seed.</summary>
+    static void FixAntlerSeed(JsonObject trophy)
+    {
+        if (!UsableAntlerSeed(trophy["antlers_seed"])) trophy["antlers_seed"] = FallbackAntlerSeed;
+    }
+
     /// <summary>The whole id the reply sends for the field <paramref name="key"/> read as <see cref="Read.Unsigned"/> (an integer, or text holding one, 0..4294967295), else null: the one conversion the lookups of a coat's rules and the wire share.</summary>
     internal static long? WireId(JsonNode? n, string key) => n is null || Readable(n, Read.Unsigned, key) is not { } r ? null : Py.L(r);
 
@@ -128,6 +141,7 @@ public sealed partial class State
                         if (slot["trophy_details"] is JsonObject details)
                         {
                             Sendable(details, DetailReads, account, label, $"{list}[{i}].trophy_details.");
+                            if (list == "animal_slots") FixAntlerSeed(details);
                             if (details["additional_data"] is JsonObject extra) Sendable(extra, ExtraReads, account, label, $"{list}[{i}].trophy_details.additional_data.");
                         }
                     }

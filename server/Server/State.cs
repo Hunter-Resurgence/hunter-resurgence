@@ -3459,7 +3459,7 @@ public sealed partial class State
     JsonObject HarvestPageOf(JsonObject e3, JsonObject spawn, JsonNode? expeditionId, JsonNode? reserveId, JsonNode? score, string? scoreType) => new()
     {
         // ponytail: source of `holed` unknown
-        ["antlers_score_percentage"] = C(e3["antlers_score_percentage"]), ["antlers_seed"] = C(e3["antlers_seed"]),
+        ["antlers_score_percentage"] = C(e3["antlers_score_percentage"]), ["antlers_seed"] = UsableAntlerSeed(e3["antlers_seed"]) ? C(e3["antlers_seed"]) : FallbackAntlerSeed,  // the kill and its event keep what the client sent
         ["base_texture"] = C(e3["base_texture"]), ["expedition_id"] = C(expeditionId),
         ["expedition_is_closed"] = false, ["fur_texture"] = C(e3["fur_texture"]), ["gender"] = C(spawn["gender"]),
         ["holed"] = 0, ["is_skull"] = false, ["reserve_id"] = C(reserveId), ["scale"] = C(e3["scale"]),
@@ -3491,9 +3491,16 @@ public sealed partial class State
         using var con = Con(account);
         var row = con.Rows("SELECT body FROM harvests WHERE account_id = $a AND kill_id = ?", killId).FirstOrDefault();
         if (row is null)
-            return Online ? RowReply(account, "trophies", "/game/user/harvest", killId.ToString()) : null;
+        {
+            // a restored harvest record is the player's file, sent as it is but for the seed (#1946)
+            if (!Online || RowReply(account, "trophies", "/game/user/harvest", killId.ToString()) is not { } saved) return null;
+            if (JsonNode.Parse(saved) is not JsonObject restored) return saved;
+            FixAntlerSeed(restored);
+            return Py.DumpBytes(restored);
+        }
         var page = Parse(row[0]);
         page.Remove(ContentKey);  // the operator's record, not the game's page
+        FixAntlerSeed(page);
         return Py.DumpBytes(AsTypical(page));
     }
 
