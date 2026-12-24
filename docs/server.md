@@ -2313,6 +2313,8 @@ A proxy in front of the server speaks plain HTTP to it (a listener without `cert
 
 ## Anti-cheat service
 
+Modes, stored data and the operator's commands: [server/anti-cheat.md](server/anti-cheat.md); what a shadowed hunt loses and keeps: [What a decision changes](#what-a-decision-changes).
+
 With `attestation` `observe` or `enforce`, an `attestation_service` address and an online server, the server talks to a closed anti-cheat service. With `off`, without an address or offline it behaves as without these settings: it opens no connection and adds no route. The log has one line at the start and one an hour, in every mode: `seam: configured <mode>, effective <mode>, address set|unset, client yes|none, calls N, failed N, busy N` (the counts since the line before). Other lines about calls give only the call's name and status, one for a run of failures. Players never wait for the service at a heartbeat.
 
 **The calls.** Each is a `POST` of JSON to the base address plus its path, with no redirect followed, no proxy, no cookies and no decompression; bytes are base64 and unknown reply fields are ignored. A 3xx, a status other than success, a timeout, a transport error, a wrong reply signature or a reply above the cap is a failed call.
