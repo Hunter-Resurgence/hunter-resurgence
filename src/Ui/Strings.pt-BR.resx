@@ -11,7 +11,6 @@
   <data name="NotFound.Title" xml:space="preserve"><value>Página não encontrada</value></data>
   <data name="NotFound.Lead" xml:space="preserve"><value>Esta página não existe.</value></data>
   <data name="SignIn.Required" xml:space="preserve"><value>Entre para ver esta página</value></data>
-  <data name="SignIn.Required.Why" xml:space="preserve"><value>Os dados dos jogadores, a loja, as missões e as competições são só para caçadores conectados.</value></data>
   <data name="Menu.HuntNow" xml:space="preserve"><value>CAÇAR AGORA</value></data>
   <data name="Online.Player" xml:space="preserve"><value>{0} jogador</value></data>
   <data name="Online.Players" xml:space="preserve"><value>{0} jogadores</value></data>
@@ -104,6 +103,13 @@
   <data name="Events.Play" xml:space="preserve"><value>Jogar eventos sazonais</value></data>
   <data name="Events.Off" xml:space="preserve"><value>O evento está desativado para você: suas caçadas não têm nada do conteúdo dele. Ative "Jogar eventos sazonais" para participar a partir da sua próxima caçada.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Não foi possível salvar a configuração. Tente novamente.</value></data>
+  <data name="Addons.Title" xml:space="preserve"><value>Complementos</value></data>
+  <data name="Addons.NextStart" xml:space="preserve"><value>Uma mudança vale a partir da próxima vez que o jogo for iniciado.</value></data>
+  <data name="Addons.Host" xml:space="preserve"><value>No multijogador, vale a escolha do anfitrião.</value></data>
+  <data name="Addon.wolverine.Name" xml:space="preserve"><value>Carcaju</value></data>
+  <data name="Addon.wolverine.Text" xml:space="preserve"><value>Adiciona carcajus às suas caçadas.</value></data>
+  <data name="Addon.mandarin_duck.Name" xml:space="preserve"><value>Pato-mandarim</value></data>
+  <data name="Addon.mandarin_duck.Text" xml:space="preserve"><value>Adiciona patos-mandarins às suas caçadas.</value></data>
   <data name="Events.Locked" xml:space="preserve"><value>Este evento não pode ser desativado.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Abrir o evento {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Abrir</value></data>
@@ -125,6 +131,7 @@
   <data name="Events.CompOwn" xml:space="preserve"><value>Sua posição: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Missões</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} porcos</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>Nas reservas do evento, um único acerto com munição que não seja de prata torna o abate antiético (desclassificado), inclusive na caça miúda e mesmo que a prata o finalize. Todos os animais possuídos, inclusive o coiote e o veado-cauda-preta, só morrem com prata no coração ou na cabeça, ou atravessando os dois pulmões. Com outro acerto eles podem ficar vivos e feridos por muito tempo, e um gravemente atingido fica parado: finalize-o com um tiro no coração ou na cabeça.</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Cace os animais do evento em qualquer uma de suas reservas, sozinho ou com amigos. Cada abate conta para toda a comunidade. Alcance {0} abates para se qualificar para os prêmios da comunidade, que são entregues quando o evento termina.</value></data>
   <data name="Events.CommunityLine" xml:space="preserve"><value>Comunidade: {0} abates · faltam {1} para o próximo nível</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Sua pontuação: {0} abates · faltam {1} para se qualificar</value></data>
@@ -327,6 +334,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Atualizar</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Mostrar apenas jogos em que posso entrar</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Jogos exibidos: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Jogos ocultos: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Nome do jogo</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Reserva</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Jogadores</value></data>
@@ -1138,7 +1146,7 @@
   <data name="Stat.NoShots" xml:space="preserve"><value>Nenhum tiro disparado</value></data>
   <data name="Stat.NoShotsExp" xml:space="preserve"><value>Nenhum tiro foi disparado durante esta expedição.</value></data>
   <data name="Stat.NoAnimalsExp" xml:space="preserve"><value>Não houve nenhuma interação com animais durante esta expedição.</value></data>
-  <data name="Stat.Carcass" xml:space="preserve"><value>Carcaça deixada por lobos: não conta como abate.</value></data>
+  <data name="Stat.Carcass" xml:space="preserve"><value>Carcaça encontrada: não conta como abate.</value></data>
   <data name="Stat.NoKillsExp" xml:space="preserve"><value>Nenhum abate foi confirmado durante esta expedição.</value></data>
   <data name="Stat.NoExpeditions" xml:space="preserve"><value>Este caçador ainda não saiu em nenhuma expedição.</value></data>
   <data name="Stat.Start" xml:space="preserve"><value>Início</value></data>
@@ -1335,6 +1343,8 @@
   <data name="Term.species.10" xml:space="preserve"><value>Javali</value></data>
   <data name="Term.species.33" xml:space="preserve"><value>Lagópode-Escocês</value></data>
   <data name="Term.species.57" xml:space="preserve"><value>Galo-Selvagem</value></data>
+  <data name="Term.species.59" xml:space="preserve"><value>Carcaju</value></data>
+  <data name="Term.species.60" xml:space="preserve"><value>Pato-mandarim</value></data>
   <data name="Term.collectable.0" xml:space="preserve"><value>Amanita-Muscária</value></data>
   <data name="Term.collectable.1" xml:space="preserve"><value>Porcini</value></data>
   <data name="Term.collectable.2" xml:space="preserve"><value>Cantarelo-Dourado</value></data>
@@ -1986,6 +1996,7 @@ Desligado: o launcher inicia o jogo diretamente.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>Este jogo é jogado sem o evento sazonal.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>No multiplayer, o jogo segue a caçada do anfitrião, independentemente do seu ajuste ou das datas do evento.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Banido pelo anfitrião</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>Não pode entrar</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>Você não pode entrar neste jogo: o anfitrião baniu você dos jogos dele.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>Os jogadores que você bane com o botão Banir da página de jogadores do jogo não podem entrar nos seus jogos multiplayer até você remover o banimento.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>Você não baniu nenhum jogador.</value></data>
@@ -2080,6 +2091,7 @@ Desligado: o launcher inicia o jogo diretamente.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>O prazo para digitar um código acabou.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Este código não pode ser usado.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>O servidor não respondeu. Tente novamente mais tarde.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Tentativas demais. Aguarde um pouco e tente novamente.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Cabana de Troféus</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Locais de Isca</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Seleção da Cabana de Troféus</value></data>
@@ -2393,6 +2405,9 @@ Desligado: o launcher inicia o jogo diretamente.</value></data>
   <data name="MI.NeededAny" xml:space="preserve"><value>Necessário para estas missões</value></data>
   <data name="MI.Live" xml:space="preserve"><value>Seus itens e o progresso das missões são atualizados enquanto esta página estiver aberta.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>Melhor próxima compra: {0} (rende {1} gm$, custa {2} gm$)</value></data>
+  <data name="MI.CardScore" xml:space="preserve"><value>Pontuação: de {0} a {1}</value></data>
+  <data name="MI.CardTaxidermy" xml:space="preserve"><value>Vale a pena empalhar a partir de {0}</value></data>
+  <data name="MI.CardHint" xml:space="preserve"><value>Uma sugestão: 90 % do caminho entre a menor e a maior pontuação, não é uma regra do jogo.</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>Remover a configuração de conexão antiga</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>Removendo a configuração de conexão antiga</value></data>
   <data name="LegacyNotice.Text" xml:space="preserve"><value>O launcher não precisa mais da configuração de conexão antiga (linhas no arquivo hosts do Windows e o certificado “Hunter Resurgence local CA”). Ele as remove agora. Se o Windows pedir confirmação, escolha Sim.</value></data>

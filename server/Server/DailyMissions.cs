@@ -65,8 +65,9 @@ public sealed partial class State
     /// account with a game that has the event's content and that plays events (without the switch the event's animals do not spawn, <see cref="PlaysEvent"/>).</summary>
     List<Daily> DailyPool(Db con, DateOnly today, long difficulty)
     {
-        var running = dailies.Any(d => d.Template.Event is not null) ? EventDailies(today) : null;
-        var content = running is not null && PlaysEvent(con.Account!.Value) && AccountHasSpeciesContent(con.Account!.Value);
+        var configured = Seasonal;
+        var running = dailies.Any(d => d.Template.Event is not null) && configured is not null && EventDay(configured.Name, today) ? configured.Name : null;
+        var content = running is not null && PlaysEvent(configured, con.Account!.Value) && AccountHasSpeciesContent(con.Account!.Value);
         var inDifficulty = dailies.Where(d => d.Template.Difficulty == difficulty).ToList();
         var pool = running is null ? [] : inDifficulty.Where(d => d.Template.Event == running && (content || !d.Template.NeedsContent)).ToList();
         return pool.Count > 0 ? pool : [.. inDifficulty.Where(d => d.Template.Event is null)];

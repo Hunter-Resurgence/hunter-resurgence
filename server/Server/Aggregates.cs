@@ -111,7 +111,8 @@ public static class Aggregates
             }
             var timer = System.Diagnostics.Stopwatch.StartNew();
             Fill(con, aggregate, fingerprint);
-            Console.WriteLine($"{aggregate.Table}: filled from every account's data in {timer.ElapsedMilliseconds} ms (new table or new rule)");
+            if (con.Scalar("SELECT 1 FROM accounts LIMIT 1") is not null)  // not on an empty database, so not on the one in memory Store.Expected reads: it would end up in a command's output
+                Console.WriteLine($"{aggregate.Table}: filled from every account's data in {timer.ElapsedMilliseconds} ms (new table or new rule)");
         }
     }
 

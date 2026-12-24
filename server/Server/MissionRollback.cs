@@ -16,11 +16,26 @@ public sealed partial class State
         public bool Meets(Rule r, long after) => Arrival is { } a ? ArrivesAt(r, a) : (r.Species is null || r.Species == Species) && (r.Gender is null || r.Gender == Gender) && State.Meets(r, Kill, after);
     }
 
-    /// <summary>The animal of an event: the latest spawn (event 7) of its individual before it in its hunt (individual ids are reused by the next hunt); {} when there is none.</summary>
-    static JsonObject SpawnBefore(Db con, JsonNode? individual, long eventId) =>
-        con.Rows("SELECT body FROM events WHERE account_id = $a AND event = 7 AND individual = ?1 AND id < ?2 AND id > COALESCE("
-            + "(SELECT first_event FROM expeditions WHERE account_id = $a AND COALESCE(first_event, 0) < ?2 ORDER BY id DESC LIMIT 1), 0) ORDER BY id DESC LIMIT 1", individual, eventId)
-            .Select(r => Parse(r[0])).FirstOrDefault() ?? new JsonObject();
+    /// <summary>The animal of an event: the sighting (<see cref="SightingId"/>) of its individual before it in its hunt (individual ids are reused by the next hunt); {} when there is none.</summary>
+    static JsonObject SpawnBefore(Db con, JsonNode? individual, long eventId) => SpawnRowBefore(con, individual, eventId)?.Body ?? new JsonObject();
+
+    /// <summary><see cref="SpawnBefore"/> with the event's row id; null when there is none.</summary>
+    static (long Id, JsonObject Body)? SpawnRowBefore(Db con, JsonNode? individual, long eventId) =>
+        con.Rows($"SELECT id, body FROM events WHERE account_id = $a AND id = {SightingId("?1", "?2")} AND id > {HuntStart("?2")}", individual, eventId)
+            .Select(r => ((long)r[0], Parse(r[1]))).Cast<(long, JsonObject)?>().FirstOrDefault();
+
+    /// <summary>SQL of the first event of the hunt the event row <paramref name="before"/> is in; 0 without one.</summary>
+    static string HuntStart(string before) =>
+        $"COALESCE((SELECT first_event FROM expeditions WHERE account_id = $a AND COALESCE(first_event, 0) < {before} ORDER BY id DESC LIMIT 1), 0)";
+
+    /// <summary>SQL of the row id of the sighting (event 7) that says what the animal <paramref name="individual"/> is at the event row <paramref name="before"/>: the latest living one of that hunt
+    /// (<see cref="Facts.AnimalSighting"/>: a carcass can carry a living animal's number, and the living animal wins), else the latest of any kind, since a living animal can match a carcass's rule; null
+    /// without any. Not for a carcass's pick-up (<see cref="KillEventRows"/>).</summary>
+    internal static string SightingId(string individual, string before)
+    {
+        var sighted = $"(SELECT MAX(id) FROM events WHERE account_id = $a AND event = 7 AND individual = {individual} AND id < {before}";
+        return $"COALESCE({sighted} AND {Facts.AnimalSighting} AND id > {HuntStart(before)}), {sighted}))";
+    }
 
     /// <summary>The harvests and the clues stored after event `after`, in order; with `spots`, the spotted animals (event 11) too, which only the stuck report reads; with `arrivals`, the places
     /// entered (event 101), which only the confirmation at the start reads. Each with its <see cref="Hand"/> (`events.picked` and `events.hand`): a pick, or an event of a multiplayer session. `noShapeIsIn`: <see cref="InPlace"/>.</summary>

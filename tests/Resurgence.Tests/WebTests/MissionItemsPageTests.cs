@@ -45,14 +45,33 @@ public sealed class MissionItemsPageTests : UiContext
     }
 
     [Fact]
+    public void AnAnimalNamedInAnObjectiveCanBeFocusedAndCarriesItsCardWithoutChangingTheText()
+    {
+        var cut = Render<MissionItems>();
+        cut.FindAll(".pack")[0].QuerySelectorAll("button.box")[1].Click();  // Test Deer 02 stays open
+
+        var name = cut.Find(".mtip li .animal");
+        Assert.Equal("0", name.GetAttribute("tabindex"));
+        var card = name.QuerySelector("[role=tooltip]")!;
+        Assert.Equal(card.Id, name.GetAttribute("aria-describedby"));
+        Assert.Equal("Test Deer", card.QuerySelector("b")!.TextContent);
+        Assert.Contains("Score: 25 to 215", card.TextContent);
+        Assert.Contains("Worth a taxidermy from 196", card.TextContent);
+        Assert.Contains($"Harvest a {name.TextContent} animal", cut.Find(".mtip li").TextContent);  // no space lost or added around the name
+    }
+
+    [Fact]
     public void HoveringAnItemMakesTheMissionsThatUseItFlash()
     {
         var cut = Render<MissionItems>();
         Assert.Empty(cut.FindAll("button.box.flash"));
 
-        Item(cut, "Test Longbow").MouseEnter();
+        Item(cut, "Test Shotgun").MouseEnter();
+        Assert.Contains("flash", Box(cut, "Test Boar 03").ClassList);
+        Assert.DoesNotContain("flash", Box(cut, "Test Boar 04").ClassList);  // needs no shotgun
 
-        Assert.Equal(2, cut.FindAll("button.box.flash").Count);  // Test Fox 02 and 03
+        Item(cut, "Test Longbow").MouseEnter();  // only Test Fox 02 and 03 need it, and the player completed them
+        Assert.Empty(cut.FindAll("button.box.flash"));
     }
 
     [Fact]

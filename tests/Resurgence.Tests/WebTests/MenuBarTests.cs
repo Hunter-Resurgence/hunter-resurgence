@@ -46,6 +46,20 @@ public sealed class MenuBarTests : UiContext
         Assert.Equal([Services.GetRequiredService<IStringLocalizer<Strings>>()["Menu.News"].Value], items);
     }
 
+    [Fact]
+    public async Task TheLaunchersScrolledPageMenuKeepsItsPlaceButTakesNoFocus()
+    {
+        Services.GetRequiredService<HostMode>().Launcher = true;
+        var quick = new QuickNav();
+        var cut = Render<MenuBar>(p => p.Add(m => m.SignedIn, true).Add(m => m.Quick, quick));
+        Assert.False(cut.Find("nav").HasAttribute("inert"));
+
+        await cut.InvokeAsync(() => quick.Set(true));
+
+        cut.WaitForAssertion(() => Assert.True(cut.Find("nav").HasAttribute("inert")));
+        Assert.NotEmpty(cut.FindAll("ul.items a"));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
