@@ -90,15 +90,15 @@ public class SeamDecisionTests : StateTestBase
     [Fact]
     public void ADatabaseWithoutTheSchemaObjectsGetsThemAtAStartAndKeepsItsVersionAndRows()
     {
-        const string Schema = "SELECT name, type, sql FROM sqlite_master WHERE name LIKE 'brought_harvests%' OR name = 'solo_players' UNION ALL"
+        const string Schema = "SELECT name, type, sql FROM sqlite_master WHERE name LIKE 'brought_%' OR name IN ('solo_players', 'decision_deletions') UNION ALL"
                               + " SELECT name, type, \"notnull\" FROM pragma_table_info('expeditions') WHERE name LIKE 'shadowed%' ORDER BY 1";
         const string Rows = "SELECT * FROM accounts";
         var (schema, rows) = (Table(state.Store, Schema), Table(state.Store, Rows));
-        foreach (var name in (string[])["brought_harvests|table", "brought_harvests_player|index", "solo_players|table", "shadowed|INTEGER", "shadowed_at|INTEGER"])
+        foreach (var name in (string[])["brought_harvests|table", "brought_harvests_player|index", "brought_decisions|table", "decision_deletions|table", "solo_players|table", "shadowed|INTEGER", "shadowed_at|INTEGER"])
             Assert.Contains(name, schema);
         var version = Table(state.Store, "PRAGMA user_version");
         using (var con = state.Store.Open())
-            con.Unchecked("ALTER TABLE expeditions DROP COLUMN shadowed; ALTER TABLE expeditions DROP COLUMN shadowed_at; DROP TABLE solo_players; DROP TABLE brought_harvests");
+            con.Unchecked("ALTER TABLE expeditions DROP COLUMN shadowed; ALTER TABLE expeditions DROP COLUMN shadowed_at; DROP TABLE solo_players; DROP TABLE brought_harvests; DROP TABLE brought_decisions; DROP TABLE decision_deletions");
         var opened = new Store(Db);
         Assert.Equal((schema, rows, version), (Table(opened, Schema), Table(opened, Rows), Table(opened, "PRAGMA user_version")));
     }
@@ -216,18 +216,93 @@ public class SeamDecisionTests : StateTestBase
     }
 
     [Fact]
-    public async Task APlayerOrHuntThatIsNoValueOfTheCallsIsRefusedAndSoloRowsForUnknownPlayersAreCapped()
+    public async Task APlayerOrHuntThatIsNoValueOfTheCallsIsRefused()
     {
-        var seam = NewSeam();
-        await seam.Deliver(service, Decided.Solo("Not-Hex", (long)now + 60, At), Decided.Solo(new string('a', 65), (long)now + 60, At),
+        await NewSeam().Deliver(service, Decided.Solo("Not-Hex", (long)now + 60, At), Decided.Solo(new string('a', 65), (long)now + 60, At),
             Decided.Shadow(player, "NOT-HEX", 1, At), Decided.Brought(player, "NOT-HEX", 1, At));
         Assert.Equal("", Table(state.Store, "SELECT * FROM solo_players"));
         Assert.Contains(log, l => l.EndsWith("4 unreadable"));
+    }
+
+    [Fact]
+    public async Task AtTheCapTheUnknownSoloRowStoredLongestAgoGoesAndAPlayersOwnNever()
+    {
+        var seam = NewSeam();
         using (var con = state.Store.Open())
-            con.Exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?) INSERT INTO solo_players SELECT printf('%032x', i), 0, 0, 0 FROM n", Decisions.UnknownSolos);
-        await seam.Deliver(service, Decided.Solo(new string('e', 32), (long)now + 60, At), Decided.Solo(player, (long)now + 60, At), Decided.Solo(1.ToString("x32"), (long)now + 60, At));
-        Assert.Equal((long)Decisions.UnknownSolos + 1, long.Parse(Table(state.Store, "SELECT COUNT(*) FROM solo_players")));  // the player an account has, not the unknown one past the cap
-        Assert.Contains(log, l => l.Contains("1 `solo` for players no account has"));
+            con.Exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?) INSERT INTO solo_players SELECT printf('%032x', i), 0, 0, 0, i FROM n", Decisions.UnknownSolos);
+        var (later, newest) = (new SeamRefs(state.Store.JwtKey).Player("76561190000002009"), new string('e', 32));
+        await seam.Deliver(service, Decided.Solo(later, (long)now + 60, At), Decided.Solo(player, (long)now + 60, At));
+        state.CreateAccount(1002, "player_two", "76561190000002009");  // his row is a player's own from now on
+        await seam.Deliver(service, Decided.Solo(newest, (long)now + 60, At), Decided.Solo(new string('f', 32), 0, At));
+        Assert.Equal($"{(long)Decisions.UnknownSolos}|2", Table(state.Store, "SELECT SUM(known = 0), SUM(known = 1) FROM solo_players"));
+        Assert.Equal($"{newest}\n{later}\n{player}".Split('\n').Order(), Table(state.Store, "SELECT player FROM solo_players WHERE until > 0 ORDER BY player").Split('\n'));
+        Assert.Equal("", Table(state.Store, $"SELECT player FROM solo_players WHERE player IN ('{1:x32}', '{2:x32}')"));
+    }
+
+    [Fact]
+    public async Task ABroughtDecisionForAHuntThePlayerNeverHadIsNotKept()
+    {
+        await NewSeam().Deliver(service, Decided.Brought(player, new string('b', 32), 1, At), Decided.Brought(player, hunt, 1, At));
+        Assert.Equal(hunt, Table(state.Store, "SELECT hunt FROM brought_decisions"));
+    }
+
+    [Fact]
+    public async Task ADeletedAccountIsNoLongerFoundByTheHashesReadBefore()
+    {
+        var seam = NewSeam();
+        await seam.Deliver(service, Decided.Solo(player, (long)now + 60, At));
+        state.Store.DeleteAccount(Player, (long)now);
+        await seam.Deliver(service, Decided.Solo(player, (long)now + 60, At + 1), Decided.Brought(player, null, 1, At));
+        Assert.Equal("0", Table(state.Store, "SELECT known FROM solo_players"));
+        Assert.Equal("", Table(state.Store, "SELECT * FROM brought_decisions"));
+    }
+
+    [Fact]
+    public void ARunningSoloLimitLastsPastADeleteAndADecisionAheadOfTheClockIsStillBounded()
+    {
+        const long Day = 86400;
+        var t = (long)now;
+        Decisions.Solo(state.Store, player, t + 80 * Day, At, stored: t);
+        Decisions.Solo(state.Store, new string('c', 32), 0, (t + 200) * 1000, stored: t);
+        using (var con = state.Store.Open())
+            con.Exec("INSERT INTO decision_deletions VALUES (?, ?)", new string('c', 32), t);
+        state.Store.DeleteAccount(Player, t);
+        Decisions.Purge(state.Store, t + 7 * Day, keepDays: 7);
+        Assert.Equal(player, Table(state.Store, "SELECT player FROM solo_players"));
+        Decisions.Purge(state.Store, t + 79 * Day, keepDays: 7);
+        Assert.Equal(player, Table(state.Store, "SELECT player FROM solo_players"));
+        Decisions.Purge(state.Store, t + 80 * Day, keepDays: 7);
+        Assert.Equal("", Table(state.Store, "SELECT player FROM solo_players"));
+        Assert.Equal("", Table(state.Store, "SELECT * FROM decision_deletions"));
+    }
+
+    [Fact]
+    public void ASoloOnlyPlayerAnOlderServerDeletedGetsATimeOfDeletion()
+    {
+        Decisions.Solo(state.Store, player, (long)now + 3600, At, stored: (long)now);
+        using (var con = state.Store.Open())
+            con.Exec("DELETE FROM accounts WHERE id = ?", Player);
+        Decisions.Purge(state.Store, (long)now);
+        Assert.Equal($"{player}|{(long)now}", Table(state.Store, "SELECT * FROM decision_deletions"));
+    }
+
+    [Fact]
+    public async Task APageThatMovedTheCursorAndWroteNothingIsFollowedAfterAShortPause()
+    {
+        var times = new ConcurrentQueue<long>();
+        service.Answer = (path, _, _) =>
+        {
+            if (path != "/v1/sync") return Task.FromResult<(int, JsonNode?)?>(null);
+            times.Enqueue(Stopwatch.GetTimestamp());
+            return Decided.Page(times.Count, times.Count < 4);
+        };
+        var seam = NewSeam();
+        await ((IHostedService)seam).StartAsync(TestContext.Current.CancellationToken);
+        for (var i = 0; i < 1000 && times.Count < 4; i++) await Task.Delay(10, TestContext.Current.CancellationToken);
+        await ((IHostedService)seam).StopAsync(TestContext.Current.CancellationToken);
+        var at = times.ToArray();
+        for (var i = 1; i < 4; i++)
+            Assert.InRange(Stopwatch.GetElapsedTime(at[i - 1], at[i]).TotalSeconds, 0.08, 1.5);
     }
 
     [Fact]

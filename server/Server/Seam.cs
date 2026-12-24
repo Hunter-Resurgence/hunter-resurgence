@@ -431,7 +431,7 @@ public sealed partial class Seam : IHostedService
             {
                 if (queue.Waiting || morePages || Environment.TickCount64 - last >= SeamLimits.SyncIdle.TotalMilliseconds)
                 {
-                    try { while (await SyncAsync() && !stopping.IsCancellationRequested) { } }
+                    try { while (await SyncAsync() && !stopping.IsCancellationRequested) await Task.Delay(SeamLimits.PageGap, stopping.Token); }
                     catch (Exception e)  // logged, and tried again at the next turn
                     {
                         log("seam: sync failed: " + e.GetType().Name);

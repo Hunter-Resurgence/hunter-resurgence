@@ -9,8 +9,9 @@ public sealed partial class Seam
     JsonNode? cursor;
     /// <summary>The last page left changes behind: the next `sync` follows.</summary>
     bool morePages;
-    /// <summary>The accounts' Steam ids by their value in the calls; read again at most once per `sync`, when a value is not in it.</summary>
-    Dictionary<string, string>? steamIds;
+    /// <summary>The accounts' Steam ids by their value in the calls, and what the accounts were when it was made.</summary>
+    Dictionary<string, string> steamIds = [];
+    string? accountsRead;
 
     /// <summary>Applies a reply's changes and keeps its cursor. True when the next call follows at once: more changes wait, none of these wrote anything and the cursor moved (a service that stays at one
     /// place is asked at the usual pace).</summary>
@@ -32,7 +33,7 @@ public sealed partial class Seam
     bool Keep(JsonArray changes)
     {
         var (wrote, read) = (false, false);
-        var (malformed, ahead, tooLong, over) = (0, 0, 0, 0);
+        var (malformed, ahead, tooLong) = (0, 0, 0);
         var now = state.Clock();
         foreach (var node in changes)
         {
@@ -44,32 +45,40 @@ public sealed partial class Seam
             {
                 if (Whole(change["solo"]) is not (>= 0 and var until)) malformed++;
                 else if (until > now + Decisions.SoloDays * 86400L) tooLong++;
-                else if (Decisions.Solo(state.Store, player, until, at, SteamOf(player, ref read) is not null) is { } stored) wrote |= stored;
-                else over++;
+                else wrote |= Decisions.Solo(state.Store, player, until, at, SteamOf(player, ref read) is not null, (long)now);
             }
             else if (change.ContainsKey("brought"))
             {
                 var hunt = Hash(change["hunt"]);
                 if (Whole(change["brought"]) is not (>= 0 and <= 1 and var hidden) || !change.ContainsKey("hunt") || hunt is null && change["hunt"] is not null) malformed++;
-                else wrote |= Decisions.Brought(state.Store, player, hunt, hidden == 1, at, SteamOf(player, ref read) is not null);
+                else wrote |= Decisions.Brought(state.Store, player, hunt, hidden == 1, at,
+                    SteamOf(player, ref read) is { } steam && (hunt is null || Decisions.HadHunt(state.Store, refs, steam, hunt)));  // a decision for later harvests is kept only for a hunt he had
             }
             else if (Whole(change["shadow"]) is (>= 0 and <= 2 and var shadow) && Hash(change["hunt"]) is { } hunt)
                 wrote |= Decisions.Shadow(state.Store, refs, SteamOf(player, ref read), player, hunt, shadow, at);
             else
                 malformed++;
         }
-        if (malformed + ahead + tooLong + over > 0)
-            log($"seam: sync changes refused: {ahead} with `at` more than {Decisions.FutureSeconds / 60} minutes ahead, {tooLong} with `solo` more than {Decisions.SoloDays} days ahead, {malformed} unreadable" + (over > 0 ? $", {over} `solo` for players no account has, past {Decisions.UnknownSolos}" : ""));
+        if (malformed + ahead + tooLong > 0)
+            log($"seam: sync changes refused: {ahead} with `at` more than {Decisions.FutureSeconds / 60} minutes ahead, {tooLong} with `solo` more than {Decisions.SoloDays} days ahead, {malformed} unreadable");
         return wrote;
     }
 
+    /// <summary>The Steam id behind a player's value, null for one no account has. <paramref name="read"/>: the accounts were looked at in this page; the map is made anew only when they are not the ones it
+    /// was made from (one made or deleted), so an unknown value costs no hashing.</summary>
     string? SteamOf(string player, ref bool read)
     {
-        if (steamIds?.GetValueOrDefault(player) is { } known) return known;
-        if (read) return null;
-        read = true;
-        using var con = state.Store.Open();
-        steamIds = con.Rows("SELECT steam_id64 FROM accounts WHERE steam_id64 IS NOT NULL").ToDictionary(r => refs.Player((string)r[0]), r => (string)r[0]);
+        if (!read)
+        {
+            read = true;
+            using var con = state.Store.Open();
+            var accounts = (string)con.Scalar("SELECT COUNT(*) || ':' || TOTAL(id) || ':' || COALESCE(MAX(created_ts), 0) FROM accounts WHERE steam_id64 IS NOT NULL")!;
+            if (accounts != accountsRead)
+            {
+                steamIds = con.Rows("SELECT steam_id64 FROM accounts WHERE steam_id64 IS NOT NULL").ToDictionary(r => refs.Player((string)r[0]), r => (string)r[0]);
+                accountsRead = accounts;
+            }
+        }
         return steamIds.GetValueOrDefault(player);
     }
 }

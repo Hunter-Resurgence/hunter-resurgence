@@ -229,6 +229,22 @@ public partial class MpHarvestTests
         Assert.Equal([$"{GUEST} 1 0 1 +"], Rows());
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(200_000)]  // a decision a little ahead of the server's clock
+    public async Task ARestoreBeforeAnyRowOverridesTheStoredDecision(long ahead)
+    {
+        Steams();
+        var seam = Service();
+        Game(GUEST);
+        var host = Refs.Player(HostSteam);
+        var at = (long)(now * 1000) + ahead + 1;
+        await seam.Deliver(service, Decided.Brought(host, null, 1, at));
+        Assert.Empty(Decisions.Restore(state.Store, host, (long)(now * 1000)));
+        Bring(460);
+        Assert.Equal([$"{GUEST} 1 0 0 +"], Rows());
+    }
+
     [Fact]
     public void AStartPutsRightWhatAnOlderServerMovedAndKeepsNoRowWithoutItsHarvest()
     {

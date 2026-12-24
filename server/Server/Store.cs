@@ -1905,6 +1905,7 @@ public sealed class Store
         // a locked Steam id's new account is locked from its first row (no sign-in makes one, but an operator's import may)
         con.Exec($"INSERT INTO accounts (id, steam_id64, handle, created_ts, start_kit, account, banned) VALUES (?, ?, ?, ?, ?, ?, CASE WHEN ? IN (SELECT steam_id64 FROM locked_accounts) THEN {Locks.Flag} ELSE 0 END)",
                  id, steamId64, handle, Now(), startKit, Py.Dumps(account), steamId64);
+        if (steamId64 is not null) Decisions.Appeared(con, this, steamId64);
         seed?.Invoke(con);
         con.Commit();
     }
