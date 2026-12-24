@@ -97,12 +97,13 @@ public sealed class GalleryTabTests : UiPageContext
     }
 
     // the viewer opened from the tile at `at`, on pictures with addresses; the first also has a kill, so it has a harvest card
-    IRenderedComponent<DynamicComponent> Viewer(string handle, bool own, int at)
+    IRenderedComponent<DynamicComponent> Viewer(string handle, bool own, int at, Action? before = null)
     {
         Profile();
         var mock = new MockProfileService("profile:photos", new MockFriendsService(), new MockWalletState());
         spy!.Replace[nameof(IProfileService.GalleryAsync)] = a => mock.GalleryAsync((string)a[0]!, (int)a[1]!)
             .ContinueWith(t => t.Result with { Rows = [.. t.Result.Rows.Select(r => r with { Thumbnail = r.Url, Kill = r.Id == 5000000 ? 100000060 : r.Kill })] });
+        before?.Invoke();
         var tab = Render<GalleryTab>(p => p.Add(g => g.Handle, handle).Add(g => g.Own, own));
         tab.WaitForElement("ul.grid > li > a", Wait);
         tab.FindAll("ul.grid > li > a")[at].Click();
@@ -122,6 +123,26 @@ public sealed class GalleryTabTests : UiPageContext
         buttons[1].Click();
         cut.WaitForAssertion(() => Assert.Equal(typeof(ShareImageModal), Modal.Type), Wait);
         Assert.Equal("https://example.test/gallery/card-5000000.jpg", Modal.Parameters![nameof(ShareImageModal.CardUrl)]);
+    }
+
+    [Fact]
+    public void ShareWaitsForTheCardSoThatNoButtonMovesUnderTheClick()
+    {
+        var sheet = new TaskCompletionSource<ScoreSheet?>();
+        var cut = Viewer("Hunter01", true, 0, () => spy!.Replace[nameof(IProfileService.SheetAsync)] = _ => sheet.Task);
+        Assert.Empty(cut.FindAll(".bar button"));
+
+        cut.InvokeAsync(() => sheet.SetResult(null));  // no sheet: the row has Share alone
+
+        cut.WaitForAssertion(() => Assert.Equal([T("Prof.Share")], cut.FindAll(".bar button").Select(b => b.TextContent.Trim())), Wait);
+    }
+
+    [Fact]
+    public void TheShareDialogPutsTheFocusOnItsCloseButton()
+    {
+        var cut = Render<ShareImageModal>(p => p.Add(s => s.Url, "https://example.test/gallery/1.jpg"));
+
+        Assert.True(cut.Find(".buttons button").HasAttribute("autofocus"));
     }
 
     [Fact]

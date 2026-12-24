@@ -1,10 +1,9 @@
 @inject ModalService Modal
-@inject IJSRuntime JS
 
 <div class="video @(IsPicture ? "picture" : "") @(HasBar ? "with-card" : "") @(editing ? "editing" : "")" role="dialog" aria-modal="true" tabindex="0" @onkeydown="Key" @ref="box">
     <button type="button" class="close" aria-label="@L["Store.Close"]" @onclick="Modal.Close">&times;</button>
     <div class="frame">
-        @if (Index < Urls.Count) { <img class="asset-slot has-image" src="@Urls[Index]" style="width:900px;height:506px" width="900" height="506" alt="" /> }
+        @if (Index < Urls.Count) { <img class="asset-slot has-image" onload="@Shape" onerror="@Unshaped" src="@Urls[Index]" style="width:900px;height:506px" width="900" height="506" alt="" /> }
         else { <AssetSlot Name="@(Index < Slots.Count ? Slots[Index] : Slot)" Width="900" Height="506" /> }
     </div>
     @if (Titles.Count > 1)
@@ -19,6 +18,11 @@
 
 @code {
     ElementReference box;
+
+    // the picture's own shape and width for VideoModal.razor.css, set in the browser as the picture loads: a call from here would come after the picture is on the screen (#1993). The viewer shows its
+    // content once they are set, or the picture has failed to load
+    const string Shape = "const s=this.closest('.video').style;s.setProperty('--nw',this.naturalWidth);s.setProperty('--nh',this.naturalHeight);s.setProperty('--max',this.naturalWidth);s.setProperty('--shown','visible')";
+    const string Unshaped = "this.closest('.video').style.setProperty('--shown','visible')";
 
     [Parameter, EditorRequired] public string Title { get; set; } = "";
     /// <summary>The picture slot of a single picture (a video); a row of pictures (a gallery page) uses <see cref="Slots"/>.</summary>
@@ -55,8 +59,6 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender) return;
-        await box.FocusAsync();
-        if (Urls.Count > 0) await JS.ShellAsync(shell => shell.InvokeVoidAsync("fitPicture", box));
+        if (firstRender) await box.FocusAsync();
     }
 }

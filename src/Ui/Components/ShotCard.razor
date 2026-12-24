@@ -12,7 +12,12 @@
     <canvas @ref="canvas" class="card" aria-hidden="true" hidden="@(!Shown)"></canvas>
     @if (editing) { <div @ref="handle" class="handle" tabindex="0" role="application" aria-label="@L["Card.Drag"]" hidden></div> }
 }
-@if (lines is not null || Share is not null)
+@* the row comes whole, once the card is read: a button that moved under the pointer could take a click meant for Share; until then its room is kept *@
+@if (loading)
+{
+    <div class="wait"></div>
+}
+else if (lines is not null || Share is not null)
 {
     <div class="bar">
         @if (lines is not null) { <button @key='"info"' type="button" role="switch" class="btn btn-inverse switch @(on ? "on" : "")" aria-checked="@(on ? "true" : "false")" @onclick="() => on = !on">@L["Card.Info"]</button> }
@@ -116,7 +121,7 @@
     ScoreSheet? sheet;
     List<CardLine>? lines;
     HarvestCardSettings card = HarvestCardSettings.Default;
-    bool on, editing, busy, failed, signedIn, gone;
+    bool on, editing, busy, failed, signedIn, gone, loading;
     bool? postTrophies;  // null: not read yet or the server did not answer, the box is disabled
     (string Hunter, long Kill) loaded;
     bool imperial;
@@ -146,7 +151,8 @@
         sheet = null;
         lines = null;
         if (editing) await ToggleEditor();  // the editor is for the picture it was opened on
-        if (kill <= 0) return;  // a picture with no kill has the row's Share button only
+        loading = kill > 0;  // a picture with no kill has the row's Share button only
+        if (!loading) return;
         var session = await Sessions.CurrentAsync();
         var mine = session is null ? card : await Account.HarvestCardAsync();
         // a picture whose kill has no score sheet has no card, so no switch
@@ -156,6 +162,7 @@
         imperial = session?.Imperial == true;
         card = mine;
         sheet = found;
+        loading = false;
         Compose();
     }
 

@@ -1,9 +1,10 @@
 .video { position: absolute; top: 50%; left: 50%; translate: -50% -50%; width: min(900px, 100vw - 112px, (100vh - 140px) * 900 / 506); outline: 0; color: #fff; container-type: inline-size; }
-/* a picture takes the room the window gives it, in its own shape (--nw by --nh, set by shell.js once it has loaded) and never larger than its own pixels (#1993): --pw is its width, beside the arrows
+/* a picture takes the room the window gives it, in its own shape (--nw by --nh, set as it loads, VideoModal.razor; nothing but the close button is shown before) and never larger than its own pixels (#1993): --pw is its width, beside the arrows
    (--side) and above the caption and the buttons (--chrome). The viewer is no narrower than the buttons need. While the card's editor is open on a wide window the viewer stands left of it (on a narrow one
    the viewer moves up and the editor stands under it) */
 .video.picture { --nw: 900; --nh: 506; --max: 100000; --side: 112px; --chrome: 140px; --pw: min(var(--max) * 1px, 100dvw - var(--side), (100dvh - var(--chrome)) * var(--nw) / var(--nh)); width: max(var(--pw), min(560px, 100dvw - var(--side))); }
 .video.picture.with-card { --chrome: 200px; }
+.picture > :not(.close) { visibility: var(--shown, hidden); }
 .picture .frame { width: var(--pw); margin-inline: auto; }
 .picture .frame ::deep .asset-slot { aspect-ratio: var(--nw) / var(--nh); }
 @media (min-width: 1101px) {
