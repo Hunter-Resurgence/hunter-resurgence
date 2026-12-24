@@ -77,6 +77,41 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public void TestAPictureThatCameAfterTheArchiveGetsIntoASecondOne()
+    {
+        var (id, steam, _) = Player();
+        state.Store.HoldAccount(steam, "watched");
+        var uploads = Make();
+        var kept = uploads.KeepEvidence(id);  // as the web delete does before Discord's unlink
+        File.WriteAllText(Path.Combine(tmp, "photos", id.ToString(), "late.jpg"), "late");
+        uploads.Delete(id, kept);
+        var archives = Directory.GetFiles(EvidenceDir).Select(f => Open(Path.GetFileName(f)).Entries).ToList();
+        Assert.Equal(2, archives.Count);
+        Assert.Single(archives, entries => entries.Contains("photos/late.jpg"));
+    }
+
+    [Fact]
+    public void TestAPictureWriterWaitsForTheWholeDelete()
+    {
+        var (id, steam, _) = Player();
+        state.Store.HoldAccount(steam, "watched");
+        var writer = new Thread(() =>
+        {
+            lock (state.PhotoLock(id))  // as every writer of a picture
+                if (state.Store.AccountExists(id)) state.Photos.Write(id, "late.jpg", [1]);
+        });
+        void OnLine(string line)
+        {
+            if (!line.StartsWith("evidence kept", StringComparison.Ordinal)) return;
+            writer.Start();  // the archive is written, the delete not done yet
+            Assert.False(writer.Join(TimeSpan.FromMilliseconds(300)));
+        }
+        new Uploads(state, tmp) { Alert = alerts.Add, Log = OnLine }.Delete(id);
+        Assert.True(writer.Join(TimeSpan.FromSeconds(30)));
+        Assert.Empty(state.Photos.List(id));
+    }
+
+    [Fact]
     public void TestABannedAccountsDeleteKeepsItsRowsAndTheRowsABanMoved()
     {
         var (id, steam, _) = Player();
