@@ -23,16 +23,9 @@ A launch made while the service is down is not told to it later. The routes the 
 
 ## What is stored
 
-In the server's database, and only with `observe` or `enforce`:
+The server's database holds, by keyed hashes where a player or hunt is named: each hunt's mark (shown, shadowed or held), the solo-only limits, the brought harvests, the operator-made decisions on them and the times of deleted accounts. Decisions are stored in `observe` and `enforce` and stay when the mode is `off` again. What each table holds, which of two decisions counts, how long rows stay and what an account delete leaves: [Anti-cheat decisions](../server.md#anti-cheat-decisions). A service that loses its storage sends no new decisions and the stored ones stay.
 
-- per hunt: whether it is shown, shadowed or held, and when that was decided (`expeditions.shadowed`, `shadowed_at`);
-- per player hash: until when the player may only play solo (`solo_players`). A row goes 90 days after both the limit and its decision;
-- per brought harvest: the shooter's account and kill, and the hashes of the player and hunt that brought it, with its state (`brought_harvests`);
-- what keeps the owner's own view apart from what others see (`bests_own`, `competition_entries_own`, `event_counts.own`, `accounts.shown_hunterscore`).
-
-A decision is applied only if it is newer than the stored one, so a repeated or old one changes nothing; one dated more than 5 minutes ahead, or a solo limit more than 90 days ahead, is refused and logged. A service that loses its storage sends no new decisions and the stored ones stay.
-
-**Account deletion.** A brought harvest's row goes with the shooter's kill. When the player who brought it deletes the account, the hashes on the row are cleared once it is 7 days old, unless it is marked or left out: those rows keep them.
+With the effects, the server also keeps the owner's own view apart from what others see (`bests_own`, `competition_entries_own`, `event_counts.own`, `accounts.shown_hunterscore`).
 
 ## Shadowed hunt
 
@@ -53,7 +46,7 @@ A **held hunt** stays on the boards. Its trophy post waits, and the competition 
 
 ## Brought harvests
 
-A harvest that one player's game brought to another player in multiplayer is stored with who brought it. When that player's hunt is shadowed, the server leaves the harvests it brought off the boards for others, also those that arrive later; showing or holding the hunt brings them back. The service can hide or show them on an operator's command. The shooter still sees their own. Because an honest shooter can lose a harvest this way, the operator can list and restore them ([Operator](#operator)).
+In multiplayer, a harvest that one player's game brought to another is stored with who brought it ([Anti-cheat decisions](../server.md#anti-cheat-decisions) says when and how its state follows the decisions). In `enforce`, one that is left out is off the boards for others, like a shadowed hunt's; the shooter still sees it. Because an honest shooter can lose a harvest this way, the operator can list and restore them ([Operator](#operator)).
 
 ## Solo-only player
 
@@ -61,7 +54,12 @@ A solo-only player cannot play with others until the time the decision names: th
 
 ## Operator
 
-[Who is a hash](../server.md#anti-cheat-service) (`player-ref`, a route and a command) matches a hash the service names to an account. For brought harvests, in every mode:
+A deployed server has no admin listener, so these are commands (`docker compose exec -T server dotnet server.dll admin ...`); they work in every mode.
 
-- `GET /admin/brought-harvests?player=<hash>` ([admin API](../server.md#admin-api)) lists the harvests that player brought, with shooter, kill and state.
-- `admin restore-brought <hash>` puts all of them back on the boards, e.g. `cd ~/web && docker compose exec -T server dotnet server.dll admin restore-brought <hash>`. An older decision that arrives afterwards does not hide them again; a newer one applies.
+| Command | |
+|---|---|
+| `admin player-ref` | which account a hash the service names is ([Who is a hash](../server.md#anti-cheat-service)) |
+| `admin brought-harvests <hash>` | the harvests that player's game brought to others ([Anti-cheat decisions](../server.md#anti-cheat-decisions)) |
+| `admin restore-brought <hash>` | none of them is left out any more (same section) |
+
+The first two have an [admin API](../server.md#admin-api) route too.
