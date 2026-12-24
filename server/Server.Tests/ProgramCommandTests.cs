@@ -347,14 +347,14 @@ public class ProgramCommandTests : IDisposable
     public void ACatalogueSpeciesWithoutARowIsLoggedOutsideACommandsJson()
     {
         Directory.CreateDirectory(host.Data);
-        File.WriteAllText(Path.Combine(host.Data, "catalogue.json"), """{"species": [{"id": 17, "name": "Test Rabbit"}, {"id": 59, "name": "Test Beast"}]}""");
+        File.WriteAllText(Path.Combine(host.Data, "catalogue.json"), """{"species": [{"id": 17, "name": "Test Rabbit"}, {"id": 99, "name": "Test Beast"}]}""");
         var state = Seed();
         state.NoteLaunch(Alice, "start=0&reserve=1"u8.ToArray());
         state.HeartbeatReply(Alice, ProgramHost.Events(ProgramHost.RabbitKill(81)));
         var (code, output, err) = host.Run(["admin", "kill", "alice", "1"]);
         Assert.True(code == 0, err);
         Assert.NotNull(JsonNode.Parse(Assert.Single(Lines(output))));
-        Assert.Contains("species 59 Test Beast has no row", err);
+        Assert.Contains("species 99 Test Beast has no row", err);
         Assert.All(Ok("admin", "ethics")[..^1], line => Assert.NotNull(JsonNode.Parse(line)));  // the last line is the dry run's note
     }
 

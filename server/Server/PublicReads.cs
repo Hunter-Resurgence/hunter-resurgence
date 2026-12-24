@@ -536,9 +536,13 @@ public sealed partial class State
     }
 
     /// <summary>`/game/user/trophies`: the restored rows, the animals mounted in the restored lodges and the harvests made here, each as the viewer's game can show it (<see cref="Facts.ForViewer"/>, <paramref name="content"/>).</summary>
-    public byte[] TrophiesReply(long account, bool content = false)
+    public byte[] TrophiesReply(long account, bool content = false, int contentVersion = 0)
     {
         var rows = TrophyRows(account);
+        if (UnbuildableMount(contentVersion) is { } unbuildable)  // the editor could place it, and the next lodge reply would leave the slot out (<see cref="LodgesReply"/>)
+            for (var i = rows.Count - 1; i >= 0; i--)
+                if (rows[i] is JsonObject trophy && WireId(trophy["species"], "species") == unbuildable)
+                    rows.RemoveAt(i);
         foreach (var row in rows.OfType<JsonObject>())
         {
             row.Remove(Facts.RawSpeciesKey);  // the placing list shows the species itself
@@ -657,7 +661,8 @@ public sealed partial class State
         foreach (var sp in reply["species"]!.AsArray().OfType<JsonObject>())  // the facts file's list, never the recorded catalogue's (#2247); empty for a species the harvest rule has none for
         {
             var id = Py.L(sp["id"]) % 100;  // a non-typical id takes its typical species' list
-            sp["ethicalAmmo"] = id >= 0 && id < ethicalAmmo.Count ? C(ethicalAmmo[(int)id]) : new JsonArray();
+            if (!facts.HasSpecies(id, OfferedAddons)) sp.Remove("ethicalAmmo");  // an add-on that is not on offer
+            else sp["ethicalAmmo"] = id >= 0 && id < ethicalAmmo.Count ? C(ethicalAmmo[(int)id]) : new JsonArray();
         }
         foreach (var dependencies in (reply["missions"] as JsonArray ?? []).OfType<JsonObject>().Select(m => m["dependencies"]).OfType<JsonArray>())  // the in-game page lists a locked mission's prerequisites from these: the ones the server ignores must not show (#1012)
             for (var i = dependencies.Count - 1; i >= 0; i--)

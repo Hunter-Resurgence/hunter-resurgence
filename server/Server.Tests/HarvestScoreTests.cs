@@ -88,7 +88,9 @@ public class HarvestScoreTests : StateTestBase
         foreach (var sp in species)
             foreach (var gender in new[] { 0, 1 })
             {
-                var (update, paid) = Harvest(sp, gender);
+                // an add-on species is judged by its own list (the connect sample ends before it): take one of it where the usual ammo is not on it
+                var ammo = Facts.Default.Addons.Values.Any(a => a.Species == sp) && !Facts.Default.SpeciesAmmo[sp].Contains(Ammo) ? (int)Facts.Default.SpeciesAmmo[sp][0] : Ammo;
+                var (update, paid) = Harvest(sp, gender, ammo);
                 double score = Py.D(update["score"]), css = Py.D(update["css"]);
                 var what = $"species {sp} ({Facts.Default.Families[sp]}), gender {gender}";
                 if (gender == 1 && NoScoreFemale.Contains(sp))

@@ -44,7 +44,7 @@ public static class FactsCheck
             long[] theirs = id < ethical.Count && ethical[id] is JsonArray list ? [.. list.Select(Py.L)] : [];
             if (!facts.SpeciesAmmo.TryGetValue(id, out var ours)) { found.Add($"ammunition of species {id}: not in the facts file"); continue; }
             facts.Proves(JsonValue.Create(id), null, out var creature);
-            if (theirs.Length == 0 && creature) continue;
+            if (theirs.Length == 0 && (creature || !facts.HasSpecies(id, []))) continue;  // nor for an add-on's animal: an install without the add-on lists nothing
             var (mine, install) = (ours.Except(theirs).Order().ToArray(), theirs.Except(ours).Order().ToArray());
             if (mine.Length > 0 || install.Length > 0)
                 found.Add($"ammunition of species {id}: only the facts file [{string.Join(", ", mine)}], only the install [{string.Join(", ", install)}]");

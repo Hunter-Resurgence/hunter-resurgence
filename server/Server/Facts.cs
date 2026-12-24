@@ -31,6 +31,7 @@ public sealed class Facts
                 || (o["ammo"] is null ? !Py.IsStr(o["no_rule"]) : o["no_rule"] is not null || o["ammo"] is not JsonArray { Count: > 0 } list || !list.All(WholeId)))
                 throw new InvalidDataException($"{at}: a species id below 100 with either `ammo` (a non-empty list of item ids) or `no_rule` (why it has none)");
             SpeciesAmmo[species] = [.. (o["ammo"] as JsonArray ?? []).Select(Py.L)];
+            if (WholeId(o["like"])) SpeciesLike[species] = (int)Py.L(o["like"]);
         }
         for (var i = 0; i < Animals.Length; i++)
             if (!SpeciesAmmo.ContainsKey(i))
@@ -116,6 +117,36 @@ public sealed class Facts
             ClientSpecies[species] = new(species, Py.L(d["base"]), Py.Str(d["type"]), Py.Str(d["event"]), reserves);
             ContentEvents.Add(Py.Str(d["event"]));
         }
+        var addons = new Dictionary<string, Addon>(StringComparer.Ordinal);
+        foreach (var (id, def) in Obj("addons"))
+        {
+            var at = $"facts: addons.{id}";
+            if (def is not JsonObject d || !WholeId(d["species"]) || !WholeId(d["min_content_version"]) || Py.L(d["min_content_version"]) is < 1 or > int.MaxValue)
+                throw new InvalidDataException($"{at}: {{species: a species of `animals`, min_content_version: a whole number from 1}}");
+            var species = Py.L(d["species"]);
+            if (species >= Animals.Length || addons.Values.Any(a => a.Species == species))
+                throw new InvalidDataException($"{at}.species: {species} is no species of `animals` of its own");
+            int[] rows = [.. Arr("reserves").SelectMany(r => r!["populations"] as JsonArray ?? []).Where(p => Py.Str(p?["animal"]) == Animals[species]).Select(p => (int)Py.L(p!["index"]))];
+            if (rows.Length == 0) throw new InvalidDataException($"{at}: no population row names {Animals[species]}");
+            int[] on = [.. Arr("reserves").Where(r => (r!["populations"] as JsonArray ?? []).Any(p => Py.Str(p?["animal"]) == Animals[species])).Select(r => (int)Py.L(r!["id"]) - 1)];
+            addons[id] = new(id, (int)species, (int)Py.L(d["min_content_version"]), rows, on);
+        }
+        Addons = addons;
+    }
+
+    /// <summary>An animal a player can switch off for his hunts (`addons`): its species, the first version of the permanent content package that holds it, and the population rows that name it, and the game reserve numbers those rows are on.</summary>
+    public sealed record Addon(string Id, int Species, int MinContentVersion, IReadOnlyList<int> Rows, IReadOnlyList<int> Reserves);
+
+    /// <summary>`addons` by id, in the file's order.</summary>
+    public IReadOnlyDictionary<string, Addon> Addons { get; }
+
+    /// <summary>The one filter of the add-ons: whether a list that has the add-ons <paramref name="ids"/> (those on offer, or a hunt's) shows the species. True for every species that is no add-on's.</summary>
+    public bool HasSpecies(long species, IReadOnlyCollection<string> ids)
+    {
+        foreach (var addon in Addons.Values)
+            if (addon.Species == species)
+                return ids.Contains(addon.Id);
+        return true;
     }
 
     /// <summary>A species only a patched client knows: <paramref name="Id"/> is recorded as its base species <paramref name="Base"/> (<see cref="Facts.Folded"/>), its animal_types name is <paramref name="Type"/> (the population rows of the base species
@@ -361,9 +392,12 @@ public sealed class Facts
     /// (`no_rule`: the dogs, ...). A species without an entry is one the file does not know.</summary>
     public readonly Dictionary<int, long[]> SpeciesAmmo = [];
 
-    /// <summary><see cref="SpeciesAmmo"/> as the connect reply's `ethical`: a list per species id, empty where the species has no rule or no row.</summary>
+    /// <summary><see cref="SpeciesAmmo"/> as a list per species id, empty where the species has no rule or no row: what the server judges by, and, without the add-ons' rows, the connect reply's `ethical`.</summary>
     public JsonArray AmmoTable() => new([.. Enumerable.Range(0, SpeciesAmmo.Count == 0 ? 0 : SpeciesAmmo.Keys.Max() + 1)
         .Select(id => (JsonNode?)new JsonArray([.. SpeciesAmmo.GetValueOrDefault(id, []).Select(a => (JsonNode?)a)]))]);
+
+    /// <summary>`species_rules.<id>.like`: the species whose connect `species` row (behaviour and scale) a species the connect sample does not list takes.</summary>
+    public readonly Dictionary<int, int> SpeciesLike = [];
 
     /// <summary>Per variant id (the species id, or 100 and up for a non-typical one): the min and max score of its trophies and the css multiplier of its gm$ (`variants`). A species with no row is not scored (the dogs, the sasquatch).</summary>
     public readonly Dictionary<int, (double Lo, double Hi, double Mult)> Variants = [];

@@ -15,8 +15,16 @@ public class AmmoTableTests : StateTestBase
     /// (<see cref="TheTableIsTheListOfAnInstallsConnectSample"/> pins the rows).</summary>
     static JsonArray SampleTable()
     {
-        var table = F.AmmoTable();
+        var table = Told();
         (table[50], table[58]) = (new JsonArray(), new JsonArray());
+        return table;
+    }
+
+    /// <summary>The facts' lists as a connect without add-ons tells them: the add-on animals have the highest ids.</summary>
+    static JsonArray Told()
+    {
+        var table = F.AmmoTable();
+        while (!F.HasSpecies(table.Count - 1, [])) table.RemoveAt(table.Count - 1);
         return table;
     }
 
@@ -62,7 +70,7 @@ public class AmmoTableTests : StateTestBase
             }
         Assert.Empty(wrong);
         // the game is told the same table: the sample's lists in their order, the creatures' silver added
-        Assert.Equal(F.AmmoTable().ToJsonString(), Reply(s.ConnectReply(ME))["ethical"]!.ToJsonString());
+        Assert.Equal(Told().ToJsonString(), Reply(s.ConnectReply(ME))["ethical"]!.ToJsonString());
     }
 
     [Fact]
@@ -70,14 +78,14 @@ public class AmmoTableTests : StateTestBase
     {
         var s = Server(SampleTable());
         foreach (var ammo in F.SpeciesAmmo.Values.SelectMany(a => a).Distinct())
-            Assert.NotNull(s.AmmoCheck(new JsonObject { ["ammunition_id"] = ammo }, 59, null, default));
+            Assert.NotNull(s.AmmoCheck(new JsonObject { ["ammunition_id"] = ammo }, 99, null, default));
     }
 
     [Fact]
     public void TheInGameCatalogueShowsTheFactsListNotTheRecordedOne()
     {
         var app = APP;  // a catalogue recorded during the event: silver (962) permitted on normal animals
-        app["species"] = new JsonArray([.. new long[] { 0, 100, 22, 59 }.Select(id => (JsonNode?)new JsonObject { ["id"] = id, ["name"] = "x", ["ethicalAmmo"] = new JsonArray(962) })]);
+        app["species"] = new JsonArray([.. new long[] { 0, 100, 22, 99 }.Select(id => (JsonNode?)new JsonObject { ["id"] = id, ["name"] = "x", ["ethicalAmmo"] = new JsonArray(962) })]);
         var s = new State(Path.Combine(tmp, "catalogue.db"), Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: F);
         var shown = JsonNode.Parse(s.ClientApplicationReply())!["species"]!.AsArray().Select(sp => sp!["ethicalAmmo"]!.AsArray().Select(a => Py.L(a)).ToArray()).ToList();
         Assert.Equal([F.SpeciesAmmo[0], F.SpeciesAmmo[0], [], []], shown);
@@ -87,7 +95,7 @@ public class AmmoTableTests : StateTestBase
     /// the repository. `check-facts` compares the sample of the install a server runs on.</summary>
     [Fact]
     public void TheTableIsTheListOfAnInstallsConnectSample() =>
-        Assert.Equal("52ff13deaee1dec47b3c87d801dcad73", Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(F.AmmoTable().ToJsonString())), 0, 16));
+        Assert.Equal("52ff13deaee1dec47b3c87d801dcad73", Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Told().ToJsonString())), 0, 16));
 
     [Fact]
     public void EverySpeciesThatCanBeScoredHasARow()  // a species without a row must score nothing

@@ -33,7 +33,7 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     {
         var root = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json")))!.AsObject();
         // a permitted list that names its species, so a reply shows whose list a slot carries
-        root["species_rules"] = new JsonObject(Enumerable.Range(0, 59).Select(i => KeyValuePair.Create(i.ToString(), (JsonNode?)new JsonObject { ["ammo"] = new JsonArray(1000 + i) })));
+        root["species_rules"] = new JsonObject(Enumerable.Range(0, Facts.Default.Animals.Length).Select(i => KeyValuePair.Create(i.ToString(), (JsonNode?)new JsonObject { ["ammo"] = new JsonArray(1000 + i) })));
         root["events"]!["christmas"] = O("""{"reserves": {"5": {"ammo": [], "populations": [{"index": 599, "animal": "event_animal", "endangered": false, "license": 1, "groups": [{"x": 0, "z": 0, "radius": 0, "males": 3, "females": 3}]}]}}}""");
         if (!species) root["client_species"] = new JsonObject();
         edit?.Invoke(root["client_species"]!.AsObject());

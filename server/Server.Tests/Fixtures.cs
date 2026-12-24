@@ -188,7 +188,7 @@ public static class Fixtures
         for (var i = 0; i < species; i++)
             if (i < lists.Count && lists[i] is JsonArray { Count: > 0 } list)
                 rows[i.ToString()] = new JsonObject { ["ammo"] = list.DeepClone() };
-            else if (i is not (50 or 58))
+            else if (i is not (50 or 58) && Facts.Default.HasSpecies(i, []))  // the event creatures and the add-on animals keep the file's rows
                 rows[i.ToString()] = new JsonObject { ["no_rule"] = "test" };
         return Facts.Parse(root.ToJsonString());
     }
