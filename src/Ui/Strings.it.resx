@@ -1335,6 +1335,8 @@
   <data name="Term.species.10" xml:space="preserve"><value>Cinghiale</value></data>
   <data name="Term.species.33" xml:space="preserve"><value>Pernice bianca nordica</value></data>
   <data name="Term.species.57" xml:space="preserve"><value>Gallo cedrone</value></data>
+  <data name="Term.species.59" xml:space="preserve"><value>Ghiottone</value></data>
+  <data name="Term.species.60" xml:space="preserve"><value>Anatra mandarina</value></data>
   <data name="Term.collectable.0" xml:space="preserve"><value>Amanita muscaria</value></data>
   <data name="Term.collectable.1" xml:space="preserve"><value>Porcino</value></data>
   <data name="Term.collectable.2" xml:space="preserve"><value>Gallinaccio dorato</value></data>

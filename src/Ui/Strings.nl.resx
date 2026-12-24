@@ -1335,6 +1335,8 @@
   <data name="Term.species.10" xml:space="preserve"><value>Wild zwijn</value></data>
   <data name="Term.species.33" xml:space="preserve"><value>Moerassneeuwhoen</value></data>
   <data name="Term.species.57" xml:space="preserve"><value>Auerhoen</value></data>
+  <data name="Term.species.59" xml:space="preserve"><value>Veelvraat</value></data>
+  <data name="Term.species.60" xml:space="preserve"><value>Mandarijneend</value></data>
   <data name="Term.collectable.0" xml:space="preserve"><value>Vliegenzwam</value></data>
   <data name="Term.collectable.1" xml:space="preserve"><value>Eekhoorntjesbrood</value></data>
   <data name="Term.collectable.2" xml:space="preserve"><value>Hanenkam</value></data>

@@ -530,6 +530,10 @@ public sealed class Store
     // keeps what a running game is told. Shared, not in PlayerTables; every start and guarded by IF NOT EXISTS (`Version` unchanged). NO foreign key, like `present_hunts`; `DeleteAccount` drops the account's, `Restorer.Adopt` moves them.
     const string SpeciesReports = "CREATE TABLE IF NOT EXISTS species_reports (account_id INTEGER NOT NULL, launch TEXT NOT NULL, ok INTEGER NOT NULL, PRIMARY KEY (account_id, launch)) WITHOUT ROWID";
 
+    // #2284, what a launch's report says of its game for the add-ons (State.LaunchContent): the version of the permanent content package it mounted (0: none) and the add-ons it was started with, comma-separated. Beside `species_reports`
+    // and written with its row, as a table of its own: an older server writes that one without naming its columns. Kept and moved as that table is.
+    const string AddonReports = "CREATE TABLE IF NOT EXISTS addon_reports (account_id INTEGER NOT NULL, launch TEXT NOT NULL, content_version INTEGER NOT NULL, addons TEXT NOT NULL, PRIMARY KEY (account_id, launch)) WITHOUT ROWID";
+
     // #1729: `bundle_shares` is one row: `since`, when this server first started with the rule that a bundle's copies are tied to their share of the price in `purchases` (State.Charge). `admin backfill-bundle-shares` reads only the
     // payments before it, a later one wrote its own rows. Shared, not in PlayerTables.
     // `bundle_share_payments` is one row per payment (`wallet_log.n`) the back-fill tied, so a sale of one of its copies never reopens it. No foreign key (like `bug_bounty`): an older server after a rollback cannot know to move the rows when its restore gives an account another id, and a deferred key would fail its commit; this server deletes the rows with the account and drops the ones of an id no account has at start.
@@ -1137,6 +1141,13 @@ public sealed class Store
             con.Script("ALTER TABLE kills ADD COLUMN context TEXT");
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'client_version'")! == 0)
             con.Script("ALTER TABLE expeditions ADD COLUMN client_version TEXT");
+        // #2284, the add-ons (docs/server.md#add-on-animals), every start and guarded by its own IF NOT EXISTS and column checks (not by the version, so an older server still opens the database): a launch's report (AddonReports),
+        // the add-ons a player switched off (`accounts.addons_off`, ids with commas) and those a hunt's first connect decided (`expeditions.addons`, ids with commas; NULL: none, the hunts before it too)
+        con.Script(AddonReports);
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'addons_off'")! == 0)
+            con.Script("ALTER TABLE accounts ADD COLUMN addons_off TEXT NOT NULL DEFAULT ''");
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'addons'")! == 0)
+            con.Script("ALTER TABLE expeditions ADD COLUMN addons TEXT");
         if (version < Version)
             con.Script($"PRAGMA user_version = {Version}");
         con.Commit();
@@ -1325,6 +1336,23 @@ public sealed class Store
     {
         using var con = Open();
         con.Exec("UPDATE accounts SET seasonal_events = ? WHERE id = ?", plays ? 1 : 0, id);
+    }
+
+    /// <summary>The ids of the add-ons the account switched off (<see cref="SetAddonOn"/>); every other one is on.</summary>
+    public IReadOnlyList<string> AddonsOff(long id)
+    {
+        using var con = Open();
+        return con.Scalar("SELECT addons_off FROM accounts WHERE id = ?", id) is string { Length: > 0 } off ? off.Split(',') : [];
+    }
+
+    /// <summary>The account's switch of one add-on; it counts from the next start of its game.</summary>
+    public void SetAddonOn(long id, string addon, bool on)
+    {
+        using var con = Open();
+        con.Begin();
+        var off = (con.Scalar("SELECT addons_off FROM accounts WHERE id = ?", id) as string ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Where(a => a != addon);
+        con.Exec("UPDATE accounts SET addons_off = ? WHERE id = ?", string.Join(',', on ? off : off.Append(addon)), id);
+        con.Commit();
     }
 
     /// <summary>Whether the account chose imperial units (yards, pounds) for the game and the pages; metric unless it did (<see cref="SetUsesImperial"/>).</summary>
@@ -1520,6 +1548,7 @@ public sealed class Store
         foreach (var table in new[] { "present_hunts", "present_pickups", "present_prizes" })
             con.Exec($"DELETE FROM {table} WHERE account_id = ?", id);  // no foreign key (the tables' comment)
         con.Exec("DELETE FROM daily_link_claims WHERE account_id = ?", id);
+        con.Exec("DELETE FROM addon_reports WHERE account_id = ?", id);
         con.Exec("DELETE FROM species_reports WHERE account_id = ?", id);  // no foreign key (the table's comment)
         Decisions.Delete(con, this, id, at ?? Now());  // no foreign key (the tables' comment); solo_players names no account and stays
         DropTrophyRowsOfGoneAccounts(con, id);  // no foreign key (the table's comment); the account is deleted below, its Discord posts by the feed's loop
@@ -2323,6 +2352,7 @@ public sealed class Store
         var now = Now();
         con.Exec("DELETE FROM tokens WHERE expires_ts <= ?", now);
         con.Exec("DELETE FROM species_reports WHERE NOT EXISTS (SELECT 1 FROM tokens t WHERE t.account_id = species_reports.account_id AND t.launch = species_reports.launch)");  // a report goes with its launch
+        con.Exec("DELETE FROM addon_reports WHERE NOT EXISTS (SELECT 1 FROM tokens t WHERE t.account_id = addon_reports.account_id AND t.launch = addon_reports.launch)");
         con.Exec("DELETE FROM web_sessions WHERE expires_ts <= ?", now);
         PurgeDeletions(now);
     }
