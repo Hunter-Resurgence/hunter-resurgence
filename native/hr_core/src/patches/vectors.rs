@@ -101,6 +101,7 @@ fn apply(case: &Case, game: &mut FakeGame) -> Outcome {
             flag(case, "dlls_clean"),
         ),
         "decompression" => super::decompression::Decompression::KNOWN.apply(game),
+        "device_lost" => super::device_lost::DeviceLost::KNOWN.apply(game),
         other => panic!("{}: unknown fix {other}", case.name),
     }
 }
@@ -199,6 +200,7 @@ fixes!(
     frameless_start,
     crash_redirect,
     decompression,
+    device_lost,
 );
 
 /// A fix applied to the image of its `applied at 4194304` case, which the caller can ask for every read and write.
