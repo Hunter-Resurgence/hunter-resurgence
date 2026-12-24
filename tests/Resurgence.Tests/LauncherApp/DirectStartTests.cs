@@ -882,6 +882,33 @@ public class DirectStartTests
         Assert.Equal((early, router), (exit.Early, exit.Router));
     }
 
+    // #1662: the heartbeats of a hunt that connected, as the netlog answers them in turn (0: no reply; F: the game gave up). Only a failure that nothing answered gets the network advice
+    [Theory]
+    [InlineData("200 0 0 0 F", 0, "timeout")]
+    [InlineData("200 0 0 0 F 0 F", 0, "timeout")]
+    [InlineData("200 200", 0, null)] // a normal end
+    [InlineData("200 0 200 0 200", 0, null)] // failures the game got over
+    [InlineData("200 0 0 0 F 200", 0, null)] // it gave up, then got an answer and carried on
+    [InlineData("200 502 502 502 F", 0, null)] // the server restarts
+    [InlineData("200 502 502 0 F", 0, null)]
+    [InlineData("200 0 0 0 F 503", 0, null)]
+    [InlineData("200 403 403 403 F", 0, null)] // the server ends the session
+    [InlineData("200 0 0 0 F", -1073741819, null)] // a crash has its own advice
+    public async Task AHuntEndedByUnansweredHeartbeatsGetsTheNetworkAdvice(string beats, int code, string? direct)
+    {
+        var tail = string.Concat(beats.Split(' ').Select(b => b == "F"
+            ? "12:14:00.000\tSTATUS_HEARTBEAT_FAILED\n"
+            : $"12:13:00.000\tV1 -> POST https://{Host}/v1/json/client/heartbeat\n12:14:00.000\tV1 <- {b}: https://{Host}/v1/json/client/heartbeat | body: \n"));
+        using var pc = new Pc();
+        pc.Direct = () => pc.Session(200, code, tail);
+        var b = pc.Bridge(earlyWithin: TimeSpan.Zero);
+        Assert.True(b.StartGame("srv://x").Ok);
+        Assert.Equal(direct, (await b.WhenGameExitsAsync())!.Direct);
+        var run = pc.History.Load()[^1];
+        Assert.Equal("true", run.Connected);
+        Assert.Equal(direct is not null, run.ConnectEvidence!.Contains("STATUS_HEARTBEAT_FAILED"));
+    }
+
     [Fact]
     public async Task ARunOfAMinuteOrMoreIsNotARouterClose()
     {
