@@ -354,6 +354,7 @@ public static class HrCore
         ["help_hint"] = ("The game's help hint patch is applied", "The game's help hint patch is not applied, the game starts without it: {Why}"),
         ["confirm_score"] = ("The game's confirm kill score patch is applied", "The game's confirm kill score patch is not applied, the game starts without it: {Why}"),
         ["predator_self"] = ("The game's own-predator patch is applied", "The game's own-predator patch is not applied, the game starts without it: {Why}"),
+        ["carcass_feeding"] = ("The game's carcass feeding patch is applied", "The game's carcass feeding patch is not applied, the game starts without it: {Why}"),
         ["rack_draw"] = ("The game's antler build patch is applied", "The game's antler build patch is not applied, the game starts without it: {Why}"),
         ["pellet_organs"] = ("The game's pellet organ patch is applied", "The game's pellet organ patch is not applied, the game starts without it: {Why}"),
         ["lodge_join"] = ("The game's lodge join patch is applied", "The game's lodge join patch is not applied, the game starts without it: {Why}"),

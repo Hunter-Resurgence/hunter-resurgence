@@ -1139,7 +1139,7 @@
   <data name="Stat.NoShots" xml:space="preserve"><value>Nenhum tiro disparado</value></data>
   <data name="Stat.NoShotsExp" xml:space="preserve"><value>Nenhum tiro disparado durante esta expedição.</value></data>
   <data name="Stat.NoAnimalsExp" xml:space="preserve"><value>Nenhuma interação com animais durante esta expedição.</value></data>
-  <data name="Stat.Carcass" xml:space="preserve"><value>Carcaça deixada por lobos: não conta como peça abatida.</value></data>
+  <data name="Stat.Carcass" xml:space="preserve"><value>Carcaça encontrada: não conta como peça abatida.</value></data>
   <data name="Stat.NoKillsExp" xml:space="preserve"><value>Nenhum abate confirmado durante esta expedição.</value></data>
   <data name="Stat.NoExpeditions" xml:space="preserve"><value>Este caçador ainda não fez nenhuma expedição.</value></data>
   <data name="Stat.Start" xml:space="preserve"><value>Início</value></data>
