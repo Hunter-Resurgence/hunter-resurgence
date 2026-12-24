@@ -243,8 +243,30 @@ static void Die(string message)
     CliHooks.Exit(1);
 }
 
+// The database of a command run beside the live server (docs/deploy.md#admin-commands-on-the-vps, #2201): an existing one of this server's schema is opened, nothing is created, migrated or filled, so the command holds the write lock only for its own writes.
+// `migrate`: an --apply that is run with the server stopped, which creates or migrates the database as the server's start would.
+State? CommandState(bool readOnly = false, bool migrate = false)
+{
+    if (migrate) Directory.CreateDirectory(settings.DataDir);
+    try { return Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: readOnly, upkeep: false, migrate: migrate); }
+    catch (InvalidOperationException e) { Die(e.Message); return null; }
+}
+
+// the same for a command that needs no player state
+Store CommandStore(bool migrate = false)
+{
+    if (migrate) Directory.CreateDirectory(settings.DataDir);
+    try { return new Store(Path.Combine(settings.DataDir, "state.db"), null, upkeep: false, migrate: migrate); }
+    catch (InvalidOperationException e) { Die(e.Message); throw; }
+}
+
 void Admin(string[] a)
 {
+    if (a.Contains("--help"))  // before anything is opened, as a usage error is
+    {
+        Die(a[0] switch { "news" => NewsCommand.Usage, "maintenance" => Maintenance.Usage, "traffic" => Traffic.Usage, _ => AdminUsage });
+        return;
+    }
     if (a.Length > 0 && a[0] == "photos-move")
     {
         if (PhotoMove.Parse(a[1..]) is not { } move) { Die(AdminUsage); return; }
@@ -257,7 +279,7 @@ void Admin(string[] a)
     {
         var path = Path.Combine(settings.DataDir, "state.db");
         if (!File.Exists(path)) Die($"no database at {path}: the server has not run here yet");
-        var code = NewsCommand.Run(a[1..], new News(new Store(path, null, upkeep: false), settings.DataDir), settings.Cfg, Console.Out, Console.Error, Console.In);
+        var code = NewsCommand.Run(a[1..], () => new News(CommandStore(), settings.DataDir), settings.Cfg, Console.Out, Console.Error, Console.In);
         if (code != 0) CliHooks.Exit(code);
         return;
     }
@@ -275,9 +297,7 @@ void Admin(string[] a)
             if (!long.TryParse(value, out var parsed)) { Die($"{option} takes a number, not {value}"); return; }
             number = parsed;
         }
-        Store reading;
-        try { reading = new Store(path, null, upkeep: false, migrate: false); }  // a read: nothing is created, migrated or written
-        catch (InvalidOperationException e) { Die(e.Message); return; }
+        var reading = CommandStore();  // a read: nothing is created, migrated or written
         reading.ReadOnly();
         var found = PlayerRef.Find(reading, option == "--hash" ? value : null, option == "--account" ? number : null,
                                    option == "--handle" ? value : null, option == "--hunt" ? number : null);
@@ -291,16 +311,14 @@ void Admin(string[] a)
         if (a[1..] is not [var bringer]) { Die(AdminUsage); return; }
         var path = Path.Combine(settings.DataDir, "state.db");
         if (!File.Exists(path)) Die($"no database at {path}: the server has not run here yet");
-        Store store;
-        try { store = new Store(path, null, upkeep: false, migrate: false); }  // the server's start makes the tables; neither command does
-        catch (InvalidOperationException e) { Die(e.Message); return; }
+        var store = CommandStore();  // the server's start makes the tables; neither command does
         BroughtHarvest[]? rows;
         if (a[0] == "restore-brought")
         {
             // where decisions count, the boards are rebuilt with the command's rows: that needs the server's rules (the event and the competitions)
             if (store.Filtering)
             {
-                if (Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false, migrate: false) is not { } rules)
+                if (CommandState() is not { } rules)
                 {
                     Die("decisions count here and the server's rules cannot be loaded (install_dir): the boards could not be rebuilt, nothing written");
                     return;
@@ -328,7 +346,7 @@ void Admin(string[] a)
     {
         var path = Path.Combine(settings.DataDir, "state.db");
         if (!File.Exists(path)) Die($"no database at {path}: the server has not run here yet");
-        var code = Maintenance.Run(a[1..], new Store(path, null, upkeep: false), DateTimeOffset.UtcNow.ToUnixTimeSeconds(), Console.Out, Console.Error);
+        var code = Maintenance.Run(a[1..], () => CommandStore(), DateTimeOffset.UtcNow.ToUnixTimeSeconds(), Console.Out, Console.Error);
         if (code != 0) CliHooks.Exit(code);
         return;
     }
@@ -369,15 +387,14 @@ void Admin(string[] a)
     {
         var path = Path.Combine(settings.DataDir, "state.db");
         if (!File.Exists(path)) Die($"no database at {path}: the server has not run here yet");
-        var code = Traffic.Run(a[1..], new Store(path, null, upkeep: false), DateTimeOffset.UtcNow.ToUnixTimeSeconds(), Console.Out, Console.Error);
+        var code = Traffic.Run(a[1..], () => CommandStore(), DateTimeOffset.UtcNow.ToUnixTimeSeconds(), Console.Out, Console.Error);
         if (code != 0) CliHooks.Exit(code);
         return;
     }
     if (a.Length > 0 && a[0] == "rescore")
     {
         if (AdminApi.ParseRescoreArgs(a[1..]) is not var (name, kill, apply)) { Die(AdminUsage); return; }
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState();
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the player state from"); return; }
         long? only = null;
         if (name is not null && (only = AdminApi.ResolveAccount(loaded, name)) is null) Die($"no account {name}");
@@ -449,8 +466,7 @@ void Admin(string[] a)
             Die(AdminUsage);
         if (opts.TryGetValue("--species", out sp)) species = long.Parse(sp!, CultureInfo.InvariantCulture);
         if (opts.TryGetValue("--since", out at)) since = DateTimeOffset.Parse(at!, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal).ToUnixTimeSeconds();
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState(migrate: opts.ContainsKey("--apply"));
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the player state from"); return; }
         long? only = null;
         if (opts.TryGetValue("--account", out var named) && (only = AdminApi.ResolveAccount(loaded, named!)) is null) Die($"no account {named}");
@@ -537,8 +553,7 @@ void Admin(string[] a)
         State? loaded;
         var json = Console.Out;
         Console.SetOut(Console.Error);  // the start-up's diagnostics (a refused settings block, an unknown sale) go to stderr: stdout is the one JSON line
-        try { loaded = Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: true, upkeep: false, migrate: false); }  // an existing database of this schema: nothing is created or migrated, and nothing is written
-        catch (InvalidOperationException e) { Die(e.Message); return; }
+        try { loaded = CommandState(readOnly: true); }  // nothing is created, migrated or written
         finally { Console.SetOut(json); }
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the player state from"); return; }
         if (AdminApi.ResolveAccount(loaded, a[1]) is not { } owner) { Die($"no account {a[1]}"); return; }
@@ -549,8 +564,7 @@ void Admin(string[] a)
     if (a.Length > 0 && a[0] == "gallery-details")
     {
         if (a[1..] is not ([] or ["--account", _])) Die(AdminUsage);
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState();
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         long? only = null;
         if (a.Length == 3 && (only = AdminApi.ResolveAccount(loaded, a[2])) is null) Die($"no account {a[2]}");
@@ -563,9 +577,7 @@ void Admin(string[] a)
         var apply = a.Contains("--apply");
         var rest = a[1..].Where(x => x is not ("--from-game" or "--apply")).ToArray();
         if (rest is not ([] or ["--account", _])) Die(AdminUsage);
-        State? loaded;
-        try { loaded = Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: true, upkeep: false, migrate: false); }  // an existing database of this schema: nothing is created or migrated, and the schema step's write lock is not taken
-        catch (InvalidOperationException e) { Die(e.Message); return; }
+        var loaded = CommandState(readOnly: true);
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         long? only = null;
         if (rest.Length == 2 && (only = AdminApi.ResolveAccount(loaded, rest[1])) is null) Die($"no account {rest[1]}");
@@ -575,8 +587,7 @@ void Admin(string[] a)
     }
     if (a is ["avatar", "reset", var resetName])
     {
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState();
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         if (AdminApi.ResolveAccount(loaded, resetName) is not { } target || !loaded.Store.AccountExists(target)) { Die($"no account {resetName}"); return; }
         Console.WriteLine(loaded.ResetAvatar(target));
@@ -587,8 +598,7 @@ void Admin(string[] a)
         var dry = a.Contains("--dry-run");
         var rest = a[1..].Where(x => x != "--dry-run").ToArray();
         if (rest is not ([] or ["--account", _])) Die(AdminUsage);
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState();
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         long? only = null;
         if (rest.Length == 2 && (only = AdminApi.ResolveAccount(loaded, rest[1])) is null) Die($"no account {rest[1]}");
@@ -597,8 +607,13 @@ void Admin(string[] a)
     }
     if (a.Length > 0 && a[0] == "referral")
     {
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        DateTimeOffset from = default;
+        if (a[1..] is ["mark-welcome", "--since", var marked, ..] && a.Length <= 5 && a.Skip(4).All(x => x == "--apply"))
+        {
+            if (!DateTimeOffset.TryParse(marked, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out from)) { Die($"--since needs an ISO time (no zone means UTC), not {marked}"); return; }
+        }
+        else if (a[1..] is not (["list"] or ["list", "--account", _] or ["revoke", _] or ["pay-qualified"] or ["pay-qualified", "--apply"] or ["pay-welcome"] or ["pay-welcome", "--apply"])) { Die(AdminUsage); return; }
+        var loaded = CommandState();
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         if (loaded.ReferralRefusal is { } refused) { Die(refused); return; }
         long? Resolve(string name) => AdminApi.ResolveAccount(loaded, name) is { } id && loaded.Store.AccountExists(id) ? id : null;
@@ -620,23 +635,20 @@ void Admin(string[] a)
             case ["pay-qualified"] or ["pay-qualified", "--apply"]:
                 foreach (var line in loaded.PayReferralMilestones(a.Contains("--apply"))) Console.WriteLine(line);
                 break;
-            case ["mark-welcome", "--since", var marked, ..] when a.Length <= 5 && a.Skip(4).All(x => x == "--apply"):
-                if (!DateTimeOffset.TryParse(marked, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var from)) { Die($"--since needs an ISO time (no zone means UTC), not {marked}"); return; }
+            case ["mark-welcome", ..]:
                 foreach (var line in loaded.MarkWelcomePaid(from.ToUnixTimeSeconds(), a.Contains("--apply"))) Console.WriteLine(line);
                 break;
             case ["pay-welcome"] or ["pay-welcome", "--apply"]:
                 foreach (var line in loaded.PayWelcomeRewards(a.Contains("--apply"))) Console.WriteLine(line);
-                break;
-            default:
-                Die(AdminUsage);
                 break;
         }
         return;
     }
     if (a.Length > 0 && a[0] == "bounty")
     {
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var payment = a[1..] is ["pay", .. var payWords] ? BugBountyHook.ParsePayArgs(payWords) : null;
+        if (payment is null && a[1..] is not (["list"] or ["list", "--account", _])) { Die(AdminUsage); return; }
+        var loaded = CommandState();
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         if (loaded.BountyRefusal is { } refused) { Die(refused); return; }
         switch (a[1..])
@@ -648,8 +660,8 @@ void Admin(string[] a)
                 if (AdminApi.ResolveAccount(loaded, name) is not { } listed || !loaded.Store.AccountExists(listed)) { Die($"no account {name}"); return; }
                 foreach (var line in loaded.BountyReport(listed)) Console.WriteLine(line);
                 break;
-            case ["pay", .. var payWords]:
-                if (BugBountyHook.ParsePayArgs(payWords) is not var (issue, reporter, level, thread, apply, quiet)) { Die(AdminUsage); return; }
+            case ["pay", ..]:
+                var (issue, reporter, level, thread, apply, quiet) = payment!.Value;
                 (string Key, BountyOutcome Outcome, long Account)? result = null;
                 var (done, message) = loaded.PayBountyByHand(issue, reporter, level, thread, apply, (key, outcome, account) => result = (key, outcome, account));
                 if (!done) { Die(message); return; }
@@ -671,32 +683,26 @@ void Admin(string[] a)
                     }
                 }
                 break;
-            default:
-                Die(AdminUsage);
-                break;
         }
         return;
     }
     if (a is ["sales"])
     {
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState();
         if (loaded == null) { Die("no connect sample in the install: nothing to list the sales of"); return; }
         foreach (var line in loaded.SalesReport()) Console.WriteLine(line);
         return;
     }
     if (a.Length > 0 && a[0] == "event")
     {
-        Directory.CreateDirectory(settings.DataDir);
-        var store = new Store(Path.Combine(settings.DataDir, "state.db"), null, upkeep: false);
         if (a[1..] is ["list"])
-            foreach (var line in RewardEvents.List(store)) Console.WriteLine(line);
+            foreach (var line in RewardEvents.List(CommandStore())) Console.WriteLine(line);
         else if (a[1..] is ["add", var name, var fromText, var toText, .. var more] && (more.Length == 0 || more is ["--kind", _]))
         {
             var (start, end) = (RewardEvents.ParseTime(fromText), RewardEvents.ParseTime(toText));
             var kind = more.Length == 2 ? more[1].Trim() : RewardEvents.Seasonal;
             if (start is null || end is null || end <= start || name.Trim().Length == 0 || kind.Length == 0) { Die(AdminUsage); return; }
-            Console.WriteLine($"event {RewardEvents.Add(store, name.Trim(), kind, start.Value, end.Value)}: {name.Trim()} ({kind}), {RewardEvents.Iso(start.Value)} .. {RewardEvents.Iso(end.Value)}");
+            Console.WriteLine($"event {RewardEvents.Add(CommandStore(), name.Trim(), kind, start.Value, end.Value)}: {name.Trim()} ({kind}), {RewardEvents.Iso(start.Value)} .. {RewardEvents.Iso(end.Value)}");
         }
         else Die(AdminUsage);
         return;
@@ -708,16 +714,14 @@ void Admin(string[] a)
         List<RewardEvents.EventSpec> specs;
         try { specs = RewardEvents.ParseSpecs(File.ReadAllText(file)); }
         catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException) { Die($"events file {file}: {e.Message}"); return; }
-        Directory.CreateDirectory(settings.DataDir);
-        foreach (var line in RewardEvents.Backfill(new Store(Path.Combine(settings.DataDir, "state.db"), null, upkeep: false), specs, apply)) Console.WriteLine(line);
+        foreach (var line in RewardEvents.Backfill(CommandStore(migrate: apply), specs, apply)) Console.WriteLine(line);
         Console.WriteLine(apply ? "applied" : "dry run: nothing written; add --apply to write");
         return;
     }
     if (a.Length > 0 && a[0] == "event-prizes")
     {
         if (a[1..].Any(x => x != "--apply")) Die(AdminUsage);
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState(migrate: a.Contains("--apply"));
         if (loaded == null) { Die("no connect sample in the install: nothing to give the prizes from"); return; }
         foreach (var line in loaded.EventPrizes(a.Contains("--apply"))) Console.WriteLine(line);
         return;
@@ -726,19 +730,11 @@ void Admin(string[] a)
     {
         if (a[1..].Any(x => x != "--apply")) Die(AdminUsage);
         var applyPrizes = a.Contains("--apply");
-        State? loaded;
         // the dry run is safe on the live database: nothing is created, migrated or filled (loading may write the missing bonus-period row the server itself would write), and it is read-only from the prize step on
-        try { loaded = applyPrizes ? Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false) : Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: true, upkeep: false, migrate: false); }
-        catch (InvalidOperationException e) { Die(e.Message); return; }
+        var loaded = CommandState(readOnly: !applyPrizes, migrate: applyPrizes);
         if (loaded == null) { Die("no connect sample in the install: nothing to give the prizes from"); return; }
         if (!applyPrizes)
         {
-            using (var con = loaded.Store.Open())
-                if (con.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('competition_entries', 'competition_prizes', 'harvest_flags')") is not 3L)
-                {
-                    Die("the database has no competition tables yet: start the server once with this version (it creates and fills them), then run the dry run again");
-                    return;
-                }
             loaded.Store.ReadOnly();
         }
         foreach (var line in loaded.CompetitionPrizes(applyPrizes)) Console.WriteLine(line);
@@ -748,9 +744,7 @@ void Admin(string[] a)
     {
         if (a[1..] is ["--dry-run"])
         {
-            State? judge;
-            try { judge = Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: true, upkeep: false, migrate: false); }  // an existing database of this schema: nothing is created, migrated or written
-            catch (InvalidOperationException e) { Die(e.Message); return; }
+            var judge = CommandState(readOnly: true);
             if (judge == null) { Die("no connect sample in the install: nothing to judge the harvests with"); return; }
             judge.Store.ReadOnly();
             foreach (var line in judge.HarvestFlagDryRun()) Console.WriteLine(line);
@@ -759,8 +753,7 @@ void Admin(string[] a)
         if (a[1..] is not ([] or [("--clear" or "--void"), _, _])) { Die(AdminUsage); return; }
         long flagKill = 0;
         if (a.Length == 4 && !long.TryParse(a[3], out flagKill)) { Die(AdminUsage); return; }
-        Directory.CreateDirectory(settings.DataDir);
-        var flags = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var flags = CommandState();
         if (flags == null) { Die("no connect sample in the install: nothing to open the accounts with"); return; }
         if (a.Length == 1)
         {
@@ -781,8 +774,7 @@ void Admin(string[] a)
             (voidKill, voidRest) = (k, voidRest[2..]);
         }
         if (!long.TryParse(voidCompetition, out var competitionId)) { Die(AdminUsage); return; }
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState();
         if (loaded == null) { Die("no connect sample in the install: nothing to open the accounts with"); return; }
         var (voided, voidLine) = loaded.CompetitionVoid(competitionId, voidWho, voidKill, string.Join(' ', voidRest));
         if (!voided) { Die(voidLine); return; }
@@ -812,8 +804,7 @@ void Admin(string[] a)
     if (a.Length > 0 && a[0] == "mission-rewards")
     {
         if (a[1..].Any(x => x != "--apply")) Die(AdminUsage);
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState(migrate: a.Contains("--apply"));
         if (loaded == null) { Die("no connect sample in the install: nothing to give the rewards from"); return; }
         foreach (var line in loaded.MissionRewardsCatchUp(a.Contains("--apply"))) Console.WriteLine(line);
         return;
@@ -821,8 +812,7 @@ void Admin(string[] a)
     if (a.Length > 0 && a[0] == "faces")
     {
         if (a[1..].Any(x => x != "--apply")) Die(AdminUsage);
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState(migrate: a.Contains("--apply"));
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         Console.WriteLine(loaded.FixFaces(a.Contains("--apply")));
         return;
@@ -830,8 +820,7 @@ void Admin(string[] a)
     if (a.Length > 0 && a[0] == "body-fix")
     {
         if (a[1..].Any(x => x != "--apply")) Die(AdminUsage);
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState(migrate: a.Contains("--apply"));
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         Console.WriteLine(loaded.FixArchiveBodies(a.Contains("--apply")));
         return;
@@ -841,8 +830,7 @@ void Admin(string[] a)
         var apply = a.Contains("--apply");
         var rest = a[1..].Where(x => x != "--apply").ToArray();
         if (rest is not ([] or ["--account", _])) Die(AdminUsage);
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState();
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         long? only = null;
         if (rest.Length == 2 && (only = AdminApi.ResolveAccount(loaded, rest[1])) is null) Die($"no account {rest[1]}");
@@ -853,9 +841,7 @@ void Admin(string[] a)
     if (a.Length > 0 && a[0] == "carcasses")
     {
         if (a[1..] is not ([] or ["--apply"])) { Die(AdminUsage); return; }
-        State? loaded;
-        try { loaded = Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: true, upkeep: false, migrate: false); }  // as renumber-lodge: nothing is created or migrated, and no start-up pass writes
-        catch (InvalidOperationException e) { Die(e.Message); return; }
+        var loaded = CommandState(readOnly: true);
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the player state from"); return; }
         var apply = a.Length > 1;
         var changes = State.CarcassChanges.ToDictionary(c => c, _ => 0);
@@ -875,9 +861,7 @@ void Admin(string[] a)
         var apply = a.Contains("--apply");
         var rest = a[1..].Where(x => x != "--apply").ToArray();
         if (rest is not ([] or ["--account", _])) Die(AdminUsage);
-        State? loaded;
-        try { loaded = Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: true, upkeep: false, migrate: false); }  // an existing database of this schema: nothing is created or migrated, and the schema step's write lock is not taken
-        catch (InvalidOperationException e) { Die(e.Message); return; }
+        var loaded = CommandState(readOnly: true);
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         long? only = null;
         if (rest.Length == 2 && (only = AdminApi.ResolveAccount(loaded, rest[1])) is null) Die($"no account {rest[1]}");
@@ -892,9 +876,7 @@ void Admin(string[] a)
         var apply = a.Contains("--apply");
         var rest = a[1..].Where(x => x != "--apply").ToArray();
         if (rest is not ([] or ["--account", _])) Die(AdminUsage);
-        State? loaded;
-        try { loaded = Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: true, upkeep: false, migrate: false); }  // an existing database of this schema: nothing is created or migrated, and the schema step's write lock is not taken
-        catch (InvalidOperationException e) { Die(e.Message); return; }
+        var loaded = CommandState(readOnly: true);
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         long? only = null;
         if (rest.Length == 2 && (only = AdminApi.ResolveAccount(loaded, rest[1])) is null) Die($"no account {rest[1]}");
@@ -911,8 +893,7 @@ void Admin(string[] a)
         var apply = a.Contains("--apply");
         var rest = a[1..].Where(x => x != "--apply").ToArray();
         if (rest is not ([] or ["--account", _])) Die(AdminUsage);
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState(migrate: apply);
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         long? only = null;
         if (rest.Length == 2 && (only = AdminApi.ResolveAccount(loaded, rest[1])) is null) Die($"no account {rest[1]}");
@@ -924,8 +905,7 @@ void Admin(string[] a)
         var apply = a.Contains("--apply");
         var rest = a[1..].Where(x => x != "--apply").ToArray();
         if (rest is not ([] or ["--account", _])) Die(AdminUsage);
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState(migrate: apply);
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         long? only = null;
         if (rest.Length == 2 && (only = AdminApi.ResolveAccount(loaded, rest[1])) is null) Die($"no account {rest[1]}");
@@ -947,9 +927,7 @@ void Admin(string[] a)
         }
         if ((restoreFile is not null && (undoFile is not null || accountWord is not null)) || (apply && restoreFile is null && undoFile is null) || (!apply && undoFile is not null)) { Die(AdminUsage); return; }
         if (undoFile is not null && File.Exists(undoFile)) { Die($"{undoFile} exists: an undo record is never overwritten"); return; }
-        State? loaded;
-        try { loaded = Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: true, upkeep: false, migrate: false); }  // an existing database of this schema: nothing is created or migrated, and the schema step's write lock is not taken
-        catch (InvalidOperationException e) { Die(e.Message); return; }
+        var loaded = CommandState(readOnly: true);
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         if (restoreFile is not null)
         {
@@ -968,8 +946,7 @@ void Admin(string[] a)
         var rest = a[1..].Where(x => x != "--apply").ToArray();
         if (rest is not ["--account", var name, "--from", var lo, "--to", var hi]
             || !long.TryParse(lo, out var first) || !long.TryParse(hi, out var last) || first < 1 || last < first) { Die(AdminUsage); return; }
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState();
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         if (AdminApi.ResolveAccount(loaded, name) is not { } target || !loaded.Store.AccountExists(target)) { Die($"no account {name}"); return; }
         foreach (var line in loaded.MarkRestoredRange(target, first, last, apply)) Console.WriteLine(line);
@@ -994,9 +971,7 @@ void Admin(string[] a)
         if (rest.Where((x, k) => k % 2 == 1).Any(string.IsNullOrWhiteSpace)) Die("an empty value: --account, --exclude and --payment take an id or handle, never nothing (an empty one would read as the local account)");
         if (force != (pay is not null) || force && pick is null) Die("--force-run needs --account and --payment <wallet id>, and --payment only goes with --force-run");
         if (pay is not null && !long.TryParse(pay, out forcedPayment)) Die($"--payment {pay}: a wallet row number");
-        State? loaded;
-        try { loaded = Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: true, upkeep: false, migrate: false); }  // an existing database of this schema: nothing is created or migrated, and the schema step's write lock is not taken
-        catch (InvalidOperationException e) { Die(e.Message); return; }
+        var loaded = CommandState(readOnly: true);
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         long? only = null;
         if (pick is not null && (only = AdminApi.ResolveAccount(loaded, pick)) is null) Die($"no account {pick}");
@@ -1012,8 +987,7 @@ void Admin(string[] a)
         var apply = a.Contains("--apply");
         var rest = a[1..].Where(x => x != "--apply").ToArray();
         if (rest is not ([] or ["--account", _])) Die(AdminUsage);
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState(migrate: apply);
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         long? only = null;
         if (rest.Length == 2 && (only = AdminApi.ResolveAccount(loaded, rest[1])) is null) Die($"no account {rest[1]}");
@@ -1025,8 +999,7 @@ void Admin(string[] a)
         var apply = a.Contains("--apply");
         var rest = a[1..].Where(x => x != "--apply").ToArray();
         if (rest is not ([] or ["--account", _])) Die(AdminUsage);
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState(migrate: apply);
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         long? only = null;
         if (rest.Length == 2 && (only = AdminApi.ResolveAccount(loaded, rest[1])) is null) Die($"no account {rest[1]}");
@@ -1038,9 +1011,7 @@ void Admin(string[] a)
         var apply = a.Contains("--apply");
         var rest = a[1..].Where(x => x != "--apply").ToArray();
         if (rest is not ([] or ["--account", _])) Die(AdminUsage);
-        State? loaded;
-        try { loaded = Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: true, upkeep: false, migrate: false); }  // an existing database of this schema: nothing is created or migrated, and the schema step's write lock is not taken (a dry run beside the live server)
-        catch (InvalidOperationException e) { Die(e.Message); return; }
+        var loaded = CommandState(readOnly: true);
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         long? only = null;
         if (rest.Length == 2 && (only = AdminApi.ResolveAccount(loaded, rest[1])) is null) Die($"no account {rest[1]}");
@@ -1052,9 +1023,7 @@ void Admin(string[] a)
         var apply = a.Contains("--apply");
         var rest = a[1..].Where(x => x != "--apply").ToArray();
         if (rest is not ([] or ["--account", _])) Die(AdminUsage);
-        State? loaded;
-        try { loaded = Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: true, upkeep: false, migrate: false); }  // an existing database of this schema: nothing is created or migrated, and the schema step's write lock is not taken (a dry run beside the live server)
-        catch (InvalidOperationException e) { Die(e.Message); return; }
+        var loaded = CommandState(readOnly: true);
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         long? only = null;
         if (rest.Length == 2 && (only = AdminApi.ResolveAccount(loaded, rest[1])) is null) Die($"no account {rest[1]}");
@@ -1102,8 +1071,7 @@ void Admin(string[] a)
         var apply = a.Contains("--apply");
         var rest = a[1..].Where(x => x != "--apply").ToArray();
         if (rest is not ([] or ["--account", _])) Die(AdminUsage);
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState(migrate: apply);
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         long? only = null;
         if (rest.Length == 2 && (only = AdminApi.ResolveAccount(loaded, rest[1])) is null) Die($"no account {rest[1]}");
@@ -1113,8 +1081,7 @@ void Admin(string[] a)
     if (a.Length > 0 && a[0] == "card-copies")
     {
         if (a[1..] is not ([] or ["--account", _])) Die(AdminUsage);
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState();
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         long? only = null;
         if (a.Length == 3 && (only = long.TryParse(a[2], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number) ? number : AdminApi.ResolveAccount(loaded, a[2])) is null) Die($"no account {a[2]}");
@@ -1126,8 +1093,7 @@ void Admin(string[] a)
     if (a.Length > 0 && a[0] == "mp-harvests")
     {
         if (a[1..].Any(x => x != "--apply")) Die(AdminUsage);
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState(migrate: a.Contains("--apply"));
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         if (SeamSettings.Calls(settings.Cfg)) loaded.DecisionRefs = new(loaded.Store.JwtKey);  // a harvest moved here gets its brought row, as a credited one
         foreach (var line in loaded.MoveMpHarvests(a.Contains("--apply"))) Console.WriteLine(line);
@@ -1137,7 +1103,7 @@ void Admin(string[] a)
     {
         if (a[1..] is not ([] or ["--account", _])) Die(AdminUsage);
         if (!File.Exists(Path.Combine(settings.DataDir, "state.db"))) { Die($"no state.db in {settings.DataDir}: nothing to check"); return; }
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: true, upkeep: false);  // the named animals' ids are worked out in memory: named_animals.json is not written
+        var loaded = CommandState(readOnly: true);  // the named animals' ids are worked out in memory: named_animals.json is not written
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         long? only = null;
         if (a.Length == 3 && (only = AdminApi.ResolveAccount(loaded, a[2])) is null) Die($"no account {a[2]}");
@@ -1150,7 +1116,7 @@ void Admin(string[] a)
         var rest = a[1..].Where(x => x != "--apply").ToArray();
         if (rest is not ([] or ["--account", _])) Die(AdminUsage);
         if (!File.Exists(Path.Combine(settings.DataDir, "state.db"))) { Die($"no state.db in {settings.DataDir}: nothing to check"); return; }
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: !apply, upkeep: false);
+        var loaded = CommandState(readOnly: !apply);
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         long? only = null;
         if (rest.Length == 2 && (only = AdminApi.ResolveAccount(loaded, rest[1])) is null) Die($"no account {rest[1]}");
@@ -1169,8 +1135,7 @@ void Admin(string[] a)
             }
             else if (a[i] == "--account" && i + 1 < a.Length) whom = a[++i];
             else Die(AdminUsage);
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState();
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         long? only = null;
         if (whom != null && (only = AdminApi.ResolveAccount(loaded, whom)) is null) Die($"no account {whom}");
@@ -1190,8 +1155,7 @@ void Admin(string[] a)
                 numbers[a[i++]] = number;
             }
             else Die(AdminUsage);
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState();
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         long? only = null;
         if (whom != null && (only = AdminApi.ResolveAccount(loaded, whom)) is null) Die($"no account {whom}");
@@ -1202,8 +1166,7 @@ void Admin(string[] a)
     {
         if (AdminMessages.ParseSend(a[1..]) is not var (whom, all, yes, text)) { Die(AdminUsage); return; }
         if (AdminMessages.Refuse(text) is { } why) { Die(why); return; }
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState();
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         long? only = null;
         if (!all && (only = AdminApi.ResolveAccount(loaded, whom)) is null) { Die($"no account {whom}"); return; }
@@ -1220,8 +1183,7 @@ void Admin(string[] a)
     if (a.Length > 0 && a[0] == "messages")
     {
         if (AdminMessages.ParseList(a[1..]) is not var (whom, sentLog)) { Die(AdminUsage); return; }
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState();
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         long? only = null;
         if (whom is not null && (only = AdminApi.ResolveAccount(loaded, whom)) is null) { Die($"no account {whom}"); return; }
@@ -1258,8 +1220,7 @@ void Admin(string[] a)
     if (a.Length > 0 && a[0] == "revoke")
     {
         if (AdminApi.ParseRevokeArgs(a[1..]) is not var (target, delete, force, apply, reason)) { Die($"admin revoke: no account, an unknown or repeated option, or a reason of more than {AdminApi.MaxReason} characters.\n{AdminUsage}"); return; }
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState();
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         if (AdminApi.ResolveAccount(loaded, target) is not { } id) { Die($"no account {target}"); return; }
         var done = OpenClaims(loaded).Revoke(id, delete, force, apply, reason, new Uploads(loaded, settings.DataDir));
@@ -1271,8 +1232,7 @@ void Admin(string[] a)
     if (a.Length > 0 && a[0] == "rename")
     {
         if (AdminApi.ParseRenameArgs(a[1..]) is not var (target, handle, apply)) { Die(AdminUsage); return; }
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState();
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         var (done, _, error) = AdminApi.Rename(loaded, target, handle, apply);
         if (done is null) Die(error!);
@@ -1281,8 +1241,7 @@ void Admin(string[] a)
     }
     if (a is ["hold-profile", var holdProfile, .. var holdProfileWhy])
     {
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState();
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         if (OpenClaims(loaded).HoldProfile(holdProfile, string.Join(' ', holdProfileWhy)) is not { } held) { Die($"no archived player {holdProfile}"); return; }
         Console.WriteLine($"held the archived profile {held.Handle} (user id {held.Uid}): every claim of it waits for the operator");
@@ -1290,8 +1249,7 @@ void Admin(string[] a)
     }
     if (a is ["unhold-profile", var unholdProfile])
     {
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState();
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         if (loaded.Store.UnholdProfile(unholdProfile) is not { } lifted) { Die($"the archived profile {unholdProfile} is not held"); return; }
         Console.WriteLine($"lifted the hold of the archived profile {lifted}");
@@ -1299,8 +1257,7 @@ void Admin(string[] a)
     }
     if (a is ["hold-account" or "unhold-account", var holdAccount, .. var holdAccountWhy] && (a[0] == "hold-account" || holdAccountWhy.Length == 0))
     {
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState();
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         var (steam, _, error) = Holds.Target(loaded, holdAccount);
         if (steam is null) { Die(error!); return; }
@@ -1316,8 +1273,7 @@ void Admin(string[] a)
     }
     if (a is ["signout" or "devices", var sessionsOf])
     {
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState();
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         if (AdminApi.ResolveAccountOrSteam(loaded, sessionsOf) is not { } owner) { Die($"no account {sessionsOf}"); return; }
         static string At(long ts) => DateTimeOffset.FromUnixTimeSeconds(ts).ToString("u", CultureInfo.InvariantCulture);
@@ -1338,8 +1294,7 @@ void Admin(string[] a)
     }
     if (a is ["hold", "--list"])
     {
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState();
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         var holds = loaded.Store.Lines();
         foreach (var line in holds) Console.WriteLine(line);
@@ -1348,8 +1303,7 @@ void Admin(string[] a)
     }
     if (a is ["lock-account" or "unlock-account", var lockWho, .. var lockWhy] && (a[0] == "lock-account" || lockWhy.Length == 0))
     {
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState();
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         var locking = a[0] == "lock-account";
         Locks.LockResult? done;
@@ -1364,8 +1318,7 @@ void Admin(string[] a)
     }
     if (a is ["lock", "--list"])
     {
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState();
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         var locks = loaded.Store.LockLines();
         foreach (var line in locks) Console.WriteLine(line);
@@ -1374,8 +1327,7 @@ void Admin(string[] a)
     }
     if (a is ["ban", "--list"])
     {
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState();
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         var bans = loaded.Store.ActiveBans();
         foreach (var (steam, ts, reason) in bans)
@@ -1386,8 +1338,7 @@ void Admin(string[] a)
     if (a.Length > 0 && a[0] == "ban")
     {
         if (a.Length < 2) Die(AdminUsage);
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState();
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         var withIps = a.Contains("--with-ips");
         IpBans.For(loaded, settings.TrustedProxies, settings.Cfg);
@@ -1404,9 +1355,7 @@ void Admin(string[] a)
     }
     if (a is ["ban-ip", "--list", var preview])  // read only, like the dry runs above: an existing database of this schema, nothing created, migrated or purged, no write lock
     {
-        State? loaded;
-        try { loaded = Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: true, upkeep: false, migrate: false); }
-        catch (InvalidOperationException e) { Die(e.Message); return; }
+        var loaded = CommandState(readOnly: true);
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         var (done, error) = IpBans.For(loaded, settings.TrustedProxies, settings.Cfg).Preview(preview);
         if (done is null) Die(error!);
@@ -1415,8 +1364,8 @@ void Admin(string[] a)
     }
     if (a.Length > 0 && a[0] is "ban-ip" or "unban-ip")
     {
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        if (a is not (["ban-ip", "--list" or "--sync"] or ["ban-ip", not ("--list" or "--sync"), ..] or ["unban-ip", _])) { Die(AdminUsage); return; }
+        var loaded = CommandState();
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         var ips = IpBans.For(loaded, settings.TrustedProxies, settings.Cfg);
         static string At(long ts) => DateTimeOffset.FromUnixTimeSeconds(ts).ToString("u", CultureInfo.InvariantCulture);
@@ -1449,14 +1398,12 @@ void Admin(string[] a)
             if (!done) Die(error!);
             Console.WriteLine($"lifted the ban of {IpRange.Parse(lift)!.Value}" + (pending ? " (Cloudflare: pending, the running server removes the rule)" : ""));
         }
-        else Die(AdminUsage);
         return;
     }
     if (a.Length > 0 && a[0] == "unban")
     {
         if (a.Length != 2) Die(AdminUsage);
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var loaded = CommandState();
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         var (done, _, error) = AdminApi.Unban(loaded, a[1]);
         if (done is null) Die(error!);
@@ -1472,8 +1419,7 @@ void Admin(string[] a)
             ? !long.TryParse(a[1], out itemId) || (a.Length == 3 && !long.TryParse(a[2], out count))
             : !double.TryParse(a[1], NumberStyles.Float, CultureInfo.InvariantCulture, out amount))
         Die(AdminUsage);
-    Directory.CreateDirectory(settings.DataDir);
-    var state = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+    var state = CommandState();
     if (state == null) { Die("no connect sample in the install: nothing to seed the player state from"); return; }
     var account = AdminApi.ResolveAccount(state, who);
     if (account is null) Die($"no account {who}");
@@ -1564,8 +1510,7 @@ void Review(string[] a)
     }
     if (a is ["reject", var r, .. var rest] && Id(r)) reason = string.Join(' ', rest);
     else if (!(a is ["list"] || (a is ["approve", var n, .. var opt] && opt is [] or ["--keep-handle"] && Id(n)))) Die(ReviewUsage);
-    Directory.CreateDirectory(settings.DataDir);
-    var state = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+    var state = CommandState();
     if (state == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
     var uploads = new Uploads(state, settings.DataDir) { Pictures = PictureLinks.FromCfg(settings.Cfg) };
     var claims = OpenClaims(state);
@@ -1656,8 +1601,7 @@ void ClaimCommand(string[] a)
 {
     var keep = a is [_, _, "--keep-handle"];
     if (!(a.Length == 2 || keep)) Die(ClaimUsage);
-    Directory.CreateDirectory(settings.DataDir);
-    var state = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+    var state = CommandState();
     if (state == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
     var account = AdminApi.ResolveAccount(state, a[0]);
     if (account is null) Die($"no account {a[0]}");
@@ -1776,8 +1720,7 @@ async Task Serve()
 void ReviewReports(string[] a)
 {
     if (!(a is ["reports"] or ["reports", _, _] or ["diagnostics", _])) Die(ReviewUsage);
-    Directory.CreateDirectory(settings.DataDir);
-    var state = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+    var state = CommandState();
     if (state == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
     var reports = new ProblemReports(state, settings.DataDir);
     switch (a)
@@ -1803,8 +1746,7 @@ void ReviewReports(string[] a)
 
 void ReviewMessages(string[] a)
 {
-    Directory.CreateDirectory(settings.DataDir);
-    var state = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+    var state = CommandState();
     if (state == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
     if (a is ["messages", var id, "dismiss"])
     {
@@ -1828,8 +1770,7 @@ void ReviewShots(string[] a)
     var kill = a is [_, _, "approve", var word] && !gallery ? word : null;  // `approve <kill id>`: one id only
     long? killId = long.TryParse(kill, out var n) ? n : null;
     if (ids is null || (kill != null && (killId is null || ids.Length != 1)) || (a is [_, _, "save", _] && ids.Length != 1)) { Die(ReviewUsage); return; }
-    Directory.CreateDirectory(settings.DataDir);
-    var state = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+    var state = CommandState();
     if (state == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
     if (a is ["shots"] or ["shots", "account", _])
     {
