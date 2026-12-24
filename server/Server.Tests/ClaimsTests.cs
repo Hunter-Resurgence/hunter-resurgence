@@ -559,14 +559,12 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
             con.Exec("DELETE FROM wallet_log WHERE account_id = $a AND summary = ?", State.GrantSummary);
         Assert.True(state.GrantItems(player, 780));  // lodge 10,000,001, recorded
         Assert.True(state.GrantItems(player, 6101));
-        long bow;
         using (var con = state.Store.Open(player))
         {
-            bow = (long)con.Scalar("SELECT guid FROM items WHERE account_id = $a AND item_id = 6101")!;
             con.Exec("INSERT INTO harvests (account_id, kill_id, body) VALUES ($a, 30, ?)", """{"species": 2, "score": 5, "taxidermized": true}""");
         }
         Assert.Equal(200, state.SaveLodge(player, 10000001, Encoding.UTF8.GetBytes(
-            $$"""{"name": "newer", "animal_slots": [{"slot_id": 1, "trophy_id": 30, "pose_id": 0}], "weapon_slots": [{"slot_id": 500, "weapon_id": {{bow}}, "rotation": 0}]}""")));
+            $$"""{"name": "newer", "animal_slots": [{"slot_id": 1, "trophy_id": 30, "pose_id": 0}], "weapon_slots": [{"slot_id": 500, "weapon_id": 6101, "rotation": 0}]}""")));
 
         ClaimPlayed(player);
         Assert.Equal("restored", Make().Claim(player, "alpha", useOldName: true, confirmOverwrite: true, byOperator: true).Kind);  // run again: the same lodge is kept
@@ -577,7 +575,7 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
             var node = JsonNode.Parse((string)con.Scalar("SELECT node FROM lodges WHERE account_id = $a AND id = '10000001' AND source = ?", State.LodgeOne)!)!;
             Assert.Equal("newer", (string)node["name"]!);
             Assert.Equal(30L, node["animal_slots"]![0]!["trophy_id"]!.GetValue<long>());
-            Assert.Equal((long)con.Scalar("SELECT guid FROM items WHERE account_id = $a AND item_id = 6101")!, node["weapon_slots"]![0]!["weapon_id"]!.GetValue<long>());
+            Assert.Equal(6101L, node["weapon_slots"]![0]!["weapon_id"]!.GetValue<long>());
         }
     }
 

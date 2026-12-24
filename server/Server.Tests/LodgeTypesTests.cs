@@ -17,6 +17,8 @@ public class LodgeTypesTests : StateTestBase
         player = state.Store.NextServerId();
         state.CreateAccount(player, "types", "76561190000001109");
         using var con = state.Store.Open(player);
+        foreach (var weapon in new[] { 5, 8, 9 })  // what the lodges here rack: the reply leaves out a weapon the account has no item of
+            PlayerRows.AddItem(con, 9000 + weapon, weapon, 0, null, []);
         foreach (var source in new[] { "/game/user/lodges", "/game/user/lodge" })
             con.Exec("INSERT INTO lodges (account_id, source, id, node) VALUES ($a, ?, ?, ?)", source, id, lodge);
     }

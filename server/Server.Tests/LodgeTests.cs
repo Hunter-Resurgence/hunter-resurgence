@@ -47,6 +47,8 @@ public class LodgeTests : StateTestBase, IAsyncLifetime
                 PlayerRows.AddLodge(con, "/game/user/lodges", id.ToString(), lodge);
                 PlayerRows.AddLodge(con, "/game/user/lodge", id.ToString(), lodge.DeepClone());
             }
+            foreach (var weapon in new[] { 5, 6, 7, 9, 41, 42, 43, 44 })  // what the tests rack: the reply leaves out a weapon the account has no item of
+                PlayerRows.AddItem(con, 9000 + weapon, weapon, 0, null, []);
             PlayerRows.AddTrophy(con, "/game/user/trophies", "21", O("""{"id": 21, "species": 1, "hidden": false}"""));
             PlayerRows.AddTrophy(con, "/v1/Trophy/list", "21", O("""{"id": 21, "species": 1, "hidden": false}"""));
             con.Exec("INSERT INTO harvests (account_id, kill_id, body) VALUES ($a, 30, ?)", """{"species": 2, "score": 5, "taxidermized": true}""");  // only a taxidermized harvest is in the trophy list (TaxidermyTests: a mounted one that is not still shows in its lodge)
@@ -83,6 +85,25 @@ public class LodgeTests : StateTestBase, IAsyncLifetime
         """;
 
     const string Json = "application/json";  // the game's own saves (`POST /v1/game/user/lodges/<id>`) are JSON with this type, unlike the editor page's text/plain
+
+    [Fact]
+    public async Task TestALodgeReplyLeavesOutARackedWeaponTheOwnerHasNoItemOfAndKeepsTheStoredRow()  // #2268: the editor's Gun Racks tab breaks on one
+    {
+        using (var con = state.Store.Open(VIEWER))  // on a visit the owner's inventory decides, not the visitor's
+            PlayerRows.AddItem(con, 71, 8, 0, null, []);
+        Assert.Equal((200, ""), await Call("PUT", V2, "/game/user/lodges/3", owner,
+            """{"weapon_slots": [{"slot_id": 500, "weapon_id": 5, "rotation": 0}, {"slot_id": 501, "weapon_id": 8, "rotation": 0}]}"""));
+        string Stored()
+        {
+            using var con = state.Store.Open(OWNER);
+            return (string)con.Scalar("SELECT node FROM lodges WHERE account_id = $a AND id = '3' AND source = '/game/user/lodge'")!;
+        }
+        var before = Stored();
+        foreach (var token in new[] { owner, viewer })
+            Eq("""[{"slot_id": 500, "weapon_id": 5, "rotation": 0}]""", (await Read(V2, $"/game/user/{OWNER}/lodges/3", token))["weapon_slots"]!);
+        Assert.Equal(before, Stored());
+        Assert.Contains("\"weapon_id\": 8", before);
+    }
 
     [Fact]
     public async Task TestLeavingALodgeKeepsTheNameAndStyleTheGameEchoes()
