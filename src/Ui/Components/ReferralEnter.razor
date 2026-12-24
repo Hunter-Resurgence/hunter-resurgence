@@ -1,8 +1,8 @@
 @inject IReferralService Service
-@inject HostMode Mode
 
-@* enters a friend's referral code (once, within the window the server gives): the result of the last entry as a short list (the reward's gm$ and em$, each item given, each item paid in gm$ instead, one per line; on the page, not Compact, the items with their pictures), the form behind a "Got a friend's code?" toggle while a code can be entered (open on the referral page and for an invitation link), else (not Compact) what was entered or that the time is over; the page (not Compact) says the amounts only in the note about the reward and shows the items as pictures *@
-@if (done is not null)
+@* enters a friend's referral code (once, within the window the server gives). Compact (the news block): the form folded behind a "Got a friend's code?" toggle, the reward in words, nothing once a code was entered or the time is over. On the Rewards page a row of its own: the title, until when, the reward's amounts and the field side by side, the items with their pictures under them; an accepted code takes the field's place and the row then shows what was received. Later one line with the code that was entered, and nothing once the time is over (SayClosed: a line, for a player who came to enter one).
+   In the block an entry's result is a short list, one thing received per line (the reward's gm$ and em$, each item given, each item paid in gm$ instead) *@
+@if (Compact && done is not null)
 {
     <div class="ok" role="status">
         <p>@L["Referral.Accepted", done.Recruiter]</p>
@@ -10,16 +10,7 @@
         {
             <p>@L["Referral.Received"]</p>
             <ul class="received">
-                @foreach (var (text, item) in L.Received(got))
-                {
-                    <li>
-                        @if (!Compact && item is { } id)
-                        {
-                            <a href="/store/item/@id"><AssetSlot Name="@Mode.ItemSlot(id)" Alt="" Width="56" Height="41" Class="pic" /><span>@text</span></a>
-                        }
-                        else { <span>@text</span> }
-                    </li>
-                }
+                @foreach (var text in L.Received(got)) { <li>@text</li> }
             </ul>
         }
         else
@@ -28,26 +19,59 @@
         }
     </div>
 }
-else if (Data.CanEnter)
+else if (Compact)
 {
-    <details class="enter" open="@(Prefill is not null || !Compact)">
-        <summary><span class="chev"><Icon Name="chevron-right" /></span>@L["Referral.EnterTitle"]</summary>
-        <form @onsubmit="Submit">
-            @if (Data.EnterUntil is { } until) { <p class="note">@L["Referral.EnterUntil", Fmt.Clock(DateTimeOffset.FromUnixTimeSeconds(until).UtcDateTime, Zone, DateFormat, TimeFormat)]</p> }
-            <div class="row">
+    @if (Data.CanEnter)
+    {
+        <details class="enter" open="@(Prefill is not null)">
+            <summary><span class="chev"><Icon Name="chevron-right" /></span>@L["Referral.EnterTitle"]</summary>
+            <form @onsubmit="Submit">
+                @Until
                 <label class="sr" for="referral-enter">@L["Referral.EnterLabel"]</label>
-                <input id="referral-enter" class="field" type="text" @bind="code" @bind:event="oninput" maxlength="24" autocomplete="off" spellcheck="false" aria-invalid="@(error is not null ? "true" : null)" />
-                <button type="submit" class="btn btn-primary" disabled="@busy">@L["Referral.Enter"]</button>
-            </div>
-            @if (error is not null) { <p class="error" role="alert">@L[error]</p> }
-            <p class="note">@(Data.RecruitReward is { Any: true } ? L["Referral.EnterReward", Said(Data.RecruitReward)] : Tba)</p>
-            @if (!Compact && Data.RecruitReward?.Items is { Length: > 0 } items) { <ReferralItems Items="items" /> }
-        </form>
-    </details>
+                @Field
+                @if (error is not null) { <p class="error" role="alert">@L[error]</p> }
+                <p class="note">@(Data.RecruitReward is { Any: true } reward ? L["Referral.EnterReward", L.Reward(reward)] : Tba)</p>
+            </form>
+        </details>
+    }
 }
-else if (!Compact)
+else if (done is not null || Data.CanEnter)
 {
-    <p class="note">@(Data.EnteredCode is not null ? L["Referral.EnteredBy", Data.EnteredCode, Data.Recruiter ?? ""] : L["Referral.Closed"])</p>
+    var reward = done is null ? Data.RecruitReward : done.Reward;
+    var instead = done?.Reward?.Instead ?? [];
+    <section class="now-row code-row" aria-labelledby="referral-enter-title">
+        <div class="top">
+            <div class="what">
+                <h4 id="referral-enter-title">@L["Referral.EnterHead"]</h4>
+                @if (done is null) { @Until }
+                @if (reward is not { Any: true }) { <p class="gives">@Tba</p> }
+                else if (reward with { Gm = reward.Gm - instead.Sum(i => i.Gm) } is { } own && (own.Gm > 0 || own.Em > 0))
+                {
+                    <p class="gives">@if (done is null) { <Phrase Text="@L["Referral.EnterReward"].Value"><ReferralCash Reward="own" /></Phrase> } else { @L["Referral.Received"]<text> </text><ReferralCash Reward="own" /> }</p>
+                }
+                else { <p class="gives">@(done is null ? L["Referral.EnterReward", ""] : L["Referral.Received"])</p> }
+                @foreach (var i in instead) { <p class="gives instead">@L["Referral.ReceivedInstead", Fmt.Num(i.Gm, "#,##0"), i.Count > 1 ? $"{i.Count}× {i.Name}" : i.Name]</p> }
+            </div>
+            @if (done is null)
+            {
+                <form @onsubmit="Submit">
+                    <label for="referral-enter">@L["Referral.EnterLabel"]</label>
+                    @Field
+                    <p id="referral-enter-error" class="error" role="alert">@(error is null ? null : L[error].Value)</p>
+                </form>
+            }
+            else { <div class="accepted" role="status"><span class="ok"><Icon Name="check" /></span><span>@L["Referral.Accepted", done.Recruiter]</span>@if (reward is { Any: true }) { <span class="sr">@L["Referral.Received"] @string.Join(", ", L.Received(reward))</span> }</div> }
+        </div>
+        @if (reward?.Items is { Length: > 0 } items) { <ReferralItems Items="items" Look="ReferralItems.Looks.Tile" /> }
+    </section>
+}
+else if (Data.EnteredCode is not null)
+{
+    <p class="now-row">@L["Referral.EnteredBy", Data.EnteredCode, Data.Recruiter ?? ""]</p>
+}
+else if (SayClosed)
+{
+    <p class="now-row">@L["Referral.Closed"]</p>
 }
 
 @code {
@@ -58,8 +82,10 @@ else if (!Compact)
     [Parameter, EditorRequired] public Referral Data { get; set; } = null!;
     /// <summary>A code to fill in (the invitation link's).</summary>
     [Parameter] public string? Prefill { get; set; }
-    /// <summary>The news block: the form is folded away, and no line about a code entered earlier or a window that closed.</summary>
+    /// <summary>The news block: the form is folded away, and no line about a code entered earlier.</summary>
     [Parameter] public bool Compact { get; set; }
+    /// <summary>Say that no code can be entered any more, instead of nothing.</summary>
+    [Parameter] public bool SayClosed { get; set; }
     /// <summary>After a code was accepted: the page reads the referral page again.</summary>
     [Parameter] public EventCallback Entered { get; set; }
 
@@ -69,10 +95,16 @@ else if (!Compact)
     ReferralEntered? done;
 
     /// <summary>No reward set yet: said in brackets, so it never reads as the reward itself.</summary>
-    /// <summary>A reward in words: with its items in the block; on the page (not Compact) the gm$ and em$ only, the pictures under it show the items (a reward of items alone has no amounts and keeps the full words).</summary>
-    string Said(ReferralReward r) => !Compact && Fmt.Cash(r) is { Length: > 0 } cash ? cash : L.Reward(r);
-
     string Tba => $"({L["Referral.Tba"]})";
+
+    RenderFragment Until => @<text>
+        @if (Data.EnterUntil is { } until) { <p class="note"><Phrase Text="@L["Referral.EnterUntil"].Value"><b class="time">@Fmt.Clock(DateTimeOffset.FromUnixTimeSeconds(until).UtcDateTime, Zone, DateFormat, TimeFormat)</b></Phrase></p> }
+    </text>;
+
+    RenderFragment Field => @<div class="row">
+        <input id="referral-enter" class="field" type="text" @bind="code" @bind:event="oninput" maxlength="24" autocomplete="off" spellcheck="false" aria-invalid="@(error is not null ? "true" : null)" aria-describedby="@(Compact ? null : "referral-enter-error")" />
+        <button type="submit" class="btn btn-primary" disabled="@busy">@L["Referral.Enter"]</button>
+    </div>;
 
     protected override void OnInitialized() => code = Prefill ?? "";
 

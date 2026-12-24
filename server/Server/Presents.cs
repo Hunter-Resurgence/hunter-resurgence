@@ -143,8 +143,14 @@ public sealed partial class State
 
     long PresentMin(Facts.PresentTier t) => (t.Min + CommunityDivisor - 1) / CommunityDivisor;
 
-    static long PresentTotal(Db con, string key) =>
-        (long)con.Scalar("SELECT COUNT(*) FROM present_pickups p JOIN accounts a ON a.id = p.account_id WHERE p.event = ? AND a.banned = 0", key)!;
+    /// <summary>The community total: every pickup but a banned account's and, while decisions are applied, those made in a shadowed hunt.</summary>
+    static long PresentTotal(Db con, string key)
+    {
+        // a hunt id is unique over all accounts; ids are numbers, so they go into the text
+        var left = con.Filtering ? string.Join(',', con.UncheckedRows("SELECT id FROM expeditions WHERE shadowed = 1").Select(r => (long)r[0])) : "";
+        return (long)con.Scalar("SELECT COUNT(*) FROM present_pickups p JOIN accounts a ON a.id = p.account_id WHERE p.event = ? AND a.banned = 0"
+                                + (left.Length > 0 ? $" AND p.hunt NOT IN ({left})" : ""), key)!;
+    }
 
     static long PresentOwn(Db con, string key) =>
         (long)con.Scalar("SELECT COUNT(*) FROM present_pickups WHERE event = ? AND account_id = $a", key)!;

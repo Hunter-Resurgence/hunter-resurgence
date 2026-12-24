@@ -50,6 +50,7 @@ public sealed class SeamBeat
     internal readonly JsonObject Headers;
     internal readonly List<long?> Events = [];
     internal string? Steam, Launch;
+    internal long Created;
     internal (long Id, double Start)? Hunt;
 
     public SeamBeat(byte[] body, Req from) => (Digest, Headers) = (SHA256.HashData(body), Seam.HeadersOf(from));
@@ -75,11 +76,11 @@ public sealed class SeamBeat
     /// <summary>Read on the heartbeat's connection, inside its transaction.</summary>
     public void Read(Db con, long account, Store.Credential? under)
     {
-        Steam = con.Scalar("SELECT steam_id64 FROM accounts WHERE id = ?", account) as string;
-        if (Steam is null) return;
+        if (con.Rows("SELECT steam_id64, created_ts FROM accounts WHERE id = ?", account).FirstOrDefault() is not { } row || row[0] is not string steam) return;
+        (Steam, Created) = (steam, Convert.ToInt64(row[1]));
         Launch = under is { WebSession: false } token ? con.Scalar("SELECT launch FROM tokens WHERE hash = ?", token.Hash) as string : null;
-        if (con.Rows("SELECT id, start_ts FROM expeditions WHERE account_id = $a ORDER BY id DESC LIMIT 1").FirstOrDefault() is { } row)
-            Hunt = (Convert.ToInt64(row[0]), Convert.ToDouble(row[1]));
+        if (con.Rows("SELECT id, start_ts FROM expeditions WHERE account_id = $a ORDER BY id DESC LIMIT 1").FirstOrDefault() is { } hunt)
+            Hunt = (Convert.ToInt64(hunt[0]), Convert.ToDouble(hunt[1]));
     }
 }
 
@@ -103,6 +104,7 @@ public sealed partial class Seam : IHostedService
         Mode = (string?)cfg[SeamSettings.Mode] ?? SeamSettings.Off;
         address = (string?)cfg[SeamSettings.Service];
         On = SeamSettings.Calls(cfg) && state.Online;
+        state.Store.Filter(On && Mode == SeamSettings.Enforce);  // stored decisions count in `enforce` alone (Withheld.cs)
         if (!On) return;
         client = new(http ?? SeamClient.DefaultHttp(), new Uri(address!), SeamSettings.Secrets((string?)cfg[SeamSettings.SecretFile]), () => state.Clock());
         refs = new(state.Store.JwtKey);
@@ -117,6 +119,7 @@ public sealed partial class Seam : IHostedService
         (admitted, admittedSlots, sharedSlots) = (new(), new(SeamLimits.AdmittedSlots), new(SeamLimits.SharedSlots));
         (pathTurns, launchTurns, writeTurns, addresses) = (new(), new(), new(), new());
         addressKey = RandomNumberGenerator.GetBytes(32);
+        ReadSolo();
     }
 
     /// <summary>The configured mode.</summary>
@@ -288,17 +291,17 @@ public sealed partial class Seam : IHostedService
     public void Queue(SeamBeat beat)
     {
         if (beat.Steam is null) return;
-        var player = refs.Player(beat.Steam);
+        var (player, life) = (refs.Player(beat.Steam), refs.Life(beat.Created));
         var run = beat.Launch is null ? null : refs.Run(beat.Launch);
         var hunt = beat.Hunt is var (id, start) ? refs.Hunt(id, start) : null;
-        queue.Add(player, run, hunt, beat.Events.Count == 0, NowMs(), at => Bytes(new JsonObject
+        queue.Add(player, life, run, hunt, beat.Events.Count == 0, NowMs(), at => Bytes(new JsonObject
         {
-            ["run"] = run, ["player"] = player, ["hunt"] = hunt, ["mode"] = Mode, ["at"] = at, ["headers"] = beat.Headers, ["digest"] = Convert.ToHexStringLower(beat.Digest),
+            ["run"] = run, ["player"] = player, ["life"] = life, ["hunt"] = hunt, ["mode"] = Mode, ["at"] = at, ["headers"] = beat.Headers, ["digest"] = Convert.ToHexStringLower(beat.Digest),
             ["events"] = new JsonArray([.. beat.Events.Select(e => (JsonNode?)e)]),
         }), PerPlayer);
     }
 
-    /// <summary>One `sync` call, at most <paramref name="wait"/> with the turn: true when it succeeded and the next follows at once, because more entries wait or because more changes do and this page wrote
+    /// <summary>One `sync` call, at most <paramref name="wait"/> with the turn: true when it succeeded and the next follows 100 ms later, because more entries wait or because more changes do and this page wrote
     /// nothing. A failed one keeps what it held; changes that could not be stored are asked for again, with the cursor as before.</summary>
     public async Task<bool> SyncAsync(TimeSpan? wait = null)
     {
@@ -377,6 +380,7 @@ public sealed partial class Seam : IHostedService
                 json.WriteStartObject();
                 json.WriteString("run", of.Run);
                 json.WriteString("player", of.Player);
+                json.WriteString("life", of.Life);
                 json.WriteString("hunt", of.Hunt);
                 json.WriteNumber("beats", beats);
                 json.WriteNumber("withEvents", withEvents);

@@ -115,7 +115,7 @@ jobs:
           workspaces: native
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: dotnet build hunter-resurgence.slnx -c Release
-      # the server's tests run once, in server-ubuntu: the server ships on Linux
+      # the server's tests run once, in server-tests: the server ships on Linux
       - run: dotnet test --project tests/Resurgence.Tests -c Release --no-build
   # the launcher: its own job, in parallel with build and rust
   launcher:
@@ -174,17 +174,60 @@ jobs:
           $p = Start-Process "$root\Update.exe" -ArgumentList "--uninstall", "--silent" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "uninstall exited with $($p.ExitCode)" }
           if (Test-Path "HKCU:\Software\Classes\hunter-resurgence") { throw "the link scheme is still registered" }
-  # the server's tests, on Linux only: operators run the community server on a VPS
-  server-ubuntu:
+  # the server's tests, on Linux only: operators run the community server on a VPS. Split over parallel runners by the test class's name (.github/scripts/server-shards.mjs)
+  server-tests:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    strategy:
+      fail-fast: false # one run shows every failed test
+      matrix:
+        shard: [1, 2, 3]
     runs-on: ubuntu-latest
     env:
       RestoreLockedMode: "true"
+    outputs:
+      all: ${{ steps.all.outputs.all }}
+      ran1: ${{ steps.tests.outputs.ran1 }}
+      ran2: ${{ steps.tests.outputs.ran2 }}
+      ran3: ${{ steps.tests.outputs.ran3 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-sdk
-      - run: dotnet test --project server/Server.Tests -c Release
+      - run: dotnet build server/Server.Tests -c Release
+      - name: Count all the server's tests
+        id: all
+        shell: bash
+        run: |
+          dotnet test --project server/Server.Tests -c Release --no-build --no-ansi --list-tests > "$RUNNER_TEMP/list.log"
+          all=$(sed -n 's/^Discovered \([0-9]*\) tests\.$/\1/p' "$RUNNER_TEMP/list.log")
+          echo "all=$all" | tee -a "$GITHUB_OUTPUT"
+      - name: Server tests (this shard)
+        id: tests
+        shell: bash
+        run: |
+          set -f # the filter's * are the test runner's, not the shell's
+          filter=$(node .github/scripts/server-shards.mjs filter ${{ matrix.shard }})
+          dotnet test --project server/Server.Tests -c Release --no-build --no-ansi $filter | tee "$RUNNER_TEMP/tests.log"
+          ran=$(sed -n 's/^ *total: \([0-9]*\)$/\1/p' "$RUNNER_TEMP/tests.log")
+          echo "ran${{ matrix.shard }}=$ran" | tee -a "$GITHUB_OUTPUT"
+  # a required check of the `main: reviewed changes` ruleset: every shard passed and together they ran every test.
+  # always(): a skipped required check counts as passed, so this job must run, and fail, when a shard failed or was cancelled
+  server-ubuntu:
+    needs: [changes, server-tests]
+    if: ${{ always() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every shard passed
+        env:
+          RESULT: ${{ needs.server-tests.result }}
+        run: |
+          echo "server-tests: $RESULT"
+          [ "$RESULT" = success ]
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The shards ran every test
+        env:
+          COUNTS: ${{ needs.server-tests.outputs.all }} ${{ needs.server-tests.outputs.ran1 }} ${{ needs.server-tests.outputs.ran2 }} ${{ needs.server-tests.outputs.ran3 }}
+        run: node .github/scripts/server-shards.mjs check $COUNTS
   # the workflows, the compose file, the firewall script and the proxy's routes: errors here show only on main, on a tag or on the VPS
   scripts:
     needs: changes
@@ -226,7 +269,8 @@ jobs:
           [ "$(loop 3)" = "$(printf '%s\n' "$offsite" 'backup failed')" ] # settings.json unreadable: no plain copy without the upload
           [ "$(loop 134)" = "$(printf '%s\n' "$offsite" 'backup failed')" ]
       # the staging copy (docs/deploy.md): digest references only, its own network by name, no published port, every mount known: the only read-write ones are its own volumes,
-      # production's punch-through list is the one external volume (read-only), the binds are the six paths of SERVER_DIR and ./config (never the whole folder), read-only and never created when missing
+      # production's punch-through list is the one external volume (read-only), the binds are the six paths of SERVER_DIR and ./config (never the whole folder), read-only and never created when missing.
+      # With the optional anti-cheat file, staging-server alone is also on the external network anticheat, and without that one network the project is the same: nothing else is added, no port
       - name: Check the staging compose file
         run: |
           sha=$(printf '0%.0s' $(seq 64))
@@ -246,6 +290,15 @@ jobs:
             and (([.services[].volumes[] | select(.read_only != true) | .source] | unique) - ["serverdata", "dataprotection"] == [])
             and ([.services[].volumes[] | select(.type == "bind")] | all(.read_only == true and ((.bind.create_host_path // false) | not)))
             and (([.services[].volumes[] | select(.type == "bind") | .source] | unique | sort) == ([$c] + ["install", "mirror", "images", "avatar-uploads", "geoip.mmdb"] | map(if . == $c then . else "\($s)/\(.)" end) | sort))
+          ' > /dev/null
+          off=$(docker compose -f deploy/compose.staging.yml config --format json)
+          docker compose -f deploy/compose.staging.yml -f deploy/compose.staging.anticheat.yml config --format json | jq -e --argjson off "$off" '
+            (.networks | keys) == ["anticheat", "staging-edge"]
+            and .networks.anticheat.external == true
+            and .networks.anticheat.name == "anticheat"
+            and (.services["staging-server"].networks | keys) == ["anticheat", "staging-edge"]
+            and (.services["staging-web"].networks | keys) == ["staging-edge"]
+            and del(.networks.anticheat, .services["staging-server"].networks.anticheat) == $off
           ' > /dev/null
       - name: Check the shell scripts
         run: |

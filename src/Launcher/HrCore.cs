@@ -349,6 +349,7 @@ public static class HrCore
         ["dog_answer"] = ("The game's dog answer patch is applied", "The game's dog answer patch is not applied, the game starts without it: {Why}"),
         ["joint_guard"] = ("The game's joint guard is applied", "The game's joint guard is not applied, the game starts without it: {Why}"),
         ["empty_fetch"] = ("The game's empty fetch patch is applied", "The game's empty fetch patch is not applied, the game starts without it: {Why}"),
+        ["body_remove"] = ("The game's body remove guard is applied", "The game's body remove guard is not applied, the game starts without it: {Why}"),
         ["shot_weapon_name"] = ("The game's shot weapon name patch is applied", "The game's shot weapon name patch is not applied, the game starts without it: {Why}"),
         ["help_hint"] = ("The game's help hint patch is applied", "The game's help hint patch is not applied, the game starts without it: {Why}"),
         ["confirm_score"] = ("The game's confirm kill score patch is applied", "The game's confirm kill score patch is not applied, the game starts without it: {Why}"),
@@ -376,6 +377,7 @@ public static class HrCore
         ["content_folder"] = ("The game's content folder patch is applied", "The game's content folder patch is not applied, the game starts without it: {Why}"),
         ["guest_clock"] = ("The game's guest clock patch is applied", "The game's guest clock patch is not applied, the game starts without it: {Why}"),
         ["guest_calls"] = ("The game's guest calls patch is applied", "The game's guest calls patch is not applied, the game starts without it: {Why}"),
+        ["device_lost"] = ("The game's lost device patch is applied", "The game's lost device patch is not applied, the game starts without it: {Why}"),
         ["log_lock"] = ("The game's log lock is applied", "The game's log lock is not applied, the game starts without it: {Why}"),
         ["payload"] = ("The game's payload is started", "The game's payload is not started, the game starts without it: {Why}"),
     };

@@ -1096,6 +1096,8 @@ public sealed partial class State
     public const long DefaultInventoryCapacity = 20000;
     /// <summary>The Increased Capacity item: each owned row adds its 10000 g to the capacity, so the connect sends one.</summary>
     const long BackpackItem = 92;
+    /// <summary>The five duck callers the game hangs on the Duck Caller Lanyard, at slots 35 to 39.</summary>
+    static readonly long[] LanyardCallers = [779, 234, 549, 235, 569];
     /// <summary>settings.json `default_inventory_capacity`, in grams: what every account carries; the Increased Capacity item adds 10000 more.</summary>
     public long InventoryCapacity { get; set; } = DefaultInventoryCapacity;
     /// <summary>The weapon families: every weapon item of the catalogue is in exactly one, its weapon type (docs/server.md, "Weapon families"). A weapon type has one shooting skill.</summary>
@@ -1223,6 +1225,7 @@ public sealed partial class State
         }
         Store = new Store(dbPath, this, upkeep, migrate);  // the aggregates of its connections, and the fill of the schema step, judge the campaign's harvests by this state's ammunition rule (EventCountsTable)
         games.Hidden = Store.HiddenAmong;
+        games.Solo = Solo;
         if (upkeep)
         {
             Store.PurgeExpired();
@@ -1743,23 +1746,23 @@ public sealed partial class State
     /// <summary>Statistics/total for a user_id: the restored statistics plus the server hunts (the open one so far). On a community server that is
     /// the account of one the player may see (<see cref="SeenAccount"/>; a new account's base is empty), null for anyone else; on a
     /// local server only the player's own with a restored profile, else null.</summary>
-    public byte[]? StatisticsReply(long account, byte[] formBody) => PublicReply(account, formBody, RestoredReads.StatisticsTotal);
+    public byte[]? StatisticsReply(long account, byte[] formBody) => PublicReply(account, formBody, (con, own) => StatisticsSeen(con, con.Account!.Value, own));
 
     /// <summary>The reply of a per-user_id read of the restored rows: on a community server the account's of one the player may see (<see cref="SeenAccount"/>; null for anyone else), else the player's own.</summary>
-    byte[]? PublicReply(long account, byte[] formBody, Func<Db, JsonNode> read)
+    byte[]? PublicReply(long account, byte[] formBody, Func<Db, bool, JsonNode> read)
     {
         var userId = Form1(Py.ParseQs(Encoding.UTF8.GetString(formBody)), "user_id");
         if (!Online || userId == Py.Str(Account(account)["user_id"]))
-            return RestoredReply(account, formBody, read);
+            return RestoredReply(account, formBody, con => read(con, true));
         if (!long.TryParse(userId, out var id) || SeenAccount(account, id) is not { } other)
             return null;
         using var con = Con(other);
-        return Py.DumpBytes(read(con));
+        return Py.DumpBytes(read(con, other == account));
     }
 
     /// <summary>Achievement/stats for a user_id: the restored achievements with the times this server stored (<see cref="AwardAchievements"/>).
     /// On a community server the account's of one the player may see (<see cref="SeenAccount"/>), null for anyone else; otherwise as <see cref="StatisticsReply"/>.</summary>
-    public byte[]? AchievementReply(long account, byte[] formBody) => PublicReply(account, formBody, RestoredReads.AchievementStats);
+    public byte[]? AchievementReply(long account, byte[] formBody) => PublicReply(account, formBody, (con, _) => RestoredReads.AchievementStats(con));
 
     const int RecentAchievements = 10;
     const long MaxEarnTime = 253402300799;  // 9999-12-31: a restored time past it (milliseconds) shows as that day
@@ -1828,7 +1831,7 @@ public sealed partial class State
             return null;
         if (Online)
         {
-            me["rank"] = Store.Rank(account, LocalAccount);  // the rank among this server's players, never a backup's
+            me["rank"] = Store.Rank(account, LocalAccount, account);  // the rank among this server's players, never a backup's
             OwnedResumeCards(con, me);
         }
         if (PageLanguageOf(account) is { } launched)
@@ -1981,6 +1984,9 @@ public sealed partial class State
             rows = EnsureFuel(con, Items(con, Clock()));
             if (AllLicenses)
                 UnlimitedLicenses(rows);
+            // a game starting with a caller already on the lanyard cannot equip it; from the backpack it hangs them there itself (#1752)
+            foreach (var held in rows)
+                if (Py.L(held!["slot"]) is >= 35 and <= 39 && LanyardCallers.Contains(Py.L(held["item_id"]))) held["slot"] = 1;
             // the game adds the capacity of every owned Increased Capacity row, so a second copy would add 10 more: it gets one
             var seenBackpack = false;
             foreach (var bag in rows.ToList())

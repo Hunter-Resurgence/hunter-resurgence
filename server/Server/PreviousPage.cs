@@ -99,7 +99,7 @@ public sealed class PreviousPage
         if (links != 1) throw Other("the page's style sheet link", links, 1);
         if (heads != 1) throw Other("the page's head", heads, 1);
         var standIn = ClientPages.Embedded("stand-in.js").Replace("__PAGE__", JsonSerializer.Serialize(new { css = style.Version, js = script.Version, settings }));
-        var head = $"<script>{standIn}</script>{Replay.TimerFix.KeybindingScript}{Replay.TimerFix.PaintFix}{Replay.TimerFix.CarryFix}{Replay.TimerFix.ClientStyle}";  // the last of them ends with `</head>`
+        var head = $"<script>{standIn}</script>{Replay.TimerFix.KeybindingScript}{Replay.TimerFix.PaintFix}{Replay.TimerFix.CarryFix}{Replay.TimerFix.DragFix}{Replay.TimerFix.ClientStyle}";  // the last of them ends with `</head>`
         page = Encoding.Latin1.GetBytes(HeadEnd.Replace(StyleLink.Replace(html, ""), head.Replace("$", "$$")));
     }
 

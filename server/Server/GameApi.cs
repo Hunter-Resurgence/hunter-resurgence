@@ -297,8 +297,8 @@ public static class GameApi
             // the boards of the original's pages: a player's token, community server only, the current season (leaderboards_all, leaderboard_details, current_personal) or an ended one (hall of fame);
             // no board answers past its top 100 but the player's own window (docs/server.md#who-sees-whom)
             var site = $"https://{game.Web}";
-            api.MapExactPost(game, LEADERBOARDS_ALL, r => !s.Online ? null : Own(game, r, _ => FormValue(r, "type") is { } type && (type == "1" || type == "2")
-                    ? new(200, JsonAnyOrigin(), s.BoardsAllReply(type == "2", site), "state") : null))
+            api.MapExactPost(game, LEADERBOARDS_ALL, r => !s.Online ? null : Own(game, r, a => FormValue(r, "type") is { } type && (type == "1" || type == "2")
+                    ? new(200, JsonAnyOrigin(), s.BoardsAllReply(type == "2", site, a), "state") : null))
                .WithName("LeaderboardsAll").WithSummary("The species boards of the current season: the best 5 of each")
                .WithDescription("`[{id, define, name, scoretype, total, records: [{id, animal_id, rank, scoretype, score, scoreType, user: {id, handle, avatar}}]}]` for `type` 1 (score) or 2 (range, `score` in metres), one block per species with a ranked hunter. "
                                 + "`id` and `animal_id` of a record are the kill's id (a restored one's original id). Needs a player's token (else the expired-token reply). Community server only.")
@@ -310,7 +310,7 @@ public static class GameApi
                                 + "Needs a player's token (else the expired-token reply). Community server only; a species the catalogue lacks is not answered.")
                .Body<BoardDetailsForm>(Form).Produces(200, contentType: "application/json");
             api.MapExactPost(game, HALL_OF_FAME, r => !s.Online ? null
-                    : Own(game, r, _ => new(200, JsonAnyOrigin(), s.HallOfFameReply(long.TryParse(FormValue(r, "season_no"), out var n) ? n : null, site), "state")))
+                    : Own(game, r, a => new(200, JsonAnyOrigin(), s.HallOfFameReply(long.TryParse(FormValue(r, "season_no"), out var n) ? n : null, site, a), "state")))
                .WithName("LeaderboardsHallOfFame").WithSummary("The Hall of Fame of an ended season")
                .WithDescription("`[{speciesId, score, range}]`, the best score (`score` a text) and the best range of each species of the season `season_no` (default the one before the current season); `[]` for the current season, 0 and a season that does not exist. A species with no winner is left out. "
                                 + "Needs a player's token (else the expired-token reply). Community server only.")
@@ -502,7 +502,7 @@ public static class GameApi
                 var m = UserProfile.Match(r.Path);
                 if (!s.Online || r.Method != "GET" || !m.Success) return null;
                 return long.TryParse(m.Groups[1].Value, out var id) && s.Authenticate(r.Tokens(), r.Ip) is { } caller && s.SeenAccount(caller, id) is { } a
-                    ? new(200, [("Content-Type", "application/vnd.game_data.user.profile+json"), .. Cors(r.Header)], s.UserProfileReply(a), "state")
+                    ? new(200, [("Content-Type", "application/vnd.game_data.user.profile+json"), .. Cors(r.Header)], s.UserProfileReply(a, a == caller), "state")
                     : new(404, [("Content-Type", "application/vnd.goa.error"), .. Cors(r.Header)], Encoding.UTF8.GetBytes(EmptyReplies.Missing), "state");
             });
             api.MapGet("/v1/game/user/{id}/profile", userProfile).ExcludeFromDescription();  // the current build's path of the same page
@@ -511,7 +511,7 @@ public static class GameApi
                 var m = UserRanks.Match(r.Path);
                 if (!s.Online || r.Method != "GET" || !m.Success) return null;
                 return long.TryParse(m.Groups[1].Value, out var id) && s.Authenticate(r.Tokens(), r.Ip) is { } caller && s.SeenAccount(caller, id) is { } a
-                    ? new(200, [("Content-Type", "application/vnd.game_data.user.rank+json; type=collection"), .. Cors(r.Header)], s.RanksReply(a), "state")
+                    ? new(200, [("Content-Type", "application/vnd.game_data.user.rank+json; type=collection"), .. Cors(r.Header)], s.RanksReply(a, a == caller), "state")
                     : new(404, [("Content-Type", "application/vnd.goa.error"), .. Cors(r.Header)], Encoding.UTF8.GetBytes(EmptyReplies.Missing), "state");
             });
             api.MapGet("/v1/game/user/{id}/ranks", userRanks).ExcludeFromDescription();  // the current build's path of the same page
