@@ -369,7 +369,7 @@ public class RestoreKeepTests : StateTestBase
         Assert.Equal((1, 3, 2, false), ((int)dry.Total["accounts"]!, (int)dry.Total["given"]!, (int)dry.Total["skippedBundles"]!, (bool)dry.Total["applied"]!));
         Assert.Empty(Owned(6101));  // a dry run writes nothing
 
-        var done = Parts(state.RepairRestores(apply: true));
+        var done = Parts(state.RepairRestores(apply: true, undo: TextWriter.Null));
         Assert.Equal(dry.Items.Select(l => l.ToJsonString()), done.Items.Select(l => l.ToJsonString()));  // the same lines
         Assert.Equal((1, 1, 1), (Owned(6101).Length, Owned(6102).Length, Owned(6104).Length));
         Assert.Equal((0, 0, 0, 1), (Owned(6106).Length, Owned(6103).Length, Owned(6109).Length, Owned(744).Length));  // the service's copy was never lost here: not given twice
@@ -378,7 +378,7 @@ public class RestoreKeepTests : StateTestBase
         var (offer, _, why) = state.WebSell(ME, Owned(6102).Single());
         Assert.Equal(("gm", 68L, ""), (offer?.Currency, offer?.Refund, why));
 
-        var again = Parts(state.RepairRestores(apply: true));
+        var again = Parts(state.RepairRestores(apply: true, undo: TextWriter.Null));
         Assert.Empty(again.Items);  // a second run lists nothing
         Assert.Equal((0, 0), ((int)again.Total["accounts"]!, (int)again.Total["given"]!));
     }
@@ -395,7 +395,7 @@ public class RestoreKeepTests : StateTestBase
             con.Exec("INSERT INTO wallet_log (account_id, ts, currency, amount, after, summary, item_ids) VALUES ($a, ?, 'gm', 5, 5, ?, '[6101]')", (long)Py.Now(), State.SOLD + "Test Bow");
         Buy(6101);
         OldRestore();
-        var done = Parts(state.RepairRestores(apply: true));
+        var done = Parts(state.RepairRestores(apply: true, undo: TextWriter.Null));
         Assert.Equal([(6101L, 1), (6102L, 1)], done.Items.Select(l => ((long)l["item"]!, (int)l["given"]!)));  // the gm$ sight stays given back, the sold em$ one is not
         Assert.Equal("gm", One("SELECT currency FROM purchases WHERE account_id = $a AND item_id = 6102"));
     }
@@ -409,7 +409,7 @@ public class RestoreKeepTests : StateTestBase
         using (var con = state.Store.Open(ME))
             con.Exec("UPDATE wallet_log SET ts = ts - 1000 WHERE account_id = $a");  // the payments are older than the restore, as they would be
         var (items, wallet) = (Held().Count, state.Wallet(ME)!.ToJsonString());
-        var run = Parts(state.RepairRestores(apply: true));
+        var run = Parts(state.RepairRestores(apply: true, undo: TextWriter.Null));
         Assert.Empty(run.Items);  // nothing to list: not given twice
         Assert.Equal((items, wallet), (Held().Count, state.Wallet(ME)!.ToJsonString()));
     }
@@ -427,7 +427,7 @@ public class RestoreKeepTests : StateTestBase
             con.Exec("INSERT INTO lodges (account_id, source, id, node) VALUES ($a, ?, '61', ?)", State.LodgeList, """{"id": 61, "lodge_type_id": 780, "name": "Restored"}""");
         }
         var wallet = state.Wallet(ME)!.ToJsonString();
-        var run = Parts(state.RepairRestores(apply: true));
+        var run = Parts(state.RepairRestores(apply: true, undo: TextWriter.Null));
         Assert.Equal([780L, 6101L, 6102L], run.Items.Select(l => (long)l["item"]!));
         Assert.Equal([(0, 1), (0, 1), (1, 0)], run.Items.Select(l => ((int)l["given"]!, (int)l["overLimit"]!)));
         Assert.Equal([9201L], Owned(6101));  // the restored bow only
@@ -436,7 +436,7 @@ public class RestoreKeepTests : StateTestBase
         Assert.Single(Owned(6102));
         Assert.Equal(wallet, state.Wallet(ME)!.ToJsonString());  // no em$ or gm$ row: nothing is refunded
         Assert.Equal((2, 1), ((int)run.Total["skippedOverLimit"]!, (int)run.Total["given"]!));
-        Assert.Empty(Parts(state.RepairRestores(apply: true)).Items);  // the left copies are not listed again
+        Assert.Empty(Parts(state.RepairRestores(apply: true, undo: TextWriter.Null)).Items);  // the left copies are not listed again
     }
 
     [Fact]
@@ -445,7 +445,7 @@ public class RestoreKeepTests : StateTestBase
         Buy(780);  // lodge 10,000,000, the highest id: once it is gone the plain counter would give it again
         OldRestore();
         Assert.Empty(LodgeIds());
-        var run = Parts(state.RepairRestores(apply: true));
+        var run = Parts(state.RepairRestores(apply: true, undo: TextWriter.Null));
         Assert.Equal((780L, 1), ((long)run.Items[0]["item"]!, (int)run.Items[0]["given"]!));
         Assert.Equal(["10000001"], LodgeIds());  // never the old id, never one below 10,000,000
         Assert.Equal(1L, LodgesOfType(780));
@@ -482,5 +482,114 @@ public class RestoreKeepTests : StateTestBase
         Assert.Null(node["weapon_slots"]![1]!["weapon_id"]);  // names nothing the account owns
         Assert.Equal(30L, node["animal_slots"]![0]!["trophy_id"]!.GetValue<long>());  // a harvest made here stays mounted
         Assert.Null(node["animal_slots"]![1]!["trophy_id"]);  // a trophy of an earlier restore that this one lacks
+    }
+
+    /// <summary>The account's skill rows as `kind key xp`, for the keys asked.</summary>
+    double Xp(string kind, long key) => Convert.ToDouble(One("SELECT xp FROM skills WHERE account_id = $a AND kind = ? AND key = ?", kind, key));
+
+    void Sql(string sql, params object[] args)
+    {
+        using var con = state.Store.Open(ME);
+        con.Exec(sql, args);
+    }
+
+    [Fact]
+    public void TestAnUploadRaisesSkillsTheBackupHoldsHigherAndNeverLowersOne()
+    {
+        using (var con = state.Store.Open(ME))  // the zip holds tracking 1.5 and spotting 2 for every species, weapon 200 at 10.2
+        {
+            PlayerRows.SetSkill(con, "tracking", 5, Skills.Xp(3));
+            PlayerRows.SetSkill(con, "spotting", 5, Skills.Xp(1.2));
+            PlayerRows.SetSkill(con, "weapon", 200, Skills.Xp(12));
+        }
+        var zip = Zip();
+        var result = Restorer.Import(state, zip, ME, tmp);
+        Assert.Contains("skills: kept 2 higher rows of the account", result.Report);
+        Assert.Equal((Skills.Xp(3), Skills.Xp(2), Skills.Xp(12)), (Xp("tracking", 5), Xp("spotting", 5), Xp("weapon", 200)));
+        Restorer.Import(state, zip, ME, tmp);
+        Assert.Equal((Skills.Xp(3), Skills.Xp(2), Skills.Xp(12)), (Xp("tracking", 5), Xp("spotting", 5), Xp("weapon", 200)));
+    }
+
+    [Theory]
+    [InlineData(true)]  // an own backup
+    [InlineData(false)]  // a public zip
+    public void TestAnUploadKeepsTheItemsGivenHereOnceAndAGivenCopyOverItsLimitIsDropped(bool wallet)
+    {
+        Assert.True(state.GrantItems(ME, 6101));  // one only: the zip brings its own
+        Assert.True(state.GrantItems(ME, 6106, 2));
+        var zip = Zip(Copy(6101, 9201), wallet: wallet);
+
+        var result = Restorer.Import(state, zip, ME, tmp);
+
+        Assert.Contains("got here, put back: 2", result.Report);
+        Assert.Equal([9201L], Owned(6101));
+        Assert.Equal(2, Owned(6106).Length);
+        Restorer.Import(state, zip, ME, tmp);
+        Assert.Equal((1, 2, 1, 1), (Owned(6101).Length, Owned(6106).Length, Owned(512).Length, Owned(10).Length));
+    }
+
+    [Fact]
+    public void TestAnUploadKeepsGearWithoutARecordButNoMoreOfAStackThanWasGiven()
+    {
+        Assert.True(state.GrantItems(ME, 6120));  // one box of an ammunition given
+        Sql("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, 700, 6106, 0, '{}', NULL)");  // gear an operator gave before grants left a record
+        Sql("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, 701, 6120, 0, '{}', 10)");  // a free box the server made
+        Sql("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, 702, 6120, 0, '{\"__clone\": \"launch\"}', 10)");  // and a hunt's copy
+
+        var zip = Zip();
+        Restorer.Import(state, zip, ME, tmp);
+        Restorer.Import(state, zip, ME, tmp);
+
+        Assert.Equal((1, 1), (Owned(6106).Length, Owned(6120).Length));
+        Assert.Equal((1, 1), (Owned(512).Length, Owned(10).Length));  // the start kit's copies are not counted as got here
+    }
+
+    /// <summary>What a restore made before #1924 left: the items got here gone, no line in its report about them.</summary>
+    void DroppedByAnOlderRestore(params long[] items)
+    {
+        foreach (var item in items) Sql("DELETE FROM items WHERE account_id = $a AND item_id = ?", item);
+        Sql("DELETE FROM lodges WHERE account_id = $a");
+        OldRestore();
+    }
+
+    [Fact]
+    public void TestTheRepairGivesBackTheItemsGotHereOnceAndItsUndoTakesThemBack()
+    {
+        Assert.True(state.GrantItems(ME, 6101));
+        Assert.True(state.GrantItems(ME, 6106, 2));
+        Assert.True(state.GrantItems(ME, 6120));
+        Assert.True(state.GrantItems(ME, 780));
+        DroppedByAnOlderRestore(6101, 6106, 6120, 780);
+        Sql("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, 700, 6106, 0, '{}', NULL)");  // one given back by hand since
+        var before = (string.Join(";", Held()), string.Join(";", LodgeIds()));
+
+        var dry = Parts(state.RepairRestores(apply: false));
+        Assert.Equal([(780L, 1), (6101L, 1), (6106L, 1)], dry.Items.Select(l => ((long)l["item"]!, (int)l["given"]!)));
+        Assert.All(dry.Items, l => Assert.Equal("got here", (string)l["from"]!));
+        Assert.Equal((1, 3, 1), ((int)dry.Total["accounts"]!, (int)dry.Total["given"]!, (int)dry.Total["skippedConsumables"]!));
+        Assert.Equal(before, (string.Join(";", Held()), string.Join(";", LodgeIds())));
+
+        var undo = new StringWriter();
+        var done = Parts(state.RepairRestores(apply: true, undo: undo));
+        Assert.Equal(dry.Items.Select(l => l.ToJsonString()), done.Items.Select(l => l.ToJsonString()));
+        Assert.Equal((1, 2, 1), (Owned(6101).Length, Owned(6106).Length, Owned(780).Length));
+        Assert.Single(LodgeIds());
+        Assert.Empty(Parts(state.RepairRestores(apply: true, undo: TextWriter.Null)).Items);
+
+        var lines = undo.ToString().Split('\n');
+        Assert.Equal("""{"restored":3,"skipped":0,"applied":false}""", state.UndoRepair(lines, apply: false));
+        Assert.Equal("""{"restored":3,"skipped":0,"applied":true}""", state.UndoRepair(lines, apply: true));
+        Assert.Equal(before, (string.Join(";", Held()), string.Join(";", LodgeIds())));
+        Assert.Equal("""{"restored":0,"skipped":3,"applied":true}""", state.UndoRepair(lines, apply: true));
+        Assert.Equal(3, Parts(state.RepairRestores(apply: false)).Items.Length);  // the restore is judged again
+    }
+
+    [Fact]
+    public void TestTheRepairGivesNothingBackAfterARestoreThatKeptWhatWasGotHere()
+    {
+        Assert.True(state.GrantItems(ME, 6106));
+        Restorer.Import(state, Zip(), ME, tmp);
+        Sql("DELETE FROM items WHERE account_id = $a AND item_id = 6106");  // taken away by an operator afterwards
+        Assert.Empty(Parts(state.RepairRestores(apply: true, undo: TextWriter.Null)).Items);
     }
 }

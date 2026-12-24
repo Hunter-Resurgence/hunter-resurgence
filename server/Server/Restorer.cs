@@ -440,15 +440,16 @@ public static class Restorer
         // a fill (an archive claim over a restore of the account's own backup) replaces nothing: only a table with no row of the account is written, and an extra only under a path it lacks
         var empty = new[] { "profile", "wallet", "items", "skills", "statistics", "achievements", "trophies", "lodges", "loadouts" }
             .Where(t => filled is null || con.Scalar($"SELECT 1 FROM {t} WHERE account_id = $a") is null).ToHashSet();
-        // the account's wallet, and what it bought here (for an archive claim what it won or was given here too), are read before the rows are replaced: a restore without a wallet leaves the wallet, and those copies are put back (#1473)
+        // the account's wallet, what it bought or got here, the trophies it won here and its skills are read before the rows are replaced: a restore without a wallet leaves the wallet, those copies and trophies are put back and no skill is lowered (#1473, #1924)
         double? Own(string currency) => con.Scalar("SELECT amount FROM wallet WHERE account_id = $a AND currency = ?", currency) is { } v ? Convert.ToDouble(v, System.Globalization.CultureInfo.InvariantCulture) : null;
         var (ownEm, ownGm) = (Own("em"), Own("gm"));
         var archived = sha.StartsWith("archive:", StringComparison.Ordinal);
         var claim = archived && filled is null;  // a plain archive claim keeps the account's missions (#2199), and the items and trophies won or given here (#2206)
-        var bought = filled is null ? state.BoughtBefore(con, rewards: claim) : null;
-        var wonTrophies = claim ? state.WonTrophies(con) : [];
+        var bought = filled is null ? state.BoughtBefore(con) : null;
+        var wonTrophies = filled is null ? state.WonTrophies(con) : [];
+        var ownSkills = filled is null ? State.SkillRows(con) : [];
         State.KeptLodges? keptLodges = null;
-        if (filled is null) PlayerRows.ClearModel(con, keepPrizes: archived || m.Wallet is null, claim: claim);  // a claim, or a backup without a wallet, keeps the account's wallet, so what paid into it stays recorded
+        if (filled is null) PlayerRows.ClearModel(con, keepPrizes: archived || m.Wallet is null, claim: claim, restore: true);  // a claim, or a backup without a wallet, keeps the account's wallet, so what paid into it stays recorded
         var lines = new List<string>();
         var dropped = new List<string>();
         var personal = 0;
@@ -503,9 +504,10 @@ public static class Restorer
                 PlayerRows.MarkRestored(con, i.Guid, i.ItemId);
             }
 
-            // the copies of items the account bought here (for an archive claim won or was given here too) come back next to the restored ones (State.KeepBought); the restored loadouts and equipped slots win
+            // the copies of items the account bought or got here come back next to the restored ones (State.KeepBought); the restored loadouts and equipped slots win
             // a refund of a dropped copy only when the restore keeps the account's wallet: a zip's wallet replaces it, money and all
             if (bought is not null) keptLodges = state.KeepBought(con, bought, m.Lodges.Select(l => State.LodgeTypeOf(l.Node)), refund: m.Wallet is null, lines);
+            if (filled is null) lines.Add(State.GotHerePutBack + (keptLodges?.GotHere ?? 0));  // also 0: `admin restore-repair` takes a restore with this line to have dropped nothing got here
 
             // every restore leaves at least the starting kit: each start item id the account lacks is added as a new account gets it (its slot unless taken, else the backpack)
             var added = PlayerRows.AddMissingStart(con, kit, con.Rows("SELECT item_id, slot FROM items WHERE account_id = $a").Select(r => ((long)r[0], (long)r[1])), (long)con.Scalar("SELECT COALESCE(MAX(guid), 0) FROM items WHERE account_id = $a")!);
@@ -545,6 +547,9 @@ public static class Restorer
             }
             dropped.Add(estimated == 0 ? SkillsNotInTheZip : SkillsNotInTheZipEstimated);
         }
+
+        if (filled is null && state.KeepSkills(con, ownSkills) is > 0 and var higher)
+            lines.Add($"{State.SkillsKept}{higher} higher rows of the account");
 
         if (m.Stats is { } st && empty.Contains("statistics"))
             PlayerRows.SetStatistics(con, st.UserStats, st.Distance, st.Duration, st.BustThroughScore, st.LaneBanditScore);
