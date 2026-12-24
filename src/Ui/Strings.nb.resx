@@ -1825,7 +1825,7 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Problemrapporten kunne ikke sendes: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Gikk noe galt? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Sende problemrapporter?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Hvis spillet ikke starter, kan launcheren sende oss sin egen logg, spillets logger, Windows-krasjhendelser for spillet, launcheren og WebView2 og spillets siste krasjdump slik at vi kan fikse det. Hvis spillet frøs, kan den også sende et lite utdrag av spillets minne.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Hvis spillet ikke starter, kan launcheren sende oss sin egen logg, spillets logger, Windows-krasjhendelser for spillet, launcheren og WebView2 og spillets siste krasjdump slik at vi kan fikse det.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Vis filer</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Send automatisk</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Spør meg hver gang</value></data>

@@ -1825,7 +1825,7 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Le rapport de problème n'a pas pu être envoyé : {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Un souci ? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Envoyer des rapports de problème ?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Si le jeu ne démarre pas, le launcher peut nous envoyer son propre journal, les journaux du jeu, les événements de plantage Windows du jeu, du launcher et de WebView2 et le dernier vidage de plantage du jeu pour que nous le corrigions. Si le jeu s’est figé, il peut aussi envoyer un petit relevé de la mémoire du jeu.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Si le jeu ne démarre pas, le launcher peut nous envoyer son propre journal, les journaux du jeu, les événements de plantage Windows du jeu, du launcher et de WebView2 et le dernier vidage de plantage du jeu pour que nous le corrigions.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Afficher les fichiers</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Envoyer automatiquement</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Me demander à chaque fois</value></data>

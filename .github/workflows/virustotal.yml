@@ -54,6 +54,7 @@ jobs:
           [ -n "$nuspec" ] && main=$(unzip -p "$pkg" "$nuspec" | sed -n 's:.*<mainExe>\([^<]*\)</mainExe>.*:\1:p' | head -n 1 | tr -d '\r')
           if [ -n "$stub" ]; then unzip -j -o "$pkg" "$stub" -d package > /dev/null || { rm -f "package/${stub##*/}"; echo "::notice::No VirusTotal result for the update stub: it could not be extracted from $(basename "$pkg")"; }; else echo "::notice::No VirusTotal result for the update stub: none in $(basename "$pkg")"; fi
           if [ -n "$main" ]; then unzip -j -o "$pkg" "lib/app/$main" -d package > /dev/null || { rm -f "package/${main##*/}"; echo "::notice::No VirusTotal result for the launcher exe: it could not be extracted from $(basename "$pkg")"; }; else echo "::notice::No VirusTotal result for the launcher exe: no mainExe found in $(basename "$pkg")"; fi
+          unzip -j -o "$pkg" lib/app/hr_dump.exe -d package > /dev/null || { rm -f package/hr_dump.exe; echo "::notice::No VirusTotal result for hr_dump.exe: it could not be extracted from $(basename "$pkg")"; }
           exit 0
       # the download first, then the exes of the package: the order of the notes
       - run: |

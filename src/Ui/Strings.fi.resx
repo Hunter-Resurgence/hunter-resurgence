@@ -1825,7 +1825,7 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Ongelmaraporttia ei voitu lähettää: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Meni jokin pieleen? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Lähetetäänkö ongelmaraportit?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Jos peli ei käynnisty, launcher voi lähettää meille oman lokinsa, pelin lokit, pelin, launcherin ja WebView2:n Windows-kaatumistapahtumat sekä pelin viimeisimmän kaatumisvedoksen, jotta voimme korjata ongelman. Jos peli jumiutui, se voi lähettää myös pienen tallenteen pelin muistista.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Jos peli ei käynnisty, launcher voi lähettää meille oman lokinsa, pelin lokit, pelin, launcherin ja WebView2:n Windows-kaatumistapahtumat sekä pelin viimeisimmän kaatumisvedoksen, jotta voimme korjata ongelman.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Näytä tiedostot</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Lähetä automaattisesti</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Kysy joka kerta</value></data>

@@ -1825,7 +1825,7 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Raportul de problemă nu a putut fi trimis: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Ceva nu a mers bine? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Trimiteți rapoarte de probleme?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Dacă jocul nu pornește, launcherul ne poate trimite jurnalul propriu, jurnalele jocului, evenimentele de blocare Windows ale jocului, ale launcherului și ale WebView2 și ultimul dump de blocare al jocului ca să remediem problema. Dacă jocul s-a blocat, poate trimite și o mică înregistrare a memoriei jocului.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Dacă jocul nu pornește, launcherul ne poate trimite jurnalul propriu, jurnalele jocului, evenimentele de blocare Windows ale jocului, ale launcherului și ale WebView2 și ultimul dump de blocare al jocului ca să remediem problema.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Arătați fișierele</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Trimiteți automat</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Întrebați-mă de fiecare dată</value></data>

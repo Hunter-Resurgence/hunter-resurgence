@@ -13,15 +13,24 @@ public sealed class HangWatchTests
     {
         var timer = new HangTimer(HangWatch.NotResponding);
         // Windows says "hung" 5 s after the last message: seen from second 100 on, the window has not responded since 95
-        Assert.False(timer.Look(true, S(100)));
-        Assert.False(timer.Look(true, S(124)));
+        for (var s = 100; s <= 124; s++) Assert.False(timer.Look(true, S(s)));
         Assert.False(timer.Look(false, S(124.5))); // it answers after 29.5 s
-        Assert.False(timer.Look(true, S(125)));
-        Assert.False(timer.Look(true, S(149.9)));
+        for (var s = 125; s < 150; s++) Assert.False(timer.Look(true, S(s)));
         Assert.True(timer.Look(true, S(150)));
         Assert.False(timer.Look(true, S(151)));
         Assert.False(timer.Look(false, S(152)));
-        Assert.False(timer.Look(true, S(300)));
+        Assert.False(timer.Look(true, S(153)));
+    }
+
+    // looks far apart (the PC slept) are not 30 s in a row
+    [Fact]
+    public void AGapBetweenTheLooksStartsTheCountAgain()
+    {
+        var timer = new HangTimer(HangWatch.NotResponding);
+        Assert.False(timer.Look(true, S(100)));
+        Assert.False(timer.Look(true, S(160)));
+        for (var s = 161; s < 185; s++) Assert.False(timer.Look(true, S(s)));
+        Assert.True(timer.Look(true, S(185)));
     }
 
     [Fact]

@@ -1825,7 +1825,7 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>The problem report could not be sent: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Something went wrong? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Send problem reports?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>If the game fails to start, the launcher can send us its own log, the game's logs, Windows crash events of the game, the launcher and WebView2, and the game's last crash dump so we can fix it. If the game froze, it can also send a small record of the game's memory.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>If the game fails to start, the launcher can send us its own log, the game's logs, Windows crash events of the game, the launcher and WebView2, and the game's last crash dump so we can fix it.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Show files</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Send automatically</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Ask me each time</value></data>

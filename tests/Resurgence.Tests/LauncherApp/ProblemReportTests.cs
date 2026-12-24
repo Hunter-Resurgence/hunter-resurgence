@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO.Compression;
+using System.Runtime.InteropServices;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -63,6 +64,26 @@ public class ProblemReportTests
         _ = Diagnostics.ReadPopups("no-such-game.exe").ToList();
     }
 
+    // #1443: a hang Windows notes itself (Application Hang, 1002) is in events.txt. The event is written to this PC's Application log, naming an exe that does not exist
+    [Fact]
+    public void WindowsApplicationHangEventIsRead()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var exe = $"hr-test-{Guid.NewGuid().ToString("N")[..8]}.exe"; // short: the scrub removes long hex runs
+        var log = RegisterEventSource(null, "Application Hang");
+        Assert.NotEqual(0, log);
+        try { Assert.True(ReportEvent(log, 1 /* error */, 0, 1002, 0, 2, 0, [exe, "1.0.0.0"], 0)); }
+        finally { DeregisterEventSource(log); }
+        var read = new List<string>();
+        for (var waited = System.Diagnostics.Stopwatch.StartNew(); read.Count == 0 && waited.Elapsed < TimeSpan.FromSeconds(30); Thread.Sleep(100))
+            read = Diagnostics.ReadEvents([exe]).ToList();
+        Assert.Contains(exe, Assert.Single(read));
+    }
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, EntryPoint = "RegisterEventSourceW")] static extern nint RegisterEventSource(string? server, string source);
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, EntryPoint = "ReportEventW")] static extern bool ReportEvent(nint log, ushort type, ushort category, uint id, nint user, ushort strings, uint dataSize, string[] texts, nint data);
+    [DllImport("advapi32.dll")] static extern bool DeregisterEventSource(nint log);
+
     /// <summary>A clean install of one DLL, steam_api.dll of "steam", as the table of a clean install lists it.</summary>
     static readonly Dictionary<string, (long, string)> CleanTable = new() { ["steam_api.dll"] = (5, Convert.ToHexString(SHA256.HashData("steam"u8))) };
 
@@ -108,7 +129,10 @@ public class ProblemReportTests
     // #1836: the dump goes into the report of the run it is of, and into no other
     [Theory]
     [InlineData(60, 50, 4242, "manual", true)]  // the last run's own process
-    [InlineData(60, 50, null, "exitcode", true)] // a run that kept no process id
+    [InlineData(60, 50, null, "manual", true)]  // a run that kept no process id
+    [InlineData(60, 50, 4242, "exitcode", false)] // an automatic report never takes it
+    [InlineData(60, 50, 4242, "nowindow", false)]
+    [InlineData(60, 50, 4242, "short", false)]
     [InlineData(7200, 100, 7, "manual", true)]  // written after the last recorded run ended: a game that still hangs
     [InlineData(60, 90, 7, "manual", false)]    // another process than the last run's, and not after it
     [InlineData(-60, 1, 4242, "manual", false)] // written before the last run started: an earlier game's

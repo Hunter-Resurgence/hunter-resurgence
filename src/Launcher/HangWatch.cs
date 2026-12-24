@@ -9,12 +9,16 @@ namespace Resurgence.Launcher;
 /// <summary>How long a game's window has not responded, from what Windows says at each look: true once, when it is <paramref name="notResponding"/> in a row.</summary>
 sealed class HangTimer(TimeSpan notResponding)
 {
-    TimeSpan? since;
+    /// <summary>Looks further apart than this (the PC slept, the launcher stood still) say nothing about the time between them.</summary>
+    static readonly TimeSpan Gap = TimeSpan.FromSeconds(5);
+    TimeSpan? since, last;
     bool done;
 
     public bool Look(bool hung, TimeSpan now)
     {
         if (done) return false;
+        if (now - last > Gap) since = null;
+        last = now;
         if (!hung) { since = null; return false; }
         since ??= now - HangWatch.WindowsSaysAfter; // Windows had waited this long before it said so
         return done = now - since >= notResponding;

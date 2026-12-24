@@ -90,11 +90,13 @@ public sealed class Prefs
         {
             using var value = JsonDocument.ParseValue(ref reader);
             var root = value.RootElement;
+            // a value that is no name stays as its JSON text, so that the start logs it as unknown
+            static string Name(JsonElement e) => e.ValueKind == JsonValueKind.String ? e.GetString()! : e.GetRawText();
             return root.ValueKind switch
             {
-                JsonValueKind.Array => [.. root.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!)],
-                JsonValueKind.String => [root.GetString()!],
-                _ => [],
+                JsonValueKind.Null => [],
+                JsonValueKind.Array => [.. root.EnumerateArray().Select(Name)],
+                _ => [Name(root)],
             };
         }
 

@@ -1825,7 +1825,7 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Het probleemrapport kon niet worden verzonden: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Is er iets misgegaan? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Probleemrapporten sturen?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Als het spel niet start, kan de launcher ons zijn eigen log, de logs van het spel, Windows-crashgebeurtenissen van het spel, de launcher en WebView2 en de laatste crashdump van het spel sturen zodat we het kunnen oplossen. Als het spel vastliep, kan hij ook een kleine momentopname van het geheugen van het spel sturen.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Als het spel niet start, kan de launcher ons zijn eigen log, de logs van het spel, Windows-crashgebeurtenissen van het spel, de launcher en WebView2 en de laatste crashdump van het spel sturen zodat we het kunnen oplossen.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Bestanden tonen</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Automatisch sturen</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Elke keer vragen</value></data>

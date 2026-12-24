@@ -1825,7 +1825,7 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>A problémajelentést nem sikerült elküldeni: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Valami elromlott? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Küldjünk problémajelentéseket?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Ha a játék nem indul el, az indító elküldheti nekünk a saját naplóját, a játék naplóit, a játék, az indító és a WebView2 Windows-összeomlási eseményeit, valamint a játék utolsó összeomlási memóriaképét, hogy kijavíthassuk. Ha a játék lefagyott, a játék memóriájának egy kis lenyomatát is elküldheti.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Ha a játék nem indul el, az indító elküldheti nekünk a saját naplóját, a játék naplóit, a játék, az indító és a WebView2 Windows-összeomlási eseményeit, valamint a játék utolsó összeomlási memóriaképét, hogy kijavíthassuk.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Fájlok megjelenítése</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Küldés automatikusan</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Kérdezz mindig</value></data>

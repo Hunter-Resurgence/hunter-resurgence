@@ -1,122 +1,295 @@
-//! Writes the dump of a game whose window does not respond (the launcher's hang record, docs/launcher.md): `hr_dump <pid> <file>`, and prints the
-//! milliseconds the write took (the game's threads are stopped for most of that time). The threads' stacks and the module list, no heap; of the
-//! module paths only the names (`FLAGS`), and of the stacks only what a stack trace needs: the addresses into modules and stacks (`scrub`).
-//! 32-bit like the game: a dump a 64-bit process writes of it holds the stacks of the layer that runs it, not the game's own.
+//! Writes the dump of a game whose window does not respond (the launcher's hang record, docs/launcher.md#the-hang-record): `hr_dump <pid> <file>`,
+//! and prints the milliseconds the write took (the game's threads are stopped for part of that time).
+//! The file is not Windows' dump: it is built anew from it (`rebuild`), with only what a stack trace needs, so that nothing else can come along.
+//! 32-bit only, like the game: a dump a 64-bit process writes of it holds the stacks of the layer that runs it, not the game's own.
 
-#[cfg(windows)]
+/// Building the file from Windows' dump: pure bytes, so every rule is tested on a made-up dump.
+#[cfg(all(windows, target_arch = "x86"))]
+mod clean {
+    const THREADS: u32 = 3;
+    const MODULES: u32 = 4;
+    const MEMORY: u32 = 5;
+    const SYSTEM: u32 = 7;
+    /// The parts of the 32-bit `CONTEXT` a stack trace reads: the flags, the segment registers, and ebp, eip, cs, eflags, esp, ss. The debug,
+    /// floating-point, vector and general registers hold whatever the thread worked on.
+    const KEPT: [(usize, usize); 3] = [(0, 4), (140, 156), (180, 204)];
+    const CONTEXT: usize = 716;
+
+    fn u32_at(d: &[u8], at: usize) -> Option<u32> {
+        Some(u32::from_le_bytes(d.get(at..at + 4)?.try_into().ok()?))
+    }
+
+    fn part(d: &[u8], at: usize, size: usize) -> Option<&[u8]> {
+        d.get(at..at.checked_add(size)?)
+    }
+
+    /// A word that reads as text is dropped even when a call ends before it: four printable ASCII bytes, or two UTF-16 code units that are both
+    /// printable Latin, Greek or Cyrillic. A real return address caught by this is a small loss for the trace.
+    fn reads_as_text(word: u32) -> bool {
+        let plain = |u: u32| matches!(u, 0x20..=0x7e | 0xa0..=0x24f | 0x370..=0x52f);
+        word.to_le_bytes().iter().all(|b| matches!(b, 0x20..=0x7e))
+            || plain(word & 0xffff) && plain(word >> 16)
+    }
+
+    /// The call instruction that ends where `before` ends, if one does.
+    #[derive(Debug, PartialEq, Eq)]
+    pub enum Call {
+        /// `call rel32`, with where it goes: this many bytes from the return address.
+        Relative(i32),
+        /// `call r/m32`.
+        Indirect,
+    }
+
+    /// `before` is the seven bytes in front of a would-be return address.
+    pub fn call_before(before: &[u8; 7]) -> Option<Call> {
+        if before[2] == 0xe8 {
+            let rel = before[3..].try_into().expect("four bytes");
+            return Some(Call::Relative(i32::from_le_bytes(rel)));
+        }
+        // FF /2: the length follows from the ModRM byte and, with one, the SIB byte
+        (2..=7)
+            .any(|len| {
+                let code = &before[7 - len..];
+                let (mode, rm) = (code[1] >> 6, code[1] & 7);
+                let sib = mode != 3 && rm == 4;
+                let displacement = match mode {
+                    1 => 1,
+                    2 => 4,
+                    0 if rm == 5 || sib && len > 2 && code[2] & 7 == 5 => 4,
+                    _ => 0,
+                };
+                code[0] == 0xff
+                    && (code[1] >> 3) & 7 == 2
+                    && len == 2 + usize::from(sib) + displacement
+            })
+            .then_some(Call::Indirect)
+    }
+
+    /// The new dump: the system, the modules (names without folders), the threads with the registers of `KEPT`, and their stacks, in which every
+    /// word is zero that `is_return` does not take for a return address or that reads as text. `None`: not a dump this reads.
+    pub fn rebuild(raw: &[u8], is_return: &mut dyn FnMut(u32) -> bool) -> Option<Vec<u8>> {
+        if raw.get(..4)? != b"MDMP" {
+            return None;
+        }
+        let (streams, directory) = (u32_at(raw, 8)? as usize, u32_at(raw, 12)? as usize);
+        let stream = |kind: u32| -> Option<(usize, usize)> {
+            (0..streams)
+                .map(|i| directory + i * 12)
+                .find(|&entry| u32_at(raw, entry) == Some(kind))
+                .and_then(|entry| {
+                    Some((
+                        u32_at(raw, entry + 8)? as usize,
+                        u32_at(raw, entry + 4)? as usize,
+                    ))
+                })
+        };
+        // the entries of a list stream: a count, then entries of `size` bytes each (the list may be padded after the count)
+        let list = |kind: u32, size: usize| -> Option<Vec<&[u8]>> {
+            let (at, bytes) = stream(kind)?;
+            let count = u32_at(raw, at)? as usize;
+            let first = at + bytes.checked_sub(count.checked_mul(size)?)?;
+            (0..count)
+                .map(|n| part(raw, first + n * size, size))
+                .collect()
+        };
+        let modules = list(MODULES, 108)?;
+        let threads = list(THREADS, 48)?;
+        let (system_at, _) = stream(SYSTEM)?;
+
+        // header and directory, filled in at the end
+        let mut out = vec![0u8; 32 + 4 * 12];
+        fn put(out: &mut Vec<u8>, bytes: &[u8]) -> u32 {
+            let at = out.len() as u32;
+            out.extend_from_slice(bytes);
+            out.resize(out.len().next_multiple_of(4), 0);
+            at
+        }
+        fn set(out: &mut [u8], at: usize, value: u32) {
+            out[at..at + 4].copy_from_slice(&value.to_le_bytes());
+        }
+
+        // the system without the service pack's text
+        let mut system = part(raw, system_at, 56)?.to_vec();
+        let empty = put(&mut out, &[0; 6]);
+        set(&mut system, 24, empty);
+        let system_at = put(&mut out, &system);
+
+        let mut entries = (modules.len() as u32).to_le_bytes().to_vec();
+        for module in modules {
+            let mut entry = [0u8; 108];
+            entry[..76].copy_from_slice(&module[..76]);
+            let name = u32_at(module, 20)? as usize;
+            let wide = part(raw, name + 4, u32_at(raw, name)? as usize)?;
+            let from = wide
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .rposition(|c| c == b"\\\0" || c == b"/\0")
+                .map_or(0, |i| 2 * i + 2);
+            let mut string = ((wide.len() - from) as u32).to_le_bytes().to_vec();
+            string.extend_from_slice(&wide[from..]);
+            string.extend_from_slice(&[0, 0]);
+            set(&mut entry, 20, put(&mut out, &string));
+            // the record a debugger finds the symbols by: its id, and the PDB's name without a folder
+            let record = part(
+                raw,
+                u32_at(module, 80)? as usize,
+                u32_at(module, 76)? as usize,
+            )?;
+            if record.len() > 24 && record.starts_with(b"RSDS") {
+                let path = record[24..].split(|&b| b == 0).next().unwrap_or_default();
+                let file = path
+                    .rsplit(|&b| b == b'\\' || b == b'/')
+                    .next()
+                    .unwrap_or_default();
+                let mut kept = record[..24].to_vec();
+                kept.extend_from_slice(file);
+                kept.push(0);
+                set(&mut entry, 76, kept.len() as u32);
+                set(&mut entry, 80, put(&mut out, &kept));
+            } else {
+                set(&mut entry, 76, 0);
+                set(&mut entry, 80, 0);
+            }
+            entries.extend_from_slice(&entry);
+        }
+        let modules_at = (put(&mut out, &entries), entries.len());
+
+        let mut entries = (threads.len() as u32).to_le_bytes().to_vec();
+        let mut stacks = Vec::new();
+        for thread in threads {
+            let mut entry = [0u8; 48];
+            entry[..32].copy_from_slice(&thread[..32]);
+            let start = u64::from_le_bytes(thread[24..32].try_into().ok()?);
+            let (size, at) = (u32_at(thread, 32)? as usize, u32_at(thread, 36)? as usize);
+            // place 0: Windows lists the stack without bytes (seen for a suspended thread)
+            if at != 0 && size != 0 {
+                let stack = part(raw, at, size)?;
+                let mut kept = vec![0u8; size];
+                // by the address in the process: only whole words
+                let skew = (start.wrapping_neg() % 4) as usize;
+                for offset in (skew..size.saturating_sub(3)).step_by(4) {
+                    let word = u32_at(stack, offset)?;
+                    if !reads_as_text(word) && is_return(word) {
+                        kept[offset..offset + 4].copy_from_slice(&word.to_le_bytes());
+                    }
+                }
+                let kept_at = put(&mut out, &kept);
+                set(&mut entry, 32, size as u32);
+                set(&mut entry, 36, kept_at);
+                stacks.extend_from_slice(&entry[24..40]);
+            }
+            let (size, at) = (u32_at(thread, 40)? as usize, u32_at(thread, 44)? as usize);
+            let context = part(raw, at, size.min(CONTEXT))?;
+            let mut kept = [0u8; CONTEXT];
+            for (from, to) in KEPT {
+                kept[from..to].copy_from_slice(context.get(from..to)?);
+            }
+            // no extended state follows
+            let flags = u32_at(&kept, 0)? & !0x40;
+            set(&mut kept, 0, flags);
+            set(&mut entry, 40, CONTEXT as u32);
+            set(&mut entry, 44, put(&mut out, &kept));
+            entries.extend_from_slice(&entry);
+        }
+        let threads_at = (put(&mut out, &entries), entries.len());
+        let mut memory = ((stacks.len() / 16) as u32).to_le_bytes().to_vec();
+        memory.extend_from_slice(&stacks);
+        let memory_at = (put(&mut out, &memory), memory.len());
+
+        // signature, version; checksum 0; the time and the flags of the original
+        out[..8].copy_from_slice(&raw[..8]);
+        set(&mut out, 8, 4);
+        set(&mut out, 12, 32);
+        out[20..32].copy_from_slice(part(raw, 20, 12)?);
+        for (i, (kind, (at, size))) in [
+            (SYSTEM, (system_at, system.len())),
+            (MODULES, modules_at),
+            (THREADS, threads_at),
+            (MEMORY, memory_at),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            set(&mut out, 32 + i * 12, kind);
+            set(&mut out, 32 + i * 12 + 4, size as u32);
+            set(&mut out, 32 + i * 12 + 8, at);
+        }
+        Some(out)
+    }
+}
+
+/// Windows' dump of the process, and what of it is code.
+#[cfg(all(windows, target_arch = "x86"))]
 mod dump {
-    use std::fs::File;
-    use std::io;
+    use super::clean::{self, Call};
+    use std::fs::{File, OpenOptions};
+    use std::io::{self, Read, Seek};
+    use std::os::windows::fs::OpenOptionsExt;
     use std::os::windows::io::AsRawHandle;
     use std::path::Path;
     use std::ptr::null;
-    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_ATTRIBUTE_TEMPORARY, FILE_FLAG_DELETE_ON_CLOSE, FILE_SHARE_DELETE, FILE_SHARE_READ,
+        FILE_SHARE_WRITE,
+    };
     use windows_sys::Win32::System::Diagnostics::Debug::{
-        MINIDUMP_TYPE, MiniDumpFilterModulePaths, MiniDumpNormal, MiniDumpWithThreadInfo,
-        MiniDumpWriteDump,
+        MINIDUMP_TYPE, MiniDumpFilterModulePaths, MiniDumpNormal, MiniDumpWriteDump,
+        ReadProcessMemory,
+    };
+    use windows_sys::Win32::System::Memory::{
+        MEM_IMAGE, MEMORY_BASIC_INFORMATION, PAGE_EXECUTE, PAGE_EXECUTE_READ,
+        PAGE_EXECUTE_READWRITE, PAGE_EXECUTE_WRITECOPY, VirtualQueryEx,
     };
     use windows_sys::Win32::System::Threading::{
         OpenProcess, PROCESS_QUERY_INFORMATION, PROCESS_VM_READ,
     };
 
-    /// Stacks and modules (`Normal`), module paths cut to the file name (`FilterModulePaths`: they hold the Windows user name), and each thread's
-    /// times (`WithThreadInfo`). Windows' own stack filter (`MiniDumpFilterMemory`) leaves the text on the stacks, so `scrub` does that part.
-    pub const FLAGS: MINIDUMP_TYPE =
-        MiniDumpNormal | MiniDumpFilterModulePaths | MiniDumpWithThreadInfo;
+    /// What Windows is asked for: stacks and modules, no heap.
+    pub const FLAGS: MINIDUMP_TYPE = MiniDumpNormal | MiniDumpFilterModulePaths;
 
-    const THREADS: u32 = 3;
-    const MODULES: u32 = 4;
-    const MEMORY: u32 = 5;
-
-    /// Zeroes every word of the dump's memory outside the modules' images that is no address into a module or a stack: what a stack trace
-    /// walks (return addresses, frame pointers) stays, every text and every other value goes. `None`: not a dump this reads, nothing to keep.
-    pub fn scrub(dump: &mut [u8]) -> Option<()> {
-        const WORD: usize = size_of::<usize>();
-        let u32_at =
-            |d: &[u8], at: usize| Some(u32::from_le_bytes(d.get(at..at + 4)?.try_into().ok()?));
-        let u64_at =
-            |d: &[u8], at: usize| Some(u64::from_le_bytes(d.get(at..at + 8)?.try_into().ok()?));
-        if dump.get(..4)? != b"MDMP" {
-            return None;
-        }
-        let (streams, directory) = (u32_at(dump, 8)? as usize, u32_at(dump, 12)? as usize);
-        // the entries of a list stream: a count, then entries of `size` bytes each (the list may be padded after the count)
-        let list = |kind: u32, size: usize| -> Option<Vec<usize>> {
-            for i in 0..streams {
-                let entry = directory + i * 12;
-                if u32_at(dump, entry)? == kind {
-                    let (bytes, at) = (
-                        u32_at(dump, entry + 4)? as usize,
-                        u32_at(dump, entry + 8)? as usize,
-                    );
-                    let count = u32_at(dump, at)? as usize;
-                    let first = at + bytes.checked_sub(count.checked_mul(size)?)?;
-                    return Some((0..count).map(|n| first + n * size).collect());
-                }
-            }
-            None
-        };
-        // (start in the process, bytes, place in the file)
-        let range = |at: usize| {
-            Some((
-                u64_at(dump, at)?,
-                u32_at(dump, at + 8)? as usize,
-                u32_at(dump, at + 12)? as usize,
-            ))
-        };
-        let modules = list(MODULES, 108)?
-            .into_iter()
-            .map(|m| Some((u64_at(dump, m)?, u64::from(u32_at(dump, m + 8)?))))
-            .collect::<Option<Vec<_>>>()?;
-        let stacks = list(THREADS, 48)?
-            .into_iter()
-            .map(|t| range(t + 24))
-            .collect::<Option<Vec<_>>>()?;
-        let memory = list(MEMORY, 16)?
-            .into_iter()
-            .map(range)
-            .collect::<Option<Vec<_>>>()?;
-        let within = |v: u64, start: u64, size: u64| v >= start && v - start < size;
-        for &(start, size, at) in stacks.iter().chain(&memory) {
-            // no bytes in the file (Windows lists the stack of a suspended thread with place 0), or code of a module
-            if at == 0 || modules.iter().any(|&(base, len)| within(start, base, len)) {
-                continue;
-            }
-            let bytes = dump.get_mut(at..at.checked_add(size)?)?;
-            // by the address in the process: a range that does not start on a word keeps no part of one
-            let skew = (start.wrapping_neg() as usize % WORD).min(size);
-            let (head, words) = bytes.split_at_mut(skew);
-            head.fill(0);
-            for word in words.chunks_mut(WORD) {
-                let value = <[u8; WORD]>::try_from(&*word)
-                    .ok()
-                    .map(|w| usize::from_le_bytes(w) as u64);
-                let address = value.is_some_and(|v| {
-                    modules.iter().any(|&(base, len)| within(v, base, len))
-                        || stacks.iter().any(|&(s, len, _)| within(v, s, len as u64))
-                });
-                if !address {
-                    word.fill(0);
-                }
-            }
-        }
-        Some(())
+    /// A process opened for the dump and for reading its code.
+    pub struct Target {
+        handle: HANDLE,
+        pid: u32,
     }
 
-    /// The dump of process `pid` in `path`, which exists only when it is complete (written as `<path>.part` first).
-    pub fn write(pid: u32, path: &Path, flags: MINIDUMP_TYPE) -> io::Result<()> {
-        let part = path.with_extension("part");
-        // SAFETY: no preconditions; the handle is closed below.
-        let process = unsafe { OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, 0, pid) };
-        if process.is_null() {
-            return Err(io::Error::last_os_error());
+    impl Drop for Target {
+        fn drop(&mut self) {
+            // SAFETY: the handle `open` got.
+            unsafe { CloseHandle(self.handle) };
         }
-        let written = File::create(&part).and_then(|file| {
+    }
+
+    impl Target {
+        pub fn open(pid: u32) -> io::Result<Self> {
+            // SAFETY: no preconditions.
+            let handle =
+                unsafe { OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, 0, pid) };
+            if handle.is_null() {
+                return Err(io::Error::last_os_error());
+            }
+            Ok(Self { handle, pid })
+        }
+
+        /// Windows' own dump, by way of `scratch`: that file holds the stacks as they are, so Windows removes it when it is closed, also when
+        /// this process is ended meanwhile.
+        pub fn raw(&self, scratch: &Path, flags: MINIDUMP_TYPE) -> io::Result<Vec<u8>> {
+            let mut file: File = OpenOptions::new()
+                .read(true)
+                .write(true)
+                .create(true)
+                .truncate(true)
+                .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
+                .attributes(FILE_ATTRIBUTE_TEMPORARY)
+                .custom_flags(FILE_FLAG_DELETE_ON_CLOSE)
+                .open(scratch)?;
             // SAFETY: both handles are open, and the optional parameters are null.
             let ok = unsafe {
                 MiniDumpWriteDump(
-                    process,
-                    pid,
+                    self.handle,
+                    self.pid,
                     file.as_raw_handle().cast(),
                     flags,
                     null(),
@@ -125,23 +298,72 @@ mod dump {
                 )
             };
             if ok == 0 {
-                Err(io::Error::last_os_error())
-            } else {
-                Ok(())
+                return Err(io::Error::last_os_error());
             }
-        });
-        // SAFETY: the handle opened above.
-        unsafe { CloseHandle(process) };
-        // only a scrubbed dump gets the name the launcher looks for
-        let done = written
-            .and_then(|()| {
-                let mut dump = std::fs::read(&part)?;
-                if flags == FLAGS {
-                    scrub(&mut dump).ok_or(io::ErrorKind::InvalidData)?;
+            file.rewind()?;
+            let mut raw = Vec::new();
+            file.read_to_end(&mut raw)?;
+            Ok(raw)
+        }
+
+        /// Whether `address` lies in executable code of a loaded file.
+        fn is_code(&self, address: u32) -> bool {
+            // SAFETY: the structure is plain data, and the call writes at most its size.
+            let mut info: MEMORY_BASIC_INFORMATION = unsafe { std::mem::zeroed() };
+            let got = unsafe {
+                VirtualQueryEx(
+                    self.handle,
+                    address as usize as *const _,
+                    &mut info,
+                    size_of::<MEMORY_BASIC_INFORMATION>(),
+                )
+            };
+            got != 0
+                && info.Type == MEM_IMAGE
+                && info.Protect
+                    & (PAGE_EXECUTE
+                        | PAGE_EXECUTE_READ
+                        | PAGE_EXECUTE_READWRITE
+                        | PAGE_EXECUTE_WRITECOPY)
+                    != 0
+        }
+
+        /// A return address: in a loaded file's code, right after a call instruction (one with a fixed target must go to code too).
+        fn is_return(&self, address: u32) -> bool {
+            if !self.is_code(address) {
+                return false;
+            }
+            let mut before = [0u8; 7];
+            // SAFETY: reads into the buffer of the given size; a failed read leaves it unused.
+            let read = unsafe {
+                ReadProcessMemory(
+                    self.handle,
+                    address.wrapping_sub(7) as usize as *const _,
+                    before.as_mut_ptr().cast(),
+                    before.len(),
+                    std::ptr::null_mut(),
+                )
+            };
+            read != 0
+                && match clean::call_before(&before) {
+                    Some(Call::Indirect) => true,
+                    Some(Call::Relative(by)) => self.is_code(address.wrapping_add_signed(by)),
+                    None => false,
                 }
-                std::fs::write(&part, dump)
-            })
-            .and_then(|()| std::fs::rename(&part, path));
+        }
+    }
+
+    /// The dump of process `pid` in `path`, which exists only when it is complete (written as `<path>.part` first).
+    pub fn write(pid: u32, path: &Path) -> io::Result<()> {
+        let target = Target::open(pid)?;
+        let raw = target.raw(&path.with_extension("raw"), FLAGS)?;
+        let mut known = std::collections::HashMap::new();
+        let clean = clean::rebuild(&raw, &mut |word| {
+            *known.entry(word).or_insert_with(|| target.is_return(word))
+        })
+        .ok_or(io::ErrorKind::InvalidData)?;
+        let part = path.with_extension("part");
+        let done = std::fs::write(&part, clean).and_then(|()| std::fs::rename(&part, path));
         if done.is_err() {
             let _ = std::fs::remove_file(&part);
         }
@@ -149,7 +371,7 @@ mod dump {
     }
 }
 
-#[cfg(windows)]
+#[cfg(all(windows, target_arch = "x86"))]
 fn main() -> std::process::ExitCode {
     use std::process::ExitCode;
 
@@ -162,7 +384,7 @@ fn main() -> std::process::ExitCode {
         return ExitCode::from(2);
     };
     let started = std::time::Instant::now();
-    match dump::write(pid, path.as_ref(), dump::FLAGS) {
+    match dump::write(pid, path.as_ref()) {
         Ok(()) => {
             println!("{}", started.elapsed().as_millis());
             ExitCode::SUCCESS
@@ -174,144 +396,9 @@ fn main() -> std::process::ExitCode {
     }
 }
 
-#[cfg(not(windows))]
+/// The launcher ships the 32-bit build only.
+#[cfg(not(all(windows, target_arch = "x86")))]
 fn main() {}
 
-#[cfg(all(test, windows))]
-mod tests {
-    use super::dump::{FLAGS, write};
-    use std::io::{BufRead, BufReader};
-    use std::process::{Command, Stdio};
-    use windows_sys::Win32::System::Diagnostics::Debug::{MiniDumpNormal, MiniDumpWithFullMemory};
-
-    const SECRET: &str = "HR_DUMP_TEST_SECRET";
-
-    /// The process the test below dumps: it holds the secret on a thread's stack and on the heap, then waits to be ended.
-    #[test]
-    #[ignore = "the target process of no_secret_of_the_process_is_in_the_dump"]
-    fn target() {
-        let Ok(secret) = std::env::var(SECRET) else {
-            return;
-        };
-        let mut stack = [0u8; 64];
-        stack[..secret.len()].copy_from_slice(secret.as_bytes());
-        let heap = secret.repeat(2);
-        println!("ready");
-        loop {
-            std::thread::sleep(std::time::Duration::from_secs(1));
-            std::hint::black_box((&stack, &heap));
-        }
-    }
-
-    fn holds(haystack: &[u8], needle: &str) -> bool {
-        let wide: Vec<u8> = needle.encode_utf16().flat_map(u16::to_le_bytes).collect();
-        [needle.as_bytes(), &wide]
-            .iter()
-            .any(|n| haystack.windows(n.len()).any(|w| w == *n))
-    }
-
-    /// A dump of one module, one thread and its stack: of the stack's words only the addresses into the module and into the stack stay, the
-    /// module's own code is left as it is, and a file that is no dump is refused.
-    #[test]
-    fn scrub_keeps_only_the_addresses_a_stack_trace_walks() {
-        const WORD: usize = size_of::<usize>();
-        const MODULE: usize = 0x40_0000;
-        const STACK: usize = 0x10_0000;
-        let text = usize::from_le_bytes([b'k'; WORD]);
-        let stack = [MODULE + 0x123, text, STACK + WORD, 42, MODULE + 0x1000];
-        let stack_bytes: Vec<u8> = stack.iter().flat_map(|w| w.to_le_bytes()).collect();
-        let code = [0x6au8; 16];
-        // header, directory of 3, module list, thread list, memory list, then the stack and the code
-        let (modules, threads, memory) = (68usize, 68 + 112, 68 + 112 + 100);
-        let stack_at = memory + 36;
-        let code_at = stack_at + stack_bytes.len();
-        let mut dump = vec![0u8; code_at + code.len()];
-        let mut put = |at: usize, bytes: &[u8]| dump[at..at + bytes.len()].copy_from_slice(bytes);
-        let d = |v: usize| u32::try_from(v).unwrap().to_le_bytes();
-        let q = |v: usize| (v as u64).to_le_bytes();
-        put(0, b"MDMP");
-        put(8, &d(3));
-        put(12, &d(32));
-        for (i, (kind, size, at)) in [(4, 112, modules), (3, 100, threads), (5, 36, memory)]
-            .into_iter()
-            .enumerate()
-        {
-            put(32 + i * 12, &d(kind));
-            put(32 + i * 12 + 4, &d(size));
-            put(32 + i * 12 + 8, &d(at));
-        }
-        put(modules, &d(1));
-        put(modules + 4, &q(MODULE));
-        put(modules + 12, &d(0x1000));
-        put(threads, &d(2));
-        for (at, start, size, place) in [
-            // the second thread's stack is listed without bytes in the file: the header must not be taken for it
-            (threads + 4 + 48 + 24, STACK + 0x8000, 0x200, 0),
-            (threads + 4 + 24, STACK, stack_bytes.len(), stack_at),
-            (memory + 4, STACK, stack_bytes.len(), stack_at),
-            (memory + 20, MODULE + 0x100, code.len(), code_at),
-        ] {
-            put(at, &q(start));
-            put(at + 8, &d(size));
-            put(at + 12, &d(place));
-        }
-        put(stack_at, &stack_bytes);
-        put(code_at, &code);
-        super::dump::scrub(&mut dump).unwrap();
-        assert_eq!(&dump[..4], b"MDMP");
-        let kept: Vec<usize> = dump[stack_at..code_at]
-            .chunks(WORD)
-            .map(|w| usize::from_le_bytes(w.try_into().unwrap()))
-            .collect();
-        assert_eq!(kept, [MODULE + 0x123, 0, STACK + WORD, 0, 0]);
-        assert_eq!(dump[code_at..], code);
-        assert!(super::dump::scrub(&mut b"PK\x03\x04 not a dump".to_vec()).is_none());
-    }
-
-    /// What the flags promise: the value on the stack is found without the filter, so the search sees it, and no copy of it (stack, heap,
-    /// environment) is in the dump the helper writes.
-    #[test]
-    fn no_secret_of_the_process_is_in_the_dump() {
-        // built here, so that no image holds the text
-        let secret = format!("eyJ-{}-hr-dump-secret", std::process::id());
-        let mut child = Command::new(std::env::current_exe().unwrap())
-            .args([
-                "--exact",
-                "tests::target",
-                "--ignored",
-                "--nocapture",
-                "--test-threads=1",
-            ])
-            .env(SECRET, &secret)
-            .stdout(Stdio::piped())
-            .spawn()
-            .unwrap();
-        let ready = BufReader::new(child.stdout.take().unwrap())
-            .lines()
-            .any(|l| l.unwrap().ends_with("ready"));
-        let dir = std::env::temp_dir().join(format!("hr-dump-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let read = |flags| {
-            let path = dir.join("test.dmp");
-            write(child.id(), &path, flags).map(|()| std::fs::read(&path).unwrap())
-        };
-        let full = read(MiniDumpWithFullMemory);
-        let stacks = read(MiniDumpNormal);
-        let ours = read(FLAGS);
-        let _ = child.kill();
-        let _ = child.wait();
-        let _ = std::fs::remove_dir_all(&dir);
-        assert!(ready);
-        let (full, stacks, ours) = (full.unwrap(), stacks.unwrap(), ours.unwrap());
-        assert!(holds(&full, &secret));
-        assert!(holds(&stacks, &secret), "the secret is on no stack");
-        assert!(!holds(&ours, &secret));
-        assert!(ours.starts_with(b"MDMP") && ours.len() < full.len() / 4);
-        // the module list names the exe without its folder
-        let exe = std::env::current_exe().unwrap();
-        let folder = exe.parent().unwrap().to_str().unwrap().to_owned();
-        assert!(holds(&stacks, &folder));
-        assert!(!holds(&ours, &folder));
-        assert!(holds(&ours, exe.file_name().unwrap().to_str().unwrap()));
-    }
-}
+#[cfg(all(test, windows, target_arch = "x86"))]
+mod tests;

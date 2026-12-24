@@ -1825,7 +1825,7 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Não foi possível enviar o relatório de problema: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Algo deu errado? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Enviar relatórios de problemas?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Se o jogo não iniciar, o launcher pode nos enviar o log dele, os logs do jogo, eventos de falha do Windows do jogo, do launcher e do WebView2 e o último despejo de falha do jogo para corrigirmos. Se o jogo travou, ele também pode enviar um pequeno registro da memória do jogo.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Se o jogo não iniciar, o launcher pode nos enviar o log dele, os logs do jogo, eventos de falha do Windows do jogo, do launcher e do WebView2 e o último despejo de falha do jogo para corrigirmos.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Mostrar arquivos</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Enviar automaticamente</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Perguntar toda vez</value></data>

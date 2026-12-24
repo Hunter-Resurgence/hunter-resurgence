@@ -136,11 +136,14 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
 
     const string HangEntry = "game/hang.dmp";
 
+    /// <summary>The one place that decides which reports the hang dump leaves the PC with: those the player sends or saves himself in the dialog, which says so before it sends (<c>Report.Info</c>). No automatic report, whatever <c>report_consent</c> is.</summary>
+    static bool SendsHangDump(string trigger) => trigger == "manual";
+
     /// <summary>The dump the hang record left next to the launcher's log, when it is of the latest game: of <paramref name="last"/>'s own process, or written after that run ended (a game that still hangs, or one whose end nobody watched).
-    /// A report about a start that never ran (<c>patch</c>) takes none.</summary>
+    /// Only a report the player sends himself takes it (<see cref="SendsHangDump"/>).</summary>
     string? HangDump(List<string> missing, string trigger, GameRun? last)
     {
-        if (launcherLog is null || trigger == "patch") return null;
+        if (launcherLog is null || !SendsHangDump(trigger)) return null;
         return Try(() => HangWatch.Dumps(Path.GetDirectoryName(launcherLog)!).Where(d =>
         {
             var written = File.GetLastWriteTimeUtc(d.Path);
