@@ -11,7 +11,6 @@
   <data name="NotFound.Title" xml:space="preserve"><value>Page not found</value></data>
   <data name="NotFound.Lead" xml:space="preserve"><value>This page does not exist.</value></data>
   <data name="SignIn.Required" xml:space="preserve"><value>Sign in to see this page</value></data>
-  <data name="SignIn.Required.Why" xml:space="preserve"><value>Players' data, the store, the missions and the competitions are for signed-in hunters only.</value></data>
   <data name="Menu.HuntNow" xml:space="preserve"><value>HUNT NOW</value></data>
   <data name="Online.Player" xml:space="preserve"><value>{0} player</value></data>
   <data name="Online.Players" xml:space="preserve"><value>{0} players</value></data>
@@ -132,6 +131,7 @@
   <data name="Events.CompOwn" xml:space="preserve"><value>Your place: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Missions</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} hogs</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>On the event's reserves, one hit with anything but silver ammunition disqualifies the kill, small game too, even if silver finishes it. All possessed animals, coyote and blacktail deer included, die only from silver in the heart or head, or through both lungs. Any other hit may leave them wounded and alive for a long time, and a badly hit one stops and stands: finish it with a heart or head shot.</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Hunt the event's animals on any of its reserves, alone or with friends. Every kill counts for the whole community. Reach {0} kills to qualify for the community prizes, which are given out when the event ends.</value></data>
   <data name="Events.CommunityLine" xml:space="preserve"><value>Community: {0} kills · {1} until next level</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Your score: {0} kills · {1} to qualify</value></data>
@@ -335,6 +335,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Refresh</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Show only games I'm allowed to join</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Games shown: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Games hidden: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Game name</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Reserve</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Players</value></data>
@@ -1996,6 +1997,7 @@ Off: the launcher starts it directly.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>This game is played without the seasonal event.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>In multiplayer, the game follows its host's hunt, whatever your own setting or the event's dates.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Banned by the host</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>Can't join</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>You cannot join this game: the host banned you from their games.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>Players you ban with the Ban button of the in-game players page cannot join your multiplayer games until you unban them.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>You have not banned any player.</value></data>
@@ -2090,6 +2092,7 @@ Off: the launcher starts it directly.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>The time to enter a code is over.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>This code can not be used.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>The server did not answer. Try again later.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Too many attempts. Wait a while, then try again.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Trophy Lodge</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Bait Sites</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Trophy Lodge Selection</value></data>
@@ -2403,6 +2406,9 @@ Off: the launcher starts it directly.</value></data>
   <data name="MI.NeededAny" xml:space="preserve"><value>Needed for these missions</value></data>
   <data name="MI.Live" xml:space="preserve"><value>Your items and mission progress update while this page is open.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>Best next purchase: {0} (earns {1} gm$, costs {2} gm$)</value></data>
+  <data name="MI.CardScore" xml:space="preserve"><value>Score: {0} to {1}</value></data>
+  <data name="MI.CardTaxidermy" xml:space="preserve"><value>Worth a taxidermy from {0}</value></data>
+  <data name="MI.CardHint" xml:space="preserve"><value>A suggestion: 90 % of the way from the lowest to the highest score, not a rule of the game.</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>Remove the old connection setup</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>Removing the old connection setup</value></data>
   <data name="LegacyNotice.Text" xml:space="preserve"><value>The launcher no longer needs the old connection setup (lines in the Windows hosts file and the "Hunter Resurgence local CA" certificate). It removes them now. If Windows asks you to confirm, press Yes.</value></data>

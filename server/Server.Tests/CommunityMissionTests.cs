@@ -1,3 +1,5 @@
+using System.Linq.Expressions;
+using System.Reflection;
 using System.Text.Json.Nodes;
 using Resurgence.Server;
 using static Resurgence.Server.Tests.Fixtures;
@@ -19,11 +21,11 @@ public class CommunityMissionTests : StateTestBase
 
     static readonly DateTimeOffset Start = new(2031, 3, 10, 0, 0, 0, TimeSpan.Zero);
 
-    State New(int divisor = 20, string db = "state.db", bool optOut = true)
+    State New(int divisor = 20, string db = "state.db", bool optOut = true, Facts? facts = null)
     {
         var app = APP;
         app["missions"] = JsonNode.Parse("""[{"id": 1, "title": "Personal", "dependencies": [], "rewards": [{"text": "50 gm$"}, {"text": "Test Scope"}], "objectives": [{"id": 0, "title": "Harvest a Test Deer"}, {"id": 1, "title": "Spot a Test Deer"}]}]""");
-        var s = new State(Path.Combine(tmp, db), Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: EventFacts,
+        var s = new State(Path.Combine(tmp, db), Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: facts ?? EventFacts,
                           seasonal: new("season", "SEASON", [], Start, Start.AddDays(10), OptOut: optOut))
         { CommunityDivisor = divisor };
         s.Clock = () => Start.ToUnixTimeSeconds() + 3600;
@@ -104,6 +106,92 @@ public class CommunityMissionTests : StateTestBase
         Assert.Equal(MissionTexts.CommunityDone("cs", "Harvest a Test Deer"), Toast(ME));
         Hb(B);  // the other contributor is paid at their next heartbeat
         Assert.Equal(MissionTexts.CommunityDone("ru", "Harvest a Test Deer"), Toast(B));
+    }
+
+    /// <summary>`season` (the player may opt out, mission id 1) and `other` (mission id 2 for counting, or id 1 with another reward).</summary>
+    static Facts TwoEvents(long otherId) => Facts.Parse($$$$"""
+        {"format": 1, "events": {
+          "season": {"title": "Season", "missions": [], "items": [], "community": [{"id": 1, "title": "Harvest a Test Deer", "target": 41, "gm": 100, "em": 5}]},
+          "other": {"title": "Other", "missions": [], "items": [], "community": [{"id": {{{{otherId}}}}, "title": "Harvest a Test Deer", "target": 41, "gm": 999, "em": 0}]}}}
+        """);
+
+    static MethodInfo Private(string name) => typeof(State).GetMethod(name, BindingFlags.NonPublic | BindingFlags.Instance)!;
+
+    void SwitchToTheLockedOtherEvent() => state.SetSeasonal(new("other", "OTHER", [], Start, Start.AddDays(10), OptOut: false));
+
+    [Fact]
+    public void TestAnEventSwitchWhileThePaymentWaitsForTheWriteLockPaysTheOldEventsReward()
+    {
+        state = New(facts: TwoEvents(1));
+        Hb(B, Kill(1));
+        Hb(ME, Kill(2));
+        Hb(ME, Kill(3));  // done: B is not paid yet
+        var before = (long)Py.D(state.Wallet(B)["gm"]);
+        using var blocker = state.Store.Open();
+        blocker.Begin();
+        Exception? failed = null;
+        var payment = new Thread(() =>
+        {
+            try
+            {
+                using var con = state.Store.Open(B);
+                con.Script("PRAGMA busy_timeout = 0");  // the wait for the lock is then the provider's own sleep, which the test sees
+                Private("CommunityPay").Invoke(state, [con, new JsonArray()]);
+                con.Script("PRAGMA busy_timeout = 5000");  // the connection goes back to the pool
+            }
+            catch (Exception ex) { failed = ex; }
+        });
+        payment.Start();
+        Assert.True(SpinWait.SpinUntil(() => (payment.ThreadState & ThreadState.WaitSleepJoin) != 0, TimeSpan.FromSeconds(20)), "the payment did not wait for the write lock");
+
+        SwitchToTheLockedOtherEvent();
+        blocker.Commit();
+        payment.Join();
+
+        Assert.Null(failed);
+        Assert.Equal(before + 100, (long)Py.D(state.Wallet(B)["gm"]));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TestAHuntsEventCountsByOneEventWhenTheSettingsChangeMeanwhile(bool optedOut)
+    {
+        state = New(facts: TwoEvents(2));
+        state.Store.SetPlaysEvents(B, !optedOut);
+        var count = Private("CommunityCount");
+        var (kind, rule) = (count.GetParameters()[1].ParameterType, count.GetParameters()[2].ParameterType);
+        var meets = Expression.Lambda(rule, Expression.Constant(true), Expression.Parameter(rule.GetGenericArguments()[0])).Compile();
+        var clock = state.Clock;
+        var switched = false;
+        state.Clock = () =>  // asked whether the event runs, after the count read it
+        {
+            if (!switched)
+            {
+                switched = true;
+                SwitchToTheLockedOtherEvent();
+            }
+            return clock();
+        };
+
+        using var con = state.Store.Open(B);
+        count.Invoke(state, [con, Enum.Parse(kind, "Harvest"), meets, 0L]);
+
+        Assert.True(switched);
+        var rows = con.Rows("SELECT event || ' ' || mission_id FROM community_progress").Select(r => (string)r[0]);
+        Assert.Equal(optedOut ? [] : ["season 1"], rows);
+    }
+
+    [Fact]
+    public void TestThePanelShowsOneEventWhenTheSettingsChangeMeanwhile()
+    {
+        state = New(facts: TwoEvents(2));
+        Action<string> lap = part => { if (part == "open") SwitchToTheLockedOtherEvent(); };
+
+        var panel = (JsonObject)Private("EventPanelOf").Invoke(state, [B, null, "", null, lap])!;
+
+        Assert.Equal("season", (string?)panel["name"]);
+        Assert.Equal(1L, (long)Assert.Single(panel["community"]!.AsArray())!["id"]!);
     }
 
     [Fact]

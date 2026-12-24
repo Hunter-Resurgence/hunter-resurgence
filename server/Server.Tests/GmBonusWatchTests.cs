@@ -211,6 +211,41 @@ public class GmBonusWatchTests : StateTestBase
         Assert.Equal($"game_direct: direct mode off, read from {SettingsFile}", log[^1]);
     }
 
+    /// <summary>A setting after `event` fails (#2126): the event was applied, so an edit taken back is applied too.</summary>
+    [Fact]
+    public void AnEventAppliedBeforeAFailingSettingIsTakenBackByTheNextEdit()
+    {
+        var watch = Start(T("2026-11-27T14:00:00Z"));
+        watch.Check();
+        using (var con = state.Store.Open())
+            con.Exec("CREATE TRIGGER broken BEFORE INSERT ON events_log BEGIN SELECT RAISE(ABORT, 'broken table'); END");
+        Write($$"""{"event": {"name": "halloween_2026", "define": "HALLOWEEN_2026", "reserves": [], "start": "2026-10-22T00:00:00Z", "end": "2026-11-12T00:00:00Z"}, "harvest_gm_bonus": [{{Weekend}}]}""");
+        watch.Check();
+        Assert.Contains(log, l => l.StartsWith("settings: not applied") && l.Contains("broken table"));
+        Assert.Equal("halloween_2026", state.Seasonal?.Name);
+        Write("{}");
+        watch.Check();
+        Assert.Null(state.Seasonal);
+    }
+
+    /// <summary>A failure that persists is said once for the file as it is, and again after the next edit.</summary>
+    [Fact]
+    public void ALastingFailureIsLoggedOnceForEachEdit()
+    {
+        var watch = Start(T("2026-11-27T14:00:00Z"));
+        watch.Check();
+        using (var con = state.Store.Open())
+            con.Exec("CREATE TRIGGER broken BEFORE INSERT ON events_log BEGIN SELECT RAISE(ABORT, 'broken table'); END");
+        int Said() => log.Count(l => l.StartsWith("settings: not applied"));
+        Write($$"""{"harvest_gm_bonus": [{{Weekend}}]}""");
+        watch.Check();
+        watch.Check();
+        Assert.Equal(1, Said());
+        Write($$"""{"harvest_gm_bonus": [{{Weekend}}], "event_community_divisor": 7}""");
+        watch.Check();
+        Assert.Equal(2, Said());
+    }
+
     [Fact]
     public void TheGameRulesTheEventAndTheTextsAreReadAgainAndLeftOutTheyAreTheDefaultsAgain()
     {

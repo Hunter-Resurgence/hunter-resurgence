@@ -665,7 +665,7 @@ public class ServerServersServiceTests
         Assert.Equal(int.MaxValue, games[2].Roster.Single().HunterScore);
         Assert.Equal([true, false, false], games.Select(g => g.Limited));
         Assert.Equal([null, null, "hunterscore"], games.Select(g => g.Why));  // the server's reason, none from a server that does not send one
-        Assert.Equal([true, false, false], games.Select(g => g.Joinable));  // a game with a password is not one the filter lists
+        Assert.Equal([true, false, false], games.Select(g => g.Joinable));  // a game with a password is not joinable right away
         Assert.Equal([false, false, true], games.Select(g => g.Refused));  // and its Join stays on: it asks for the password
         Assert.All(games, g => Assert.Null(g.Distance));  // an older server does not say how far a host is: no field, no dot
         Assert.Equal(["pt-BR", "", ""], games.Select(g => g.Language));  // the host's language, none for a game without one (null, or a server that does not send it)
