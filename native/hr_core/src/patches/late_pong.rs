@@ -117,6 +117,19 @@ mod tests {
     }
 
     #[test]
+    fn the_sixteen_bytes_written_are_the_literal_ones_at_the_literal_place() {
+        for image in [4_194_304u32, 134_217_728] {
+            let mut game = game(image);
+            assert_eq!(Ok(()), KNOWN.apply(&mut game));
+            let now = vec![
+                0x80, 0x7B, 0x14, 0x00, 0x74, 0x2C, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90,
+                0x90, 0x90,
+            ];
+            assert_eq!(vec![(image + 6_181_615, now)], game.writes);
+        }
+    }
+
+    #[test]
     fn any_other_value_in_any_checked_byte_writes_nothing() {
         let mut game = game(IMAGE);
         for (n, (at, expected)) in KNOWN.checks.iter().enumerate() {

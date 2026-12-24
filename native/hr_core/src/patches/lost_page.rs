@@ -814,6 +814,52 @@ mod tests {
     }
 
     #[test]
+    fn every_byte_written_is_the_literal_one_with_the_page_above_or_below_the_image() {
+        let le = |v: u32| v.to_le_bytes().map(|b| format!("{b:02X}")).concat();
+        for image in [4_194_304u32, 134_217_728] {
+            let mut game = game(image);
+            assert_eq!(Ok(()), KNOWN.apply(&mut game));
+            // an address of the image, and the displacement from `end` bytes into the page to it
+            let at = |offset: u32| le(image + offset);
+            let to = |end: u32, offset: u32| le((image + offset).wrapping_sub(PAGE + end));
+            let (mark, server) = (le(PAGE), le(PAGE + 4));
+            let (state, handler) = (at(14_208_492), at(16_310_280));
+            let (network, characters) = (at(16_310_268), at(16_311_816));
+            let page = [
+                "0000000000000000".to_string(),
+                format!("C705{server}00000000E9{}", to(23, 1_410_848)),
+                format!("C705{server}01000000E9{}", to(38, 1_411_136)),
+                format!(
+                    "51E8{}59833D{state}097524A1{network}8B40203B88B8010000751485C97410A1{handler}8B80A0000000A3{mark}C3",
+                    to(44, 1_411_936)
+                ),
+                format!(
+                    "E8{}A1{mark}85C07470833D{state}097567833D{server}00755E8B0D{handler}3B81A0000000755080B99E000000007547",
+                    to(96, 1_467_232)
+                ),
+                format!("A1{network}8B40208B88580200003B885C02000075318B15{characters}578BB8B8010000"),
+                format!("E8{}5F8B0085C0741880B8681A000000750F", to(186, 3_358_464)),
+                format!("C705{mark}00000000E8{}C3", to(217, 383_280)),
+            ]
+            .concat();
+            let site = |opcode: &str, offset: u32, routine: u32| {
+                let bytes = le((PAGE + routine).wrapping_sub(image + offset + 5));
+                (image + offset, h(&format!("{opcode}{bytes}")))
+            };
+            assert_eq!(
+                vec![
+                    (PAGE, h(&page)),
+                    site("E9", 1_396_115, 8),
+                    site("E8", 1_325_930, 23),
+                    site("E8", 1_347_981, 38),
+                    site("E8", 1_412_541, 91),
+                ],
+                game.writes
+            );
+        }
+    }
+
+    #[test]
     fn any_other_value_in_any_checked_byte_writes_nothing() {
         let mut game = game(IMAGE);
         for (n, (at, expected)) in KNOWN.checks.iter().enumerate() {

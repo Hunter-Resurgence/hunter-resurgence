@@ -201,6 +201,25 @@ mod tests {
     }
 
     #[test]
+    fn every_byte_written_is_the_literal_one_with_the_page_above_or_below_the_image() {
+        let le = |v: u32| v.to_le_bytes().map(|b| format!("{b:02X}")).concat();
+        for image in [4_194_304u32, 134_217_728] {
+            let mut game = game(image);
+            assert_eq!(Ok(()), KNOWN.apply(&mut game));
+            let routine = format!(
+                "8B0085C00F84{}8B80F4150000E9{}",
+                le((image + 1_347_657).wrapping_sub(PAGE + 10)),
+                le((image + 1_346_342).wrapping_sub(PAGE + 21))
+            );
+            let site = format!("E9{}909090", le(PAGE.wrapping_sub(image + 1_346_334 + 5)));
+            assert_eq!(
+                vec![(PAGE, h(&routine)), (image + 1_346_334, h(&site))],
+                game.writes
+            );
+        }
+    }
+
+    #[test]
     fn any_other_value_in_any_checked_byte_writes_nothing() {
         let mut game = game(IMAGE);
         for (n, (at, expected)) in KNOWN.checks.iter().enumerate() {
