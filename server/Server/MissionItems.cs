@@ -189,7 +189,7 @@ public sealed partial class State
                 ["id"] = C(a["id"]), ["name"] = ItemTexts.Name(lang, a), ["variant"] = ItemTexts.Variant(lang, a) ?? "",
                 ["category"] = a["subcat"] is JsonObject sub && sub["id"] is { } cat ? Py.Str(cat) : "", ["categoryName"] = a["subcat"] is JsonObject s2 && s2["id"] is { } c2 ? C(titles.GetValueOrDefault(Py.Str(c2))) ?? "" : "",
             })]),
-            ["reserves"] = new JsonArray([.. facts.ReserveSpecies.Select(r => (JsonNode?)new JsonObject { ["id"] = r.Id, ["name"] = r.Name, ["species"] = new JsonArray([.. r.Species.Select(i => (JsonNode?)i)]) })]),
+            ["reserves"] = new JsonArray([.. facts.ReserveSpecies.Select(r => (JsonNode?)new JsonObject { ["id"] = r.Id, ["name"] = r.Name, ["species"] = new JsonArray([.. r.Species.Where(i => facts.HasSpecies(i, OfferedAddons)).Select(i => (JsonNode?)i)]) })]),
             ["species"] = Rows(null),
             ["event"] = running is null ? null : new JsonObject { ["name"] = running, ["title"] = C(facts.EventOf(running)?["title"]) ?? running, ["species"] = Rows(running) },
         };

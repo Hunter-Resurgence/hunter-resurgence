@@ -24,7 +24,11 @@ public sealed class Facts
             foreach (var id in ids!.AsArray())
                 Families[(int)Py.L(id)] = family;
         foreach (var (id, rule) in Obj("species_rules"))
-            SpeciesAmmo[int.Parse(id, CultureInfo.InvariantCulture)] = [.. (rule!["ammo"] as JsonArray ?? []).Select(Py.L)];
+        {
+            var species = int.Parse(id, CultureInfo.InvariantCulture);
+            SpeciesAmmo[species] = [.. (rule!["ammo"] as JsonArray ?? []).Select(Py.L)];
+            if (WholeId(rule["like"])) SpeciesLike[species] = (int)Py.L(rule["like"]);
+        }
         foreach (var (id, v) in Obj("variants"))
             Variants[int.Parse(id, CultureInfo.InvariantCulture)] = (Py.D(v!["min_score"]), Py.D(v["max_score"]), Py.D(v["css_multiplier"]));
         foreach (var (id, def) in Section("collectables"))
@@ -106,6 +110,36 @@ public sealed class Facts
             ClientSpecies[species] = new(species, Py.L(d["base"]), Py.Str(d["type"]), Py.Str(d["event"]), reserves);
             ContentEvents.Add(Py.Str(d["event"]));
         }
+        var addons = new Dictionary<string, Addon>(StringComparer.Ordinal);
+        foreach (var (id, def) in Obj("addons"))
+        {
+            var at = $"facts: addons.{id}";
+            if (def is not JsonObject d || !WholeId(d["species"]) || !WholeId(d["min_content_version"]) || Py.L(d["min_content_version"]) is < 1 or > int.MaxValue)
+                throw new InvalidDataException($"{at}: {{species: a species of `animals`, min_content_version: a whole number from 1}}");
+            var species = Py.L(d["species"]);
+            if (species >= Animals.Length || addons.Values.Any(a => a.Species == species))
+                throw new InvalidDataException($"{at}.species: {species} is no species of `animals` of its own");
+            int[] rows = [.. Arr("reserves").SelectMany(r => r!["populations"] as JsonArray ?? []).Where(p => Py.Str(p?["animal"]) == Animals[species]).Select(p => (int)Py.L(p!["index"]))];
+            if (rows.Length == 0) throw new InvalidDataException($"{at}: no population row names {Animals[species]}");
+            int[] on = [.. Arr("reserves").Where(r => (r!["populations"] as JsonArray ?? []).Any(p => Py.Str(p?["animal"]) == Animals[species])).Select(r => (int)Py.L(r!["id"]) - 1)];
+            addons[id] = new(id, (int)species, (int)Py.L(d["min_content_version"]), rows, on);
+        }
+        Addons = addons;
+    }
+
+    /// <summary>An animal a player can switch off for his hunts (`addons`): its species, the first version of the permanent content package that holds it, and the population rows that name it, and the game reserve numbers those rows are on.</summary>
+    public sealed record Addon(string Id, int Species, int MinContentVersion, IReadOnlyList<int> Rows, IReadOnlyList<int> Reserves);
+
+    /// <summary>`addons` by id, in the file's order.</summary>
+    public IReadOnlyDictionary<string, Addon> Addons { get; }
+
+    /// <summary>The one filter of the add-ons: whether a list that has the add-ons <paramref name="ids"/> (those on offer, or a hunt's) shows the species. True for every species that is no add-on's.</summary>
+    public bool HasSpecies(long species, IReadOnlyCollection<string> ids)
+    {
+        foreach (var addon in Addons.Values)
+            if (addon.Species == species)
+                return ids.Contains(addon.Id);
+        return true;
     }
 
     /// <summary>A species only a patched client knows: <paramref name="Id"/> is recorded as its base species <paramref name="Base"/> (<see cref="Facts.Folded"/>), its animal_types name is <paramref name="Type"/> (the population rows of the base species
@@ -123,11 +157,11 @@ public sealed class Facts
     /// (the game reports the moose's and the roe deer's kill under the base species and only their shots under the variant: <see cref="State.ShotSpecies"/>).</summary>
     public void FoldEvents(JsonArray events)
     {
-        foreach (var e in events.OfType<JsonObject>())  // a carcass (<see cref="CarcassSpecies"/>) arrives under no number of its own
-            if (IsCarcass(e))
-                e["extended_species"] = CarcassSpecies;
-            else if (IsCarcassSighting(e))
-                e["species"] = CarcassSpecies;
+        foreach (var e in events.OfType<JsonObject>())  // a carcass (<see cref="Carcasses"/>) arrives under no number of its own
+            if (PickedUp(e) is { } picked)
+                e["extended_species"] = picked.Species;
+            else if (Sighted(e) is { } sighted)
+                e["species"] = sighted.Species;
         if (ClientSpecies.Count == 0) return;
         foreach (var e in events.OfType<JsonObject>())
         {
@@ -147,23 +181,50 @@ public sealed class Facts
     /// <summary>The key of a harvest event (3) or a shot event (1) that holds the species the game sent when it was a client-side species (<see cref="FoldEvents"/>), whole as sent (a non-typical rack's hundreds kept).</summary>
     public const string RawSpeciesKey = "client_species";
 
-    // The elk carcass wolves have left on the reserve (#2175): the game places it dead and a hunter can pick it up. The game gives it no species number (0, 101 and 1852142194 have arrived), so it is told by what it does send:
-    // the pick-up (event 3) by the carcass's own skin; the sighting (event 7), which names no texture, by all of coat 6, female, population 0 and an elk's weight. Population 0 is also the first reserve's deer's,
-    // so the weight is what keeps their coat 6 does out: no whitetail or mule deer doe weighs 150 kg.
-    // It is a Rocky Mountain elk on the hunt page and counts for nothing: no statistics, hunterscore, achievements, missions, challenges, competitions, bests, community goal or gm$.
+    // The carcasses a game can place dead for a hunter to pick up: the elk wolves have left on the reserve (#2175) and the doe of a content package (#2224). The game gives them no species number (0, 101 and 1852142194
+    // have arrived with the elk), so they are told by what it does send: the pick-up (event 3) by the carcass's own skin; the sighting (event 7), which names no texture, by the carcass's coat and female,
+    // and for the elk also by population 0 and an elk's weight. Population 0 is also the first reserve's deer's, so the weight is what keeps their coat 6 does out: no whitetail or mule deer doe weighs 150 kg.
+    // The doe's coat is no other animal's, and its sighting can carry junk for the species, individual and population.
+    // It is its species on the hunt page and counts for nothing: no statistics, hunterscore, achievements, missions, challenges, competitions, bests, community goal or gm$.
 
+    /// <summary>A carcass: its skin, its coat and the species stored for it; what its sighting must also hold besides coat and female: population 0 and at least <paramref name="MinGrams"/>.</summary>
+    public sealed record CarcassKind(string Texture, long Coat, long Species, bool PopulationZero = false, long MinGrams = 0);
+
+    /// <summary>The elk's, which `admin carcasses` looks for in what was stored before (<see cref="State.CorrectCarcasses"/>).</summary>
     public const long CarcassSpecies = 38, CarcassCoat = 6;
     public const string CarcassTexture = "rocky_mountains_elk_tset6_dif.dds";
 
+    static readonly CarcassKind[] Carcasses =
+    [
+        new(CarcassTexture, CarcassCoat, CarcassSpecies, PopulationZero: true, MinGrams: 150_000),
+        new("deer_female_carcass_dif.dds", 112, 0),
+    ];
+
+    /// <summary>The SQL condition that the sighting (event 7) in the column `body` is an animal's, no carcass's (<see cref="IsCarcassSighting"/>). A carcass can carry the number of a living animal of its hunt, and the living animal
+    /// wins (<see cref="State.SightingId"/>).</summary>
+    internal static readonly string AnimalSighting = string.Join(" AND ", Carcasses.Select(c =>
+        $"NOT (json_extract(body, '$.gender') IS 1 AND json_extract(body, '$.texture') IS {c.Coat}"
+        + (c.PopulationZero ? " AND json_extract(body, '$.population') IS 0" : "")
+        // a text is above every number to SQLite, so the weight's type is asked too, as <see cref="Sighted"/> does
+        + (c.MinGrams > 0 ? $" AND IFNULL(json_type(body, '$.weight_grams') IN ('integer', 'real'), 0) AND json_extract(body, '$.weight_grams') >= {c.MinGrams}" : "") + ")"));
+
     /// <summary>The SQL condition that the harvest page or harvest event in the JSON column <paramref name="body"/> is no carcass pick-up.</summary>
-    internal static string NotCarcass(string body) => $"json_extract({body}, '$.base_texture') IS NOT '{CarcassTexture}'";
+    internal static string NotCarcass(string body) => string.Join(" AND ", Carcasses.Select(c => $"json_extract({body}, '$.base_texture') IS NOT '{c.Texture}'"));
+
+    static CarcassKind? PickedUp(JsonObject e) =>
+        e["base_texture"] is JsonValue t && t.TryGetValue<string>(out var name) ? Array.Find(Carcasses, c => c.Texture == name) : null;
+
+    static CarcassKind? Sighted(JsonObject e) =>
+        State.Is(e["event"], 7) && State.Is(e["gender"], 1)
+            ? Array.Find(Carcasses, c => State.Is(e["texture"], c.Coat) && (!c.PopulationZero || State.Is(e["population"], 0))
+                                         && (c.MinGrams == 0 || Py.IsNum(e["weight_grams"]) && Py.D(e["weight_grams"]) >= c.MinGrams))
+            : null;
 
     /// <summary>Is the harvest event (or its page) <paramref name="e"/> the pick-up of a carcass? Only a harvest has a `base_texture`.</summary>
-    public static bool IsCarcass(JsonObject e) => e["base_texture"] is JsonValue t && t.TryGetValue<string>(out var name) && name == CarcassTexture;
+    public static bool IsCarcass(JsonObject e) => PickedUp(e) is not null;
 
     /// <summary>Is the event <paramref name="e"/> the sighting (event 7) of a carcass?</summary>
-    public static bool IsCarcassSighting(JsonObject e) =>
-        State.Is(e["event"], 7) && State.Is(e["texture"], CarcassCoat) && State.Is(e["gender"], 1) && State.Is(e["population"], 0) && Py.IsNum(e["weight_grams"]) && Py.D(e["weight_grams"]) >= 150_000;
+    public static bool IsCarcassSighting(JsonObject e) => Sighted(e) is not null;
 
     /// <summary>The species field <paramref name="key"/> of <paramref name="node"/> as its base species, in place: a client-side species (<see cref="Folded"/>), or a species a mount model stands for with the coat in <paramref name="coatKey"/>
     /// (`coat_mounts`, reversed: the model a lodge reply names for that coat is the species it was made from). The field is read as the wire reads it (<see cref="State.WireId"/>), and keeps its kind: text stays text.</summary>
@@ -322,6 +383,9 @@ public sealed class Facts
 
     /// <summary>The permitted ammo of a species whose connect lists none (`species_rules`, by species id): today the event creatures.</summary>
     public readonly Dictionary<int, long[]> SpeciesAmmo = [];
+
+    /// <summary>`species_rules.<id>.like`: the species whose connect `species` row (behaviour and scale) a species the connect sample does not list takes.</summary>
+    public readonly Dictionary<int, int> SpeciesLike = [];
 
     /// <summary>Per variant id (the species id, or 100 and up for a non-typical one): the min and max score of its trophies and the css multiplier of its gm$ (`variants`). A species with no row is not scored (the dogs, the sasquatch).</summary>
     public readonly Dictionary<int, (double Lo, double Hi, double Mult)> Variants = [];

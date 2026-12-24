@@ -1138,7 +1138,7 @@
   <data name="Stat.NoShots" xml:space="preserve"><value>Geen schoten gelost</value></data>
   <data name="Stat.NoShotsExp" xml:space="preserve"><value>Geen schoten gelost tijdens deze expeditie.</value></data>
   <data name="Stat.NoAnimalsExp" xml:space="preserve"><value>Geen interacties met dieren tijdens deze expeditie.</value></data>
-  <data name="Stat.Carcass" xml:space="preserve"><value>Door wolven achtergelaten karkas: telt niet als buit.</value></data>
+  <data name="Stat.Carcass" xml:space="preserve"><value>Gevonden karkas: telt niet als buit.</value></data>
   <data name="Stat.NoKillsExp" xml:space="preserve"><value>Geen bevestigd afschot tijdens deze expeditie.</value></data>
   <data name="Stat.NoExpeditions" xml:space="preserve"><value>Deze jager heeft nog geen expedities gedaan.</value></data>
   <data name="Stat.Start" xml:space="preserve"><value>Start</value></data>
@@ -1335,6 +1335,8 @@
   <data name="Term.species.10" xml:space="preserve"><value>Wild zwijn</value></data>
   <data name="Term.species.33" xml:space="preserve"><value>Moerassneeuwhoen</value></data>
   <data name="Term.species.57" xml:space="preserve"><value>Auerhoen</value></data>
+  <data name="Term.species.59" xml:space="preserve"><value>Veelvraat</value></data>
+  <data name="Term.species.60" xml:space="preserve"><value>Mandarijneend</value></data>
   <data name="Term.collectable.0" xml:space="preserve"><value>Vliegenzwam</value></data>
   <data name="Term.collectable.1" xml:space="preserve"><value>Eekhoorntjesbrood</value></data>
   <data name="Term.collectable.2" xml:space="preserve"><value>Hanenkam</value></data>
