@@ -96,7 +96,7 @@ public sealed class LaunchMapTests : UiContext
         string Go() => kind == 1 ? "button.go" : ".start button.btn-primary";
         cut.WaitForAssertion(() => Assert.Null(cut.Find(Go()).GetAttribute("disabled")));
 
-        cut.Find(".loadout .pop li:nth-child(2) button").Click();
+        Click(cut, ".loadout .pop li:nth-child(2) button");
         Assert.Equal("My hunt", Shown());
         cut.Find(Go()).Click();
         cut.WaitForAssertion(() => Assert.Equal([4], service.Loadouts));
@@ -433,14 +433,15 @@ public sealed class LaunchMapTests : UiContext
         var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1));
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("button.marker")));
 
-        IElement Second() => cut.FindAll("a").Single(a => a.TextContent == "Lodge 2");  // found again after each redraw
-        Second().Click();
+        // found again after each redraw, and raised on the renderer's own thread: raised from here while the page still redraws, the event is only queued and the next line comes before it
+        void Second(Action<IElement> raise) => cut.InvokeAsync(() => raise(cut.FindAll("a").Single(a => a.TextContent == "Lodge 2"))).GetAwaiter().GetResult();
+        Second(a => a.Click());
         Assert.Contains("Lodge 2", cut.Find(".start-label").TextContent);
         Assert.Empty(cut.FindAll(".tip"));
-        Second().MouseEnter();
+        Second(a => a.MouseEnter());
         Assert.Equal("Lodge 2", cut.Find(".tip .head").TextContent);
         Assert.Equal("Two.", cut.Find(".tip p").TextContent);
-        Second().MouseLeave();
+        Second(a => a.MouseLeave());
         Assert.Empty(cut.FindAll(".tip"));
     }
 
@@ -583,7 +584,7 @@ public sealed class LaunchMapTests : UiContext
 
         var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1));
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#play-events-inline")));
-        cut.Find("#play-events-inline").Change(false);
+        Change(cut, "#play-events-inline", false);
         cut.Render();
         Assert.False(cut.Find("#play-events-inline").HasAttribute("checked"));
         gate.SetResult();
@@ -599,7 +600,7 @@ public sealed class LaunchMapTests : UiContext
     [Theory]
     [InlineData("Lodge 2", 102)]
     [InlineData("Test Tent", -501)]
-    public void AStartClickedOnTheWorldViewSwitchesToItsReserveAndIsTheStart(string start, int id)
+    public async Task AStartClickedOnTheWorldViewSwitchesToItsReserveAndIsTheStart(string start, int id)
     {
         var service = new Recording
         {
@@ -623,9 +624,12 @@ public sealed class LaunchMapTests : UiContext
         Assert.Contains("/images/map-05.png", cut.Find(".frame").GetAttribute("style"));
         Assert.Equal("8.0235", cut.Find(".map").GetAttribute("data-s"));  // zoomed into the reserve's box
         Assert.Equal($"Starting at {start}", cut.Find(".start-label").TextContent);
-        cut.Find("button.go").Click();
-        cut.WaitForAssertion(() => Assert.Equal((5, id), service.Started));
-        cut.WaitForAssertion(() => Assert.Equal(new LastStart(5, id, 9), Services.GetRequiredService<IGameSettingsService>().LastStartAsync().Result));  // the start that was clicked is the one remembered
+        var settings = Services.GetRequiredService<IGameSettingsService>();
+        var remembered = Until(() => settings.LastStartAsync().Result is not null, h => cut.OnAfterRender += (_, _) => h());  // the checks before a start run on the thread pool: the page draws again when it is through
+        Click(cut, "button.go");
+        await remembered;
+        Assert.Equal((5, id), service.Started);
+        Assert.Equal(new LastStart(5, id, 9), await settings.LastStartAsync());  // the start that was clicked is the one remembered
     }
 
     // the map opens on the remembered reserve's own picture filling the map, not on the whole world
