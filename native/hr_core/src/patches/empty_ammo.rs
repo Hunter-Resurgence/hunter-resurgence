@@ -79,7 +79,7 @@ impl EmptyAmmo {
     };
 
     /// The size of the routines, the whole page.
-    pub const SIZE: usize = 202;
+    pub const SIZE: usize = 210;
     /// Where in the page the routines start: the trigger step's (the firing function's is at the start), the move's, and the test the first two share.
     pub const TRIGGER_ENTRY: u32 = 32;
     pub const MOVE_ENTRY: u32 = 80;
@@ -97,18 +97,17 @@ impl EmptyAmmo {
         };
         let test = page.wrapping_add(Self::TEST_ENTRY);
 
-        // the firing function (al: the magazine's size, ecx: the magazine). No magazine: the shot; no round: the click; else the shared test, then whichever of the two it has left
-        c.extend(h("84C0 7411 807914 00 7410"));
+        // the firing function (al: the magazine's size, ecx: the magazine). A magazine with a size and no round: the click, as the game does.
+        // Else the shared test (also for size 0: a crossbow has no size and one round when loaded): it emptied the weapon, the click; else the shot
+        c.extend(h("84C0 7406 807914 00 740E"));
         go(&mut c, 0xE8, test);
-        c.extend(h("807914 00 7405"));
+        c.extend(h("85C0 7505"));
         go(&mut c, 0xE9, at(self.fire));
         go(&mut c, 0xE9, at(self.empty));
 
-        // the trigger step (eax: the weapon). With a magazine that has rounds, the shared test; then the replaced instructions and on
+        // the trigger step (eax: the weapon). With a round loaded, the shared test; then the replaced instructions and on
         c.resize(Self::TRIGGER_ENTRY as usize, 0xCC);
-        c.extend(h(
-            "60 8B8870010000 8B9074010000 8B0C8A 80791600 740B 80791400 7405",
-        ));
+        c.extend(h("60 8B8870010000 8B9074010000 8B0C8A 80791400 7405"));
         go(&mut c, 0xE8, test);
         c.extend(h("61 568BF0 578BFE"));
         go(&mut c, 0xE9, at(self.trigger_site + 6));
@@ -119,25 +118,25 @@ impl EmptyAmmo {
         go(&mut c, 0xE9, at(self.move_on));
         go(&mut c, 0xE9, at(self.move_end));
 
-        // the shared test (ecx: the magazine, kept). An ammunition item (-1 is none): leave
+        // the shared test (ecx: the magazine, kept; eax: 1 when it emptied the weapon, else 0). An ammunition item (-1 is none): 0
         c.resize(Self::TEST_ENTRY as usize, 0xCC);
         c.push(0x51);
         go(&mut c, 0xE8, at(self.ammo_item));
-        c.extend(h("59 83F8FF 754D"));
+        c.extend(h("59 83F8FF 7553"));
         // no item. The local player, as the game finds him; in a practice zone ammunition is not counted
         c.push(0xA1);
         c.extend(d(at(self.characters)));
         c.extend(h(
-            "85C0 7444 8B5058 3B505C 743C 8B12 F782D8120000 5C020000 752E",
+            "85C0 744A 8B5058 3B505C 7442 8B12 F782D8120000 5C020000 7534",
         ));
         // nor in a training mission with unlimited ammunition
         c.push(0xA1);
         c.extend(d(at(self.scenarios)));
         c.extend(h("85C0 741F 83B86801000000 7416 51 8BC8"));
         go(&mut c, 0xE8, at(self.player_spawn));
-        c.extend(h("59 85C0 7409 80B8FF000000 00 7506"));
+        c.extend(h("59 85C0 7409 80B8FF000000 00 750C"));
         // counted: the rounds loaded and last reloaded become 0
-        c.extend(h("66C741140000 C3"));
+        c.extend(h("66C741140000 B801000000 C3 31C0 C3"));
         c
     }
 
@@ -193,7 +192,7 @@ mod tests {
     use super::*;
     use crate::fake::{FakeGame, IMAGE, PAGE};
     use crate::game::expect;
-    use iced_x86::{Instruction, Mnemonic};
+    use iced_x86::{Instruction, MemorySize, Mnemonic, OpKind, Register};
 
     const KNOWN: EmptyAmmo = EmptyAmmo::KNOWN;
 
@@ -229,6 +228,16 @@ mod tests {
         expect(expected, 0)[(offset - at) as usize..][..count].to_vec()
     }
 
+    /// `bytes` with the four bytes at each of `fields` set: a jump or call field holds the way from the byte after it to its target.
+    fn filled(bytes: &str, page: u32, jumps: &[(usize, u32)]) -> Vec<u8> {
+        let mut out = h(bytes);
+        for (at, to) in jumps {
+            let way = to.wrapping_sub(page.wrapping_add(*at as u32 + 4));
+            out[*at..*at + 4].copy_from_slice(&way.to_le_bytes());
+        }
+        out
+    }
+
     #[test]
     fn the_routines_are_the_expected_bytes_at_any_base() {
         // the image at the usual base and elsewhere, the page above and below it
@@ -238,63 +247,256 @@ mod tests {
             (IMAGE, 268_435_456),
             (268_435_456, 1_048_576),
         ] {
-            let code = KNOWN.code(image, page);
-            assert_eq!(EmptyAmmo::SIZE, code.len());
-            let mut want = h(
-                "84C0 7411 80791400 7410 E8 00000000 80791400 7405 E9 00000000 E9 00000000 CC                  60 8B8870010000 8B9074010000 8B0C8A 80791600 740B 80791400 7405 E8 00000000 61 568BF0 578BFE E9 00000000 CCCCCC                  83F8FF 740A 8BF0 8B4238 E9 00000000 E9 00000000 CCCCCCCCCCCCCCCCCCCCCCCC                  51 E8 00000000 59 83F8FF 754D A1 00000000 85C0 7444 8B5058 3B505C 743C 8B12 F782D8120000 5C020000 752E                  A1 00000000 85C0 741F 83B86801000000 7416 51 8BC8 E8 00000000 59 85C0 7409 80B8FF00000000 7506 66C741140000 C3",
+            let test = page + 112;
+            let mut want = filled(
+                "84C0 7406 80791400 740E E8 00000000 85C0 7505 E9 00000000 E9 00000000 CCCCCC \
+                 60 8B8870010000 8B9074010000 8B0C8A 80791400 7405 E8 00000000 61 568BF0 578BFE E9 00000000 CCCCCCCCCCCCCCCCCC \
+                 83F8FF 740A 8BF0 8B4238 E9 00000000 E9 00000000 CCCCCCCCCCCCCCCCCCCCCCCC \
+                 51 E8 00000000 59 83F8FF 7553 A1 00000000 85C0 744A 8B5058 3B505C 7442 8B12 F782D8120000 5C020000 7534 \
+                 A1 00000000 85C0 741F 83B86801000000 7416 51 8BC8 E8 00000000 59 85C0 7409 80B8FF00000000 750C 66C741140000 B801000000 C3 31C0 C3",
+                page,
+                &[
+                    (11, test),
+                    (20, image + 1_090_119),
+                    (25, image + 1_090_066),
+                    (55, test),
+                    (67, image + 1_082_902),
+                    (91, image + 1_091_306),
+                    (96, image + 1_091_324),
+                    (114, image + 1_107_200),
+                    (177, image + 81_904),
+                ],
             );
-            // the fields that depend on the base or on where the page is
-            for field in [11, 22, 27, 61, 73, 91, 96, 114, 125, 156, 177] {
-                want[field..field + 4].copy_from_slice(&code[field..field + 4]);
-            }
-            assert_eq!(want, code);
-            let absolute: Vec<u32> = [125, 156]
-                .iter()
-                .map(|at| u32::from_le_bytes(code[*at..at + 4].try_into().unwrap()))
-                .collect();
-            assert_eq!(
-                vec![image + KNOWN.characters, image + KNOWN.scenarios],
-                absolute
-            );
+            // the two pointers are addresses, not ways
+            want[125..129].copy_from_slice(&(image + 16_311_816).to_le_bytes());
+            want[156..160].copy_from_slice(&(image + 16_311_864).to_le_bytes());
+            assert_eq!(want, KNOWN.code(image, page));
         }
     }
 
     #[test]
-    fn every_jump_and_call_of_the_routines_lands_where_it_should() {
+    fn every_jump_and_call_of_the_routines_lands_on_an_instruction_or_in_the_game() {
         for (image, page) in [(IMAGE, PAGE), (268_435_456, 1_048_576)] {
             let all = decode(&KNOWN.code(image, page), page);
             let starts: Vec<u32> = all.iter().map(|i| i.ip32()).collect();
-            let (mut inside, mut outside) = (Vec::new(), Vec::new());
-            for i in all.iter().filter(|i| {
-                [Mnemonic::Call, Mnemonic::Jmp, Mnemonic::Je, Mnemonic::Jne].contains(&i.mnemonic())
-            }) {
-                let to = i.near_branch32();
-                if starts.contains(&to) {
-                    inside.push(to - page);
-                } else {
-                    assert!(matches!(i.mnemonic(), Mnemonic::Call | Mnemonic::Jmp));
-                    outside.push(to - image);
+            let inside: Vec<u32> = all
+                .iter()
+                .filter(|i| {
+                    [Mnemonic::Call, Mnemonic::Jmp, Mnemonic::Je, Mnemonic::Jne]
+                        .contains(&i.mnemonic())
+                })
+                .map(|i| i.near_branch32())
+                .filter(|to| (page..page + 210).contains(to))
+                .collect();
+            assert_eq!(15, inside.len());
+            assert!(inside.iter().all(|to| starts.contains(to)));
+        }
+    }
+
+    /// The bytes an instruction reads or writes in memory.
+    fn width(i: &Instruction) -> usize {
+        match i.memory_size() {
+            MemorySize::UInt8 | MemorySize::Int8 => 1,
+            MemorySize::UInt16 | MemorySize::Int16 => 2,
+            _ => 4,
+        }
+    }
+
+    /// Runs the routines on a made-up machine that knows just their instructions, until they jump into the game.
+    struct Machine {
+        code: Vec<Instruction>,
+        memory: std::collections::HashMap<u32, u8>,
+        registers: std::collections::HashMap<Register, u32>,
+        stack: Vec<u32>,
+        zero: bool,
+        /// What the two functions of the game the routines call return.
+        item: u32,
+        spawn: u32,
+    }
+
+    impl Machine {
+        fn get(&self, r: Register) -> u32 {
+            let whole = if r == Register::AL { Register::EAX } else { r };
+            let v = *self.registers.get(&whole).unwrap_or(&0);
+            if r == Register::AL { v & 255 } else { v }
+        }
+
+        fn address(&self, i: &Instruction) -> u32 {
+            let part = |r: Register| if r == Register::None { 0 } else { self.get(r) };
+            part(i.memory_base())
+                .wrapping_add(part(i.memory_index()).wrapping_mul(i.memory_index_scale()))
+                .wrapping_add(i.memory_displacement32())
+        }
+
+        fn load(&self, at: u32, size: usize) -> u32 {
+            (0..size as u32).fold(0, |v, n| {
+                v | u32::from(*self.memory.get(&(at + n)).unwrap_or(&0)) << (8 * n)
+            })
+        }
+
+        fn store(&mut self, at: u32, size: usize, value: u32) {
+            for n in 0..size as u32 {
+                self.memory.insert(at + n, (value >> (8 * n)) as u8);
+            }
+        }
+
+        fn value(&self, i: &Instruction, n: u32) -> u32 {
+            match i.op_kind(n) {
+                OpKind::Register => self.get(i.op_register(n)),
+                OpKind::Memory => self.load(self.address(i), width(i)),
+                _ => i.immediate(n) as u32,
+            }
+        }
+
+        fn run(&mut self, image: u32, from: u32) -> u32 {
+            let mut at = from;
+            for _ in 0..200 {
+                let Some(i) = self.code.iter().find(|i| i.ip32() == at).copied() else {
+                    return at.wrapping_sub(image);
+                };
+                at = i.next_ip32();
+                match i.mnemonic() {
+                    Mnemonic::Test => self.zero = self.value(&i, 0) & self.value(&i, 1) == 0,
+                    Mnemonic::Cmp => self.zero = self.value(&i, 0) == self.value(&i, 1),
+                    Mnemonic::Je if self.zero => at = i.near_branch32(),
+                    Mnemonic::Jne if !self.zero => at = i.near_branch32(),
+                    Mnemonic::Je | Mnemonic::Jne => {}
+                    Mnemonic::Jmp => at = i.near_branch32(),
+                    Mnemonic::Call => {
+                        let to = i.near_branch32().wrapping_sub(image);
+                        if to == KNOWN.ammo_item || to == KNOWN.player_spawn {
+                            let v = if to == KNOWN.ammo_item {
+                                self.item
+                            } else {
+                                self.spawn
+                            };
+                            self.registers.insert(Register::EAX, v);
+                            self.registers.insert(Register::ECX, 57005);
+                        } else {
+                            self.stack.push(at);
+                            at = i.near_branch32();
+                        }
+                    }
+                    Mnemonic::Ret => at = self.stack.pop().unwrap(),
+                    Mnemonic::Push => self.stack.push(self.value(&i, 0)),
+                    Mnemonic::Pop => {
+                        let v = self.stack.pop().unwrap();
+                        self.registers.insert(i.op_register(0), v);
+                    }
+                    Mnemonic::Pushad => {
+                        for r in ALL {
+                            self.stack.push(self.get(r));
+                        }
+                    }
+                    Mnemonic::Popad => {
+                        for r in ALL.iter().rev() {
+                            let v = self.stack.pop().unwrap();
+                            self.registers.insert(*r, v);
+                        }
+                    }
+                    Mnemonic::Mov | Mnemonic::Xor => {
+                        let v = if i.mnemonic() == Mnemonic::Xor {
+                            self.value(&i, 0) ^ self.value(&i, 1)
+                        } else {
+                            self.value(&i, 1)
+                        };
+                        if i.op0_kind() == OpKind::Register {
+                            self.registers.insert(i.op0_register(), v);
+                        } else {
+                            self.store(self.address(&i), width(&i), v);
+                        }
+                    }
+                    other => panic!("an instruction the machine does not know: {other:?}"),
                 }
             }
-            assert_eq!(
-                vec![
-                    KNOWN.fire,
-                    KNOWN.empty,
-                    KNOWN.trigger_site + 6,
-                    KNOWN.move_on,
-                    KNOWN.move_end,
-                    KNOWN.ammo_item,
-                    KNOWN.player_spawn
-                ],
-                outside
-            );
-            // the firing function: 21 the shot, 26 the click; the trigger step: 65 the registers back; 95: the move is left out; the test: 201 leave, 195 the rounds become 0
-            assert_eq!(
-                vec![
-                    21, 26, 112, 26, 65, 65, 112, 95, 201, 201, 201, 201, 195, 195, 195, 201
-                ],
-                inside
-            );
+            panic!("the routine does not end");
+        }
+    }
+
+    const ALL: [Register; 7] = [
+        Register::EAX,
+        Register::ECX,
+        Register::EDX,
+        Register::EBX,
+        Register::EBP,
+        Register::ESI,
+        Register::EDI,
+    ];
+
+    #[test]
+    fn a_weapon_without_its_ammunition_clicks_where_ammunition_is_counted() {
+        const WEAPON: u32 = 65_536;
+        const LIST: u32 = 66_048;
+        const MAGAZINE: u32 = 66_560;
+        const CHARACTERS: u32 = 67_072;
+        const PLAYERS: u32 = 67_584;
+        const PLAYER: u32 = 73_728;
+        const SCENARIOS: u32 = 81_920;
+        const SPAWN: u32 = 82_944;
+        // size 0 is a crossbow; `uncounted`: not at all, a practice zone, unlimited training
+        for (size, rounds, item, uncounted) in [0, 2]
+            .into_iter()
+            .flat_map(|s| [0, 1].map(|r| (s, r)))
+            .flat_map(|(s, r)| [7, u32::MAX].map(|i| (s, r, i)))
+            .flat_map(|(s, r, i)| [0, 1, 2].map(|u| (s, r, i, u)))
+        {
+            let mut m = Machine {
+                code: decode(&KNOWN.code(IMAGE, PAGE), PAGE),
+                memory: Default::default(),
+                registers: Default::default(),
+                stack: Vec::new(),
+                zero: false,
+                item,
+                spawn: SPAWN,
+            };
+            m.store(WEAPON + 368, 4, 0);
+            m.store(WEAPON + 372, 4, LIST);
+            m.store(LIST, 4, MAGAZINE);
+            m.store(MAGAZINE + 20, 1, rounds);
+            m.store(IMAGE + KNOWN.characters, 4, CHARACTERS);
+            m.store(CHARACTERS + 88, 4, PLAYERS);
+            m.store(CHARACTERS + 92, 4, PLAYERS + 8);
+            m.store(PLAYERS, 4, PLAYER);
+            m.store(PLAYER + 4824, 4, if uncounted == 1 { 4 } else { 0 });
+            m.store(IMAGE + KNOWN.scenarios, 4, SCENARIOS);
+            m.store(SCENARIOS + 360, 4, 1);
+            m.store(SPAWN + 255, 1, u32::from(uncounted == 2));
+            let empties = item == u32::MAX && uncounted == 0;
+            let case = (size, rounds, item, uncounted);
+
+            // the trigger step: the weapon in eax, then the game's own instructions with every register as it was
+            m.registers = [
+                (Register::EAX, WEAPON),
+                (Register::EBX, 3),
+                (Register::ECX, 4),
+            ]
+            .into();
+            assert_eq!(1_082_902, m.run(IMAGE, PAGE + 32), "{case:?}");
+            let left = if empties { 0 } else { rounds };
+            assert_eq!(left, m.load(MAGAZINE + 20, 1), "{case:?}");
+            let kept = [
+                Register::EAX,
+                Register::EBX,
+                Register::ECX,
+                Register::ESI,
+                Register::EDI,
+            ]
+            .map(|r| m.get(r));
+            assert_eq!([WEAPON, 3, 4, WEAPON, WEAPON], kept, "{case:?}");
+
+            // what the replaced instructions themselves save
+            assert_eq!(2, m.stack.len(), "{case:?}");
+            m.stack.clear();
+
+            // the firing function, with the round back as a switch of barrels would leave it
+            m.store(MAGAZINE + 20, 1, rounds);
+            m.registers = [(Register::EAX, size), (Register::ECX, MAGAZINE)].into();
+            let click = (size > 0 && rounds == 0) || empties;
+            let want = if click { 1_090_066 } else { 1_090_119 };
+            assert_eq!(want, m.run(IMAGE, PAGE), "{case:?}");
+            assert_eq!(MAGAZINE, m.get(Register::ECX), "{case:?}");
+            assert_eq!(left, m.load(MAGAZINE + 20, 1), "{case:?}");
+            assert!(m.stack.is_empty(), "{case:?}");
         }
     }
 
@@ -332,17 +534,17 @@ mod tests {
             assert_eq!(EmptyAmmo::SIZE, game.allocated);
             assert!(!game.last_writable);
             assert_eq!(KNOWN.code(image, PAGE), game.writes[0].1);
-            for (write, site, size, entry) in [
-                (1, KNOWN.trigger_site, 6, PAGE + EmptyAmmo::TRIGGER_ENTRY),
-                (2, KNOWN.site, 10, PAGE),
-                (3, KNOWN.move_site, 5, PAGE + EmptyAmmo::MOVE_ENTRY),
+            for (write, site, entry, filled_up) in [
+                (1, 1_082_896, 32, "90"),
+                (2, 1_090_056, 0, "9090909090"),
+                (3, 1_091_301, 80, ""),
             ] {
-                let bytes = &game.writes[write].1;
-                assert_eq!(size, bytes.len());
-                assert!(bytes[5..].iter().all(|b| *b == 0x90));
-                let jump = decode(&bytes[..5], image + site)[0];
-                assert_eq!(Mnemonic::Jmp, jump.mnemonic());
-                assert_eq!(entry, jump.near_branch32());
+                let want = filled(
+                    &format!("E9 00000000 {filled_up}"),
+                    image + site,
+                    &[(1, PAGE + entry)],
+                );
+                assert_eq!((image + site, want), game.writes[write]);
             }
             for (i, b) in before.iter().enumerate() {
                 let written = [
