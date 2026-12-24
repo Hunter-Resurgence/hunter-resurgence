@@ -127,8 +127,9 @@ public class EmptyAmmoTests : StateTestBase
         Assert.Equal("1:0/10 2:0/3", All());
 
         Hb(Use(2, 3));
-        state.Clock = () => silent + 8000;  // closed again, and over an hour silent
-        state.CloseStaleHunts();
+        state.Clock = () => silent + 1;
+        state.Disconnect(ME, "{}"u8.ToArray());  // the game ends the hunt itself, after its last heartbeat: nothing reopens it
+        state.Clock = () => silent + 8000;
         state.DeleteEmptyAmmo(apply: true, undo: TextWriter.Null);
         Assert.Equal("1:0/10", All());
     }
@@ -169,6 +170,39 @@ public class EmptyAmmoTests : StateTestBase
             con.Exec(sign, state.Clock());
         state.DeleteEmptyAmmo(apply: true, undo: TextWriter.Null);
         Assert.Equal(skipped ? "1:0/10 2:8/0" : "1:0/10", All());
+    }
+
+    [Fact]
+    public void TheCommandLeavesAHuntCutByALongDowntimeThatItsGameCanStillReopen()
+    {
+        Make((1, 803, 0, 10), (2, 803, 8, 3));
+        var start = state.Clock();
+        var now = start;
+        state.Clock = () => now;
+        using (var con = state.Store.Open(ME))
+            con.Exec("INSERT INTO expeditions (account_id, start_ts, last_seen) VALUES ($a, ?, ?)", start, start);
+        Hb(Use(2, 3));
+        now = start + 3 * 3600;  // the server was down; after its start the timer closes the hunt at its last heartbeat
+        state.CloseStaleHunts();
+        state.DeleteEmptyAmmo(apply: true, undo: TextWriter.Null);
+        Hb(Use(2, -3));  // the game wakes
+        Assert.Equal("1:0/10 2:0/3", All());
+    }
+
+    [Theory]  // ammunition stops at 0 whatever the other game runs of the account do
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AUseOfMoreThanABoxHoldsStopsAtZeroWhileAnotherRunMayHoldIt(bool secondRun)
+    {
+        Make((1, 803, 0, 10), (2, 803, 8, 3));
+        if (secondRun)
+            state.Guard.GameUse(ME, "b");
+        else
+            state.MarkReady();  // the server has just started: it cannot tell
+        Hb(Use(2, 5));
+        Assert.Equal("1:0/10 2:0/0", All());
+        Hb(Use(2, 0));
+        Assert.Equal("1:0/10 2:0/0", All());  // kept
     }
 
     [Theory]  // a restore and a claim put back only the boxes bought here: the box that stays as proof is one of them

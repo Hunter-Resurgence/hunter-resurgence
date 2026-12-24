@@ -205,16 +205,16 @@ public sealed partial class State
                                       double gmMultiplier = 1, (double X, double Z)? standingAt = null, long? gmEvent = null,
                                       Func<Db, JsonObject, long, JsonArray, bool>? credit = null, Func<long, bool>? isFeeder = null, Action<Db>? parkMisfits = null,
                                       Action<string>? photosRefused = null, Action<Db, HitJudged>? recordHit = null, KillRecorder? recordKill = null, string? settings = null,
-                                      HarvestCheck? checkHarvest = null, Action<Db, JsonObject, long>? checkPickup = null, Action<Db>? beforeCommit = null)
+                                      HarvestCheck? checkHarvest = null, Action<Db, JsonObject, long>? checkPickup = null, Action<Db>? beforeCommit = null, Func<bool>? otherRunMayHold = null)
     {
         // a harvest's kill id reads all the account's restored photos and payments (NextKillId): read them once before the lock, so the disk reads are not made while the
         // heartbeats of every player wait for it (#1159); the transaction reads them again, from memory
         if (events.OfType<JsonObject>().Any(e => Is(e["event"], 3)))
             NextKillId(con);
         con.Begin();
-        // a late heartbeat reopens the hunt a stale close ended at its last heartbeat, or at its start when it had none (every other close ends elsewhere);
+        // a late heartbeat reopens the hunt a stale close ended (SilentClose; every other close ends elsewhere);
         // its statistics are counted again when it closes, and its distance is the walk measured up to then, which goes on
-        con.Exec("UPDATE expeditions SET end_ts = NULL, stats = NULL, distance = NULL WHERE account_id = $a AND (end_ts = last_seen OR last_seen IS NULL AND end_ts = start_ts)"
+        con.Exec("UPDATE expeditions SET end_ts = NULL, stats = NULL, distance = NULL WHERE account_id = $a AND " + SilentClose
                  + " AND id = (SELECT MAX(id) FROM expeditions WHERE account_id = $a)");
         if (standingAt is { } at)
             Walk(con, now, at);
@@ -275,7 +275,7 @@ public sealed partial class State
                         con.Exec("UPDATE items SET units = 0 WHERE account_id = $a AND guid = ?", guid);
                 }
                 else if (Py.IsNum(e["quantity"]))
-                    DropUsedUp(con, guid, dropsWhenUsedUp, isAmmo);  // the game's explicit 0: it holds no units of this row, its guid can go (a missing or null quantity is no report)
+                    DropUsedUp(con, guid, dropsWhenUsedUp, isAmmo, otherRunMayHold);  // the game's explicit 0: it holds no units of this row, its guid can go (a missing or null quantity is no report)
             }
             else if (Is(e["event"], 23) && Py.IsDigit(Py.Str(G(e, "item", ""))) && e["metadata"] is JsonObject hit && hit.ContainsKey("bear_baited"))
             {
@@ -521,10 +521,11 @@ public sealed partial class State
     /// ammunition (<paramref name="isAmmo"/>, #1746) and a <see cref="SpareRow"/>: the one place a used-up stack goes, for the game's own event 6 report with quantity 0 and the feeders' refill outside a hunt (#1802).
     /// Never for a use in a running hunt (event 6 with a quantity, event 33, a refill during a hunt): the game still holds the stack's units, and the guid (the account's MAX(guid) + 1) would go to
     /// the next item delivered, which the game's next use of the old stack would then spend. A row with units, with null units or of a kept item is never touched.</summary>
-    internal static void DropUsedUp(Db con, long guid, Func<long, bool> dropsWhenUsedUp, Func<long, bool>? isAmmo = null)
+    internal static void DropUsedUp(Db con, long guid, Func<long, bool> dropsWhenUsedUp, Func<long, bool>? isAmmo = null, Func<bool>? otherRunMayHold = null)
     {
         if (con.Scalar("SELECT item_id FROM items WHERE account_id = $a AND guid = ? AND units <= 0", guid) is long itemId
-            && (dropsWhenUsedUp(itemId) || isAmmo?.Invoke(itemId) == true && con.Scalar($"SELECT 1 FROM items WHERE account_id = $a AND guid = ? AND {SpareRow}", guid) is not null))
+            && (dropsWhenUsedUp(itemId) || isAmmo?.Invoke(itemId) == true && con.Scalar($"SELECT 1 FROM items WHERE account_id = $a AND guid = ? AND {SpareRow}", guid) is not null
+                && otherRunMayHold?.Invoke() != true))
         {
             con.Exec("DELETE FROM items WHERE account_id = $a AND guid = ?", guid);
             con.Exec("DELETE FROM purchases WHERE account_id = $a AND guid = ?", guid);  // as a sale does: a reused guid must not look bought
@@ -3088,13 +3089,15 @@ public sealed partial class State
             var gm = GmDecision(now);
             var session = new Lazy<Games.Game?>(() => games.SnapshotOf(account));  // the account's game, read at most once for the whole heartbeat, for the context of every hit and miss (never for a credit: each harvest reads its own)
             (bool Read, Games.Game? Game) harvest = default;  // the session the latest harvest's credit decision read (<see cref="TryCredit"/>): the context of its kill is of that one
+            bool? held = null;  // asked once, and only when a spare box would be deleted
             updates = Heartbeat(con, now, events, UploadUrl, HarvestPage, Trophy, (hit, sp, coat, hunt) => AmmoCheck(hit, sp, coat, hunt, LanguageOf(con)), SkillUpdates, G(connect, "dog_skills", null),
                                 id => items.GetValueOrDefault(id) is { } item && Is(G(item, "cat", null), DogCategory) && Is(G(item, "type", null), DogType),
                                 (c, e, u) => { PresentEvent(c, e, u); MissionEvent(c, e, u, () => (Is(e["event"], 3) && harvest.Read ? harvest.Game : session.Value) is not null); ChallengeEvent(c, e); },  // a harvest's session is the one its credit decision read, as its kill's context
-                                PickupScore, Box, DropsWhenUsedUp, id => IsAmmo(id) && !OtherRunMayHold(account, under), gm.Multiplier, position, gm.Event,
+                                PickupScore, Box, DropsWhenUsedUp, IsAmmo, gm.Multiplier, position, gm.Event,
                                 (c, e, id, u) => TryCredit(c, e, id, u, shooters, x => (harvested, creditedTo) = (true, x), g => harvest = (true, g)), id => items.GetValueOrDefault(id)?["bait_item"] is not null, ParkMisfits,
                                 limit => photoCap = limit, recordHit: (c, j) => RecordHit(c, j, session.Value), recordKill: (c, e, id, o) => RecordKill(c, e, id, o, harvest.Read ? harvest.Game : session.Value), settings: gm.Settings,
-                                checkHarvest: CheckHarvest, checkPickup: CheckPickup, beforeCommit: beat is null ? null : c => beat.Read(c, account, under));
+                                checkHarvest: CheckHarvest, checkPickup: CheckPickup, beforeCommit: beat is null ? null : c => beat.Read(c, account, under),
+                                otherRunMayHold: () => held ??= OtherRunMayHold(account, under));
             if (harvested)
                 NoteHarvestScreen(account, creditedTo);
         }
@@ -3346,12 +3349,15 @@ public sealed partial class State
         return lines;
     }
 
-    /// <summary>How long after a game run's last stored sign its account stays out of <see cref="DeleteEmptyAmmo"/>. A late heartbeat reopens a hunt closed for silence with no time limit, so this is a chosen window.</summary>
+    /// <summary>A hunt the silence rule closed: at its last heartbeat, or at its start when it had none. A late heartbeat reopens such a hunt, however old (the account's latest one only).</summary>
+    const string SilentClose = "(end_ts = last_seen OR last_seen IS NULL AND end_ts = start_ts)";
+
+    /// <summary>How long after a game run's last stored sign its account stays out of <see cref="DeleteEmptyAmmo"/>: a chosen window for a run no hunt shows.</summary>
     const double RecentRunSeconds = 3600;
 
     /// <summary>`admin empty-ammo` (#1746): the ammunition rows with 0 rounds that are a <see cref="SpareRow"/>, wherever they sit, for every account (or `only`): the rows <see cref="DropUsedUp"/> would delete at the
-    /// account's next connect. An account with an open hunt, or with a hunt started, heard or closed, or an event, in the last <see cref="RecentRunSeconds"/>, is skipped and counted: a game run of it may still hold those boxes and put
-    /// rounds back into one; a later run takes it. When a hunt was closed is not stored: one closed after a downtime longer than that window is not seen, so the command runs before the server's first start (docs/deploy.md). Without `apply` nothing is written. With it each account is one
+    /// account's next connect. An account is skipped and counted when its game may still hold those boxes and put rounds back into one: it has an open hunt, its latest hunt was closed for silence
+    /// (<see cref="SilentClose"/>, however long ago), or it has a hunt started, heard or closed, or an event, in the last <see cref="RecentRunSeconds"/>. Its next connect removes the boxes. Without `apply` nothing is written. With it each account is one
     /// transaction, and one JSON line per row, `{account, guid, item, slot, metadata, units, purchase}` (its payment row, null without one), is written to <paramref name="undo"/> and flushed BEFORE the commit (the
     /// record <see cref="RestoreEmptyAmmo"/> undoes the step with); a second run finds none. The returned lines are those lines and then a total line `{rows, accounts, openHunts, items: [{item, name, rows}], applied}`
     /// (`openHunts`: the accounts skipped).</summary>
@@ -3367,8 +3373,10 @@ public sealed partial class State
                 .Where(r => IsAmmo((long)r[1])).ToList();
             if (rows.Count == 0)
                 continue;
-            // an open hunt, or any stored sign of a game run lately: a hunt's start, heartbeat or close, or the latest event. Not `HuntAlive`: a hunt outlasts a stopped server
-            if (con.Scalar("SELECT 1 FROM expeditions WHERE account_id = $a AND (end_ts IS NULL OR MAX(start_ts, COALESCE(last_seen, 0), end_ts) > ?1)"
+            // an open hunt, a latest hunt a late heartbeat would still reopen (whatever its age), or a stored sign of a game run lately: a hunt's start, heartbeat or close, or the latest event.
+            // Not `HuntAlive`: a hunt outlasts a stopped server
+            if (con.Scalar("SELECT 1 FROM expeditions WHERE account_id = $a AND (end_ts IS NULL OR MAX(start_ts, COALESCE(last_seen, 0), end_ts) > ?1"
+                           + " OR " + SilentClose + " AND id = (SELECT MAX(id) FROM expeditions WHERE account_id = $a))"
                            + " UNION ALL SELECT 1 WHERE (SELECT ts FROM events WHERE account_id = $a ORDER BY id DESC LIMIT 1) > ?1", Clock() - RecentRunSeconds) is not null)
             {
                 running++;
