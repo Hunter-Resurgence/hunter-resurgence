@@ -2,8 +2,10 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 
 /// A placed blind is a closed box for a dog, and the game can set a dog inside it without giving it a place there (at the hunt start, 2 m ahead of the hunter); sent for a bird, only a dog with a place is taken out, so this one ran against the wall.
 /// The call in the retrieve's first step that asks "does the dog have a place in a blind?" is pointed at a routine. It asks the same question first and returns a yes unchanged.
-/// On a no, when the player's own dog is inside the walls of a ground or waterfowl blind, it takes the dog out with the game's own exit: to the spot where the hunter stood before he sat down in this blind, or where he stands when he sits in none. A hunter seated in another blind gives no spot, and nothing is done.
-/// Inside the walls is less than 3 m from the blind's middle and, along both of its axes, less than the first dog place plus 0.45 m.
+/// On a no, when the player's own dog is inside the walls of a ground or waterfowl blind, it takes the dog out with the game's own exit: to the spot where the hunter stood before he sat down in this blind, or where he stands when he sits in none, which is where the game itself puts a dog it brings to the hunter.
+/// A hunter seated in another blind, a stand or on a shooting mat gives no spot, and neither does one in a hunting tower (of the reserve or deployable), in a vehicle, or more than 3 m above or below the dog: nothing is done.
+/// The height limit is for what no mark shows, a rock or a roof. A blind stands on the ground and the fetch is ordered within 20 m, so 3 m leaves a slope of 15 % between dog and hunter; on a steeper one the dog stays as today, and a deployable tower's floor (5.2 m up) is well above it.
+/// Inside the walls is less than 3 m from the blind's middle and, along both of its axes, less than the first dog place plus 0.45 m. That reaches past the outer wall of some blinds, so a dog standing close outside can be moved too.
 /// The routine returns "no place", so the retrieve goes on as for a dog outside. It keeps `ebx`, `esi`, `edi`, `ebp` and the stack; the game loads the other registers again before it reads them.
 /// Every place is checked before anything is written; on any other value nothing is written.
 #[derive(Debug, Clone, Copy)]
@@ -28,19 +30,19 @@ pub struct DogInBlind {
 
 /// The routine with its six fields, which move with the image or the page, as zeros.
 const ROUTINE: &str = "\
-    E80000000085C00F85E30100005556578B0D0000000085C90F84CD0100008B71088B690C39EE0F83\
-    BF0100008B46048B3E83C60885C074EC8378040074E6813F0000000075DE8B87400100003B874401\
-    000074D0F30F108310010000F30F5C87A8000000F30F108B14010000F30F5C8FAC000000F30F1093\
-    18010000F30F5C97B00000000F28D8F30F59D80F28E1F30F59E1F30F58DC0F28E2F30F59E2F30F58\
-    DCB900001041660F6EE90F2FDD0F8371FFFFFFB96666E63E660F6EE90F28D8F30F595F780F28E1F3\
-    0F59677CF30F58DC0F28E2F30F59A780000000F30F58DCF30F59DB8B0881E1FFFFFF7F660F6EE1F3\
-    0F58E5F30F59E40F2FDC0F8324FFFFFFF30F598798000000F30F598F9C000000F30F5997A0000000\
-    F30F58C1F30F58C2F30F59C08B480881E1FFFFFF7F660F6EE1F30F58E5F30F59E40F2FC40F83E2FE\
-    FFFF57FF77488BBFC4000000E80000000083C4045F85C00F84C7FEFFFF83B8B4010000020F84BAFE\
-    FFFF8B15000000008B52588B128B82C01A00003B837404000075688DB7F40000008B82881A00003B\
-    4748750E8B8A8C1A00003B8FC4000000741183F8FF75448BB2F415000081C61001000057568DB3E0\
-    00000081C700010000B910000000F3A55E5F8B068987300100008B46048987340100008B46088987\
-    3801000089F9E80000000031C05F5E5DC3";
+    E80000000085C00F851B0200005556578B0D0000000085C90F84050200008B71088B690C39EE0F83F70100008B46\
+    048B3E83C60885C074EC8378040074E6813F0000000075DE8B87400100003B874401000074D0F30F108310010000\
+    F30F5C87A8000000F30F108B14010000F30F5C8FAC000000F30F109318010000F30F5C97B00000000F28D8F30F59\
+    D80F28E1F30F59E1F30F58DC0F28E2F30F59E2F30F58DCB900001041660F6EE90F2FDD0F8371FFFFFFB96666E63E\
+    660F6EE90F28D8F30F595F780F28E1F30F59677CF30F58DC0F28E2F30F59A780000000F30F58DCF30F59DB8B0881\
+    E1FFFFFF7F660F6EE1F30F58E5F30F59E40F2FDC0F8324FFFFFFF30F598798000000F30F598F9C000000F30F5997\
+    A0000000F30F58C1F30F58C2F30F59C08B480881E1FFFFFF7F660F6EE1F30F58E5F30F59E40F2FC40F83E2FEFFFF\
+    57FF77488BBFC4000000E80000000083C4045F85C00F84C7FEFFFF83B8B4010000020F84BAFEFFFF8B1500000000\
+    8B52588B128B82C01A00003B83740400000F859C0000008DB7F40000008B82881A00003B4748750E8B8A8C1A0000\
+    3B8FC4000000744583F8FF75788BB2F4150000F682D812000002756983BE60030000007560F30F108614010000F3\
+    0F5C8314010000F30F59C0B900001041660F6EE90F2FC5773E81C61001000057568DB3E000000081C700010000B9\
+    10000000F3A55E5F8B068987300100008B46048987340100008B460889873801000089F9E80000000031C05F5E5D\
+    C3";
 
 impl DogInBlind {
     pub const KNOWN: Self = Self {
@@ -72,15 +74,22 @@ impl DogInBlind {
             (680547, "66 0F D6 86 F4 00 00 00"),
             // packing up sets the item's state to 2
             (691032, "C7 86 B4 01 00 00 02 00 00 00"),
-            // the blind's constructor writes its method tables
+            // the blind's destructor writes its method tables
             (679688, "C7 06 @10833208 C7 46 04 @10833260"),
             // a read of the list of enterables
             (681165, "8B 0D @16311896"),
+            // the tower mark: bit 2 of the player's place word
+            (
+                1874875,
+                "8B 91 D8 12 00 00 D1 EA C7 44 24 20 FF FF FF FF F6 C2 01",
+            ),
+            // the hunter's vehicle
+            (1863668, "8B 85 F4 15 00 00 8B B8 60 03 00 00"),
         ],
     };
 
     /// The routine's size.
-    pub const SIZE: usize = 497;
+    pub const SIZE: usize = 553;
 
     /// The routine, for this image base and at this page address.
     pub fn code(&self, image: u32, page: u32) -> Vec<u8> {
@@ -92,7 +101,7 @@ impl DogInBlind {
             (64, d(image.wrapping_add(self.blind))),
             (333, call(self.item, 333)),
             (364, d(image.wrapping_add(self.players))),
-            (487, call(self.leave, 487)),
+            (543, call(self.leave, 543)),
         ] {
             c[at as usize..at as usize + 4].copy_from_slice(&field);
         }
@@ -152,19 +161,19 @@ mod tests {
     /// The routine as literal bytes around the six fields that move.
     fn routine([has_place, list, blind, item, players, leave]: [&str; 6]) -> String {
         format!(
-            "E8{has_place}85C00F85E30100005556578B0D{list}85C90F84CD0100008B71088B690C39EE0F83\
-             BF0100008B46048B3E83C60885C074EC8378040074E6813F{blind}75DE8B87400100003B874401\
-             000074D0F30F108310010000F30F5C87A8000000F30F108B14010000F30F5C8FAC000000F30F1093\
-             18010000F30F5C97B00000000F28D8F30F59D80F28E1F30F59E1F30F58DC0F28E2F30F59E2F30F58\
-             DCB900001041660F6EE90F2FDD0F8371FFFFFFB96666E63E660F6EE90F28D8F30F595F780F28E1F3\
-             0F59677CF30F58DC0F28E2F30F59A780000000F30F58DCF30F59DB8B0881E1FFFFFF7F660F6EE1F3\
-             0F58E5F30F59E40F2FDC0F8324FFFFFFF30F598798000000F30F598F9C000000F30F5997A0000000\
-             F30F58C1F30F58C2F30F59C08B480881E1FFFFFF7F660F6EE1F30F58E5F30F59E40F2FC40F83E2FE\
-             FFFF57FF77488BBFC4000000E8{item}83C4045F85C00F84C7FEFFFF83B8B4010000020F84BAFE\
-             FFFF8B15{players}8B52588B128B82C01A00003B837404000075688DB7F40000008B82881A00003B\
-             4748750E8B8A8C1A00003B8FC4000000741183F8FF75448BB2F415000081C61001000057568DB3E0\
-             00000081C700010000B910000000F3A55E5F8B068987300100008B46048987340100008B46088987\
-             3801000089F9E8{leave}31C05F5E5DC3"
+            "E8{has_place}85C00F851B0200005556578B0D{list}85C90F84050200008B71088B690C39EE0F83F70100008B46\
+             048B3E83C60885C074EC8378040074E6813F{blind}75DE8B87400100003B874401000074D0F30F108310010000\
+             F30F5C87A8000000F30F108B14010000F30F5C8FAC000000F30F109318010000F30F5C97B00000000F28D8F30F59\
+             D80F28E1F30F59E1F30F58DC0F28E2F30F59E2F30F58DCB900001041660F6EE90F2FDD0F8371FFFFFFB96666E63E\
+             660F6EE90F28D8F30F595F780F28E1F30F59677CF30F58DC0F28E2F30F59A780000000F30F58DCF30F59DB8B0881\
+             E1FFFFFF7F660F6EE1F30F58E5F30F59E40F2FDC0F8324FFFFFFF30F598798000000F30F598F9C000000F30F5997\
+             A0000000F30F58C1F30F58C2F30F59C08B480881E1FFFFFF7F660F6EE1F30F58E5F30F59E40F2FC40F83E2FEFFFF\
+             57FF77488BBFC4000000E8{item}83C4045F85C00F84C7FEFFFF83B8B4010000020F84BAFEFFFF8B15{players}\
+             8B52588B128B82C01A00003B83740400000F859C0000008DB7F40000008B82881A00003B4748750E8B8A8C1A0000\
+             3B8FC4000000744583F8FF75788BB2F4150000F682D812000002756983BE60030000007560F30F108614010000F3\
+             0F5C8314010000F30F59C0B900001041660F6EE90F2FC5773E81C61001000057568DB3E000000081C700010000B9\
+             10000000F3A55E5F8B068987300100008B46048987340100008B460889873801000089F9E8{leave}31C05F5E5D\
+             C3"
         )
     }
 
@@ -174,19 +183,19 @@ mod tests {
             (
                 4194304,
                 [
-                    "EBCB65FC", "58E63801", "384DE500", "1FD851FC", "08E63801", "45654AFC",
+                    "EBCB65FC", "58E63801", "384DE500", "1FD851FC", "08E63801", "0D654AFC",
                 ],
             ),
             (
                 134217728,
                 [
-                    "EBCB2504", "58E6F808", "384DA508", "1FD81104", "08E6F808", "45650A04",
+                    "EBCB2504", "58E6F808", "384DA508", "1FD81104", "08E6F808", "0D650A04",
                 ],
             ),
         ] {
             let code = K.code(image, 67108864);
             assert_eq!(routine(fields), hex(&code));
-            assert_eq!(497, code.len());
+            assert_eq!(553, code.len());
             assert_eq!(DogInBlind::SIZE, code.len());
         }
     }
@@ -202,7 +211,9 @@ mod tests {
             starts.push(i.ip32());
             match i.mnemonic() {
                 Mnemonic::Call => calls.push(i.near_branch32()),
-                Mnemonic::Je | Mnemonic::Jne | Mnemonic::Jae => jumps.push(i.near_branch32()),
+                Mnemonic::Je | Mnemonic::Jne | Mnemonic::Jae | Mnemonic::Ja => {
+                    jumps.push(i.near_branch32());
+                }
                 _ => {}
             }
         }
@@ -211,9 +222,9 @@ mod tests {
             calls
         );
         assert!(jumps.iter().all(|j| starts.contains(j)));
-        // the loop's head, the end with "no place" and the return of a yes
+        // the loop's head, the test for "on foot", the exit's preparation, the end with "no place" and the return of a yes
         for j in &jumps {
-            assert!([PAGE + 36, PAGE + 418, PAGE + 435, PAGE + 491, PAGE + 496].contains(j));
+            assert!([PAGE + 36, PAGE + 422, PAGE + 491, PAGE + 547, PAGE + 552].contains(j));
         }
     }
 
@@ -358,6 +369,8 @@ mod tests {
         OnFoot,
         ThisBlind,
         OtherBlind,
+        /// The same item number as the blind that holds the dog, but another owner's.
+        SameNumberOtherOwner,
     }
 
     /// One blind as the routine reads it.
@@ -400,6 +413,10 @@ mod tests {
         own_dog: bool,
         /// The item's state, or `None` when the lookup finds no item.
         item: Option<u32>,
+        /// Where the hunter is now; the dog is at height 20 plus its own.
+        hunter: [f32; 3],
+        in_tower: bool,
+        in_vehicle: bool,
     }
 
     const CAUGHT: Scene = Scene {
@@ -410,6 +427,9 @@ mod tests {
         seat: Seat::ThisBlind,
         own_dog: true,
         item: Some(1),
+        hunter: STANDS,
+        in_tower: false,
+        in_vehicle: false,
     };
 
     fn caught(blind: Blind) -> Scene {
@@ -586,15 +606,20 @@ mod tests {
         w.set(PLAYERS + 88, PLAYERS + 256);
         w.set(PLAYERS + 256, PLAYER);
         w.set(PLAYER + 6848, if scene.own_dog { DOG } else { DOG + 1 });
-        let seated = match scene.seat {
-            Seat::OnFoot => u32::MAX,
-            Seat::ThisBlind => 40 + scene.blinds.len().saturating_sub(1) as u32,
-            Seat::OtherBlind => 99,
+        let this = 40 + scene.blinds.len().saturating_sub(1) as u32;
+        let (seated, owner) = match scene.seat {
+            Seat::OnFoot => (u32::MAX, u32::MAX),
+            Seat::ThisBlind => (this, 500),
+            Seat::OtherBlind => (99, 500),
+            Seat::SameNumberOtherOwner => (this, 501),
         };
         w.set(PLAYER + 6792, seated);
-        w.set(PLAYER + 6796, 500);
+        w.set(PLAYER + 6796, owner);
+        // the other bits of the place word are set in both cases: only bit 2 is the tower
+        w.set(PLAYER + 4824, if scene.in_tower { 0x3FF } else { 0x3FD });
         w.set(PLAYER + 5620, HUNTER);
-        w.floats(HUNTER + 272, &STANDS);
+        w.floats(HUNTER + 272, &scene.hunter);
+        w.set(HUNTER + 864, if scene.in_vehicle { ITEM } else { 0 });
         w.set(CHARACTER + 1140, DOG);
         for k in 0..16 {
             w.set(CHARACTER + 224 + 4 * k, (k as f32).to_bits());
@@ -654,7 +679,8 @@ mod tests {
                 Mnemonic::Je if w.zero => ip = i.near_branch32(),
                 Mnemonic::Jne if !w.zero => ip = i.near_branch32(),
                 Mnemonic::Jae if !w.carry => ip = i.near_branch32(),
-                Mnemonic::Je | Mnemonic::Jne | Mnemonic::Jae => {}
+                Mnemonic::Ja if !w.zero && !w.carry => ip = i.near_branch32(),
+                Mnemonic::Je | Mnemonic::Jne | Mnemonic::Jae | Mnemonic::Ja => {}
                 Mnemonic::Push => {
                     let v = w.read(&i, 0);
                     w.push(v);
@@ -768,9 +794,44 @@ mod tests {
 
     #[test]
     fn a_hunter_in_another_blind_leaves_the_dog_where_it_is() {
-        let mut s = caught(WATERFOWL);
-        s.seat = Seat::OtherBlind;
-        left_alone(&s);
+        for seat in [Seat::OtherBlind, Seat::SameNumberOtherOwner] {
+            let mut s = caught(WATERFOWL);
+            s.seat = seat;
+            left_alone(&s);
+        }
+    }
+
+    #[test]
+    fn a_hunter_in_a_tower_or_a_vehicle_leaves_the_dog_where_it_is() {
+        let mut tower = caught(WATERFOWL);
+        tower.seat = Seat::OnFoot;
+        tower.in_tower = true;
+        left_alone(&tower);
+        let mut vehicle = caught(WATERFOWL);
+        vehicle.seat = Seat::OnFoot;
+        vehicle.in_vehicle = true;
+        left_alone(&vehicle);
+    }
+
+    #[test]
+    fn a_hunter_far_above_or_below_the_dog_does_not_get_it() {
+        // the dog is at height 20; 25.2 is the floor of a deployable tower above it
+        for (height, near) in [
+            (23., true),
+            (17., true),
+            (23.1, false),
+            (16.9, false),
+            (25.2, false),
+        ] {
+            let mut s = caught(WATERFOWL);
+            s.seat = Seat::OnFoot;
+            s.hunter = [95., height, -310.];
+            if near {
+                taken_out(&s, s.hunter);
+            } else {
+                left_alone(&s);
+            }
+        }
     }
 
     #[test]
