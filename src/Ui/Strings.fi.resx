@@ -11,7 +11,6 @@
   <data name="NotFound.Title" xml:space="preserve"><value>Sivua ei löytynyt</value></data>
   <data name="NotFound.Lead" xml:space="preserve"><value>Tätä sivua ei ole olemassa.</value></data>
   <data name="SignIn.Required" xml:space="preserve"><value>Kirjaudu sisään nähdäksesi tämän sivun</value></data>
-  <data name="SignIn.Required.Why" xml:space="preserve"><value>Pelaajien tiedot, kauppa, tehtävät ja kilpailut ovat vain sisäänkirjautuneille metsästäjille.</value></data>
   <data name="Menu.HuntNow" xml:space="preserve"><value>METSÄSTÄMÄÄN</value></data>
   <data name="Online.Player" xml:space="preserve"><value>{0} pelaaja</value></data>
   <data name="Online.Players" xml:space="preserve"><value>{0} pelaajaa</value></data>
@@ -132,6 +131,7 @@
   <data name="Events.CompOwn" xml:space="preserve"><value>Sijoituksesi: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Tehtävät</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} sikaa</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>Tapahtuman alueilla yksikin osuma muulla kuin hopea-ammuksella tekee saaliista epäeettisen (hylätty), myös pienriistalla ja vaikka hopea lopettaisi sen. Kaikki riivatut eläimet, myös kojootti ja mustahäntäpeura, kuolevat vain hopeaan sydämessä tai päässä tai molempien keuhkojen läpi. Muu osuma voi jättää ne haavoittuneina henkiin pitkäksi aikaa, ja pahasti haavoittunut eläin pysähtyy paikalleen: lopeta se laukauksella sydämeen tai päähän.</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Metsästä tapahtuman eläimiä millä tahansa sen metsästysalueella, yksin tai kavereiden kanssa. Jokainen saalis lasketaan koko yhteisölle. Saavuta {0} saalista päästäksesi yhteisön palkintojen piiriin; ne jaetaan tapahtuman päättyessä.</value></data>
   <data name="Events.CommunityLine" xml:space="preserve"><value>Yhteisö: {0} saalista · {1} seuraavaan tasoon</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Tuloksesi: {0} saalista · {1} kelpoisuuteen</value></data>

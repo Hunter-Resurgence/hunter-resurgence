@@ -11,7 +11,6 @@
   <data name="NotFound.Title" xml:space="preserve"><value>Siden blev ikke fundet</value></data>
   <data name="NotFound.Lead" xml:space="preserve"><value>Denne side findes ikke.</value></data>
   <data name="SignIn.Required" xml:space="preserve"><value>Log ind for at se denne side</value></data>
-  <data name="SignIn.Required.Why" xml:space="preserve"><value>Spillernes data, butikken, missionerne og konkurrencerne er kun for jægere, der er logget ind.</value></data>
   <data name="Menu.HuntNow" xml:space="preserve"><value>JAGT NU</value></data>
   <data name="Online.Player" xml:space="preserve"><value>{0} spiller</value></data>
   <data name="Online.Players" xml:space="preserve"><value>{0} spillere</value></data>
@@ -132,6 +131,7 @@
   <data name="Events.CompOwn" xml:space="preserve"><value>Din placering: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Missioner</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} svin</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>I begivenhedens reservater gør et enkelt træf med anden ammunition end sølv nedlæggelsen uetisk (diskvalificeret), også på småvildt og selv når sølv gør det af med dyret. Alle besatte dyr, også prærieulven og sorthalehjorten, dør kun af sølv i hjertet eller hovedet, eller gennem begge lunger. Andre træf kan lade dem leve såret i lang tid, og et hårdt ramt dyr stopper og bliver stående: gør det af med et skud i hjertet eller hovedet.</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Nedlæg begivenhedens dyr på et vilkårligt af dens reservater, alene eller sammen med venner. Hver nedlæggelse tæller for hele fællesskabet. Nå {0} nedlæggelser for at kvalificere dig til fællesskabets præmier, som uddeles, når begivenheden slutter.</value></data>
   <data name="Events.CommunityLine" xml:space="preserve"><value>Fællesskab: {0} nedlæggelser · {1} til næste niveau</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Din score: {0} nedlæggelser · {1} til kvalifikation</value></data>

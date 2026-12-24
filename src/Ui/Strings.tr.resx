@@ -11,7 +11,6 @@
   <data name="NotFound.Title" xml:space="preserve"><value>Sayfa bulunamadı</value></data>
   <data name="NotFound.Lead" xml:space="preserve"><value>Bu sayfa mevcut değil.</value></data>
   <data name="SignIn.Required" xml:space="preserve"><value>Bu sayfayı görmek için giriş yapın</value></data>
-  <data name="SignIn.Required.Why" xml:space="preserve"><value>Oyuncu verileri, mağaza, görevler ve yarışmalar yalnızca giriş yapmış avcılar içindir.</value></data>
   <data name="Menu.HuntNow" xml:space="preserve"><value>AVA ÇIK</value></data>
   <data name="Online.Player" xml:space="preserve"><value>{0} oyuncu</value></data>
   <data name="Online.Players" xml:space="preserve"><value>{0} oyuncu</value></data>
@@ -132,6 +131,7 @@
   <data name="Events.CompOwn" xml:space="preserve"><value>Sıranız: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Görevler</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} domuz</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>Etkinliğin av alanlarında gümüş dışındaki bir mühimmatla tek bir isabet bile avı etik dışı (diskalifiye) yapar; küçük avda da, gümüş işini bitirse de. Kır kurdu ve kara kuyruklu geyik dahil tüm ele geçirilmiş hayvanlar yalnızca kalbe veya kafaya, ya da iki akciğerden geçen gümüşle ölür. Başka bir isabette uzun süre yaralı halde hayatta kalabilirler; ağır yaralanan hayvan durup bekler: onu kalbe veya kafaya bir atışla bitirin.</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Etkinliğin hayvanlarını sahalarının herhangi birinde, tek başınıza ya da arkadaşlarınızla avlayın. Her av tüm topluluk için sayılır. Etkinlik bittiğinde verilecek topluluk ödüllerine hak kazanmak için {0} ava ulaşın.</value></data>
   <data name="Events.CommunityLine" xml:space="preserve"><value>Topluluk: {0} av · sonraki seviyeye {1} kaldı</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Skorunuz: {0} av · hak kazanmak için {1} kaldı</value></data>

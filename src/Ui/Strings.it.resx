@@ -11,7 +11,6 @@
   <data name="NotFound.Title" xml:space="preserve"><value>Pagina non trovata</value></data>
   <data name="NotFound.Lead" xml:space="preserve"><value>Questa pagina non esiste.</value></data>
   <data name="SignIn.Required" xml:space="preserve"><value>Accedi per vedere questa pagina</value></data>
-  <data name="SignIn.Required.Why" xml:space="preserve"><value>I dati dei giocatori, il negozio, le missioni e le competizioni sono riservati ai cacciatori che hanno effettuato l'accesso.</value></data>
   <data name="Menu.HuntNow" xml:space="preserve"><value>CACCIA ORA</value></data>
   <data name="Online.Player" xml:space="preserve"><value>{0} giocatore</value></data>
   <data name="Online.Players" xml:space="preserve"><value>{0} giocatori</value></data>
@@ -132,6 +131,7 @@
   <data name="Events.CompOwn" xml:space="preserve"><value>Il tuo posto: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Missioni</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} maiali</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>Nelle riserve dell'evento basta un colpo con munizioni non d'argento per rendere l'abbattimento non etico (squalificato), anche sulla selvaggina minuta e anche se l'argento lo finisce. Tutti gli animali posseduti, coyote e cervo dalla coda nera compresi, muoiono solo con l'argento al cuore o alla testa, o attraverso entrambi i polmoni. Con altri colpi possono restare vivi e feriti a lungo, e un animale colpito gravemente si ferma: finiscilo con un tiro al cuore o alla testa.</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Caccia gli animali dell'evento in una qualsiasi delle sue riserve, da solo o con gli amici. Ogni abbattimento conta per tutta la comunità. Raggiungi {0} abbattimenti per qualificarti ai premi della comunità, che vengono assegnati alla fine dell'evento.</value></data>
   <data name="Events.CommunityLine" xml:space="preserve"><value>Comunità: {0} abbattimenti · {1} al livello successivo</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Il tuo punteggio: {0} abbattimenti · {1} per qualificarti</value></data>

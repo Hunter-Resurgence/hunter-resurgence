@@ -11,7 +11,6 @@
   <data name="NotFound.Title" xml:space="preserve"><value>Az oldal nem található</value></data>
   <data name="NotFound.Lead" xml:space="preserve"><value>Ez az oldal nem létezik.</value></data>
   <data name="SignIn.Required" xml:space="preserve"><value>Jelentkezz be az oldal megtekintéséhez</value></data>
-  <data name="SignIn.Required.Why" xml:space="preserve"><value>A játékosok adatai, a bolt, a küldetések és a versenyek csak a bejelentkezett vadászoknak érhetők el.</value></data>
   <data name="Menu.HuntNow" xml:space="preserve"><value>VADÁSSZ!</value></data>
   <data name="Online.Player" xml:space="preserve"><value>{0} játékos</value></data>
   <data name="Online.Players" xml:space="preserve"><value>{0} játékos</value></data>
@@ -132,6 +131,7 @@
   <data name="Events.CompOwn" xml:space="preserve"><value>Helyezésed: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Küldetések</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} disznó</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>Az esemény vadászterületein egyetlen nem ezüst lőszeres találat is etikátlanná (kizárttá) teszi az elejtést, apróvadnál is, még ha az ezüst végez is vele. Minden megszállott állat, a prérifarkas és a feketefarkú szarvas is, csak szívbe vagy fejbe kapott ezüsttől pusztul el, vagy mindkét tüdőn át. Más találat után sokáig sebzetten élhet, a súlyosan eltalált állat pedig megáll egy helyben: add meg neki a kegyelemlövést a szívébe vagy a fejébe.</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Vadássz az esemény állataira bármelyik rezervátumában, egyedül vagy barátokkal. Minden zsákmány az egész közösségnek számít. Érj el {0} zsákmányt, hogy kvalifikálj a közösségi díjakra, amelyeket az esemény végén osztunk ki.</value></data>
   <data name="Events.CommunityLine" xml:space="preserve"><value>Közösség: {0} zsákmány · még {1} a következő szintig</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Eredményed: {0} zsákmány · még {1} a kvalifikációig</value></data>

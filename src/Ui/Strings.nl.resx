@@ -11,7 +11,6 @@
   <data name="NotFound.Title" xml:space="preserve"><value>Pagina niet gevonden</value></data>
   <data name="NotFound.Lead" xml:space="preserve"><value>Deze pagina bestaat niet.</value></data>
   <data name="SignIn.Required" xml:space="preserve"><value>Log in om deze pagina te zien</value></data>
-  <data name="SignIn.Required.Why" xml:space="preserve"><value>De gegevens van spelers, de winkel, de missies en de wedstrijden zijn alleen voor ingelogde jagers.</value></data>
   <data name="Menu.HuntNow" xml:space="preserve"><value>JAAG NU</value></data>
   <data name="Online.Player" xml:space="preserve"><value>{0} speler</value></data>
   <data name="Online.Players" xml:space="preserve"><value>{0} spelers</value></data>
@@ -132,6 +131,7 @@
   <data name="Events.CompOwn" xml:space="preserve"><value>Jouw positie: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Missies</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} varkens</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>In de reservaten van het evenement maakt één treffer met andere munitie dan zilver het afschot onethisch (gediskwalificeerd), ook bij klein wild en ook als zilver het dier afmaakt. Alle bezeten dieren, ook de coyote en het zwartstaarthert, sterven alleen door zilver in het hart of de kop, of door beide longen. Na een andere treffer kunnen ze lang gewond blijven leven, en een zwaar geraakt dier blijft stilstaan: maak het af met een schot in het hart of de kop.</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Schiet de dieren van het evenement op elk van zijn reservaten, alleen of met vrienden. Elk afschot telt mee voor de hele community. Haal {0} afschoten om je te kwalificeren voor de communityprijzen, die worden uitgereikt als het evenement eindigt.</value></data>
   <data name="Events.CommunityLine" xml:space="preserve"><value>Community: {0} afschoten · nog {1} tot het volgende niveau</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Je score: {0} afschoten · nog {1} om je te kwalificeren</value></data>
