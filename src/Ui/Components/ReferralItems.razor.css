@@ -1,8 +1,45 @@
-/* small: a picture and the name beside it, as many items a row as fit; large: a grid of pictures with the name under each; nothing is clipped, the names wrap */
-.items { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); gap: 6px 12px; margin: 0; padding: 0; list-style: none; }
-.items a { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--text-2); line-height: 18px; overflow-wrap: anywhere; }
-.items a:hover { color: #fff; }
-.items ::deep .pic { flex: none; border-radius: var(--r-2); }
-.items.large { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 12px 8px; margin: 0; }
-.items.large a { flex-direction: column; align-items: flex-start; gap: 4px; color: #fff; }
-.items.large .name { font-size: 13px; }
+/* the pictures are cut out and often dark, so they stand on a ground lighter than the page. A slot's own size is inline, hence the !important */
+.items { margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 17px; }
+.items li { min-width: 0; }
+.items a { display: block; color: #ddd; }
+.items a:hover { color: var(--accent-text); }
+.items ::deep .pic { box-sizing: border-box; flex: none; padding: 4px; border-radius: var(--r-2); background: #3a3731; object-fit: contain; }
+.name { overflow-wrap: break-word; }
+
+/* beside: a square picture, a long one (a rifle, a bow) up to twice as wide */
+.beside { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.beside a { display: flex; align-items: center; gap: 10px; }
+.beside ::deep .pic { width: auto !important; height: 64px !important; min-width: 64px; max-width: 130px; }
+.beside .name { max-width: 112px; }
+.beside.many { gap: 8px; }
+.beside.many li { min-width: 78px; }
+.beside.many a { display: block; line-height: 16px; }
+.beside.many ::deep .pic { display: block; width: 74px !important; height: 56px !important; margin: 0 0 3px; }
+.beside.many .name { max-width: none; white-space: nowrap; }
+
+.tile, .big { display: grid; gap: 12px 8px; }
+.tile { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.big { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+:is(.tile, .big) ::deep .pic { display: block; width: 100% !important; margin: 0 0 5px; padding: 8px; }
+.tile ::deep .pic { height: 84px !important; }
+.big ::deep .pic { height: 132px !important; }
+/* with room for a table the long pictures give way, so a level stays one row */
+@media (min-width: 1100px) {
+    .beside:not(.many) { flex-wrap: nowrap; }
+    .beside:not(.many) ::deep .pic { flex: 0 100 auto; }
+    .beside:not(.many) .name { flex: 0 1 auto; }
+    .tile { grid-template-columns: repeat(9, minmax(0, 1fr)); }
+}
+
+/* a phone: two a row with the name beside (a long picture takes a row of its own), three and two a row in the grids */
+@media (max-width: 700px) {
+    .beside, .beside.many { gap: 5px 8px; }
+    .beside li, .beside.many li { flex: 1 1 calc(50% - 4px); min-width: min-content; }
+    .beside a, .beside.many a { display: flex; gap: 8px; line-height: 16px; }
+    .beside ::deep .pic, .beside.many ::deep .pic { width: auto !important; height: 40px !important; min-width: 54px; max-width: 150px; margin: 0; padding: 3px; }
+    .beside .name, .beside.many .name { min-width: 60px; max-width: none; white-space: normal; }
+    .tile { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .big { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .tile ::deep .pic { height: 76px !important; }
+    .big ::deep .pic { height: 120px !important; }
+}

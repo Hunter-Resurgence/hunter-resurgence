@@ -13,8 +13,8 @@ public sealed partial class State : ICampaignCount
 
     sealed record CampaignDef(long Species, long[] Coats, long Qualify, TierDef[] Tiers);
 
-    /// <summary>One account's count of the campaign's animals in the window.</summary>
-    sealed record HogCount(long Account, string Handle, bool Plays, long Count);
+    /// <summary>One account's count of the campaign's animals in the window: <paramref name="Count"/> is what every reader sees; <paramref name="Own"/> what the hunter himself sees and is judged by, the same unless a harvest of his is left out for others (Withheld.cs).</summary>
+    sealed record HogCount(long Account, string Handle, bool Plays, long Count, long Own);
 
     /// <summary>How many board rows the panel sends.</summary>
     const int CampaignBoardRows = 50;
@@ -40,24 +40,24 @@ public sealed partial class State : ICampaignCount
     Standing CampaignStanding(SeasonalEvent e)
     {
         using var con = Store.Open();
-        return StandingOf([.. con.Rows("SELECT a.id, a.handle, a.seasonal_events, n.count FROM event_counts n JOIN accounts a ON a.id = n.account_id WHERE n.event = ? AND n.count > 0 AND a.banned = 0 AND a.id IS NOT ?",
-                                       e.Name, LocalAccount).Select(r => new HogCount((long)r[0], (string)r[1], Locked || (long)r[2] != 0, (long)r[3]))]);
+        return StandingOf([.. con.Rows("SELECT a.id, a.handle, a.seasonal_events, n.count, COALESCE(n.own, n.count) FROM event_counts n JOIN accounts a ON a.id = n.account_id WHERE n.event = ? AND (n.count > 0 OR n.own > 0) AND a.banned = 0 AND a.id IS NOT ?",
+                                       e.Name, LocalAccount).Select(r => new HogCount((long)r[0], (string)r[1], Locked || (long)r[2] != 0, (long)r[3], (long)r[4]))]);
     }
 
     string? ICampaignCount.Event => Seasonal is { } e && CampaignOf(e.Name) is not null ? e.Name : null;
 
-    long ICampaignCount.Count(Db con, long? kill) => Seasonal is { } e && CampaignOf(e.Name) is { } c ? CampaignCount(con, c, e, kill) : 0;
+    long ICampaignCount.Count(Db con, long? kill, bool own) => Seasonal is { } e && CampaignOf(e.Name) is { } c ? CampaignCount(con, c, e, kill, own) : 0;
 
     /// <summary>The harvests of the account of <paramref name="con"/> (only the kill <paramref name="kill"/>, or all) of the campaign's animal with a possessed coat of the event, whose time is in the event's window (a harvest page's `timestamp`)
     /// and that are not disqualified (judged by today's ammunition rule like the statistics and the hunterscore, <see cref="Ethical"/>). The one rule: <see cref="EventCountsTable"/> adds a harvest and rebuilds an account with it,
     /// and <see cref="CampaignCounts"/>, the recount the table is checked against, calls it for every account.</summary>
-    long CampaignCount(Db con, CampaignDef c, SeasonalEvent e, long? kill = null)
+    long CampaignCount(Db con, CampaignDef c, SeasonalEvent e, long? kill = null, bool own = false)
     {
         long count = 0;
         var coats = string.Join(',', c.Coats);
         object?[] args = kill is { } k ? [c.Species, e.Start.ToUnixTimeSeconds(), e.End.ToUnixTimeSeconds(), k] : [c.Species, e.Start.ToUnixTimeSeconds(), e.End.ToUnixTimeSeconds()];
         foreach (var r in con.Rows($"SELECT h.body, k.individual, k.harvest FROM harvests h LEFT JOIN kills k ON k.account_id = $a AND k.kill_id = h.kill_id"
-                                   + $" WHERE h.account_id = $a AND {Unflagged} AND json_extract(h.body, '$.species') = ? AND json_extract(h.body, '$.texture_id') IN ({coats})"
+                                   + $" WHERE h.account_id = $a AND {Counted(con, own)} AND json_extract(h.body, '$.species') = ? AND json_extract(h.body, '$.texture_id') IN ({coats})"
                                    + " AND CAST(strftime('%s', json_extract(h.body, '$.timestamp')) AS INTEGER) >= ? AND CAST(strftime('%s', json_extract(h.body, '$.timestamp')) AS INTEGER) < ?"
                                    + (kill is null ? "" : " AND h.kill_id = ?"), args))
             try
@@ -85,7 +85,8 @@ public sealed partial class State : ICampaignCount
         foreach (var (id, handle, plays) in accounts)
         {
             using var con = Con(id);
-            counts.Add(new(id, handle, plays, CampaignCount(con, c, e)));
+            var own = CampaignCount(con, c, e, own: true);
+            counts.Add(new(id, handle, plays, State.Withholds(con) ? CampaignCount(con, c, e) : own, own));
         }
         return counts;
     }
@@ -107,7 +108,7 @@ public sealed partial class State : ICampaignCount
         LoadCommunity();
         string? mark;
         using (var con = Store.Open()) mark = con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = ?", EventCountsTable.Instance.Table) as string;
-        if (mark != ((ICampaignCount)this).Rule && RefillCampaignCounts() is { } ms)
+        if (mark != CountsFingerprint() && RefillCampaignCounts() is { } ms)
             Console.WriteLine($"event_counts: filled from every account's harvests in {ms} ms (the event changed)");
     }
 
@@ -115,7 +116,13 @@ public sealed partial class State : ICampaignCount
     public long? RefillCampaignCounts()
     {
         var timer = System.Diagnostics.Stopwatch.StartNew();
-        return Aggregates.FillSwapped(Store, EventCountsTable.Instance, ((ICampaignCount)this).Rule) is null ? null : timer.ElapsedMilliseconds;
+        return Aggregates.FillSwapped(Store, EventCountsTable.Instance, CountsFingerprint()) is null ? null : timer.ElapsedMilliseconds;
+    }
+
+    string CountsFingerprint()
+    {
+        using var con = Store.Open();
+        return EventCountsTable.Instance.Fingerprint(con)!;
     }
 
     /// <summary>The time of the whole panel answer for <paramref name="account"/>, the median of <paramref name="runs"/> in milliseconds, three ways: as it was with the standing kept (the 60 s copy), as it was right after the copy expired (a recount of every
@@ -176,9 +183,9 @@ public sealed partial class State : ICampaignCount
     {
         if (Seasonal is not { } e || CampaignOf(e.Name) is not { } c)
             return null;
-        var standing = recount ? StandingOf([.. CampaignCounts(c, e).Where(n => n.Count > 0)]) : CampaignStanding(e);
+        var standing = recount ? StandingOf([.. CampaignCounts(c, e).Where(n => n.Count > 0 || n.Own > 0)]) : CampaignStanding(e);
         var community = standing.Counts.Sum(n => n.Count);
-        return [.. standing.Counts.OrderBy(n => n.Account).Select(n => $"count {n.Account} {n.Handle} {n.Plays} {n.Count}"), $"community {community}",
+        return [.. standing.Counts.OrderBy(n => n.Account).Select(n => $"count {n.Account} {n.Handle} {n.Plays} {n.Count}{(n.Own == n.Count ? "" : $" own {n.Own}")}"), $"community {community}",
                 .. standing.Board.Select((n, i) => $"board {i + 1} {n.Account} {n.Handle} {n.Count}"), .. c.Tiers.Select(t => $"tier {t.Level} {t.Min} {community >= t.Min}")];
     }
 
@@ -192,7 +199,10 @@ public sealed partial class State : ICampaignCount
         var standing = standingOf(e);
         var (counts, board) = (standing.Counts, standing.Board);
         var community = counts.Sum(n => n.Count);
-        var own = counts.FirstOrDefault(n => n.Account == account)?.Count ?? 0;
+        var mine = counts.FirstOrDefault(n => n.Account == account);
+        var own = mine?.Own ?? 0;
+        if (mine is not null && mine.Own != mine.Count)  // the player sees his own row with what is left out for others
+            board = StandingOf([.. counts.Select(n => n == mine ? n with { Count = own } : n)]).Board;
         var rank = board.FindIndex(n => n.Account == account);
         return new JsonObject
         {
@@ -245,7 +255,7 @@ public sealed partial class State : ICampaignCount
         var title = Py.Str(G(facts.EventOf(e.Name) ?? new JsonObject(), "title", e.Name));
         var lines = new List<string>();
         var (given, failed, backed) = (0, 0, 0);
-        foreach (var n in counts.Where(n => n.Plays && n.Count >= c.Qualify).OrderBy(n => n.Account))
+        foreach (var n in counts.Where(n => n.Plays && n.Own >= c.Qualify).OrderBy(n => n.Account))  // a hunter keeps his own prize: judged by what he sees
         {
             using var con = Con(n.Account);
             con.Begin(apply);  // a dry run only reads: it never holds the write lock (#1199)
@@ -256,7 +266,7 @@ public sealed partial class State : ICampaignCount
                 if (c.Tiers.FirstOrDefault(t => t.Level == (long)paidRow[0]!) is not { } paid
                     || con.Scalar("SELECT 1 FROM trophies WHERE account_id = $a AND source = '/v1/Trophy/list' AND json_extract(node, '$.prize') = ?", e.Name) is not null)
                     continue;
-                lines.Add($"{n.Account} {n.Handle}: {n.Count}: {(apply ? "gave back" : "would give back")} {paid.Name} (the em$ were paid)");
+                lines.Add($"{n.Account} {n.Handle}: {n.Own}: {(apply ? "gave back" : "would give back")} {paid.Name} (the em$ were paid)");
                 backed++;
                 if (apply)
                 {
@@ -267,17 +277,17 @@ public sealed partial class State : ICampaignCount
             }
             if (!apply)
             {
-                lines.Add($"{n.Account} {n.Handle}: {n.Count}: would give {em} em$ and {top.Name}");
+                lines.Add($"{n.Account} {n.Handle}: {n.Own}: would give {em} em$ and {top.Name}");
                 given++;
                 continue;
             }
             if (AddCurrency(con, "em", em, $"{title} community prize") is not { } balance)  // no em wallet row: nothing is given or recorded, the account can be paid once it has one
             {
-                lines.Add($"{n.Account} {n.Handle}: {n.Count}: NOT given, the account has no em$ wallet");
+                lines.Add($"{n.Account} {n.Handle}: {n.Own}: NOT given, the account has no em$ wallet");
                 failed++;
                 continue;
             }
-            lines.Add($"{n.Account} {n.Handle}: {n.Count}: gave {em} em$ and {top.Name}");
+            lines.Add($"{n.Account} {n.Handle}: {n.Own}: gave {em} em$ and {top.Name}");
             given++;
             con.Exec("INSERT INTO pending (account_id, body) VALUES ($a, ?)", Py.Dumps(new JsonObject { ["amount"] = balance.DeepClone(), ["type"] = "em", ["update"] = 15 }));
             AddEventTrophy(con, top.Name, top.Image, top.TrophyId, e.Name);

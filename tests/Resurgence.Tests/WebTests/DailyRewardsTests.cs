@@ -50,19 +50,18 @@ public sealed class DailyRewardsTests : UiContext
         Use();
         var cut = Render<DailyRewards>();
 
-        Assert.Equal(T("DailyLinks.Title"), cut.Find("h3").TextContent);
+        Assert.Equal(T("DailyLinks.Title"), cut.Find("h4").TextContent);
         Assert.Equal(T("DailyLinks.Note"), cut.Find("p.note").TextContent);
         var cards = cut.FindAll("li.card");
         Assert.Equal(["Example profile", "Example code page", "Example website"], cards.Select(c => c.QuerySelector(".name")!.TextContent));
-        Assert.Equal(["50 gm$", "50 gm$", "50 gm$"], cards.Select(c => c.QuerySelector(".reward")!.TextContent));
+        Assert.Equal([" " + T("DailyLinks.ClaimedReward", "50 gm$"), "50 gm$", "50 gm$"], cards.Select(c => c.QuerySelector(".ok, .reward")!.TextContent));
         Assert.Contains("2× Rifle Ammo A", cards[1].TextContent);
         Assert.All(cards, c => Assert.Single(c.QuerySelectorAll("a.btn")));
         Assert.Equal(["https://example.com/profile", "https://example.com/code", "https://example.com/"], cards.Select(c => c.QuerySelector("a.btn")!.GetAttribute("href")));
 
         // one is claimed: a check mark and the reset, 00:00 UTC (the page is in UTC without a zone), its button still opens it
         Assert.Equal([true, false, false], cards.Select(c => c.ClassList.Contains("done")));
-        Assert.Equal(T("DailyLinks.Claimed"), cards[0].QuerySelector(".ok")!.GetAttribute("aria-label"));
-        Assert.StartsWith(T("DailyLinks.Next", ""), cards[0].QuerySelector(".back")!.TextContent.Trim()[1..].Trim());
+        Assert.StartsWith(T("DailyLinks.Next", ""), cards[0].QuerySelector(".back")!.TextContent);
         Assert.Contains(" 00:00 UTC", cards[0].QuerySelector(".back")!.TextContent);
         Assert.Empty(cards[1].QuerySelectorAll(".back"));
     }

@@ -22,7 +22,7 @@ public sealed partial class State
     /// the non-typical racks out of that reply, so it has typical rows only and they stay as saved), else (an archive claim has none) its restored trophies, listed and mounted, by score alone, each on the board of
     /// <see cref="RestoredBoard"/>; and this server's harvests that are not hidden and have a score (they carry their variant).
     /// Their source is the table `bests` (<see cref="BestsTable"/>), made again from this whenever they could have changed.</summary>
-    internal static List<Cand> Candidates(Db con, IReadOnlyList<Store.Season> seasons)
+    internal static List<Cand> Candidates(Db con, IReadOnlyList<Store.Season> seasons, bool own = false)
     {
         var found = new List<Cand>();
         var saved = con.Rows("SELECT path, body FROM extras WHERE account_id = $a AND path LIKE 'Leaderboard!_personal!_!_%' ESCAPE '!'")
@@ -49,7 +49,7 @@ public sealed partial class State
                     found.Add(new(board, score, 0, rec, ts, 1, 0, unsure));
                 }
         foreach (var r in con.Rows("SELECT k.individual, k.harvest, h.body, k.kill_id FROM kills k JOIN harvests h ON h.account_id = $a AND h.kill_id = k.kill_id"
-                                   + $" WHERE k.account_id = $a AND h.hidden = 0 AND {Unflagged} ORDER BY k.kill_id"))
+                                   + $" WHERE k.account_id = $a AND h.hidden = 0 AND {Counted(con, own)} ORDER BY k.kill_id"))
             if (ServerCand(con, seasons, r) is { } c)
                 found.Add(c);
         return found;
@@ -58,7 +58,7 @@ public sealed partial class State
     /// <summary>The kill of one harvest of the account that may rank (<see cref="BestsTable"/> adds it as it is stored); null when it is hidden, refused or has no score.</summary>
     internal static Cand? HarvestCand(Db con, IReadOnlyList<Store.Season> seasons, long kill) =>
         con.Rows("SELECT k.individual, k.harvest, h.body, k.kill_id FROM kills k JOIN harvests h ON h.account_id = $a AND h.kill_id = k.kill_id"
-                 + $" WHERE k.account_id = $a AND k.kill_id = ? AND h.hidden = 0 AND {Unflagged}", kill).FirstOrDefault() is { } r ? ServerCand(con, seasons, r) : null;
+                 + $" WHERE k.account_id = $a AND k.kill_id = ? AND h.hidden = 0 AND {Counted(con, own: false)}", kill).FirstOrDefault() is { } r ? ServerCand(con, seasons, r) : null;
 
     /// <summary>The kill of a row (`kills.individual`, `kills.harvest`, the harvest's page, the kill id); null when it has no score.</summary>
     static Cand? ServerCand(Db con, IReadOnlyList<Store.Season> seasons, object[] r)
@@ -101,10 +101,10 @@ public sealed partial class State
 
     /// <summary>`Leaderboard/personal` of an account for a season (0: all time): `{status: "done", data: [{specie, score, distance}]}`, one row per species with a kill in the season,
     /// `score` and `distance` the record kills (`{distance` in mm, `confirm_ts`, `weapon_id`, `animal_id`, `gender`, `texture`, `score` as text, `species}`).</summary>
-    JsonObject PersonalBest(Db con, long season)
+    JsonObject PersonalBest(Db con, long season, bool own)
     {
         var data = new JsonArray();
-        foreach (var (species, score, range) in Bests(Candidates(con, Store.Seasons()), season).OrderBy(b => b.Species))
+        foreach (var (species, score, range) in Bests(Candidates(con, Store.Seasons(), own), season).OrderBy(b => b.Species))
             data.Add(new JsonObject { ["distance"] = range.Rec.DeepClone(), ["score"] = score.Rec.DeepClone(), ["specie"] = species });
         return new JsonObject { ["status"] = "done", ["data"] = data };
     }
@@ -116,8 +116,8 @@ public sealed partial class State
     public int UnsureRestored => Boards.UnsureRestored();
 
     /// <summary>The Hall of Fame of an ended season: per species the best score and the best range; empty for season 0 and the current season.</summary>
-    public List<(long Species, BoardRow? Score, BoardRow? Range)> HallOfFame(long season) =>
-        season == 0 || Store.Seasons().Last().No == season ? [] : Boards.HallOfFame(season);
+    public List<(long Species, BoardRow? Score, BoardRow? Range)> HallOfFame(long season, long? viewer = null) =>
+        season == 0 || Store.Seasons().Last().No == season ? [] : Boards.HallOfFame(season, viewer);
 
     /// <summary>The name of a species by id, the catalogue's own, for every list and item (boards, statistics, hunts, gallery, harvests): a deer has a typical and a non-typical name ("Mule Deer (Typical)", "Mule Deer (Non-Typical)"), "#id" if unknown. Sentences use <see cref="SpeciesName"/>, the plain one.</summary>
     public string BoardName(JsonNode? species) => Lookup(this.species, species)?["name"] is { } n && Py.IsStr(n) && (string)n! is { Length: > 0 } s ? s : "#" + Py.Str(species);
@@ -142,8 +142,8 @@ public sealed partial class State
     };
 
     /// <summary>`Page_content/leaderboards_all` (`type` 1 score, 2 range): a block per species with a ranked hunter in the current season, its best 5.</summary>
-    public byte[] BoardsAllReply(bool range, string site) =>
-        Py.DumpBytes(new JsonArray([.. Boards.Tops(range, Store.Seasons().Last().No, 5).Select(b => (JsonNode?)PageBoard(b.Key, b.Value, range, 5, site))]));
+    public byte[] BoardsAllReply(bool range, string site, long caller) =>
+        Py.DumpBytes(new JsonArray([.. Boards.Tops(range, Store.Seasons().Last().No, 5, caller).Select(b => (JsonNode?)PageBoard(b.Key, b.Value, range, 5, site))]));
 
     /// <summary>`Page_content/leaderboard_details` (`type`, `species`): the species' best 100 of the current season, then the rows of <paramref name="caller"/>'s window past them (<see cref="Window"/>); null for a species the catalogue lacks.</summary>
     public byte[]? BoardDetailsReply(bool range, long species, string site, long caller)
@@ -151,20 +151,20 @@ public sealed partial class State
         species = facts.Folded(species);  // a client-side species has the board of its base species
         if (Lookup(this.species, (JsonNode)species) is null) return null;
         var season = Store.Seasons().Last().No;
-        var rows = Boards.Rows(range, season, species, 0, BoardTop);
+        var rows = Boards.Rows(range, season, species, 0, BoardTop, caller);
         var board = PageBoard(species, rows, range, BoardTop, site);
-        var (from, count) = Window(Boards.Place(range, season, species, caller)?.Rank ?? 0);
-        foreach (var r in Boards.Rows(range, season, species, from, count)) ((JsonArray)board["records"]!).Add(PageRow(r, range, false, site));
+        var (from, count) = Window(Boards.Place(range, season, species, caller, caller)?.Rank ?? 0);
+        foreach (var r in Boards.Rows(range, season, species, from, count, caller)) ((JsonArray)board["records"]!).Add(PageRow(r, range, false, site));
         board["position"] = null;  // the page asks Leaderboard/current_personal for the player's own place
         return Py.DumpBytes(board);
     }
 
     /// <summary>`Page_content/leaderboards_hall_of_fame` (`season_no`, default the season before the current one): `[{speciesId, score, range}]` of an ended season, a species with no winner left out; `[]` for the current season, all time and a season that does not exist.</summary>
-    public byte[] HallOfFameReply(long? season, string site)
+    public byte[] HallOfFameReply(long? season, string site, long caller)
     {
         var seasons = Store.Seasons();
         var wanted = season ?? (seasons.Count > 1 ? seasons[^2].No : 0);
-        var rows = seasons.Any(s => s.No == wanted) ? HallOfFame(wanted) : [];
+        var rows = seasons.Any(s => s.No == wanted) ? HallOfFame(wanted, caller) : [];
         return Py.DumpBytes(new JsonArray([.. rows.Select(h => (JsonNode?)new JsonObject
         {
             ["speciesId"] = h.Species, ["score"] = h.Score is { } s ? PageRow(s, false, true, site) : null, ["range"] = h.Range is { } r ? PageRow(r, true, true, site) : null,
@@ -176,7 +176,7 @@ public sealed partial class State
     public byte[] CurrentPersonalReply(long caller, long userId)
     {
         if (PublicAccount(userId) is not { } account || !CanSee(caller, account)) return "[]"u8.ToArray();
-        var places = Boards.PlacesOf(account, Store.Seasons().Last().No);
+        var places = Boards.PlacesOf(account, Store.Seasons().Last().No, caller);
         return Py.DumpBytes(new JsonArray([.. places.GroupBy(p => p.Species).OrderBy(g => g.Key).Select(g =>
         {
             var row = new JsonObject { ["species_id"] = g.Key };

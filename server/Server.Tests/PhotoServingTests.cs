@@ -146,12 +146,12 @@ public class PhotoServingTests : StateTestBase, IAsyncLifetime
     [Fact]
     public void GalleryListListsTheAccountOnceAndTheGalleryTabNeverAsksTheStore()
     {
-        for (var i = 0; i < 24; i++)
+        for (var i = 0; i < 25; i++)  // more than a page: the folder is listed, not asked row by row
             Photo(Owner, type: 1 + i % 2, thumb: i % 3 == 0);
         store.Calls.Clear();
         var list = JsonNode.Parse(state.GalleryListReply(Owner, ""u8.ToArray())!)!["photos"]!.AsArray();
-        Assert.Equal(24, list.Count);
-        Assert.Equal(8, list.Count(p => ((string)p!["thumbnail"]!).EndsWith("-thumb.jpg")));  // the thumbnails the store lists, the rest show the picture itself
+        Assert.Equal(25, list.Count);
+        Assert.Equal(9, list.Count(p => ((string)p!["thumbnail"]!).EndsWith("-thumb.jpg")));  // the thumbnails the store lists, the rest show the picture itself
         Assert.Equal([$"List {Owner} "], store.Calls);
         store.Calls.Clear();
         var page = state.PublicGallery(Owner, 1, "https://web.test", Owner);

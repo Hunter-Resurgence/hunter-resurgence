@@ -2045,7 +2045,7 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="Referral.Copy" xml:space="preserve"><value>Kopioi</value></data>
   <data name="Referral.CopyLink" xml:space="preserve"><value>Kopioi kutsulinkki</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Kopioitu</value></data>
-  <data name="Referral.Share" xml:space="preserve"><value>Lähetä linkki kaverille. Kun hän on rekisteröitynyt ja syöttänyt koodisi, näet hänen edistymisensä kutsusivulla.</value></data>
+  <data name="Referral.Share" xml:space="preserve"><value>Lähetä linkki kaverille. Kun hän on rekisteröitynyt ja syöttänyt koodisi, näet hänen edistymisensä täällä.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Jaa koodisi kavereille, älä muiden pelaajien peleissä.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Katso kutsumiesi kavereiden edistyminen</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Hyväksytyt kaverit: {0} · seuraava palkintotaso: {1}</value></data>
@@ -2068,7 +2068,7 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="Referral.Qualification" xml:space="preserve"><value>Kaveri hyväksytään, kun hän on pelannut tällä palvelimella {0} ja ansainnut {1} HunterScorea, molemmat laskettuna koodin syöttämisestä.</value></data>
   <data name="Referral.NoRecruits" xml:space="preserve"><value>Kukaan ei ole vielä syöttänyt koodiasi.</value></data>
   <data name="Referral.Qualified" xml:space="preserve"><value>Hyväksytty</value></data>
-  <data name="Referral.DiscordLinked" xml:space="preserve"><value>Discord yhdistetty</value></data>
+  <data name="Referral.AtDiscord" xml:space="preserve"><value>{0}, joilla Discord on yhdistetty</value></data>
   <data name="Referral.Played" xml:space="preserve"><value>Peliaika</value></data>
   <data name="Referral.Gained" xml:space="preserve"><value>Ansaittu HunterScore</value></data>
   <data name="Referral.OfHours" xml:space="preserve"><value>{0} / {1}</value></data>
@@ -2077,14 +2077,10 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Kaikki tasot on saavutettu.</value></data>
   <data name="Referral.TierHead" xml:space="preserve"><value>Hyväksytyt kaverit</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Saavutettu</value></data>
-  <data name="Referral.Next" xml:space="preserve"><value>Seuraava</value></data>
-  <data name="Referral.NextAt" xml:space="preserve"><value>Seuraava palkintotaso: {0}</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Palkinto julkistetaan myöhemmin</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Jokainen lisäkaveri: {0}</value></data>
   <data name="Referral.ExtraDiscord" xml:space="preserve"><value>Jokainen lisäkaveri, jolla Discord on yhdistetty: {0}</value></data>
   <data name="Referral.Discord" xml:space="preserve"><value>Discord-välitavoitteet</value></data>
-  <data name="Referral.DiscordAll" xml:space="preserve"><value>Kaikki Discord-välitavoitteet on saavutettu.</value></data>
-  <data name="Referral.DiscordHead" xml:space="preserve"><value>Kaverit, joilla Discord on yhdistetty</value></data>
   <data name="Referral.Error.unknown" xml:space="preserve"><value>Tätä koodia ei ole olemassa. Tarkista se ja yritä uudelleen.</value></data>
   <data name="Referral.Error.own" xml:space="preserve"><value>Tämä on oma koodisi.</value></data>
   <data name="Referral.Error.already" xml:space="preserve"><value>Olet jo syöttänyt koodin.</value></data>
@@ -2432,9 +2428,27 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Peli ei voinut yhdistää yhteisöpalvelimeen, vaikka palvelin vastaa launcherille.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>PALKINNOT</value></data>
   <data name="Rewards.Title" xml:space="preserve"><value>Palkinnot</value></data>
+  <data name="Rewards.Now" xml:space="preserve"><value>Mitä voit saada nyt</value></data>
+  <data name="Referral.EnterHead" xml:space="preserve"><value>Syötä kaverin koodi</value></data>
+  <data name="Referral.ToGo" xml:space="preserve"><value>Seuraava: vielä {0}</value></data>
+  <data name="Referral.Linked" xml:space="preserve"><value>Yhdistetty</value></data>
+  <data name="Referral.NotLinked" xml:space="preserve"><value>Ei yhdistetty</value></data>
+  <data name="Referral.NotQualified" xml:space="preserve"><value>Ei vielä hyväksytty</value></data>
+  <data name="Referral.Money" xml:space="preserve"><value>Raha</value></data>
+  <data name="Referral.Gear" xml:space="preserve"><value>Tarvikkeet</value></data>
+  <data name="Referral.Further" xml:space="preserve"><value>Jokainen lisäkaveri</value></data>
+  <data name="Referral.WithDiscord" xml:space="preserve"><value>jolla Discord on yhdistetty</value></data>
+  <data name="Referral.DiscordCount" xml:space="preserve"><value>Kaverit, joilla Discord on yhdistetty: {0}</value></data>
+  <data name="Referral.OfRecruits" xml:space="preserve"><value>Hyväksytyt kaverit: {0} / {1}</value></data>
+  <data name="DailyLinks.ClaimedReward" xml:space="preserve"><value>{0} noudettu</value></data>
+  <data name="Referral.MoreTo.One" xml:space="preserve"><value>Vielä {0} kaveri tasoon {1}</value></data>
+  <data name="Referral.MoreTo.Two" xml:space="preserve"><value>Vielä {0} kaveria tasoon {1}</value></data>
+  <data name="Referral.MoreTo.Few" xml:space="preserve"><value>Vielä {0} kaveria tasoon {1}</value></data>
+  <data name="Referral.MoreTo.Many" xml:space="preserve"><value>Vielä {0} kaveria tasoon {1}</value></data>
+  <data name="Referral.MoreTo.Other" xml:space="preserve"><value>Vielä {0} kaveria tasoon {1}</value></data>
   <data name="Referral.NextReward" xml:space="preserve"><value>Seuraava palkinto</value></data>
   <data name="DailyLinks.Title" xml:space="preserve"><value>Päivittäiset palkinnot</value></data>
-  <data name="DailyLinks.Note" xml:space="preserve"><value>Nämä linkit ovat ylläpitäjän omia. Ne vievät pois tältä sivustolta.</value></data>
+  <data name="DailyLinks.Note" xml:space="preserve"><value>Nämä linkit vievät pois tältä sivustolta.</value></data>
   <data name="DailyLinks.Visit" xml:space="preserve"><value>Vieraile</value></data>
   <data name="DailyLinks.Claimed" xml:space="preserve"><value>Noudettu</value></data>
   <data name="DailyLinks.Next" xml:space="preserve"><value>Seuraava palkinto: {0}</value></data>

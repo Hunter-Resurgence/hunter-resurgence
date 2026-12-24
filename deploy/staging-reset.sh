@@ -75,8 +75,9 @@ os.umask(0o077)  # the unscrubbed copy in the scratch folder is the server user'
 today, backups, prod, scratch, data, settings = sys.argv[1:7]
 GiB = 1 << 30
 # emptied: the tables of Store.cs that hold sessions, addresses, devices, messages and the anti-cheat service's decisions; nulled: the columns that hold Discord tokens, the hunts' network data and their marks
-EMPTIED = ["web_sessions", "tokens", "devices", "account_ips", "banned_ips", "crash_reports", "read_days", "private_messages", "message_reports", "message_blocks", "solo_players", "brought_harvests", "brought_decisions", "decision_deletions"]
-NULLED = {"discord_links": ["access_token", "refresh_token"], "expeditions": ["ip", "asn", "country", "shadowed", "shadowed_at"]}
+EMPTIED = ["web_sessions", "tokens", "devices", "account_ips", "banned_ips", "crash_reports", "read_days", "private_messages", "message_reports", "message_blocks", "solo_players", "brought_harvests", "brought_decisions", "decision_deletions",
+           "boards_mark", "bests_own", "competition_entries_own"]  # what the decisions leave out, kept beside the boards: the server's start fills the boards again
+NULLED = {"discord_links": ["access_token", "refresh_token"], "expeditions": ["ip", "asn", "country", "shadowed", "shadowed_at"], "accounts": ["shown_hunterscore"], "event_counts": ["own"]}
 CONVERSATIONS = "path GLOB 'Chat_conversation*' OR path GLOB 'authenticated/pages/conversation_*/*'"  # the conversations kept with restored profiles
 # the data files of the production volume the backup does not hold: the first three the server cannot play without, the rest as present
 FILES = ["catalogue.json", "avatars.json", "challenges.json"]
@@ -108,8 +109,8 @@ def check_disk(db_size):
 
 
 # added by the anti-cheat decisions: a backup made by a server from before them has none of these, and nothing to scrub there; everything else must be in the copy
-NEWER_TABLES = {"solo_players", "brought_harvests", "brought_decisions", "decision_deletions"}
-NEWER_COLUMNS = {"shadowed", "shadowed_at"}
+NEWER_TABLES = {"solo_players", "brought_harvests", "brought_decisions", "decision_deletions", "boards_mark", "bests_own", "competition_entries_own"}
+NEWER_COLUMNS = {"shadowed", "shadowed_at", "shown_hunterscore", "own"}
 
 
 def present(con):
@@ -118,7 +119,9 @@ def present(con):
     nulled = {}
     for t, cols in NULLED.items():
         have = {r[1] for r in con.execute(f"PRAGMA table_info({t})")}
-        nulled[t] = [c for c in cols if c in have or c not in NEWER_COLUMNS]
+        kept = [c for c in cols if c in have or c not in NEWER_COLUMNS]
+        if kept:
+            nulled[t] = kept
     return [t for t in EMPTIED if t in tables or t not in NEWER_TABLES], nulled
 
 
@@ -251,6 +254,16 @@ INSERT INTO solo_players VALUES ('MARKER-solo', 1);
 INSERT INTO brought_harvests VALUES (1, 'MARKER-bringer');
 INSERT INTO brought_decisions VALUES ('MARKER-decision', '');
 INSERT INTO decision_deletions VALUES ('MARKER-deleted', 1);
+ALTER TABLE accounts ADD COLUMN shown_hunterscore INTEGER;
+UPDATE accounts SET shown_hunterscore = 'MARKER-shown';
+CREATE TABLE event_counts (account_id INTEGER, count INTEGER, own INTEGER);
+INSERT INTO event_counts VALUES (1, 1, 'MARKER-own');
+CREATE TABLE boards_mark (enforce INTEGER);
+INSERT INTO boards_mark VALUES (1);
+CREATE TABLE bests_own (account_id INTEGER, weapon TEXT);
+INSERT INTO bests_own VALUES (1, 'MARKER-best');
+CREATE TABLE competition_entries_own (account_id INTEGER, value TEXT);
+INSERT INTO competition_entries_own VALUES (1, 'MARKER-entry');
 """)
 con.executemany("INSERT INTO private_messages (content) VALUES (?)", [("MARKER-message " + "x" * 200,)] * 500)
 con.commit()

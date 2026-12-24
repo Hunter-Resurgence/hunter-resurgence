@@ -14,7 +14,7 @@ Also searched as theHunter (2009), the Hunter Classic, theHunter private server.
 - **What you need:** Windows 10 or 11 (64-bit), Steam, and the game in your Steam library, kept up to date. The game is no longer sold, so Steam only gives it to an account that already has it ([check yours](#do-i-need-to-own-the-game)).
 - **Your old profile:** claim it by your old in-game name, or upload a backup zip ([how](#get-your-old-profile-back)).
 - **Your game stays as it is:** the launcher never changes the game's files on disk, and it fixes some of the game's own bugs while it runs ([which](#game-bugs-the-launcher-fixes)).
-- **Open source, so it can't shut down again:** all the code (server, launcher, website) is here under the [GNU AGPL-3.0](LICENSE). If this server ever stops, anyone can run their own from it ([how](docs/server.md#run-it)), and every copy and fork must stay open source.
+- **Open source, so it can't shut down again:** the server, the launcher and the website are here under the [GNU AGPL-3.0](LICENSE). The server can call a closed [anti-cheat service](docs/server/anti-cheat.md) that is not part of this repository; with it off the server is complete, and anyone can run their own server from this code ([how](docs/server.md#run-it)). If this server ever stops, that is how it goes on, and every copy and fork must stay open source.
 
 ![The launcher](docs/img/launcher.png)
 
@@ -138,7 +138,7 @@ Yes, on Steam. The game is no longer sold, so only an account that already has i
 
 The game's files are never changed. When the launcher starts the game, it changes the game's server name in memory, so the game connects directly to the community server, and it [fixes some of the game's bugs](#game-bugs-the-launcher-fixes) the same way; nothing on disk changes. Older launchers used Windows hosts file entries and a local certificate good only for the game's server names instead; this launcher removes them by itself, once, after a hunt that connected (Windows asks for your permission; Settings, **Remove the old connection setup**, does it later). What it changes: [docs/launcher.md](docs/launcher.md#direct-connection).
 
-The Setup and the launcher's exes are code-signed, so Windows shows the publisher instead of "Unknown publisher". Windows SmartScreen can still warn about a new release until enough people have installed it, and an antivirus program may still flag a new file. The Download page can serve the Setup of an earlier release than the latest one: the file's version is in its Properties, under Details. The notes of that version, on the [releases page](https://github.com/hunter-resurgence/hunter-resurgence/releases), list the SHA-256 of its Setup, to compare with your download, and its VirusTotal results. The source is here for anyone to read, and the releases are built from it on GitHub. A release can also run signed code that the server hands the launcher at the start of the game, and that code is not in this repository: the [Your data](https://hunter-resurgence.com/your-data) page says what the launcher checks before it runs it and what is left to the operator's word.
+The Setup and the launcher's exes are code-signed, so Windows shows the publisher instead of "Unknown publisher". Windows SmartScreen can still warn about a new release until enough people have installed it, and an antivirus program may still flag a new file. The Download page can serve the Setup of an earlier release than the latest one: the file's version is in its Properties, under Details. The notes of that version, on the [releases page](https://github.com/hunter-resurgence/hunter-resurgence/releases), list the SHA-256 of its Setup, to compare with your download, and its VirusTotal results. The source is here for anyone to read, and the releases are built from it on GitHub. A release can also run signed code that the server hands the launcher at the start of the game, and that code is not in this repository: [docs/hr-core.md](docs/hr-core.md#the-payload) says what the launcher checks before it runs it.
 
 ### Is my Steam account safe?
 
@@ -154,7 +154,7 @@ Yes. In the launcher, host a game (friends only or open, 2 to 8 hunters, optiona
 
 ### What if this server shuts down too?
 
-The code is open source: anyone can run it ([how](docs/server.md#run-it)).
+The server's code is open source: anyone can run their own server from it ([how](docs/server.md#run-it)). The anti-cheat service it can call is not part of it; the server is complete without it.
 
 ### Is this official?
 

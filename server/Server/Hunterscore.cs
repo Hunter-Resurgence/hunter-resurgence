@@ -96,17 +96,18 @@ public sealed partial class State
 
     /// <summary>The kills of the hunt <paramref name="hunt"/> (its harvests' pages name it; a carcass pick-up is none), newest first: (individual, harvest, the coat the page holds). Read through `harvests_expedition`, not every harvest
     /// of the account, under the write lock of each heartbeat with hunt events (#1159); CROSS JOIN keeps the harvests the outer loop (the planner would rather read the account's kills in order than sort).</summary>
-    internal static List<object[]> HuntKills(Db con, object hunt) =>
+    internal static List<object[]> HuntKills(Db con, object hunt, bool others = false) =>
         con.Rows("SELECT k.individual, k.harvest, json_extract(h.body, '$.texture_id') FROM harvests h CROSS JOIN kills k ON k.account_id = $a AND k.kill_id = h.kill_id"
-                 + $" WHERE h.account_id = $a AND json_extract(h.body, '$.expedition_id') = ? AND {Facts.NotCarcass("h.body")} ORDER BY k.kill_id DESC", hunt);
+                 + $" WHERE h.account_id = $a AND json_extract(h.body, '$.expedition_id') = ? AND {Facts.NotCarcass("h.body")}"
+                 + (others ? " AND NOT EXISTS (SELECT 1 FROM brought_harvests b WHERE b.account_id = $a AND b.kill_id = h.kill_id AND b.hidden = 1)" : "") + " ORDER BY k.kill_id DESC", hunt);
 
     /// <summary>The statistics (<see cref="HuntStats"/>) of the expedition row `e` (id, start_ts, end_ts, first_event, distance, the next expedition's first_event). Its events end where the next expedition's begin; its kills are its
     /// harvests (event 3): each counts for its species and for the ammo of its last hit, ethical when no hit used an ammo not permitted on its species. An open expedition (no end_ts) lasts until now and has no distance
     /// (the game reports it at the end). A kill whose rows cannot be read back (a number that is not finite) is skipped and logged; a hunt with such an event counts nothing (logged).</summary>
-    JsonObject HuntStatsOf(Db con, long account, object[] e)
+    JsonObject HuntStatsOf(Db con, long account, object[] e, bool others = false)
     {
         var kills = new List<(JsonNode?, List<JsonObject>, bool)>();
-        foreach (var k in HuntKills(con, e[0]))
+        foreach (var k in HuntKills(con, e[0], others))
             try
             {
                 var sp = Parse(k[1])["extended_species"];
@@ -249,6 +250,7 @@ public sealed partial class State
             var archived = ArchivedRanks(con, account);
             var score = Score(facts, data, archived);
             StoreScore(con, account, score);
+            if (con.Filtering) ((ICampaignCount)this).StoreShownScore(con);
             if (scoreBefore is { } before) RebaseReferral(con, account, before, score);
             // the first time the archived base is counted (a start recount, a heartbeat or a close, whichever comes first: a claim made before this was counted) moves the entry by it: it is never "gained"
             if (archived is not null && PlayerRows.AddExtra(con, RanksBaseCounted, JsonValue.Create(true)) && scoreBefore is null)
@@ -277,16 +279,16 @@ public sealed partial class State
     /// <summary>The website's milestone rows by the achievement category they come from.</summary>
     static readonly Dictionary<long, string> MilestoneKinds = new() { [0] = "animals", [1] = "weapons", [2] = "exploration", [4] = "day-mission" };
 
-    (JsonObject Stats, long[] Ranks) CountsOf(long account)
+    (JsonObject Stats, long[] Ranks) CountsOf(long account, bool own)
     {
         using var con = Con(account);
-        var stats = StoredStats(con, account);
+        var stats = (own ? null : PublicStatistics(con, account)) ?? StoredStats(con, account);
         return (stats, RankValuesOf(con, stats));
     }
 
     /// <summary>`/game/user/&lt;id&gt;/ranks` of an account: `[{id, category_id, value}]`, one per rank row of the facts file (<see cref="RankValues"/>
     /// over the account's statistics, the restored ones plus the server hunts (the open one so far), or the archived ranks reply plus the server hunts when the account has no restored statistics): the same counts the hunterscore adds up, here before its cap).</summary>
-    public byte[] RanksReply(long account) => Py.DumpBytes(new JsonArray([.. CountsOf(account).Ranks
+    public byte[] RanksReply(long account, bool own = true) => Py.DumpBytes(new JsonArray([.. CountsOf(account, own).Ranks
         .Zip(facts.Ranks, (v, r) => (JsonNode?)new JsonObject { ["id"] = r.Id, ["category_id"] = RankCategory(r), ["value"] = v })]));
 
     /// <summary>The picture of an achievement definition, its `icon_url` without the extension (the website's slot `ach-icon-&lt;icon&gt;`); null without one.</summary>
@@ -297,9 +299,9 @@ public sealed partial class State
     /// hunterscore at most), `ranks` [{id, category: animals|weapons|collectables, name, value}] (the rows of <see cref="RanksReply"/> with their titles) and
     /// `milestones` [{category: animals|weapons|exploration|day-mission, title, stepTitle, stepText, icon, steps, value}], one per connect `achievements` definition: its
     /// group's title, its own `title` and `description` as `stepTitle` and `stepText` (format strings with "%d" for a step's threshold, "" without one), its `icon_url` without the extension (null without one), its `triggers` thresholds and the counter its `value` path names (<see cref="AchievementValue"/>, whole).</summary>
-    public JsonObject PublicRanks(long account)
+    public JsonObject PublicRanks(long account, bool own = true)
     {
-        var (stats, counts) = CountsOf(account);
+        var (stats, counts) = CountsOf(account, own);
         var ranks = counts.Zip(facts.Ranks, (v, r) => (JsonNode?)new JsonObject
         {
             ["id"] = r.Id, ["category"] = RankKinds[RankCategory(r) - 1], ["name"] = r.Title, ["value"] = v,

@@ -15,6 +15,9 @@ public sealed class MemoryPhotoStore : IPhotoStore
 
     public int Calls(string method) => calls.GetValueOrDefault(method);
 
+    /// <summary>The prefix of every <see cref="List"/> call, in order.</summary>
+    public ConcurrentQueue<string> ListedPrefixes { get; } = new();
+
     /// <summary>Calls of `method` block until the returned event is set.</summary>
     public ManualResetEventSlim Hold(string method) => holds[method] = new ManualResetEventSlim(false);
 
@@ -74,6 +77,7 @@ public sealed class MemoryPhotoStore : IPhotoStore
 
     public IReadOnlyList<PhotoInfo> List(long account, string prefix = "")
     {
+        ListedPrefixes.Enqueue(prefix);
         Enter(nameof(List));
         lock (files)
             return [.. files.Where(f => f.Key.Item1 == account && f.Key.Item2.StartsWith(prefix, StringComparison.Ordinal))

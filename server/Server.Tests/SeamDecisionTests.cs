@@ -90,15 +90,15 @@ public class SeamDecisionTests : StateTestBase
     [Fact]
     public void ADatabaseWithoutTheSchemaObjectsGetsThemAtAStartAndKeepsItsVersionAndRows()
     {
-        const string Schema = "SELECT name, type, sql FROM sqlite_master WHERE name LIKE 'brought_%' OR name IN ('solo_players', 'decision_deletions') UNION ALL"
+        const string Schema = "SELECT name, type, sql FROM sqlite_master WHERE name LIKE 'brought_%' OR name IN ('solo_players', 'decision_deletions', 'expeditions_shadowed_account') UNION ALL"
                               + " SELECT name, type, \"notnull\" FROM pragma_table_info('expeditions') WHERE name LIKE 'shadowed%' ORDER BY 1";
         const string Rows = "SELECT * FROM accounts";
         var (schema, rows) = (Table(state.Store, Schema), Table(state.Store, Rows));
-        foreach (var name in (string[])["brought_harvests|table", "brought_harvests_player|index", "brought_decisions|table", "decision_deletions|table", "solo_players|table", "shadowed|INTEGER", "shadowed_at|INTEGER"])
+        foreach (var name in (string[])["brought_harvests|table", "brought_harvests_player|index", "brought_decisions|table", "decision_deletions|table", "solo_players|table", "expeditions_shadowed_account|index", "shadowed|INTEGER", "shadowed_at|INTEGER"])
             Assert.Contains(name, schema);
         var version = Table(state.Store, "PRAGMA user_version");
         using (var con = state.Store.Open())
-            con.Unchecked("ALTER TABLE expeditions DROP COLUMN shadowed; ALTER TABLE expeditions DROP COLUMN shadowed_at; DROP TABLE solo_players; DROP TABLE brought_harvests; DROP TABLE brought_decisions; DROP TABLE decision_deletions");
+            con.Unchecked("DROP INDEX expeditions_shadowed_account; ALTER TABLE expeditions DROP COLUMN shadowed; ALTER TABLE expeditions DROP COLUMN shadowed_at; DROP TABLE solo_players; DROP TABLE brought_harvests; DROP TABLE brought_decisions; DROP TABLE decision_deletions");
         var opened = new Store(Db);
         Assert.Equal((schema, rows, version), (Table(opened, Schema), Table(opened, Rows), Table(opened, "PRAGMA user_version")));
     }
@@ -431,6 +431,7 @@ public class SeamDecisionCommandTests : IDisposable
     {
         var state = host.Open();
         state.CreateAccount(1001, "player_one", "76561190000002001");  // invented
+        _ = state.Store.JwtKey;  // the server's key, which made the stored hashes
         using (var con = state.Store.Open())
         {
             con.Sharing(1001).Exec("INSERT INTO harvests (account_id, kill_id, body) VALUES ($a, 4, '{}')");  // a start keeps a row only with its harvest
@@ -465,6 +466,62 @@ public class SeamDecisionCommandTests : IDisposable
         Assert.Contains("nothing to restore", host.Run(["admin", "restore-brought", player]).Out);
         using var after = state.Store.Open();
         Assert.Equal(1L, after.Scalar("SELECT COUNT(*) FROM brought_decisions"));
+    }
+
+    State BroughtAndLeftOut()
+    {
+        var state = host.Open();
+        state.CreateAccount(1001, "player_one", "76561190000002001");  // invented
+        _ = state.Store.JwtKey;
+        using var con = state.Store.Open();
+        con.Sharing(1001).Exec("INSERT INTO harvests (account_id, kill_id, body) VALUES ($a, 4, '{}')");
+        con.Exec("INSERT INTO brought_harvests (account_id, kill_id, ts, player, hunt, marked, hidden, decided_at) VALUES (1001, 4, 100, 'abc', 'def', 1, 1, 5)");
+        return state;
+    }
+
+    static long LeftOut(State state)
+    {
+        using var con = state.Store.Open();
+        return (long)con.Scalar("SELECT hidden FROM brought_harvests")!;
+    }
+
+    [Fact]
+    public void RestoreBroughtRefusesWithoutTheKeyFileAndMakesNone()
+    {
+        var state = BroughtAndLeftOut();
+        var path = Path.Combine(host.Root, "data", "state.db.jwtkey");
+        File.Delete(path);
+        var (code, _, error) = host.Run(["admin", "restore-brought", "abc"]);
+        Assert.Equal(1, code);
+        Assert.Contains("no key file", error);
+        Assert.False(File.Exists(path));
+        Assert.Equal(1, LeftOut(state));
+    }
+
+    [Fact]
+    public void RestoreBroughtInEnforceWithoutTheServersRulesWritesNothing()
+    {
+        var state = BroughtAndLeftOut();
+        state.Store.Filter(true);
+        using (var con = state.Store.Open())
+            con.Exec("INSERT INTO competition_entries (account_id, competition, kill, value, ts) VALUES (1001, 1000001, 4, 1, 100)");
+        File.Delete(host.SampleFile);
+        Assert.Equal(1, host.Run(["admin", "restore-brought", "abc"]).Code);
+        Assert.Equal(1, LeftOut(state));
+        using var after = state.Store.Open();
+        Assert.Equal(1L, after.Scalar("SELECT COUNT(*) FROM competition_entries"));
+    }
+
+    [Fact]
+    public async Task ADeletionRecordIsKeptAsLongAsTheSettingSaidAtTheStart()
+    {
+        host.Config["attestation_keep_days"] = 90;
+        var state = host.Open();
+        using (var con = state.Store.Open())
+            con.Exec("INSERT INTO decision_deletions (player, deleted_at) VALUES ('abc', ?), ('def', ?)", Store.Now() - 100 * 86400, Store.Now() - 80 * 86400);
+        await using var serving = await host.ServeAsync();
+        using var after = state.Store.Open();
+        Assert.Equal("def", after.Scalar("SELECT group_concat(player) FROM decision_deletions"));
     }
 
     [Fact]

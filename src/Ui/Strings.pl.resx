@@ -2045,7 +2045,7 @@ Wyłączone: launcher uruchamia ją bezpośrednio.</value></data>
   <data name="Referral.Copy" xml:space="preserve"><value>Kopiuj</value></data>
   <data name="Referral.CopyLink" xml:space="preserve"><value>Kopiuj link z zaproszeniem</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Skopiowano</value></data>
-  <data name="Referral.Share" xml:space="preserve"><value>Wyślij link znajomemu. Gdy się zarejestruje i wpisze Twój kod, jego postępy zobaczysz na stronie poleceń.</value></data>
+  <data name="Referral.Share" xml:space="preserve"><value>Wyślij link znajomemu. Gdy się zarejestruje i wpisze Twój kod, jego postępy zobaczysz tutaj.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Dziel się swoim kodem ze znajomymi, nie w grach innych graczy.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Zobacz postępy swoich zaproszonych</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Zaproszeni, którzy spełnili warunki: {0} · następny poziom nagrody: {1}</value></data>
@@ -2068,7 +2068,7 @@ Wyłączone: launcher uruchamia ją bezpośrednio.</value></data>
   <data name="Referral.Qualification" xml:space="preserve"><value>Zaproszony spełnia warunki po {0} gry na tym serwerze i zdobyciu {1} HunterScore, oba liczone od chwili wpisania kodu.</value></data>
   <data name="Referral.NoRecruits" xml:space="preserve"><value>Nikt jeszcze nie wpisał Twojego kodu.</value></data>
   <data name="Referral.Qualified" xml:space="preserve"><value>Warunki spełnione</value></data>
-  <data name="Referral.DiscordLinked" xml:space="preserve"><value>Discord połączony</value></data>
+  <data name="Referral.AtDiscord" xml:space="preserve"><value>{0} z połączonym Discordem</value></data>
   <data name="Referral.Played" xml:space="preserve"><value>Czas gry</value></data>
   <data name="Referral.Gained" xml:space="preserve"><value>Zdobyty HunterScore</value></data>
   <data name="Referral.OfHours" xml:space="preserve"><value>{0} z {1}</value></data>
@@ -2077,14 +2077,10 @@ Wyłączone: launcher uruchamia ją bezpośrednio.</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Osiągnięto wszystkie poziomy.</value></data>
   <data name="Referral.TierHead" xml:space="preserve"><value>Zaproszeni, którzy spełnili warunki</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Osiągnięty</value></data>
-  <data name="Referral.Next" xml:space="preserve"><value>Następny</value></data>
-  <data name="Referral.NextAt" xml:space="preserve"><value>Następny poziom nagrody: {0}</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Nagroda zostanie ogłoszona</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Każdy kolejny zaproszony: {0}</value></data>
   <data name="Referral.ExtraDiscord" xml:space="preserve"><value>Każdy kolejny zaproszony z połączonym Discordem: {0}</value></data>
   <data name="Referral.Discord" xml:space="preserve"><value>Progi Discorda</value></data>
-  <data name="Referral.DiscordAll" xml:space="preserve"><value>Osiągnięto wszystkie progi Discorda.</value></data>
-  <data name="Referral.DiscordHead" xml:space="preserve"><value>Zaproszeni z połączonym Discordem</value></data>
   <data name="Referral.Error.unknown" xml:space="preserve"><value>Taki kod nie istnieje. Sprawdź go i spróbuj ponownie.</value></data>
   <data name="Referral.Error.own" xml:space="preserve"><value>To Twój własny kod.</value></data>
   <data name="Referral.Error.already" xml:space="preserve"><value>Kod został już wpisany.</value></data>
@@ -2432,9 +2428,27 @@ Wyłączone: launcher uruchamia ją bezpośrednio.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Gra nie mogła połączyć się z serwerem społeczności, choć serwer odpowiada launcherowi.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>NAGRODY</value></data>
   <data name="Rewards.Title" xml:space="preserve"><value>Nagrody</value></data>
+  <data name="Rewards.Now" xml:space="preserve"><value>Co możesz teraz zdobyć</value></data>
+  <data name="Referral.EnterHead" xml:space="preserve"><value>Wpisz kod znajomego</value></data>
+  <data name="Referral.ToGo" xml:space="preserve"><value>Następny: jeszcze {0}</value></data>
+  <data name="Referral.Linked" xml:space="preserve"><value>Połączony</value></data>
+  <data name="Referral.NotLinked" xml:space="preserve"><value>Niepołączony</value></data>
+  <data name="Referral.NotQualified" xml:space="preserve"><value>Warunki jeszcze niespełnione</value></data>
+  <data name="Referral.Money" xml:space="preserve"><value>Pieniądze</value></data>
+  <data name="Referral.Gear" xml:space="preserve"><value>Wyposażenie</value></data>
+  <data name="Referral.Further" xml:space="preserve"><value>Każdy kolejny zaproszony</value></data>
+  <data name="Referral.WithDiscord" xml:space="preserve"><value>z połączonym Discordem</value></data>
+  <data name="Referral.DiscordCount" xml:space="preserve"><value>Zaproszeni z połączonym Discordem: {0}</value></data>
+  <data name="Referral.OfRecruits" xml:space="preserve"><value>Zaproszeni, którzy spełnili warunki: {0} z {1}</value></data>
+  <data name="DailyLinks.ClaimedReward" xml:space="preserve"><value>Odebrano {0}</value></data>
+  <data name="Referral.MoreTo.One" xml:space="preserve"><value>Jeszcze {0} zaproszony do poziomu {1}</value></data>
+  <data name="Referral.MoreTo.Two" xml:space="preserve"><value>Jeszcze {0} zaproszonych do poziomu {1}</value></data>
+  <data name="Referral.MoreTo.Few" xml:space="preserve"><value>Jeszcze {0} zaproszonych do poziomu {1}</value></data>
+  <data name="Referral.MoreTo.Many" xml:space="preserve"><value>Jeszcze {0} zaproszonych do poziomu {1}</value></data>
+  <data name="Referral.MoreTo.Other" xml:space="preserve"><value>Jeszcze {0} zaproszonych do poziomu {1}</value></data>
   <data name="Referral.NextReward" xml:space="preserve"><value>Następna nagroda</value></data>
   <data name="DailyLinks.Title" xml:space="preserve"><value>Codzienne nagrody</value></data>
-  <data name="DailyLinks.Note" xml:space="preserve"><value>Te linki należą do operatora. Prowadzą poza tę stronę.</value></data>
+  <data name="DailyLinks.Note" xml:space="preserve"><value>Te linki prowadzą poza tę stronę.</value></data>
   <data name="DailyLinks.Visit" xml:space="preserve"><value>Odwiedź</value></data>
   <data name="DailyLinks.Claimed" xml:space="preserve"><value>Odebrano</value></data>
   <data name="DailyLinks.Next" xml:space="preserve"><value>Następna nagroda: {0}</value></data>

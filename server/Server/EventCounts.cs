@@ -15,17 +15,20 @@ sealed class EventCountsTable : IAggregate
 
     public string Schema => """
         CREATE TABLE IF NOT EXISTS event_counts (
-            account_id INTEGER NOT NULL, event TEXT NOT NULL, count INTEGER NOT NULL,
+            account_id INTEGER NOT NULL, event TEXT NOT NULL, count INTEGER NOT NULL, own INTEGER,
             PRIMARY KEY (account_id, event)) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS event_counts_board ON event_counts (event, count DESC);
         """;
 
-    public string? Fingerprint(Db con) => con.Campaign?.Rule;
+    public string? Fingerprint(Db con) => con.Campaign is { } campaign ? campaign.Rule + (con.Filtering ? ";counted" : "") : null;
 
     public void OnHarvest(Db con, long kill)
     {
-        if (con.Campaign is not { Event: { } e } campaign || campaign.Count(con, kill) == 0) return;
-        con.Exec("INSERT INTO event_counts (account_id, event, count) VALUES (?, ?, 1) ON CONFLICT (account_id, event) DO UPDATE SET count = count + 1", con.Account, e);
+        if (con.Campaign is not { Event: { } e } campaign || campaign.Count(con, kill, own: true) == 0) return;
+        if (State.Withholds(con))
+            Rebuild(con);  // the two views differ: both are counted again
+        else
+            con.Exec("INSERT INTO event_counts (account_id, event, count) VALUES (?, ?, 1) ON CONFLICT (account_id, event) DO UPDATE SET count = count + 1", con.Account, e);
         con.Campaigned = (kill, e);
     }
 
@@ -39,8 +42,11 @@ sealed class EventCountsTable : IAggregate
         }
         if (con.Campaign is not { Event: { } e } campaign) return;  // no counter or no campaign: what is there stays
         con.Exec("DELETE FROM event_counts WHERE account_id = ? AND event = ?", account, e);
-        if (campaign.Count(con, null) is > 0 and var count)
-            con.Exec("INSERT INTO event_counts (account_id, event, count) VALUES (?, ?, ?)", account, e, count);
+        if (campaign.Count(con, null, own: true) is > 0 and var own)
+        {
+            var count = State.Withholds(con) ? campaign.Count(con, null, own: false) : own;
+            con.Exec("INSERT INTO event_counts (account_id, event, count, own) VALUES (?, ?, ?, ?)", account, e, count, own == count ? null : own);
+        }
     }
 }
 

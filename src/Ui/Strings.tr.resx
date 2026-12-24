@@ -2045,7 +2045,7 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="Referral.Copy" xml:space="preserve"><value>Kopyala</value></data>
   <data name="Referral.CopyLink" xml:space="preserve"><value>Davet bağlantısını kopyala</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Kopyalandı</value></data>
-  <data name="Referral.Share" xml:space="preserve"><value>Bağlantıyı bir arkadaşınıza gönderin. Kaydolup kodunuzu girdiğinde, ilerlemesini davet sayfasında görürsünüz.</value></data>
+  <data name="Referral.Share" xml:space="preserve"><value>Bağlantıyı bir arkadaşınıza gönderin. Kaydolup kodunuzu girdiğinde, ilerlemesini burada görürsünüz.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Kodunuzu arkadaşlarınızla paylaşın, başka oyuncuların oyunlarında değil.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Davet ettiklerinizin ilerlemesini görün</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Koşulu sağlayan davetliler: {0} · sonraki ödül seviyesi: {1}</value></data>
@@ -2068,7 +2068,7 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="Referral.Qualification" xml:space="preserve"><value>Bir davetli, bu sunucuda {0} oynayıp {1} HunterScore kazandığında koşulu sağlar; ikisi de kodun girildiği andan itibaren sayılır.</value></data>
   <data name="Referral.NoRecruits" xml:space="preserve"><value>Henüz kimse kodunuzu girmedi.</value></data>
   <data name="Referral.Qualified" xml:space="preserve"><value>Koşulu sağladı</value></data>
-  <data name="Referral.DiscordLinked" xml:space="preserve"><value>Discord bağlı</value></data>
+  <data name="Referral.AtDiscord" xml:space="preserve"><value>Discord'u bağlı {0} davetli</value></data>
   <data name="Referral.Played" xml:space="preserve"><value>Oynama süresi</value></data>
   <data name="Referral.Gained" xml:space="preserve"><value>Kazanılan HunterScore</value></data>
   <data name="Referral.OfHours" xml:space="preserve"><value>{0} / {1}</value></data>
@@ -2077,14 +2077,10 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Tüm seviyelere ulaşıldı.</value></data>
   <data name="Referral.TierHead" xml:space="preserve"><value>Koşulu sağlayan davetliler</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Ulaşıldı</value></data>
-  <data name="Referral.Next" xml:space="preserve"><value>Sonraki</value></data>
-  <data name="Referral.NextAt" xml:space="preserve"><value>Sonraki ödül seviyesi: {0}</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Ödül daha sonra duyurulacak</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Her ek davetli için: {0}</value></data>
   <data name="Referral.ExtraDiscord" xml:space="preserve"><value>Discord'u bağlı her ek davetli için: {0}</value></data>
   <data name="Referral.Discord" xml:space="preserve"><value>Discord kilometre taşları</value></data>
-  <data name="Referral.DiscordAll" xml:space="preserve"><value>Tüm Discord kilometre taşlarına ulaşıldı.</value></data>
-  <data name="Referral.DiscordHead" xml:space="preserve"><value>Discord'u bağlı davetliler</value></data>
   <data name="Referral.Error.unknown" xml:space="preserve"><value>Böyle bir kod yok. Kodu kontrol edip tekrar deneyin.</value></data>
   <data name="Referral.Error.own" xml:space="preserve"><value>Bu sizin kendi kodunuz.</value></data>
   <data name="Referral.Error.already" xml:space="preserve"><value>Zaten bir kod girdiniz.</value></data>
@@ -2432,9 +2428,27 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Sunucu launcher'a yanıt verse de oyun topluluk sunucusuna bağlanamadı.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>ÖDÜLLER</value></data>
   <data name="Rewards.Title" xml:space="preserve"><value>Ödüller</value></data>
+  <data name="Rewards.Now" xml:space="preserve"><value>Şimdi alabilecekleriniz</value></data>
+  <data name="Referral.EnterHead" xml:space="preserve"><value>Bir arkadaşınızın kodunu girin</value></data>
+  <data name="Referral.ToGo" xml:space="preserve"><value>Sonraki: {0} tane daha</value></data>
+  <data name="Referral.Linked" xml:space="preserve"><value>Bağlı</value></data>
+  <data name="Referral.NotLinked" xml:space="preserve"><value>Bağlı değil</value></data>
+  <data name="Referral.NotQualified" xml:space="preserve"><value>Henüz koşulu sağlamadı</value></data>
+  <data name="Referral.Money" xml:space="preserve"><value>Para</value></data>
+  <data name="Referral.Gear" xml:space="preserve"><value>Ekipman</value></data>
+  <data name="Referral.Further" xml:space="preserve"><value>Her ek davetli için</value></data>
+  <data name="Referral.WithDiscord" xml:space="preserve"><value>Discord'u bağlı davetli</value></data>
+  <data name="Referral.DiscordCount" xml:space="preserve"><value>Discord'u bağlı davetliler: {0}</value></data>
+  <data name="Referral.OfRecruits" xml:space="preserve"><value>Koşulu sağlayan davetliler: {0} / {1}</value></data>
+  <data name="DailyLinks.ClaimedReward" xml:space="preserve"><value>{0} alındı</value></data>
+  <data name="Referral.MoreTo.One" xml:space="preserve"><value>{1}. seviye için {0} davetli daha</value></data>
+  <data name="Referral.MoreTo.Two" xml:space="preserve"><value>{1}. seviye için {0} davetli daha</value></data>
+  <data name="Referral.MoreTo.Few" xml:space="preserve"><value>{1}. seviye için {0} davetli daha</value></data>
+  <data name="Referral.MoreTo.Many" xml:space="preserve"><value>{1}. seviye için {0} davetli daha</value></data>
+  <data name="Referral.MoreTo.Other" xml:space="preserve"><value>{1}. seviye için {0} davetli daha</value></data>
   <data name="Referral.NextReward" xml:space="preserve"><value>Sonraki ödül</value></data>
   <data name="DailyLinks.Title" xml:space="preserve"><value>Günlük ödüller</value></data>
-  <data name="DailyLinks.Note" xml:space="preserve"><value>Bu bağlantılar işletmecinin kendisine aittir. Bu siteden dışarı götürür.</value></data>
+  <data name="DailyLinks.Note" xml:space="preserve"><value>Bu bağlantılar sizi bu siteden dışarı götürür.</value></data>
   <data name="DailyLinks.Visit" xml:space="preserve"><value>Ziyaret et</value></data>
   <data name="DailyLinks.Claimed" xml:space="preserve"><value>Alındı</value></data>
   <data name="DailyLinks.Next" xml:space="preserve"><value>Sonraki ödül: {0}</value></data>

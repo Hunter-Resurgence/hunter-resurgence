@@ -2045,7 +2045,7 @@ Av: startprogrammet startar det direkt.</value></data>
   <data name="Referral.Copy" xml:space="preserve"><value>Kopiera</value></data>
   <data name="Referral.CopyLink" xml:space="preserve"><value>Kopiera inbjudningslänk</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Kopierad</value></data>
-  <data name="Referral.Share" xml:space="preserve"><value>Skicka länken till en vän. När vännen har registrerat sig och angett din kod ser du hens framsteg på hänvisningssidan.</value></data>
+  <data name="Referral.Share" xml:space="preserve"><value>Skicka länken till en vän. När vännen har registrerat sig och angett din kod ser du hens framsteg här.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Dela din kod med vänner, inte i andra spelares spel.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Se dina rekryters framsteg</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Kvalificerade rekryter: {0} · nästa belöningsnivå: {1}</value></data>
@@ -2068,7 +2068,7 @@ Av: startprogrammet startar det direkt.</value></data>
   <data name="Referral.Qualification" xml:space="preserve"><value>En rekryt kvalificerar sig efter {0} speltid på den här servern och {1} intjänad HunterScore, båda räknade från det att koden angavs.</value></data>
   <data name="Referral.NoRecruits" xml:space="preserve"><value>Ingen har angett din kod ännu.</value></data>
   <data name="Referral.Qualified" xml:space="preserve"><value>Kvalificerad</value></data>
-  <data name="Referral.DiscordLinked" xml:space="preserve"><value>Discord länkad</value></data>
+  <data name="Referral.AtDiscord" xml:space="preserve"><value>{0} med länkad Discord</value></data>
   <data name="Referral.Played" xml:space="preserve"><value>Speltid</value></data>
   <data name="Referral.Gained" xml:space="preserve"><value>Intjänad HunterScore</value></data>
   <data name="Referral.OfHours" xml:space="preserve"><value>{0} av {1}</value></data>
@@ -2077,14 +2077,10 @@ Av: startprogrammet startar det direkt.</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Alla nivåer är nådda.</value></data>
   <data name="Referral.TierHead" xml:space="preserve"><value>Kvalificerade rekryter</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Nådd</value></data>
-  <data name="Referral.Next" xml:space="preserve"><value>Nästa</value></data>
-  <data name="Referral.NextAt" xml:space="preserve"><value>Nästa belöningsnivå: {0}</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Belöning meddelas senare</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Varje ytterligare rekryt: {0}</value></data>
   <data name="Referral.ExtraDiscord" xml:space="preserve"><value>Varje ytterligare rekryt med länkad Discord: {0}</value></data>
   <data name="Referral.Discord" xml:space="preserve"><value>Discord-milstolpar</value></data>
-  <data name="Referral.DiscordAll" xml:space="preserve"><value>Alla Discord-milstolpar är nådda.</value></data>
-  <data name="Referral.DiscordHead" xml:space="preserve"><value>Rekryter med länkad Discord</value></data>
   <data name="Referral.Error.unknown" xml:space="preserve"><value>Den här koden finns inte. Kontrollera den och försök igen.</value></data>
   <data name="Referral.Error.own" xml:space="preserve"><value>Det här är din egen kod.</value></data>
   <data name="Referral.Error.already" xml:space="preserve"><value>Du har redan angett en kod.</value></data>
@@ -2432,9 +2428,27 @@ Av: startprogrammet startar det direkt.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Spelet kunde inte ansluta till communityservern, trots att servern svarar launchern.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>BELÖNINGAR</value></data>
   <data name="Rewards.Title" xml:space="preserve"><value>Belöningar</value></data>
+  <data name="Rewards.Now" xml:space="preserve"><value>Det här kan du få nu</value></data>
+  <data name="Referral.EnterHead" xml:space="preserve"><value>Ange en väns kod</value></data>
+  <data name="Referral.ToGo" xml:space="preserve"><value>Nästa: {0} till</value></data>
+  <data name="Referral.Linked" xml:space="preserve"><value>Länkad</value></data>
+  <data name="Referral.NotLinked" xml:space="preserve"><value>Inte länkad</value></data>
+  <data name="Referral.NotQualified" xml:space="preserve"><value>Inte kvalificerad än</value></data>
+  <data name="Referral.Money" xml:space="preserve"><value>Pengar</value></data>
+  <data name="Referral.Gear" xml:space="preserve"><value>Utrustning</value></data>
+  <data name="Referral.Further" xml:space="preserve"><value>Varje ytterligare rekryt</value></data>
+  <data name="Referral.WithDiscord" xml:space="preserve"><value>med länkad Discord</value></data>
+  <data name="Referral.DiscordCount" xml:space="preserve"><value>Rekryter med länkad Discord: {0}</value></data>
+  <data name="Referral.OfRecruits" xml:space="preserve"><value>Kvalificerade rekryter: {0} av {1}</value></data>
+  <data name="DailyLinks.ClaimedReward" xml:space="preserve"><value>{0} hämtade</value></data>
+  <data name="Referral.MoreTo.One" xml:space="preserve"><value>{0} rekryt till för nivå {1}</value></data>
+  <data name="Referral.MoreTo.Two" xml:space="preserve"><value>{0} rekryter till för nivå {1}</value></data>
+  <data name="Referral.MoreTo.Few" xml:space="preserve"><value>{0} rekryter till för nivå {1}</value></data>
+  <data name="Referral.MoreTo.Many" xml:space="preserve"><value>{0} rekryter till för nivå {1}</value></data>
+  <data name="Referral.MoreTo.Other" xml:space="preserve"><value>{0} rekryter till för nivå {1}</value></data>
   <data name="Referral.NextReward" xml:space="preserve"><value>Nästa belöning</value></data>
   <data name="DailyLinks.Title" xml:space="preserve"><value>Dagliga belöningar</value></data>
-  <data name="DailyLinks.Note" xml:space="preserve"><value>De här länkarna är operatörens egna. De leder bort från den här webbplatsen.</value></data>
+  <data name="DailyLinks.Note" xml:space="preserve"><value>De här länkarna leder bort från den här webbplatsen.</value></data>
   <data name="DailyLinks.Visit" xml:space="preserve"><value>Besök</value></data>
   <data name="DailyLinks.Claimed" xml:space="preserve"><value>Hämtad</value></data>
   <data name="DailyLinks.Next" xml:space="preserve"><value>Nästa belöning: {0}</value></data>

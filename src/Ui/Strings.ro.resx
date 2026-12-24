@@ -2045,7 +2045,7 @@ Dezactivat: launcherul îl pornește direct.</value></data>
   <data name="Referral.Copy" xml:space="preserve"><value>Copiați</value></data>
   <data name="Referral.CopyLink" xml:space="preserve"><value>Copiați linkul de invitație</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Copiat</value></data>
-  <data name="Referral.Share" xml:space="preserve"><value>Trimiteți linkul unui prieten. După ce se înregistrează și introduce codul dumneavoastră, progresul lui apare pe pagina de recomandări.</value></data>
+  <data name="Referral.Share" xml:space="preserve"><value>Trimiteți linkul unui prieten. După ce se înregistrează și introduce codul dumneavoastră, progresul lui apare aici.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Distribuiți codul dumneavoastră prietenilor, nu în jocurile altor jucători.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Vedeți progresul recruților dumneavoastră</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Recruți calificați: {0} · următorul nivel de recompensă: {1}</value></data>
@@ -2068,7 +2068,7 @@ Dezactivat: launcherul îl pornește direct.</value></data>
   <data name="Referral.Qualification" xml:space="preserve"><value>Un recrut se califică după {0} de joc pe acest server și {1} HunterScore câștigat, ambele numărate din momentul introducerii codului.</value></data>
   <data name="Referral.NoRecruits" xml:space="preserve"><value>Nimeni nu a introdus încă codul dumneavoastră.</value></data>
   <data name="Referral.Qualified" xml:space="preserve"><value>Calificat</value></data>
-  <data name="Referral.DiscordLinked" xml:space="preserve"><value>Discord asociat</value></data>
+  <data name="Referral.AtDiscord" xml:space="preserve"><value>{0} cu Discord asociat</value></data>
   <data name="Referral.Played" xml:space="preserve"><value>Timp jucat</value></data>
   <data name="Referral.Gained" xml:space="preserve"><value>HunterScore câștigat</value></data>
   <data name="Referral.OfHours" xml:space="preserve"><value>{0} din {1}</value></data>
@@ -2077,14 +2077,10 @@ Dezactivat: launcherul îl pornește direct.</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Toate nivelurile au fost atinse.</value></data>
   <data name="Referral.TierHead" xml:space="preserve"><value>Recruți calificați</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Atins</value></data>
-  <data name="Referral.Next" xml:space="preserve"><value>Următorul</value></data>
-  <data name="Referral.NextAt" xml:space="preserve"><value>Următorul nivel de recompensă: {0}</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Recompensă care va fi anunțată</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Fiecare recrut în plus: {0}</value></data>
   <data name="Referral.ExtraDiscord" xml:space="preserve"><value>Fiecare recrut în plus cu Discord asociat: {0}</value></data>
   <data name="Referral.Discord" xml:space="preserve"><value>Etape Discord</value></data>
-  <data name="Referral.DiscordAll" xml:space="preserve"><value>Toate etapele Discord au fost atinse.</value></data>
-  <data name="Referral.DiscordHead" xml:space="preserve"><value>Recruți cu Discord asociat</value></data>
   <data name="Referral.Error.unknown" xml:space="preserve"><value>Acest cod nu există. Verificați-l și încercați din nou.</value></data>
   <data name="Referral.Error.own" xml:space="preserve"><value>Acesta este propriul dumneavoastră cod.</value></data>
   <data name="Referral.Error.already" xml:space="preserve"><value>Ați introdus deja un cod.</value></data>
@@ -2432,9 +2428,27 @@ Dezactivat: launcherul îl pornește direct.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Jocul nu s-a putut conecta la serverul comunității, deși serverul răspunde launcherului.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>RECOMPENSE</value></data>
   <data name="Rewards.Title" xml:space="preserve"><value>Recompense</value></data>
+  <data name="Rewards.Now" xml:space="preserve"><value>Ce puteți obține acum</value></data>
+  <data name="Referral.EnterHead" xml:space="preserve"><value>Introduceți codul unui prieten</value></data>
+  <data name="Referral.ToGo" xml:space="preserve"><value>Următorul: încă {0}</value></data>
+  <data name="Referral.Linked" xml:space="preserve"><value>Asociat</value></data>
+  <data name="Referral.NotLinked" xml:space="preserve"><value>Neasociat</value></data>
+  <data name="Referral.NotQualified" xml:space="preserve"><value>Încă necalificat</value></data>
+  <data name="Referral.Money" xml:space="preserve"><value>Bani</value></data>
+  <data name="Referral.Gear" xml:space="preserve"><value>Echipament</value></data>
+  <data name="Referral.Further" xml:space="preserve"><value>Fiecare recrut în plus</value></data>
+  <data name="Referral.WithDiscord" xml:space="preserve"><value>cu Discord asociat</value></data>
+  <data name="Referral.DiscordCount" xml:space="preserve"><value>Recruți cu Discord asociat: {0}</value></data>
+  <data name="Referral.OfRecruits" xml:space="preserve"><value>Recruți calificați: {0} din {1}</value></data>
+  <data name="DailyLinks.ClaimedReward" xml:space="preserve"><value>{0} revendicați</value></data>
+  <data name="Referral.MoreTo.One" xml:space="preserve"><value>Încă {0} recrut până la nivelul {1}</value></data>
+  <data name="Referral.MoreTo.Two" xml:space="preserve"><value>Încă {0} recruți până la nivelul {1}</value></data>
+  <data name="Referral.MoreTo.Few" xml:space="preserve"><value>Încă {0} recruți până la nivelul {1}</value></data>
+  <data name="Referral.MoreTo.Many" xml:space="preserve"><value>Încă {0} de recruți până la nivelul {1}</value></data>
+  <data name="Referral.MoreTo.Other" xml:space="preserve"><value>Încă {0} de recruți până la nivelul {1}</value></data>
   <data name="Referral.NextReward" xml:space="preserve"><value>Următoarea recompensă</value></data>
   <data name="DailyLinks.Title" xml:space="preserve"><value>Recompense zilnice</value></data>
-  <data name="DailyLinks.Note" xml:space="preserve"><value>Aceste linkuri sunt ale operatorului. Duc în afara acestui site.</value></data>
+  <data name="DailyLinks.Note" xml:space="preserve"><value>Aceste linkuri duc în afara acestui site.</value></data>
   <data name="DailyLinks.Visit" xml:space="preserve"><value>Vizitați</value></data>
   <data name="DailyLinks.Claimed" xml:space="preserve"><value>Revendicată</value></data>
   <data name="DailyLinks.Next" xml:space="preserve"><value>Următoarea recompensă: {0}</value></data>

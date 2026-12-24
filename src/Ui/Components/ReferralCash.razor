@@ -1,0 +1,6 @@
+@* the gm$ and em$ of a reward, each in its colour ("9,000 gm$, 600 em$"); nothing when it gives neither *@
+@if (Reward.Gm > 0) { <b class="gm">@Fmt.Cash(new(Reward.Gm, 0, null))</b> }@if (Reward is { Gm: > 0, Em: > 0 }) {<text>, </text>}@if (Reward.Em > 0) { <b class="em">@Fmt.Cash(new(0, Reward.Em, null))</b> }
+
+@code {
+    [Parameter, EditorRequired] public ReferralReward Reward { get; set; } = null!;
+}

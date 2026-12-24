@@ -2045,7 +2045,7 @@ Off: the launcher starts it directly.</value></data>
   <data name="Referral.Copy" xml:space="preserve"><value>Copy</value></data>
   <data name="Referral.CopyLink" xml:space="preserve"><value>Copy invite link</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Copied</value></data>
-  <data name="Referral.Share" xml:space="preserve"><value>Send the link to a friend. When they have signed up and entered your code, their progress shows on the referral page.</value></data>
+  <data name="Referral.Share" xml:space="preserve"><value>Send the link to a friend. When they have signed up and entered your code, their progress shows here.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Share your code with friends, not in other players' games.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>See your recruits' progress</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Qualified recruits: {0} · next reward level: {1}</value></data>
@@ -2068,7 +2068,7 @@ Off: the launcher starts it directly.</value></data>
   <data name="Referral.Qualification" xml:space="preserve"><value>A recruit qualifies after {0} played on this server and {1} HunterScore gained, both counted from the moment the code was entered.</value></data>
   <data name="Referral.NoRecruits" xml:space="preserve"><value>Nobody has entered your code yet.</value></data>
   <data name="Referral.Qualified" xml:space="preserve"><value>Qualified</value></data>
-  <data name="Referral.DiscordLinked" xml:space="preserve"><value>Discord linked</value></data>
+  <data name="Referral.AtDiscord" xml:space="preserve"><value>{0} with Discord linked</value></data>
   <data name="Referral.Played" xml:space="preserve"><value>Time played</value></data>
   <data name="Referral.Gained" xml:space="preserve"><value>HunterScore gained</value></data>
   <data name="Referral.OfHours" xml:space="preserve"><value>{0} of {1}</value></data>
@@ -2077,14 +2077,10 @@ Off: the launcher starts it directly.</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Every level is reached.</value></data>
   <data name="Referral.TierHead" xml:space="preserve"><value>Qualified recruits</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Reached</value></data>
-  <data name="Referral.Next" xml:space="preserve"><value>Next</value></data>
-  <data name="Referral.NextAt" xml:space="preserve"><value>Next reward level: {0}</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Reward to be announced</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Each further recruit: {0}</value></data>
   <data name="Referral.ExtraDiscord" xml:space="preserve"><value>Each further recruit with Discord linked: {0}</value></data>
   <data name="Referral.Discord" xml:space="preserve"><value>Discord milestones</value></data>
-  <data name="Referral.DiscordAll" xml:space="preserve"><value>Every Discord milestone is reached.</value></data>
-  <data name="Referral.DiscordHead" xml:space="preserve"><value>Recruits with Discord linked</value></data>
   <data name="Referral.Error.unknown" xml:space="preserve"><value>This code does not exist. Check it and try again.</value></data>
   <data name="Referral.Error.own" xml:space="preserve"><value>This is your own code.</value></data>
   <data name="Referral.Error.already" xml:space="preserve"><value>You have already entered a code.</value></data>
@@ -2432,9 +2428,27 @@ Off: the launcher starts it directly.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>The game could not connect to the community server, although the server answers the launcher.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>REWARDS</value></data>
   <data name="Rewards.Title" xml:space="preserve"><value>Rewards</value></data>
+  <data name="Rewards.Now" xml:space="preserve"><value>What you can get now</value></data>
+  <data name="Referral.EnterHead" xml:space="preserve"><value>Enter a friend's code</value></data>
+  <data name="Referral.ToGo" xml:space="preserve"><value>Next: {0} more to go</value></data>
+  <data name="Referral.Linked" xml:space="preserve"><value>Linked</value></data>
+  <data name="Referral.NotLinked" xml:space="preserve"><value>Not linked</value></data>
+  <data name="Referral.NotQualified" xml:space="preserve"><value>Not qualified yet</value></data>
+  <data name="Referral.Money" xml:space="preserve"><value>Money</value></data>
+  <data name="Referral.Gear" xml:space="preserve"><value>Gear</value></data>
+  <data name="Referral.Further" xml:space="preserve"><value>Each further recruit</value></data>
+  <data name="Referral.WithDiscord" xml:space="preserve"><value>with Discord linked</value></data>
+  <data name="Referral.DiscordCount" xml:space="preserve"><value>Recruits with Discord linked: {0}</value></data>
+  <data name="Referral.OfRecruits" xml:space="preserve"><value>{0} of {1} qualified recruits</value></data>
+  <data name="DailyLinks.ClaimedReward" xml:space="preserve"><value>{0} claimed</value></data>
+  <data name="Referral.MoreTo.One" xml:space="preserve"><value>{0} more recruit for level {1}</value></data>
+  <data name="Referral.MoreTo.Two" xml:space="preserve"><value>{0} more recruits for level {1}</value></data>
+  <data name="Referral.MoreTo.Few" xml:space="preserve"><value>{0} more recruits for level {1}</value></data>
+  <data name="Referral.MoreTo.Many" xml:space="preserve"><value>{0} more recruits for level {1}</value></data>
+  <data name="Referral.MoreTo.Other" xml:space="preserve"><value>{0} more recruits for level {1}</value></data>
   <data name="Referral.NextReward" xml:space="preserve"><value>Next reward</value></data>
   <data name="DailyLinks.Title" xml:space="preserve"><value>Daily rewards</value></data>
-  <data name="DailyLinks.Note" xml:space="preserve"><value>These links are the operator's own. They leave this site.</value></data>
+  <data name="DailyLinks.Note" xml:space="preserve"><value>These links leave this site.</value></data>
   <data name="DailyLinks.Visit" xml:space="preserve"><value>Visit</value></data>
   <data name="DailyLinks.Claimed" xml:space="preserve"><value>Claimed</value></data>
   <data name="DailyLinks.Next" xml:space="preserve"><value>Next reward: {0}</value></data>

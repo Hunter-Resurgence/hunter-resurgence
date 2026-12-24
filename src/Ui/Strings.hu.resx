@@ -2045,7 +2045,7 @@ Ki: az indító közvetlenül indítja.</value></data>
   <data name="Referral.Copy" xml:space="preserve"><value>Másolás</value></data>
   <data name="Referral.CopyLink" xml:space="preserve"><value>Meghívó link másolása</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Átmásolva</value></data>
-  <data name="Referral.Share" xml:space="preserve"><value>Küldd el a linket egy barátodnak. Ha regisztrált és beírta a kódodat, a haladását a meghívók oldalán látod.</value></data>
+  <data name="Referral.Share" xml:space="preserve"><value>Küldd el a linket egy barátodnak. Ha regisztrált és beírta a kódodat, a haladását itt látod.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>A kódodat a barátaiddal oszd meg, ne más játékosok játékaiban.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Meghívottaid haladásának megtekintése</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Teljesítő meghívottak: {0} · következő jutalomszint: {1}</value></data>
@@ -2068,7 +2068,7 @@ Ki: az indító közvetlenül indítja.</value></data>
   <data name="Referral.Qualification" xml:space="preserve"><value>Egy meghívott akkor teljesít, ha ezen a szerveren {0} játékidőt ért el és {1} HunterScore-t szerzett, mindkettőt a kód beírásától számítva.</value></data>
   <data name="Referral.NoRecruits" xml:space="preserve"><value>Még senki sem írta be a kódodat.</value></data>
   <data name="Referral.Qualified" xml:space="preserve"><value>Teljesítette</value></data>
-  <data name="Referral.DiscordLinked" xml:space="preserve"><value>Discord összekapcsolva</value></data>
+  <data name="Referral.AtDiscord" xml:space="preserve"><value>{0} összekapcsolt Discorddal</value></data>
   <data name="Referral.Played" xml:space="preserve"><value>Játékidő</value></data>
   <data name="Referral.Gained" xml:space="preserve"><value>Szerzett HunterScore</value></data>
   <data name="Referral.OfHours" xml:space="preserve"><value>{0} / {1}</value></data>
@@ -2077,14 +2077,10 @@ Ki: az indító közvetlenül indítja.</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Minden szint elérve.</value></data>
   <data name="Referral.TierHead" xml:space="preserve"><value>Teljesítő meghívottak</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Elérve</value></data>
-  <data name="Referral.Next" xml:space="preserve"><value>Következő</value></data>
-  <data name="Referral.NextAt" xml:space="preserve"><value>Következő jutalomszint: {0}</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>A jutalmat később közöljük</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Minden további meghívott: {0}</value></data>
   <data name="Referral.ExtraDiscord" xml:space="preserve"><value>Minden további meghívott összekapcsolt Discorddal: {0}</value></data>
   <data name="Referral.Discord" xml:space="preserve"><value>Discord-mérföldkövek</value></data>
-  <data name="Referral.DiscordAll" xml:space="preserve"><value>Minden Discord-mérföldkő elérve.</value></data>
-  <data name="Referral.DiscordHead" xml:space="preserve"><value>Meghívottak összekapcsolt Discorddal</value></data>
   <data name="Referral.Error.unknown" xml:space="preserve"><value>Ez a kód nem létezik. Ellenőrizd, és próbáld újra.</value></data>
   <data name="Referral.Error.own" xml:space="preserve"><value>Ez a saját kódod.</value></data>
   <data name="Referral.Error.already" xml:space="preserve"><value>Már beírtál egy kódot.</value></data>
@@ -2432,9 +2428,27 @@ Ki: az indító közvetlenül indítja.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>A játék nem tudott csatlakozni a közösségi szerverhez, pedig a szerver válaszol az indítónak.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>JUTALMAK</value></data>
   <data name="Rewards.Title" xml:space="preserve"><value>Jutalmak</value></data>
+  <data name="Rewards.Now" xml:space="preserve"><value>Amit most megszerezhetsz</value></data>
+  <data name="Referral.EnterHead" xml:space="preserve"><value>Írd be egy barátod kódját</value></data>
+  <data name="Referral.ToGo" xml:space="preserve"><value>Következő: még {0}</value></data>
+  <data name="Referral.Linked" xml:space="preserve"><value>Összekapcsolva</value></data>
+  <data name="Referral.NotLinked" xml:space="preserve"><value>Nincs összekapcsolva</value></data>
+  <data name="Referral.NotQualified" xml:space="preserve"><value>Még nem teljesítette</value></data>
+  <data name="Referral.Money" xml:space="preserve"><value>Pénz</value></data>
+  <data name="Referral.Gear" xml:space="preserve"><value>Felszerelés</value></data>
+  <data name="Referral.Further" xml:space="preserve"><value>Minden további meghívott</value></data>
+  <data name="Referral.WithDiscord" xml:space="preserve"><value>összekapcsolt Discorddal</value></data>
+  <data name="Referral.DiscordCount" xml:space="preserve"><value>Meghívottak összekapcsolt Discorddal: {0}</value></data>
+  <data name="Referral.OfRecruits" xml:space="preserve"><value>Teljesítő meghívottak: {0} / {1}</value></data>
+  <data name="DailyLinks.ClaimedReward" xml:space="preserve"><value>{0} átvéve</value></data>
+  <data name="Referral.MoreTo.One" xml:space="preserve"><value>Még {0} meghívott a(z) {1}. szinthez</value></data>
+  <data name="Referral.MoreTo.Two" xml:space="preserve"><value>Még {0} meghívott a(z) {1}. szinthez</value></data>
+  <data name="Referral.MoreTo.Few" xml:space="preserve"><value>Még {0} meghívott a(z) {1}. szinthez</value></data>
+  <data name="Referral.MoreTo.Many" xml:space="preserve"><value>Még {0} meghívott a(z) {1}. szinthez</value></data>
+  <data name="Referral.MoreTo.Other" xml:space="preserve"><value>Még {0} meghívott a(z) {1}. szinthez</value></data>
   <data name="Referral.NextReward" xml:space="preserve"><value>Következő jutalom</value></data>
   <data name="DailyLinks.Title" xml:space="preserve"><value>Napi jutalmak</value></data>
-  <data name="DailyLinks.Note" xml:space="preserve"><value>Ezek a linkek az üzemeltető saját linkjei. Elvezetnek erről az oldalról.</value></data>
+  <data name="DailyLinks.Note" xml:space="preserve"><value>Ezek a linkek elvezetnek erről az oldalról.</value></data>
   <data name="DailyLinks.Visit" xml:space="preserve"><value>Megnyitás</value></data>
   <data name="DailyLinks.Claimed" xml:space="preserve"><value>Átvéve</value></data>
   <data name="DailyLinks.Next" xml:space="preserve"><value>Következő jutalom: {0}</value></data>

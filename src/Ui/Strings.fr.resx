@@ -2045,7 +2045,7 @@ Désactivé : le launcher le démarre directement.</value></data>
   <data name="Referral.Copy" xml:space="preserve"><value>Copier</value></data>
   <data name="Referral.CopyLink" xml:space="preserve"><value>Copier le lien d'invitation</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Copié</value></data>
-  <data name="Referral.Share" xml:space="preserve"><value>Envoyez le lien à un ami. Quand il s'est inscrit et a saisi votre code, sa progression s'affiche sur la page de parrainage.</value></data>
+  <data name="Referral.Share" xml:space="preserve"><value>Envoyez le lien à un ami. Quand il s'est inscrit et a saisi votre code, sa progression s'affiche ici.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Partagez votre code avec vos amis, pas dans les parties des autres joueurs.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Voir la progression de vos recrues</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Recrues qualifiées : {0} · prochain palier de récompense : {1}</value></data>
@@ -2068,7 +2068,7 @@ Désactivé : le launcher le démarre directement.</value></data>
   <data name="Referral.Qualification" xml:space="preserve"><value>Une recrue est qualifiée après {0} de jeu sur ce serveur et {1} de HunterScore gagné, les deux comptés à partir de la saisie du code.</value></data>
   <data name="Referral.NoRecruits" xml:space="preserve"><value>Personne n'a encore saisi votre code.</value></data>
   <data name="Referral.Qualified" xml:space="preserve"><value>Qualifié</value></data>
-  <data name="Referral.DiscordLinked" xml:space="preserve"><value>Discord lié</value></data>
+  <data name="Referral.AtDiscord" xml:space="preserve"><value>{0} avec Discord lié</value></data>
   <data name="Referral.Played" xml:space="preserve"><value>Temps de jeu</value></data>
   <data name="Referral.Gained" xml:space="preserve"><value>HunterScore gagné</value></data>
   <data name="Referral.OfHours" xml:space="preserve"><value>{0} sur {1}</value></data>
@@ -2077,14 +2077,10 @@ Désactivé : le launcher le démarre directement.</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Tous les paliers sont atteints.</value></data>
   <data name="Referral.TierHead" xml:space="preserve"><value>Recrues qualifiées</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Atteint</value></data>
-  <data name="Referral.Next" xml:space="preserve"><value>Prochain</value></data>
-  <data name="Referral.NextAt" xml:space="preserve"><value>Prochain palier de récompense : {0}</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Récompense à annoncer</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Chaque recrue suivante : {0}</value></data>
   <data name="Referral.ExtraDiscord" xml:space="preserve"><value>Chaque recrue suivante avec Discord lié : {0}</value></data>
   <data name="Referral.Discord" xml:space="preserve"><value>Étapes Discord</value></data>
-  <data name="Referral.DiscordAll" xml:space="preserve"><value>Toutes les étapes Discord sont atteintes.</value></data>
-  <data name="Referral.DiscordHead" xml:space="preserve"><value>Recrues avec Discord lié</value></data>
   <data name="Referral.Error.unknown" xml:space="preserve"><value>Ce code n'existe pas. Vérifiez-le et réessayez.</value></data>
   <data name="Referral.Error.own" xml:space="preserve"><value>C'est votre propre code.</value></data>
   <data name="Referral.Error.already" xml:space="preserve"><value>Vous avez déjà saisi un code.</value></data>
@@ -2432,9 +2428,27 @@ Désactivé : le launcher le démarre directement.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Le jeu n’a pas pu se connecter au serveur communautaire, alors que le serveur répond au launcher.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>RÉCOMPENSES</value></data>
   <data name="Rewards.Title" xml:space="preserve"><value>Récompenses</value></data>
+  <data name="Rewards.Now" xml:space="preserve"><value>Ce que vous pouvez obtenir maintenant</value></data>
+  <data name="Referral.EnterHead" xml:space="preserve"><value>Saisir le code d'un ami</value></data>
+  <data name="Referral.ToGo" xml:space="preserve"><value>Prochain : encore {0}</value></data>
+  <data name="Referral.Linked" xml:space="preserve"><value>Lié</value></data>
+  <data name="Referral.NotLinked" xml:space="preserve"><value>Non lié</value></data>
+  <data name="Referral.NotQualified" xml:space="preserve"><value>Pas encore qualifié</value></data>
+  <data name="Referral.Money" xml:space="preserve"><value>Argent</value></data>
+  <data name="Referral.Gear" xml:space="preserve"><value>Équipement</value></data>
+  <data name="Referral.Further" xml:space="preserve"><value>Chaque recrue suivante</value></data>
+  <data name="Referral.WithDiscord" xml:space="preserve"><value>avec Discord lié</value></data>
+  <data name="Referral.DiscordCount" xml:space="preserve"><value>Recrues avec Discord lié : {0}</value></data>
+  <data name="Referral.OfRecruits" xml:space="preserve"><value>Recrues qualifiées : {0} sur {1}</value></data>
+  <data name="DailyLinks.ClaimedReward" xml:space="preserve"><value>{0} récupérés</value></data>
+  <data name="Referral.MoreTo.One" xml:space="preserve"><value>Encore {0} recrue pour le palier {1}</value></data>
+  <data name="Referral.MoreTo.Two" xml:space="preserve"><value>Encore {0} recrues pour le palier {1}</value></data>
+  <data name="Referral.MoreTo.Few" xml:space="preserve"><value>Encore {0} recrues pour le palier {1}</value></data>
+  <data name="Referral.MoreTo.Many" xml:space="preserve"><value>Encore {0} recrues pour le palier {1}</value></data>
+  <data name="Referral.MoreTo.Other" xml:space="preserve"><value>Encore {0} recrues pour le palier {1}</value></data>
   <data name="Referral.NextReward" xml:space="preserve"><value>Prochaine récompense</value></data>
   <data name="DailyLinks.Title" xml:space="preserve"><value>Récompenses quotidiennes</value></data>
-  <data name="DailyLinks.Note" xml:space="preserve"><value>Ces liens sont ceux de l'opérateur. Ils mènent hors de ce site.</value></data>
+  <data name="DailyLinks.Note" xml:space="preserve"><value>Ces liens mènent hors de ce site.</value></data>
   <data name="DailyLinks.Visit" xml:space="preserve"><value>Visiter</value></data>
   <data name="DailyLinks.Claimed" xml:space="preserve"><value>Récupérée</value></data>
   <data name="DailyLinks.Next" xml:space="preserve"><value>Prochaine récompense : {0}</value></data>
