@@ -35,6 +35,9 @@ impl BuiltInSight {
                 1074849,
                 "8A 48 20 8A 54 24 1C 80 E1 01 3A CA 0F 84 CB 00 00 00",
             ),
+            // where the two virtual functions the routine calls are, as the game's own hide before a move calls them: is it a weapon, show or hide
+            (4174186, "8B 06 8B 90 A8 00 00 00 8B CE FF D2 84 C0"),
+            (4174275, "8B 16 8B 82 04 01 00 00 6A 00 8B CE FF D0"),
         ],
     };
 
