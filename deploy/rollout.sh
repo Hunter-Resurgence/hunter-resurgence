@@ -36,12 +36,12 @@ def lines(name):
     except OSError:
         return None
 
-# the server's console line of a request (`<source> <status> <method> <host><path>`, docs/server.md) after `docker logs -t`; a 5xx is no answer
-REQUEST = re.compile(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(\.\d+)?Z \S+ +[1-4]\d\d [A-Z]+ ")
+# old.log and new.log: the `docker logs -t` time of each request a server answered, one a line
+STAMP = re.compile(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(\.\d+)?Z$")
 
 def answered(name):
     for line in lines(name) or []:
-        if m := REQUEST.match(line):
+        if m := STAMP.match(line):
             yield datetime.datetime.fromisoformat(m[1] + "+00:00").timestamp() + float(m[2] or 0)
 
 same = lines("same") is not None
@@ -111,7 +111,17 @@ if [ "${1:-}" = measure ]; then
 	record=$2 old=$3
 	domain=$(sed -n 's/^SITE_DOMAIN=//p' .env)
 	start=$(date +%s)
-	docker logs -f -t --since 150s "$old" > "$record/old.log" 2> /dev/null &
+	# Of `docker logs -t`, only the time of each request line the server answered is kept (`<time> <source> <status> <method> ...`, docs/server.md; a 5xx is no answer): the copies never
+	# hold an account, a path or an address, also when the measurement is killed. They are removed when it ends.
+	# shellcheck disable=SC2016 # awk's fields
+	requests='$3 ~ /^[1-4][0-9][0-9]$/ && $4 ~ /^[A-Z]+$/ {print $1}'
+	follower=
+	trap '[ -z "$follower" ] || kill "$follower" 2> /dev/null; rm -f "$record/old.pipe" "$record/old.log" "$record/new.log"' EXIT
+	trap 'exit 1' HUP INT TERM
+	mkfifo "$record/old.pipe" || exit 1 # a pipe, so the follower's process id is at hand
+	awk "$requests" < "$record/old.pipe" > "$record/old.log" &
+	filter=$!
+	timeout -k 5 1500 docker logs -f -t --since 150s "$old" > "$record/old.pipe" 2> /dev/null &
 	follower=$!
 	fast=
 	while [ -d "$record" ]; do # gone: the next roll-out started its own record
@@ -125,15 +135,17 @@ if [ "${1:-}" = measure ]; then
 		sleep 2
 	done
 	kill "$follower" 2> /dev/null
+	wait "$filter"
+	follower=
 	[ -d "$record" ] || exit 0
-	new=$(timeout 60 docker compose ps -q server)
-	[ "$new" != "$old" ] || : > "$record/same"
-	timeout 60 docker logs -t --since "$start" "$new" > "$record/new.log" 2> /dev/null
+	rm -f "$record/old.pipe"
+	new=$(timeout -k 5 60 docker compose ps -q server)
+	if [ -n "$new" ] && [ "$new" = "$old" ]; then : > "$record/same"; fi
+	timeout -k 5 60 docker logs -t --since "$start" "$new" 2> /dev/null | awk "$requests" > "$record/new.log"
 	chmod -R a+rX "$record" # the container's user reads it
-	timeout 300 docker run --rm --network none --user 1654 -v web_serverdata:/data -v "$PWD/$record:/rec:ro" "$py_image" python -c "$record_py" report /data/state.db /rec > "$record/summary.tmp" ||
+	timeout -k 5 300 docker run --rm --init --network none --user 1654 -v web_serverdata:/data -v "$PWD/$record:/rec:ro" "$py_image" python -c "$record_py" report /data/state.db /rec > "$record/summary.tmp" ||
 		echo "No roll-out record: the report failed (~/web/$record/measure.log)." > "$record/summary.tmp"
 	mv "$record/summary.tmp" "$record/summary.md"
-	rm -f "$record/old.log" "$record/new.log" # copies of the server's log: the journal keeps the lines
 	exit 0
 fi
 sha=${1:-}
@@ -231,7 +243,7 @@ retain() {
 }
 
 # The record of this roll-out: the hunts running and the server container now, then the measurement in the background, where neither its failure nor its time reaches the roll-out.
-# Every command here is bounded; a failed one leaves its value "not measured".
+# Every command here is bounded, a client that ignores SIGTERM too (-k; --init lets it end the python in the container); a failed one leaves its value "not measured".
 record_start() {
 	case ${ROLLOUT_ID:-} in ''|*[!0-9-]*) return;; esac
 	rm -rf rollout-record
@@ -239,9 +251,9 @@ record_start() {
 	record=rollout-record/$ROLLOUT_ID
 	echo "$sha" > "$record/sha"
 	cp "$0" "$record/rollout.sh" # the next deploy's scp overwrites $0 while the measurement may still run
-	old=$(timeout 10 docker compose ps -q server)
+	old=$(timeout -k 5 10 docker compose ps -q server)
 	# --pull never: no download holds the roll-out; a host without the image gets it from the report, for the next one
-	if timeout 15 docker run --rm --pull never --network none --user 1654 -v web_serverdata:/data "$py_image" python -c "$record_py" snapshot /data/state.db "$(date +%s)" > "$record/hunts.tmp"; then
+	if timeout -k 5 15 docker run --rm --init --pull never --network none --user 1654 -v web_serverdata:/data "$py_image" python -c "$record_py" snapshot /data/state.db "$(date +%s)" > "$record/hunts.tmp"; then
 		mv "$record/hunts.tmp" "$record/hunts"
 	fi
 	nohup sh "$record/rollout.sh" measure "$record" "$old" > "$record/measure.log" 2>&1 < /dev/null &

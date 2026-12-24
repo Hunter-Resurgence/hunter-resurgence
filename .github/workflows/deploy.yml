@@ -117,6 +117,7 @@ jobs:
     needs: deploy
     if: ${{ !cancelled() && needs.deploy.outputs.record != '' }} # a failed or rolled-back roll-out has a record too
     continue-on-error: true
+    permissions: {} # no checkout and no token
     runs-on: ubuntu-latest
     environment: deploy
     timeout-minutes: 25

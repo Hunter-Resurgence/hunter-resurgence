@@ -17,6 +17,10 @@ const PYTHON = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 
 // containers: "<container id> <image id> <image name>" a line; images-<part>: "<tag> <image id>" a line, newest image first
 const stubs = {
   docker: `echo "docker $*" >> log
+# STUCK: the measurement's calls hang and ignore SIGTERM, as an attached client that only forwards it does
+if [ -n "\${STUCK:-}" ]; then
+  case "$*" in "compose ps -q server"|"run "*) trap '' TERM; exec /bin/sleep 90;; esac
+fi
 case "$*" in
   "compose ps -q server") cat server-id 2> /dev/null;;
   "logs -f "*) cat old.log;;
@@ -44,7 +48,9 @@ esac`,
   curl: `[ -f plan ] || { echo 200; exit; }
 awk -v now="$(cat now)" '$1 <= now {r = $2 " " $3} END {print r}' plan`,
   date: 'cat now',
-  sleep: 'echo $(($(cat now) + $1 * ${PACE:-1})) > now',
+  // KILL: the signal the caller (the measurement) gets while it sleeps
+  sleep: `[ -z "\${KILL:-}" ] || kill -$KILL $PPID
+echo $(($(cat now) + $1 * \${PACE:-1})) > now`,
   nohup: 'echo "nohup $*" >> log',
 };
 
@@ -164,13 +170,13 @@ function database(dir, hunts) {
 }
 
 /** Runs the background measurement as record_start starts it, on a record folder that holds `record`, and returns the summary. */
-function measure(record, files, hunts) {
+function measure(record, files, hunts, old = 'old') {
   const dir = host({ files: { 'server-id': 'new\n', ...files } });
   const folder = 'rollout-record/1-1';
   mkdirSync(join(dir, folder), { recursive: true });
   for (const [name, content] of Object.entries(record)) writeFileSync(join(dir, folder, name), content);
   if (hunts) database(dir, hunts);
-  const r = rollout(dir, ['measure', folder, 'old'], { PACE: '10' });
+  const r = rollout(dir, ['measure', folder, old], { PACE: '10' });
   assert.equal(r.status, 0, r.out);
   // a Windows python ends the lines with \r\n
   return { dir, folder, summary: read(dir, `${folder}/summary.md`).replaceAll('\r', ''), ended: Number(read(dir, 'now')) - T };
@@ -237,6 +243,34 @@ test('a measurement that fails neither fails the roll-out nor stops its rollback
   assert.equal(rolled.status, 1, rolled.out);
   assert.match(read(bad, '.env'), /^SERVER_TAG=c$/m);
   assert.equal(read(bad, 'rollout-record/12-1/done'), 'rolled back to the previous images\n');
+});
+
+test('a docker client that ignores SIGTERM does not hold the roll-out', () => {
+  const dir = host({ files: images(['e', 'c']) });
+  const before = Date.now();
+  const r = rollout(dir, ['e'], { ROLLOUT_ID: '12-1', STUCK: '1' });
+  const seconds = (Date.now() - before) / 1000;
+  assert.equal(r.status, 0, r.out);
+  assert.ok(seconds < 60, `the two calls are cut off after 15 s and 20 s, not left for 90 s: ${seconds} s`);
+  assert.equal(read(dir, 'rollout-record/12-1/done'), 'healthy\n');
+});
+
+test('no server container before or after is not measured, not "not replaced"', () => {
+  const { summary } = measure({ done: 'failed\n' }, { 'server-id': '', 'old.log': '', 'new.log': '' }, undefined, '');
+  assert.match(summary, /\| Gap: [^|]*\| not measured: no request line of the old server \|/);
+});
+
+test('a killed measurement leaves no line of the server log with an account on the host', () => {
+  for (const signal of ['TERM', 'KILL']) {
+    const dir = host({ files: { 'old.log': request(1) + request(5), plan: '0 000 5.000\n' } });
+    mkdirSync(join(dir, 'rollout-record/1-1'), { recursive: true });
+    const r = rollout(dir, ['measure', 'rollout-record/1-1', 'old'], { KILL: signal });
+    assert.notEqual(r.status, 0, signal);
+    const copy = join(dir, 'rollout-record/1-1/old.log');
+    // TERM: removed; KILL runs no handler, so what is left holds times only
+    if (signal === 'TERM') assert.ok(!existsSync(copy), r.out);
+    else assert.equal(read(dir, 'rollout-record/1-1/old.log').replaceAll('\r', ''), `${at(1)}\n${at(5)}\n`);
+  }
 });
 
 test('wait without a record says so', () => {
