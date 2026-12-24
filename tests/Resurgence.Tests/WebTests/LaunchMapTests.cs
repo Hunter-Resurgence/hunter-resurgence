@@ -447,11 +447,11 @@ public sealed class LaunchMapTests : UiContext
     [Fact]
     public void ASpreadOfDecoysIsOneMarkerAndOneIconInTheStrip()
     {
-        Services.AddSingleton<IServersService>(new Recording { Markers = [new(101, MarkerKind.Lodge, "Lodge 1", 10, 80), new(-601, MarkerKind.Decoy, "Test Decoy", 50, 50), new(-602, MarkerKind.Decoy, "Test Decoy", 50.05, 50)] });
+        Services.AddSingleton<IServersService>(new Recording { Markers = [new(101, MarkerKind.Lodge, "Lodge 1", 10, 80), new(-601, MarkerKind.Decoy, "Test Decoy", 50, 50), new(-602, MarkerKind.Decoy, "Other Decoy", 50.05, 50)] });
         var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1));
 
-        cut.WaitForAssertion(() => Assert.Equal(["Test Decoy x2"], cut.FindAll(".strip button").Select(b => b.GetAttribute("aria-label"))));
-        Assert.Equal(["Test Decoy x2"], cut.FindAll("button.marker.k-decoy").Select(b => b.GetAttribute("aria-label")));
+        cut.WaitForAssertion(() => Assert.Equal(["Other Decoy x1, Test Decoy x1"], cut.FindAll(".strip button").Select(b => b.GetAttribute("aria-label"))));
+        Assert.Equal(["Other Decoy x1, Test Decoy x1"], cut.FindAll("button.marker.k-decoy").Select(b => b.GetAttribute("aria-label")));
     }
 
     // #1660: the chosen reserve's animals, by their names in the player's language; the mock's reserve 2 (the first shown) and reserve 3 differ, reserve 5 has none

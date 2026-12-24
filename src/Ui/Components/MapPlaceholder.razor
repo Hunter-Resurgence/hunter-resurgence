@@ -270,29 +270,29 @@
 
     const double SpreadMetres = 10;
 
-    /// <summary>The markers of a reserve with its decoys as one marker a spread (a spread is 6 to 14 decoys on a few metres, one marker each would bury the map): the decoys of one name, each within
-    /// <see cref="SpreadMetres"/> of another of the group, become one at their average place, named with their count. Metres come from the reserve's picture (<see cref="WorldMap.Boxes"/>); a reserve without one keeps every decoy.</summary>
+    /// <summary>The markers of a reserve with its decoys as one marker a spread (a spread is 6 to 14 decoys on a few metres, one marker each would bury the map): the decoys, whatever their names,
+    /// each within <see cref="SpreadMetres"/> of another of the group, become one at their average place, named with every name and its count (markers of one spot would hide each other).
+    /// Metres come from the reserve's picture (<see cref="WorldMap.Boxes"/>); a reserve without one keeps every decoy.</summary>
     public static IReadOnlyList<MapMarker> Spreads(int reserve, IReadOnlyList<MapMarker> markers)
     {
         if (!WorldMap.Boxes.TryGetValue(reserve, out var box)) return markers;
         List<MapMarker> shown = [.. markers.Where(m => m.Kind != MarkerKind.Decoy)];
-        foreach (var named in markers.Where(m => m.Kind == MarkerKind.Decoy).GroupBy(m => m.Name))
+        var rest = markers.Where(m => m.Kind == MarkerKind.Decoy).ToList();
+        while (rest.Count > 0)
         {
-            var rest = named.ToList();
-            while (rest.Count > 0)
-            {
-                List<MapMarker> spread = [rest[0]];
-                rest.RemoveAt(0);
-                // the group grows while a decoy left is near one of it
-                for (var i = 0; i < spread.Count; i++)
-                    for (var j = rest.Count - 1; j >= 0; j--)
-                        if (double.Hypot((spread[i].X - rest[j].X) / 100 * (box.Right - box.Left), (spread[i].Y - rest[j].Y) / 100 * (box.Bottom - box.Top)) <= SpreadMetres)
-                        {
-                            spread.Add(rest[j]);
-                            rest.RemoveAt(j);
-                        }
-                shown.Add(spread.Count == 1 ? spread[0] : spread[0] with { Name = $"{named.Key} x{spread.Count}", X = spread.Average(m => m.X), Y = spread.Average(m => m.Y) });
-            }
+            List<MapMarker> spread = [rest[0]];
+            rest.RemoveAt(0);
+            // the group grows while a decoy left is near one of it
+            for (var i = 0; i < spread.Count; i++)
+                for (var j = rest.Count - 1; j >= 0; j--)
+                    if (double.Hypot((spread[i].X - rest[j].X) / 100 * (box.Right - box.Left), (spread[i].Y - rest[j].Y) / 100 * (box.Bottom - box.Top)) <= SpreadMetres)
+                    {
+                        spread.Add(rest[j]);
+                        rest.RemoveAt(j);
+                    }
+            if (spread.Count == 1) { shown.Add(spread[0]); continue; }
+            var names = spread.GroupBy(m => m.Name).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key} x{g.Count()}");
+            shown.Add(spread[0] with { Name = string.Join(", ", names), X = spread.Average(m => m.X), Y = spread.Average(m => m.Y) });
         }
         return shown;
     }

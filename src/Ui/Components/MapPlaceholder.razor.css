@@ -40,6 +40,8 @@
 .hunter.c0, .hunter-label.c0 { background: #c0396b; }
 .hunter.c1, .hunter-label.c1 { background: #8e87d6; }
 .popup, .hunter-label { transform: scale(var(--k, 1)); transform-origin: 30px 34px; }
+/* a mixed decoy spread lists every name: the label wraps and grows upwards from its marker */
+.popup { width: max-content; max-width: 320px; margin-top: -12px; white-space: normal; transform: scale(var(--k, 1)) translateY(-100%); transform-origin: 30px 12px; }
 .hunter-label { transform-origin: 30px 40px; display: flex; align-items: center; gap: 6px; margin-top: -40px; color: #fff; font-weight: 500; }
 /* drag to pan (shell.js panZoom): a finger drags the map, not the page; the ring sits inside, the map clips what is outside */
 .map.zoomable { touch-action: none; user-select: none; cursor: grab; }

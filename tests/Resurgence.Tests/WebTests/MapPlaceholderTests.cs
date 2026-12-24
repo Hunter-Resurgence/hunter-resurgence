@@ -71,10 +71,10 @@ public sealed class MapPlaceholderTests : UiContext
         Assert.Equal(["Test Decoy x4 12"], Spread(Decoy(-1, 0), Decoy(-2, 24), Decoy(-3, 8), Decoy(-4, 16)));
 
     [Fact]
-    public void DecoysOfTwoNamesAtOneSpotAndOtherKindsKeepTheirOwnMarkers()
+    public void DecoysOfSeveralNamesAtOneSpotAreOneMarkerListingEveryNameInNameOrderAndOtherKindsKeepTheirOwn()
     {
         var blind = new MapMarker(-9, MarkerKind.WaterfowlBlind, "Test Blind", 50, 50);
-        Assert.Equal(["Test Blind 0", "Test Decoy x2 0", "Other Decoy 0"], Spread(Decoy(-1, 0), blind, Decoy(-2, 0, "Other Decoy"), Decoy(-3, 0)));
+        Assert.Equal(["Test Blind 0", "Other Decoy x1, Test Decoy x2 0"], Spread(Decoy(-1, 0), blind, Decoy(-2, 0, "Other Decoy"), Decoy(-3, 0)));
     }
 
     // a decimal percent is written with a point in a culture that writes a comma
