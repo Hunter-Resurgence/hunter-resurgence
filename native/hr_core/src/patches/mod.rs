@@ -8,6 +8,7 @@ use crate::game::Game;
 
 pub mod animation_list;
 pub mod antler_location;
+pub mod arrow_bone;
 pub mod body_remove;
 pub mod coat_table;
 pub mod confirm_score;
@@ -214,6 +215,11 @@ pub fn apply_all(
         "trophy_drag",
         trophy_drag::TrophyDrag::KNOWN.apply(game),
     );
+    tell(
+        report,
+        "arrow_bone",
+        arrow_bone::ArrowBone::KNOWN.apply(game),
+    );
     if start.frameless {
         tell(
             report,
@@ -354,6 +360,7 @@ mod tests {
         }
         let mut fixes = with_checks!(
             animation_list::AnimationList,
+            arrow_bone::ArrowBone,
             body_remove::BodyRemove,
             coat_table::CoatTable,
             confirm_score::ConfirmScore,
@@ -406,7 +413,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 35);
+        assert_eq!(fixes.len(), 36);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
