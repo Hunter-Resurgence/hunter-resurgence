@@ -112,7 +112,8 @@ jobs:
           scp -i ~/.ssh/deploy deploy/compose.yml deploy/Caddyfile deploy/rollout.sh deploy/rollback-level "$DEPLOY_USER@$DEPLOY_HOST:web/incoming/"
           rollout_id=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT # names the folder of the roll-out's record on the VPS
           echo "record=$rollout_id" >> "$GITHUB_OUTPUT"
-          ssh -i ~/.ssh/deploy "$DEPLOY_USER@$DEPLOY_HOST" "cd web && { flock -n rollout.lock sh -c 'cp incoming/compose.yml incoming/Caddyfile incoming/rollback-level . && mv incoming/rollout.sh rollout.sh' || { echo '::error::the new files are not in place, a roll-out may be running on the VPS: nothing was changed'; exit 1; }; } && sed -i -e '/^\(LINK_DISCORD\|LINK_SOURCE\|SETUP_RELEASE\)=/d' -e '\$a\\' .env$extra && ROLLOUT_ID=$rollout_id sh rollout.sh $SHA $NATPT_SHA"
+          # keep-alive: rollout.sh can wait minutes between two lines
+          ssh -i ~/.ssh/deploy -o ServerAliveInterval=30 "$DEPLOY_USER@$DEPLOY_HOST" "cd web && { flock -n rollout.lock sh -c 'cp incoming/compose.yml incoming/Caddyfile incoming/rollback-level . && mv incoming/rollout.sh rollout.sh' || { echo '::error::the new files are not in place, a roll-out may be running on the VPS: nothing was changed'; exit 1; }; } && sed -i -e '/^\(LINK_DISCORD\|LINK_SOURCE\|SETUP_RELEASE\)=/d' -e '\$a\\' .env$extra && ROLLOUT_ID=$rollout_id sh rollout.sh $SHA $NATPT_SHA"
       - if: always()
         run: rm -f ~/.ssh/deploy
   # The measurement runs on the VPS beside the roll-out (rollout.sh); this job only waits for its result, outside the `deploy` concurrency group, so it holds back no next deploy and no rollback.
@@ -123,7 +124,7 @@ jobs:
     permissions: {} # no checkout and no token
     runs-on: ubuntu-latest
     environment: deploy
-    timeout-minutes: 25
+    timeout-minutes: 35 # rollout.sh wait gives up after 27
     env:
       ROLLOUT_ID: ${{ needs.deploy.outputs.record }}
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
