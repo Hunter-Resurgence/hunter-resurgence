@@ -30,6 +30,10 @@ public sealed class GameExitTests : UiContext
 
     static GameExit Early(string? cause) => new(1, 4, "steam", true, cause);
 
+    /// <summary>What <paramref name="root"/> set the running class to, in order. Read on the renderer's own thread: the page makes the call there, from the thread the game's end came on, and bUnit adds it to a plain list that must not be read meanwhile.</summary>
+    static bool[] RunningCalls(IRenderedComponent<Resurgence.Launcher.Routes> root, BunitJSModuleInterop shell) =>
+        root.InvokeAsync(() => shell.Invocations["gameRunning"].Select(i => (bool)i.Arguments.Single()!).ToArray()).GetAwaiter().GetResult();
+
     // #1466: access denied: the refused file and its one action, by where the file is; without one the four checks. The report is offered in each
     [Theory]
     [InlineData(null, RefusedFileKind.Game, "#exit-security", "CodeIntegrity")]
@@ -94,7 +98,7 @@ public sealed class GameExitTests : UiContext
         var nav = Services.GetRequiredService<NavigationManager>();
         nav.NavigateTo("/help");
         var root = Render<Resurgence.Launcher.Routes>();
-        bool[] Calls() => [.. shell.Invocations["gameRunning"].Select(i => (bool)i.Arguments.Single()!)];
+        bool[] Calls() => RunningCalls(root, shell);
         // the root renders nothing when it sets the class: wait for the call itself, not for a render
         void Await(bool[] calls) => Assert.True(SpinWait.SpinUntil(() => Calls().SequenceEqual(calls), TimeSpan.FromSeconds(5)), string.Join(",", Calls()));
         var exit = new TaskCompletionSource<GameExit?>();
@@ -121,8 +125,8 @@ public sealed class GameExitTests : UiContext
         var exit = new TaskCompletionSource<GameExit?>();
         before.GameStarted(exit.Task, tutorial: true);
         Services.GetRequiredService<NavigationManager>().NavigateTo("/help");
-        Render<Resurgence.Launcher.Routes>(); // the page loaded anew
-        bool[] Calls() => [.. shell.Invocations["gameRunning"].Select(i => (bool)i.Arguments.Single()!)];
+        var root = Render<Resurgence.Launcher.Routes>(); // the page loaded anew
+        bool[] Calls() => RunningCalls(root, shell);
         void Await(bool[] calls) => Assert.True(SpinWait.SpinUntil(() => Calls().SequenceEqual(calls), TimeSpan.FromSeconds(5)), string.Join(",", Calls()));
         Assert.NotSame(before, Services.GetRequiredService<ModalService>());
         Assert.True(Services.GetRequiredService<ModalService>().GameRunning);
