@@ -334,6 +334,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Vernieuwen</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Alleen spellen tonen waaraan ik mag meedoen</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Getoonde spellen: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Verborgen spellen: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Spelnaam</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Reservaat</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Spelers</value></data>
@@ -1995,6 +1996,7 @@ Uit: de launcher start het rechtstreeks.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>Dit spel wordt gespeeld zonder het seizoensevenement.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>In multiplayer volgt het spel de jacht van de host, ongeacht je eigen instelling of de data van het evenement.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Verbannen door de host</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>Kan niet meedoen</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>Je mag niet meedoen aan dit spel: de host heeft je uit zijn spellen verbannen.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>Spelers die je verbant met de knop Verbannen op de spelerspagina in het spel, kunnen niet meedoen aan je multiplayerspellen totdat je de ban opheft.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>Je hebt geen spelers verbannen.</value></data>

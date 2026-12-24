@@ -334,6 +334,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Obnovit</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Zobrazit jen hry, ke kterým se mohu připojit</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Zobrazené hry: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Skryté hry: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Název hry</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Obora</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Hráči</value></data>
@@ -1995,6 +1996,7 @@ Vypnuto: launcher ji spustí přímo.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>Tato hra se hraje bez sezónní události.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>Ve hře pro více hráčů se hra řídí lovem hostitele, bez ohledu na vaše nastavení či termíny události.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Zablokován hostitelem</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>Nelze se připojit</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>Do této hry se nemůžete připojit: hostitel vám zablokoval přístup do svých her.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>Hráči, které zablokujete tlačítkem Blokovat na stránce hráčů ve hře, se nemohou připojit k vašim hrám pro více hráčů, dokud blokaci nezrušíte.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>Nezablokovali jste žádného hráče.</value></data>

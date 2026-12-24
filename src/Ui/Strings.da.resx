@@ -334,6 +334,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Opdater</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Vis kun spil, jeg må deltage i</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Viser spil: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Skjulte spil: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Spillets navn</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Jagtområde</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Spillere</value></data>
@@ -1995,6 +1996,7 @@ Fra: launcheren starter det direkte.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>Dette spil spilles uden sæsonbegivenheden.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>I multiplayer følger spillet værtens jagt, uanset din egen indstilling eller begivenhedens datoer.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Udelukket af værten</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>Kan ikke deltage</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>Du kan ikke deltage i dette spil: værten har udelukket dig fra sine spil.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>Spillere, du udelukker med knappen Udeluk på spillerlisten i spillet, kan ikke deltage i dine multiplayer-spil, før du ophæver udelukkelsen.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>Du har ikke udelukket nogen spillere.</value></data>

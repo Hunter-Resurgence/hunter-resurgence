@@ -334,6 +334,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Uppdatera</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Visa bara spel jag får gå med i</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Spel som visas: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Dolda spel: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Spelnamn</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Jaktområde</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Spelare</value></data>
@@ -1995,6 +1996,7 @@ Av: startprogrammet startar det direkt.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>Det här spelet spelas utan säsongshändelsen.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>I flerspelarläge följer spelet värdens jakt, oavsett din egen inställning eller händelsens datum.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Bannlyst av värden</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>Kan ej delta</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>Du kan inte gå med i det här spelet: värden har bannlyst dig från sina spel.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>Spelare du bannlyser med knappen Bannlys på spelarsidan i spelet kan inte gå med i dina flerspelarspel förrän du hävt bannlysningen.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>Du har inte bannlyst någon spelare.</value></data>

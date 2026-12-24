@@ -334,6 +334,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Päivitä</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Näytä vain pelit, joihin saan liittyä</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Näytetään pelejä: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Piilotettuja pelejä: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Pelin nimi</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Alue</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Pelaajat</value></data>
@@ -1995,6 +1996,7 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>Tätä peliä pelataan ilman kausitapahtumaa.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>Moninpelissä peli seuraa isännän metsästystä riippumatta omasta asetuksestasi tai tapahtuman päivämääristä.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Isäntä on estänyt</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>Ei voi liittyä</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>Et voi liittyä tähän peliin: isäntä on estänyt sinut peleistään.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>Pelaajat, jotka estät pelin pelaajasivun Estä-painikkeella, eivät voi liittyä moninpelipeleihisi, ennen kuin poistat eston.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>Et ole estänyt yhtään pelaajaa.</value></data>

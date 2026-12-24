@@ -334,6 +334,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Aggiorna</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Mostra solo le partite a cui posso partecipare</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Partite mostrate: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Partite nascoste: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Nome partita</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Riserva</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Giocatori</value></data>
@@ -1995,6 +1996,7 @@ Disattivo: il launcher lo avvia direttamente.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>Questa partita si gioca senza l'evento stagionale.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>In multiplayer la partita segue la caccia dell'host, a prescindere dalla tua impostazione o dalle date dell'evento.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Bannato dall'host</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>Non puoi partecipare</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>Non puoi unirti a questa partita: l'host ti ha bannato dalle sue partite.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>I giocatori che banni con il pulsante Banna nella pagina dei giocatori del gioco non possono unirsi alle tue partite multiplayer finché non rimuovi il ban.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>Non hai bannato nessun giocatore.</value></data>

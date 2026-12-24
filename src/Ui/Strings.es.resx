@@ -334,6 +334,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Actualizar</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Mostrar solo partidas a las que puedo unirme</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Partidas mostradas: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Partidas ocultas: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Partida</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Reserva</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Jugadores</value></data>
@@ -1995,6 +1996,7 @@ Desactivado: el launcher lo inicia directamente.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>Esta partida se juega sin el evento de temporada.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>En multijugador, la partida sigue la cacería del anfitrión, sea cual sea tu configuración o las fechas del evento.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Expulsado por el anfitrión</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>No puedes unirte</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>No puedes unirte a esta partida: el anfitrión te ha expulsado de sus partidas.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>Los jugadores que expulses con el botón Expulsar de la página de jugadores del juego no podrán unirse a tus partidas multijugador hasta que levantes la expulsión.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>No has expulsado a ningún jugador.</value></data>

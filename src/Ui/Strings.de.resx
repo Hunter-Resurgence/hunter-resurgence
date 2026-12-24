@@ -334,6 +334,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Neu laden</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Nur Spiele anzeigen, denen ich beitreten darf</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Angezeigte Spiele: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Ausgeblendete Spiele: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Spielname</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Revier</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Spieler</value></data>
@@ -1995,6 +1996,7 @@ Aus: der Launcher startet es direkt.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>Dieses Spiel wird ohne das saisonale Event gespielt.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>Im Multiplayer richtet sich das Spiel nach der Jagd des Gastgebers, unabhängig von Ihrer eigenen Einstellung oder dem Zeitraum des Events.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Vom Gastgeber gebannt</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>Kein Beitritt</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>Sie dürfen diesem Spiel nicht beitreten: Der Gastgeber hat Sie von seinen Spielen gebannt.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>Spieler, die Sie mit der Schaltfläche „Bannen“ auf der Spielerseite im Spiel bannen, können Ihren Multiplayer-Spielen nicht beitreten, bis Sie den Bann aufheben.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>Sie haben keinen Spieler gebannt.</value></data>

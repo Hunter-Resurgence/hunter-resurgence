@@ -334,6 +334,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Yenile</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Sadece katılmaya izinli olduğum oyunları göster</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Gösterilen oyun: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Gizlenen oyun: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Oyun adı</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Rezerv</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Oyuncular</value></data>
@@ -1995,6 +1996,7 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>Bu oyun sezonluk etkinlik olmadan oynanır.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>Çok oyunculu modda oyun, kendi ayarınızdan veya etkinliğin tarihlerinden bağımsız olarak ev sahibinin avını takip eder.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Ev sahibi tarafından yasaklandı</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>Katılınamıyor</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>Bu oyuna katılamazsınız: ev sahibi sizi oyunlarından yasakladı.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>Oyun içi oyuncular sayfasındaki Yasakla düğmesiyle yasakladığınız oyuncular, yasağı kaldırana kadar çok oyunculu oyunlarınıza katılamaz.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>Hiçbir oyuncuyu yasaklamadınız.</value></data>

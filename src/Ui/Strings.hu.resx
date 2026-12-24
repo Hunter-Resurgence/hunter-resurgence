@@ -334,6 +334,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Frissítés</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Csak azok a játékok jelenjenek meg, amelyekhez csatlakozhatok</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Megjelenített játékok: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Elrejtett játékok: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Játék neve</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Vadászterület</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Játékosok</value></data>
@@ -1995,6 +1996,7 @@ Ki: az indító közvetlenül indítja.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>Ez a játék szezonális esemény nélkül zajlik.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>Többjátékos módban a játék a házigazda vadászatát követi, függetlenül a saját beállításodtól vagy az esemény időpontjaitól.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>A házigazda kitiltotta</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>Nem lehet csatlakozni</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>Nem csatlakozhatsz ehhez a játékhoz: a házigazda kitiltott a játékaiból.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>Azok a játékosok, akiket a játék játékosoldalán a Kitiltás gombbal kitiltasz, nem csatlakozhatnak a többjátékos játékaidhoz, amíg fel nem oldod a kitiltást.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>Még nem tiltottál ki senkit.</value></data>

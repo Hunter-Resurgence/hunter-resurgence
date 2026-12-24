@@ -334,6 +334,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Osveži</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Prikaži samo igre, ki se jim lahko pridružim</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Prikazane igre: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Skrite igre: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Ime igre</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Rezervat</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Igralci</value></data>
@@ -1995,6 +1996,7 @@ Izklopljeno: zaganjalnik jo zažene neposredno.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>Ta igra poteka brez sezonskega dogodka.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>V skupinskem lovu igra sledi lovu gostitelja, ne glede na tvojo nastavitev ali datume dogodka.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Prepovedano s strani gostitelja</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>Vstop ni možen</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>Tej igri se ne moreš pridružiti: gostitelj ti je prepovedal dostop do svojih iger.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>Igralci, ki jim prepoveš dostop z gumbom Prepoved na strani igralcev v igri, se ne morejo pridružiti tvojim večigralskim igram, dokler prepovedi ne odpraviš.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>Nobenemu igralcu nisi prepovedal dostopa.</value></data>
