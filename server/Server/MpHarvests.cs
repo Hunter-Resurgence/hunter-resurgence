@@ -201,7 +201,11 @@ public sealed partial class State
         theirs.Exec("UPDATE expeditions SET stats = NULL WHERE account_id = $a AND id = ?", toHunt);
         ChallengeEvent(theirs, e3);
         if (missions.Count > 0)
+        {
             ConfirmAccount(theirs);
+            Recount(theirs);
+            Recount(con);
+        }
         HunterscoreIn(con, h.Account, true);
         HunterscoreIn(theirs, to, true);
         var record = new JsonObject { ["mpHarvest"] = new JsonObject { ["kill"] = h.Kill, ["species"] = h.Species, ["from"] = h.Account, ["to"] = to, ["newKill"] = kill, ["gms"] = gms } };

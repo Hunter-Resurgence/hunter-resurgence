@@ -1179,6 +1179,10 @@ public sealed class Store
             con.Script("ALTER TABLE kills ADD COLUMN context TEXT");
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'client_version'")! == 0)
             con.Script("ALTER TABLE expeditions ADD COLUMN client_version TEXT");
+        // additive column (#1411), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: how far the open counted objectives of an active mission are
+        // (JSON; State.Tally, NULL: none counted). Made from the stored events, which the start passes count again (State.ConfirmMissions)
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('missions') WHERE name = 'counts'")! == 0)
+            con.Script("ALTER TABLE missions ADD COLUMN counts TEXT");
         if (version < Version)
             con.Script($"PRAGMA user_version = {Version}");
         con.Commit();
