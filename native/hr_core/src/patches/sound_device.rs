@@ -188,10 +188,7 @@ mod tests {
     use crate::fake::{FakeGame, IMAGE, PAGE};
     use crate::game::expect;
     use core::cell::RefCell;
-    use core::ffi::{CStr, c_char};
-    use windows_sys::Win32::System::Memory::{
-        MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_EXECUTE_READWRITE, VirtualAlloc, VirtualFree,
-    };
+    use iced_x86::{Decoder, DecoderOptions, Instruction, Mnemonic, OpKind, Register};
 
     const KNOWN: SoundDevice = SoundDevice::KNOWN;
     const IMAGE_SIZE: usize = 12_000_000;
@@ -359,132 +356,228 @@ mod tests {
     }
 
     /// What the routines call, in place of Windows, the sound library and the game.
+    #[derive(Default)]
     struct World {
         now: u32,
-        library: bool,
-        function: bool,
+        no_library: bool,
+        no_function: bool,
         /// The result of opening device n; past the end: 37, no such device.
         devices: Vec<i32>,
         log: Vec<String>,
     }
-    thread_local! {
-        static WORLD: RefCell<World> = const { RefCell::new(World { now: 0, library: true, function: true, devices: Vec::new(), log: Vec::new() }) };
-    }
-    fn world<T>(f: impl FnOnce(&mut World) -> T) -> T {
-        WORLD.with_borrow_mut(f)
+
+    /// The routines in their page, and what they keep in it between two calls.
+    struct Run {
+        page: RefCell<Vec<u8>>,
+        world: RefCell<World>,
     }
 
-    extern "system" fn tick() -> u32 {
-        world(|w| w.now)
+    /// A small processor for the routines' few instructions.
+    struct Cpu {
+        eax: u32,
+        esi: u32,
+        edi: u32,
+        stack: Vec<u32>,
+        zero: bool,
+        carry: bool,
+        sign: bool,
     }
-    extern "system" fn module(name: *const c_char) -> u32 {
-        assert_eq!(c"fmodex.dll", unsafe { CStr::from_ptr(name) });
-        world(|w| if w.library { 7000 } else { 0 })
-    }
-    extern "system" fn function(module: u32, name: *const c_char) -> usize {
-        assert_eq!(7000, module);
-        assert_eq!(c"FMOD_System_SetDriver", unsafe { CStr::from_ptr(name) });
-        if world(|w| w.function) {
-            open as *const () as usize
-        } else {
-            0
+
+    impl Cpu {
+        fn register(&mut self, r: Register) -> &mut u32 {
+            match r {
+                Register::EAX => &mut self.eax,
+                Register::ESI => &mut self.esi,
+                Register::EDI => &mut self.edi,
+                _ => panic!("another register: {r:?}"),
+            }
+        }
+
+        fn pop(&mut self) -> u32 {
+            self.stack.pop().expect("an empty stack")
+        }
+
+        fn flags(&mut self, value: u32, carry: bool) {
+            (self.zero, self.sign, self.carry) = (value == 0, value >> 31 == 1, carry);
         }
     }
-    extern "system" fn open(system: u32, device: u32) -> i32 {
-        world(|w| {
-            w.log.push(format!("open {device} of {system}"));
-            w.devices.get(device as usize).copied().unwrap_or(37)
-        })
-    }
-    extern "system" fn update(sound: u32) -> u32 {
-        world(|w| w.log.push(format!("update {sound}")));
-        5
-    }
-    extern "system" fn answer(system: u32, kind: u32, a: u32, b: u32) -> u32 {
-        world(|w| w.log.push(format!("answer {system} {kind} {a} {b}")));
-        9
-    }
 
-    type Answer = extern "system" fn(u32, u32, u32, u32) -> u32;
-    type Update = extern "system" fn(u32) -> u32;
-
-    /// The routines, run by the processor, in a page whose image holds only the imports and the game's answer.
-    struct Run {
-        base: *mut u8,
-        answer: Answer,
-        update: Update,
-    }
+    const LIBRARY: u32 = 7000;
+    const FUNCTION: u32 = 7004;
 
     impl Run {
-        fn new() -> Self {
-            let fix = SoundDevice {
-                answer: 0,
-                tick: 16,
-                get_module: 20,
-                get_proc: 24,
-                update: 28,
-                ..KNOWN
-            };
-            let base = unsafe {
-                VirtualAlloc(
-                    core::ptr::null(),
-                    4096,
-                    MEM_COMMIT | MEM_RESERVE,
-                    PAGE_EXECUTE_READWRITE,
-                )
-            } as *mut u8;
-            assert!(!base.is_null());
-            let image = base as u32;
-            let page = image + 1024;
-            // the answer: a jump to the one above
-            let mut memory = h("E9");
-            memory.extend(rel(image, 5, answer as *const () as u32));
-            memory.resize(16, 0);
-            for f in [
-                tick as *const () as u32,
-                module as *const () as u32,
-                function as *const () as u32,
-                update as *const () as u32,
-            ] {
-                memory.extend(d(f));
+        fn new(devices: &[i32]) -> Self {
+            Self {
+                page: RefCell::new(KNOWN.code(IMAGE, PAGE)),
+                world: RefCell::new(World {
+                    devices: devices.to_vec(),
+                    ..World::default()
+                }),
             }
-            let code = fix.code(image, page);
-            unsafe {
-                core::ptr::copy_nonoverlapping(memory.as_ptr(), base, memory.len());
-                core::ptr::copy_nonoverlapping(code.as_ptr(), base.add(1024), code.len());
-                Self {
-                    base,
-                    answer: core::mem::transmute::<*mut u8, Answer>(base.add(1024)),
-                    update: core::mem::transmute::<*mut u8, Update>(
-                        base.add(1024 + SoundDevice::UPDATE as usize),
-                    ),
+        }
+
+        /// The operand `n`: a register, a number, a value in the page, or one on the stack.
+        fn value(&self, cpu: &mut Cpu, i: &Instruction, n: u32) -> u32 {
+            match i.op_kind(n) {
+                OpKind::Register => *cpu.register(i.op_register(n)),
+                OpKind::Memory if i.memory_base() == Register::ESP => {
+                    cpu.stack[cpu.stack.len() - 1 - i.memory_displacement32() as usize / 4]
+                }
+                OpKind::Memory => {
+                    assert_eq!(Register::None, i.memory_base());
+                    let at = (i.memory_displacement32() - PAGE) as usize;
+                    u32_at(&self.page.borrow(), at)
+                }
+                _ => i.immediate(n) as u32,
+            }
+        }
+
+        fn store(&self, cpu: &mut Cpu, i: &Instruction, value: u32) {
+            if i.op0_kind() == OpKind::Register {
+                *cpu.register(i.op0_register()) = value;
+            } else {
+                // only the three values of the page may change, never the code or the names
+                let at = i.memory_displacement32() - PAGE;
+                assert!([176, 180, 184].contains(&at), "a write at {at}");
+                self.page.borrow_mut()[at as usize..][..4].copy_from_slice(&d(value));
+            }
+        }
+
+        fn text(&self, at: u32) -> Vec<u8> {
+            let page = self.page.borrow();
+            let text = &page[(at - PAGE) as usize..];
+            text[..text.iter().position(|b| *b == 0).unwrap()].to_vec()
+        }
+
+        /// The call of what an address holds or is: its arguments are taken off the stack, eax is its result.
+        fn call(&self, cpu: &mut Cpu, target: u32) {
+            let mut w = self.world.borrow_mut();
+            cpu.eax = if target == IMAGE + KNOWN.tick {
+                w.now
+            } else if target == IMAGE + KNOWN.get_module {
+                assert_eq!(b"fmodex.dll".to_vec(), self.text(cpu.pop()));
+                if w.no_library { 0 } else { LIBRARY }
+            } else if target == IMAGE + KNOWN.get_proc {
+                assert_eq!(LIBRARY, cpu.pop());
+                assert_eq!(b"FMOD_System_SetDriver".to_vec(), self.text(cpu.pop()));
+                if w.no_function { 0 } else { FUNCTION }
+            } else {
+                assert_eq!(FUNCTION, target);
+                let (system, device) = (cpu.pop(), cpu.pop());
+                w.log.push(format!("open {device} of {system}"));
+                w.devices.get(device as usize).copied().unwrap_or(37) as u32
+            };
+        }
+
+        /// Runs the routine at `entry` with these arguments up to its jump out of the page, which must find the stack and the registers as they were; returns where it goes.
+        fn run(&self, entry: u32, arguments: &[u32]) -> u32 {
+            let mut stack: Vec<u32> = arguments.iter().rev().copied().collect();
+            stack.push(1234);
+            let before = stack.clone();
+            let mut cpu = Cpu {
+                eax: 11,
+                esi: 22,
+                edi: 33,
+                stack,
+                zero: false,
+                carry: false,
+                sign: false,
+            };
+            let mut at = PAGE + entry;
+            loop {
+                let i = {
+                    let page = self.page.borrow();
+                    let rest = &page[(at - PAGE) as usize..];
+                    Decoder::with_ip(32, rest, u64::from(at), DecoderOptions::NONE).decode()
+                };
+                at = i.next_ip32();
+                let mut jump = |taken: bool| {
+                    if taken {
+                        at = i.near_branch32();
+                    }
+                };
+                match i.mnemonic() {
+                    Mnemonic::Ja => jump(!cpu.carry && !cpu.zero),
+                    Mnemonic::Jae => jump(!cpu.carry),
+                    Mnemonic::Je => jump(cpu.zero),
+                    Mnemonic::Js => jump(cpu.sign),
+                    Mnemonic::Jmp => {
+                        let to = if i.op0_kind() == OpKind::Memory {
+                            i.memory_displacement32()
+                        } else {
+                            i.near_branch32()
+                        };
+                        if !(PAGE..PAGE + SoundDevice::SYSTEM).contains(&to) {
+                            assert_eq!((before, 22, 33), (cpu.stack, cpu.esi, cpu.edi));
+                            return to;
+                        }
+                        at = to;
+                    }
+                    Mnemonic::Push => {
+                        let value = self.value(&mut cpu, &i, 0);
+                        cpu.stack.push(value);
+                    }
+                    Mnemonic::Pop => {
+                        let value = cpu.pop();
+                        self.store(&mut cpu, &i, value);
+                    }
+                    Mnemonic::Call => {
+                        let target = if i.op0_kind() == OpKind::Memory {
+                            i.memory_displacement32()
+                        } else {
+                            self.value(&mut cpu, &i, 0)
+                        };
+                        self.call(&mut cpu, target);
+                    }
+                    Mnemonic::Mov => {
+                        let value = self.value(&mut cpu, &i, 1);
+                        self.store(&mut cpu, &i, value);
+                    }
+                    Mnemonic::Inc | Mnemonic::Dec => {
+                        let one = if i.mnemonic() == Mnemonic::Inc {
+                            1
+                        } else {
+                            u32::MAX
+                        };
+                        let value = self.value(&mut cpu, &i, 0).wrapping_add(one);
+                        self.store(&mut cpu, &i, value);
+                        let carry = cpu.carry;
+                        cpu.flags(value, carry);
+                    }
+                    other => {
+                        let (a, b) = (self.value(&mut cpu, &i, 0), self.value(&mut cpu, &i, 1));
+                        let (value, carry) = match other {
+                            Mnemonic::Cmp | Mnemonic::Sub => a.overflowing_sub(b),
+                            Mnemonic::Add => a.overflowing_add(b),
+                            Mnemonic::Test => (a & b, false),
+                            Mnemonic::Xor => (a ^ b, false),
+                            _ => panic!("another instruction: {i}"),
+                        };
+                        if !matches!(other, Mnemonic::Cmp | Mnemonic::Test) {
+                            self.store(&mut cpu, &i, value);
+                        }
+                        cpu.flags(value, carry);
+                    }
                 }
             }
         }
 
-        /// What the update at `now` does before the game's own update, which always follows with the game's argument and result.
+        fn set(&self, change: impl FnOnce(&mut World)) {
+            change(&mut self.world.borrow_mut());
+        }
+
+        /// What the update at `now` does before the game's own update, which always follows with the game's argument.
         fn at(&self, now: u32) -> Vec<String> {
-            world(|w| w.now = now);
-            assert_eq!(5, (self.update)(77));
-            let mut log = world(|w| core::mem::take(&mut w.log));
-            assert_eq!(Some("update 77".to_string()), log.pop());
-            log
+            self.set(|w| w.now = now);
+            assert_eq!(IMAGE + KNOWN.update, self.run(SoundDevice::UPDATE, &[77]));
+            core::mem::take(&mut self.world.borrow_mut().log)
         }
 
         /// The library's message `kind` at `now`, which the game's own answer gets too.
         fn message(&self, kind: u32, now: u32) {
-            world(|w| w.now = now);
-            assert_eq!(9, (self.answer)(41, kind, 2, 3));
-            assert_eq!(
-                vec![format!("answer 41 {kind} 2 3")],
-                world(|w| core::mem::take(&mut w.log))
-            );
-        }
-    }
-
-    impl Drop for Run {
-        fn drop(&mut self) {
-            unsafe { VirtualFree(self.base.cast(), 0, MEM_RELEASE) };
+            self.set(|w| w.now = now);
+            assert_eq!(IMAGE + KNOWN.answer, self.run(0, &[41, kind, 2, 3]));
+            assert!(self.world.borrow().log.is_empty());
         }
     }
 
@@ -499,8 +592,7 @@ mod tests {
 
     #[test]
     fn half_a_second_after_a_message_about_the_devices_the_default_one_is_opened_once() {
-        world(|w| w.devices = vec![0, 0]);
-        let run = Run::new();
+        let run = Run::new(&[0, 0]);
         assert_eq!(opens(NONE), run.at(1_000_000));
         // the messages about other things are the game's alone
         for kind in [2, 3, 4, 5, u32::MAX] {
@@ -520,8 +612,7 @@ mod tests {
 
     #[test]
     fn a_message_during_the_wait_starts_the_wait_again() {
-        world(|w| w.devices = vec![0]);
-        let run = Run::new();
+        let run = Run::new(&[0]);
         run.message(0, 1000);
         run.message(0, 1400);
         assert_eq!(opens(NONE), run.at(1899));
@@ -532,8 +623,7 @@ mod tests {
     #[test]
     fn a_default_device_that_does_not_open_is_tried_four_times_and_the_last_time_the_others_too() {
         // 60: the device does not open
-        world(|w| w.devices = vec![60, 60, 0, 0]);
-        let run = Run::new();
+        let run = Run::new(&[60, 60, 0, 0]);
         run.message(1, 1000);
         assert_eq!(opens([0]), run.at(1500));
         assert_eq!(opens(NONE), run.at(2499));
@@ -546,14 +636,14 @@ mod tests {
         // the default opens at the second time: no other is asked for
         run.message(0, 100_000);
         assert_eq!(opens([0]), run.at(100_500));
-        world(|w| w.devices = vec![0, 0]);
+        run.set(|w| w.devices = vec![0, 0]);
         assert_eq!(opens([0]), run.at(101_500));
         assert_eq!(opens(NONE), run.at(200_000));
     }
 
     #[test]
     fn without_a_device_that_opens_the_tries_end_and_the_next_message_starts_new_ones() {
-        let run = Run::new();
+        let run = Run::new(&[0]);
         for (devices, last) in [
             // no device at all: 0 is already past the end
             (vec![], opens([0])),
@@ -561,7 +651,7 @@ mod tests {
             // a library that answers every number with an error is asked for its 32 devices and no more
             (vec![12; 100], opens(0..32)),
         ] {
-            world(|w| w.devices = devices);
+            run.set(|w| w.devices = devices);
             run.message(0, 1000);
             for now in [1500, 2500, 3500] {
                 assert_eq!(opens([0]), run.at(now));
@@ -570,16 +660,16 @@ mod tests {
             assert_eq!(opens(NONE), run.at(5500));
             assert_eq!(opens(NONE), run.at(50_000));
         }
-        world(|w| w.devices = vec![0]);
+        run.set(|w| w.devices = vec![0]);
         run.message(0, 60_000);
         assert_eq!(opens([0]), run.at(60_500));
     }
 
     #[test]
     fn without_the_library_or_its_function_only_the_update_runs() {
-        let run = Run::new();
-        for (library, function) in [(false, true), (true, false)] {
-            world(|w| (w.library, w.function) = (library, function));
+        let run = Run::new(&[0]);
+        for (no_library, no_function) in [(true, false), (false, true)] {
+            run.set(|w| (w.no_library, w.no_function) = (no_library, no_function));
             run.message(0, 1000);
             for now in [1500, 2500, 3500, 4500, 5500] {
                 assert_eq!(opens(NONE), run.at(now));
