@@ -19,6 +19,27 @@ public sealed class ClientProcessTests : IDisposable
         catch (ArgumentException) { return true; }
     }
 
+    /// <summary>
+    /// The child processes of <paramref name="parent"/>, a probe that runs <c>ping</c>, once its ping is there (its console host comes first).
+    /// Windows gives a process id out again and leaves it as the parent of the processes the id's last owner started: only what was created after <paramref name="parent"/> is its child, and ends with it.
+    /// </summary>
+    static List<(int Id, string Name)> Children(int parent)
+    {
+        using var p = Process.GetProcessById(parent);
+        var started = p.StartTime;
+        List<(int Id, string Name)> found = [];
+        Assert.True(SpinWait.SpinUntil(() =>
+        {
+            using var s = new System.Management.ManagementObjectSearcher($"SELECT ProcessId, Name, CreationDate FROM Win32_Process WHERE ParentProcessId = {parent}");
+            found = [.. s.Get().Cast<System.Management.ManagementObject>().Where(o => o["CreationDate"] is string at && System.Management.ManagementDateTimeConverter.ToDateTime(at) >= started)
+                .Select(o => (Convert.ToInt32(o["ProcessId"]), (string)o["Name"]))];
+            return found.Any(IsPing);
+        }, TimeSpan.FromSeconds(10)), $"no ping among the children: {string.Join(", ", found)}");
+        return found;
+    }
+
+    static bool IsPing((int Id, string Name) child) => child.Name.Equals("ping.exe", StringComparison.OrdinalIgnoreCase);
+
     [Fact]
     public void ProcessesNamedLikeTheClientExeAreListedWithTheirIdAndStartTimeAndEndedOnesAreNot()
     {
@@ -50,23 +71,16 @@ public sealed class ClientProcessTests : IDisposable
         var other = probe.Info();
         other.Arguments = "/c ping -n 60 127.0.0.1 >nul & rem y";
         using var foreign = Process.Start(other)!;
-        static List<int> Children(int parent)
-        {
-            using var s = new System.Management.ManagementObjectSearcher($"SELECT ProcessId FROM Win32_Process WHERE ParentProcessId = {parent}");
-            return [.. s.Get().Cast<System.Management.ManagementObject>().Select(o => Convert.ToInt32(o["ProcessId"]))];
-        }
-        Assert.True(SpinWait.SpinUntil(() => Children(game.Id).Count > 0, TimeSpan.FromSeconds(10)));
         var mine = Children(game.Id);
-        Assert.True(SpinWait.SpinUntil(() => Children(foreign.Id).Count > 0, TimeSpan.FromSeconds(10)));
         var theirs = Children(foreign.Id);
 
         await GameFiles.StopGameAsync(game, TimeSpan.FromMilliseconds(300));
 
         Assert.True(Gone(game.Id));
-        Assert.All(mine, id => Assert.True(SpinWait.SpinUntil(() => Gone(id), TimeSpan.FromSeconds(10)), $"child {id} still runs"));
-        Assert.All(theirs, id => Assert.False(Gone(id)));
+        Assert.All(mine, c => Assert.True(SpinWait.SpinUntil(() => Gone(c.Id), TimeSpan.FromSeconds(10)), $"child {c} still runs"));
+        Assert.All(theirs, c => Assert.False(Gone(c.Id)));
         Assert.False(Gone(foreign.Id));
-        foreach (var id in theirs) { using var p = Process.GetProcessById(id); p.Kill(); }
+        foreach (var (id, _) in theirs) { using var p = Process.GetProcessById(id); p.Kill(); }
     }
 
     // Windows refusing the end of a child (an elevated helper) is the same "access denied" as for the game itself: reported, never thrown into Close the game
@@ -78,13 +92,7 @@ public sealed class ClientProcessTests : IDisposable
         info.Arguments = "/c ping -n 60 127.0.0.1 >nul & rem x";
         var log = new LogLines();
         using var game = GameProcess.Start(info, log)!;
-        List<int> Children()
-        {
-            using var s = new System.Management.ManagementObjectSearcher($"SELECT ProcessId FROM Win32_Process WHERE ParentProcessId = {game.Id}");
-            return [.. s.Get().Cast<System.Management.ManagementObject>().Select(o => Convert.ToInt32(o["ProcessId"]))];
-        }
-        Assert.True(SpinWait.SpinUntil(() => Children().Count > 0, TimeSpan.FromSeconds(10)));
-        using var child = Process.GetProcessById(Children()[0]); // its handle keeps the right to end it
+        using var child = Process.GetProcessById(Children(game.Id).First(IsPing).Id); // its handle keeps the right to end it
         ProbeProcess.RefuseEnding(child);
         Assert.SkipUnless(ClientCopies.TerminateDenied(child.Id), "this account may end any process (an administrator with the debug privilege), so the denial cannot be had here");
 
