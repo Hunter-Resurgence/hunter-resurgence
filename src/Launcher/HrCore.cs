@@ -49,7 +49,7 @@ public static class HrCore
     /// <summary>Whether this PC has content the game will mount: hr_core's rules (<c>content_folder::resolve</c>), which this mirrors and the cases in <c>native/hr_core/tests_data/vectors/content_walk.json</c> pin on both sides (hr_core is 32-bit and runs inside the game, so the launcher cannot call it). The launcher knows only this before the game starts, not whether the fixes will apply on this exe.</summary>
     internal static bool HasContent(string? localAppData, LauncherProfile profile) => ContentIn(localAppData, profile) == Content.Found;
 
-    /// <summary>The walk of <c>content_folder::resolve</c>. Nothing without a base or a folder, and when the walk finds no archive with its table (whatever the folder's spelling). Refused when the base is not absolute, the profile's folder or <c>content</c> is a link (any reparse point), and in the walk (names that start with a dot are checked as entries but not entered) a link, an <c>.arc</c>'s <c>.tab</c> that is a link, a read error; and, only when an archive is found, a folder or archive the walk reaches with a name that is not ASCII, or a folder path over 259 bytes (<c>&lt;folder&gt;\*.*</c>) or an archive's, or a folder path the game cannot be given in under 200 bytes (<see cref="Spell"/>; no spelling at all is <see cref="Content.PathUnreadable"/>). Found: an <c>.arc</c> (lower case) with its <c>.tab</c> beside it, at any depth.</summary>
+    /// <summary>The walk of <c>content_folder::resolve</c>. Nothing without a base or a folder, and when the walk finds no archive with its table (whatever the folder's spelling). Refused when the base is not absolute, the profile's folder or <c>content</c> is a link (any reparse point), and in the walk (names that start with a dot are checked as entries but not entered) a link, an <c>.arc</c>'s <c>.tab</c> that is a link or cannot be opened for reading (access denied, held without sharing; the next start tries again), a folder whose <c>\*.*</c> pattern is over 259 bytes even below no path (it is not read), a read error; and, only when an archive is found, a folder or archive the walk reaches with a name that is not ASCII, or a folder path over 259 bytes (<c>&lt;folder&gt;\*.*</c>) or an archive's, or a folder path the game cannot be given in under 200 bytes (<see cref="Spell"/>; no spelling at all is <see cref="Content.PathUnreadable"/>). Found: an <c>.arc</c> (lower case) with its <c>.tab</c> beside it, at any depth.</summary>
     internal static Content ContentIn(string? localAppData, LauncherProfile profile, Func<string, byte[]?>? spell = null)
     {
         const int MaxPathBytes = 200, Longest = 259;
@@ -101,6 +101,9 @@ public static class HrCore
                             catch (Exception x) when (x is FileNotFoundException or DirectoryNotFoundException) { continue; }
                             if (table.HasFlag(FileAttributes.ReparsePoint)) return false;
                             if (table.HasFlag(FileAttributes.Directory)) continue;
+                            // as the game reads it: access denied or held without sharing refuses (the catch below)
+                            try { File.Open(Path.ChangeExtension(e.FullName, ".tab"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete).Dispose(); }
+                            catch (Exception x) when (x is FileNotFoundException or DirectoryNotFoundException) { continue; }
                             walk.Pair = true;
                             walk.Longest = Math.Max(walk.Longest, at);
                             walk.Unspellable |= !IsAscii(e.Name);

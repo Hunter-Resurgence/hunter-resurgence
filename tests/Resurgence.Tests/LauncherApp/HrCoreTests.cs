@@ -223,6 +223,30 @@ public class HrCoreTests
         finally { Directory.Delete(root, true); }
     }
 
+    // as hr_core's a_table_that_cannot_be_opened_for_reading_refuses_the_mount: the game could not read such a table either
+    [Fact]
+    public void ATableThatCannotBeOpenedForReadingRefusesTheContent()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "hr-tab-" + Guid.NewGuid().ToString("N"));
+        var content = Directory.CreateDirectory(Path.Combine(root, "hunter-resurgence", "content")).FullName;
+        try
+        {
+            var tab = Path.Combine(content, "pack.tab");
+            File.WriteAllText(Path.Combine(content, "pack.arc"), "x");
+            File.WriteAllText(tab, "x");
+            using (File.Open(tab, FileMode.Open, FileAccess.Read, FileShare.None)) // held by another program without sharing
+                Assert.Equal(HrCore.Content.Refused, HrCore.ContentIn(root, new LauncherProfile(false)));
+            Assert.Equal(HrCore.Content.Found, HrCore.ContentIn(root, new LauncherProfile(false)));
+            // access denied: reading the data is denied to everyone
+            using var icacls = Process.Start(new ProcessStartInfo("icacls", [tab, "/deny", "*S-1-1-0:(RD)"]) { CreateNoWindow = true, RedirectStandardOutput = true })!;
+            icacls.StandardOutput.ReadToEnd();
+            icacls.WaitForExit();
+            Assert.Equal(0, icacls.ExitCode);
+            Assert.Equal(HrCore.Content.Refused, HrCore.ContentIn(root, new LauncherProfile(false)));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
     // the cases hr_core's content folder module is tested on too (native/hr_core/tests_data/vectors/content_walk.json, linked into this project): the launcher's check and hr_core's cannot disagree
     [Fact]
     public void TheContentFoldersCheckGivesWhatHrCoresWalkGivesOnTheSharedCases()

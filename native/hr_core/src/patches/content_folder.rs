@@ -112,26 +112,18 @@ pub fn local_app_data() -> Option<OsString> {
 }
 
 /// The content folder below `local_app_data` of the launcher's profile, as the game's calls need it.
-/// Refused, with the reason, when the base is not absolute, when the profile's folder or `content` is a link, when a link is among the entries the game's walk reaches, when an archive's table cannot be looked at, or when a folder is so deep that no spelling of the content folder leaves room for it. When the walk finds an archive
+/// Refused, with the reason, when the base is not absolute, when the profile's folder or `content` is a link, when a link is among the entries the game's walk reaches, when an archive's table cannot be opened for reading, or when a folder is so deep that no spelling of the content folder leaves room for it. When the walk finds an archive
 /// (a `.arc` with its `.tab`) the mount is also refused for a name there the game's ANSI calls cannot spell, and for a folder or an archive whose path the game's calls have no room for.
 /// A folder with no archive is otherwise left alone (`Ok(None)`) whatever its path or names are.
 pub fn resolve(local_app_data: Option<OsString>, staging: bool) -> Folder {
-    resolve_with(local_app_data, staging, ansi, table_metadata)
+    resolve_with(local_app_data, staging, ansi)
 }
 
-/// Looks at an archive's table without following a link.
-type Look = fn(&Path) -> std::io::Result<Metadata>;
-
-fn table_metadata(tab: &Path) -> std::io::Result<Metadata> {
-    std::fs::symlink_metadata(tab)
-}
-
-/// `resolve` with the spelling of the folder's path given to the game (`ansi` in the game) and the look at a table, which a test replaces.
+/// `resolve` with the spelling of the folder's path given to the game (`ansi` in the game) which a test replaces.
 fn resolve_with(
     local_app_data: Option<OsString>,
     staging: bool,
     spell: fn(&Path) -> Result<Vec<u8>, String>,
-    look: Look,
 ) -> Folder {
     let Some(base) = local_app_data.filter(|b| !b.is_empty()) else {
         return Ok(None);
@@ -151,7 +143,7 @@ fn resolve_with(
             Ok(_) => {}
         }
     }
-    let walk = scan(&dir, look)?;
+    let walk = scan(&dir)?;
     if !walk.pair {
         return Ok(None);
     }
@@ -190,8 +182,9 @@ struct Walk {
 const TOO_LONG: &str =
     "a folder or an archive of the content has a path too long for the game's calls";
 
-/// Whether the `.arc` at `arc` has its `.tab` beside it. The table is looked at without following a link: a link is refused, a table that is not found means no pair, and any other error is refused.
-fn has_table(arc: &Path, look: Look) -> Result<bool, String> {
+/// Whether the `.arc` at `arc` has its `.tab` beside it, readable as the game reads it. A link is refused (the table is looked at without following it), a table that is not found means no pair,
+/// and one that cannot be opened for reading (access denied, or held by a program that does not share it) is refused: the game could not read it either.
+fn has_table(arc: &Path) -> Result<bool, String> {
     let tab = arc.with_extension("tab");
     let name = || {
         tab.file_name()
@@ -199,10 +192,17 @@ fn has_table(arc: &Path, look: Look) -> Result<bool, String> {
             .to_string_lossy()
             .into_owned()
     };
-    match look(&tab) {
+    // `File::open` shares reading, writing and deleting
+    let found = std::fs::symlink_metadata(&tab).and_then(|m| {
+        if m.is_file() && !is_link(&m) {
+            std::fs::File::open(&tab)?;
+        }
+        Ok(m)
+    });
+    match found {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
         Err(e) => Err(format!(
-            "{} in the content could not be looked at: {e}",
+            "{} in the content could not be opened, the next start tries again: {e}",
             name()
         )),
         Ok(m) if is_link(&m) => Err(format!("{} in the content is a link", name())),
@@ -214,7 +214,7 @@ fn has_table(arc: &Path, look: Look) -> Result<bool, String> {
 /// archive without its table silently). Links are never followed, not even the table's: a link at an entry the walk reaches (a name starting with `.` included) refuses the tree with `Err`, wherever it is and
 /// whether or not an archive is found. A folder whose search pattern is over the game's limit even below no path at all ends the walk with `Err` before it is read. What depends on how the folder is spelled
 /// to the game is only recorded (see `Walk`), so that a folder with no archive needs none of it.
-fn scan(dir: &Path, look: Look) -> Result<Walk, String> {
+fn scan(dir: &Path) -> Result<Walk, String> {
     let mut walk = Walk {
         longest: 4,
         ..Walk::default()
@@ -253,7 +253,7 @@ fn scan(dir: &Path, look: Look) -> Result<Walk, String> {
                 folders.push((path, at));
             } else if meta.is_file()
                 && path.extension() == Some(OsStr::new("arc"))
-                && has_table(&path, look)?
+                && has_table(&path)?
             {
                 walk.pair = true;
                 walk.longest = walk.longest.max(at);
@@ -369,11 +369,11 @@ mod tests {
     }
 
     fn resolve(base: Option<OsString>, staging: bool) -> Folder {
-        resolve_with(base, staging, verbatim, table_metadata)
+        resolve_with(base, staging, verbatim)
     }
 
     fn walk(dir: &Path) -> Walk {
-        scan(dir, table_metadata).unwrap()
+        scan(dir).unwrap()
     }
     const IMAGE_SIZE: usize = 7_000_000;
     const FOLDER_BYTES: &[u8] = b"C:\\Users\\player\\AppData\\Local\\hunter-resurgence\\content";
@@ -815,12 +815,7 @@ mod tests {
 
     /// Whether the mount is taken when the game is given `ROOT` bytes as the folder's own path: a number here, so the limits are tested on exact values, whatever the temp folder is.
     fn mounts<const ROOT: usize>(dir: &Dir) -> bool {
-        match resolve_with(
-            dir.local_app_data(),
-            false,
-            |_| Ok(vec![b'x'; ROOT]),
-            table_metadata,
-        ) {
+        match resolve_with(dir.local_app_data(), false, |_| Ok(vec![b'x'; ROOT])) {
             Ok(Some(_)) => true,
             Err(why) if why == TOO_LONG => false,
             other => panic!("{other:?}"),
@@ -871,31 +866,57 @@ mod tests {
         let fits = format!("{}/{}/{}", "d".repeat(100), "e".repeat(100), "f".repeat(52));
         std::fs::create_dir_all(dir.content().join(&fits)).unwrap();
         assert_eq!(259, walk(&dir.content()).longest);
-        // one level further down is refused, and nothing in it is looked at: the look at a table there would panic
+        // one level further down is refused, and nothing in it is looked at: the table held there would give its own refusal
         let over = format!("{}/{}/{}", "d".repeat(100), "e".repeat(100), "f".repeat(53));
         dir.file(&format!("{over}/beyond.arc"));
         std::fs::remove_file(dir.content().join("pack.arc")).unwrap();
-        assert_eq!(
-            Err(TOO_LONG.to_string()),
-            scan(&dir.content(), |tab| panic!("looked at {tab:?}"))
-        );
+        #[cfg(windows)]
+        let _held = held(&dir.content().join(&over).join("beyond.tab"));
+        assert_eq!(Err(TOO_LONG.to_string()), scan(&dir.content()));
         assert_eq!(Err(TOO_LONG.into()), resolve(dir.local_app_data(), false));
     }
 
+    /// `file` open without sharing it, as another program may hold it.
+    #[cfg(windows)]
+    fn held(file: &Path) -> std::fs::File {
+        use std::os::windows::fs::OpenOptionsExt;
+        std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(file)
+            .unwrap()
+    }
+
+    #[cfg(windows)]
     #[test]
-    fn a_table_that_cannot_be_looked_at_refuses_the_mount() {
-        use std::io::{Error, ErrorKind};
-        let dir = Dir::new("tab-error");
+    fn a_table_that_cannot_be_opened_for_reading_refuses_the_mount() {
+        let dir = Dir::new("tab-closed");
         dir.file("pack.arc");
-        let mount = |look: Look| resolve_with(dir.local_app_data(), false, verbatim, look);
-        let Err(why) = mount(|_| Err(Error::from(ErrorKind::PermissionDenied))) else {
-            panic!("an unreadable table was taken as none")
+        let tab = dir.content().join("pack.tab");
+        let refused = || {
+            let Err(why) = resolve(dir.local_app_data(), false) else {
+                panic!("a table that cannot be read was taken")
+            };
+            assert!(
+                why.starts_with(
+                    "pack.tab in the content could not be opened, the next start tries again: "
+                ),
+                "{why}"
+            );
         };
-        assert!(
-            why.starts_with("pack.tab in the content could not be looked at: "),
-            "{why}"
-        );
-        assert_eq!(Ok(None), mount(|_| Err(Error::from(ErrorKind::NotFound))));
+        // held by another program without sharing
+        let held = held(&tab);
+        refused();
+        drop(held);
+        found(resolve(dir.local_app_data(), false), &dir.content());
+        // access denied: reading the data is denied to everyone
+        let done = std::process::Command::new("icacls")
+            .arg(&tab)
+            .args(["/deny", "*S-1-1-0:(RD)"])
+            .output()
+            .unwrap();
+        assert!(done.status.success(), "{done:?}");
+        refused();
     }
 
     /// The root is spelled by `unspellable` (as a profile under a non-ASCII user name with no short name would be) or too long: only a folder with an archive pair is refused for it.
@@ -914,8 +935,7 @@ mod tests {
         for spell in [unspellable, too_long] {
             // empty, only notes (one outside ASCII), only a dot file, an archive without its table, a folder outside ASCII with nothing in it
             let dir = Dir::new("nothing");
-            let resolve =
-                |dir: &Dir| resolve_with(dir.local_app_data(), false, spell, table_metadata);
+            let resolve = |dir: &Dir| resolve_with(dir.local_app_data(), false, spell);
             assert_eq!(Ok(None), resolve(&dir));
             dir.alone("notes.txt");
             dir.alone("n\u{f6}te.txt");
@@ -933,11 +953,11 @@ mod tests {
         dir.file("pack.arc");
         assert_eq!(
             refused,
-            resolve_with(dir.local_app_data(), false, unspellable, table_metadata)
+            resolve_with(dir.local_app_data(), false, unspellable)
         );
         assert_eq!(
             Err(TOO_LONG.into()),
-            resolve_with(dir.local_app_data(), false, too_long, table_metadata)
+            resolve_with(dir.local_app_data(), false, too_long)
         );
     }
 
@@ -1080,19 +1100,19 @@ mod tests {
         let dir = Dir::new("tab-link");
         let arc = dir.content().join("pack.arc");
         std::fs::write(&arc, b"x").unwrap();
-        assert_eq!(Ok(false), has_table(&arc, table_metadata));
+        assert_eq!(Ok(false), has_table(&arc));
         let target = dir.0.join("target");
         std::fs::create_dir_all(&target).unwrap();
         junction(&dir.content().join("pack.tab"), &target);
         // a followed link would say "no table" (a folder is no file) or, with the target gone, "no such file"
         assert_eq!(
             Err("pack.tab in the content is a link".into()),
-            has_table(&arc, table_metadata)
+            has_table(&arc)
         );
         std::fs::remove_dir_all(&target).unwrap();
         assert_eq!(
             Err("pack.tab in the content is a link".into()),
-            has_table(&arc, table_metadata)
+            has_table(&arc)
         );
         assert!(resolve(dir.local_app_data(), false).is_err());
     }
