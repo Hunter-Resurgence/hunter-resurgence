@@ -104,6 +104,13 @@
   <data name="Events.Play" xml:space="preserve"><value>Участвовать в сезонных событиях</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Событие для вас отключено: в ваших охотах нет ничего из его содержимого. Включите «Участвовать в сезонных событиях», чтобы участвовать со следующей охоты.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Не удалось сохранить настройку. Попробуйте ещё раз.</value></data>
+  <data name="Addons.Title" xml:space="preserve"><value>Дополнения</value></data>
+  <data name="Addons.NextStart" xml:space="preserve"><value>Изменение начинает действовать со следующего запуска игры.</value></data>
+  <data name="Addons.Host" xml:space="preserve"><value>В сетевой игре действует выбор хоста.</value></data>
+  <data name="Addon.wolverine.Name" xml:space="preserve"><value>Росомаха</value></data>
+  <data name="Addon.wolverine.Text" xml:space="preserve"><value>Добавляет росомах на ваши охоты.</value></data>
+  <data name="Addon.mandarin_duck.Name" xml:space="preserve"><value>Мандаринка</value></data>
+  <data name="Addon.mandarin_duck.Text" xml:space="preserve"><value>Добавляет мандаринок на ваши охоты.</value></data>
   <data name="Events.Locked" xml:space="preserve"><value>Это событие нельзя отключить.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Открыть событие {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Открыть</value></data>
