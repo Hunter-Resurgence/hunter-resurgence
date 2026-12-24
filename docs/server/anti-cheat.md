@@ -13,7 +13,7 @@ The settings, the calls with their times, caps and signatures, what they carry a
 | Calls to the service | none; no client, queue, relay route or background loop exists | all four (`start`, `relay`, `sync`, `forget`) | all four |
 | Launch reply | as without the service | may carry the service's extra fields | may carry the service's extra fields |
 | Decisions from the service | none arrive | stored | stored and applied |
-| Boards | unfiltered, stored decisions ignored | unfiltered, stored decisions ignored | shadowed hunts left out for others |
+| Boards | unfiltered, stored decisions ignored | unfiltered, stored decisions ignored | shadowed hunts and left-out brought harvests left out for others |
 | Service down: launch | - | starts without the extra fields after at most 2 s | same |
 | Service down: heartbeat | - | no effect | no effect |
 | Service down: relayed request | - | 503 | 503 |
@@ -25,32 +25,14 @@ A launch made while the service is down is not told to it later. The routes the 
 
 The server's database holds, by keyed hashes where a player or hunt is named: each hunt's mark (shown, shadowed or held), the solo-only limits, the brought harvests, the operator-made decisions on them and the times of deleted accounts. Decisions are stored in `observe` and `enforce` and stay when the mode is `off` again. What each table holds, which of two decisions counts, how long rows stay and what an account delete leaves: [Anti-cheat decisions](../server.md#anti-cheat-decisions). A service that loses its storage sends no new decisions and the stored ones stay.
 
-With the effects, the server also keeps the owner's own view apart from what others see (`bests_own`, `competition_entries_own`, `event_counts.own`, `accounts.shown_hunterscore`).
+## What a decision does
 
-## Shadowed hunt
+Only in `enforce`. What a [shadowed hunt](../../GLOSSARY.md#anti-cheat), a held hunt, a left-out brought harvest and a solo-only limit change, for others and for the player, and what they leave as it is: [What a decision changes](../server.md#what-a-decision-changes).
 
-In `enforce`, others do not see a [shadowed hunt](../../GLOSSARY.md#anti-cheat). Its owner still sees it on their own views.
+- A solo-only player is known by the hash of the Steam id, so deleting the account and signing in again does not end the limit. Who tries to play with them gets the answer for a host who is not ready ([Multiplayer](multiplayer.md)).
+- A brought harvest is one that a player's game brought to another player in multiplayer. Because an honest shooter can lose a harvest this way, the operator can list and restore them.
 
-| Left out for others | Kept |
-|---|---|
-| species boards and their windows, bests, seasons, Hall of Fame | missions and minigames |
-| the event board and its community total | the owner's own event prize |
-| competitions and their prizes | referral rewards |
-| the Discord trophy feed (a post already made is removed) | achievements and wallet |
-| the HunterScore ranking; a profile's HunterScore, ranks and statistics | the hunt's pages and score sheets |
-| Discord roles | |
-
-A prize already paid stays paid, and a removed Discord post does not come back when the hunt is shown again. Setting and clearing the mark needs no restart.
-
-A **held hunt** stays on the boards. Its trophy post waits, and the competition prize dry run names it.
-
-## Brought harvests
-
-In multiplayer, a harvest that one player's game brought to another is stored with who brought it ([Anti-cheat decisions](../server.md#anti-cheat-decisions) says when and how its state follows the decisions). In `enforce`, one that is left out is off the boards for others, like a shadowed hunt's; the shooter still sees it. Because an honest shooter can lose a harvest this way, the operator can list and restore them ([Operator](#operator)).
-
-## Solo-only player
-
-A solo-only player cannot play with others until the time the decision names: they cannot join a game, and nobody can join a game they host. They, and whoever tries to join them, get the usual "The host is not ready yet" answer. A running game is not ended.
+A server started in another mode than before fills the boards again before it serves ([downtime](../deploy.md#anti-cheat-service)).
 
 ## Operator
 
