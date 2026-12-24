@@ -274,9 +274,10 @@ public sealed class MultiplayerPagesTests : UiContext
     }
 
     [Fact]
-    public void SwitchingTheFilterOnDropsAPickedGameItHides()
+    public void SwitchingTheFilterOnDropsAPickedGameItHidesAndHoldsTheReplacement()
     {
-        Services.AddSingleton<IServersService>(new Fake { Games = [Open, Open with { Id = 1, Name = "Strangers", Why = "friends" }] });
+        var fake = new Fake { Games = [Open with { Distance = Distance.Medium }, Open with { Id = 1, Name = "Strangers", Why = "friends", Distance = Distance.Long }] };
+        Services.AddSingleton<IServersService>(fake);
         var cut = Render<Servers>();
         ShowAll(cut);
         Click(cut, "table.tbl tbody tr:nth-child(2)");
@@ -285,6 +286,9 @@ public sealed class MultiplayerPagesTests : UiContext
 
         Assert.Equal(["Test game"], Listed(cut));
         Assert.Equal("Test game", cut.Find("aside.preview h3").TextContent);
+        fake.Games = [.. fake.Games, Open with { Id = 2, Name = "Newcomer", Distance = Distance.Short }];
+        Click(cut, "#serverListRefresh");
+        Assert.Equal("Test game", cut.Find("aside.preview h3").TextContent);  // the nearer newcomer does not swap it
     }
 
     [Fact]

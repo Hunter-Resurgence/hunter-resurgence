@@ -1987,6 +1987,7 @@ Off: the launcher starts it directly.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>This game is played without the seasonal event.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>In multiplayer, the game follows its host's hunt, whatever your own setting or the event's dates.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Banned by the host</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>Can't join</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>You cannot join this game: the host banned you from their games.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>Players you ban with the Ban button of the in-game players page cannot join your multiplayer games until you unban them.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>You have not banned any player.</value></data>

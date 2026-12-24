@@ -1987,6 +1987,7 @@ Wyłączone: launcher uruchamia ją bezpośrednio.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>W tę grę gra się bez wydarzenia sezonowego.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>W grze wieloosobowej gra podąża za polowaniem gospodarza, niezależnie od twojego ustawienia i terminów wydarzenia.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Zbanowany przez gospodarza</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>Nie można dołączyć</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>Nie możesz dołączyć do tej gry: gospodarz zbanował cię w swoich grach.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>Gracze, których zbanujesz przyciskiem Zbanuj na stronie graczy w grze, nie mogą dołączać do twoich gier wieloosobowych, dopóki nie zdejmiesz bana.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>Nie zbanowałeś żadnego gracza.</value></data>

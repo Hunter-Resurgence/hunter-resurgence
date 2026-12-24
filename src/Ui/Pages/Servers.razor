@@ -181,7 +181,11 @@
         {
             allowedOnly = value;
             // switched on, the filter also hides a refused game picked before
-            if (value && all.FirstOrDefault(g => g.Id == selected) is { } g && Hides(g)) (selected, byPlayer) = (null, false);
+            if (value && all.FirstOrDefault(g => g.Id == selected) is { } g && Hides(g))
+            {
+                (selected, byPlayer) = (null, false);
+                selected = FirstJoinable(shown)?.Id;  // held at once, as Load holds it
+            }
             _ = JS.InvokeVoidAsync("localStorage.setItem", AllowedKey, value ? "1" : "0");
         }
     }
@@ -210,7 +214,7 @@
         "punch" => L["Servers.WhyPunch"].Value,
         "network" => L["Servers.WhyHostNetwork"].Value,
         // a reason a later server sends and this launcher does not know
-        _ => g.Refused ? L["Comp.CantJoin"].Value : null,
+        _ => g.Refused ? L["Servers.WhyOther"].Value : null,
     };
 
     /// <summary>Joins of the game's host failed lately and none worked, and the player is not already refused for another reason (his own game is his to fix): the note, with the Join button kept.</summary>

@@ -1987,6 +1987,7 @@ Dezactivat: launcherul îl pornește direct.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>Acest joc se joacă fără evenimentul sezonier.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>În multiplayer, jocul urmează vânătoarea gazdei, indiferent de setarea dvs. sau de datele evenimentului.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Blocat de gazdă</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>Nu vă puteți alătura</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>Nu vă puteți alătura acestui joc: gazda v-a blocat din jocurile sale.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>Jucătorii pe care îi blocați cu butonul Blochează din pagina jucătorilor din joc nu se pot alătura jocurilor dvs. multiplayer până când nu le ridicați blocarea.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>Nu ați blocat niciun jucător.</value></data>
