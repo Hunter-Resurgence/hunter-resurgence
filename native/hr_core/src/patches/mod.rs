@@ -17,6 +17,7 @@ pub mod day_end;
 pub mod decompression;
 pub mod device_lost;
 pub mod dog_answer;
+pub mod dog_bird;
 pub mod empty_fetch;
 pub mod frameless_start;
 pub mod goose_call;
@@ -129,6 +130,7 @@ pub fn apply_all(
         "body_remove",
         body_remove::BodyRemove::KNOWN.apply(game),
     );
+    tell(report, "dog_bird", dog_bird::DogBird::KNOWN.apply(game));
     tell(
         report,
         "shot_weapon_name",
@@ -348,6 +350,7 @@ mod tests {
             day_end::DayEnd,
             device_lost::DeviceLost,
             dog_answer::DogAnswer,
+            dog_bird::DogBird,
             empty_fetch::EmptyFetch,
             frameless_start::FramelessStart,
             guest_calls::GuestCalls,
@@ -392,7 +395,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 33);
+        assert_eq!(fixes.len(), 34);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
