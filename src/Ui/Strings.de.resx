@@ -2080,6 +2080,7 @@ Aus: der Launcher startet es direkt.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Die Zeit zur Eingabe eines Codes ist abgelaufen.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Dieser Code kann nicht verwendet werden.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Der Server hat nicht geantwortet. Versuchen Sie es später erneut.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Zu viele Versuche. Warten Sie eine Weile und versuchen Sie es dann erneut.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Trophäenhütte</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Futterstellen</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Auswahl der Trophäenhütte</value></data>

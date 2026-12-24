@@ -2080,6 +2080,7 @@ Av: starteren starter det direkte.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Tiden for å skrive inn en kode er ute.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Denne koden kan ikke brukes.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Serveren svarte ikke. Prøv igjen senere.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>For mange forsøk. Vent en stund og prøv igjen.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Trofèhytte</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Fôringsplasser</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Valg av trofèhytte</value></data>

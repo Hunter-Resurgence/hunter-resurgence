@@ -2080,6 +2080,7 @@ Dezactivat: launcherul îl pornește direct.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Timpul pentru introducerea unui cod a expirat.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Acest cod nu poate fi folosit.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Serverul nu a răspuns. Încercați din nou mai târziu.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Prea multe încercări. Așteptați puțin, apoi încercați din nou.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Cabana de trofee</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Locuri de momeală</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Selectarea cabanei de trofee</value></data>

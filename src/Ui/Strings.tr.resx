@@ -2080,6 +2080,7 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Kod girme süresi doldu.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Bu kod kullanılamaz.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Sunucu yanıt vermedi. Daha sonra tekrar deneyin.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Çok fazla deneme yapıldı. Biraz bekleyip tekrar deneyin.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Ganimet Kulübesi</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Yem Noktaları</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Ganimet Kulübesi Seçimi</value></data>

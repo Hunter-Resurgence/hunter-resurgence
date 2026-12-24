@@ -2080,6 +2080,7 @@ Vypnuto: launcher ji spustí přímo.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Doba pro zadání kódu skončila.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Tento kód nelze použít.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Server neodpověděl. Zkuste to později.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Příliš mnoho pokusů. Chvíli počkejte a zkuste to znovu.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Trofejní lóže</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Krmná místa</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Výběr trofejní lóže</value></data>
