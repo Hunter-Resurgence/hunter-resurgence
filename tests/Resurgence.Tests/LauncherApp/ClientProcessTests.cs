@@ -20,8 +20,8 @@ public sealed class ClientProcessTests : IDisposable
     }
 
     /// <summary>
-    /// The child processes of <paramref name="parent"/>, a probe that runs <c>ping</c>, once its ping is there: its console host comes first, and that one ends by itself with the console.
-    /// Windows gives a process id out again and leaves it as the parent of the processes the id's last owner started: only what was created after <paramref name="parent"/> is its child.
+    /// The child processes of <paramref name="parent"/>, a probe that runs <c>ping</c>, once its ping is there (its console host comes first).
+    /// Windows gives a process id out again and leaves it as the parent of the processes the id's last owner started: only what was created after <paramref name="parent"/> is its child, and ends with it.
     /// </summary>
     static List<(int Id, string Name)> Children(int parent)
     {
