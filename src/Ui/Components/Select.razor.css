@@ -6,5 +6,5 @@
 .arrow ::deep .icon { transition: transform var(--t-base) var(--ease); }
 .field:has(+ .pop:popover-open) .arrow ::deep .icon { transform: rotate(180deg); }
 .pop { max-width: min(420px, calc(100vw - 16px)); box-shadow: var(--shadow-dropdown); }
-.pop.flagged { max-height: 300px; }
+.pop.flagged { --pop-max: 300px; }
 .flag { width: 22px; height: 16px; margin-right: 8px; vertical-align: middle; }
