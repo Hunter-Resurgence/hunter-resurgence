@@ -9,6 +9,7 @@ use crate::game::Game;
 pub mod animation_list;
 pub mod antler_location;
 pub mod body_remove;
+pub mod built_in_sight;
 pub mod carcass_feeding;
 pub mod coat_table;
 pub mod confirm_score;
@@ -114,6 +115,11 @@ pub fn apply_all(
         report,
         "dog_answer",
         dog_answer::DogAnswer::KNOWN.apply(game),
+    );
+    tell(
+        report,
+        "built_in_sight",
+        built_in_sight::BuiltInSight::KNOWN.apply(game),
     );
     tell(
         report,
@@ -349,6 +355,7 @@ mod tests {
         let mut fixes = with_checks!(
             animation_list::AnimationList,
             body_remove::BodyRemove,
+            built_in_sight::BuiltInSight,
             carcass_feeding::CarcassFeeding,
             coat_table::CoatTable,
             confirm_score::ConfirmScore,
@@ -399,7 +406,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 34);
+        assert_eq!(fixes.len(), 35);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes

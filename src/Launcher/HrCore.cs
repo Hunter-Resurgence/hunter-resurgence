@@ -347,6 +347,7 @@ public static class HrCore
         ["rabbit_sound"] = ("The game's rabbit sound patch is applied", "The game's rabbit sound patch is not applied, the game starts without it: {Why}"),
         ["coat_table"] = ("The game's coat table patch is applied", "The game's coat table patch is not applied, the game starts without it: {Why}"),
         ["dog_answer"] = ("The game's dog answer patch is applied", "The game's dog answer patch is not applied, the game starts without it: {Why}"),
+        ["built_in_sight"] = ("The game's built-in sight patch is applied", "The game's built-in sight patch is not applied, the game starts without it: {Why}"),
         ["joint_guard"] = ("The game's joint guard is applied", "The game's joint guard is not applied, the game starts without it: {Why}"),
         ["empty_fetch"] = ("The game's empty fetch patch is applied", "The game's empty fetch patch is not applied, the game starts without it: {Why}"),
         ["body_remove"] = ("The game's body remove guard is applied", "The game's body remove guard is not applied, the game starts without it: {Why}"),
