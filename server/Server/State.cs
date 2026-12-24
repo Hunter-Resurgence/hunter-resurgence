@@ -507,9 +507,15 @@ public sealed partial class State
         con.Exec("UPDATE items SET units = units - ?1, slot = CASE WHEN units - ?1 <= 0 THEN 0 ELSE slot END WHERE account_id = $a AND guid = ?2", quantity, fromGuid);
     }
 
-    /// <summary>An `items` row with no units that may go while the account keeps another row of the item: one with units (or unlimited), or else one with a lower guid. So of several empty rows without a full one exactly the oldest stays,
+    /// <summary>An `items` row with no units that may go while the account keeps another row of the item: one with units (or unlimited), or else one with a lower guid; a row bought here goes only for another
+    /// row bought here, and any row goes for a bought one. So one empty row bought here stays when there is one, and of several empty rows without a full one exactly the oldest stays,
     /// whatever order they go in. The last ammunition row of a kind is the proof that the account owns it (unlimited ammunition, the start kit).</summary>
-    const string SpareRow = "EXISTS (SELECT 1 FROM items o WHERE o.account_id = $a AND o.item_id = items.item_id AND (o.units IS NULL OR o.units > 0 OR o.guid < items.guid))";
+    const string SpareRow = "EXISTS (SELECT 1 FROM items o WHERE o.account_id = $a AND o.item_id = items.item_id AND (" + BoughtO + " > " + BoughtRow
+        + " OR " + BoughtO + " = " + BoughtRow + " AND (o.units IS NULL OR o.units > 0 OR o.guid < items.guid)))";
+
+    /// <summary>1 for a row bought in the store here: the copies a restore or a claim puts back (RestoreKeep), so the box that stays as proof is one of them when there is one.</summary>
+    const string BoughtO = "EXISTS (SELECT 1 FROM purchases p WHERE p.account_id = $a AND p.guid = o.guid AND p.item_id = o.item_id AND p.restored = 0)",
+        BoughtRow = "EXISTS (SELECT 1 FROM purchases p WHERE p.account_id = $a AND p.guid = items.guid AND p.item_id = items.item_id AND p.restored = 0)";
 
     /// <summary>Deletes the account's row <paramref name="guid"/> when it has 0 units or fewer (event 6 can take more than the stack holds) and <paramref name="dropsWhenUsedUp"/> names its item (<see cref="DropsWhenUsedUp"/>), or it is
     /// ammunition (<paramref name="isAmmo"/>, #1746) and a <see cref="SpareRow"/>: the one place a used-up stack goes, for the game's own event 6 report with quantity 0 and the feeders' refill outside a hunt (#1802).
@@ -3336,13 +3342,14 @@ public sealed partial class State
     }
 
     /// <summary>`admin empty-ammo` (#1746): the ammunition rows with 0 rounds that are a <see cref="SpareRow"/>, wherever they sit, for every account (or `only`): the rows <see cref="DropUsedUp"/> would delete at the
-    /// account's next connect. Without `apply` nothing is written. With it each account is one transaction, and one JSON line per row, `{account, guid, item, slot, metadata, units, purchase}` (its payment row, null
-    /// without one), is written to <paramref name="undo"/> and flushed BEFORE the commit (the record <see cref="RestoreEmptyAmmo"/> undoes the step with); a second run finds none. The returned lines are those lines
-    /// and then a total line `{rows, accounts, items: [{item, name, rows}], applied}`.</summary>
+    /// account's next connect. An account with an open hunt is skipped and counted: its game still holds those boxes and may put rounds back into one. Without `apply` nothing is written. With it each account is one
+    /// transaction, and one JSON line per row, `{account, guid, item, slot, metadata, units, purchase}` (its payment row, null without one), is written to <paramref name="undo"/> and flushed BEFORE the commit (the
+    /// record <see cref="RestoreEmptyAmmo"/> undoes the step with); a second run finds none. The returned lines are those lines and then a total line `{rows, accounts, openHunts, items: [{item, name, rows}], applied}`
+    /// (`openHunts`: the accounts skipped).</summary>
     public List<string> DeleteEmptyAmmo(bool apply, long? only = null, TextWriter? undo = null)
     {
         if (apply && undo is null) throw new ArgumentException("--apply needs a file for the undo record", nameof(undo));
-        var (lines, accounts, kinds) = (new List<string>(), 0, new SortedDictionary<long, int>());
+        var (lines, accounts, running, kinds) = (new List<string>(), 0, 0, new SortedDictionary<long, int>());
         foreach (var account in only is { } one ? [one] : Store.AccountIds())
         {
             using var con = Con(account);
@@ -3351,6 +3358,11 @@ public sealed partial class State
                 .Where(r => IsAmmo((long)r[1])).ToList();
             if (rows.Count == 0)
                 continue;
+            if (con.Scalar("SELECT 1 FROM expeditions WHERE account_id = $a AND end_ts IS NULL") is not null)
+            {
+                running++;  // the hunt, not `HuntAlive`: a hunt outlasts a stopped server
+                continue;
+            }
             var mine = rows.Select(r => new JsonObject
             {
                 ["account"] = account, ["guid"] = (long)r[0], ["item"] = (long)r[1], ["slot"] = (long)r[2], ["metadata"] = Py.FromSql(r[3]), ["units"] = (long)r[4],
@@ -3376,7 +3388,7 @@ public sealed partial class State
         }
         lines.Add(new JsonObject
         {
-            ["rows"] = kinds.Values.Sum(), ["accounts"] = accounts,
+            ["rows"] = kinds.Values.Sum(), ["accounts"] = accounts, ["openHunts"] = running,
             ["items"] = new JsonArray([.. kinds.Select(k => (JsonNode?)new JsonObject { ["item"] = k.Key, ["name"] = ItemName(k.Key), ["rows"] = k.Value })]), ["applied"] = apply,
         }.ToJsonString());
         return lines;

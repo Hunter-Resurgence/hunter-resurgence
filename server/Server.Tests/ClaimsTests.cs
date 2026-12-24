@@ -21,6 +21,10 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
     {
         var app = APP;
         RestoreKeepTests.AddStoreItems(app);
+        app["items"]!.AsArray().Add(O("""
+            {"id": 6110, "name": "Claim Ammo", "description": "", "define": "TEST_CLAIM_AMMO", "type": 3, "group": 13, "cat": 3, "client_type": 3, "image": "x", "variationname": null,
+             "units": {"count": 10}, "fit": {}, "inventory": {"slots": [0, 8], "capacity": 0, "weight": 1}, "price": 5, "silver_price": 100, "notbuyable": 0, "subcat": {"id": 0}, "hidden": 0}
+            """));
         state = new State(Db, Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false);
         MakeArchive();
         server = await Loopback.StartAsync(new Game(Cfg, state, tmp), tmp);  // the server looks for archive.db in the work folder
@@ -1647,5 +1651,19 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
         Assert.Null(AdminApi.ParseRevokeArgs(["12", "--apply", "--apply"]));
         Assert.Null(AdminApi.ParseRevokeArgs(["12", "--nope"]));
         Assert.Null(AdminApi.ParseRevokeArgs(["12", new string('x', AdminApi.MaxReason + 1)]));
+    }
+
+    [Fact]
+    public void TestAClaimKeepsTheBoughtBoxThatStayedWhenTheEmptyOnesWent()  // #1746
+    {
+        var (player, _) = SignedIn("player");
+        using (var con = state.Store.Open(player))
+        {
+            con.Exec("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, 800, 6110, 0, '{}', 0), ($a, 801, 6110, 0, '{}', 0)");
+            con.Exec("INSERT INTO purchases (account_id, guid, item_id, currency, paid, ts, restored) VALUES ($a, 801, 6110, 'gm', 100, 1, 0)");
+        }
+        state.DeleteEmptyAmmo(apply: true, only: player, undo: TextWriter.Null);
+        Assert.Equal("restored", Make().Claim(player, "alpha", useOldName: true, confirmOverwrite: true).Kind);
+        Assert.Equal(1L, Count(player, "items", "item_id = 6110"));
     }
 }

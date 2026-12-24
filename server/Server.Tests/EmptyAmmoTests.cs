@@ -100,18 +100,50 @@ public class EmptyAmmoTests : StateTestBase
     }
 
     [Fact]
+    public void TheCommandLeavesTheBoxesOfAnAccountInAHunt()
+    {
+        Make((1, 803, 0, 10), (2, 803, 8, 3));
+        using (var con = state.Store.Open(ME))
+            con.Exec("INSERT INTO expeditions (account_id, start_ts) VALUES ($a, 1)");
+        Hb(Use(2, 3));
+        Assert.Equal("""{"rows":0,"accounts":0,"openHunts":1,"items":[],"applied":true}""", Assert.Single(state.DeleteEmptyAmmo(apply: true, undo: TextWriter.Null)));
+        Hb(Use(2, -3));  // the running game puts the rounds back
+        Assert.Equal("1:0/10 2:0/3", All());
+    }
+
+    [Theory]  // a restore and a claim put back only the boxes bought here: the box that stays as proof is one of them
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheEmptyBoxThatStaysIsABoughtOne(bool command)
+    {
+        Make((1, 803, 0, 0), (2, 803, 0, 0), (3, 803, 0, 0), (4, 806, 0, 3), (5, 806, 0, 0), (6, 806, 0, 0));
+        using (var con = state.Store.Open(ME))
+            foreach (var (guid, item) in new[] { (2, 803), (3, 803), (5, 806) })
+                con.Exec("INSERT INTO purchases (account_id, guid, item_id, currency, paid, ts) VALUES ($a, ?, ?, 'gm', 100, 5)", guid, item);
+        if (command)
+            state.DeleteEmptyAmmo(apply: true, undo: TextWriter.Null);
+        else
+            Hb(Use(1, 0), Use(2, 0), Use(3, 0), Use(5, 0), Use(6, 0));
+        Assert.Equal("2:0/0 4:0/3 5:0/0", All());  // 806: only the unbought box has rounds, so the bought empty one stays beside it
+        var zip = TestZip.Own().Replace("Inventory_dict.json", "{}").Write(tmp);
+        Restorer.Import(state, zip, ME, tmp);
+        using var after = state.Store.Open(ME);
+        Assert.Equal(["803", "806"], after.Rows("SELECT item_id FROM items WHERE account_id = $a AND item_id IN (803, 806) ORDER BY item_id").Select(r => $"{r[0]}"));
+    }
+
+    [Fact]
     public void TheCommandDeletesOnlySpareEmptyBoxesAndItsUndoRecordGivesThemBack()
     {
         Make((1, 803, 0, 10), (2, 803, 1, 0), (3, 803, 8, 0), (4, 806, 0, 0), (5, 806, 0, 0), (6, 801, 0, 0), (7, 801, 0, 3), (8, 805, 2, null));
         using (var con = state.Store.Open(ME))
-            con.Exec("INSERT INTO purchases (account_id, guid, item_id, currency, paid, ts) VALUES ($a, 2, 803, 'gm', 100, 5)");
-        var (before, payments) = (All(), "2 803 gm 100 5 0");
+            con.Exec("INSERT INTO purchases (account_id, guid, item_id, currency, paid, ts) VALUES ($a, 1, 803, 'gm', 100, 5), ($a, 2, 803, 'gm', 100, 5)");
+        var (before, payments) = (All(), "1 803 gm 100 5 0 2 803 gm 100 5 0");
         string Payments()
         {
             using var con = state.Store.Open(ME);
             return string.Join(" ", con.Rows("SELECT guid, item_id, currency, paid, ts, restored FROM purchases WHERE account_id = $a").Select(r => string.Join(" ", r)));
         }
-        var total = """{"rows":3,"accounts":1,"items":[{"item":803,"name":"Test Item 803","rows":2},{"item":806,"name":"Test Item 806","rows":1}],"applied":false}""";
+        var total = """{"rows":3,"accounts":1,"openHunts":0,"items":[{"item":803,"name":"Test Item 803","rows":2},{"item":806,"name":"Test Item 806","rows":1}],"applied":false}""";
         var dry = state.DeleteEmptyAmmo(apply: false);
         Assert.Equal((4, total), (dry.Count, dry[^1]));
         Assert.Equal((before, payments), (All(), Payments()));
@@ -119,7 +151,7 @@ public class EmptyAmmoTests : StateTestBase
         var undo = new StringWriter();
         var applied = state.DeleteEmptyAmmo(apply: true, undo: undo);
         Assert.Equal("1:0/10 4:0/0 6:0/0 7:0/3", All());  // 4 is the proof of 806; the consumable is not this command's
-        Assert.Equal("", Payments());
+        Assert.Equal("1 803 gm 100 5 0", Payments());
         var record = undo.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r')).ToArray();
         Assert.Equal(applied.SkipLast(1), record);
         Assert.Single(state.DeleteEmptyAmmo(apply: true, undo: TextWriter.Null));  // a second run finds nothing
