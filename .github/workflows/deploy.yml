@@ -81,7 +81,7 @@ jobs:
       - name: Roll out
         id: roll
         if: steps.secrets.outputs.ok
-        timeout-minutes: 25 # rollout.sh ends within about 18 min at worst (docs/deploy.md, "Deploys"), plus the pull
+        timeout-minutes: 25 # rollout.sh ends within about 21 min at worst (docs/deploy.md, "Deploys"), plus the pull
         env:
           LINK_DISCORD: ${{ secrets.LINK_DISCORD }}
           # the project's repository, for the feed's development note and the download page; a LINK_SOURCE secret wins

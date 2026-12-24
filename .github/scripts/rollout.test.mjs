@@ -16,12 +16,14 @@ const PYTHON = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 
 
 // containers: "<container id> <image id> <image name>" a line; images-<part>: "<tag> <image id>" a line, newest image first
 const stubs = {
-  docker: `echo "docker $*" >> log
+  docker: `echo "docker $* [$(sed -n 's/^SERVER_TAG=//p' .env)]" >> log
 # STUCK: the measurement's calls hang and ignore SIGTERM, as an attached client that only forwards it does
 if [ -n "\${STUCK:-}" ]; then
   case "$*" in "compose ps -q server"|"run "*) trap '' TERM; exec /bin/sleep 90;; esac
 fi
 case "$*" in
+  "compose pull") [ -z "\${PULLFAIL:-}" ] || exit 1;;
+  "compose up -d --no-deps server") [ -z "\${FIRSTFAIL:-}" ] || exit 1;;
   "compose ps -q server") cat server-id 2> /dev/null;;
   "logs -f "*) cat old.log;;
   "logs -t "*) cat new.log;;
@@ -153,6 +155,43 @@ test('a failed roll-out removes no image and records no version', () => {
   assert.equal(rollout(dir, ['e'], { PS: 'web running healthy\\nserver restarting \\ncaddy running\\n' }).status, 1);
   assert.ok(!read(dir, 'log').includes('docker rmi'));
   assert.equal(read(dir, 'versions'), history('a', 'b', 'c', 'd'));
+});
+
+// ---- the order of a roll-out ----
+
+/** The `docker compose up` calls of the log, in order: "server" (the server alone) or "all", with the server tag of .env at that moment. */
+const ups = dir => [...read(dir, 'log').matchAll(/^docker compose up -d( --no-deps server)? \[(\w*)\]$/gm)].map(m => `${m[1] ? 'server' : 'all'} ${m[2]}`);
+const restarting = 'web running healthy\\nserver restarting \\ncaddy running\\n';
+
+test('the server is recreated first, then the rest of the stack', () => {
+  const dir = host({ files: images(['e', 'c']) });
+  assert.equal(rollout(dir, ['e']).status, 0);
+  assert.deepEqual(ups(dir), ['server e', 'all e']);
+});
+
+test('a rollback to the previous images recreates the server first too', () => {
+  const dir = host({ files: images(['e', 'c']) });
+  const r = rollout(dir, ['e'], { PS: restarting });
+  assert.equal(r.status, 1, r.out);
+  assert.deepEqual(ups(dir), ['server e', 'all e', 'server c', 'all c']);
+});
+
+test('a failed server-only step changes nothing: the full up decides', () => {
+  const dir = host({ files: images(['e', 'c']) });
+  const r = rollout(dir, ['e'], { FIRSTFAIL: '1' });
+  assert.equal(r.status, 0, r.out);
+  assert.deepEqual(ups(dir), ['server e', 'all e']);
+  assert.match(read(dir, '.env'), /^SERVER_TAG=e$/m);
+});
+
+test('a failed pull stops nothing and keeps the tags', () => {
+  const dir = host({ files: images(['e', 'c']) });
+  const before = read(dir, '.env');
+  const r = rollout(dir, ['e'], { PULLFAIL: '1', ROLLOUT_ID: '12-1' });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /cannot pull the images of e: nothing changed/);
+  assert.equal(read(dir, '.env'), before);
+  assert.doesNotMatch(read(dir, 'log'), /compose (up|stop)|nohup/);
 });
 
 // ---- the roll-out's record ----

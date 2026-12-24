@@ -176,7 +176,9 @@ answers() { # host path
 }
 healthy() { [ -z "$(bad)" ] && answers "$domain" / && answers "$domain" /stats/game && answers "play.$domain" /; } # the website, the server's own path, the game's direct host
 failing() { bad; for u in "$domain/" "$domain/stats/game" "play.$domain/"; do answers "${u%%/*}" "/${u#*/}" || echo "https://$u"; done; } # what healthy finds wrong
-up() { timeout $((bound + 60)) docker compose up -d; } # it waits for the server's health check
+# The server first, alone (#2101): one `up -d` stops the old server, recreates every other changed container and only then starts the new one. The second command decides (it waits for the
+# server's health check), so a failed first one changes nothing.
+up() { timeout 90 docker compose up -d --no-deps server; timeout $((bound + 60)) docker compose up -d; }
 # the new tags: up -d, the Caddy reload even when up -d failed (new images that answer late run with the new Caddyfile), then the checks every 5 s until $bound s after the start
 start() {
 	end=$(($(date +%s) + bound))
