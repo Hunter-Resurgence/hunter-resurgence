@@ -46,7 +46,30 @@ public static class PictureReads
     }
 }
 
-/// <summary>The cap and the breaker of one store's limited reads. A read refused here throws the <see cref="R2Exception"/> a failing store throws, so it is never read as "there is no such picture".
+/// <summary>A read that was not sent to the store: the breaker is open, or too many reads or requests are ahead of it. It is a failed read of the store to every caller; the server answers it without an error report (ServerApp).</summary>
+public sealed class PictureReadRefused(string why) : R2Exception("R2 read: not asked, " + why);
+
+/// <summary>One line for the refused requests: the first at once, then at most one a minute with the number since the line before.</summary>
+sealed class RefusalLog(Func<long> ticks, Action<string> log)
+{
+    readonly object sync = new();
+    int count;
+    long next = long.MinValue;
+
+    public void Add(string why)
+    {
+        lock (sync)
+        {
+            count++;
+            var now = ticks();
+            if (now < next) return;
+            log($"picture store: {count} requests refused since the last such line ({why})");
+            (count, next) = (0, now + 60_000);
+        }
+    }
+}
+
+/// <summary>The cap and the breaker of one store's limited reads. A read refused here throws <see cref="PictureReadRefused"/>, an <see cref="R2Exception"/> as a failing store throws, so it is never read as "there is no such picture".
 /// The breaker counts failures in a row: no answer, 5xx, 408 and 429; any other answer, a 404 among them, is the store working. Open, every read fails at once; after the pause one read is tried (the probe), and only its success closes it.
 /// `ticks` is a clock in milliseconds.</summary>
 sealed class PictureReadGate(PhotoReadLimits limits, Func<long> ticks, Action<string> log)
@@ -61,7 +84,7 @@ sealed class PictureReadGate(PhotoReadLimits limits, Func<long> ticks, Action<st
     {
         lock (sync)
             if (open && (probing || ticks() < pausedUntil)) throw Refusal();  // at once, without waiting for a turn
-        if (!slots.Wait(limits.SlotWait)) throw new R2Exception($"R2 read: not asked, {limits.AtOnce} picture reads are running");
+        if (!slots.Wait(limits.SlotWait)) throw new PictureReadRefused($"{limits.AtOnce} picture reads are running");
         try
         {
             var probe = false;
@@ -97,10 +120,10 @@ sealed class PictureReadGate(PhotoReadLimits limits, Func<long> ticks, Action<st
     }
 
     /// <summary>Under `sync`.</summary>
-    R2Exception Refusal()
+    PictureReadRefused Refusal()
     {
         refused++;
-        return new R2Exception("R2 read: not asked, the picture store keeps failing");
+        return new PictureReadRefused("the picture store keeps failing");
     }
 
     void Answered(bool probe)

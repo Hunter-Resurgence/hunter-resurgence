@@ -34,6 +34,9 @@ public sealed class KnownNamesPhotoStore(IPhotoStore inner, Func<long>? ticks = 
     readonly Func<long> now = ticks ?? (() => Environment.TickCount64);
     Store? shared;
 
+    /// <summary>How long a player's request waits for another request's listing of the same account before it is refused: these waits are outside the cap, and each holds a thread.</summary>
+    public TimeSpan FillWait { get; init; } = PhotoReadLimits.Default.SlotWait;
+
     /// <summary>The store this one wraps.</summary>
     public IPhotoStore Inner => inner;
 
@@ -59,7 +62,9 @@ public sealed class KnownNamesPhotoStore(IPhotoStore inner, Func<long>? ticks = 
         if (Kept(entry, account, answer, final, out var kept)) return kept;
         long failures;
         lock (entry) failures = entry.Failures;
-        lock (entry.Fill)
+        if (!Monitor.TryEnter(entry.Fill, PictureReads.PlayerWaits.Value ? FillWait : Timeout.InfiniteTimeSpan))
+            throw new PictureReadRefused("the account's pictures are being listed");
+        try
         {
             if (Kept(entry, account, answer, final, out kept)) return kept;  // the request that held the lock listed
             lock (entry)
@@ -95,6 +100,10 @@ public sealed class KnownNamesPhotoStore(IPhotoStore inner, Func<long>? ticks = 
                 }
                 throw;
             }
+        }
+        finally
+        {
+            Monitor.Exit(entry.Fill);
         }
     }
 

@@ -53,7 +53,7 @@ sealed class R2Client(R2Config config, HttpClient? http = null, bool knownCodesO
     public bool Missing(R2Reply reply, string operation, string probePrefix)
     {
         if (reply.Status != 404) return false;
-        if (reply.Body.Length > 0) return ErrorCode(reply) == "NoSuchKey" ? true : throw new R2Exception($"R2 {operation}: HTTP 404 {ErrorCode(reply)}".TrimEnd());
+        if (reply.Body.Length > 0) return ErrorCode(reply) == "NoSuchKey" ? true : throw new R2Exception($"R2 {operation}: HTTP 404 {ErrorCode(reply)}".TrimEnd(), status: 404);
         if (!bucketKnown)
         {
             // a one-key listing, not HeadBucket: listing is a permission the store needs anyway, a token scoped to object read and write may lack HeadBucket

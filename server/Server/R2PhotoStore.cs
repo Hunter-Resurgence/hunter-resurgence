@@ -43,7 +43,7 @@ sealed class R2ConfigRedacted : JsonConverter<R2Config>
 
 /// <summary>R2 answered with an error, or did not answer: the operation, the HTTP status and the S3 error code. Never a key, a name or a signature.
 /// `Status` is that HTTP status, 0 when there was no usable answer.</summary>
-public sealed class R2Exception(string message, Exception? inner = null, int status = 0) : IOException(message, inner)
+public class R2Exception(string message, Exception? inner = null, int status = 0) : IOException(message, inner)
 {
     public int Status => status;
 }

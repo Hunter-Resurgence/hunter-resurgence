@@ -76,7 +76,7 @@ public class PictureReadLimitsTests
     public void AfterTheFailuresInARowReadsFailUnaskedUntilAProbeSucceeds()
     {
         var store = Store();
-        void Fails() => Assert.Throws<R2Exception>(() => Picture(store));
+        void Fails() => Assert.ThrowsAny<R2Exception>(() => Picture(store));
 
         down = true;
         Assert.Equal(6, Asks(() => { Fails(); Fails(); Fails(); }));  // two tries each
@@ -101,17 +101,17 @@ public class PictureReadLimitsTests
         for (var i = 0; i < 2; i++)
         {
             down = true;
-            Assert.Throws<R2Exception>(() => Picture(store));
+            Assert.ThrowsAny<R2Exception>(() => Picture(store));
             down = false;
             Assert.Null(Waited(() => store.Read(Account, "none.jpg")));
             down = true;
-            Assert.Throws<R2Exception>(() => Picture(store));
+            Assert.ThrowsAny<R2Exception>(() => Picture(store));
             down = false;
             Assert.Null(Waited(() => store.Stat(Account, "none.jpg")));
         }
         bucket.Fault = _ => FakeR2.Error(HttpStatusCode.Forbidden, "AccessDenied");
         for (var i = 0; i < 3; i++)
-            Assert.Equal(1, Asks(() => Assert.Throws<R2Exception>(() => Picture(store))));
+            Assert.Equal(1, Asks(() => Assert.ThrowsAny<R2Exception>(() => Picture(store))));
         Assert.Empty(log);
     }
 
@@ -120,7 +120,7 @@ public class PictureReadLimitsTests
     {
         var store = Store(Limits with { BreakerFailures = 1 });
         down = true;
-        Assert.Throws<R2Exception>(() => Picture(store));
+        Assert.ThrowsAny<R2Exception>(() => Picture(store));
         down = false;
         now = 30_000;
         held.Holds = _ => throw new InvalidOperationException("broken");  // a probe that ends in no answer about the store leaves the next read to probe
@@ -129,7 +129,7 @@ public class PictureReadLimitsTests
         var probe = Task.Run(() => Picture(store), TestContext.Current.CancellationToken);
         await held.WaitForAsync(1);
 
-        Assert.Equal(0, Asks(() => Assert.Throws<R2Exception>(() => Picture(store))));
+        Assert.Equal(0, Asks(() => Assert.ThrowsAny<R2Exception>(() => Picture(store))));
         held.Release.Set();
         Assert.NotNull(await probe);
         Assert.NotNull(Picture(store));
@@ -142,14 +142,14 @@ public class PictureReadLimitsTests
         held.Holds = _ => true;
         var first = Task.Run(() => Picture(store), TestContext.Current.CancellationToken);
         await held.WaitForAsync(1);
-        Assert.Equal(0, Asks(() => Assert.Throws<R2Exception>(() => Waited(() => store.Read(Account, "none.jpg")))));
+        Assert.Equal(0, Asks(() => Assert.ThrowsAny<R2Exception>(() => Waited(() => store.Read(Account, "none.jpg")))));
         held.Release.Set();
         Assert.NotNull(await first);
         held.Holds = _ => false;
 
         // the cap being one, a turn that any of these kept would fail the next
         down = true;
-        Assert.Throws<R2Exception>(() => Picture(store));
+        Assert.ThrowsAny<R2Exception>(() => Picture(store));
         down = false;
         Assert.Null(Waited(() => store.Read(Account, "none.jpg")));
         Assert.Single(Waited(() => store.List(Account)));
@@ -165,7 +165,7 @@ public class PictureReadLimitsTests
     {
         var store = Store(Limits with { BreakerFailures = 1 });
         down = true;
-        Assert.Throws<R2Exception>(() => Picture(store));
+        Assert.ThrowsAny<R2Exception>(() => Picture(store));
         down = false;
 
         Assert.NotNull(store.Read(Account, "1.jpg"));  // no player waits: a job, an upload
@@ -174,7 +174,7 @@ public class PictureReadLimitsTests
         Assert.True(Waited(() => store.Write(Account, "2.jpg", [4])));
         Assert.True(Waited(() => store.Delete(Account, "2.jpg")));
         Assert.Equal(1, Waited(() => store.DeleteAccount(Account)));
-        Assert.Equal(0, Asks(() => Assert.Throws<R2Exception>(() => Picture(store))));  // still open for a player's read
+        Assert.Equal(0, Asks(() => Assert.ThrowsAny<R2Exception>(() => Picture(store))));  // still open for a player's read
     }
 
     [Fact]
@@ -182,10 +182,10 @@ public class PictureReadLimitsTests
     {
         var store = Store(Limits with { Timeout = TimeSpan.FromMilliseconds(50) });
         held.Holds = _ => true;
-        Assert.Equal(2, Asks(() => Assert.Throws<R2Exception>(() => Picture(store))));
+        Assert.Equal(2, Asks(() => Assert.ThrowsAny<R2Exception>(() => Picture(store))));
         held.Holds = _ => false;
         down = true;
-        Assert.Equal(3, Asks(() => Assert.Throws<R2Exception>(() => store.Read(Account, "1.jpg"))));
+        Assert.Equal(3, Asks(() => Assert.ThrowsAny<R2Exception>(() => store.Read(Account, "1.jpg"))));
     }
 
     [Fact]
@@ -194,10 +194,10 @@ public class PictureReadLimitsTests
         var names = new KnownNamesPhotoStore(Store(Limits with { BreakerFailures = 1 }));
         bool Has() => Waited(() => names.Has(Account, "1.jpg"));
         down = true;
-        Assert.Throws<R2Exception>(() => Has());
+        Assert.ThrowsAny<R2Exception>(() => Has());
         down = false;
 
-        Assert.Equal(0, Asks(() => Assert.Throws<R2Exception>(() => Has())));  // refused, not "no"
+        Assert.Equal(0, Asks(() => Assert.ThrowsAny<R2Exception>(() => Has())));  // refused, not "no"
         Assert.True(names.Has(Account, "1.jpg"));  // a job lists for itself
         Assert.True(Has());
     }
@@ -269,6 +269,8 @@ public class PictureReadLimitsServerTests : StateTestBase, IAsyncLifetime
         state.CreateAccount(Owner, "second");
         token = state.Store.CreateToken(Owner);
         server = await Loopback.StartAsync(new Replay.Game(Cfg, state, tmp), tmp);
+        ThreadPool.GetMinThreads(out var workers, out _);
+        Assert.True(workers >= 4 * limits.AtOnce, $"the thread pool's minimum is {workers}");
     }
 
     /// <summary>A photo row of the owner's with its picture in the bucket; its link on the game's host.</summary>
@@ -338,6 +340,44 @@ public class PictureReadLimitsServerTests : StateTestBase, IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, upload.Status);
         Assert.Contains(bucket.Requests, r => r.StartsWith($"PUT photos/{Owner}/", StringComparison.Ordinal));
         Assert.Equal(HttpStatusCode.InternalServerError, await Get(link));
+    }
+
+    [Fact]
+    public async Task RequestsWaitingForOneListingAreRefusedInsteadOfHoldingThreads()
+    {
+        await Start(PhotoReadLimits.Default with { Timeout = TimeSpan.FromMinutes(2) });
+        held.Holds = _ => true;
+        // a signed-out visitor's unknown picture name asks for the account's list
+        var link = $"http://web.test/photos/{Owner}/display-{new string('0', 32)}.jpg";
+        var pictures = Enumerable.Range(0, 100).Select(_ => Get(link)).ToList();
+        await held.WaitForAsync(1);
+
+        while (pictures.Count(p => p.IsCompleted) < 99)
+            await Task.WhenAny(pictures.Where(p => !p.IsCompleted));
+        Assert.Equal(HttpStatusCode.OK, await Get("http://web.test/stats/online"));
+        Assert.Equal(1, held.Asked);
+        held.Release.Set();
+
+        var statuses = await Task.WhenAll(pictures);
+        Assert.Equal((1, 99), (statuses.Count(s => s == HttpStatusCode.NotFound), statuses.Count(s => s == HttpStatusCode.InternalServerError)));
+    }
+
+    [Theory]
+    [InlineData(Replay.GALLERY_LIST, "")]
+    [InlineData(Replay.PUBLIC_EXPEDITION, "expedition_id=9100")]
+    public async Task TheGamesPostsThatOnlyReadAreRefusedByAnOpenBreaker(string path, string form)
+    {
+        await Start(PhotoReadLimits.Default with { BreakerFailures = 1 });
+        var link = Photo();
+        using (var con = state.Store.Open(Owner))
+            con.Exec("INSERT INTO extras (account_id, path, body) VALUES ($a, 'Public_user_expedition__user_id=8__expedition_id=9100.json', ?)",
+                """{"expedition":{"id":9100},"kills":[{"id":1,"kill":{"photo":"https://pictures.test/a.jpg"}}]}""");
+        bucket.Fault = _ => FakeR2.Error(HttpStatusCode.ServiceUnavailable, "ServiceUnavailable");
+        Assert.Equal(HttpStatusCode.InternalServerError, await Get(link));
+        var asked = held.Asked;
+
+        Assert.Equal(HttpStatusCode.InternalServerError, (await Post(path, Encoding.ASCII.GetBytes(form))).Status);
+        Assert.Equal(asked, held.Asked);
     }
 
     [Fact]
