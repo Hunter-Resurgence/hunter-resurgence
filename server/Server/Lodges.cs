@@ -655,8 +655,8 @@ public sealed partial class State
 
     public byte[]? LodgeReply(long account, long id) => LodgeReply(account, id, false, out _);
 
-    /// <summary>Leave out of a lodge's reply each rack slot whose weapon (`weapon_id`, an item type id) is not of an item the account's inventory reply shows (<see cref="OwnRows"/>): the lodge editor lists
-    /// its weapons from that reply, and a racked type the list lacks stops the whole page (#2268). The stored row stays; the editor's next save empties the slot.</summary>
+    /// <summary>Leave out of a lodge's reply each rack slot whose weapon (`weapon_id`, an item type id) is not of an item the account's inventory shows: the lodge editor lists its weapons from the game's
+    /// own inventory (the connect reply; the rows and the filter of the inventory reply, <see cref="OwnRows"/>), and a racked type the list lacks stops the whole page (#2268). The stored row stays; the editor's next save empties the slot.</summary>
     void HideRackedNotOwned(Db con, JsonObject lodge)
     {
         if (lodge["weapon_slots"] is not JsonArray { Count: > 0 } racked) return;
