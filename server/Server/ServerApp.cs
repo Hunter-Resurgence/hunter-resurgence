@@ -151,7 +151,7 @@ public static class ServerApp
         if (o.Game.State is { Online: true } state && o.WorkDir is not null)
         {
             state.TrophyAlert = text => Alerts.Review(o.Game.Cfg, text);
-            state.HuntAlert = text => Alerts.Review(o.Game.Cfg, text);
+            state.HuntPost = text => Alerts.ReviewAccepted(o.Game.Cfg, text);
             state.ListStrayTrophyPosts();  // the settings were applied before the alert existed: the posts of an older webhook that wait for a hand delete are alerted at the start
             state.ReadAlert = (account, limit) => state.Guard.Raise(account, "\U0001F6A8", "Read limit hit", fields: [("limit", limit)]);
             state.WriteAlert = (account, limit) => Alerts.Review(o.Game.Cfg, Alerts.Text("\U0001F6A6", "Write limit hit", $"review diagnostics {account}",
@@ -363,13 +363,29 @@ public static class ServerApp
                 try
                 {
                     while (await tick.WaitForNextTickAsync(app.Lifetime.ApplicationStopping))
-                        try { hunts.CloseStaleHunts(); hunts.ReportHeldHunts(); }  // the hunts of held accounts, after they are stored: the sweep also finds those a disconnect or a restart closed
+                        try { hunts.CloseStaleHunts(); }
                         catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException)  // retried at the next tick
                         {
                             Console.Error.WriteLine("stale hunts: " + e.Message);
                             ErrorReports.Capture(e, "stale hunts");
                         }
                         finally { try { hunts.Places?.Expire(); } catch (Exception e) { ErrorReports.Capture(e, "places"); } }  // an idle server forgets the places too; a failure here never stops the sweep
+                }
+                catch (OperationCanceledException) { }
+            }));
+        if (o.Game.State is { } reporter)  // the hunt lines of held accounts (docs/server.md#operator-holds): a loop of their own, so a slow channel or a big database never holds up the stale closes
+            app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
+            {
+                using var tick = new PeriodicTimer(StaleSweep);
+                try
+                {
+                    while (await tick.WaitForNextTickAsync(app.Lifetime.ApplicationStopping))
+                        try { await reporter.ReportHeldHunts(); }
+                        catch (Exception e) when (e is not OperationCanceledException)  // logged, and tried again at the next tick
+                        {
+                            Console.Error.WriteLine("held hunts: " + e.Message);
+                            ErrorReports.Capture(e, "held hunts");
+                        }
                 }
                 catch (OperationCanceledException) { }
             }));

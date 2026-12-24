@@ -1,6 +1,7 @@
 // The hunt report and the flags of held accounts (docs/server.md#operator-holds): the `Held account hunt` line after each hunt and `admin hold --report`.
 // Everything is read from what a hunt stored, outside any transaction of the game's requests; the one write is the mark `expeditions.held_reported`.
 using System.Globalization;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using static System.FormattableString;
 
@@ -10,66 +11,109 @@ public sealed partial class State
 {
     // the flags' rules, each written down in docs/server.md#operator-holds
     const int FlagDays = 14, FlagMinSeconds = 20 * 60, FlagMinServerHunts = 20, FlagMinServerHarvests = 50, FlagMinTop = 3, FlagRegularKills = 6, FlagFarPairs = 2;
-    const double TopRating = 0.9, FlagTopTimes = 3, FlagRegularGap = 60, FlagRegularSpread = 0.15, FlagFarSeconds = 120, FlagFarMetres = 600;
+    const double TopRating = 0.9, FlagTopTimes = 3, FlagRegularGap = 60, FlagRegularSpread = 0.15, FlagFarSeconds = 120, FlagFarMetres = 600,
+        FlagFarSpeed = 1.2 * MaxSpeed;  // faster than anyone drives, with a margin
 
-    /// <summary>Where the hunt line of a held account goes (the review channel); null: nothing is reported or marked.</summary>
-    public Action<string>? HuntAlert { get; set; }
+    // the hunt lines: at most these a sweep (a Discord webhook takes 30 messages a minute, and the other alerts share it), so many tries for one that fails, and how long one line may be (Discord takes 2,000 characters)
+    const int HuntLinesPerSweep = 5, HuntLineTries = 60, HuntLineMax = 1900, HuntLineSpecies = 8;
+    const int HuntLineSilence = 10 * 60;  // a hunt closed for silence is reported after this many seconds of it: until then a late heartbeat may well reopen it
+
+    /// <summary>Posts the hunt line of a held account and says why it was not accepted (null: it was); unset: nothing is reported.</summary>
+    public Func<string, Task<string?>>? HuntPost { get; set; }
+
+    readonly Dictionary<(long Account, long Hunt), int> huntTries = [];  // the lines that failed; the sweep's alone, which never runs twice at once
+
+    /// <summary>A closed hunt whose line is due: it ended at <c>End</c>; <c>Posted</c> is the end an earlier line of it had, 0 without one.</summary>
+    readonly record struct DueHunt(long Account, long Hunt, double End, double Posted, long? Reserve);
 
     /// <summary>One hunt of one account. <see cref="HarvestsBy"/> and <see cref="Shot"/> are filled only for the account that is reported on.</summary>
     sealed class HuntFigures
     {
-        public long Id, FirstEvent, UntilEvent = long.MaxValue, BestSpecies;
+        public long Id, BestSpecies;
         public long? Reserve;
         public double Start, Seconds, Gm;
         public double? End, Best, BestRating;
-        public bool Heartbeat;
         public int Kills, Harvests, Top;
         public Dictionary<long, int>? HarvestsBy;
         public List<(object Individual, string Harvest)>? Shot;
     }
 
-    /// <summary>The server's figures of one reserve: its hunts of at least 20 minutes of the last 14 days, without the account reported on and the banned ones.</summary>
+    /// <summary>The server's figures of one reserve: its hunts of at least 20 minutes of the last 14 days, without the held and the banned accounts.</summary>
     sealed record ReserveFigures(int Hunts, long Harvests, long Top, double RateP95, double Seconds, double Kills, double HarvestsPerHunt, double Rate, double Gm, double? BestRating);
 
-    /// <summary>One line to the review channel for each hunt of a held account that ended under the hold and has none yet. The server's sweep, so also after a restart.
-    /// The hunt is marked as its line is posted: one line a hunt, whatever closes or reopens it. A hunt with no heartbeat is empty and gets none (a late heartbeat reopens it, and then it gets one).</summary>
-    public void ReportHeldHunts()
+    /// <summary>One line to the review channel for each hunt of a held account that ended under the hold and has none yet, and one more when a late heartbeat reopened it after its line. The server's sweep, a few lines at a time,
+    /// so also after a restart. A hunt is marked once its line was accepted; one that keeps failing is given up with a line in the log. A hunt with no heartbeat is empty and gets none (a late heartbeat reopens it, and then it gets one).</summary>
+    public async Task ReportHeldHunts()
     {
-        if (HuntAlert is not { } post) return;
+        if (HuntPost is not { } post) return;
+        var due = DueHunts().OrderBy(d => huntTries.GetValueOrDefault((d.Account, d.Hunt))).ThenBy(d => d.End).Take(HuntLinesPerSweep).ToList();  // a failing one never holds up the others
+        if (due.Count == 0) return;
+        var server = ServerFigures([.. due.Where(d => d.Reserve is not null).Select(d => d.Reserve!.Value)], medians: false);
+        foreach (var d in due)
+        {
+            var key = (d.Account, d.Hunt);
+            string? why;
+            try
+            {
+                if (HuntLine(d, server) is not { } text) continue;  // reopened since it was read
+                why = await post(text);
+            }
+            catch (Exception e)
+            {
+                why = $"{e.GetType().Name}: {e.Message}";
+                if (!huntTries.ContainsKey(key)) ErrorReports.Capture(e, "held hunts");
+            }
+            if (why is not null)
+            {
+                var tries = huntTries[key] = huntTries.GetValueOrDefault(key) + 1;
+                if (tries < HuntLineTries) continue;
+                Console.Error.WriteLine($"held hunts: account {d.Account} hunt {d.Hunt}: its line was not posted in {tries} tries and is given up ({why}); `admin hold --report {d.Account}` shows the hunt");
+            }
+            huntTries.Remove(key);
+            using var con = Con(d.Account);
+            con.Exec("UPDATE expeditions SET held_reported = ? WHERE account_id = $a AND id = ?", d.End, d.Hunt);  // the end the line had: a hunt that goes on after it differs, and gets the corrected line
+        }
+    }
+
+    /// <summary>The hunts of held accounts whose line is due. `held_reported` is NULL for a hunt that ended before this server first ran, or that an older one made: never reported.</summary>
+    List<DueHunt> DueHunts()
+    {
         List<(long Account, long Since)> held;
         using (var con = Store.Open())
             held = [.. con.Rows("SELECT a.id, h.ts FROM held_accounts h JOIN accounts a ON a.steam_id64 = h.steam_id64").Select(r => ((long)r[0], (long)r[1]))];
+        var due = new List<DueHunt>();
+        var silent = SilenceCut(Clock(), HuntLineSilence);
         foreach (var (account, since) in held)
             try
             {
                 using var con = Con(account);
-                var due = con.Rows("SELECT id FROM expeditions WHERE account_id = $a AND end_ts >= ? AND last_seen IS NOT NULL AND held_reported IS NULL", since).Select(r => (long)r[0]).ToHashSet();
-                if (due.Count == 0) continue;
-                var hunts = HuntsFigures(con, detail: true).Where(h => due.Contains(h.Id)).ToList();
-                var server = ServerFigures(account, hunts);
-                var handle = Alerts.Handle(Store.HandleOf(account) ?? "");
-                foreach (var h in hunts)
-                {
-                    var text = HuntLine(con, account, handle, h, h.Reserve is { } r ? server.GetValueOrDefault(r) : null);
-                    if (con.Exec("UPDATE expeditions SET held_reported = 1 WHERE account_id = $a AND id = ? AND held_reported IS NULL", h.Id) > 0)
-                        post(text);
-                }
+                // closed for silence (it ended at its last heartbeat and is the latest one): held back, as a late heartbeat reopens it
+                due.AddRange(con.Rows("SELECT e.id, e.end_ts, e.held_reported, e.reserve FROM expeditions e WHERE e.account_id = $a AND e.end_ts >= ? AND e.last_seen IS NOT NULL AND e.held_reported <> e.end_ts"
+                                      + " AND (e.end_ts <> e.last_seen OR e.last_seen < ? OR EXISTS (SELECT 1 FROM expeditions n WHERE n.account_id = $a AND n.id > e.id))", since, silent)
+                    .Select(r => new DueHunt(account, (long)r[0], Convert.ToDouble(r[1]), Convert.ToDouble(r[2]), r[3] as long?)));
             }
-            catch (Exception e)  // the hunt is stored already: nothing of it can be lost here, and the next sweep tries again
+            catch (Exception e)  // the next sweep tries again
             {
                 Console.Error.WriteLine($"held hunts: account {account}: {e.GetType().Name}: {e.Message}");
                 ErrorReports.Capture(e, "held hunts");
             }
+        return due;
     }
 
-    string HuntLine(Db con, long account, string handle, HuntFigures h, ReserveFigures? server)
+    /// <summary>The line of a due hunt; null when it is not closed at that end any more. The lists are cut and the flags come before them, so no hunt makes a line the channel refuses.</summary>
+    string? HuntLine(DueHunt d, Dictionary<long, ReserveFigures> server)
     {
-        var flags = Flags(h, server, Shots(con, h));
-        return Alerts.Text("\U0001F441", "Held account hunt", $"admin hold --report {account}",
-            ("handle", handle), ("account", account), ("reserve", HuntReserve(h)), ("hunt", Invariant($"{h.Id}, ended {HuntTime(h.End ?? h.Start)}")),
-            ("duration", Invariant($"{h.Seconds / 60:0} min")), ("kills", SpeciesCounts(KillsBy(con, h))), ("harvests", SpeciesCounts(h.HarvestsBy!)),
-            ("gm$", Invariant($"{h.Gm:0}")), ("best trophy", TrophyText(h)),
-            ("\u26A0 flags (hints, not proof; nothing is done by itself)", flags.Count > 0 ? string.Join("; ", flags) : null));
+        using var con = Con(d.Account);
+        if (HuntsWhere(con, "id = ? AND end_ts = ?", d.Hunt, d.End) is not [var h]) return null;
+        AddHarvests(con, [h], detail: true, pay: true);
+        var flags = Flags(h, h.Reserve is { } r ? server.GetValueOrDefault(r) : null, Shots(con, h));
+        var text = Alerts.Text("\U0001F441", "Held account hunt", $"admin hold --report {d.Account}",
+            ("handle", Alerts.Handle(Store.HandleOf(d.Account) ?? "")), ("account", d.Account), ("reserve", HuntReserve(h)), ("hunt", Invariant($"{h.Id}, ended {HuntTime(d.End)}")),
+            ("corrected", d.Posted > 0 ? $"the hunt went on after an earlier end, {HuntTime(d.Posted)}" : null), ("duration", Invariant($"{h.Seconds / 60:0} min")),
+            ("\u26A0 flags (hints, not proof; nothing is done by itself)", flags.Count > 0 ? string.Join("; ", flags) : null),
+            ("kills", SpeciesCounts(KillsBy(con, h), HuntLineSpecies)), ("harvests", SpeciesCounts(h.HarvestsBy!, HuntLineSpecies)),
+            ("gm$", Invariant($"{h.Gm:0}")), ("best trophy", TrophyText(h)));
+        return text.Length > HuntLineMax ? text[..HuntLineMax] : text;
     }
 
     /// <summary>`admin hold --report`: the account's hunts that started in the last <paramref name="days"/> days, oldest first, each figure with the server's median of the reserve next to it. Null: the account is not held.</summary>
@@ -80,7 +124,7 @@ public sealed partial class State
         string? note;
         using (var store = Store.Open())
         {
-            if (store.Rows("SELECT h.ts, h.reason, (SELECT n.ts || ' ' || n.note FROM held_notes n WHERE n.steam_id64 = h.steam_id64 ORDER BY n.id DESC LIMIT 1)"
+            if (store.Rows("SELECT h.ts, h.reason, (SELECT n.ts || ' ' || n.note FROM held_notes n WHERE n.steam_id64 = h.steam_id64 AND n.hold = h.note_hold ORDER BY n.id DESC LIMIT 1)"
                            + " FROM held_accounts h JOIN accounts a ON a.steam_id64 = h.steam_id64 WHERE a.id = ?", account).FirstOrDefault() is not { } hold)
                 return null;
             (since, reason, note) = ((long)hold[0], (string)hold[1], hold[2] as string);
@@ -88,15 +132,15 @@ public sealed partial class State
         var lines = new List<string> { Invariant($"held account {account} ({Store.HandleOf(account)}), held since {HuntTime(since)}: {reason}") };
         if (note?.Split(' ', 2) is [var at, var text]) lines.Add(Invariant($"newest note {HuntTime(long.Parse(at, CultureInfo.InvariantCulture))}: {text}"));
         using var con = Con(account);
-        var from = Clock() - days * 86400.0;
-        var hunts = HuntsFigures(con, detail: true).Where(h => h.Start >= from).ToList();
+        var hunts = HuntsWhere(con, "start_ts >= ?", Clock() - days * 86400.0);
         if (hunts.Count == 0)
         {
             lines.Add(Invariant($"no hunt in the last {days} days"));
             return lines;
         }
-        var server = ServerFigures(account, hunts);
-        lines.Add(Invariant($"in brackets: the median of the server's hunts of at least {FlagMinSeconds / 60} minutes by other accounts on the same reserve in the last {FlagDays} days; \u26A0 flags are hints, not proof"));
+        AddHarvests(con, hunts, detail: true, pay: true);
+        var server = ServerFigures([.. hunts.Where(h => h.Reserve is not null).Select(h => h.Reserve!.Value)], medians: true);
+        lines.Add(Invariant($"in brackets: the median of the server's hunts of at least {FlagMinSeconds / 60} minutes by accounts that are not held, on the same reserve in the last {FlagDays} days; \u26A0 flags are hints, not proof"));
         foreach (var h in hunts)
         {
             var s = h.Reserve is { } r ? server.GetValueOrDefault(r) : null;
@@ -117,43 +161,47 @@ public sealed partial class State
     static string HuntTime(double ts) => DateTimeOffset.FromUnixTimeSeconds((long)ts).ToString("u", CultureInfo.InvariantCulture);
     string HuntReserve(HuntFigures h) => h.Reserve is { } r ? ReserveName(JsonValue.Create(r)) : "none";
     string HuntSpecies(long species) => species < 0 ? "unknown" : BoardName(JsonValue.Create(species));
-    string SpeciesCounts(Dictionary<long, int> by) =>
-        by.Count == 0 ? "none" : string.Join(", ", by.OrderByDescending(s => s.Value).ThenBy(s => s.Key).Select(s => Invariant($"{HuntSpecies(s.Key)} {s.Value}")));
     string TrophyText(HuntFigures h) => h.Best is not { } score ? "none"
         : Invariant($"{score:0.##} {HuntSpecies(h.BestSpecies)}") + (h.BestRating is { } rating ? Invariant($", {rating * 100:0}% of its range") : "");
 
-    /// <summary>The account's hunts, oldest first, with what their harvests give (`con` is the account's). <paramref name="detail"/> keeps what only the reported account needs.</summary>
-    List<HuntFigures> HuntsFigures(Db con, bool detail)
+    /// <summary>The counts by species, the most first; past <paramref name="most"/> species only how many more there are (a game can report species of its own making).</summary>
+    string SpeciesCounts(Dictionary<long, int> by, int most = int.MaxValue)
     {
-        List<HuntFigures> hunts = [.. con.Rows("SELECT id, reserve, start_ts, end_ts, last_seen, first_event FROM expeditions WHERE account_id = $a ORDER BY id").Select(r =>
+        if (by.Count == 0) return "none";
+        var listed = string.Join(", ", by.OrderByDescending(s => s.Value).ThenBy(s => s.Key).Take(most).Select(s => Invariant($"{HuntSpecies(s.Key)} {s.Value}")));
+        return by.Count > most ? Invariant($"{listed} and {by.Count - most} more species") : listed;
+    }
+
+    /// <summary>The account's hunts that match <paramref name="where"/>, oldest first (`con` is the account's).</summary>
+    static List<HuntFigures> HuntsWhere(Db con, string where, params object[] args) =>
+        [.. con.Rows($"SELECT id, reserve, start_ts, end_ts, last_seen FROM expeditions WHERE account_id = $a AND {where} ORDER BY id", args).Select(r =>
         {
             var start = Convert.ToDouble(r[2]);
             double? end = r[3] is DBNull ? null : Convert.ToDouble(r[3]);
-            var seen = r[4] is not DBNull;
             return new HuntFigures
             {
-                Id = (long)r[0], Reserve = r[1] as long?, Start = start, End = end, Heartbeat = seen,
-                Seconds = seen ? Math.Max(0, (end ?? Convert.ToDouble(r[4])) - start) : 0,  // as the server's playtime counts it (HuntingStats)
-                FirstEvent = r[5] is long first ? first : long.MaxValue,
-                HarvestsBy = detail ? [] : null, Shot = detail ? [] : null,
+                Id = (long)r[0], Reserve = r[1] as long?, Start = start, End = end,
+                Seconds = r[4] is DBNull ? 0 : Math.Max(0, (end ?? Convert.ToDouble(r[4])) - start),  // as the server's playtime counts it (HuntingStats)
             };
         })];
-        var next = long.MaxValue;
-        for (var i = hunts.Count - 1; i >= 0; i--)
-            (hunts[i].UntilEvent, next) = (next, Math.Min(next, hunts[i].FirstEvent));
+
+    /// <summary>What the harvests of these hunts of the account give, read through `harvests_expedition`: never the account's other harvests. <paramref name="detail"/> keeps what only the reported account needs, <paramref name="pay"/> reads their gm$.</summary>
+    void AddHarvests(Db con, List<HuntFigures> hunts, bool detail, bool pay)
+    {
         var byId = hunts.ToDictionary(h => h.Id);
-        var paid = new Dictionary<long, double>();  // gm$ paid by kill, bonuses included
-        foreach (var w in con.Rows("SELECT summary, amount FROM wallet_log WHERE account_id = $a AND currency = 'gm' AND amount > 0"))
-            if ((string)w[0] is var summary && summary.StartsWith(RewardPrefix, StringComparison.Ordinal) && summary.EndsWith(')')
-                && long.TryParse(summary.AsSpan(RewardPrefix.Length, summary.Length - RewardPrefix.Length - 1), out var kill))
-                paid[kill] = paid.GetValueOrDefault(kill) + Convert.ToDouble(w[1]);
+        var rewards = new Dictionary<string, HuntFigures>();  // the wallet row's summary of each kill
+        if (detail)
+            foreach (var h in hunts)
+                (h.HarvestsBy, h.Shot) = ([], []);
+        // CROSS JOIN keeps the harvests the outer loop, as in HuntKills
         foreach (var r in con.Rows("SELECT json_extract(h.body, '$.expedition_id'), k.kill_id, k.species, json_extract(h.body, '$.score')" + (detail ? ", k.individual, k.harvest" : "")
-                                   + $" FROM kills k JOIN harvests h ON h.account_id = $a AND h.kill_id = k.kill_id WHERE k.account_id = $a AND {Facts.NotCarcass("h.body")} ORDER BY k.kill_id"))
+                                   + " FROM harvests h CROSS JOIN kills k ON k.account_id = $a AND k.kill_id = h.kill_id WHERE h.account_id = $a"
+                                   + $" AND json_extract(h.body, '$.expedition_id') IN (SELECT value FROM json_each(?)) AND {Facts.NotCarcass("h.body")} ORDER BY k.kill_id", JsonSerializer.Serialize(byId.Keys)))
         {
             if (r[0] is not long id || !byId.TryGetValue(id, out var hunt)) continue;
             var species = r[2] is long sp ? sp : -1;
             hunt.Harvests++;
-            hunt.Gm += paid.GetValueOrDefault((long)r[1]);
+            if (pay) rewards[Invariant($"{RewardPrefix}{(long)r[1]})")] = hunt;
             if (detail)
             {
                 hunt.HarvestsBy![species] = hunt.HarvestsBy.GetValueOrDefault(species) + 1;
@@ -167,14 +215,16 @@ public sealed partial class State
             if (hunt.Best is null || (rating ?? -1, score).CompareTo((hunt.BestRating ?? -1, hunt.Best.Value)) > 0)
                 (hunt.Best, hunt.BestRating, hunt.BestSpecies) = (score, rating, species);
         }
-        return hunts;
+        if (rewards.Count > 0)  // gm$ paid for these kills, bonuses included
+            foreach (var w in con.Rows("SELECT summary, amount FROM wallet_log WHERE account_id = $a AND currency = 'gm' AND amount > 0 AND summary IN (SELECT value FROM json_each(?))", JsonSerializer.Serialize(rewards.Keys)))
+                rewards[(string)w[0]].Gm += Convert.ToDouble(w[1]);
     }
 
     /// <summary>The animals killed in the hunt (event 2), by the species of each one's sighting.</summary>
     Dictionary<long, int> KillsBy(Db con, HuntFigures h)
     {
         var by = new Dictionary<long, int>();
-        foreach (var r in con.Rows("SELECT id, body FROM events WHERE account_id = $a AND id > ? AND id <= ? AND event = 2", h.FirstEvent, h.UntilEvent))
+        foreach (var r in con.Rows("SELECT id, body FROM events WHERE account_id = $a AND event = 2 AND ts >= ? AND ts <= ?", h.Start, h.End ?? Clock()))
         {
             long species = -1;
             try
@@ -222,7 +272,9 @@ public sealed partial class State
             var gap = b.Ts - a.Ts;
             sum += gap;
             squares += gap * gap;
-            if (gap <= FlagFarSeconds && Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Z - a.Z) * (b.Z - a.Z)) >= FlagFarMetres) far++;
+            var metres = Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Z - a.Z) * (b.Z - a.Z));
+            // a time is its heartbeat's receipt: the shots may lie up to one beat further apart than that says (two kills of one beat are not 0 s apart)
+            if (gap <= FlagFarSeconds && metres >= FlagFarMetres && metres > FlagFarSpeed * (gap + HEARTBEAT_INTERVAL)) far++;
         }
         if (shots.Count >= FlagRegularKills)
         {
@@ -233,38 +285,32 @@ public sealed partial class State
                 flags.Add(Invariant($"{shots.Count} kills spaced regularly: every {mean:0} s, \u00B1{spread:0} s"));
         }
         if (far >= FlagFarPairs)
-            flags.Add(Invariant($"{far} kills within {FlagFarSeconds:0} s of the one before and {FlagFarMetres:0} m or more from it"));
+            flags.Add(Invariant($"{far} kills within {FlagFarSeconds:0} s of the one before, {FlagFarMetres:0} m or more away and faster than {FlagFarSpeed:0} m/s"));
         return flags;
     }
 
-    /// <summary>The server's figures of the reserves of these hunts, from every other account that hunted there in the last 14 days.</summary>
-    Dictionary<long, ReserveFigures> ServerFigures(long except, List<HuntFigures> of)
+    /// <summary>The server's figures of these reserves, from the hunts there of every account that is neither held nor banned. <paramref name="medians"/> reads what only `hold --report` prints (kills and gm$ of every hunt).</summary>
+    Dictionary<long, ReserveFigures> ServerFigures(HashSet<long> reserves, bool medians)
     {
-        var reserves = of.Where(h => h.Reserve is not null).Select(h => h.Reserve!.Value).ToHashSet();
         var found = new Dictionary<long, ReserveFigures>();
         if (reserves.Count == 0) return found;
         var since = Clock() - FlagDays * 86400.0;
+        var among = JsonSerializer.Serialize(reserves);
         List<long> accounts;
         using (var store = Store.Open())
-            accounts = [.. store.UncheckedRows(Invariant($"SELECT DISTINCT e.account_id FROM expeditions e JOIN accounts a ON a.id = e.account_id WHERE a.banned = 0 AND e.account_id <> {except} AND e.end_ts >= {since:R} AND e.reserve IN ({string.Join(',', reserves)})"))
-                .Select(r => (long)r[0])];
+            accounts = [.. store.UncheckedRows(Invariant($"SELECT DISTINCT e.account_id FROM expeditions e JOIN accounts a ON a.id = e.account_id WHERE a.banned = 0 AND e.end_ts >= {since:R} AND e.reserve IN ({string.Join(',', reserves)})")
+                                               + " AND NOT EXISTS (SELECT 1 FROM held_accounts h WHERE h.steam_id64 = a.steam_id64)").Select(r => (long)r[0])];
         var population = new List<HuntFigures>();
         foreach (var account in accounts)
         {
             if (account == LocalAccount) continue;
             using var con = Con(account);
-            var hunts = HuntsFigures(con, detail: false);
-            var counted = hunts.Where(h => h.End >= since && h.Start >= PlaytimeSince && h.Seconds >= FlagMinSeconds && h.Reserve is { } r && reserves.Contains(r)).ToList();
+            var counted = HuntsWhere(con, "end_ts >= ? AND start_ts >= ? AND last_seen IS NOT NULL AND end_ts - start_ts >= ? AND reserve IN (SELECT value FROM json_each(?))", since, PlaytimeSince, FlagMinSeconds, among);
             if (counted.Count == 0) continue;
-            // the kills of all of them in one read of the account's death rows, each put into its hunt by the row ids
-            var i = 0;
-            foreach (var death in con.Rows("SELECT id FROM events WHERE account_id = $a AND event = 2 AND id > ? ORDER BY id", counted.Min(h => h.FirstEvent)))
-            {
-                var id = (long)death[0];
-                while (i < counted.Count && counted[i].UntilEvent < id) i++;
-                if (i == counted.Count) break;
-                if (id > counted[i].FirstEvent) counted[i].Kills++;
-            }
+            AddHarvests(con, counted, detail: false, pay: medians);
+            if (medians)
+                foreach (var h in counted)
+                    h.Kills = (int)(long)con.Scalar("SELECT COUNT(*) FROM events WHERE account_id = $a AND event = 2 AND ts >= ? AND ts <= ?", h.Start, h.End!.Value)!;
             population.AddRange(counted);
         }
         foreach (var on in population.GroupBy(h => h.Reserve!.Value))
