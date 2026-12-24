@@ -40,13 +40,13 @@ public class RequestLogTests : IDisposable
         Assert.Equal(65536, ((string)line["body"]!).Length);
     }
 
-    static string ConsoleOf(Reply reply, string path, string? direct = null)
+    static string ConsoleOf(Reply reply, string path, string? direct = null, string method = "GET", string host = "signup.test")
     {
         var (old, output) = (Console.Out, new StringWriter());
         Console.SetOut(output);
         try
         {
-            new RequestLog(console: true, null).Write(new Req("GET", "signup.test", path, "", _ => null, [], false, DirectHost: direct), reply);
+            new RequestLog(console: true, null, webHost: "web.test").Write(new Req(method, host, path, "", _ => null, [], false, DirectHost: direct), reply);
             return output.ToString();
         }
         finally
@@ -63,6 +63,27 @@ public class RequestLogTests : IDisposable
         Assert.Equal("", ConsoleOf(R(200, """{"status":"pending"}"""), "/auth/link/abc"));
         Assert.Single(ConsoleOf(R(200, """{"status":"ok"}"""), "/auth/link/abc").Split('\n', StringSplitOptions.RemoveEmptyEntries));
         Assert.Single(ConsoleOf(R(404, """{"status":"expired"}"""), "/auth/link/abc").Split('\n', StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    [Theory]
+    [InlineData("/auth/me")]
+    [InlineData("/account/friends")]
+    [InlineData("/account/messages")]
+    [InlineData("/account/events")]
+    [InlineData("/account/donate")]
+    [InlineData("/stats/online")]
+    public void TestASuccessfulPollOfTheWebHostIsNotPrintedButAFailureAnotherMethodOrAnotherHostIs(string path)
+    {
+        string Printed(int status, string method = "GET", string host = "web.test") => ConsoleOf(R(status, "{}"), path, method: method, host: host);
+        Assert.Equal("", Printed(200));
+        Assert.Equal("", Printed(304));
+        Assert.Equal("", Printed(200, "HEAD"));
+        foreach (var status in new[] { 401, 404, 429, 500, 503 })
+            Assert.Contains($" {status} GET web.test{path}", Printed(status));
+        Assert.Contains($" 200 POST web.test{path}", Printed(200, "POST"));
+        Assert.Contains($" 200 GET game_web.test{path}", Printed(200, host: "game_web.test"));
+        foreach (var longer in new[] { path + "/12", path + "/" })
+            Assert.Contains($" 200 GET web.test{longer}", ConsoleOf(R(200, "{}"), longer, host: "web.test"));
     }
 
     [Fact]
