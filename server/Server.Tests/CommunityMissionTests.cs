@@ -10,7 +10,7 @@ public class CommunityMissionTests : StateTestBase
     const long B = 8;
 
     // mission 1 is the event's personal one; community 1 needs 41 harvests (3 at the default divisor 20), community 2 needs 40 spots (2), both made-up numbers
-    static readonly Facts EventFacts = Facts.Parse("""
+    static readonly Facts EventFacts = Fixtures.FactsNotJudgingAmmo("""
         {"format": 1,
          "events": {"season": {"title": "Season", "missions": [1], "items": [10], "community": [
            {"id": 1, "title": "Harvest a Test Deer", "target": 41, "gm": 100, "em": 5},

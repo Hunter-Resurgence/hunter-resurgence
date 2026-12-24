@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json.Nodes;
 using Resurgence.Server;
 using static Resurgence.Server.Tests.Fixtures;
@@ -9,7 +11,8 @@ public class AmmoTableTests : StateTestBase
 {
     static readonly Facts F = Facts.Default;
 
-    /// <summary>The table as the game's sample carries it: the facts file's lists, none for the two creatures, which are younger than the sample.</summary>
+    /// <summary>A sample as an install older than the event carries it: the facts file's lists, none for the two creatures. Made from the facts, so it proves only that the sample is not read
+    /// (<see cref="TheTableIsTheListOfAnInstallsConnectSample"/> pins the rows).</summary>
     static JsonArray SampleTable()
     {
         var table = F.AmmoTable();
@@ -63,11 +66,28 @@ public class AmmoTableTests : StateTestBase
     }
 
     [Fact]
-    public void ASpeciesWithoutARowIsNotDisqualified()  // no kill is taken for a gap in the file; the gap is logged
+    public void ASpeciesWithoutARowPermitsNothing()  // a gap in the file refuses, it never permits everything
     {
         var s = Server(SampleTable());
-        Assert.Null(s.AmmoCheck(new JsonObject { ["ammunition_id"] = 241 }, 59, null, default));
+        foreach (var ammo in F.SpeciesAmmo.Values.SelectMany(a => a).Distinct())
+            Assert.NotNull(s.AmmoCheck(new JsonObject { ["ammunition_id"] = ammo }, 59, null, default));
     }
+
+    [Fact]
+    public void TheInGameCatalogueShowsTheFactsListNotTheRecordedOne()
+    {
+        var app = APP;  // a catalogue recorded during the event: silver (962) permitted on normal animals
+        app["species"] = new JsonArray([.. new long[] { 0, 100, 22, 59 }.Select(id => (JsonNode?)new JsonObject { ["id"] = id, ["name"] = "x", ["ethicalAmmo"] = new JsonArray(962) })]);
+        var s = new State(Path.Combine(tmp, "catalogue.db"), Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: F);
+        var shown = JsonNode.Parse(s.ClientApplicationReply())!["species"]!.AsArray().Select(sp => sp!["ethicalAmmo"]!.AsArray().Select(a => Py.L(a)).ToArray()).ToList();
+        Assert.Equal([F.SpeciesAmmo[0], F.SpeciesAmmo[0], [], []], shown);
+    }
+
+    /// <summary>The first 128 bits of the SHA-256 of `ethical` as compact JSON in the connect sample of a developer's install, taken when the rows were written: a changed or wrong id fails here, without game data in
+    /// the repository. `check-facts` compares the sample of the install a server runs on.</summary>
+    [Fact]
+    public void TheTableIsTheListOfAnInstallsConnectSample() =>
+        Assert.Equal("52ff13deaee1dec47b3c87d801dcad73", Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(F.AmmoTable().ToJsonString())), 0, 16));
 
     [Fact]
     public void EverySpeciesThatCanBeScoredHasARow()  // a species without a row must score nothing

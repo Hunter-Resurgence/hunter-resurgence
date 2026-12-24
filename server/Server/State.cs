@@ -1386,22 +1386,22 @@ public sealed partial class State
         : (null, "hunt");
 
     /// <summary>The permitted ammo of a species by its id (a non-typical id uses the typical one's list): the event's list for an animal that event possesses (<paramref name="possessedBy"/>, <see cref="KindOf"/>,
-    /// <see cref="Facts.EventEthical"/>), else the facts file's list of the species; null if it has none (`no_rule`: the dogs, ...) or no row (<see cref="HasAmmoRow"/>): the ammunition is not judged.</summary>
+    /// <see cref="Facts.EventEthical"/>), else the facts file's list of the species. Null if the species has none by design (`no_rule`: the dogs, ...): the ammunition is not judged. Empty if the file has no row for it (<see cref="HasAmmoRow"/>): nothing is permitted.</summary>
     JsonArray? Allowed(JsonNode? sp, string? possessedBy)
     {
         if (sp is null) return null;
         if (possessedBy is not null && facts.EventEthical(possessedBy) is { } ev) return ev.Ammo;
         var id = Mod100(sp);
-        return HasAmmoRow(id) && ethicalAmmo[(int)id] is JsonArray { Count: > 0 } a ? a : null;
+        if (!HasAmmoRow(id)) return [];  // a gap in the file refuses, it never permits everything
+        return ethicalAmmo[(int)id] is JsonArray { Count: > 0 } a ? a : null;
     }
 
-    /// <summary>Whether the facts file has a `species_rules` row for the species; one it lacks is logged, once. Its kills are not judged by their ammunition and are not disqualified: the facts file has no score
-    /// family or variant for such a species either, so they score nothing.</summary>
+    /// <summary>Whether the facts file has a `species_rules` row for the species; one it lacks is logged, once, to stderr (a command's stdout is its JSON). No ammunition is permitted on it (<see cref="Allowed"/>).</summary>
     bool HasAmmoRow(long id)
     {
         if (facts.SpeciesAmmo.ContainsKey((int)id)) return true;
         if (unruled.TryAdd(id, true))
-            Console.WriteLine($"harvest rule: species {id} {SpeciesName(JsonValue.Create(id))} has no row in the facts file (species_rules): its ammunition is not judged");
+            Console.Error.WriteLine($"harvest rule: species {id} {SpeciesName(JsonValue.Create(id))} has no row in the facts file (species_rules): no ammunition is permitted on it");
         return false;
     }
 
@@ -2403,7 +2403,7 @@ public sealed partial class State
         {
             facts.Proves(sp!["id"], null, out var creature);
             if (eventName is null ? creature : facts.Possessing(sp["id"], eventName) is null) continue;
-            if (Allowed(sp["id"], KindOf(sp["id"], null, new HuntRule(eventName)).Event) is { } allowed)
+            if (Allowed(sp["id"], KindOf(sp["id"], null, new HuntRule(eventName)).Event) is { Count: > 0 } allowed)
                 yield return (sp, allowed);
         }
     }

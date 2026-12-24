@@ -21,7 +21,7 @@ public class MissionTextTests : StateTestBase, IAsyncLifetime
          "mission_groups": [{"id": 10, "title": "Deer Pack", "desc": "All the deer.", "missions": [12]}]}
         """;
 
-    static readonly Facts EventFacts = Facts.Parse("""
+    static readonly Facts EventFacts = Fixtures.FactsNotJudgingAmmo("""
         {"format": 1,
          "events": {"season": {"title": "Season", "missions": [11], "items": [], "community": [{"id": 1, "title": "Spot a Test Deer", "target": 40, "gm": 7, "em": 0}]}}}
         """);

@@ -9,7 +9,7 @@ public class SheetMapTests : StateTestBase
 {
     // fictional: reserve 2's map is the 4000 x 4000 square from (-10000, 4000)
     const string BoxedJson = """{"format": 1, "reserves": [{"id": 2, "name": "Test Reserve", "map": [-10000, 4000, -6000, 8000]}]}""";
-    static readonly Facts Boxed = Facts.Parse(BoxedJson);
+    static readonly Facts Boxed = Fixtures.FactsNotJudgingAmmo(BoxedJson);
     static readonly Facts Unboxed = Facts.Parse("""{"format": 1, "reserves": [{"id": 2, "name": "Test Reserve"}]}""");
 
     static JsonNode Hit(string place) => O($$"""

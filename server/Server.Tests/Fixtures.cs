@@ -167,6 +167,17 @@ public static class Fixtures
 
     /// <summary>The shipped facts, or <paramref name="json"/>, with the permitted ammunition of <paramref name="connect"/>'s `ethical`, for a test that judges by lists of its own (a server takes none from the
     /// sample, #2247): a list per species id, an empty one no rule; an event creature the lists lack keeps the file's row.</summary>
+    public static Facts FactsNotJudgingAmmo(string json)  // synthetic facts for a test of something else: `no_rule` for every species they have no row for, else its kills are refused for that gap
+    {
+        var root = JsonNode.Parse(json)!.AsObject();
+        if (root["species_rules"] is not JsonObject rows)
+            root["species_rules"] = rows = new JsonObject();
+        foreach (var species in Facts.Default.SpeciesAmmo.Keys)
+            if (!rows.ContainsKey(species.ToString()))
+                rows[species.ToString()] = new JsonObject { ["no_rule"] = "test" };
+        return Facts.Parse(root.ToJsonString());
+    }
+
     public static Facts FactsWithLists(JsonObject connect, string? json = null)
     {
         var root = JsonNode.Parse(json ?? shippedFacts.Value)!.AsObject();
