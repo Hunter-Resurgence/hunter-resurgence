@@ -1,14 +1,12 @@
 use crate::game::{Game, Outcome, check_all, d, h, rel};
 
 /// The Cupid arrow has one model, made for the compound bows: on the two recurve bows that take it, its tip lies 17 cm further back than the normal recurve arrow's, so the aim looks different.
-/// Points the two calls that give the bow and the quiver the ammunition's properties, and the call that makes the flying arrow's model, at two small functions in one page:
+/// Points the call that gives the bow the ammunition's properties, and the call that makes the flying arrow's model, at two small functions in one page:
 /// with a Cupid arrow on the Modern or Carbon recurve bow they hand the game the normal recurve arrow's model. Every other bow and arrow passes through, and only the drawn model changes.
 /// Another player's flying arrow carries no bow, so it keeps the Cupid model. Nothing is written unless every check passed.
 pub struct CupidArrow {
     /// Offset from the image base of the call that reads the properties for the arrow on the bow.
     pub bow: u32,
-    /// The same call for the arrows in the quiver.
-    pub quiver: u32,
     /// The call that makes the flying arrow's model.
     pub flight: u32,
     /// The game's function for the properties of the ammunition in a magazine.
@@ -22,7 +20,6 @@ pub struct CupidArrow {
 impl CupidArrow {
     pub const KNOWN: Self = Self {
         bow: 1096531,
-        quiver: 1057848,
         flight: 4196705,
         properties: 1107504,
         instance: 4799712,
@@ -37,10 +34,6 @@ impl CupidArrow {
             (1096857, "8D 43 3C"),
             (1097153, "83 7B 68 00"),
             (1097182, "83 C3 58"),
-            // in the quiver: the magazine to eax, the call, the result kept; then size and place of the second model name
-            (1057845, "8B 47 14 E8 F3 C1 00 00 89 44 24 20 3B C5"),
-            (1057989, "39 69 4C"),
-            (1058016, "83 C1 58"),
             // in flight: the properties from the arrow, the pushes with the name, the call, the model stored in the arrow
             (
                 4196658,
@@ -60,7 +53,7 @@ impl CupidArrow {
         ],
     };
 
-    /// The page: the bow and quiver function at its start, the flight function, the stand-in for the properties and the model's name; `SIZE` is the whole.
+    /// The page: the bow function at its start, the flight function, the stand-in for the properties and the model's name; `SIZE` is the whole.
     pub const FLIGHT_AT: u32 = 64;
     pub const PROPERTIES_AT: u32 = 128;
     pub const NAME_AT: u32 = 288;
@@ -70,8 +63,8 @@ impl CupidArrow {
 
     /// The page for an image loaded at `image`, written at `page`.
     pub fn code(&self, image: u32, page: u32) -> Vec<u8> {
-        // Bow and quiver: eax = magazine in; the properties or nothing out, as the function it calls.
-        let shelf = [
+        // On the bow: eax = magazine in; the properties or nothing out, as the function it calls.
+        let bow = [
             // push eax; call the properties function; pop ecx (the magazine); test eax; jz ret
             &h("50 E8")[..],
             &rel(page.wrapping_add(1), 5, image.wrapping_add(self.properties)),
@@ -111,10 +104,10 @@ impl CupidArrow {
         ]
         .concat();
         let mut out = vec![0xCC; Self::PROPERTIES_AT as usize];
-        out[..shelf.len()].copy_from_slice(&shelf);
+        out[..bow.len()].copy_from_slice(&bow);
         out[Self::FLIGHT_AT as usize..][..flight.len()].copy_from_slice(&flight);
         out.resize(Self::SIZE, 0);
-        // the two names of the properties, the only fields the three places read
+        // the two names of the properties, the only fields the two places read
         let properties = Self::PROPERTIES_AT as usize;
         out[properties + 0x3C..][..name.len()].copy_from_slice(&name);
         out[properties + 0x58..][..name.len()].copy_from_slice(&name);
@@ -126,7 +119,7 @@ impl CupidArrow {
         [&h("E8")[..], &rel(image.wrapping_add(at), 5, target)].concat()
     }
 
-    /// Checks every place, then writes the page and points the three calls at it.
+    /// Checks every place, then writes the page and points the two calls at it.
     pub fn apply(&self, game: &mut impl Game) -> Outcome {
         let image = game.image();
         if image == 0 {
@@ -140,10 +133,9 @@ impl CupidArrow {
         if !game.write(page, &self.code(image, page)) {
             return Err("the functions could not be written".into());
         }
-        // each call works alone: a failure between them leaves some arrows drawn as before
+        // each call works alone: a failure between them leaves one arrow drawn as before
         for (at, target) in [
             (self.flight, page.wrapping_add(Self::FLIGHT_AT)),
-            (self.quiver, page),
             (self.bow, page),
         ] {
             if !game.write(image.wrapping_add(at), &Self::call(image, at, target)) {
@@ -183,12 +175,11 @@ mod tests {
         let known = CupidArrow::KNOWN;
         let mut game = game(IMAGE);
         assert_eq!(target(&mut game, known.bow), IMAGE + known.properties);
-        assert_eq!(target(&mut game, known.quiver), IMAGE + known.properties);
         assert_eq!(target(&mut game, known.flight), IMAGE + known.instance);
     }
 
     #[test]
-    fn on_the_expected_bytes_the_three_calls_point_into_the_page() {
+    fn on_the_expected_bytes_the_two_calls_point_into_the_page() {
         let known = CupidArrow::KNOWN;
         // the page above the image, then below it
         for image in [IMAGE, 134217728] {
@@ -196,24 +187,18 @@ mod tests {
             assert_eq!(known.apply(&mut game), Ok(()));
             assert_eq!(
                 game.writes.iter().map(|w| w.0).collect::<Vec<_>>(),
-                [
-                    PAGE,
-                    image + known.flight,
-                    image + known.quiver,
-                    image + known.bow
-                ]
+                [PAGE, image + known.flight, image + known.bow]
             );
             assert_eq!(game.writes[0].1, known.code(image, PAGE));
             assert_eq!(game.allocated, CupidArrow::SIZE);
             assert_eq!(target(&mut game, known.bow), PAGE);
-            assert_eq!(target(&mut game, known.quiver), PAGE);
             assert_eq!(target(&mut game, known.flight), PAGE + 64);
         }
-        // the whole of each written call, for the image at 4194304: flight, quiver, bow
+        // the whole of each written call, for the image at 4194304: flight, bow
         let mut game = game(IMAGE);
         assert_eq!(known.apply(&mut game), Ok(()));
         let calls: Vec<_> = game.writes[1..].iter().map(|w| w.1.clone()).collect();
-        assert_eq!(calls, [h("E8DAF67F03"), h("E8C3DBAF03"), h("E8A844AF03")]);
+        assert_eq!(calls, [h("E8DAF67F03"), h("E8A844AF03")]);
     }
 
     #[test]
@@ -260,7 +245,7 @@ mod tests {
     #[test]
     fn a_failed_write_is_reported_and_nothing_after_it_is_written() {
         let known = CupidArrow::KNOWN;
-        for allowed in 0..4 {
+        for allowed in 0..3 {
             let mut game = game(IMAGE);
             game.writes_allowed = allowed;
             let why = if allowed == 0 {
