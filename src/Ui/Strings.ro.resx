@@ -104,6 +104,13 @@
   <data name="Events.Play" xml:space="preserve"><value>Jucați evenimente sezoniere</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Evenimentul este oprit pentru dvs.: vânătorile dvs. nu au nimic din conținutul lui. Activați „Jucați evenimente sezoniere” ca să participați de la următoarea vânătoare.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Setarea nu a putut fi salvată. Încercați din nou.</value></data>
+  <data name="Addons.Title" xml:space="preserve"><value>Extensii</value></data>
+  <data name="Addons.NextStart" xml:space="preserve"><value>O modificare se aplică de la următoarea pornire a jocului.</value></data>
+  <data name="Addons.Host" xml:space="preserve"><value>În multiplayer contează alegerea gazdei.</value></data>
+  <data name="Addon.wolverine.Name" xml:space="preserve"><value>Gluton</value></data>
+  <data name="Addon.wolverine.Text" xml:space="preserve"><value>Adaugă glutoni în vânătorile dumneavoastră.</value></data>
+  <data name="Addon.mandarin_duck.Name" xml:space="preserve"><value>Rață mandarin</value></data>
+  <data name="Addon.mandarin_duck.Text" xml:space="preserve"><value>Adaugă rațe mandarin în vânătorile dumneavoastră.</value></data>
   <data name="Events.Locked" xml:space="preserve"><value>Acest eveniment nu poate fi dezactivat.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Deschideți evenimentul {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Deschideți</value></data>
@@ -1138,7 +1145,7 @@
   <data name="Stat.NoShots" xml:space="preserve"><value>Niciun foc tras</value></data>
   <data name="Stat.NoShotsExp" xml:space="preserve"><value>Niciun foc tras în această expediție.</value></data>
   <data name="Stat.NoAnimalsExp" xml:space="preserve"><value>Nicio interacțiune cu animalele în această expediție.</value></data>
-  <data name="Stat.Carcass" xml:space="preserve"><value>Carcasă lăsată de lupi: nu se consideră vânat recoltat.</value></data>
+  <data name="Stat.Carcass" xml:space="preserve"><value>Carcasă găsită: nu se consideră vânat recoltat.</value></data>
   <data name="Stat.NoKillsExp" xml:space="preserve"><value>Nicio doborâre confirmată în această expediție.</value></data>
   <data name="Stat.NoExpeditions" xml:space="preserve"><value>Acest vânător nu a participat la nicio expediție.</value></data>
   <data name="Stat.Start" xml:space="preserve"><value>Start</value></data>
@@ -1335,6 +1342,8 @@
   <data name="Term.species.10" xml:space="preserve"><value>Mistreț</value></data>
   <data name="Term.species.33" xml:space="preserve"><value>Potârniche polară</value></data>
   <data name="Term.species.57" xml:space="preserve"><value>Cocoș de munte</value></data>
+  <data name="Term.species.59" xml:space="preserve"><value>Gluton</value></data>
+  <data name="Term.species.60" xml:space="preserve"><value>Rață mandarin</value></data>
   <data name="Term.collectable.0" xml:space="preserve"><value>Muscariță</value></data>
   <data name="Term.collectable.1" xml:space="preserve"><value>Hrib</value></data>
   <data name="Term.collectable.2" xml:space="preserve"><value>Gălbiori</value></data>

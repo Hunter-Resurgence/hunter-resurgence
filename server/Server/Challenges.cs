@@ -164,7 +164,7 @@ public sealed partial class State
         /// <summary>The latest spawn (event 7) of the individual before row `upTo` and the hits (event 1) on it since.</summary>
         (JsonObject? Spawn, List<JsonObject> Hits) Animal(JsonNode? individual, long upTo)
         {
-            var spawn = con.Rows("SELECT id, body FROM events WHERE account_id = $a AND event = 7 AND individual = ? AND id < ? ORDER BY id DESC LIMIT 1", individual, upTo).FirstOrDefault();
+            var spawn = con.Rows($"SELECT id, body FROM events WHERE account_id = $a AND id = {SightingId("?1", "?2")}", individual, upTo).FirstOrDefault();
             var hits = con.Rows("SELECT body FROM events WHERE account_id = $a AND event = 1 AND individual = ? AND id < ? AND id > ? ORDER BY id",
                                 individual, upTo, spawn?[0] ?? 0L).Select(r => Parse(r[0])).ToList();
             return (spawn is null ? null : Parse(spawn[1]), hits);

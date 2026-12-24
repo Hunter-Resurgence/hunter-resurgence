@@ -104,6 +104,13 @@
   <data name="Events.Play" xml:space="preserve"><value>Play seasonal events</value></data>
   <data name="Events.Off" xml:space="preserve"><value>The event is off for you: your hunts have none of its content. Turn on "Play seasonal events" to join it from your next hunt.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>The setting could not be saved. Try again.</value></data>
+  <data name="Addons.Title" xml:space="preserve"><value>Add-ons</value></data>
+  <data name="Addons.NextStart" xml:space="preserve"><value>A change counts from the next start of the game.</value></data>
+  <data name="Addons.Host" xml:space="preserve"><value>In multiplayer, the host's choice counts.</value></data>
+  <data name="Addon.wolverine.Name" xml:space="preserve"><value>Wolverine</value></data>
+  <data name="Addon.wolverine.Text" xml:space="preserve"><value>Adds wolverines to your hunts.</value></data>
+  <data name="Addon.mandarin_duck.Name" xml:space="preserve"><value>Mandarin Duck</value></data>
+  <data name="Addon.mandarin_duck.Text" xml:space="preserve"><value>Adds mandarin ducks to your hunts.</value></data>
   <data name="Events.Locked" xml:space="preserve"><value>This event can't be turned off.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Open the {0} event</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Open</value></data>
@@ -1138,7 +1145,7 @@
   <data name="Stat.NoShots" xml:space="preserve"><value>No shots fired</value></data>
   <data name="Stat.NoShotsExp" xml:space="preserve"><value>No shots fired during this expedition.</value></data>
   <data name="Stat.NoAnimalsExp" xml:space="preserve"><value>No animal interactions during this expedition.</value></data>
-  <data name="Stat.Carcass" xml:space="preserve"><value>Carcass left by wolves: does not count as a harvest.</value></data>
+  <data name="Stat.Carcass" xml:space="preserve"><value>Found carcass: does not count as a harvest.</value></data>
   <data name="Stat.NoKillsExp" xml:space="preserve"><value>No confirmed kills during this expedition.</value></data>
   <data name="Stat.NoExpeditions" xml:space="preserve"><value>This hunter hasn't been on any expeditions.</value></data>
   <data name="Stat.Start" xml:space="preserve"><value>Start</value></data>
@@ -1335,6 +1342,8 @@
   <data name="Term.species.10" xml:space="preserve"><value>Wild Boar</value></data>
   <data name="Term.species.33" xml:space="preserve"><value>Willow Ptarmigan</value></data>
   <data name="Term.species.57" xml:space="preserve"><value>Wood Grouse</value></data>
+  <data name="Term.species.59" xml:space="preserve"><value>Wolverine</value></data>
+  <data name="Term.species.60" xml:space="preserve"><value>Mandarin Duck</value></data>
   <data name="Term.collectable.0" xml:space="preserve"><value>Fly Amanita</value></data>
   <data name="Term.collectable.1" xml:space="preserve"><value>King Bolete</value></data>
   <data name="Term.collectable.2" xml:space="preserve"><value>Golden Chanterelle</value></data>

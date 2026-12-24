@@ -104,6 +104,13 @@
   <data name="Events.Play" xml:space="preserve"><value>Saisonale Events spielen</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Das Event ist für Sie ausgeschaltet: Ihre Jagden haben nichts von seinen Inhalten. Schalten Sie „Saisonale Events spielen“ ein, um ab Ihrer nächsten Jagd teilzunehmen.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Die Einstellung konnte nicht gespeichert werden. Versuchen Sie es erneut.</value></data>
+  <data name="Addons.Title" xml:space="preserve"><value>Erweiterungen</value></data>
+  <data name="Addons.NextStart" xml:space="preserve"><value>Eine Änderung gilt ab dem nächsten Spielstart.</value></data>
+  <data name="Addons.Host" xml:space="preserve"><value>Im Mehrspielermodus zählt die Wahl des Gastgebers.</value></data>
+  <data name="Addon.wolverine.Name" xml:space="preserve"><value>Vielfraß</value></data>
+  <data name="Addon.wolverine.Text" xml:space="preserve"><value>Fügt Ihren Jagden Vielfraße hinzu.</value></data>
+  <data name="Addon.mandarin_duck.Name" xml:space="preserve"><value>Mandarinente</value></data>
+  <data name="Addon.mandarin_duck.Text" xml:space="preserve"><value>Fügt Ihren Jagden Mandarinenten hinzu.</value></data>
   <data name="Events.Locked" xml:space="preserve"><value>Dieses Event kann nicht ausgeschaltet werden.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Event {0} öffnen</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Öffnen</value></data>
@@ -1138,7 +1145,7 @@
   <data name="Stat.NoShots" xml:space="preserve"><value>Keine Schüsse abgegeben</value></data>
   <data name="Stat.NoShotsExp" xml:space="preserve"><value>Bei dieser Jagd wurde nicht geschossen.</value></data>
   <data name="Stat.NoAnimalsExp" xml:space="preserve"><value>Bei dieser Jagd gab es keine Begegnung mit Wild.</value></data>
-  <data name="Stat.Carcass" xml:space="preserve"><value>Von Wölfen zurückgelassener Kadaver: zählt nicht als Abschuss.</value></data>
+  <data name="Stat.Carcass" xml:space="preserve"><value>Gefundener Kadaver: zählt nicht als Abschuss.</value></data>
   <data name="Stat.NoKillsExp" xml:space="preserve"><value>Bei dieser Jagd wurde kein Abschuss bestätigt.</value></data>
   <data name="Stat.NoExpeditions" xml:space="preserve"><value>Dieser Jäger war noch auf keiner Jagd.</value></data>
   <data name="Stat.Start" xml:space="preserve"><value>Start</value></data>
@@ -1335,6 +1342,8 @@
   <data name="Term.species.10" xml:space="preserve"><value>Wildschwein</value></data>
   <data name="Term.species.33" xml:space="preserve"><value>Moorschneehuhn</value></data>
   <data name="Term.species.57" xml:space="preserve"><value>Auerhahn</value></data>
+  <data name="Term.species.59" xml:space="preserve"><value>Vielfraß</value></data>
+  <data name="Term.species.60" xml:space="preserve"><value>Mandarinente</value></data>
   <data name="Term.collectable.0" xml:space="preserve"><value>Fliegenpilz</value></data>
   <data name="Term.collectable.1" xml:space="preserve"><value>Steinpilz</value></data>
   <data name="Term.collectable.2" xml:space="preserve"><value>Pfifferling</value></data>

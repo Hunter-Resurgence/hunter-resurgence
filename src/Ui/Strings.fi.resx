@@ -104,6 +104,13 @@
   <data name="Events.Play" xml:space="preserve"><value>Pelaa kausitapahtumia</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Tapahtuma on sinulta pois päältä: metsästyksissäsi ei ole mitään sen sisällöstä. Laita päälle "Pelaa kausitapahtumia", niin pääset mukaan seuraavasta metsästyksestä alkaen.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Asetusta ei voitu tallentaa. Yritä uudelleen.</value></data>
+  <data name="Addons.Title" xml:space="preserve"><value>Lisäosat</value></data>
+  <data name="Addons.NextStart" xml:space="preserve"><value>Muutos tulee voimaan, kun peli käynnistetään seuraavan kerran.</value></data>
+  <data name="Addons.Host" xml:space="preserve"><value>Moninpelissä isännän valinta ratkaisee.</value></data>
+  <data name="Addon.wolverine.Name" xml:space="preserve"><value>Ahma</value></data>
+  <data name="Addon.wolverine.Text" xml:space="preserve"><value>Lisää ahmoja metsästysretkillesi.</value></data>
+  <data name="Addon.mandarin_duck.Name" xml:space="preserve"><value>Mandariinisorsa</value></data>
+  <data name="Addon.mandarin_duck.Text" xml:space="preserve"><value>Lisää mandariinisorsia metsästysretkillesi.</value></data>
   <data name="Events.Locked" xml:space="preserve"><value>Tätä tapahtumaa ei voi poistaa käytöstä.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Avaa tapahtuma {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Avaa</value></data>
@@ -1138,7 +1145,7 @@
   <data name="Stat.NoShots" xml:space="preserve"><value>Ei laukauksia</value></data>
   <data name="Stat.NoShotsExp" xml:space="preserve"><value>Tällä retkellä ei ammuttu laukauksia.</value></data>
   <data name="Stat.NoAnimalsExp" xml:space="preserve"><value>Tällä retkellä ei ollut eläinkohtaamisia.</value></data>
-  <data name="Stat.Carcass" xml:space="preserve"><value>Susien jättämä raato: ei lasketa saaliiksi.</value></data>
+  <data name="Stat.Carcass" xml:space="preserve"><value>Löydetty raato: ei lasketa saaliiksi.</value></data>
   <data name="Stat.NoKillsExp" xml:space="preserve"><value>Tällä retkellä ei ollut varmistettuja kaatoja.</value></data>
   <data name="Stat.NoExpeditions" xml:space="preserve"><value>Tämä metsästäjä ei ole vielä tehnyt yhtään retkeä.</value></data>
   <data name="Stat.Start" xml:space="preserve"><value>Aloitus</value></data>
@@ -1335,6 +1342,8 @@
   <data name="Term.species.10" xml:space="preserve"><value>Villisika</value></data>
   <data name="Term.species.33" xml:space="preserve"><value>Riekko</value></data>
   <data name="Term.species.57" xml:space="preserve"><value>Metso</value></data>
+  <data name="Term.species.59" xml:space="preserve"><value>Ahma</value></data>
+  <data name="Term.species.60" xml:space="preserve"><value>Mandariinisorsa</value></data>
   <data name="Term.collectable.0" xml:space="preserve"><value>Punakärpässieni</value></data>
   <data name="Term.collectable.1" xml:space="preserve"><value>Herkkutatti</value></data>
   <data name="Term.collectable.2" xml:space="preserve"><value>Kanttarelli</value></data>
