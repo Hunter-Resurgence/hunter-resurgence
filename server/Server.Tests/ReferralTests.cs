@@ -376,6 +376,35 @@ public class ReferralTests : StateTestBase
     }
 
     [Fact]
+    public void TheStartThatAddsTheColumnJudgesWhoQualifiedBeforeItOnceAndBeforeThePurge()
+    {
+        Referral(PayingTier);
+        var (a, b, c, d) = (Account("alice"), Account("bob"), Account("carol"), Account("dave"));
+        Recruit(d, a);
+        Qualify(d);  // counted before the column
+        state.Store.HoldAccount("steam-bob", "review");  // bob and carol stay qualified and uncounted
+        state.Store.HoldAccount("steam-carol", "review");
+        Recruit(b, a);
+        Recruit(c, a);
+        Qualify(b);
+        Qualify(c);
+        Sql("ALTER TABLE referrals DROP COLUMN same_device");
+        Device(a, "pc-1", at - (DeviceKeys.DeviceDays - 1) * Day);
+        Device(b, "pc-1", at - (DeviceKeys.DeviceDays - 1) * Day);
+        state = Open();
+        state.Store.PurgeDevices((long)at + 2 * Day);
+        Device(a, "pc-2");
+        Device(c, "pc-2");  // shared only after the start: carol qualified without it
+        state = Open();
+        state.Store.UnholdAccount("steam-bob");
+        state.Store.UnholdAccount("steam-carol");
+        Status(a);
+        using var con = state.Store.Open();
+        Assert.Equal([$"{b}:1:False", $"{c}:0:True", $"{d}::True"],
+            con.Rows("SELECT recruit_id, same_device, paid_ts FROM referrals ORDER BY recruit_id").Select(r => $"{r[0]}:{r[1]}:{r[2] is not DBNull}"));
+    }
+
+    [Fact]
     public void TheSameDeviceColumnIsAddedToADatabaseWithoutItAndOnlyOnce()
     {
         var (a, b) = (Account("alice"), Account("bob"));

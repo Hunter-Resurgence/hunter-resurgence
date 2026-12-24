@@ -185,11 +185,8 @@ public sealed partial class State
     internal static bool PaysNothing(Db con, long account) => con.Scalar($"SELECT 1 FROM accounts a WHERE a.id = ? AND ({Locks.Of()} OR {BannedAccount})", account) is not null;
 
     /// <summary>Do the two accounts share a device key (`devices`, the launcher's: the same PC and Windows user), each used within the <see cref="DeviceKeys.DeviceDays"/> days of the two-accounts alert? Such a recruit is never counted (#1954): the answer at his qualification is stored (`referrals.same_device`), since the keys are purged.</summary>
-    static bool SameDevice(Db con, long recruit, long recruiter, long now)
-    {
-        var since = now - DeviceKeys.DeviceDays * 86400L;
-        return con.Scalar("SELECT 1 FROM devices a JOIN devices b ON b.key_jkt = a.key_jkt WHERE a.account_id = ? AND b.account_id = ? AND a.last_ts > ? AND b.last_ts > ?", recruit, recruiter, since, since) is not null;
-    }
+    static bool SameDevice(Db con, long recruit, long recruiter, long now) =>
+        (long)con.Scalar($"SELECT {Store.SharedDevice("?1", "?2", "?3")}", recruit, recruiter, now - DeviceKeys.DeviceDays * 86400L)! == 1;
 
     internal static double ScoreOf(Db con, long account) => Convert.ToDouble(con.Scalar("SELECT COALESCE(json_extract(account, '$.hunterscore'), 0) FROM accounts WHERE id = ?", account) ?? 0);
 
@@ -413,7 +410,7 @@ public sealed partial class State
                 con.Exec("UPDATE referrals SET qualified_ts = ? WHERE recruit_id = ?", now, recruit);
             }
             var shared = r[4] as long?;
-            if (shared is null)  // at the qualification; one who qualified before the column was there, once at his next check
+            if (shared is null)  // at the qualification; also one an older image qualified after a rollback (those from before the column were judged when it was added, Store)
                 con.Exec("UPDATE referrals SET same_device = ? WHERE recruit_id = ?", shared = SameDevice(con, recruit, recruiter, now) ? 1 : 0, recruit);
             if (shared == 1 || paidThisWeek >= cfg.WeeklyCap || con.AccountHeld(recruit)) continue;  // qualified and uncounted: the same device for good, the cap and a hold looked at again at the next check
             con.Exec("UPDATE referrals SET paid_ts = ? WHERE recruit_id = ?", now, recruit);
@@ -532,7 +529,7 @@ public sealed partial class State
     }
 
     /// <summary>`admin referral list`: for the recruiters (or the one account, as recruiter and as recruit) a line with the code and the counts, a line per recruit with his progress and state (`waiting`, `qualified` over the weekly cap
-    /// and not yet counted, `qualified (not counted yet)` the cap not reached: the next check counts him, `qualified (same device)` never counted, `qualified (same device, not stored yet)` what the next check will store for one who qualified before it was stored, `qualified (held)` not counted while held, `paid` counted, `dropped`), and the milestones reached with whether their reward was paid. A held recruiter's line says so.</summary>
+    /// and not yet counted, `qualified (not counted yet)` the cap not reached: the next check counts him, `qualified (same device)` never counted, `qualified (same device, not stored yet)` what the next check will store for one an older image qualified after a rollback, `qualified (held)` not counted while held, `paid` counted, `dropped`), and the milestones reached with whether their reward was paid. A held recruiter's line says so.</summary>
     public List<string> ReferralReport(long? only)
     {
         var cfg = referral;
