@@ -18,11 +18,12 @@ public class LauncherWindowTests
         public readonly RunningGame Game = new();
         public readonly GameWindow Window;
         public bool Box = true;
+        public bool SigningIn;
 
         public Fake(WindowState state = WindowState.Normal, bool maximized = false)
         {
             State = state;
-            Window = new(Game, () => Box, () => State, s => { Sets.Add(s); State = s; Window!.Changed(); }, () => Activated++, maximized);
+            Window = new(Game, () => Box, () => State, s => { Sets.Add(s); State = s; Window!.Changed(); }, () => Activated++, maximized, () => SigningIn);
             Game.Changed += () => GameWindow.OnUi(Dispatcher.CurrentDispatcher, Window.Sync); // as the launcher: this thread is the UI thread
         }
     }
@@ -354,6 +355,97 @@ public class LauncherWindowTests
         Assert.False(f.Window.NeedsRedraw);
         f.Game.Ended(f.Game.Started());
         Assert.True(f.Window.NeedsRedraw);
+    }
+
+    // #2172: a page left alone is black and offers nothing to click: the window coming back from minimized builds it once more, each time the player does that
+    [Fact]
+    public void APageLeftAloneIsBuiltOnceMoreEachTimeTheWindowComesBack()
+    {
+        var f = new Fake();
+        var now = DateTime.UtcNow;
+        for (var i = 0; i < 3; i++) f.Window.PageFailed(MainWindow.Recovery.Recreate, now);
+        f.Window.Changed();
+        Assert.False(f.Window.NeedsRedraw); // still shown: nothing happens by itself
+        for (var i = 0; i < 2; i++)
+        {
+            f.State = WindowState.Minimized; f.Window.Changed();
+            f.State = WindowState.Normal; f.Window.Changed();
+            Assert.True(f.Window.NeedsRedraw);
+            f.Window.Redrawn();
+            Assert.False(f.Window.NeedsRedraw);
+            Assert.Equal(MainWindow.Recovery.None, f.Window.PageFailed(MainWindow.Recovery.Recreate, now));
+            Assert.False(f.Window.NeedsRedraw);
+        }
+    }
+
+    // #2172: a driver reset may raise a display change too, which must not start the count of failures again
+    [Fact]
+    public void ADisplayChangeDoesNotStartTheCountOfFailuresAgain()
+    {
+        var f = new Fake();
+        var now = DateTime.UtcNow;
+        for (var i = 0; i < 2; i++)
+        {
+            Assert.Equal(MainWindow.Recovery.Redraw, f.Window.PageFailed(MainWindow.Recovery.Redraw, now));
+            f.Window.DisplayChanged();
+            f.Window.Redrawn();
+        }
+        f.Window.DisplayChanged();
+        Assert.Equal(MainWindow.Recovery.None, f.Window.PageFailed(MainWindow.Recovery.Redraw, now));
+        Assert.False(f.Window.NeedsRedraw);
+    }
+
+    // #2172: the sign-in is asked for when the rebuild is about to happen: one started after the failure is not cut off either, also not by the rebuild of a page left alone that still runs
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public void TheRebuildAfterAFailedGraphicsProcessWaitsForASignIn(int failures)
+    {
+        var f = new Fake();
+        var now = DateTime.UtcNow;
+        for (var i = 0; i < failures; i++)
+        {
+            if (f.Window.NeedsRedraw) f.Window.Redrawn();
+            f.Window.PageFailed(MainWindow.Recovery.Redraw, now);
+        }
+        f.State = WindowState.Minimized; f.Window.Changed();
+        f.State = WindowState.Normal; f.Window.Changed();
+        Assert.False(f.Window.HeldBySignIn);
+        f.SigningIn = true;
+        Assert.True(f.Window.HeldBySignIn);
+        f.SigningIn = false;
+        Assert.False(f.Window.HeldBySignIn);
+        Assert.True(f.Window.NeedsRedraw);
+    }
+
+    // #2172: the page of a dead renderer or browser process is gone with its sign-in: nothing waits
+    [Theory]
+    [InlineData(MainWindow.Recovery.Reload)]
+    [InlineData(MainWindow.Recovery.Recreate)]
+    public void ADeadPageIsRecoveredAtOnceDuringASignIn(MainWindow.Recovery wanted)
+    {
+        var f = new Fake { SigningIn = true };
+        var now = DateTime.UtcNow;
+        Assert.Equal(wanted, f.Window.PageFailed(wanted, now));
+        f.Window.PageFailed(wanted, now);
+        f.Window.PageFailed(wanted, now); // left alone
+        f.State = WindowState.Minimized; f.Window.Changed();
+        f.State = WindowState.Normal; f.Window.Changed();
+        Assert.True(f.Window.NeedsRedraw);
+        Assert.False(f.Window.HeldBySignIn);
+    }
+
+    // #2172: launcher.log names the latest cause of the rebuild
+    [Fact]
+    public void TheReasonOfARebuildIsTheLatestOne()
+    {
+        var f = new Fake();
+        f.Window.PageFailed(MainWindow.Recovery.Redraw, DateTime.UtcNow);
+        Assert.Contains("graphics process", f.Window.Why);
+        f.Window.PageFailed(MainWindow.Recovery.Recreate, DateTime.UtcNow); // replaced before the rebuild
+        f.State = WindowState.Minimized;
+        f.Window.DisplayChanged();
+        Assert.Contains("display change", f.Window.Why);
     }
 
     // #1749: the player brings the launcher back during the hunt: the page is built again then, not when the game has ended
