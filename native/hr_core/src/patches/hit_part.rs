@@ -1,10 +1,12 @@
-use crate::game::{Game, Outcome, check_all, expect, h};
+use crate::game::{Game, Outcome, check_all, d, expect, h};
 
 /// For every hit the game reports the hit body part as a value it looks up by name in a table of nine names. The name it looks up is the translated one and the table holds the English ones,
 /// so in any other language nothing matches and the part is reported as unknown. The hit record also holds the part's untranslated key: the report is given that key, and the table is pointed at the game's own key strings.
 /// The text shown in the game comes from the translated name and stays translated; the parts English does not match either (the ears, the hind legs, the tail) stay unknown.
+/// One part key is not a body part key: the feral goat's long hair has a key of its own whose English text is the body's, so the English game reports those hits as the body.
+/// Neither ear name of the table matches any text or key, so the left ear's entry is given to the hair's key with the body's value. The exe holds no such string: it is written to a new block of the game's memory.
 /// Every value is checked before anything is written; on any other exe or any other value nothing is written.
-/// Only both writes together are right: the table is written first, and put back when the second write fails.
+/// The table and the byte are right only together: the table is written first, and put back when the second write fails.
 #[derive(Debug, Clone, Copy)]
 pub struct HitPart {
     /// The offset of the table of nine pairs of a name's address and a value.
@@ -70,20 +72,31 @@ impl HitPart {
 
     /// The table before: each name's address and its value (head, left ear, right ear, neck, body, left leg, left front leg, right leg, right front leg).
     pub const ENGLISH: &'static str = "@10864172 02 00 00 00 @10864160 04 00 00 00 @10864148 08 00 00 00 @10864140 10 00 00 00 @10864132 20 00 00 00 @10864120 40 00 00 00 @10864104 80 00 00 00 @10864092 00 01 00 00 @10864076 00 02 00 00";
-    /// The table after: the same values, seven names replaced by the parts' keys. The ears' names stay: they match in no language, as in the English game.
-    pub const KEYS: &'static str = "@10895944 02 00 00 00 @10864160 04 00 00 00 @10864148 08 00 00 00 @10895916 10 00 00 00 @10895888 20 00 00 00 @10895856 40 00 00 00 @10895820 80 00 00 00 @10895788 00 01 00 00 @10895752 00 02 00 00";
+    /// The table after: seven names replaced by the parts' keys, their values unchanged. The second entry (the left ear's, four zero bytes here) is for the goat's hair: the address of [`Self::HAIR`], filled in at run time, and the body's value. The right ear's name stays: it matches nothing.
+    pub const KEYS: &'static str = "@10895944 02 00 00 00 00 00 00 00 20 00 00 00 @10864148 08 00 00 00 @10895916 10 00 00 00 @10895888 20 00 00 00 @10895856 40 00 00 00 @10895820 80 00 00 00 @10895788 00 01 00 00 @10895752 00 02 00 00";
+    /// The key of the feral goat's long hair, with its final zero.
+    pub const HAIR: &'static [u8] = b"[hun_gui_hair]\0";
     /// The new argument byte: the key's place in the hit record instead of the translated name's.
     pub const KEY_FIELD: &'static str = "40";
 
-    /// Checks every place, then writes the table and the byte; nothing is written unless every check passed.
+    /// Checks every place, then writes the hair's key to a new block, then the table and the byte; nothing is written unless every check passed, and the game's own memory is as it was after any failure the outcome does not name otherwise.
     pub fn apply(&self, game: &mut impl Game) -> Outcome {
         let image = game.image();
         if image == 0 {
             return Err("the game's memory could not be read".into());
         }
         check_all(game, image, self.checks)?;
+        let hair = game.allocate(Self::HAIR.len(), false);
+        if hair == 0 {
+            return Err("no memory could be allocated in the game".into());
+        }
+        if !game.write(hair, Self::HAIR) {
+            return Err("the hair's key could not be written".into());
+        }
         let table = image.wrapping_add(self.table);
-        if !game.write(table, &expect(Self::KEYS, image)) {
+        let mut names = expect(Self::KEYS, image);
+        names[8..12].copy_from_slice(&d(hair));
+        if !game.write(table, &names) {
             return Err("the body part names could not be written".into());
         }
         if game.write(image.wrapping_add(self.argument), &h(Self::KEY_FIELD)) {
@@ -101,7 +114,7 @@ impl HitPart {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fake::{FakeGame, IMAGE};
+    use crate::fake::{FakeGame, IMAGE, PAGE};
     use std::sync::LazyLock;
 
     fn game(image: u32) -> FakeGame {
@@ -149,21 +162,29 @@ mod tests {
             // the nine pairs as they must be in memory: where each name is in the image, then its value
             let mut table = Vec::new();
             for (name, value) in [
-                (10895944u32, [0x02, 0x00, 0x00, 0x00]),
-                (10864160, [0x04, 0x00, 0x00, 0x00]),
-                (10864148, [0x08, 0x00, 0x00, 0x00]),
-                (10895916, [0x10, 0x00, 0x00, 0x00]),
-                (10895888, [0x20, 0x00, 0x00, 0x00]),
-                (10895856, [0x40, 0x00, 0x00, 0x00]),
-                (10895820, [0x80, 0x00, 0x00, 0x00]),
-                (10895788, [0x00, 0x01, 0x00, 0x00]),
-                (10895752, [0x00, 0x02, 0x00, 0x00]),
+                (image + 10895944, [0x02, 0x00, 0x00, 0x00]),
+                (PAGE, [0x20, 0x00, 0x00, 0x00]),
+                (image + 10864148, [0x08, 0x00, 0x00, 0x00]),
+                (image + 10895916, [0x10, 0x00, 0x00, 0x00]),
+                (image + 10895888, [0x20, 0x00, 0x00, 0x00]),
+                (image + 10895856, [0x40, 0x00, 0x00, 0x00]),
+                (image + 10895820, [0x80, 0x00, 0x00, 0x00]),
+                (image + 10895788, [0x00, 0x01, 0x00, 0x00]),
+                (image + 10895752, [0x00, 0x02, 0x00, 0x00]),
             ] {
-                table.extend_from_slice(&(image + name).to_le_bytes());
+                table.extend_from_slice(&name.to_le_bytes());
                 table.extend_from_slice(&value);
             }
+            let hair = [
+                0x5B, 0x68, 0x75, 0x6E, 0x5F, 0x67, 0x75, 0x69, 0x5F, 0x68, 0x61, 0x69, 0x72, 0x5D,
+                0x00,
+            ];
             assert_eq!(
-                vec![(image + 12846504, table), (image + 2435859, vec![0x40])],
+                vec![
+                    (PAGE, hair.to_vec()),
+                    (image + 12846504, table),
+                    (image + 2435859, vec![0x40])
+                ],
                 game.writes
             );
             // the whole instruction that now gives the report the key: lea ecx,[esp+0x140]
@@ -171,7 +192,8 @@ mod tests {
                 [0x8D, 0x8C, 0x24, 0x40, 0x01, 0x00, 0x00],
                 game.memory[2435856..2435863]
             );
-            assert_eq!(0, game.allocated);
+            assert_eq!(15, game.allocated);
+            assert!(!game.last_writable);
             for (i, b) in before.iter().enumerate() {
                 if !(12846504..12846576).contains(&i) && i != 2435859 {
                     assert_eq!(*b, game.memory[i]);
@@ -181,37 +203,37 @@ mod tests {
     }
 
     #[test]
-    fn every_value_stays_and_each_new_name_is_the_key_of_the_english_name_it_replaces() {
+    fn each_new_name_is_the_key_of_the_english_text_it_stands_for_with_that_texts_value() {
         let mut game = game(IMAGE);
-        let (old, new) = (
-            expect(HitPart::ENGLISH, IMAGE),
-            expect(HitPart::KEYS, IMAGE),
-        );
-        assert_eq!(72, new.len());
-        let keys = [
-            "head",
-            "",
-            "",
-            "neck",
-            "body",
-            "left_leg",
-            "left_front_leg",
-            "right_leg",
-            "right_front_leg",
+        let old = expect(HitPart::ENGLISH, IMAGE);
+        assert_eq!(Ok(()), HitPart::KNOWN.apply(&mut game));
+        let new = game.at(IMAGE + HitPart::KNOWN.table, 72);
+        // the right ear keeps its name; the left ear's entry is the hair's, with the body's value
+        let entries = [
+            ("[hun_gui_body_part_head]\0", 2),
+            ("[hun_gui_hair]\0", 32),
+            ("Right Ear", 8),
+            ("[hun_gui_body_part_neck]\0", 16),
+            ("[hun_gui_body_part_body]\0", 32),
+            ("[hun_gui_body_part_left_leg]\0", 64),
+            ("[hun_gui_body_part_left_front_leg]\0", 128),
+            ("[hun_gui_body_part_right_leg]\0", 256),
+            ("[hun_gui_body_part_right_front_leg]\0", 512),
         ];
-        for (i, key) in keys.iter().enumerate() {
+        for (i, (text, value)) in entries.into_iter().enumerate() {
             let entry = 8 * i..8 * i + 8;
-            assert_eq!(old[entry.clone()][4..], new[entry.clone()][4..]);
-            assert_eq!(2u32 << i, word(&new[entry.start + 4..]));
-            if key.is_empty() {
-                assert_eq!(old[entry.clone()], new[entry]);
-                continue;
+            assert_eq!(value, word(&new[entry.start + 4..]));
+            if i != 1 {
+                assert_eq!(word(&old[entry.start + 4..]), value);
             }
-            let text = format!("[hun_gui_body_part_{key}]\0");
-            assert_eq!(
-                text.as_bytes(),
-                game.at(word(&new[entry.start..]), text.len())
-            );
+            if i == 2 {
+                assert_eq!(old[entry.clone()], new[entry]);
+            } else {
+                assert_eq!(
+                    text.as_bytes(),
+                    game.at(word(&new[entry.start..]), text.len())
+                );
+            }
         }
     }
 
@@ -243,6 +265,7 @@ mod tests {
                     HitPart::KNOWN.apply(&mut game)
                 );
                 assert!(game.writes.is_empty());
+                assert_eq!(0, game.allocated);
             }
         }
     }
@@ -288,17 +311,28 @@ mod tests {
             Err("check 1 holds other values".into()),
             HitPart::KNOWN.apply(&mut game)
         );
-        assert_eq!(2, game.writes.len());
+        assert_eq!(3, game.writes.len());
+        assert_eq!(15, game.allocated);
         assert_eq!(memory, game.memory);
     }
 
     #[test]
-    fn a_failed_write_leaves_the_game_as_it_was_or_says_that_it_could_not() {
-        let cases: [(&[usize], &str, bool); 3] = [
-            (&[0], "the body part names could not be written", true),
-            (&[1], "the hit report's argument could not be written", true),
+    fn a_failed_step_leaves_the_game_as_it_was_or_says_that_it_could_not() {
+        let mut no_memory = game(IMAGE);
+        no_memory.can_allocate = false;
+        assert_eq!(
+            Err("no memory could be allocated in the game".into()),
+            HitPart::KNOWN.apply(&mut no_memory)
+        );
+        assert!(no_memory.writes.is_empty());
+
+        // the writes in order: the hair's key, the table, the byte, the table put back
+        let cases: [(&[usize], &str, bool); 4] = [
+            (&[0], "the hair's key could not be written", true),
+            (&[1], "the body part names could not be written", true),
+            (&[2], "the hit report's argument could not be written", true),
             (
-                &[1, 2],
+                &[2, 3],
                 "the hit report's argument could not be written, and the body part names could not be put back: in this game every hit's body part is reported as unknown, in English too",
                 false,
             ),
