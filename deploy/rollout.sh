@@ -2,6 +2,7 @@
 # Rolls the stack in the current folder (~/web: compose.yml, .env) out to the images of commit $1 (the punch-through image of commit $2, default $1: the last commit that changed server/natpt, so an unchanged natpt is not recreated) and checks it: every container running, the website and the server answering through Caddy
 # within $bound seconds of the start. Otherwise, when the server is what fails and the previous server image opens the database, puts the WEB_TAG, SERVER_TAG and NATPT_TAG that ran before
 # back, starts those and exits 1; in every other case it keeps the new images and exits 1 saying what failed and whether the release is in place (docs/deploy.md, "Deploys").
+# After a healthy roll-out it removes the old images (docs/deploy.md, "Images on the VPS").
 set -u
 bound=300 # seconds the server may take from its start to answering, start_period in compose.yml (ci checks they match): about 10 s on the live data, more on the first start after a schema change
 sha=${1:-}
@@ -54,10 +55,52 @@ manual() {
 	echo "  the previous images only with the database copy from before the deploy when the new server migrated it: docs/deploy.md, \"Rollback\""
 }
 
+# Of each of the three repositories, the images of the running version and of the two that ran before it stay; its other tags go. Only after a healthy roll-out, and nothing here fails it.
+# `versions` in this folder lists the healthy roll-outs, "<web tag> <server tag> <natpt tag>", oldest first.
+retain() {
+	history=$(cat versions 2> /dev/null)
+	{ [ -z "$history" ] || printf '%s\n' "$history"; printf '%s %s %s\n' "$sha" "$sha" "$natpt"; } | tail -n 20 > versions.new && mv versions.new versions
+	# the image id and name of every container, stopped ones and the staging stack included: when they cannot be listed nothing is removed
+	used=
+	# shellcheck disable=SC2086 # a list of container ids
+	{ ids=$(timeout 60 docker ps -aq) && { [ -z "$ids" ] || used=$(timeout 60 docker inspect -f '{{.Image}} {{.Config.Image}}' $ids); }; } ||
+		{ echo "::warning::the old images stay: cannot list what the containers use"; return; }
+	column=0
+	for part in WEB SERVER NATPT; do
+		column=$((column + 1))
+		repo=$(sed -n "s/^${part}_IMAGE=//p" .env)
+		[ -n "$repo" ] || continue
+		listing=$(timeout 60 docker images --no-trunc --format '{{.Tag}} {{.ID}}' "$repo") || { echo "::warning::the old images of $repo stay: cannot list them"; continue; }
+		# o: the versions in the order they are kept (the running one, the one this roll-out replaced, earlier healthy ones, newest first); t: the tags, newest image first, which fill
+		# the three while `versions` is short; u: what the containers use. A tag of a used image goes only when a kept tag names the same image, so the image stays.
+		old=$({
+			sed -n "s/^${part}_TAG=/o /p" .env
+			printf '%s\n' "$prev" | sed -n "s/^${part}_TAG=/o /p"
+			printf '%s\n' "$history" | awk -v c="$column" 'NF == 3 {v[++n] = $c} END {while (n) print "o", v[n--]}'
+			printf '%s\n' "$listing" | sed 's/^/t /'
+			printf '%s\n' "$used" | sed 's/^/u /'
+		} | awk -v repo="$repo" '
+			$1 == "o" {order[++n] = $2}
+			$1 == "t" && $2 != "<none>" && $2 != "" {id[$2] = $3; tag[++m] = $2}
+			$1 == "u" {busy[$2] = 1; named[$3] = 1}
+			END {
+				for (i = 1; i <= n && kept < 3; i++) if ((order[i] in id) && !(order[i] in keep)) {keep[order[i]] = 1; kept++}
+				for (i = 1; i <= m && kept < 3; i++) if (!(tag[i] in keep)) {keep[tag[i]] = 1; kept++}
+				for (t in keep) safe[id[t]] = 1
+				for (i = 1; i <= m; i++) {t = tag[i]; if (!(t in keep) && !((repo ":" t) in named) && (!(id[t] in busy) || (id[t] in safe))) print t}
+			}')
+		[ -n "$old" ] || continue
+		set --
+		for t in $old; do set -- "$@" "$repo:$t"; done
+		timeout 120 docker rmi "$@" || echo "::warning::not every old image of $repo was removed (see above)"
+	done
+}
+
 printf '%s\n' "$new" | tags
 docker compose pull || { echo "::error::cannot pull the images of $sha: nothing changed"; printf '%s\n' "$prev" | tags; exit 1; }
 if start; then
 	docker image prune -f
+	retain
 	exit 0
 fi
 logs
