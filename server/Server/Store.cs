@@ -1090,6 +1090,7 @@ public sealed class Store
         con.Script(EventPrizes);  // #962, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         con.Script(CompetitionTables);  // #1976, the same
         con.Script(HarvestFlagTables);  // #1975, the same; before the aggregates, whose rows leave a flagged harvest out
+        Decisions.Migrate(con);  // #2253, every start and guarded by its own IF NOT EXISTS and column checks (not by the version): the anti-cheat service's decisions
         con.Script(MissionRewards);  // #1356, the same
         con.Script(PresentTables);  // #1977, the same
         MovePresentsOfMovedAccounts(con);
@@ -1520,6 +1521,7 @@ public sealed class Store
             con.Exec($"DELETE FROM {table} WHERE account_id = ?", id);  // no foreign key (the tables' comment)
         con.Exec("DELETE FROM daily_link_claims WHERE account_id = ?", id);
         con.Exec("DELETE FROM species_reports WHERE account_id = ?", id);  // no foreign key (the table's comment)
+        Decisions.Delete(con, this, id, at ?? Now());  // no foreign key (the tables' comment); solo_players names no account and stays
         DropTrophyRowsOfGoneAccounts(con, id);  // no foreign key (the table's comment); the account is deleted below, its Discord posts by the feed's loop
         con.Exec("DELETE FROM accounts WHERE id = ?", id);
         Aggregates.Rebuild(con, id);  // no account: its aggregate rows go
@@ -1903,6 +1905,7 @@ public sealed class Store
         // a locked Steam id's new account is locked from its first row (no sign-in makes one, but an operator's import may)
         con.Exec($"INSERT INTO accounts (id, steam_id64, handle, created_ts, start_kit, account, banned) VALUES (?, ?, ?, ?, ?, ?, CASE WHEN ? IN (SELECT steam_id64 FROM locked_accounts) THEN {Locks.Flag} ELSE 0 END)",
                  id, steamId64, handle, Now(), startKit, Py.Dumps(account), steamId64);
+        if (steamId64 is not null) Decisions.Appeared(con, this, steamId64);
         seed?.Invoke(con);
         con.Commit();
     }

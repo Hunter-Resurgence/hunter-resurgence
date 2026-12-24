@@ -1218,6 +1218,23 @@ public class SeamTests : StateTestBase
     }
 
     [Fact]
+    public async Task ALaunchersSessionIsServedOnTheServicesRoutesFromAnyAddress()
+    {
+        NewState();
+        service.File = "a file"u8.ToArray();
+        await using var server = await Loopback.StartAsync(new Replay.Game(Cfg(), state, tmp), tmp, trustedProxies: [IPNetwork.Parse("127.0.0.0/8")],
+            websitePeers: [IPNetwork.Parse("192.0.2.1/32")], seamHttp: new HttpClient(service), seamLog: log.Enqueue);
+        await server.Services.GetRequiredService<Seam>().SyncAsync();
+        var session = state.Store.CreateWebSession(Player, TimeSpan.FromDays(1), kind: "app", launcher: true);
+        (string, string)[] launcher = [("Cookie", $"{SignIn.SessionCookie}={session}"), ("User-Agent", "HunterResurgence-Launcher/0.99.0")];
+        var file = await Get(server, "/auth/payload/" + Sha(service.File), more: launcher);
+        Assert.Equal((200, "a file"), (file.Status, Encoding.UTF8.GetString(file.Body)));
+        Assert.Equal(200, (await Get(server, "/auth/x/unknown", method: "POST", more: launcher)).Status);
+        Assert.Equal(new SeamRefs(state.Store.JwtKey).Player(Steam), (string)Assert.Single(service.Sent("relay"))["player"]!);
+        Assert.NotNull(state.Store.FindWebSession(session));
+    }
+
+    [Fact]
     public async Task APrefixOverAnExistingRouteLeavesTheRouteToTheServer()
     {
         NewState();
