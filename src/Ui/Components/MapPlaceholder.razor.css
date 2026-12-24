@@ -43,14 +43,14 @@
 .hunter-label { transform: scale(var(--k, 1)); transform-origin: 30px 34px; }
 /* a marker's labels stay whole inside the map: each sits after a spacer that shrinks when the label would stick out. The popup (a marker picked out from the lists) is above its marker and starts 30px left of it; a marker near the top has it below */
 .popwrap, .namewrap { position: absolute; z-index: 6; left: 0; right: 0; top: 0; display: flex; pointer-events: none; }
-.popwrap { align-items: safe flex-end; }
+.popwrap { align-items: flex-end; align-items: safe flex-end; }  /* the plain one for a WebView2 older than `safe` (Chromium 115) */
 .gap { flex: 0 1 0; }
 .popup { flex: none; box-sizing: border-box; width: max-content; max-width: min(320px, 100%); white-space: normal; }
 /* the name under a pointed marker, centred on it: the row reaches from the marker to the nearer side and back as far, and a label wider than that starts at that side */
 .namewrap { bottom: 0; flex-direction: column; }
-.namewrap .row { flex: none; display: flex; justify-content: safe center; }
+.namewrap .row { flex: none; display: flex; justify-content: center; justify-content: safe center; }
 .namewrap .row.right { direction: rtl; }
-.nametip { flex: none; direction: ltr; width: max-content; max-width: 260px; padding: 6px 10px; border-radius: var(--radius-md); background: var(--bg-tooltip); color: #fff; font: 500 var(--fs-tooltip)/14px var(--font-body); text-align: center; }
+.nametip { flex: none; direction: ltr; width: max-content; box-sizing: border-box; max-width: 260px; padding: 6px 10px; border-radius: var(--radius-md); background: var(--bg-tooltip); color: #fff; font: 500 var(--fs-tooltip)/14px var(--font-body); text-align: center; }
 .hunter-label { transform-origin: 30px 40px; display: flex; align-items: center; gap: 6px; margin-top: -40px; color: #fff; font-weight: 500; }
 /* drag to pan (shell.js panZoom): a finger drags the map, not the page; the ring sits inside, the map clips what is outside */
 .map.zoomable { touch-action: none; user-select: none; cursor: grab; }

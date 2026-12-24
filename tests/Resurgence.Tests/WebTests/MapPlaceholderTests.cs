@@ -347,6 +347,23 @@ public sealed class MapPlaceholderTests : UiContext
         Assert.Empty(cut.FindAll("[role=tooltip]"));
     }
 
+    // the preview's wide map shows the middle of a picture taller than itself; a label keeps clear of its marker, which grows with the zoom, and a picked marker near the top has it below
+    [Fact]
+    public void ALabelIsPlacedByWhereItsMarkerIsOnTheScreen()
+    {
+        var wide = Render<MapPlaceholder>(p => p.Add(m => m.Markers, [new MapMarker(-1, MarkerKind.Decoy, "Test Decoy", 50, 59)]).Add(m => m.Reserve, 5).Add(m => m.Wide, true));
+        wide.Find("button.k-decoy").MouseEnter();
+        Assert.Equal("flex-basis:calc(66% + 20px)", wide.Find(".namewrap .gap").GetAttribute("style"));  // 50 + 9 * 16 / 9
+
+        var cut = Render<MapPlaceholder>(p => p.Add(m => m.Markers, [new MapMarker(-1, MarkerKind.Decoy, "Test Decoy", 50, 5), new MapMarker(-2, MarkerKind.Decoy, "Other Decoy", 50, 50)])
+            .Add(m => m.Reserve, 5).Add(m => m.Zoom, true).Add(m => m.Hover, -1));
+        Assert.Equal("top:calc(5% + 14px)", cut.Find(".popwrap").GetAttribute("style"));
+        cut.Render(p => p.Add(m => m.Hover, -2));
+        Assert.Equal("height:calc(50% - 12px)", cut.Find(".popwrap").GetAttribute("style"));
+        cut.Find(".zoom button").Click();  // to 1.5: the marker is half as large again
+        Assert.Equal("height:calc(50% - 18px)", cut.Find(".popwrap").GetAttribute("style"));
+    }
+
     [Fact]
     public void AHoveredLodgeShowsItsNameAndItsTextWithOnlyLineBreaksAndBold()
     {

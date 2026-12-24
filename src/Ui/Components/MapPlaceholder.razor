@@ -58,13 +58,13 @@
     @if (Markers.FirstOrDefault(m => m.Id == Hover) is { } at && at != HoverTip)
     {
         var (sx, sy) = Screen(at);
-        <div class="popwrap" style="@(sy < 10 ? $"top:calc({Pc(sy)}% + 14px)" : $"height:calc({Pc(sy)}% - 12px)")"><span class="gap" style="flex-basis:calc(@(Pc(sx))% - 30px)"></span><span class="popup">@at.Name</span></div>
+        <div class="popwrap" style="@(sy < 10 ? $"top:calc({Pc(sy)}% + {Fmt.Num(HalfMarker + 2, "0.##")}px)" : $"height:calc({Pc(sy)}% - {Fmt.Num(HalfMarker, "0.##")}px)")"><span class="gap" style="flex-basis:calc(@(Pc(sx))% - 30px)"></span><span class="popup">@at.Name</span></div>
     }
     @if (Markers.FirstOrDefault(m => m.Id == over && !HasTip(m)) is { } pointed)
     {
         var (sx, sy) = Screen(pointed);
         <div class="namewrap">
-            <span class="gap" style="flex-basis:calc(@(Pc(sy))% + 20px)"></span>
+            <span class="gap" style="flex-basis:calc(@(Pc(sy))% + @(Fmt.Num(HalfMarker + 8, "0.##"))px)"></span>
             <div class="row @(sx > 50 ? "right" : "")" style="margin-left:@Pc(Math.Max(0, 2 * sx - 100))%;width:@Pc(2 * Math.Min(sx, 100 - sx))%"><span class="nametip" role="tooltip">@pointed.Name</span></div>
         </div>
     }
@@ -126,6 +126,9 @@
     double Max => Rest * MaxScale;
     /// <summary>The pan that puts the middle of the reserve's picture in the middle of the map.</summary>
     (double X, double Y) Home => Fit is { } b ? (50 - (b.X + b.Width / 2), 50 - (b.Y + b.Height / 2)) : (0, 0);
+    /// <summary>Half a marker's height on the screen in px, what a label keeps from the marker's place: a marker grows with the zoom beyond the reserve's scale (--k in the css).</summary>
+    double HalfMarker => MarkerSize / 2 * scale / Math.Min(scale, Rest);
+
     /// <summary>Where a marker is on the map as zoomed and panned, in percent of the map's box; one outside the view is at its edge.</summary>
     (double X, double Y) Screen(MapMarker m)
     {
