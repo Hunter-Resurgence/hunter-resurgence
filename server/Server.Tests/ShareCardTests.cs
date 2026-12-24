@@ -50,6 +50,9 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
 
     Task<Reply> Get(string path) => server.SendAsync("GET", "web.test", path, []);
 
+    /// <summary>Asks for the card of <paramref name="link"/> as its route does, without the network: the call has taken its place in the row (or joined the fill it finds) when it returns, while a request comes as late as a loaded PC serves it.</summary>
+    Task<State.CardReply> Ask(string link) => state.CardPictureAsync(ME, Path.GetFileName(link));
+
     /// <summary>The owner's gallery page as the website's route builds it (the fixture's account is the local one, which no handle route lists).</summary>
     JsonArray Rows(string? lang = null) => state.PublicGallery(ME, 1, "https://web.test", ME, lang)["rows"]!.AsArray();
 
@@ -435,11 +438,11 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
     {
         var photo = Photo(Picture());
         var old = CardLink(photo)!;
-        Task<Reply> pending;
+        Task<State.CardReply> pending;
         using (var turns = new Turns())
         {
-            pending = Get(old);
-            await Until(() => HarvestCardPainter.Waiting == 1);
+            pending = Ask(old);
+            Assert.Equal(1, HarvestCardPainter.Waiting);
             using (var con = state.Store.Open())
                 con.Exec("UPDATE accounts SET handle = 'someone-else' WHERE id = ?", ME);  // while it waits
             turns.Release();
@@ -551,8 +554,7 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
         List<Task<State.CardReply>> asks;
         using (var turns = new Turns())
         {
-            // asked as the route asks, without the network: each call has joined the fill (or begun its own) when it returns, while a request a loaded PC serves late would come after the fill and read the stored copy
-            asks = [.. Enumerable.Range(0, 6).Select(_ => state.CardPictureAsync(ME, Path.GetFileName(link)))];
+            asks = [.. Enumerable.Range(0, 6).Select(_ => Ask(link))];
             Assert.Equal(1, HarvestCardPainter.Waiting);  // one fill waits for its turn; the others wait for that fill
             Assert.All(asks, t => Assert.False(t.IsCompleted));
             Assert.Equal(reads + 1, memory.Calls("Read"));  // the one look for the copy, shared by the six: nothing else was read before the turn
