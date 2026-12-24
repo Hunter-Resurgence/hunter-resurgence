@@ -5,8 +5,8 @@ using static Resurgence.Server.Tests.Fixtures;
 
 namespace Resurgence.Server.Tests;
 
-/// <summary>#1802: a consumable stack whose last unit goes (event 6, event 33) is deleted, and so is a 0-unit one the game reports with quantity 0 at a connect; ammunition, the free items
-/// and rows that are no stacks keep their rows. `admin used-up-stacks` deletes the old ones. 801 is a first aid kit (3 uses), 802 a scent eliminator, 803 an ammunition (10), 812 the free water bottle (3),
+/// <summary>#1802: a consumable stack whose last unit goes (event 6, event 33) is deleted, and so is a 0-unit one the game reports with quantity 0 at a connect; the free items, rows that are no stacks and the
+/// last empty box of an ammunition keep their rows (a spare empty box goes, #1746: EmptyAmmoTests). `admin used-up-stacks` deletes the old ones. 801 is a first aid kit (3 uses), 802 a scent eliminator, 803 an ammunition (10), 812 the free water bottle (3),
 /// 804 an item with no stack size, 805 a weapon.</summary>
 public class UsedUpStacksTests : StateTestBase
 {

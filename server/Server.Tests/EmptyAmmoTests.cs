@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json.Nodes;
 using Resurgence.Server;
 using static Resurgence.Server.Tests.Fixtures;
@@ -130,6 +131,44 @@ public class EmptyAmmoTests : StateTestBase
         state.CloseStaleHunts();
         state.DeleteEmptyAmmo(apply: true, undo: TextWriter.Null);
         Assert.Equal("1:0/10", All());
+    }
+
+    [Fact]
+    public void AReportDeletesNothingWhileAnotherRunOfTheAccountIsLive()
+    {
+        Make((1, 803, 0, 10), (2, 803, 8, 3));
+        var now = state.Clock();
+        state.Clock = () => now;
+        Store.Credential Run(string launch) => Store.Credential.OfToken(state.Store.CreateToken(ME, launch: launch));
+        var (a, b) = (Run("a"), Run("b"));
+        void Beat(Store.Credential run, params JsonNode[] events) =>
+            state.HeartbeatReply(ME, Encoding.UTF8.GetBytes(new JsonObject { ["events"] = new JsonArray(events) }.ToJsonString()), under: run);
+        state.Guard.GameUse(ME, "a");  // as each authenticated request of a run does
+        state.Guard.GameUse(ME, "b");
+        Beat(b, Use(2, 3));
+        Beat(b, Use(2, 0));
+        Assert.Equal("1:0/10 2:0/0", All());
+        Beat(a, Use(2, -3));  // A still holds the box
+        Assert.Equal("1:0/10 2:0/3", All());
+
+        Beat(a, Use(2, 3));
+        now += State.HEARTBEAT_TIMEOUT;  // B is long quiet: a normal single run
+        state.Guard.GameUse(ME, "a");
+        Beat(a, Use(2, 0));
+        Assert.Equal("1:0/10", All());
+    }
+
+    [Theory]  // any stored sign of a game run in the last hour keeps the account out of the command
+    [InlineData("INSERT INTO expeditions (account_id, start_ts, last_seen, end_ts) VALUES ($a, 1, 2, ?)", true)]  // closed lately, by a disconnect
+    [InlineData("INSERT INTO events (account_id, event, body, ts) VALUES ($a, 6, '{}', ?)", true)]
+    [InlineData("INSERT INTO expeditions (account_id, start_ts, last_seen, end_ts) VALUES ($a, 1, 2, ? - 7200)", false)]
+    public void TheCommandSkipsAnAccountThatPlayedLately(string sign, bool skipped)
+    {
+        Make((1, 803, 0, 10), (2, 803, 8, 0));
+        using (var con = state.Store.Open(ME))
+            con.Exec(sign, state.Clock());
+        state.DeleteEmptyAmmo(apply: true, undo: TextWriter.Null);
+        Assert.Equal(skipped ? "1:0/10 2:8/0" : "1:0/10", All());
     }
 
     [Theory]  // a restore and a claim put back only the boxes bought here: the box that stays as proof is one of them
