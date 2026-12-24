@@ -736,11 +736,13 @@ public class ProgramCommandTests : IDisposable
         long sent = 1_800_000_000;
         using (var con = state.Store.Open())
         {
-            con.Exec("ALTER TABLE message_reports DROP COLUMN reason");  // a database of the server before reasons, with a stored report: the command's start adds the column and keeps the report
+            con.Exec("ALTER TABLE message_reports DROP COLUMN reason");  // a database of the server before reasons, with a stored report
             con.Exec("INSERT INTO private_messages (sender, recipient, content, ts) VALUES (?, ?, 'rude' || char(10) || 'words', ?)", Bob, Alice, sent);
             con.Exec("INSERT INTO message_reports (ts, reporter, sender, message_id, content, sent_ts) VALUES (?, ?, ?, 1, 'rude' || char(10) || 'words', ?)", sent + 60, Alice, Bob, sent);
         }
 
+        Assert.Contains("no message_reports.reason", Fails("review", "messages"));  // a command never migrates (#2201)
+        Ok("admin", "migrate");  // what the server's start does: the column is added, the report stays
         var line = Assert.Single(Ok("review", "messages")).Split('\t');
         Assert.Equal(["1", $"reported by account {Alice} alice", $"sent by account {Bob} bob", $"sent {DateTimeOffset.FromUnixTimeSeconds(sent):u}", $"reported {DateTimeOffset.FromUnixTimeSeconds(sent + 60):u}", "no reason", "rude\\nwords"], line);
         using (var con = state.Store.Open())
