@@ -1,6 +1,6 @@
 // node --test .github/scripts: deploy/rollout.sh run whole in a temporary folder against stub docker, curl, date, sleep and nohup (the stub clock moves only on sleep): which images a
-// roll-out leaves on the host (docs/deploy.md, "Images on the VPS") and what it records (docs/deploy.md, "The roll-out's record"; `docker run` runs the script's own python on a sample
-// database). The health check and the rollback are ci.yml's "Roll-out script with stubbed docker".
+// roll-out leaves on the host (docs/deploy.md, "Images on the VPS"), the order it recreates the containers in, the pages it waits for and what it records (docs/deploy.md, "The roll-out's
+// record"; `docker run` runs the script's own python on a sample database). The health check and the automatic rollback are ci.yml's "Roll-out script with stubbed docker".
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -248,6 +248,21 @@ test('a page that answers 500 fails the roll-out', () => {
 
 test('one good answer between slow ones does not pass', () => {
   assertNotReady(ready({ 'answers-news': slow + good + slow }), '/news');
+});
+
+test('a request that hangs is given up after 5 s and does not pass', () => {
+  // what curl writes when --max-time ends a request
+  const r = ready({ 'answers-news': '000 5.001\n' });
+  assertNotReady(r, '/news');
+  assert.match(r.out, /not ready yet: https:\/\/site\.test\/news \(status 000 after 5\.001 s\)/);
+});
+
+test('good rounds that began before the limit may finish after it', () => {
+  // with PACE 10 a round every 50 s: the first good one at 250 s, the third at 350 s
+  const dir = host({ files: { ...images(['e', 'c']), 'answers-news': slow.repeat(5) + good } });
+  const r = rollout(dir, ['e'], { PACE: '10' });
+  assert.equal(r.status, 0, r.out);
+  assert.equal(Number(read(dir, 'now')) - T, 350);
 });
 
 test('two good rounds and a bad one start the count again', () => {

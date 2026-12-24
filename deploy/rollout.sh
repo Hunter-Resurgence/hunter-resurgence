@@ -187,7 +187,7 @@ ready() {
 			probe=$(curl -ks -o /dev/null -w '%{http_code} %{time_total}' --max-time 5 --resolve "$domain:443:127.0.0.1" "https://$domain$path")
 			case $probe in '200 0.'*) ;; *) slow="$slow${slow:+ }https://$domain$path (status ${probe% *} after ${probe#* } s)";; esac
 		done
-		if [ -z "$slow" ]; then good=$((good + 1)); else good=0; fi
+		if [ -z "$slow" ]; then good=$((good + 1)); else good=0; echo "not ready yet: $slow"; fi # a line a round, so a slow server is not minutes of silence
 		[ "$good" -lt 3 ] || return 0
 		[ "$good" -gt 0 ] || [ "$(date +%s)" -lt "$end" ] || return 1
 		sleep 5

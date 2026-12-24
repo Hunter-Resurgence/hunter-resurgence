@@ -109,7 +109,8 @@ jobs:
           scp -i ~/.ssh/deploy deploy/compose.yml deploy/Caddyfile deploy/rollout.sh "$DEPLOY_USER@$DEPLOY_HOST:web/"
           rollout_id=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT # names the folder of the roll-out's record on the VPS
           echo "record=$rollout_id" >> "$GITHUB_OUTPUT"
-          ssh -i ~/.ssh/deploy "$DEPLOY_USER@$DEPLOY_HOST" "cd web && sed -i -e '/^\(LINK_DISCORD\|LINK_SOURCE\|SETUP_RELEASE\)=/d' -e '\$a\\' .env$extra && ROLLOUT_ID=$rollout_id sh rollout.sh $SHA $NATPT_SHA"
+          # keep-alive: rollout.sh can wait minutes between two lines
+          ssh -i ~/.ssh/deploy -o ServerAliveInterval=30 "$DEPLOY_USER@$DEPLOY_HOST" "cd web && sed -i -e '/^\(LINK_DISCORD\|LINK_SOURCE\|SETUP_RELEASE\)=/d' -e '\$a\\' .env$extra && ROLLOUT_ID=$rollout_id sh rollout.sh $SHA $NATPT_SHA"
       - if: always()
         run: rm -f ~/.ssh/deploy
   # The measurement runs on the VPS beside the roll-out (rollout.sh); this job only waits for its result, outside the `deploy` concurrency group, so it holds back no next deploy and no rollback.
