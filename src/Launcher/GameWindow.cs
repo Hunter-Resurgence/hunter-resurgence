@@ -28,11 +28,31 @@ public sealed class GameWindow(RunningGame game, Func<bool> enabled, Func<Window
     /// <summary>How long the display and the window have to be quiet before the page control is built again (<see cref="NeedsRedraw"/>): a game ending changes the display mode a moment after its window has gone.</summary>
     public static readonly TimeSpan RedrawQuiet = TimeSpan.FromSeconds(2);
 
-    /// <summary>The most page rebuilds in a row after one display change (#2056): a driver that keeps failing must not make the page flash for ever. A new display change counts again, so a hunt with many alt-tabs rebuilds the page each time.</summary>
+    /// <summary>The most page rebuilds in a row after one display change (#2056): a driver that keeps failing must not make the page flash for ever. A new display change counts again, so a hunt with many alt-tabs rebuilds the page each time.
+    /// The recoveries of a failed process of the page share the count (<see cref="PageFailed"/>).</summary>
     public const int MaxRebuilds = 2;
 
-    /// <summary>The rebuilds since the last display change.</summary>
+    /// <summary>Failures of the page's processes less than this apart are one row, which gets <see cref="MaxRebuilds"/> recoveries (#2172).</summary>
+    public static readonly TimeSpan FailureRow = TimeSpan.FromMinutes(1);
+    DateTime lastFailure;
+
+    /// <summary>The rebuilds (and page loads after a failed process) counted since the last display change, game start or end, or first failure of a row.</summary>
     public int Rebuilds => rebuilds;
+
+    /// <summary>A process of the page failed (#2172): what the launcher does about it now. A page that keeps failing is left alone after <see cref="MaxRebuilds"/> recoveries in a row (None) and counts as lost, so the next game start or end or display change builds it again.</summary>
+    /// <param name="wanted">What this kind of failure needs (<see cref="MainWindow.Recover"/>).</param>
+    public MainWindow.Recovery PageFailed(MainWindow.Recovery wanted, DateTime now)
+    {
+        if (wanted == MainWindow.Recovery.None) return wanted;
+        if (now - lastFailure > FailureRow) rebuilds = 0;
+        lastFailure = now;
+        var capped = rebuilds >= MaxRebuilds;
+        if (capped || wanted == MainWindow.Recovery.Redraw) drawingLost = true; // Redraw is counted when it happens (Redrawn)
+        if (capped) return MainWindow.Recovery.None;
+        if (wanted == MainWindow.Recovery.Reload) rebuilds++;
+        else if (wanted == MainWindow.Recovery.Recreate) Redrawn();
+        return wanted;
+    }
 
     /// <summary>#1325: WebView2's control rebuilds its Direct3D devices on a display change, and cannot while the window is minimized (a game starting or ending switches the display mode then, #1279): the page stays black once the window is back.</summary>
     public void DisplayChanged() { rebuilds = 0; if (get() == WindowState.Minimized) drawingLost = true; }

@@ -59,10 +59,11 @@ public partial class MainWindow : Window
         redraw.Tick += (_, _) =>
         {
             redraw.Stop();
-            if (clean.Cleaning) return;
+            if (clean.Cleaning || Content is null) return; // null: the restart without hardware acceleration has taken the page away
             if (!gameWindow.NeedsRedraw) { if (gameWindow.CapReached) log.LogWarning("page still black: rebuild cap reached"); return; }
             gameWindow.Redrawn();
-            log.LogWarning("The page lost its drawing after a display change: building the page again ({N} of {Max})", gameWindow.Rebuilds, GameWindow.MaxRebuilds);
+            log.LogWarning("{Why}: building the page again ({N} of {Max})", redrawWhy, gameWindow.Rebuilds, GameWindow.MaxRebuilds);
+            redrawWhy = AfterDisplayChange;
             RecreatePage();
         };
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
@@ -97,6 +98,9 @@ public partial class MainWindow : Window
     readonly IServiceProvider services;
     readonly ILogger<MainWindow> log;
     string startPath;
+    const string AfterDisplayChange = "The page lost its drawing after a display change";
+    /// <summary>Why the next rebuild of <see cref="redraw"/> happens, for launcher.log.</summary>
+    string redrawWhy = AfterDisplayChange;
     readonly System.Windows.Threading.DispatcherTimer redraw = new() { Interval = GameWindow.RedrawQuiet };
     readonly System.Windows.Threading.DispatcherTimer late = new() { Interval = WebViewStart.LoadTimeout };
 
@@ -221,32 +225,50 @@ public partial class MainWindow : Window
         Close();
     }
 
-    public enum Recovery { None, Reload, Recreate }
+    /// <summary><see cref="Reload"/> and <see cref="Recreate"/> happen at once; <see cref="Redraw"/> builds the control again once the window is shown and the display is quiet (<see cref="GameWindow.NeedsRedraw"/>).</summary>
+    public enum Recovery { None, Reload, Recreate, Redraw }
 
-    /// <summary>What to do when one of WebView2's processes fails: a failed renderer or GPU process only needs the page again; a failed browser process takes the whole control with it. Other kinds (utility, sandbox helper, plug-in) leave the page working.</summary>
+    /// <summary>What to do when one of WebView2's processes fails: a failed renderer only needs the page loaded again; a failed browser process takes the whole control with it. A failed GPU process needs a new control too: what ends it (a reset of the
+    /// graphics driver) takes the drawing of the launcher's own control with it, which a reload leaves black (#2172). Other kinds (utility, sandbox helper, plug-in) leave the page working.</summary>
     public static Recovery Recover(CoreWebView2ProcessFailedKind kind) => kind switch
     {
-        CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive or CoreWebView2ProcessFailedKind.GpuProcessExited => Recovery.Reload,
+        CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive => Recovery.Reload,
+        CoreWebView2ProcessFailedKind.GpuProcessExited => Recovery.Redraw,
         CoreWebView2ProcessFailedKind.BrowserProcessExited => Recovery.Recreate,
         _ => Recovery.None,
     };
 
-    /// <summary>Runs the recovery for a failed WebView2 process. Only the page is replaced: the launcher's services, and the watch of a running game, live on.</summary>
-    public static void Handle(CoreWebView2ProcessFailedKind kind, Action reload, Action recreate)
-    {
-        switch (Recover(kind))
-        {
-            case Recovery.Reload: reload(); break;
-            case Recovery.Recreate: recreate(); break;
-        }
-    }
+    /// <summary>A sign-in waits for the player's browser. It belongs to the page that started it, which cancels it when it goes away (loaded or built again).</summary>
+    bool SigningIn => services.GetRequiredService<ISessionService>().BrowserSignInUrl is not null;
 
-    void OnProcessFailed(CoreWebView2ProcessFailedKind kind, string reason, int exitCode)
+    // the event may come on any thread. Only the page is replaced: the launcher's services, and the watch of a running game, live on
+    void OnProcessFailed(CoreWebView2ProcessFailedKind kind, string reason, int exitCode) => Dispatcher.InvokeAsync(async () =>
     {
-        log.LogWarning("WebView2 process failed: {Kind}, {Reason}, exit code {ExitCode}", kind, reason, exitCode);
-        // the event may come on any thread
-        Dispatcher.InvokeAsync(() => { if (!clean.Cleaning) Handle(kind, () => Blazor.WebView.CoreWebView2?.Reload(), RecreatePage); });
-    }
+        const string Failed = "WebView2 process failed: {Kind}, {Reason}, exit code {ExitCode}: {Action}";
+        var wanted = Recover(kind);
+        if (wanted != Recovery.None && SigningIn)
+        {
+            log.LogWarning(Failed, kind, reason, exitCode, "waiting for the sign-in in the browser to end");
+            while (SigningIn && !clean.Cleaning) await Task.Delay(TimeSpan.FromSeconds(1));
+        }
+        var now = clean.Cleaning ? Recovery.None : gameWindow.PageFailed(wanted, DateTime.UtcNow);
+        log.LogWarning(Failed, kind, reason, exitCode, now switch
+        {
+            Recovery.Reload => "loading the page again",
+            Recovery.Recreate => "building the page again",
+            Recovery.Redraw => "building the page again once the window is shown and the display is quiet",
+            _ when clean.Cleaning => "nothing to do, the launcher is closing",
+            _ when wanted == Recovery.None => "nothing to do, the page keeps working",
+            _ => $"left as it is after {GameWindow.MaxRebuilds} recoveries in a row, until the next game or display change",
+        });
+        switch (now)
+        {
+            case Recovery.Reload: Blazor.WebView.CoreWebView2?.Reload(); break;
+            case Recovery.Recreate: RecreatePage(); break;
+            case Recovery.Redraw: redrawWhy = "The page's graphics process ended"; RedrawSoon(); break;
+            default: if (wanted != Recovery.None) redrawWhy = "The page was left alone after failures in a row"; break; // built again after the next game or display change
+        }
+    });
 
     /// <summary>Replaces the page control by a new one that opens at the route the old one showed (the app restores the rest from the services, which belong to the launcher, not to the page). The old control's cleanup may wait for a browser that is gone: it runs on in the background, a failure is only logged.</summary>
     void RecreatePage()

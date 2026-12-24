@@ -311,6 +311,51 @@ public class LauncherWindowTests
         Assert.True(f.Window.NeedsRedraw);
     }
 
+    // #2172: the graphics process of the page failed during a hunt: the page is built again when the window is shown after the game, not while it is minimized
+    [Fact]
+    public void AFailedGraphicsProcessDuringAHuntBuildsThePageAgainAfterTheGame()
+    {
+        var f = new Fake();
+        var start = f.Game.Started();
+        Assert.Equal(MainWindow.Recovery.Redraw, f.Window.PageFailed(MainWindow.Recovery.Redraw, DateTime.UtcNow));
+        Assert.False(f.Window.NeedsRedraw);
+        f.Game.Ended(start);
+        Assert.True(f.Window.NeedsRedraw);
+    }
+
+    // #2172: a page that keeps failing is not loaded or built for ever
+    [Theory]
+    [InlineData(MainWindow.Recovery.Reload)]
+    [InlineData(MainWindow.Recovery.Recreate)]
+    [InlineData(MainWindow.Recovery.Redraw)]
+    public void FailuresInARowGetTwoRecoveriesAndALaterOneCountsAnew(MainWindow.Recovery wanted)
+    {
+        var f = new Fake();
+        var at = DateTime.UtcNow;
+        MainWindow.Recovery Fail(TimeSpan after)
+        {
+            var now = f.Window.PageFailed(wanted, at += after);
+            if (f.Window.NeedsRedraw && now == MainWindow.Recovery.Redraw) f.Window.Redrawn(); // the quiet display after it
+            return now;
+        }
+        Assert.Equal(wanted, Fail(TimeSpan.Zero));
+        Assert.Equal(wanted, Fail(TimeSpan.FromSeconds(5)));
+        Assert.Equal(MainWindow.Recovery.None, Fail(TimeSpan.FromSeconds(5)));
+        Assert.Equal(MainWindow.Recovery.None, Fail(GameWindow.FailureRow)); // still the same row: it is measured from the last failure
+        Assert.Equal(wanted, Fail(GameWindow.FailureRow + TimeSpan.FromSeconds(1)));
+    }
+
+    [Fact]
+    public void APageLeftAloneAfterARowOfFailuresIsBuiltAgainAfterTheNextGame()
+    {
+        var f = new Fake();
+        var now = DateTime.UtcNow;
+        for (var i = 0; i < 3; i++) f.Window.PageFailed(MainWindow.Recovery.Reload, now);
+        Assert.False(f.Window.NeedsRedraw);
+        f.Game.Ended(f.Game.Started());
+        Assert.True(f.Window.NeedsRedraw);
+    }
+
     // #1749: the player brings the launcher back during the hunt: the page is built again then, not when the game has ended
     [Fact]
     public void AWindowBroughtBackByHandDuringTheGameBuildsThePageAgain()
