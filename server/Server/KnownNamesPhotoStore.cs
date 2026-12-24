@@ -27,6 +27,7 @@ public sealed class KnownNamesPhotoStore(IPhotoStore inner, Func<long>? ticks = 
         public readonly object Fill = new();  // held while the account is listed: one listing at a time
         public long Failures;  // listings that threw
         public Exception? Failure;  // the last one: the requests that waited for it get it, they do not try again in turn
+        public bool LimitedFailure;  // it was a listing with the shorter limits of a player's read: a caller without them lists for itself
     }
 
     readonly ConcurrentDictionary<long, Entry> entries = new();
@@ -62,7 +63,7 @@ public sealed class KnownNamesPhotoStore(IPhotoStore inner, Func<long>? ticks = 
         {
             if (Kept(entry, account, answer, final, out kept)) return kept;  // the request that held the lock listed
             lock (entry)
-                if (entry.Failures != failures) ExceptionDispatchInfo.Throw(entry.Failure!);  // the listing this request waited for failed: so does it, a bucket outage costs one timeout, not one each
+                if (entry.Failures != failures && (PictureReads.PlayerWaits.Value || !entry.LimitedFailure)) ExceptionDispatchInfo.Throw(entry.Failure!);  // the listing this request waited for failed: so does it, a bucket outage costs one timeout, not one each
             try
             {
                 for (var attempt = 0; ; attempt++)
@@ -90,6 +91,7 @@ public sealed class KnownNamesPhotoStore(IPhotoStore inner, Func<long>? ticks = 
                 {
                     entry.Failures++;
                     entry.Failure = e;
+                    entry.LimitedFailure = PictureReads.PlayerWaits.Value;
                 }
                 throw;
             }

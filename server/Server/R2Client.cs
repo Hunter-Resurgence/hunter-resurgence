@@ -35,6 +35,12 @@ sealed class R2Client(R2Config config, HttpClient? http = null, bool knownCodesO
     public Func<DateTime> Clock { get; set; } = () => DateTime.UtcNow;
     public TimeSpan Backoff { get; set; } = TimeSpan.FromMilliseconds(250);
 
+    /// <summary>How often a request is tried.</summary>
+    public int Tries { get; init; } = Attempts;
+
+    /// <summary>How long one try of <see cref="Call"/> may take, its whole answer included; null: the HttpClient's own limit.</summary>
+    public TimeSpan? TryLimit { get; init; }
+
     /// <summary>How long one try of a file download may take in all, headers and body: the HttpClient's own limit ends at the headers when the body is streamed, so a stalled body would wait for ever.</summary>
     public TimeSpan BodyLimit { get; set; } = TimeSpan.FromMinutes(60);
 
@@ -130,7 +136,7 @@ sealed class R2Client(R2Config config, HttpClient? http = null, bool knownCodesO
     public void Expect(R2Reply reply, string operation)
     {
         if (reply.Status is >= 200 and < 300) return;
-        throw new R2Exception($"R2 {operation}: HTTP {reply.Status} {ErrorCode(reply)}".TrimEnd());
+        throw new R2Exception($"R2 {operation}: HTTP {reply.Status} {ErrorCode(reply)}".TrimEnd(), status: reply.Status);
     }
 
     /// <summary>The body into one array of the announced length (a HEAD answer has none: its Content-Length is the object's).</summary>
@@ -155,11 +161,11 @@ sealed class R2Client(R2Config config, HttpClient? http = null, bool knownCodesO
     /// <summary>What a request sends: the content is made again for each try (a file is opened again), `Sha256` is the value of `x-amz-content-sha256`.</summary>
     sealed record Payload(string Sha256, string ContentType, byte[]? Md5, Func<HttpContent> Open);
 
-    /// <summary>One signed request with a body in memory (or none), tried up to <see cref="Attempts"/> times; the last answer is returned either way, a connection error throws.</summary>
+    /// <summary>One signed request with a body in memory (or none), tried up to <see cref="Tries"/> times; the last answer is returned either way, a connection error throws.</summary>
     public R2Reply Call(string operation, HttpMethod method, string path, (string Name, string Value)[] query, byte[]? body = null, string? contentType = null, bool md5 = false, bool ifNoneMatch = false) =>
         Exchange(small, HttpCompletionOption.ResponseContentRead, operation, method, path, query,
             body is null ? null : new Payload(SigV4.Sha256Hex(body), contentType!, md5 ? MD5.HashData(body) : null, () => new ByteArrayContent(body)),
-            ifNoneMatch, (response, _) => Reply(response, ReadBody(method, response)));
+            ifNoneMatch, (response, _) => Reply(response, ReadBody(method, response)), TryLimit);
 
     /// <summary>A PUT whose body is the file, opened again for each try and sent as it is read (Content-Length, Content-MD5 from <paramref name="md5Hex"/>, an unsigned payload: https only, which the endpoint always is). Memory use does not depend on the file's size.</summary>
     public R2Reply PutFile(string operation, string path, string file, string md5Hex, string contentType, bool ifNoneMatch) =>
@@ -241,7 +247,7 @@ sealed class R2Client(R2Config config, HttpClient? http = null, bool knownCodesO
                 request.Headers.TryAddWithoutValidation("Authorization", SigV4.Authorization(config.AccessKeyId, config.SecretAccessKey, Region, Service, method.Method, path, query, signed, sha, now));
                 using var response = client.Send(request, completion, token);
                 var reply = receive(response, token);
-                if (attempt < Attempts && (reply.Status >= 500 || reply.Status == 429))
+                if (attempt < Tries && (reply.Status >= 500 || reply.Status == 429))
                 {
                     Thread.Sleep(Backoff * attempt);
                     continue;
@@ -250,7 +256,7 @@ sealed class R2Client(R2Config config, HttpClient? http = null, bool knownCodesO
             }
             catch (Exception e) when (e is HttpRequestException or OperationCanceledException or TimeoutException or EndOfStreamException)
             {
-                if (attempt == Attempts) throw new R2Exception($"R2 {operation}: no answer ({e.GetType().Name})");  // the transport exception is not kept: its text and inner exceptions can hold the request
+                if (attempt == Tries) throw new R2Exception($"R2 {operation}: no answer ({e.GetType().Name})");  // the transport exception is not kept: its text and inner exceptions can hold the request
                 Thread.Sleep(Backoff * attempt);
             }
         }

@@ -49,7 +49,7 @@ public static class PhotoStores
         var disk = new DiskPhotoStore(Path.Combine(dataDir, "photos"));
         var own = cfg["data_dir"] is JsonValue d && d.TryGetValue<string>(out var configured)
             && Path.TrimEndingDirectorySeparator(Path.GetFullPath(configured)) == Path.TrimEndingDirectorySeparator(Path.GetFullPath(dataDir));
-        return own && R2Config.Parse(cfg["photo_store"]) is { } r2 ? new KnownNamesPhotoStore(new FallbackPhotoStore(new R2PhotoStore(r2), disk)) : disk;  // the disk's misses cost nothing: it has no name list
+        return own && R2Config.Parse(cfg["photo_store"]) is { } r2 ? new KnownNamesPhotoStore(new FallbackPhotoStore(new R2PhotoStore(r2, limits: PhotoReadLimits.Parse(cfg["photo_reads"])), disk)) : disk;  // the disk's misses cost nothing: it has no name list
     }
 
     /// <summary>The line `serve` prints at start: which store is in force. Never the keys.</summary>
