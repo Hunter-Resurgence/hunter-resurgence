@@ -1,5 +1,6 @@
 // What the anti-cheat service decided, as this server keeps it (docs/server.md#anti-cheat-service): a hunt's mark (`expeditions.shadowed`, `shadowed_at`), a player's solo-only limit
-// (`solo_players`) and the harvests one player's game brought to another (`brought_harvests`). A decision is applied only when it is newer than the stored one. No board or game answer reads any of it.
+// (`solo_players`) and the harvests one player's game brought to another (`brought_harvests`). A decision is applied only when it is newer than the stored one; of two with the same `at`
+// the more lenient one counts (shown before held before shadowed, shown before left out, the earlier end of a solo-only limit), whatever their order, so a page sent again writes nothing. No board or game answer reads any of it.
 using System.Globalization;
 
 namespace Resurgence.Server;
@@ -32,10 +33,12 @@ public static class Decisions
     /// <summary>Every start, each step guarded by itself (`Store.Version` unchanged).</summary>
     public static void Migrate(Db con)
     {
-        foreach (var column in (string[])["shadowed", "shadowed_at"])
-            if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = ?", column)! == 0)
-                con.Script($"ALTER TABLE expeditions ADD COLUMN {column} INTEGER");
         con.Script(Tables);
+        // every column added to a table that may exist without it, each guarded by itself
+        foreach (var (table, column, type) in ((string, string, string)[])[("expeditions", "shadowed", "INTEGER"), ("expeditions", "shadowed_at", "INTEGER"), ("solo_players", "known", "INTEGER NOT NULL DEFAULT 0"),
+                     ("solo_players", "stored", "INTEGER NOT NULL DEFAULT 0"), ("brought_harvests", "expedition", "INTEGER"), ("brought_harvests", "hunt_at", "INTEGER")])
+            if ((long)con.Scalar($"SELECT COUNT(*) FROM pragma_table_info('{table}') WHERE name = ?", column)! == 0)
+                con.Script($"ALTER TABLE {table} ADD COLUMN {column} {type}");
         // An older server's restore that gave the account another user id left its rows behind: the hunt's owner says where they belong. What then names no harvest of that hunt goes: the account was
         // deleted, or an older server's `mp-harvests` moved the harvest on under a new kill id. ponytail: statements over several accounts' rows (`Unchecked`).
         const string Kept = "EXISTS (SELECT 1 FROM harvests h WHERE h.account_id = {0} AND h.kill_id = brought_harvests.kill_id"
@@ -54,8 +57,8 @@ public static class Decisions
         var (player, hunt) = (refs.Player(steam), row is null ? null : refs.Hunt((long)row[0], Convert.ToDouble(row[1])));
         var marked = row?[2] is 1L;
         var (hidden, decidedAt) = (marked, row?[3] as long?);
-        if (bringer.Rows("SELECT hidden, at FROM brought_decisions WHERE player = ?1 AND hunt IN ('', ?2) AND at > ?3 * 1000 ORDER BY at DESC LIMIT 1", player, hunt, ts).FirstOrDefault() is { } decision
-            && (decidedAt is null || (long)decision[1] >= decidedAt))
+        if (bringer.Rows("SELECT hidden, at FROM brought_decisions WHERE player = ?1 AND hunt IN ('', ?2) AND at > ?3 * 1000 ORDER BY at DESC, hidden LIMIT 1", player, hunt, ts).FirstOrDefault() is { } decision
+            && (decidedAt is null || (long)decision[1] > decidedAt || (long)decision[1] == decidedAt && (long)decision[0] == 0))
             (hidden, decidedAt) = ((long)decision[0] != 0, (long)decision[1]);
         var expedition = bringer.Sharing(shooter).Scalar("SELECT json_extract(body, '$.expedition_id') FROM harvests WHERE account_id = $a AND kill_id = ?", kill) as long?;
         // a row that moved here with the kill keeps the game that brought it first
@@ -64,38 +67,40 @@ public static class Decisions
     }
 
     /// <summary>A hunt is shown (0), shadowed (1) or held (2). The mark goes on the hunt, found among the hunts of the account with Steam id <paramref name="steam"/> (null: no account), and on the harvests
-    /// its game brought, which the stored hashes name, so also when that account or hunt is gone. A row's mark follows the newest hunt decision; whether it is left out follows the newest decision of any
+    /// its game brought, which the stored hashes name, so also when that account or hunt is gone. <paramref name="hunts"/>: that account's <see cref="Hunts"/>, when the caller has them. A row's mark follows the newest hunt decision; whether it is left out follows the newest decision of any
     /// kind. True when anything was written.</summary>
-    public static bool Shadow(Store store, SeamRefs refs, string? steam, string player, string hunt, long shadow, long at)
+    public static bool Shadow(Store store, SeamRefs refs, string? steam, string player, string hunt, long shadow, long at, IReadOnlyDictionary<string, long>? hunts = null)
     {
+        if (steam is not null) hunts ??= Hunts(store, refs, steam);  // before the write lock is taken
         using var con = store.Open();
-        var (theirs, id) = FindHunt(con, refs, steam, hunt);  // before the write lock is taken
+        Db? theirs = null;
+        long? id = null;
+        if (hunts is not null && hunts.TryGetValue(hunt, out var found) && con.Scalar("SELECT id FROM accounts WHERE steam_id64 = ?", steam) is long account)
+            (theirs, id) = (con.Sharing(account), found);
         con.Begin();
         var written = 0;
         if (id is not null)
         {
-            if (theirs!.Scalar("SELECT shadowed_at FROM expeditions WHERE account_id = $a AND id = ?", id) is long known && known >= at) return false;  // older or sent again: nothing of it is written
+            var stored = theirs!.Rows("SELECT shadowed_at, shadowed FROM expeditions WHERE account_id = $a AND id = ?", id).FirstOrDefault();
+            if (stored?[0] is long known && (known > at || known == at && Strictness(shadow) >= Strictness((long)stored[1])))
+                return false;  // older or sent again: nothing of it is written
             written = theirs.Exec("UPDATE expeditions SET shadowed = ?, shadowed_at = ? WHERE account_id = $a AND id = ?", shadow, at, id);
         }
-        written += con.Exec("UPDATE brought_harvests SET marked = ?1, hunt_at = ?2 WHERE player = ?3 AND hunt = ?4 AND (hunt_at IS NULL OR hunt_at < ?2)", shadow == 1, at, player, hunt);
-        written += con.Exec("UPDATE brought_harvests SET hidden = ?1, decided_at = ?2 WHERE player = ?3 AND hunt = ?4 AND (decided_at IS NULL OR decided_at < ?2)", shadow == 1, at, player, hunt);
+        written += con.Exec("UPDATE brought_harvests SET marked = ?1, hunt_at = ?2 WHERE player = ?3 AND hunt = ?4 AND (hunt_at IS NULL OR hunt_at < ?2 OR hunt_at = ?2 AND marked > ?1)", shadow == 1, at, player, hunt);
+        written += con.Exec("UPDATE brought_harvests SET hidden = ?1, decided_at = ?2 WHERE player = ?3 AND hunt = ?4 AND (decided_at IS NULL OR decided_at < ?2 OR decided_at = ?2 AND hidden > ?1)", shadow == 1, at, player, hunt);
         con.Commit();
         return written > 0;
     }
 
-    /// <summary>The account with Steam id <paramref name="steam"/> and the id of its hunt with that value (null: it has none): one hash per hunt of the account.</summary>
-    static (Db? Theirs, object? Id) FindHunt(Db con, SeamRefs refs, string? steam, string hunt)
-    {
-        if (steam is null || con.Scalar("SELECT id FROM accounts WHERE steam_id64 = ?", steam) is not long account) return (null, null);
-        var theirs = con.Sharing(account);
-        return (theirs, theirs.Rows("SELECT id, start_ts FROM expeditions WHERE account_id = $a ORDER BY id DESC")
-            .FirstOrDefault(r => refs.Hunt((long)r[0], Convert.ToDouble(r[1])) == hunt)?[0]);
-    }
+    static int Strictness(long shadow) => shadow == 1 ? 2 : shadow == 2 ? 1 : 0;
 
-    public static bool HadHunt(Store store, SeamRefs refs, string steam, string hunt)
+    /// <summary>The hunts of the account with Steam id <paramref name="steam"/> by their value in the calls (one hash per hunt); none for no account.</summary>
+    public static Dictionary<string, long> Hunts(Store store, SeamRefs refs, string steam)
     {
         using var con = store.Open();
-        return FindHunt(con, refs, steam, hunt).Id is not null;
+        if (con.Scalar("SELECT id FROM accounts WHERE steam_id64 = ?", steam) is not long account) return [];
+        return con.Sharing(account).Rows("SELECT id, start_ts FROM expeditions WHERE account_id = $a")
+            .ToDictionary(r => refs.Hunt((long)r[0], Convert.ToDouble(r[1])), r => (long)r[0]);
     }
 
     /// <summary>Until when (Unix seconds, 0: free) the player may only play solo. Stored for a hash no account has too (<paramref name="known"/> false); of those at most <see cref="UnknownSolos"/> are kept,
@@ -104,7 +109,7 @@ public static class Decisions
     {
         using var con = store.Open();
         con.Begin();
-        var written = con.Exec("INSERT INTO solo_players (player, until, at, known, stored) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (player) DO UPDATE SET until = ?2, at = ?3, known = ?4, stored = ?5 WHERE at < ?3",
+        var written = con.Exec("INSERT INTO solo_players (player, until, at, known, stored) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (player) DO UPDATE SET until = ?2, at = ?3, known = ?4, stored = ?5 WHERE at < ?3 OR at = ?3 AND until > ?2",
             player, until, at, known, stored ?? Store.Now()) > 0;
         if (written && !known)
             con.Exec("DELETE FROM solo_players WHERE player IN (SELECT player FROM solo_players WHERE known = 0 AND player <> ?1 ORDER BY stored DESC, at DESC LIMIT -1 OFFSET ?2)", player, UnknownSolos - 1);
@@ -122,9 +127,9 @@ public static class Decisions
     /// <summary>Keeps a `brought` decision (hunt '': all of them) unless one as new covers it; an all-hunts one takes the place of the older ones of single hunts. 1 when it was stored.</summary>
     static int KeepDecision(Db con, string player, string hunt, bool hidden, long at)
     {
-        var stored = con.Exec("INSERT INTO brought_decisions (player, hunt, hidden, at) SELECT ?1, ?2, ?3, ?4 WHERE NOT EXISTS (SELECT 1 FROM brought_decisions WHERE player = ?1 AND hunt = '' AND at >= ?4)"
-                              + " ON CONFLICT (player, hunt) DO UPDATE SET hidden = ?3, at = ?4 WHERE at < ?4", player, hunt, hidden, at);
-        if (stored > 0 && hunt.Length == 0) con.Exec("DELETE FROM brought_decisions WHERE player = ?1 AND hunt <> '' AND at < ?2", player, at);
+        var stored = con.Exec("INSERT INTO brought_decisions (player, hunt, hidden, at) SELECT ?1, ?2, ?3, ?4 WHERE NOT EXISTS (SELECT 1 FROM brought_decisions WHERE player = ?1 AND hunt = '' AND (at > ?4 OR at = ?4 AND hidden <= ?3))"
+                              + " ON CONFLICT (player, hunt) DO UPDATE SET hidden = ?3, at = ?4 WHERE at < ?4 OR at = ?4 AND hidden > ?3", player, hunt, hidden, at);
+        if (stored > 0 && hunt.Length == 0) con.Exec("DELETE FROM brought_decisions WHERE player = ?1 AND hunt <> '' AND (at < ?2 OR at = ?2 AND hidden >= ?3)", player, at, hidden);
         return stored;
     }
 
@@ -134,34 +139,41 @@ public static class Decisions
     {
         using var con = store.Open();
         con.Begin();
-        var written = con.Exec("UPDATE brought_harvests SET hidden = ?1, decided_at = ?2 WHERE player = ?3 AND (?4 IS NULL OR hunt = ?4) AND ts * 1000 < ?2 AND (decided_at IS NULL OR decided_at < ?2)",
+        var written = con.Exec("UPDATE brought_harvests SET hidden = ?1, decided_at = ?2 WHERE player = ?3 AND (?4 IS NULL OR hunt = ?4) AND ts * 1000 < ?2 AND (decided_at IS NULL OR decided_at < ?2 OR decided_at = ?2 AND hidden > ?1)",
             hidden, at, player, hunt);
         if (keep) written += KeepDecision(con, player, hunt ?? "", hidden, at);
         con.Commit();
         return written > 0;
     }
 
-    /// <summary>The harvests the player's game brought, newest first.</summary>
-    public static BroughtHarvest[] List(Db con, string player) =>
+    /// <summary>The harvests the player's game brought, newest first. Only reads; none in a database that has no such table yet.</summary>
+    public static BroughtHarvest[] List(Db con, string player) => !Stored(con) ? [] :
     [
         .. con.Rows("SELECT b.account_id, a.handle, b.kill_id, b.ts, b.hunt, b.marked, b.hidden, b.decided_at FROM brought_harvests b JOIN accounts a ON a.id = b.account_id"
                     + " WHERE b.player = ? ORDER BY b.ts DESC, b.account_id, b.kill_id", player)
             .Select(r => new BroughtHarvest((long)r[0], (string)r[1], (long)r[2], (long)r[3], r[4] as string, (long)r[5] != 0, (long)r[6] != 0, r[7] as long?)),
     ];
 
+    static bool Stored(Db con) => con.Scalar("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'brought_harvests'") is not null;
+
     /// <summary>`admin restore-brought`: none of the harvests the player's game brought is left out any more, as of <paramref name="now"/> (Unix milliseconds) or of the latest decision stored about him when
-    /// that lies ahead, so a decision made before does not leave them out again, also for a harvest that gets its row later. The rows as they were.</summary>
-    public static BroughtHarvest[] Restore(Store store, string player, long now)
+    /// that lies ahead, so a decision made before does not leave them out again, also for a harvest that gets its row later. The rows as they were. Null, and nothing written, when there is nothing to
+    /// restore: no brought row, no stored decision and no shadowed hunt of his.</summary>
+    public static BroughtHarvest[]? Restore(Store store, string player, long now)
     {
         using var con = store.Open();
+        // where no decision was ever stored, the key that makes the hashes is not read (reading makes one when there is none)
+        if (!Stored(con) || con.UncheckedRows("SELECT 1 WHERE EXISTS (SELECT 1 FROM brought_harvests WHERE player IS NOT NULL) OR EXISTS (SELECT 1 FROM brought_decisions)"
+                                              + " OR EXISTS (SELECT 1 FROM expeditions WHERE shadowed = 1)").Count == 0)
+            return null;
         var refs = new SeamRefs(store.JwtKey);
         var account = con.Rows("SELECT id, steam_id64 FROM accounts WHERE steam_id64 IS NOT NULL").FirstOrDefault(r => refs.Player((string)r[1]) == player)?[0] as long?;
         con.Begin();
         var rows = List(con, player);
         var decided = con.Scalar("SELECT MAX(at) FROM brought_decisions WHERE player = ?", player) as long?;
-        if (rows.Length == 0 && decided is null && account is null) return rows;  // a value that names nobody
-        var shadowed = account is { } id ? con.Sharing(id).Scalar("SELECT MAX(shadowed_at) FROM expeditions WHERE account_id = $a") as long? : null;
-        long[] times = [now, decided ?? 0, shadowed ?? 0, .. rows.Select(r => r.DecidedAt ?? 0)];
+        var hunts = account is { } id ? con.Sharing(id).Rows("SELECT MAX(shadowed_at), MAX(shadowed = 1) FROM expeditions WHERE account_id = $a")[0] : null;
+        if (rows.Length == 0 && decided is null && hunts?[1] is not 1L) return null;
+        long[] times = [now, decided ?? 0, hunts?[0] as long? ?? 0, .. rows.Select(r => r.DecidedAt ?? 0)];
         var at = times.Max();
         con.Exec("UPDATE brought_harvests SET hidden = 0, decided_at = ?1 WHERE player = ?2", at, player);
         con.Exec("DELETE FROM brought_decisions WHERE player = ?", player);
@@ -206,9 +218,7 @@ public static class Decisions
             {
                 var (player, had) = ((string)r[0], (long)r[1] != 0);
                 if (held.Contains(player))
-                {
-                    if (!had) con.Exec("UPDATE solo_players SET known = 1 WHERE player = ?", player);
-                }
+                    con.Exec("UPDATE solo_players SET known = 1 WHERE player = ? AND known = 0", player);
                 else if (had)
                 {
                     con.Exec("INSERT INTO decision_deletions (player, deleted_at) SELECT ?1, ?2 WHERE NOT EXISTS (SELECT 1 FROM decision_deletions WHERE player = ?1)", player, now);

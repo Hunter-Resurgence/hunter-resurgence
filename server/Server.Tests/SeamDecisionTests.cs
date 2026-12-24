@@ -286,6 +286,66 @@ public class SeamDecisionTests : StateTestBase
         Assert.Equal($"{player}|{(long)now}", Table(state.Store, "SELECT * FROM decision_deletions"));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AtTheSameTimeTheMoreLenientDecisionCountsWhateverTheOrder(bool lenientFirst)
+    {
+        var seam = NewSeam();
+        Row(1, (long)now - 100);
+        JsonObject[] strict = [Decided.Shadow(player, hunt, 1, At), Decided.Solo(player, (long)now + 60, At), Decided.Brought(player, null, 1, At)];
+        JsonObject[] lenient = [Decided.Shadow(player, hunt, 0, At), Decided.Solo(player, 0, At), Decided.Brought(player, null, 0, At)];
+        foreach (var change in lenientFirst ? lenient.Concat(strict) : strict.Concat(lenient))
+            await seam.Deliver(service, change);
+        var stored = Stored();
+        Assert.Contains($"hunt|{Player}|0|{At}", stored);
+        Assert.Contains($"solo|{player}|0|{At}", stored);
+        Assert.Equal("0|0", Table(state.Store, "SELECT marked, hidden FROM brought_harvests"));
+        Assert.Equal("|0", Table(state.Store, "SELECT hunt, hidden FROM brought_decisions"));
+        Assert.True(await seam.Deliver(service, [.. lenient, .. strict]));  // sent again: nothing is written
+        Assert.Equal(stored, Stored());
+    }
+
+    [Fact]
+    public void ADatabaseAnEarlierHeadOfTheTablesMadeGetsTheMissingColumns()
+    {
+        using (var con = state.Store.Open())
+            con.Unchecked("DROP TABLE solo_players; DROP TABLE brought_harvests;"
+                          + " CREATE TABLE solo_players (player TEXT PRIMARY KEY, until INTEGER NOT NULL, at INTEGER NOT NULL) WITHOUT ROWID;"
+                          + " CREATE TABLE brought_harvests (account_id INTEGER NOT NULL, kill_id INTEGER NOT NULL, ts INTEGER NOT NULL, player TEXT, hunt TEXT, marked INTEGER NOT NULL DEFAULT 0,"
+                          + " hidden INTEGER NOT NULL DEFAULT 0, decided_at INTEGER, PRIMARY KEY (account_id, kill_id)) WITHOUT ROWID;"
+                          + " INSERT INTO solo_players VALUES ('aa', 0, 1)");
+        var opened = new Store(Db);
+        Assert.Equal("aa|0|1|0|0", Table(opened, "SELECT player, until, at, known, stored FROM solo_players"));
+        Assert.Equal("", Table(opened, "SELECT expedition, hunt_at FROM brought_harvests"));
+    }
+
+    [Fact]
+    public void AHeldHashWithABroughtRowIsKnownToTheCapAfterThePurge()
+    {
+        Row(1, (long)now - 100);
+        Decisions.Solo(state.Store, player, (long)now + 60, At, known: false, stored: (long)now);
+        Decisions.Purge(state.Store, (long)now);
+        Assert.Equal("1", Table(state.Store, "SELECT known FROM solo_players"));
+    }
+
+    [Fact]
+    public async Task AStopDuringThePauseBetweenPagesIsNoFailure()
+    {
+        var pages = 0;
+        service.Answer = (path, _, _) => path == "/v1/sync" ? Decided.Page(Interlocked.Increment(ref pages), true) : Task.FromResult<(int, JsonNode?)?>(null);
+        for (var i = 0; i < 5; i++)
+        {
+            var seam = NewSeam();
+            var before = Volatile.Read(ref pages);
+            await ((IHostedService)seam).StartAsync(TestContext.Current.CancellationToken);
+            for (var n = 0; n < 1000 && Volatile.Read(ref pages) == before; n++) await Task.Delay(5, TestContext.Current.CancellationToken);
+            await Task.Delay(30, TestContext.Current.CancellationToken);
+            await ((IHostedService)seam).StopAsync(TestContext.Current.CancellationToken);
+        }
+        Assert.DoesNotContain(log, l => l.Contains("sync failed"));
+    }
+
     [Fact]
     public async Task APageThatMovedTheCursorAndWroteNothingIsFollowedAfterAShortPause()
     {
@@ -384,5 +444,50 @@ public class SeamDecisionCommandTests : IDisposable
         var (restored, text, _) = host.Run(["admin", "restore-brought", "abc"]);
         Assert.Equal((0, 0L), (restored, Hidden()));
         Assert.Contains("restored 1 brought harvests, 1 of them were left out", text);
+    }
+
+    [Fact]
+    public void RestoringWhereNothingIsStoredWritesNothingAndMakesNoKey()
+    {
+        var state = host.Open();
+        state.CreateAccount(1001, "player_one", "76561190000002001");  // invented
+        var path = Path.Combine(host.Root, "data", "state.db");
+        File.Delete(path + ".jwtkey");
+        var (code, text, _) = host.Run(["admin", "restore-brought", "abc"]);
+        Assert.Equal(0, code);
+        Assert.Contains("nothing to restore", text);
+        Assert.False(File.Exists(path + ".jwtkey"));
+        // something is stored about someone else: this account still has nothing to restore
+        using (var con = state.Store.Open())
+            con.Exec("INSERT INTO brought_decisions (player, hunt, hidden, at) VALUES ('def', '', 1, 5)");
+        var store = new Store(path);
+        var player = new SeamRefs(store.JwtKey).Player("76561190000002001");
+        Assert.Contains("nothing to restore", host.Run(["admin", "restore-brought", player]).Out);
+        using var after = state.Store.Open();
+        Assert.Equal(1L, after.Scalar("SELECT COUNT(*) FROM brought_decisions"));
+    }
+
+    [Fact]
+    public void TheReadCommandsMakeNoSchemaObjects()
+    {
+        var state = host.Open();
+        state.CreateAccount(1001, "player_one", "76561190000002001");  // invented
+        _ = state.Store.JwtKey;
+        using (var con = state.Store.Open())
+            con.Unchecked("DROP TABLE brought_harvests; ALTER TABLE expeditions DROP COLUMN shadowed_at");
+        Assert.Equal(0, host.Run(["admin", "brought-harvests", "abc"]).Code);
+        Assert.Equal(0, host.Run(["admin", "player-ref", "--account", "1001"]).Code);
+        Assert.Contains("nothing to restore", host.Run(["admin", "restore-brought", "abc"]).Out);
+        using var after = state.Store.Open();
+        Assert.Equal(0L, after.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE name = 'brought_harvests'"));
+        Assert.Equal(0L, after.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'shadowed_at'"));
+        after.Exec("PRAGMA user_version = 1");  // older than this server's: neither command migrates it
+        foreach (var words in (string[][])[["admin", "brought-harvests", "abc"], ["admin", "player-ref", "--account", "1001"]])
+        {
+            var (code, _, error) = host.Run(words);
+            Assert.Equal(1, code);
+            Assert.Contains("start the server once", error);
+        }
+        Assert.Equal(1L, after.Scalar("PRAGMA user_version"));
     }
 }

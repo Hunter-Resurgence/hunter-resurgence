@@ -35,6 +35,8 @@ public sealed partial class Seam
         var (wrote, read) = (false, false);
         var (malformed, ahead, tooLong) = (0, 0, 0);
         var now = state.Clock();
+        var looked = new Dictionary<string, Dictionary<string, long>>();  // the hunts of each account named in this page, hashed once
+        Dictionary<string, long> HuntsOf(string steam) => looked.TryGetValue(steam, out var hunts) ? hunts : looked[steam] = Decisions.Hunts(state.Store, refs, steam);
         foreach (var node in changes)
         {
             if (node is not JsonObject change || Hash(change["player"]) is not { } player || Whole(change["at"]) is not { } at)
@@ -52,10 +54,13 @@ public sealed partial class Seam
                 var hunt = Hash(change["hunt"]);
                 if (Whole(change["brought"]) is not (>= 0 and <= 1 and var hidden) || !change.ContainsKey("hunt") || hunt is null && change["hunt"] is not null) malformed++;
                 else wrote |= Decisions.Brought(state.Store, player, hunt, hidden == 1, at,
-                    SteamOf(player, ref read) is { } steam && (hunt is null || Decisions.HadHunt(state.Store, refs, steam, hunt)));  // a decision for later harvests is kept only for a hunt he had
+                    SteamOf(player, ref read) is { } steam && (hunt is null || HuntsOf(steam).ContainsKey(hunt)));  // a decision for later harvests is kept only for a hunt he had
             }
             else if (Whole(change["shadow"]) is (>= 0 and <= 2 and var shadow) && Hash(change["hunt"]) is { } hunt)
-                wrote |= Decisions.Shadow(state.Store, refs, SteamOf(player, ref read), player, hunt, shadow, at);
+                {
+                var steam = SteamOf(player, ref read);
+                wrote |= Decisions.Shadow(state.Store, refs, steam, player, hunt, shadow, at, steam is null ? null : HuntsOf(steam));
+            }
             else
                 malformed++;
         }
