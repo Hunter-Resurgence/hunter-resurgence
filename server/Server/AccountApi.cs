@@ -123,7 +123,7 @@ public static class AccountApi
                 return Outcome(new(o.Status, o.Kind, o.Message));
             })
             .WithName("AccountArchiveClaim").WithSummary("Claim an archived profile (form `name`, `old_name=1|0`, `confirm=overwrite`)")
-            .WithDescription("One claim per account, ever. The archived profile replaces the account's items, skills, achievements, trophies and lodges; the user id never changes. Below hunterscore 10,000 it is restored at once "
+            .WithDescription("One claim per account, ever. The archived profile replaces the account's items, achievements, trophies and lodges (items bought or got here and higher skills stay); the user id never changes. Below hunterscore 10,000 it is restored at once "
                              + "(`restored`); from 10,000, or when another account claimed the same profile, an operator decides (`review`). `confirm=overwrite` is needed when the account has played (else `409` `confirm`). "
                              + "Answers `{status, message}`: `restored`, `review`, `refused` (409), `unknown` (404), `limit` (429) or `confirm` (409). `old_name=1` takes the archived handle when it is allowed and free.")
             .Produces(200, contentType: "application/json");
