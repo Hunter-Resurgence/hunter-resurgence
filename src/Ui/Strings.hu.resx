@@ -2393,6 +2393,9 @@ Ki: az indító közvetlenül indítja.</value></data>
   <data name="MI.NeededAny" xml:space="preserve"><value>Ezekhez a küldetésekhez szükséges</value></data>
   <data name="MI.Live" xml:space="preserve"><value>A tárgyaid és a küldetések állása frissül, amíg az oldal nyitva van.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>Legjobb következő vásárlás: {0} (hozam {1} gm$, ára {2} gm$)</value></data>
+  <data name="MI.CardScore" xml:space="preserve"><value>Pontszám: {0}–{1}</value></data>
+  <data name="MI.CardTaxidermy" xml:space="preserve"><value>Preparálásra érdemes ettől: {0}</value></data>
+  <data name="MI.CardHint" xml:space="preserve"><value>Csak javaslat: a legalacsonyabb és a legmagasabb pontszám közötti út 90 %-a, nem a játék szabálya.</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>A régi kapcsolatbeállítás eltávolítása</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>A régi kapcsolatbeállítás eltávolítása</value></data>
   <data name="LegacyNotice.Text" xml:space="preserve"><value>Az indítónak már nincs szüksége a régi kapcsolatbeállításra (sorok a Windows hosts fájljában és a „Hunter Resurgence local CA” tanúsítvány). Most eltávolítja őket. Ha a Windows megerősítést kér, válaszd az Igen lehetőséget.</value></data>

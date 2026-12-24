@@ -45,6 +45,22 @@ public sealed class MissionItemsPageTests : UiContext
     }
 
     [Fact]
+    public void AnAnimalNamedInAnObjectiveCanBeFocusedAndCarriesItsCardWithoutChangingTheText()
+    {
+        var cut = Render<MissionItems>();
+        cut.FindAll(".pack")[0].QuerySelectorAll("button.box")[1].Click();  // Test Deer 02 stays open
+
+        var name = cut.Find(".mtip li .animal");
+        Assert.Equal("0", name.GetAttribute("tabindex"));
+        var card = name.QuerySelector("[role=tooltip]")!;
+        Assert.Equal(card.Id, name.GetAttribute("aria-describedby"));
+        Assert.Equal("Test Deer", card.QuerySelector("b")!.TextContent);
+        Assert.Contains("Score: 25 to 215", card.TextContent);
+        Assert.Contains("Worth a taxidermy from 196", card.TextContent);
+        Assert.Contains($"Harvest a {name.TextContent} animal", cut.Find(".mtip li").TextContent);  // no space lost or added around the name
+    }
+
+    [Fact]
     public void HoveringAnItemMakesTheMissionsThatUseItFlash()
     {
         var cut = Render<MissionItems>();

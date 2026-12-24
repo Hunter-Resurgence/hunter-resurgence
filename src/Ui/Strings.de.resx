@@ -2393,6 +2393,9 @@ Aus: der Launcher startet es direkt.</value></data>
   <data name="MI.NeededAny" xml:space="preserve"><value>Für diese Missionen benötigt</value></data>
   <data name="MI.Live" xml:space="preserve"><value>Ihre Gegenstände und Ihr Missionsfortschritt werden aktualisiert, solange diese Seite offen ist.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>Bester nächster Kauf: {0} (bringt {1} gm$, kostet {2} gm$)</value></data>
+  <data name="MI.CardScore" xml:space="preserve"><value>Punktzahl: {0} bis {1}</value></data>
+  <data name="MI.CardTaxidermy" xml:space="preserve"><value>Lohnt sich zum Präparieren ab {0}</value></data>
+  <data name="MI.CardHint" xml:space="preserve"><value>Nur ein Vorschlag: 90 % des Wegs von der niedrigsten zur höchsten Punktzahl, keine Regel des Spiels.</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>Alte Verbindungseinrichtung entfernen</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>Alte Verbindungseinrichtung wird entfernt</value></data>
   <data name="LegacyNotice.Text" xml:space="preserve"><value>Der Launcher braucht die alte Verbindungseinrichtung nicht mehr (Zeilen in der hosts-Datei von Windows und das Zertifikat „Hunter Resurgence local CA“). Er entfernt sie jetzt. Wenn Windows Sie um Bestätigung bittet, klicken Sie auf Ja.</value></data>

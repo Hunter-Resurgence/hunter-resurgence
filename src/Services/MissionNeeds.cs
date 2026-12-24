@@ -35,9 +35,11 @@ public sealed class MissionNeeds
     readonly Dictionary<(string, string), ItemGroup> groups;
     readonly Dictionary<int, NeedMission> missionById;
     readonly Dictionary<int, ItemGroup[][]> needGroups;  // per mission, per need: the items it accepts by name
+    readonly Dictionary<int, AnimalStats> animals;
 
-    public MissionNeeds(IReadOnlyList<NeedPack> packs, IReadOnlyList<NeedMission> missions, IReadOnlyList<NeedItem> items)
+    public MissionNeeds(IReadOnlyList<NeedPack> packs, IReadOnlyList<NeedMission> missions, IReadOnlyList<NeedItem> items, IReadOnlyList<AnimalStats>? animals = null)
     {
+        this.animals = animals?.ToDictionary(a => a.Id) ?? [];
         Packs = packs;
         Missions = missions;
         missionById = missions.ToDictionary(m => m.Id);
@@ -61,13 +63,16 @@ public sealed class MissionNeeds
 
     public NeedMission? Mission(int id) => missionById.GetValueOrDefault(id);
 
+    /// <summary>The card of an animal an objective's title names (<see cref="NeedObjective.Animals"/>); null when the server sent none.</summary>
+    public AnimalStats? Animal(int species) => animals.GetValueOrDefault(species);
+
     /// <summary>The same without the missions that have ended by <paramref name="now"/> (an event's own) and the packs left empty; this one when none has.</summary>
     public MissionNeeds Without(DateTimeOffset now)
     {
         if (!Missions.Any(m => m.Until <= now)) return this;
         var left = Missions.Where(m => !(m.Until <= now)).ToList();
         var ids = left.Select(m => m.Id).ToHashSet();
-        return new([.. Packs.Select(p => p with { Missions = [.. p.Missions.Where(ids.Contains)] }).Where(p => p.Missions.Count > 0)], left, [.. byId.Values]);
+        return new([.. Packs.Select(p => p with { Missions = [.. p.Missions.Where(ids.Contains)] }).Where(p => p.Missions.Count > 0)], left, [.. byId.Values], [.. animals.Values]);
     }
 
     /// <summary>The items one need accepts (its exact finishes and variants).</summary>

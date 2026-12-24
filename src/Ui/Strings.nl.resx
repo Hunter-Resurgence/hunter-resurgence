@@ -2393,6 +2393,9 @@ Uit: de launcher start het rechtstreeks.</value></data>
   <data name="MI.NeededAny" xml:space="preserve"><value>Nodig voor deze missies</value></data>
   <data name="MI.Live" xml:space="preserve"><value>Je items en missievoortgang worden bijgewerkt zolang deze pagina openstaat.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>Beste volgende aankoop: {0} (levert {1} gm$, kost {2} gm$)</value></data>
+  <data name="MI.CardScore" xml:space="preserve"><value>Score: {0} tot {1}</value></data>
+  <data name="MI.CardTaxidermy" xml:space="preserve"><value>De moeite van opzetten waard vanaf {0}</value></data>
+  <data name="MI.CardHint" xml:space="preserve"><value>Een suggestie: 90 % van de weg van de laagste naar de hoogste score, geen regel van het spel.</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>Oude verbindingsinstelling verwijderen</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>De oude verbindingsinstelling wordt verwijderd</value></data>
   <data name="LegacyNotice.Text" xml:space="preserve"><value>De launcher heeft de oude verbindingsinstelling niet meer nodig (regels in het hosts-bestand van Windows en het certificaat “Hunter Resurgence local CA”). Hij verwijdert ze nu. Als Windows je om bevestiging vraagt, kies dan Ja.</value></data>

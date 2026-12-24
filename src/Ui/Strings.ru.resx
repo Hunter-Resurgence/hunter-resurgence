@@ -2393,6 +2393,9 @@
   <data name="MI.NeededAny" xml:space="preserve"><value>Нужно для этих миссий</value></data>
   <data name="MI.Live" xml:space="preserve"><value>Ваши предметы и ход миссий обновляются, пока эта страница открыта.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>Лучшая следующая покупка: {0} (прибыль {1} gm$, цена {2} gm$)</value></data>
+  <data name="MI.CardScore" xml:space="preserve"><value>Очки: от {0} до {1}</value></data>
+  <data name="MI.CardTaxidermy" xml:space="preserve"><value>Чучело стоит делать от {0}</value></data>
+  <data name="MI.CardHint" xml:space="preserve"><value>Это лишь совет: 90 % пути от минимальных очков к максимальным, а не правило игры.</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>Удалить старую настройку подключения</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>Удаление старой настройки подключения</value></data>
   <data name="LegacyNotice.Text" xml:space="preserve"><value>Лаунчеру больше не нужна старая настройка подключения (строки в файле hosts Windows и сертификат «Hunter Resurgence local CA»). Сейчас он их удалит. Если Windows попросит подтверждение, нажмите «Да».</value></data>

@@ -287,6 +287,43 @@ public class MissionItemsTests : MissionTestBase
         Assert.Equal([1, 2], evaluation.Rows.Single(r => r.Group.Name == "7mm Test Bullpup Rifle").Missions.Order());  // an owned item: all it serves
     }
 
+    /// <summary>Which animals of an objective's title have a card (#1959): the ones its rule asks for, by whole words, the longest name first, each once; the card carries the score range and the suggested taxidermy score.</summary>
+    [Fact]
+    public void TestATitlesAnimalsGetACardEachAndOtherWordsStayText()
+    {
+        string[] titles =
+        [
+            "Harvest a Test Deer or a Test Fox",
+            "Harvest any animal",
+            "Harvest a Test Deer and then another Test Deer",
+            "Harvest two Test Foxes",            // a plural
+            "Harvest a Test Mallard",            // no score range
+            "Harvest a Test Deer at dawn",       // translated: the name lies in the longer one of an animal not asked for
+        ];
+        static Dictionary<string, Dictionary<string, string>> German(Dictionary<string, string> texts) => new() { ["de"] = texts };
+        state = New("animals.db", Catalogue(titles), facts: Facts.Parse("""{"format": 1, "variants": {"1": {"min_score": 10, "max_score": 110, "css_multiplier": 1}, "5": {"min_score": 12, "max_score": 24, "css_multiplier": 1}}}"""),
+            texts: new MissionTexts(German(new() { ["m6.o0"] = "Erlege einen Sika Hirsch am Hirsch Turm, keine Hirsche" }), []),
+            itemTexts: new ItemTexts(new MissionTexts(German(new() { ["s1.name"] = "Hirsch (typisch)", ["s5.name"] = "Sika Hirsch" }), [])));
+
+        static string[] Named(JsonNode page, int mission)
+        {
+            var objective = page["missions"]!.AsArray().Single(m => (long)m!["id"]! == mission)!["objectives"]![0]!;
+            return [.. (objective["animals"]?.AsArray() ?? []).Select(a => $"{((string)objective["title"]!).Substring((int)a!["at"]!, (int)a["length"]!)}={a["species"]}")];
+        }
+        var page = state.WebMissionItems()!;
+        Assert.Equal(["Test Deer=1", "Test Fox=5"], Named(page, 1));
+        Assert.Equal([], Named(page, 2));
+        Assert.Equal(["Test Deer=1"], Named(page, 3));
+        Assert.Equal([], Named(page, 4));
+        Assert.Equal([], Named(page, 5));
+        Assert.Equal(["1:Test Deer 10-110 100", "5:Test Fox 12-24 22.8"], page["species"]!.AsArray().Select(s => $"{s!["id"]}:{s["name"]} {s["min"]}-{s["max"]} {s["taxidermy"]}"));
+
+        var german = state.WebMissionItems("de")!;
+        Assert.Equal(["Hirsch=1"], Named(german, 6));
+        Assert.Equal("Erlege einen Sika Hirsch am ".Length, (int)german["missions"]![5]!["objectives"]![0]!["animals"]![0]!["at"]!);  // the card is on the one that stands alone
+        Assert.Equal("Hirsch", (string)german["species"]!.AsArray().Single(s => (long)s!["id"]! == 1)!["name"]!);
+    }
+
     /// <summary>A mission of an event on an animal the event possesses is judged with the event's list: the silver slug stays and the normal one goes; a regular mission the other way round (#2095).</summary>
     [Fact]
     public void TestAnEventsMissionKeepsTheAmmunitionTheEventsAnimalsPermit()

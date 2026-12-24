@@ -2393,6 +2393,9 @@ Off: the launcher starts it directly.</value></data>
   <data name="MI.NeededAny" xml:space="preserve"><value>Needed for these missions</value></data>
   <data name="MI.Live" xml:space="preserve"><value>Your items and mission progress update while this page is open.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>Best next purchase: {0} (earns {1} gm$, costs {2} gm$)</value></data>
+  <data name="MI.CardScore" xml:space="preserve"><value>Score: {0} to {1}</value></data>
+  <data name="MI.CardTaxidermy" xml:space="preserve"><value>Worth a taxidermy from {0}</value></data>
+  <data name="MI.CardHint" xml:space="preserve"><value>A suggestion: 90 % of the way from the lowest to the highest score, not a rule of the game.</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>Remove the old connection setup</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>Removing the old connection setup</value></data>
   <data name="LegacyNotice.Text" xml:space="preserve"><value>The launcher no longer needs the old connection setup (lines in the Windows hosts file and the "Hunter Resurgence local CA" certificate). It removes them now. If Windows asks you to confirm, press Yes.</value></data>

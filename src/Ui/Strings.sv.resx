@@ -2393,6 +2393,9 @@ Av: startprogrammet startar det direkt.</value></data>
   <data name="MI.NeededAny" xml:space="preserve"><value>Behövs för dessa uppdrag</value></data>
   <data name="MI.Live" xml:space="preserve"><value>Dina föremål och ditt uppdragsframsteg uppdateras medan sidan är öppen.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>Bästa nästa köp: {0} (ger {1} gm$, kostar {2} gm$)</value></data>
+  <data name="MI.CardScore" xml:space="preserve"><value>Poäng: {0} till {1}</value></data>
+  <data name="MI.CardTaxidermy" xml:space="preserve"><value>Värt att stoppa upp från {0}</value></data>
+  <data name="MI.CardHint" xml:space="preserve"><value>Ett förslag: 90 % av vägen från lägsta till högsta poäng, ingen regel i spelet.</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>Ta bort den gamla anslutningsinställningen</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>Den gamla anslutningsinställningen tas bort</value></data>
   <data name="LegacyNotice.Text" xml:space="preserve"><value>Startprogrammet behöver inte längre den gamla anslutningsinställningen (rader i Windows hosts-fil och certifikatet ”Hunter Resurgence local CA”). Det tar bort dem nu. Om Windows ber dig bekräfta, välj Ja.</value></data>

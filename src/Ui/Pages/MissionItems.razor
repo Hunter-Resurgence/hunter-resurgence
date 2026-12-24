@@ -105,7 +105,7 @@ else
                                     @foreach (var (o, i) in tm.Objectives.Select((o, i) => (o, i)))
                                     {
                                         var ok = ObjDone(tm.Id, i);
-                                        <li class="@(ok ? "ok" : "")">@if (ok) { <span class="tick"><Icon Name="check" /><span class="sr">@L["MI.KeyDone"]</span></span> }@o.Title
+                                        <li class="@(ok ? "ok" : "")">@if (ok) { <span class="tick"><Icon Name="check" /><span class="sr">@L["MI.KeyDone"]</span></span> }<ObjectiveText Objective="o" Data="data" />
                                             @foreach (var n in o.Needs)
                                             {
                                                 <div class="need">@L["MI.Needs"] @NeedText(n)</div>
@@ -481,7 +481,7 @@ else
                             @foreach (var (o, i) in m.Objectives.Select((o, i) => (o, i)))
                             {
                                 var ok = ObjDone(m.Id, i);
-                                <li class="@(ok ? "ok" : "")">@o.Title @foreach (var n in o.Needs) { <span class="need">@L["MI.Needs"] @NeedText(n)</span> }
+                                <li class="@(ok ? "ok" : "")"><ObjectiveText Objective="o" Data="data" /> @foreach (var n in o.Needs) { <span class="need">@L["MI.Needs"] @NeedText(n)</span> }
                                     @if (!ok && NextObjective(m) == i) { <span class="where">@L["MI.NextIn", Where(m, o)]</span> }</li>
                             }
                         </ol>

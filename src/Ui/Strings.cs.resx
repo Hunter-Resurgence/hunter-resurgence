@@ -2393,6 +2393,9 @@ Vypnuto: launcher ji spustí přímo.</value></data>
   <data name="MI.NeededAny" xml:space="preserve"><value>Potřebné pro tyto mise</value></data>
   <data name="MI.Live" xml:space="preserve"><value>Vaše předměty a postup v misích se aktualizují, dokud je stránka otevřená.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>Nejlepší další nákup: {0} (vydělá {1} gm$, stojí {2} gm$)</value></data>
+  <data name="MI.CardScore" xml:space="preserve"><value>Skóre: {0} až {1}</value></data>
+  <data name="MI.CardTaxidermy" xml:space="preserve"><value>Vypreparovat se vyplatí od {0}</value></data>
+  <data name="MI.CardHint" xml:space="preserve"><value>Jen doporučení: 90 % cesty od nejnižšího k nejvyššímu skóre, ne pravidlo hry.</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>Odebrat staré nastavení připojení</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>Odebrání starého nastavení připojení</value></data>
   <data name="LegacyNotice.Text" xml:space="preserve"><value>Launcher už staré nastavení připojení nepotřebuje (řádky v souboru hosts systému Windows a certifikát „Hunter Resurgence local CA“). Teď je odstraní. Pokud se vás Windows zeptá na potvrzení, stiskněte Ano.</value></data>
