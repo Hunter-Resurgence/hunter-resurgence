@@ -11,7 +11,6 @@
   <data name="NotFound.Title" xml:space="preserve"><value>Pagina non trovata</value></data>
   <data name="NotFound.Lead" xml:space="preserve"><value>Questa pagina non esiste.</value></data>
   <data name="SignIn.Required" xml:space="preserve"><value>Accedi per vedere questa pagina</value></data>
-  <data name="SignIn.Required.Why" xml:space="preserve"><value>I dati dei giocatori, il negozio, le missioni e le competizioni sono riservati ai cacciatori che hanno effettuato l'accesso.</value></data>
   <data name="Menu.HuntNow" xml:space="preserve"><value>CACCIA ORA</value></data>
   <data name="Online.Player" xml:space="preserve"><value>{0} giocatore</value></data>
   <data name="Online.Players" xml:space="preserve"><value>{0} giocatori</value></data>
@@ -132,6 +131,7 @@
   <data name="Events.CompOwn" xml:space="preserve"><value>Il tuo posto: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Missioni</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} maiali</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>Nelle riserve dell'evento basta un colpo con munizioni non d'argento per rendere l'abbattimento non etico (squalificato), anche sulla selvaggina minuta e anche se l'argento lo finisce. Tutti gli animali posseduti, coyote e cervo dalla coda nera compresi, muoiono solo con l'argento al cuore o alla testa, o attraverso entrambi i polmoni. Con altri colpi possono restare vivi e feriti a lungo, e un animale colpito gravemente si ferma: finiscilo con un tiro al cuore o alla testa.</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Caccia gli animali dell'evento in una qualsiasi delle sue riserve, da solo o con gli amici. Ogni abbattimento conta per tutta la comunità. Raggiungi {0} abbattimenti per qualificarti ai premi della comunità, che vengono assegnati alla fine dell'evento.</value></data>
   <data name="Events.CommunityLine" xml:space="preserve"><value>Comunità: {0} abbattimenti · {1} al livello successivo</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Il tuo punteggio: {0} abbattimenti · {1} per qualificarti</value></data>
@@ -334,6 +334,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Aggiorna</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Mostra solo le partite a cui posso partecipare</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Partite mostrate: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Partite nascoste: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Nome partita</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Riserva</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Giocatori</value></data>
@@ -2002,6 +2003,7 @@ Disattivo: il launcher lo avvia direttamente.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>Questa partita si gioca senza l'evento stagionale.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>In multiplayer la partita segue la caccia dell'host, a prescindere dalla tua impostazione o dalle date dell'evento.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Bannato dall'host</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>Non puoi partecipare</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>Non puoi unirti a questa partita: l'host ti ha bannato dalle sue partite.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>I giocatori che banni con il pulsante Banna nella pagina dei giocatori del gioco non possono unirsi alle tue partite multiplayer finché non rimuovi il ban.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>Non hai bannato nessun giocatore.</value></data>
@@ -2096,6 +2098,7 @@ Disattivo: il launcher lo avvia direttamente.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Il tempo per inserire un codice è scaduto.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Questo codice non può essere usato.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Il server non ha risposto. Riprova più tardi.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Troppi tentativi. Aspetta un po', poi riprova.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Casa dei trofei</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Siti di esca</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Selezione della casa dei trofei</value></data>
@@ -2409,6 +2412,9 @@ Disattivo: il launcher lo avvia direttamente.</value></data>
   <data name="MI.NeededAny" xml:space="preserve"><value>Necessario per queste missioni</value></data>
   <data name="MI.Live" xml:space="preserve"><value>I tuoi oggetti e i progressi delle missioni si aggiornano finché questa pagina è aperta.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>Prossimo acquisto migliore: {0} (guadagna {1} gm$, costa {2} gm$)</value></data>
+  <data name="MI.CardScore" xml:space="preserve"><value>Punteggio: da {0} a {1}</value></data>
+  <data name="MI.CardTaxidermy" xml:space="preserve"><value>Merita di essere impagliato da {0}</value></data>
+  <data name="MI.CardHint" xml:space="preserve"><value>Un suggerimento: il 90 % del percorso tra il punteggio più basso e il più alto, non una regola del gioco.</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>Rimuovi la vecchia configurazione di connessione</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>Rimozione della vecchia configurazione di connessione</value></data>
   <data name="LegacyNotice.Text" xml:space="preserve"><value>Il launcher non ha più bisogno della vecchia configurazione di connessione (righe nel file hosts di Windows e il certificato «Hunter Resurgence local CA»). Le rimuove ora. Se Windows chiede di confermare, scegli Sì.</value></data>

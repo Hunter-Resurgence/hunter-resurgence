@@ -3,7 +3,7 @@ namespace Resurgence.Services.Mocks;
 /// <summary>
 /// A fictional referral page kept per circuit (the website) or per run (the launcher). Development states: <c>referral:none</c> (no recruit yet), <c>referral:entered</c> (a code was entered already), <c>referral:closed</c> (the window to enter a code is over),
 /// <c>referral:rewards</c> (every reward is set: gm$, em$ and items; the next level has six items), <c>referral:rewards:first</c> (the same, before any recruit qualified: the next level has one item). Without a state the rewards are not set ("to be announced"), the recruits are at various progress and a code can be entered.
-/// The codes of <see cref="EnterAsync"/>: <c>ZZZZZZZZ</c> is unknown, <c>OLDOLD22</c> expired, <c>BANBAN22</c> banned, one's own code is refused; in the state <c>referral:rewards</c> <c>FRESH222</c> is accepted by a player who owns none of the reward's items (the reward as it is), any other code by one who already owns the rifle scope, which is paid in gm$ instead (its price is in the gm$); without that state any code is accepted.
+/// The codes of <see cref="EnterAsync"/>: <c>ZZZZZZZZ</c> is unknown, <c>OLDOLD22</c> expired, <c>BANBAN22</c> banned, <c>WAITWAIT</c> is answered with too many tries, one's own code is refused; in the state <c>referral:rewards</c> <c>FRESH222</c> is accepted by a player who owns none of the reward's items (the reward as it is), any other code by one who already owns the rifle scope, which is paid in gm$ instead (its price is in the gm$); without that state any code is accepted.
 /// </summary>
 public sealed class MockReferralService(string? mock = null) : IReferralService
 {
@@ -62,7 +62,7 @@ public sealed class MockReferralService(string? mock = null) : IReferralService
     {
         var c = string.Concat(code.Where(char.IsLetterOrDigit)).ToUpperInvariant();
         if (entered is not null) return Task.FromResult(Result<ReferralEntered>.Fail("Referral.Error.already"));
-        var error = c switch { Own => "own", "OLDOLD22" => "expired", "BANBAN22" => "banned", "ZZZZZZZZ" or "" => "unknown", _ => null };
+        var error = c switch { Own => "own", "OLDOLD22" => "expired", "BANBAN22" => "banned", "ZZZZZZZZ" or "" => "unknown", "WAITWAIT" => "rate_limited", _ => null };
         if (error is not null) return Task.FromResult(Result<ReferralEntered>.Fail("Referral.Error." + error));
         (entered, recruiter) = (c, "Moss_Walker");
         return Task.FromResult(Result<ReferralEntered>.Success(new("Moss_Walker", mock is not ("referral:rewards" or "referral:rewards:first") ? null : c == "FRESH222" ? Welcome : Welcome with { Gm = 340, Items = [.. Welcome.Items!.Where(i => i != Scope)], Instead = [new(Scope.Id, Scope.Name, 1, 340)] })));

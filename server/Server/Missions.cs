@@ -357,7 +357,8 @@ public sealed partial class State
         foreach (var g in Arr(G(application, "mission_groups", null)).OfType<JsonObject>().Where(g => TryKey(g["id"], out _)))
             missionGroups[Py.L(g["id"])] = Ids(g["missions"]);
         LoadDailyMissions(title => Settle(RuleOf(title), []));
-        LoadCommunity(title => Settle(RuleOf(title), []));
+        communityRule = title => Settle(RuleOf(title), []);
+        eventInForce = EventInForceOf(Seasonal);
     }
 
     static long[] Ids(JsonNode? n) => [.. Arr(n).Where(x => TryKey(x, out _)).Select(Py.L).Distinct()];
@@ -605,7 +606,7 @@ public sealed partial class State
         var eventId = cleared ?? LastEvent(con);  // the event itself: the missions it meets are those activated before it
         if (inSession is not null)
             con.Exec("UPDATE events SET hand = ? WHERE account_id = $a AND id = ?", inSession() ? 1 : 0, eventId);
-        if (missions.Count == 0 && dailies.Count == 0 && community.Count == 0)
+        if (missions.Count == 0 && dailies.Count == 0 && eventInForce.Community.Count == 0)
             return;
         if (kind == Kind.Harvest && Flagged(con, eventId))
             return;  // a flagged harvest (HarvestChecks.cs) counts for no mission until the operator clears it
@@ -695,7 +696,7 @@ public sealed partial class State
     /// `Start at ...` objectives of the lodge are met (also by entering the lodge in a hunt: <see cref="StartedBy"/>). update 15 goes into `pending`.</summary>
     void MissionLaunch(Db con, long? lodge, bool inSession)
     {
-        if (missions.Count == 0 && dailies.Count == 0 && community.Count == 0)
+        if (missions.Count == 0 && dailies.Count == 0 && eventInForce.Community.Count == 0)
             return;
         var hand = inSession ? Hand.Session : Hand.Own;
         EnsureMissions(con);

@@ -354,6 +354,10 @@ public sealed partial class State
     double DistanceHere(Db con, bool others) =>
         Convert.ToDouble(con.Scalar("SELECT COALESCE(SUM(COALESCE(distance, 0)), 0) FROM expeditions WHERE account_id = $a AND end_ts IS NOT NULL AND start_ts >= ?" + (others && con.Filtering ? " AND shadowed IS NOT 1" : ""), PlaytimeSince));
 
+    /// <summary>(weapon, ammunition) pairs <see cref="AmmoFor"/> refuses that are true history: these rifles' ammunition was replaced, and restored statistics hold their old shots under the old id (#2098).
+    /// Only the statistics view reads this; equipping and judging go by today's list.</summary>
+    static readonly HashSet<(long Weapon, long Ammo)> ReplacedAmmo = [(129, 131), (67, 68), (638, 131), (637, 131)];
+
     /// <summary>The tab's rows of a Statistics/total shaped node (<c>data</c> an object): a hunt's stats are one too. <paramref name="withCollectables"/>: the lifetime rows of the collectables (a hunt lists its own pickups).</summary>
     JsonObject StatisticsView(JsonNode stats, bool withCollectables)
     {
@@ -364,8 +368,13 @@ public sealed partial class State
         string Weapon(string id) => Py.Str(Lookup(items, Key(id))?["name"] ?? id);
         var weapons = new List<JsonNode?>();
         foreach (var (w, ammo) in total["data"]!["weapon"] as JsonObject ?? [])
+        {
+            // the ammunition the weapon loads, as the catalogue's fit list says; empty (an unknown weapon, or no ammunition listed): every row stays
+            var fit = long.TryParse(w, out var weapon) ? AmmoFor(weapon).Where(IsAmmo).ToArray() : [];
             foreach (var (a, c) in ammo as JsonObject ?? [])
             {
+                if (fit.Length > 0 && long.TryParse(a, out var round) && IsAmmo(round) && !fit.Contains(round) && !ReplacedAmmo.Contains((weapon, round)))
+                    continue;  // ammunition the weapon does not load (#2098); the stored statistics and the totals keep the row
                 double hits = N(c, "hits"), shots = hits + N(c, "misses"), mm = N(c, "distance");
                 weapons.Add(new JsonObject
                 {
@@ -373,8 +382,10 @@ public sealed partial class State
                     ["kills"] = Count(N(c, "kills")), ["killsPerHit"] = hits > 0 ? Math.Round(N(c, "kills") / hits * 100, 1) : 0, ["longest"] = mm > 0 ? mm / 1000 : null,
                 });
             }
+        }
         var collectables = new List<JsonNode?>();
-        foreach (var (type, c) in withCollectables ? total["data"]!["collectables"] as JsonObject ?? [] : [])
+        // ascending by type id, the original's order, not the stored one (#1757); a key that is no number goes last, in its stored order
+        foreach (var (type, c) in (withCollectables ? total["data"]!["collectables"] as JsonObject ?? [] : []).OrderBy(c => long.TryParse(c.Key, out var order) ? order : long.MaxValue))
             collectables.Add(new JsonObject
             {
                 ["name"] = long.TryParse(type, out var id) ? CollectableName(id) : type, ["category"] = long.TryParse(type, out var typeId) ? CollectableCategory(typeId) : "", ["collected"] = Count(N(c, "collected")),

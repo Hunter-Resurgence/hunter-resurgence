@@ -83,19 +83,6 @@ public class ProgramCommandTests : IDisposable
         var state = Seed();
         state.Ips.Seen(Alice, "203.0.113.7");
         using (var con = state.Store.Open()) con.Exec("INSERT INTO daily_link_claims (account_id, link, day, ts) VALUES (?, 'profile', '2020-01-01', 0)", Alice);  // the start's migration step deletes a claim this old
-        byte[] Snapshot()  // the database file and its write-ahead log, after every pooled connection is closed so that nothing is waiting in memory
-        {
-            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-            using var db = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            using var all = new MemoryStream();
-            db.CopyTo(all);
-            if (File.Exists(file + "-wal"))
-            {
-                using var wal = new FileStream(file + "-wal", FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                wal.CopyTo(all);
-            }
-            return all.ToArray();
-        }
         var before = Snapshot();
 
         Assert.Equal([$"203.0.113.7/32\tmay be banned\taccounts {Alice}"], Ok("admin", "ban-ip", "--list", "203.0.113.7"));
@@ -103,6 +90,94 @@ public class ProgramCommandTests : IDisposable
         Assert.Equal(before, Snapshot());
         using var check = state.Store.Open();  // not host.Open(): that migrates, as the server's start does, and would delete the row
         Assert.Equal(1L, check.Scalar("SELECT COUNT(*) FROM daily_link_claims"));
+    }
+
+    /// <summary>The database file and its write-ahead log, after every pooled connection is closed so that nothing is waiting in memory.</summary>
+    byte[] Snapshot()
+    {
+        var file = Path.Combine(host.Data, "state.db");
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        using var db = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var all = new MemoryStream();
+        db.CopyTo(all);
+        if (File.Exists(file + "-wal"))
+        {
+            using var wal = new FileStream(file + "-wal", FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            wal.CopyTo(all);
+        }
+        return all.ToArray();
+    }
+
+    /// <summary>A writing command of the running container's list runs no schema step on a database of this schema (#2201): what a start's step deletes stays.</summary>
+    [Fact]
+    public void AWritingCommandRunsNoMigrationOnADatabaseOfThisSchema()
+    {
+        var state = Seed();
+        using (var con = state.Store.Open()) con.Exec("INSERT INTO daily_link_claims (account_id, link, day, ts) VALUES (?, 'profile', '2020-01-01', 0)", Alice);
+
+        Assert.Equal([$"sent to account {Alice}"], Ok("admin", "message", "--account", "alice", "hello"));
+        Ok("admin", "em", "5", "--account", "alice");
+        Ok("admin", "maintenance", "--cancel");
+        Ok("admin", "traffic");
+        using (var con = state.Store.Open()) con.Exec("INSERT OR REPLACE INTO aggregate_marks (name, fingerprint) VALUES ('event_counts', 'stale')");
+        host.Run(["admin", "event-prizes"]);  // the dry run: it fills no counts beside a live server, whatever it says about the event
+
+        using var check = state.Store.Open();
+        Assert.Equal(1L, check.Scalar("SELECT COUNT(*) FROM daily_link_claims"));
+        Assert.Equal("stale", check.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = 'event_counts'"));
+    }
+
+    [Fact]
+    public void OnADatabaseOfAnOlderSchemaACommandWritesNothingAndNamesAdminMigrate()
+    {
+        var state = Seed();
+        using (var con = state.Store.Open()) con.Script($"PRAGMA user_version = {Store.Version - 1}");
+        var before = Snapshot();
+
+        foreach (var words in new string[][] { ["message", "--account", "alice", "hello"], ["em", "5", "--account", "alice"], ["ban", "alice"], ["maintenance", "--cancel"], ["traffic"], ["news", "list"], ["event", "list"], ["rename", "alice", "carol", "--apply"] })
+            Assert.Contains("run `admin migrate`", Fails(["admin", .. words]));
+
+        Assert.Equal(before, Snapshot());
+    }
+
+    /// <summary>On a database any open refuses, a usage error still gets the usage: the database was not opened.</summary>
+    [Fact]
+    public void HelpAndBadArgumentsPrintTheUsageWithoutOpeningTheDatabase()
+    {
+        var state = Seed();
+        using (var con = state.Store.Open()) con.Script("PRAGMA user_version = 1");
+        var before = Snapshot();
+
+        foreach (var words in new string[][] {
+            ["traffic", "--help"], ["traffic", "--gap", "0"], ["news", "--help"], ["news", "list", "--bogus"], ["maintenance", "--help"], ["maintenance", "--minutes", "5"], ["message", "--account", "alice", "--help"],
+            ["referral", "bogus"], ["bounty", "pay", "x"], ["event", "add", "x"], ["ban-ip"], ["unban-ip"], ["ban", "alice", "--help"], ["mission-weapons", "--help"] })
+        {
+            var error = Fails(["admin", .. words]);
+            Assert.True(error.Contains("usage", StringComparison.OrdinalIgnoreCase), $"{string.Join(' ', words)}: {error}");
+        }
+
+        Assert.Equal(before, Snapshot());
+    }
+
+    /// <summary>The additive steps raise no schema version, so `admin avatars --from-game` must see the missing `photo_versions` before it writes: the picture store comes first in its write (#1910).</summary>
+    [Fact]
+    public void TheGameAvatarBackFillWritesNothingWithoutThePictureVersionsTable()
+    {
+        Seed();
+        File.WriteAllText(Path.Combine(host.Data, "avatars.json"), """[{"id": 5, "url": "https://sample.example/media/avatar/256/5.png"}]""");
+        var state = host.Open();
+        Assert.True(state.SetAvatar(Alice, 5));  // an avatar of the list, which the back-fill replaces
+        using (var con = state.Store.Open(Alice)) con.Exec("INSERT INTO photos (id, account_id, photo_type) VALUES (7, $a, 9)");
+        state.Photos.Write(Alice, state.PhotoName(Alice, 7, "9", "thumb"), PhotoJpeg(242, 242));
+        Assert.Contains($"{Alice} alice would set the picture of photo 7", Ok("admin", "avatars", "--from-game", "--account", "alice"));
+        using (var con = state.Store.Open()) con.Script("DROP TABLE photo_versions");
+        string[] Pictures() => [.. Directory.GetFiles(Path.Combine(host.Data, "photos"), "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal)];
+        var (pictures, database) = (Pictures(), Snapshot());
+
+        Assert.Contains("run `admin migrate`", Fails("admin", "avatars", "--from-game", "--apply"));
+
+        Assert.Equal(pictures, Pictures());
+        Assert.Equal(database, Snapshot());
     }
 
     /// <summary>`admin ban --list` prints the bans in force with the operator's reason (private to him: no answer to a player has it), and none once they are lifted.</summary>
@@ -245,6 +320,7 @@ public class ProgramCommandTests : IDisposable
     [Trait("Category", "Integration")]
     public void TheEventsLogTakesAPeriodAndListsIt()
     {
+        Seed();
         Assert.Empty(Ok("admin", "event", "list"));
         Assert.Equal(["event 1: Bonus (seasonal), 2030-01-01T00:00:00Z .. 2030-02-01T00:00:00Z"], Ok("admin", "event", "add", "Bonus", "2030-01-01", "2030-02-01"));
         Assert.Equal(["1 | Bonus | seasonal | 2030-01-01T00:00:00Z .. 2030-02-01T00:00:00Z | no multiplier"], Ok("admin", "event", "list"));

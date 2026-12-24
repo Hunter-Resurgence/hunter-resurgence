@@ -129,13 +129,17 @@ public sealed record ServerEthical(ServerFit[] Ammo, ServerEthicalSpecies[] Spec
 public sealed record ServerEthicalSpecies(int Id, string Name, bool[] Permitted);
 
 /// <summary>The JSON of <see cref="ServerCatalogApi.MissionItems"/>: the regular missions that need an item and every item they name with today's prices.</summary>
-public sealed record ServerMissionItems(ServerNeedPack[]? Packs, ServerNeedMission[]? Missions, ServerNeedItem[]? Items, DateTimeOffset? Until = null);
+public sealed record ServerMissionItems(ServerNeedPack[]? Packs, ServerNeedMission[]? Missions, ServerNeedItem[]? Items, DateTimeOffset? Until = null, ServerAnimalStats[]? Species = null);
+
+public sealed record ServerAnimalStats(int Id, string Name, double Min, double Max, double Taxidermy);
+
+public sealed record ServerAnimalMention(int At, int Length, int Species);
 
 public sealed record ServerNeedPack(int Id, string Title, int[] Missions);
 
 public sealed record ServerNeedMission(int Id, string Title, long Gms, long Ems, string[] Reserves, ServerNeedObjective[] Objectives, DateTimeOffset? Until = null);
 
-public sealed record ServerNeedObjective(int Id, string Title, ServerNeed[] Needs, string[]? Reserves = null, string? Species = null);
+public sealed record ServerNeedObjective(int Id, string Title, ServerNeed[] Needs, string[]? Reserves = null, string? Species = null, ServerAnimalMention[]? Animals = null);
 
 /// <param name="Kind">weapon, ammo or sight.</param>
 /// <param name="Ids">The store items of which one is needed.</param>
