@@ -5,7 +5,7 @@
 import { pathToFileURL } from 'node:url';
 
 // to move time between shards, move letters: any choice runs every test
-export const LETTERS = ['ABCDEFGHIJKL', 'MNOPQR'];
+export const LETTERS = ['ABCDEFGHIJKLM'];
 export const SHARDS = LETTERS.length + 1;
 
 const classes = (letters) => [...letters].map((letter) => `Resurgence.Server.Tests.${letter}*`);
