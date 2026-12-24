@@ -8,6 +8,7 @@ use crate::game::Game;
 
 pub mod animation_list;
 pub mod antler_location;
+pub mod blind_seat;
 pub mod body_remove;
 pub mod coat_table;
 pub mod confirm_score;
@@ -295,6 +296,11 @@ pub fn apply_all(
         device_lost::DeviceLost::KNOWN.apply(game),
     );
     tell(report, "wide_view", wide_view::WideView::KNOWN.apply(game));
+    tell(
+        report,
+        "blind_seat",
+        blind_seat::BlindSeat::KNOWN.apply(game),
+    );
     tell(report, "log_lock", log_lock::LogLock::KNOWN.apply(game));
     true
 }
@@ -342,6 +348,7 @@ mod tests {
         }
         let mut fixes = with_checks!(
             animation_list::AnimationList,
+            blind_seat::BlindSeat,
             body_remove::BodyRemove,
             coat_table::CoatTable,
             confirm_score::ConfirmScore,
@@ -392,7 +399,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 33);
+        assert_eq!(fixes.len(), 34);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
