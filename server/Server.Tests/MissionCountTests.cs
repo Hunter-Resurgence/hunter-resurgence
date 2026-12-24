@@ -212,6 +212,65 @@ public class MissionCountTests : MissionTestBase
         Assert.Equal("0/3", Shown());
     }
 
+    /// <summary>The next harvest is flagged by a check (no weight is in its bounds); then the checks are off again. Its kill id.</summary>
+    long Flagged(Action harvest)
+    {
+        var off = state.HarvestRules;
+        state.HarvestRules = new(HarvestRules.Normalize(JsonNode.Parse("""{"range": "flag"}"""),
+            new JsonObject(Enumerable.Range(0, 100).Select(i => KeyValuePair.Create($"{i}", (JsonNode?)JsonNode.Parse("""{"weight_kg": [0, 0]}"""))))));
+        harvest();
+        state.HarvestRules = off;
+        using var con = state.Store.Open(ME);
+        return (long)con.Scalar("SELECT MAX(kill_id) FROM harvest_flags WHERE account_id = $a")!;
+    }
+
+    [Fact]
+    public void TestAFlaggedHarvestCountsOnceClearedAndLeavesTheCountWhenVoided()
+    {
+        state = Timed("flag.db", Mission([Within]));
+        Launch();
+        ActivateAll();
+        Fox(1);
+        var kill = Flagged(() => Fox(2));
+        Assert.Equal("1/3", Shown());
+        Assert.True(state.HarvestFlagDecide(ME.ToString(), kill, true).Ok);
+        Assert.Equal("2/3", Shown());
+        Assert.True(state.HarvestFlagDecide(ME.ToString(), kill, false).Ok);
+        Assert.Equal("1/3", Shown());
+    }
+
+    [Fact]
+    public void TestAVoidedHarvestLeavesTheDailyMissionsCount()
+    {
+        state = Timed("flag-daily.db", Catalogue([]), facts: DailyDeer);
+        state.DailyActivate(ME);
+        Launch();
+        Deer(1);
+        var kill = Flagged(() => Deer(2));
+        Assert.Equal("1/3", Daily());
+        Assert.True(state.HarvestFlagDecide(ME.ToString(), kill, true).Ok);
+        Assert.Equal("2/3", Daily());
+        Assert.True(state.HarvestFlagDecide(ME.ToString(), kill, false).Ok);
+        Assert.Equal("1/3", Daily());
+    }
+
+    static readonly Facts DailyDeer = Facts.Parse("""
+        {"format": 1,
+         "reserves": [{"id": 2, "name": "Test Reserve", "species": [1]}],
+         "daily_missions": {
+          "cycle": [1],
+          "difficulties": [{"id": 1, "title": "Easy", "alias": "EASY", "cooldown": 30, "color": "green", "reward_id": 130, "reward": 100}],
+          "templates": [{"id": 21, "difficulty": 1, "title": "Harvest three Test Deer", "giver": {"id": 15, "alias": "TEST_GIVER"}, "objectives": ["Harvest three Test Deer within 5 minutes"]}]}}
+        """);
+
+    /// <summary>The count of today's daily mission.</summary>
+    string Daily()
+    {
+        var reply = state.WebDaily(ME)!;
+        var today = reply["days"]!.AsArray().Select((d, i) => (d, i)).Single(x => (long)x.d!["number"]! == (long)reply["today"]!).i;
+        return Far(reply["missions"]![today]!["objective_counts"]);
+    }
+
     [Fact]
     public void TestTheStartCountsAgainFromTheStoredEvents()
     {
@@ -252,22 +311,7 @@ public class MissionCountTests : MissionTestBase
     [Fact]
     public void TestTheDailyMissionCountsItsDayAndTheGameReplyHasNoCounts()
     {
-        var facts = Facts.Parse("""
-            {"format": 1,
-             "reserves": [{"id": 2, "name": "Test Reserve", "species": [1]}],
-             "daily_missions": {
-              "cycle": [1],
-              "difficulties": [{"id": 1, "title": "Easy", "alias": "EASY", "cooldown": 30, "color": "green", "reward_id": 130, "reward": 100}],
-              "templates": [{"id": 21, "difficulty": 1, "title": "Harvest three Test Deer", "giver": {"id": 15, "alias": "TEST_GIVER"}, "objectives": ["Harvest three Test Deer within 5 minutes"]}]}}
-            """);
-        state = Timed("daily.db", Catalogue([]), facts: facts);
-        string Daily()
-        {
-            var reply = state.WebDaily(ME)!;
-            var days = reply["days"]!.AsArray();
-            var today = days.Select((d, i) => (d, i)).Single(x => (long)x.d!["number"]! == (long)reply["today"]!).i;
-            return Far(reply["missions"]![today]!["objective_counts"]);
-        }
+        state = Timed("daily.db", Catalogue([]), facts: DailyDeer);
         state.DailyActivate(ME);
         Assert.Equal("0/3", Daily());
         Deer(1);

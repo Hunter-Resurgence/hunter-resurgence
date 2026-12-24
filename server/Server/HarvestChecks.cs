@@ -234,7 +234,6 @@ public sealed partial class State
         if (clear)
         {
             ConfirmAccount(con);  // the active missions
-            Recount(con);
             if (decided is DBNull && con.Scalar("SELECT body FROM events WHERE account_id = $a AND id = ?", eventId) is string body)  // the first decision only: a kill counts once
             {
                 var updates = new JsonArray();
@@ -243,6 +242,7 @@ public sealed partial class State
                     con.Exec("INSERT INTO pending (account_id, body) VALUES ($a, ?)", Py.Dumps(u));  // the balance reaches the running game at its next heartbeat
             }
         }
+        Recount(con);  // either decision changes what the counts read: a voided harvest, once cleared, leaves them
         con.Commit();
         return (true, $"account {account} kill {kill}: {was} -> {now}");
     }

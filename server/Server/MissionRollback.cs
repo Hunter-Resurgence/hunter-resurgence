@@ -423,11 +423,12 @@ public sealed partial class State
     static void SaveCounts(Db con, long id, string? counts) =>
         con.Exec("UPDATE missions SET counts = ? WHERE account_id = $a AND mission_id = ?", counts, id);
 
-    /// <summary>Counts the account's active missions again from the stored events, in the caller's transaction.</summary>
+    /// <summary>Counts the account's active missions, and a daily mission that shows a count, again from the stored events, in the caller's transaction.</summary>
     internal void Recount(Db con)
     {
         foreach (var (mission, _, counts) in CountsDue(con))
             SaveCounts(con, mission, counts);
+        DailyRecount(con);
     }
 
     /// <summary>The same for the start: counted in a read snapshot, which takes no lock, and written in one short transaction; a mission whose row changed meanwhile is counted again.</summary>
@@ -443,10 +444,15 @@ public sealed partial class State
                 return;
             using var con = Con(account);
             con.Begin();
+            var changed = false;
             foreach (var (mission, basis, counts) in due)
                 if (CountBasis(con, mission) == basis)
                     SaveCounts(con, mission, counts);
+                else
+                    changed = true;
             con.Commit();
+            if (!changed)
+                return;  // every due row was written: no second read
         }
     }
 
