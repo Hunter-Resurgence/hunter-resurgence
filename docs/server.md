@@ -276,6 +276,10 @@ Forms the rewrite does not know are not rewritten and show up here as other name
 
 The game's carrying capacity is the connect reply's `boost.default_inventory_capacity` plus the capacity of the owned Increased Capacity item (item 92, `BACKPACK`, 10000 g), which it reads from the account's inventory row (the `boost` entry's own capacity is not read). The server sets the first from the `default_inventory_capacity` setting ([settings](#run-it), default 20000: everyone carries 20 units, 30 with the upgrade; the original gave 10 and 20, so this is a community-server change). The game adds the capacity of every owned copy of the item, so the connect sends only one row of it even if the account holds several. The value is computed at every connect, so it is the same after a restart and for every player in a hunt together.
 
+## Duck call lanyard
+
+The game hangs five duck callers (items 779, 234, 549, 235 and 569) on the Duck Caller Lanyard: at a hunt start it moves those in the backpack to slots 35 to 39 and reports the new places, which the server stores. A game that receives a caller already on one of these slots cannot equip it, so the connect reply, and it alone, lists such a caller in the backpack (slot 1), where the game hangs it on the lanyard again. The stored row keeps its slot, which is what the website's inventory and the operator's view show. This also holds for an account that no longer owns the lanyard: only the lanyard uses these slots, so its callers are in the backpack. A caller on any other slot (a small-item slot included) stays where the player put it, and other items are sent as stored.
+
 ## Data files
 
 The game's catalogue, its avatar list and its challenge definitions are the publisher's content, so the repository holds none of it: the operator supplies them as plain JSON files in `data_dir`, each the reply's JSON as the game gets it (no wrapper), and `mission_rules.json` sits beside them. They are read once at start; a change needs a restart.
