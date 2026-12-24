@@ -125,7 +125,7 @@ public class ProgramCommandTests : IDisposable
     }
 
     [Fact]
-    public void OnADatabaseOfAnOlderSchemaACommandWritesNothingAndSaysToStartTheServer()
+    public void OnADatabaseOfAnOlderSchemaACommandWritesNothingAndNamesAdminMigrate()
     {
         var state = Seed();
         using (var con = state.Store.Open()) con.Script($"PRAGMA user_version = {Store.Version - 1}");

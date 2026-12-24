@@ -58,6 +58,22 @@ public class AdminMigrateTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("not a database, a text file that lies where the copy should")]
+    public void AdminMigrateRefusesAFileThatIsNoDatabaseAndLeavesItAsItIs(string content)
+    {
+        Directory.CreateDirectory(host.Data);
+        File.WriteAllText(Database, content);
+
+        var (code, _, error) = host.Run(["admin", "migrate"]);
+
+        Assert.Equal(1, code);
+        Assert.Contains("is not a database of this server", error);
+        Assert.Equal(content, File.ReadAllText(Database));
+        Assert.Equal([Database], Directory.GetFiles(host.Data, "state.db*"));
+    }
+
     [Fact]
     public void ANewerDatabaseIsRefusedWithTheTextTheRollOutLooksFor()
     {

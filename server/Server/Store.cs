@@ -862,6 +862,17 @@ public sealed class Store
                 throw new InvalidOperationException($"the database has no {table}.{column}, which this server adds: {HowToMigrate}");
     }
 
+    /// <summary>Whether the file is a database with accounts in its schema; only read, so an empty or foreign file stays as it is (`admin migrate` would else make a new database of an empty one).</summary>
+    public static bool HoldsAccounts(string path)
+    {
+        try
+        {
+            using var con = new Db(new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadWrite, Pooling = false }.ToString(), null);
+            return con.Scalar("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'accounts'") is not null;
+        }
+        catch (SqliteException) { return false; }
+    }
+
     // deploy/rollout.sh looks for this text in an older image's output (of `admin news list`, AdminMigrateTests): it never rolls back onto a migrated database
     static InvalidOperationException Newer(long version) => new($"the database is from a newer server (schema {version}, this one knows {Version})");
 
