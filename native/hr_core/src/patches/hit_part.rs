@@ -106,7 +106,7 @@ impl HitPart {
         if game.write(table, &expect(Self::ENGLISH, image)) {
             Err("the hit report's argument could not be written".into())
         } else {
-            Err("the hit report's argument could not be written, and the body part names could not be put back: in this game every hit's body part is reported as unknown, in English too".into())
+            Err("the hit report's argument could not be written, and the body part names could not be put back: the game starts with the names changed, so every hit's body part is reported as unknown, in English too".into())
         }
     }
 }
@@ -333,7 +333,7 @@ mod tests {
             (&[2], "the hit report's argument could not be written", true),
             (
                 &[2, 3],
-                "the hit report's argument could not be written, and the body part names could not be put back: in this game every hit's body part is reported as unknown, in English too",
+                "the hit report's argument could not be written, and the body part names could not be put back: the game starts with the names changed, so every hit's body part is reported as unknown, in English too",
                 false,
             ),
         ];

@@ -356,7 +356,7 @@ public static class HrCore
         ["predator_self"] = ("The game's own-predator patch is applied", "The game's own-predator patch is not applied, the game starts without it: {Why}"),
         ["rack_draw"] = ("The game's antler build patch is applied", "The game's antler build patch is not applied, the game starts without it: {Why}"),
         ["pellet_organs"] = ("The game's pellet organ patch is applied", "The game's pellet organ patch is not applied, the game starts without it: {Why}"),
-        ["hit_part"] = ("The game's hit body part patch is applied", "The game's hit body part patch is not applied, the game starts without it: {Why}"),
+        ["hit_part"] = ("The game's hit body part patch is applied", "The game's hit body part patch is not applied: {Why}"),
         ["lodge_join"] = ("The game's lodge join patch is applied", "The game's lodge join patch is not applied, the game starts without it: {Why}"),
         ["lodge_flag"] = ("The game's lodge mark patch is applied", "The game's lodge mark patch is not applied, the game starts without it: {Why}"),
         ["lodge_far"] = ("The game's far lodge patch is applied", "The game's far lodge patch is not applied: {Why}"),
