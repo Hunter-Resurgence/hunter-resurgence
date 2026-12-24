@@ -465,6 +465,8 @@ A kill whose family needs a measurement the heartbeat lacks (a skull with no `fe
 
 The bounds report of `admin rescore` is the check for the five females with no recorded sheet (pheasant, wild boar, Dall sheep, water buffalo, roebit): after a rescore, a female far outside her species' bounds shows there.
 
+**Harvest value of a ground bird** (#1108). The server shows the harvest value the game sent, with one rule of the original that the game does not apply: a pheasant, goose, duck or ptarmigan (the species scored as airborne or ground) whose last hit found it not flying shows 0, on the hunt page and on the score sheet. Turkey and wood grouse are not affected, and a kill with no recorded hit or animal state keeps the sent value. The rule is applied when a page is made, so it holds for older kills too and no stored row changes; mission objectives still read the sent value.
+
 ### What a kill and its hits recorded
 
 Next to the raw event rows the server stores the context it judged each hit and each kill by, so a later reader (the admin pages, #1966) can tell why a kill came out as it did. It only records: nothing a player sees, is paid or is judged changes, and the raw rows stay as the game sent them. A kill made before this was recorded has none (`NULL`); nothing is back-filled. `admin mp-harvests` clears the context of a harvest it moves to its shooter: it named the harvester's hits, wallet row and missions. The same builder (`State.AnimalContext`) fills the animal part of both, and a key is left out when there is nothing to say (absent = none, unknown or no rule applies).
