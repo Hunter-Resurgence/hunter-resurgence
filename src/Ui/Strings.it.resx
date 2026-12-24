@@ -1464,7 +1464,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>Il server della community è gestito da volontari. Non c'è un supporto ufficiale né un sistema di ticket: i giocatori e chi gestisce il server rispondono quando possono.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Dove trovare aiuto</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: chiedi in #🆘-help, oppure segnala un bug con un post nel forum #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>Nel launcher apri {0}, poi {1}. Crea uno zip con i log e le impostazioni del gioco e alcuni dati sul tuo PC. Dai log vengono tolti password e token; il dump di arresto anomalo, se Windows ne ha creato uno, viene aggiunto così com'è. Lo zip viene inviato subito al server della community, che ti dà un riferimento da citare; puoi anche salvarne una copia in Download.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>Nel launcher apri {0}, poi {1}. Crea uno zip con i log e le impostazioni del gioco e alcuni dati sul tuo PC. Dai log vengono tolti password e token; il dump di arresto anomalo, se Windows ne ha creato uno, viene aggiunto così com'è. Se il gioco si è bloccato, viene aggiunta anche una piccola copia della sua memoria. Lo zip viene inviato subito al server della community, che ti dà un riferimento da citare; puoi anche salvarne una copia in Download.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: puoi anche segnalare un bug o un'idea nel tracker delle issue del progetto. Non è uno sportello di supporto.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Domande sul tuo backup o sul tuo account? Chiedi su Discord</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1809,7 +1809,7 @@
   <data name="WebView.NotLoaded" xml:space="preserve"><value>La finestra del launcher non è comparsa dopo 20 secondi. Riavviare il launcher senza accelerazione hardware? Il launcher ricorda questa scelta. Sì lo riavvia, No continua ad attendere.</value></data>
   <data name="WebView.Last" xml:space="preserve"><value>La finestra del launcher non è comparsa nemmeno senza accelerazione hardware. Aggiorna il driver della scheda grafica e Microsoft Edge WebView2, poi riavvia il launcher. Quello che è successo è scritto in launcher.log, nella cartella %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Segnala un problema</value></data>
-  <data name="Report.Info" xml:space="preserve"><value>Invia i log e gli eventi di arresto anomalo del gioco e del launcher (WebView2 incluso) al server della community così possiamo aiutarti. Conservati 30 giorni.</value></data>
+  <data name="Report.Info" xml:space="preserve"><value>Invia i log e gli eventi di arresto anomalo del gioco e del launcher (WebView2 incluso) al server della community così possiamo aiutarti. Se il gioco si è bloccato, viene inviata anche una piccola copia della sua memoria. Conservati 30 giorni.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Raccolta dei file…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>Il rapporto contiene questi file:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Questi non sono stati letti e sono stati esclusi:</value></data>
@@ -1825,7 +1825,7 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Non è stato possibile inviare il rapporto sul problema: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Qualcosa è andato storto? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Inviare i rapporti sui problemi?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Se il gioco non si avvia, il launcher può inviarci il proprio log, i log del gioco, gli eventi di arresto anomalo di Windows del gioco, del launcher e di WebView2 e l'ultimo dump di arresto anomalo del gioco così possiamo risolvere.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Se il gioco non si avvia, il launcher può inviarci il proprio log, i log del gioco, gli eventi di arresto anomalo di Windows del gioco, del launcher e di WebView2 e l'ultimo dump di arresto anomalo del gioco così possiamo risolvere. Se il gioco si è bloccato, può inviare anche una piccola copia della memoria del gioco.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Mostra i file</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Invia automaticamente</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Chiedimelo ogni volta</value></data>

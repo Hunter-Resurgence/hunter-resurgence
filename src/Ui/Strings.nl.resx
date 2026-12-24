@@ -1464,7 +1464,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>De communityserver wordt door vrijwilligers gerund. Er is geen officiële support en geen ticketsysteem: spelers en de mensen die de server beheren antwoorden als ze kunnen.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Waar je hulp krijgt</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: stel je vraag in #🆘-help, of meld een bug met een bericht in het forum #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>Open in de launcher {0} en dan {1}. Dit maakt een zip met de logs en instellingen van het spel en een paar gegevens over je pc. Wachtwoorden en tokens worden uit de logs gehaald; een crashdump, als Windows er een maakte, wordt ongewijzigd toegevoegd. De zip wordt meteen naar de communityserver gestuurd, die je een referentie geeft om te noemen; je kunt ook een kopie opslaan in Downloads.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>Open in de launcher {0} en dan {1}. Dit maakt een zip met de logs en instellingen van het spel en een paar gegevens over je pc. Wachtwoorden en tokens worden uit de logs gehaald; een crashdump, als Windows er een maakte, wordt ongewijzigd toegevoegd. Als het spel vastliep, wordt ook een kleine momentopname van zijn geheugen toegevoegd. De zip wordt meteen naar de communityserver gestuurd, die je een referentie geeft om te noemen; je kunt ook een kopie opslaan in Downloads.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: je kunt een bug of idee ook melden in de issuetracker van het project. Het is geen supportloket.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Vragen over je back-up of account? Vraag het op Discord</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1809,7 +1809,7 @@
   <data name="WebView.NotLoaded" xml:space="preserve"><value>Het venster van de launcher is na 20 seconden niet verschenen. De launcher opnieuw starten zonder hardwareversnelling? De launcher onthoudt deze keuze. Ja start hem opnieuw, Nee blijft wachten.</value></data>
   <data name="WebView.Last" xml:space="preserve"><value>Het venster van de launcher is ook zonder hardwareversnelling niet verschenen. Werk het grafische stuurprogramma en Microsoft Edge WebView2 bij en start de launcher opnieuw. Wat er gebeurd is, staat in launcher.log in de map %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Een probleem melden</value></data>
-  <data name="Report.Info" xml:space="preserve"><value>Stuurt de logs en crashgebeurtenissen van het spel en de launcher (inclusief WebView2) naar de communityserver zodat we kunnen helpen. 30 dagen bewaard.</value></data>
+  <data name="Report.Info" xml:space="preserve"><value>Stuurt de logs en crashgebeurtenissen van het spel en de launcher (inclusief WebView2) naar de communityserver zodat we kunnen helpen. Als het spel vastliep, gaat er een kleine momentopname van zijn geheugen mee. 30 dagen bewaard.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>De bestanden worden verzameld…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>Het rapport bevat deze bestanden:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Deze konden niet worden gelezen en ontbreken:</value></data>
@@ -1825,7 +1825,7 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Het probleemrapport kon niet worden verzonden: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Is er iets misgegaan? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Probleemrapporten sturen?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Als het spel niet start, kan de launcher ons zijn eigen log, de logs van het spel, Windows-crashgebeurtenissen van het spel, de launcher en WebView2 en de laatste crashdump van het spel sturen zodat we het kunnen oplossen.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Als het spel niet start, kan de launcher ons zijn eigen log, de logs van het spel, Windows-crashgebeurtenissen van het spel, de launcher en WebView2 en de laatste crashdump van het spel sturen zodat we het kunnen oplossen. Als het spel vastliep, kan hij ook een kleine momentopname van het geheugen van het spel sturen.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Bestanden tonen</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Automatisch sturen</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Elke keer vragen</value></data>

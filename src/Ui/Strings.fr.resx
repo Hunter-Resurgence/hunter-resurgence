@@ -1464,7 +1464,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>Le serveur communautaire est tenu par des bénévoles. Il n'y a ni support officiel ni système de tickets : les joueurs et les personnes qui gèrent le serveur répondent quand ils le peuvent.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Où obtenir de l'aide</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0} : posez votre question dans #🆘-help, ou signalez un bogue par un message dans le forum #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>Dans le launcher, ouvrez {0}, puis {1}. Cela crée un zip des journaux et des réglages du jeu et de quelques informations sur votre PC. Les mots de passe et les jetons sont retirés des journaux ; un fichier de plantage, si Windows en a créé un, est ajouté tel quel. Le zip est envoyé tout de suite au serveur communautaire, qui vous donne une référence à citer ; vous pouvez aussi en enregistrer une copie dans Téléchargements.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>Dans le launcher, ouvrez {0}, puis {1}. Cela crée un zip des journaux et des réglages du jeu et de quelques informations sur votre PC. Les mots de passe et les jetons sont retirés des journaux ; un fichier de plantage, si Windows en a créé un, est ajouté tel quel. Si le jeu s’est figé, un petit relevé de sa mémoire est aussi ajouté. Le zip est envoyé tout de suite au serveur communautaire, qui vous donne une référence à citer ; vous pouvez aussi en enregistrer une copie dans Téléchargements.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0} : vous pouvez aussi signaler un bogue ou une idée dans le suivi d'issues du projet. Ce n'est pas un guichet de support.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Des questions sur votre sauvegarde ou votre compte ? Demandez sur Discord</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1809,7 +1809,7 @@
   <data name="WebView.NotLoaded" xml:space="preserve"><value>La fenêtre du launcher n'est pas apparue après 20 secondes. Redémarrer le launcher sans accélération matérielle ? Le launcher se souvient de ce choix. Oui le redémarre, Non continue d'attendre.</value></data>
   <data name="WebView.Last" xml:space="preserve"><value>La fenêtre du launcher n'est pas apparue, même sans accélération matérielle. Mettez à jour le pilote graphique et Microsoft Edge WebView2, puis relancez le launcher. Ce qui s'est passé est écrit dans launcher.log, dans le dossier %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Signaler un problème</value></data>
-  <data name="Report.Info" xml:space="preserve"><value>Envoie les journaux et événements de plantage du jeu et du launcher (WebView2 compris) au serveur communautaire pour que nous puissions vous aider. Conservés 30 jours.</value></data>
+  <data name="Report.Info" xml:space="preserve"><value>Envoie les journaux et événements de plantage du jeu et du launcher (WebView2 compris) au serveur communautaire pour que nous puissions vous aider. Si le jeu s’est figé, un petit relevé de sa mémoire les accompagne. Conservés 30 jours.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Collecte des fichiers…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>Le rapport contient ces fichiers :</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Ceux-ci n'ont pas pu être lus et sont absents :</value></data>
@@ -1825,7 +1825,7 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Le rapport de problème n'a pas pu être envoyé : {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Un souci ? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Envoyer des rapports de problème ?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Si le jeu ne démarre pas, le launcher peut nous envoyer son propre journal, les journaux du jeu, les événements de plantage Windows du jeu, du launcher et de WebView2 et le dernier vidage de plantage du jeu pour que nous le corrigions.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Si le jeu ne démarre pas, le launcher peut nous envoyer son propre journal, les journaux du jeu, les événements de plantage Windows du jeu, du launcher et de WebView2 et le dernier vidage de plantage du jeu pour que nous le corrigions. Si le jeu s’est figé, il peut aussi envoyer un petit relevé de la mémoire du jeu.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Afficher les fichiers</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Envoyer automatiquement</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Me demander à chaque fois</value></data>

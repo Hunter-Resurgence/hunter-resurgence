@@ -1464,7 +1464,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>Strežnik skupnosti vzdržujejo prostovoljci. Uradne podpore in sistema za prijave ni: igralci in tisti, ki strežnik vodijo, odgovorijo, ko lahko.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Kje dobiš pomoč</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: vprašaj v #🆘-help ali prijavi napako z objavo v forumu #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>V zaganjalniku odpri {0}, nato {1}. Ustvari se zip z dnevniki in nastavitvami igre ter nekaj podatki o tvojem računalniku. Iz dnevnikov se odstranijo gesla in žetoni; izpis zrušitve, če ga je Windows naredil, se doda nespremenjen. Zip se takoj pošlje strežniku skupnosti, ki ti da referenco za navedbo; kopijo lahko shraniš tudi v Prenose.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>V zaganjalniku odpri {0}, nato {1}. Ustvari se zip z dnevniki in nastavitvami igre ter nekaj podatki o tvojem računalniku. Iz dnevnikov se odstranijo gesla in žetoni; izpis zrušitve, če ga je Windows naredil, se doda nespremenjen. Če je igra zamrznila, se doda tudi majhen zapis njenega pomnilnika. Zip se takoj pošlje strežniku skupnosti, ki ti da referenco za navedbo; kopijo lahko shraniš tudi v Prenose.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: napako ali idejo lahko prijaviš tudi v sledilniku težav (issues) projekta. To ni okence za podporo.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Vprašanja o varnostni kopiji ali računu? Vprašaj na Discordu</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1809,7 +1809,7 @@
   <data name="WebView.NotLoaded" xml:space="preserve"><value>Okno launcherja se ni prikazalo v 20 sekundah. Želiš ponovno zagnati launcher brez strojnega pospeševanja? Launcher si bo to izbiro zapomnil. Da ga ponovno zažene, Ne čaka naprej.</value></data>
   <data name="WebView.Last" xml:space="preserve"><value>Okno launcherja se ni prikazalo niti brez strojnega pospeševanja. Posodobi grafični gonilnik in Microsoft Edge WebView2 ter ponovno zaženi launcher. Kaj se je zgodilo, je zapisano v datoteki launcher.log v mapi %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Prijavi težavo</value></data>
-  <data name="Report.Info" xml:space="preserve"><value>Pošlje dnevnike in dogodke zrušitev igre in zaganjalnika (vključno z WebView2) strežniku skupnosti, da lahko pomagamo. Hranjeni 30 dni.</value></data>
+  <data name="Report.Info" xml:space="preserve"><value>Pošlje dnevnike in dogodke zrušitev igre in zaganjalnika (vključno z WebView2) strežniku skupnosti, da lahko pomagamo. Če je igra zamrznila, se priloži še majhen zapis njenega pomnilnika. Hranjeni 30 dni.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Zbiranje datotek…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>Poročilo vsebuje te datoteke:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Teh datotek ni bilo mogoče prebrati, zato manjkajo:</value></data>
@@ -1825,7 +1825,7 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Poročila o težavi ni bilo mogoče poslati: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Je šlo kaj narobe? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Pošiljam poročila o težavah?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Če se igra ne zažene, nam lahko zaganjalnik pošlje svoj dnevnik, dnevnike igre, dogodke zrušitev sistema Windows za igro, zaganjalnik in WebView2 ter zadnji izpis sesutja igre, da jo popravimo.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Če se igra ne zažene, nam lahko zaganjalnik pošlje svoj dnevnik, dnevnike igre, dogodke zrušitev sistema Windows za igro, zaganjalnik in WebView2 ter zadnji izpis sesutja igre, da jo popravimo. Če je igra zamrznila, lahko pošlje tudi majhen zapis pomnilnika igre.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Pokaži datoteke</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Pošlji samodejno</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Vprašaj me vsakič</value></data>

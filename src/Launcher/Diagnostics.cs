@@ -12,7 +12,7 @@ using Resurgence.Services;
 namespace Resurgence.Launcher;
 
 /// <summary>Builds the problem report zip (docs/launcher.md, "Report a problem"): what the game wrote, its settings, the Windows crash events, what runs beside it and the launcher's last starts.
-/// Nothing that carries a sign-in goes in, except the crash dump: <c>jwt.json</c> is never read and every line of every text that looks like a credential is replaced (<see cref="Scrub"/>); the crash dump is the one file that is not cleaned (it is memory of the game). A file that is missing or locked is
+/// Nothing that carries a sign-in goes in, except the crash dump: <c>jwt.json</c> is never read and every line of every text that looks like a credential is replaced (<see cref="Scrub"/>); the crash dump is the one file that is not cleaned (it is memory of the game; the hang record's dump, <see cref="HangWatch"/>, was cleaned by its writer). A file that is missing or locked is
 /// listed in <see cref="ProblemReport.Missing"/>, never an error. The probes are delegates (the default is this PC) so that a test needs no Windows.</summary>
 /// <param name="install">The game's install; null: no game folder to read.</param>
 /// <param name="settingsFiles">The game's settings files (the graphics and options files in %APPDATA%).</param>
@@ -25,7 +25,7 @@ namespace Resurgence.Launcher;
 /// <param name="popups">The newest Application Popup events (System log, id 26) naming the exe, each one formatted; default this PC's. Read only after a run that ended with STATUS_ENTRYPOINT_NOT_FOUND or STATUS_DLL_NOT_FOUND.</param>
 /// <param name="cleanDlls">The DLLs of a clean install by name (docs/launcher.md#the-install-check); default <see cref="CleanDlls.Files"/>.</param>
 /// <param name="dumps">Crash dump files that may be the game exe's, by its file name (the default looks where Windows writes them); the newest one written after the start of the last run and of the process that run started (#1812: <see cref="GameRun.Pid"/>; not the browser helper's, see <paramref name="faults"/>; a full-memory .hdmp gives way to a .dmp or .mdmp of the same crash) that opens and, compressed, fits the report limit goes into the zip.</param>
-/// <param name="launcherLog">The launcher's own log (<see cref="LauncherLog"/>); it and its older copy <c>launcher.1.log</c> go into the zip. Null: none.</param>
+/// <param name="launcherLog">The launcher's own log (<see cref="LauncherLog"/>); it and its older copy <c>launcher.1.log</c> go into the zip, and the dump of a hung game next to it when it is of the latest game (<see cref="HangDump"/>). Null: none.</param>
 /// <param name="connection">The connection of the next start (<see cref="DirectMode.Describe"/>): its mode, why, the name the server announced and the exe's SHA-256 go into system.txt and report.json (the SHA-256 into report.json only: the line scrub would remove it). Null: none.</param>
 /// <param name="clockOffset">This PC's clock minus the server's (<see cref="ServerClock.Offset"/>), a line in system.txt (null from it: not measured). Null: no line.</param>
 /// <param name="movedFiles">The newest backup of files the launcher moved out of the game folder and did not put back (<see cref="GameFolderMods.Newest"/>): when and their names, one line in system.txt. Null, or none: no line.</param>
@@ -102,13 +102,25 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
         var run = JsonSerializer.Serialize(history, RunHistory.Json);
         Func<string, string, string> left = (dump, _) => dump; // no game exe, no dumps
         var candidates = exe is null ? [] : Dumps(missing, exe, history.Count > 0 ? history[^1] : null, out left);
-        // the dump is worth more than long log tails: the logs shrink first, and the dump gives way only when it does not fit with the shortest
+        var hang = HangDump(missing, trigger, history.Count > 0 ? history[^1] : null);
+        // a dump is worth more than long log tails: the logs shrink first, and a dump gives way only when it does not fit with the shortest
         ProblemReport Fit(string? dump)
         {
             for (var cap = LogBytes; ; cap /= 4)
             {
-                var r = Zip(trigger, cap, new(missing), system, events, run, checks, link, dump);
+                var r = Zip(trigger, cap, new(missing), system, events, run, checks, link, dump, hang);
                 if (r.Bytes <= Limit || cap < 4096 || dump is not null && !r.Files.Contains($"game/{Path.GetFileName(dump)}")) return r;
+            }
+        }
+        // the hang's dump first: it is what a hung run is reported for, a crash dump takes the room it leaves
+        if (hang is not null)
+        {
+            var r = Fit(null);
+            var fits = r.Bytes <= Limit;
+            if (!r.Files.Contains(HangEntry) || !fits)
+            {
+                missing.Add($"{HangEntry} ({(fits ? "it could not be read" : "the report would be over the size limit")})");
+                hang = null;
             }
         }
         // the newest dump first; one that would push the zip over the limit gives way to the next, then to none
@@ -120,6 +132,20 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
             else missing.Add(left(dump, "the report would be over the size limit"));
         }
         return Fit(null);
+    }
+
+    const string HangEntry = "game/hang.dmp";
+
+    /// <summary>The dump the hang record left next to the launcher's log, when it is of the latest game: of <paramref name="last"/>'s own process, or written after that run ended (a game that still hangs, or one whose end nobody watched).
+    /// A report about a start that never ran (<c>patch</c>) takes none.</summary>
+    string? HangDump(List<string> missing, string trigger, GameRun? last)
+    {
+        if (launcherLog is null || trigger == "patch") return null;
+        return Try(() => HangWatch.Dumps(Path.GetDirectoryName(launcherLog)!).Where(d =>
+        {
+            var written = File.GetLastWriteTimeUtc(d.Path);
+            return last is null || written >= (last.Start + last.Ran).UtcDateTime || written >= last.Start.UtcDateTime && (last.Pid is null || last.Pid == d.Pid);
+        }).Select(d => d.Path).Take(1).ToList(), missing, HangEntry)?.FirstOrDefault();
     }
 
     /// <summary>The game exe's crash dumps of the last run's own process (<see cref="Mine"/>: an older one belongs to another crash, one of another launcher's game or of a game nobody here started to another process; no run, no dump), newest first, at most <see cref="DumpTries"/>; one that is gone is listed in <c>missing</c> and skipped, and so is the dump of a
@@ -204,7 +230,7 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
         return found;
     }
 
-    ProblemReport Zip(string trigger, int cap, List<string> missing, string system, string events, string runsJson, IReadOnlyList<InstallCheck>? checks, Connection? link, string? dump)
+    ProblemReport Zip(string trigger, int cap, List<string> missing, string system, string events, string runsJson, IReadOnlyList<InstallCheck>? checks, Connection? link, string? dump, string? hang)
     {
         var files = new List<string>();
         using var ms = new MemoryStream();
@@ -257,12 +283,11 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
                 foreach (var f in Try(() => Directory.EnumerateFiles(dxvkLogs, "*.log").OrderByDescending(File.GetLastWriteTimeUtc).Take(NetLogs).ToList(), missing, "dxvk/*.log") ?? [])
                     AddFile("dxvk/" + Path.GetFileName(f), f);
             foreach (var f in settingsFiles) AddFile("settings/" + Path.GetFileName(f), f);
-            if (dump is not null)
+            void AddDump(string name, string path)
             {
-                var name = "game/" + Path.GetFileName(dump);
                 try
                 {
-                    using var src = new FileStream(dump, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                    using var src = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                     using var s = zip.CreateEntry(name, CompressionLevel.Optimal).Open();
                     // a dump of dozens of MiB is compressed only as far as the limit: past it the zip is over anyway (Build drops it), so the rest is never read
                     var buf = new byte[81920];
@@ -271,6 +296,8 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { missing.Add(name); }
             }
+            if (hang is not null) AddDump(HangEntry, hang);
+            if (dump is not null) AddDump("game/" + Path.GetFileName(dump), dump);
             files.Add("report.json");
             // JSON is scrubbed by value, not by line (a replaced line is no longer JSON; a name with a non-ASCII letter next to a word such as jwt is escaped into a boundary by the serializer)
             Add("report.json", JsonSerializer.Serialize(new { trigger, created = DateTimeOffset.UtcNow, launcher = version, connection = link?.Mode, connection_why = link?.Why, direct_host = link?.Host, exe_sha256 = link?.ExeSha256, renderer = RendererText(missing) is { } render ? Scrub(render) : null, files = files.Select(Scrub), missing = missing.Select(Scrub), checks = checks?.Select(c => c with { Args = c.Args?.ToDictionary(a => a.Key, a => Scrub(a.Value)) }) }, RunHistory.Json), Encoding.UTF8, scrub: false);

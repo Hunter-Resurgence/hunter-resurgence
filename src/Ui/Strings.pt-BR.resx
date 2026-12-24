@@ -1464,7 +1464,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>O servidor da comunidade é mantido por voluntários. Não há suporte oficial nem sistema de tickets: jogadores e quem cuida do servidor respondem quando podem.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Onde conseguir ajuda</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: pergunte em #🆘-help ou relate um bug com uma postagem no fórum #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>No iniciador, abra {0} e depois {1}. Ele cria um zip com os logs e as configurações do jogo e alguns dados do seu PC. Senhas e tokens são removidos dos logs; o despejo de travamento, se o Windows criou um, é adicionado como está. O zip é enviado na hora ao servidor da comunidade, que dá uma referência para citar; você também pode salvar uma cópia em Downloads.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>No iniciador, abra {0} e depois {1}. Ele cria um zip com os logs e as configurações do jogo e alguns dados do seu PC. Senhas e tokens são removidos dos logs; o despejo de travamento, se o Windows criou um, é adicionado como está. Se o jogo travou, um pequeno registro da memória dele também é adicionado. O zip é enviado na hora ao servidor da comunidade, que dá uma referência para citar; você também pode salvar uma cópia em Downloads.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: você também pode registrar um bug ou uma ideia no rastreador de issues do projeto. Não é um balcão de suporte.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Dúvidas sobre seu backup ou sua conta? Pergunte no Discord</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1809,7 +1809,7 @@
   <data name="WebView.NotLoaded" xml:space="preserve"><value>A janela do launcher não apareceu após 20 segundos. Reiniciar o launcher sem aceleração de hardware? O launcher lembra dessa escolha. Sim o reinicia, Não continua esperando.</value></data>
   <data name="WebView.Last" xml:space="preserve"><value>A janela do launcher não apareceu, nem mesmo sem aceleração de hardware. Atualize o driver da placa de vídeo e o Microsoft Edge WebView2 e inicie o launcher novamente. O que aconteceu está registrado em launcher.log, na pasta %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Relatar um problema</value></data>
-  <data name="Report.Info" xml:space="preserve"><value>Envia os logs e eventos de falha do jogo e do launcher (incluindo o WebView2) ao servidor da comunidade para que possamos ajudar. Guardados por 30 dias.</value></data>
+  <data name="Report.Info" xml:space="preserve"><value>Envia os logs e eventos de falha do jogo e do launcher (incluindo o WebView2) ao servidor da comunidade para que possamos ajudar. Se o jogo travou, um pequeno registro da memória dele vai junto. Guardados por 30 dias.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Reunindo os arquivos…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>O relatório contém estes arquivos:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Estes não puderam ser lidos e ficaram de fora:</value></data>
@@ -1825,7 +1825,7 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Não foi possível enviar o relatório de problema: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Algo deu errado? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Enviar relatórios de problemas?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Se o jogo não iniciar, o launcher pode nos enviar o log dele, os logs do jogo, eventos de falha do Windows do jogo, do launcher e do WebView2 e o último despejo de falha do jogo para corrigirmos.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Se o jogo não iniciar, o launcher pode nos enviar o log dele, os logs do jogo, eventos de falha do Windows do jogo, do launcher e do WebView2 e o último despejo de falha do jogo para corrigirmos. Se o jogo travou, ele também pode enviar um pequeno registro da memória do jogo.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Mostrar arquivos</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Enviar automaticamente</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Perguntar toda vez</value></data>

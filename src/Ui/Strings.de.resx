@@ -1464,7 +1464,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>Der Community-Server wird von Freiwilligen betrieben. Es gibt keinen offiziellen Support und kein Ticketsystem: Spieler und die Betreiber des Servers antworten, wenn sie können.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Wo Sie Hilfe bekommen</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: Fragen Sie in #🆘-help, oder melden Sie einen Fehler als Beitrag im Forum #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>Öffnen Sie im Launcher {0} und dann {1}. Das erstellt eine Zip-Datei mit den Logs und Einstellungen des Spiels und ein paar Angaben zu Ihrem PC. Passwörter und Tokens werden aus den Logs entfernt; ein Absturzabbild, falls Windows eines erstellt hat, wird unverändert beigefügt. Die Zip-Datei wird sofort an den Community-Server gesendet, der Ihnen eine Referenz zum Nennen gibt; eine Kopie können Sie zusätzlich in Downloads speichern.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>Öffnen Sie im Launcher {0} und dann {1}. Das erstellt eine Zip-Datei mit den Logs und Einstellungen des Spiels und ein paar Angaben zu Ihrem PC. Passwörter und Tokens werden aus den Logs entfernt; ein Absturzabbild, falls Windows eines erstellt hat, wird unverändert beigefügt. War das Spiel eingefroren, wird auch ein kleines Abbild seines Speichers beigefügt. Die Zip-Datei wird sofort an den Community-Server gesendet, der Ihnen eine Referenz zum Nennen gibt; eine Kopie können Sie zusätzlich in Downloads speichern.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: Einen Fehler oder eine Idee können Sie auch im Issue-Tracker des Projekts melden. Das ist kein Support-Schalter.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Fragen zu Ihrem Backup oder Konto? Fragen Sie auf Discord</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1809,7 +1809,7 @@
   <data name="WebView.NotLoaded" xml:space="preserve"><value>Das Fenster des Launchers ist nach 20 Sekunden nicht erschienen. Den Launcher ohne Hardwarebeschleunigung neu starten? Der Launcher merkt sich diese Wahl. Ja startet ihn neu, Nein wartet weiter.</value></data>
   <data name="WebView.Last" xml:space="preserve"><value>Das Fenster des Launchers ist auch ohne Hardwarebeschleunigung nicht erschienen. Aktualisieren Sie den Grafiktreiber und Microsoft Edge WebView2 und starten Sie den Launcher erneut. Was passiert ist, steht in launcher.log im Ordner %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Ein Problem melden</value></data>
-  <data name="Report.Info" xml:space="preserve"><value>Sendet die Logs und Absturzereignisse des Spiels und des Launchers (einschließlich WebView2) an den Community-Server, damit wir helfen können. 30 Tage gespeichert.</value></data>
+  <data name="Report.Info" xml:space="preserve"><value>Sendet die Logs und Absturzereignisse des Spiels und des Launchers (einschließlich WebView2) an den Community-Server, damit wir helfen können. War das Spiel eingefroren, wird ein kleines Abbild seines Speichers mitgesendet. 30 Tage gespeichert.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Die Dateien werden gesammelt …</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>Der Bericht enthält diese Dateien:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Diese konnten nicht gelesen werden und fehlen:</value></data>
@@ -1825,7 +1825,7 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Der Problembericht konnte nicht gesendet werden: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Ist etwas schiefgelaufen? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Problemberichte senden?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Wenn das Spiel nicht startet, kann der Launcher uns sein eigenes Log, die Logs des Spiels, Windows-Absturzereignisse des Spiels, des Launchers und von WebView2 und den letzten Absturzspeicherauszug des Spiels schicken, damit wir es beheben können.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Wenn das Spiel nicht startet, kann der Launcher uns sein eigenes Log, die Logs des Spiels, Windows-Absturzereignisse des Spiels, des Launchers und von WebView2 und den letzten Absturzspeicherauszug des Spiels schicken, damit wir es beheben können. War das Spiel eingefroren, kann er auch ein kleines Abbild des Spielspeichers schicken.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Dateien anzeigen</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Automatisch senden</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Jedes Mal fragen</value></data>

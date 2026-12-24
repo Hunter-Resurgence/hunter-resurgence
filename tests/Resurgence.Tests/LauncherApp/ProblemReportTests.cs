@@ -93,6 +93,47 @@ public class ProblemReportTests
         foreach (var left in new[] { "direct-host-marker", "before-marker", "file-marker", "old-setup-marker", "dxvk-folder-marker", "11111", "44444" }) Assert.DoesNotContain(left, all);
     }
 
+    /// <summary>A report of <paramref name="runs"/> with the launcher's log, and next to it what the hang record left.</summary>
+    static (ProblemReport Report, string Folder) HungReport(TempDir temp, byte[] dump, IReadOnlyList<GameRun> runs, string trigger = "manual", int pid = 4242)
+    {
+        var folder = Path.Combine(temp.Path, "data");
+        var log = Path.Combine(folder, "launcher.log");
+        Files.Write(log, "a line");
+        File.WriteAllBytes(HangWatch.DumpPath(folder, pid), dump);
+        return (Make(temp, NewGame(temp).Install, runs: () => runs, launcherLog: log).Build(trigger), folder);
+    }
+
+    static GameRun Run(TimeSpan started, TimeSpan ran, int? pid) => new(DateTimeOffset.Now - started, ran, -805306369, true, Pid: pid);
+
+    // #1836: the dump goes into the report of the run it is of, and into no other
+    [Theory]
+    [InlineData(60, 50, 4242, "manual", true)]  // the last run's own process
+    [InlineData(60, 50, null, "exitcode", true)] // a run that kept no process id
+    [InlineData(7200, 100, 7, "manual", true)]  // written after the last recorded run ended: a game that still hangs
+    [InlineData(60, 90, 7, "manual", false)]    // another process than the last run's, and not after it
+    [InlineData(-60, 1, 4242, "manual", false)] // written before the last run started: an earlier game's
+    [InlineData(60, 50, 4242, "patch", false)]  // a start that never ran
+    public void TheHangDumpIsInTheReportOfItsRunOnly(int startedAgo, int ran, int? pid, string trigger, bool included)
+    {
+        using var temp = new TempDir("resurgence-test-");
+        var (report, _) = HungReport(temp, "MDMP-hang"u8.ToArray(), [Run(TimeSpan.FromSeconds(startedAgo), TimeSpan.FromSeconds(ran), pid)], trigger);
+        Assert.Equal(included, report.Files.Contains("game/hang.dmp"));
+        if (included) Assert.Equal("MDMP-hang", Read(report.Path)["game/hang.dmp"]);
+        Assert.DoesNotContain(report.Missing, m => m.Contains("hang", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AHangDumpOverTheLimitIsLeftOutAndListedAsMissing()
+    {
+        using var temp = new TempDir("resurgence-test-");
+        var dump = RandomNumberGenerator.GetBytes((int)Diagnostics.Limit + 1);
+        var (report, _) = HungReport(temp, dump, [Run(TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(50), 4242)]);
+        Assert.DoesNotContain("game/hang.dmp", report.Files);
+        Assert.Contains("game/hang.dmp (the report would be over the size limit)", report.Missing);
+        Assert.True(report.Bytes <= Diagnostics.Limit);
+        Assert.Contains("launcher.log", report.Files); // the rest is there
+    }
+
     [Fact]
     public void TheLauncherSettingsBlockSaysWhenThereIsNoFileOrItCannotBeRead()
     {

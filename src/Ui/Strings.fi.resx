@@ -1464,7 +1464,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>Yhteisön palvelinta ylläpitävät vapaaehtoiset. Virallista tukea tai tikettijärjestelmää ei ole: pelaajat ja palvelimen ylläpitäjät vastaavat, kun ehtivät.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Mistä saat apua</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: kysy kanavalla #🆘-help tai ilmoita virheestä viestillä #bug-reports-foorumilla.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>Avaa käynnistimessä {0} ja sitten {1}. Se tekee zip-paketin pelin lokeista ja asetuksista sekä muutamasta tiedosta tietokoneestasi. Salasanat ja tunnisteet poistetaan lokeista; kaatumisvedos, jos Windows teki sellaisen, lisätään sellaisenaan. Zip lähetetään heti yhteisön palvelimelle, joka antaa sinulle viitenumeron mainittavaksi; voit tallentaa kopion myös Lataukset-kansioon.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>Avaa käynnistimessä {0} ja sitten {1}. Se tekee zip-paketin pelin lokeista ja asetuksista sekä muutamasta tiedosta tietokoneestasi. Salasanat ja tunnisteet poistetaan lokeista; kaatumisvedos, jos Windows teki sellaisen, lisätään sellaisenaan. Jos peli jumiutui, mukaan lisätään myös pieni tallenne sen muistista. Zip lähetetään heti yhteisön palvelimelle, joka antaa sinulle viitenumeron mainittavaksi; voit tallentaa kopion myös Lataukset-kansioon.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: voit ilmoittaa virheen tai idean myös projektin issue-seurannassa. Se ei ole tukipiste.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Kysyttävää varmuuskopiosta tai tilistä? Kysy Discordissa</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1809,7 +1809,7 @@
   <data name="WebView.NotLoaded" xml:space="preserve"><value>Launcherin ikkuna ei ole tullut näkyviin 20 sekunnin kuluessa. Käynnistetäänkö launcher uudelleen ilman laitteistokiihdytystä? Launcher muistaa valinnan. Kyllä käynnistää sen uudelleen, Ei jää odottamaan.</value></data>
   <data name="WebView.Last" xml:space="preserve"><value>Launcherin ikkuna ei tullut näkyviin edes ilman laitteistokiihdytystä. Päivitä näytönohjaimen ajuri ja Microsoft Edge WebView2 ja käynnistä launcher uudelleen. Tapahtunut on kirjattu tiedostoon launcher.log kansiossa %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Ilmoita ongelmasta</value></data>
-  <data name="Report.Info" xml:space="preserve"><value>Lähettää pelin ja launcherin lokit ja kaatumistapahtumat (WebView2 mukaan lukien) yhteisöpalvelimelle, jotta voimme auttaa. Säilytetään 30 päivää.</value></data>
+  <data name="Report.Info" xml:space="preserve"><value>Lähettää pelin ja launcherin lokit ja kaatumistapahtumat (WebView2 mukaan lukien) yhteisöpalvelimelle, jotta voimme auttaa. Jos peli jumiutui, mukaan liitetään pieni tallenne sen muistista. Säilytetään 30 päivää.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Kootaan tiedostoja…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>Raportti sisältää nämä tiedostot:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Näitä ei voitu lukea, ja ne jätettiin pois:</value></data>
@@ -1825,7 +1825,7 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Ongelmaraporttia ei voitu lähettää: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Meni jokin pieleen? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Lähetetäänkö ongelmaraportit?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Jos peli ei käynnisty, launcher voi lähettää meille oman lokinsa, pelin lokit, pelin, launcherin ja WebView2:n Windows-kaatumistapahtumat sekä pelin viimeisimmän kaatumisvedoksen, jotta voimme korjata ongelman.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Jos peli ei käynnisty, launcher voi lähettää meille oman lokinsa, pelin lokit, pelin, launcherin ja WebView2:n Windows-kaatumistapahtumat sekä pelin viimeisimmän kaatumisvedoksen, jotta voimme korjata ongelman. Jos peli jumiutui, se voi lähettää myös pienen tallenteen pelin muistista.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Näytä tiedostot</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Lähetä automaattisesti</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Kysy joka kerta</value></data>

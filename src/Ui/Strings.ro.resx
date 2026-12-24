@@ -1464,7 +1464,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>Serverul comunității este administrat de voluntari. Nu există suport oficial și nici sistem de tichete: jucătorii și cei care administrează serverul răspund când pot.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Unde primiți ajutor</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: întrebați pe #🆘-help sau raportați o eroare printr-o postare pe forumul #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>În launcher deschideți {0}, apoi {1}. Se creează un zip cu jurnalele și setările jocului și câteva date despre PC-ul dvs. Parolele și token-urile sunt scoase din jurnale; un dump de blocare, dacă Windows a făcut unul, este adăugat așa cum este. Zip-ul este trimis imediat serverului comunității, care vă dă o referință de menționat; puteți salva și o copie în Descărcări.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>În launcher deschideți {0}, apoi {1}. Se creează un zip cu jurnalele și setările jocului și câteva date despre PC-ul dvs. Parolele și token-urile sunt scoase din jurnale; un dump de blocare, dacă Windows a făcut unul, este adăugat așa cum este. Dacă jocul s-a blocat, se adaugă și o mică înregistrare a memoriei lui. Zip-ul este trimis imediat serverului comunității, care vă dă o referință de menționat; puteți salva și o copie în Descărcări.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: puteți raporta o eroare sau o idee și în trackerul de issue-uri al proiectului. Nu este un ghișeu de suport.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Întrebări despre backup sau cont? Întrebați pe Discord</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1809,7 +1809,7 @@
   <data name="WebView.NotLoaded" xml:space="preserve"><value>Fereastra launcherului nu a apărut după 20 de secunde. Reporniți launcherul fără accelerare hardware? Launcherul reține această alegere. Da îl repornește, Nu continuă să aștepte.</value></data>
   <data name="WebView.Last" xml:space="preserve"><value>Fereastra launcherului nu a apărut nici fără accelerare hardware. Actualizați driverul plăcii video și Microsoft Edge WebView2, apoi porniți din nou launcherul. Ce s-a întâmplat este scris în launcher.log, în folderul %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Raportați o problemă</value></data>
-  <data name="Report.Info" xml:space="preserve"><value>Trimite jurnalele și evenimentele de blocare ale jocului și ale launcherului (inclusiv WebView2) serverului comunității ca să vă putem ajuta. Păstrate 30 de zile.</value></data>
+  <data name="Report.Info" xml:space="preserve"><value>Trimite jurnalele și evenimentele de blocare ale jocului și ale launcherului (inclusiv WebView2) serverului comunității ca să vă putem ajuta. Dacă jocul s-a blocat, le însoțește o mică înregistrare a memoriei lui. Păstrate 30 de zile.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Se adună fișierele…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>Raportul conține aceste fișiere:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Acestea nu au putut fi citite și au fost omise:</value></data>
@@ -1825,7 +1825,7 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Raportul de problemă nu a putut fi trimis: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Ceva nu a mers bine? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Trimiteți rapoarte de probleme?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Dacă jocul nu pornește, launcherul ne poate trimite jurnalul propriu, jurnalele jocului, evenimentele de blocare Windows ale jocului, ale launcherului și ale WebView2 și ultimul dump de blocare al jocului ca să remediem problema.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Dacă jocul nu pornește, launcherul ne poate trimite jurnalul propriu, jurnalele jocului, evenimentele de blocare Windows ale jocului, ale launcherului și ale WebView2 și ultimul dump de blocare al jocului ca să remediem problema. Dacă jocul s-a blocat, poate trimite și o mică înregistrare a memoriei jocului.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Arătați fișierele</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Trimiteți automat</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Întrebați-mă de fiecare dată</value></data>

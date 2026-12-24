@@ -1464,7 +1464,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>Komunitní server provozují dobrovolníci. Neexistuje oficiální podpora ani systém tiketů: hráči a lidé, kteří server provozují, odpovídají, když mohou.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Kde získat pomoc</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: zeptejte se v #🆘-help nebo nahlaste chybu příspěvkem ve fóru #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>V launcheru otevřete {0} a potom {1}. Vytvoří se zip s protokoly a nastavením hry a několika údaji o vašem počítači. Z protokolů se odstraní hesla a tokeny; výpis pádu, pokud ho Windows vytvořil, se přidá beze změny. Zip se hned odešle komunitnímu serveru, který vám dá referenci k uvedení; kopii můžete také uložit do Stažených souborů.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>V launcheru otevřete {0} a potom {1}. Vytvoří se zip s protokoly a nastavením hry a několika údaji o vašem počítači. Z protokolů se odstraní hesla a tokeny; výpis pádu, pokud ho Windows vytvořil, se přidá beze změny. Pokud hra zamrzla, přidá se i malý záznam její paměti. Zip se hned odešle komunitnímu serveru, který vám dá referenci k uvedení; kopii můžete také uložit do Stažených souborů.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: chybu nebo nápad můžete také nahlásit v issue trackeru projektu. Není to přepážka podpory.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Dotazy k záloze nebo účtu? Zeptejte se na Discordu</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1809,7 +1809,7 @@
   <data name="WebView.NotLoaded" xml:space="preserve"><value>Okno launcheru se ani po 20 sekundách nezobrazilo. Restartovat launcher bez hardwarové akcelerace? Launcher si tuto volbu pamatuje. Ano jej restartuje, Ne dál čeká.</value></data>
   <data name="WebView.Last" xml:space="preserve"><value>Okno launcheru se nezobrazilo ani bez hardwarové akcelerace. Aktualizujte ovladač grafické karty a Microsoft Edge WebView2 a launcher spusťte znovu. Co se stalo, je zapsáno v souboru launcher.log ve složce %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Nahlásit problém</value></data>
-  <data name="Report.Info" xml:space="preserve"><value>Odešle protokoly a události pádu hry a launcheru (včetně WebView2) komunitnímu serveru, abychom mohli pomoci. Uchovány 30 dní.</value></data>
+  <data name="Report.Info" xml:space="preserve"><value>Odešle protokoly a události pádu hry a launcheru (včetně WebView2) komunitnímu serveru, abychom mohli pomoci. Pokud hra zamrzla, přidá se k nim malý záznam její paměti. Uchovány 30 dní.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Shromažďuji soubory…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>Hlášení obsahuje tyto soubory:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Tyto soubory nešlo přečíst a chybí:</value></data>
@@ -1825,7 +1825,7 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Hlášení o problému se nepodařilo odeslat: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Něco se pokazilo? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Odesílat hlášení o problémech?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Pokud se hra nespustí, může nám launcher poslat svůj protokol, protokoly hry, události pádu hry, launcheru a WebView2 ve Windows a poslední výpis pádu hry, abychom to opravili.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Pokud se hra nespustí, může nám launcher poslat svůj protokol, protokoly hry, události pádu hry, launcheru a WebView2 ve Windows a poslední výpis pádu hry, abychom to opravili. Pokud hra zamrzla, může poslat i malý záznam paměti hry.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Zobrazit soubory</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Odesílat automaticky</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Ptát se pokaždé</value></data>

@@ -88,12 +88,12 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
         if (sha != KnownExe.Sha256)
         {
             log?.LogInformation("The game's patches are not applied, the game starts without them: not the known exe ({Sha256})", sha ?? "unreadable");
-            return StartUnpatched(info, log);
+            return HangWatch.Watch(StartUnpatched(info, log), info.FileName, log);
         }
         if (SuspendedProcess.Create(info, log) is not { } game) return null;
         var outcome = Patch(game, null, log, launch: launch, now: now);
         if (outcome.Refused is { } refused) log?.LogWarning("The game was ended before it ran: {Why}", refused);
-        return outcome.Resumed ? game.Started() : null;
+        return HangWatch.Watch(outcome.Resumed ? game.Started() : null, info.FileName, log);
     }
 
     /// <summary>A direct start (docs/launcher.md#direct-connection) of the known exe (the caller checked its SHA-256): started suspended, pointed at <paramref name="host"/> instead of <paramref name="canonical"/> by the host patch, then patched as <see cref="Start"/>
@@ -105,7 +105,7 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
         var clean = off && Path.GetDirectoryName(info.FileName) is { } folder && HrCore.ReporterDlls.All(d => CleanDlls.Clean(Path.Combine(folder, d)));
         if (SuspendedProcess.Create(info, log) is not { } game) return new(null);
         var outcome = Patch(game, (canonical, host), log, off, clean, compression, launch, now);
-        return new(outcome.Resumed ? game.Started() : null, outcome.Refused, outcome.CrashRedirected, Tampered, outcome.ExitCode, outcome.Ran);
+        return new(HangWatch.Watch(outcome.Resumed ? game.Started() : null, info.FileName, log), outcome.Refused, outcome.CrashRedirected, Tampered, outcome.ExitCode, outcome.Ran);
     }
 
     /// <summary>Whether the last <see cref="Patch"/> applied all three lodge patches (the join, the mark and the far one): the game then loads a lodge another player's host allows, so a join may say so to the server (<see cref="ILauncherBridge.JoinsLodges"/>). The start that wants the answer (<see cref="LauncherBridge"/>) clears it first and reads it after, on its own thread: a start that does not call <see cref="Patch"/> (another exe) leaves it false.</summary>

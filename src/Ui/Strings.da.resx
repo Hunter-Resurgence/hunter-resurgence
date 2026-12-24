@@ -1464,7 +1464,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>Fællesskabsserveren drives af frivillige. Der er ingen officiel support og intet ticketsystem: spillere og dem, der driver serveren, svarer, når de kan.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Hvor du får hjælp</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: spørg i #🆘-help, eller meld en fejl med et opslag i forummet #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>Åbn {0} i launcheren og derefter {1}. Det laver en zip med spillets logfiler og indstillinger og nogle oplysninger om din pc. Adgangskoder og tokens fjernes fra logfilerne; et nedbrudsdump, hvis Windows lavede et, tilføjes uændret. Zip-filen sendes straks til fællesskabsserveren, som giver dig en reference at henvise til; du kan også gemme en kopi i Downloads.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>Åbn {0} i launcheren og derefter {1}. Det laver en zip med spillets logfiler og indstillinger og nogle oplysninger om din pc. Adgangskoder og tokens fjernes fra logfilerne; et nedbrudsdump, hvis Windows lavede et, tilføjes uændret. Hvis spillet frøs, tilføjes også en lille kopi af dets hukommelse. Zip-filen sendes straks til fællesskabsserveren, som giver dig en reference at henvise til; du kan også gemme en kopi i Downloads.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: du kan også indberette en fejl eller en idé i projektets issue-tracker. Det er ikke en supportskranke.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Spørgsmål om din backup eller konto? Spørg på Discord</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1809,7 +1809,7 @@
   <data name="WebView.NotLoaded" xml:space="preserve"><value>Launcherens vindue er ikke dukket op efter 20 sekunder. Vil du genstarte launcheren uden hardwareacceleration? Launcheren husker dit valg. Ja genstarter den, Nej bliver ved med at vente.</value></data>
   <data name="WebView.Last" xml:space="preserve"><value>Launcherens vindue dukkede ikke op, heller ikke uden hardwareacceleration. Opdater grafikdriveren og Microsoft Edge WebView2, og start derefter launcheren igen. Hvad der skete, står i launcher.log i mappen %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Rapportér et problem</value></data>
-  <data name="Report.Info" xml:space="preserve"><value>Sender logfiler og nedbrudshændelser for spillet og launcheren (inklusive WebView2) til fællesskabsserveren, så vi kan hjælpe. Gemmes i 30 dage.</value></data>
+  <data name="Report.Info" xml:space="preserve"><value>Sender logfiler og nedbrudshændelser for spillet og launcheren (inklusive WebView2) til fællesskabsserveren, så vi kan hjælpe. Hvis spillet frøs, sendes en lille kopi af dets hukommelse med. Gemmes i 30 dage.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Samler filerne…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>Rapporten indeholder disse filer:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Disse kunne ikke læses og er udeladt:</value></data>
@@ -1825,7 +1825,7 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Problemrapporten kunne ikke sendes: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Gik noget galt? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Send problemrapporter?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Hvis spillet ikke starter, kan launcheren sende os sin egen logfil, spillets logfiler, Windows-nedbrudshændelser for spillet, launcheren og WebView2 og spillets seneste nedbrudsdump, så vi kan rette det.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Hvis spillet ikke starter, kan launcheren sende os sin egen logfil, spillets logfiler, Windows-nedbrudshændelser for spillet, launcheren og WebView2 og spillets seneste nedbrudsdump, så vi kan rette det. Hvis spillet frøs, kan den også sende en lille kopi af spillets hukommelse.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Vis filer</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Send automatisk</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Spørg mig hver gang</value></data>

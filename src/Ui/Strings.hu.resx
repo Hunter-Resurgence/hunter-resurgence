@@ -1464,7 +1464,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>A közösségi szervert önkéntesek üzemeltetik. Nincs hivatalos támogatás és jegykezelő rendszer: a játékosok és a szerver üzemeltetői válaszolnak, amikor tudnak.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Hol kaphatsz segítséget</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: kérdezz a #🆘-help csatornán, vagy jelentsd a hibát egy bejegyzéssel a #bug-reports fórumban.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>Az indítóban: {0}, majd {1}. Ez egy zipet készít a játék naplóiból és beállításaiból, meg néhány adatból a gépedről. A jelszavakat és tokeneket eltávolítja a naplókból; az összeomlási képet, ha a Windows készített ilyet, változtatás nélkül hozzáteszi. A zip azonnal elmegy a közösségi szervernek, amely ad egy hivatkozási azonosítót; másolatot a Letöltések mappába is menthetsz.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>Az indítóban: {0}, majd {1}. Ez egy zipet készít a játék naplóiból és beállításaiból, meg néhány adatból a gépedről. A jelszavakat és tokeneket eltávolítja a naplókból; az összeomlási képet, ha a Windows készített ilyet, változtatás nélkül hozzáteszi. Ha a játék lefagyott, a memóriájának egy kis lenyomatát is hozzáteszi. A zip azonnal elmegy a közösségi szervernek, amely ad egy hivatkozási azonosítót; másolatot a Letöltések mappába is menthetsz.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: hibát vagy ötletet a projekt hibakövetőjében (issue tracker) is jelezhetsz. Nem ügyfélszolgálat.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Kérdésed van a mentéseddel vagy a fiókoddal kapcsolatban? Kérdezz a Discordon</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1809,7 +1809,7 @@
   <data name="WebView.NotLoaded" xml:space="preserve"><value>A launcher ablaka 20 másodperc után sem jelent meg. Újraindítod a launchert hardveres gyorsítás nélkül? A launcher megjegyzi a választást. Az Igen újraindítja, a Nem tovább vár.</value></data>
   <data name="WebView.Last" xml:space="preserve"><value>A launcher ablaka hardveres gyorsítás nélkül sem jelent meg. Frissítsd a videokártya-illesztőprogramot és a Microsoft Edge WebView2-t, majd indítsd újra a launchert. A történtek a launcher.log fájlban vannak a %APPDATA%\hunter-resurgence mappában.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Probléma bejelentése</value></data>
-  <data name="Report.Info" xml:space="preserve"><value>Elküldi a játék és az indító naplóit és összeomlási eseményeit (a WebView2-ét is) a közösségi szervernek, hogy segíthessünk. 30 napig őrizzük.</value></data>
+  <data name="Report.Info" xml:space="preserve"><value>Elküldi a játék és az indító naplóit és összeomlási eseményeit (a WebView2-ét is) a közösségi szervernek, hogy segíthessünk. Ha a játék lefagyott, a memóriájának egy kis lenyomata is megy velük. 30 napig őrizzük.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>A fájlok összegyűjtése…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>A jelentés ezeket a fájlokat tartalmazza:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Ezeket nem sikerült beolvasni, ezért kimaradtak:</value></data>
@@ -1825,7 +1825,7 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>A problémajelentést nem sikerült elküldeni: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Valami elromlott? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Küldjünk problémajelentéseket?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Ha a játék nem indul el, az indító elküldheti nekünk a saját naplóját, a játék naplóit, a játék, az indító és a WebView2 Windows-összeomlási eseményeit, valamint a játék utolsó összeomlási memóriaképét, hogy kijavíthassuk.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Ha a játék nem indul el, az indító elküldheti nekünk a saját naplóját, a játék naplóit, a játék, az indító és a WebView2 Windows-összeomlási eseményeit, valamint a játék utolsó összeomlási memóriaképét, hogy kijavíthassuk. Ha a játék lefagyott, a játék memóriájának egy kis lenyomatát is elküldheti.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Fájlok megjelenítése</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Küldés automatikusan</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Kérdezz mindig</value></data>

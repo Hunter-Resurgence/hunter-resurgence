@@ -1464,7 +1464,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>The community server is run by volunteers. There is no official support and no ticket system: players and the people who run the server answer when they can.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Where to get help</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: ask in #🆘-help, or report a bug as a post in the #bug-reports forum.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>In the launcher, open {0}, then {1}. It makes a zip of the game's logs and settings and a few facts about your PC. Passwords and tokens are removed from the logs; a crash dump, if Windows made one, is added as it is. The zip is sent to the community server at once, which gives you a reference to quote; you can also save a copy to Downloads.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>In the launcher, open {0}, then {1}. It makes a zip of the game's logs and settings and a few facts about your PC. Passwords and tokens are removed from the logs; a crash dump, if Windows made one, is added as it is. If the game froze, a small record of its memory is added too. The zip is sent to the community server at once, which gives you a reference to quote; you can also save a copy to Downloads.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: you can also file a bug or an idea on the project's issue tracker. It is not a support desk.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Questions about your backup or account? Ask on Discord</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1809,7 +1809,7 @@
   <data name="WebView.NotLoaded" xml:space="preserve"><value>The launcher's window has not appeared after 20 seconds. Restart the launcher without hardware acceleration? The launcher remembers this choice. Yes restarts it, No keeps waiting.</value></data>
   <data name="WebView.Last" xml:space="preserve"><value>The launcher's window did not appear, even without hardware acceleration. Update your graphics driver and Microsoft Edge WebView2, then start the launcher again. What happened is written in launcher.log, in the folder %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Report a problem</value></data>
-  <data name="Report.Info" xml:space="preserve"><value>Sends the game's and the launcher's logs and crash events (WebView2's included) to the community server so we can help. Kept 30 days.</value></data>
+  <data name="Report.Info" xml:space="preserve"><value>Sends the game's and the launcher's logs and crash events (WebView2's included) to the community server so we can help. If the game froze, a small record of its memory goes with them. Kept 30 days.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Collecting the files…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>The report holds these files:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>These could not be read and are left out:</value></data>
@@ -1825,7 +1825,7 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>The problem report could not be sent: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Something went wrong? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Send problem reports?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>If the game fails to start, the launcher can send us its own log, the game's logs, Windows crash events of the game, the launcher and WebView2, and the game's last crash dump so we can fix it.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>If the game fails to start, the launcher can send us its own log, the game's logs, Windows crash events of the game, the launcher and WebView2, and the game's last crash dump so we can fix it. If the game froze, it can also send a small record of the game's memory.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Show files</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Send automatically</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Ask me each time</value></data>

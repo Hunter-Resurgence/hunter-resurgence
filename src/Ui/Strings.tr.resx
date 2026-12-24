@@ -1464,7 +1464,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>Topluluk sunucusunu gönüllüler işletiyor. Resmî destek ve bilet sistemi yok: oyuncular ve sunucuyu işletenler, imkânları olduğunda yanıt verir.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Nereden yardım alabilirsiniz</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: #🆘-help kanalında sorun veya #bug-reports forumunda bir gönderiyle hatayı bildirin.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>Başlatıcıda {0} bölümünü, ardından {1} seçeneğini açın. Oyunun günlüklerinden ve ayarlarından, ayrıca bilgisayarınız hakkındaki birkaç bilgiden bir zip oluşturur. Günlüklerden parolalar ve belirteçler çıkarılır; Windows bir çökme dökümü oluşturduysa olduğu gibi eklenir. Zip hemen topluluk sunucusuna gönderilir ve size alıntılayabileceğiniz bir referans verilir; bir kopyasını İndirilenler'e de kaydedebilirsiniz.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>Başlatıcıda {0} bölümünü, ardından {1} seçeneğini açın. Oyunun günlüklerinden ve ayarlarından, ayrıca bilgisayarınız hakkındaki birkaç bilgiden bir zip oluşturur. Günlüklerden parolalar ve belirteçler çıkarılır; Windows bir çökme dökümü oluşturduysa olduğu gibi eklenir. Oyun donduysa, belleğinin küçük bir kaydı da eklenir. Zip hemen topluluk sunucusuna gönderilir ve size alıntılayabileceğiniz bir referans verilir; bir kopyasını İndirilenler'e de kaydedebilirsiniz.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: bir hatayı veya fikri projenin issue takipçisinde de bildirebilirsiniz. Bir destek masası değildir.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Yedeğiniz veya hesabınız hakkında sorunuz mu var? Discord'da sorun</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1809,7 +1809,7 @@
   <data name="WebView.NotLoaded" xml:space="preserve"><value>Launcher'ın penceresi 20 saniye sonra da görünmedi. Launcher'ı donanım hızlandırması olmadan yeniden başlatmak istiyor musunuz? Launcher bu seçimi hatırlar. Evet, yeniden başlatır; Hayır, beklemeye devam eder.</value></data>
   <data name="WebView.Last" xml:space="preserve"><value>Launcher'ın penceresi donanım hızlandırması olmadan da görünmedi. Ekran kartı sürücüsünü ve Microsoft Edge WebView2'yi güncelleyin, sonra launcher'ı yeniden başlatın. Olanlar %APPDATA%\hunter-resurgence klasöründeki launcher.log dosyasında yazılıdır.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Sorun bildir</value></data>
-  <data name="Report.Info" xml:space="preserve"><value>Oyunun ve başlatıcının günlüklerini ve çökme olaylarını (WebView2 dahil) yardım edebilmemiz için topluluk sunucusuna gönderir. 30 gün saklanır.</value></data>
+  <data name="Report.Info" xml:space="preserve"><value>Oyunun ve başlatıcının günlüklerini ve çökme olaylarını (WebView2 dahil) yardım edebilmemiz için topluluk sunucusuna gönderir. Oyun donduysa, belleğinin küçük bir kaydı da gönderilir. 30 gün saklanır.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Dosyalar toplanıyor…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>Rapor şu dosyaları içerir:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Bunlar okunamadı ve dışarıda bırakıldı:</value></data>
@@ -1825,7 +1825,7 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Sorun raporu gönderilemedi: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Bir şeyler mi ters gitti? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Sorun raporları gönderilsin mi?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Oyun başlamazsa başlatıcı, sorunu çözebilmemiz için kendi günlüğünü, oyunun günlüklerini, oyun, başlatıcı ve WebView2 için Windows çökme olaylarını ve oyunun son çökme dökümünü bize gönderebilir.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Oyun başlamazsa başlatıcı, sorunu çözebilmemiz için kendi günlüğünü, oyunun günlüklerini, oyun, başlatıcı ve WebView2 için Windows çökme olaylarını ve oyunun son çökme dökümünü bize gönderebilir. Oyun donduysa, oyunun belleğinin küçük bir kaydını da gönderebilir.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Dosyaları göster</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Otomatik gönder</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Her seferinde sor</value></data>
