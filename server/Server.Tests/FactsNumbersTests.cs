@@ -71,6 +71,32 @@ public class FactsNumbersTests : StateTestBase
     }
 
     [Fact]
+    public void CheckFactsSkipsAnAddonsAnimalOnlyWhereTheSampleListsNothingForIt()
+    {
+        var table = Facts.Default.AmmoTable();
+        (table[59], table[60]) = (new JsonArray(), new JsonArray(999999));
+        Assert.StartsWith("ammunition of species 60: ", Assert.Single(FactsCheck.AmmoDifferences(Facts.Default, table)));
+    }
+
+    // a command that compared only a part must not say all is well
+    [Theory]
+    [InlineData("{}", "no connect sample with an `ethical` table")]
+    [InlineData("""{"ethical": []}""", "the install has no item.json and no collectable.json")]
+    public void CheckFactsFailsWhenItCouldNotCompare(string sample, string error)
+    {
+        var install = Directory.CreateTempSubdirectory("check-facts").FullName;
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(install, "game"));
+            File.WriteAllText(Path.Combine(install, "game", Resurgence.Server.Install.ConnectSample), sample);
+            var output = new StringWriter();
+            Assert.Equal(1, FactsCheck.Run(install, output));
+            Assert.Contains(error, output.ToString());
+        }
+        finally { Directory.Delete(install, recursive: true); }
+    }
+
+    [Fact]
     public void ADefinitionWithAnotherIdentityThanTheOneKeyedByIdIsNotTakenForIt()
     {
         var other = Install("""[{"id": 8, "define": "TEST_SOMETHING_ELSE", "cat": "OTHER", "group": "G", "type": "TEST", "price": 4, "name": "x"}]""");

@@ -50,6 +50,7 @@ public sealed partial class State
                     mounts[trophy] = ((long)r[0], r[2] as long?);
             var cached = new Known(k => mounts.TryGetValue(k, out var m) ? m : null, k => paid.GetValueOrDefault($"CSS Reward (Animal Id: {k})"), k => paid.ContainsKey($"CSS Reward (Animal Id: {k})"));
             var written = false;
+            var changed = new HashSet<long>();  // the hunts of the kills whose verdict changed: counted again whatever their species (RecountHunts)
             foreach (var killId in con.Rows("SELECT kill_id FROM kills WHERE account_id = $a ORDER BY kill_id").Select(r => (long)r[0]).ToList())
             {
                 if (JudgeKill(con, id, killId, places, cached, ruleStep, write: false) is not { } judged)
@@ -71,16 +72,19 @@ public sealed partial class State
                     written |= wrote;
                 }
                 result.Add(judged);
+                if (!judged.HuntStored && judged.Change is "disqualify" or "requalify"
+                    && con.Scalar("SELECT json_extract(body, '$.expedition_id') FROM harvests WHERE account_id = $a AND kill_id = ?", killId) is long hunt)
+                    changed.Add(hunt);
             }
             if (written && TrySweepCards(id) is { } sweepFailure)
                 Console.Error.WriteLine(sweepFailure);  // the share link's card shows the kill's score and verdict; the kills are committed: the run goes on
             // the closed hunts' statistics were stored under the rule of their time: a kill whose verdict flipped without a line (an unmounted doe, a kill with no score) moves them too
             if (dryRun)
-                recounted = Plus(recounted, RecountHunts(con, id, write: false));
+                recounted = Plus(recounted, RecountHunts(con, id, changed, write: false));
             else
             {
                 con.Begin();
-                var hunts = RecountHunts(con, id, write: true);
+                var hunts = RecountHunts(con, id, changed, write: true);
                 if (hunts > 0)
                     HunterscoreIn(con, id, true);
                 con.Commit();
@@ -96,25 +100,38 @@ public sealed partial class State
     /// <summary>The hunts and accounts the last <see cref="JudgeKills"/> counted again (a dry run: would count again), see <see cref="RecountHunts"/>.</summary>
     public (int Hunts, int Accounts) Recounted { get; private set; }
 
-    /// <summary>Store again (with <paramref name="write"/>; call it inside a transaction) the statistics of the account's closed hunts that name a species of an event, when counting their kills by today's rule gives other animal or
-    /// weapon counts (<see cref="HuntStatsOf"/>); the number of hunts that differ. When it is above 0 the caller recomputes the hunterscore, as <see cref="MoveMpHarvests"/> does.</summary>
-    int RecountHunts(Db con, long account, bool write)
+    /// <summary>Store again (with <paramref name="write"/>; call it inside a transaction) the statistics of the account's closed hunts whose animal or weapon counts are other by today's rule (<see cref="HuntStatsOf"/>); the number of hunts
+    /// that differ. A stored hunt may not be what its rows count to (a restored one without its events, one from before carcasses were left out), so it is counted again whole only when it holds a kill of
+    /// <paramref name="changed"/> or names a species of an event; any other only when nothing but `ethical_kills` differs, which is also how a verdict that flipped without a line (a kill with no score) is found.
+    /// When the number is above 0 the caller recomputes the hunterscore, as <see cref="MoveMpHarvests"/> does.</summary>
+    int RecountHunts(Db con, long account, IReadOnlySet<long> changed, bool write)
     {
-        var changed = 0;
+        var differ = 0;
         foreach (var e in con.Rows("SELECT id, start_ts, end_ts, first_event, distance, (SELECT MIN(n.first_event) FROM expeditions n WHERE n.account_id = $a AND n.id > e.id), stats FROM expeditions e"
                                    + " WHERE account_id = $a AND end_ts IS NOT NULL AND stats IS NOT NULL AND json_extract(stats, '$.open') IS NOT 1"))
         {
-            if (Parse(e[6]) is not { } stored || stored["data"]?["animal"] is not JsonObject animals
-                || !animals.Any(a => long.TryParse(a.Key, out var sp) && facts.Possessing(JsonValue.Create(sp)) is not null))
+            if (Parse(e[6]) is not { } stored || stored["data"]?["animal"] is not JsonObject animals)
+                continue;
+            var whole = changed.Contains((long)e[0]) || animals.Any(a => long.TryParse(a.Key, out var sp) && facts.Possessing(JsonValue.Create(sp)) is not null);
+            if (!whole && e[3] is DBNull)  // no events of its own to count: restored
                 continue;
             var fresh = HuntStatsOf(con, account, e);
-            if (JsonNode.DeepEquals(stored["data"]?["animal"], fresh["data"]?["animal"]) && JsonNode.DeepEquals(stored["data"]?["weapon"], fresh["data"]?["weapon"]))
+            if (Same(stored, fresh, "animal") && Same(stored, fresh, "weapon"))
+                continue;
+            if (!whole && !(Same(stored, fresh, "animal", butEthical: true) && Same(stored, fresh, "weapon", butEthical: true)))
                 continue;
             if (write)
                 con.Exec("UPDATE expeditions SET stats = ? WHERE account_id = $a AND id = ?", Py.Dumps(fresh), e[0]);
-            changed++;
+            differ++;
         }
-        return changed;
+        return differ;
+
+        static bool Same(JsonNode stored, JsonNode fresh, string part, bool butEthical = false) => butEthical
+            ? JsonNode.DeepEquals(Counted(stored["data"]?[part]), Counted(fresh["data"]?[part]))
+            : JsonNode.DeepEquals(stored["data"]?[part], fresh["data"]?[part]);
+        static JsonNode? Counted(JsonNode? counters) => counters is JsonObject o
+            ? new JsonObject(o.Where(p => p.Key != "ethical_kills").Select(p => KeyValuePair.Create(p.Key, Counted(p.Value))))
+            : counters?.DeepClone();
     }
 
     /// <summary>The lodge mount of a kill, the gm$ its kill was paid and whether a `CSS Reward` row of it exists.</summary>

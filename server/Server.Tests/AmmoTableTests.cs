@@ -74,6 +74,46 @@ public class AmmoTableTests : StateTestBase
     }
 
     [Fact]
+    public void TheConnectLeavesOutAnAddonsListWhereverItsRowStands()  // a row past the add-ons' ids must not bring their lists back
+    {
+        var root = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json")))!;
+        root["species_rules"]!["61"] = new JsonObject { ["ammo"] = new JsonArray(14) };
+        var s = new State(Path.Combine(tmp, "past.db"), Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false, facts: Facts.Parse(root.ToJsonString()));
+        var told = Reply(s.ConnectReply(ME))["ethical"]!.AsArray();
+        Assert.Equal(["[]", "[]", "[14]"], [told[59]!.ToJsonString(), told[60]!.ToJsonString(), told[61]!.ToJsonString()]);
+    }
+
+    // species 38 (elk) is named by no event: its closed hunts are counted again only because their kills' verdicts differ
+    [Theory]
+    [InlineData(true)]   // judged ethical by an older list, refused today
+    [InlineData(false)]  // refused by an older list, permitted today
+    public void AdminEthicsCountsAClosedHuntAgainForASpeciesNoEventNames(bool refusedToday)
+    {
+        Assert.Null(F.Possessing(JsonValue.Create(38L)));
+        long ammo = refusedToday ? 999999 : F.SpeciesAmmo[38][0];
+        var lists = new JsonArray([.. Enumerable.Range(0, 39).Select(i => (JsonNode?)(i == 38 ? new JsonArray(999999) : new JsonArray()))]);
+        var db = Path.Combine(tmp, "recount.db");
+        State Open(Facts facts) => new(db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false, facts: facts);
+        var before = Open(FactsWithLists(new JsonObject { ["ethical"] = lists }));
+        before.ConnectReply(ME);
+        before.HeartbeatReply(ME, Events(
+            O("""{"event": 7, "individual": 81, "species": 38, "gender": 0, "weight_grams": 1000, "texture": 0}"""),
+            O($$"""{"event": 1, "individual": 81, "weapon_id": 5, "ammunition_id": {{ammo}}}"""),
+            O("""{"event": 3, "individual": 81, "extended_species": 38}""")));
+        before.Disconnect(ME, "{}"u8.ToArray());
+        static long Ethical(State s) => Py.L(Reply(s.ExpeditionReply(ME, "{}"u8.ToArray()))["stats"]!["data"]!["animal"]!["38"]!["ethical_kills"] ?? 0);
+        var after = Open(F);
+        Assert.Equal(refusedToday ? 1 : 0, Ethical(after));  // the hunt still counts the old verdict
+        after.JudgeKills(ME, dryRun: true);
+        Assert.Equal((1, 1), after.Recounted);
+        after.JudgeKills(ME, dryRun: false);
+        Assert.Equal((1, 1), after.Recounted);
+        Assert.Equal(refusedToday ? 0 : 1, Ethical(after));
+        after.JudgeKills(ME, dryRun: false);
+        Assert.Equal((0, 0), after.Recounted);
+    }
+
+    [Fact]
     public void ASpeciesWithoutARowPermitsNothing()  // a gap in the file refuses, it never permits everything
     {
         var s = Server(SampleTable());

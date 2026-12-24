@@ -1236,8 +1236,10 @@ public sealed partial class State
                     listed.Add(C(weapon));
         // permitted ammo per species id, all species (species_ammo is the reserve's subset): the facts file's, whatever the sample lists or lacks
         ethicalAmmo = this.facts.AmmoTable();
-        // an add-on's species (the highest ids): only the connect of a hunt that has it lists it (AddAddonSpecies)
+        // an add-on's species: only the connect of a hunt that has it lists it (AddAddonSpecies), wherever its id stands
         var told = (JsonArray)ethicalAmmo.DeepClone();
+        foreach (var addon in this.facts.Addons.Values.Where(a => a.Species < told.Count))
+            told[addon.Species] = new JsonArray();
         while (told.Count > 0 && !this.facts.HasSpecies(told.Count - 1, [])) told.RemoveAt(told.Count - 1);
         connect["ethical"] = told;
         // a species of the catalogue the facts file has no row for is named now, not at its first kill
@@ -1487,7 +1489,7 @@ public sealed partial class State
         };
         // ponytail: one message template for every species
         var names = string.Join(", ", allowed.Select(i => Lookup(items, i) is JsonObject permitted ? Py.Str(ItemTexts.Name(lang, permitted) ?? "") : ""));
-        var message = InboxTexts.Say(lang, "ammo", SpeciesName(sp) is { } species ? ItemTexts.Species(lang, Py.L(sp), species).Split(" (")[0] : name, names);
+        var message = InboxTexts.Say(lang, "ammo", SpeciesName(sp) is { } species ? ItemTexts.Species(lang, Py.L(sp), species).Split(" (")[0] : name, names.Length > 0 ? names : "-");  // "-": a species nothing is permitted on
         return (toast, message, new(reason, Py.IsInt(hit["ammunition_id"]) ? Py.L(hit["ammunition_id"]) : null, basis));
     }
 

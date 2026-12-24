@@ -58,12 +58,14 @@ public static class FactsCheck
         var collectables = Install.ArchiveJson(installDir, "collectable.json");
         var sample = Path.Combine(installDir, "game", Install.ConnectSample);
         var ethical = File.Exists(sample) ? JsonNode.Parse(File.ReadAllText(sample, Encoding.UTF8))?["ethical"] as JsonArray : null;
-        if (items is null && collectables is null && ethical is null) { output.WriteLine("check-facts: the install has no item.json, no collectable.json and no connect sample with an `ethical` table"); return 1; }
+        // what cannot be compared is an error, not zero differences
+        var missing = string.Join(" and no ", new[] { items is null ? "item.json" : null, collectables is null ? "collectable.json" : null }.OfType<string>());
+        if (missing.Length > 0) output.WriteLine($"check-facts: error: the install has no {missing}: those numbers are not compared");
+        if (ethical is null) output.WriteLine("check-facts: error: no connect sample with an `ethical` table: the permitted ammunition is not compared");
         var found = items is null && collectables is null ? [] : Differences(Facts.Default, items ?? [], collectables ?? []);
-        if (ethical is null) output.WriteLine("check-facts: no connect sample with an `ethical` table: the permitted ammunition is not compared");
-        else found.AddRange(AmmoDifferences(Facts.Default, ethical));
+        if (ethical is not null) found.AddRange(AmmoDifferences(Facts.Default, ethical));
         foreach (var line in found) output.WriteLine(line);
         output.WriteLine($"check-facts: {found.Count} differences");
-        return found.Count == 0 ? 0 : 1;
+        return found.Count == 0 && missing.Length == 0 && ethical is not null ? 0 : 1;
     }
 }
