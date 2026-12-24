@@ -98,7 +98,7 @@ public sealed partial class State
     /// A missing or unreadable seed counts as 0.</summary>
     static bool UsableAntlerSeed(JsonNode? seed) => seed is not null && Readable(seed, Read.Signed, "antlers_seed") is { } v && Py.L(v) is not (0 or -2147483647);  // 2147483647 itself is out of Read.Signed's range
 
-    /// <summary>A trophy or harvest page on its way to the game: a seed the game cannot use becomes <see cref="FallbackAntlerSeed"/>, any other is left as it is. Every species: one without antlers ignores the seed.</summary>
+    /// <summary>A trophy or harvest page on its way to the game: a seed the game cannot use becomes <see cref="FallbackAntlerSeed"/>, any other is left as it is. The same for every species.</summary>
     static void FixAntlerSeed(JsonObject trophy)
     {
         if (!UsableAntlerSeed(trophy["antlers_seed"])) trophy["antlers_seed"] = FallbackAntlerSeed;
@@ -683,7 +683,8 @@ public sealed partial class State
     }
 
     /// <summary>Fill each mounted slot's `trophy_details` from the account's trophy row of that id (a hidden one too: the owner mounted it),
-    /// unless the slot came with some; last, every lodge goes through <see cref="Sendable(long, JsonObject, int, long?)"/> (`requested`: the id of a single-lodge reply). `content`: the viewer's launcher reported the content of the event (<see cref="Facts.ForViewer"/>).</summary>
+    /// unless the slot came with some; then every lodge goes through <see cref="Sendable(long, JsonObject, int, long?)"/> (`requested`: the id of a single-lodge reply), and an
+    /// animal slot without a `trophy_details` object is left out of the reply (#1946). `content`: the viewer's launcher reported the content of the event (<see cref="Facts.ForViewer"/>).</summary>
     List<JsonNode?> WithTrophies(long account, List<JsonNode?> lodges, long? requested = null, bool content = false)
     {
         Dictionary<string, JsonNode?>? trophies = null;
@@ -710,7 +711,13 @@ public sealed partial class State
                 facts.ForViewer(d, content, kin: kin, skull: Py.Truthy(slot["is_skull"]) || Py.Truthy(d["is_skull"]));
         }
         for (var i = 0; i < lodges.Count; i++)
-            if (lodges[i] is JsonObject lodge) Sendable(account, lodge, i, requested);
+            if (lodges[i] is JsonObject lodge)
+            {
+                Sendable(account, lodge, i, requested);
+                if (lodge["animal_slots"] is not JsonArray slots) continue;
+                for (var j = slots.Count - 1; j >= 0; j--)
+                    if ((slots[j] as JsonObject)?["trophy_details"] is not JsonObject) slots.RemoveAt(j);
+            }
         return lodges;
     }
 

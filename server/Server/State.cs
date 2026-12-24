@@ -3493,10 +3493,9 @@ public sealed partial class State
         if (row is null)
         {
             // a restored harvest record is the player's file, sent as it is but for the seed (#1946)
-            if (!Online || RowReply(account, "trophies", "/game/user/harvest", killId.ToString()) is not { } saved) return null;
-            if (JsonNode.Parse(saved) is not JsonObject restored) return saved;
-            FixAntlerSeed(restored);
-            return Py.DumpBytes(restored);
+            if (!Online || Restored(account, "trophies", "/game/user/harvest", killId.ToString()).FirstOrDefault() is not { } saved) return null;
+            if (saved is JsonObject restored) FixAntlerSeed(restored);
+            return Py.DumpBytes(saved);
         }
         var page = Parse(row[0]);
         page.Remove(ContentKey);  // the operator's record, not the game's page

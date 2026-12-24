@@ -70,8 +70,7 @@ public class LodgeTypesTests : StateTestBase
             {"id": 3, "name": "fine", "lodge_type_id": 780, "lodge_engine_id": 2, "style_id": 1, "locked": false, "weapon_slots_unlocked": true,
              "animal_slots": [{"slot_id": 1, "trophy_id": 5, "pose_id": 2, "rotation": 90.5, "base_texture": "skull_01", "is_skull": false,
                                "trophy_details": {"id": 5, "species": 3, "gender": 1, "texture_id": 0, "holed": null, "antlers_seed": -7, "reserve_id": 2, "scale": 1.25, "score": 100, "weight": 80.5,
-                                                  "timestamp": "2020-09-13T12:26:40Z", "base_texture": "", "fur_texture": null, "additional_data": {"tail_feather_scale": 0.5, "remove_skinned_props": true}}},
-                              {"slot_id": 2, "trophy_id": null, "pose_id": null}],
+                                                  "timestamp": "2020-09-13T12:26:40Z", "base_texture": "", "fur_texture": null, "additional_data": {"tail_feather_scale": 0.5, "remove_skinned_props": true}}}],
              "weapon_slots": [{"slot_id": 0, "weapon_id": 5, "rotation": 1.5}]}
             """;
         Store(lodge);
@@ -85,14 +84,14 @@ public class LodgeTypesTests : StateTestBase
     {
         Store("""
             {"id": 3.0, "name": "decimals", "animal_slots": [{"slot_id": 2.0, "trophy_id": 5.0, "pose_id": 7.5, "rotation": 3, "trophy_details": {"species": 4.0, "reserve_id": -2.5, "gender": 4294967296.0, "antlers_seed": 2147483647.0}},
-                                                             {"slot_id": 3, "trophy_id": 5.5, "pose_id": -2147483648.0}],
+                                                             {"slot_id": 3, "trophy_id": 5.5, "pose_id": -2147483648.0, "trophy_details": {"id": 1}}],
              "weapon_slots": [{"slot_id": 1.0, "weapon_id": 8.0}]}
             """);
         foreach (var lodge in Sent(3))
         {
             var (first, second) = (lodge["animal_slots"]![0]!.AsObject(), lodge["animal_slots"]![1]!.AsObject());
             Assert.Equal("""{"slot_id": 2, "trophy_id": 5, "pose_id": 7, "rotation": 3, "trophy_details": {"species": 4, "reserve_id": -2, "antlers_seed": 31375}}""", Py.Dumps(first));
-            Assert.Equal("""{"slot_id": 3, "pose_id": -2147483648}""", Py.Dumps(second));
+            Assert.Equal("""{"slot_id": 3, "pose_id": -2147483648, "trophy_details": {"id": 1, "antlers_seed": 31375}}""", Py.Dumps(second));
             Assert.Equal("""[{"slot_id": 1, "weapon_id": 8}]""", Py.Dumps(lodge["weapon_slots"]));
             Assert.Equal(3, (int)lodge["id"]!);
         }

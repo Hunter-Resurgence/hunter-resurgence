@@ -90,4 +90,25 @@ public class AntlerSeedTests : StateTestBase
             Assert.Equal(expected, Sent(Reply(state.HarvestReply(P, 80 + i)!)));
         }
     }
+
+    [Fact]
+    public void TestOnlySlotsWithAKnownTrophyAreInTheLodgeReplies()
+    {
+        using (var con = state.Store.Open(P))
+        {
+            PlayerRows.AddTrophy(con, "/game/user/trophies", "61", O("""{"id": 61, "species": 1, "antlers_seed": 7062}"""));
+            foreach (var source in new[] { "/game/user/lodges", "/game/user/lodge" })
+                con.Exec("INSERT INTO lodges (account_id, source, id, node) VALUES ($a, ?, '5', ?)", source,
+                         """{"id": 5, "animal_slots": [{"slot_id": 1, "trophy_id": 999}, {"slot_id": 2, "trophy_id": null}, {"slot_id": 3}, {"slot_id": 4, "trophy_id": 61}]}""");
+        }
+        foreach (var shared in new[] { false, true })  // the owner and a visitor
+        {
+            foreach (var lodge in new[] { JsonNode.Parse(state.LodgesReply(P, shared))![0]!, JsonNode.Parse(state.LodgeReply(P, 5, shared, out _)!)! })
+            {
+                var slot = Assert.Single(lodge["animal_slots"]!.AsArray())!;
+                Assert.Equal(4, (int)slot["slot_id"]!);
+                Assert.Equal(7062, Sent(slot["trophy_details"]));
+            }
+        }
+    }
 }
