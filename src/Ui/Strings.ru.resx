@@ -2040,7 +2040,7 @@
   <data name="Referral.Copy" xml:space="preserve"><value>Копировать</value></data>
   <data name="Referral.CopyLink" xml:space="preserve"><value>Копировать ссылку-приглашение</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Скопировано</value></data>
-  <data name="Referral.Share" xml:space="preserve"><value>Отправьте ссылку другу. Когда он зарегистрируется и введёт ваш код, его прогресс появится на странице приглашений.</value></data>
+  <data name="Referral.Share" xml:space="preserve"><value>Отправьте ссылку другу. Когда он зарегистрируется и введёт ваш код, его прогресс появится здесь.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Делитесь своим кодом с друзьями, а не в играх других игроков.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Посмотреть прогресс приглашённых</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Приглашённых, выполнивших условия: {0} · следующий уровень награды: {1}</value></data>
@@ -2063,7 +2063,7 @@
   <data name="Referral.Qualification" xml:space="preserve"><value>Приглашённый выполняет условия после {0} игры на этом сервере и {1} заработанных очков HunterScore; оба значения считаются с момента ввода кода.</value></data>
   <data name="Referral.NoRecruits" xml:space="preserve"><value>Ваш код пока никто не ввёл.</value></data>
   <data name="Referral.Qualified" xml:space="preserve"><value>Условия выполнены</value></data>
-  <data name="Referral.DiscordLinked" xml:space="preserve"><value>Discord привязан</value></data>
+  <data name="Referral.AtDiscord" xml:space="preserve"><value>{0} с привязанным Discord</value></data>
   <data name="Referral.Played" xml:space="preserve"><value>Время игры</value></data>
   <data name="Referral.Gained" xml:space="preserve"><value>Заработано HunterScore</value></data>
   <data name="Referral.OfHours" xml:space="preserve"><value>{0} из {1}</value></data>
@@ -2072,14 +2072,10 @@
   <data name="Referral.TierAll" xml:space="preserve"><value>Все уровни достигнуты.</value></data>
   <data name="Referral.TierHead" xml:space="preserve"><value>Приглашённых с выполненными условиями</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Достигнуто</value></data>
-  <data name="Referral.Next" xml:space="preserve"><value>Следующий</value></data>
-  <data name="Referral.NextAt" xml:space="preserve"><value>Следующий уровень награды: {0}</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Награда будет объявлена позже</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>За каждого следующего приглашённого: {0}</value></data>
   <data name="Referral.ExtraDiscord" xml:space="preserve"><value>За каждого следующего приглашённого с привязанным Discord: {0}</value></data>
   <data name="Referral.Discord" xml:space="preserve"><value>Рубежи Discord</value></data>
-  <data name="Referral.DiscordAll" xml:space="preserve"><value>Все рубежи Discord достигнуты.</value></data>
-  <data name="Referral.DiscordHead" xml:space="preserve"><value>Приглашённых с привязанным Discord</value></data>
   <data name="Referral.Error.unknown" xml:space="preserve"><value>Такого кода не существует. Проверьте его и попробуйте снова.</value></data>
   <data name="Referral.Error.own" xml:space="preserve"><value>Это ваш собственный код.</value></data>
   <data name="Referral.Error.already" xml:space="preserve"><value>Вы уже вводили код.</value></data>
@@ -2427,9 +2423,27 @@
   <data name="Exit.NoConnect" xml:space="preserve"><value>Игре не удалось подключиться к серверу сообщества, хотя сервер отвечает лаунчеру.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>НАГРАДЫ</value></data>
   <data name="Rewards.Title" xml:space="preserve"><value>Награды</value></data>
+  <data name="Rewards.Now" xml:space="preserve"><value>Что можно получить сейчас</value></data>
+  <data name="Referral.EnterHead" xml:space="preserve"><value>Введите код друга</value></data>
+  <data name="Referral.ToGo" xml:space="preserve"><value>Следующий: ещё {0}</value></data>
+  <data name="Referral.Linked" xml:space="preserve"><value>Привязан</value></data>
+  <data name="Referral.NotLinked" xml:space="preserve"><value>Не привязан</value></data>
+  <data name="Referral.NotQualified" xml:space="preserve"><value>Условия ещё не выполнены</value></data>
+  <data name="Referral.Money" xml:space="preserve"><value>Деньги</value></data>
+  <data name="Referral.Gear" xml:space="preserve"><value>Снаряжение</value></data>
+  <data name="Referral.Further" xml:space="preserve"><value>За каждого следующего приглашённого</value></data>
+  <data name="Referral.WithDiscord" xml:space="preserve"><value>с привязанным Discord</value></data>
+  <data name="Referral.DiscordCount" xml:space="preserve"><value>Приглашённых с привязанным Discord: {0}</value></data>
+  <data name="Referral.OfRecruits" xml:space="preserve"><value>Приглашённых с выполненными условиями: {0} из {1}</value></data>
+  <data name="DailyLinks.ClaimedReward" xml:space="preserve"><value>Получено {0}</value></data>
+  <data name="Referral.MoreTo.One" xml:space="preserve"><value>Ещё {0} приглашённый до уровня {1}</value></data>
+  <data name="Referral.MoreTo.Two" xml:space="preserve"><value>Ещё {0} приглашённых до уровня {1}</value></data>
+  <data name="Referral.MoreTo.Few" xml:space="preserve"><value>Ещё {0} приглашённых до уровня {1}</value></data>
+  <data name="Referral.MoreTo.Many" xml:space="preserve"><value>Ещё {0} приглашённых до уровня {1}</value></data>
+  <data name="Referral.MoreTo.Other" xml:space="preserve"><value>Ещё {0} приглашённых до уровня {1}</value></data>
   <data name="Referral.NextReward" xml:space="preserve"><value>Следующая награда</value></data>
   <data name="DailyLinks.Title" xml:space="preserve"><value>Ежедневные награды</value></data>
-  <data name="DailyLinks.Note" xml:space="preserve"><value>Эти ссылки принадлежат оператору. Они ведут за пределы сайта.</value></data>
+  <data name="DailyLinks.Note" xml:space="preserve"><value>Эти ссылки ведут за пределы сайта.</value></data>
   <data name="DailyLinks.Visit" xml:space="preserve"><value>Перейти</value></data>
   <data name="DailyLinks.Claimed" xml:space="preserve"><value>Получено</value></data>
   <data name="DailyLinks.Next" xml:space="preserve"><value>Следующая награда: {0}</value></data>

@@ -138,11 +138,13 @@ public sealed partial class State
         if (!Store.TrophyFeedOn(account)) return ("opted out", null);
         if (Store.Hidden(account)) return ("hidden or banned", null);
         if (Store.AccountHeld(account)) return ("held", null);
-        if (OwnRows(account, null, kills: true, thumbnails: false, only: photoId).FirstOrDefault().Row?["kill"] is not JsonValue killNode) return ("no kill", null);
+        if (OwnRows(account, null, kills: true, only: [photoId]).FirstOrDefault().Row?["kill"] is not JsonValue killNode) return ("no kill", null);
         var kill = (long)killNode;
         using var db = Con(account);
         var seasons = Store.SeasonsOf(db);
         if (HarvestCand(db, seasons, kill) is not { } cand || PublicSheet(account, kill) is not { } sheet || sheet["ethical"]?.GetValue<bool>() == false) return ("disqualified", null);
+        if (db.Filtering && db.Scalar("SELECT 1 FROM harvests h JOIN expeditions x ON x.account_id = $a AND x.id = json_extract(h.body, '$.expedition_id') WHERE h.account_id = $a AND h.kill_id = ? AND x.shadowed = 2", kill) is not null)
+            return (HuntHeld, null);
         var species = (string?)sheet["species"] ?? "";
         var why = new List<string>();
         if (feed.Rare && facts.IsRareCoat(cand.Species, (long)Num(cand.Rec["texture"]))) why.Add($"Rare coat: {TrophyCoat((long)Num(cand.Rec["texture"]))}");
@@ -174,7 +176,10 @@ public sealed partial class State
         using var own = Con(account);
         if (own.Scalar("SELECT 1 FROM photos WHERE account_id = $a AND id = ?", photoId) is null)
             con.Exec("UPDATE trophy_posts SET state = 'deleting', due_ts = 0, tries = 0 WHERE account_id = ? AND individual = ?", account, individual);
+        if (own.Filtering) Decisions.Withdraw(own);  // a decision that arrived while the post was on its way
     }
+
+    const string HuntHeld = "hunt held";
 
     void PauseTrophies(HttpResponseMessage reply, string body, long now)
     {
@@ -265,6 +270,11 @@ public sealed partial class State
         if (row is null) return false;
         var (account, individual, photo, tries) = ((long)row[0], (long)row[1], (long)row[2], (long)row[3]);
         var (skip, post) = JudgeTrophy(account, photo, feed);
+        if (skip == HuntHeld)  // looked at again until the hunt is shown or left out (docs/server.md#anti-cheat-service)
+        {
+            SetTrophyState(account, individual, photo, "waiting", due: now + 600);
+            return true;
+        }
         if (skip is not null)
         {
             SetTrophyState(account, individual, photo, "skipped");

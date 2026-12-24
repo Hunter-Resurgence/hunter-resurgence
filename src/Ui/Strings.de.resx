@@ -2040,7 +2040,7 @@ Aus: der Launcher startet es direkt.</value></data>
   <data name="Referral.Copy" xml:space="preserve"><value>Kopieren</value></data>
   <data name="Referral.CopyLink" xml:space="preserve"><value>Einladungslink kopieren</value></data>
   <data name="Referral.Copied" xml:space="preserve"><value>Kopiert</value></data>
-  <data name="Referral.Share" xml:space="preserve"><value>Schicken Sie den Link an einen Freund. Sobald er sich angemeldet und Ihren Code eingegeben hat, sehen Sie seinen Fortschritt auf der Empfehlungsseite.</value></data>
+  <data name="Referral.Share" xml:space="preserve"><value>Schicken Sie den Link an einen Freund. Sobald er sich angemeldet und Ihren Code eingegeben hat, sehen Sie hier seinen Fortschritt.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Teilen Sie Ihren Code mit Freunden, nicht in den Spielen anderer Spieler.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Fortschritt Ihrer Empfehlungen ansehen</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Qualifizierte Empfehlungen: {0} · nächste Belohnungsstufe: {1}</value></data>
@@ -2063,7 +2063,7 @@ Aus: der Launcher startet es direkt.</value></data>
   <data name="Referral.Qualification" xml:space="preserve"><value>Ein Geworbener qualifiziert sich nach {0} Spielzeit auf diesem Server und {1} gewonnenem HunterScore, beides ab dem Moment gezählt, in dem der Code eingegeben wurde.</value></data>
   <data name="Referral.NoRecruits" xml:space="preserve"><value>Noch niemand hat Ihren Code eingegeben.</value></data>
   <data name="Referral.Qualified" xml:space="preserve"><value>Qualifiziert</value></data>
-  <data name="Referral.DiscordLinked" xml:space="preserve"><value>Discord verknüpft</value></data>
+  <data name="Referral.AtDiscord" xml:space="preserve"><value>{0} mit verknüpftem Discord</value></data>
   <data name="Referral.Played" xml:space="preserve"><value>Spielzeit</value></data>
   <data name="Referral.Gained" xml:space="preserve"><value>Gewonnener HunterScore</value></data>
   <data name="Referral.OfHours" xml:space="preserve"><value>{0} von {1}</value></data>
@@ -2072,14 +2072,10 @@ Aus: der Launcher startet es direkt.</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Alle Stufen sind erreicht.</value></data>
   <data name="Referral.TierHead" xml:space="preserve"><value>Qualifizierte Empfehlungen</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Erreicht</value></data>
-  <data name="Referral.Next" xml:space="preserve"><value>Nächste</value></data>
-  <data name="Referral.NextAt" xml:space="preserve"><value>Nächste Belohnungsstufe: {0}</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Belohnung wird noch bekannt gegeben</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Jede weitere Empfehlung: {0}</value></data>
   <data name="Referral.ExtraDiscord" xml:space="preserve"><value>Jede weitere Empfehlung mit verknüpftem Discord: {0}</value></data>
   <data name="Referral.Discord" xml:space="preserve"><value>Discord-Meilensteine</value></data>
-  <data name="Referral.DiscordAll" xml:space="preserve"><value>Alle Discord-Meilensteine sind erreicht.</value></data>
-  <data name="Referral.DiscordHead" xml:space="preserve"><value>Geworbene mit verknüpftem Discord</value></data>
   <data name="Referral.Error.unknown" xml:space="preserve"><value>Diesen Code gibt es nicht. Prüfen Sie ihn und versuchen Sie es erneut.</value></data>
   <data name="Referral.Error.own" xml:space="preserve"><value>Das ist Ihr eigener Code.</value></data>
   <data name="Referral.Error.already" xml:space="preserve"><value>Sie haben bereits einen Code eingegeben.</value></data>
@@ -2427,9 +2423,27 @@ Aus: der Launcher startet es direkt.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Das Spiel konnte sich nicht mit dem Community-Server verbinden, obwohl der Server dem Launcher antwortet.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>BELOHNUNGEN</value></data>
   <data name="Rewards.Title" xml:space="preserve"><value>Belohnungen</value></data>
+  <data name="Rewards.Now" xml:space="preserve"><value>Das können Sie jetzt bekommen</value></data>
+  <data name="Referral.EnterHead" xml:space="preserve"><value>Code eines Freundes eingeben</value></data>
+  <data name="Referral.ToGo" xml:space="preserve"><value>Nächste: noch {0}</value></data>
+  <data name="Referral.Linked" xml:space="preserve"><value>Verknüpft</value></data>
+  <data name="Referral.NotLinked" xml:space="preserve"><value>Nicht verknüpft</value></data>
+  <data name="Referral.NotQualified" xml:space="preserve"><value>Noch nicht qualifiziert</value></data>
+  <data name="Referral.Money" xml:space="preserve"><value>Geld</value></data>
+  <data name="Referral.Gear" xml:space="preserve"><value>Ausrüstung</value></data>
+  <data name="Referral.Further" xml:space="preserve"><value>Jede weitere Empfehlung</value></data>
+  <data name="Referral.WithDiscord" xml:space="preserve"><value>mit verknüpftem Discord</value></data>
+  <data name="Referral.DiscordCount" xml:space="preserve"><value>Geworbene mit verknüpftem Discord: {0}</value></data>
+  <data name="Referral.OfRecruits" xml:space="preserve"><value>Qualifizierte Empfehlungen: {0} von {1}</value></data>
+  <data name="DailyLinks.ClaimedReward" xml:space="preserve"><value>{0} abgeholt</value></data>
+  <data name="Referral.MoreTo.One" xml:space="preserve"><value>Noch {0} Empfehlung bis Stufe {1}</value></data>
+  <data name="Referral.MoreTo.Two" xml:space="preserve"><value>Noch {0} Empfehlungen bis Stufe {1}</value></data>
+  <data name="Referral.MoreTo.Few" xml:space="preserve"><value>Noch {0} Empfehlungen bis Stufe {1}</value></data>
+  <data name="Referral.MoreTo.Many" xml:space="preserve"><value>Noch {0} Empfehlungen bis Stufe {1}</value></data>
+  <data name="Referral.MoreTo.Other" xml:space="preserve"><value>Noch {0} Empfehlungen bis Stufe {1}</value></data>
   <data name="Referral.NextReward" xml:space="preserve"><value>Nächste Belohnung</value></data>
   <data name="DailyLinks.Title" xml:space="preserve"><value>Tägliche Belohnungen</value></data>
-  <data name="DailyLinks.Note" xml:space="preserve"><value>Diese Links gehören dem Betreiber. Sie führen von dieser Seite weg.</value></data>
+  <data name="DailyLinks.Note" xml:space="preserve"><value>Diese Links führen von dieser Seite weg.</value></data>
   <data name="DailyLinks.Visit" xml:space="preserve"><value>Besuchen</value></data>
   <data name="DailyLinks.Claimed" xml:space="preserve"><value>Abgeholt</value></data>
   <data name="DailyLinks.Next" xml:space="preserve"><value>Nächste Belohnung: {0}</value></data>

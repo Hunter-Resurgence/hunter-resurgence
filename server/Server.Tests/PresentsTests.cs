@@ -158,6 +158,26 @@ public class PresentsTests : StateTestBase
     }
 
     [Fact]
+    public void APresentOfAShadowedHuntIsInItsHuntersCountAndNotInTheCommunitys()
+    {
+        state = New();
+        state.ConnectReply(ME);
+        Hb(ME, Pickup(1, 1032));
+        using (var con = state.Store.Open(ME))
+            con.Exec("UPDATE expeditions SET shadowed = 1 WHERE account_id = $a");
+        (long, long) Panel()
+        {
+            var presents = state.EventPanel(ME)!["presents"]!;
+            return ((long)presents["own"]!, (long)presents["community"]!);
+        }
+        Assert.Equal((1L, 1L), Panel());
+        state.Store.Filter(true);
+        Assert.Equal((1L, 0L), Panel());
+        state.Store.Filter(false);
+        Assert.Equal((1L, 1L), Panel());
+    }
+
+    [Fact]
     public void TestAPickupToastSpeaksTheLaunchLanguageAndStaysEnglishWithoutTexts()
     {
         state = New();

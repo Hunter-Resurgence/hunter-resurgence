@@ -115,7 +115,7 @@ public sealed partial class State
         try
         {
             // a picture whose kill is gone from the gallery (rescored out, disqualified) has no card
-            if (OwnRows(owner, null, kills: true, thumbnails: false, only: id).FirstOrDefault().Row?["kill"] is not JsonValue killId) return new(404, null);
+            if (OwnRows(owner, null, kills: true, only: [id]).FirstOrDefault().Row?["kill"] is not JsonValue killId) return new(404, null);
             if (PublicSheet(owner, (long)killId) is not { } sheet || Photos.Read(owner, file) is not { } original) return new(404, null);
             var (drawn, outcome) = HarvestCardPainter.Draw(original, inputs.Settings, CardLines(sheet, inputs, lang));
             return outcome switch

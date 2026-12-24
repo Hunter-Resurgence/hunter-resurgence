@@ -225,14 +225,14 @@ public static class Fmt
     /// <summary>A number as the server sent it (0, 6, 97.532): no fixed decimals.</summary>
     public static string Raw(double v) => v.ToString(English);
 
-    /// <summary>What a payment gave, one thing per line: the reward's own gm$ (the gm$ paid instead are not in it), its em$, each item given, and each item paid in gm$ instead with its own amount and the reason ("340 gm$ for the Item, because you already own it"); the item's id goes with the lines that name an item (the page shows its picture there).</summary>
-    public static IEnumerable<(string Text, int? Item)> Received(this IStringLocalizer l, ReferralReward r)
+    /// <summary>What a payment gave, one thing per line: the reward's own gm$ (the gm$ paid instead are not in it), its em$, each item given, and each item paid in gm$ instead with its own amount and the reason ("340 gm$ for the Item, because you already own it").</summary>
+    public static IEnumerable<string> Received(this IStringLocalizer l, ReferralReward r)
     {
         var own = r.Gm - (r.Instead ?? []).Sum(i => i.Gm);
-        if (own > 0) yield return (Num(own, "#,##0") + " gm$", null);
-        if (r.Em > 0) yield return (Num(r.Em, "#,##0") + " em$", null);
-        foreach (var i in r.Items ?? []) yield return ($"{i.Count}× {i.Name}", i.Id);
-        foreach (var i in r.Instead ?? []) yield return (l["Referral.ReceivedInstead", Num(i.Gm, "#,##0"), i.Count > 1 ? $"{i.Count}× {i.Name}" : i.Name].Value, i.Id);
+        if (own > 0) yield return Num(own, "#,##0") + " gm$";
+        if (r.Em > 0) yield return Num(r.Em, "#,##0") + " em$";
+        foreach (var i in r.Items ?? []) yield return $"{i.Count}× {i.Name}";
+        foreach (var i in r.Instead ?? []) yield return l["Referral.ReceivedInstead", Num(i.Gm, "#,##0"), i.Count > 1 ? $"{i.Count}× {i.Name}" : i.Name].Value;
     }
 
     /// <summary>A referral reward in words ("2,500 gm$, 250 em$, 1× Item"); "reward to be announced" while the operator has set none.</summary>

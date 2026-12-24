@@ -1254,6 +1254,7 @@ public sealed partial class State
         }
         Store = new Store(dbPath, this, upkeep, migrate);  // the aggregates of its connections, and the fill of the schema step, judge the campaign's harvests by this state's ammunition rule (EventCountsTable)
         games.Hidden = Store.HiddenAmong;
+        games.Solo = Solo;
         if (upkeep)
         {
             Store.PurgeExpired();
@@ -1784,23 +1785,23 @@ public sealed partial class State
     /// <summary>Statistics/total for a user_id: the restored statistics plus the server hunts (the open one so far). On a community server that is
     /// the account of one the player may see (<see cref="SeenAccount"/>; a new account's base is empty), null for anyone else; on a
     /// local server only the player's own with a restored profile, else null.</summary>
-    public byte[]? StatisticsReply(long account, byte[] formBody) => PublicReply(account, formBody, RestoredReads.StatisticsTotal);
+    public byte[]? StatisticsReply(long account, byte[] formBody) => PublicReply(account, formBody, (con, own) => StatisticsSeen(con, con.Account!.Value, own));
 
     /// <summary>The reply of a per-user_id read of the restored rows: on a community server the account's of one the player may see (<see cref="SeenAccount"/>; null for anyone else), else the player's own.</summary>
-    byte[]? PublicReply(long account, byte[] formBody, Func<Db, JsonNode> read)
+    byte[]? PublicReply(long account, byte[] formBody, Func<Db, bool, JsonNode> read)
     {
         var userId = Form1(Py.ParseQs(Encoding.UTF8.GetString(formBody)), "user_id");
         if (!Online || userId == Py.Str(Account(account)["user_id"]))
-            return RestoredReply(account, formBody, read);
+            return RestoredReply(account, formBody, con => read(con, true));
         if (!long.TryParse(userId, out var id) || SeenAccount(account, id) is not { } other)
             return null;
         using var con = Con(other);
-        return Py.DumpBytes(read(con));
+        return Py.DumpBytes(read(con, other == account));
     }
 
     /// <summary>Achievement/stats for a user_id: the restored achievements with the times this server stored (<see cref="AwardAchievements"/>).
     /// On a community server the account's of one the player may see (<see cref="SeenAccount"/>), null for anyone else; otherwise as <see cref="StatisticsReply"/>.</summary>
-    public byte[]? AchievementReply(long account, byte[] formBody) => PublicReply(account, formBody, RestoredReads.AchievementStats);
+    public byte[]? AchievementReply(long account, byte[] formBody) => PublicReply(account, formBody, (con, _) => RestoredReads.AchievementStats(con));
 
     const int RecentAchievements = 10;
     const long MaxEarnTime = 253402300799;  // 9999-12-31: a restored time past it (milliseconds) shows as that day
@@ -1869,7 +1870,7 @@ public sealed partial class State
             return null;
         if (Online)
         {
-            me["rank"] = Store.Rank(account, LocalAccount);  // the rank among this server's players, never a backup's
+            me["rank"] = Store.Rank(account, LocalAccount, account);  // the rank among this server's players, never a backup's
             OwnedResumeCards(con, me);
         }
         if (PageLanguageOf(account) is { } launched)

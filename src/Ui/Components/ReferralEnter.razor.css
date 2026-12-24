@@ -7,8 +7,9 @@ summary:focus-visible { outline: var(--focus); outline-offset: 2px; }
 details[open] > summary .chev { rotate: 90deg; }
 @media (hover: hover) { summary:hover { background: var(--surface-5); } }
 @media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
-form { margin-top: 12px; }
+details form { margin-top: 12px; }
 .note { color: var(--text-3); font-size: 13px; }
+.time { font-weight: inherit; }
 .row { display: flex; gap: 8px; margin: 0 0 8px; }
 .field { flex: 1; min-width: 0; height: 32px; padding: 0 8px; font-size: 14px; text-transform: uppercase; }
 .field::placeholder { text-transform: none; }
@@ -18,5 +19,33 @@ form { margin-top: 12px; }
 .received { margin: 0 0 8px; padding: 0; list-style: none; }
 .received li { line-height: 20px; }
 .received li + li { margin-top: 4px; }
-.received a { display: flex; align-items: center; gap: 8px; color: inherit; }
-.received ::deep .pic { flex: none; border-radius: var(--r-2); }
+
+/* on the Rewards page: what and until when on the left, the field on the right, one under the other on a narrow page; the parts have the room of their longest state, so an answer moves nothing */
+.code-row { display: grid; gap: 12px; }
+.code-row p { margin: 0; font-size: 15px; line-height: 22px; }
+h4 { margin: 0; color: #fff; font-size: 19px; line-height: 25px; font-weight: 400; }
+.top { display: grid; gap: 10px 28px; align-items: start; }
+.what { display: grid; align-content: start; gap: 8px; }
+.code-row .note { color: inherit; font-size: 15px; line-height: 22px; }
+.code-row .time { color: var(--text-1); font-weight: 500; }
+.gives ::deep b { font-size: 17px; }
+.code-row form { display: grid; gap: 6px; }
+.code-row label { color: var(--text-1); font-size: 14px; line-height: 20px; }
+.code-row .row { flex-wrap: wrap; margin: 0; }
+.code-row .field { flex: 1 1 130px; width: 130px; height: auto; min-height: 40px; padding: 0 12px; border-color: #666; background: #0c0c0c; color: var(--text-1); font-size: 15px; font-weight: 500; letter-spacing: .06em; }
+.code-row .field[aria-invalid] { border-color: var(--su-error); }
+.code-row .error { min-height: 19px; font-size: 14px; line-height: 19px; }
+.accepted { display: flex; align-items: center; gap: 10px; box-sizing: border-box; padding: 10px 16px; border: 1px solid #4f7f22; border-radius: 6px; background: #17200f; color: var(--text-1); font-size: 16px; line-height: 23px; }
+.instead { color: var(--text-1); }
+@media (min-width: 900px) {
+    .top { grid-template-columns: minmax(0, 1fr) 420px; min-height: 91px; }
+    .code-row .error { margin-bottom: -12px; line-height: 15px; } /* a second line takes the gap above the pictures */
+    .accepted { align-self: stretch; }
+}
+/* a phone: the field right after the time, then what the code gives */
+@media (max-width: 700px) {
+    .code-row { gap: 10px; }
+    .what { display: contents; }
+    .gives { order: 1; }
+    .code-row .field { min-height: 44px; }
+}
