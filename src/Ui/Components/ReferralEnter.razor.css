@@ -39,6 +39,7 @@ section .error { min-height: 19px; font-size: 14px; line-height: 19px; }
 .instead { color: var(--text-1); }
 @media (min-width: 900px) {
     .top { grid-template-columns: minmax(0, 1fr) 420px; min-height: 91px; }
+    section .error { margin-bottom: -12px; line-height: 15px; } /* a second line takes the gap above the pictures */
     .accepted { align-self: stretch; }
 }
 /* a phone: the field right after the time, then what the code gives */

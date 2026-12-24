@@ -26,8 +26,8 @@
 /* with room for a table the long pictures give way, so a level stays one row */
 @media (min-width: 1100px) {
     .beside:not(.many) { flex-wrap: nowrap; }
-    .beside:not(.many) ::deep .pic { flex: 0 1 auto; }
-    .beside:not(.many) .name { flex: none; }
+    .beside:not(.many) ::deep .pic { flex: 0 100 auto; }
+    .beside:not(.many) .name { flex: 0 1 auto; }
     .tile { grid-template-columns: repeat(9, minmax(0, 1fr)); }
 }
 
