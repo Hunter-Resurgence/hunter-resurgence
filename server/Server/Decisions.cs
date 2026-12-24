@@ -44,8 +44,8 @@ public static class Decisions
                 con.Script($"ALTER TABLE {table} ADD COLUMN {column} {type}");
         // the cap on rows of unknown players finds the oldest by this, not by reading them all
         con.Script("CREATE INDEX IF NOT EXISTS solo_players_unknown ON solo_players (stored DESC, at DESC) WHERE known = 0");
-        // the shadowed hunts are read whole (the presents' community total, what is left out): few of many hunts
-        con.Script("CREATE INDEX IF NOT EXISTS expeditions_shadowed ON expeditions (shadowed) WHERE shadowed = 1");
+        // the shadowed hunts, few of many: read whole (the presents' community total, what is left out) and by account (State.Withholds)
+        con.Script("CREATE INDEX IF NOT EXISTS expeditions_shadowed_account ON expeditions (account_id, id) WHERE shadowed = 1");
     }
 
     // Whether the brought row's harvest is that account's: the same kill, in the same hunt, made at the same time (a hunt id is used again after its hunt is deleted). A row from before `harvested` has no time.

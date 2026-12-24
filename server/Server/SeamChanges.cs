@@ -70,18 +70,17 @@ public sealed partial class Seam
         return wrote;
     }
 
-    /// <summary>The accounts under a solo-only limit now (<see cref="State.SoloUntil"/>), from the stored decisions; none unless decisions count (`enforce`). Read at the start and after each good `sync`, so an account made since is found by the next one.</summary>
+    /// <summary>The Steam ids under a solo-only limit now (<see cref="State.SoloUntil"/>), from the stored decisions; none unless decisions count (`enforce`). Read at the start and after each good `sync`, so an account made since is found by the next one.</summary>
     void ReadSolo()
     {
         if (Mode != SeamSettings.Enforce) return;
-        var limited = new Dictionary<long, long>();
+        var limited = new Dictionary<string, long>();
         using (var con = state.Store.Open())
         {
             var read = false;
             foreach (var r in con.Rows("SELECT player, until FROM solo_players WHERE until > ?", (long)state.Clock()))
                 if (SteamOf((string)r[0], ref read) is { } steam)
-                    foreach (var a in con.Rows("SELECT id FROM accounts WHERE steam_id64 = ?", steam))
-                        limited[(long)a[0]] = (long)r[1];
+                    limited[steam] = (long)r[1];
         }
         state.SoloUntil = limited;
     }

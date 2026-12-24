@@ -45,16 +45,15 @@ public sealed partial class State
     JsonNode? ScoreSeen(Db con, long account, JsonObject me, bool own) =>
         !own && con.Filtering && con.Scalar("SELECT shown_hunterscore FROM accounts WHERE id = ?", account) is long shown ? shown : C(me["hunterscore"]);
 
-    /// <summary>Account id to the end of its solo-only limit (Unix seconds), as last read from the stored decisions (<see cref="Seam"/>).</summary>
-    internal volatile IReadOnlyDictionary<long, long> SoloUntil = new Dictionary<long, long>();
-
-    /// <summary>A restore gave the account <paramref name="from"/> the user id <paramref name="to"/>: its solo-only limit goes with it, without waiting for the next `sync`.</summary>
-    internal void MoveSolo(long from, long to)
-    {
-        if (SoloUntil.TryGetValue(from, out var until))
-            SoloUntil = new Dictionary<long, long>(SoloUntil) { [to] = until };
-    }
+    /// <summary>Steam id to the end of its solo-only limit (Unix seconds), as last read from the stored decisions (<see cref="Seam"/>). By Steam id, not account id: a restore that gives an account another user id,
+    /// also one made by another process (`review approve`), keeps the limit.</summary>
+    internal volatile IReadOnlyDictionary<string, long> SoloUntil = new Dictionary<string, long>();
 
     /// <summary>Whether the account may only play solo now.</summary>
-    public bool Solo(long account) => SoloUntil.TryGetValue(account, out var until) && until > Clock();
+    // ponytail: one indexed read per asked account while anyone is limited (also under the games lock); keep account ids in memory if joins get slow
+    public bool Solo(long account)
+    {
+        var limited = SoloUntil;
+        return limited.Count > 0 && Store.SteamId64(account) is { } steam && limited.TryGetValue(steam, out var until) && until > Clock();
+    }
 }

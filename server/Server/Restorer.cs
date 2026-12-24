@@ -239,7 +239,6 @@ public static class Restorer
             Undo();
             throw;
         }
-        if (finalId != current) state.MoveSolo(current, finalId);
         using (var con = store.Open(finalId))  // a community server's value is computed from the restored statistics
         {
             state.UpdateHunterscore(con, finalId);

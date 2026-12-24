@@ -90,15 +90,15 @@ public class SeamDecisionTests : StateTestBase
     [Fact]
     public void ADatabaseWithoutTheSchemaObjectsGetsThemAtAStartAndKeepsItsVersionAndRows()
     {
-        const string Schema = "SELECT name, type, sql FROM sqlite_master WHERE name LIKE 'brought_%' OR name IN ('solo_players', 'decision_deletions') UNION ALL"
+        const string Schema = "SELECT name, type, sql FROM sqlite_master WHERE name LIKE 'brought_%' OR name IN ('solo_players', 'decision_deletions', 'expeditions_shadowed_account') UNION ALL"
                               + " SELECT name, type, \"notnull\" FROM pragma_table_info('expeditions') WHERE name LIKE 'shadowed%' ORDER BY 1";
         const string Rows = "SELECT * FROM accounts";
         var (schema, rows) = (Table(state.Store, Schema), Table(state.Store, Rows));
-        foreach (var name in (string[])["brought_harvests|table", "brought_harvests_player|index", "brought_decisions|table", "decision_deletions|table", "solo_players|table", "shadowed|INTEGER", "shadowed_at|INTEGER"])
+        foreach (var name in (string[])["brought_harvests|table", "brought_harvests_player|index", "brought_decisions|table", "decision_deletions|table", "solo_players|table", "expeditions_shadowed_account|index", "shadowed|INTEGER", "shadowed_at|INTEGER"])
             Assert.Contains(name, schema);
         var version = Table(state.Store, "PRAGMA user_version");
         using (var con = state.Store.Open())
-            con.Unchecked("DROP INDEX expeditions_shadowed; ALTER TABLE expeditions DROP COLUMN shadowed; ALTER TABLE expeditions DROP COLUMN shadowed_at; DROP TABLE solo_players; DROP TABLE brought_harvests; DROP TABLE brought_decisions; DROP TABLE decision_deletions");
+            con.Unchecked("DROP INDEX expeditions_shadowed_account; ALTER TABLE expeditions DROP COLUMN shadowed; ALTER TABLE expeditions DROP COLUMN shadowed_at; DROP TABLE solo_players; DROP TABLE brought_harvests; DROP TABLE brought_decisions; DROP TABLE decision_deletions");
         var opened = new Store(Db);
         Assert.Equal((schema, rows, version), (Table(opened, Schema), Table(opened, Rows), Table(opened, "PRAGMA user_version")));
     }
