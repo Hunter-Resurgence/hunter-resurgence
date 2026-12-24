@@ -2546,6 +2546,7 @@ public sealed partial class State
         var held = rows.ToList();
         rows = held.Concat(LodgeTypeCounts(con).Where(t => facts.LodgeOfItem(t.Key) is not null).SelectMany(t => Enumerable.Repeat(
             (Id: t.Key, Slot: 0L, Units: (JsonNode?)null, Expires: (JsonNode?)null, Item: items.GetValueOrDefault(t.Key), Guid: 0L, Meta: "{}", Raw: (object?)null), Math.Max(0, t.Value - held.Count(r => r.Id == t.Key)))));
+        var kinds = EventKinds;
         return new JsonObject
         {
             ["hunting"] = hunting,
@@ -2559,7 +2560,7 @@ public sealed partial class State
                     ["category"] = key, ["categoryName"] = C(titles.GetValueOrDefault(key)) ?? "", ["units"] = r.Units, ["slot"] = r.Slot, ["equipped"] = r.Slot > 0, ["expires"] = r.Expires,
                     ["sell"] = offer is null ? null : new JsonObject { ["currency"] = offer.Currency, ["refund"] = offer.Refund },
                 };
-                if (EventKinds.GetValueOrDefault(r.Id) is { } kind)
+                if (kinds.GetValueOrDefault(r.Id) is { } kind)
                 {
                     row["kindCategory"] = kind;
                     row["kindCategoryName"] = C(titles.GetValueOrDefault(kind)) ?? "";
