@@ -104,6 +104,13 @@
   <data name="Events.Play" xml:space="preserve"><value>Spil sæsonbegivenheder</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Begivenheden er slået fra for dig: dine jagter har intet af dens indhold. Slå „Spil sæsonbegivenheder“ til for at deltage fra din næste jagt.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Indstillingen kunne ikke gemmes. Prøv igen.</value></data>
+  <data name="Addons.Title" xml:space="preserve"><value>Tilføjelser</value></data>
+  <data name="Addons.NextStart" xml:space="preserve"><value>En ændring gælder fra næste gang, spillet startes.</value></data>
+  <data name="Addons.Host" xml:space="preserve"><value>I multiplayer gælder værtens valg.</value></data>
+  <data name="Addon.wolverine.Name" xml:space="preserve"><value>Jærv</value></data>
+  <data name="Addon.wolverine.Text" xml:space="preserve"><value>Tilføjer jærve til dine jagter.</value></data>
+  <data name="Addon.mandarin_duck.Name" xml:space="preserve"><value>Mandarinand</value></data>
+  <data name="Addon.mandarin_duck.Text" xml:space="preserve"><value>Tilføjer mandarinænder til dine jagter.</value></data>
   <data name="Events.Locked" xml:space="preserve"><value>Denne begivenhed kan ikke slås fra.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Åbn begivenheden {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Åbn</value></data>

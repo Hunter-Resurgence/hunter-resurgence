@@ -331,6 +331,9 @@ The operator's reversible mark that delays and watches without banning. A held a
 **Locked account** (lock):
 An account the operator froze, for a dispute, a legal request or a takeover: its owner cannot sign in, start the game or play (the website and the launcher say "This account is locked"), every other player finds it as a handle that does not exist, and none of its data changes; an unlock gives everything back (the player signs in again). Kept by Steam id, like a ban; not a ban, which ends the account's access for good (its reason is the operator's, never shown to the player). `admin lock-account`, `unlock-account`, `lock --list`; listed by `review list`.
 
+**Add-on**:
+An animal beyond the original game's that a player can switch off for his hunts; not tied to an event.
+
 **Seasonal event**:
 A themed event the operator switches on for a window of time on some reserves, with its own creatures and missions. Each player can turn it off ("Play seasonal events"), unless the operator locked that event.
 

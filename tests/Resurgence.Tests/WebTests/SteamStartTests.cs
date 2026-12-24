@@ -41,7 +41,7 @@ public sealed class SteamStartTests : UiContext
     {
         var bridge = Use("content:download");
         var cut = Render<SteamStart>();
-        var start = Task.Run(bridge.PrepareStart);  // the content step of a start, before the launch
+        var start = Task.Run(() => bridge.PrepareStart([]));  // the content step of a start, before the launch
         cut.WaitForAssertion(() => Assert.Equal("Downloading game content… (12 / 85 MB)", cut.Find("#content-download .text").TextContent));
         bridge.FinishDownload(); // the notice stays until now, however late the page renders on a loaded runner
         await start;

@@ -57,7 +57,7 @@ public sealed class RenamePageTests : UiContext
         Assert.Equal("Your old name, Vixen, is still reserved for you.", cut.Find("#name-formerly").TextContent);
         Assert.StartsWith("You can change your name again on ", cut.Find("#name-wait").TextContent);
         Assert.Empty(cut.FindAll("#name-blocked"));
-        Assert.Equal(["Avatar", "Name", "Multiplayer bans", "Profile settings", "Signed-in devices"], cut.FindAll("nav.menu li a").Select(a => a.TextContent.Trim()));
+        Assert.Equal(["Avatar", "Name", "Multiplayer bans", "Profile settings", "Signed-in devices", "Add-ons"], cut.FindAll("nav.menu li a").Select(a => a.TextContent.Trim()));
         Assert.True(cut.Find("#rename").HasAttribute("disabled"));  // nothing typed yet
     }
 

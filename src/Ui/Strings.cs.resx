@@ -104,6 +104,13 @@
   <data name="Events.Play" xml:space="preserve"><value>Hrát sezónní události</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Událost je pro vás vypnutá: vaše lovy nemají nic z jejího obsahu. Zapněte „Hrát sezónní události“ a připojíte se od příštího lovu.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Nastavení se nepodařilo uložit. Zkuste to znovu.</value></data>
+  <data name="Addons.Title" xml:space="preserve"><value>Doplňky</value></data>
+  <data name="Addons.NextStart" xml:space="preserve"><value>Změna se projeví od příštího spuštění hry.</value></data>
+  <data name="Addons.Host" xml:space="preserve"><value>Ve hře více hráčů platí volba hostitele.</value></data>
+  <data name="Addon.wolverine.Name" xml:space="preserve"><value>Rosomák</value></data>
+  <data name="Addon.wolverine.Text" xml:space="preserve"><value>Přidá do vašich lovů rosomáky.</value></data>
+  <data name="Addon.mandarin_duck.Name" xml:space="preserve"><value>Kachnička mandarinská</value></data>
+  <data name="Addon.mandarin_duck.Text" xml:space="preserve"><value>Přidá do vašich lovů kachničky mandarinské.</value></data>
   <data name="Events.Locked" xml:space="preserve"><value>Tuto událost nelze vypnout.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Otevřít událost {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Otevřít</value></data>
