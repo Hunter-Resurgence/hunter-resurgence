@@ -53,6 +53,9 @@ public sealed class HarvestCardViewerTests : UiPageContext
     // the default card shows five fields; these tests read all of them
     void AllFields() => Services.GetRequiredService<IAccountService>().SetHarvestCardAsync(All).GetAwaiter().GetResult();
 
+    // the buttons row is there, inert, while the card is read: the card is read once the row takes clicks
+    static void Read<T>(IRenderedComponent<T> cut) where T : Microsoft.AspNetCore.Components.IComponent => cut.WaitForElement(".bar:not([inert])", Wait);
+
     IRenderedComponent<ShotCard> Card(string hunter = "Hunter01") =>
         Render<ShotCard>(p => p.Add(c => c.Hunter, hunter).Add(c => c.Kill, Kill).Add(c => c.Url, Link));
 
@@ -61,7 +64,7 @@ public sealed class HarvestCardViewerTests : UiPageContext
     {
         AllFields();
         var cut = Card("Hunter02");
-        cut.WaitForElement(".bar", Wait);
+        Read(cut);
 
         var info = cut.Find("button[role=switch]");
         Assert.Equal(("false", T("Card.Info")), (info.GetAttribute("aria-checked"), info.TextContent.Trim()));
@@ -87,8 +90,11 @@ public sealed class HarvestCardViewerTests : UiPageContext
         calls.Replace[nameof(IProfileService.SheetAsync)] = _ => Task.FromResult<ScoreSheet?>(null);
         Services.AddSingleton(spy);
         var cut = Card();
-        cut.WaitForAssertion(() => Assert.Contains(calls.Calls, c => c.StartsWith("SheetAsync")), Wait);
-        Assert.Empty(cut.FindAll("button, canvas"));
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Contains(calls.Calls, c => c.StartsWith("SheetAsync"));
+            Assert.Empty(cut.FindAll("button, canvas"));  // the unseen row goes once the sheet is read
+        }, Wait);
     }
 
     [Fact]
@@ -101,7 +107,7 @@ public sealed class HarvestCardViewerTests : UiPageContext
         Assert.Empty(cut.FindAll(".bar, canvas"));
 
         Click(cut, "button.next");
-        cut.WaitForElement(".bar", Wait);
+        Read(cut);
         cut.Find("button[role=switch]").Click();
         Assert.Contains(T("Sheet.score_hunter").TrimEnd(':', ' ', '\u00A0') + ": Hunter02", cut.FindAll("ul.sr li").Select(li => li.TextContent));  // the kill's owner, not the photographer
 
@@ -118,7 +124,7 @@ public sealed class HarvestCardViewerTests : UiPageContext
     {
         var account = Services.GetRequiredService<IAccountService>();
         var cut = Card();
-        cut.WaitForElement(".bar", Wait);
+        Read(cut);
         Assert.Empty(cut.FindAll(".editor"));
 
         Click(cut, "button[aria-controls=card-editor]");
@@ -141,7 +147,7 @@ public sealed class HarvestCardViewerTests : UiPageContext
         // the next viewer, as on another PC, starts from what is kept
         await account.SetHarvestCardAsync(HarvestCardSettings.Default with { Place = "free", X = 1, Y = 0, Layout = "column" });
         var again = Card();
-        again.WaitForElement(".bar", Wait);
+        Read(again);
         Click(again, "button[aria-controls=card-editor]");
         Assert.Contains(again.FindAll(".editor option"), o => o.GetAttribute("value") == "top-right" && o.HasAttribute("selected"));
     }
@@ -154,7 +160,7 @@ public sealed class HarvestCardViewerTests : UiPageContext
         shell.Mode = JSRuntimeMode.Loose;
         var account = Services.GetRequiredService<IAccountService>();
         var cut = Card();
-        cut.WaitForElement(".bar", Wait);
+        Read(cut);
         Assert.Empty(cut.FindAll(".handle"));
         Click(cut, "button[aria-controls=card-editor]");
         HarvestCardSettings Saved() => account.HarvestCardAsync().Result;
@@ -220,7 +226,7 @@ public sealed class HarvestCardViewerTests : UiPageContext
         cut.Render(p => p.Add(c => c.Kill, moose));
 
         gates[moose].SetResult();
-        cut.WaitForElement(".bar", Wait);
+        Read(cut);
         gates[elk].SetResult();
         await elkLoad!;  // the older sheet has arrived ...
         await cut.InvokeAsync(() => { });  // ... and the component has handled it (the renderer runs its continuation before this)
@@ -253,7 +259,7 @@ public sealed class HarvestCardViewerTests : UiPageContext
         TwoHuntersSameKill([], []);
         AllFields();
         var cut = Card("Hunter01");
-        cut.WaitForElement(".bar", Wait);
+        Read(cut);
         Click(cut, "button[role=switch]");
         Assert.StartsWith(Texts.Term("Alpine Ibex"), Species(cut));
 
@@ -272,7 +278,7 @@ public sealed class HarvestCardViewerTests : UiPageContext
         cut.Render(p => p.Add(c => c.Hunter, "Hunter02"));
 
         gates["Hunter02"].SetResult();
-        cut.WaitForElement(".bar", Wait);
+        Read(cut);
         gates["Hunter01"].SetResult();
         await loads["Hunter01"];
         await cut.InvokeAsync(() => { });
@@ -291,7 +297,7 @@ public sealed class HarvestCardViewerTests : UiPageContext
         Services.AddSingleton(spy);
         string Date(IRenderedComponent<ShotCard> cut)
         {
-            cut.WaitForElement(".bar", Wait);
+            Read(cut);
             Click(cut, "button[role=switch]");
             return cut.FindAll("ul.sr li").Select(li => li.TextContent).Single(t => t.StartsWith(T("Sheet.score_harvest_time").TrimEnd(':', ' ', '\u00A0')));
         }
@@ -305,7 +311,7 @@ public sealed class HarvestCardViewerTests : UiPageContext
     public void TheEditorHasItsOwnCloseButtonThatKeepsTheViewerOpen()
     {
         var cut = Card();
-        cut.WaitForElement(".bar", Wait);
+        Read(cut);
         Click(cut, "button[aria-controls=card-editor]");
         Assert.Equal(T("Store.Close"), cut.Find(".editor header button.x").GetAttribute("aria-label"));
         Click(cut, ".editor header button.x");
@@ -321,7 +327,7 @@ public sealed class HarvestCardViewerTests : UiPageContext
         calls.Replace[nameof(IAccountService.SetHarvestCardAsync)] = _ => Task.FromResult(Result.Fail("x"));
         Services.AddSingleton(spy);
         var cut = Card();
-        cut.WaitForElement(".bar", Wait);
+        Read(cut);
         Click(cut, "button[aria-controls=card-editor]");
 
         Change(cut, ".editor select", "top-left");
@@ -355,7 +361,7 @@ public sealed class HarvestCardViewerTests : UiPageContext
         var shell = new SlowShell();
         Services.AddSingleton<Microsoft.JSInterop.IJSRuntime>(shell);
         var cut = Card();
-        cut.WaitForElement(".bar", Wait);
+        Read(cut);
         Click(cut, ".bar button:nth-of-type(2)");  // Info is off: the first download loads the script
         Assert.True(SpinWait.SpinUntil(() => shell.Imports == 1, Wait));
 
@@ -373,7 +379,7 @@ public sealed class HarvestCardViewerTests : UiPageContext
         shell.Mode = JSRuntimeMode.Loose;
         Services.AddSingleton(ServiceSpy<IProfileService>.Wrap(Mock(), out var spy));
         var cut = Card();
-        cut.WaitForElement(".bar", Wait);
+        Read(cut);
         spy.Replace[nameof(IProfileService.SheetAsync)] = _ => new TaskCompletionSource<ScoreSheet?>().Task;
         cut.Render(p => p.Add(c => c.Kill, Kill + 1));  // the viewer moved on
 
@@ -389,7 +395,7 @@ public sealed class HarvestCardViewerTests : UiPageContext
         var shell = new SlowShell();
         Services.AddSingleton<Microsoft.JSInterop.IJSRuntime>(shell);
         var cut = Card();
-        cut.WaitForElement(".bar", Wait);
+        Read(cut);
         Click(cut, ".bar button:nth-of-type(2)");
         Assert.True(SpinWait.SpinUntil(() => shell.Imports == 1, Wait));
 
@@ -404,7 +410,7 @@ public sealed class HarvestCardViewerTests : UiPageContext
         var shell = JSInterop.SetupModule("./_content/Resurgence.Ui/shell.js");
         shell.Mode = JSRuntimeMode.Loose;
         var cut = Card();
-        cut.WaitForElement(".bar", Wait);
+        Read(cut);
 
         Click(cut, ".bar button:nth-of-type(2)");
 
