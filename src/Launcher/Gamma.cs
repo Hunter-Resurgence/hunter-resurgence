@@ -321,10 +321,11 @@ public sealed class Gamma(IDisplayRamp ramps, Prefs prefs, Func<bool> save, ILog
                 since = due ? look : since + look;
                 windows.Foreground(window, out var now); // next to nothing to ask: the window list and the ramp are only looked at again when the answer changed, or the step is over
                 if (!due && now == front) continue;
-                front = now;
                 if (due) v = value() ?? v;
                 window = windows.Find(pid);
-                gamma.Tick(window, window != 0 && windows.Foreground(window, out _) == true, v);
+                // the window in front that is remembered is the one of the answer acted on: it can change while the window list is read
+                var foreground = windows.Foreground(window, out front);
+                gamma.Tick(window, window != 0 && foreground == true, v);
             }
         }
         finally { gamma.Restore(mine); }

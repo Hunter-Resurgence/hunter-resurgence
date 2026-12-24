@@ -882,10 +882,16 @@ public sealed class GammaTests : IDisposable
     {
         public nint Window = 7;
         public bool? Front = true; // null: no foreground window
+        public readonly Queue<bool?> Answers = new(); // given before Front, one per question
         public int Finds;
         public nint Find(int pid) { Finds++; return pid == 42 ? Window : 0; }
         // the window in front: the game's, another, or none
-        public bool? Foreground(nint window, out nint front) { front = Front switch { true => Window, false => 99, _ => 0 }; return Front; }
+        public bool? Foreground(nint window, out nint front)
+        {
+            var answer = Answers.TryDequeue(out var next) ? next : Front;
+            front = answer switch { true => Window, false => 99, _ => 0 };
+            return answer;
+        }
         public bool Framed(nint window) => false;
         public bool Covers(nint window) => false;
         public void Unframe(nint window, bool resize) { }
@@ -924,6 +930,23 @@ public sealed class GammaTests : IDisposable
             return ++checks < 5;
         }, TimeSpan.Zero);
         Assert.Equal([false, true, false, true, true], seen);
+    }
+
+    [Fact]
+    public async Task AWindowThatComesBackWhileTheLoopReadsTheWindowListIsSeenAtTheNextLook()
+    {
+        var w = new FakeWindow();
+        // the game is in front when the look starts, another window once the list is read, the game again from then on
+        w.Answers.Enqueue(true);
+        w.Answers.Enqueue(false);
+        var checks = 0;
+        var seen = new List<bool>();
+        await Gamma.KeepAsync(w, gamma, () => 100, 42, () =>
+        {
+            seen.Add(display.Ramps["D1"].AsSpan().SequenceEqual(Ramp(100)));
+            return ++checks < 3;
+        }, TimeSpan.FromSeconds(1), wait: _ => Task.CompletedTask);
+        Assert.Equal([false, false, true], seen); // the second look, long before the step is over
     }
 
     [Fact]
