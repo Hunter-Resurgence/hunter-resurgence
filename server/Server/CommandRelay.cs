@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using System.Net.Sockets;
@@ -19,8 +20,18 @@ public static class CommandRelay
 
     // ------------------------------------------------------------------ the server's side
 
-    public static IResult Serve(Request request, PictureCommand.Context? context)
+    /// <summary>How long the reply of a command stays open once the server is stopping: the command gets to its next safe point and says what it did. The reply then ends, so that the stop, and the last sync before it, do not wait.</summary>
+    static readonly TimeSpan StopGrace = TimeSpan.FromSeconds(3);
+
+    static readonly ConcurrentDictionary<Task, bool> Running = new();
+
+    /// <summary>After the server has stopped: the commands still writing (a restore is never cut between its rows and its pictures) get this long before the process ends.</summary>
+    public static Task FinishAsync(TimeSpan limit) => Task.WhenAny(Task.WhenAll(Running.Keys), Task.Delay(limit));
+
+    public static IResult Serve(Request request, PictureCommand.Context? context, CancellationToken stopping)
     {
+        if (stopping.IsCancellationRequested)
+            return TypedResults.Problem("the server is stopping", statusCode: 503, title: "Stopping");
         if (context is null)
             return TypedResults.Problem("player state is off", statusCode: 503, title: "No state");
         if (!string.Equals(Path.GetFullPath(request.DataDir), Path.GetFullPath(context.DataDir), StringComparison.Ordinal))
@@ -31,10 +42,16 @@ public static class CommandRelay
         var output = new Frames(frames.Writer, "o");
         var error = new Frames(frames.Writer, "e");
         // the command goes on when the caller goes away: a command that stopped half way would leave more to repair than one that ends
-        _ = Task.Run(async () =>
+        var run = new OperatorCommand.Run(output, error, stopping);
+        var task = Task.Run(async () =>
         {
             var code = 1;
-            try { code = await command.RunAsync(context with { Out = output, Error = error }); }
+            OperatorCommand.Current.Value = run;
+            try
+            {
+                code = await command.RunAsync(context with { Out = output, Error = error });
+                if (run.Stopped) code = 1;
+            }
             catch (Exception e)
             {
                 error.WriteLine($"{e.GetType().Name}: {e.Message}");
@@ -47,13 +64,27 @@ public static class CommandRelay
                 frames.Writer.Complete();
             }
         });
+        Running[task] = true;
+        _ = task.ContinueWith(done => Running.TryRemove(done, out _), TaskScheduler.Default);
         return TypedResults.Stream(async body =>
         {
-            await body.FlushAsync();  // the caller learns that the command was taken before its first line
-            await foreach (var frame in frames.Reader.ReadAllAsync())
+            async Task Send(string frame)
             {
                 await body.WriteAsync(Encoding.UTF8.GetBytes(frame + "\n"));
                 await body.FlushAsync();
+            }
+            await body.FlushAsync();  // the caller learns that the command was taken before its first line
+            using var cut = new CancellationTokenSource();
+            using var stop = stopping.Register(() => cut.CancelAfter(StopGrace));
+            try
+            {
+                await foreach (var frame in frames.Reader.ReadAllAsync(cut.Token))
+                    await Send(frame);
+            }
+            catch (OperationCanceledException) when (cut.IsCancellationRequested)
+            {
+                await Send(new JsonObject { ["e"] = "the server is stopping and the command has not finished: what it reported is above. A restore goes on writing its pictures while the server ends; check what was done after the restart, before running the command again.\n" }.ToJsonString());
+                await Send(new JsonObject { ["x"] = 1 }.ToJsonString());
             }
         }, "application/x-ndjson");
     }
@@ -127,5 +158,45 @@ public static class CommandRelay
             error.WriteLine($"the connection to the server failed ({e.Message}). {lost}");
         }
         return 1;
+    }
+}
+
+/// <summary>The command of the command line that this code runs for inside the server (<see cref="CommandRelay"/>); none elsewhere, the command's own process included.</summary>
+public static class OperatorCommand
+{
+    public sealed class Run(TextWriter output, TextWriter error, CancellationToken stop)
+    {
+        public TextWriter Out => output;
+        public TextWriter Error => error;
+        public CancellationToken Stop => stop;
+
+        /// <summary>The command left work undone because the server is stopping.</summary>
+        public bool Stopped { get; set; }
+    }
+
+    internal static readonly AsyncLocal<Run?> Current = new();
+
+    /// <summary>Cancelled when the server is stopping.</summary>
+    public static CancellationToken Stop => Current.Value?.Stop ?? default;
+
+    /// <summary>Asked between the units of a command's work: true ends it there, with exit code 1.</summary>
+    public static bool StopHere()
+    {
+        if (Current.Value is not { Stop.IsCancellationRequested: true } run) return false;
+        run.Stopped = true;
+        return true;
+    }
+
+    /// <summary>A line for the operator: on the console, and in the reply to the command it concerns.</summary>
+    public static void Tell(string line)
+    {
+        Console.WriteLine(line);
+        Current.Value?.Out.WriteLine(line);
+    }
+
+    public static void TellError(string line)
+    {
+        Console.Error.WriteLine(line);
+        Current.Value?.Error.WriteLine(line);
     }
 }

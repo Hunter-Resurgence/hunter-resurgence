@@ -725,7 +725,7 @@ public sealed partial class State
         var refused = 0;
         foreach (var id in ids)
         {
-            var why = approve ? AttachShot(id, killId, gallery) : RemoveShot(id);
+            var why = OperatorCommand.StopHere() ? $"the server is stopping: {id} is not done, run it again" : approve ? AttachShot(id, killId, gallery) : RemoveShot(id);
             if (why is not null) refused++;
             report(id, why);
         }
@@ -740,7 +740,7 @@ public sealed partial class State
     internal Action<string> ShotLog { get; set; } = Console.Error.WriteLine;
 
     /// <summary>After an approval or a reject has committed: the kept file of a picture no review row names any more is deleted. The check and the delete are one write transaction (`BEGIN IMMEDIATE`, the database's own lock, which every
-    /// process sharing `state.db` honours: the web server and the review command are separate processes), so an upload of the same file, whose `review` row is inserted before its file is written, either commits first (the check sees it,
+    /// process sharing `state.db` honours: the database is the lock every writer of it shares), so an upload of the same file, whose `review` row is inserted before its file is written, either commits first (the check sees it,
     /// nothing is deleted) or waits until the delete is done (and then writes the file again). An in-process lock could not promise that. The decision is committed already, so a cleanup that fails (the file is open elsewhere on Windows, a permission,
     /// the write lock not got in time) is logged and goes on: a batch of `review shots` must not stop on it; the file stays behind, named by no row.</summary>
     void DropShotFile(string sha)

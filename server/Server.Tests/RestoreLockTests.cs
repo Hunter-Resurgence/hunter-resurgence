@@ -1,0 +1,83 @@
+using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection;
+using Resurgence.Server;
+using static Resurgence.Server.Replay;
+using static Resurgence.Server.Tests.Fixtures;
+
+namespace Resurgence.Server.Tests;
+
+/// <summary>A restore that runs for long inside the server (#1863): one at a time for its account, and nobody else waits for it.</summary>
+public class RestoreLockTests : StateTestBase, IAsyncLifetime
+{
+    static readonly JsonObject Cfg = new(HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test")))) { ["upload_min_free_bytes"] = 0L };
+    readonly MemoryPhotoStore pictures = new();
+    PhotoStoreRestoreTests.Hooked store = null!;
+    Loopback server = null!;
+
+    public async ValueTask InitializeAsync()
+    {
+        store = new(pictures);
+        state = new State(Db, Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false) { Photos = store };
+        server = await Loopback.StartAsync(new Game(Cfg, state, tmp), tmp);
+    }
+
+    protected override ValueTask StopServersAsync() => server.DisposeAsync();
+
+    Uploads Uploads => server.Services.GetRequiredService<Uploads>();
+
+    (long Id, string Cookie) SignedIn(string handle, string steam)
+    {
+        var id = state.Store.NextServerId();
+        state.CreateAccount(id, handle, steam);
+        return (id, state.Store.CreateWebSession(id, TimeSpan.FromDays(1)));
+    }
+
+    async Task<long> Keep(long account, string cookie, string name)
+    {
+        (string, string)[] headers = [("Content-Type", "application/zip"), ("X-Requested-With", "XMLHttpRequest"), ("Cookie", "hr_session=" + cookie)];
+        var reply = await server.SendAsync("POST", "web.test", "/account/restore", headers, File.ReadAllBytes(TestZip.Own().Write(tmp, name)));
+        Assert.Equal("review", (string)JsonNode.Parse(reply.Body)!["status"]!);
+        using var con = state.Store.Open(account);
+        return (long)con.Scalar("SELECT MAX(id) FROM uploads WHERE account_id = $a")!;
+    }
+
+    [Fact]
+    public async Task TestOtherPlayersUploadAndDeleteWhileAnApprovalWaitsForTheStore()
+    {
+        var (player, cookie) = SignedIn("player", "76561190000000000");
+        var (other, otherCookie) = SignedIn("other", "76561190000000005");
+        var id = await Keep(player, cookie, "mine.zip");
+        using var reached = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        store.BeforeList = account =>
+        {
+            if (account != player || reached.IsSet) return;
+            reached.Set();
+            release.Wait(TimeSpan.FromSeconds(60));
+        };
+        var approval = Task.Run(() => Uploads.Approve(id));
+        Assert.True(reached.Wait(TimeSpan.FromSeconds(30)));
+
+        await Keep(other, otherCookie, "theirs.zip").WaitAsync(TimeSpan.FromSeconds(20));
+        await Task.Run(() => Uploads.Delete(other)).WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.True(Uploads.Busy(player));  // the player's own delete is told to wait
+        var again = Task.Run(() => Uploads.Approve(id));
+        await Task.Delay(300);
+        Assert.False(again.IsCompleted);  // one approval of the zip at a time
+
+        release.Set();
+        Assert.Equal("restored", (await approval).Kind);
+        Assert.Equal("unknown", (await again).Kind);
+    }
+
+    [Fact]
+    public async Task TestARestoreThatTakesAFreeUserIdDoesNotInheritItsLeftoverPictures()
+    {
+        var (player, cookie) = SignedIn("player", "76561190000000000");
+        pictures.Write(1001, "left.jpg", [1]);  // what an earlier account 1001 left behind
+        var id = await Keep(player, cookie, "mine.zip");
+        Assert.Equal("restored", Uploads.Approve(id).Kind);
+        Assert.True(state.Store.AccountExists(1001));
+        Assert.Null(pictures.Stat(1001, "left.jpg"));
+    }
+}

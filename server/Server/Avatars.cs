@@ -275,6 +275,11 @@ public sealed partial class State
                 }
             }
             if (picture is null) continue;
+            if (OperatorCommand.StopHere())
+            {
+                lines.Add($"stopped: the server is stopping; the accounts from {account} on were not looked at: run it again");
+                break;
+            }
             took++;
             lock (PhotoLock(account))  // the check and the write are one step with this process's other writers of the account's pictures
             {
@@ -433,11 +438,16 @@ public sealed partial class State
             if (saved.Any(IsListedAvatar)) { }  // the player chose another stock avatar: no fetch
             else if (saved.Select(UploadUid).FirstOrDefault(u => u is not null) is { } named) uid = named;
             else if (saved.Count == 0) uid = Store.ArchivedUid(account)?.ToString();
+            if (OperatorCommand.StopHere())
+            {
+                lines.Add($"stopped: the server is stopping; the accounts from {account} on were not looked at: run it again");
+                break;
+            }
             var handle = (string)Store.AccountJson(account)["handle"]!;
             string result;
             if (uid is null) result = "no uploaded avatar";
             else if (dry) result = $"would fetch the avatar of user {uid}";
-            else if (await links.Download(AvatarFetchUrl(uid)) is not { } bytes) result = "fetch failed";
+            else if (await links.Download(AvatarFetchUrl(uid)).WaitAsync(OperatorCommand.Stop) is not { } bytes) result = "fetch failed";
             else
                 lock (PhotoLock(account))  // after the download: no await under the lock
                 {

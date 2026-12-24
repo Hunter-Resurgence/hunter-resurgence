@@ -51,7 +51,7 @@ public static class AdminApi
                 CommandRelay.Serve(request, state is null || workDir is null ? null : new PictureCommand.Context(state,
                     () => uploads ??= new Uploads(state, workDir) { Pictures = PictureLinks.FromCfg(game.Cfg) },
                     () => claims ??= new Claims(state, new Archive((string?)game.Cfg["archive_db"] ?? Path.Combine(workDir, "archive.db")), workDir) { Pictures = PictureLinks.FromCfg(game.Cfg) },
-                    game.Cfg, workDir, TextWriter.Null, TextWriter.Null)))
+                    game.Cfg, workDir, TextWriter.Null, TextWriter.Null), app.Lifetime.ApplicationStopping))
              .ExcludeFromDescription();
 
         admin.MapGet("/status", () => TypedResults.Ok(new Status(

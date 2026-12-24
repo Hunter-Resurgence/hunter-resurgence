@@ -222,15 +222,17 @@ public sealed partial class State
         {
             if (!Store.AccountExists(account)) return null;  // deleted since the restore committed: nothing is written for it
             string? cleanup = null;
+            // a name that is written again below is overwritten, not deleted first: `admin photos-move` takes an upload back when the folder's file is gone, and would take this write back with it (#1863)
+            var coming = u.Files.Select(f => f.Name).ToHashSet(StringComparer.Ordinal);
             if (u.Replace)
             {
                 cleanup = TrySweepCards(account);  // the drawn copies (#1962): their token was replaced in the restore's transaction, so this is cleanup only and never stops the restore
-                foreach (var name in u.Stale.SelectMany(f => new[] { f, ThumbName(f) }))
+                foreach (var name in u.Stale.SelectMany(f => new[] { f, ThumbName(f) }).Where(n => !coming.Contains(n)))
                     Photos.Delete(account, name);
                 foreach (var folder in StoredFolders)
-                    foreach (var p in Photos.List(account, folder + "_"))
+                    foreach (var p in Photos.List(account, folder + "_").Where(p => !coming.Contains(p.Name)))
                         Photos.Delete(account, p.Name);
-                Photos.Delete(account, ImportedAvatar);
+                if (!coming.Contains(ImportedAvatar)) Photos.Delete(account, ImportedAvatar);
             }
             if (u.Files.Count == 0)
                 return cleanup;

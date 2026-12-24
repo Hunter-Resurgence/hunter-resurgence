@@ -27,6 +27,11 @@ public sealed class PictureCommand(bool writes, PictureCommand.Load load, Func<P
             context.Error.WriteLine(e.Message);
             return 1;
         }
+        catch (OperationCanceledException) when (OperatorCommand.Stop.IsCancellationRequested)
+        {
+            context.Error.WriteLine("stopped: the server is stopping and the restore had not been written: run the command again after the restart");
+            return 1;
+        }
     }
 
     static PictureCommand Of(bool writes, Action<Context> run, Load load = Load.State) => new(writes, load, c => { run(c); return Task.FromResult(0); });
@@ -248,7 +253,7 @@ public sealed class PictureCommand(bool writes, PictureCommand.Load load, Func<P
         long? killId = long.TryParse(kill, out var n) ? n : null;
         if (ids is null || (kill != null && (killId is null || ids.Length != 1)) || (a is [_, _, "save", _] && ids.Length != 1)) return null;
         var approve = a is [_, _, "approve", ..];
-        return new(approve, Load.State, c =>
+        return new(approve || a is [_, _, "reject"], Load.State, c =>  // a rejection of a published picture deletes it
         {
             var state = c.State;
             if (a is ["shots"] or ["shots", "account", _])

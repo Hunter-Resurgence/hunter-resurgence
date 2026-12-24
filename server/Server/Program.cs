@@ -1578,7 +1578,11 @@ async Task Serve()
                 }
                 finally { state.LiveReferrals = true; }  // the passes never pay a referral reward themselves (Referrals.cs); a recruit's change meanwhile settles at his next one
             });
-        try { await app.WaitForShutdownAsync(CliHooks.Stop); }
+        try
+        {
+            await app.WaitForShutdownAsync(CliHooks.Stop);
+            await CommandRelay.FinishAsync(TimeSpan.FromSeconds(20));  // the last sync is sent; a restore of an admin command gets the rest of the stop to write its pictures
+        }
         finally { await app.DisposeAsync(); }
     }
     finally

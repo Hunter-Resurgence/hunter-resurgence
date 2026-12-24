@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Resurgence.Server;
 
 namespace Resurgence.Server.Tests;
@@ -94,5 +96,108 @@ public sealed class PictureCommandTests : IDisposable
         Assert.Equal(1, silent.Code);
         Assert.Contains("does not answer", silent.Err);
         Assert.Contains("Nothing was changed", silent.Err);
+    }
+
+    [Fact]
+    public async Task ImportsApprovalsAndDeletesRunInsideTheServerAndTellTheOperatorWhatItDid()
+    {
+        var (id, cookie, _) = host.SignedIn("shooter", ProgramHost.Steam);
+        var zip = TestZip.Own().Hunts().Write(host.Root);
+        await using var server = await host.ServeAsync();
+
+        var imported = host.Run(["import", "backup", zip, "--account", id.ToString()]);
+        Assert.True(imported.Code == 0, imported.Err + imported.Out);
+
+        (string, string)[] headers = [("Content-Type", "application/zip"), ("X-Requested-With", "XMLHttpRequest"), ("Cookie", "hr_session=" + cookie)];
+        var second = TestZip.Own().Hunts().Reply("extra.json", "/v1/Extra", "{}").Write(host.Root, "second.zip");
+        var sent = await server.SendAsync("POST", "web.test", "/account/restore", headers, File.ReadAllBytes(second));
+        Assert.True(sent.Status == 200, sent.Body);
+        var kept = System.Text.RegularExpressions.Regex.Match(host.Run(["review", "list"]).Out, @"^\d+", System.Text.RegularExpressions.RegexOptions.Multiline).Value;
+        var approved = host.Run(["review", "approve", kept]);
+        Assert.True(approved.Code == 0, approved.Err + approved.Out);
+        Assert.Contains($"approved {kept}", approved.Out);
+
+        var state = host.Open();
+        var now = state.Store.AccountByHandle("shooter") ?? id;
+        state.Store.HoldAccount(state.Store.SteamId64(now)!, "watched");
+        var deleted = host.Run(["admin", "revoke", now.ToString(), "--delete", "--force", "--apply"]);
+        Assert.True(deleted.Code == 0, deleted.Err + deleted.Out);
+        Assert.Contains($"evidence kept: account {now}", deleted.Out);  // the archive's name reaches the operator, not only the server's log
+        Assert.False(state.Store.AccountExists(now));
+    }
+
+    [Fact]
+    public async Task ACallerThatGoesAwayDoesNotStopTheCommand()
+    {
+        var (id, _, _) = host.SignedIn("shooter", ProgramHost.Steam);
+        var state = host.Open();
+        using var busy = new Holder(state.PhotoLock(id));
+        var reply = Execute(state, new Gone(), default);
+        await Assert.ThrowsAnyAsync<IOException>(() => reply.WaitAsync(TimeSpan.FromSeconds(30)));
+        busy.Release();
+        await CommandRelay.FinishAsync(TimeSpan.FromSeconds(30));
+        Assert.NotEmpty(state.Photos.List(id));  // the reset's marker: the command went on
+    }
+
+    [Fact]
+    public async Task AStoppingServerEndsTheReplyOfACommandThatIsStillAtWork()
+    {
+        var (id, _, _) = host.SignedIn("shooter", ProgramHost.Steam);
+        var state = host.Open();
+        using var busy = new Holder(state.PhotoLock(id));
+        using var stopping = new CancellationTokenSource();
+        var body = new MemoryStream();
+        var reply = Execute(state, body, stopping.Token);
+        stopping.Cancel();
+        await reply.WaitAsync(TimeSpan.FromSeconds(20));  // while the command still waits
+        var said = System.Text.Encoding.UTF8.GetString(body.ToArray());
+        Assert.Contains("the server is stopping", said);
+        Assert.EndsWith("{\"x\":1}\n", said);
+        busy.Release();
+        await CommandRelay.FinishAsync(TimeSpan.FromSeconds(30));
+    }
+
+    Task Execute(State state, Stream body, CancellationToken stopping)
+    {
+        var context = new PictureCommand.Context(state, () => new Uploads(state, host.Data), () => null!, new JsonObject(), host.Data, TextWriter.Null, TextWriter.Null);
+        var http = new DefaultHttpContext { RequestServices = new ServiceCollection().AddLogging().BuildServiceProvider() };
+        http.Response.Body = body;
+        return CommandRelay.Serve(new(["admin", "avatar", "reset", "shooter"], host.Data), context, stopping).ExecuteAsync(http);
+    }
+
+    /// <summary>A connection that is gone: nothing can be written to it.</summary>
+    sealed class Gone : MemoryStream
+    {
+        public override Task FlushAsync(CancellationToken cancellationToken) => throw new IOException("the connection is gone");
+    }
+
+    /// <summary>Holds a lock on a thread of its own until released, as a writer at work would.</summary>
+    sealed class Holder : IDisposable
+    {
+        readonly ManualResetEventSlim release = new();
+        readonly Thread thread;
+
+        public Holder(object held)
+        {
+            using var taken = new ManualResetEventSlim();
+            thread = new Thread(() =>
+            {
+                lock (held)
+                {
+                    taken.Set();
+                    release.Wait();
+                }
+            });
+            thread.Start();
+            taken.Wait();
+        }
+
+        public void Release()
+        {
+            release.Set();
+            thread.Join();
+        }
+
+        public void Dispose() => Release();
     }
 }

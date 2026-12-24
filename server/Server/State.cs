@@ -854,6 +854,12 @@ public sealed partial class State
     // ponytail: one lock object per account ever seen, never pruned; a few thousand objects
     internal object PhotoLock(long account) => photoLocks.GetOrAdd(account, _ => new());
 
+    readonly System.Collections.Concurrent.ConcurrentDictionary<long, Lock> restoreLocks = new();
+
+    /// <summary>Held, for the whole of it, by whatever restores, revokes or deletes an account (#1863): one of them at a time for one account, while other accounts go on. A restore takes it for the account and for the user id it restores,
+    /// the lower number first. Taken before <see cref="PhotoLock"/> and before the decision locks of <see cref="Uploads"/> and <see cref="Claims"/>, which are never held over a call of the picture store or of a picture link.</summary>
+    internal Lock RestoreLock(long account) => restoreLocks.GetOrAdd(account, _ => new());
+
     /// <summary>Store an upload in <see cref="Photos"/> as <see cref="PhotoName"/>, once; return the file name, null if the id is unknown, the part (the picture or its thumbnail) is stored already with other bytes, or `admit` says no.
     /// All under <see cref="PhotoLock"/> of the photo's owner: the row is read, a part stored already with these very bytes (the game's retry of an upload whose reply it lost, or the upload of the same part that got there first) returns its name,
     /// without writing or asking `admit`, and a main picture the row was never linked to (the object was written, the link was not) is linked then and there. Otherwise `admit(thumbnailFirst)` charges the upload

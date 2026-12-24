@@ -602,6 +602,22 @@ public class LocalShotTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public void TestAFileIsKeptForReviewOnlyWhenNoDeleteHoldsTheAccount()
+    {
+        Kill(A, 1, 17, Rabbit);
+        (int, string?) sent = default;
+        var sender = new Thread(() => sent = Send(A, Name(Rabbit, "Test Rabbit"), Jpeg()));
+        lock (state.PhotoLock(A))  // as a delete of the account does
+        {
+            sender.Start();
+            Assert.False(sender.Join(TimeSpan.FromMilliseconds(500)));
+            Assert.Empty(state.ListShots(null));
+        }
+        Assert.True(sender.Join(TimeSpan.FromSeconds(30)));
+        Assert.Equal((200, "review"), sent);
+    }
+
+    [Fact]
     public void TestAPhotoIdTheNewestDeletedPhotoLeavesIsNotReusedAndAShotsRecordStillNamesNoPictureOfAnother()
     {
         Kill(A, 1, 17, Rabbit);

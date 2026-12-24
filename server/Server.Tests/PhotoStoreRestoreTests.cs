@@ -291,7 +291,7 @@ public class PhotoStoreRestoreTests : StateTestBase
     }
 
     /// <summary>The memory store with hooks: code that runs before or after a call of `DeleteAccount` (the call's number from 1), and a `Read` that can answer for itself.</summary>
-    sealed class Hooked(MemoryPhotoStore inner) : IPhotoStore
+    internal sealed class Hooked(MemoryPhotoStore inner) : IPhotoStore
     {
         int deletes;
         public Action<int, long>? BeforeDeleteAccount { get; set; }
