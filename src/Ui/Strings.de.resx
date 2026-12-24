@@ -276,6 +276,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Lodges:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Zelte:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Sie haben keine Zelte in diesem Revier. Zelte, die Sie in einem Revier aufstellen, dienen als mobile Startpunkte und Zugriffspunkte auf Ihr Inventar. Zelte erhalten Sie im {0}Shop{1}.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Tiere:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Vergrößern</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Verkleinern</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Karte: zum Verschieben ziehen, mit dem Mausrad oder + / − zoomen, Pfeiltasten verschieben die Karte</value></data>

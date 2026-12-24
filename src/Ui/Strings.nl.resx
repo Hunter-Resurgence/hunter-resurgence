@@ -276,6 +276,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Jachthutten:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Tenten:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Je hebt geen tenten in dit reservaat. Tenten die je in een reservaat plaatst, fungeren als draagbare spawnpunten en toegangspunten tot je inventaris. Koop je tenten in de {0}winkel{1}.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Dieren:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Inzoomen</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Uitzoomen</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Kaart: sleep om te verplaatsen, zoom met het muiswiel of + / −, de pijltoetsen verplaatsen de kaart</value></data>

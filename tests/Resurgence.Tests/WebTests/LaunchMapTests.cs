@@ -454,6 +454,26 @@ public sealed class LaunchMapTests : UiContext
         Assert.Equal(["Test Decoy x2"], cut.FindAll("button.marker.k-decoy").Select(b => b.GetAttribute("aria-label")));
     }
 
+    // #1660: the chosen reserve's animals, by their names in the player's language; the mock's reserve 2 (the first shown) and reserve 3 differ, reserve 5 has none
+    [Fact]
+    public void TheAnimalListIsThatOfTheChosenReserveInThePlayersLanguage()
+    {
+        var ui = System.Globalization.CultureInfo.CurrentUICulture;
+        System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("de");
+        try
+        {
+            var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1));
+            IEnumerable<string> Listed() => cut.FindAll("ul.animals li").Select(i => i.TextContent);
+
+            cut.WaitForAssertion(() => Assert.Equal(["Grauer Wolf", "Maultierhirsch", "Rotfuchs", "Verwildertes Schwein"], Listed()));
+            cut.Find("button[data-reserve=\"3\"]").Click();
+            cut.WaitForAssertion(() => Assert.Equal(["Grauer Wolf", "Truthahn", "Verwildertes Schwein", "Waldkaninchen"], Listed()));
+            cut.Find("button[data-reserve=\"5\"]").Click();
+            cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".animals")));
+        }
+        finally { System.Globalization.CultureInfo.CurrentUICulture = ui; }
+    }
+
     // the player's placed items are markers of the reserve: a tent is listed and can be picked as the start, a stand or a caller is only shown
     [Fact]
     public void APlacedTentIsPickedAsTheStartAndTheOtherPlacedItemsAreOnlyShown()

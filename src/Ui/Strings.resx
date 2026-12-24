@@ -276,6 +276,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Lodges:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Tents:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>You don't have any tents in this reserve. Tents that you place in a reserve act as portable spawn points and inventory access points. Get your tents at the {0}store{1}.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Animals:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Zoom in</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Zoom out</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Map: drag to move, mouse wheel or + / − to zoom, arrow keys to move</value></data>

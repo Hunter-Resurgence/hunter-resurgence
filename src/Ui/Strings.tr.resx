@@ -276,6 +276,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Kulübeler:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Çadırlar:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Bu rezervde hiç çadırınız yok. Bir rezerve kurduğunuz çadırlar taşınabilir doğuş noktası ve envanter erişim noktası görevi görür. Çadırlarınızı {0}mağazadan{1} edinin.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Hayvanlar:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Yakınlaştır</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Uzaklaştır</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Harita: taşımak için sürükleyin, yakınlaştırmak için fare tekerleği veya + / − kullanın, ok tuşları haritayı kaydırır</value></data>

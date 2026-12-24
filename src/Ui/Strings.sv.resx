@@ -276,6 +276,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Stugor:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Tält:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Du har inga tält i det här jaktområdet. Tält som du placerar ut i ett jaktområde fungerar som bärbara startpunkter och åtkomstpunkter till ditt förråd. Skaffa tält i {0}butiken{1}.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Djur:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Zooma in</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Zooma ut</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Karta: dra för att flytta, använd mushjulet eller + / − för att zooma, piltangenterna flyttar kartan</value></data>

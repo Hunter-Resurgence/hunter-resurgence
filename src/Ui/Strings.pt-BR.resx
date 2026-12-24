@@ -276,6 +276,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Pousadas:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Tendas:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Você não tem nenhuma tenda nesta reserva. As tendas que você coloca em uma reserva funcionam como pontos de partida portáteis e de acesso ao inventário. Compre suas tendas na {0}loja{1}.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Animais:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Aproximar</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Afastar</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Mapa: arraste para mover, use a roda do mouse ou + / − para dar zoom, as setas movem o mapa</value></data>

@@ -276,6 +276,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Erämajat:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Teltat:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Sinulla ei ole telttoja tällä alueella. Alueelle pystyttämäsi teltat toimivat siirrettävinä aloituspisteinä ja varusteiden käyttöpisteinä. Hanki teltat {0}kaupasta{1}.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Eläimet:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Lähennä</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Loitonna</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Kartta: siirrä vetämällä, zoomaa hiiren rullalla tai + / −, nuolinäppäimet siirtävät karttaa</value></data>
