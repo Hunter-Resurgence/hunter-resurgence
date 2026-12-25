@@ -51,6 +51,7 @@ public class InstallTests : IDisposable
 
     const string FACTS = """
         {"format": 1, "animals": ["deer", "turkey"], "families": {"turkey": [1], "bc_deer": [0, 100]},
+         "species_rules": {"0": {"ammo": [14, 15]}, "1": {"ammo": [15]}},
          "reserves": [{"id": 1, "name": "Test Reserve", "species": [0, 1],
            "populations": [
              {"index": 0, "animal": "deer", "endangered": false, "license": 1, "groups": [{"x": 5, "z": 6, "radius": 7, "males": 8, "females": 9}],
@@ -306,6 +307,28 @@ public class InstallTests : IDisposable
         Assert.All(reply["populations"]!.AsArray(), p => Assert.Contains((int)p!["reserve"]!, new[] { 3, -1 }));  // the facts file's reserve 3
         Assert.NotEmpty(reply["species_ammo"]!.AsArray());
         Assert.NotNull(state.ItemInfo(14));  // the catalogue is built from the install's archives
+    }
+
+    /// <summary>The real app tells the request log its web host (#1895): a successful poll writes no line, another request does.</summary>
+    [Fact]
+    public async Task ASuccessfulPollOfTheWebHostWritesNoLineInTheRunningServer()
+    {
+        cfg["offline_mode"] = false;  // the polls are a community server's routes
+        var state = LoadState(cfg, tmp)!;
+        await using var server = await Loopback.StartAsync(new Game(cfg, state, Path.Combine(tmp, "mirror")), console: true);
+        var (old, output) = (Console.Out, new StringWriter());
+        Console.SetOut(output);
+        try
+        {
+            Assert.Equal(200, (await server.SendAsync("GET", "web.test", "/stats/online")).Status);
+            await server.SendAsync("GET", "web.test", "/nope");
+        }
+        finally
+        {
+            Console.SetOut(old);
+        }
+        Assert.DoesNotContain("/stats/online", output.ToString());
+        Assert.Contains(" GET web.test/nope", output.ToString());
     }
 
     /// <summary>The connect route's two console lines (#1052): the reply written, and a connect that throws (here a broken table), which the game gets as an empty 500.</summary>

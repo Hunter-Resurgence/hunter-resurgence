@@ -112,6 +112,14 @@ public sealed class Settings
         SeamSettings.Parse(root, cfg, baseDir);  // the anti-cheat service (docs/server.md#anti-cheat-service), read at the start only
         if ((string)cfg[SeamSettings.Mode]! == SeamSettings.Enforce && cfg["write_limits"]!["heartbeat"]!["minute"]!.GetValue<int>() == 0)
             throw new InvalidDataException("attestation: enforce needs write_limits.heartbeat.minute above 0");
+        cfg["addons"] = ParseAddons(root["addons"]);  // the add-on animals on offer (docs/server.md#add-on-animals), read at each use
+        // true: the content packages are for signed-in players only (docs/server.md#content-packages), read at each request
+        cfg["content_sign_in"] = root["content_sign_in"] switch
+        {
+            null => false,
+            JsonValue flag when flag.TryGetValue<bool>(out var required) => required,
+            _ => throw new InvalidDataException("content_sign_in: true or false"),
+        };
         // a seasonal event (docs/server.md#seasonal-events): checked here, read again from cfg by Replay.LoadState
         cfg["event"] = SeasonalEvent.Parse(root["event"]) is null ? null : root["event"]!.DeepClone();
         cfg["event_community_divisor"] = root["event_community_divisor"] switch
@@ -401,6 +409,20 @@ public sealed class Settings
     /// the period starts when the setting is read, `now` (<see cref="State.LoadHarvestGmBonuses"/>), so `{multiplier, until}` keeps working; one whose `until` is already past is over and is not checked against the others.
     /// A time without a zone is UTC. Periods are half open (from ≤ t &lt; until), so one may start where another ends, but not overlap. Returns them by start, as Unix seconds (`from` null when left out); absent: null.</summary>
     public static JsonArray? ParseHarvestGmBonus(JsonNode? node, long now) => ParsePeriods(node, now, "harvest_gm_bonus", false);
+
+    /// <summary>`addons`: a list of the add-on ids on offer (facts `addons`), returned in the facts' order; absent or empty: none. InvalidDataException for another shape or an id the server does not know.</summary>
+    public static JsonArray ParseAddons(JsonNode? node)
+    {
+        var known = Facts.Default.Addons.Keys;
+        var shape = $"addons: a list of add-on ids ({string.Join(", ", known)})";
+        string[] named = node switch
+        {
+            null => [],
+            JsonArray list => [.. list.Select(n => n is JsonValue v && v.TryGetValue<string>(out var id) && known.Contains(id) ? id : throw new InvalidDataException(shape))],
+            _ => throw new InvalidDataException(shape),
+        };
+        return new([.. known.Where(named.Contains).Select(id => (JsonNode?)id)]);
+    }
 
     /// <summary>`mission_reward_bonus`: the periods of <see cref="ParseHarvestGmBonus"/> (same fields, same rules) with an optional `"community": true|false` (default false) in each: whether the event's community missions are multiplied too, and an optional `"dailies_only": true|false` (default false; not with `community`, which is refused): only the daily missions are multiplied
     /// (docs/server.md#mission-reward-bonus). Every returned entry has `community` and `dailies_only`.</summary>

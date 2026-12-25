@@ -254,7 +254,6 @@ a { transition: color var(--t-fast) var(--ease); }
 .hover-tint { position: relative; }
 .hover-tint::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: transparent; pointer-events: none; transition: background-color var(--t-fast) var(--ease); }
 .hover-tint:hover::after { background: var(--tint-2); }
-
 /* data table: one row line, a hover tint; cells are left aligned, .tbl-c centres every column but the first. Callers set widths and margins.
    :where keeps these rules weaker than any scoped override (theme.css loads after the scoped bundle, so equal specificity would win here). */
 .tbl { width: 100%; border-collapse: collapse; font-size: var(--fs-btn); color: var(--text-2); }
@@ -266,11 +265,16 @@ a { transition: color var(--t-fast) var(--ease); }
 :where(.tbl-c) th, :where(.tbl-c) td { text-align: center; }
 :where(.tbl-c) :is(th, td):first-child { text-align: left; }
 
-/* popover menus: the browser gives top layer, Esc and click-outside dismissal. .pop opens under the button that invokes it (implicit anchor) */
+/* popover menus: the browser gives top layer, Esc and click-outside dismissal. .pop opens under its button: the button's anchor-name and the list's position-anchor, one name per instance, both set inline (popovertarget's implicit anchor only starts with Chromium 133).
+   A list is never taller than a little under half the window, so it fits under its button or, flipped, above it, and scrolls (#2366); --pop-max is a list's own lower limit */
 [popover] { color: inherit; opacity: 0; transform: translateY(-4px); transition: opacity var(--t-base) var(--ease), transform var(--t-base) var(--ease), overlay var(--t-base) allow-discrete, display var(--t-base) allow-discrete; }
 [popover]:popover-open { opacity: 1; transform: none; }
 @starting-style { [popover]:popover-open { opacity: 0; transform: translateY(-4px); } }
-.pop { position: fixed; position-anchor: auto; inset: auto; top: anchor(bottom); left: anchor(left); min-width: max(158px, anchor-size(width)); margin: 4px 0 0; padding: 6px 0; border: 0; border-radius: var(--r-2); background: var(--surface-3); overflow: auto; }
+.pop { position: fixed; min-width: 158px; max-height: min(var(--pop-max, 100vh), 50dvh - 44px); padding: 6px 0; border: 0; border-radius: var(--r-2); background: var(--surface-3); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
+/* position-try-options is the property's name before Chromium 128 */
+@supports (top: anchor(bottom)) { .pop { inset: auto; top: anchor(bottom); left: anchor(left); min-width: max(158px, anchor-size(width)); margin: 4px 0 0; position-try-options: flip-block, flip-inline, flip-block flip-inline; position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline; } }
+/* no anchor positioning (Chromium before 125): the list keeps the browser's own popover place, the middle of the window, and scrolls inside it */
+@supports not (top: anchor(bottom)) { .pop { max-height: min(var(--pop-max, 100vh), 100% - 32px); box-shadow: var(--shadow-dropdown); } }
 .pop li { margin: 0; padding: 0; list-style: none; }
 .pop li button { display: block; box-sizing: border-box; width: 100%; padding: 3px 20px; border: 0; background: none; color: var(--fg-muted); font: inherit; line-height: 20px; text-align: left; cursor: pointer; transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
 .pop li button:hover, .pop li button:focus-visible { background: var(--accent); color: #fff; outline: 0; }
@@ -343,9 +347,10 @@ a { transition: color var(--t-fast) var(--ease); }
 /* the operator's picture in its slot (docs/images.md): contain never crops a picture of another shape */
 .asset-slot.has-image { border: 0; background: none; object-fit: contain; }
 
-/* scroll lock while a modal is open (old: html.openModal); the gutter keeps the room of the page's scrollbar, so the page behind does not widen and shift (#1661); the signup pages never have one */
+/* scroll lock while a modal is open (old: html.openModal); the gutter keeps the room of the page's scrollbar, so the page behind does not widen and shift (#1661); the signup pages never have one,
+   and the event window covers the whole width */
 html:has(dialog.modal[open]) { overflow: hidden; }
-html:has(dialog.modal[open]):not(:has(.su)) { scrollbar-gutter: stable; }
+html:has(dialog.modal[open]):not(:has(.su, .event.dialog-card)) { scrollbar-gutter: stable; }
 
 /* tooltip below the element: <a data-tip="text"> */
 [data-tip] { position: relative; }
@@ -471,3 +476,10 @@ html:has(.su) { overflow: hidden; }
 .su-dialog.tutorial select { justify-self: start; font-size: 12px; }
 .su-dialog.tutorial input[type=checkbox] { justify-self: start; margin: 0; }
 .su-dialog.tutorial .su-actions { margin-top: 14px; }
+
+/* a wide table on a phone (#1794): <div class="tbl-scroll"><table class="tbl">…</table></div>. The box scrolls sideways, the page never does, and each cell keeps one line, so the column cut at the edge shows there is more. From 900 px up the box does nothing. A table with fixed columns gives itself a min-width there */
+@media (max-width: 899px) {
+    .web .tbl-scroll { overflow-x: auto; }
+    /* :where: the website's class adds no weight, so a table's own style sheet can wrap its headers (the hunting board) */
+    :where(.web) .tbl-scroll th, :where(.web) .tbl-scroll td { white-space: nowrap; }
+}

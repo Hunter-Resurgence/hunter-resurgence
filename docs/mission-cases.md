@@ -57,6 +57,9 @@ A file is a JSON list (`//` comments and trailing commas allowed) of one entry p
 | `doubt` | the wording is ambiguous: say why, and write no cases (`pass` may stay out); the maintainer decides |
 | `placed` | `true`: the server places the named animals (`spawn_named_animals` on) for every case of the objective; also a key of a variant, for that case alone (below) |
 | `passKnown` | the pass case is a known disagreement (below) |
+| `counts` | optional, also a key of a variant: the count the missions page shows for the objective after each step of `pass` as written (of a variant: of its steps), a number, or `null` for none (not counted, or finished), one entry per step ([How far an objective is](server.md#objective-counts)) |
+
+Every case whose mission shows a count is also counted again from its stored events, and that must give the counts playing it gave.
 
 A variant (`also`, `fail`) has `why` (a short reason) and either `set`, the keys of one step of `pass` replaced (`null` removes one; `step` is the index of that step in `pass` as written, default the last), or `steps`, all its steps; `placed` runs it alone with the server's placement of named animals (below). Prefer `set`: it changes one thing by construction.
 

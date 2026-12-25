@@ -42,11 +42,12 @@ public sealed partial class State
     }
 
     /// <summary>The account reports a message it received (its id in `GET /account/messages/thread`): the text is kept for `review messages`, once per message. False for an id that is none of its received messages.</summary>
-    public bool ReportMessage(long account, long id)
+    public bool ReportMessage(long account, long id, string? reason)
     {
         using var con = Store.Open();
         if (con.Scalar("SELECT 1 FROM private_messages WHERE id = ? AND recipient = ?", id, account) is null) return false;
-        con.Exec("INSERT OR IGNORE INTO message_reports (ts, reporter, sender, message_id, content, sent_ts) SELECT ?, recipient, sender, id, content, ts FROM private_messages WHERE id = ?", (long)Clock(), id);
+        if (reason is not ("spam" or "abuse" or "threat" or "other")) reason = null;  // the dialog's list (#1677); a code this server does not know never loses the report
+        con.Exec("INSERT OR IGNORE INTO message_reports (ts, reporter, sender, message_id, content, sent_ts, reason) SELECT ?, recipient, sender, id, content, ts, ? FROM private_messages WHERE id = ?", (long)Clock(), reason, id);
         return true;
     }
 
@@ -250,14 +251,14 @@ public sealed partial class State
 /// <summary>The messages players reported (`review messages`): what `message_reports` keeps for the operator.</summary>
 public static class MessageReports
 {
-    public sealed record Report(long Id, long Ts, long Reporter, string? ReporterHandle, long Sender, string? SenderHandle, long SentTs, string Content);
+    public sealed record Report(long Id, long Ts, long Reporter, string? ReporterHandle, long Sender, string? SenderHandle, long SentTs, string Content, string? Reason);
 
     /// <summary>Every report, newest first; the handles are null for an account that is gone.</summary>
     public static List<Report> List(Store store)
     {
         using var con = store.Open();
-        return [.. con.Rows("SELECT r.id, r.ts, r.reporter, a.handle, r.sender, b.handle, r.sent_ts, r.content FROM message_reports r LEFT JOIN accounts a ON a.id = r.reporter LEFT JOIN accounts b ON b.id = r.sender ORDER BY r.id DESC")
-            .Select(r => new Report((long)r[0], (long)r[1], (long)r[2], r[3] as string, (long)r[4], r[5] as string, (long)r[6], (string)r[7]))];
+        return [.. con.Rows("SELECT r.id, r.ts, r.reporter, a.handle, r.sender, b.handle, r.sent_ts, r.content, r.reason FROM message_reports r LEFT JOIN accounts a ON a.id = r.reporter LEFT JOIN accounts b ON b.id = r.sender ORDER BY r.id DESC")
+            .Select(r => new Report((long)r[0], (long)r[1], (long)r[2], r[3] as string, (long)r[4], r[5] as string, (long)r[6], (string)r[7], r[8] as string))];
     }
 
     /// <summary>Close a report (delete its row); false for an id that is none.</summary>

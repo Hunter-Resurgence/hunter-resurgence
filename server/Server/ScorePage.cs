@@ -175,7 +175,7 @@ public static class ScorePage
             $"\t</tr>\n" +
             $"\t<tr>\n" +
             $"\t\t<td class=\"value\">{Py.Fixed(w, 3)} kg ({Py.Fixed(w * 2.20462, 1)} lbs)</td>\n" +
-            $"\t\t<td class=\"value\">{(carcass ? "Carcass left by wolves: does not count as a harvest." : $"{textureText} ({genderLetter})")}</td>\n" +
+            $"\t\t<td class=\"value\">{(carcass ? "Found carcass: does not count as a harvest." : $"{textureText} ({genderLetter})")}</td>\n" +
             $"\t</tr>\n" +
             $"\t\t   <tr>\n" +
             $"\t\t\t <td class=\"empty\">Wound time</td>\n" +

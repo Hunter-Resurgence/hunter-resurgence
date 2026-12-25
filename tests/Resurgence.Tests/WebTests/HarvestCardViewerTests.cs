@@ -220,7 +220,7 @@ public sealed class HarvestCardViewerTests : UiPageContext
         cut.Render(p => p.Add(c => c.Kill, moose));
 
         gates[moose].SetResult();
-        cut.WaitForElement(".bar", Wait);
+        WaitForTheSheet(cut);
         gates[elk].SetResult();
         await elkLoad!;  // the older sheet has arrived ...
         await cut.InvokeAsync(() => { });  // ... and the component has handled it (the renderer runs its continuation before this)
@@ -247,13 +247,16 @@ public sealed class HarvestCardViewerTests : UiPageContext
 
     string Species(IRenderedComponent<ShotCard> cut) => cut.FindAll("ul.sr li").First().TextContent;
 
+    // for a spy that answers late: the row is there, inert, while the card is still loading, so only a row that is no longer inert has the sheet drawn
+    static void WaitForTheSheet(IRenderedComponent<ShotCard> cut) => cut.WaitForElement(".bar:not([inert])", Wait);
+
     [Fact]
     public void AnotherHuntersKillWithTheSameNumberLoadsItsOwnSheet()
     {
         TwoHuntersSameKill([], []);
         AllFields();
         var cut = Card("Hunter01");
-        cut.WaitForElement(".bar", Wait);
+        WaitForTheSheet(cut);
         Click(cut, "button[role=switch]");
         Assert.StartsWith(Texts.Term("Alpine Ibex"), Species(cut));
 
@@ -272,7 +275,7 @@ public sealed class HarvestCardViewerTests : UiPageContext
         cut.Render(p => p.Add(c => c.Hunter, "Hunter02"));
 
         gates["Hunter02"].SetResult();
-        cut.WaitForElement(".bar", Wait);
+        WaitForTheSheet(cut);
         gates["Hunter01"].SetResult();
         await loads["Hunter01"];
         await cut.InvokeAsync(() => { });
@@ -291,7 +294,7 @@ public sealed class HarvestCardViewerTests : UiPageContext
         Services.AddSingleton(spy);
         string Date(IRenderedComponent<ShotCard> cut)
         {
-            cut.WaitForElement(".bar", Wait);
+            WaitForTheSheet(cut);
             Click(cut, "button[role=switch]");
             return cut.FindAll("ul.sr li").Select(li => li.TextContent).Single(t => t.StartsWith(T("Sheet.score_harvest_time").TrimEnd(':', ' ', '\u00A0')));
         }
@@ -364,6 +367,23 @@ public sealed class HarvestCardViewerTests : UiPageContext
 
         Assert.True(SpinWait.SpinUntil(() => shell.Calls.Any(c => c.Name == "downloadCard"), Wait));
         Assert.Equal(Link, (string)shell.Calls.Single(c => c.Name == "downloadCard").Args[0]!);
+    }
+
+    [Fact]
+    public void ADownloadClickThatArrivesWhileTheNextCardIsReadDoesNothing()
+    {
+        var shell = JSInterop.SetupModule("./_content/Resurgence.Ui/shell.js");
+        shell.Mode = JSRuntimeMode.Loose;
+        Services.AddSingleton(ServiceSpy<IProfileService>.Wrap(Mock(), out var spy));
+        var cut = Card();
+        cut.WaitForElement(".bar", Wait);
+        spy.Replace[nameof(IProfileService.SheetAsync)] = _ => new TaskCompletionSource<ScoreSheet?>().Task;
+        cut.Render(p => p.Add(c => c.Kill, Kill + 1));  // the viewer moved on
+
+        Click(cut, ".bar button:nth-of-type(2)");
+
+        Assert.Empty(shell.Invocations["downloadCard"]);
+        Assert.Empty(cut.FindAll("p.failed"));
     }
 
     [Fact]

@@ -20,3 +20,20 @@
 .tabs ::deep .icon { width: 13px; height: 13px; }
 .request { position: absolute; right: 16px; top: 70px; z-index: 3; }
 .request ::deep .icon { width: 12px; height: 12px; }
+
+/* phones (#1794): picture, name, request button, score and rank, then the tabs stand below each other. The header picture is a band behind the top of the polaroid, the ribbon hangs beside it */
+@media (max-width: 899px) {
+    .web .head { display: flex; flex-direction: column; align-items: flex-start; height: auto; margin: 0 0 12px; }
+    .web .head ::deep .banner { height: 120px !important; }
+    .web .polaroid { position: relative; left: 0; top: 0; flex: none; margin-top: 16px; zoom: .75; }
+    .web .head ::deep .ribbon { left: auto; right: 0; top: 0; zoom: .4; }
+    .web .head h1 { position: static; margin: 8px 0 0; max-width: 100%; font-size: 32px; line-height: 40px; overflow-wrap: anywhere; }
+    .web .request { position: static; margin: 8px 0 0; min-height: 40px; }
+    .web .sub { position: relative; top: 0; align-self: stretch; display: flex; flex-wrap: wrap; column-gap: 16px; height: auto; margin: 8px 0 0; padding: 4px 12px; font-size: 18px; line-height: 36px; }
+    .web .sub > * { margin: 0; padding: 0; border: 0; }
+    /* a tooltip spans the line under the figures, so it never widens the page */
+    .web .sub > [data-tip] { position: static; }
+    .web .sub > [data-tip]:hover::after { left: 0; right: 0; margin-inline: auto; transform: none; }
+    .web .body { margin-left: 0; }
+    .web .tabs a { line-height: 40px; }
+}

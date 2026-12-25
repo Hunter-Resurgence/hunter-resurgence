@@ -91,6 +91,19 @@ public sealed partial class State
         return isInt ? v : JsonValue.Create((long)d);
     }
 
+    /// <summary>The antler seed sent or stored instead of a suspect one (#1946).</summary>
+    const long FallbackAntlerSeed = 31375;
+
+    /// <summary>Whether to send the seed as it is. From the client's code a multiple of 2147483647 is suspected to stop its antler generator; not confirmed in the game (#1946).
+    /// A missing or unreadable seed counts as 0.</summary>
+    static bool UsableAntlerSeed(JsonNode? seed) => seed is not null && Readable(seed, Read.Signed, "antlers_seed") is { } v && Py.L(v) is not (0 or -2147483647);  // 2147483647 itself is out of Read.Signed's range
+
+    /// <summary>A trophy or harvest page on its way to the game: a suspect seed becomes <see cref="FallbackAntlerSeed"/>, any other is left as it is. The same for every species.</summary>
+    static void FixAntlerSeed(JsonObject trophy)
+    {
+        if (!UsableAntlerSeed(trophy["antlers_seed"])) trophy["antlers_seed"] = FallbackAntlerSeed;
+    }
+
     /// <summary>The whole id the reply sends for the field <paramref name="key"/> read as <see cref="Read.Unsigned"/> (an integer, or text holding one, 0..4294967295), else null: the one conversion the lookups of a coat's rules and the wire share.</summary>
     internal static long? WireId(JsonNode? n, string key) => n is null || Readable(n, Read.Unsigned, key) is not { } r ? null : Py.L(r);
 
@@ -128,6 +141,7 @@ public sealed partial class State
                         if (slot["trophy_details"] is JsonObject details)
                         {
                             Sendable(details, DetailReads, account, label, $"{list}[{i}].trophy_details.");
+                            if (list == "animal_slots") FixAntlerSeed(details);
                             if (details["additional_data"] is JsonObject extra) Sendable(extra, ExtraReads, account, label, $"{list}[{i}].trophy_details.additional_data.");
                         }
                     }
@@ -494,8 +508,20 @@ public sealed partial class State
         return (judged.Count, trophies.Count, keys.Count == 1);
     }
 
-    /// <summary>A reply of `/gameengine/trophylodge/<key>`; null for a key the facts file lacks.</summary>
-    public byte[]? LodgeCatalogueReply(string key) => facts.LodgeCatalogue(key) is { } node ? Py.DumpBytes(node) : null;
+    /// <summary>A reply of `/gameengine/trophylodge/<key>`; null for a key the facts file lacks. An add-on that is not on offer is in none: neither its animal or skull entry nor its name among the animals a slot takes.</summary>
+    public byte[]? LodgeCatalogueReply(string key)
+    {
+        if (facts.LodgeCatalogue(key) is not { } node) return null;
+        var hidden = facts.Addons.Values.Where(a => !OfferedAddons.Contains(a.Id)).Select(a => facts.Animals[a.Species].ToUpperInvariant()).ToHashSet();
+        if (hidden.Count > 0 && node is JsonArray)  // the lists; a lodge's layout names no animal
+        {
+            var entries = (JsonArray)(node = node.DeepClone());
+            entries.RemoveAll(e => e?["define"] is { } define && hidden.Contains(Py.Str(define)));
+            foreach (var list in entries.SelectMany(e => new[] { e?["animals"], e?["skulls"] }).OfType<JsonArray>())
+                list.RemoveAll(n => hidden.Contains(Py.Str(n)));
+        }
+        return Py.DumpBytes(node);
+    }
 
     static readonly string[] AnimalSlotKeys = ["slot_id", "trophy_id", "pose_id", "rotation", "base_texture", "is_skull"];
     static readonly string[] WeaponSlotKeys = ["slot_id", "weapon_id", "rotation"];
@@ -613,7 +639,7 @@ public sealed partial class State
     /// <summary>`/game/user/<id>/lodges` of an account: its lodges, each animal slot with its `trophy_details`. <paramref name="shared"/>: another player reads them, so a lodge that is locked is left out (the selection page hides it too).
     /// A lodge is locked when either of its two rows (the list's and the contents') says so, since a restore or <see cref="BackfillLodgeContents"/> can leave them apart. Both rows are read by one statement, so the lodges returned and the locks
     /// decided on are one snapshot: a lodge locked while the reply is made is either in it as it was before the lock or not in it.</summary>
-    public byte[] LodgesReply(long account, bool shared = false, bool content = false)
+    public byte[] LodgesReply(long account, bool shared = false, bool content = false, int contentVersion = 0)
     {
         List<JsonNode?> list;
         HashSet<long> locked;
@@ -624,14 +650,14 @@ public sealed partial class State
             list = [.. rows.Where(r => r.Source == LodgeList).Select(r => r.Node)];
             locked = shared ? [.. rows.Where(r => Py.Truthy(r.Node?["locked"])).Select(r => r.Id)] : [];
         }
-        return Py.DumpBytes(new JsonArray(WithTrophies(account, list, content: content).Where(l => !(shared && (Py.Truthy(l?["locked"]) || TryKey(l?["id"], out var id) && locked.Contains(id)))).ToArray()));
+        return Py.DumpBytes(new JsonArray(WithTrophies(account, list, content: content, contentVersion: contentVersion).Where(l => !(shared && (Py.Truthy(l?["locked"]) || TryKey(l?["id"], out var id) && locked.Contains(id)))).ToArray()));
     }
 
     /// <summary>One lodge as `/game/user/<id>/lodges/<lodge>` sends it; null when the account has none with this id. The game draws the lodge's `weapon_slots` only when `weapon_slots_unlocked` is true. Every recorded original lodge
     /// that holds weapons has it true, and every flagged lodge on this server belongs to an account owning the gun rack item of its layout (the layout's `weapon_slots_item_define`), so the flag is taken to be that ownership (inferred)
     /// and set from the inventory here: a rack bought later, or a restored lodge that lacked the flag, shows its weapons, and a sold rack hides them. A lodge whose layout or rack item is unknown keeps what is stored.
-    /// <paramref name="shared"/>: another player reads it; <paramref name="hidden"/> is then true, and the reply null, when either row of the lodge is locked (as <see cref="LodgesReply"/>), whether or not it has contents. The lock is read with the contents returned, in one statement, and the rows are matched by the id's number, as the list does (a restored `"03"` and `"3"` are one lodge).</summary>
-    public byte[]? LodgeReply(long account, long id, bool shared, out bool hidden, bool content = false)
+    /// <paramref name="shared"/>: another player reads it; <paramref name="hidden"/> is then true, and the reply null, when either row of the lodge is locked (as <see cref="LodgesReply"/>), whether or not it has contents. A rack slot holding a weapon <paramref name="account"/> (the lodge's owner, also on a visit) does not own is left out (<see cref="HideRackedNotOwned"/>). The lock is read with the contents returned, in one statement, and the rows are matched by the id's number, as the list does (a restored `"03"` and `"3"` are one lodge).</summary>
+    public byte[]? LodgeReply(long account, long id, bool shared, out bool hidden, bool content = false, int contentVersion = 0)
     {
         hidden = false;
         List<(string Source, JsonNode? Node)> rows;
@@ -643,16 +669,26 @@ public sealed partial class State
             return null;
         }
         if (rows.Find(r => r.Source == LodgeOne).Node is not { } contents) return null;
-        if (WithTrophies(account, [contents], id, content).FirstOrDefault() is not { } node) return null;
+        if (WithTrophies(account, [contents], id, content, contentVersion).FirstOrDefault() is not { } node) return null;
         if (node is JsonObject lodge)
         {
             using var con = Con(account);
+            HideRackedNotOwned(con, lodge);
             if (RackOwned(con, Layout(rows.Select(r => (r.Source, (r.Node as JsonObject)?["lodge_engine_id"])))) is { } unlocked) lodge["weapon_slots_unlocked"] = unlocked;
         }
         return Py.DumpBytes(node);
     }
 
     public byte[]? LodgeReply(long account, long id) => LodgeReply(account, id, false, out _);
+
+    /// <summary>Leave out of a lodge's reply each rack slot whose weapon (`weapon_id`, an item type id) is not of an item the account's inventory shows: the lodge editor lists its weapons from the game's
+    /// own inventory (the connect reply; the rows and the filter of the inventory reply, <see cref="OwnRows"/>), and a racked type the list lacks stops the whole page (#2268). The stored row stays; the editor's next save empties the slot, unless the gun rack is known not to be owned (<see cref="RackOwned"/>).</summary>
+    void HideRackedNotOwned(Db con, JsonObject lodge)
+    {
+        if (lodge["weapon_slots"] is not JsonArray { Count: > 0 } racked) return;
+        var shown = con.Rows($"SELECT DISTINCT item_id FROM items WHERE account_id = $a AND {Shown}").Select(r => (long)r[0]).ToHashSet();
+        racked.RemoveAll(slot => slot is JsonObject s && WireId(s["weapon_id"], "weapon_id") is > 0 and var type && !shown.Contains(type));
+    }
 
     /// <summary>The layout number of a lodge for its gun rack, from the `lodge_engine_id` of its two stored rows: each read as the reply sends it (<see cref="Readable"/>: text holding a whole number counts),
     /// the single lodge's row first, and a row without a readable value is skipped. Null when neither row has one.</summary>
@@ -669,14 +705,18 @@ public sealed partial class State
     }
 
     /// <summary>Fill each mounted slot's `trophy_details` from the account's trophy row of that id (a hidden one too: the owner mounted it),
-    /// unless the slot came with some; last, every lodge goes through <see cref="Sendable(long, JsonObject, int, long?)"/> (`requested`: the id of a single-lodge reply). `content`: the viewer's launcher reported the content of the event (<see cref="Facts.ForViewer"/>).</summary>
-    List<JsonNode?> WithTrophies(long account, List<JsonNode?> lodges, long? requested = null, bool content = false)
+    /// unless the slot came with an object of them; then every lodge goes through <see cref="Sendable(long, JsonObject, int, long?)"/> (`requested`: the id of a single-lodge reply), and an
+    /// animal slot without a `trophy_details` object is left out of the reply, as is an `animal_slots` that is not an array (#1946). `content`: the viewer's launcher reported the content of the event (<see cref="Facts.ForViewer"/>).
+    /// `contentVersion`: the content version it mounted; the slot of a mount that needs a newer one is left out of the reply, whoever owns the lodge (<see cref="UnbuildableMount"/>; the stored slot and trophy stay).</summary>
+    List<JsonNode?> WithTrophies(long account, List<JsonNode?> lodges, long? requested = null, bool content = false, int contentVersion = 0)
     {
         Dictionary<string, JsonNode?>? trophies = null;
+        var unbuildable = UnbuildableMount(contentVersion);
+        List<JsonObject> unbuilt = [];
         foreach (var slot in lodges.SelectMany(l => l?["animal_slots"] as JsonArray ?? []).OfType<JsonObject>())
         {
             long? kin = null;  // the client-side species a harvest's record names: only for details filled in from the account's own harvest
-            if (TrophyId(slot["trophy_id"]) is { } id && slot["trophy_details"] is null)
+            if (TrophyId(slot["trophy_id"]) is { } id && slot["trophy_details"] is not JsonObject)
             {
                 if (trophies is null)
                 {
@@ -693,10 +733,23 @@ public sealed partial class State
             }
             // the reply only (the stored row keeps its species, so scores, pages and boards are unchanged), for details the slot came with as for those filled in: the game builds a mount from this reply alone
             if (slot["trophy_details"] is JsonObject d)
-                facts.ForViewer(d, content, kin: kin, skull: Py.Truthy(slot["is_skull"]) || Py.Truthy(d["is_skull"]));
+            {
+                if (unbuildable is { } needed && WireId(d["species"], "species") == needed) unbuilt.Add(slot);
+                else facts.ForViewer(d, content, kin: kin, skull: Py.Truthy(slot["is_skull"]) || Py.Truthy(d["is_skull"]));
+            }
         }
+        foreach (var slot in unbuilt) ((JsonArray)slot.Parent!).Remove(slot);
         for (var i = 0; i < lodges.Count; i++)
-            if (lodges[i] is JsonObject lodge) Sendable(account, lodge, i, requested);
+            if (lodges[i] is JsonObject lodge)
+            {
+                Sendable(account, lodge, i, requested);
+                if (lodge["animal_slots"] is JsonArray slots)
+                {
+                    for (var j = slots.Count - 1; j >= 0; j--)
+                        if ((slots[j] as JsonObject)?["trophy_details"] is not JsonObject) slots.RemoveAt(j);
+                }
+                else lodge.Remove("animal_slots");
+            }
         return lodges;
     }
 
@@ -735,7 +788,7 @@ public sealed partial class State
     }
 
     /// <summary>`PUT lodges/<id>`: the slots (and name) of the account's lodge; the `weapon_slots` of a lodge whose gun rack is not owned (<see cref="RackOwned"/>) stay as stored. 200; 400 for a body that is not as sent; 404 for a lodge the account has not.</summary>
-    public int SaveLodge(long account, long id, byte[] body) => EditLodge(account, id, body, SlotFields);
+    public int SaveLodge(long account, long id, byte[] body, int contentVersion = 0) => EditLodge(account, id, body, SlotFields, contentVersion: contentVersion);
 
     /// <summary>`POST lodges/<id>` of the game, on leaving a lodge or opening the editor. The game sends JSON `{name, style_id, animal_slots?, weapon_slots?}` of the lodge as it has it (an array only when it holds
     /// something), and the game web host's rewrite (<see cref="NewBuild.Rewrite"/>) hands it over as a form: each key a field, an array its JSON text. Only the slots are stored, as <see cref="SaveLodge"/> stores them: they carry
@@ -743,10 +796,10 @@ public sealed partial class State
     /// so taking them would undo a rename or a style saved since (#604). A body with no slots changes nothing. The game sends only the items it managed to build (none for a trophy it has no details or model for),
     /// and inside a lodge it can neither remove nor move one: the slots it sends update the stored slots of the same `slot_id` (<see cref="Merge"/>) and the others stay; removing and moving are the editor's `PUT`.
     /// A save that is another lodge's contents (<see cref="OtherLodgesOf"/>) is answered 200 and stores nothing. A gun rack not owned keeps the stored `weapon_slots`, as in <see cref="SaveLodge"/>. Statuses as <see cref="SaveLodge"/>.</summary>
-    public int SaveLodgeOfGame(long account, long id, byte[] body)
+    public int SaveLodgeOfGame(long account, long id, byte[] body, int contentVersion = 0)
     {
         var text = Encoding.UTF8.GetString(body).TrimStart('\uFEFF', ' ', '\t', '\r', '\n');
-        if (text.StartsWith('{')) return EditLodge(account, id, Encoding.UTF8.GetBytes(text), GameSaveFields, keep: true);  // the rewrite leaves a body without a length as the game sent it, JSON
+        if (text.StartsWith('{')) return EditLodge(account, id, Encoding.UTF8.GetBytes(text), GameSaveFields, keep: true, contentVersion);  // the rewrite leaves a body without a length as the game sent it, JSON
         var form = Py.ParseQs(text);
         var sent = new JsonObject();
         try
@@ -759,14 +812,30 @@ public sealed partial class State
         {
             return 400;
         }
-        return EditLodge(account, id, Encoding.UTF8.GetBytes(sent.ToJsonString()), GameSaveFields, keep: true);
+        return EditLodge(account, id, Encoding.UTF8.GetBytes(sent.ToJsonString()), GameSaveFields, keep: true, contentVersion);
     }
 
     /// <summary>`PUT lodges/<id>/settings`: name, `locked` (hides the lodge from other players, in the game) and `style_id`. Statuses as <see cref="SaveLodge"/>.</summary>
     public int SaveLodgeSettings(long account, long id, byte[] body) => EditLodge(account, id, body, SettingFields);
 
-    /// <summary>Set the keys of the body that are in fields on every stored row of the lodge (the list's and the single's); with <paramref name="keep"/> a slot list updates the stored one (<see cref="Merge"/>) instead of replacing it.</summary>
-    int EditLodge(long account, long id, byte[] body, (string Key, Func<JsonNode?, JsonNode?> Check)[] fields, bool keep = false)
+    /// <summary>Put back into <paramref name="saved"/> the stored mounts of <paramref name="species"/>, which the saving game was not sent (<see cref="UnbuildableMount"/>): each keeps its slot unless the save puts a trophy into that
+    /// slot, or that trophy into another. <paramref name="rows"/>: the account's trophies by id, asked only about a slot the save changes.</summary>
+    static void KeepUnbuilt(JsonArray saved, JsonArray stored, long species, Func<Dictionary<string, JsonNode?>> rows)
+    {
+        foreach (var old in stored.OfType<JsonObject>())
+        {
+            if (TrophyId(old["trophy_id"]) is not { } id
+                || saved.OfType<JsonObject>().Any(s => TrophyId(s["trophy_id"]) is { } other && (SameId(other, id) || SameId(s["slot_id"], old["slot_id"])))
+                || WireId((old["trophy_details"] as JsonObject ?? rows().GetValueOrDefault(Py.Str(id)))?["species"], "species") != species)
+                continue;
+            saved.RemoveAll(s => SameId(s?["slot_id"], old["slot_id"]));
+            saved.Add(old.DeepClone());
+        }
+    }
+
+    /// <summary>Set the keys of the body that are in fields on every stored row of the lodge (the list's and the single's); with <paramref name="keep"/> a slot list updates the stored one (<see cref="Merge"/>) instead of replacing it.
+    /// An animal slot the saving game was not sent for its `contentVersion` stays (<see cref="KeepUnbuilt"/>).</summary>
+    int EditLodge(long account, long id, byte[] body, (string Key, Func<JsonNode?, JsonNode?> Check)[] fields, bool keep = false, int contentVersion = 0)
     {
         var edits = new List<(string Key, JsonNode? Value)>();
         try
@@ -791,6 +860,9 @@ public sealed partial class State
             return 200;  // the game does not read the answer; the transaction is dropped, nothing is stored
         }
         var engine = rows.Select(r => r.Node?["lodge_engine_id"]).FirstOrDefault(Py.IsNum);  // either row names the layout for the stored slot fields
+        var unbuildable = UnbuildableMount(contentVersion);
+        Dictionary<string, JsonNode?>? trophies = null;
+        Dictionary<string, JsonNode?> Trophies() => trophies ??= TrophyRows(account, all: true).GroupBy(r => Py.Str(r?["id"])).ToDictionary(g => g.Key, g => g.First());
         if (RackOwned(con, Layout(rows.Select(r => (r.Source, r.Node?["lodge_engine_id"])))) == false) edits.RemoveAll(e => e.Key == "weapon_slots");  // the game was told to hide them, so its list says nothing about them: the stored ones stay (#2189)
         foreach (var (n, _, node) in rows)
             if (node is not null)
@@ -802,6 +874,11 @@ public sealed partial class State
                     {
                         Carry(slots, stored);
                         if (keep && (fresh = Merge(slots, stored)) is JsonArray { Count: > MaxSlots }) return 400;  // the merged list is capped like a saved one; the transaction is dropped, nothing is stored
+                        if (key == "animal_slots" && unbuildable is { } unsent)
+                        {
+                            KeepUnbuilt((JsonArray)fresh, stored, unsent, Trophies);
+                            if (fresh is JsonArray { Count: > MaxSlots }) return 400;  // the kept mounts count too, and none is dropped for the cap; nothing is stored
+                        }
                     }
                     node[key] = fresh;
                 }

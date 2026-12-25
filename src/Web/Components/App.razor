@@ -20,13 +20,16 @@
     <link rel="icon" href="@Assets["favicon-32.png"]" type="image/png" sizes="32x32" />
     <link rel="apple-touch-icon" href="@Assets["apple-touch-icon.png"]" />
     <ImportMap />
+    @* never the last thing in <head>: an extension that adds an element there and takes it away again would break every later page update (dotnet/aspnetcore#54842) *@
+    <HeadOutlet @rendermode="InteractiveServer" />
     @* the visitor's time zone for the server's first paint: stored in the tz cookie; a first visit (no cookie yet) reloads once, at most once per tab session (sessionStorage, not the cookie, so a client that drops cookies cannot loop) and never for a crawler (tested by .github/scripts/tz-script.test.mjs) *@
     <script>(function(){try{var z=Intl.DateTimeFormat().resolvedOptions().timeZone,m=document.cookie.match(/(?:^|; )tz=([^;]*)/);if(!z||m&&m[1]===z)return;document.cookie='tz='+z+';path=/;max-age=31536000;samesite=lax;secure';if(m||document.cookie.indexOf('tz=')<0||/bot|crawl|spider|slurp|lighthouse|headless|preview/i.test(navigator.userAgent)||sessionStorage.getItem('tzr'))return;sessionStorage.setItem('tzr','1');location.reload()}catch(e){}})()</script>
-    <HeadOutlet @rendermode="InteractiveServer" />
 </head>
 <body>
     <Routes Launcher="Mode.Launcher" Dev="Mode.Dev" Mock="@Mode.Mock" Cookie="@cookie" Login="@login" Host="@host" ClientIp="@clientIp" Browser="@browser" Zone="@zone" Agent="@agent" @rendermode="InteractiveServer" />
     <script src="@Assets["_framework/blazor.web.js"]"></script>
+    @* the folds of a narrow window (the menu, MenuBar.razor, and the store's categories, StoreFrame.razor: details elements that open by themselves): Escape closes the one the focus is in, a chosen entry closes every open one, both leaving the focus on the button of the one used; any other link and the back button close them all; no circuit needed. The circuit's first render replaces the prerendered page: a fold opened before stays open (tested by .github/scripts/menu-fold.test.mjs) *@
+    <script>(function(){function shut(n,back){if(n)n.querySelectorAll('details.fold[open]').forEach(function(d){d.open=false;if(d.parentNode===back)d.querySelector('summary').focus();});}document.addEventListener('keydown',function(e){var m=e.key==='Escape'&&e.target.closest('nav.menu');if(m)shut(m,m);});document.addEventListener('click',function(e){var a=e.target.closest('a[href]');if(!a)return;var list=a.closest('nav.menu ul.items, nav.menu div.entries');shut(document,list&&list.parentNode);},true);addEventListener('popstate',function(){shut(document);});var old=document.querySelectorAll('details.fold');if(old.length)new MutationObserver(function(_,o){var d=document.querySelectorAll('details.fold');if(d[0]&&d[0]!==old[0]){for(var i=0;i<d.length&&i<old.length;i++)d[i].open=old[i].open;o.disconnect();}}).observe(document.body,{childList:true,subtree:true});})();</script>
 </body>
 </html>
 
