@@ -1,8 +1,9 @@
 use crate::game::{Game, Outcome, check_all, d, h, rel};
 
 /// A dead animal falls and lies by a physics body, and the game makes a fixed number of them for each body file when a reserve loads: 12 for the birds here, one of them kept for the
-/// player's aim. All dead ducks of a reserve share one file, so at the 12th dead duck another one loses its body and stays where it is in a stiff pose, in the air too; the geese likewise.
-/// The call that makes a file's bodies is pointed at a routine which turns 12 into 48 for the files of the dead ducks, Canada geese, snow geese and magpie geese, then makes them as before.
+/// player's aim. All dead ducks of a reserve share one file, so at the 12th dead duck another one loses its body and stays where it is in a stiff pose, in the air too.
+/// The dead Canada geese share one file too; a dead snow or magpie goose keeps its own size and uses the file of that size, three of each. The call that makes a file's bodies is pointed
+/// at a routine which turns 12 into 48 for these eight files, then makes them as before.
 /// Every other file, and any other number, is left alone. Every value is checked before anything is written.
 #[derive(Debug, Clone, Copy)]
 pub struct DeadBirds {
@@ -11,7 +12,7 @@ pub struct DeadBirds {
     /// Offset of the function it calls, which takes the file's id and the number of bodies as its first two stack arguments.
     pub create: u32,
     /// The ids of the four files: ducks, Canada goose, snow goose, magpie goose.
-    pub files: [u32; 4],
+    pub files: [u32; 8],
     pub checks: &'static [(u32, &'static str)],
 }
 
@@ -19,7 +20,16 @@ impl DeadBirds {
     pub const KNOWN: Self = Self {
         site: 3356476,
         create: 4977936,
-        files: [0x9CEA_3B30, 0x8EC5_0AC6, 0x214F_29BB, 0x2CF1_F02A],
+        files: [
+            0x9CEA_3B30,
+            0x8EC5_0AC6,
+            0xCDEC_AF4E,
+            0x214F_29BB,
+            0x911F_7782,
+            0x9A53_A905,
+            0xF841_5523,
+            0xCD7E_EAC0,
+        ],
         checks: &[
             // the reserve's load: the arguments of the call (the id and the number of bodies on top of the stack), the call (the site) and the test of its answer
             (
@@ -42,21 +52,19 @@ impl DeadBirds {
     /// The bodies the game makes for a file of these birds, and what the routine asks for instead.
     pub const SHIPPED: u8 = 12;
     pub const RAISED: u32 = 48;
-    pub const SIZE: usize = 60;
+    pub const SIZE: usize = 100;
 
     /// The routine for an image loaded at `image`, written at `page`.
     pub fn code(&self, image: u32, page: u32) -> Vec<u8> {
         let mut c = Vec::with_capacity(Self::SIZE);
-        // the id is above the return address; one of the first three files goes on to the number's test, none of the four skips it
+        // the id is above the return address; each file but the last goes on to the number's test when it matches (a test is 10 bytes), the last skips it when it does not
         for (i, file) in self.files.iter().enumerate() {
             c.extend(h("817C2404"));
             c.extend(d(*file));
-            c.extend(match i {
-                0 => h("741E"),
-                1 => h("7414"),
-                2 => h("740A"),
-                _ => h("750F"),
-            });
+            match self.files.len() - 1 - i {
+                0 => c.extend(h("750F")),
+                left => c.extend([0x74, (left * 10) as u8]),
+            }
         }
         // the shipped number becomes the raised one, in the argument itself
         c.extend(h("837C2408"));
@@ -123,12 +131,16 @@ mod tests {
     #[test]
     fn the_routine_is_the_four_files_the_number_and_the_jump() {
         // page above the image and below it; the jump's distance worked out from the two addresses alone
-        for (image, page, jump) in [(IMAGE, PAGE, "D4F48BFC"), (HIGH, 0x0020_0000, "D4F42B08")] {
+        for (image, page, jump) in [(IMAGE, PAGE, "ACF48BFC"), (HIGH, 0x0020_0000, "ACF42B08")] {
             let expected = [
-                "817C2404303BEA9C741E",
-                "817C2404C60AC58E7414",
-                "817C2404BB294F21740A",
-                "817C24042AF0F12C750F",
+                "817C2404303BEA9C7446",
+                "817C2404C60AC58E743C",
+                "817C24044EAFECCD7432",
+                "817C2404BB294F217428",
+                "817C240482771F91741E",
+                "817C240405A9539A7414",
+                "817C2404235541F8740A",
+                "817C2404C0EA7ECD750F",
                 "837C24080C7508",
                 "C744240830000000",
                 "E9",
@@ -175,8 +187,15 @@ mod tests {
                 assert_eq!(other, run(&code, file, other));
             }
         }
-        // the other sizes of the same birds, a pheasant and a rabbit
-        for file in [0x86D2_0F4C, 0x2627_C04F, 0x2513_4092, 0x1CC6_23A5] {
+        // other sizes of the same birds, a pheasant and a rabbit
+        for file in [
+            0x86D2_0F4C,
+            0x2627_C04F,
+            0x8D31_C602,
+            0x2CF1_F02A,
+            0x2513_4092,
+            0x1CC6_23A5,
+        ] {
             assert_eq!(12, run(&code, file, 12));
         }
     }
@@ -225,7 +244,7 @@ mod tests {
             let code = &game.writes[0].1;
             assert_eq!(
                 image + KNOWN.create,
-                (page + 60).wrapping_add(u32_at(code, 56))
+                (page + 100).wrapping_add(u32_at(code, 96))
             );
             // nothing else in the image changed
             let mut after = game.memory.clone();
