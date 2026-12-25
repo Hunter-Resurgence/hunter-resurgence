@@ -134,6 +134,26 @@ public class NamedAnimalTests : MissionTestBase
     }
 
     [Fact]
+    public void TestThePageMarksAMissionSoloOnlyWhileAnOpenAnimalOfItHasACoat()
+    {
+        // 1: an animal with a coat and one without; 2: one without
+        var missions = "{\"missions\": [{\"id\": 1, \"title\": \"Two\", \"dependencies\": [], \"rewards\": [], \"species\": [1], \"reserves\": [2], \"objectives\": ["
+            + "{\"id\": 0, \"title\": \"Harvest a Test Deer\"}, {\"id\": 1, \"title\": \"Harvest the \\\"Old Mossback\\\" by the lake (X: -1.200, Y: 3.400)\"}]}, "
+            + "{\"id\": 2, \"title\": \"One\", \"dependencies\": [], \"rewards\": [], \"species\": [1], \"reserves\": [2], \"objectives\": [{\"id\": 0, \"title\": \"Harvest the \\\"Old Mossback\\\" by the lake (X: -1.200, Y: 3.400)\"}]}]}";
+        state = Make("page-solo.db", missions, rules: Rules(("1/0", "harvest; species: Test Deer; reserve: Test Reserve; coat: coat 32; named animal near (-100, 200) m")));
+        string Solo() => string.Join(" ", state.WebMissions(ME)!["missions"]!.AsArray().Select(m => $"{m!["id"]}:{m["placed_solo"]?.ToJsonString()}"));
+        Assert.Equal("1: 2:", Solo());  // not active
+        ActivateAll();
+        Assert.Equal("1:true 2:", Solo());
+        Hunt(state);
+        var coat = (long)Spawn(state.ConnectReply(ME)).Single(e => (long)e!["group"]![1]!["texture_id"]! == 32)!["population_id"]!;
+        var kill = KillOf(1, coat, x: 0, z: 0);
+        kill[0]!["texture"] = 32;
+        Hb(kill);
+        Assert.Equal("1: 2:", Solo());  // the coat animal's objective is finished; the other animal stays
+    }
+
+    [Fact]
     public void TestOnlyAnAnimalOfTheSpawnMeetsTheObjectiveAtAnyDistanceAndAnotherOfTheSpeciesAtTheSamePlaceDoesNot()
     {
         state = Make("meet.db", Catalogue([Lake], OnTest));

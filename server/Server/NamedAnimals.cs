@@ -18,7 +18,11 @@ public sealed partial class State
     const int InterestSeconds = 21600;
 
     /// <summary>What a named animal is: the reserve (the catalogue's number), its species, gender (0 male, 1 female), the coat to force (null: any) and where it is (x, z in metres).</summary>
-    sealed record NamedAnimal(long Reserve, long Species, long Gender, long? Coat, double X, double Z, long Count = 1);
+    sealed record NamedAnimal(long Reserve, long Species, long Gender, long? Coat, double X, double Z, long Count = 1)
+    {
+        /// <summary>Only a solo hunt can place it: a multiplayer hunt's `populations` row has no coat.</summary>
+        public bool SoloOnly => Coat is not null;
+    }
 
     readonly bool placesNamedAnimals;  // the setting `spawn_named_animals`
     readonly Dictionary<NamedAnimal, long> namedPopulations = [];  // each named animal's population id; objectives that name the same animal share it
@@ -113,7 +117,7 @@ public sealed partial class State
             if (state == 2 && missions.TryGetValue(id, out var m))
                 wanted.UnionWith(OpenNamedAnimals(m, done).Select(a => a.Population));
         List<JsonObject> entries = [];
-        foreach (var (animal, population) in namedPopulations.Where(p => wanted.Contains(p.Value) && p.Key.Reserve == reserve && !(multiplayerHost && p.Key.Coat is not null)).OrderBy(p => p.Value))
+        foreach (var (animal, population) in namedPopulations.Where(p => wanted.Contains(p.Value) && p.Key.Reserve == reserve && !(multiplayerHost && p.Key.SoloOnly)).OrderBy(p => p.Value))
         {
             var name = facts.Animals[animal.Species];
             var home = rows.OfType<JsonObject>().FirstOrDefault(p => Py.L(p["index"]) / 100 == reserve - 1 && Py.Str(p["animal"]) == name);
