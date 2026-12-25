@@ -89,7 +89,7 @@ public static class GameApi
               .WithName("Connect").WithSummary("Start a hunt session")
               .WithDescription("The connect template (the install's sample) with the saved inventory, wallet, skills and the open expedition "
                                + "(opened here after a direct launch); `populations` and `species_ammo` of the last launched "
-                               + "reserve (from the `ethical` list), and `ingame_event` null, except for a player who plays the seasonal event "
+                               + "reserve (from the `ethical` list, which is the facts file's permitted ammunition, `species_rules`), and `ingame_event` null, except for a player who plays the seasonal event "
                                + "that runs now (settings `event`), whose reply carries it with its content on its reserves; the `ethical` of a hunt whose first connect had that content "
                                + "carries the event's permitted ammunition (facts `events.<name>.ethical`) to the hunt's end, also after the event ends, and its kills are judged by it. "
                                + "A player who joined a multiplayer game gets the event of the game's host instead (his own setting does not count): the event content of his reply and his hunt's event follow the host's hunt. Queues the server notice toast. "
@@ -323,9 +323,9 @@ public static class GameApi
                .Body<UserForm>(Form).Produces(200, contentType: "application/json");
             // the season the original's pages read: the current one
             api.MapExactPost(game, APPLICATION, r => s.CatalogueFile is not { } catalogue ? null
-                    : s.Online ? new(200, Json(), State.WithGmPrices(s.WithSeason(s.Localized(catalogue, MissionTexts.RequestLanguage(r)))), "patch") : DataReply(catalogue))
+                    : s.Online ? new(200, Json(), State.WithGmPrices(s.WithSeason(s.Localized(s.VisibleCatalogue(catalogue), MissionTexts.RequestLanguage(r)))), "patch") : DataReply(catalogue))
                .WithName("Application").WithSummary("The application catalogue, with the current leaderboard season and the missions, items, bundles, species, reserves and places in the game's language")
-               .WithDescription("The `catalogue.json` file with `season` the current leaderboard season ([docs/server.md](server.md#leaderboards-and-seasons)) and, for the request's `lang` (`de_DE`), the titles, descriptions and objectives of the missions and mission groups ([docs/server.md](server.md#mission-texts)) and the names, variants and descriptions of the items and bundles and the names of the species, reserves and places ([docs/server.md](server.md#item-texts)) in that language; items without a gm$ price carry 17 × their em$ price as `silver_price` (docs/server.md#the-store-catalogue); a local server sends the file unchanged.")
+               .WithDescription("The `catalogue.json` file with `season` the current leaderboard season ([docs/server.md](server.md#leaderboards-and-seasons)) and, for the request's `lang` (`de_DE`), the titles, descriptions and objectives of the missions and mission groups ([docs/server.md](server.md#mission-texts)) and the names, variants and descriptions of the items and bundles and the names of the species, reserves and places ([docs/server.md](server.md#item-texts)) in that language; missions of events that are not running, and the packs then left empty, are left out (docs/server.md#hidden-event-missions); items without a gm$ price carry 17 × their em$ price as `silver_price` (docs/server.md#the-store-catalogue); a local server sends the file unchanged.")
                .Produces(200, contentType: "application/json");
             api.MapExactPost(game, AVATARS, r => !s.Online ? DataReply(s.AvatarsFile) : s.AvatarListReply(s.Authenticate(r.Tokens(), r.Ip)) is not { } list ? null : new(200, JsonAnyOrigin(), list, "state"))
                .WithName("Avatars").WithSummary("The game's avatars, the store's included")
@@ -575,13 +575,14 @@ public static class GameApi
                 if (s.AuthenticateUnder(r.Tokens(), r.Ip) is not var (a, under))
                     return Denied(game, r);
                 var content = s.HasSpeciesContent(a, s.Store.LaunchOf(under));  // the viewer's game has the event's content: his lodge replies and trophy list may name its coats and species
+                var version = s.ContentVersionOf(a, s.Store.LaunchOf(under));  // and the content version it mounted: a lodge reply leaves out a mount it cannot build
                 long? owner = own ? a : !lodges.Success ? null : s.IsUser(a, lodges.Groups[1].Value) ? a
                     : long.TryParse(lodges.Groups[1].Value, out var userId) ? s.LodgeOwner(a, userId) : null;  // the player's own lodges, else those of a friend or a player he is in a game with
                 var hidden = false;  // another player's locked lodge
-                var (body, type) = trophies ? (s.TrophiesReply(a, content), "application/json")  // ponytail: the trophy list's own media type is not known
+                var (body, type) = trophies ? (s.TrophiesReply(a, content, version), "application/json")  // ponytail: the trophy list's own media type is not known
                     : owner is not { } o ? (null, "")
-                    : own || !lodges.Groups[2].Success ? (s.LodgesReply(o, o != a, content), "application/vnd.game.user.trophy_lodge.lodge+json; type=collection")
-                    : (long.TryParse(lodges.Groups[2].Value, out var lodge) ? s.LodgeReply(o, lodge, o != a, out hidden, content) : null, "application/vnd.game.user.trophy_lodge.lodge+json");
+                    : own || !lodges.Groups[2].Success ? (s.LodgesReply(o, o != a, content, version), "application/vnd.game.user.trophy_lodge.lodge+json; type=collection")
+                    : (long.TryParse(lodges.Groups[2].Value, out var lodge) ? s.LodgeReply(o, lodge, o != a, out hidden, content, version) : null, "application/vnd.game.user.trophy_lodge.lodge+json");
                 if (hidden)  // not found, on both routes (the fallback's reply to a null is a 200 `null` under /v1)
                     return new(404, [("Content-Type", "application/vnd.goa.error"), .. Cors(r.Header)], Encoding.UTF8.GetBytes(EmptyReplies.Missing), "state");
                 return Has(body) ? new(200, [("Content-Type", type), .. Cors(r.Header)], body!, "state") : null;
@@ -605,11 +606,11 @@ public static class GameApi
             api.MapGet("/v1/game/user/trophies", restored).ExcludeFromDescription();
             apiv2.MapGet("/game/user/{id}/lodges", restored).WithName("Lodges").WithSummary("The lodges of a player, with their slots' trophies")
                  .WithDescription("The lodge rows of a restore, as edited since; each animal slot with a `trophy_id` also has its `trophy_details` (the trophy's row of "
-                                  + "`/game/user/trophies`). A `trophy_id` the game cannot read (not an integer up to 4294967295) is sent as `null`, an empty slot. Needs a player's token: his own, one of his friends "
+                                  + "`/game/user/trophies`). An animal slot without trophy details is left out: its trophy is not one the account has, or the game cannot read its `trophy_id` (not an integer up to 4294967295) and it brought no details of its own. Needs a player's token: his own, one of his friends "
                                   + "or a player he is in a multiplayer game with while both are in it; the lodges of another player are sent without his locked ones. Anyone else, an unknown or banned user id gets the empty reply. Also at `/v1/game/user/<id>/lodges` (the current build).")
                  .PathParams(("id", "user id")).Produces(200, contentType: "application/vnd.game.user.trophy_lodge.lodge+json; type=collection");
             apiv2.MapGet("/game/user/{id}/lodges/{lodge}", restored).WithName("Lodge").WithSummary("One lodge of a player")
-                 .WithDescription("As Lodges; 404 for a lodge the account has not, and for a locked lodge of another player. Also at `/v1/game/user/<id>/lodges/<lodge>` (the current build).")
+                 .WithDescription("As Lodges, but without the rack slots (`weapon_slots`) of weapons the owner has no item of; 404 for a lodge the account has not, and for a locked lodge of another player. Also at `/v1/game/user/<id>/lodges/<lodge>` (the current build).")
                  .PathParams(("id", "user id"), ("lodge", "lodge id")).Produces(200, contentType: "application/vnd.game.user.trophy_lodge.lodge+json");
             api.MapGet("/v1/game/user/{id}/lodges", restored).ExcludeFromDescription();  // the current build's paths of the same pages
             api.MapGet("/v1/game/user/{id}/lodges/{lodge}", restored).ExcludeFromDescription();
@@ -620,12 +621,13 @@ public static class GameApi
                 var leave = r.Method == "POST" && lodge.Success && !lodge.Groups[2].Success;  // the game's save on leaving a lodge or opening the editor: JSON `{name, style_id, animal_slots?, weapon_slots?}`
                 if (!s.Online || !(r.Method == "PUT" || leave) || !(lodge.Success || trophy.Success))
                     return null;
-                if (s.Authenticate(r.Tokens(), r.Ip) is not { } a)
+                if (s.AuthenticateUnder(r.Tokens(), r.Ip) is not var (a, under))
                     return Denied(game, r);
+                var version = s.ContentVersionOf(a, s.Store.LaunchOf(under));  // a save keeps the mounts this game was not sent
                 var status = !long.TryParse((lodge.Success ? lodge : trophy).Groups[1].Value, out var id) ? 404
                     : trophy.Success ? s.HideTrophy(a, id, r.Body)
-                    : leave ? s.SaveLodgeOfGame(a, id, r.Body)
-                    : lodge.Groups[2].Success ? s.SaveLodgeSettings(a, id, r.Body) : s.SaveLodge(a, id, r.Body);
+                    : leave ? s.SaveLodgeOfGame(a, id, r.Body, version)
+                    : lodge.Groups[2].Success ? s.SaveLodgeSettings(a, id, r.Body) : s.SaveLodge(a, id, r.Body, version);
                 return status == 200 ? new(200, [("Content-Type", "text/plain"), .. Cors(r.Header)], [], "state") : Rejected(game, r, status);
             });
             foreach (var (router, prefix) in new[] { (apiv2, ""), (api, "/v1") })

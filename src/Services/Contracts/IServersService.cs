@@ -1,8 +1,8 @@
 namespace Resurgence.Services;
 
 public sealed record Reserve(int Id, string Name);
-public enum MarkerKind { Lodge, Tent, Campsite, Tower, Interest, Bait, Feeder, TreeStand, GroundBlind, Caller, Tripod, DeployableTower, Climbing, WaterfowlBlind }
-/// <summary>A place on a reserve map; X and Y are percent of the map pane (the reserve's map picture). A start's Id is the catalogue's location number; a placed item (tent, caller, blind, stand, tripod, tower, climbing rope)
+public enum MarkerKind { Lodge, Tent, Campsite, Tower, Interest, Bait, Feeder, TreeStand, GroundBlind, Caller, Tripod, DeployableTower, Climbing, WaterfowlBlind, Decoy }
+/// <summary>A place on a reserve map; X and Y are percent of the map pane (the reserve's map picture). A start's Id is the catalogue's location number; a placed item (tent, caller, blind, stand, tripod, tower, climbing rope, decoy)
 /// has the negated guid of the item, so no two markers of a map share an Id. <c>Only</c>: the marker is shown, never picked as a start (a host's stand or caller on a join map). <c>Description</c>: a lodge's text, with
 /// <c>&lt;br/&gt;</c>, <c>&lt;b&gt;</c> and <c>&lt;/b&gt;</c> as its only markup; null for the rest, and for a server that sends none.</summary>
 public sealed record MapMarker(int Id, MarkerKind Kind, string Name, double X, double Y, bool Only = false, string? Description = null);
@@ -24,9 +24,9 @@ public sealed record GameServer(long Id, string Name, string Description, int Re
 {
     /// <summary>The host limited the hunter score: the game shows its limits (0 and 99999 mean none).</summary>
     public bool Limited => MinScore > 0 || MaxScore < 99999;
-    /// <summary>The filter "games I'm allowed to join" lists these: a game with a password is not one.</summary>
+    /// <summary>The player may join right away: no reason against it and no password to enter. Its preview shows the map.</summary>
     public bool Joinable => Why is null && !Password;
-    /// <summary>The player cannot join and a password would not help: the Join button is off.</summary>
+    /// <summary>The player cannot join and a password would not help: the Join button is off and the filter "games I'm allowed to join" hides the game (not the player's own).</summary>
     public bool Refused => Why is not (null or "password");
 }
 /// <param name="Language">The language the host chose for the game, a code of the launcher's interface languages; empty for none.</param>

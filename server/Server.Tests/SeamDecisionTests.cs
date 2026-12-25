@@ -543,7 +543,7 @@ public class SeamDecisionCommandTests : IDisposable
         {
             var (code, _, error) = host.Run(words);
             Assert.Equal(1, code);
-            Assert.Contains("start the server once", error);
+            Assert.Contains("run `admin migrate`", error);
         }
         Assert.Equal(1L, after.Scalar("PRAGMA user_version"));
     }

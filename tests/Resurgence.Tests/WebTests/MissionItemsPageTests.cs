@@ -45,14 +45,33 @@ public sealed class MissionItemsPageTests : UiContext
     }
 
     [Fact]
+    public void AnAnimalNamedInAnObjectiveCanBeFocusedAndCarriesItsCardWithoutChangingTheText()
+    {
+        var cut = Render<MissionItems>();
+        cut.FindAll(".pack")[0].QuerySelectorAll("button.box")[1].Click();  // Test Deer 02 stays open
+
+        var name = cut.Find(".mtip li .animal");
+        Assert.Equal("0", name.GetAttribute("tabindex"));
+        var card = name.QuerySelector("[role=tooltip]")!;
+        Assert.Equal(card.Id, name.GetAttribute("aria-describedby"));
+        Assert.Equal("Test Deer", card.QuerySelector("b")!.TextContent);
+        Assert.Contains("Score: 25 to 215", card.TextContent);
+        Assert.Contains("Worth a taxidermy from 196", card.TextContent);
+        Assert.Contains($"Harvest a {name.TextContent} animal", cut.Find(".mtip li").TextContent);  // no space lost or added around the name
+    }
+
+    [Fact]
     public void HoveringAnItemMakesTheMissionsThatUseItFlash()
     {
         var cut = Render<MissionItems>();
         Assert.Empty(cut.FindAll("button.box.flash"));
 
-        Item(cut, "Test Longbow").MouseEnter();
+        Item(cut, "Test Shotgun").MouseEnter();
+        Assert.Contains("flash", Box(cut, "Test Boar 03").ClassList);
+        Assert.DoesNotContain("flash", Box(cut, "Test Boar 04").ClassList);  // needs no shotgun
 
-        Assert.Equal(2, cut.FindAll("button.box.flash").Count);  // Test Fox 02 and 03
+        Item(cut, "Test Longbow").MouseEnter();  // only Test Fox 02 and 03 need it, and the player completed them
+        Assert.Empty(cut.FindAll("button.box.flash"));
     }
 
     [Fact]
@@ -105,6 +124,7 @@ public sealed class MissionItemsPageTests : UiContext
         Assert.Contains("Active", tip.QuerySelector(".state")!.TextContent);
         Assert.Contains("1 of 2 objectives done", tip.TextContent);
         Assert.Single(tip.QuerySelectorAll("li.ok"));  // the first objective
+        Assert.Equal(["", "Progress: 3 of 5"], tip.QuerySelectorAll("li").Select(l => l.QuerySelector(".progress")?.TextContent ?? ""));
         Assert.Equal("Next objective: Reserve 01", tip.QuerySelector(".where")!.TextContent.Trim());
     }
 
@@ -114,6 +134,7 @@ public sealed class MissionItemsPageTests : UiContext
         var cut = Render<MissionItems>();
         cut.FindAll("button.btn").Single(b => b.GetAttribute("aria-expanded") is not null).Click();
         Assert.Equal(2, cut.FindAll(".agenda article").Count);  // Test Deer 02 and Test Boar 02
+        Assert.Equal(["Progress: 3 of 5", "Progress: 0 of 5"], cut.FindAll(".agenda .progress").Select(p => p.TextContent));
 
         cut.FindAll(".reserves input[type=radio]").Single(r => r.ParentElement!.TextContent.Contains("Reserve 03")).Change(true);
 

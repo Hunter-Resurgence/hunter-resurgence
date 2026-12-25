@@ -158,6 +158,29 @@ public class ItemTextTests : StateTestBase
         return (JsonObject)Reply(state.ConnectReply(ME));
     }
 
+    // #2286: the map's icons read the places' names and descriptions from the connect reply; each account gets its own language's, and English the sample's
+    [Fact]
+    public void TestTheConnectReplyNamesThePlacesInEachAccountsLanguage()
+    {
+        var connect = CONNECT;
+        connect["locations_descr"] = JsonNode.Parse("""[{"id": 101, "name": "Old Mill", "description": "A lodge."}, {"id": 2, "name": "Campsite", "description": null}]""");
+        var texts = new ItemTexts(new(new() { ["de"] = new() { ["l101.name"] = "Alte Mühle", ["l101.desc"] = "Eine Hütte.", ["l2.desc"] = "nie" }, ["fr"] = new() { ["l101.desc"] = "Un gîte." } }, []));
+        state = new State(Db, Py.DumpBytes(connect), BASE, ICON, APP, LOCALE, TEXTURES, offline: false) { ItemTexts = texts };
+        const long Other = 5, English = 6;
+        state.Store.CreateAccount(Other, "other", new JsonObject());
+        state.Store.CreateAccount(English, "english", new JsonObject());
+        state.NoteLanguage(ME, "de_DE");
+        state.NoteLanguage(Other, "fr_FR");
+        state.NoteLanguage(English, "en_US");
+        string Places(long account) => Reply(state.ConnectReply(account))["locations_descr"]!.AsArray().ToJsonString();
+        string Said(string name, string description) => new JsonArray(
+            new JsonObject { ["id"] = 101, ["name"] = name, ["description"] = description },
+            new JsonObject { ["id"] = 2, ["name"] = "Campsite", ["description"] = null }).ToJsonString();
+
+        foreach (var (account, name, description) in new[] { (ME, "Alte Mühle", "Eine Hütte."), (Other, "Old Mill", "Un gîte."), (English, "Old Mill", "A lodge."), (ME, "Alte Mühle", "Eine Hütte.") })
+            Assert.Equal(Said(name, description), Places(account));
+    }
+
     [Fact]
     public void TestTheConnectReplyNamesTheItemsInTheLanguageTheGameStartedIn()
     {
@@ -197,27 +220,32 @@ public class ItemTextTests : StateTestBase
         Assert.Equal("Testbüchse", (string)(await Ask(server, "POST", "game_web.test", "/v1/application/client_application", "de_DE"))["items"]![0]!["name"]!);  // the current build: the player state's own reply
     }
 
-    // #1926: the species', reserves' and places' names of the catalogue, in the language; ids, every other field and the English reply stay
+    // #1926, #2286: the species', reserves' and places' names and the places' descriptions of the catalogue, in the language; ids, every other field and the English reply stay
     [Fact]
     public void TestTheCatalogueNamesItsSpeciesReservesAndPlacesInTheLanguage()
     {
         const string Named = """
             {"species": [{"id": 1, "name": "Test Deer (Typical)", "define": "TEST_DEER"}, {"id": 2, "name": "Test Fox", "define": "TEST_FOX"}],
-             "reserves": [{"id": 1, "name": "Test Valley"}], "locations": [{"id": 101, "name": "Old Mill", "reserve": 1}], "items": []}
+             "reserves": [{"id": 1, "name": "Test Valley"}], "locations": [{"id": 101, "name": "Old Mill", "reserve": 1, "description": "A lodge.<br/><b>Common Prey</b>"}], "items": []}
             """;
-        var texts = new ItemTexts(new(new() { ["de"] = new() { ["s1.name"] = "Testhirsch (Typical)", ["r1.name"] = "Testtal", ["l101.name"] = "Alte Mühle" } }, []));
+        var texts = new ItemTexts(new(MissionTexts.Languages.ToDictionary(l => l, l => new Dictionary<string, string>
+        { ["s1.name"] = $"{l} Hirsch (Typical)", ["r1.name"] = $"{l} Tal", ["l101.name"] = $"{l} Mühle", ["l101.desc"] = $"{l} Hütte.<br/><b>Beute</b>" }), []));
         state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false) { ItemTexts = texts };
         var recorded = Encoding.UTF8.GetBytes(Named);
 
-        var german = JsonNode.Parse(state.Localized(recorded, "de_DE"))!;
+        foreach (var lang in MissionTexts.Languages)
+        {
+            var said = JsonNode.Parse(state.Localized(recorded, GameTokens.GameLanguageOf(lang)))!;
 
-        var expected = JsonNode.Parse(Named)!;
-        expected["species"]![0]!["name"] = "Testhirsch (Typical)";  // the fox has no text: English
-        expected["reserves"]![0]!["name"] = "Testtal";
-        expected["locations"]![0]!["name"] = "Alte Mühle";
-        Assert.True(JsonNode.DeepEquals(expected, german), german.ToJsonString());
+            var expected = JsonNode.Parse(Named)!;
+            expected["species"]![0]!["name"] = $"{lang} Hirsch (Typical)";  // the fox has no text: English
+            expected["reserves"]![0]!["name"] = $"{lang} Tal";
+            expected["locations"]![0]!["name"] = $"{lang} Mühle";
+            expected["locations"]![0]!["description"] = $"{lang} Hütte.<br/><b>Beute</b>";
+            Assert.True(JsonNode.DeepEquals(expected, said), said.ToJsonString());
+        }
         Assert.Same(recorded, state.Localized(recorded, "en_US"));
-        Assert.Same(recorded, state.Localized(recorded, "fr_FR"));  // a language without texts
+        Assert.Same(recorded, state.Localized(recorded, "zz_ZZ"));  // not a language of the game
     }
 
     [Fact]

@@ -22,7 +22,7 @@ public class HarvestScoreTests : StateTestBase
         var connect = CONNECT;
         connect["species"] = new JsonArray(Enumerable.Range(0, 59).Select(i => (JsonNode?)new JsonObject { ["scale_factor"] = 1.0, ["variant_id"] = i }).ToArray());
         connect["ethical"] = new JsonArray(Enumerable.Range(0, 59).Select(_ => (JsonNode?)new JsonArray(Ammo)).ToArray());
-        state = new State(Db, Py.DumpBytes(connect), BASE, ICON, APP, Facts.Default.Labels, Facts.Default.Textures);
+        state = new State(Db, Py.DumpBytes(connect), BASE, ICON, APP, Facts.Default.Labels, Facts.Default.Textures, facts: FactsWithLists(connect));
         Scoring.Load(O("""{"game_web_host": "static.test"}"""));
         state.NoteLaunch(ME, "start=100&reserve=2"u8.ToArray());
     }
@@ -88,7 +88,9 @@ public class HarvestScoreTests : StateTestBase
         foreach (var sp in species)
             foreach (var gender in new[] { 0, 1 })
             {
-                var (update, paid) = Harvest(sp, gender);
+                // an add-on species is judged by its own list (the connect sample ends before it): take one of it where the usual ammo is not on it
+                var ammo = Facts.Default.Addons.Values.Any(a => a.Species == sp) && !Facts.Default.SpeciesAmmo[sp].Contains(Ammo) ? (int)Facts.Default.SpeciesAmmo[sp][0] : Ammo;
+                var (update, paid) = Harvest(sp, gender, ammo);
                 double score = Py.D(update["score"]), css = Py.D(update["css"]);
                 var what = $"species {sp} ({Facts.Default.Families[sp]}), gender {gender}";
                 if (gender == 1 && NoScoreFemale.Contains(sp))

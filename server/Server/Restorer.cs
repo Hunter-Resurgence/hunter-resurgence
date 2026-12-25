@@ -32,9 +32,10 @@ public static class Restorer
 
     /// <summary>Restore the zip into an account: any zip is accepted and replaces the account's profile rows (no merge;
     /// hunt history stays). target null: the account of the zip's user id. A missing target account is created only from
-    /// that user id and the zip's handle. An existing account is copied aside first (<see cref="Store.Backup"/>) and keeps
-    /// its handle when the zip's is another account's. The zip is kept as `restores/&lt;account&gt;/&lt;sha256&gt;.zip` in dataDir.</summary>
-    /// <exception cref="RestoreException">The zip is refused, the target does not exist, or the new account's handle is taken.</exception>
+    /// that user id. An existing account is copied aside first (<see cref="Store.Backup"/>). The account takes the zip's handle only
+    /// when <see cref="Uploads.MayAdopt"/> allows it; otherwise it keeps its own, a new one is named `user-&lt;uid&gt;` (`-2`, `-3` when taken),
+    /// and a warning of the report says so. The zip is kept as `restores/&lt;account&gt;/&lt;sha256&gt;.zip` in dataDir.</summary>
+    /// <exception cref="RestoreException">The zip is refused, the target does not exist, or the zip's handle is another account's and the account would be new.</exception>
     public static Result Import(State state, string zipPath, long? target, string dataDir, PictureLinks? links = null)
     {
         var sha = Sha256(zipPath);
@@ -47,19 +48,27 @@ public static class Restorer
         if (!exists && id != uid)
             throw new RestoreException($"account {id} does not exist (a new account takes the zip's user id)");
         var zipHandle = model.Profile.Handle ?? model.Identity.Handle;
-        string handle;
-        if (!exists)
-        {
-            handle = zipHandle ?? $"user-{uid}";
-            if (store.AccountByHandle(handle) is not null)
-                throw new RestoreException("the zip's handle belongs to another account: restore it into that account, or settle the handle first");
-        }
-        else
-        {
-            var owner = zipHandle is null ? null : store.AccountByHandle(zipHandle);
-            handle = zipHandle is not null && (owner is null || owner == id) ? zipHandle : (string)store.AccountJson(id)["handle"]!;
-        }
+        // a new account never takes another's name: the operator most likely means that player's account
+        if (!exists && zipHandle is not null && store.AccountByHandle(zipHandle) is not null)
+            throw new RestoreException("the zip's handle belongs to another account: restore it into that account, or settle the handle first");
+        // otherwise the name checks of `review approve` (Uploads.Approve): a name the zip may not give leaves the account its own, and a new account gets a made one
+        var adopt = zipHandle is not null && Uploads.MayAdopt(state, zipHandle, id);
+        var handle = adopt ? zipHandle! : exists ? (string)store.AccountJson(id)["handle"]! : FreeName(state, uid);
+        var note = adopt || zipHandle == handle ? null
+            : zipHandle is not null ? $"name: the zip's name {State.Printable(zipHandle, 64, '?')} is not allowed or is taken: the account {(exists ? "keeps the name" : "is named")} {handle}"
+            : !exists && handle != $"user-{uid}" ? $"name: the zip has none and user-{uid} is not free: the account is named {handle}"
+            : null;
+        if (note is not null)  // a warning of the report, so the stored audit row has it too
+            read = read with { Report = read.Report with { Warnings = [.. read.Report.Warnings, note] } };
         return Apply(state, zipPath, sha, read, id, id, handle, exists, backupDatabase: true, dataDir, null, pictureLinks: links);
+    }
+
+    static string FreeName(State state, long uid)
+    {
+        var name = $"user-{uid}";
+        for (var n = 2; !Uploads.MayAdopt(state, name, uid); n++)
+            name = $"user-{uid}-{n}";
+        return name;
     }
 
     /// <summary>Restore only the pictures of the zip onto an existing account (<see cref="State.PreparePictures"/>) and its avatar; nothing else of the account changes, and no picture of it is removed:
@@ -272,6 +281,21 @@ public static class Restorer
     /// <summary>The saved replies a merge adds: the hunt list and details, the gallery lists and the competition replies (by their names in `extras`). Every other reply (the profiles, friends, missions, ...) is the claim's or the account's own.</summary>
     static readonly string[] Merged = ["Expedition_list", "Public_user_expedition", "Gallery_list", "Page_content_"];
 
+    /// <summary>The report as the operator reads it: its lines quote the zip (keys, file names), so what would break a line or steer a terminal shows as `?`.</summary>
+    static Report Shown(Report report)
+    {
+        static IReadOnlyList<string> Lines(IReadOnlyList<string> lines) => [.. lines.Select(l => State.Printable(l, int.MaxValue, '?'))];
+        return report with
+        {
+            Restored = Lines(report.Restored),
+            Unsupported = Lines(report.Unsupported),
+            Missing = Lines(report.Missing),
+            Warnings = Lines(report.Warnings),
+            Failed = Lines(report.Failed),
+            Rejected = Lines(report.Rejected)
+        };
+    }
+
     /// <summary>What a save adds to an account that has its profile from an archive claim: the saved replies <see cref="Merged"/> (hunts and their details, gallery lists, competitions) and the lodge rows it lacks; one it has stays, and so do its
     /// items, wallet, skills, statistics, achievements, trophies, profile and the play since. The gallery pictures come from <see cref="State.PreparePictures"/> (no replace). Adds the audit row (mode `merge`, which the start em$ rule
     /// does not count as a restored wallet); returns the report.</summary>
@@ -312,7 +336,7 @@ public static class Restorer
             }
             if (same >= 0) held[same] = held[same] with { Taken = true };
         }
-        var text = new StringBuilder(layerA.ToText());
+        var text = new StringBuilder(Shown(layerA).ToText());
         text.AppendLine("account: archive claim kept, missing parts added");
         text.AppendLine($"added: saved replies {extras} of {wanted.Count}, lodge rows {lodges} of {m.Lodges.Count}");
         text.AppendLine(pictures);
@@ -331,7 +355,7 @@ public static class Restorer
         // the other side of a multiplayer harvest (#1041): the kills of this account a harvester's trophy shot links, and the trophy shots of others' kills this account's game took
         con.Exec("UPDATE harvest_links SET owner = ? WHERE owner = $a", to);
         con.Exec("UPDATE photos SET taker = ? WHERE taker = $a", to);
-        foreach (var table in new[] { "tokens", "web_sessions", "restored_ids", "claims", "claim_lookups", "community_progress", "event_prizes", "competition_voids", "competition_prizes", "harvest_flags", "brought_harvests", "mission_rewards", "present_hunts", "present_pickups", "present_prizes", "restore_repairs", "bundle_share_payments", "crash_reports", "admin_messages", "discord_links", "discord_rewards", "bug_bounty", "handle_history", "held_renames", "local_shots", "hit_context", "trophy_posts", "species_reports" })
+        foreach (var table in new[] { "tokens", "web_sessions", "restored_ids", "claims", "claim_lookups", "community_progress", "event_prizes", "competition_voids", "competition_prizes", "harvest_flags", "brought_harvests", "mission_rewards", "present_hunts", "present_pickups", "present_prizes", "restore_repairs", "bundle_share_payments", "crash_reports", "admin_messages", "discord_links", "discord_rewards", "bug_bounty", "handle_history", "held_renames", "local_shots", "hit_context", "trophy_posts", "species_reports", "addon_reports", "heartbeat_marks" })
             con.Exec($"UPDATE {table} SET account_id = ? WHERE account_id = ?", to, from);
         con.Exec("UPDATE accounts SET id = ? WHERE id = ?", to, from);
         con.Exec("UPDATE OR IGNORE account_ips SET account_id = ? WHERE account_id = ?", to, from);  // the addresses (#1758, no foreign key); one the new id has already stays
@@ -380,13 +404,13 @@ public static class Restorer
         a["handle"] = handle;
         a["user_id"] = id;
         a["account_id"] = id;
+        a["hostname"] = handle.ToLowerInvariant();  // the handle's other form, never the zip's own
         a["membership"] = p.MembershipInt;
         a["gender"] = p.Gender;
         a["hunterscore"] = p.Hunterscore;
         SetAvatar(a, m.Account.Face, picture, avatarUrl);
         a["facebook_enabled"] = m.Account.FacebookEnabled;
         a["share_on_facebook"] = m.Account.ShareOnFacebook != 0;
-        Put(a, "hostname", p.Hostname);
         return a;
     }
 
@@ -460,7 +484,7 @@ public static class Restorer
         var p = m.Profile;
         me["id"] = id;
         me["handle"] = handle;
-        Put(me, "hostname", p.Hostname);
+        me["hostname"] = handle.ToLowerInvariant();  // as in the account object
         me["gender"] = p.Gender;
         me["hunterscore"] = p.Hunterscore;
         me["avatar"] = avatarUrl;
@@ -536,7 +560,7 @@ public static class Restorer
             // no Skill/list: tracking and spotting follow the statistics' counts where there are any (Skills.Estimate), a new player's level elsewhere; the weapon skills are a new player's
             var animal = m.Stats?.UserStats["animal"] as JsonObject;
             var estimated = 0;
-            for (var k = 0; k < 59; k++)
+            for (var k = 0; k < state.SpeciesCount; k++)
             {
                 var (tracking, spotting) = Skills.Estimate(animal?[k.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
                 SkillXp("tracking", k, tracking ?? Skills.Xp(1));
@@ -545,6 +569,8 @@ public static class Restorer
             }
             dropped.Add(estimated == 0 ? SkillsNotInTheZip : SkillsNotInTheZipEstimated);
         }
+        if (empty.Contains("skills"))
+            state.AddAddonSkills(con);  // a Skill/list of an older game ends before the add-ons
 
         if (m.Stats is { } st && empty.Contains("statistics"))
             PlayerRows.SetStatistics(con, st.UserStats, st.Distance, st.Duration, st.BustThroughScore, st.LaneBanditScore);
@@ -582,7 +608,7 @@ public static class Restorer
         if (m.Identity.SteamId64 is not null) dropped.Add("the zip's Steam id: a claim, not proof; the account's Steam id is only the one the server verified");
         dropped.Add("the zip's claim hash: a per-PC key, not proof of the account");
 
-        var text = new StringBuilder(layerA.ToText());
+        var text = new StringBuilder(Shown(layerA).ToText());
         text.AppendLine($"account: {(filled is not null ? "profile kept, only what it had no row for was added" : replaced ? "profile replaced" : "created")}");
         if (backup is not null) text.AppendLine($"old database copied to {Path.GetFileName(backup)}");
         foreach (var line in lines) text.AppendLine(line);

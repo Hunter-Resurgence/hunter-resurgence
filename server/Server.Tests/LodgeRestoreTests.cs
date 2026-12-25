@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Resurgence.Server;
 using static Resurgence.Server.Tests.Fixtures;
 
@@ -52,16 +53,13 @@ public class LodgeRestoreTests : StateTestBase
         using (var con = state.Store.Open(player))
             foreach (var source in new[] { "/game/user/lodges", "/game/user/lodge" })  // a lodge has two rows: the list entry and the single entry; both reach the game and the website
                 con.Exec("INSERT INTO lodges (account_id, source, id, node) VALUES ($a, ?, '5', ?)", source, odd);
+        using (var con = state.Store.Open(player))
+            PlayerRows.AddTrophy(con, "/game/user/trophies", "77", (JsonObject)JsonNode.Parse("""{"id": 77, "species": 1}""")!);
         foreach (var slots in new[] { Reply(state.LodgesReply(player))[0]!["animal_slots"]!.AsArray(), Reply(state.LodgeReply(player, 5)!)["animal_slots"]!.AsArray() })
         {
-            Assert.Equal(3, slots.Count);
-            Assert.Equal(77, (int)slots[2]!["trophy_id"]!);
-            Assert.Equal(1, (int)slots[0]!["slot_id"]!);
-            Assert.Equal(2, (int)slots[1]!["slot_id"]!);
-            Assert.Null(slots[0]!["trophy_id"]);  // an odd id is sent as an empty slot
-            Assert.Null(slots[1]!["trophy_id"]);
-            Assert.Null(slots[0]!["trophy_details"]);
-            Assert.Null(slots[1]!["trophy_details"]);
+            var slot = Assert.Single(slots);  // an odd id names no trophy: its slot is left out
+            Assert.Equal(3, (int)slot!["slot_id"]!);
+            Assert.Equal(77, (int)slot["trophy_id"]!);
         }
         Assert.NotNull(state.TrophiesReply(player));
     }
@@ -85,8 +83,17 @@ public class LodgeRestoreTests : StateTestBase
         using (var con = state.Store.Open(player))
             foreach (var source in new[] { "/game/user/lodges", "/game/user/lodge" })
                 con.Exec("INSERT INTO lodges (account_id, source, id, node) VALUES ($a, ?, '6', ?)", source, node);
-        foreach (var slot in new[] { Reply(state.LodgesReply(player))[0]!["animal_slots"]![0]!, Reply(state.LodgeReply(player, 6)!)["animal_slots"]![0]! })
+        if (sent is { } id)
+            using (var con = state.Store.Open(player))
+                PlayerRows.AddTrophy(con, "/game/user/trophies", $"{id}", new JsonObject { ["id"] = id });
+        foreach (var slots in new[] { Reply(state.LodgesReply(player))[0]!["animal_slots"]!.AsArray(), Reply(state.LodgeReply(player, 6)!)["animal_slots"]!.AsArray() })
         {
+            if (sent is null)
+            {
+                Assert.Empty(slots);  // no id, no trophy: left out
+                continue;
+            }
+            var slot = Assert.Single(slots)!;
             Assert.Equal(sent, (long?)slot["trophy_id"]);
             Assert.Equal(1, (int)slot["slot_id"]!);
         }

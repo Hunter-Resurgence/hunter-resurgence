@@ -2,7 +2,8 @@ using System.Text.Json.Nodes;
 
 namespace Resurgence.Server;
 
-/// <summary>`admin carcasses` (#2175): what was stored of carcass pick-ups (<see cref="Facts.IsCarcass"/>) before the server knew them.</summary>
+/// <summary>`admin carcasses` (#2175): what was stored of elk carcass pick-ups (<see cref="Facts.IsCarcass"/>) before the server knew them.
+/// The doe carcass (#2224) needs no correction: the server knew it before its content package was published, so none was ever stored.</summary>
 public sealed partial class State
 {
     /// <summary>The kinds of row <see cref="CorrectCarcasses"/> changes: each line's `change`.</summary>
@@ -36,6 +37,7 @@ public sealed partial class State
                 if (lines.Count > 0)
                 {
                     Aggregates.Rebuild(con, id);
+                    Recount(con);  // a carcass's event leaves the counts of unfinished objectives
                     Store.RotateCardToken(con);
                 }
                 con.Commit();
@@ -91,7 +93,9 @@ public sealed partial class State
             var uncorrected = !Is(was, Facts.CarcassSpecies) || !Is(Py.FromSql(k[1]), Facts.CarcassSpecies);
             if (page is not null && Py.IsNum(page["expedition_id"]))
             {
-                var hits = KillHits(con, Py.FromSql(k[4]), old);
+                // what the server before the carcasses were known counted, by its own lookup: the hits since the latest sighting of any kind
+                var hits = con.Rows(HitsSince("(SELECT MAX(id) FROM events WHERE account_id = $a AND event = 7 AND individual = ?1 AND id < k.id)") + " ORDER BY events.id",
+                                    Py.FromSql(k[4]), old).Select(r => Parse(r[1])).ToList();
                 var ethical = Ethical(was, page["texture_id"], hits, HarvestEvent(con, old));
                 string[][] paths = hits.Count > 0 ? [["animal", Py.Str(was)], ["weapon", Py.Str(hits[^1]["weapon_id"]), Py.Str(hits[^1]["ammunition_id"])]] : [["animal", Py.Str(was)]];
                 foreach (var path in paths)
@@ -144,6 +148,8 @@ public sealed partial class State
                                        + " AND individual = ?1 AND id > ?2), 9223372036854775807) AND id <= COALESCE((SELECT MIN(first_event) FROM expeditions WHERE account_id = $a AND first_event >= ?2), 9223372036854775807)"
                                        + " ORDER BY id", Py.FromSql(r[2]), r[0]))
             {
+                if (SpawnBefore(con, sighting["individual"], (long)r[0]) is { Count: > 0 } earlier && !Facts.IsCarcassSighting(earlier))
+                    break;  // a living animal had the number first: they are its
                 Flag((long)c[0], null);
                 var counter = (long)c[1] == 11 ? "spots" : "tracks";
                 if (spotted.Add(((long)c[2], (long)c[1], Convert.ToString(r[2], System.Globalization.CultureInfo.InvariantCulture)!)))
