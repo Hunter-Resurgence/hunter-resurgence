@@ -675,25 +675,37 @@ test('one slow answer between fast ones does not move the time to normal, two in
     plan: `0 000 5.000\n${T + 40} 200 0.050\n${T + 200} 200 1.200\n${T + slow} 200 0.050\n`,
   }).summary;
   assert.match(back(220), /back under 1 s \| 35 s after/);
+  assert.match(back(220), /\| Single slow answers ignored \| 1, the slowest 1\.2 s \|/);
   assert.match(back(240), /back under 1 s \| 235 s after/);
 });
 
 test('a log that was read only in part is not measured, not a low count', () => {
   const { summary } = measure({ done: 'healthy\n' }, { 'old.log': request(5), 'new.log': request(50) + request(60, 502), plan: '0 200 0.010\n' });
-  assert.match(summary, /first 5 minutes \| not measured: the log of the new server covers only 10 s \|/);
+  assert.match(summary, /first 5 minutes \| at least 1, log read in part \(covers only 10 s\) \|/);
+  assert.match(alert(record({ errors: 'at least 21, log read in part (covers only 40 s)' })).sent.content, /at least 21[^\n]*\(limit 20\)/);
 });
 
-test('a watch ended by a rollback by hand or by the next roll-out alerts nobody', () => {
-  const { summary } = measure({ done: 'healthy\n', stop: '' }, { 'old.log': request(5), 'new.log': request(40), plan: '0 000 5.000\n' });
-  assert.match(summary, /\| Watch \| ended by a rollback by hand \|/);
-  assert.equal(alert(summary).sent, null);
+test('a watch ended on purpose judges what it has, without what it could not measure and without the command', () => {
+  const byHand = record({ verdict: 'failed (see the log of the deploy job)', normal: 'not measured', hunts: '3 / not measured: watched only 40 s of the new server', errors: '90' }) + '| Watch | ended by a rollback by hand |\n';
+  const { sent } = alert(byHand);
+  for (const part of ['roll-out failed', '90 5xx answers']) assert.ok(sent.content.includes(part), sent.content);
+  assert.doesNotMatch(sent.content, /not measured|rollout\.sh rollback/);
+  assert.equal(alert(record({ normal: 'not measured', errors: 'at least 3, log read in part (covers only 40 s)' }) + '| Watch | ended by a rollback by hand |\n').sent, null);
+});
 
-  const dir = host({ files: images(['e', 'c']) });
-  mkdirSync(join(dir, 'rollout-record/11-1'), { recursive: true });
-  assert.equal(rollout(dir, ['e'], { ROLLOUT_ID: '12-1' }).status, 0);
-  const waited = rollout(dir, ['wait', '11-1']).out;
-  assert.match(waited, /ended by the next roll-out/);
-  assert.equal(alert(waited).sent, null);
+test('how a roll-out ended still alerts when the next roll-out ended its watch', () => {
+  for (const [verdict, alerts] of [['failed (see the log of the deploy job)', true], ['healthy', false]]) {
+    const dir = host({ files: images(['e', 'c']) });
+    mkdirSync(join(dir, 'rollout-record/11-1'), { recursive: true });
+    writeFileSync(join(dir, 'rollout-record/11-1/sha'), 'a'.repeat(40) + '\n');
+    writeFileSync(join(dir, 'rollout-record/11-1/done'), `${verdict}\n`);
+    assert.equal(rollout(dir, ['e'], { ROLLOUT_ID: '12-1' }).status, 0);
+    const waited = rollout(dir, ['wait', '11-1']).out;
+    assert.match(waited, /ended by the next roll-out/);
+    const { sent } = alert(waited);
+    assert.equal(sent !== null, alerts, waited);
+    if (sent) assert.match(sent.content, /- roll-out failed/);
+  }
 });
 
 // ---- the alert ----
@@ -732,7 +744,7 @@ test('the repository variables move the limits; what is not a number leaves the 
 });
 
 test('what was not measured alerts too', () => {
-  const r = alert(record({ hunts: '3 / not measured: watched only 40 s of the new server', normal: 'not reached: still slow or unanswered 900 s after the last answered request', errors: 'not measured: the log of the new server covers only 40 s' }));
+  const r = alert(record({ hunts: '3 / not measured: watched only 40 s of the new server', normal: 'not reached: still slow or unanswered 900 s after the last answered request', errors: 'at least 0, log read in part (covers only 40 s)' }));
   for (const part of ['not reached', 'hunts cut: not measured', 'covers only 40 s']) assert.ok(r.sent.content.includes(part), r.sent.content);
   for (const text of [null, 'No roll-out record: the report failed (~/web/rollout-record/1-1/measure.log).\n']) assert.match(alert(text).sent.content, /there is no roll-out record/);
 });

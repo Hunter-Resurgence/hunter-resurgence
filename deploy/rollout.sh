@@ -61,9 +61,10 @@ else:
 
 # one `<epoch second> <HTTP status> <seconds taken>` line per probe of /stats/online
 probes = [(int(p[0]), p[1] == "200", float(p[2])) for p in (l.split() for l in lines("probes") or []) if len(p) == 3]
-since = [] if first is None else [(t, got and took < 1, got) for t, got, took in probes if t >= int(first)]
+answers = [] if first is None else [(t, got and took < 1, got, took) for t, got, took in probes if t >= int(first)]
 # one slow 200 between two fast answers is no stall (a recount of the public counts takes one request); two bad probes in a row are
-since = [(t, ok or (got and 0 < i < len(since) - 1 and since[i - 1][1] and since[i + 1][1])) for i, (t, ok, got) in enumerate(since)]
+single = [i for i in range(1, len(answers) - 1) if answers[i][2] and not answers[i][1] and answers[i - 1][1] and answers[i + 1][1]]
+since = [(t, ok or i in single) for i, (t, ok, got, took) in enumerate(answers)]
 fast = None
 for t, ok in reversed(since):
     if not ok:
@@ -101,7 +102,7 @@ else:
     # the watch asks /stats/game about every 2 s, so a log that was read in full goes on past the 5 minutes
     seen = max([*answered("new.log"), *answered("errors.log"), start]) - start
     if seen < 270:
-        errors = f"not measured: the log of the new server covers only {seen:.0f} s"
+        errors = f"at least {errors}, log read in part (covers only {seen:.0f} s)"
 
 sha = (lines("sha") or ["?"])[0][:12]
 verdict = (lines("done") or ["had not ended"])[0]
@@ -112,7 +113,9 @@ print(f"""### Roll-out record of {sha}: {verdict}
 | Gap: last answered request to the new server's first | {gap} |
 | Hunts running before / cut | {running} / {cut} |
 | `/stats/online` back under 1 s | {normal} |
-| 5xx answers in the new server's first 5 minutes | {errors} |""" + ("" if lines("stop") is None else "\n| Watch | ended by a rollback by hand |"))
+| 5xx answers in the new server's first 5 minutes | {errors} |"""
+      + ("" if not single else f"\n| Single slow answers ignored | {len(single)}, the slowest {max(answers[i][3] for i in single):.1f} s |")
+      + ("" if lines("stop") is None else "\n| Watch | ended by a rollback by hand |"))
 PY
 )
 # `rollout.sh wait <ROLLOUT_ID>`: the record of that roll-out, once the measurement has written it, for the deploy run's summary
@@ -120,12 +123,14 @@ if [ "${1:-}" = wait ]; then
 	record=rollout-record/${2:-}
 	n=0
 	while [ -d "$record" ] && [ ! -f "$record/summary.md" ] && [ "$n" -lt 324 ]; do sleep 5; n=$((n + 1)); done # 27 min: the measurement stops after 25
-	if [ -f "$record.superseded" ]; then echo "No roll-out record: the watch was ended by the next roll-out."; exit 0; fi
+	# the marker holds the record's heading, so that how that roll-out ended still reaches the alert
+	if [ -f "$record.superseded" ]; then cat "$record.superseded"; echo "No roll-out record: the watch was ended by the next roll-out."; exit 0; fi
 	cat "$record/summary.md" 2> /dev/null || echo "No roll-out record: nothing was rolled out, another roll-out started, or the measurement did not finish (docs/deploy.md)."
 	exit 0
 fi
 # `rollout.sh measure <record folder> <server container before the roll-out>`: started by record_start beside the roll-out. It follows that container's log until it stops and asks
-# /stats/online through Caddy every 2 s until the roll-out has ended, 300 s have passed since and the last 180 s of answers came back under 1 s (25 min at most), then writes <record folder>/summary.md.
+# /stats/online through Caddy every 2 s until the roll-out has ended, 300 s have passed since and the last 180 s of answers came back under 1 s, one slower 200 between two such answers aside (25 min
+# at most), then writes <record folder>/summary.md.
 if [ "${1:-}" = measure ]; then
 	record=$2 old=$3
 	domain=$(sed -n 's/^SITE_DOMAIN=//p' .env)
@@ -197,34 +202,39 @@ if [ "${1:-}" = alert ]; then
 		reasons="$reasons
 - $1"
 	}
-	# a watch that was ended on purpose judges nothing
-	if [ -n "$(row Watch)" ] || grep -q 'ended by the next roll-out' "$file" 2> /dev/null; then
-		echo "no alert: the watch was ended by a rollback by hand or by the next roll-out"
-		exit 0
-	fi
+	# a watch that was ended on purpose (a rollback by hand, the next roll-out) still judges what it has, only what it could not measure is no reason
+	ended=
+	if [ -n "$(row Watch)" ] || grep -q 'ended by the next roll-out' "$file" 2> /dev/null; then ended=1; fi
+	unmeasured() { [ -n "$ended" ] || why "$1"; }
 	gap=$(row Gap)
 	verdict=$(sed -n '1s/^### Roll-out record of [^:]*: //p' "$file" 2> /dev/null | tr -d '\r')
 	# a roll-out that did not end healthy, whatever the numbers say
 	case $verdict in ''|healthy) ;; *) why "roll-out $verdict";; esac
 	case $gap in
-		'') why "there is no roll-out record";;
+		'') unmeasured "there is no roll-out record";;
 		none:*) ;; # the server was not replaced: nothing to judge
 		*)
 			# shellcheck disable=SC2016 # the backquotes of the row's name
 			normal=$(row '`/stats/online`')
 			case $normal in
 				[0-9]*) [ "${normal%% *}" -le "$seconds_max" ] || why "/stats/online was back under 1 s only after ${normal%% *} s (limit $seconds_max s)";;
-				*) why "time until /stats/online is back under 1 s: ${normal:-not measured}";;
+				'not reached'*)
+					after=${normal#*unanswered }
+					if [ -z "$ended" ] || [ "${after%% *}" -gt "$seconds_max" ]; then why "time until /stats/online is back under 1 s: $normal"; fi;;
+				*) unmeasured "time until /stats/online is back under 1 s: ${normal:-not measured}";;
 			esac
 			cut=$(row 'Hunts running') cut=${cut#* / }
 			case $cut in
-				''|*[!0-9]*) why "hunts cut: ${cut:-not measured}";;
+				''|*[!0-9]*) unmeasured "hunts cut: ${cut:-not measured}";;
 				*) [ "$cut" -le "$cut_max" ] || why "$cut hunts cut (limit $cut_max)";;
 			esac
 			errors=$(row '5xx answers')
 			case $errors in
 				none:*) ;;
-				''|*[!0-9]*) why "5xx answers in the first 5 minutes: ${errors:-not measured}";;
+				'at least '*)
+					counted=${errors#at least }
+					if [ "${counted%%,*}" -gt "$errors_max" ]; then why "5xx answers in the first 5 minutes: $errors (limit $errors_max)"; else unmeasured "5xx answers in the first 5 minutes: $errors"; fi;;
+				''|*[!0-9]*) unmeasured "5xx answers in the first 5 minutes: ${errors:-not measured}";;
 				*) [ "$errors" -le "$errors_max" ] || why "$errors 5xx answers in the first 5 minutes (limit $errors_max)";;
 			esac;;
 	esac
@@ -238,8 +248,8 @@ if [ "${1:-}" = alert ]; then
 	short=$(printf %.12s "${SHA:-}")
 	message="Deploy alert: ${TAG:-?} ($short)${verdict:+, roll-out $verdict}$reasons
 Run: ${RUN_URL:-?}"
-	# without a record nothing may have been rolled out, and a rolled-back one needs no command
-	[ -z "$gap" ] || [ "$verdict" = 'rolled back to the previous images' ] || message="$message
+	# without a record nothing may have been rolled out, a rolled-back one needs no command, and after a watch ended on purpose somebody is already at it
+	[ -z "$gap" ] || [ -n "$ended" ] || [ "$verdict" = 'rolled back to the previous images' ] || message="$message
 To go back to the version before, on the VPS: \`cd ~/web && sh rollout.sh rollback $short\`"
 	[ -z "${DEPLOY_ALERT_TEST:-}" ] || message="TEST, nothing happened. $message"
 	body=$(mktemp) || lost "the alert was not sent: its text could not be written"
@@ -469,14 +479,18 @@ retain() {
 # Every command here is bounded, a client that ignores SIGTERM too (-k; --init lets it end the python in the container); a failed one leaves its value "not measured".
 record_start() {
 	case ${ROLLOUT_ID:-} in ''|*[!0-9-]*) return;; esac
-	# a measurement that still runs ends when its folder goes; its `wait` is told why
-	superseded=
-	for measured in rollout-record/*/; do
-		if [ -d "$measured" ] && [ ! -f "${measured}summary.md" ]; then superseded="$superseded ${measured%/}"; fi
+	# a measurement that still runs ends when its folder goes; a marker tells its `wait` why, with the record's heading when that roll-out had ended
+	for measured in rollout-record/*; do
+		if [ -d "$measured" ] && [ ! -f "$measured/summary.md" ]; then
+			heading=
+			[ ! -f "$measured/done" ] || heading="### Roll-out record of $(cut -c1-12 "$measured/sha"): $(cat "$measured/done")"
+			rm -rf "$measured"
+			echo "$heading" > "$measured.superseded"
+		else
+			rm -rf "$measured"
+		fi
 	done
-	rm -rf rollout-record
 	mkdir -p "rollout-record/$ROLLOUT_ID" || return
-	for measured in $superseded; do : > "$measured.superseded"; done
 	record=rollout-record/$ROLLOUT_ID
 	echo "$sha" > "$record/sha"
 	cp "$0" "$record/rollout.sh" # the next deploy's scp overwrites $0 while the measurement may still run
