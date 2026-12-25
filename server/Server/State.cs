@@ -885,6 +885,90 @@ public sealed partial class State
     // ponytail: one lock object per account ever seen, never pruned; a few thousand objects
     internal object PhotoLock(long account) => photoLocks.GetOrAdd(account, _ => new());
 
+    /// <summary>How long a game's photo upload is held open while the account's pictures are locked, before it is answered `429`.</summary>
+    public TimeSpan UploadWait { get; set; } = TimeSpan.FromSeconds(20);
+
+    /// <summary>The uploads held open for that now, by account: each holds its body in memory, so there are only so many, and only a few of one account.</summary>
+    readonly Dictionary<long, int> heldUploads = [];
+
+    /// <summary>A place to hold an upload of the account open in; false when the account or the server has no more.</summary>
+    internal bool HoldUpload(long account)
+    {
+        lock (heldUploads)
+        {
+            var mine = heldUploads.GetValueOrDefault(account);
+            if (mine >= 3 || heldUploads.Values.Sum() >= 16) return false;
+            heldUploads[account] = mine + 1;
+            return true;
+        }
+    }
+
+    bool UploadHeld(long account)
+    {
+        lock (heldUploads)
+            return heldUploads.ContainsKey(account);
+    }
+
+    internal void ReleaseUpload(long account)
+    {
+        lock (heldUploads)
+            if (--heldUploads[account] == 0) heldUploads.Remove(account);
+    }
+
+    readonly System.Collections.Concurrent.ConcurrentDictionary<long, AccountGate> restoreLocks = new();
+
+    /// <summary>Held, for the whole of it, by whatever restores, revokes or deletes an account (#1863): one of them at a time for one account, while other accounts go on. A restore takes it for the account and for the user id it restores,
+    /// the lower number first. Taken before <see cref="PhotoLock"/> and before the decision locks of <see cref="Uploads"/> and <see cref="Claims"/>, which are never held over a call of the picture store or of a picture link.
+    /// Only the operator's commands wait for it: a request of a player never does (<see cref="PlayerHold"/>).</summary>
+    internal AccountGate RestoreLock(long account) => restoreLocks.GetOrAdd(account, _ => new());
+
+    /// <summary>A restore, revoke or delete of the account is at work (on another thread).</summary>
+    internal bool Restoring(long account) => RestoreLock(account).Held;
+
+    /// <summary>A lock of the account that a restore or delete can hold (the picture lock, the shot lock), for a request of a player: null, at once, while one is at work, so that no request waits for it.
+    /// Another writer's short hold is waited out, looking again for a restore meanwhile.</summary>
+    internal Hold? PlayerHold(long account, object gate)
+    {
+        if (Restoring(account) || !TryLockPictures(account, gate))
+            return null;
+        if (!Restoring(account))
+            return new Hold(gate);
+        Monitor.Exit(gate);  // one began between the look and the lock
+        return null;
+    }
+
+    /// <summary>The requests that wait for another writer of an account's pictures now: each waits on a server thread, so only a few of one account do, and the next is turned away at once.</summary>
+    readonly Dictionary<long, int> waitingRequests = [];
+
+    /// <summary>Take the lock for a request of a player: false when a restore or delete of the account holds it, or too many of the account's requests wait for it already.</summary>
+    internal bool TryLockPictures(long account, object gate)
+    {
+        if (Monitor.TryEnter(gate)) return true;
+        lock (waitingRequests)
+        {
+            var waiting = waitingRequests.GetValueOrDefault(account);
+            if (waiting >= 2) return false;
+            waitingRequests[account] = waiting + 1;
+        }
+        try
+        {
+            while (!Monitor.TryEnter(gate, 20))  // short: a restore leaves only a gap between two pictures (OfPictures)
+                if (Restoring(account))
+                    return false;
+            return true;
+        }
+        finally
+        {
+            lock (waitingRequests)
+                if (--waitingRequests[account] == 0) waitingRequests.Remove(account);
+        }
+    }
+
+    internal readonly struct Hold(object gate) : IDisposable
+    {
+        public void Dispose() => Monitor.Exit(gate);
+    }
+
     /// <summary>Store an upload in <see cref="Photos"/> as <see cref="PhotoName"/>, once; return the file name, null if the id is unknown, the part (the picture or its thumbnail) is stored already with other bytes, or `admit` says no.
     /// All under <see cref="PhotoLock"/> of the photo's owner: the row is read, a part stored already with these very bytes (the game's retry of an upload whose reply it lost, or the upload of the same part that got there first) returns its name,
     /// without writing or asking `admit`, and a main picture the row was never linked to (the object was written, the link was not) is linked then and there. Otherwise `admit(thumbnailFirst)` charges the upload
@@ -1339,6 +1423,8 @@ public sealed partial class State
         }
         if (upkeep)  // accounts older than an add-on have no skill row for its species
             AddMissingAddonSkills();
+        if (upkeep)
+            MarkHardDaysPaidByHand();
         // `recount` false (the serving start, which runs it after it listens, or not at all while nothing it reads changed: <see cref="StartPasses"/>): the hunterscores are left as stored
         if (upkeep && recount)
             RecountHunterscores();
@@ -4058,12 +4144,24 @@ public sealed partial class State
                 taken = con.Rows("SELECT account_id FROM photos WHERE id = ? AND taker = $a", id).FirstOrDefault();
             if (taken is not null)
                 owner = (long)taken[0];
-            using (var con = Con(owner))
-                name = SavePhoto(con, id, data, Admit, part);
+            // a restore writing the account's pictures, or a delete, holds the lock: this does not wait it out on a thread. The route asks again (GameApi): a 429 sent to the game at once could cost a picture taken in a hunt.
+            // another upload's short hold is waited out
+            var pictures = PhotoLock(owner);
+            if (!TryLockPictures(owner, pictures))
+                return (429, "{\"error\": {\"code\": 429, \"message\": \"Try again\"}}"u8.ToArray());
+            try
+            {
+                using (var con = Con(owner))
+                    name = SavePhoto(con, id, data, Admit, part);
+                if (part == "thumb" && !string.IsNullOrEmpty(name) && owner == account)
+                    AdoptGamePicture(account, id, data);  // a look-at-self picture's thumbnail is the player's avatar (#1782)
+            }
+            finally
+            {
+                Monitor.Exit(pictures);
+            }
             if (part == "" && !string.IsNullOrEmpty(name) && TrophyFeed is { } feed) QueueTrophySafely(owner, id, feed);  // #2053
         }
-        if (part == "thumb" && !string.IsNullOrEmpty(name))
-            AdoptGamePicture(account, id, data);  // a look-at-self picture's thumbnail is the player's avatar (#1782)
         if (capped)
             Refused(account, $"{PhotoDayCaps.Uploads} photo uploads or {PhotoDayCaps.Bytes >> 20} MiB a day");
         if (string.IsNullOrEmpty(name))

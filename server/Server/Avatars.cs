@@ -183,8 +183,8 @@ public sealed partial class State
     /// It writes what a restore does: `avatar_url`, `face` (always a 3D face), `avatar` and `avatar_id` (the head's picture for a picture) where the account has them. Under <see cref="PhotoLock"/>: the picture it names is not deleted while it is made the avatar.</summary>
     public bool SetAvatar(long account, long? id, bool game = false)
     {
-        lock (PhotoLock(account))
-            return SetAvatarTo(account, id, game ? GameAvatar(account)?.Name : HasImportedAvatar(account) ? ImportedAvatar : null);
+        using var pictures = PlayerHold(account, PhotoLock(account)) ?? throw new AccountBusyException();
+        return SetAvatarTo(account, id, game ? GameAvatar(account)?.Name : HasImportedAvatar(account) ? ImportedAvatar : null);
     }
 
     /// <summary>The avatar of <see cref="SetAvatar"/> with the account's own picture `own` already known (null: it has none), which a caller that wrote or found it names without asking the store again.</summary>
@@ -275,6 +275,11 @@ public sealed partial class State
                 }
             }
             if (picture is null) continue;
+            if (OperatorCommand.StopHere())
+            {
+                lines.Add($"stopped: the server is stopping; the accounts from {account} on were not looked at: run it again");
+                break;
+            }
             took++;
             lock (PhotoLock(account))  // the check and the write are one step with this process's other writers of the account's pictures
             {
@@ -348,7 +353,7 @@ public sealed partial class State
                 lock (PhotoLock(account))
                 {
                     Photos.Write(account, ImportedAvatar, bytes);
-                    Store.SetAvatar(account, PhotoUrl(account, ImportedAvatar), null);
+                    if (StillThere(account, ImportedAvatar)) Store.SetAvatar(account, PhotoUrl(account, ImportedAvatar), null);
                 }
     }
 
@@ -419,6 +424,13 @@ public sealed partial class State
     /// <summary>`admin avatars`: for each account (or `only`) whose avatar is the default or a dead upload link, find the uploaded avatar its restored data names (the default avatar, which a restore writes, is no choice and never names one; with no other avatar in it, the archived
     /// user id of its claim), download it (<see cref="PictureLinks"/>) and set it as after a restore. A stored picture, a stock avatar other than the default and an account `admin avatar reset` was run for are never touched.
     /// One line per account: id, handle, result. `dry`: nothing is fetched or changed; the line says what would be tried.</summary>
+    // a stop ends the wait and keeps the report of what was done
+    static async Task<ReadOnlyMemory<byte>?> Fetched(PictureLinks links, string url)
+    {
+        try { return await links.Download(url).WaitAsync(OperatorCommand.Stop); }
+        catch (OperationCanceledException) when (OperatorCommand.Stop.IsCancellationRequested) { return null; }
+    }
+
     public async Task<List<string>> SweepAvatars(PictureLinks links, long? only, bool dry)
     {
         var lines = new List<string>();
@@ -433,11 +445,16 @@ public sealed partial class State
             if (saved.Any(IsListedAvatar)) { }  // the player chose another stock avatar: no fetch
             else if (saved.Select(UploadUid).FirstOrDefault(u => u is not null) is { } named) uid = named;
             else if (saved.Count == 0) uid = Store.ArchivedUid(account)?.ToString();
+            if (OperatorCommand.StopHere())
+            {
+                lines.Add($"stopped: the server is stopping; the accounts from {account} on were not looked at: run it again");
+                break;
+            }
             var handle = (string)Store.AccountJson(account)["handle"]!;
             string result;
             if (uid is null) result = "no uploaded avatar";
             else if (dry) result = $"would fetch the avatar of user {uid}";
-            else if (await links.Download(AvatarFetchUrl(uid)) is not { } bytes) result = "fetch failed";
+            else if (await Fetched(links, AvatarFetchUrl(uid)) is not { } bytes) result = OperatorCommand.StopHere() ? "not fetched: the server is stopping, run it again" : "fetch failed";
             else
                 lock (PhotoLock(account))  // after the download: no await under the lock
                 {

@@ -405,6 +405,7 @@
   <data name="GameSettings.Windowed" xml:space="preserve"><value>Ablakos</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Függőleges szinkron</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Képernyőfelbontás</value></data>
+  <data name="GameSettings.PageSize" xml:space="preserve"><value>Játékbeli oldalak mérete</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
   <data name="GameSettings.Scene" xml:space="preserve"><value>Táj összetettsége</value></data>
   <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Meghatározza, milyen messzire látsz (alacsony 220 m, közepes 270 m, magas és nagyon magas 320 m), és milyen sűrű a növényzet.</value></data>
@@ -1972,6 +1973,7 @@ Több videomemóriát használ, mint a szokásos megjelenítő. Kapcsolja ki, ha
 Teljes képernyő: a képernyő csak a játéké. Az átváltás tovább tart.
 Ablakos: a játék egy szokásos ablakban fut.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Hány képpontot rajzol a játék, és másodpercenként hányszor frissül a képernyő. A kisebb felbontás gyorsabb, de kevésbé éles.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Nagyobban jeleníti meg a játék saját oldalait: felszerelés, küldetések, térkép, beállítások, trófeacsarnok, pontozólapok és a betöltőképernyő. A vadászat nézete és a képernyőn lévő kijelzés nem változik. Kis játékablakban az oldalak csak addig nagyobbak, amíg egészben elférnek. A játék következő indításától érvényes.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Együtt állítja a táj összetettségét, a textúrák és az árnyékok minőségét. Alacsonyabban gyorsabb, magasabban szebb.
 Egyéni: a három külön van beállítva a speciális beállításokban.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Távolságok és súlyok a játékban, az indítóban és a weboldalon: méter és kilogramm, vagy yard és font.</value></data>
