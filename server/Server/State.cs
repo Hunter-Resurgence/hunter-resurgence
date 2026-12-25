@@ -2191,6 +2191,7 @@ public sealed partial class State
         var gameLanguage = LaunchLanguageOf(account);  // the item texts the game shows in its inventory and when it places an item, in the language it started in
         ItemTexts.ApplyInfos(reply["items_locale"], gameLanguage);
         ItemTexts.ApplyInfos(inventory["infos"], gameLanguage);
+        ItemTexts.ApplyPlaces(reply["locations_descr"], gameLanguage);
         var own = Store.AccountJson(account);
         own["use_imperial"] = Store.UsesImperial(account) ? 1 : 0;  // the game converts yards and pounds when it is non-zero
         if (AvatarSite is { } site && AvatarUrl(account, site) is { } shared) own["avatar_url"] = shared;  // the other players' Teams page draws this link: one every PC reaches
