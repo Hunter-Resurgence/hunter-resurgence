@@ -164,7 +164,15 @@
   <data name="Settings.CacheGameRunning" xml:space="preserve"><value>Cierra primero el juego y vacía después su caché.</value></data>
   <data name="Settings.CacheFailed" xml:space="preserve"><value>No se pudieron eliminar algunos archivos. Inténtalo de nuevo más tarde.</value></data>
   <data name="Friends.Title" xml:space="preserve"><value>Amigos ({0})</value></data>
-  <data name="Friends.Search" xml:space="preserve"><value>Buscar otros cazadores…</value></data>
+  <data name="Friends.Requests" xml:space="preserve"><value>Solicitudes de amistad ({0})</value></data>
+  <data name="Friends.Filter" xml:space="preserve"><value>Filtra amigos o busca cazadores...</value></data>
+  <data name="Friends.Online" xml:space="preserve"><value>En línea ({0})</value></data>
+  <data name="Friends.Offline" xml:space="preserve"><value>Desconectados ({0})</value></data>
+  <data name="Friends.Yours" xml:space="preserve"><value>Tus amigos ({0})</value></data>
+  <data name="Friends.Others" xml:space="preserve"><value>Otros cazadores ({0})</value></data>
+  <data name="Friends.SendMessageTo" xml:space="preserve"><value>Enviar mensaje a {0}</value></data>
+  <data name="Friends.More" xml:space="preserve"><value>Más acciones para {0}</value></data>
+  <data name="Friends.ViewProfile" xml:space="preserve"><value>Ver perfil</value></data>
   <data name="Friends.SendMessage" xml:space="preserve"><value>Enviar mensaje</value></data>
   <data name="Friends.Remove" xml:space="preserve"><value>Eliminar</value></data>
   <data name="Friends.RemoveConfirm" xml:space="preserve"><value>¿Seguro que quieres eliminar a {0} de tu lista de amigos?</value></data>
@@ -174,12 +182,8 @@
   <data name="Friends.SearchLimit" xml:space="preserve"><value>Has buscado demasiadas veces. Vuelve a intentarlo dentro de una hora.</value></data>
   <data name="Friends.SendRequest" xml:space="preserve"><value>Enviar solicitud de amistad</value></data>
   <data name="Friends.RequestSent" xml:space="preserve"><value>Solicitud de amistad enviada</value></data>
-  <data name="Friends.Request" xml:space="preserve"><value>Solicitud de amistad {0} de {1}</value></data>
-  <data name="Friends.WantsToBe" xml:space="preserve"><value>¡{0} quiere ser tu amigo!</value></data>
   <data name="Friends.Accept" xml:space="preserve"><value>Aceptar</value></data>
   <data name="Friends.Decline" xml:space="preserve"><value>Rechazar</value></data>
-  <data name="Friends.Previous" xml:space="preserve"><value>Solicitud anterior</value></data>
-  <data name="Friends.Next" xml:space="preserve"><value>Solicitud siguiente</value></data>
   <data name="Language.Title" xml:space="preserve"><value>Selecciona tu idioma</value></data>
   <data name="Language.English" xml:space="preserve"><value>Inglés</value></data>
   <data name="Language.French" xml:space="preserve"><value>Francés</value></data>

@@ -61,5 +61,4 @@
     .web .right [data-tip], .web .service[data-tip] { position: static; }
     .web .right [data-tip]:hover::after, .web .service[data-tip]:hover::after { left: 0; right: 0; margin-inline: auto; transform: none; }
     .web .friends-pos { left: 0; right: 0; top: 8px; margin-inline: auto; width: fit-content; max-width: 100%; }
-    .web .friends-pos ::deep .buttons .btn, .web .friends-pos ::deep .answer .btn { padding-block: 12px; }
 }

@@ -164,7 +164,15 @@
   <data name="Settings.CacheGameRunning" xml:space="preserve"><value>Închideți mai întâi jocul, apoi goliți memoria cache a acestuia.</value></data>
   <data name="Settings.CacheFailed" xml:space="preserve"><value>Unele fișiere nu au putut fi șterse. Încercați din nou mai târziu.</value></data>
   <data name="Friends.Title" xml:space="preserve"><value>Prieteni ({0})</value></data>
-  <data name="Friends.Search" xml:space="preserve"><value>Găsiți alți vânători...</value></data>
+  <data name="Friends.Requests" xml:space="preserve"><value>Cereri de prietenie ({0})</value></data>
+  <data name="Friends.Filter" xml:space="preserve"><value>Filtrați prietenii, găsiți vânători...</value></data>
+  <data name="Friends.Online" xml:space="preserve"><value>Online ({0})</value></data>
+  <data name="Friends.Offline" xml:space="preserve"><value>Offline ({0})</value></data>
+  <data name="Friends.Yours" xml:space="preserve"><value>Prietenii dvs. ({0})</value></data>
+  <data name="Friends.Others" xml:space="preserve"><value>Alți vânători ({0})</value></data>
+  <data name="Friends.SendMessageTo" xml:space="preserve"><value>Trimiteți mesaj lui {0}</value></data>
+  <data name="Friends.More" xml:space="preserve"><value>Mai multe acțiuni pentru {0}</value></data>
+  <data name="Friends.ViewProfile" xml:space="preserve"><value>Vedeți profilul</value></data>
   <data name="Friends.SendMessage" xml:space="preserve"><value>Trimiteți mesaj</value></data>
   <data name="Friends.Remove" xml:space="preserve"><value>Eliminați</value></data>
   <data name="Friends.RemoveConfirm" xml:space="preserve"><value>Sigur doriți să eliminați utilizatorul {0} din lista de prieteni?</value></data>
@@ -174,12 +182,8 @@
   <data name="Friends.SearchLimit" xml:space="preserve"><value>Ați căutat prea des. Încercați din nou peste o oră.</value></data>
   <data name="Friends.SendRequest" xml:space="preserve"><value>Trimiteți o cerere de prietenie</value></data>
   <data name="Friends.RequestSent" xml:space="preserve"><value>Cerere de prietenie trimisă</value></data>
-  <data name="Friends.Request" xml:space="preserve"><value>Cererea de prietenie {0} din {1}</value></data>
-  <data name="Friends.WantsToBe" xml:space="preserve"><value>{0} vrea să fie prietenul dvs.!</value></data>
   <data name="Friends.Accept" xml:space="preserve"><value>Acceptați</value></data>
   <data name="Friends.Decline" xml:space="preserve"><value>Refuzați</value></data>
-  <data name="Friends.Previous" xml:space="preserve"><value>Cererea anterioară</value></data>
-  <data name="Friends.Next" xml:space="preserve"><value>Cererea următoare</value></data>
   <data name="Language.Title" xml:space="preserve"><value>Selectați limba</value></data>
   <data name="Language.English" xml:space="preserve"><value>Engleză</value></data>
   <data name="Language.French" xml:space="preserve"><value>Franceză</value></data>

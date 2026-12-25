@@ -73,8 +73,8 @@ public sealed class AvatarPagesTests : UiContext
     {
         Services.AddSingleton<IFriendsService>(new Friends([new("Fern", true, Imported), new("Elm", false, "avatar-1000001"), new("Oak", false)]));
         var cut = Render<FriendsDropdown>();
-        cut.WaitForAssertion(() => Assert.Equal(3, cut.FindAll("ul.list li").Count));
-        var drawn = cut.FindAll("ul.list li").Select(li => li.QuerySelector("img, span.asset-slot")!).Select(e => e.GetAttribute("src") ?? e.GetAttribute("aria-label")).ToList();
+        cut.WaitForAssertion(() => Assert.Equal(3, cut.FindAll("ul.list > li").Count));
+        var drawn = cut.FindAll("ul.list > li").Select(li => li.QuerySelector("img, span.asset-slot")!).Select(e => e.GetAttribute("src") ?? e.GetAttribute("aria-label")).ToList();
         Assert.Equal([Imported, "avatar-1000001", "avatar-default"], drawn);
     }
 
