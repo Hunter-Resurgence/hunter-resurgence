@@ -342,21 +342,13 @@ public class NamedAnimalTests : MissionTestBase
         state.SetSpeciesContent(ME, session, true, new(17, ""));
         Hunt(state);
         Assert.Single(Spawn(state.ConnectReply(ME, session)));
-        // hosted on a hunt without event content, the placed coat is still what a guest needs, also once the host starts its mission later in the session
+        // hosted on a hunt without event content, the placed coat refuses nobody: a game that lacks it draws another
         state.CreateAccount(2, "mate");
-        state.CreateAccount(3, "host");
-        var host = state.Store.CreateToken(3, launch: "host");
-        state.SetSpeciesContent(3, host, true, new(17, ""));
-        state.HostGame(3, host, "start=101&reserve=2&name=Camp&max_players=3"u8.ToArray());
-        state.ConnectReply(3, host, "203.0.113.1");
-        state.HeartbeatReply(3, Events(O("""{"event": 29, "port": 32303, "guid": "9007199254740993", "color": "c73378"}""")));
+        state.HostGame(ME, session, "start=101&reserve=2&name=Camp&max_players=3"u8.ToArray());
+        state.ConnectReply(ME, session, "203.0.113.1");
+        state.HeartbeatReply(ME, Events(O("""{"event": 29, "port": 32303, "guid": "9007199254740993", "color": "c73378"}""")));
         var game = (long)Reply(state.NetworkListReply())[0]!["id"]!;
-        string? Join(int version) => state.JoinGame(2, System.Text.Encoding.ASCII.GetBytes($"start=101&reserve=2&network_id={game}&content_version={version}")).Error;
-        Assert.Null(Join(16));  // no mission: nothing of the later package on the hunt
-        state.MissionCall(3, "activate", "mission_id=1"u8.ToArray());
-        state.ConnectReply(3, host, "203.0.113.1");
-        Assert.Equal("content_missing", Join(16));
-        Assert.Null(Join(17));
+        Assert.Null(state.JoinGame(2, System.Text.Encoding.ASCII.GetBytes($"start=101&reserve=2&network_id={game}&content_version=16")).Error);
     }
 
     [Fact]

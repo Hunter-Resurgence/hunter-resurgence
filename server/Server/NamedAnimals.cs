@@ -107,10 +107,6 @@ public sealed partial class State
         return [.. namedPopulations.Where(p => wanted.Contains(p.Value) && p.Key.Reserve == reserve && (version == 0 || facts.NeededVersion(p.Key.Species, p.Key.Coat) <= version)).OrderBy(p => p.Value).Select(p => (p.Key, p.Value))];
     }
 
-    /// <summary>The content version a guest's game needs for the named animals a host's hunt on the reserve places; 0 for none.</summary>
-    int NamedVersion(Db con, long reserve, int version) => namedPopulations.Count == 0 ? 0
-        : OpenNamedPopulations(con, reserve, version).Select(a => facts.NeededVersion(a.Animal.Species, a.Animal.Coat)).DefaultIfEmpty().Max();
-
     /// <summary>Add to the reply of a hunt in `reserve` (the catalogue's number) a `spawn` entry for each named animal of an open objective of the account's active missions there
     /// (<see cref="OpenNamedAnimals"/>). The entry is a new population of the reserve (its id is the objective's, <see cref="PlaceNamedAnimals"/>) of one
     /// animal after the client's dummy record 0 (it never applies that one); its species must live on the reserve (its population row names the density map the client loads), and
