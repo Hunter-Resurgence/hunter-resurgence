@@ -135,7 +135,7 @@
                     @* a popover inside an open popover gets no focus back from the browser: Escape would leave it on the page *@
                     <ul class="pop menu" id="@menu" popover data-at-button style="position-anchor:--@menu" @onkeydown="e => MenuKey(e, f.Handle)">
                         <li><a href="/profile/@f.Handle" autofocus @onclick="Close">@L["Friends.ViewProfile"]</a></li>
-                        <li><button type="button" class="remove" popovertarget="@menu" popovertargetaction="hide" @onclick="() => Remove(f)">@L["Friends.Remove"]</button></li>
+                        <li><button type="button" class="remove" disabled="@removing" popovertarget="@menu" popovertargetaction="hide" @onclick="() => Remove(f)">@L["Friends.Remove"]</button></li>
                     </ul>
                 </li>
             }

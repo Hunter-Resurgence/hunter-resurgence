@@ -158,7 +158,8 @@ export function dialog(el, want, modal, ref, closeOnBackdrop) {
 }
 
 // Without CSS anchor positioning (Chromium before 125, an old WebView2) the browser centres a popover: one marked data-at-button
-// opens under its button's right edge instead, or above it when there is no room below.
+// opens under its button's right edge instead, or above it when there is no room below. It does not follow its button, so scrolling or
+// resizing closes it: it must not stay beside another row.
 if (globalThis.CSS?.supports('top: anchor(bottom)') === false) {  // the tests import this file without a browser
     document.addEventListener('toggle', (e) => {
         const list = e.target;
@@ -168,6 +169,11 @@ if (globalThis.CSS?.supports('top: anchor(bottom)') === false) {  // the tests i
         const top = at.bottom + 4 + height > innerHeight ? at.top - 4 - height : at.bottom + 4;
         Object.assign(list.style, { inset: 'auto', margin: '0', left: `${at.right - list.offsetWidth}px`, top: `${top}px` });
     }, true);
+    const close = (e) => {
+        for (const list of document.querySelectorAll('[data-at-button]:popover-open')) if (e.target !== list) list.hidePopover();
+    };
+    document.addEventListener('scroll', close, true);
+    addEventListener('resize', close);
 }
 
 // Scrolls the pack of the missions page (data-pack) into view, once it is open.

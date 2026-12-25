@@ -193,10 +193,12 @@ public sealed class FriendsDropdownTests : UiPageContext
         Assert.False(first.Task.IsCompleted);
         Assert.Same(first, Modal.Parameters!.Values.OfType<TaskCompletionSource<bool>>().Single());
         shell.VerifyNotInvoke("showPopover");
+        Assert.All(cut.FindAll("button.remove"), b => Assert.True(b.HasAttribute("disabled")));  // another friend's Remove would do nothing now
 
         // once answered, the next Remove asks again
         first.SetResult(false);
         cut.WaitForAssertion(() => shell.VerifyInvoke("showPopover"), Wait);
+        cut.WaitForAssertion(() => Assert.All(cut.FindAll("button.remove"), b => Assert.False(b.HasAttribute("disabled"))), Wait);
         cut.Find("button.remove").Click();
         Assert.NotSame(first, Modal.Parameters!.Values.OfType<TaskCompletionSource<bool>>().Single());
     }
