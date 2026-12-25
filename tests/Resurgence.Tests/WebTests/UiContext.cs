@@ -42,14 +42,16 @@ public abstract class UiContext : BunitContext
     /// </summary>
     protected static async Task Until(Func<Task?> act, Func<bool> reached, Action<Action> add, Action<Action> remove, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(reached))] string? state = null)
     {
+        var stop = Xunit.TestContext.Current.CancellationToken;
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         void Look() { if (reached()) done.TrySetResult(); }
         add(Look);
         try
         {
             var running = act() ?? done.Task;
-            await Task.WhenAny(done.Task, running, Task.Delay(Guard, Xunit.TestContext.Current.CancellationToken));
+            await Task.WhenAny(done.Task, running, Task.Delay(Guard, stop));
             if (done.Task.IsCompleted) return;
+            stop.ThrowIfCancellationRequested(); // the run was cancelled: that says nothing about the state
             if (running.IsCompleted) await running;
             Assert.Fail(running.IsCompleted ? $"it ended before the state came: {state}" : $"the state never came: {state}");
         }
@@ -71,11 +73,14 @@ public abstract class UiContext : BunitContext
     /// </summary>
     protected static async Task Ran(Action act)
     {
+        var stop = Xunit.TestContext.Current.CancellationToken;
         var over = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var mine = new AsyncLocal<bool>(change => { if (change is { ThreadContextChanged: true, PreviousValue: true, CurrentValue: false } && Thread.CurrentThread.IsThreadPoolThread) over.TrySetResult(); });
         mine.Value = true;
         try { act(); }
         finally { mine.Value = false; }
-        if (await Task.WhenAny(over.Task, Task.Delay(Guard, Xunit.TestContext.Current.CancellationToken)) != over.Task) Assert.Fail("the work never ran");
+        if (await Task.WhenAny(over.Task, Task.Delay(Guard, stop)) == over.Task) return;
+        stop.ThrowIfCancellationRequested(); // the run was cancelled: that says nothing about the work
+        Assert.Fail("the work never ran");
     }
 }

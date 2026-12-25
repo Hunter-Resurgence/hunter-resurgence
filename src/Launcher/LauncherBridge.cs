@@ -844,14 +844,14 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         return new(code, (int)ran.TotalSeconds, mode, true, cause, File: file, Refused: true, FileKind: kind);
     }
 
-    /// <summary>What the game folder adds to a start-up cause: access denied names the refused file (<see cref="RefusedFile"/>). A changed or absent game DLL there (#1930: a replaced steam_api.dll; #2192) is named, and Steam's verify puts it right: it is
+    /// <summary>What the game folder adds to a start-up cause: access denied names the refused file (<see cref="RefusedFile"/>). A changed or absent game DLL there (#1930: a replaced steam_api.dll; #2192; not an absent one the game does not use, <see cref="CleanDlls.Harmless"/>) is named, and Steam's verify puts it right: it is
     /// the cause of a DLL not found, of the wrong bitness or without a function (<c>dll</c>), and it comes first in an app control block.</summary>
     (string Cause, string? File, RefusedFileKind Kind) Look(GameInstall g, string cause)
     {
         if (cause == "denied") { var (file, kind) = RefusedFile(g); return (cause, file, kind); }
         var broken = Broken(g);
         // an absent DLL blocks nothing for app control: it is the cause of the others
-        var absent = cause == "blocked" ? [] : broken.Where(f => f.State == CleanDlls.State.Missing).Select(f => f.File.Name).ToList();
+        var absent = cause == "blocked" ? [] : broken.Where(f => f.State == CleanDlls.State.Missing && !CleanDlls.Harmless(f)).Select(f => f.File.Name).ToList();
         if (absent.Count > 0) return ("dll", string.Join(", ", absent), RefusedFileKind.Missing);
         var changed = broken.Where(f => f.State == CleanDlls.State.Changed).Select(f => f.File.Name).ToList();
         return changed.Count > 0 ? (cause == "blocked" ? cause : "dll", string.Join(", ", changed), default) : (cause, null, default);
