@@ -11,6 +11,7 @@ pub mod antler_location;
 pub mod arrow_bone;
 pub mod body_remove;
 pub mod box_announce;
+pub mod caller_sender;
 pub mod carcass_feeding;
 pub mod coat_table;
 pub mod confirm_score;
@@ -32,6 +33,7 @@ pub mod host_patch;
 pub mod item_position;
 pub mod joint_guard;
 pub mod key_bindings;
+pub mod late_pong;
 pub mod lodge_far;
 pub mod lodge_flag;
 pub mod lodge_floor;
@@ -39,6 +41,7 @@ pub mod lodge_join;
 pub mod lodge_recount;
 pub mod lodge_visibility;
 pub mod log_lock;
+pub mod lost_page;
 pub mod lost_track;
 pub mod migration_spot;
 pub mod mission_call;
@@ -347,6 +350,13 @@ pub fn apply_all(
     );
     tell(
         report,
+        "caller_sender",
+        caller_sender::CallerSender::KNOWN.apply(game),
+    );
+    tell(report, "late_pong", late_pong::LatePong::KNOWN.apply(game));
+    tell(report, "lost_page", lost_page::LostPage::KNOWN.apply(game));
+    tell(
+        report,
         "device_lost",
         device_lost::DeviceLost::KNOWN.apply(game),
     );
@@ -411,6 +421,7 @@ mod tests {
             arrow_bone::ArrowBone,
             body_remove::BodyRemove,
             box_announce::BoxAnnounce,
+            caller_sender::CallerSender,
             carcass_feeding::CarcassFeeding,
             coat_table::CoatTable,
             confirm_score::ConfirmScore,
@@ -426,12 +437,14 @@ mod tests {
             host_answer::HostAnswer,
             item_position::ItemPosition,
             joint_guard::JointGuard,
+            late_pong::LatePong,
             lodge_far::LodgeFar,
             lodge_flag::LodgeFlag,
             lodge_floor::LodgeFloor,
             lodge_join::LodgeJoin,
             lodge_recount::LodgeRecount,
             lodge_visibility::LodgeVisibility,
+            lost_page::LostPage,
             lost_track::LostTrack,
             migration_spot::MigrationSpot,
             mission_call::MissionCall,
@@ -469,7 +482,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 44);
+        assert_eq!(fixes.len(), 47);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
