@@ -10,6 +10,7 @@
 main { isolation: isolate; box-sizing: border-box; flex: 1; min-width: 0; min-height: 800px; padding: 20px; background: var(--bg-column); }
 /* phones (#1794): the top bar is part of the page (StatusBar), except the signed-out visitor's one-line bar, which stays fixed; and nothing in a page widens it: what is wider than the column scrolls inside the column. A page's own wide table takes .tbl-scroll (theme.css), so only the table scrolls */
 @media (max-width: 899px) {
-    .shell:not(:has(> .public)) { padding-top: 0; }
+    .shell { padding-top: 0; }
+    .shell:has(> .public) { padding-top: var(--h-statusbar); }
     main { overflow-x: auto; }
 }
