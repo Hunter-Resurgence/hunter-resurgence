@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Microsoft.Data.Sqlite;
 using Resurgence.Server;
 using static Resurgence.Server.Tests.Fixtures;
 
@@ -16,6 +17,7 @@ public class SightingQueryTests : MissionTestBase
         state = New("sighting.db", Catalogue(["Harvest an animal"]));
         using var con = state.Store.Open(ME);
         var harvests = Generate(con, new Random(2386));
+        harvests.AddRange(Shapes(con));
 
         var now = harvests.Select(h => Read(con, h, State.SightingId("?1", "?2"), State.KillEventRows(con, h.Individual, h.Body))).ToList();
         con.Script("DROP INDEX expeditions_account_id");
@@ -37,9 +39,34 @@ public class SightingQueryTests : MissionTestBase
 
         var plan = con.Rows("EXPLAIN QUERY PLAN " + State.KillRowSql(" AND events.id > ?4", "events.id DESC"), 1, "{}", 22, 0).Select(r => (string)r[3]).ToList();
 
-        var rows = plan.FindIndex(line => line.Contains("events_individual"));
+        // the harvest is searched among the events of its animal number, not among all of the account's harvests
+        Assert.Contains("events_individual (account_id=? AND event=? AND individual=?)", plan.First(line => line.Contains("events_individual")));
+        var rows = plan.FindLastIndex(line => line.Contains("events_individual"));
         Assert.Contains("id>? AND id<?", plan[rows]);
         Assert.InRange(plan.FindIndex(line => line == "SCAN k"), 0, rows - 1);  // the harvest is the outer side of the join
+    }
+
+    /// <summary>What a harvest's `individual` can be, as JSON; null: the body has no such member.</summary>
+    static readonly string?[] Numbers = ["5", "\"5\"", "\"05\"", "5.0", "9223372036854775808", "true", "null", null, "{\"a\": 1}"];
+
+    static string Member(string? number) => number is null ? "" : $"\"individual\": {number}, ";
+
+    [Fact]
+    public void TheHarvestsOwnNumberFindsEveryStoredShapeOfIt()
+    {
+        state = New("sighting.db", Catalogue(["Harvest an animal"]));
+        using var con = state.Store.Open(ME);
+
+        foreach (var number in Numbers)
+        {
+            var body = $$"""{"event": 3, {{Member(number)}}"n": 1}""";
+            var id = con.Insert("INSERT INTO events (account_id, event, body) VALUES ($a, 3, ?)", body);
+            Assert.Equal(id, con.Scalar("SELECT MAX(id) FROM events WHERE account_id = $a AND event = 3 AND individual IS json_extract(?1, '$.individual') AND body = ?1", body));
+        }
+        // no text that is no JSON reaches the lookup: its first statement, the carcass test of the body, refuses it
+        foreach (var text in new[] { "", "not json" })
+            Assert.Throws<SqliteException>(() => State.KillEventRows(con, 5, text));
+        Assert.Empty(con.Rows(State.KillRowSql("", "events.id DESC"), 5, null, 7));
     }
 
     [Fact]
@@ -93,6 +120,35 @@ public class SightingQueryTests : MissionTestBase
             }
             var stored = random.Next(6) switch { 0 => null, 1 => 0L, _ => first };
             con.Exec("INSERT INTO expeditions (account_id, start_ts, first_event) VALUES ($a, ?, ?)", hunt, stored);
+        }
+        return harvests;
+    }
+
+    // for each shape of a harvest's number: a sighting, a hit and a measurement under it and under the number 5, then two harvests of one body with a sighting between them, each asked for as the body and as the kill's row give the number
+    static List<Harvest> Shapes(Db con)
+    {
+        List<Harvest> harvests = [];
+        var nonce = 1000;
+        foreach (var number in Numbers)
+        {
+            void Add(int ev, string? of) => con.Insert("INSERT INTO events (account_id, event, body) VALUES ($a, ?, ?)", ev,
+                $$"""{"event": {{ev}}, {{Member(of)}}"gender": 0, "texture": 1, "n": {{++nonce}}}""");
+            var body = $$"""{"event": 3, {{Member(number)}}"n": {{++nonce}}}""";
+            foreach (var ev in new[] { 7, 1, 22 })
+            {
+                Add(ev, number);
+                Add(ev, "5");
+            }
+            con.Insert("INSERT INTO events (account_id, event, body) VALUES ($a, 3, ?)", body);
+            Add(7, number);
+            con.Insert("INSERT INTO events (account_id, event, body) VALUES ($a, 3, ?)", body);
+
+            var own = JsonNode.Parse(body)!["individual"];
+            if (own is JsonObject || number == "9223372036854775808")
+                continue;  // neither binds: no kill is stored with it
+            harvests.Add(new(own, body));
+            con.Exec("INSERT INTO kills (account_id, kill_id, individual, species, harvest) VALUES ($a, ?, ?, 0, ?)", nonce, own, body);
+            harvests.Add(new(Py.FromSql(con.Scalar("SELECT individual FROM kills WHERE account_id = $a AND kill_id = ?", nonce)), body));
         }
         return harvests;
     }
