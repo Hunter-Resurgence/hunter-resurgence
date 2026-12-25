@@ -300,7 +300,12 @@ public class PhotoStoreRestoreTests : StateTestBase
         public Action<long>? BeforeList { get; set; }
         public PhotoInfo? Stat(long account, string name) => inner.Stat(account, name);
         public byte[]? Read(long account, string name) => ReadAs is null ? inner.Read(account, name) : ReadAs(account, name);
-        public bool Write(long account, string name, byte[] bytes, bool overwrite = true) => inner.Write(account, name, bytes, overwrite);
+        public Action<string>? BeforeWrite { get; set; }
+        public bool Write(long account, string name, byte[] bytes, bool overwrite = true)
+        {
+            BeforeWrite?.Invoke(name);
+            return inner.Write(account, name, bytes, overwrite);
+        }
         public bool Delete(long account, string name) => inner.Delete(account, name);
         public IReadOnlyList<PhotoInfo> List(long account, string prefix = "")
         {

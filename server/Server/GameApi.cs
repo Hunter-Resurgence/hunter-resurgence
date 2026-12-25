@@ -98,7 +98,7 @@ public static class GameApi
             gs.MapExactPost(game, State.UPLOAD_PATH, r => Own(game, r, a =>
                 {
                     var (status, body) = s.UploadReply(a, r.Query, r.Body);
-                    return new(status, [("Content-Type", "application/json; charset=UTF-8")], body, "state");
+                    return new(status, [("Content-Type", "application/json; charset=UTF-8")], body, "state") { HeldFor = status == 429 ? a : null };
                 }), (State.PhotoMaxBytes, "{\"error\": {\"code\": 413, \"message\": \"Payload too large\"}}"u8.ToArray()), waitsWhileBusy: true)
               .WithName("UploadPhoto").WithSummary("Upload a requested photo (GCS resumable-upload shape)")
               .WithDescription("Target of the `update: 11` URL a heartbeat photo request (event 4) gets. Stores the JPEG in "
@@ -771,17 +771,16 @@ public static class GameApi
         return new(200, headers, Py.DumpBytes(new JsonObject { ["session_id"] = session, ["network_id"] = network }), "state");
     }
 
-    /// <summary>A `429` of the handler is not sent at once: the request is held, with no thread of its own, and handled again until the handler takes it or <see cref="State.UploadWait"/> is over.</summary>
+    /// <summary>A reply with <see cref="Reply.HeldFor"/> (a `429` of the photo upload) is not sent at once: the request is held, with no thread of its own, and handled again until the handler takes it or <see cref="State.UploadWait"/> is over.</summary>
     static Func<HttpContext, Task<Reply>> WhileBusy(Game game, Func<HttpContext, Task<Reply>> handle) => async ctx =>
     {
         var reply = await handle(ctx);
-        if (reply.Status != 429 || game.State is not { } state) return reply;
-        var stopping = ctx.RequestServices.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping;
+        if (reply.HeldFor is not { } account || game.State is not { } state || !state.HoldUpload(account)) return reply;
         try
         {
-            if (Interlocked.Increment(ref state.UploadsWaiting) > 16) return reply;
+            var stopping = ctx.RequestServices.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping;
             var until = Environment.TickCount64 + (long)state.UploadWait.TotalMilliseconds;
-            while (reply.Status == 429 && Environment.TickCount64 < until && !stopping.IsCancellationRequested && !ctx.RequestAborted.IsCancellationRequested)
+            while (reply.HeldFor is not null && Environment.TickCount64 < until && !stopping.IsCancellationRequested && !ctx.RequestAborted.IsCancellationRequested)
             {
                 await Task.Delay(100);
                 reply = await handle(ctx);
@@ -790,7 +789,7 @@ public static class GameApi
         }
         finally
         {
-            Interlocked.Decrement(ref state.UploadsWaiting);
+            state.ReleaseUpload(account);
         }
     };
 

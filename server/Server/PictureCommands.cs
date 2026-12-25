@@ -130,7 +130,7 @@ public sealed class PictureCommand(bool writes, PictureCommand.Load load, Func<P
     {
         try { import(); }
         catch (RestoreException e) { throw new Refused($"refused: {Shown(e.Message)}"); }
-        catch (IOException e) { throw new Refused($"cannot read: {Shown(e.Message)}"); }
+        catch (Exception e) when (e is IOException or InvalidDataException) { throw new Refused($"cannot read: {Shown(e.Message)}"); }
     }
 
     // `review list | approve <id> | reject <id>`: 12 is a kept zip, c12 a claim, n2000000001 a rename, r2000000001-1a2b3c4d a refused zip

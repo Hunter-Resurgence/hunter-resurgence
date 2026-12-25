@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Resurgence.Server;
@@ -141,5 +142,38 @@ public class RestoreLockTests : StateTestBase, IAsyncLifetime
         Assert.Equal("restored", Uploads.Approve(id).Kind);  // the account is 1001 now
         Assert.Throws<AccountBusyException>(() => Uploads.Delete(player, request: true));
         Assert.True(state.Store.AccountExists(1001));
+    }
+
+    [Fact]
+    public async Task TestAGamesPhotoUploadGetsInBetweenThePicturesOfARestoreThatWritesLongerThanTheWait()
+    {
+        var (player, _) = SignedIn("player", "76561190000000000");
+        var token = state.Store.CreateToken(player);
+        var asked = state.HeartbeatReply(player, Events(O("""{"event": 4, "hash": 5, "photo_type": 2}""")));
+        var query = new Uri((string)JsonNode.Parse(asked)!["updates"]![0]!["url"]!).Query;
+        var zip = Path.Combine(tmp, "many.zip");
+        using (var z = ZipFile.Open(zip, ZipArchiveMode.Create))
+            for (var i = 0; i < 10; i++)
+                using (var entry = z.CreateEntry($"{i}.jpg").Open())
+                    entry.Write(PhotoJpeg());
+        var files = Enumerable.Range(0, 10).Select(i => ($"kills_{i}.jpg", $"{i}.jpg", false)).ToList();
+        using var writing = new ManualResetEventSlim();
+        store.BeforeWrite = name =>
+        {
+            if (!name.StartsWith("kills_", StringComparison.Ordinal)) return;
+            writing.Set();
+            Thread.Sleep(300);  // a slow store
+        };
+        state.UploadWait = TimeSpan.FromSeconds(1);
+        var restore = Task.Run(() =>
+        {
+            using var one = state.RestoreLock(player).Enter();
+            state.Unpack(player, zip, null, new(files, [], "", false));
+        }, TestContext.Current.CancellationToken);
+        Assert.True(writing.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
+        var upload = await server.SendAsync("POST", "gameserver.test", State.UPLOAD_PATH + query, [("X-Hun-Session", token)], PhotoJpeg());
+        Assert.Equal(200, upload.Status);
+        Assert.False(restore.IsCompleted);  // the pictures of the restore still go on: the upload did not wait for the last
+        await restore;
     }
 }

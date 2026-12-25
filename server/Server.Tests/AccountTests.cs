@@ -527,7 +527,7 @@ public class AccountRequestTests : StateTestBase, IAsyncLifetime
     [Fact]
     public async Task TestAGamesPhotoUploadWaitsForTheAccountsPicturesAndIsNotLost()
     {
-        var urls = Updates(await Send("POST", "gameserver.test", Replay.HEARTBEAT, tokenB, """{"events": [{"event": 4, "hash": 5, "photo_type": 2}, {"event": 4, "hash": 6, "photo_type": 2}]}"""))
+        var urls = Updates(await Send("POST", "gameserver.test", Replay.HEARTBEAT, tokenB, """{"events": [{"event": 4, "hash": 5, "photo_type": 2}, {"event": 4, "hash": 6, "photo_type": 2}, {"event": 4, "hash": 7, "photo_type": 2}, {"event": 4, "hash": 8, "photo_type": 2}]}"""))
             .Select(u => new Uri((string)u!["url"]!).Query).ToList();
         Task<Reply> Upload(string query) => server.SendAsync("POST", "gameserver.test", State.UPLOAD_PATH + query, [("X-Hun-Session", tokenB)], PhotoJpeg());
         using var held = new ManualResetEventSlim();
@@ -545,20 +545,23 @@ public class AccountRequestTests : StateTestBase, IAsyncLifetime
         held.Wait(TestContext.Current.CancellationToken);
         try
         {
-            var waiting = Upload(urls[0]);
-            await Task.Delay(500, TestContext.Current.CancellationToken);
-            Assert.False(waiting.IsCompleted);
             state.UploadWait = TimeSpan.FromMilliseconds(200);
-            Assert.Equal(429, (await Upload(urls[1]).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)).Status);  // past the wait
+            Assert.Equal(429, (await Upload(urls[3]).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)).Status);  // past the wait
+            state.UploadWait = TimeSpan.FromMinutes(1);
+            var waiting = urls.Take(3).Select(Upload).ToList();
+            await Task.Delay(1500, TestContext.Current.CancellationToken);
+            Assert.DoesNotContain(waiting, w => w.IsCompleted);
+            // only so many of one account are held: the next is answered at once
+            Assert.Equal(429, (await Upload(urls[3]).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)).Status);
             release.Set();
-            Assert.Equal(200, (await waiting.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)).Status);
+            Assert.All(await Task.WhenAll(waiting).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken), r => Assert.Equal(200, r.Status));
         }
         finally
         {
             release.Set();
             writer.Join();
         }
-        Assert.Equal(200, (await Upload(urls[1])).Status);
+        Assert.Equal(200, (await Upload(urls[3])).Status);
     }
 
     [Fact]

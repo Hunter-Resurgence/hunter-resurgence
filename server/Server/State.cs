@@ -858,8 +858,26 @@ public sealed partial class State
     /// <summary>How long a game's photo upload is held open while the account's pictures are locked, before it is answered `429`.</summary>
     public TimeSpan UploadWait { get; set; } = TimeSpan.FromSeconds(20);
 
-    /// <summary>Uploads held open for that now: each holds its body in memory, so there are only so many.</summary>
-    internal int UploadsWaiting;
+    /// <summary>The uploads held open for that now, by account: each holds its body in memory, so there are only so many, and only a few of one account.</summary>
+    readonly Dictionary<long, int> heldUploads = [];
+
+    /// <summary>A place to hold an upload of the account open in; false when the account or the server has no more.</summary>
+    internal bool HoldUpload(long account)
+    {
+        lock (heldUploads)
+        {
+            var mine = heldUploads.GetValueOrDefault(account);
+            if (mine >= 3 || heldUploads.Values.Sum() >= 16) return false;
+            heldUploads[account] = mine + 1;
+            return true;
+        }
+    }
+
+    internal void ReleaseUpload(long account)
+    {
+        lock (heldUploads)
+            if (--heldUploads[account] == 0) heldUploads.Remove(account);
+    }
 
     readonly System.Collections.Concurrent.ConcurrentDictionary<long, AccountGate> restoreLocks = new();
 
@@ -3960,7 +3978,7 @@ public sealed partial class State
             // a restore writing the account's pictures, or a delete, holds the lock: this never waits for it on a thread. The route asks again (GameApi): a 429 sent to the game at once could cost a picture taken in a hunt.
             // another upload's short hold is waited out
             var pictures = PhotoLock(owner);
-            while (!Monitor.TryEnter(pictures, 20))
+            while (!Monitor.TryEnter(pictures, 500))  // longer than one picture's write: a restore takes the lock anew for each
                 if (Restoring(owner))
                     return (429, "{\"error\": {\"code\": 429, \"message\": \"Try again\"}}"u8.ToArray());
             try
