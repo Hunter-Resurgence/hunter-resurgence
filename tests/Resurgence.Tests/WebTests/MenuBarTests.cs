@@ -242,7 +242,8 @@ public sealed class MenuBarTests : UiContext
         Services.AddSingleton<IDonateService>(new Short());
         var cut = Unfolded();
 
-        Click(cut, "ul.items .locked .item");
+        // the entry stops the click: bUnit then finds no handler on its way up, the list's included
+        Assert.Throws<MissingEventHandlerException>(() => Click(cut, "ul.items .locked .item"));
 
         Assert.Equal("true", Expanded(cut));
     }
