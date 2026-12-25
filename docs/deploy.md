@@ -1604,6 +1604,12 @@ A **staging** server serves `/content/*` only when its Caddy site has the path: 
 
 No restart: the server reads the folder per request. Check what players get: `curl -s https://<site-domain>/content/list | openssl dgst -sha256 -verify content-key.pub -signature <(curl -s https://<site-domain>/content/list.sig)` prints `Verified OK`. An empty list (`{"packages": []}`, signed) empties the folder on every PC; removing `list.json` instead only stops the launchers from changing anything. The `content/` folder is in the data volume, which the `backup` does not copy: keep the source folder.
 
+**Sign-in for the content** (`content_sign_in`, [server.md](server.md#content-packages)). Older launchers send no session: switch it on only when `docker compose exec -T server dotnet server.dll admin content-counts` (in `~/web`) shows that nearly all list reads come `signedIn`. Set `"content_sign_in": true` in `settings.json` (no restart); `false` takes it back. While it is on, the `curl` check above gets 401. Do not give `curl` a player's session cookie (the [session guard](server.md#session-guard) ends a session used outside its website or launcher); check a publish where the files lie instead:
+
+1. Before the copy, on your own PC: `openssl dgst -sha256 -verify content-key.pub -signature list.sig list.json` prints `Verified OK`.
+2. After the copy, on the VPS: `docker run --rm -v web_serverdata:/data:ro alpine sh -c 'cd /data/content && sha256sum list.json list.sig *.arc *.tab'`. The two list files match `sha256sum list.json list.sig` of your own folder, and every listed file the `sha256` in the list.
+3. `curl -s -o /dev/null -w '%{http_code}\n' https://<site-domain>/content/list` prints `401`: the route answers and asks for the sign-in. A signed-in launcher's next start downloads the change.
+
 **Withdrawing content a running event needs:** the server cannot tell which package is an event's. A game that runs through the withdrawal keeps its content and can finish its mission. The launcher reports only that the game mounted its content folder (with the species fixes), not which packages were in it, so what follows depends on the list you publish.
 
 - **Another package stays in the list:** every later start reports content again. The server goes on treating that game as having the event's content: its connect still gets the event's species, and the player can be picked a [daily mission](server.md#event-dailies) he cannot finish, on every remaining day of the event.

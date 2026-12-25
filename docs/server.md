@@ -90,6 +90,7 @@ dotnet run --project server/Server -c Release -- [--settings <file>] serve | adm
 | `game_compression` | Default true: false makes `GET /stats/game` answer `"compression": false`, which turns the launcher's decompression patch of a direct start off for every launcher at its next start ([The game without the player kit](#the-game-without-the-player-kit)). | read again within 5 s |
 | `rename_cooldown_days` | Default 30, a whole number of days from 0 to 3650: the days between two renames a player makes himself, and for which the handle he left stays reserved for him ([A player's own rename](#a-players-own-rename)); 0: no cooldown and no reservation. There is no maximum number of renames. | read again within 5 s |
 | `addons` | Optional: the add-on animals on offer, a list of `wolverine` and `mandarin_duck`; none by default, and then nothing of them is shown ([Add-on animals](#add-on-animals)) | read again within 5 s |
+| `content_sign_in` | Default false. true: the [content packages](#content-packages) are for signed-in players only. Switch it on only when nearly all reads already come with a session: launchers released before it send none. | read again within 5 s |
 | `event` | Optional: the seasonal event the connect reply announces while its window runs, `{name, define, reserves, start, end}`, optionally `start_hours` and `opt_out` ([Seasonal events](#seasonal-events)); none by default | read again within 5 s |
 | `event_community_divisor` | Default 20, a whole number of at least 1: the event's community missions need `ceil(number / divisor)`, and so does each tier of the event's campaign ([Seasonal events](#seasonal-events)) | read again within 5 s |
 | `game_build` | Optional, a whole number of at least 1: the Steam build id of the game version the server supports. `GET /stats/game` answers `{"build": n}` (`null` when unset, and the launcher then skips its version check). `settings.example.json` names the supported build, and the launcher's table of clean DLLs (`CleanDlls`, docs/launcher.md#the-install-check) is of that build, which `InstallChecksTests` checks: a new build is a new table, and a new `CleanDlls.ExeStamp` (the PE header time stamp of the game exe of that build). The launcher does not judge the DLLs or the exe of a game of another build | read again within 5 s |
@@ -2232,13 +2233,28 @@ admin news lang <id> <code> --title "…" --body-file post.md [--link-text "…"
 
 The operator publishes archive pairs (`<name>.arc` and `<name>.tab`) that the launcher puts in a per-user folder the game reads in addition to its own files ([launcher.md](launcher.md#content-packages)). The server only hands out what the operator put in `<data_dir>/content/` and never reads or signs it: the list is signed offline, so a stolen server cannot make a launcher accept a file ([deploy.md](deploy.md#the-content-packages) is the operator's step by step).
 
-| Route (website host, public, no cookie, online servers only; the reverse proxy routes `/content/*` here) | |
+| Route (website host, online servers only, public unless `content_sign_in` is on; the reverse proxy routes `/content/*` here) | |
 |---|---|
 | `GET /content/list` | `list.json` as it lies in the folder: `{"packages": [{"name", "version", "files": [{"name", "size", "sha256"}]}]}`, at most 32 packages, `sha256` the 64 hex digits over the exact file bytes |
 | `GET /content/list.sig` | `list.sig`: the ECDSA P-256 signature (DER) of the exact bytes of `list.json`, SHA-256 |
 | `GET /content/files/<name>` | a file of the folder, with range requests; a name is letters, digits, `_` and `-` and then `.arc`, `.tab` or `.blocks` (the operator's block list of an archive, [launcher.md](launcher.md#content-packages)), anything else (the two list files included) is 404 |
 
-A missing file is 404: a server with no `content/` folder publishes nothing, and the launcher leaves its folder alone. Every answer carries `Cache-Control: no-cache`, so a replaced file shows at once. Changing the folder needs no restart.
+A missing file is 404: a server with no `content/` folder publishes nothing, and the launcher leaves its folder alone. Every file answered carries `Cache-Control: no-cache`, so a replaced file shows at once. Changing the folder needs no restart.
+
+**Sign-in** (`content_sign_in`, default false). Off: the three routes answer everyone, with or without a cookie. On: they need the session cookie `hr_session`, the one of the website's and the launcher's other signed-in requests:
+
+- No cookie, or an unknown or expired one (a locked account has no session either): 401 `{"error": "signed_out"}`.
+- A banned account's session: 403 `{"error": "banned"}`. A request from a banned address ends the session before this, as on every route, and gets the 401.
+- Every other account, one on [hold](#operator-holds) included, gets what is written above (404, `Range`, `If-Range`, `Last-Modified`). These requests raise no alert of a hold.
+- Every answer of the three routes carries `Cache-Control: private, no-store`, so no shared cache keeps one. The [session guard](#session-guard) looks at these requests as at every signed-in one (the launcher's session needs the launcher's `User-Agent`, a key-bound one its proof); its own refusal is a 401 with `Cache-Control: no-store`.
+
+The setting is read again within 5 s; a download already being sent goes on. A launcher that sends no session gets the 401 and keeps the content it has.
+
+**Counts.** Off and on, the server counts per UTC day the reads of the list (`GET /content/list`; not `list.sig`, which goes with it) and the downloads of files (`GET /content/files/<name>`) of files that exist, refused requests included. A download in many range requests counts once: only a request without `Range`, or whose range starts at byte 0, counts, so a resumed download adds nothing, and a partial one counts its `.blocks` file, not the later ranges. Each is counted as `signedIn` (a valid session), `stale` (a session cookie that is not one: unknown, expired, of a banned or locked account) or `none` (no session cookie; also a session the guard refused and let through without its cookie). Numbers only, no account, address or file name. They are held in memory and written to the table `content_days` once a minute and at the stop (a killed process loses at most a minute), and kept 90 days. `server admin content-counts` prints them, newest day first (on the VPS: `cd ~/web && docker compose exec -T server dotnet server.dll admin content-counts`):
+
+```
+{"day":"2026-12-24","lists":{"signedIn":310,"stale":4,"none":25},"files":{"signedIn":41,"stale":0,"none":3}}
+```
 
 **Reading a harvest's content record.** On a copy of `state.db` (`server backup`, [Backups](deploy.md#backups)): `sqlite3 state-<yyyymmdd>.db "SELECT account_id, kill_id, json_extract(body, '$.content') FROM harvests WHERE json_extract(body, '$.content') IS NOT NULL"`. The key is `content` of `harvests.body`; what it holds is under [Client-side species](server/lodges.md#lodges-and-trophy-visibility). `list_sha256` names the list that was published at the kill (the operator's `list.json` of that time, kept by the operator).
 

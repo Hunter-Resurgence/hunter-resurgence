@@ -145,7 +145,11 @@ public static class ServerApp
         {
             var content = new ContentFolder(Path.Combine(o.WorkDir, "content"));
             builder.Services.AddSingleton(content);  // the content packages the launcher downloads (docs/server.md#content-packages)
-            if (o.Game.State is { } recording) recording.Content = content;  // a harvest of a client-side species records the list it was made under
+            if (o.Game.State is { } recording)
+            {
+                recording.Content = content;  // a harvest of a client-side species records the list it was made under
+                builder.Services.AddSingleton(new ContentCounts(recording));  // how the packages are read, per day
+            }
         }
         // the account's own pages (/account/) keep and delete files in the work folder; offline or without one they are off
         if (o.Game.State is { Online: true } state && o.WorkDir is not null)
