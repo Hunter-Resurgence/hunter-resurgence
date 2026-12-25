@@ -129,12 +129,13 @@ jobs:
     timeout-minutes: 35 # rollout.sh wait gives up after 27 min
     env:
       ROLLOUT_ID: ${{ needs.deploy.outputs.record }}
-      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-      DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
     steps:
       # before the checkout, which it does not need and which would clean the workspace
       - name: Write the roll-out's record into the run summary
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
         run: |
           install -m 700 -d ~/.ssh
           trap 'rm -f ~/.ssh/deploy' EXIT
@@ -163,5 +164,5 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: sh deploy/rollout.sh alert "$RUNNER_TEMP/record.md"
       # the run stays successful (continue-on-error), so say on it that nobody judged the record
-      - if: failure()
+      - if: failure() && steps.checkout.outcome != 'success'
         run: echo "::error::the roll-out's record was not judged and no alert was sent; see the record job"

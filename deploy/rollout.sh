@@ -60,8 +60,10 @@ else:
     gap = f"{first - last:.0f} s"
 
 # one `<epoch second> <HTTP status> <seconds taken>` line per probe of /stats/online
-probes = [(int(p[0]), p[1] == "200" and float(p[2]) < 1) for p in (l.split() for l in lines("probes") or []) if len(p) == 3]
-since = [] if first is None else [p for p in probes if p[0] >= int(first)]
+probes = [(int(p[0]), p[1] == "200", float(p[2])) for p in (l.split() for l in lines("probes") or []) if len(p) == 3]
+since = [] if first is None else [(t, got and took < 1, got) for t, got, took in probes if t >= int(first)]
+# one slow 200 between two fast answers is no stall (a recount of the public counts takes one request); two bad probes in a row are
+since = [(t, ok or (got and 0 < i < len(since) - 1 and since[i - 1][1] and since[i + 1][1])) for i, (t, ok, got) in enumerate(since)]
 fast = None
 for t, ok in reversed(since):
     if not ok:
@@ -96,9 +98,10 @@ elif start is None:
     errors = "not measured"
 else:
     errors = sum(t < start + 300 for t in answered("errors.log"))
-    seen = max(0, probes[-1][0] - start) if probes else 0
-    if seen < 300:
-        errors = f"{errors} (watched only {seen:.0f} s)"
+    # the watch asks /stats/game about every 2 s, so a log that was read in full goes on past the 5 minutes
+    seen = max([*answered("new.log"), *answered("errors.log"), start]) - start
+    if seen < 270:
+        errors = f"not measured: the log of the new server covers only {seen:.0f} s"
 
 sha = (lines("sha") or ["?"])[0][:12]
 verdict = (lines("done") or ["had not ended"])[0]
@@ -109,7 +112,7 @@ print(f"""### Roll-out record of {sha}: {verdict}
 | Gap: last answered request to the new server's first | {gap} |
 | Hunts running before / cut | {running} / {cut} |
 | `/stats/online` back under 1 s | {normal} |
-| 5xx answers in the new server's first 5 minutes | {errors} |""")
+| 5xx answers in the new server's first 5 minutes | {errors} |""" + ("" if lines("stop") is None else "\n| Watch | ended by a rollback by hand |"))
 PY
 )
 # `rollout.sh wait <ROLLOUT_ID>`: the record of that roll-out, once the measurement has written it, for the deploy run's summary
@@ -117,6 +120,7 @@ if [ "${1:-}" = wait ]; then
 	record=rollout-record/${2:-}
 	n=0
 	while [ -d "$record" ] && [ ! -f "$record/summary.md" ] && [ "$n" -lt 324 ]; do sleep 5; n=$((n + 1)); done # 27 min: the measurement stops after 25
+	if [ -f "$record.superseded" ]; then echo "No roll-out record: the watch was ended by the next roll-out."; exit 0; fi
 	cat "$record/summary.md" 2> /dev/null || echo "No roll-out record: nothing was rolled out, another roll-out started, or the measurement did not finish (docs/deploy.md)."
 	exit 0
 fi
@@ -138,18 +142,23 @@ if [ "${1:-}" = measure ]; then
 	filter=$!
 	timeout -k 5 1800 docker logs -f -t --since 150s "$old" > "$record/old.pipe" 2> /dev/null &
 	follower=$!
-	fast='' ended=''
+	fast='' ended='' lone=''
 	while [ -d "$record" ]; do # gone: the next roll-out started its own record
 		now=$(date +%s)
 		probe=$(curl -ks -o /dev/null -w '%{http_code} %{time_total}' --max-time 5 --resolve "$domain:443:127.0.0.1" "https://$domain/stats/online")
 		echo "$now $probe" >> "$record/probes"
 		# a request the server always logs, for the gap: a good /stats/online of the website's host writes no line (#2316)
 		curl -ks -o /dev/null --max-time 2 --resolve "$domain:443:127.0.0.1" "https://$domain/stats/game" > /dev/null
-		case $probe in '200 0.'*) fast=${fast:-$now};; *) fast=;; esac
+		# one slow 200 after a fast answer does not start the count again, two bad probes in a row do (as the record counts)
+		case $probe in
+			'200 0.'*) fast=${fast:-$now} lone='';;
+			'200 '*) if [ -n "$fast" ] && [ -z "$lone" ]; then lone=1; else fast='' lone=''; fi;;
+			*) fast='' lone='';;
+		esac
 		if [ -e "$record/done" ]; then ended=${ended:-$now}; else fast=; fi
 		[ ! -e "$record/stop" ] || break # a rollback by hand is about to change the server
 		# 300 s after the end: the new server's first 5 minutes are over
-		if [ -n "$fast" ] && [ $((now - fast)) -ge 180 ] && [ $((now - ended)) -ge 300 ]; then break; fi
+		if [ -n "$fast" ] && [ -z "$lone" ] && [ $((now - fast)) -ge 180 ] && [ $((now - ended)) -ge 300 ]; then break; fi
 		[ $((now - start)) -lt 1500 ] || break
 		sleep 2
 	done
@@ -164,7 +173,8 @@ if [ "${1:-}" = measure ]; then
 	timeout -k 5 60 docker logs -t --since "$start" "$new" 2> /dev/null | awk -v first="$record/new.start" -v errors="$record/errors.log" \
 		'NR == 1 {print $1 > first}
 		# a handler that throws writes no request line, only the line of Kestrel; a failed connect writes both ("0 bytes, no reply"), counted once
-		$2 == "fail:" && $3 == "Microsoft.AspNetCore.Server.Kestrel[13]" {print $1 > errors; next}
+		# (not a BadHttpRequestException, which the server answers with a 4xx)
+		$2 == "fail:" && $3 == "Microsoft.AspNetCore.Server.Kestrel[13]" {if ($0 !~ /BadHttpRequestException/) print $1 > errors; next}
 		$3 ~ /^[1-5][0-9][0-9]$/ && $4 ~ /^[A-Z]+$/ {if ($3 < 500) print $1; else if ($0 !~ / 0 bytes, no reply, /) print $1 > errors}' > "$record/new.log"
 	chmod -R a+rX "$record" # the container's user reads it
 	timeout -k 5 300 docker run --rm --init --network none --user 1654 -v web_serverdata:/data -v "$PWD/$record:/rec:ro" "$py_image" python -c "$record_py" report /data/state.db /rec > "$record/summary.tmp" ||
@@ -172,7 +182,7 @@ if [ "${1:-}" = measure ]; then
 	mv "$record/summary.tmp" "$record/summary.md"
 	exit 0
 fi
-# `rollout.sh alert <record file>`: deploy.yml's `record` job runs it on the runner (no .env, no docker). One message to the staff's Discord webhook ($DEPLOY_ALERT_WEBHOOK) when a number of the
+# `rollout.sh alert <record file>`: deploy.yml's `record` job runs it on the runner (no .env, no docker). One message to the staff's Discord webhook ($DEPLOY_ALERT_WEBHOOK) when the roll-out did not end healthy, or a number of the
 # record is over its limit or was not measured; a message that was not sent is a warning, not a failure (with DEPLOY_ALERT_TEST, which marks the message as a test, it is one).
 if [ "${1:-}" = alert ]; then
 	file=${2:-}
@@ -187,6 +197,11 @@ if [ "${1:-}" = alert ]; then
 		reasons="$reasons
 - $1"
 	}
+	# a watch that was ended on purpose judges nothing
+	if [ -n "$(row Watch)" ] || grep -q 'ended by the next roll-out' "$file" 2> /dev/null; then
+		echo "no alert: the watch was ended by a rollback by hand or by the next roll-out"
+		exit 0
+	fi
 	gap=$(row Gap)
 	verdict=$(sed -n '1s/^### Roll-out record of [^:]*: //p' "$file" 2> /dev/null | tr -d '\r')
 	# a roll-out that did not end healthy, whatever the numbers say
@@ -454,13 +469,20 @@ retain() {
 # Every command here is bounded, a client that ignores SIGTERM too (-k; --init lets it end the python in the container); a failed one leaves its value "not measured".
 record_start() {
 	case ${ROLLOUT_ID:-} in ''|*[!0-9-]*) return;; esac
+	# a measurement that still runs ends when its folder goes; its `wait` is told why
+	superseded=
+	for measured in rollout-record/*/; do
+		if [ -d "$measured" ] && [ ! -f "${measured}summary.md" ]; then superseded="$superseded ${measured%/}"; fi
+	done
 	rm -rf rollout-record
 	mkdir -p "rollout-record/$ROLLOUT_ID" || return
+	for measured in $superseded; do : > "$measured.superseded"; done
 	record=rollout-record/$ROLLOUT_ID
 	echo "$sha" > "$record/sha"
 	cp "$0" "$record/rollout.sh" # the next deploy's scp overwrites $0 while the measurement may still run
 	old=$(timeout -k 5 10 docker compose ps -q server)
-	# --pull never: no download holds the roll-out; a host without the image gets it from the report, for the next one
+	# a host without the image gets it now, before the server stops: without it the hunts are not measured, and that alerts
+	timeout -k 5 15 docker image inspect "$py_image" > /dev/null 2>&1 || timeout -k 5 90 docker pull -q "$py_image" > /dev/null 2>&1
 	if timeout -k 5 15 docker run --rm --init --pull never --network none --user 1654 -v web_serverdata:/data "$py_image" python -c "$record_py" snapshot /data/state.db "$(date +%s)" > "$record/hunts.tmp"; then
 		mv "$record/hunts.tmp" "$record/hunts"
 	fi

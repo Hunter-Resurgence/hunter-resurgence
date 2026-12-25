@@ -654,11 +654,38 @@ test('the record counts the 5xx answers of the new server\'s first 5 minutes', (
   const { summary, dir, folder } = measure({ sha: 'abc\n', done: 'healthy\n' }, {
     'old.log': request(5) + request(6, 500),
     // real shapes: a request line, a handler that threw (Kestrel's line alone), a failed connect (both lines, one failure), and one after the 5 minutes
-    'new.log': request(50) + request(60, 502) + thrown(70) + thrown(349) + `${at(349)} error  500 POST play.site.test/Connect 0 bytes, no reply, 5 ms, InvalidOperationException: boom\n` + request(351, 503),
+    'new.log': request(50) + request(60, 502) + thrown(70) + thrown(349) + thrown(80).replace('InvalidOperationException', 'BadHttpRequestException') + `${at(349)} error  500 POST play.site.test/Connect 0 bytes, no reply, 5 ms, InvalidOperationException: boom\n` + request(351, 503),
     plan: `0 000 5.000\n${T + 200} 200 0.050\n`,
   });
   assert.match(summary, /\| 5xx answers in the new server's first 5 minutes \| 3 \|/);
   for (const name of ['errors.log', 'new.start']) assert.ok(!existsSync(join(dir, folder, name)), name);
+});
+
+test('one slow answer between fast ones does not move the time to normal, two in a row do', () => {
+  const back = slow => measure({ sha: 'abc\n', done: 'healthy\n' }, {
+    'old.log': request(5), 'new.log': request(40) + request(330),
+    plan: `0 000 5.000\n${T + 40} 200 0.050\n${T + 200} 200 1.200\n${T + slow} 200 0.050\n`,
+  }).summary;
+  assert.match(back(220), /back under 1 s \| 35 s after/);
+  assert.match(back(240), /back under 1 s \| 235 s after/);
+});
+
+test('a log that was read only in part is not measured, not a low count', () => {
+  const { summary } = measure({ done: 'healthy\n' }, { 'old.log': request(5), 'new.log': request(50) + request(60, 502), plan: '0 200 0.010\n' });
+  assert.match(summary, /first 5 minutes \| not measured: the log of the new server covers only 10 s \|/);
+});
+
+test('a watch ended by a rollback by hand or by the next roll-out alerts nobody', () => {
+  const { summary } = measure({ done: 'healthy\n', stop: '' }, { 'old.log': request(5), 'new.log': request(40), plan: '0 000 5.000\n' });
+  assert.match(summary, /\| Watch \| ended by a rollback by hand \|/);
+  assert.equal(alert(summary).sent, null);
+
+  const dir = host({ files: images(['e', 'c']) });
+  mkdirSync(join(dir, 'rollout-record/11-1'), { recursive: true });
+  assert.equal(rollout(dir, ['e'], { ROLLOUT_ID: '12-1' }).status, 0);
+  const waited = rollout(dir, ['wait', '11-1']).out;
+  assert.match(waited, /ended by the next roll-out/);
+  assert.equal(alert(waited).sent, null);
 });
 
 // ---- the alert ----
@@ -697,8 +724,8 @@ test('the repository variables move the limits; what is not a number leaves the 
 });
 
 test('what was not measured alerts too', () => {
-  const r = alert(record({ hunts: '3 / not measured: watched only 40 s of the new server', normal: 'not reached: still slow or unanswered 900 s after the last answered request', errors: '0 (watched only 40 s)' }));
-  for (const part of ['not reached', 'hunts cut: not measured', '0 (watched only 40 s)']) assert.ok(r.sent.content.includes(part), r.sent.content);
+  const r = alert(record({ hunts: '3 / not measured: watched only 40 s of the new server', normal: 'not reached: still slow or unanswered 900 s after the last answered request', errors: 'not measured: the log of the new server covers only 40 s' }));
+  for (const part of ['not reached', 'hunts cut: not measured', 'covers only 40 s']) assert.ok(r.sent.content.includes(part), r.sent.content);
   for (const text of [null, 'No roll-out record: the report failed (~/web/rollout-record/1-1/measure.log).\n']) assert.match(alert(text).sent.content, /there is no roll-out record/);
 });
 

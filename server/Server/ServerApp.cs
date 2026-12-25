@@ -89,6 +89,7 @@ public static class ServerApp
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
         if (o.Console)
         {
+            // deploy/rollout.sh counts the lines that start "fail: Microsoft.AspNetCore.Server.Kestrel[13]" as 5xx answers: another logger or line format, or a handler of exceptions, needs its pattern changed
             builder.Logging.AddSimpleConsole(c => c.SingleLine = true);
             builder.Logging.AddProvider(new TlsFailureLog());
             builder.Logging.AddFilter<TlsFailureLog>(TlsFailureLog.Category, LogLevel.Debug);
