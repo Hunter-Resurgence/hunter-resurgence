@@ -409,6 +409,7 @@
   <data name="GameSettings.Windowed" xml:space="preserve"><value>Janela</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Sincronização Vertical</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Resolução da Tela</value></data>
+  <data name="GameSettings.PageSize" xml:space="preserve"><value>Tamanho das páginas no jogo</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
   <data name="GameSettings.Scene" xml:space="preserve"><value>Complexidade do Cenário</value></data>
   <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Define até onde você enxerga (Baixo 220 m, Médio 270 m, Alto e Muito Alto 320 m) e quão densa é a vegetação.</value></data>
@@ -705,6 +706,7 @@
   <data name="Mis.Objectives" xml:space="preserve"><value>Objetivos</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Armas que contam:</value></data>
   <data name="Mis.Placed" xml:space="preserve"><value>O animal desta missão está na reserva {0}. Ele aparece quando uma caçada começa lá com a missão ativa.</value></data>
+  <data name="Mis.Solo" xml:space="preserve"><value>Esta missão só vale em caçadas Single Player.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>Você precisa concluir as seguintes missões para desbloquear {0}:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Reservas</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Recompensas</value></data>
@@ -1976,6 +1978,7 @@ Usa mais memória de vídeo que o renderizador normal. Desligue se a imagem pare
 Tela Cheia: o jogo fica com a tela só para ele. Mudar para outra janela demora mais.
 Janela: o jogo roda em uma janela normal.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Quantos pixels o jogo desenha e quantas vezes por segundo a tela atualiza. Uma resolução menor roda mais rápido, mas fica menos nítida.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Mostra maiores as páginas do próprio jogo: inventário, missões, mapa, opções, salão de troféus, fichas de pontuação e a tela de carregamento. A visão de caça e as informações na tela não mudam. Em uma janela de jogo pequena, as páginas só aumentam até onde continuam inteiras. Vale a partir da próxima vez que o jogo for iniciado.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Ajusta juntas a complexidade do cenário, a qualidade das texturas e a das sombras. Mais baixo roda mais rápido, mais alto fica mais bonito.
 Personalizada: as três são ajustadas uma a uma nas configurações avançadas.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Distâncias e pesos no jogo, no launcher e no site: metros e quilos, ou jardas e libras.</value></data>

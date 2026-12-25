@@ -409,6 +409,7 @@
   <data name="GameSettings.Windowed" xml:space="preserve"><value>Windowed</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Vertical Sync</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Screen Resolution</value></data>
+  <data name="GameSettings.PageSize" xml:space="preserve"><value>In-game page size</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
   <data name="GameSettings.Scene" xml:space="preserve"><value>Scene Complexity</value></data>
   <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Sets how far you can see (Low 220 m, Medium 270 m, High and Very High 320 m) and how dense the plants are.</value></data>
@@ -705,6 +706,7 @@
   <data name="Mis.Objectives" xml:space="preserve"><value>Objectives</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Weapons that count:</value></data>
   <data name="Mis.Placed" xml:space="preserve"><value>The animal for this mission is in {0}. It appears when a hunt starts there while the mission is active.</value></data>
+  <data name="Mis.Solo" xml:space="preserve"><value>This mission counts in solo hunts only.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>You need to complete the following missions to unlock {0}:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Reserves</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Rewards</value></data>
@@ -1976,6 +1978,7 @@ It uses more video memory than the normal renderer. Turn it off if the picture l
 Fullscreen: the game has the screen to itself. Switching away takes longer.
 Windowed: the game runs in a normal window.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>How many pixels the game draws, and how often the screen refreshes each second. A lower resolution runs faster but looks less sharp.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Makes the game's own pages bigger: inventory, missions, map, options, trophy lodge, score sheets and the loading page. The hunting view and the on-screen display stay as they are. On a small game window the pages grow only as far as they stay whole. Applies from the next game start.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Sets scene complexity, texture quality and shadow quality together. Lower runs faster, higher looks better.
 Custom: the three are set one by one in Advanced settings.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Distances and weights in the game, the launcher and the website: meters and kilograms, or yards and pounds.</value></data>

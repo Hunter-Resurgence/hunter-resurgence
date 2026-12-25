@@ -251,12 +251,27 @@ public sealed partial class State
         var huntEvent = HuntEvent(con);  // the heartbeat's events are the latest hunt's
         long? asked = null;  // the hunt's photo requests so far: counted once, then on through the batch (each event is stored as it comes)
         var equippedMoved = false;  // an item moved in or out of an equipped slot: one line for the heartbeat (#932)
+        var bodies = new string[events.Count];  // as stored
+        for (var i = 0; i < bodies.Length; i++)
+            bodies[i] = Py.Dumps(events[i]);
+        var repeated = MarkEvents(con, events, bodies);  // the first events, stored by the heartbeat before: its answer was lost (#2375)
+        var (index, again) = (-1, 0);  // `again`: the scores given once more, which go before the queued updates, whose harvests are newer
         foreach (var node in events)
         {
+            index++;
             if (node is not JsonObject e) continue;
+            // a pickup is counted once a hunt anyway, and the game waits for its update 7
+            if (index < repeated && !Is(e["event"], 24) && !Is(e["event"], 36))
+            {
+                if (Is(e["event"], 4))
+                    updates.Add(PhotoAgain(con, e, uploadUrl));
+                else if (Is(e["event"], 3) && ScoreAgain(con, e, bodies[index], updates) is { } scored)
+                    updates.Insert(again++, scored);
+                continue;
+            }
             JsonNode? species = null;
             long? killed = null;  // the kill this event made: its missions are recorded in its context (CountedBy)
-            var eventId = con.Insert("INSERT INTO events (account_id, event, body, ts) VALUES ($a, ?, ?, ?)", e["event"], Py.Dumps(e), now);
+            var eventId = con.Insert("INSERT INTO events (account_id, event, body, ts) VALUES ($a, ?, ?, ?)", e["event"], bodies[index], now);
             // a picked-up carcass, or a spot or clue of one seen in this hunt: on the hunt page, and counted nowhere
             // a spot or a clue is a carcass's only when no living animal with its number was sighted before it in the hunt
             var carcass = Is(e["event"], 3) ? Facts.IsCarcass(e)
@@ -389,14 +404,7 @@ public sealed partial class State
                                  e["hash"], e["photo_type"], e["shot_id"], e["individual"], e["individual"], now)
                     : con.Sharing((long)link[1]).Insert($"INSERT INTO photos (id, account_id, hash, photo_type, shot_id, individual, kill_id, taker, ts) VALUES ({newId}, $a, ?, ?, ?, ?, ?, ?, ?)",
                                                          e["hash"], e["photo_type"], e["shot_id"], e["individual"], link[2], con.Account, now);
-                var update = new JsonObject
-                {
-                    ["url"] = uploadUrl(photoId, ""), ["photo_type"] = C(e["photo_type"]), ["hash"] = C(e["hash"]), ["update"] = 11,
-                };
-                if (!Is(e["photo_type"], SHOT_EVIDENCE))
-                    // ponytail: trophy-photo update 11 shape is a guess; thumb_url is a guess too
-                    update["thumb_url"] = uploadUrl(photoId, "thumb");
-                updates.Add(update);
+                updates.Add(PhotoLink(e, photoId, uploadUrl));
             }
             else if (Is(e["event"], 24) || Is(e["event"], 36))  // a pickup or shed antler: the game asks every second until update 7 answers it
             {
@@ -877,6 +885,90 @@ public sealed partial class State
     // ponytail: one lock object per account ever seen, never pruned; a few thousand objects
     internal object PhotoLock(long account) => photoLocks.GetOrAdd(account, _ => new());
 
+    /// <summary>How long a game's photo upload is held open while the account's pictures are locked, before it is answered `429`.</summary>
+    public TimeSpan UploadWait { get; set; } = TimeSpan.FromSeconds(20);
+
+    /// <summary>The uploads held open for that now, by account: each holds its body in memory, so there are only so many, and only a few of one account.</summary>
+    readonly Dictionary<long, int> heldUploads = [];
+
+    /// <summary>A place to hold an upload of the account open in; false when the account or the server has no more.</summary>
+    internal bool HoldUpload(long account)
+    {
+        lock (heldUploads)
+        {
+            var mine = heldUploads.GetValueOrDefault(account);
+            if (mine >= 3 || heldUploads.Values.Sum() >= 16) return false;
+            heldUploads[account] = mine + 1;
+            return true;
+        }
+    }
+
+    bool UploadHeld(long account)
+    {
+        lock (heldUploads)
+            return heldUploads.ContainsKey(account);
+    }
+
+    internal void ReleaseUpload(long account)
+    {
+        lock (heldUploads)
+            if (--heldUploads[account] == 0) heldUploads.Remove(account);
+    }
+
+    readonly System.Collections.Concurrent.ConcurrentDictionary<long, AccountGate> restoreLocks = new();
+
+    /// <summary>Held, for the whole of it, by whatever restores, revokes or deletes an account (#1863): one of them at a time for one account, while other accounts go on. A restore takes it for the account and for the user id it restores,
+    /// the lower number first. Taken before <see cref="PhotoLock"/> and before the decision locks of <see cref="Uploads"/> and <see cref="Claims"/>, which are never held over a call of the picture store or of a picture link.
+    /// Only the operator's commands wait for it: a request of a player never does (<see cref="PlayerHold"/>).</summary>
+    internal AccountGate RestoreLock(long account) => restoreLocks.GetOrAdd(account, _ => new());
+
+    /// <summary>A restore, revoke or delete of the account is at work (on another thread).</summary>
+    internal bool Restoring(long account) => RestoreLock(account).Held;
+
+    /// <summary>A lock of the account that a restore or delete can hold (the picture lock, the shot lock), for a request of a player: null, at once, while one is at work, so that no request waits for it.
+    /// Another writer's short hold is waited out, looking again for a restore meanwhile.</summary>
+    internal Hold? PlayerHold(long account, object gate)
+    {
+        if (Restoring(account) || !TryLockPictures(account, gate))
+            return null;
+        if (!Restoring(account))
+            return new Hold(gate);
+        Monitor.Exit(gate);  // one began between the look and the lock
+        return null;
+    }
+
+    /// <summary>The requests that wait for another writer of an account's pictures now: each waits on a server thread, so only a few of one account do, and the next is turned away at once.</summary>
+    readonly Dictionary<long, int> waitingRequests = [];
+
+    /// <summary>Take the lock for a request of a player: false when a restore or delete of the account holds it, or too many of the account's requests wait for it already.</summary>
+    internal bool TryLockPictures(long account, object gate)
+    {
+        if (Monitor.TryEnter(gate)) return true;
+        lock (waitingRequests)
+        {
+            var waiting = waitingRequests.GetValueOrDefault(account);
+            if (waiting >= 2) return false;
+            waitingRequests[account] = waiting + 1;
+        }
+        try
+        {
+            while (!Monitor.TryEnter(gate, 20))  // short: a restore leaves only a gap between two pictures (OfPictures)
+                if (Restoring(account))
+                    return false;
+            return true;
+        }
+        finally
+        {
+            lock (waitingRequests)
+                if (--waitingRequests[account] == 0) waitingRequests.Remove(account);
+        }
+    }
+
+    internal readonly struct Hold(object gate) : IDisposable
+    {
+        public void Dispose() => Monitor.Exit(gate);
+    }
+
     /// <summary>Store an upload in <see cref="Photos"/> as <see cref="PhotoName"/>, once; return the file name, null if the id is unknown, the part (the picture or its thumbnail) is stored already with other bytes, or `admit` says no.
     /// All under <see cref="PhotoLock"/> of the photo's owner: the row is read, a part stored already with these very bytes (the game's retry of an upload whose reply it lost, or the upload of the same part that got there first) returns its name,
     /// without writing or asking `admit`, and a main picture the row was never linked to (the object was written, the link was not) is linked then and there. Otherwise `admit(thumbnailFirst)` charges the upload
@@ -1321,8 +1413,12 @@ public sealed partial class State
                 using (var con = Store.Open(id))
                 {
                     con.Begin();
-                    var added = PlayerRows.AddMissingStart(con, StartItems(), con.Rows("SELECT item_id, slot FROM items WHERE account_id = $a").Select(r => (Convert.ToInt64(r[0]), Convert.ToInt64(r[1]))),
-                                                           (long)con.Scalar("SELECT COALESCE(MAX(guid), 0) FROM items WHERE account_id = $a")!);
+                    var last = (long)con.Scalar("SELECT COALESCE(MAX(guid), 0) FROM items WHERE account_id = $a")!;
+                    var added = PlayerRows.AddMissingStart(con, StartItems(), con.Rows("SELECT item_id, slot FROM items WHERE account_id = $a").Select(r => (Convert.ToInt64(r[0]), Convert.ToInt64(r[1]))), last);
+                    // after a restore that kept what was got here no kit copy is taken off again (KitCopies): a kit item a later version adds is marked, so it is not taken for one got here
+                    if (added > 0 && con.Scalar("SELECT 1 FROM restore_audit WHERE account_id = $a AND report LIKE ?", $"%{GotHerePutBack}%") is not null)
+                        foreach (var r in con.Rows("SELECT guid, item_id FROM items WHERE account_id = $a AND guid > ?", last))
+                            PlayerRows.MarkRestored(con, (long)r[0], (long)r[1]);
                     if (added > 0 && SettleEquipped(con) is var moved and > 0)
                         Console.WriteLine($"start kit of account {id}: {added} item(s) added, {moved} equipped item(s) that did not fit put in the lodge");
                     con.Exec("UPDATE accounts SET start_kit = ? WHERE id = ?", kit, id);
@@ -1331,6 +1427,8 @@ public sealed partial class State
         }
         if (upkeep)  // accounts older than an add-on have no skill row for its species
             AddMissingAddonSkills();
+        if (upkeep)
+            MarkHardDaysPaidByHand();
         // `recount` false (the serving start, which runs it after it listens, or not at all while nothing it reads changed: <see cref="StartPasses"/>): the hunterscores are left as stored
         if (upkeep && recount)
             RecountHunterscores();
@@ -1386,6 +1484,7 @@ public sealed partial class State
     {
         var wallet = keepWallet ? con.Rows("SELECT currency, amount FROM wallet WHERE account_id = $a").Select(r => ((string)r[0], Convert.ToDouble(r[1], CultureInfo.InvariantCulture))).ToList() : [];
         PlayerRows.ClearModel(con, keepPrizes: keepWallet);
+        con.Exec("INSERT OR REPLACE INTO restore_repairs (account_id, payment, ts, given) VALUES ($a, 0, ?, 0)", Store.Now());  // what was given before this is taken for good (State.RevokedAt)
         Seed(con, start);
         foreach (var (currency, amount) in wallet) PlayerRows.SetWallet(con, currency, amount);
         con.Exec("UPDATE accounts SET handle = ?, account = ?, start_kit = ? WHERE id = ?", handle, Py.Dumps(NewAccount(id, handle)), facts.StartVersion(), id);
@@ -2191,6 +2290,7 @@ public sealed partial class State
         var gameLanguage = LaunchLanguageOf(account);  // the item texts the game shows in its inventory and when it places an item, in the language it started in
         ItemTexts.ApplyInfos(reply["items_locale"], gameLanguage);
         ItemTexts.ApplyInfos(inventory["infos"], gameLanguage);
+        ItemTexts.ApplyPlaces(reply["locations_descr"], gameLanguage);
         var own = Store.AccountJson(account);
         own["use_imperial"] = Store.UsesImperial(account) ? 1 : 0;  // the game converts yards and pounds when it is non-zero
         if (AvatarSite is { } site && AvatarUrl(account, site) is { } shared) own["avatar_url"] = shared;  // the other players' Teams page draws this link: one every PC reaches
@@ -4049,12 +4149,24 @@ public sealed partial class State
                 taken = con.Rows("SELECT account_id FROM photos WHERE id = ? AND taker = $a", id).FirstOrDefault();
             if (taken is not null)
                 owner = (long)taken[0];
-            using (var con = Con(owner))
-                name = SavePhoto(con, id, data, Admit, part);
+            // a restore writing the account's pictures, or a delete, holds the lock: this does not wait it out on a thread. The route asks again (GameApi): a 429 sent to the game at once could cost a picture taken in a hunt.
+            // another upload's short hold is waited out
+            var pictures = PhotoLock(owner);
+            if (!TryLockPictures(owner, pictures))
+                return (429, "{\"error\": {\"code\": 429, \"message\": \"Try again\"}}"u8.ToArray());
+            try
+            {
+                using (var con = Con(owner))
+                    name = SavePhoto(con, id, data, Admit, part);
+                if (part == "thumb" && !string.IsNullOrEmpty(name) && owner == account)
+                    AdoptGamePicture(account, id, data);  // a look-at-self picture's thumbnail is the player's avatar (#1782)
+            }
+            finally
+            {
+                Monitor.Exit(pictures);
+            }
             if (part == "" && !string.IsNullOrEmpty(name) && TrophyFeed is { } feed) QueueTrophySafely(owner, id, feed);  // #2053
         }
-        if (part == "thumb" && !string.IsNullOrEmpty(name))
-            AdoptGamePicture(account, id, data);  // a look-at-self picture's thumbnail is the player's avatar (#1782)
         if (capped)
             Refused(account, $"{PhotoDayCaps.Uploads} photo uploads or {PhotoDayCaps.Bytes >> 20} MiB a day");
         if (string.IsNullOrEmpty(name))
