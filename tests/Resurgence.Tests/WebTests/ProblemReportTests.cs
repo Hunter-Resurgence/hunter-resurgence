@@ -253,7 +253,7 @@ public sealed class ProblemReportTests : UiContext
         Assert.Equal(2, cut.Find("details.files").QuerySelectorAll("ul").Length);  // both lists sit behind "Show files"
 
         cut.WaitForAssertion(() => Assert.Equal("p7-0a1b2c3d", cut.Find("#report-reference").GetAttribute("value")));  // sent without a click
-        Assert.Contains("Kept 30 days", cut.Find(".report p").TextContent);  // Report.Info stays above
+        Assert.Contains("Kept 30 days; longer while an account is banned or on hold", cut.Find(".report p").TextContent);  // Report.Info stays above
         Assert.Empty(cut.FindAll("#report-send"));  // nothing to retry
         cut.Find("#report-save").Click();
         Assert.Contains(@"C:\Downloads\report.zip", cut.Find("#report-saved").TextContent);

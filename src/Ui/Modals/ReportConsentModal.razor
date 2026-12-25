@@ -4,9 +4,9 @@
 @* asked once, after the first sign-in (ModalService.OfferReportConsentAsync, docs/launcher.md#report-a-problem); a player who chose "auto" under an older text gets the notice instead; Escape does nothing, so a choice is made; the card takes the focus, so Enter agrees to nothing *@
 @if (notice)
 {
-    <div class="consent dialog-card" tabindex="-1" autofocus role="dialog" aria-modal="true" aria-labelledby="consent-title">
+    <div class="consent dialog-card" tabindex="-1" autofocus role="dialog" aria-modal="true" aria-labelledby="consent-title" aria-describedby="consent-text">
         <h1 id="consent-title">@L["Report.NoticeTitle"]</h1>
-        <p>@L["Report.NoticeText", L["Data.Title"].Value]</p>
+        <p id="consent-text">@L["Report.NoticeText", L["Footer.Privacy"].Value]</p>
         <div class="buttons">
             <button type="button" class="btn btn-inverse" id="notice-off" @onclick='() => Answer("ask", false)'>@L["Report.NoticeOff"]</button>
             <button type="button" class="btn btn-inverse" id="notice-without" @onclick='() => Answer("auto", false)'>@L["Report.NoticeWithout"]</button>
@@ -16,9 +16,9 @@
 }
 else
 {
-    <div class="consent dialog-card" tabindex="-1" autofocus role="dialog" aria-modal="true" aria-labelledby="consent-title">
+    <div class="consent dialog-card" tabindex="-1" autofocus role="dialog" aria-modal="true" aria-labelledby="consent-title" aria-describedby="consent-text">
         <h1 id="consent-title">@L["Report.ConsentTitle"]</h1>
-        <p>@L["Report.ConsentIntro"]</p>
+        <p id="consent-text">@L["Report.ConsentIntro"]</p>
         <div class="buttons">
             <button type="button" class="btn btn-inverse" id="consent-ask" @onclick='() => Choose("ask")'>@L["Report.ConsentAsk"]</button>
             <button type="button" class="btn btn-primary" id="consent-auto" @onclick='() => Choose("auto")'>@L["Report.ConsentAuto"]</button>
