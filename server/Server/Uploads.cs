@@ -166,6 +166,11 @@ public sealed class Uploads(State state, string dataDir)
         return false;
     }
 
+    /// <summary>May the account take a backup's name: <c>AdoptableHandle</c>'s characters, not the server's own, no other account's and not one another player just left.</summary>
+    internal static bool MayAdopt(State state, string handle, long account) =>
+        AdoptableHandle.IsMatch(handle) && !Handles.Reserved(handle) && (state.Store.AccountByHandle(handle) is not { } holder || holder == account)
+        && !state.Store.Reserved(handle, account, (long)state.Clock(), state.RenameCooldownDays);
+
     internal static readonly Regex AdoptableHandle = new(@"\A[A-Za-z0-9][A-Za-z0-9_.-]{0,31}\z", RegexOptions.ECMAScript);
 
     readonly ConcurrentDictionary<long, bool> inFlight = new();
@@ -527,7 +532,7 @@ public sealed class Uploads(State state, string dataDir)
             var merge = model.Identity.Mode == "public" && FromClaim(account, uid);  // the claim's profile stays: the save only adds what it lacked
             var finalId = merge || Store.Played(account) ? account : uid;  // an account that has played keeps its id: what it played stays under it and no restored id can clash with the ids handed out here
             var current = (string)Store.AccountJson(account)["handle"]!;
-            var adopt = !merge && !keepHandle && zipHandle is not null && AdoptableHandle.IsMatch(zipHandle) && !Handles.Reserved(zipHandle) && (Store.AccountByHandle(zipHandle) is not { } holder || holder == account) && !Store.Reserved(zipHandle, account, (long)state.Clock(), state.RenameCooldownDays);
+            var adopt = !merge && !keepHandle && zipHandle is not null && MayAdopt(state, zipHandle, account);
             var handle = adopt ? zipHandle! : current;
             string Summarize(string? lang) => merge ? InboxTexts.Say(lang, "backup_merged") : Summary(lang, model, handle != current, zipHandle is not null && !adopt, keepHandle);
             var summary = Summarize(null);
