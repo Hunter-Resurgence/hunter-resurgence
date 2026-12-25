@@ -1645,6 +1645,8 @@
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Ymmärrän, poista kaikki</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Poista tietoni</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Tietoja ei voitu poistaa. Yritä uudelleen.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>Tilisi on suljettu</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Tietojasi poistetaan. Kun se on valmis, voit rekisteröityä uudelleen.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>Tilisi ja kaikki, mitä olet tehnyt tällä palvelimella (metsästykset, trofeet, erämajat, rahat, kuvat), poistetaan pysyvästi.&#10;Sitä ei voi perua.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Lunasta vanha profiilisi</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Vanha metsästäjänimesi</value></data>
@@ -1778,12 +1780,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Tämä Steam-tili on estetty, eikä sillä voi kirjautua sisään.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Tämä lomake ei ole tältä palvelimelta.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Tämä kirjautuminen on jo vahvistettu.</value></data>
-  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Tiliäsi poistetaan. Kun se on valmis, voit rekisteröityä uudelleen: yritä muutaman minuutin kuluttua.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Tiliäsi poistetaan. Kun se on valmis, voit rekisteröityä uudelleen. Yritä myöhemmin uudelleen.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Tämä tili on lukittu. Ota meihin yhteyttä Discordissa.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Yhdistetty</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Discord-tilisi on yhdistetty metsästäjääsi ja sait 5000 gm$ ja 250 em$. Roolisi Discord-palvelimella määräytyvät HunterScoren mukaan.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Discord-tilisi on yhdistetty metsästäjääsi. Olet jo saanut 5000 gm$ ja 250 em$ yhdistämisestä, joten uutta palkintoa ei tule. Roolisi Discord-palvelimella määräytyvät HunterScoren mukaan.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Tämä Discord-tili on yhdistetty toiseen metsästäjään. Discord-tilin voi yhdistää vain yhteen metsästäjään.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>Tämä Discord-tili on yhä yhdistetty tiliin, jota poistetaan. Yritä myöhemmin uudelleen.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>Metsästäjäsi on jo yhdistetty toiseen Discord-tiliin. Metsästäjän voi yhdistää vain yhteen Discord-tiliin.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>Yhdistäminen epäonnistui. Palaa Discordiin ja yritä uudelleen.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>Roolisi Discordissa: {0}</value></data>

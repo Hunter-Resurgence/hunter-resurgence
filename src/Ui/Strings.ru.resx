@@ -1645,6 +1645,8 @@
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Я понимаю, удалить всё</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Удалить мои данные</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Не удалось удалить данные. Попробуйте ещё раз.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>Ваш аккаунт закрыт</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Ваши данные удаляются. Когда это закончится, вы сможете зарегистрироваться снова.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>Ваш аккаунт и всё, что вы сделали на этом сервере (охоты, трофеи, охотничьи домики, деньги, фото), будут удалены навсегда.&#10;Это нельзя отменить.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Верните старый профиль</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Ваше старое имя охотника</value></data>
@@ -1778,12 +1780,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Этот аккаунт Steam заблокирован, вход невозможен.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Эта форма пришла не с этого сервера.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Этот вход уже подтверждён.</value></data>
-  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Ваша учётная запись удаляется. Когда это закончится, вы сможете зарегистрироваться снова: попробуйте через несколько минут.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Ваш аккаунт удаляется. Когда это закончится, вы сможете зарегистрироваться снова. Попробуйте позже.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Этот аккаунт заморожен. Свяжитесь с нами в Discord.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Связано</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Ваш аккаунт Discord связан с вашим охотником, и вы получили 5000 gm$ и 250 em$. Ваши роли на сервере Discord зависят от вашего HunterScore.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Ваш аккаунт Discord связан с вашим охотником. Вы уже получили 5000 gm$ и 250 em$ за привязку, поэтому новой награды нет. Ваши роли на сервере Discord зависят от вашего HunterScore.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Этот аккаунт Discord связан с другим охотником. Аккаунт Discord можно связать только с одним охотником.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>Этот аккаунт Discord всё ещё связан с аккаунтом, который удаляется. Попробуйте позже.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>Ваш охотник уже связан с другим аккаунтом Discord. Охотника можно связать только с одним аккаунтом Discord.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>Связать не удалось. Вернитесь в Discord и попробуйте ещё раз.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>Ваша роль в Discord: {0}</value></data>

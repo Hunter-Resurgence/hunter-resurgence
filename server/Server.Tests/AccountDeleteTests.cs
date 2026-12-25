@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Text.Json.Nodes;
 using Resurgence.Restore;
 using Resurgence.Server;
@@ -160,6 +161,122 @@ public class AccountDeleteTests : StateTestBase, IAsyncLifetime
         await worker.RunDueAsync(TestContext.Current.CancellationToken);
         Assert.False(state.Store.AccountExists(player));
         Assert.Equal(0, Orders());
+    }
+
+    string[] Archives() => Directory.GetFiles(Path.Combine(tmp, "evidence"), "*.zip");
+
+    static string[] Entries(string archive)
+    {
+        using var zip = ZipFile.OpenRead(archive);
+        return [.. zip.Entries.Select(e => e.FullName)];
+    }
+
+    [Fact]
+    public async Task RetriesKeepOneArchiveThatLosesNothing()
+    {
+        state.Store.HoldAccount(Steam, null);
+        store.Write(player, "3-2.jpg", [2]);
+        var down = true;
+        store.BeforeDeleteAccount = (_, _) => { if (down) { store.Delete(player, "1-2.jpg"); throw new IOException("down"); } };  // part of a pass
+        Order();
+        var worker = Worker();
+        now += AccountDeletes.Settle;
+        for (var i = 0; i < 4; i++)
+        {
+            await worker.RunDueAsync(TestContext.Current.CancellationToken);
+            now += 3600;
+        }
+        var first = Assert.Single(Archives());
+        var written = File.GetLastWriteTimeUtc(first);
+        store.Write(player, "5-2.jpg", [3]);  // something new since the archive
+        await Worker().RunDueAsync(TestContext.Current.CancellationToken);  // after a restart
+        Assert.Equal(first, Assert.Single(Archives()));
+        Assert.Superset(new HashSet<string> { "db.json", "db-first.json", "photos/1-2.jpg", "photos/3-2.jpg", "photos/5-2.jpg" }, Entries(first).ToHashSet());
+        down = false;
+        now += 3600;
+        await Worker().RunDueAsync(TestContext.Current.CancellationToken);
+        Assert.False(state.Store.AccountExists(player));
+        Assert.Contains("photos/5-2.jpg", Entries(Assert.Single(Archives())));
+    }
+
+    [Fact]
+    public async Task APictureThatCameAfterTheArchiveIsInItAlsoAfterARestart()
+    {
+        state.Store.HoldAccount(Steam, null);
+        Order();
+        await Worker().RunDueAsync(TestContext.Current.CancellationToken);
+        store.Write(player, "7-2.jpg", [4]);
+        now += AccountDeletes.Settle;
+        await Worker().RunDueAsync(TestContext.Current.CancellationToken);
+        Assert.Contains("photos/7-2.jpg", Entries(Assert.Single(Archives())));
+        Assert.Null(store.Stat(player, "7-2.jpg"));
+    }
+
+    // an older server deletes the account and leaves the order; then the id is another account's
+    [Fact]
+    public async Task AnOrderForAnIdThatIsAnotherAccountsByNowIsDroppedAtTheStartAndChangesNothing()
+    {
+        Order();
+        state.Store.DeleteAccount(player, (long)now);
+        state.CreateAccount(player, "newcomer", Steam);
+        using (var con = state.Store.Open()) con.Exec("UPDATE accounts SET created_ts = ? WHERE id = ?", (long)now + 100, player);
+        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false) { Photos = store };
+        state.Clock = () => now;
+        Assert.Equal(0, Orders());
+        Assert.False(state.Store.Hidden(player));
+        Assert.NotNull(state.Store.ResolveWebSession(state.Store.CreateWebSession(player, TimeSpan.FromHours(1))));
+        now += AccountDeletes.Settle;
+        await Worker().RunDueAsync(TestContext.Current.CancellationToken);
+        Assert.True(state.Store.AccountExists(player));
+    }
+
+    [Fact]
+    public void AStartOpensAnAccountThatIsClosedWithNoOrder()
+    {
+        using (var con = state.Store.Open()) con.Exec("UPDATE accounts SET banned = ? WHERE id = ?", AccountDeletes.Flag, player);
+        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false) { Photos = store };
+        Assert.False(state.Store.Hidden(player));
+    }
+
+    [Fact]
+    public async Task AnOrderWhoseStoreCallHangsDoesNotHoldUpTheOthers()
+    {
+        var other = state.Store.NextServerId();
+        state.CreateAccount(other, "second", "76561190000000072");
+        using var release = new ManualResetEventSlim();
+        store.BeforeDeleteAccount = (_, account) => { if (account == player) release.Wait(TimeSpan.FromSeconds(30)); };
+        Order();
+        Assert.True(state.Store.OrderDelete(other, (long)now));
+        now += AccountDeletes.Settle;
+        var all = Worker().RunDueAsync(TestContext.Current.CancellationToken);
+        var until = DateTime.UtcNow.AddSeconds(20);
+        while (state.Store.AccountExists(other) && DateTime.UtcNow < until) await Task.Delay(20, TestContext.Current.CancellationToken);
+        Assert.False(state.Store.AccountExists(other));
+        Assert.True(state.Store.AccountExists(player));
+        release.Set();
+        await all;
+        Assert.False(state.Store.AccountExists(player));
+    }
+
+    [Theory]
+    [InlineData(1, 120)]
+    [InlineData(481, 121)]
+    [InlineData(2000, 500)]
+    [InlineData(20_000, 3600)]
+    public void TheWaitGrowsWithTheNumberOfPictures(int pictures, int wait)
+    {
+        foreach (var held in (bool[])[false, true])
+        {
+            var account = state.Store.NextServerId();
+            var steam = held ? "76561190000000073" : "76561190000000074";
+            state.CreateAccount(account, held ? "one" : "two", steam);
+            if (held) state.Store.HoldAccount(steam, null);
+            using (var con = state.Store.Open(account))
+                con.Exec($"WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < {pictures}) INSERT INTO photos (account_id, id, file) SELECT $a, $a * 100000 + i, i || '-2.jpg' FROM n");
+            Assert.True(state.Store.OrderDelete(account, (long)now));
+            var order = Assert.Single(state.Store.DueDeletes((long)now), o => o.Account == account);
+            Assert.Equal(wait, order.Wait);
+        }
     }
 
     [Fact]

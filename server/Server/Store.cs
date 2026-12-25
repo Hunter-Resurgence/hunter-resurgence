@@ -580,7 +580,7 @@ public sealed class Store
             handle TEXT NOT NULL UNIQUE COLLATE NOCASE,
             created_ts INTEGER NOT NULL,
             claimed_ts INTEGER,
-            banned INTEGER NOT NULL DEFAULT 0,                -- 1: banned (banned_steam), 2: locked (Locks.cs); either keeps the account out of every read of the others
+            banned INTEGER NOT NULL DEFAULT 0,                -- 1: banned (banned_steam), 2: locked (Locks.cs), 3: being deleted (AccountDeletes.cs); each keeps the account out of every read of the others
             seasonal_events INTEGER NOT NULL DEFAULT 1,       -- 0: the player opted out of seasonal events
             discord_invited INTEGER NOT NULL DEFAULT 0,       -- 1: the website or the launcher showed the player the Discord invite once
             restore_offered INTEGER NOT NULL DEFAULT 0,       -- 1: the website or the launcher offered the player the restore page once
@@ -1842,7 +1842,7 @@ public sealed class Store
     public List<(long Account, long Ts)> GameBansOf(long host)
     {
         using var con = Open();
-        return [.. con.Rows($"SELECT b.banned_id, b.ts FROM host_bans b JOIN accounts a ON a.id = b.banned_id AND NOT {Locks.Of()} WHERE b.host_id = ? ORDER BY b.ts DESC, b.banned_id", host).Select(r => ((long)r[0], (long)r[1]))];
+        return [.. con.Rows($"SELECT b.banned_id, b.ts FROM host_bans b JOIN accounts a ON a.id = b.banned_id AND a.banned <> {AccountDeletes.Flag} AND NOT {Locks.Of()} WHERE b.host_id = ? ORDER BY b.ts DESC, b.banned_id", host).Select(r => ((long)r[0], (long)r[1]))];
     }
 
     /// <summary>The account that now holds the profile of the old user id `uid` (inside the caller's transaction): the account with that id (it kept its own, or took the

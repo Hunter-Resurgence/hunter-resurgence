@@ -523,6 +523,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         if (Store.ResolveWebSession(cookie) is null)  // a banned or locked account gets no session
         {
             Store.DeleteWebSession(cookie);
+            if (Store.DeletePending(account)) return Deleting(r, login);  // ordered since the check above
             return Store.SteamLocked(login.Steam!) ? Locked(r, login) : Banned(r, login, login.Steam!);
         }
         return Redirect(login.Next, Set(SessionCookie, cookie, "/", Lifetimes.CookieAge), Clear(LoginCookie, "/"));

@@ -1645,6 +1645,8 @@
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Am înțeles, ștergeți totul</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Ștergeți datele mele</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Datele nu au putut fi șterse. Încercați din nou.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>Contul dvs. este închis</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Datele dvs. sunt în curs de ștergere. După ce se termină, vă puteți înscrie din nou.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>Contul și tot ce ați făcut pe acest server (vânători, trofee, cabane, bani, poze) vor fi șterse definitiv.&#10;Nu se poate anula.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Revendicați vechiul profil</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Vechiul dvs. nume de vânător</value></data>
@@ -1778,12 +1780,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Acest cont Steam este banat și nu se poate conecta.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Acest formular nu provine de la acest server.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Această conectare a fost deja confirmată.</value></data>
-  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Contul tău este în curs de ștergere. După ce se termină, te poți înscrie din nou: încearcă peste câteva minute.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Contul dvs. este în curs de ștergere. După ce se termină, vă puteți înscrie din nou. Încercați din nou mai târziu.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Acest cont este blocat. Contactați-ne pe Discord.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Conectat</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Contul dvs. Discord este conectat la vânătorul dvs. și ați primit 5000 gm$ și 250 em$. Rolurile dvs. de pe serverul Discord urmează HunterScore-ul dvs.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Contul dvs. Discord este conectat la vânătorul dvs. Ați primit deja cei 5000 gm$ și 250 em$ pentru conectare, deci nu există o nouă recompensă. Rolurile dvs. de pe serverul Discord urmează HunterScore-ul dvs.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Acest cont Discord este conectat la alt vânător. Un cont Discord poate fi conectat la un singur vânător.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>Acest cont Discord este încă conectat la un cont în curs de ștergere. Încercați din nou mai târziu.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>Vânătorul dvs. este deja conectat la alt cont Discord. Un vânător poate fi conectat la un singur cont Discord.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>Conectarea nu a reușit. Reveniți la Discord și încercați din nou.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>Rolul dvs. pe Discord: {0}</value></data>

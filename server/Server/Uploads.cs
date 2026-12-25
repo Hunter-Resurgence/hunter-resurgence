@@ -703,32 +703,31 @@ public sealed class Uploads(State state, string dataDir)
         catch (Exception e) when (e is IOException or InvalidDataException) { return "other"; }
     }
 
-    /// <summary>The one evidence decision of a delete: <see cref="Kind"/> is "held" or "banned" when an archive was kept, null when the account needed none.
-    /// <see cref="Pictures"/>: what the archive holds of the picture store; <see cref="Seen"/>: the trophy shots that waited then (by SHA-256) and the files of the account's folders (by entry name).</summary>
-    public readonly record struct EvidenceKept(string? Kind, IReadOnlySet<PhotoInfo>? Pictures = null, IReadOnlySet<string>? Seen = null);
+    /// <summary>The one evidence decision of a delete: <see cref="Kind"/> is "held" or "banned" when an archive was kept, null when the account needed none. <see cref="File"/>: the archive's name under `evidence/`.</summary>
+    public readonly record struct EvidenceKept(string? Kind, string? File = null);
 
     /// <summary>A held or banned account's evidence archive (<see cref="Evidence"/>), written before anything of it goes. A failed write is logged, alerted and throws <see cref="EvidenceException"/>: the delete must not run.
-    /// Waiting shots with a missing or damaged file do not stop it; the operator is told how many. <paramref name="told"/>: a failed write of an earlier try was alerted, this one is only logged.</summary>
-    public EvidenceKept KeepEvidence(long account, bool told = false)
-    {
-        if (Evidence.Kind(Store, account) is not { } kind) return new(null);
-        var seen = new HashSet<string>();
-        return new(kind, Archive(account, kind, seen, told), seen);
-    }
+    /// Waiting shots with a missing or damaged file do not stop it; the operator is told how many. <paramref name="told"/>: a failed write of an earlier try was alerted, this one is only logged.
+    /// <paramref name="file"/>: the name of the archive (<see cref="Evidence.Write"/> replaces one there); null: a new one.</summary>
+    public EvidenceKept KeepEvidence(long account, bool told = false, string? file = null) =>
+        Evidence.Kind(Store, account) is { } kind ? new(kind, Archive(account, kind, told, file)) : new(null);
 
-    // writes the archive and returns the pictures it holds; `seen` gets what else may come later (EvidenceKept.Seen)
-    HashSet<PhotoInfo> Archive(long account, string kind, ICollection<string>? seen = null, bool told = false)
+    // writes the archive and returns its name
+    string Archive(long account, string kind, bool told, string? file)
     {
-        var pictures = new HashSet<PhotoInfo>();
         var lost = new Dictionary<long, string>();
+        var written = "";
         KeepingEvidence(account, () =>
-            Log($"evidence kept: account {account} deleted while {kind}: {Evidence.Write(Store, state.Photos, dataDir, account, DateTimeOffset.FromUnixTimeSeconds((long)state.Clock()), pictures, seen, lost)}"), told);
+        {
+            written = Evidence.Write(Store, state.Photos, dataDir, account, DateTimeOffset.FromUnixTimeSeconds((long)state.Clock()), lost, file);
+            Log($"evidence kept: account {account} deleted while {kind}: {written}");
+        }, told);
         if (lost.Count > 0)
         {
             Log($"evidence archive of account {account}: files of trophy shots {string.Join(", ", lost.Select(s => $"{s.Key} {s.Value}"))}");
             if (state.AlertDue(account, "evidence lost")) Alert(Alerts.Text("\u26A0\uFE0F", "Evidence archive incomplete", null, ("account", account), ("files", lost.Count)));
         }
-        return pictures;
+        return written;
     }
 
     // a failure here keeps the account whole (EvidenceException)
@@ -752,7 +751,7 @@ public sealed class Uploads(State state, string dataDir)
     /// The pictures go first, before anything else of the account (the kept shot files included, which go within microseconds of its rows as before): one that cannot be deleted (an object store that is down) throws
     /// <see cref="DeleteRefusedException"/> (logged) and the account stays whole, rows, review shots and all, so the erasure can be tried again; what was deleted before the failure stays deleted.
     /// All of it happens under the account's picture lock (<see cref="State.PhotoLock"/>), from the archive to the last picture pass (#1863): a writer of this process gets in before, and its picture is archived and deleted,
-    /// or after, and sees no account. An archive <paramref name="decided"/> earlier is written once more when a picture, a trophy shot or a file of the account's folders (a backup zip) came since. Other accounts' pictures are not held up: `decide`, which their uploads and deletes need,
+    /// or after, and sees no account. An archive <paramref name="decided"/> earlier is written again, over itself, when it lacks a picture, a trophy shot or a file of the account's folders (a backup zip). Other accounts' pictures are not held up: `decide`, which their uploads and deletes need,
     /// is held only around the rows, never over a call of the picture store. A restore of the account at work (<see cref="State.RestoreLock"/>) ends first.
     /// The pictures go once more after the rows, for a writer of another process (one that did not run through the server). A failure of that last delete is logged, not thrown:
     /// the account is gone and its pictures are not, which the operator must remove, or the order's next try does. Returns false then, true when no picture is left. The account's local folders go after that last delete,
@@ -768,13 +767,11 @@ public sealed class Uploads(State state, string dataDir)
             using var one = state.RestoreLock(account).Enter();
             lock (state.PhotoLock(account))
             {
-                if (decided is { Kind: { } earlier, Pictures: { } archived, Seen: { } seen })
+                if (decided is { Kind: { } earlier, File: { } file })
                 {
                     var newer = false;
-                    KeepingEvidence(account, () => newer = state.Photos.List(account).Any(p => !archived.Contains(p))
-                                                           || Evidence.ShotRecords(Store, account).Any(s => s.Waits && !seen.Contains(s.Sha))
-                                                       || Evidence.FolderFiles(dataDir, account).Any(f => !seen.Contains(f.Entry)), told);
-                    if (newer) Archive(account, earlier, told: told);
+                    KeepingEvidence(account, () => newer = Evidence.Lacks(Store, state.Photos, dataDir, account, file), told);
+                    if (newer) Archive(account, earlier, told, file);
                 }
                 decided ??= KeepEvidence(account, told);
                 DeleteRefusedException Kept(Exception e)
@@ -803,6 +800,7 @@ public sealed class Uploads(State state, string dataDir)
                     Store.DeleteAccount(account, (long)state.Clock());
                     rowsGone = true;
                 }
+                if (decided.Value.Kind is { } kept) Alert($"\U0001F5C2 Evidence kept: account {account} deleted while {kept}");  // as soon as the rows are gone
                 try
                 {
                     state.DeleteAllPictures(account);
@@ -815,7 +813,6 @@ public sealed class Uploads(State state, string dataDir)
                 }
                 left = DeleteFolders(account);
             }
-            if (decided.Value.Kind is { } kept) Alert($"\U0001F5C2 Evidence kept: account {account} deleted while {kept}");
             left?.Throw();
             return gone;
         }

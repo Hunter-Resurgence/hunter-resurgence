@@ -200,7 +200,7 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
-    public void TestAShotSentBetweenTheArchiveAndTheDeleteIsKeptInASecondArchive()
+    public void TestAShotSentBetweenTheArchiveAndTheDeleteIsKeptInTheArchive()
     {
         var (id, steam, _) = Player();
         state.Store.HoldAccount(steam, null);
@@ -209,13 +209,12 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
         var sent = WaitingShot(id);
         up.Delete(id, decided);
         var files = Directory.GetFiles(EvidenceDir, "*.zip");
-        Assert.Equal(2, files.Length);
-        Assert.Single(files, f => ZipFile.OpenRead(f) is var zip && Holds(zip, "shots/" + Path.GetFileName(sent)));
+        using (var zip = ZipFile.OpenRead(Assert.Single(files))) Assert.True(Holds(zip, "shots/" + Path.GetFileName(sent)));
         Assert.False(File.Exists(sent));
     }
 
     [Fact]
-    public void TestABackupZipSentBetweenTheArchiveAndTheDeleteIsKeptInASecondArchive()
+    public void TestABackupZipSentBetweenTheArchiveAndTheDeleteIsKeptInTheArchive()
     {
         var (id, steam, _) = Player();
         state.Store.HoldAccount(steam, null);
@@ -225,8 +224,7 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
         File.WriteAllText(Path.Combine(folder, "late.zip"), "a backup");
         up.Delete(id, decided);
         var files = Directory.GetFiles(EvidenceDir, "*.zip");
-        Assert.Equal(2, files.Length);
-        Assert.Single(files, f => ZipFile.OpenRead(f) is var zip && Holds(zip, "restores/late.zip"));
+        using (var zip = ZipFile.OpenRead(Assert.Single(files))) Assert.True(Holds(zip, "restores/late.zip"));
     }
 
     [Fact]
@@ -345,7 +343,7 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
-    public void TestAPictureThatCameAfterTheArchiveGetsIntoASecondOne()
+    public void TestAPictureThatCameAfterTheArchiveGetsIntoIt()
     {
         var (id, steam, _) = Player();
         state.Store.HoldAccount(steam, "watched");
@@ -354,8 +352,7 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
         File.WriteAllText(Path.Combine(tmp, "photos", id.ToString(), "late.jpg"), "late");
         uploads.Delete(id, kept);
         var archives = Directory.GetFiles(EvidenceDir).Select(f => Open(Path.GetFileName(f)).Entries).ToList();
-        Assert.Equal(2, archives.Count);
-        Assert.Single(archives, entries => entries.Contains("photos/late.jpg"));
+        Assert.Contains("photos/late.jpg", Assert.Single(archives));
     }
 
     [Fact]

@@ -496,7 +496,7 @@ public sealed partial class State
             con.Commit();
         }
         // a locked recruiter's handle and code are not shown (nor his entry's: a code is still entered, so none can be entered again)
-        var entry = con.Rows($"SELECT CASE WHEN {Locks.Of()} THEN NULL ELSE a.handle END, CASE WHEN {Locks.Of()} THEN NULL ELSE c.code END"
+        var entry = con.Rows($"SELECT CASE WHEN a.banned = {AccountDeletes.Flag} OR {Locks.Of()} THEN NULL ELSE a.handle END, CASE WHEN a.banned = {AccountDeletes.Flag} OR {Locks.Of()} THEN NULL ELSE c.code END"
                              + " FROM referrals r JOIN accounts a ON a.id = r.recruiter_id LEFT JOIN referral_codes c ON c.account_id = r.recruiter_id WHERE r.recruit_id = ?", account).FirstOrDefault();
         var until = ReferralEnterUntil(con, account);
         var canEnter = entry is null && !EnteredBySteam(con, account) && Clock() <= until;

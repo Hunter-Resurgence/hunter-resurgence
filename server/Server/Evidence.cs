@@ -41,18 +41,58 @@ public static class Evidence
     internal static List<string> NamedBy(string table, IEnumerable<string> columns) =>
         table == "accounts" ? ["id"] : [.. columns.Where(c => AccountColumns.Contains(c) && !(table == "messages" && c == "sender"))];
 
+    /// <summary>The name of an account's archive of that time.</summary>
+    public static string Name(long account, DateTimeOffset at) => $"{account}-{at.UtcDateTime.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture)}.zip";
+
+    /// <summary>Does the account have a picture, a waiting shot's file or a file of its folders that the archive does not hold (or there is no such archive)?</summary>
+    public static bool Lacks(Store store, IPhotoStore photos, string dataDir, long account, string name)
+    {
+        var path = Path.Combine(dataDir, Folder, name);
+        if (!File.Exists(path)) return true;
+        using var zip = ZipFile.OpenRead(path);
+        var held = zip.Entries.ToDictionary(e => e.FullName);
+        return photos.List(account).Any(p => !held.TryGetValue($"photos/{p.Name}", out var e) || e.Length != p.Length || Math.Abs((e.LastWriteTime.DateTime - EntryTime(p.ModifiedUtc).DateTime).TotalSeconds) >= 2)
+               || ShotRecords(store, account).Any(s => s.Waits && !held.ContainsKey($"shots/{s.Sha}.jpg") && File.Exists(Path.Combine(dataDir, "shots", s.Sha + ".jpg")))
+               || FolderFiles(dataDir, account).Any(f => !held.TryGetValue(f.Entry, out var e) || e.Length != new FileInfo(f.File).Length);
+    }
+
+    // the times a zip can hold
+    static DateTimeOffset EntryTime(DateTime at) => new(at.Year is >= 1980 and <= 2107 ? at.Ticks : new DateTime(1980, 1, 1).Ticks, TimeSpan.Zero);
+
+    // what the archive being replaced holds and this one does not (deleted since): the archive only grows. Its first `db.json` is kept as `db-first.json`: rows may have gone since.
+    static void CarryOver(ZipArchive zip, string previous, HashSet<string> written)
+    {
+        using var old = ZipFile.OpenRead(previous);
+        var first = old.GetEntry("db-first.json") is not null;
+        foreach (var entry in old.Entries)
+        {
+            var name = entry.FullName == "db.json" && !first ? "db-first.json" : entry.FullName;
+            if (name == "db.json" || !written.Add(name)) continue;
+            var copy = zip.CreateEntry(name, CompressionLevel.Fastest);
+            copy.LastWriteTime = entry.LastWriteTime;
+            using var from = entry.Open();
+            using var to = copy.Open();
+            from.CopyTo(to);
+        }
+    }
+
     /// <summary>Write <c>evidence/&lt;account&gt;-&lt;UTC time&gt;.zip</c> under <paramref name="dataDir"/> (whole or not at all) and return its file name.
     /// It holds the rows, the pictures, the folders and the files of its trophy shots: those that wait for review, and a decided one's whose removal failed. A picture that cannot be read (or is listed but gone),
     /// or a shot file that is there and cannot be read, fails the whole archive: the caller refuses the delete. A waiting shot with no file, or a shot with a file of another size than its row's (archived as it is),
-    /// does not: the entry `shot_problems.json` and <paramref name="lost"/> name its id as "missing" or "damaged". <paramref name="archived"/> gets the pictures it holds,
-    /// <paramref name="seen"/> the shots that wait and the entry names of the folders' files. A `.part` left by a process that ended is removed. A second archive of the account within one second gets `-2`, `-3`, …</summary>
-    public static string Write(Store store, IPhotoStore photos, string dataDir, long account, DateTimeOffset now, ICollection<PhotoInfo>? archived = null, ICollection<string>? seen = null, Dictionary<long, string>? lost = null)
+    /// does not: the entry `shot_problems.json` and <paramref name="lost"/> name its id as "missing" or "damaged".
+    /// A `.part` left by a process that ended is removed. A second archive of the account within one second gets `-2`, `-3`, … With <paramref name="name"/> that file is written, and one there already is replaced
+    /// once the new one is whole, which keeps what the old one held.</summary>
+    public static string Write(Store store, IPhotoStore photos, string dataDir, long account, DateTimeOffset now, Dictionary<long, string>? lost = null, string? name = null)
     {
         var dir = Path.Combine(dataDir, Folder);
         Directory.CreateDirectory(dir);
-        var stamp = $"{account}-{now.UtcDateTime.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture)}";
-        var name = $"{stamp}.zip";
-        for (var n = 2; File.Exists(Path.Combine(dir, name)); n++) name = $"{stamp}-{n}.zip";
+        var replace = name is not null;
+        if (name is null)
+        {
+            name = Name(account, now);
+            var stamp = name[..^".zip".Length];
+            for (var n = 2; File.Exists(Path.Combine(dir, name)); n++) name = $"{stamp}-{n}.zip";
+        }
         var part = Path.Combine(dir, name + ".part");
         foreach (var stale in Directory.GetFiles(dir, $"{account}-*.zip.part"))  // of an archive whose process ended
         {
@@ -69,12 +109,12 @@ public static class Evidence
                 using (var entry = zip.CreateEntry("db.json", CompressionLevel.Optimal).Open())
                 using (var json = new Utf8JsonWriter(entry, new JsonWriterOptions { Indented = true }))
                     WriteDb(store, account, json);
+                var written = new HashSet<string> { "db.json" };
                 var records = ShotRecords(store, account);
-                foreach (var (_, sha, _, waits) in records)
-                    if (waits) seen?.Add(sha);
-                var gone = AddShots(zip, store, dataDir, account, records);  // before the pictures: a shot approved meanwhile is in one of the two
+                var gone = AddShots(zip, store, dataDir, account, records, written);  // before the pictures: a shot approved meanwhile is in one of the two
                 if (gone.Count > 0)
                 {
+                    written.Add("shot_problems.json");
                     using var list = zip.CreateEntry("shot_problems.json").Open();
                     JsonSerializer.Serialize(list, gone);
                     foreach (var (id, why) in gone) lost?.Add(id, why);
@@ -82,17 +122,20 @@ public static class Evidence
                 foreach (var picture in photos.List(account))  // one at a time in memory
                 {
                     var bytes = photos.Read(account, picture.Name) ?? throw new IOException($"picture {picture.Name} of account {account} is listed but cannot be read");
-                    using var file = zip.CreateEntry($"photos/{picture.Name}", CompressionLevel.Fastest).Open();
+                    var entry = zip.CreateEntry($"photos/{picture.Name}", CompressionLevel.Fastest);
+                    entry.LastWriteTime = EntryTime(picture.ModifiedUtc);
+                    using var file = entry.Open();
                     file.Write(bytes);
-                    archived?.Add(picture);
+                    written.Add(entry.FullName);
                 }
                 foreach (var (entry, file) in FolderFiles(dataDir, account))
                 {
                     zip.CreateEntryFromFile(file, entry, CompressionLevel.Fastest);
-                    seen?.Add(entry);
+                    written.Add(entry);
                 }
+                if (replace && File.Exists(Path.Combine(dir, name))) CarryOver(zip, Path.Combine(dir, name), written);
             }
-            File.Move(part, Path.Combine(dir, name));
+            File.Move(part, Path.Combine(dir, name), overwrite: replace);
         }
         catch
         {
@@ -122,7 +165,7 @@ public static class Evidence
     }
 
     // adds each file of `records` that is there; returns the shots that still wait with no file ("missing") and those with a file of another size ("damaged"). A file that is there and cannot be read throws.
-    internal static Dictionary<long, string> AddShots(ZipArchive zip, Store store, string dataDir, long account, IReadOnlyList<(long Id, string Sha, long Size, bool Waits)> records)
+    internal static Dictionary<long, string> AddShots(ZipArchive zip, Store store, string dataDir, long account, IReadOnlyList<(long Id, string Sha, long Size, bool Waits)> records, ICollection<string>? written = null)
     {
         var lost = new Dictionary<long, string>();
         foreach (var (id, sha, size, waits) in records)
@@ -139,8 +182,9 @@ public static class Evidence
             using (from)
             {
                 var entry = zip.CreateEntry($"shots/{sha}.jpg", CompressionLevel.NoCompression);  // a JPEG does not shrink
-                var written = File.GetLastWriteTime(from.SafeFileHandle);
-                entry.LastWriteTime = written.Year is >= 1980 and <= 2107 ? written : new DateTime(1980, 1, 1);  // the years a zip can hold
+                var at = File.GetLastWriteTime(from.SafeFileHandle);
+                entry.LastWriteTime = at.Year is >= 1980 and <= 2107 ? at : new DateTime(1980, 1, 1);  // the years a zip can hold
+                written?.Add(entry.FullName);
                 using var to = entry.Open();
                 from.CopyTo(to);
                 if (from.Position != size) lost.Add(id, "damaged");

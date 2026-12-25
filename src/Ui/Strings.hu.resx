@@ -1645,6 +1645,8 @@
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Megértettem, törölj mindent</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Adataim törlése</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Az adatok törlése nem sikerült. Próbáld újra.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>A fiókodat lezártuk</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Az adataid törlése folyamatban van. Ha elkészült, újra regisztrálhatsz.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>A fiókod és minden, amit ezen a szerveren tettél (vadászatok, trófeák, vadászházak, pénz, fotók), örökre törlődik.&#10;Ez nem vonható vissza.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Régi profilod igénylése</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>A régi vadászneved</value></data>
@@ -1778,12 +1780,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Ez a Steam-fiók ki van tiltva, és nem tud bejelentkezni.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Ez az űrlap nem erről a szerverről származik.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Ezt a bejelentkezést már megerősítették.</value></data>
-  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>A fiókod törlése folyamatban van. Ha elkészült, újra regisztrálhatsz: próbáld meg néhány perc múlva.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>A fiókod törlése folyamatban van. Ha elkészült, újra regisztrálhatsz. Próbáld meg később.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Ez a fiók zárolva van. Írj nekünk a Discordon.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Összekapcsolva</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>A Discord-fiókod össze van kapcsolva a vadászoddal, és megkaptál 5000 gm$-t és 250 em$-t. A szerepköreid a Discord-szerveren a HunterScore-odat követik.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>A Discord-fiókod össze van kapcsolva a vadászoddal. Az összekapcsolásért járó 5000 gm$-t és 250 em$-t már megkaptad, ezért nincs új jutalom. A szerepköreid a Discord-szerveren a HunterScore-odat követik.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Ez a Discord-fiók egy másik vadászhoz van kapcsolva. Egy Discord-fiók csak egy vadászhoz kapcsolható.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>Ez a Discord-fiók még egy törlés alatt álló fiókhoz van kapcsolva. Próbáld meg később.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>A vadászod már egy másik Discord-fiókhoz van kapcsolva. Egy vadász csak egy Discord-fiókhoz kapcsolható.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>Az összekapcsolás nem sikerült. Menj vissza a Discordra, és próbáld újra.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>A szerepköröd a Discordon: {0}</value></data>
