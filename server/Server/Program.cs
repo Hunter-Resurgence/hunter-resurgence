@@ -256,6 +256,7 @@ State? CommandState(bool readOnly = false, bool migrate = false, bool olderCopy 
     if (migrate) RequireDatabase();
     else if (!olderCopy) CommandStore();  // refused before anything is loaded: loading can write the missing bonus-period row
     try { return Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: readOnly, upkeep: false, migrate: migrate); }
+    catch (RefillTakenOverException e) { Die($"{e.Message}: the command can simply be run again"); return null; }
     catch (InvalidOperationException e) { Die(e.Message); return null; }
 }
 
@@ -1504,7 +1505,9 @@ void Import(string[] a)
     if (a is ["pictures", var zip, "--account", var who] && long.TryParse(who, out var target) && target > 0)
     {
         Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        State? loaded;
+        try { loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false); }
+        catch (RefillTakenOverException e) { Die($"{e.Message}: the command can simply be run again"); return; }
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         try
         {
@@ -1520,7 +1523,9 @@ void Import(string[] a)
         Die(ImportUsage);
     if (a.Length == 4) account = long.Parse(a[3]);
     Directory.CreateDirectory(settings.DataDir);
-    var state = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+    State? state;
+    try { state = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false); }
+    catch (RefillTakenOverException e) { Die($"{e.Message}: the command can simply be run again"); return; }
     if (state == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
     if (account is null && (bool?)settings.Cfg["offline_mode"] != false)
         account = state.LocalAccount;  // a local server has one account, the one the client connects as
