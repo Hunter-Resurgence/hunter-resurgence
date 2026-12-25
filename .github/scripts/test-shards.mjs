@@ -10,9 +10,9 @@ const launcher = (...namespaces) => namespaces.map((namespace) => `Resurgence.Te
 
 // to move time between shards, move letters (server) or namespaces (launcher): any choice runs every test
 export const SUITES = {
-  server: [server('ABCDEFGHIJKL'), server('MNOPQR')],
+  server: [server('ACDEFGHIJKL'), server('MNOPQR')],
   // launcher shard 1 also builds the whole solution, so it gets the shorter part of the tests
-  launcher: [launcher('BackupTool', 'RestoreTests', 'ServicesTests', 'WebTests')],
+  launcher: [launcher('RestoreTests', 'ServicesTests', 'WebTests')],
 };
 
 export function shards(suite) {
