@@ -118,8 +118,25 @@ public class NamedAnimalTests : MissionTestBase
         var guest = Reply(state.ConnectReply(Guest, session, "203.0.113.2")).AsObject();
         Assert.Empty(Rows(guest));  // the host's game places the animals
         Assert.Empty(guest["spawn"]!.AsArray());
-        Hb(KillOf(1, population: 160, x: 0, z: 0));
+        Assert.Equal("", Completed(Guest));
+        state.HeartbeatReply(Guest, Events(KillOf(1, population: 160, x: 0, z: 0)));  // the host's animal
+        Assert.Equal("1", Completed(Guest));
+        Assert.Equal("", Completed());  // the guest's harvest is not the host's
+        Hb(KillOf(2, population: 160, x: 0, z: 0));
         Assert.Equal("1", Completed());
+    }
+
+    [Fact]
+    public void TestAMultiplayerHostGetsAGroupOfSeveralAnimalsAsOneRowSpreadAroundItsPoint()
+    {
+        var rule = O("""{"1/0": "harvest; species: Test Deer; reserve: Test Reserve; named animal near (-1200, 3400) m, 3 animals, otherwise place TEST_LAKE"}""");
+        state = Make("mp-group.db", Catalogue(["Harvest a Test Deer from the herd by the lake"], OnTest), rules: rule);
+        state.MissionCall(ME, "activate", "mission_id=1"u8.ToArray());
+        Hunt(state);
+        var groups = Assert.Single(Rows(HostConnect(state)))["groups"]!.AsArray();
+        Assert.Equal(2, groups.Count);  // the dummy and the herd
+        var herd = groups[1]!;
+        Eq("""[3, 0, -1200, 3400, 10]""", new JsonArray(herd["males"]!.DeepClone(), herd["females"]!.DeepClone(), herd["pos_x"]!.DeepClone(), herd["pos_z"]!.DeepClone(), herd["radius"]!.DeepClone()));
     }
 
     [Fact]
