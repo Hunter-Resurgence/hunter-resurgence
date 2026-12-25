@@ -105,6 +105,18 @@ public partial class MpHarvestTests
     }
 
     [Fact]
+    public void ScoresGivenAgainComeInTheOrderOfTheirHarvests()
+    {
+        JsonNode[] first = [Spawn(505), Hit(505), .. Skinned(505, spawn: false)], second = [.. first, Spawn(506), Hit(506), .. Skinned(506, spawn: false)];
+        Beat(HOST, first);
+        Beat(HOST, second);  // the first answer was lost
+
+        var third = Beat(HOST, second);  // and the second
+
+        Assert.Equal([505L, 506L], third.Where(u => Py.Eq(u!["update"], 6)).Select(u => Py.L(u!["individual"])));
+    }
+
+    [Fact]
     public void NewEventsBehindTheRepeatedOnesAreStoredAloneHoweverOftenTheAnswerIsLost()
     {
         JsonNode[] first = [Spawn(501), Hit(501)], second = [.. first, Miss(1), Use(2)], third = [.. second, Miss(2), Use(2)];

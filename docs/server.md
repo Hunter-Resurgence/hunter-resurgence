@@ -543,9 +543,9 @@ The game keeps a heartbeat's events until it is answered. When the server has st
 
 - With each heartbeat the server keeps a mark of its event list: how many events and their SHA-256 (table `heartbeat_marks`, one row per account, replaced each time, in the heartbeat's own transaction). A heartbeat without events removes it: the game holds nothing back.
 - When the next heartbeat begins with exactly that list, those events are skipped: not stored, and no kill, harvest, payment, skill, statistic, mission or stack changes. The newer events behind them are handled as usual.
-- A skipped photo request is answered with its upload link again, so the picture still arrives. A skipped harvest is answered with its score again, however often the answer is lost (the reward shown is the whole gm$ paid). A pickup or shed antler is not skipped: within one hunt it counts once anyway, and the game waits for its score.
+- A skipped photo request is answered with its upload link again, so the picture still arrives. A skipped harvest is answered with its score again, however often the answer is lost (the reward shown is the whole gm$ paid). A harvest credited to another member gets its score only in the first answer. A pickup or shed antler is not skipped: within one hunt it counts once anyway, and the game waits for its score.
 - A list is skipped only when it holds an event that names an animal, a shot or a picture. **A lone use of an item, a moved stack and the like can still count twice**: two real ones can look the same.
-- The other answers of the lost heartbeat (a balance, a discarded photo) are not sent again. Toasts the lost heartbeat queued for the next one still come; those its answer carried from earlier heartbeats are gone.
+- The other answers of the lost heartbeat (such as a balance) are not sent again. Toasts the lost heartbeat queued for the next one still come; those its answer carried from earlier heartbeats are gone.
 - Not caught: a heartbeat of the same account from another game in between (the mark is the account's), and a first request held up so long that the longer repeat is stored before it (the shorter one is then stored again).
 
 A restart keeps the marks. A deleted account's goes with it.

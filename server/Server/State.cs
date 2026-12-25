@@ -255,7 +255,7 @@ public sealed partial class State
         for (var i = 0; i < bodies.Length; i++)
             bodies[i] = Py.Dumps(events[i]);
         var repeated = MarkEvents(con, events, bodies);  // the first events, stored by the heartbeat before: its answer was lost (#2375)
-        var index = -1;
+        var (index, again) = (-1, 0);  // `again`: the scores given once more, which go before the queued updates, whose harvests are newer
         foreach (var node in events)
         {
             index++;
@@ -266,7 +266,7 @@ public sealed partial class State
                 if (Is(e["event"], 4))
                     updates.Add(PhotoAgain(con, e, uploadUrl));
                 else if (Is(e["event"], 3) && ScoreAgain(con, e, bodies[index], updates) is { } scored)
-                    updates.Add(scored);
+                    updates.Insert(again++, scored);
                 continue;
             }
             JsonNode? species = null;
