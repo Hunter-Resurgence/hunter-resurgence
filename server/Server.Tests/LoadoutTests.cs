@@ -444,6 +444,41 @@ public class LoadoutTests : StateTestBase, IAsyncLifetime
         Assert.Equal(2, unlimited.Inventory(OWNER).Count(i => (long)i!["item_id"]! == 5 && (long)i["slot"]! > 0));
     }
 
+    [Theory]  // #2344: the boxes are guid 901 (0 rounds) and 902 (a full one), both of item 15 in the lodge
+    [InlineData("\"item_id\": 15", false, 902)]                      // no box named: the lowest number has no rounds
+    [InlineData("\"item_id\": 15, \"item_guid\": 901", false, 902)]   // the empty box named
+    [InlineData("\"item_id\": 15", true, 901)]                        // unlimited ammunition: as before
+    public void TestALaunchTakesABoxWithRoundsBeforeAnEmptyOne(string entry, bool unlimited, long taken)
+    {
+        Assert.Equal([taken], LaunchWithBoxes(unlimited, [(901, 0), (902, 20)], $$"""{"slot_id": 8, {{entry}}}"""));
+    }
+
+    [Fact]
+    public void TestAnEmptyBoxIsTakenWhenItIsTheOnlyOne() =>
+        Assert.Equal([901L], LaunchWithBoxes(false, [(901, 0)], """{"slot_id": 8, "item_id": 15}"""));
+
+    [Fact]
+    public void TestAnEntryThatNamesAnEmptyBoxLeavesTheFullBoxAnotherEntryNames() =>
+        Assert.Equal([901L, 902], LaunchWithBoxes(false, [(901, 0), (902, 20)],
+            """{"slot_id": 29, "item_id": 15, "item_guid": 901}, {"slot_id": 30, "item_id": 15, "item_guid": 902}"""));
+
+    /// <summary>Give the owner these boxes of item 15 and no other, launch with a loadout of these entries; the boxes that left the lodge, by number.</summary>
+    List<long> LaunchWithBoxes(bool unlimited, (long Guid, long Units)[] boxes, string entries)
+    {
+        state.GrantItems(OWNER, 811, 1);
+        var id = Ids(OWNER)[0];
+        using (var con = state.Store.Open(OWNER))
+        {
+            con.Exec("DELETE FROM items WHERE account_id = $a AND item_id = 15");
+            foreach (var (guid, units) in boxes)
+                con.Exec("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, ?, 15, 0, '{}', ?)", guid, units);
+            con.Exec("UPDATE loadouts SET entries = ? WHERE account_id = $a AND id = ?", $"[{entries}]", id);
+        }
+        Start(unlimitedAmmo: unlimited).NoteLaunch(OWNER, Encoding.ASCII.GetBytes($"start=100&reserve=2&loadout_id={id}"));
+        using var check = state.Store.Open(OWNER);
+        return [.. check.Rows("SELECT guid FROM items WHERE account_id = $a AND item_id = 15 AND slot <> 0 ORDER BY guid").Select(r => (long)r[0])];
+    }
+
     [Fact]
     public void TestTheUnlimitedAmmoSettingAloneClonesTheAmmunitionForTheOtherSlots()
     {

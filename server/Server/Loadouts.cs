@@ -128,7 +128,7 @@ public sealed partial class State
 
     /// <summary>The launch's `loadout_id`, inside the launch's transaction: the account's loadout of that id sets the item slots as the page does when it is clicked.
     /// Every owned item goes to slot 0 (a placed one stays), then each entry in order takes the owned row of its `item_guid`, else the first row of its `item_id` still in
-    /// slot 0, and gives it the entry's slot; an entry with no such row is skipped. While unlimited ammunition is on (<see cref="UnlimitedAmmo"/>, or the connect template has it), an ammunition entry with no
+    /// slot 0, and gives it the entry's slot; an entry with no such row is skipped. For ammunition that is neither unlimited nor free, a box with no rounds is passed over for the oldest box with rounds in slot 0 (#2344). While unlimited ammunition is on (<see cref="UnlimitedAmmo"/>, or the connect template has it), an ammunition entry with no
     /// free row clones a row the account owns of it. An ammunition entry for the ammunition slot (8 to 10, or 40 to 42 on a combination gun) of a weapon the loadout puts in the slot below that it does not fit (<see cref="Suits"/>, the slot's barrel included, #1680) is skipped (#1009).
     /// 0, a loadout of another account or none: nothing changes and the answer is null, else the loadout's id.</summary>
     long? ApplyLoadout(Db con, string loadoutId)
@@ -138,8 +138,13 @@ public sealed partial class State
         con.Exec("UPDATE items SET slot = 0 WHERE account_id = $a AND slot <> ?", PLACED_SLOT);
         var unlimited = UnlimitedService;
         var entries = (JsonNode.Parse(list) as JsonArray ?? []).OfType<JsonObject>().ToList();
-        // the weapons go first, so an ammunition entry is judged against the weapon really placed in its slot (an entry for a weapon the account lacks places none), whatever the order of the entries
-        foreach (var e in entries.OrderBy(e => IntOf(e["slot_id"], out var s) && s is >= 2 and <= 4 ? 0 : 1))
+        var freeAmmo = new Lazy<long[]>(() => facts.FreeAmmo().Items);  // refilled after this, so an empty box of it is as good as any
+        bool Matters(long item) => !unlimited && IsAmmo(item) && !freeAmmo.Value.Contains(item);
+        bool NamesEmptyBox(JsonObject e) => IntOf(e["item_id"], out var item) && IntOf(e["item_guid"], out var box) && Matters(item)
+            && con.Scalar("SELECT 1 FROM items WHERE account_id = $a AND guid = ? AND item_id = ? AND units <= 0", box, item) is not null;
+        // the weapons go first, so an ammunition entry is judged against the weapon really placed in its slot (an entry for a weapon the account lacks places none), whatever the order of the entries.
+        // An entry that names an empty box goes last: the full box it takes instead is never one a later entry names
+        foreach (var e in entries.OrderBy(e => IntOf(e["slot_id"], out var s) && s is >= 2 and <= 4 ? 0 : NamesEmptyBox(e) ? 2 : 1))
         {
             if (!IntOf(e["slot_id"], out var slot) || !IntOf(e["item_id"], out var itemId) || slot < 1 || slot == PLACED_SLOT) continue;
             if (slot is >= 8 and <= 10 or >= 40 and <= 42 && con.Scalar("SELECT item_id FROM items WHERE account_id = $a AND slot = ? ORDER BY guid DESC LIMIT 1", WeaponSlot(slot)) is long weapon && !Suits(weapon, itemId, slot)) continue;
@@ -148,7 +153,12 @@ public sealed partial class State
             var spent = new Lazy<bool>(() => DropsWhenUsedUp(itemId));  // asked only for a row at 0 or below
             if (con.Rows("SELECT guid, units FROM items WHERE account_id = $a AND slot = 0 AND item_id = ?1 AND (?2 IS NULL OR guid = ?2) ORDER BY guid", itemId, guid)
                     .FirstOrDefault(r => !(r[1] is long u && u <= 0 && spent.Value)) is { } found && found[0] is long free)
+            {
+                if (found[1] is long left && left <= 0 && Matters(itemId)
+                    && con.Scalar("SELECT guid FROM items WHERE account_id = $a AND slot = 0 AND item_id = ? AND (units IS NULL OR units > 0) ORDER BY guid LIMIT 1", itemId) is long full)
+                    free = full;
                 con.Exec("UPDATE items SET slot = ? WHERE account_id = $a AND guid = ?", slot, free);
+            }
             else if (unlimited && items.TryGetValue(itemId, out var definition) && Is(G(definition, "cat", null), AmmoCategory)
                      && con.Scalar("SELECT 1 FROM items WHERE account_id = $a AND item_id = ?", itemId) is not null)
                 con.Exec("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, ?, ?, ?, '{}', ?)",
