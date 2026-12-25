@@ -725,6 +725,58 @@ mod tests {
     }
 
     #[test]
+    fn the_screen_ratio_is_applied_after_the_wide_view_and_only_with_it() {
+        let (wide, ratio) = (wide_view::WideView::KNOWN, screen_ratio::ScreenRatio::KNOWN);
+        for broken in [false, true] {
+            let mut memory = vec![0u8; species_slots::IMAGE_SIZE];
+            for (at, spec) in wide.checks.iter().chain(ratio.checks) {
+                let bytes = expect(spec, IMAGE);
+                memory[*at as usize..][..bytes.len()].copy_from_slice(&bytes);
+            }
+            if broken {
+                memory[wide.checks[0].0 as usize] ^= 1;
+            }
+            let start = Start {
+                direct: None,
+                frameless: false,
+                compression: true,
+                reporter_off: false,
+                dlls_clean: false,
+                content: Ok(None),
+                antler_colour: true,
+                no_day_end: false,
+            };
+            let mut lines = Vec::new();
+            assert!(apply_all(
+                &mut FakeGame::new(IMAGE, memory),
+                &start,
+                &mut |id, line| {
+                    if id == "wide_view" || id == "screen_ratio" {
+                        let why = match line {
+                            Line::Applied => String::new(),
+                            Line::NotApplied(why) => why.to_string(),
+                            _ => "off".to_string(),
+                        };
+                        lines.push((id, why));
+                    }
+                }
+            ));
+            let expected = if broken {
+                [
+                    ("wide_view", "check 1 holds other values"),
+                    ("screen_ratio", "the wide view patch is not applied"),
+                ]
+            } else {
+                [("wide_view", ""), ("screen_ratio", "")]
+            };
+            assert_eq!(
+                expected.map(|(id, why)| (id, why.to_string())).to_vec(),
+                lines
+            );
+        }
+    }
+
+    #[test]
     fn the_end_of_day_moves_only_when_the_start_asks_for_it() {
         for asked in [false, true] {
             let mut memory = vec![0u8; species_slots::IMAGE_SIZE];

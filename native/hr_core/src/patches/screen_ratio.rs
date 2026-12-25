@@ -5,7 +5,7 @@ use crate::patches::wide_view::WideView;
 /// a Borderless start no longer causes. So a 21:9, 32:9, 16:10 or 5:4 picture was stretched for the whole session (#2220). The one instruction that stores the start's shape is replaced by a call of a routine in
 /// a page of the game's memory, which divides the picture's width by its height and stores that instead. Where the game's shape is within 1 % of the real one (16:9 and 4:3 pictures, 1366x768 and the like) the
 /// game's own value is stored, bit for bit, and so it is for a size of 0. Applied only when `wide_view` is in the game: with the real shape and without it, a 32:9 picture loses every point in it. The fix asks the
-/// game's memory for that, so it holds whatever kept `wide_view` out (its own checks, or the player's skipped patches). Every place is checked before anything is written.
+/// game's memory for that, so it holds whatever kept `wide_view` out. Every place is checked before anything is written.
 pub struct ScreenRatio {
     /// The offset of the instruction that stores the start's shape.
     pub site: u32,
@@ -173,7 +173,7 @@ mod tests {
 
     #[test]
     fn without_the_wide_view_fix_nothing_is_written() {
-        // skipped by the player, or never applied: the game's own call is still there
+        // never applied: the game's own call is still there
         let mut game = game(IMAGE);
         assert_eq!(
             Err("the wide view patch is not applied".into()),
@@ -185,6 +185,106 @@ mod tests {
         game.writes.clear();
         assert_eq!(Ok(()), KNOWN.apply(&mut game));
         assert_eq!(2, game.writes.len());
+    }
+
+    #[test]
+    fn a_call_site_that_is_no_call_counts_as_no_wide_view_fix() {
+        let mut game = game(IMAGE);
+        let site = WideView::KNOWN.site as usize;
+        game.memory[site..site + 5].copy_from_slice(&h("9000000000"));
+        assert_eq!(
+            Err("the wide view patch is not applied".into()),
+            KNOWN.apply(&mut game)
+        );
+        assert!(game.writes.is_empty());
+    }
+
+    /// The shape the routine stores for a screen, the game's own guess being in `xmm0`: what a small processor for its few instructions does with it.
+    fn stored(width: u32, height: u32, guess: f32) -> f32 {
+        let code = KNOWN.code(PAGE);
+        let (mut at, mut xmm0, mut xmm1, mut xmm2) = (0, guess, f32::NAN, f32::NAN);
+        let (mut zero, mut carry, mut out) = (false, false, None);
+        loop {
+            let near = |taken: bool| {
+                if taken {
+                    usize::from(code[at + 1]) + 2
+                } else {
+                    2
+                }
+            };
+            at += match code[at..] {
+                [0x83, 0x7C, 0x24, side @ (4 | 8), 0, ..] => {
+                    zero = if side == 4 { width } else { height } == 0;
+                    5
+                }
+                [0x74, ..] => near(zero),
+                [0x76, ..] => near(zero || carry),
+                [0x72, ..] => near(carry),
+                [0xF3, 0x0F, 0x2A, 0x4C, 0x24, 4, ..] => {
+                    xmm1 = width as f32;
+                    6
+                }
+                [0xF3, 0x0F, 0x2A, 0x54, 0x24, 8, ..] => {
+                    xmm2 = height as f32;
+                    6
+                }
+                [0xF3, 0x0F, 0x5E, 0xCA, ..] => {
+                    xmm1 /= xmm2;
+                    4
+                }
+                [0x0F, 0x28, 0xD1, ..] => {
+                    xmm2 = xmm1;
+                    3
+                }
+                [0xF3, 0x0F, 0x5E, 0xD0, ..] => {
+                    xmm2 /= xmm0;
+                    4
+                }
+                [0x0F, 0x2F, 0x15, a, b, c, d, ..] => {
+                    let from = (u32::from_le_bytes([a, b, c, d]) - PAGE) as usize;
+                    let limit = f32::from_le_bytes(code[from..from + 4].try_into().unwrap());
+                    // an unordered compare sets both flags
+                    zero = xmm2 == limit || xmm2.is_nan();
+                    carry = xmm2 < limit || xmm2.is_nan();
+                    7
+                }
+                [0x0F, 0x28, 0xC1, ..] => {
+                    xmm0 = xmm1;
+                    3
+                }
+                [0xF3, 0x0F, 0x11, 0x81, 0x48, 0x06, 0, 0, ..] => {
+                    out = Some(xmm0);
+                    8
+                }
+                [0xC3, ..] => return out.expect("returned without storing a shape"),
+                _ => panic!("unexpected instruction at {at}"),
+            };
+        }
+    }
+
+    #[test]
+    fn each_screen_gets_its_shape_and_16_9_and_4_3_keep_the_games_value() {
+        // the game's guess: 16:9 for a picture wider than 3:2, else 4:3
+        let (wide, narrow) = (1.777777_f32, 1.333333_f32);
+        for (width, height, guess, expected) in [
+            (1920, 1080, wide, wide),
+            (1366, 768, wide, wide),
+            (1024, 768, narrow, narrow),
+            (3440, 1440, wide, 3440.0 / 1440.0),
+            (3840, 1080, wide, 3840.0 / 1080.0),
+            (1920, 1200, wide, 1.6),
+            (1280, 1024, narrow, 1.25),
+            (2160, 1440, narrow, 1.5),
+            (0, 0, narrow, narrow),
+            (1920, 0, wide, wide),
+            (0, 1080, narrow, narrow),
+        ] {
+            assert_eq!(
+                expected.to_bits(),
+                stored(width, height, guess).to_bits(),
+                "{width}x{height}"
+            );
+        }
     }
 
     #[test]
