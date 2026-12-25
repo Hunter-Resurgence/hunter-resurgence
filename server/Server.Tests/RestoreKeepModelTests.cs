@@ -336,6 +336,7 @@ public partial class RestoreKeepTests
             Trace.Add("repair");
             var record = new StringWriter();
             List<string> lines = [];
+            var given0 = own.Contains(From.Grant);
             var added = Changes(From.Grant, () => lines = t.state.RepairRestores(apply: true, undo: record));
             // a copy over its item's limit is left for good, as a bought one is: the run says so
             foreach (var line in Parts(lines).Items)
@@ -346,6 +347,11 @@ public partial class RestoreKeepTests
             {
                 var (item, bought) = (group.Key, group.Count(id => con.Scalar("SELECT 1 FROM purchases WHERE account_id = $a AND guid = ?", id) is not null));
                 var given = group.Count() - bought;
+                if (item == Limited && bought > 0 && given == 0)  // bought again, not given
+                {
+                    if (!given0) own.Remove(From.Grant);
+                    own.Add(From.Bought);
+                }
                 if (bought > lostBought.GetValueOrDefault(item)) Fail($"item {item}: the repair gave {bought} bought, {lostBought.GetValueOrDefault(item)} were dropped");
                 if (given > lostGrant.GetValueOrDefault(item) + lostPresent.GetValueOrDefault(item)) Fail($"item {item}: the repair gave {given} given, {lostGrant.GetValueOrDefault(item) + lostPresent.GetValueOrDefault(item)} were dropped");
                 var grants = Math.Min(given, lostGrant.GetValueOrDefault(item));

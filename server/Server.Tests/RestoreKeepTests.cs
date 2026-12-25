@@ -25,12 +25,12 @@ public partial class RestoreKeepTests : StateTestBase
         items.Add(Item(6106, "Test Spare", "\"price\": 100, \"silver_price\": 1700, \"ownMultiple\": true"));
         items.Add(Item(744, "Test Taxidermy", "\"price\": 40, \"ownMultiple\": true"));
         var bolt = Item(6120, "Test Bolt", "\"price\": 10, \"silver_price\": 170, \"ownMultiple\": true, \"units\": {\"count\": 10, \"name\": \"rounds\"}");
-        (bolt["cat"], bolt["client_type"]) = (3, 1);  // an ammunition
+        (bolt["type"], bolt["cat"], bolt["client_type"]) = (3, 3, 3);  // an ammunition, the real catalogue's types
         items.Add(bolt);
         items.Add(Item(6109, "Test Pack A", "\"price\": 30, \"ownMultiple\": true"));
         items.Add(Item(6110, "Test Pack B", "\"price\": 30, \"ownMultiple\": true"));
         items.Add(O("""
-            {"id": 780, "name": "Rustic Lodge", "description": "", "define": "TROPHY_LODGE_RUSTIC", "type": 32, "group": 19, "cat": 19, "client_type": 4, "image": "x", "variationname": null, "units": null, "fit": {},
+            {"id": 780, "name": "Rustic Lodge", "description": "", "define": "TROPHY_LODGE_RUSTIC", "type": 32, "group": 19, "cat": 13, "client_type": 32, "image": "x", "variationname": null, "units": null, "fit": {},
              "inventory": {"slots": [0], "capacity": 0, "weight": 0}, "price": 50, "silver_price": 100, "notbuyable": 0, "ownMultiple": false, "subcat": {"id": 87}, "hidden": 0}
             """));
         app["bundles"] = JsonNode.Parse("""[{"id": 21, "name": "Test Pack", "price": 60.0, "items": [6109, 6110]}, {"id": 22, "name": "Test Single", "price": 60.0, "items": [6104, 6107]}]""");
@@ -42,7 +42,7 @@ public partial class RestoreKeepTests : StateTestBase
         var app = APP;
         AddStoreItems(app);
         app["items"]!.AsArray().Add(O("""
-            {"id": 500, "name": "Test Ammo", "description": "", "define": "TEST_AMMO", "type": 2, "group": 1, "cat": 1, "client_type": 1, "image": "ammo", "variationname": null, "units": {"count": 50}, "fit": {},
+            {"id": 500, "name": "Test Ammo", "description": "", "define": "TEST_AMMO", "type": 3, "group": 1, "cat": 1, "client_type": 3, "image": "ammo", "variationname": null, "units": {"count": 50}, "fit": {},
              "inventory": {"slots": [0, 1], "capacity": 0, "weight": 10}}
             """));
         var missions = app["missions"] as JsonArray ?? [];
@@ -316,14 +316,14 @@ public partial class RestoreKeepTests : StateTestBase
     }
 
     [Fact]
-    public void TestABoughtLodgeIsRefundedWhenTheRestoreBringsTheItemAndItsLodgeIsMadeOnceUnderANewId()
+    public void TestABoughtLodgeStaysBesideARestoredItemWithoutALodge()
     {
-        Buy(780);
+        Buy(780);  // lodge 10,000,000
         var result = Restorer.Import(state, Zip(Copy(780, 9400)), ME, tmp);  // the item without a lodge row, as a claim brings it
-        Assert.Contains("bought here, put back: 0 kept, 1 dropped, not refunded", result.Report);
-        Assert.Equal([9400L], Owned(780));
-        Assert.Equal(["10000001"], LodgeIds().Where(i => i != "61"));  // the pass made the restored item's lodge: a new id, never the refunded one's
-        Assert.Equal(1L, LodgesOfType(780));
+        Assert.Contains("bought here, put back: 1 kept, 0 dropped", result.Report);
+        Assert.Equal(2, Owned(780).Length);  // a lodge item has no limit
+        Assert.Equal(["10000000", "10000001"], LodgeIds().Where(i => i != "61"));
+        Assert.Equal(2L, LodgesOfType(780));
     }
 
     // ---- admin restore-repair
@@ -1019,6 +1019,20 @@ public partial class RestoreKeepTests : StateTestBase
         RestoreWith(Other);
 
         Assert.Empty(Owned(6103));
+    }
+
+    [Theory]
+    [InlineData(true, 2)]  // the backup lacks the type: both come back
+    [InlineData(false, 2)]  // the backup brings one of it: that one and one of the account's
+    public void TestTwoLodgesOfATypeGotHereStayTwo(bool lacking, int lodges)
+    {
+        Assert.True(state.GrantItems(ME, 780, 2));
+        RestoreWithLodge(ZipLodge);
+        Assert.Equal(2L, LodgesOfType(780));
+
+        RestoreWithLodge(lacking ? null : ZipLodge);
+
+        Assert.Equal((long)lodges, LodgesOfType(780));
     }
 
     // ---- review round 3 of #2342

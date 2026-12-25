@@ -530,7 +530,7 @@ public static class Restorer
 
             // the copies of items the account bought or got here come back next to the restored ones (State.KeepBought); the restored loadouts and equipped slots win
             // a refund of a dropped copy only when the restore keeps the account's wallet: a zip's wallet replaces it, money and all
-            if (bought is not null) keptLodges = state.KeepBought(con, bought, m.Lodges.Select(l => State.LodgeTypeOf(l.Node)), refund: m.Wallet is null, lines);
+            if (bought is not null) keptLodges = state.KeepBought(con, bought, m.Lodges.GroupBy(l => l.Id).Select(g => g.Select(l => State.LodgeTypeOf(l.Node)).FirstOrDefault(t => t is not null)), refund: m.Wallet is null, lines);
             if (filled is null) lines.Add(State.GotHerePutBack + (keptLodges?.GotHere ?? 0));  // also 0: `admin restore-repair` takes a restore with this line to have dropped nothing got here
 
             // every restore leaves at least the starting kit: each start item id the account lacks is added as a new account gets it (its slot unless taken, else the backpack)

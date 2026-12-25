@@ -83,21 +83,33 @@ public sealed partial class State
     }
 
     /// <summary>The copies a restore brought that stand for one the account got here: of an item with an ownership limit a backup's copy takes the place of the given or bought one, and the next backup may lack it. As many as <see cref="OwnedHere"/> says the
-    /// account has, less the copies <paramref name="kept"/> already; never what is counted or used up. A lodge of a restore stands for its lodge item too, also without a copy of the item: the put-back item gets a new, empty lodge
-    /// after the restore (<see cref="BackfillLodges"/>), and none where the next restore brings a lodge of the type.</summary>
+    /// account has, less the copies <paramref name="kept"/> already; never what is counted or used up. A lodge item has no limit, but the backup's lodges of its type take the place of those got here (<see cref="KeepBought"/>): while the account holds a
+    /// lodge of the type a restore brought or an item of it, as many as <see cref="OwnedHere"/> says are read, with or without a copy of the item; each one put back gets a new, empty lodge after the restore (<see cref="BackfillLodges"/>).</summary>
     IEnumerable<Bought> Swapped(Db con, List<Bought> kept)
     {
         var brought = con.Rows("SELECT i.guid, i.item_id, i.metadata, i.units FROM items i JOIN purchases p ON p.guid = i.guid AND p.item_id = i.item_id WHERE i.account_id = $a AND p.account_id = $a AND p.restored = 1 ORDER BY i.item_id, i.guid DESC")
             .Select(r => new Bought((long)r[0], (long)r[1], (string)r[2], r[3], null, 0, 0, Swapped: true))
-            .GroupBy(c => c.ItemId).Where(g => !Counted(g.Key) && OwnLimit(g.Key) is not null).Select(g => (g.Key, Copies: g.ToList())).ToList();
-        var bare = LodgeTypeCounts(con).Keys.Where(t => facts.LodgeOfItem(t) is not null && OwnLimit(t) is not null && con.Scalar("SELECT 1 FROM items WHERE account_id = $a AND item_id = ?", t) is null);
-        brought.AddRange(bare.Order().Select(t => (t, new List<Bought> { new(-t, t, "{}", DBNull.Value, null, 0, 0, Swapped: true) })).ToList());
+            .GroupBy(c => c.ItemId).Where(g => !Counted(g.Key) && (OwnLimit(g.Key) is not null || facts.LodgeOfItem(g.Key) is not null)).ToDictionary(g => g.Key, g => g.ToList());
+        // the lodges a restore brought (not the server's own, which come back with their items), per type
+        var lodges = LodgeRows(con).Where(r => ExactId(r.Id) < ServerLodgeBase).Select(r => (r.Id, Type: LodgeTypeOf(JsonNode.Parse(r.Node)))).Where(r => r.Type is { } t && facts.LodgeOfItem(t) is not null)
+            .DistinctBy(r => r.Id).GroupBy(r => r.Type!.Value).ToDictionary(g => g.Key, g => g.Count());
+        foreach (var type in lodges.Keys)
+            brought.TryAdd(type, []);
         if (brought.Count == 0) return [];
         var owned = OwnedHere(con);
-        return [.. brought.SelectMany(g => g.Copies.Take((int)Math.Max(0, owned.GetValueOrDefault(g.Key) - kept.Count(c => c.ItemId == g.Key))))];
+        List<Bought> swapped = [];
+        foreach (var (item, copies) in brought.OrderBy(g => g.Key))
+        {
+            var n = (int)Math.Max(0, owned.GetValueOrDefault(item) - kept.Count(c => c.ItemId == item));
+            swapped.AddRange(copies.Take(n));
+            if (facts.LodgeOfItem(item) is not null)  // a lodge of the type without a copy of its item stands for one too
+                for (var i = copies.Count; i < Math.Min(n, lodges.GetValueOrDefault(item)); i++)
+                    swapped.Add(new(-(item * 1000 + i), item, "{}", DBNull.Value, null, 0, 0, Swapped: true));
+        }
+        return swapped;
     }
 
-    /// <summary>How many copies of each item with an ownership limit the account has from here: its gifts, rewards and purchases (+) and its sales and refunds (-) since a revoke, taken in time order with the count held between 0 and the limit, so a gift
+    /// <summary>How many copies of each item with an ownership limit, and of each lodge item, the account has from here: its gifts, rewards and purchases (+) and its sales and refunds (-) since a revoke, taken in time order with the count held between 0 and the limit, so a gift
     /// recorded but not handed over (the account had it) adds nothing to a later sale, and the sale of a backup's copy takes nothing from a later gift. Of one second what adds comes first.</summary>
     Dictionary<long, long> OwnedHere(Db con)
     {
@@ -112,7 +124,7 @@ public sealed partial class State
                 .Select(r => (Ts: (long)r[0], Item: (long)r[1], Change: (long)r[2])));
         var owned = new Dictionary<long, long>();
         foreach (var (_, item, change) in events.OrderBy(e => e.Ts).ThenByDescending(e => e.Change))
-            if (OwnLimit(item) is { } limit)
+            if ((OwnLimit(item) ?? (facts.LodgeOfItem(item) is null ? null : long.MaxValue)) is { } limit)
                 owned[item] = Math.Clamp(owned.GetValueOrDefault(item) + change, 0, limit);
         return owned;
     }
@@ -203,15 +215,18 @@ public sealed partial class State
     /// a public zip); a restore that replaces the wallet with the zip's drops it with no refund, as the money of the wallet it replaces is lost too. Which lodges stay with the copies of a lodge item is decided later (<see cref="KeepLodges"/>).</summary>
     internal KeptLodges KeepBought(Db con, BoughtHere held, IEnumerable<long?> restoredLodgeTypes, bool refund, List<string> lines)
     {
-        var restored = restoredLodgeTypes.OfType<long>().ToHashSet();
+        var restored = restoredLodgeTypes.OfType<long>().GroupBy(t => t).ToDictionary(g => g.Key, g => g.Count());
         var (kept, dropped, got, em, gm) = (0, 0, 0, 0L, 0L);
         var result = new KeptLodges(held.Lodges, [], []);
         foreach (var g in held.Copies.GroupBy(c => c.ItemId).OrderBy(g => g.Key))
         {
             var (lodge, put) = (facts.LodgeOfItem(g.Key), 0);
-            foreach (var c in g)
+            // the restored lodges of a type stand for as many of the account's (a backup's copy of the item for one taken over from a backup's copy too): the last ones give way, those bought stay first
+            var stands = lodge is null ? 0 : restored.GetValueOrDefault(g.Key);
+            var items = lodge is null ? 0 : Math.Max(stands, (int)(long)con.Scalar("SELECT COUNT(*) FROM items WHERE account_id = $a AND item_id = ?", g.Key)!);
+            foreach (var (c, at) in g.Select((c, at) => (c, at)))
             {
-                if (lodge is not null && restored.Contains(c.ItemId) || !Unlimited(c.ItemId) && OverOwnLimit(con, c.ItemId, 1))
+                if (lodge is not null && at >= g.Count() - (c.Swapped ? items : stands) || !Unlimited(c.ItemId) && OverOwnLimit(con, c.ItemId, 1))
                 {
                     if (c.Currency is not null) dropped++;
                     if (!c.Swapped) held.Left.Add(c.ItemId);
@@ -307,12 +322,13 @@ public sealed partial class State
         inBundles.Contains(item)
         && items.GetValueOrDefault(item) is { } def && Math.Abs(paid - count * Listed(def, currency == "gm" ? "silver_price" : "price")) > 0.5;
 
-    /// <summary>The copies of an item without a row that no record explains, on an account a restore has kept what was got here for: each may stand for a payment (a backup's copy took its place), so the repair gives none again for it.</summary>
-    int KeptRowless(Db con, long item)
+    /// <summary>Per item the copies without a row that no record explains, on an account a restore has kept what was got here for: each may stand for a payment (a backup's copy took its place), so the repair gives none again for it.</summary>
+    Dictionary<long, int> Unexplained(Db con)
     {
-        if (con.Scalar("SELECT 1 FROM restore_audit WHERE account_id = $a AND report LIKE ?", $"%{GotHerePutBack}%") is null) return 0;
-        var rowless = (long)con.Scalar("SELECT COUNT(*) FROM items i WHERE i.account_id = $a AND i.item_id = ? AND NOT EXISTS (SELECT 1 FROM purchases p WHERE p.account_id = $a AND p.guid = i.guid AND p.item_id = i.item_id)", item)!;
-        return (int)Math.Max(0, rowless - GivenHere(con, RecordsFrom(con)).GetValueOrDefault(item));
+        if (con.Scalar("SELECT 1 FROM restore_audit WHERE account_id = $a AND report LIKE ?", $"%{GotHerePutBack}%") is null) return [];
+        var given = GivenHere(con, RecordsFrom(con));
+        return con.Rows("SELECT i.item_id, COUNT(*) FROM items i WHERE i.account_id = $a AND NOT EXISTS (SELECT 1 FROM purchases p WHERE p.account_id = $a AND p.guid = i.guid AND p.item_id = i.item_id) GROUP BY i.item_id")
+            .ToDictionary(r => (long)r[0], r => (int)Math.Max(0, (long)r[1] - given.GetValueOrDefault((long)r[0])));
     }
 
     /// <summary>The repair of one account, read in its connection (<see cref="RepairRestores"/>). The payments are the account's `wallet_log` rows `In-game payment.` before its latest restore that replaced the profile (`restore_audit`, `account: profile replaced`) made before this rule started (`restore_keep.since`: a later restore kept what was bought, so it lost nothing);
@@ -345,10 +361,12 @@ public sealed partial class State
             }
         }
         var (repairs, consumables, services) = (new List<Repair>(), 0, 0);
+        Dictionary<long, int>? unexplained = null;
         foreach (var (item, copies) in pool)
         {
             var open = copies.Where(c => !handled.Contains(c.Payment)).ToList();
-            open = [.. open.Take(open.Count - KeptRowless(con, item))];
+            unexplained ??= Unexplained(con);
+            open = [.. open.Take(open.Count - unexplained.GetValueOrDefault(item))];
             if (open.Count == 0 || ItemInfo(item) is null) continue;
             if (IsPaidService(item))
             {
