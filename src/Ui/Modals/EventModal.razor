@@ -326,7 +326,7 @@
         {
             var mission = cal.Missions[at];
             <p class="today-m"><span class="stars" role="img" aria-label="@today.Stars ★">@(new string('\u2605', today.Stars))</span> <b>@mission.Title</b></p>
-            <p class="today-r"><span>@mission.Reserve</span> <b>@string.Join(", ", mission.Rewards)</b></p>
+            <p class="today-r"><span>@mission.Reserve</span> <b>@mission.Rewards.FirstOrDefault()</b></p>
             <ol class="streak">
                 @foreach (var day in cal.Days)
                 {

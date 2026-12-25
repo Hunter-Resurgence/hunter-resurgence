@@ -114,6 +114,9 @@ public class BigLodgeNoticeTests : StateTestBase
     public void TheLodgeIsStillSentWhole()
     {
         AddLodge(OWNER, 3, "Big Cabin", 120);
+        using (var con = state.Store.Open(OWNER))
+            for (var id = 1000; id < 1120; id++)
+                PlayerRows.AddTrophy(con, "/game/user/trophies", $"{id}", new JsonObject { ["id"] = id });
         state.BackfillLodges();
         Assert.Equal(120, Reply(state.LodgeReply(OWNER, 3)!)["animal_slots"]!.AsArray().Count);
     }

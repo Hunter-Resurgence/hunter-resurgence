@@ -1,5 +1,7 @@
 using System.Linq.Expressions;
 using System.Reflection;
+using Microsoft.Data.Sqlite;
+using SQLitePCL;
 using System.Text.Json.Nodes;
 using Resurgence.Server;
 using static Resurgence.Server.Tests.Fixtures;
@@ -12,7 +14,7 @@ public class CommunityMissionTests : StateTestBase
     const long B = 8;
 
     // mission 1 is the event's personal one; community 1 needs 41 harvests (3 at the default divisor 20), community 2 needs 40 spots (2), both made-up numbers
-    static readonly Facts EventFacts = Facts.Parse("""
+    static readonly Facts EventFacts = Fixtures.FactsNotJudgingAmmo("""
         {"format": 1,
          "events": {"season": {"title": "Season", "missions": [1], "items": [10], "community": [
            {"id": 1, "title": "Harvest a Test Deer", "target": 41, "gm": 100, "em": 5},
@@ -119,37 +121,42 @@ public class CommunityMissionTests : StateTestBase
 
     void SwitchToTheLockedOtherEvent() => state.SetSeasonal(new("other", "OTHER", [], Start, Start.AddDays(10), OptOut: false));
 
-    [Fact]
-    public void TestAnEventSwitchWhileThePaymentWaitsForTheWriteLockPaysTheOldEventsReward()
+    /// <summary>The event changes after the payment read it, before it takes the write lock (the wait for that lock lies there): the event it read is paid. Changed before the read, nothing is paid, and the reward waits for its event.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TestAPaymentPaysTheEventItReadWhenTheSettingsChange(bool changedBeforeTheRead)
     {
         state = New(facts: TwoEvents(1));
+        var season = state.Seasonal!;
         Hb(B, Kill(1));
         Hb(ME, Kill(2));
         Hb(ME, Kill(3));  // done: B is not paid yet
-        var before = (long)Py.D(state.Wallet(B)["gm"]);
-        using var blocker = state.Store.Open();
-        blocker.Begin();
-        Exception? failed = null;
-        var payment = new Thread(() =>
+        long Gm() => (long)Py.D(state.Wallet(B)["gm"]);
+        var before = Gm();
+        using var con = state.Store.Open(B);
+        void Pay() => Private("CommunityPay").Invoke(state, [con, new JsonArray()]);
+        // SQLite asks the authorizer as it prepares the payment's BEGIN: the event is read by then, the lock not yet taken
+        var sqlite = ((SqliteConnection)typeof(Db).GetField("con", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(con)!).Handle;
+        var changed = changedBeforeTheRead;
+        if (changed) SwitchToTheLockedOtherEvent();
+        raw.sqlite3_set_authorizer(sqlite, (strdelegate_authorizer)((_, action, _, _, _, _) =>
         {
-            try
+            if (action == raw.SQLITE_TRANSACTION && !changed)
             {
-                using var con = state.Store.Open(B);
-                con.Script("PRAGMA busy_timeout = 0");  // the wait for the lock is then the provider's own sleep, which the test sees
-                Private("CommunityPay").Invoke(state, [con, new JsonArray()]);
-                con.Script("PRAGMA busy_timeout = 5000");  // the connection goes back to the pool
+                changed = true;
+                SwitchToTheLockedOtherEvent();
             }
-            catch (Exception ex) { failed = ex; }
-        });
-        payment.Start();
-        Assert.True(SpinWait.SpinUntil(() => (payment.ThreadState & ThreadState.WaitSleepJoin) != 0, TimeSpan.FromSeconds(20)), "the payment did not wait for the write lock");
+            return raw.SQLITE_OK;
+        }), null);
+        try { Pay(); }
+        finally { raw.sqlite3_set_authorizer(sqlite, (strdelegate_authorizer)null!, null); }  // the connection goes back to the pool
 
-        SwitchToTheLockedOtherEvent();
-        blocker.Commit();
-        payment.Join();
-
-        Assert.Null(failed);
-        Assert.Equal(before + 100, (long)Py.D(state.Wallet(B)["gm"]));
+        Assert.Equal("other", state.Seasonal!.Name);
+        Assert.Equal(changedBeforeTheRead ? before : before + 100, Gm());
+        state.SetSeasonal(season);
+        Pay();
+        Assert.Equal(before + 100, Gm());  // once, and not lost
     }
 
     [Theory]
@@ -280,17 +287,9 @@ public class CommunityMissionTests : StateTestBase
         using (var con = state.Store.Open(B))
             Assert.NotNull(con.Scalar("SELECT 1 FROM mission_prefs WHERE account_id = $a"));
         using var writer = state.Store.Open();
-        writer.Begin();  // a heartbeat or a harvest holds the write lock for a while
-        try
-        {
-            var read = Task.Run(() => state.EventPanel(B)!.ToJsonString());
-            Assert.True(read.Wait(2000), "the panel waited for the write lock");
-            Assert.Equal(first, read.Result);
-        }
-        finally
-        {
-            writer.Rollback();
-        }
+        writer.Begin();  // a heartbeat or a harvest holds the write lock, until this thread has read the panel: one that needed the lock could never get it, and fails with "database is locked"
+        Assert.Equal(first, state.EventPanel(B)!.ToJsonString());
+        writer.Rollback();
     }
 
     [Fact]

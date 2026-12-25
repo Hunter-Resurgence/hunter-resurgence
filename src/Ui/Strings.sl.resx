@@ -283,6 +283,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Koče:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Šotori:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>V tem rezervatu nimaš šotorov. Šotori, ki jih postaviš v rezervatu, služijo kot prenosne začetne točke in dostop do inventarja. Šotore dobiš v {0}trgovini{1}.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Živali:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Približaj</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Oddalji</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Zemljevid: povleci za premik, kolesce miške ali + / − za povečavo, puščice premikajo zemljevid</value></data>
@@ -1001,6 +1002,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>Tega igralca si blokiral: sporočila, ki ti jih pošlje, se ne dostavijo.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Prijavi</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Prijavljeno. Upravljavec tega strežnika bo sporočilo prebral.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Želiš prijaviti to sporočilo?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Razlog (neobvezno)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Ni navedeno</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Neželena sporočila ali oglaševanje</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Žalitve ali nadlegovanje</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Grožnje</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Drugo</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Na obvestila strežnika tukaj ni mogoče odgovoriti.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Nastavitve računa</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Avatar</value></data>
@@ -1713,7 +1721,7 @@
   <data name="Data.Helpers.Text" xml:space="preserve"><value>Naši ponudniki gostovanja, omrežja, shranjevanja in sledenja napakam. Podatke obdelujejo le za nas.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Kako dolgo se hranijo</value></data>
   <data name="Data.Keep.Text" xml:space="preserve"><value>Dokler jih ne izbrišeš. Podatki o povezavi, varnosti in napakah se samodejno izbrišejo po nekaj tednih, najkasneje po treh mesecih, razen če se hranijo zaradi varnosti (na primer prepoved).</value></data>
-  <data name="Data.Keep.Holds" xml:space="preserve"><value>Upravljavec lahko vodi varnostni zapis o Steam id: blokado ali nadzor (hold), s katerim spremlja račun zaradi zlorabe, ne da bi ga blokiral. Zapis o nadzoru so Steam id, čas in razlog upravljavca; ostane, dokler ga upravljavec ne odpravi, in ostane tudi po izbrisu računa. Za nadzorovani račun zasebni kanal opozoril upravljavca prejme vrstico ob vsaki prijavi, zagonu igre in iskanju profila z računom, časom in naslovom IP; ta sporočila se ne čistijo po 14 ali 30 dneh, ostanejo, dokler jih upravljavec ne izbriše.</value></data>
+  <data name="Data.Keep.Holds" xml:space="preserve"><value>Upravljavec lahko vodi varnostni zapis o Steam id: blokado ali nadzor (hold), s katerim spremlja račun zaradi zlorabe, ne da bi ga blokiral. Zapis o nadzoru so Steam id, čas, razlog upravljavca in njegove datirane opombe; ostane, dokler ga upravljavec ne odpravi, in ostane tudi po izbrisu računa. Za nadzorovani račun zasebni kanal opozoril upravljavca prejme vrstico z računom in njegovim imenom ob vsaki prijavi, zagonu igre in iskanju profila (s časom in naslovom IP), ob vsaki prošnji za preimenovanje (z novim imenom), ob zahtevi za arhivirani profil, ki čaka na upravljavca (z imenom, id in točkami tega profila, povezavo do profila Steam, podatkom, ali je bila obnovljena varnostna kopija, in datumi prejšnje, že odpravljene blokade) in po vsakem lovu, ter znova, če se ta lov po svoji vrstici nadaljuje (z rezervatom, številko lova, časom konca in trajanjem lova, ubitimi živalmi in zabeleženim ulovom, izplačanimi gm$, najboljšo trofejo in namigi o neobičajnih vrednostih, ki nastanejo s primerjavo lova z lovi drugih igralcev in iz tega, od kod in kdaj se je streljalo). Nobeno od teh sporočil se ne počisti po 14 ali 30 dneh: ostanejo, dokler jih upravljavec ne izbriše.</value></data>
   <data name="Data.Keep.Bounty" xml:space="preserve"><value>Če je bilo eno od tvojih poročil o napaki nagrajeno, hranimo nečitljiv znak tega poročila, da ga ni mogoče nagraditi dvakrat. Znak ne vsebuje računa, imena ali zneska in brez skrivnega ključa strežnika ga ni mogoče spremeniti nazaj v poročilo.</value></data>
   <data name="Data.Keep.Terms" xml:space="preserve"><value>Podatki, potrebni za obravnavo kršitve Pogojev uporabe, se lahko po izbrisu hranijo, samo za upravljavca.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Brskalnik je odprt. Tam se prijavi s Steamom.</value></data>

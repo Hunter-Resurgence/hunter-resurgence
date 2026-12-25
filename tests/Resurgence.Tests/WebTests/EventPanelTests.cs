@@ -1215,6 +1215,23 @@ public sealed class EventPanelTests : UiContext
     }
 
 
+    [Theory]
+    [InlineData(new[] { "100 gm$", "Next special reward: a trophy" }, "100 gm$")]
+    [InlineData(new string[0], "")]
+    public async Task TheDailyCardShowsOnlyTodaysFirstRewardLine(string[] rewards, string shown)
+    {
+        using var _ = new Culture("en-US").Set();
+        var missions = ServiceSpy<IMissionsService>.Wrap(new MockMissionsService(), out var spy);
+        var calendar = await new MockMissionsService().DailyAsync();
+        calendar = calendar with { Missions = [.. calendar.Missions.Select(m => m with { Rewards = rewards })] };
+        spy.Replace["DailyAsync"] = _ => Task.FromResult(calendar);
+        Services.AddSingleton(missions);
+        var cut = Window(await Service("events:christmas", true));
+        Open(cut, "Missions");
+
+        cut.WaitForAssertion(() => Assert.Equal(shown, cut.Find(".today-r b").TextContent));
+    }
+
     [Fact]
     public async Task TheTopThreeOfACompetitionIsBehindAButtonThatToggles()
     {
