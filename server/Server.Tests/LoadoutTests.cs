@@ -453,6 +453,33 @@ public class LoadoutTests : StateTestBase, IAsyncLifetime
         Assert.Equal([taken], LaunchWithBoxes(unlimited, [(901, 0), (902, 20)], $$"""{"slot_id": 8, {{entry}}}"""));
     }
 
+    [Theory]  // free ammunition (item 10, boxes of 10): the refill after the loadout only tops up the total, so it must not leave the empty box in the slot
+    [InlineData(10)]
+    [InlineData(9)]
+    public void TestALaunchPassesOverAnEmptyBoxOfFreeAmmunition(long second)
+    {
+        var app = Catalogue();
+        app["items"]!.AsArray().Add(O("""
+            {"id": 10, "name": "Test Free Ammo", "description": "", "define": "TEST_ITEM_10", "type": 2, "group": 1, "cat": 3, "client_type": 1, "image": "x",
+             "variationname": null, "units": {"count": 10}, "fit": {}, "inventory": {"slots": [0, 1, 8], "capacity": 0, "weight": 1}}
+            """));
+        state = new(Db, Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false);
+        state.GrantItems(OWNER, 811, 1);
+        var id = SetLoadout([(901, 0), (902, second), (903, 10), (904, 10)], 10, """{"slot_id": 8, "item_id": 10}""");
+        state.NoteLaunch(OWNER, Encoding.ASCII.GetBytes($"start=100&reserve=2&loadout_id={id}"));
+        using var con = state.Store.Open(OWNER);
+        Assert.Equal(902L, (long)con.Scalar("SELECT guid FROM items WHERE account_id = $a AND slot = 8")!);
+    }
+
+    [Fact]
+    public void TestAnEntryWithoutABoxLeavesTheFullBoxAnotherEntryNames() =>
+        Assert.Equal([901L, 902], LaunchWithBoxes(false, [(901, 0), (902, 20)],
+            """{"slot_id": 29, "item_id": 15}, {"slot_id": 30, "item_id": 15, "item_guid": 902}"""));
+
+    [Fact]
+    public void TestAnEntryThatNamesAVanishedBoxTakesOneWithRounds() =>
+        Assert.Equal([902L], LaunchWithBoxes(false, [(901, 0), (902, 20)], """{"slot_id": 8, "item_id": 15, "item_guid": 999}"""));
+
     [Fact]
     public void TestAnEmptyBoxIsTakenWhenItIsTheOnlyOne() =>
         Assert.Equal([901L], LaunchWithBoxes(false, [(901, 0)], """{"slot_id": 8, "item_id": 15}"""));
@@ -462,18 +489,23 @@ public class LoadoutTests : StateTestBase, IAsyncLifetime
         Assert.Equal([901L, 902], LaunchWithBoxes(false, [(901, 0), (902, 20)],
             """{"slot_id": 29, "item_id": 15, "item_guid": 901}, {"slot_id": 30, "item_id": 15, "item_guid": 902}"""));
 
+    /// <summary>The owner's only boxes of the item become these, and his first loadout these entries; the loadout's id.</summary>
+    long SetLoadout((long Guid, long Units)[] boxes, long item, string entries)
+    {
+        var id = Ids(OWNER)[0];
+        using var con = state.Store.Open(OWNER);
+        con.Exec("DELETE FROM items WHERE account_id = $a AND item_id = ?", item);
+        foreach (var (guid, units) in boxes)
+            con.Exec("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, ?, ?, 0, '{}', ?)", guid, item, units);
+        con.Exec("UPDATE loadouts SET entries = ? WHERE account_id = $a AND id = ?", $"[{entries}]", id);
+        return id;
+    }
+
     /// <summary>Give the owner these boxes of item 15 and no other, launch with a loadout of these entries; the boxes that left the lodge, by number.</summary>
     List<long> LaunchWithBoxes(bool unlimited, (long Guid, long Units)[] boxes, string entries)
     {
         state.GrantItems(OWNER, 811, 1);
-        var id = Ids(OWNER)[0];
-        using (var con = state.Store.Open(OWNER))
-        {
-            con.Exec("DELETE FROM items WHERE account_id = $a AND item_id = 15");
-            foreach (var (guid, units) in boxes)
-                con.Exec("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, ?, 15, 0, '{}', ?)", guid, units);
-            con.Exec("UPDATE loadouts SET entries = ? WHERE account_id = $a AND id = ?", $"[{entries}]", id);
-        }
+        var id = SetLoadout(boxes, 15, entries);
         Start(unlimitedAmmo: unlimited).NoteLaunch(OWNER, Encoding.ASCII.GetBytes($"start=100&reserve=2&loadout_id={id}"));
         using var check = state.Store.Open(OWNER);
         return [.. check.Rows("SELECT guid FROM items WHERE account_id = $a AND item_id = 15 AND slot <> 0 ORDER BY guid").Select(r => (long)r[0])];
