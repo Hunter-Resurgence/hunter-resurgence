@@ -2019,7 +2019,6 @@ Désactivé : le launcher le démarre directement.</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Envoyez le lien à un ami. Quand il s'est inscrit et a saisi votre code, sa progression s'affiche ici.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Partagez votre code avec vos amis, pas dans les parties des autres joueurs.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Voir la progression de vos recrues</value></data>
-  <data name="Referral.SummaryAll" xml:space="preserve"><value>Recrues qualifiées : {0} · tous les paliers de récompense atteints</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Recrues qualifiées : {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Vous avez le code d'un ami ?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Code de parrainage</value></data>
@@ -2045,7 +2044,7 @@ Désactivé : le launcher le démarre directement.</value></data>
   <data name="Referral.OfScore" xml:space="preserve"><value>{0} sur {1}</value></data>
   <data name="Referral.Rewards" xml:space="preserve"><value>Paliers de récompense</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Tous les paliers sont atteints.</value></data>
-  <data name="Referral.TierHead" xml:space="preserve"><value>Recrues qualifiées</value></data>
+  <data name="Referral.TierHead" xml:space="preserve"><value>Recrues</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Atteint</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Récompense à annoncer</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Chaque recrue suivante : {0}</value></data>

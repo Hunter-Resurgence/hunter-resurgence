@@ -2019,7 +2019,6 @@ Wyłączone: launcher uruchamia ją bezpośrednio.</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Wyślij link znajomemu. Gdy się zarejestruje i wpisze Twój kod, jego postępy zobaczysz tutaj.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Dziel się swoim kodem ze znajomymi, nie w grach innych graczy.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Zobacz postępy swoich zaproszonych</value></data>
-  <data name="Referral.SummaryAll" xml:space="preserve"><value>Zaproszeni, którzy spełnili warunki: {0} · osiągnięto wszystkie poziomy nagród</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Zaproszeni, którzy spełnili warunki: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Masz kod od znajomego?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Kod polecający</value></data>
@@ -2045,7 +2044,7 @@ Wyłączone: launcher uruchamia ją bezpośrednio.</value></data>
   <data name="Referral.OfScore" xml:space="preserve"><value>{0} z {1}</value></data>
   <data name="Referral.Rewards" xml:space="preserve"><value>Poziomy nagród</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Osiągnięto wszystkie poziomy.</value></data>
-  <data name="Referral.TierHead" xml:space="preserve"><value>Zaproszeni, którzy spełnili warunki</value></data>
+  <data name="Referral.TierHead" xml:space="preserve"><value>Zaproszeni</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Osiągnięty</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Nagroda zostanie ogłoszona</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Każdy kolejny zaproszony: {0}</value></data>

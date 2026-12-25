@@ -2019,7 +2019,6 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Bağlantıyı bir arkadaşınıza gönderin. Kaydolup kodunuzu girdiğinde, ilerlemesini burada görürsünüz.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Kodunuzu arkadaşlarınızla paylaşın, başka oyuncuların oyunlarında değil.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Davet ettiklerinizin ilerlemesini görün</value></data>
-  <data name="Referral.SummaryAll" xml:space="preserve"><value>Koşulu sağlayan davetliler: {0} · tüm ödül seviyelerine ulaşıldı</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Koşulu sağlayan davetliler: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Bir arkadaşınızın kodu var mı?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Davet kodu</value></data>
@@ -2045,7 +2044,7 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="Referral.OfScore" xml:space="preserve"><value>{0} / {1}</value></data>
   <data name="Referral.Rewards" xml:space="preserve"><value>Ödül seviyeleri</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Tüm seviyelere ulaşıldı.</value></data>
-  <data name="Referral.TierHead" xml:space="preserve"><value>Koşulu sağlayan davetliler</value></data>
+  <data name="Referral.TierHead" xml:space="preserve"><value>Davetliler</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Ulaşıldı</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Ödül daha sonra duyurulacak</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Her ek davetli için: {0}</value></data>

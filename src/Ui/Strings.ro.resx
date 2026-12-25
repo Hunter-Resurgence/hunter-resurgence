@@ -2019,7 +2019,6 @@ Dezactivat: launcherul îl pornește direct.</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Trimiteți linkul unui prieten. După ce se înregistrează și introduce codul dumneavoastră, progresul lui apare aici.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Distribuiți codul dumneavoastră prietenilor, nu în jocurile altor jucători.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Vedeți progresul recruților dumneavoastră</value></data>
-  <data name="Referral.SummaryAll" xml:space="preserve"><value>Recruți calificați: {0} · toate nivelurile de recompensă atinse</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Recruți calificați: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Aveți codul unui prieten?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Cod de recomandare</value></data>
@@ -2045,7 +2044,7 @@ Dezactivat: launcherul îl pornește direct.</value></data>
   <data name="Referral.OfScore" xml:space="preserve"><value>{0} din {1}</value></data>
   <data name="Referral.Rewards" xml:space="preserve"><value>Niveluri de recompensă</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Toate nivelurile au fost atinse.</value></data>
-  <data name="Referral.TierHead" xml:space="preserve"><value>Recruți calificați</value></data>
+  <data name="Referral.TierHead" xml:space="preserve"><value>Recruți</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Atins</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Recompensă care va fi anunțată</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Fiecare recrut în plus: {0}</value></data>

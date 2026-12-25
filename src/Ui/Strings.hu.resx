@@ -2019,7 +2019,6 @@ Ki: az indító közvetlenül indítja.</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Küldd el a linket egy barátodnak. Ha regisztrált és beírta a kódodat, a haladását itt látod.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>A kódodat a barátaiddal oszd meg, ne más játékosok játékaiban.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Meghívottaid haladásának megtekintése</value></data>
-  <data name="Referral.SummaryAll" xml:space="preserve"><value>Teljesítő meghívottak: {0} · minden jutalomszint elérve</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Teljesítő meghívottak: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Van egy barátod kódja?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Meghívókód</value></data>
@@ -2045,7 +2044,7 @@ Ki: az indító közvetlenül indítja.</value></data>
   <data name="Referral.OfScore" xml:space="preserve"><value>{0} / {1}</value></data>
   <data name="Referral.Rewards" xml:space="preserve"><value>Jutalomszintek</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Minden szint elérve.</value></data>
-  <data name="Referral.TierHead" xml:space="preserve"><value>Teljesítő meghívottak</value></data>
+  <data name="Referral.TierHead" xml:space="preserve"><value>Meghívottak</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Elérve</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>A jutalmat később közöljük</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Minden további meghívott: {0}</value></data>

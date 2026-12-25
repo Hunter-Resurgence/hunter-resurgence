@@ -2019,7 +2019,6 @@ Av: starteren starter det direkte.</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Send lenken til en venn. Når vennen har registrert seg og skrevet inn koden din, ser du fremgangen her.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Del koden din med venner, ikke i andre spilleres spill.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Se fremgangen til rekruttene dine</value></data>
-  <data name="Referral.SummaryAll" xml:space="preserve"><value>Kvalifiserte rekrutter: {0} · alle belønningsnivåer er nådd</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Kvalifiserte rekrutter: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Har du en venns kode?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Henvisningskode</value></data>
@@ -2045,7 +2044,7 @@ Av: starteren starter det direkte.</value></data>
   <data name="Referral.OfScore" xml:space="preserve"><value>{0} av {1}</value></data>
   <data name="Referral.Rewards" xml:space="preserve"><value>Belønningsnivåer</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Alle nivåer er nådd.</value></data>
-  <data name="Referral.TierHead" xml:space="preserve"><value>Kvalifiserte rekrutter</value></data>
+  <data name="Referral.TierHead" xml:space="preserve"><value>Rekrutter</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Nådd</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Belønning kunngjøres senere</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Hver ekstra rekrutt: {0}</value></data>

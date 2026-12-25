@@ -2019,7 +2019,6 @@ Fra: launcheren starter det direkte.</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Send linket til en ven. Når vennen har oprettet sig og indtastet din kode, kan du følge fremskridtet her.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Del din kode med venner, ikke i andre spilleres spil.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Se dine rekrutters fremskridt</value></data>
-  <data name="Referral.SummaryAll" xml:space="preserve"><value>Kvalificerede rekrutter: {0} · alle belønningsniveauer er nået</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Kvalificerede rekrutter: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Har du en vens kode?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Henvisningskode</value></data>
@@ -2045,7 +2044,7 @@ Fra: launcheren starter det direkte.</value></data>
   <data name="Referral.OfScore" xml:space="preserve"><value>{0} af {1}</value></data>
   <data name="Referral.Rewards" xml:space="preserve"><value>Belønningsniveauer</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Alle niveauer er nået.</value></data>
-  <data name="Referral.TierHead" xml:space="preserve"><value>Kvalificerede rekrutter</value></data>
+  <data name="Referral.TierHead" xml:space="preserve"><value>Rekrutter</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Nået</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Belønning bliver offentliggjort senere</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Hver ekstra rekrut: {0}</value></data>

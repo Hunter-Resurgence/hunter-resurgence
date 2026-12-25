@@ -2019,7 +2019,6 @@ Desactivado: el launcher lo inicia directamente.</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Envía el enlace a un amigo. Cuando se haya registrado e introducido tu código, verás su progreso aquí.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Comparte tu código con amigos, no en las partidas de otros jugadores.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Ver el progreso de tus reclutas</value></data>
-  <data name="Referral.SummaryAll" xml:space="preserve"><value>Reclutas cualificados: {0} · todos los niveles de recompensa alcanzados</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Reclutas cualificados: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>¿Tienes el código de un amigo?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Código de referido</value></data>
@@ -2045,7 +2044,7 @@ Desactivado: el launcher lo inicia directamente.</value></data>
   <data name="Referral.OfScore" xml:space="preserve"><value>{0} de {1}</value></data>
   <data name="Referral.Rewards" xml:space="preserve"><value>Niveles de recompensa</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Todos los niveles están alcanzados.</value></data>
-  <data name="Referral.TierHead" xml:space="preserve"><value>Reclutas cualificados</value></data>
+  <data name="Referral.TierHead" xml:space="preserve"><value>Reclutas</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Alcanzado</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Recompensa por anunciar</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Cada recluta adicional: {0}</value></data>

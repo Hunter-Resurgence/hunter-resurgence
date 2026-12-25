@@ -2019,7 +2019,6 @@ Off: the launcher starts it directly.</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Send the link to a friend. When they have signed up and entered your code, their progress shows here.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Share your code with friends, not in other players' games.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>See your recruits' progress</value></data>
-  <data name="Referral.SummaryAll" xml:space="preserve"><value>Qualified recruits: {0} · every reward level reached</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Qualified recruits: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Got a friend's code?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Referral code</value></data>
@@ -2045,7 +2044,7 @@ Off: the launcher starts it directly.</value></data>
   <data name="Referral.OfScore" xml:space="preserve"><value>{0} of {1}</value></data>
   <data name="Referral.Rewards" xml:space="preserve"><value>Reward levels</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Every level is reached.</value></data>
-  <data name="Referral.TierHead" xml:space="preserve"><value>Qualified recruits</value></data>
+  <data name="Referral.TierHead" xml:space="preserve"><value>Recruits</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Reached</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Reward to be announced</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Each further recruit: {0}</value></data>

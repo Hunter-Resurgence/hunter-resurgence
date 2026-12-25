@@ -2019,7 +2019,6 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Lähetä linkki kaverille. Kun hän on rekisteröitynyt ja syöttänyt koodisi, näet hänen edistymisensä täällä.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Jaa koodisi kavereille, älä muiden pelaajien peleissä.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Katso kutsumiesi kavereiden edistyminen</value></data>
-  <data name="Referral.SummaryAll" xml:space="preserve"><value>Hyväksytyt kaverit: {0} · kaikki palkintotasot saavutettu</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Hyväksytyt kaverit: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Onko sinulla kaverin koodi?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Kutsukoodi</value></data>
@@ -2045,7 +2044,7 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="Referral.OfScore" xml:space="preserve"><value>{0} / {1}</value></data>
   <data name="Referral.Rewards" xml:space="preserve"><value>Palkintotasot</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Kaikki tasot on saavutettu.</value></data>
-  <data name="Referral.TierHead" xml:space="preserve"><value>Hyväksytyt kaverit</value></data>
+  <data name="Referral.TierHead" xml:space="preserve"><value>Kaverit</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Saavutettu</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Palkinto julkistetaan myöhemmin</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Jokainen lisäkaveri: {0}</value></data>

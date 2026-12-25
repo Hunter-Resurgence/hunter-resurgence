@@ -132,7 +132,7 @@ else if (signedIn)
         </div>
     </section>;
 
-    /// <summary>The recruits in the server's order, a row each: a bar for each of the two goals, whether Discord is linked and whether the recruit qualified.</summary>
+    /// <summary>The recruits in the server's order, a row each: a bar for each of the two goals, whether Discord is linked, and whether the recruit qualified and counts.</summary>
     RenderFragment Recruits(Referral data) => @<table class="recruits">
         <thead><tr><th scope="col">@L["Set.TabName"]</th><th scope="col">@L["Referral.Played"]</th><th scope="col">@L["Referral.Gained"]</th><th scope="col">Discord</th><th scope="col">@L["Wal.Status"]</th></tr></thead>
         <tbody>

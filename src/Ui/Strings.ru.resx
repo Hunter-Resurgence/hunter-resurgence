@@ -2019,7 +2019,6 @@
   <data name="Referral.Share" xml:space="preserve"><value>Отправьте ссылку другу. Когда он зарегистрируется и введёт ваш код, его прогресс появится здесь.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Делитесь своим кодом с друзьями, а не в играх других игроков.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Посмотреть прогресс приглашённых</value></data>
-  <data name="Referral.SummaryAll" xml:space="preserve"><value>Приглашённых, выполнивших условия: {0} · все уровни наград достигнуты</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Приглашённых, выполнивших условия: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Есть код друга?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Реферальный код</value></data>
@@ -2045,7 +2044,7 @@
   <data name="Referral.OfScore" xml:space="preserve"><value>{0} из {1}</value></data>
   <data name="Referral.Rewards" xml:space="preserve"><value>Уровни наград</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Все уровни достигнуты.</value></data>
-  <data name="Referral.TierHead" xml:space="preserve"><value>Приглашённых с выполненными условиями</value></data>
+  <data name="Referral.TierHead" xml:space="preserve"><value>Приглашённые</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Достигнуто</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Награда будет объявлена позже</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>За каждого следующего приглашённого: {0}</value></data>
@@ -2408,7 +2407,7 @@
   <data name="Referral.Linked" xml:space="preserve"><value>Привязан</value></data>
   <data name="Referral.NotLinked" xml:space="preserve"><value>Не привязан</value></data>
   <data name="Referral.NotQualified" xml:space="preserve"><value>Условия ещё не выполнены</value></data>
-  <data name="Referral.NotCounted" xml:space="preserve"><value>Условия выполнены, но не засчитан</value></data>
+  <data name="Referral.NotCounted" xml:space="preserve"><value>Условия выполнены, но приглашённый не засчитан</value></data>
   <data name="Referral.Money" xml:space="preserve"><value>Деньги</value></data>
   <data name="Referral.Gear" xml:space="preserve"><value>Снаряжение</value></data>
   <data name="Referral.Further" xml:space="preserve"><value>За каждого следующего приглашённого</value></data>

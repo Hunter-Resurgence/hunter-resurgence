@@ -2019,7 +2019,6 @@ Izklopljeno: zaganjalnik jo zažene neposredno.</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Pošlji povezavo prijatelju. Ko se registrira in vnese tvojo kodo, boš njegov napredek videl tukaj.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Svojo kodo deli s prijatelji, ne v igrah drugih igralcev.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Poglej napredek svojih povabljencev</value></data>
-  <data name="Referral.SummaryAll" xml:space="preserve"><value>Kvalificirani povabljenci: {0} · vse stopnje nagrad so dosežene</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Kvalificirani povabljenci: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Imaš kodo prijatelja?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Koda za priporočilo</value></data>
@@ -2045,7 +2044,7 @@ Izklopljeno: zaganjalnik jo zažene neposredno.</value></data>
   <data name="Referral.OfScore" xml:space="preserve"><value>{0} od {1}</value></data>
   <data name="Referral.Rewards" xml:space="preserve"><value>Stopnje nagrad</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Vse stopnje so dosežene.</value></data>
-  <data name="Referral.TierHead" xml:space="preserve"><value>Kvalificirani povabljenci</value></data>
+  <data name="Referral.TierHead" xml:space="preserve"><value>Povabljenci</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Doseženo</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Nagrada bo objavljena</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Vsak naslednji povabljenec: {0}</value></data>

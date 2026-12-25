@@ -2019,7 +2019,6 @@ Vypnuto: launcher ji spustí přímo.</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Pošlete odkaz příteli. Až se zaregistruje a zadá váš kód, uvidíte jeho postup zde.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Svůj kód sdílejte s přáteli, ne ve hrách ostatních hráčů.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Zobrazit postup vašich rekrutů</value></data>
-  <data name="Referral.SummaryAll" xml:space="preserve"><value>Kvalifikovaní rekruti: {0} · všechny úrovně odměn dosaženy</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Kvalifikovaní rekruti: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Máte kód od přítele?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Kód pozvánky</value></data>
@@ -2045,7 +2044,7 @@ Vypnuto: launcher ji spustí přímo.</value></data>
   <data name="Referral.OfScore" xml:space="preserve"><value>{0} z {1}</value></data>
   <data name="Referral.Rewards" xml:space="preserve"><value>Úrovně odměn</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Všechny úrovně jsou dosaženy.</value></data>
-  <data name="Referral.TierHead" xml:space="preserve"><value>Kvalifikovaní rekruti</value></data>
+  <data name="Referral.TierHead" xml:space="preserve"><value>Rekruti</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Dosaženo</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Odměna bude oznámena</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Každý další rekrut: {0}</value></data>

@@ -48,8 +48,8 @@ public sealed class MockReferralService(string? mock = null) : IReferralService
             new("Elk_Hunter", 1.25, 4, false, null, true, false),
             new("Duck_Caller", 0.5, 9, false, null, false, false),
             new("Fresh_Boots", 0.1, 0, false, null, false, false),
-            new("Moss_Walker", 3.5, 25, qualifies, qualifies ? now - 2 * Day : null, true, qualifies),
-            new("Old_Bear", 2.25, 12, qualifies, qualifies ? now - 9 * Day : null, false, qualifies && mock != "referral:capped"),
+            new("Moss_Walker", 3.5, 25, qualifies, qualifies ? now - 2 * Day : null, true, qualifies && mock != "referral:capped"),
+            new("Old_Bear", 2.25, 12, qualifies, qualifies ? now - 5 * Day : null, false, qualifies),
         ];
         var qualified = recruits.Count(r => r.Qualified);
         var counted = recruits.Count(r => r.Paid);

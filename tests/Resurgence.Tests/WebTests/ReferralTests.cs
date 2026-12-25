@@ -92,6 +92,18 @@ public sealed class ReferralTests : UiContext
     }
 
     [Fact]
+    public void WithEveryLevelReachedTheBlockSaysSoWithoutANumberOrABar()
+    {
+        var page = new MockReferralService().GetAsync().Result!;
+        Services.AddSingleton<IReferralService>(new Fixed(page with { Tiers = [.. page.Tiers.Select(t => t with { Reached = true })] }));
+        Shell();
+        var cut = Render<ReferralBlock>();
+
+        Assert.Equal(T("Referral.TierAll"), cut.Find(".summary").TextContent);
+        Assert.Empty(cut.FindAll("section [role=progressbar]"));
+    }
+
+    [Fact]
     public async Task SignedOutThereIsNoBlock()
     {
         Use();
@@ -379,8 +391,8 @@ public sealed class ReferralTests : UiContext
 
         string Status(string handle) => rows.Single(r => r.TextContent.Contains(handle)).QuerySelector(".status")!.TextContent.Trim();
         Assert.Equal(T("Referral.NotQualified"), Status("Ranger_Test"));
-        Assert.Equal(T("Referral.Qualified"), Status("Moss_Walker"));
-        Assert.Equal(T("Referral.NotCounted"), Status("Old_Bear"));
+        Assert.Equal(T("Referral.Qualified"), Status("Old_Bear"));
+        Assert.Equal(T("Referral.NotCounted"), Status("Moss_Walker"));
     }
 
     [Fact]
