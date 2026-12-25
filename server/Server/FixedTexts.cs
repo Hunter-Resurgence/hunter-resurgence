@@ -2,6 +2,7 @@
 // asks for the script with `lang=<its locale>`; each word is then the text the served locale script has under its key (the original's, or ours merged in by PageTexts). A word without one, the English
 // script and every script asked without `lang` stay as they are.
 using System.Collections.Concurrent;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.WebUtilities;
@@ -26,12 +27,12 @@ public static class FixedTexts
         new("Large Equipment", "cli_inventory_large_equipment", "Large Equipment"),
         new("Dogs", "menu_dogs", "Dogs"),
         new("Vehicles", "cli_inventory_vehicles", "Vehicles"),
-        new("Body", "animal_body_part_body", "Body"),
+        Own("Body", "body"),  // the original's text of the body part is wrong for the clothing slot (fi)
         new("Head", "animal_body_part_head", "Head"),
         new("Search", "mission_filters_search", "Search"),
         new("Capacity", "cli_inventory_capacity", "Capacity"),
         new("Confirm", "cli_inventory_name_dog_btn", "Confirm"),
-        new("close", "gallery_close", "Close"),
+        Own("close", "close", "Close"),  // the original's "Close" is "quit" in German
         new("km", "statistics_unit_km", "km"),
         new("miles", "statistics_unit_miles", "miles"),
         new("OK", "cli_ok", "OK"),
@@ -47,7 +48,7 @@ public static class FixedTexts
         Own("Loading ...", "loading", "Loading..."),
         new("Distance", "cli_map_distance", "Distance"),
         new("Name", "statistics_collectables_name", "Name"),
-        new("Color", "score_color", "Color"),
+        Own("Color", "color"),  // a loadout's colour, not an animal's coat
         new("You need to equip a weapon before you can equip ammo", "cli_inventory_equip_weapon_first", "You need to equip a weapon before you can equip ammo"),
         new("Your lodge inventory contains all the items that you own. You need to be near a lodge or a tent to be able to move items from your lodge inventory to your loadout", "cli_inventory_lodge_inventory_tooltip",
             "Your lodge inventory contains all the items that you own. You need to be near a lodge or a tent to be able to move items from your lodge inventory to your loadout"),
@@ -183,7 +184,8 @@ public static class FixedTexts
     static readonly Regex PageScript = new(@"\A/static/app/([\w.-]+)/client\.js\z", RegexOptions.ECMAScript), Version = new(@"\A[\w.-]+\z", RegexOptions.ECMAScript);
     const string EditorScript = "/dist/main.js";
 
-    static readonly ConcurrentDictionary<(string Path, string Version, string Code), (byte[] Script, byte[] Locale, byte[] Made)> Made = [];
+    // one entry per script and language, whatever version a request names (a client chooses it): the hashes of what it was made from, and the rewritten script (null: nothing in it changed)
+    static readonly ConcurrentDictionary<(bool Page, string Code), (byte[] Script, byte[] Locale, byte[]? Made)> Made = [];
     static readonly ConcurrentDictionary<string, bool> Warned = [];
 
     /// <summary>The reply for a page script asked for with `lang` (the editor's also with `app`, the page's version, which names the locale scripts): the script as <paramref name="serve"/> gives it, with
@@ -202,8 +204,9 @@ public static class FixedTexts
         var locale = serve(r with { Path = $"/static/app/{version}/locale/{PageTexts.FileCode(code)}.js", Query = "" });
         if (locale.Status != 200) return script;
 
-        var key = (r.Path, version, code);
-        if (!Made.TryGetValue(key, out var made) || !made.Script.AsSpan().SequenceEqual(script.Body) || !made.Locale.AsSpan().SequenceEqual(locale.Body))
+        var key = (page.Success, code);
+        byte[] from = SHA256.HashData(script.Body), words = SHA256.HashData(locale.Body);
+        if (!Made.TryGetValue(key, out var made) || !made.Script.AsSpan().SequenceEqual(from) || !made.Locale.AsSpan().SequenceEqual(words))
         {
             Dictionary<string, string> texts;
             try { texts = PageTexts.ReadScript(Encoding.UTF8.GetString(locale.Body).Replace("\r", "")); }
@@ -217,9 +220,9 @@ public static class FixedTexts
             {
                 if (Warned.TryAdd(place.Source, true)) Console.Error.WriteLine($"warning: {r.Path}: not found as expected, stays English: {place.Source.Replace("§", "")}");
             });
-            made = (script.Body, locale.Body, ReferenceEquals(said, body) ? script.Body : Encoding.Latin1.GetBytes(said));
+            made = (from, words, ReferenceEquals(said, body) ? null : Encoding.Latin1.GetBytes(said));
             Made[key] = made;
         }
-        return new(200, [.. script.Headers.Where(h => !h.Name.Equals("Cache-Control", StringComparison.OrdinalIgnoreCase)), ("Cache-Control", "no-cache")], made.Made, "patch");
+        return new(200, [.. script.Headers.Where(h => !h.Name.Equals("Cache-Control", StringComparison.OrdinalIgnoreCase)), ("Cache-Control", "no-cache")], made.Made ?? script.Body, "patch");
     }
 }

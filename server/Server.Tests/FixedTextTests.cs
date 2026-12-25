@@ -63,11 +63,25 @@ public class FixedTextTests : IAsyncLifetime
             }
             // a value a script compares stays: only the shown word beside it changes
             Assert.Contains($"group:1,name:\"{lang}:inventory_category_weapon \\u00e9\\u0022\\u0027<\"", script);
-            Assert.Contains($"title=\"{lang}:gallery_close \\u00e9&quot;\\u0027&lt;\"", script);  // entities where the word stands in markup
+            Assert.Contains($"title=\"{lang}:hr_ui_close \\u00e9&quot;\\u0027&lt;\"", script);  // entities where the word stands in markup
             Assert.Contains(reply.Headers, h => h.Name == "ETag");
         }
         Assert.Equal(english, (await Script("?t=page13&lang=en_US")).Body);
         Assert.Equal(english, (await Script("?t=page13&lang=zz")).Body);
+    }
+
+    // the version of the lodge editor's script is the client's own word, and a locale script is answered for any: it must not add a copy of the script
+    [Fact]
+    public void TestInventedPageVersionsShareOneRewrittenScript()
+    {
+        var script = Encoding.Latin1.GetBytes(ScriptOf(FixedTexts.Editor));
+        var locale = Encoding.UTF8.GetBytes("hunterSetLocale({\n\"hr_ui_back_to_lodge\": \"Retour\"\n});\n");
+        Reply Made(string app) => FixedTexts.Serve(new("GET", "game_web.test", "/dist/main.js", $"?lang=fr_FR&app={app}", _ => null, [], true),
+            r => new(200, [], r.Path == "/dist/main.js" ? [.. script] : [.. locale], "test"))!;
+
+        var first = Made("x0").Body;
+        Assert.Contains("Retour", Encoding.Latin1.GetString(first));
+        for (var i = 1; i < 5; i++) Assert.Same(first, Made($"x{i}").Body);
     }
 
     [Fact]

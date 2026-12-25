@@ -19,7 +19,8 @@ public static class FirstLoad
     // scripts added with async=false run in the order they were added, while they download side by side. A `#loading` page may set `window.hrReady` (a promise) to hold them until it has what they read at their start (<see cref="Replay.Game"/> sets the in-game page's locale);
     // a menu page does not wait for it (an answer comes after the load would have ended): the language is fixed for the game's run and the start's `#loading` page has already stored it
     const string Loader = "<script>(function(){function put(){var d=document;[].forEach.call(d.querySelectorAll(\"link[rel=hr-defer],script[data-hr-src]\"),function(o){var n=d.createElement(o.tagName);"
-        + "if(o.tagName===\"LINK\"){n.rel=\"stylesheet\";n.href=o.getAttribute(\"href\")}else{n.async=false;var s=o.getAttribute(\"data-hr-src\"),l;try{l=JSON.parse(localStorage.getItem(\"jStorage\")).locale}catch(e){}"
+        + "if(o.tagName===\"LINK\"){n.rel=\"stylesheet\";n.href=o.getAttribute(\"href\")}else{n.async=false;var s=o.getAttribute(\"data-hr-src\"),l;try{l=localStorage.getItem(\"hrLocale\")||JSON.parse(localStorage.getItem(\"jStorage\")).locale}catch(e){}"
+        // the game's language as the head script last stored it (`hrLocale`), else the page's: a page stores a reply's locale over its own, and a menu page puts its scripts in before the head script has put it back
         // the page's script in another language than English is asked for with it: its fixed words are then that language's (FixedTexts, #2286)
         + "if(/^(?!en)[a-z]{2}_/i.test(l||\"\")&&s.indexOf(\"/client.js\")>0)s+=(s.indexOf(\"?\")<0?\"?\":\"&\")+\"lang=\"+encodeURIComponent(l);n.src=s}o.parentNode.replaceChild(n,o)})}"
         + "if(/^#loading/.test(location.hash))addEventListener(\"load\",function(){Promise.resolve(window.hrReady).then(function(){setTimeout(put)})});else document.addEventListener(\"DOMContentLoaded\",put)})()</script>";

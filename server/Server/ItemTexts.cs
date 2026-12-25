@@ -82,24 +82,37 @@ public sealed class ItemTexts(MissionTexts texts)
         return changed;
     }
 
+    /// <summary>The connect reply's `locations_descr` (the map's icons get each place's name and description from it) in the language, with the catalogue places' texts, in place; true when one changed.</summary>
+    public bool ApplyPlaces(JsonNode? list, string? lang)
+    {
+        var changed = false;
+        var (_, kind, fields) = NamedSections.First(s => s.Section == "locations");
+        foreach (var place in (list as JsonArray ?? []).OfType<JsonObject>())
+            changed |= Set(place, kind, fields, lang);
+        return changed;
+    }
+
+    bool Set(JsonObject o, string kind, (string Field, string Key)[] fields, string? lang)
+    {
+        var changed = false;
+        if (!Py.IsNum(o["id"])) return false;
+        foreach (var (field, key) in fields)
+            if (Of(lang, $"{kind}{Py.L(o["id"])}.{key}", o[field]) is { } text && text != (string?)o[field])
+                (o[field], changed) = (text, true);
+        return changed;
+    }
+
     /// <summary>The catalogue's items and bundles (their names, variants and descriptions) and the names of its species, reserves and places in the language, in place. The ids and everything else stay as they are.</summary>
     public bool Apply(JsonObject catalogue, string? lang)
     {
         var changed = false;
-        void Set(JsonObject o, string kind, (string Field, string Key)[] fields)
-        {
-            if (!Py.IsNum(o["id"])) return;
-            foreach (var (field, key) in fields)
-                if (Of(lang, $"{kind}{Py.L(o["id"])}.{key}", o[field]) is { } text && text != (string?)o[field])
-                    (o[field], changed) = (text, true);
-        }
         foreach (var i in (catalogue["items"] as JsonArray ?? []).OfType<JsonObject>())
-            Set(i, "i", ItemFields);
+            changed |= Set(i, "i", ItemFields, lang);
         foreach (var b in (catalogue["bundles"] as JsonArray ?? []).OfType<JsonObject>())
-            Set(b, "b", BundleFields);
+            changed |= Set(b, "b", BundleFields, lang);
         foreach (var (section, kind, fields) in NamedSections)
             foreach (var entry in (catalogue[section] as JsonArray ?? []).OfType<JsonObject>())
-                Set(entry, kind, fields);
+                changed |= Set(entry, kind, fields, lang);
         return changed;
     }
 }

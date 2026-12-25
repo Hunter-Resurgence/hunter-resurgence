@@ -457,6 +457,14 @@ public class MissionTextTests : StateTestBase, IAsyncLifetime
         // #2286: a text of the fix file, the listed half-translated originals, wins over the original's
         File.WriteAllText(Path.Combine(dir, "de.fix.json"), """{"m1.title": "Ganz übersetzt"}""");
         Assert.Equal("Ganz übersetzt", MissionTexts.Load(dir).Text("de", "m1.title", "x"));
+        // an empty text of the fix file, or a broken file, leaves the original's text
+        File.WriteAllText(Path.Combine(dir, "de.fix.json"), """{"m1.title": ""}""");
+        Assert.Equal("Erlege einen Testhirsch bei Nirgendwo-Teich", MissionTexts.Load(dir).Text("de", "m1.title", "x"));
+        File.WriteAllText(Path.Combine(dir, "de.fix.json"), "{ not json");
+        var said = new StringWriter();
+        Assert.Equal("Erlege einen Testhirsch bei Nirgendwo-Teich", MissionTexts.Load(dir, said).Text("de", "m1.title", "x"));
+        Assert.Contains("the original's texts stay", said.ToString());
+        File.WriteAllText(Path.Combine(dir, "de.fix.json"), """{"m1.title": "Ganz übersetzt"}""");
         var output = new StringWriter();
         Assert.Equal(0, MissionTextsTool.Run([dir, "todo"], output, output));
         Assert.DoesNotContain("m2.title", MissionTexts.ReadFile(Path.Combine(dir, "todo", "de.json")).Keys);

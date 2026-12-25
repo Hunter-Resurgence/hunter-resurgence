@@ -162,17 +162,20 @@ public class ReplayTests : IAsyncLifetime
 
     // #2286: the page's script is asked for with the stored language unless it is English or unknown, so English is served as before
     [Theory]
-    [InlineData("""{"locale":"fr_FR"}""", "/static/app/9.9.9/client.js?t=page13&lang=fr_FR")]
-    [InlineData("""{"locale":"en_US"}""", "/static/app/9.9.9/client.js?t=page13")]
-    [InlineData(null, "/static/app/9.9.9/client.js?t=page13")]
-    public async Task TestTheInGamePageAsksForItsScriptInTheStoredLanguage(string? stored, string asked)
+    [InlineData("""{"locale":"fr_FR"}""", null, "/static/app/9.9.9/client.js?t=page13&lang=fr_FR")]
+    [InlineData("""{"locale":"en_US"}""", null, "/static/app/9.9.9/client.js?t=page13")]
+    [InlineData(null, null, "/static/app/9.9.9/client.js?t=page13")]
+    // the Missions page stored the reply's "en_us" over the game's language: the next page opened asks for the game's all the same
+    [InlineData("""{"locale":"en_us"}""", "fr_FR", "/static/app/9.9.9/client.js?t=page13&lang=fr_FR")]
+    [InlineData("""{"locale":"fr_FR"}""", "en_US", "/static/app/9.9.9/client.js?t=page13")]
+    public async Task TestTheInGamePageAsksForItsScriptInTheGamesLanguage(string? stored, string? game, string asked)
     {
         if (!HasNode()) return;
         var page = await ServedInGamePage();
         var from = page.IndexOf("<script>(function(){function put()", StringComparison.Ordinal) + "<script>".Length;
         var loader = page[from..page.IndexOf("</script>", from, StringComparison.Ordinal)];
         var src = System.Text.RegularExpressions.Regex.Match(page, "data-hr-src=\"(/static/app/9\\.9\\.9/client\\.js[^\"]*)\"").Groups[1].Value;
-        var lines = await Node("var store={jStorage:" + System.Text.Json.JsonSerializer.Serialize(stored) + "};var localStorage={getItem:function(k){return store[k]===undefined?null:store[k]}};"
+        var lines = await Node("var store={jStorage:" + System.Text.Json.JsonSerializer.Serialize(stored) + ",hrLocale:" + System.Text.Json.JsonSerializer.Serialize(game) + "};var localStorage={getItem:function(k){return store[k]===undefined?null:store[k]}};"
             + "var made=[];var location={hash:'#inventory'};var el={tagName:'SCRIPT',getAttribute:function(){return " + System.Text.Json.JsonSerializer.Serialize(src) + "},parentNode:{replaceChild:function(){}}};"
             + "var document={querySelectorAll:function(){return [el]},createElement:function(){var n={};made.push(n);return n},addEventListener:function(e,f){f()}};"
             + loader + ";console.log(made[0].src)");
@@ -256,7 +259,7 @@ public class ReplayTests : IAsyncLifetime
         var js = "var store={jStorage:" + System.Text.Json.JsonSerializer.Serialize(stored) + "};var window=globalThis;"
             + "var localStorage={getItem:function(k){return store[k]===undefined?null:store[k]},setItem:function(k,v){if(" + (storageThrows ? "true" : "false") + ")throw new Error('full');store[k]=v}};"
             + (getLocale is null ? "" : "window.hunter={getLocale:function(){" + getLocale + "}};")
-            + script + ";var t0=Date.now();window.hrReady.then(function(){var o=JSON.parse(store.jStorage);console.log(JSON.stringify({stored:o,ready:true,ms:Date.now()-t0}))});"
+            + script + ";var t0=Date.now();window.hrReady.then(function(){var o=JSON.parse(store.jStorage);console.log(JSON.stringify({stored:o,game:store.hrLocale===undefined?null:store.hrLocale,ready:true,ms:Date.now()-t0}))});"
             + "setTimeout(function(){console.log(JSON.stringify({late:store.jStorage}))},2600);";
         var lines = await Node(js);
         var result = System.Text.Json.Nodes.JsonNode.Parse(lines[0])!.AsObject();
@@ -375,6 +378,7 @@ public class ReplayTests : IAsyncLifetime
         var r = await RunSeed(getLocale);
         Assert.True(r["ms"]!.GetValue<double>() < 1500, "the scripts are not held for a failing or answered getLocale");
         Assert.Equal(stored, (string?)r["stored"]!["locale"]);
+        Assert.Equal(stored, (string?)r["game"]);  // the same language under a key the page does not write (#2286)
         Assert.Equal("t", (string)r["stored"]!["token"]!);  // what the page stored stays
     }
 
