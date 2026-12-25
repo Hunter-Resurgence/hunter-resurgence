@@ -280,6 +280,7 @@ public class MissionTextTests : StateTestBase, IAsyncLifetime
             {
                 MissionTexts.Notice(language).Welcome, Skills.LevelUpText("tracking", "Deer", 2, language), Skills.LevelUpText("spotting", "Deer", 2, language),
                 MissionTexts.MissionDone(language, "T"), MissionTexts.ObjectiveDone(language, "T", "O"), MissionTexts.CommunityDone(language, "T"), MissionTexts.DailyDone(language, "T"),
+                MissionTexts.SpecialReward(language, "T"),
                 Maintenance.ToastText(language, 600, 0),  // the planned-downtime notice
             })
                 Assert.True(MissionTexts.ToastCanDraw(MissionTexts.ToastLetters(text)), $"{language}: {text}");
@@ -454,6 +455,17 @@ public class MissionTextTests : StateTestBase, IAsyncLifetime
         File.WriteAllText(Path.Combine(dir, "de.mt.json"), """{"m1.title": "Unser Testhirsch bei Nirgendwo-Teich", "m2.title": "Zweite"}""");
         var texts = MissionTexts.Load(dir);
         Assert.Equal(("Erlege einen Testhirsch bei Nirgendwo-Teich", "Zweite"), (texts.Text("de_DE", "m1.title", "x"), texts.Text("de", "m2.title", "x")));
+        // #2286: a text of the fix file, the listed half-translated originals, wins over the original's
+        File.WriteAllText(Path.Combine(dir, "de.fix.json"), """{"m1.title": "Ganz übersetzt"}""");
+        Assert.Equal("Ganz übersetzt", MissionTexts.Load(dir).Text("de", "m1.title", "x"));
+        // an empty text of the fix file, or a broken file, leaves the original's text
+        File.WriteAllText(Path.Combine(dir, "de.fix.json"), """{"m1.title": ""}""");
+        Assert.Equal("Erlege einen Testhirsch bei Nirgendwo-Teich", MissionTexts.Load(dir).Text("de", "m1.title", "x"));
+        File.WriteAllText(Path.Combine(dir, "de.fix.json"), "{ not json");
+        var said = new StringWriter();
+        Assert.Equal("Erlege einen Testhirsch bei Nirgendwo-Teich", MissionTexts.Load(dir, said).Text("de", "m1.title", "x"));
+        Assert.Contains("the original's texts stay", said.ToString());
+        File.WriteAllText(Path.Combine(dir, "de.fix.json"), """{"m1.title": "Ganz übersetzt"}""");
         var output = new StringWriter();
         Assert.Equal(0, MissionTextsTool.Run([dir, "todo"], output, output));
         Assert.DoesNotContain("m2.title", MissionTexts.ReadFile(Path.Combine(dir, "todo", "de.json")).Keys);
