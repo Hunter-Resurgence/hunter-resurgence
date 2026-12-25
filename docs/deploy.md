@@ -327,7 +327,7 @@ A record that never came (another roll-out started, or the measurement died) rea
 
 ### The roll-out's alert
 
-When the roll-out did not end `healthy`, or a number of the record is over its limit, the `record` job prints an `::error::` line for it and sends one message to the staff's Discord channel: the tag, the commit, how the roll-out ended, the numbers over their limit, a link to the run and, unless the roll-out already put the previous images back, the command of [Rollback](#rollback) (not without a record: nothing may have been rolled out). No player data. It rolls nothing back by itself, and the run stays successful.
+When the roll-out did not end `healthy`, or a number of the record is over its limit, the `record` job prints an `::error::` line for it and sends one message to the staff's Discord channel: the tag, the commit, how the roll-out ended, the numbers over their limit, a link to the run and, unless the roll-out put the previous images back or found no version to put back, the command of [Rollback](#rollback) (not without a record: nothing may have been rolled out). No player data. It rolls nothing back by itself, and the run stays successful.
 
 | Limit (a repository variable) | Default: alert when over it |
 |---|---|

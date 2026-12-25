@@ -952,6 +952,15 @@ test('a log that was read only in part is not measured, not a low count', () => 
   assert.match(alert(record({ errors: 'at least 21, log read in part (covers only 40 s)' })).sent.content, /at least 21[^\n]*\(limit 20\)/);
 });
 
+test('the alert offers no rollback after a roll-out that put nothing back', () => {
+  const { content } = alert(record({ verdict: 'failed, nothing put back (see the log of the deploy job)' })).sent;
+  assert.match(content, /roll-out failed, nothing put back/);
+  assert.match(content, /was not put back, and `rollout\.sh rollback` is no way back here/);
+  assert.doesNotMatch(content, /To go back to the version before/);
+  const other = alert(record({ verdict: 'failed (see the log of the deploy job)' })).sent.content;
+  assert.match(other, /sh rollout\.sh rollback ffffffffffff` \(it changes nothing and says why/);
+});
+
 test('a watch ended on purpose judges what it has, without what it could not measure and without the command', () => {
   const byHand = record({ verdict: 'failed (see the log of the deploy job)', normal: 'not measured', hunts: '3 / not measured: watched only 40 s of the new server', errors: '90' }) + '| Watch | ended by a rollback by hand |\n';
   const { sent } = alert(byHand);

@@ -248,9 +248,18 @@ if [ "${1:-}" = alert ]; then
 	short=$(printf %.12s "${SHA:-}")
 	message="Deploy alert: ${TAG:-?} ($short)${verdict:+, roll-out $verdict}$reasons
 Run: ${RUN_URL:-?}"
-	# without a record nothing may have been rolled out, a rolled-back one needs no command, and after a watch ended on purpose somebody is already at it
-	[ -z "$gap" ] || [ -n "$ended" ] || [ "$verdict" = 'rolled back to the previous images' ] || message="$message
-To go back to the version before, on the VPS: \`cd ~/web && sh rollout.sh rollback $short\`"
+	# without a record nothing may have been rolled out, and after a watch ended on purpose somebody is already at it
+	if [ -n "$gap" ] && [ -z "$ended" ]; then
+		case $verdict in
+			'rolled back to the previous images') ;; # needs no command
+			# the roll-out found no version that is safe to put back
+			'failed, nothing put back'*) message="$message
+The version before was not put back, and \`rollout.sh rollback\` is no way back here. The end of the run's roll-out log says why and what to do.";;
+			# the runner cannot know whether the version before may open the data, so no promise
+			*) message="$message
+To go back to the version before, on the VPS: \`cd ~/web && sh rollout.sh rollback $short\` (it changes nothing and says why when that version cannot be put back)";;
+		esac
+	fi
 	[ -z "${DEPLOY_ALERT_TEST:-}" ] || message="TEST, nothing happened. $message"
 	body=$(mktemp) || lost "the alert was not sent: its text could not be written"
 	printf %s "$message" | jq -Rs '{content: ., allowed_mentions: {parse: []}}' > "$body"
