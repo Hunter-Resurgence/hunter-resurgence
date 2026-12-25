@@ -179,6 +179,7 @@ public class SeasonTests : SeasonTestBase
         Assert.Null(state.Store.Rename(Stale, "Renamed", apply: true, self: false, Second, days: 30).Refusal);
         await Check("Renamed");
     }
+
     [Fact]
     public void TestAHarvestIsInTheSeasonItsKillTimeFallsIn()
     {
