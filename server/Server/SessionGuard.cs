@@ -105,7 +105,8 @@ public sealed record BrowserId(string Family, string Version, string Os, bool Mo
 
 public sealed class SessionGuard(Store store, Func<long> now)
 {
-    /// <summary>More than this many accounts on one rule in <see cref="BreakerSeconds"/> trips its breaker.</summary>
+    /// <summary>More than this many accounts on one rule in <see cref="BreakerSeconds"/> trips its breaker: the rule is then wrong, not the players (after a Docker network change, say, `website_peers` no longer matches the website's
+    /// server and rule 1 fires on everyone).</summary>
     public const int BreakerAccounts = 5, BreakerSeconds = 3600;
 
     /// <summary>Rule A: this many refused reads (429) of one session in <see cref="RefusalSeconds"/> end it. The busiest real account made 83 reads in a minute against the cap of 120 and was refused none in 72 hours: the website and the launcher show "wait a minute" and stop.</summary>
@@ -152,12 +153,12 @@ public sealed class SessionGuard(Store store, Func<long> now)
 
     /// <summary>What a request carrying a session cookie shows the guard: its method and path, the TCP peer, its own User-Agent, what the website says about the browser (believed from <see cref="WebsitePeers"/> only), the address
     /// the server worked out for it and the country and network a trusted proxy named (evidence for the alert). <c>DataEndpoint</c>: routing matched a data endpoint (not a catch-all, with this method); <c>Navigation</c>: a browser's document navigation (`Sec-Fetch-Mode: navigate` or `Sec-Fetch-Dest: document`);
-    /// <c>Bound</c>: the device key's proof the request carried (<see cref="DeviceKeys.Cookie"/>); <c>Data</c>: the route itself says the request is for data, whatever its path (the anti-cheat service's routes).</summary>
+    /// <c>Bound</c>: the device key's proof the request carried (<see cref="DeviceKeys.Cookie"/>); <c>Data</c>: the route itself says the request is for data, whatever its path (the anti-cheat service's routes, and the three content routes while `content_sign_in` is on).</summary>
     public sealed record Probe(string Cookie, string Method, string Path, IPAddress? Peer, string? Agent, WebClient? Web, string? Ip, string? Country, string? Asn,
         bool DataEndpoint = true, bool Navigation = false, string? Bound = null, bool Data = false);
 
-    /// <summary>The paths of the data routes (what a browser never asks the server for: its own routes are the exempt ones, see docs/server/sign-in.md#session-guard): `/hunters/*` but the organ pictures, `/leaderboards/*`, `/account/*`, `/catalog/*`,
-    /// `/stats/hunting`, `/auth/me`, `/auth/launch`, `/auth/lodge_join` and `/auth/species_content`.</summary>
+    /// <summary>The paths of the data routes (what a browser never asks the server for; its own routes are exempt): `/hunters/*` but the organ pictures, `/leaderboards/*`, `/account/*`, `/catalog/*`,
+    /// `/stats/hunting`, `/auth/me`, `/auth/launch`, `/auth/lodge_join` and `/auth/species_content`. The three content routes are data routes too while `content_sign_in` is on (<see cref="ContentApi.SessionGuarded"/>).</summary>
     public static bool IsDataRoute(string path)
     {
         path = path.TrimEnd('/');  // routing takes `/auth/me/` for `/auth/me`
@@ -318,7 +319,16 @@ public sealed class SessionGuard(Store store, Func<long> now)
         return Outcome.Pass;
     }
 
-    /// <summary>The game used a token of <paramref name="launch"/> (null: a token without one, ignored): 🎮 once an hour when another launch of the account is in use at the same time (<see cref="RunSeconds"/>). Nothing is revoked.</summary>
+    /// <summary>Whether a launch of the account other than <paramref name="launch"/> (null: every launch is another) used the game in the last <paramref name="seconds"/> (at most <see cref="RunSeconds"/>). Known only since this process started.</summary>
+    public bool OtherRunLive(long account, string? launch, int seconds)
+    {
+        var at = now();
+        lock (gate)
+            return runs.TryGetValue(account, out var launches) && launches.Any(kv => kv.Key != launch && at - kv.Value[^1] < seconds);
+    }
+
+    /// <summary>The game used a token of <paramref name="launch"/> (null: a token without one, ignored): 🎮 once an hour when another launch of the account is in use at the same time (<see cref="RunSeconds"/>). Nothing is revoked.
+    /// Counted from each launch's requests, not from live refresh tokens: one stays live for 24 h after its last use, so a player who only restarted the game would look like two, and its `expires_ts - idle_s` is only its last refresh.</summary>
     public void GameUse(long account, string? launch)
     {
         if (launch is null) return;

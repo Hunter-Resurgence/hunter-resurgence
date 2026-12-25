@@ -1,0 +1,54 @@
+name: codeql
+# Code scanning, in place of GitHub's default setup, with its languages, query suite and categories (the alert history goes on). Not on pull requests:
+# six jobs per push used up the repository's 1,000 API calls an hour, and then `checks` failed too.
+# A newer push cancels the older scan, so a commit may have none; by hand, `sha` scans exactly that commit of main (docs/deploy.md, "Deploys").
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "41 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "Full sha of a commit of main (empty: the newest)"
+        type: string
+concurrency:
+  # a scan by hand has a group of its own: no push cancels it, and it cancels none
+  group: codeql-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'main' }}
+  cancel-in-progress: true
+permissions: {}
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write # upload the results
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, c-cpp, csharp, javascript-typescript, python, rust]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha || github.sha }}
+          fetch-depth: ${{ inputs.sha && '0' || '1' }}
+          persist-credentials: false
+      # the results are stored under main, so a commit of another branch is refused
+      - if: inputs.sha
+        env:
+          SHA: ${{ inputs.sha }}
+        run: |
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha is not a full commit sha"; exit 1; }
+          git merge-base --is-ancestor "$SHA" origin/main || { echo "::error::$SHA is not a commit of main"; exit 1; }
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}
+          ref: refs/heads/main
+          sha: ${{ inputs.sha || github.sha }}

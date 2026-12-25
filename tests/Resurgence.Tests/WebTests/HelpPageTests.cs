@@ -150,4 +150,16 @@ public sealed class HelpPageTests : UiPageContext
         var day = Render<Help>(p => p.Add(h => h.Tab, "day-mission"));
         Assert.Contains("active", day.FindAll("ul.tabs.strip li")[1].ClassList);
     }
+
+    // #2367: the site's base address is "/", so a bare "#place" leads to the front page
+    [Fact]
+    public void JumpLinksNameTheDailyMissionPage()
+    {
+        var cut = Render<Help>(p => p.Add(h => h.Tab, "day-mission"));
+
+        var jumps = cut.FindAll("a[href*='#']").Select(a => a.GetAttribute("href")!.Split('#')).ToList();
+        Assert.NotEmpty(jumps);
+        Assert.All(jumps, j => Assert.Equal("help/day-mission", j[0]));
+        Assert.All(jumps, j => Assert.NotEmpty(cut.FindAll($"#{j[1]}")));
+    }
 }

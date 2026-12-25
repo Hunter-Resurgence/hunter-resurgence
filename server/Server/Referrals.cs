@@ -2,6 +2,7 @@
 // (hours played here and hunterscore gained since the code was entered) and by a Discord milestone as they link Discord. Every reward is a setting, empty until the operator fills it in.
 using System.Globalization;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json.Nodes;
 
 namespace Resurgence.Server;
@@ -184,6 +185,10 @@ public sealed partial class State
     /// <summary>Banned or locked: nothing is paid to it (a lock freezes the wallet and the inbox; the steps it reaches during the lock are paid after the unlock only by `admin referral pay-qualified --apply`, a recruit's skipped welcome reward only by `admin referral pay-welcome --apply`, not by a later settlement).</summary>
     internal static bool PaysNothing(Db con, long account) => con.Scalar($"SELECT 1 FROM accounts a WHERE a.id = ? AND ({Locks.Of()} OR {BannedAccount})", account) is not null;
 
+    /// <summary>Do the two accounts share a device key (`devices`, the launcher's: the same PC and Windows user), each used within the <see cref="DeviceKeys.DeviceDays"/> days of the two-accounts alert? Such a recruit is never counted (#1954): the answer at his qualification is stored (`referrals.same_device`), since the keys are purged.</summary>
+    static bool SameDevice(Db con, long recruit, long recruiter, long now) =>
+        (long)con.Scalar($"SELECT {Store.SharedDevice("?1", "?2", "?3")}", recruit, recruiter, now - DeviceKeys.DeviceDays * 86400L)! == 1;
+
     internal static double ScoreOf(Db con, long account) => Convert.ToDouble(con.Scalar("SELECT COALESCE(json_extract(account, '$.hunterscore'), 0) FROM accounts WHERE id = ?", account) ?? 0);
 
     /// <summary>The account's code, made (random, unique) the first time it is asked for.</summary>
@@ -207,16 +212,88 @@ public sealed partial class State
     }
 
     /// <summary>The player enters a code (POST /account/referral/code): `ok` with the recruiter's handle and the reward paid at once (null: none is set), or why not: `already`, `expired`, `unknown`, `own`
-    /// or `banned` (the code's owner); a refusal is written to the log. His hunterscore and server playtime now are the start of what the qualification counts.</summary>
-    public (string Status, string? Recruiter, Reward? Reward) EnterReferralCode(long account, string? raw, string? website = null)
+    /// or `banned` (the code's owner); a refusal is written to the log. His hunterscore and server playtime now are the start of what the qualification counts.
+    /// After <see cref="CodeRefusalsPerHour"/> refusals in the last hour of the account, or <see cref="AddressCodeRefusalsPerHour"/> of `address` (an IPv6 one as its /64): `wait`, the code is not looked at and nothing is written, a log line says which of the two is at the limit (one an hour per account) and the review channel is alerted (#1786).</summary>
+    public (string Status, string? Recruiter, Reward? Reward) EnterReferralCode(long account, string? raw, string? website = null, string? address = null)
     {
-        var result = Enter(account, raw, website);
+        var now = Clock();
+        var keys = CodeKeys(account, address);
+        if (CountCodeAttempt(keys, now) is { } limited)
+        {
+            var hit = $"{limited.Whose}: {limited.Limit} refused codes an hour";
+            if (Guard.Once("referral limit " + account, 3600)) Guard.Log($"referral code limit: account {account}: limited by {hit}");  // the record when the alert limiter drops the alert
+            Guard.Raise(account, "\U0001F6A8", "Referral code limit hit", fields: [("limit", hit)]);
+            return ("wait", null, null);
+        }
+        (string Status, string? Recruiter, Reward? Reward) result = default;
+        try { result = Enter(account, raw, website); }
+        finally
+        {
+            if (result.Status is null or "ok")  // only a refusal stays counted
+                lock (codeRefusals)
+                    foreach (var (key, _) in keys) codeRefusals.GetValueOrDefault(key)?.Remove(now);
+        }
         if (result.Status != "ok") Console.WriteLine($"referral code refused: account {account}: {result.Status}, entered \"{Printable(raw)}\"");
         return result;
     }
 
-    /// <summary>The code as entered, for the log: control and line-break characters dropped, at most `max` (32) characters (it is user input).</summary>
-    internal static string Printable(string? raw, int max = 32) => new((raw ?? "").Where(c => !char.IsControl(c) && char.GetUnicodeCategory(c) is not (UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator)).Take(max).ToArray());
+    /// <summary>The refused codes an account may have in an hour, and an address: more for an address, which several players of one home share.</summary>
+    public const int CodeRefusalsPerHour = 5, AddressCodeRefusalsPerHour = 20;
+
+    // ponytail: in memory, so a restart forgets the refusals
+    readonly Dictionary<string, List<double>> codeRefusals = [];
+
+    static (string Key, int Limit)[] CodeKeys(long account, string? address) =>
+        IpRange.Parse(address) is { } range ? [($"account {account}", CodeRefusalsPerHour), ($"address {range}", AddressCodeRefusalsPerHour)]  // an IPv6 address is its /64, as the IP bans take it
+            : [($"account {account}", CodeRefusalsPerHour)];
+
+    /// <summary>Counts an attempt under every key before the code is looked at, so parallel guesses cannot pass a limit (an accepted one is given back); null when counted, else nothing is counted and the answer says whose limit is reached (`account` or `address`) and the limit.</summary>
+    (string Whose, int Limit)? CountCodeAttempt((string Key, int Limit)[] keys, double now)
+    {
+        lock (codeRefusals)
+        {
+            if (codeRefusals.Count > 10_000)
+                foreach (var (key, times) in codeRefusals.ToList())
+                    if (times.All(t => now - t >= 3600)) codeRefusals.Remove(key);
+            foreach (var (key, limit) in keys)
+                if (codeRefusals.TryGetValue(key, out var times) && times.RemoveAll(t => now - t >= 3600) >= 0 && times.Count >= limit) return (key[..key.IndexOf(' ')], limit);
+            foreach (var (key, _) in keys)
+            {
+                if (!codeRefusals.TryGetValue(key, out var times)) codeRefusals[key] = times = [];
+                times.Add(now);
+            }
+            return null;
+        }
+    }
+
+    /// <summary>The seconds until the account can try a code again from this address (the `Retry-After` of the 429).</summary>
+    public int ReferralCodeRetryAfter(long account, string? address)
+    {
+        var (now, wait) = (Clock(), 1.0);
+        lock (codeRefusals)
+            foreach (var (key, limit) in CodeKeys(account, address))
+                if (codeRefusals.TryGetValue(key, out var times) && times.Count >= limit) wait = Math.Max(wait, times.Min() + 3600 - now);
+        return (int)Math.Ceiling(wait);
+    }
+
+    /// <summary>Text from a player or a client as a log or console line shows it: control, format (right-to-left marks) and line-break characters are dropped, or each becomes <paramref name="instead"/>;
+    /// at most <paramref name="max"/> characters. Where they are marked, the joiners of emoji and of Persian words (U+200C, U+200D) stay.</summary>
+    internal static string Printable(string? raw, int max = 32, char? instead = null)
+    {
+        var shown = new StringBuilder();
+        Span<char> units = stackalloc char[2];
+        // runes, not UTF-16 units: the invisible tag characters lie above U+FFFF
+        foreach (var rune in (raw ?? "").EnumerateRunes())
+        {
+            var hidden = Rune.GetUnicodeCategory(rune) is UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator
+                && !(instead is not null && rune.Value is '\u200C' or '\u200D');
+            if (hidden && instead is null) continue;
+            var length = hidden ? 1 : rune.EncodeToUtf16(units);
+            if (shown.Length + length > max) break;
+            if (hidden) shown.Append(instead!.Value); else shown.Append(units[..length]);
+        }
+        return shown.ToString();
+    }
 
     (string Status, string? Recruiter, Reward? Reward) Enter(long account, string? raw, string? website)
     {
@@ -329,7 +406,7 @@ public sealed partial class State
          (long)con.Scalar("SELECT COUNT(*) FROM referrals r WHERE r.recruiter_id = ? AND r.paid_ts IS NOT NULL AND EXISTS (SELECT 1 FROM discord_links l WHERE l.account_id = r.recruit_id)", recruiter)!);
 
     /// <summary>Brings a recruiter's recruits up to date, inside the caller's transaction: an unpaid recruit who is banned is dropped; one who now has the hours and the score qualifies; a qualified one is paid (counted)
-    /// while fewer than `weekly_cap` were in the last 7 days; then each tier and Discord milestone the counts reach is written down and its reward, when one is set, paid. Only a step above what the recruiter had **before this
+    /// while fewer than `weekly_cap` were in the last 7 days, he is not held and he did not share the recruiter's device when he qualified (<see cref="SameDevice"/>, judged once and stored with the qualification); then, unless the recruiter is banned, locked or held, each tier and Discord milestone the counts reach is written down and its reward, when one is set, paid. Only a step above what the recruiter had **before this
     /// check** is paid (the highest step on record or the count before the check, whichever is higher): a step the settings put within reach later (a reward set after the recruits were counted, a tier listed or an extra reward
     /// started later, a last tier lowered or raised) is written down unpaid and left to `admin referral pay-qualified`, whose dry run the operator reads first. `linkedNow`: the recruit whose new Discord link this check follows
     /// (he counts as not linked before it).</summary>
@@ -340,7 +417,7 @@ public sealed partial class State
         var (countedBefore, linkedBefore) = ReferralCounts(con, recruiter);
         if (linkedNow is { } fresh && con.Scalar("SELECT 1 FROM referrals WHERE recruit_id = ? AND recruiter_id = ? AND paid_ts IS NOT NULL", fresh, recruiter) is not null) linkedBefore--;
         var paidThisWeek = (long)con.Scalar("SELECT COUNT(*) FROM referrals WHERE recruiter_id = ? AND paid_ts > ?", recruiter, now - 7 * 86400)!;
-        foreach (var r in con.Rows("SELECT recruit_id, score_at_entry, seconds_at_entry, qualified_ts FROM referrals WHERE recruiter_id = ? AND revoked = 0 AND paid_ts IS NULL ORDER BY COALESCE(qualified_ts, 1 << 62), recruit_id", recruiter))
+        foreach (var r in con.Rows("SELECT recruit_id, score_at_entry, seconds_at_entry, qualified_ts, same_device FROM referrals WHERE recruiter_id = ? AND revoked = 0 AND paid_ts IS NULL ORDER BY COALESCE(qualified_ts, 1 << 62), recruit_id", recruiter))
         {
             var recruit = (long)r[0];
             if (IsBanned(con, recruit)) { con.Exec("UPDATE referrals SET revoked = 1 WHERE recruit_id = ?", recruit); continue; }
@@ -350,11 +427,14 @@ public sealed partial class State
                 if (hours < cfg.QualifyHours || score < cfg.QualifyScore) continue;
                 con.Exec("UPDATE referrals SET qualified_ts = ? WHERE recruit_id = ?", now, recruit);
             }
-            if (paidThisWeek >= cfg.WeeklyCap) continue;
+            var shared = r[4] as long?;
+            if (shared is null)  // at the qualification; also one an older image qualified after a rollback (those from before the column were judged when it was added, Store)
+                con.Exec("UPDATE referrals SET same_device = ? WHERE recruit_id = ?", shared = SameDevice(con, recruit, recruiter, now) ? 1 : 0, recruit);
+            if (shared == 1 || paidThisWeek >= cfg.WeeklyCap || con.AccountHeld(recruit)) continue;  // qualified and uncounted: the same device for good, the cap and a hold looked at again at the next check
             con.Exec("UPDATE referrals SET paid_ts = ? WHERE recruit_id = ?", now, recruit);
             paidThisWeek++;
         }
-        if (PaysNothing(con, recruiter)) return;  // a banned or locked recruiter is paid nothing (his recruits are still brought up to date above)
+        if (PaysNothing(con, recruiter) || con.AccountHeld(recruiter)) return;  // a banned, locked or held recruiter is paid nothing (his recruits are still brought up to date above)
         var (counted, linked) = ReferralCounts(con, recruiter);
         var before = new Dictionary<string, long> { ["tier"] = countedBefore, ["discord"] = linkedBefore };
         var onRecord = new Dictionary<string, long>();
@@ -467,7 +547,7 @@ public sealed partial class State
     }
 
     /// <summary>`admin referral list`: for the recruiters (or the one account, as recruiter and as recruit) a line with the code and the counts, a line per recruit with his progress and state (`waiting`, `qualified` over the weekly cap
-    /// and not yet counted, `paid` counted, `dropped`), and the milestones reached with whether their reward was paid.</summary>
+    /// and not yet counted, `qualified (not counted yet)` the cap not reached: the next check counts him, `qualified (same device)` never counted, `qualified (same device, not stored yet)` what the next check will store for one an older image qualified after a rollback, `qualified (held)` not counted while held, `paid` counted, `dropped`), and the milestones reached with whether their reward was paid. A held recruiter's line says so.</summary>
     public List<string> ReferralReport(long? only)
     {
         var cfg = referral;
@@ -479,11 +559,14 @@ public sealed partial class State
         foreach (var recruiter in con.Rows("SELECT DISTINCT recruiter_id FROM referrals WHERE ?1 IS NULL OR recruiter_id = ?1 ORDER BY recruiter_id", only).Select(r => (long)r[0]))
         {
             var (counted, linked) = ReferralCounts(con, recruiter);
-            lines.Add($"{Name(recruiter)}: code {con.Scalar("SELECT code FROM referral_codes WHERE account_id = ?", recruiter)}, {counted} counted, {linked} with Discord linked");
-            foreach (var r in con.Rows("SELECT recruit_id, score_at_entry, seconds_at_entry, qualified_ts, paid_ts, revoked, welcome_ts FROM referrals WHERE recruiter_id = ? ORDER BY entered_ts, recruit_id", recruiter))
+            var capped = (long)con.Scalar("SELECT COUNT(*) FROM referrals WHERE recruiter_id = ? AND paid_ts > ?", recruiter, (long)Clock() - 7 * 86400)! >= cfg.WeeklyCap;
+            lines.Add($"{Name(recruiter)}: code {con.Scalar("SELECT code FROM referral_codes WHERE account_id = ?", recruiter)}, {counted} counted, {linked} with Discord linked{(con.AccountHeld(recruiter) ? "; held: paid nothing" : "")}");
+            foreach (var r in con.Rows("SELECT recruit_id, score_at_entry, seconds_at_entry, qualified_ts, paid_ts, revoked, welcome_ts, same_device FROM referrals WHERE recruiter_id = ? ORDER BY entered_ts, recruit_id", recruiter))
             {
                 var (hours, score) = ReferralProgress(con, (long)r[0], Convert.ToDouble(r[1]), Convert.ToDouble(r[2]));
-                var state = (long)r[5] == 1 ? "dropped" : r[4] is not DBNull ? "paid" : r[3] is not DBNull ? "qualified (over the weekly cap)" : "waiting";
+                var state = (long)r[5] == 1 ? "dropped" : r[4] is not DBNull ? "paid" : r[3] is DBNull ? "waiting"
+                    : r[7] is 1L ? "qualified (same device)" : r[7] is DBNull && SameDevice(con, (long)r[0], recruiter, (long)Clock()) ? "qualified (same device, not stored yet)"
+                    : con.AccountHeld((long)r[0]) ? "qualified (held)" : capped ? "qualified (over the weekly cap)" : "qualified (not counted yet)";
                 lines.Add($"  {Name((long)r[0])}: {hours.ToString("0.##", CultureInfo.InvariantCulture)} of {cfg.QualifyHours.ToString(CultureInfo.InvariantCulture)} h, score +{score.ToString("0.##", CultureInfo.InvariantCulture)} of {cfg.QualifyScore}: {state}; welcome reward {Welcome(r[6])}");
             }
             foreach (var p in con.Rows("SELECT kind, recruits, paid FROM referral_payouts WHERE recruiter_id = ? ORDER BY kind DESC, recruits", recruiter))
@@ -519,7 +602,7 @@ public sealed partial class State
         {
             using var con = Con(recruiter);
             con.Begin(apply);  // a dry run only reads: it never holds the write lock (#1199)
-            if (PaysNothing(con, recruiter)) continue;  // a banned or locked recruiter is paid nothing
+            if (PaysNothing(con, recruiter) || con.AccountHeld(recruiter)) continue;  // a banned, locked or held recruiter is paid nothing
             var (counted, linked) = ReferralCounts(con, recruiter);
             Dictionary<long, long>? planned = apply ? null : [];  // a dry run plans each step after the ones before it, as apply gives them
             foreach (var (kind, recruits, reward) in ReachedSteps(cfg, counted, linked, _ => 0).Where(s => s.Reward is not null))

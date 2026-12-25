@@ -42,6 +42,8 @@ public sealed class ServerRestoreService(HttpClient http, ServerCookie cookie, I
 
     /// <summary>The zip in parts of <see cref="ServerAccountApi.PartBytes"/>, each request under a proxy's limit: start, the parts in order, finish. Each part is
     /// streamed from the browser's file as it comes, never held whole. <paramref name="progress"/> gets the bytes sent as each chunk goes out.</summary>
+    // The zip reaches the website over its circuit's SignalR connection in small messages (Blazor's InputFile), so no request body of the website carries it,
+    // and it goes on in parts: neither hop meets a proxy's 100 MB request limit.
     public async Task<RestoreResult> UploadAsync(Stream zip, long length, IProgress<long>? progress = null)
     {
         if (cookie.Value is null) return new("signed_out", "Sign in first.");

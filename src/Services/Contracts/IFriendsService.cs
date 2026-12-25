@@ -9,7 +9,7 @@ public interface IFriendsService
     /// <summary>Hunters whose handle contains the text, never the signed-in hunter (the friends dropdown searches from 3 characters); null when the server refuses
     /// the search because the hunter searched too often (its hourly limit).</summary>
     Task<IReadOnlyList<Friend>?> SearchAsync(string text);
-    /// <summary>Hunters who asked to be friends, oldest first.</summary>
+    /// <summary>Hunters who asked to be friends, by handle (the server keeps no time for a request).</summary>
     Task<IReadOnlyList<Friend>> RequestsAsync();
     /// <summary>Hunters the signed-in hunter has asked and who have not answered yet.</summary>
     Task<IReadOnlyList<string>> PendingAsync();

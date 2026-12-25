@@ -20,4 +20,4 @@ The official servers are closed, so a player can no longer make a backup zip. Th
 
 - Two accounts can name the same archived player; the second waits for the operator. A rejected claim stays the account's one.
 - The archive is read only for the server and is not in the repository; without the file the feature is off.
-- The account keeps its wallet (the archive has none), as it is (#1473 took away the gm$ floor of 15,000 that every restore had), and the items it bought in the store here stay.
+- The account keeps its wallet (the archive has none), as it is (#1473 took away the gm$ floor of 15,000 that every restore had), and the items it bought in the store here stay. Note of 2026-12-25: since #1924 the items and trophies got here stay too, and no skill is lowered ([What a restore keeps](../server/restore.md#what-a-restore-keeps)).

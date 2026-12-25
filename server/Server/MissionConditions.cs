@@ -137,10 +137,10 @@ public sealed partial class State
             // an animal the server placed (<see cref="PlaceNamedAnimals"/>) is met by an animal of its population; else the player's place when the test has one (the operator's `otherwise place`), a title with a place is met by its species (and gender) there, one without a place by an animal that carries `special`
             Check.Named => t.Ids is not null ? NumOf(k.E7, "population") is { } population && t.Ids.Contains((long)population) : t.Place is not null ? k.In(t.Place) || Near(k, t.X, t.Z, 500) : double.IsInfinity(t.X) ? NumOf(k.E7, "special") is { } special && special != 0 : Near(k, t.X, t.Z),
             Check.Species => AnimalOf(k.E7, Py.IsNum(k.E3["extended_species"]) ? k.E3["extended_species"] : k.E7["species"]).Species is { } species && t.Ids!.Contains(species),
-            Check.Clue => ClueIs(t, k.E12, k.E7) && (t.Min <= 1 || k.Clues.Value.Count(c => c.Id > after && ClueIs(t, c.Body, k.E7)) >= t.Min),
+            Check.Clue => ClueIs(t, k.E12, k.E7) && (t.Min <= 1 || CluesOf(t, k, after) >= t.Min),
             Check.Coat => Has(NumOf(k.E7, "texture")) || IsHalloween(t) && k.Possessed.Value,
             Check.NotCoat => NumOf(k.E7, "texture") is { } coat && !t.Ids!.Contains((long)coat) && !(IsHalloween(t) && k.Possessed.Value),  // an animal with no spawn has no coat: it is no other coat either
-            Check.Within or Check.Each or Check.SameShot or Check.Different => rule is not null && Sequenced(t, k, after, rule) >= t.Min,
+            Check.Within or Check.Each or Check.SameShot or Check.Different => rule is not null && Sequenced(t, k, after, rule).Count >= t.Min,
             // a clue of footprints of each of the species, each within the radius of the point, in the mission (since `after`); the clue met now is one of them
             Check.EachSpecies => t.Ids!.Any(s => FootprintNear(k, s, t)) && t.Ids!.All(s => k.Steps(after, true).Any(st => FootprintNear(st.Kill, s, t))),
             Check.Spawn => true,  // places animals (<see cref="PlaceNamedAnimals"/>), judges nothing
@@ -159,35 +159,78 @@ public sealed partial class State
 
     static bool IsSequence(Check c) => c is Check.Within or Check.Each or Check.SameShot or Check.Different;
 
+    /// <summary>The clues of the kill's animal in its hunt, after event `after`, up to this one, that the clue test accepts.</summary>
+    static int CluesOf(Test t, Kill k, long after) => k.Clues.Value.Count(c => c.Id > after && ClueIs(t, c.Body, k.E7));
+
+    /// <summary>Does the condition count up to its `Min` over several events: a sequence, or more than one clue of an animal?</summary>
+    static bool IsCount(Test t) => (IsSequence(t.Check) || t.Check == Check.Clue) && t.Min > 1;
+
+    /// <summary>The condition whose count an objective shows; null for a rule that counts nothing, which stays done or not done, and for one with two counted conditions (`3 tracks from a second Deer`), which one number cannot tell.</summary>
+    static Test? CountOf(Rule r)
+    {
+        Test? counted = null;
+        foreach (var t in r.Unknown ? [] : r.Tests ?? [])
+            if (IsCount(t))
+            {
+                if (counted is not null)
+                    return null;
+                counted = t;
+            }
+        return counted;
+    }
+
+    /// <summary>What one event says of a counted objective: how far it got (`Count` of the condition's `Min`), and for a condition with a time window the second each counted event, or animal, stops counting at (`Until`).</summary>
+    sealed record Reading(int Count, double[]? Until);
+
+    /// <summary>The count the judge makes of this kill for the rule's counted condition (<see cref="CountOf(Rule)"/>); null when the rule counts nothing or another of its conditions refuses the kill, which
+    /// then leaves the count as it was. The kill's species and gender are the caller's (<see cref="Recorded.Read"/>).</summary>
+    static Reading? ReadingOf(Rule rule, Kill k, long after)
+    {
+        if (CountOf(rule) is not { } counted)
+            return null;
+        foreach (var t in rule.Tests!)
+            if (!IsCount(t) ? !Meets(t, k, after, rule) : t.Check == Check.Clue && !ClueIs(t, k.E12, k.E7))
+                return null;
+        if (counted.Check == Check.Clue)
+            return new(CluesOf(counted, k, after), null);
+        var steps = Sequenced(counted, k, after, rule);
+        if (double.IsPositiveInfinity(counted.Max) || steps.Count == 0)
+            return new(steps.Count, null);
+        // a chain (`Each`) goes on from its last event alone; a window loses its events one by one
+        return new(steps.Count, [.. steps.Select(s => (counted.Check == Check.Each ? steps[^1] : s).Ts).OfType<double>().Select(ts => ts + counted.Max + Grace)]);
+    }
+
     const double Grace = 10;  // seconds: events reach the server in batches some seconds after they happen
 
-    /// <summary>How many events of the sequence a test asks for this one ends. Of the harvests (a clue: the clues) of its hunt after the event `after` that meet the rule's other conditions (its
-    /// species, gender and tests), this one included: `Within` counts those received at most `Max` seconds before it, `Each` those that lead to it each at most `Max`
-    /// seconds after the one before, `SameShot` those whose killing hit has its killing hit's `shot_id`, `Different` the animals of the clues received at most `Max` seconds before it.
+    /// <summary>The events of the sequence a test asks for that this one ends, in order (their number is what the test compares). Of the harvests (a clue: the clues) of its hunt after the event `after` that meet the rule's other conditions (its
+    /// species, gender and tests), this one included: `Within` takes those received at most `Max` seconds before it, `Each` those that lead to it each at most `Max`
+    /// seconds after the one before, `SameShot` those whose killing hit has its killing hit's `shot_id`, `Different` the latest clue of each animal among those received at most `Max` seconds before it.
     /// A window gets 10 seconds of grace; an event with no time (before schema 14) is within none. An earlier harvest counts only when its hand counts for the objective (<see cref="Counts"/>): a mission's objective counts no harvest another member picked up (#2000).</summary>
-    static int Sequenced(Test t, Kill k, long after, Rule rule)
+    static List<Step> Sequenced(Test t, Kill k, long after, Rule rule)
     {
         var steps = k.Steps(after, t.Across);
         if (steps.LastOrDefault() is not { } self || self.Id != k.Id)
-            return 0;
+            return [];
         var such = steps.Where(s => s.Id == k.Id || Counts(rule, s.Hand) && Such(rule, s.Kill, after)).ToList();
         bool InWindow(Step s) => double.IsPositiveInfinity(t.Max) || s.Ts >= self.Ts - t.Max - Grace;
-        static double? ShotOf(Kill x) => NumOf(x.Hits.Value.LastOrDefault(), "shot_id");
         switch (t.Check)
         {
             case Check.Each:
-                var n = 1;
-                for (var i = such.Count - 2; i >= 0 && such[i + 1].Ts - such[i].Ts <= t.Max + Grace; i--)
-                    n++;
-                return n;
+                var first = such.Count - 1;
+                while (first > 0 && such[first].Ts - such[first - 1].Ts <= t.Max + Grace)
+                    first--;
+                return such[first..];
             case Check.SameShot:
-                return ShotOf(k) is { } shot ? such.Count(s => ShotOf(s.Kill) == shot) : 0;
+                return ShotOf(k) is { } shot ? such.FindAll(s => ShotOf(s.Kill) == shot) : [];
             case Check.Different:
-                return such.Where(InWindow).Select(s => (s.Hunt, NumOf(s.Kill.E12, "individual") ?? NumOf(s.Kill.E7, "individual"))).Distinct().Count();
+                return [.. such.Where(InWindow).GroupBy(s => (s.Hunt, NumOf(s.Kill.E12, "individual") ?? NumOf(s.Kill.E7, "individual"))).Select(g => g.Last())];
             default:
-                return such.Count(InWindow);
+                return such.FindAll(InWindow);
         }
     }
+
+    /// <summary>The shot that killed: the killing hit's `shot_id`.</summary>
+    static double? ShotOf(Kill x) => NumOf(x.Hits.Value.LastOrDefault(), "shot_id");
 
     /// <summary>Does an earlier event of a sequence meet the rule's species, gender and conditions but the sequences?</summary>
     static bool Such(Rule rule, Kill k, long after) =>
@@ -497,7 +540,7 @@ public sealed partial class State
         ];
 
         // the words for a coat that the names lack: `blue` is the game's short name of `Common Blue` (the snow goose's blue phase, its only coat of that name); `halloween` is any coat
-        // the game's Halloween 2026 event gives an animal (each species there has its own, and no animal has one of them outside the event), and also an animal its hunt's event possesses
+        // the game's Halloween 2026 event gives an animal (each species there has its own; the snowshoe hare's 73 and the arctic fox's 72 are also worn outside the event, and count there too), and also an animal its hunt's event possesses
         // without one (<see cref="Kill.Possessed"/>)
         public static readonly long[] Halloween = [43, 44, 45, 46, 47, 48, 54, 55, 56, 57, 58, 59, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82];
         static readonly (string Word, long[] Ids)[] CoatWords = [("blue", [23]), ("halloween", Halloween), ("hearth", [87, 98, 101, 104, 107]), ("evergreen", [88, 99, 102, 105, 108]), ("solstice", [89, 100, 103, 106])];

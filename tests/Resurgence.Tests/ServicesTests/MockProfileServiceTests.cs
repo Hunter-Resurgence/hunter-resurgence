@@ -135,7 +135,7 @@ public class MockProfileServiceTests
         var profile = new MockProfileService("profile:photos");
         var photos = (await profile.GalleryAsync(Own, 1)).Rows.Concat((await profile.GalleryAsync(Own, 2)).Rows).ToList();
 
-        using var zip = new ZipArchive(new MemoryStream(await profile.GalleryZipAsync(Own)));
+        using var zip = new ZipArchive(new MemoryStream((await profile.GalleryZipAsync(Own)).Value!));
         using var reader = new StreamReader(zip.GetEntry("gallery.txt")!.Open());
         var lines = (await reader.ReadToEndAsync(TestContext.Current.CancellationToken)).Split('\n', StringSplitOptions.RemoveEmptyEntries);
 

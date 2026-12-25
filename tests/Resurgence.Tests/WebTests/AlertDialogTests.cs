@@ -50,6 +50,30 @@ public sealed class AlertDialogTests : UiContext
         Assert.False(cut.Find("button.btn-primary").HasAttribute("disabled"));
     }
 
+    // a question whose Yes takes something away (#2365): Enter must not remove, Escape must answer
+    [Fact]
+    public void ASafeQuestionStartsOnNoAndEscapeAnswersNo()
+    {
+        var answer = new TaskCompletionSource<bool>();
+        var cut = Render<AlertDialog>(p => p.Add(d => d.Text, "sure?").Add(d => d.Answer, answer).Add(d => d.Safe, true));
+
+        Assert.False(cut.Find("button.btn-primary").HasAttribute("autofocus"));
+        Assert.True(cut.Find("button.btn-inverse").HasAttribute("autofocus"));
+        Assert.True(cut.Find("button.btn-inverse").HasAttribute("data-ring"));  // keyboard users see where Enter goes
+        cut.Find("[role=alertdialog]").KeyDown("Enter");  // Enter is the focused button's, not the dialog's
+        Assert.False(answer.Task.IsCompleted);
+        cut.Find("[role=alertdialog]").KeyDown("Escape");
+        Assert.False(answer.Task.Result);
+    }
+
+    [Fact]
+    public void EscapeLeavesAnOrdinaryQuestionOpen()
+    {
+        var answer = new TaskCompletionSource<bool>();
+        Dialog(answer, 0).Find("[role=alertdialog]").KeyDown("Escape");
+        Assert.False(answer.Task.IsCompleted);
+    }
+
     // one slot: a dialog that replaces another is a new request with its own wait, not the old component with new parameters
     [Fact]
     public void AWarningThatReplacesAnOpenConfirmStartsDisabledWithItsOwnCountdown()

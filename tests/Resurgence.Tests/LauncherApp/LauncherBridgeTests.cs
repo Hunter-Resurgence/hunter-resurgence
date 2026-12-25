@@ -18,6 +18,34 @@ public class LauncherBridgeTests
         Assert.Equal("-nosentry --disable-background-networking --disable-component-update --disable-sync --disable-client-side-phishing-detection --no-pings --disable-quic /connect:srv://x /param:1", LauncherBridge.Arguments("srv://x", 129, false));
     }
 
+    // #1972: the browser switches of a bigger page come only with a size the dialog offers; at 100 % the command line is the one above
+    [Theory]
+    [InlineData(100, "")]
+    [InlineData(125, " --blink-settings=viewportEnabled=true,viewportMetaEnabled=true,defaultFixedFontSize=14")]
+    [InlineData(150, " --blink-settings=viewportEnabled=true,viewportMetaEnabled=true,defaultFixedFontSize=15")]
+    [InlineData(175, "")]
+    [InlineData(0, "")]
+    public void ABiggerPageSizeAddsItsBrowserSwitches(int size, string switches)
+    {
+        Assert.Equal($"-nosentry {LauncherBridge.BrowserSwitches}{switches} /connect:u /param:1", LauncherBridge.Arguments("u", 1, false, size));
+    }
+
+    [Fact]
+    public void TheGameStartsWithTheSavedPageSize()
+    {
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        var exe = Path.Combine(dir, "client.exe");
+        File.WriteAllText(exe, "");
+        try
+        {
+            var started = new List<ProcessStartInfo>();
+            var b = new LauncherBridge(() => new(dir, exe), Rest, _ => false, i => { started.Add(i); return LauncherFakes.Alive(); }, LauncherFakes.Signed, "123", prefs: new Prefs { PageSize = 150 });
+            Assert.True(b.StartGame("srv://x").Ok);
+            Assert.Contains("defaultFixedFontSize=15 /connect:srv://x ", Assert.Single(started).Arguments);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
     // #1812: only the game this launcher started is watched; one that runs under the exe's name (another launcher's, Steam's) is never looked up
     [Fact]
     public async Task AGameThatThisLauncherDidNotStartIsNeverWatched()
@@ -64,6 +92,41 @@ public class LauncherBridgeTests
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) => Task.FromResult(
             bodies.TryGetValue(request.RequestUri!.AbsolutePath, out var body) ? new HttpResponseMessage { Content = new ByteArrayContent(body) } : new HttpResponseMessage(System.Net.HttpStatusCode.NotFound));
+    }
+
+    // the content step sends the launcher's own sign-in as it is at each request, and a refusal (401) leaves the start going on
+    [Fact]
+    public void TheContentStepSendsTheCurrentSignIn()
+    {
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        var exe = Path.Combine(dir, "client.exe");
+        File.WriteAllText(exe, "");
+        try
+        {
+            using var key = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+            var server = new SignInOnly();
+            var content = new ContentPackages(Path.Combine(dir, "content"), key, new HttpClient(server) { BaseAddress = new Uri("https://server.test") });
+            var session = "one";
+            var b = new LauncherBridge(() => new(dir, exe), Rest, _ => false, i => LauncherFakes.Alive(), LauncherFakes.Signed, "123", poll: TimeSpan.FromMilliseconds(1), content: content, session: () => session);
+
+            Assert.Null(b.PrepareStart([]));
+            session = "two";  // signed in again
+            Assert.Null(b.PrepareStart([]));
+            Assert.Equal(["hr_session=one", "hr_session=two"], server.Cookies);
+            Assert.True(b.StartGame("srv://x").Ok);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    sealed class SignInOnly : HttpMessageHandler
+    {
+        public List<string?> Cookies { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Cookies.Add(request.Headers.TryGetValues("Cookie", out var cookie) ? string.Join("; ", cookie) : null);
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.Unauthorized));
+        }
     }
 
     // an add-on is said to be on only when the folder the game mounts has everything it needs
@@ -143,6 +206,33 @@ public class LauncherBridgeTests
             await prepare.WaitAsync(TimeSpan.FromSeconds(10));
             Assert.Null(b.RefuseStart());
             Assert.True(b.StartGame("srv://x").Ok);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public async Task SkippingTheContentDownloadLetsTheStartGoOnWithWhatIsThere()
+    {
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        var exe = Path.Combine(dir, "client.exe");
+        File.WriteAllText(exe, "");
+        try
+        {
+            var handler = new Waiting(new TaskCompletionSource());  // the server never answers
+            using var key = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+            var content = new ContentPackages(Path.Combine(dir, "content"), key, new HttpClient(handler) { BaseAddress = new Uri("https://server.test") });
+            var b = new LauncherBridge(() => new(dir, exe), Rest, _ => false, i => LauncherFakes.Alive(), LauncherFakes.Signed, "123", poll: TimeSpan.FromMilliseconds(1), content: content, contentNoticeAfter: TimeSpan.FromMilliseconds(100));
+            var shown = new TaskCompletionSource<Resurgence.Services.ContentDownload>();
+            b.StartStateChanged += () => { if (b.ContentDownload is { } d) shown.TrySetResult(d); };
+            b.SkipContentDownload();  // nothing runs: nothing happens
+
+            var prepare = Task.Run(() => b.PrepareStart([]));
+            // the list is still awaited: the line is there, with nothing to count yet, and its button ends the step
+            Assert.Equal(new Resurgence.Services.ContentDownload(0, 0), await shown.Task.WaitAsync(TimeSpan.FromSeconds(10)));
+            b.SkipContentDownload();
+
+            Assert.Null(await prepare.WaitAsync(TimeSpan.FromSeconds(10)));
+            Assert.Null(b.RefuseStart());
         }
         finally { Directory.Delete(dir, true); }
     }

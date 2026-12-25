@@ -134,7 +134,9 @@ public static class DeviceKeys
     }
 
     /// <summary>The sessions that can be bound: an `app` session, and one made before the kinds (#1761) that no website page ever used (a website's session shows the browser the website forwards, which the guard records) and
-    /// that now asks with a launcher User-Agent of <see cref="FirstLauncher"/> or later: a launcher's own `session.dat` from before #1772. A website cookie that a copier presents is one the owner's browser has used.</summary>
+    /// that now asks with a launcher User-Agent of <see cref="FirstLauncher"/> or later: a launcher's own `session.dat` from before #1772. A website cookie that a copier presents is one the owner's browser has used.
+    /// Known gap, accepted: a website session from before the kinds that the website has not served since (every such one while `website_peers` is unset) can be bound by a copier who sends a launcher User-Agent. He gains nothing by it,
+    /// and the session is then held to rules D and E.</summary>
     static bool Bindable(Store.WebSession s, string? agent) => s.Kind == "app" || s.Kind is null && s.Browser is null && StatsApi.LauncherAtLeast(agent, FirstLauncher);
 
     /// <summary>`POST /auth/device/refresh` (<paramref name="bind"/> false) and `POST /auth/device/bind` (true), with the session cookie. Without `sig`: `{nonce}`. With the session's key (form `key`, `kind`, `nonce`, `sig` over

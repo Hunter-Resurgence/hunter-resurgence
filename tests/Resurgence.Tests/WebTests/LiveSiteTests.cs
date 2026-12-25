@@ -720,7 +720,7 @@ public sealed class LiveSiteTests : UiContext
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll("button.friends .dot")));
         Assert.Contains("2", cut.Find("button.friends").GetAttribute("aria-label"));
         cut.Find("button.friends").Click();
-        cut.WaitForAssertion(() => Assert.Equal(["Oak", "Birch", "Elm"], cut.FindAll("#friends .handle").Select(e => e.TextContent)));
+        cut.WaitForAssertion(() => Assert.Equal(["Oak", "Ash", "Birch", "Elm"], cut.FindAll("#friends .handle").Select(e => e.TextContent)));
         Assert.Equal(["/new-message/Birch", "/new-message/Elm"], cut.FindAll("#friends a[href^='/new-message']").Select(a => a.GetAttribute("href")!));
         // accepting asks the server; declining removes
         cut.Find("#friends .answer .btn-primary").Click();

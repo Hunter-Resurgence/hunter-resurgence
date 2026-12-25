@@ -1,20 +1,46 @@
 @inject ModalService Modal
 @inject ILauncherBridge Bridge
 
-@* asked once, after the first sign-in (ModalService.OfferReportConsentAsync, docs/launcher.md#report-a-problem); Escape does nothing, so a choice is made; Enter accepts "Send automatically", the default *@
-<div class="consent dialog-card" role="dialog" aria-modal="true" aria-labelledby="consent-title">
-    <h1 id="consent-title">@L["Report.ConsentTitle"]</h1>
-    <p>@L["Report.ConsentIntro"]</p>
-    <div class="buttons">
-        <button type="button" class="btn btn-inverse" id="consent-ask" @onclick='() => Choose("ask")'>@L["Report.ConsentAsk"]</button>
-        <button type="button" class="btn btn-primary" id="consent-auto" autofocus @onclick='() => Choose("auto")'>@L["Report.ConsentAuto"]</button>
+@* asked once, after the first sign-in (ModalService.OfferReportConsentAsync, docs/launcher.md#report-a-problem); a player who chose "auto" under an older text gets the notice instead; Escape does nothing, so a choice is made; the card takes the focus, so Enter agrees to nothing *@
+@if (notice)
+{
+    <div class="consent dialog-card" tabindex="-1" autofocus role="dialog" aria-modal="true" aria-labelledby="consent-title" aria-describedby="consent-text">
+        <h1 id="consent-title">@L["Report.NoticeTitle"]</h1>
+        <p id="consent-text">@L["Report.NoticeText", L["Footer.Privacy"].Value]</p>
+        <div class="buttons">
+            <button type="button" class="btn btn-inverse" id="notice-off" @onclick='() => Answer("ask", false)'>@L["Report.NoticeOff"]</button>
+            <button type="button" class="btn btn-inverse" id="notice-without" @onclick='() => Answer("auto", false)'>@L["Report.NoticeWithout"]</button>
+            <button type="button" class="btn btn-primary" id="notice-with" @onclick='() => Answer("auto", true)'>@L["Report.NoticeWith"]</button>
+        </div>
     </div>
-</div>
+}
+else
+{
+    <div class="consent dialog-card" tabindex="-1" autofocus role="dialog" aria-modal="true" aria-labelledby="consent-title" aria-describedby="consent-text">
+        <h1 id="consent-title">@L["Report.ConsentTitle"]</h1>
+        <p id="consent-text">@L["Report.ConsentIntro"]</p>
+        <div class="buttons">
+            <button type="button" class="btn btn-inverse" id="consent-ask" @onclick='() => Choose("ask")'>@L["Report.ConsentAsk"]</button>
+            <button type="button" class="btn btn-primary" id="consent-auto" @onclick='() => Choose("auto")'>@L["Report.ConsentAuto"]</button>
+        </div>
+    </div>
+}
 
 @code {
+    bool notice;
+
+    protected override void OnInitialized() => notice = Bridge.ReportNoticeDue;
+
     void Choose(string consent)
     {
         Bridge.ReportConsent = consent;
+        Modal.Close();
+    }
+
+    // closed without an answer (the launcher closes, another dialog takes the slot): nothing is saved, it comes again
+    void Answer(string consent, bool withDump)
+    {
+        Bridge.AnswerReportNotice(consent, withDump);
         Modal.Close();
     }
 }

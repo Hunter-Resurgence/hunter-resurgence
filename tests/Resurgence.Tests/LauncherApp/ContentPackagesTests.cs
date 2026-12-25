@@ -7,7 +7,7 @@ using Resurgence.Launcher;
 namespace Resurgence.Tests.LauncherApp;
 
 /// <summary>The content packages: a launcher keeps its folder equal to the list the operator signed, and any failure leaves the folder as it was.</summary>
-public sealed class ContentPackagesTests : IDisposable
+public sealed partial class ContentPackagesTests : IDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory().FullName;
     readonly ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
@@ -42,16 +42,28 @@ public sealed class ContentPackagesTests : IDisposable
         return file;
     }
 
-    /// <summary>A server by path; a path it does not know is 404. <c>Status</c> answers a path with an error, <c>Hang</c> never answers it, <c>StallAfter</c> sends that many bytes of a file and then stops; a file is served with Range as a real server does unless <c>IgnoreRange</c>.</summary>
+    /// <summary>A server by path; a path it does not know is 404. <c>Status</c> answers a path with an error, <c>Hang</c> never answers it, <c>StallAfter</c> sends a file up to that byte and then nothing more, <c>Drip</c> sends it in pieces with a wait before each; a file is served with Range as a real server does unless <c>IgnoreRange</c>.</summary>
     sealed class Server : HttpMessageHandler
     {
         public Dictionary<string, byte[]> Bodies { get; } = [];
         public Dictionary<string, HttpStatusCode> Status { get; } = [];
         public HashSet<string> Hang { get; } = [];
         public Dictionary<string, int> StallAfter { get; } = [];
+        public Dictionary<string, (int Piece, TimeSpan Wait)> Drip { get; } = [];
         public bool IgnoreRange { get; set; }
+        /// <summary>Every request with a Range is answered with this.</summary>
+        public HttpStatusCode? RangeStatus { get; set; }
+        /// <summary>A file answer ends at that byte, cleanly and without a length.</summary>
+        public Dictionary<string, int> Cut { get; } = [];
+        /// <summary>Added to the first byte a partial answer says it starts at: a proxy that answers another range.</summary>
+        public int RangeShift { get; set; }
+        /// <summary>The Last-Modified of the file answers; an If-Range of another time gets the whole file.</summary>
+        public DateTimeOffset? Modified { get; set; }
         public List<string> Asked { get; } = [];
         public List<string?> Ranges { get; } = [];
+        public List<string?> Cookies { get; } = [];
+        /// <summary>The body of the answers of <see cref="Status"/>.</summary>
+        public string ErrorBody { get; set; } = "";
         /// <summary>Called with the path of each request, before it is answered.</summary>
         public Action<string>? OnAsk { get; set; }
 
@@ -59,24 +71,34 @@ public sealed class ContentPackagesTests : IDisposable
         {
             var path = request.RequestUri!.AbsolutePath;
             Asked.Add(path);
-            OnAsk?.Invoke(path);
-            Ranges.Add(request.Headers.Range?.ToString());
+            try { OnAsk?.Invoke(path); }
+            finally
+            {
+                Ranges.Add(request.Headers.Range?.ToString());  // also when it throws: the lists stay in step
+                Cookies.Add(request.Headers.TryGetValues("Cookie", out var cookies) ? string.Join("; ", cookies) : null);
+            }
             if (Hang.Contains(path)) await Task.Delay(Timeout.Infinite, ct);
-            if (Status.TryGetValue(path, out var status)) return new HttpResponseMessage(status);
+            if (Status.TryGetValue(path, out var status)) return new HttpResponseMessage(status) { Content = new StringContent(ErrorBody) };
             if (!Bodies.TryGetValue(path, out var body)) return new HttpResponseMessage(HttpStatusCode.NotFound);
-            var from = !IgnoreRange && request.Headers.Range?.Ranges.First().From is { } f ? (int)f : 0;
-            var sent = body[from..];
-            HttpContent content = StallAfter.TryGetValue(path, out var stall)
-                ? new StreamContent(new Stalling(sent[..Math.Min(stall, sent.Length)]))
-                : new ByteArrayContent(sent);
-            var answer = new HttpResponseMessage(from > 0 ? HttpStatusCode.PartialContent : HttpStatusCode.OK) { Content = content };
-            if (from > 0) answer.Content.Headers.ContentRange = new(from, body.Length - 1, body.Length);
+            if (RangeStatus is { } refusal && request.Headers.Range is not null) return new HttpResponseMessage(refusal);
+            var range = IgnoreRange || (request.Headers.IfRange?.Date is { } unchangedSince && Modified > unchangedSince) ? null : request.Headers.Range?.Ranges.First();
+            var from = (int)(range?.From ?? 0);
+            var until = range?.To is { } to ? (int)to + 1 : body.Length;
+            var sent = body[from..until];
+            var partial = from > 0 || range?.To is not null;
+            HttpContent content = StallAfter.TryGetValue(path, out var stall) && stall < until
+                ? new StreamContent(new Slow(sent[..Math.Max(stall - from, 0)], hang: true))
+                : Cut.TryGetValue(path, out var cut) && cut < until ? new StreamContent(new Slow(sent[..Math.Max(cut - from, 0)]))
+                : Drip.TryGetValue(path, out var drip) ? new StreamContent(new Slow(sent, drip.Piece, drip.Wait)) : new ByteArrayContent(sent);
+            var answer = new HttpResponseMessage(partial ? HttpStatusCode.PartialContent : HttpStatusCode.OK) { Content = content };
+            if (partial) answer.Content.Headers.ContentRange = new(from + RangeShift, from + RangeShift + sent.Length - 1, body.Length);
+            answer.Content.Headers.LastModified = Modified;
             return answer;
         }
     }
 
-    /// <summary>Gives its bytes and then waits until cancelled.</summary>
-    sealed class Stalling(byte[] bytes) : Stream
+    /// <summary>Gives its bytes in pieces of at most <paramref name="piece"/>, each after <paramref name="wait"/>; with <paramref name="hang"/> it then waits until cancelled.</summary>
+    sealed class Slow(byte[] bytes, int piece = int.MaxValue, TimeSpan wait = default, bool hang = false) : Stream
     {
         int at;
         public override bool CanRead => true;
@@ -93,17 +115,18 @@ public sealed class ContentPackagesTests : IDisposable
         {
             if (at < bytes.Length)
             {
-                var n = Math.Min(buffer.Length, bytes.Length - at);
+                await Task.Delay(wait, ct);
+                var n = Math.Min(Math.Min(buffer.Length, piece), bytes.Length - at);
                 bytes.AsMemory(at, n).CopyTo(buffer);
                 at += n;
                 return n;
             }
-            await Task.Delay(Timeout.Infinite, ct);
+            if (hang) await Task.Delay(Timeout.Infinite, ct);
             return 0;
         }
     }
 
-    ContentPackages Packages(TimeSpan? within = null, string? folder = null) => new(folder ?? Folder, ECDsa.Create(key.ExportParameters(false)), new HttpClient(server) { BaseAddress = new Uri("https://server.test") }, log, within);
+    ContentPackages Packages(TimeSpan? stall = null, string? folder = null) => new(folder ?? Folder, ECDsa.Create(key.ExportParameters(false)), new HttpClient(server) { BaseAddress = new Uri("https://server.test") }, log, stall);
 
     static string Sha(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
 
@@ -433,7 +456,7 @@ public sealed class ContentPackagesTests : IDisposable
         Publish(new() { ["pack_a.arc"] = a, ["pack_b.arc"] = b, ["pack_c.arc"] = c });
         server.StallAfter["/content/files/pack_b.arc"] = 100_000;
 
-        Assert.Equal("it took too long", await Packages(TimeSpan.FromSeconds(2)).SyncAsync(() => false));
+        Assert.Contains("no data for", await Packages(TimeSpan.FromMilliseconds(500)).SyncAsync(() => false));
 
         Assert.Equal(["pack_a.arc", "pack_b.arc.part", "pack_c.arc"], Staged());  // no part of a or c
         server.StallAfter.Clear();
@@ -443,7 +466,7 @@ public sealed class ContentPackagesTests : IDisposable
     }
 
     [Fact]
-    public async Task TheTimeLimitFiringWhileAFileIsHashedStopsTheSyncAndTouchesNothing()
+    public async Task ACancelWhileAFileIsHashedStopsTheSyncAndTouchesNothing()
     {
         Old("pack_v1.arc", "old");
         Publish(new() { ["pack_v2.arc"] = new byte[300_000] });
@@ -451,21 +474,21 @@ public sealed class ContentPackagesTests : IDisposable
         var packages = Packages();
         packages.Reached = (step, limit) => { if (step == "hash") limit.Cancel(); };
 
-        Assert.Equal("it took too long", await packages.SyncAsync(() => false));
+        Assert.Equal("it was cancelled", await packages.SyncAsync(() => false));
 
         Assert.Equal(["pack_v1.arc", "pack_v2.arc"], Names());
         Assert.False(Directory.Exists(Staging));
     }
 
     [Fact]
-    public async Task TheTimeLimitFiringJustBeforeTheSwapStopsItAndTheOldFolderStays()
+    public async Task ACancelJustBeforeTheSwapStopsItAndTheOldFolderStays()
     {
         Old("pack_v1.arc", "old");
         Publish(new() { ["pack_v2.arc"] = [1] });
         var packages = Packages();
         packages.Reached = (step, limit) => { if (step == "swap") limit.Cancel(); };
 
-        Assert.Equal("it took too long", await packages.SyncAsync(() => false));
+        Assert.Equal("it was cancelled", await packages.SyncAsync(() => false));
 
         Assert.Equal(["pack_v1.arc"], Names());
         Assert.Equal(["pack_v2.arc"], Staged());  // finished, it is used at the next start
@@ -658,21 +681,21 @@ public sealed class ContentPackagesTests : IDisposable
         Assert.Empty(Retired());
     }
 
-    // the time limit is looked at between the entries of a cleanup: before the swap it stops the sync, after a committed swap the rest is left for the next start (the renames themselves are never cut)
+    // a cancel is looked at between the entries of a cleanup: before the swap it stops the sync, after a committed swap the rest is left for the next start (the renames themselves are never cut)
     [Fact]
-    public async Task TheTimeLimitStopsACleanupBetweenEntriesAndAfterTheSwapLeavesTheRestForTheNextStart()
+    public async Task ACancelStopsACleanupBetweenEntriesAndAfterTheSwapLeavesTheRestForTheNextStart()
     {
         Old("pack_v0.arc", "old");
         Directory.CreateDirectory(Staging);
-        File.WriteAllText(Path.Combine(Staging, "junk.arc"), "junk");
+        File.WriteAllText(Path.Combine(Staging, "junk.tab"), "junk");
         Publish(new() { ["pack_v1.arc"] = [1] });
         var packages = Packages();
         packages.Reached = (step, limit) => { if (step == "remove") limit.Cancel(); };
 
-        Assert.Equal("it took too long", await packages.SyncAsync(() => false));
+        Assert.Equal("it was cancelled", await packages.SyncAsync(() => false));
 
         Assert.Equal(["pack_v0.arc"], Names());
-        Assert.Equal(["junk.arc"], Staged());  // not even the first entry was removed
+        Assert.Equal(["junk.tab"], Staged());  // not even the first entry was removed
 
         packages = Packages();
         packages.Reached = (step, limit) => { if (step == "remove" && Retired().Length > 0) limit.Cancel(); };
@@ -918,26 +941,271 @@ public sealed class ContentPackagesTests : IDisposable
     }
 
     [Fact]
-    public async Task TheTimeLimitStopsAHungServerAndTheOldFilesStay()
+    public async Task AServerThatNeverAnswersAFileIsGivenUpAndTheOldFilesStay()
     {
         Old("pack_v1.arc", "old");
         Publish(new() { ["pack_v2.arc"] = [1, 2, 3] });
         server.Hang.Add("/content/files/pack_v2.arc");
 
-        Assert.Equal("it took too long", await Packages(TimeSpan.FromMilliseconds(150)).SyncAsync(() => false));
+        Assert.Contains("no data for", await Packages(TimeSpan.FromMilliseconds(500)).SyncAsync(() => false));
 
         Assert.Equal(["pack_v1.arc"], Names());
     }
 
     [Fact]
-    public async Task ADownloadCutShortByTheTimeLimitIsResumedAtTheNextStartWithARangeRequest()
+    public async Task ASlowServerThatKeepsSendingIsNeverCutHoweverLongItTakes()
+    {
+        var body = Bytes(100_000);
+        Publish(new() { ["pack_v2.arc"] = body });
+        server.Drip["/content/files/pack_v2.arc"] = (10_000, TimeSpan.FromMilliseconds(200));  // two seconds in all, never quiet for one
+
+        Assert.Null(await Packages(TimeSpan.FromSeconds(1)).SyncAsync(() => false));
+
+        Assert.Equal(body, File.ReadAllBytes(Path.Combine(Folder, "pack_v2.arc")));
+        Assert.Single(server.Asked, "/content/files/pack_v2.arc");
+    }
+
+    [Fact]
+    public async Task ADownloadThatStopsInTheMiddleIsTriedAgainFromThere()
+    {
+        var body = Bytes(100_000);
+        Publish(new() { ["pack_v2.arc"] = body });
+        server.StallAfter["/content/files/pack_v2.arc"] = 40_000;
+        var asked = 0;
+        server.OnAsk = path => { if (path == "/content/files/pack_v2.arc" && ++asked == 2) server.StallAfter.Clear(); };
+
+        Assert.Null(await Packages(TimeSpan.FromMilliseconds(500)).SyncAsync(() => false));
+
+        Assert.Equal(body, File.ReadAllBytes(Path.Combine(Folder, "pack_v2.arc")));
+        Assert.Equal([null, "bytes=40000-"], server.Ranges.Skip(2));
+    }
+
+    [Theory]
+    [InlineData(40_000)]
+    [InlineData(null)]  // never answers
+    public async Task ADownloadThatStaysQuietIsGivenUpAfterFourAttemptsAndTheStartGoesOn(int? stopsAt)
+    {
+        Old("pack_v1.arc", "old");
+        Publish(new() { ["pack_v2.arc"] = Bytes(100_000) });
+        if (stopsAt is { } at) server.StallAfter["/content/files/pack_v2.arc"] = at;
+        else server.Hang.Add("/content/files/pack_v2.arc");
+
+        Assert.Contains("no data for", await Packages(TimeSpan.FromMilliseconds(300)).SyncAsync(() => false));
+
+        Assert.Equal(4, server.Asked.Count(p => p == "/content/files/pack_v2.arc"));
+        Assert.Equal(["pack_v1.arc"], Names());
+        if (stopsAt is { } loaded) Assert.Equal(loaded, new FileInfo(Path.Combine(Staging, "pack_v2.arc.part")).Length);
+    }
+
+    [Fact]
+    public async Task ALineThatKeepsBreakingButGetsFurtherEachTimeIsNotGivenUp()
+    {
+        var body = Bytes(8 << 20);
+        Publish(new() { ["pack_v2.arc"] = body });
+        const int step = 3 << 19;  // 1.5 MiB further at each attempt: six attempts
+        var asked = 0;
+        server.OnAsk = path => { if (path == "/content/files/pack_v2.arc") server.StallAfter[path] = ++asked * step; };
+
+        Assert.Null(await Packages(TimeSpan.FromMilliseconds(500)).SyncAsync(() => false));
+
+        Assert.Equal(body, File.ReadAllBytes(Path.Combine(Folder, "pack_v2.arc")));
+        Assert.Equal(6, asked);
+    }
+
+    [Fact]
+    public async Task ACancelDuringTheDownloadKeepsTheOldFolderAndWhatWasLoaded()
+    {
+        Old("pack_v1.arc", "old");
+        Publish(new() { ["pack_v2.arc"] = Bytes(100_000) });
+        server.StallAfter["/content/files/pack_v2.arc"] = 40_000;
+        using var cancel = new CancellationTokenSource();
+
+        cancel.CancelAfter(TimeSpan.FromSeconds(2));  // long after the 40,000 bytes are there, long before the 30 s of quiet
+
+        var why = await Packages().SyncAsync(() => false, cancel: cancel.Token);
+
+        Assert.Equal("it was cancelled", why);
+        Assert.Equal(["pack_v1.arc"], Names());
+        Assert.InRange(new FileInfo(Path.Combine(Staging, "pack_v2.arc.part")).Length, 1, 40_000);
+    }
+
+    [Theory]
+    [InlineData("https://server.test", "abc123", "hr_session=abc123")]
+    [InlineData("https://server.test", null, null)]  // signed out
+    [InlineData("http://server.test", "abc123", null)]  // never in clear text
+    public async Task EveryContentRequestCarriesTheSignInOverHttpsOnly(string server_, string? session, string? sent)
+    {
+        Publish(new() { ["pack_v2.arc"] = Bytes(10_000), ["pack_v2.tab"] = [1] });
+        var packages = new ContentPackages(Folder, ECDsa.Create(key.ExportParameters(false)), new HttpClient(server) { BaseAddress = new Uri(server_) }, log);
+
+        Assert.Null(await packages.SyncAsync(() => false, session: () => session));
+
+        Assert.Contains("/content/list.sig", server.Asked);
+        Assert.Contains("/content/files/pack_v2.tab", server.Asked);
+        Assert.All(server.Cookies, c => Assert.Equal(sent, c));
+    }
+
+    [Fact]
+    public async Task ANewSignInDuringASyncIsSentFromTheNextRequestOn()
+    {
+        Publish(new() { ["pack_v1.arc"] = [1] });
+        var session = "one";
+        server.OnAsk = path => { if (path == "/content/list.sig") session = "two"; };
+
+        Assert.Null(await Packages().SyncAsync(() => false, session: () => session, cancel: TestContext.Current.CancellationToken));
+
+        Assert.Equal(["hr_session=one", "hr_session=one", "hr_session=two"], server.Cookies);
+    }
+
+    [Fact]
+    public async Task ASignedOutRefusalKeepsTheContentThatIsThere()
+    {
+        Publish(new() { ["pack_v1.arc"] = [1] });
+        var packages = Packages();
+        Assert.Null(await packages.SyncAsync(() => false, session: () => "one"));
+        Publish(new() { ["pack_v2.arc"] = [2] });
+        server.Status["/content/list"] = HttpStatusCode.Unauthorized;
+
+        Assert.NotNull(await packages.SyncAsync(() => false, session: () => "one"));
+
+        Assert.Equal(["pack_v1.arc"], Names());  // a start goes on with what is there
+        server.Status.Clear();
+        Assert.Null(await packages.SyncAsync(() => false, session: () => "two"));
+    }
+
+    [Theory]
+    [InlineData("""{"error":"banned"}""", 1)]
+    [InlineData("<html>Just a moment…</html>", 2)]  // another 403, as of the bot protection
+    public async Task ABannedAccountIsNotAskedAgainWithTheSameSignIn(string body, int asked)
+    {
+        Old("pack_v1.arc", "old");
+        Publish(new() { ["pack_v2.arc"] = [1] });
+        server.Status["/content/list"] = HttpStatusCode.Forbidden;
+        server.ErrorBody = body;
+        var packages = Packages();
+
+        Assert.NotNull(await packages.SyncAsync(() => false, session: () => "one"));
+        Assert.NotNull(await packages.SyncAsync(() => false, session: () => "one"));
+
+        Assert.Equal(asked, server.Asked.Count);
+        Assert.Equal(["pack_v1.arc"], Names());
+        server.Status.Clear();
+        Assert.Null(await packages.SyncAsync(() => false, session: () => "two"));
+    }
+
+    [Fact]
+    public async Task TheContentClientFollowsNoRedirectSoTheSignInStaysWithTheServer()
+    {
+        using var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var answered = Task.Run(async () =>
+        {
+            using var client = await listener.AcceptTcpClientAsync();
+            var stream = client.GetStream();
+            var request = new byte[4096];
+            _ = await stream.ReadAsync(request);
+            await stream.WriteAsync("HTTP/1.1 302 Found\r\nLocation: http://elsewhere.invalid/content/list\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"u8.ToArray());
+        });
+        using var http = LauncherServices.ContentClient(new Uri($"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}"));
+
+        using var answer = await http.GetAsync("/content/list");
+
+        Assert.Equal(HttpStatusCode.Redirect, answer.StatusCode);
+        await answered;
+    }
+
+    [Fact]
+    public async Task AServerThatIgnoresRangeAndBreaksAtChangingPlacesIsGivenUp()
+    {
+        Publish(new() { ["pack_v2.arc"] = Bytes(8 << 20) });
+        server.IgnoreRange = true;
+        var asked = 0;
+        server.OnAsk = path => { if (path == "/content/files/pack_v2.arc") server.Cut[path] = ++asked % 2 == 1 ? 3 << 20 : 1 << 20; };
+
+        Assert.Contains("ended early", await Packages(TimeSpan.FromSeconds(1)).SyncAsync(() => false));
+
+        Assert.Equal(4, asked);
+    }
+
+    [Fact]
+    public async Task AWholeFileAnswerThatEndsEarlyWithoutALengthIsResumed()
+    {
+        var body = Bytes(100_000);
+        Publish(new() { ["pack_v2.arc"] = body });
+        server.Cut["/content/files/pack_v2.arc"] = 40_000;
+        var asked = 0;
+        server.OnAsk = path => { if (path == "/content/files/pack_v2.arc" && ++asked == 2) server.Cut.Clear(); };
+
+        Assert.Null(await Packages(TimeSpan.FromSeconds(1)).SyncAsync(() => false));
+
+        Assert.Equal(body, File.ReadAllBytes(Path.Combine(Folder, "pack_v2.arc")));
+        Assert.Equal([null, "bytes=40000-"], server.Ranges.Skip(2));
+    }
+
+    [Fact]
+    public async Task AListThatOnlyTricklesDoesNotHoldTheStart()
+    {
+        Old("pack_v1.arc", "old");
+        Publish(new() { ["pack_v2.arc"] = [1] });
+        server.Drip["/content/list"] = (1, TimeSpan.FromMilliseconds(100));  // never quiet for the stall limit, and twenty seconds in all
+
+        Assert.Contains("not there after", await Packages(TimeSpan.FromSeconds(1)).SyncAsync(() => false));
+
+        Assert.Equal(["pack_v1.arc"], Names());
+        Assert.Single(server.Asked);
+    }
+
+    [Fact]
+    public async Task APartThatIsWholeNeedsNoRoomAndNoDownload()
+    {
+        var body = Bytes(10_000);
+        Publish(new() { ["pack_v2.arc"] = body });
+        Directory.CreateDirectory(Staging);
+        File.WriteAllBytes(Path.Combine(Staging, "pack_v2.arc.part"), body);
+        var packages = Packages();
+        packages.FreeSpace = _ => 0;
+
+        Assert.Null(await packages.SyncAsync(() => false));
+
+        Assert.DoesNotContain("/content/files/pack_v2.arc", server.Asked);
+    }
+
+    [Fact]
+    public async Task TheAddOnsDownloadIsCountedToo()
+    {
+        PublishAddOn(15);
+        Assert.Null(await Packages().SyncAsync(() => false));
+        server.Bodies.Clear();
+        server.Asked.Clear();
+        List<(string Name, Dictionary<string, byte[]> Files)> packages = [("community", new() { ["community_v15.arc"] = [1, 15], ["community_v15.tab"] = [2] }), ("mandarin_flocks", new() { ["flocks.arc"] = [3, 3, 3], ["flocks.tab"] = [4] })];
+        var entries = packages.Select(p => $$"""{"name":"{{p.Name}}","version":{{(p.Name == "community" ? 15 : 2)}},"files":[{{string.Join(",", p.Files.Select(f => $$"""{"name":"{{f.Key}}","size":{{f.Value.Length}},"sha256":"{{Sha(f.Value)}}"}"""))}}]}""");
+        PublishList(Encoding.UTF8.GetBytes($$"""{"packages":[{{string.Join(",", entries)}}]}"""));
+        foreach (var (name, body) in packages.SelectMany(p => p.Files)) server.Bodies["/content/files/" + name] = body;
+        var seen = new List<(long Done, long Total)>();
+
+        Assert.Null(await Packages().SyncAsync(() => false, (done, total) => seen.Add((done, total))));
+
+        Assert.Equal((3, 3), seen[^1]);
+    }
+
+    [Fact]
+    public void AFileOfUpToFourGibibytesMayBeListed()
+    {
+        static byte[] List(long size) => Encoding.UTF8.GetBytes($$"""{"packages":[{"name":"p","version":1,"files":[{"name":"p_v1.arc","size":{{size}},"sha256":"{{new string('a', 64)}}"}]}]}""");
+
+        ContentPackages.Parse(List(4L << 30));
+        Assert.Throws<InvalidDataException>(() => ContentPackages.Parse(List((4L << 30) + 1)));
+    }
+
+    [Fact]
+    public async Task ADownloadThatStoppedIsResumedAtTheNextStartWithARangeRequest()
     {
         var body = Bytes(300_000);
         Old("pack_v1.arc", "old");
         Publish(new() { ["pack_v2.arc"] = body });
         server.StallAfter["/content/files/pack_v2.arc"] = 100_000;
 
-        Assert.Equal("it took too long", await Packages(TimeSpan.FromSeconds(2)).SyncAsync(() => false));
+        Assert.Contains("no data for", await Packages(TimeSpan.FromMilliseconds(500)).SyncAsync(() => false));
         Assert.Equal(["pack_v1.arc"], Names());  // the old file stays
         Assert.Equal(["pack_v2.arc.part"], Staged());  // the cut-short part is kept
         Assert.Equal(100_000, new FileInfo(Path.Combine(Staging, "pack_v2.arc.part")).Length);
@@ -946,7 +1214,7 @@ public sealed class ContentPackagesTests : IDisposable
         server.Ranges.Clear();
         Assert.Null(await Packages().SyncAsync(() => false));
 
-        Assert.Equal(["bytes=100000-"], server.Ranges.Skip(2));  // the list and its signature came first
+        Assert.Equal(["bytes=100000-"], server.Ranges.Where(r => r is not null));
         Assert.Equal(["pack_v2.arc"], Names());
         Assert.Equal(body, File.ReadAllBytes(Path.Combine(Folder, "pack_v2.arc")));
     }
@@ -1102,16 +1370,16 @@ public sealed class ContentPackagesTests : IDisposable
     }
 
     [Fact]
-    public async Task TheCheckAfterATimeOutIsUnderTheSameLimit()
+    public async Task AfterACancelTheContentThatIsThereIsStillReported()
     {
         PublishAddOn(15);
         Assert.Null(await Packages().SyncAsync(() => false));
         var packages = Packages();
         packages.Reached = (step, limit) => { if (step == "hash") limit.Cancel(); };
 
-        Assert.Equal("it took too long", await packages.SyncAsync(() => false));
+        Assert.Equal("it was cancelled", await packages.SyncAsync(() => false));
 
-        Assert.Equal(0, packages.Mounted.Version);
+        Assert.Equal(15, packages.Mounted.Version);
     }
 
     [Fact]

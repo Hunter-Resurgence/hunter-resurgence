@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Resurgence.Services;
 using Resurgence.Services.Mocks;
 using Resurgence.Ui;
+using Resurgence.Ui.Modals;
 using Resurgence.Ui.Pages;
 
 namespace Resurgence.Tests.WebTests;
@@ -269,18 +270,56 @@ public sealed class MessagesPageTests : UiPageContext
         Assert.Equal(T("Msg.Blocked"), cut.Find("section .note").TextContent.Trim());
     }
 
-    [Fact]
-    public void OnlyAMessageTheOtherPlayerSentCanBeReportedAndTheAnswerIsAnAlert()
+    [Theory]
+    [InlineData(null, "ReportAsync(1, )")]
+    [InlineData("abuse", "ReportAsync(1, abuse)")]
+    public void OnlyAMessageTheOtherPlayerSentCanBeReportedOnceConfirmedAndTheAnswerIsAnAlert(string? reason, string call)
     {
         Messages();
+        var host = Render<ModalHost>();
         var cut = Render<Messages>();
         Assert.Equal(2, cut.FindAll(".thread button.report").Count);  // the partner's two messages, not the player's own
         Assert.All(cut.FindAll(".thread .me"), m => Assert.Empty(m.QuerySelectorAll("button.report")));
 
         cut.FindAll(".thread button.report")[0].Click();
 
-        Assert.Contains("ReportAsync(1)", spy!.Calls);
+        host.WaitForAssertion(() => Assert.Equal(cut.FindAll(".thread .you p")[0].TextContent, host.Find("blockquote").TextContent));
+        Assert.DoesNotContain(spy!.Calls, c => c.StartsWith("ReportAsync", StringComparison.Ordinal));
+        if (reason is not null) host.Find("#report-reason").Change(reason);
+        host.Find("#report-confirm").Click();
+
+        Assert.Equal(call, Assert.Single(spy.Calls, c => c.StartsWith("ReportAsync", StringComparison.Ordinal)));
         Assert.Equal(T("Msg.Reported"), AlertText);
+    }
+
+    [Fact]
+    public void ASecondQuickConfirmSendsNothingMore()
+    {
+        var sent = 0;
+        var dialog = Render<ReportMessageDialog>(p => p.Add(d => d.Text, "rude words").Add(d => d.Send, (string? _) => sent++));
+
+        dialog.Find("#report-confirm").Click();
+        dialog.Find("#report-confirm").Click();  // the second click of a double click, before the closed dialog is gone
+
+        Assert.Equal(1, sent);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CancelOrEscapeClosesTheReportDialogAndSendsNothing(bool escape)
+    {
+        Messages();
+        var host = Render<ModalHost>();
+        var cut = Render<Messages>();
+        cut.FindAll(".thread button.report")[0].Click();
+        host.WaitForAssertion(() => Assert.NotEmpty(host.FindAll("#report-cancel")));
+
+        if (escape) host.Find("#report-reason").KeyDown("Escape");
+        else host.Find("#report-cancel").Click();
+
+        Assert.Null(Modal.Type);
+        Assert.DoesNotContain(spy!.Calls, c => c.StartsWith("ReportAsync", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -79,23 +79,36 @@ public sealed partial class State
         (r.Tests ?? []).Where(t => t.Check == Check.Reserve).SelectMany(t => t.Ids!).Concat(r.Zone?.Reserves ?? []).Distinct()
             .Select(i => reserves.GetValueOrDefault(i)).Where(n => !string.IsNullOrEmpty(n)).Select(n => n!).Order(StringComparer.Ordinal);
 
+    /// <summary>A species' name in the language (English for a null one), without `(Typical)` and the like, and without the space some of the original's names end in.</summary>
+    string AnimalName(string? lang, long id) => ItemTexts.Species(lang, id, SpeciesName(id)).Split(" (")[0].Trim();
+
     /// <summary>Every species name in the language (English for a null one, without `(Typical)` and the like) with the ids that carry it, the longest first, so a name that lies in a longer one is read as the longer.</summary>
     (string Name, long[] Ids)[] AnimalNames(string? lang) =>
-        [.. species.Keys.GroupBy(id => (lang is null ? SpeciesName(id) : ItemTexts.Species(lang, id, SpeciesName(id)).Split(" (")[0]), StringComparer.OrdinalIgnoreCase)
+        [.. species.Keys.GroupBy(id => AnimalName(lang, id), StringComparer.OrdinalIgnoreCase)
             .Where(g => g.Key.Length > 0).Select(g => (g.Key, g.Order().ToArray())).OrderByDescending(n => n.Key.Length).ThenBy(n => n.Key, StringComparer.Ordinal)];
 
     // a letter, a digit or a hyphen beside a name makes it a part of another word: an inflected or compound word stays plain text
     static bool InWord(char c) => char.IsLetterOrDigit(c) || c == '-' || char.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark;
 
-    /// <summary>Where an objective's text names an animal its rule asks for, as `(at, length, species)` in the text: whole words only, any letter case, the longest name first, each animal once (where it is named first).
-    /// An animal with no score range (<see cref="Facts.Variants"/>) has nothing to show and is left as text, as is a name of an animal the rule does not ask for.
-    /// An arrival or a start is met by its place alone, so an animal's name in the place's name is text too.</summary>
-    IEnumerable<(int At, int Length, long Species)> Mentions(string text, Rule r, (string Name, long[] Ids)[] names)
+    /// <summary>The animals an objective's rule asks for that have a card to show (a score range, <see cref="Facts.Variants"/>), by id. None for an arrival or a start, which its place alone judges.</summary>
+    SortedSet<long> CardAnimals(Rule r)
     {
-        var asked = (r.Tests ?? []).Where(t => t.Check is Check.Species or Check.EachSpecies).SelectMany(t => t.Ids!).ToHashSet();
+        if (r.Kind is Kind.Arrive or Kind.Start)
+            return [];
+        var asked = (r.Tests ?? []).Where(t => t.Check is Check.Species or Check.EachSpecies).SelectMany(t => t.Ids!);
         if (r.Species is { } one)
-            asked.Add(one);
-        if (asked.Count == 0 || r.Kind is Kind.Arrive or Kind.Start)
+            asked = asked.Append(one);
+        return [.. asked.Where(id => species.ContainsKey(id) && facts.Variants.ContainsKey((int)id))];
+    }
+
+    /// <summary>The most animals a rule may ask for and still have them named after its title: the species of one kind (three ptarmigans), not every animal.</summary>
+    const int MostUnnamed = 3;
+
+    /// <summary>Where an objective's text names an animal of <paramref name="asked"/> (<see cref="CardAnimals"/>), as `(at, length, species)` in the text: whole words only, any letter case, the longest name first, each animal once (where it is named first).
+    /// A name of an animal the rule does not ask for is left as text, as is a form of a name that the language has changed: no word stems, which could show another animal's card.</summary>
+    static IEnumerable<(int At, int Length, long Species)> Mentions(string text, SortedSet<long> asked, (string Name, long[] Ids)[] names)
+    {
+        if (asked.Count == 0)
             yield break;
         var named = new HashSet<long>();
         for (var at = 0; at < text.Length; at++)
@@ -108,7 +121,7 @@ public sealed partial class State
                 if (end > text.Length || string.Compare(text, at, name, 0, name.Length, StringComparison.OrdinalIgnoreCase) != 0 || end < text.Length && InWord(text[end]))
                     continue;
                 foreach (var id in ids)
-                    if (asked.Contains(id) && facts.Variants.ContainsKey((int)id))
+                    if (asked.Contains(id))
                     {
                         if (named.Add(id))
                             yield return (at, name.Length, id);
@@ -128,14 +141,14 @@ public sealed partial class State
         var span = hi - lo;
         return new JsonObject
         {
-            ["id"] = id, ["name"] = ItemTexts.Species(lang, id, SpeciesName(id)).Split(" (")[0], ["min"] = lo, ["max"] = hi,
+            ["id"] = id, ["name"] = AnimalName(lang, id), ["min"] = lo, ["max"] = hi,
             ["taxidermy"] = Math.Round(lo + 0.9 * span, span < 20 ? 1 : 0, MidpointRounding.AwayFromZero),
         };
     }
 
     /// <summary>The regular missions, and a running event's own, with what each asks for (GET /catalog/mission-items): `packs` (`[{id, title, missions: [ids]}]`, the mission packs in the catalogue's order, their missions in the pack's order), `missions` (`[{id, title, gms, ems, reserves: [names],
     /// objectives: [{id, title, reserves: [names], species, needs: [{kind, ids}], animals: [{at, length, species}]}]}]`, every catalogue mission with its objectives (an event's own only while that event runs, in a pack of its own when the catalogue puts it in none, and with `until`, the event's end); `needs` is empty for an objective that names no item,
-    /// `animals` is there when the title names an animal the rule asks for, <see cref="Mentions"/>), `species` (`[{id, name, min, max, taxidermy}]`, the card of every animal a mention lists, <see cref="AnimalCard"/>) and `items` (`[{id, name, variant, kind, ems, gms,
+    /// `animals` is there when the title names an animal the rule asks for, <see cref="Mentions"/>, and `unnamed` (ids) when the rule asks for one the title's names do not show and for no more than <see cref="MostUnnamed"/>), `species` (`[{id, name, min, max, taxidermy}]`, the card of every animal `animals` or `unnamed` lists, <see cref="AnimalCard"/>) and `items` (`[{id, name, variant, kind, ems, gms,
     /// buyable, unlimited}]`, every item a need lists, with today's prices as the store's list shows them). `gms` and `ems` of a mission are what it pays; `reserves` the names of the reserves it lists; `unlimited` is an ammunition
     /// `unlimited_ammo` makes every player's. Titles are in the language `lang` names (<see cref="MissionTexts"/>), the rules never read them. Null when the catalogue has no missions.</summary>
     public JsonObject? WebMissionItems(string? lang = null)
@@ -154,7 +167,8 @@ public sealed partial class State
         JsonNode? Objective(MissionDef m, Objective o, bool ofEvent)
         {
             var title = Texts.Text(lang, $"m{m.Id}.o{o.Id}", o.Title);
-            var mentions = Mentions(title, o.Rule, title == o.Title ? english : translated).ToList();
+            var asked = CardAnimals(o.Rule);
+            var mentions = Mentions(title, asked, title == o.Title ? english : translated).ToList();
             var entry = new JsonObject
             {
                 ["id"] = o.Id, ["title"] = title,
@@ -169,15 +183,18 @@ public sealed partial class State
                     return (JsonNode?)new JsonObject { ["kind"] = n.Kind, ["ids"] = new JsonArray([.. n.Ids.Select(i => (JsonNode?)i)]) };
                 })]),
             };
-            if (mentions.Count == 0)
-                return entry;
-            mentioned.UnionWith(mentions.Select(n => n.Species));
-            entry["animals"] = new JsonArray([.. mentions.Select(n => (JsonNode?)new JsonObject { ["at"] = n.At, ["length"] = n.Length, ["species"] = n.Species })]);
+            if (mentions.Count > 0)
+                entry["animals"] = new JsonArray([.. mentions.Select(n => (JsonNode?)new JsonObject { ["at"] = n.At, ["length"] = n.Length, ["species"] = n.Species })]);
+            // asked by the rule and not found in the title: the page names them after it, unless the rule asks for so many (`any animal except`) that they are no animal the objective names
+            var unnamed = asked.Count > MostUnnamed ? [] : asked.Except(mentions.Select(n => n.Species)).ToList();
+            mentioned.UnionWith(unnamed.Concat(mentions.Select(n => n.Species)));
+            if (unnamed.Count > 0)
+                entry["unnamed"] = new JsonArray([.. unnamed.Select(id => (JsonNode?)id)]);
             return entry;
         }
         var eventMissions = new List<MissionDef>();
         // the running event's own missions, by its list: another event may name them too
-        var own = running is null ? [] : Ids(facts.EventOf(running.Name)?["missions"]).ToHashSet();
+        var own = running is null ? [] : MissionsOfEvent(running.Name).ToHashSet();
         foreach (var m in missions.Values.OrderBy(m => m.Id))
         {
             var ofEvent = EventOfMission(m.Id) is not null;
@@ -195,6 +212,8 @@ public sealed partial class State
             };
             if (ofEvent)
                 entry["until"] = RewardEvents.Iso(running!.End.ToUnixTimeSeconds());  // a page left open drops the mission then
+            if (m.Solo)
+                entry["solo"] = true;  // the pages say it counts in solo hunts only
             list.Add((JsonNode)entry);
         }
         var shown = list.Select(m => (long)m!["id"]!).ToHashSet();

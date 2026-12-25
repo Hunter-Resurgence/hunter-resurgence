@@ -5,15 +5,22 @@
 <div class="page-min">
     <h2 class="page-title">@L["Data.Title"].Value.ToUpper(System.Globalization.CultureInfo.CurrentCulture)</h2>
     <section class="panel box">
+        @* Six short items, nothing said twice, and apart from the frozen-game record no lists of fields, file kinds or limits: the real limits are in the code, and the
+           long form of what a delete keeps belongs in the restore page's delete box.
+           Nothing here names the anti-cheat service. What it keeps of a deleted account (keyed hashes, 180 days by default, and a running solo-only limit) must be named
+           here before its mode is turned on for players; 180 days would also break "at most three months". *@
         <p>@L["Data.Intro"]</p>
         <h3>@L["Data.Stored.Title"]</h3>
         <p>@L["Data.Stored.Text"]</p>
+        <p>@L["Data.Stored.Hang"]</p>
         <h3>@L["Data.Why.Title"]</h3>
         <p>@L["Data.Why.Text"]</p>
         <h3>@L["Data.Helpers.Title"]</h3>
+        @* worded generally on purpose, like its neighbours about what a delete keeps: true with photo_store on or off and with error tracking on or off *@
         <p>@L["Data.Helpers.Text"]</p>
         <h3>@L["Data.Keep.Title"]</h3>
         <p>@L["Data.Keep.Text"]</p>
+        <p>@L["Data.Keep.Terms"]</p>
         <h3>@L["Data.Delete.Title"]</h3>
         <p>@L["Data.Delete.Text"]</p>
         <h3>@L["Data.Who.Title"]</h3>
