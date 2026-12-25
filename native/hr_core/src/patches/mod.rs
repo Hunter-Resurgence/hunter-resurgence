@@ -32,6 +32,7 @@ pub mod goose_call;
 pub mod guest_calls;
 pub mod guest_clock;
 pub mod help_hint;
+pub mod hit_part;
 pub mod host_answer;
 pub mod host_patch;
 pub mod item_position;
@@ -199,6 +200,7 @@ pub fn apply_all(
         "pellet_organs",
         pellet_organs::PelletOrgans::KNOWN.apply(game),
     );
+    tell(report, "hit_part", hit_part::HitPart::KNOWN.apply(game));
     tell(
         report,
         "lodge_join",
@@ -462,6 +464,7 @@ mod tests {
             guest_calls::GuestCalls,
             guest_clock::GuestClock,
             help_hint::HelpHint,
+            hit_part::HitPart,
             host_answer::HostAnswer,
             item_position::ItemPosition,
             joint_guard::JointGuard,
@@ -510,7 +513,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 51);
+        assert_eq!(fixes.len(), 52);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
