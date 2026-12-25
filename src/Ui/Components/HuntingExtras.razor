@@ -372,7 +372,7 @@
     {
         var values = shares.Select(s => shareDay is { } i ? At(s, i) : Last(s)).ToList();
         var rest = values.All(v => v is not null) ? Percent(Math.Max(0, 100 - values.Sum(v => v!.Value))) : "–";
-        var when = shareDay is { } d ? HuntingText.LongDay(Today.AddDays(d - 29)) + (d == 29 ? ", " + L["Hs.NotOver"] : "") : (string)L["Hs.LastWeek"];
+        var when = shareDay is { } d ? HuntingText.LongDay(Today.AddDays(d - 29)) + (d == 29 ? HuntingText.After(L["Hs.NotOver"]) : "") : (string)L["Hs.LastWeek"];
         return L["Hs.ShareRead", when, Math.Max(0, SpeciesCount - shares.Count), rest.TrimEnd('%')];
     }
 
@@ -426,7 +426,7 @@
         if (newDay is { } i && i < people.Count)
         {
             var d = people[i];
-            var day = HuntingText.LongDay(d.Day) + (d.Partial ? ", " + L["Hs.NotOver"] : "");
+            var day = HuntingText.LongDay(d.Day) + (d.Partial ? HuntingText.After(L["Hs.NotOver"]) : "");
             return d is { New: { } n, Returning: { } r } ? L["Hs.NewDay", day, n, r] : day + ". " + L["Hs.HiddenDay"];
         }
         var week = people.Where(p => !p.Partial).TakeLast(7).Where(p => p is { New: not null, Returning: not null }).ToList();

@@ -338,7 +338,9 @@
             var note = side == 0
                 ? value is null ? m.Had < HuntingFigures.Week ? m.Had == 1 ? L["Hs.OnlyDay"] : L["Hs.OnlyDays", m.Had] : (string)L["Hs.DaysFew"] : null
                 : value is null ? HuntingText.Why(L, m) : null;
-            var by = side == 1 && value is not null && m.Before is not null ? Money(Math.Abs(Math.Round(m.After!.Value, 1) - Math.Round(m.Before.Value, 1))) : null;
+            // the difference of the two numbers as written
+            var digits = Figure == HuntingFigure.HarvestsHour ? 1 : 0;
+            var by = side == 1 && value is not null && m.Before is not null ? Money(Math.Abs(Math.Round(m.After!.Value, digits) - Math.Round(m.Before.Value, digits))) : null;
             yield return (Edge(from), len * dx, place, L[side == 0 ? "Hs.Before" : "Hs.After"], value is { } x ? Money(x) : null, note, by is null ? null : m.Percent, by);
         }
     }

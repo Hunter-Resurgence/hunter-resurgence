@@ -2728,7 +2728,7 @@
   <data name="Hs.WeekNone" xml:space="preserve"><value>За последние 7 полных дней слишком мало охотников для цифры.</value></data>
   <data name="Hs.WeekNoBefore" xml:space="preserve"><value>Сейчас {0}. Неделей ранее слишком мало охотников для сравнения.</value></data>
   <data name="Hs.WeekSteady" xml:space="preserve"><value>Сейчас {0}, {1}, неделей ранее {2}</value></data>
-  <data name="Hs.WeekMoved" xml:space="preserve"><value>Сейчас {0}, {1} по сравнению с {2} неделей ранее</value></data>
+  <data name="Hs.WeekMoved" xml:space="preserve"><value>Сейчас {0}, {1}; неделей ранее было {2}</value></data>
   <data name="Hs.Bonus" xml:space="preserve"><value>Бонус</value></data>
   <data name="Hs.Sale" xml:space="preserve"><value>Распродажа</value></data>
   <data name="Hs.Weekend" xml:space="preserve"><value>Выходные</value></data>
@@ -2795,7 +2795,7 @@
   <data name="Hs.ShareJust" xml:space="preserve"><value>Сейчас чаще всего добывают: {0}, чуть опережая: {1}.</value></data>
   <data name="Hs.ShareAhead" xml:space="preserve"><value>Сейчас чаще всего добывают: {0}, впереди: {1}.</value></data>
   <data name="Hs.AllSteady" xml:space="preserve"><value>Все шесть без изменений.</value></data>
-  <data name="Hs.Moved" xml:space="preserve"><value>Самое большое изменение: {0}, {1} по сравнению с {2}% неделей ранее.</value></data>
+  <data name="Hs.Moved" xml:space="preserve"><value>Самое большое изменение: {0}, {1}; неделей ранее было {2}%.</value></data>
   <data name="Hs.ShareRead" xml:space="preserve"><value>Доля всей добычи, {0}. Остальные виды ({1}) вместе: {2}%.</value></data>
   <data name="Hs.LastWeek" xml:space="preserve"><value>последние 7 полных дней</value></data>
   <data name="Hs.ShareChart" xml:space="preserve"><value>Доля всей добычи по дням</value></data>

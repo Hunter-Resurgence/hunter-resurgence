@@ -28,7 +28,7 @@ select { max-width: 100%; }
 .seg button[aria-pressed="true"] { background: var(--surface-6); border-color: var(--fg-body); color: #fff; }
 .seg button[aria-disabled="true"] { color: var(--dim); cursor: default; border-style: dashed; }
 .seg button[aria-disabled="true"]:hover { background: none; }
-.seg small { font-size: var(--hs-small); }
+.seg small { font-size: var(--hs-small); margin-inline-start: 4px; }
 
 .part { margin-top: 22px; }
 .part > h4 { margin-bottom: 8px; }

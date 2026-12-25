@@ -68,8 +68,7 @@
             <section class="list @(bySpecies ? "long" : "")" aria-label="@L["Hs.Ranking"]">
                 <p class="unit">@L["Hs.Unit"]</p>
                 <div class="wholerow">
-                    <HuntingRow Whole="true" Href="/statistics?at=all" Id="all" Current="key.At is null" Name="@L["Hs.Whole"]" Value="@Rate(now.Server.BasePerHour)" Line="now.Server.Line"
-                                Quiet="Quiet(now.Server)" Move="Moved(now.Server)" />
+                    <HuntingRow Whole="true" Href="/statistics?at=all" Id="all" Current="key.At is null" Name="@L["Hs.Whole"]" Value="@Rate(now.Server.BasePerHour)" Move="Moved(now.Server)" />
                 </div>
                 @if (bySpecies)
                 {

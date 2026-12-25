@@ -9,7 +9,7 @@ else if (HuntingFigures.Direction(p) is var way && way == 0)
 }
 else
 {
-    <span class="@(way > 0 ? "up" : "down")"><span class="dir"><span aria-hidden="true">@(way > 0 ? "▲ " : "▼ ")</span>@(By is null ? L[way > 0 ? "Hs.Up" : "Hs.Down", Round(p)] : L[way > 0 ? "Hs.UpBy" : "Hs.DownBy", By])</span>@if (By is not null) { <small class="dir"> (@Round(p)%)</small> }</span>
+    <span class="@(way > 0 ? "up" : "down")"><span class="dir"><span aria-hidden="true">@(way > 0 ? "▲ " : "▼ ")</span>@(By is null ? L[way > 0 ? "Hs.Up" : "Hs.Down", Round(p)] : L[way > 0 ? "Hs.UpBy" : "Hs.DownBy", By])</span>@if (By is not null) {@(" ")<small class="dir">(@Round(p)%)</small>}</span>
 }
 
 @code {

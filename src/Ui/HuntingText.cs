@@ -17,4 +17,7 @@ public static class HuntingText
 
     /// <summary>"Thursday, 3 December", in the page's language.</summary>
     public static string LongDay(DateOnly d) => d.ToString("dddd, d MMMM", CultureInfo.CurrentUICulture);
+
+    /// <summary>A note written after a date in the same line: ", " and the note, its first letter lower-case.</summary>
+    public static string After(string note) => ", " + char.ToLower(note[0], CultureInfo.CurrentUICulture) + note[1..];
 }

@@ -112,7 +112,7 @@
                         @foreach (var d in Window().Reverse())
                         {
                             <tr>
-                                <th scope="row">@HuntingText.ShortDay(d.Day)@(d.Partial ? ", " + L["Hs.NotOver"] : "")</th>
+                                <th scope="row">@HuntingText.ShortDay(d.Day)@(d.Partial ? HuntingText.After(L["Hs.NotOver"]) : "")</th>
                                 @if (d.Hidden)
                                 {
                                     <td class="full" colspan="@DayColumns.Length">@L["Hs.HiddenDay"]</td>
