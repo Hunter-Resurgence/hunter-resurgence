@@ -702,6 +702,7 @@
   <data name="Mis.Objectives" xml:space="preserve"><value>Naloge</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Orožje, ki šteje:</value></data>
   <data name="Mis.Placed" xml:space="preserve"><value>Žival za to misijo je v rezervatu {0}. Pojavi se, ko se tam začne lov, medtem ko je misija aktivna.</value></data>
+  <data name="Mis.Solo" xml:space="preserve"><value>Ta misija šteje samo na samostojnem lovu.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>Za odklenitev misije {0} moraš dokončati naslednje misije:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Rezervati</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Nagrade</value></data>
