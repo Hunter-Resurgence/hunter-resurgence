@@ -288,6 +288,8 @@ Tag an older commit of `main` with the next version and push it: `git tag -a ser
 
 **Rolling back to a commit from before the `deploy` environment (#2243):** a tag push runs the tagged commit's own `deploy.yml`, and an older one does not name the environment. Once the repository-level `DEPLOY_*` secrets are deleted, such a run reads none, ends green with the "not set" notice and deploys nothing, and the next deploy's range of changes starts at that tag, which shipped nothing. Roll back to such a commit by hand, with the command at the end of this section. That needs the commit's images to still exist (the newest 20 pushes are kept); when they are gone, put the three repository-level secrets back for that one tag run and delete them again afterwards.
 
+**Rolling back to an image from before the check-ins (#2398)**: mute the four [monitors](#monitoring) before the deploy. The older image sends none for the backup and does not know `check-in`, which the audit script sends through it, so all four would report a missed run. Unmute them after the roll-forward. When a failed deploy [rolls itself back](#deploys) to such an image, mute them then.
+
 **Rolling back to an image from before the bug bounty (#1560)** once the webhook is in use: the older server does not know `POST /hooks/github`, so it answers 404 (the Caddyfile is separate and still sends the path to it) and GitHub does not send a failed delivery again by itself. Every issue closed while the older image runs is unpaid until someone resends its delivery by hand from the webhook's "Recent Deliveries" (kept 3 days) after the roll-forward, or pays it with `admin bounty pay`. Payments already made stay (wallets, items), and the ledger (`bug_bounty`) and the record of paid issues (`bug_bounty_paid`) stay in the database for the roll-forward; the older server ignores both tables, and since `bug_bounty` has no foreign key a restore that changes an account's id still works on it. To avoid losing track, disable the webhook in the repository's settings before the rollback and note the issues closed meanwhile.
 
 **Rolling back to an image from before the account locks:** the older server ignores `locked_accounts` (the schema number is unchanged) and reads a locked account's flag (`banned` 2) as a ban: the account stays out of most reads and its sign-in ends on the banned page (with no reason) instead of the locked one. It does not read `locked_accounts` at a sign-in or when it makes an account, so a locked Steam id with no account gets one and signs in, and its `admin ban` then `admin unban` of a locked account clears the flag (the account is then open to its owner and shown to everyone). While the flag stays, it treats the account as banned: its daily purge deletes the account's stored addresses after 14 days, and it still serves the account's photos to anyone with their link and lists its handle in the host bans and referral lists of the others. Its commands neither lock nor unlock: `admin lock --list` before the rollback says what is locked. Rolling forward re-applies every lock at start: each account of a locked Steam id gets the flag again, its sessions and game tokens are deleted and its board rows dropped (one line `locks: account <id> ...` each); the new server's `admin unlock-account` lifts a lock after that.
@@ -964,11 +966,13 @@ The loop is `while true; do dotnet server.dll backup /backups 7 --offsite; case 
 
 ```
 backup: /backups/state-<yyyymmdd>.db
+check-in backup ok: sent
 backup upload: backups/state-<yyyymmdd>-<HHmmss>.db <bytes> bytes md5 ok
+check-in backup-offsite ok: sent
 backup prune: removed state-<yyyymmdd>.db
 ```
 
-`backup prune: removed` appears once for each older copy that left the volume, and `backup prune: kept <file name>: not verified in the bucket` once for each older copy that stayed (so while a copy is unverified it is repeated in every run). The failure lines, on stderr:
+The `check-in` lines, only with `sentry_dsn`, say that the run told the error tracking service how it went ([Monitoring](#monitoring)). `backup prune: removed` appears once for each older copy that left the volume, and `backup prune: kept <file name>: not verified in the bucket` once for each older copy that stayed (so while a copy is unverified it is repeated in every run). The failure lines, on stderr:
 
 | Line | Meaning |
 |---|---|
@@ -976,8 +980,9 @@ backup prune: removed state-<yyyymmdd>.db
 | `backup upload skipped: <file name>: <bytes> bytes is over the single-PUT limit (<limit> bytes)` | a copy over 5 GiB: not sent, kept |
 | `backup alert not sent: <why>` | the alert could not be posted (`review_webhook: not set`, not an `https` URL, a failed post) |
 | `backup failed` | the loop's own line: the run exited with 2, 3 or another code (a refused command line, exit 1, is not that: it makes the plain copy, below) |
+| `check-in <monitor> <status> not sent: <why>` | 3 tries failed; `<why>` is the HTTP status or the exception type, never the address. The exit code is as it would be without it |
 
-The command's exit codes: 0 done; 1 a wrong command line, or settings.json unreadable **without** `--offsite` (an image from before `--offsite` also answers 1, so the loop then makes the plain copy: the fallback of [Rollback](#rollback)); **2 the local copy exists but an upload failed**; **3 settings.json cannot be read with `--offsite`, nothing was done** (so the loop never takes it for the older image); any other code is a runtime error, such as a failed local copy. Only 0 and 1 leave the loop quiet. A key that is already in the bucket (an upload that landed and was not noted, a run cut off between the PUT and the note, or a copy of the same second; with the lock on, R2 answers such a write `409 ObjectLockedByBucketPolicy`) is not an error: the job looks at the object (size and MD5) and notes the copy, and a different object under that key is a failure (`the key exists with other bytes`). A copy replaced the same day (a second run, a deploy) loses its `.offsite` note first, so the old proof never covers the new bytes; the new copy goes up under its own key.
+The command's exit codes: 0 done; 1 a wrong command line, or settings.json unreadable **without** `--offsite` (an image from before `--offsite` also answers 1, so the loop then makes the plain copy: the fallback of [Rollback](#rollback)); **2 the local copy exists but an upload failed**; **3 settings.json cannot be read with `--offsite`, nothing was done** (so the loop never takes it for the older image); any other code is a runtime error, such as a failed local copy. Only 0 and 1 leave the loop quiet. With `sentry_dsn` the run also checks in with the error tracking service ([Monitoring](#monitoring)): a check-in never changes the exit code. A `backup` check-in `error` can also mean that the copy was made and the rotation of the older ones failed (only without `backup_store`): the log then has `backup: <copy>` above the exception. A key that is already in the bucket (an upload that landed and was not noted, a run cut off between the PUT and the note, or a copy of the same second; with the lock on, R2 answers such a write `409 ObjectLockedByBucketPolicy`) is not an error: the job looks at the object (size and MD5) and notes the copy, and a different object under that key is a failure (`the key exists with other bytes`). A copy replaced the same day (a second run, a deploy) loses its `.offsite` note first, so the old proof never covers the new bytes; the new copy goes up under its own key.
 
 **The alert**: one message per run, to `review_webhook`, one block per problem, in the layout of [Discord alerts](server.md#discord-alerts), at most about 1,900 characters (the rest is `and <n> more in the log`):
 
@@ -988,9 +993,9 @@ why: R2Exception: R2 PutObject: HTTP 403 AccessDenied
 run: `docker compose logs --tail 50 server-backup`
 ```
 
-The titles: `Backup upload failed` (`file`, `why`), `Backup too big for one upload` (`file`, `size`, `limit`) and `Backup near the upload limit` (`file`, `size`, `limit`: a copy of 4 GiB or more was sent, so about a fifth of the room is left). The alerts report failures only: a job that does not run at all (the container is stopped) sends nothing, as before, so the operator's check is `admin backups-list` (the newest object is from today or yesterday).
+The titles: `Backup upload failed` (`file`, `why`), `Backup too big for one upload` (`file`, `size`, `limit`) and `Backup near the upload limit` (`file`, `size`, `limit`: a copy of 4 GiB or more was sent, so about a fifth of the room is left). The alerts report upload problems only: a failed local copy and a job that does not run at all (the container is stopped) post nothing to the webhook. Those are what the monitors report ([Monitoring](#monitoring), with `sentry_dsn`); without them the operator's check is `admin backups-list` (the newest object is from today or yesterday).
 
-<a id="a-failed-upload"></a>**A failed upload**: no daily copy that the bucket does not hold is deleted (the next run tries every one of them, and their pruning resumes when it works). The `pre-*` and `post-*` folders are still cut down to [the 3 newest](#pre-deploy-copies) of each. **Unverified copies are never deleted**, however old, and the keep-7 rotation does not run with the block: during an outage or a revoked or deleted key about 1.9 GB a day piles up on the disk that holds `state.db`, and the daily alert is the only warning (the job's silence, a stopped container, warns nobody). Check the disk at every alert: `cd ~/web && docker compose exec -T server-backup ls -la /backups` and `df -h /`. When the cause cannot be fixed in time, the way out is **removing the `backup_store` block** ([Rolling back the upload](#rolling-back-the-upload)): the old keep-7 rotation returns at the next run and deletes the copies beyond the newest 7, unverified ones included, so pull what you still want from the bucket first. Read the log lines, run `admin backups-check` and fix what it names (a token that was rotated or deleted, a VPS address the filter does not list, a typo in the block, no network). To not wait for the next run: `cd ~/web && docker compose exec -T server-backup dotnet server.dll backup /backups --offsite` (it also makes a new copy of today). **A copy over the limit**: the alert `Backup near the upload limit` is the time to file the issue for the multipart upload; `Backup too big for one upload` means the copy stays on the volume (never pruned) until that is built, so free space meanwhile (the pre-deploy copies first, [above](#pre-deploy-copies)).
+<a id="a-failed-upload"></a>**A failed upload**: no daily copy that the bucket does not hold is deleted (the next run tries every one of them, and their pruning resumes when it works). The `pre-*` and `post-*` folders are still cut down to [the 3 newest](#pre-deploy-copies) of each. **Unverified copies are never deleted**, however old, and the keep-7 rotation does not run with the block: during an outage or a revoked or deleted key about 1.9 GB a day piles up on the disk that holds `state.db`, and the daily alert is the only warning of it (a stopped container posts none: only the [monitors](#monitoring) report the silence). Check the disk at every alert: `cd ~/web && docker compose exec -T server-backup ls -la /backups` and `df -h /`. When the cause cannot be fixed in time, the way out is **removing the `backup_store` block** ([Rolling back the upload](#rolling-back-the-upload)): the old keep-7 rotation returns at the next run and deletes the copies beyond the newest 7, unverified ones included, so pull what you still want from the bucket first. Read the log lines, run `admin backups-check` and fix what it names (a token that was rotated or deleted, a VPS address the filter does not list, a typo in the block, no network). To not wait for the next run: `cd ~/web && docker compose exec -T server-backup dotnet server.dll backup /backups --offsite` (it also makes a new copy of today). **A copy over the limit**: the alert `Backup near the upload limit` is the time to file the issue for the multipart upload; `Backup too big for one upload` means the copy stays on the volume (never pruned) until that is built, so free space meanwhile (the pre-deploy copies first, [above](#pre-deploy-copies)).
 
 ### Restore drill from a pulled copy
 
@@ -1007,7 +1012,7 @@ It prints `backup: …` when the pulled file is sound. A pulled file is not a da
 
 ### Rolling back the upload
 
-Remove the block (`cd ~/server && nano settings.json`, or `cp settings.json.bak-pre-backup-r2 settings.json` when nothing else changed since) and `cd ~/web && docker compose restart server-backup`: the run is the old one again, nothing is uploaded and the newest 7 copies are kept (the volume has 2 until the days make up the rest). **Before removing the block, copy off the VPS the copies the bucket does not hold**: they are exactly the unverified ones (no `.offsite` note beside them in `ls -la /backups`, or absent from `admin backups-list`), and the keep-7 rotation deletes the ones beyond the newest 7: `cd ~/web && docker compose cp server-backup:/backups/state-<yyyymmdd>.db .`, then `scp` it away. What the bucket holds can still be pulled afterwards only with the block (the commands need it), so pull first what you want from there. The notes `<copy>.offsite` beside the kept copies are harmless and leave with their copies. The bucket keeps what it holds until the lifecycle rule expires it (8 days, and no key can delete it earlier); delete the token in the dashboard when the block is gone, and, to delete the bucket, remove its lock rule first. A rollback of the **image** to one from before this is in [Rollback](#rollback).
+Remove the block (`cd ~/server && nano settings.json`, or `cp settings.json.bak-pre-backup-r2 settings.json` when nothing else changed since) and `cd ~/web && docker compose restart server-backup`: the run is the old one again, nothing is uploaded and the newest 7 copies are kept (the volume has 2 until the days make up the rest). Mute or delete the `backup-offsite` monitor first ([Monitoring](#monitoring)): a run without the block sends it nothing. **Before removing the block, copy off the VPS the copies the bucket does not hold**: they are exactly the unverified ones (no `.offsite` note beside them in `ls -la /backups`, or absent from `admin backups-list`), and the keep-7 rotation deletes the ones beyond the newest 7: `cd ~/web && docker compose cp server-backup:/backups/state-<yyyymmdd>.db .`, then `scp` it away. What the bucket holds can still be pulled afterwards only with the block (the commands need it), so pull first what you want from there. The notes `<copy>.offsite` beside the kept copies are harmless and leave with their copies. The bucket keeps what it holds until the lifecycle rule expires it (8 days, and no key can delete it earlier); delete the token in the dashboard when the block is gone, and, to delete the bucket, remove its lock rule first. A rollback of the **image** to one from before this is in [Rollback](#rollback).
 
 ### Disaster recovery on a new VPS from R2
 
@@ -1069,7 +1074,7 @@ Cloudflare's price page of 2026-12 ([the pictures' bucket](#cost-of-the-bucket) 
 
 - The key lives in `~/server/settings.json` on the VPS and in the operator's password manager, nowhere else: not in the repository, a workflow, an issue, `.env` or a log (an error names the operation, the HTTP status and the S3 error code, never a key, a name or a signature; the block is never printed).
 - The token's scope is the limit of a leak: Object Read & Write on this one bucket, from the VPS's address; the job's code never deletes in the bucket (`admin backups-check` is the only code that tries a delete, to prove the lock), and the lock refuses it anyway.
-- **`server-backup` is the one container with a way out**, used for the bucket and the alert webhook: it is alone on the plain network `egress` (an outbound bridge with no destination allowlist: the bucket and the alert webhook are what it uses, but the network does not limit it to them; not `internal`, no fixed address, nothing else on it), so it reaches neither `web` nor `server`, and its hardening stays (`cap_drop: [ALL]`, `no-new-privileges`, `init: true`).
+- **`server-backup` is the one container with a way out**, used for the bucket, the alert webhook and the check-ins to the error tracking service ([Monitoring](#monitoring)): it is alone on the plain network `egress` (an outbound bridge with no destination allowlist: those three are what it uses, but the network does not limit it to them; not `internal`, no fixed address, nothing else on it), so it reaches neither `web` nor `server`, and its hardening stays (`cap_drop: [ALL]`, `no-new-privileges`, `init: true`).
 - **Never in staging.** The staging server refuses a file with a `backup_store` block: a staging copy with the key could read every player's data from the bucket ([The staging settings.json](#the-staging-settingsjson), [server.md](server.md#staging)). The staging reset reads the newest **local** copy and refuses one more than a day old, as before.
 - **Rotate the key** (a leaked or lost one): make a **new** token as in step 3, put its keys in `settings.json` (copy the file first), run `admin backups-check`, and the next run uses it; **then** delete the old token in the dashboard. The old key keeps working until it is deleted, so the order loses no copy.
 - The lock cannot be undone by a mistake: a wrong copy stays in the bucket until its lock ends. That is the point; the 7 days are the time to notice a fault.
@@ -1086,10 +1091,20 @@ Once a day a cron line of the `deploy` user writes the server's `admin missions-
 
 ```
 #!/bin/sh
-# Daily mission reports as files: ~/web/reports/missions-{audit,stuck}-<UTC date>.txt, kept 30 days.
-cd ~/web && mkdir -p reports && d=$(date -u +%F) || exit 1
-docker compose exec -T server dotnet server.dll admin missions-audit </dev/null > reports/missions-audit-$d.txt 2>&1
-docker compose exec -T server dotnet server.dll admin missions-stuck </dev/null > reports/missions-stuck-$d.txt 2>&1
+# Daily: the disk, then the mission reports as ~/web/reports/missions-{audit,stuck}-<UTC date>.txt (kept 30 days). Each tells its monitor (docs/deploy.md#monitoring).
+cd ~/web || exit 1
+check_in() {
+  docker compose exec -T server-backup dotnet server.dll check-in "$1" "$2" </dev/null ||
+    docker compose run --rm --no-deps -T --entrypoint dotnet server-backup server.dll check-in "$1" "$2" </dev/null
+}
+used=$(df -P / | awk 'NR == 2 { print $5 + 0 }')
+if [ "${used:-100}" -le 85 ]; then check_in disk ok; else check_in disk error; fi
+mkdir -p reports && d=$(date -u +%F) || exit 1
+status=ok
+for audit in missions-audit missions-stuck; do
+  timeout 25m docker compose exec -T server timeout -k 30 24m dotnet server.dll admin $audit </dev/null > reports/$audit-$d.txt 2>&1 || status=error
+done
+check_in missions-audit $status
 find reports -name 'missions-*.txt' -mtime +30 -delete
 ```
 
@@ -1099,7 +1114,9 @@ The crontab line (`crontab -e` as `deploy`):
 0 6 * * * sh ~/web/missions-audit.sh >> ~/web/missions-audit.log 2>&1
 ```
 
-`sh ~/web/missions-audit.sh` by hand writes today's files at once (about 9 minutes for both on 2026-12-09). Both reports only read the database, so they run in the live container. The stuck file uses the command's defaults (5 candidates), so it lists every objective worth looking up; the daily Discord post this replaced asked for 50 and was read by nobody.
+The script checks in for two [monitors](#monitoring): `disk`, `ok` while `/` is at most 85% full, sent first so that nothing later can hold it back; and `missions-audit`, `ok` when both commands ended with 0 within 24 minutes (the inner `timeout` ends the command in the container, the outer one a Docker client that hangs). It sends from `server-backup`, the container with a way out; when `exec` fails (the container is down), from a one-off container of that service.
+
+`sh ~/web/missions-audit.sh` by hand writes today's files and checks in at once (about 9 minutes for both on 2026-12-09). Both reports only read the database, so they run in the live container. The stuck file uses the command's defaults (5 candidates), so it lists every objective worth looking up; the daily Discord post this replaced asked for 50 and was read by nobody.
 
 ## Logs
 
@@ -1125,6 +1142,27 @@ The website and the server can report their errors, and the server its review al
 6. Check: the next failure or review alert shows as an issue of its project; a review alert is a warning named by its title (`Read limit hit`, `Held account`, ...), tagged `alert`, with the account as its user, and no request, header or context at all. An event with an IP address, a browser type or a handle in it is a bug: turn the reports off and file an issue.
 
 `compose.yml` sets `SENTRY_RELEASE` of each container to the commit it runs (`WEB_TAG`, `SERVER_TAG`), so an issue names the deploy it started with. To turn it off, empty the line or remove the key and recreate or restart the container.
+
+### Monitoring
+
+The daily jobs can stop without a word, so each tells the server's error tracking project that it ran (a "check-in" of Sentry's cron monitors). The service alerts the operator when a job reports a failure or reports nothing. The code only sends: the operator creates the four monitors by hand in the project of `sentry_dsn` and sets their alerts. Without `sentry_dsn` nothing is sent.
+
+| Monitor | Schedule | Grace | `ok` | `error` |
+|---|---|---|---|---|
+| `backup` | interval: every 1 day | 180 minutes | at least one copy written | the copy failed, there was no database, or (without `backup_store`) the [rotation](#the-daily-backup-run-log-lines-and-alerts) failed after the copy: the log then has `backup: <copy>` |
+| `backup-offsite` (only with `backup_store`) | interval: every 1 day | 180 minutes | this run made its copy and every upload is done | an upload failed or was too big, or `backup` is `error` |
+| `missions-audit` | `0 6 * * *`, the host's time zone | 60 minutes | both [audit](#missions-audit) commands ended with 0 | one did not, or ran over 24 minutes |
+| `disk` | `0 6 * * *`, the host's time zone | 60 minutes | `/` at most 85% full | above 85% |
+
+The schedule of `backup` and `backup-offsite` is an interval, not a crontab: the loop runs every 24 hours from the container's start, so every deploy moves the hour. `missions-audit` and `disk` run from cron and take a crontab schedule.
+
+A run that cannot report sends nothing and shows as missed: the backup exiting 3 (unreadable `settings.json`), a killed or stopped container, a dead cron or host, an image from before the check-ins. A backup refused because another run holds the folder's lock sends nothing either: the running one reports if it was started with `--offsite`, else the day shows as missed.
+
+- **The monitors must exist before the deploy that sends to them**: the service answers 202 to a check-in for an unknown monitor and drops it.
+- Pause the monitors for a planned stop of the server or the host, and mute them before [a rollback](#rollback) to an image without check-ins.
+- Do not deploy between 06:00 and 06:15: a deploy recreates the containers and ends a running audit. After one that did, run `sh ~/web/missions-audit.sh` again.
+- A `backup --offsite` run by hand checks in like the daily one.
+- The service mutes a monitor that stayed broken for 28 days: unmute it after the fix.
 
 ## Adding another site
 
