@@ -7,7 +7,7 @@ using Resurgence.Services;
 namespace Resurgence.Ui;
 
 /// <summary>How the pages write dates and times: one date format and one time format the player chose (<see cref="DisplayFormats"/>; a null or unknown one is the default), the same in every language.</summary>
-// Pages write dates and times only through this class, so the player's formats and time zone apply everywhere. Log lines, file names and problem reports stay ISO and UTC.
+// Pages write dates and times only through this class, so the player's formats and time zone apply everywhere. Log lines, file names and problem reports do not follow the player's formats: ISO, mostly UTC.
 public static class Fmt
 {
     static readonly CultureInfo English = CultureInfo.GetCultureInfo("en");

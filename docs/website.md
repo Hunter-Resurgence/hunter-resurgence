@@ -12,7 +12,7 @@ The screens follow the original website screen for screen (theme, places, naviga
 - Without it (development, CI), every page is the **mock**'s: fixed, fictional data, and its actions do nothing real. The mock starts signed in as a fictional hunter (`Hunter01`); sign out to see the public site. Its Steam button signs in at once.
 - The pictures are not in the repository: each is a labelled box unless the operator supplies the file ([images.md](images.md)).
 
-The website and the launcher have the same pages except these: the launcher alone has the dashboard, the games list, hosting and joining (a game runs on the player's PC), tutorials, game settings, the game check and problem reports. The website alone has the download page.
+The website and the launcher have the same pages except these: the launcher alone has the dashboard, the launch map (where a hunt starts), the games list, hosting and joining (a game runs on the player's PC), tutorials, game settings, the game check and problem reports. The website alone has the download page.
 
 Every page of the website with the main layout shows a "Work in progress" banner.
 
@@ -22,7 +22,7 @@ With `SERVER_URL` the website signs players in through the server's Steam sign-i
 
 - There is one way in, "Sign in with Steam". **One Steam account is one hunter account**: a second Steam account is a new account.
 - A new Steam account picks its hunter name once, on a page the website and the launcher share. With an archive of the original's profiles it can also look up an old hunter name ([Restore and your data](#restore-and-your-data)). Continuing accepts the Terms of use.
-- A banned or locked account is told so without a reason (the operator's reason is private); a locked account is told to contact the operator on Discord ([account locks](server.md#account-locks)).
+- A banned or locked account is told so without a reason (the operator's reason is private); a locked account is told to contact the operator on Discord ([account locks](server.md#account-locks)). Both pages show the operator's Discord invite when one is set.
 - The session cookie lasts as long as the player keeps coming back: the server ends a session 30 days after its last use. If the server cannot be reached at sign-out, only that tab is signed out.
 - The website does not follow redirects from the server: it sends the session cookie itself, and a redirect could send it to another host.
 - The pages of the sign-in change no state: they draw forms that the browser posts to the server, which keeps the cookies and the CSRF check.
@@ -38,7 +38,7 @@ Profile and hunt reads are limited per player ([server.md](server.md#read-limits
 These need the community server. The restore page lets a player either upload the zip the backup tool made, or, if the server keeps an archive of old public profiles, claim an old hunter name. Upload rules and operator review: [server/restore.md](server/restore.md#upload-a-backup-zip).
 
 - **Nothing is restored automatically**: every accepted zip waits for the operator. A backup can be restored once, at most 1 GiB. The restore replaces the items, wallet, statistics, achievements, trophies, lodges, loadouts and missions; hunts played here stay, as do items bought, won or given here and trophies won here. No skill is lowered: each keeps the higher value.
-- **Claiming an old profile** replaces items, achievements, trophies, lodges and loadouts; the wallet and missions stay, and skills keep the higher value. One claim per account, and 5 name searches a day. The operator checks a big profile, or one someone else already claimed ([server.md](server.md#archive-claims)). The old profile has no loadouts or missions.
+- **Claiming an old profile** replaces items, achievements, trophies, lodges and loadouts; the wallet, the missions, items bought, won or given here and trophies won here stay, and skills keep the higher value. After a restore of your own backup a claim replaces nothing: it only adds what the backup lacked. One claim per account, and 5 name searches a day. The operator checks a big profile, one someone else already claimed, or one where the profile or the account is on hold ([server.md](server.md#archive-claims)). The old profile has no loadouts or missions.
 - **Trophy shots** saved on the player's PC can be sent from the restore page; an operator checks each before it shows ([server.md](server.md#local-trophy-shots)).
 - **Delete my data** is on the restore page. It deletes for good, after a warning; some records can stay ([server/restore.md](server/restore.md#upload-a-backup-zip), [anti-cheat decisions](server.md#anti-cheat-decisions)).
 
@@ -54,10 +54,10 @@ Friends can be searched by name, at most 30 searches an hour ([server.md](server
 
 Profiles, hunt pages, score sheets, leaderboards and the hunting statistics show what the server has ([public reads](server.md#public-reads), [leaderboards](server.md#leaderboards-and-seasons)). Things to know:
 
-- A hunt in progress is shown with what it has made so far. A restored hunt shows its backup's antlers, achievements and collectables per type, but not the single pickups; a kill of a restored hunt has a score sheet only if the backup held its page.
+- A hunt in progress is shown with what it has made so far. A restored hunt shows its backup's antlers, achievements and collectables per type; a kill of a restored hunt has a score sheet only if the backup held its page.
 - A shared gallery picture's link can be opened by anyone who has it, signed out too, and stops working when the photo is deleted. Another player's gallery can be viewed, not downloaded or shared.
-- A player can taxidermize their own harvest for a limited time after it (72 hours, longer for harvests from before the go-live). The dialog points to the trophy lodge in the game, because the website has no lodge editor.
-- The player can rename themselves; the first change has no waiting period, later ones do, and the old name stays reserved for a while ([server.md](server.md#a-players-own-rename)).
+- A player can taxidermize their own harvest for a limited time after it (72 hours; harvests made before the day taxidermy went live on this server share one window, which ends 72 hours after that day). The dialog points to the trophy lodge in the game, because the website has no lodge editor.
+- The player can rename themselves; the first change has no waiting period, later ones do, and the old name stays reserved for a while ([server.md](server.md#a-players-own-rename)). A rename is refused while a hunt is open, while a claim or an uploaded backup waits for the operator, and for a banned account.
 
 <a id="harvest-card"></a>**Harvest card.** The viewer of a trophy shot can draw a card with the kill's facts over the picture; the stored file never changes. A player sets up their card once and it follows the account. They can also turn off posting their shots to Discord ([server.md](server.md#trophy-feed)).
 
@@ -81,7 +81,7 @@ A player can support the operator by cryptocurrency or Ko-fi. **A donation gives
 
 ## Rewards
 
-The Rewards page shows what a signed-in player can earn outside hunting: daily rewards, referral levels and the next recruit.
+The Rewards page shows what a signed-in player can earn outside hunting: daily rewards, a field for a friend's referral code, referral levels and the next recruit.
 
 ## Daily rewards
 
@@ -89,19 +89,25 @@ The operator's own links, each opened once a day for a small reward; the next on
 
 ## Referral
 
-A player gets a code and an invitation link; a recruit's hours and HunterScore count from the moment the code is entered. The server owns the rules and rewards ([server.md](server.md#referrals)). Players are asked to share codes with friends, not in other players' games; nothing enforces it. Until the operator sets a reward, the pages say "Reward to be announced".
+A player gets a code and an invitation link. A new player can enter a friend's code once, within a limited time, and gets a welcome reward; the recruiter is rewarded as recruits qualify, by hours played and HunterScore gained since the code was entered. Not every qualified recruit counts (a weekly cap, a shared device, a hold). The server owns the rules and rewards ([server.md](server.md#referrals)). Players are asked to share codes with friends, not in other players' games; nothing enforces it. Until the operator sets a reward, the pages say "Reward to be announced".
 
 ## Avatars
 
-Players are drawn with their own avatar: one of the game's, the picture taken in game, or one restored from a backup, chosen on the settings page. The game draws a player from a 3D head, not from the picture; choosing an own picture keeps the head, and the settings say so ([server.md](server.md#avatars)). The same settings have the profile header picture, the player's [signed-in devices](#signed-in-devices), [add-ons](#add-ons) and multiplayer bans.
+Players are drawn with their own avatar: one of the game's (some are unlocked by a store item), the picture taken in game, or one restored from a backup, chosen on the settings page. The game draws a player from a 3D head, not from the picture; choosing an own picture keeps the head, and the settings say so ([server.md](server.md#avatars)). The same settings have the player's name, the profile header picture, the player's [signed-in devices](#signed-in-devices), [add-ons](#add-ons) and multiplayer bans.
 
 ## Signed-in devices
 
 A player sees the account's sign-ins and can end one, or all of them at once, which also ends every game session, a running game's included ([server/sign-in.md](server/sign-in.md#session-guard)).
 
-<a id="add-ons"></a>**Add-ons.** A switch for each add-on animal the server offers. A change counts from the next start of the game, and in multiplayer the host's choice counts.
+## Add-ons
 
-<a id="the-news"></a>**News and Discord.** The feed shows the operator's posts, published with `admin news add` without a deploy ([server.md](server.md#news)). The Discord widget shows only if the Discord server's owner has turned it on once: Server Settings, Widget, Enable Server Widget. Without it, or without a `link_discord`, there is only the join button or nothing. A planned downtime the operator announces shows as a banner ([server.md](server.md#planned-downtime)).
+A switch for each add-on animal the server offers. A change counts from the next start of the game, and in multiplayer the host's choice counts.
+
+## The news
+
+The feed shows the operator's posts, published with `admin news add` without a deploy ([server.md](server.md#news)). The Discord widget shows only if the Discord server's owner has turned it on once: Server Settings, Widget, Enable Server Widget. Without it, or without a `link_discord`, there is only the join button or nothing. A planned downtime the operator announces shows as a banner ([server.md](server.md#planned-downtime)).
+
+## Seasonal events
 
 Seasonal events show their banner and window to signed-in players, while hunts start only in the launcher.
 
@@ -140,7 +146,7 @@ With `SENTRY_DSN` set (sentry.io or a compatible service such as GlitchTip), the
 
 Public pages (the news, download, help, your data and terms) are indexed, with one address per language (`hreflang`); English is the bare address, which is what crawlers fetch. Other pages carry `noindex`, and `/sitemap.xml` lists only the public ones. The daily missions help tab, though for signed-in players, is indexable.
 
-`robots.txt` turns away two backlink crawlers that brought no visitors, and keeps sign-in and signed-in pages out. It is a request, not access control: Cloudflare's bot rules handle crawlers that ignore it.
+`robots.txt` turns away two backlink crawlers that brought no visitors, and keeps the sign-in pages and many of the signed-in ones out; `noindex` covers the rest. It is a request, not access control: Cloudflare's bot rules handle crawlers that ignore it.
 
 ## Security headers
 
@@ -151,7 +157,7 @@ Every response carries `Strict-Transport-Security` (one year, this host only), `
 Only in the Development environment (the default with `dotnet run`), except `?lang=`, which works everywhere:
 
 - `?mode=launcher` or `?mode=web` shows the launcher or the website view.
-- `?mock=<state>` puts a mock service in a state; `?mock=none` clears it. The states are in [launcher.md](launcher.md#development-switches) and in the mock services in [`src/Services/Mocks/`](../src/Services/Mocks/).
+- `?mock=<state>` puts a mock service in a state; `?mock=none` clears it. The states are in [launcher.md](launcher.md#development-switches) and in the code, mostly the mock services in [`src/Services/Mocks/`](../src/Services/Mocks/).
 - `?lang=<code>` picks one of the 19 languages (otherwise the browser's, else English).
 - `?alert=<text>`, `?modal=settings` and `?modal=initial` open dialogs.
 
