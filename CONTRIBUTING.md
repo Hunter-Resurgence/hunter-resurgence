@@ -11,6 +11,19 @@ These apply to every file and every commit message:
 - No game files and no game data (assets, captures, dumps, saved replies of real accounts). Never patch, ship or download game files: the launcher points the client at the community server with its host patch in the game's memory while it starts, never on disk ([docs/launcher.md](docs/launcher.md#direct-connection)). The one thing the launcher downloads for the game is a **content package** the community made itself and the operator signed ([docs/launcher.md](docs/launcher.md#content-packages)): never the publisher's game files, never anything extracted from them, and never put in the game's own folder. The one exception is `server/Server.Tests/score-vectors.json`: measurements and scores as numbers, with nothing that names a player, a kill, a date or a host.
 - Nothing about how knowledge of the game or its servers was obtained: no reverse-engineering notes, addresses, tool names, capture or live-session logs, nothing about a person's account or runs.
 
+## Docs
+
+- Docs are for people: players, the operator, new contributors. A page says at its top who it is for.
+- A page holds what something is for, how to do a task (install, run, deploy, back up, recover), a promise to players, or an outside limit. It changes rarely.
+- A page has no code excerpts, class or function names, line references, or copied lists of settings, fields or endpoints: link to the source file or folder instead. Commands a person types stay.
+- The code says how it works. A comment says why, where the code cannot show it: an odd value or order, what the game client needs, a trap that broke before.
+- A choice between real alternatives gets a decision record in `docs/adr/`. An accepted record is replaced by a new one, not rewritten.
+- A pull request changes a page only when a person must do or know something different. When a change makes a sentence there wrong and nobody needs it, delete the sentence.
+
+The large component pages (`docs/server.md`, `docs/launcher.md` and others) are older than these rules and are being cut down to them. Before deleting text there, move a reason found nowhere else into a comment beside the code.
+
+## Settings files
+
 Real values for a build (hosts, consumer key, exe name) live in a `settings.json` that is never committed (it is git-ignored). Releases read them from repository secrets. The launcher's release ships its `settings.json` in plain text, because it needs its game keys and the game's built-in host name; the rules above apply to the repository's files and commits, not to that file.
 
 ## Build and test
