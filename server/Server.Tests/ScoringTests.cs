@@ -28,6 +28,8 @@ public class ScoringTests
 }
 
 /// <summary>Recorded score sheets (score-vectors.json: measurements, weight, last hit's animal state, the original's score and score type; numbers only): every one scores as the original scored it.</summary>
+// Units: the weight is in grams, `state` is the animal state of the last hit, and the non-typical deer are species 100, 101 and 106. A change to a formula must keep this green.
+// A new export must again leave out the 8 sheets of the original whose stored score is not the total their own worked sheet prints (5 `bc_deer`, 2 `tines`, 1 `cic_horn`): the formula gives the printed total.
 public class ScoreVectorTests
 {
     // the sheets drop precision the server keeps

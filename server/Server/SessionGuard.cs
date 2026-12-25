@@ -3,6 +3,7 @@
 // session concerned (never a game token) and answers to its own setting (`revoke`, `alert`, `off`) and to a circuit breaker: more than 5 different accounts an hour on one rule means the rule is wrong, not the players,
 // so it only alerts from then on. The middleware of ServerApp calls Before (every request that carries the cookie) and Refused (a 429 answered to it). It also watches the launcher's device key (DeviceKeys: 🔑, rule E) and the
 // game's launches (GameUse: 🎮, two runs of one account at once), which only alert.
+// A locked account's session is not found, as a banned one's is not: no rule fires or alerts on it, and the guard's 401 never stands in for the route's own `locked` answer.
 using System.Net;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
