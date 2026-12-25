@@ -2,7 +2,7 @@
 .btn { display: flex; justify-content: space-between; align-items: center; box-sizing: border-box; width: 100%; height: 30px; padding: 0 12px; border: 1px solid var(--surface-6); border-radius: var(--r-2); background-color: var(--surface-7); font-size: 14px; color: var(--text-1); }
 .caret { border: 4px solid transparent; border-top-color: var(--text-1); margin-top: 4px; transition: transform var(--t-base) var(--ease); }
 .btn:has(+ .pop:popover-open) .caret { transform: rotate(180deg) translateY(4px); }
-.pop { min-width: anchor-size(width); max-height: 260px; padding: 4px 0; border: 1px solid var(--line-3); background: var(--surface-4); }
+.pop { --pop-max: 260px; min-width: anchor-size(width); padding: 4px 0; border: 1px solid var(--line-3); background: var(--surface-4); }
 li label { display: block; padding: 3px 12px; font-size: 14px; line-height: 20px; white-space: nowrap; color: var(--text-2); cursor: pointer; transition: background-color var(--t-fast) var(--ease); }
 li label:hover { background: var(--surface-6); }
 .find { padding: 4px 8px; list-style: none; }

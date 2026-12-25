@@ -656,7 +656,7 @@ public sealed partial class State
     /// <summary>One lodge as `/game/user/<id>/lodges/<lodge>` sends it; null when the account has none with this id. The game draws the lodge's `weapon_slots` only when `weapon_slots_unlocked` is true. Every recorded original lodge
     /// that holds weapons has it true, and every flagged lodge on this server belongs to an account owning the gun rack item of its layout (the layout's `weapon_slots_item_define`), so the flag is taken to be that ownership (inferred)
     /// and set from the inventory here: a rack bought later, or a restored lodge that lacked the flag, shows its weapons, and a sold rack hides them. A lodge whose layout or rack item is unknown keeps what is stored.
-    /// <paramref name="shared"/>: another player reads it; <paramref name="hidden"/> is then true, and the reply null, when either row of the lodge is locked (as <see cref="LodgesReply"/>), whether or not it has contents. The lock is read with the contents returned, in one statement, and the rows are matched by the id's number, as the list does (a restored `"03"` and `"3"` are one lodge).</summary>
+    /// <paramref name="shared"/>: another player reads it; <paramref name="hidden"/> is then true, and the reply null, when either row of the lodge is locked (as <see cref="LodgesReply"/>), whether or not it has contents. A rack slot holding a weapon <paramref name="account"/> (the lodge's owner, also on a visit) does not own is left out (<see cref="HideRackedNotOwned"/>). The lock is read with the contents returned, in one statement, and the rows are matched by the id's number, as the list does (a restored `"03"` and `"3"` are one lodge).</summary>
     public byte[]? LodgeReply(long account, long id, bool shared, out bool hidden, bool content = false, int contentVersion = 0)
     {
         hidden = false;
@@ -673,12 +673,22 @@ public sealed partial class State
         if (node is JsonObject lodge)
         {
             using var con = Con(account);
+            HideRackedNotOwned(con, lodge);
             if (RackOwned(con, Layout(rows.Select(r => (r.Source, (r.Node as JsonObject)?["lodge_engine_id"])))) is { } unlocked) lodge["weapon_slots_unlocked"] = unlocked;
         }
         return Py.DumpBytes(node);
     }
 
     public byte[]? LodgeReply(long account, long id) => LodgeReply(account, id, false, out _);
+
+    /// <summary>Leave out of a lodge's reply each rack slot whose weapon (`weapon_id`, an item type id) is not of an item the account's inventory shows: the lodge editor lists its weapons from the game's
+    /// own inventory (the connect reply; the rows and the filter of the inventory reply, <see cref="OwnRows"/>), and a racked type the list lacks stops the whole page (#2268). The stored row stays; the editor's next save empties the slot, unless the gun rack is known not to be owned (<see cref="RackOwned"/>).</summary>
+    void HideRackedNotOwned(Db con, JsonObject lodge)
+    {
+        if (lodge["weapon_slots"] is not JsonArray { Count: > 0 } racked) return;
+        var shown = con.Rows($"SELECT DISTINCT item_id FROM items WHERE account_id = $a AND {Shown}").Select(r => (long)r[0]).ToHashSet();
+        racked.RemoveAll(slot => slot is JsonObject s && WireId(s["weapon_id"], "weapon_id") is > 0 and var type && !shown.Contains(type));
+    }
 
     /// <summary>The layout number of a lodge for its gun rack, from the `lodge_engine_id` of its two stored rows: each read as the reply sends it (<see cref="Readable"/>: text holding a whole number counts),
     /// the single lodge's row first, and a row without a readable value is skipped. Null when neither row has one.</summary>

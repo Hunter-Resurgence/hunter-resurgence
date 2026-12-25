@@ -15,12 +15,20 @@ public class MissionNearerTests : MissionTestBase
         "{\"missions\": [{\"id\": 1201, \"title\": \"Progressive Pursuits\", \"dependencies\": [], \"rewards\": [{\"text\": \"10 gm$\"}], \"objectives\": ["
         + $"{{\"id\": 16, \"title\": \"Harvest any charging Halloween Test Rabbit on any map from less than 5m (approx. 16ft) at 100% harvest value.\"}}, {{\"id\": 17, \"title\": \"{Hog}\"}}, {{\"id\": 26, \"title\": \"{Bunny}\"}}]}}]}}";
 
+    /// <summary>A server with the event running: its mission 1201 is there only then.</summary>
+    State Running(string file)
+    {
+        var s = New(file, Event());
+        s.SetSeasonal(new("halloween_2026", "HALLOWEEN", [], DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddYears(200)));
+        return s;
+    }
+
     string Done() => string.Join(",", Reply(state.MissionsReply(ME)!)["states"]!["1201"]!["objectives"]!.AsArray().Select(i => (long)i!));
 
     [Fact]
     public void TestTheNearerObjectivesAreMetFromUnderFourMetresAndNotFromFarther()
     {
-        state = New("nearer.db", Event());
+        state = Running("nearer.db");
         ActivateAll();
         Hb(Shot(1, species: 17, animalState: 9, texture: 57, distance: 450));  // 4.5 m: not 26 (16 asks 5 m and finishes)
         Assert.Equal("16", Done());
@@ -44,11 +52,12 @@ public class MissionNearerTests : MissionTestBase
     {
         var before = Event().Replace("less than 3m", "less than 3m while whistling");  // what the old rules left open: not understood
         state = New("earlier.db", before);
+        state.SetSeasonal(new("halloween_2026", "HALLOWEEN", [], DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddYears(200)));
         ActivateAll();
         Hb(Shot(1, species: 1, animalState: 9, texture: 57, distance: 350));  // 3.5 m, at the old judging nothing met it
         Hb(Shot(2, species: 17, animalState: 9, texture: 57, distance: 150));  // 1.5 m: finishes 16
         Hb(Shot(3, species: 17, animalState: 9, texture: 57, distance: 350));  // 3.5 m, standing: 16 is done, so only 26 could take it
-        var later = New("earlier.db", Event());
+        var later = Running("earlier.db");
         Assert.Equal(0, later.ConfirmMissions());
         Assert.Equal("16", string.Join(",", Reply(later.MissionsReply(ME)!)["states"]!["1201"]!["objectives"]!.AsArray().Select(i => (long)i!)));  // 16 was met then and is still
     }
