@@ -126,7 +126,9 @@ jobs:
           shared-key: build # one cache for both shards, under the name it had before the split
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: dotnet build ${{ matrix.shard == 1 && 'hunter-resurgence.slnx' || 'tests/Resurgence.Tests' }} -c Release
+      # once is enough (an empty output of the other shard does not overwrite it), and shard 2 is the one without the solution's build
       - name: Count all the launcher's tests
+        if: matrix.shard == 2
         id: all
         shell: bash
         run: |

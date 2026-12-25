@@ -5,14 +5,13 @@
 // node .github/scripts/test-shards.mjs check <suite> <all> <ran>...    fails unless the shards together ran the <all> tests of the full listing
 import { pathToFileURL } from 'node:url';
 
-const server = (letters) => [...letters].map((letter) => `Resurgence.Server.Tests.${letter}*`);
-const launcher = (...namespaces) => namespaces.map((namespace) => `Resurgence.Tests.${namespace}.*`);
+const classes = (namespace, letters) => [...letters].map((letter) => `${namespace}.${letter}*`);
 
-// to move time between shards, move letters (server) or namespaces (launcher): any choice runs every test
+// to move time between shards, move letters or namespaces: any choice runs every test
 export const SUITES = {
-  server: [server('ACDEFGHIJKL'), server('MNOPQR')],
-  // launcher shard 1 also builds the whole solution, so it gets the shorter part of the tests
-  launcher: [launcher('RestoreTests', 'ServicesTests', 'WebTests')],
+  server: [classes('Resurgence.Server.Tests', 'ACDEFGHIJKL'), classes('Resurgence.Server.Tests', 'MNOPQR')],
+  // launcher shard 1 also builds the whole solution, so it gets the shorter part of the tests: no LauncherApp, BackupTool or WebTests.G* (the game pages)
+  launcher: [['Resurgence.Tests.RestoreTests.*', 'Resurgence.Tests.ServicesTests.*', ...classes('Resurgence.Tests.WebTests', 'ABCDEFHIJKLMNOPQRSTUVWXYZ')]],
 };
 
 export function shards(suite) {
