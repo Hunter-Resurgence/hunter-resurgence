@@ -1038,7 +1038,7 @@ public sealed partial class ContentPackagesTests : IDisposable
         Publish(new() { ["pack_v2.arc"] = Bytes(10_000), ["pack_v2.tab"] = [1] });
         var packages = new ContentPackages(Folder, ECDsa.Create(key.ExportParameters(false)), new HttpClient(server) { BaseAddress = new Uri(server_) }, log);
 
-        Assert.Null(await packages.SyncAsync(() => false, session: session));
+        Assert.Null(await packages.SyncAsync(() => false, session: () => session));
 
         Assert.Contains("/content/list.sig", server.Asked);
         Assert.Contains("/content/files/pack_v2.tab", server.Asked);
@@ -1050,16 +1050,16 @@ public sealed partial class ContentPackagesTests : IDisposable
     {
         Publish(new() { ["pack_v1.arc"] = [1] });
         var packages = Packages();
-        Assert.Null(await packages.SyncAsync(() => false, session: "one"));
+        Assert.Null(await packages.SyncAsync(() => false, session: () => "one"));
         Publish(new() { ["pack_v2.arc"] = [2] });
         server.Status["/content/list"] = HttpStatusCode.Unauthorized;
 
-        Assert.NotNull(await packages.SyncAsync(() => false, session: "one"));
+        Assert.NotNull(await packages.SyncAsync(() => false, session: () => "one"));
 
         Assert.True(packages.NeedsSignIn);
         Assert.Equal(["pack_v1.arc"], Names());  // a start goes on with what is there
         server.Status.Clear();
-        Assert.Null(await packages.SyncAsync(() => false, session: "two"));
+        Assert.Null(await packages.SyncAsync(() => false, session: () => "two"));
         Assert.False(packages.NeedsSignIn);
     }
 
@@ -1074,13 +1074,13 @@ public sealed partial class ContentPackagesTests : IDisposable
         server.ErrorBody = body;
         var packages = Packages();
 
-        Assert.NotNull(await packages.SyncAsync(() => false, session: "one"));
-        Assert.NotNull(await packages.SyncAsync(() => false, session: "one"));
+        Assert.NotNull(await packages.SyncAsync(() => false, session: () => "one"));
+        Assert.NotNull(await packages.SyncAsync(() => false, session: () => "one"));
 
         Assert.Equal(asked, server.Asked.Count);
         Assert.Equal(["pack_v1.arc"], Names());
         server.Status.Clear();
-        Assert.Null(await packages.SyncAsync(() => false, session: "two"));
+        Assert.Null(await packages.SyncAsync(() => false, session: () => "two"));
     }
 
     [Fact]

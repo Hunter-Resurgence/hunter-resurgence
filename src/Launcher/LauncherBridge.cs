@@ -112,7 +112,6 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     public const string BrowserSwitches = "--disable-background-networking --disable-component-update --disable-sync --disable-client-side-phishing-detection --no-pings --disable-quic";
 
     public bool JoinsLodges => lodges;
-    public bool ContentNeedsSignIn => content?.NeedsSignIn == true;
     public bool HasContentFolder => HrCore.HasContent(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), LauncherProfile.Current);
     public bool AcceptsPayload => HrCore.AcceptsPayload();
     volatile bool lodges;
@@ -692,7 +691,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         {
             // a sync that takes a while shows its line, with the button, also before there is a figure (the list, the block lists); the timer is gone, with its callback done, before the line is taken away
             await using var slow = new Timer(_ => { if (Interlocked.CompareExchange(ref download, new(new(0, 0)), null) is null) StartStateChanged?.Invoke(); }, null, contentNoticeAfter ?? TimeSpan.FromSeconds(2), Timeout.InfiniteTimeSpan);
-            await packages.SyncAsync(() => isRunning(exe), (done, total) => { download = new(new(done, total)); StartStateChanged?.Invoke(); }, flocks, cancel, session?.Invoke());
+            await packages.SyncAsync(() => isRunning(exe), (done, total) => { download = new(new(done, total)); StartStateChanged?.Invoke(); }, flocks, cancel, session);
         }
         // the content step never fails a start, whatever it throws
         catch (Exception e) { log?.LogWarning(e, "The content packages were not updated, the game starts anyway"); }

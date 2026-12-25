@@ -33,7 +33,6 @@ public class ServerServersServiceTests
         public List<string> Started { get; } = [];
         public bool JoinsLodges { get; set; }
         public bool HasContentFolder { get; set; }
-        public bool ContentNeedsSignIn { get; set; }
         public bool AcceptsPayload { get; set; } = true;
         public bool WaitingForSteam => false;
         public void StartWithoutSteam() { }
@@ -616,7 +615,7 @@ public class ServerServersServiceTests
 
     [Theory]
     [InlineData(HttpStatusCode.BadRequest)]
-    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.Forbidden)]
     public async Task ARefusedStartFailsAndTheGameIsNotStarted(HttpStatusCode code)
     {
         var bridge = new Bridge();
@@ -785,12 +784,16 @@ public class ServerServersServiceTests
         Assert.Empty(bridge.Started);
     }
 
+    // an ended sign-in: the server answers the launch and the join map with 401 (server/Server/Auth.cs); the player is told to sign in again and is not signed out
     [Fact]
-    public async Task ContentThatWasRefusedForWantOfASignInAsksForTheSignInNotARestart()
+    public async Task AnEndedSignInIsSaidAtTheLaunchAndAtTheJoinMap()
     {
-        var bridge = new Bridge { ContentNeedsSignIn = true };
-        var result = await Make(new Fake(_ => Json(HttpStatusCode.BadRequest, """{"error": "content_missing"}""")), bridge).JoinAsync(4000000001, 101, null, 0);
-        Assert.Equal((false, "Join.ContentSignIn"), (result.Ok, result.Error));
+        var bridge = new Bridge();
+        var service = Make(new Fake(_ => Json(HttpStatusCode.Unauthorized, """{"error": "signed out"}""")), bridge);
+        var result = await service.JoinAsync(4000000001, 101, null, 0);
+        Assert.Equal((false, "Launch.SignedOut"), (result.Ok, result.Error));
+        Assert.Equal("Launch.SignedOut", (await service.JoinMarkersAsync(4000000001, 2, null)).Error);
+        Assert.Empty(bridge.Started);
     }
 
     [Fact]
