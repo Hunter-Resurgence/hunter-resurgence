@@ -21,6 +21,7 @@ pub mod day_end;
 pub mod decompression;
 pub mod device_lost;
 pub mod dog_answer;
+pub mod empty_ammo;
 pub mod empty_fetch;
 pub mod flock_landing;
 pub mod frameless_start;
@@ -371,6 +372,11 @@ pub fn apply_all(
         "flock_landing",
         flock_landing::FlockLanding::KNOWN.apply(game),
     );
+    tell(
+        report,
+        "empty_ammo",
+        empty_ammo::EmptyAmmo::KNOWN.apply(game),
+    );
     tell(report, "log_lock", log_lock::LogLock::KNOWN.apply(game));
     true
 }
@@ -428,6 +434,7 @@ mod tests {
             day_end::DayEnd,
             device_lost::DeviceLost,
             dog_answer::DogAnswer,
+            empty_ammo::EmptyAmmo,
             empty_fetch::EmptyFetch,
             flock_landing::FlockLanding,
             frameless_start::FramelessStart,
@@ -482,7 +489,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 47);
+        assert_eq!(fixes.len(), 48);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
