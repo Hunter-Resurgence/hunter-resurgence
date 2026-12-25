@@ -1413,8 +1413,12 @@ public sealed partial class State
                 using (var con = Store.Open(id))
                 {
                     con.Begin();
-                    var added = PlayerRows.AddMissingStart(con, StartItems(), con.Rows("SELECT item_id, slot FROM items WHERE account_id = $a").Select(r => (Convert.ToInt64(r[0]), Convert.ToInt64(r[1]))),
-                                                           (long)con.Scalar("SELECT COALESCE(MAX(guid), 0) FROM items WHERE account_id = $a")!);
+                    var last = (long)con.Scalar("SELECT COALESCE(MAX(guid), 0) FROM items WHERE account_id = $a")!;
+                    var added = PlayerRows.AddMissingStart(con, StartItems(), con.Rows("SELECT item_id, slot FROM items WHERE account_id = $a").Select(r => (Convert.ToInt64(r[0]), Convert.ToInt64(r[1]))), last);
+                    // after a restore that kept what was got here no kit copy is taken off again (KitCopies): a kit item a later version adds is marked, so it is not taken for one got here
+                    if (added > 0 && con.Scalar("SELECT 1 FROM restore_audit WHERE account_id = $a AND report LIKE ?", $"%{GotHerePutBack}%") is not null)
+                        foreach (var r in con.Rows("SELECT guid, item_id FROM items WHERE account_id = $a AND guid > ?", last))
+                            PlayerRows.MarkRestored(con, (long)r[0], (long)r[1]);
                     if (added > 0 && SettleEquipped(con) is var moved and > 0)
                         Console.WriteLine($"start kit of account {id}: {added} item(s) added, {moved} equipped item(s) that did not fit put in the lodge");
                     con.Exec("UPDATE accounts SET start_kit = ? WHERE id = ?", kit, id);
@@ -1480,6 +1484,7 @@ public sealed partial class State
     {
         var wallet = keepWallet ? con.Rows("SELECT currency, amount FROM wallet WHERE account_id = $a").Select(r => ((string)r[0], Convert.ToDouble(r[1], CultureInfo.InvariantCulture))).ToList() : [];
         PlayerRows.ClearModel(con, keepPrizes: keepWallet);
+        con.Exec("INSERT OR REPLACE INTO restore_repairs (account_id, payment, ts, given) VALUES ($a, 0, ?, 0)", Store.Now());  // what was given before this is taken for good (State.RevokedAt)
         Seed(con, start);
         foreach (var (currency, amount) in wallet) PlayerRows.SetWallet(con, currency, amount);
         con.Exec("UPDATE accounts SET handle = ?, account = ?, start_kit = ? WHERE id = ?", handle, Py.Dumps(NewAccount(id, handle)), facts.StartVersion(), id);
