@@ -273,7 +273,7 @@ A change needs no restart. The game reads the event once per start of the game, 
 
 A hunt's event is decided once, by its first connect, and kept to its end. In multiplayer it is the host's, whatever a guest's own setting says.
 
-<a id="later-content"></a>**Content of a later package** (#2454). An event animal or coat that a later version of the content package added or changed has that version as `min_content_version` in the facts file. A game with an older package is not sent it, and a guest with one is refused `content_missing`. A launcher that reports no version counts as version 14. When publishing, deploy the server with the number first, then publish the package ([deploy.md](deploy.md)).
+<a id="later-content"></a>**Content of a later package** (#2454). An event animal or coat that a later version of the content package added or changed has that version as `min_content_version` in the facts file. A game with an older package is not sent it. A guest who lacks an animal the hunt can show is refused `content_missing`; a guest who lacks only a coat may join, and his game draws another coat. So don't give an event numbered coats that its own ammunition goes by: such a guest's harvests could then count against him. A launcher that reports no version counts as version 14. When publishing, deploy the server with the number first, then publish the package ([deploy.md](deploy.md)).
 
 <a id="hidden-event-missions"></a>**Outside its event a mission is hidden** (#2288). Its missions cannot be seen or activated on a community server, but progress is kept and still judged, so a harvest made before the end and reported after it counts and pays.
 

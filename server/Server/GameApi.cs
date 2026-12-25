@@ -112,11 +112,23 @@ public static class GameApi
                 && s.PhotoBytes(r.Path, knownOnly: true) is { } bytes
                     ? new(200, [("Content-Type", "image/jpeg"), ("X-Content-Type-Options", "nosniff"), ("Content-Security-Policy", "sandbox")], bytes, "state")  // a restored file is whatever its zip held: never run as a page
                     : null);
-            gs.MapGet(State.PHOTO_PREFIX + "{**name}", photo)
+            Func<HttpContext, Task<Reply>> read = async ctx =>
+            {
+                try
+                {
+                    return await photo(ctx);
+                }
+                catch (Exception e) when (e is not BadHttpRequestException)  // that one is the client's fault and keeps its 4xx
+                {
+                    await SendFailedReadAsync(ctx.Response);
+                    throw;
+                }
+            };
+            gs.MapGet(State.PHOTO_PREFIX + "{**name}", read)
               .WithName("Photo").WithSummary("A stored photo")
               .WithDescription("Photos uploaded through UploadPhoto, by account id and file name. Public: the link is the access, and the file name holds a token nobody can guess.")
               .PathParams(("name", "`<account id>/<photo id>-<photo_type>-<token>[-thumb].jpg`")).Produces(200, contentType: "image/jpeg");
-            gs.MapMethods(State.PHOTO_PREFIX + "{**name}", ["HEAD"], photo).ExcludeFromDescription();
+            gs.MapMethods(State.PHOTO_PREFIX + "{**name}", ["HEAD"], read).ExcludeFromDescription();
         }
 
         var api = Group(app, game.Api, "Web API (api_host, /v1)");
@@ -737,6 +749,16 @@ public static class GameApi
     }
 
     const string Form = "application/x-www-form-urlencoded";
+
+    /// <summary>Sends the 500 of a picture read that threw with `no-store`: a CDN may give an error on a `.jpg` path its own browser cache time (docs/deploy.md, Cloudflare). Rethrow after it, so the failure is logged and
+    /// reported as any other. It is sent here because Kestrel drops the headers of a response that has not started when an exception leaves.</summary>
+    internal static Task SendFailedReadAsync(HttpResponse response)
+    {
+        response.StatusCode = StatusCodes.Status500InternalServerError;
+        response.Headers.CacheControl = "no-store";
+        response.ContentLength = 0;
+        return response.CompleteAsync();
+    }
 
     static RouteGroupBuilder Group(WebApplication app, string host, string tag) =>
         app.MapGroup("/").RequireHost(host).WithGroupName("game").WithTags(tag);

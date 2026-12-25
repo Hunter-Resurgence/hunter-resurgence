@@ -217,7 +217,18 @@ public static class HuntersApi
                 // a display link with a query (the keyed links of before, or a made-up `?n=1`) goes to the bare link, so a made-up query never reruns the lookup past the cache (#1573)
                 if (ctx.Request.QueryString.HasValue && (name.Contains("/display-", StringComparison.Ordinal) || name.Contains("/card-", StringComparison.Ordinal)))
                     return new Reply(301, [("Location", ctx.Request.Path.ToUriComponent()), ("Cache-Control", "public, max-age=14400")], [], "state");
-                var (status, bytes, isPublic) = await state.WebPhotoAsync(name, SignedIn(ctx));
+                int status;
+                byte[]? bytes;
+                bool isPublic;
+                try
+                {
+                    (status, bytes, isPublic) = await state.WebPhotoAsync(name, SignedIn(ctx));
+                }
+                catch (Exception e) when (e is not BadHttpRequestException)
+                {
+                    await GameApi.SendFailedReadAsync(ctx.Response);
+                    throw;
+                }
                 // a gallery picture is never kept by the browser: the next read asks again, with the session it has then; the imported avatar and a picture's display link (#1573) are everyone's, so they are kept 4 hours, by the browser and the CDN, which give a picture file that long whatever a shorter max-age says (docs/deploy.md, #1290)
                 if (status == 302 && bytes is not null)  // a card link of an older key: the current one, which a later change of the settings can make another: kept by nobody
                     return new Reply(302, [("Location", Encoding.UTF8.GetString(bytes)), ("Cache-Control", "no-store")], [], "state");

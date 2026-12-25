@@ -143,10 +143,10 @@ public sealed partial class State
     /// <summary>Whether a connect on the reserve number <paramref name="reserve"/> that sends the event <paramref name="sent"/> (the hunt's, <see cref="EventOf"/>) hands a game of content version <paramref name="version"/> the event's content: the event has content and covers the reserve or draws one of its client species there.</summary>
     bool SendsContent(SeasonalEvent? sent, int reserve, int version) => sent is not null && facts.NeedsContent(sent.Name) && EventReserve(sent, reserve, version);
 
-    /// <summary>The content version a guest's game needs for the event content of a hunt that sends <paramref name="sent"/> on <paramref name="reserve"/> to a host's game of content version <paramref name="version"/>: the newest of what that game
-    /// shows, of the client species drawn there and of the event's coats (the game picks the coats itself, so any of them may appear). 0 without the event's content, and for content no later package added.</summary>
+    /// <summary>The content version a guest's game needs for the event animals of a hunt that sends <paramref name="sent"/> on <paramref name="reserve"/> to a host's game of content version <paramref name="version"/>: the newest of the client species
+    /// drawn there, 0 for none. Coats are left out: a game that lacks one draws another and plays on.</summary>
     int EventVersion(SeasonalEvent? sent, int reserve, int version) => !SendsContent(sent, reserve, version) ? 0
-        : Math.Max(facts.CoatsVersion(sent!.Name, version), Drawn(sent, reserve, version).Select(v => v.MinContentVersion).DefaultIfEmpty().Max());
+        : Drawn(sent!, reserve, version).Select(v => v.MinContentVersion).DefaultIfEmpty().Max();
 
     /// <summary>The one rule for "an event reserve" where a player is told where the event is or whether a game differs (#2019): the event covers the game's reserve number <paramref name="reserve"/>, or one of its client-side species is drawn there.
     /// What the connect adds (populations, start hours, the content rule) stays on <see cref="SeasonalEvent.Covers"/>.</summary>

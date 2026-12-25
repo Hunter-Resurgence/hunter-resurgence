@@ -397,6 +397,29 @@ public class ErrorTrackingTests : StateTestBase
     }
 
     [Fact]
+    public async Task APictureReadThatFailsIsSentNotToBeStoredAndStillReported()
+    {
+        var cfg = (JsonObject)Cfg.DeepClone();
+        cfg["sentry_dsn"] = Dsn;
+        var store = new PhotoServingTests.CountingStore { Fail = true };
+        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false) { Photos = store };
+        state.CreateAccount(8, "owner");
+        var sent = new Captured();
+        static bool Failure(JsonObject e) => e["exception"] is not null && ((string?)e["request"]?["url"])?.EndsWith("/photos/8/avatar.jpg") == true;
+        try
+        {
+            await using var server = await Loopback.StartAsync(new Replay.Game(cfg, state, tmp), tmp, sentryTransport: sent);
+            using var reply = await server.Http.GetAsync("http://web.test/photos/8/avatar.jpg", TestContext.Current.CancellationToken);
+            Assert.Equal((HttpStatusCode.InternalServerError, true), (reply.StatusCode, reply.Headers.CacheControl?.NoStore));
+            await sent.WaitAsync(events => events.Any(Failure));
+        }
+        finally
+        {
+            SentrySdk.Close();
+        }
+    }
+
+    [Fact]
     public async Task WithADsnAFailureAndAnAlertAreReportedCleanedAndTheGamesCrashReportIsNot()
     {
         var cfg = (JsonObject)Cfg.DeepClone();

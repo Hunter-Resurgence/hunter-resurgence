@@ -48,13 +48,14 @@ public sealed class Games
         public bool Content;  // whether the host's game got the content of a running event, decided once by the host's first connect (<see cref="Games.PinContent"/>): a joiner whose game has not got it is refused (<see cref="State.JoinGame"/>); kept with the session, so a restart does not forget it
         public bool ContentPinned;  // <see cref="Content"/> was decided: no later connect of the host changes it
         public string[] Addons = [];  // the add-ons of the host's hunt, pinned with <see cref="Content"/>: a guest's hunt records them (Addons.cs)
-        public int NeededVersion;  // the content version a game needs to load them and the hunt's event content, 0 for none: a joiner with older content is refused
+        public int NeededVersion;  // the content version a game needs to load them and the hunt's event animals (not its coats), 0 for none: a joiner with older content is refused
+        public int HostVersion;  // the content version the host's game counted as at that connect: a guest is sent nothing newer
         public bool JoinsFail;  // the host has had <see cref="Games.JoinFailures"/> failed joins of different players and no successful one (set by <see cref="Games.Open"/> on its copy)
         public bool Ready => Members[0].Port > 0 && Members[0].Guid != "";  // the host's event 29 came
         public Game Copy() => new()
         {
             Id = Id, Host = Host, Reserve = Reserve, Name = Name, Description = Description, Password = Password, Time = Time, Language = Language, Public = Public, Free = Free,
-            HsMin = HsMin, HsMax = HsMax, Max = Max, Start = Start, Content = Content, ContentPinned = ContentPinned, Addons = Addons, NeededVersion = NeededVersion, Members = [.. Members.Select(m => m.Copy())]
+            HsMin = HsMin, HsMax = HsMax, Max = Max, Start = Start, Content = Content, ContentPinned = ContentPinned, Addons = Addons, NeededVersion = NeededVersion, HostVersion = HostVersion, Members = [.. Members.Select(m => m.Copy())]
         };
     }
 
@@ -217,7 +218,7 @@ public sealed class Games
     {
         ["id"] = g.Id, ["host"] = g.Host, ["reserve"] = g.Reserve, ["name"] = g.Name, ["description"] = g.Description, ["password"] = g.Password, ["time"] = g.Time, ["language"] = g.Language,
         ["public"] = g.Public, ["free"] = g.Free, ["hs_min"] = g.HsMin, ["hs_max"] = g.HsMax, ["max"] = g.Max, ["start"] = g.Start, ["content"] = g.Content, ["content_pinned"] = g.ContentPinned,
-        ["addons"] = new JsonArray([.. g.Addons.Select(a => (JsonNode?)a)]), ["addon_version"] = g.NeededVersion,
+        ["addons"] = new JsonArray([.. g.Addons.Select(a => (JsonNode?)a)]), ["addon_version"] = g.NeededVersion, ["host_version"] = g.HostVersion,
         ["members"] = new JsonArray([.. g.Members.Select(m => (JsonNode?)new JsonObject
         {
             ["account"] = m.Account, ["session"] = m.Session, ["joined"] = m.Joined, ["ip"] = m.Ip, ["port"] = m.Port, ["guid"] = m.Guid, ["color"] = m.Color, ["host_tent"] = m.HostTent, ["lodge_join"] = m.LodgeJoin, ["declared"] = m.ContentDeclared,
@@ -225,16 +226,21 @@ public sealed class Games
     };
 
     /// <summary>A session as <see cref="Dump"/> wrote it, every member heard from at `now` (so the silence rules count from the start).</summary>
-    static Game Read(JsonNode j, double now) => new()
+    static Game Read(JsonNode j, double now)
     {
-        Id = (long)j["id"]!, Host = (long)j["host"]!, Reserve = (long)j["reserve"]!, Name = (string)j["name"]!, Description = (string)j["description"]!, Password = (string)j["password"]!,
-        Time = (string)j["time"]!, Language = (string)j["language"]!, Public = (bool)j["public"]!, Free = (bool)j["free"]!, HsMin = (long?)j["hs_min"], HsMax = (long?)j["hs_max"],
-        Max = (int)j["max"]!, Start = (double)j["start"]!, Content = (bool?)j["content"] ?? false, ContentPinned = (bool?)j["content_pinned"] ?? false,
-        Addons = [.. (j["addons"] as JsonArray ?? []).Select(a => (string)a!)], // content and no number: saved by a server without event content numbers, so the host's game counts as an unreported one does
-        NeededVersion = (int?)j["addon_version"] is > 0 and { } needed ? needed : (bool?)j["content"] == true ? State.UnreportedContentVersion : 0,
-        Members = [.. j["members"]!.AsArray().Select(m => new Member((long)m!["account"]!, (string)m["session"]!, (double)m["joined"]!)
+        var (content, needed, host) = ((bool?)j["content"] ?? false, (int?)j["addon_version"] ?? 0, (int?)j["host_version"]);
+        if (host is null && needed == 0 && content)  // saved by a server without event content numbers: the host's game counts as an unreported one does
+            needed = State.UnreportedContentVersion;
+        return new()
+        {
+            Id = (long)j["id"]!, Host = (long)j["host"]!, Reserve = (long)j["reserve"]!, Name = (string)j["name"]!, Description = (string)j["description"]!, Password = (string)j["password"]!,
+            Time = (string)j["time"]!, Language = (string)j["language"]!, Public = (bool)j["public"]!, Free = (bool)j["free"]!, HsMin = (long?)j["hs_min"], HsMax = (long?)j["hs_max"],
+            Max = (int)j["max"]!, Start = (double)j["start"]!, Content = content, ContentPinned = (bool?)j["content_pinned"] ?? false,
+            Addons = [.. (j["addons"] as JsonArray ?? []).Select(a => (string)a!)], NeededVersion = needed, HostVersion = host ?? needed,
+            Members = [.. j["members"]!.AsArray().Select(m => new Member((long)m!["account"]!, (string)m["session"]!, (double)m["joined"]!)
             { Seen = now, Ip = (string?)m["ip"], Port = (int)m["port"]!, Guid = (string)m["guid"]!, Color = (string)m["color"]!, HostTent = (long?)m["host_tent"], LodgeJoin = (bool?)m["lodge_join"] ?? false, ContentDeclared = (bool?)m["declared"] ?? false })],
-    };
+        };
+    }
 
     /// <summary>Keep the sessions in `path` from now on (rewritten, atomically, whenever a session starts or ends, a player joins, leaves or is kicked, or a member's address, port, network id or lodge flag changes) and take back those a restart left in it. A missing or unreadable
     /// file gives no sessions (logged, never a failed start). Returns the number taken back.</summary>
@@ -472,10 +478,10 @@ public sealed class Games
         }
     }
 
-    /// <summary>The first connect of the host with this session token decides whether its game has the content of a running event (<paramref name="content"/>) and which add-ons it has, with the content version a guest needs for them and the event content, and the game keeps
+    /// <summary>The first connect of the host with this session token decides whether its game has the content of a running event (<paramref name="content"/>) and which add-ons it has, with the content version a guest needs for them and the event animals and the one the host's game counts as, and the game keeps
     /// that for good (<see cref="Game.Content"/>, <see cref="Game.Addons"/>): its joiners need the content too, and a later connect of the host (after a report came or went, or the event ended) is served the same, so no guest admitted
     /// under one mode meets the other. The pinned mode and add-ons; the ones given for a session that is no game's host.</summary>
-    public (bool Content, string[] Addons) Pin(long host, string session, bool content, string[] addons, int neededVersion)
+    public (bool Content, string[] Addons) Pin(long host, string session, bool content, string[] addons, int neededVersion, int hostVersion)
     {
         lock (gate)
         {
@@ -483,12 +489,7 @@ public sealed class Games
             if (games.Values.FirstOrDefault(g => g.Host == host && g.Members[0].Session == hash) is not { } g) return (content, addons);
             if (!g.ContentPinned)
             {
-                (g.Content, g.Addons, g.NeededVersion, g.ContentPinned) = (content, addons, neededVersion, true);
-                Save();
-            }
-            else if (neededVersion > g.NeededVersion)  // a later connect places more (a named animal of a mission started since): joiners from now need it
-            {
-                g.NeededVersion = neededVersion;
+                (g.Content, g.Addons, g.NeededVersion, g.HostVersion, g.ContentPinned) = (content, addons, neededVersion, hostVersion, true);
                 Save();
             }
             return (g.Content, g.Addons);
