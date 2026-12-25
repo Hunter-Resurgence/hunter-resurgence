@@ -18,7 +18,7 @@ static class ReserveBox
         var id=null==d.hunt_reserve?null:String(d.hunt_reserve),view=this;function has(){null!==id&&!s.find('option[value="'+id+'"]').length&&s.append(c("<option>").val(id).text(m[id]))}
         window.hrOnly&&(has(),this.hrShown||(f.reserve=[window.hrOnly])),this.hrShown=!0,f.reserve.length&&s.val(f.reserve);
         var b=c('<input type="checkbox" id="hr-only-reserve">').prop("checked",d.only_this_reserve);
-        s.parent().css("flex-wrap","wrap").append(c('<div class="hr-only-reserve">').css({width:"100%",marginTop:"6px"}).append(b,c('<label for="hr-only-reserve">').css({width:"auto",margin:"0 0 0 6px",cursor:"pointer"}).text(v("hr_ui_only_this_reserve"))));
+        s.parent().css("flex-wrap","wrap").append(c('<div class="hr-only-reserve">').css({width:"100%",marginTop:"6px",display:"flex",alignItems:"center"}).append(b.css("margin",0),c('<label for="hr-only-reserve">').css({width:"auto",margin:"0 0 0 6px",cursor:"pointer"}).text(v("hr_ui_only_this_reserve"))));
         b.on("change",function(){var on=this.checked;d.only_this_reserve=on;
         r.v1("POST","/v1/mission/update_only_this_reserve",{only_this_reserve:on},{authMode:"required"}).catch(function(x){console.warn(x)});
         if(null===id)return;window.hrOnly=on?id:null,f.reserve=on?[id]:[],has(),s.val(f.reserve),s.multiselect("rebuild"),p.execute("applyFilters",f,view.previous_block_id)})},
@@ -62,7 +62,7 @@ public sealed partial class State
 {
     /// <summary>Whether the account's box is ticked; false too for an account with no mission rows yet.</summary>
     internal static bool OnlyReserveTicked(Db con) =>
-        con.Scalar($"SELECT json_extract(body, '$.{ReserveBox.Pref}') FROM mission_prefs WHERE account_id = $a") is 1L;
+        con.Scalar($"SELECT json_extract(body, '$.{ReserveBox.Pref}') FROM mission_prefs WHERE account_id = $a AND json_valid(body)") is 1L;
 
     /// <summary>Ticks the box again after a restore made the account's mission rows anew: a backup holds no such switch.</summary>
     internal static void TickOnlyReserve(Db con) => SetPref(con, ReserveBox.Pref, 1);

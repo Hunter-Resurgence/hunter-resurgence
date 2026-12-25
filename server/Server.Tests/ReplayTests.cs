@@ -346,7 +346,7 @@ public class ReplayTests : IAsyncLifetime
         start:function(){a.missionFilterRegion.show(new D({filter_data:o})),this.render(this.filters)},
         star:function(){this.favourites=packs("favourite"==this.block_id||"all"==this.block_id?this.filters:{reserve:[]},M)}};
         Ctl.start();out.open=Ctl.shown+"/"+Ctl.favourites;Ctl.star();out.star=Ctl.favourites;view.updateFilterIn();out.block=Ctl.shown;out.box=!!handlers.change;
-        if(handlers.change){handlers.change.call({checked:false});out.unticked=Ctl.shown||"123"}return out}
+        if(handlers.change){handlers.change.call({checked:false});out.unticked=Ctl.shown}return out}
         console.log(JSON.stringify([{only_this_reserve:true,hunt_reserve:2},{only_this_reserve:false,hunt_reserve:2},{only_this_reserve:true,hunt_reserve:null},{}].map(run)));
         """;
 
