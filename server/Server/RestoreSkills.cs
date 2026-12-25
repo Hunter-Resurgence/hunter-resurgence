@@ -10,8 +10,32 @@ public sealed partial class State
     /// It is also the line a restore's report holds when it estimated them itself.</summary>
     const string SkillsEstimatedMark = "skills: tracking and spotting estimated from statistics";
 
+    /// <summary>The start of a restore's report line when the account had skill rows higher than the restored ones.</summary>
+    internal const string SkillsKept = "skills: kept ";
+
+    /// <summary>The account's skill rows, read before a restore replaces them.</summary>
+    internal static List<(string Kind, long Key, double Xp)> SkillRows(Db con) =>
+        [.. con.Rows("SELECT kind, key, xp FROM skills WHERE account_id = $a").Select(r => ((string)r[0], (long)r[1], Convert.ToDouble(r[2])))];
+
+    /// <summary>A restore never lowers a skill (#1924): after the restored rows are written, each row the account had (<paramref name="own"/>, the weapon rows one per weapon type) that is higher than the stored one, and than a fresh skill, is written back.
+    /// The account's own value is never lowered, also above the top level (the restored one is capped at it, <see cref="Restorer"/>). Returns how many.</summary>
+    internal int KeepSkills(Db con, List<(string Kind, long Key, double Xp)> own)
+    {
+        var stored = SkillRows(con).ToDictionary(r => (r.Kind, r.Key), r => r.Xp);
+        var rows = own.Where(r => r.Kind != "weapon")
+            .Concat(OneSkillPerWeaponType(own.Where(r => r.Kind == "weapon").Select(r => (r.Key, r.Xp))).Select(r => (Kind: "weapon", r.Key, r.Xp)));
+        var kept = 0;
+        foreach (var (kind, key, xp) in rows)
+        {
+            if (xp <= Math.Max(Skills.FRESH_XP, stored.GetValueOrDefault((kind, key)))) continue;
+            PlayerRows.SetSkill(con, kind, key, xp);
+            kept++;
+        }
+        return kept;
+    }
+
     /// <summary>`admin restore-skills` (#1512): for each account whose latest restore that is not a merge was an archive claim that stored a new player's skills (its report holds <see cref="Restorer.SkillsNotInTheZip"/>) and that has a statistics row, every
-    /// species' tracking and spotting XP becomes the estimate of its counts (<see cref="Skills.Estimate"/>) plus what the account earned here since the restore (its row minus the XP the restore stored, level 1) at most the top level; a row the result does not raise is not written
+    /// species' tracking and spotting XP becomes the estimate of its counts (<see cref="Skills.Estimate"/>) plus what the account earned here since the restore (its row minus the XP the restore stored, level 1) at most the top level; after a restore that kept higher rows of the account (<see cref="KeepSkills"/>) a row becomes the higher of itself and the estimate, as what it held then cannot be told from what was earned since; a row the result does not raise is not written
     /// (never lowered), and a species with no count is left. One JSON line per account and species that changes {account, species, name, trackingBefore, trackingAfter, spottingBefore, spottingAfter} (the numbers of Skill/list), then {accounts, rows, skipped, applied}: `skipped`
     /// are the accounts that qualify but have no statistics row (run `admin restore-stats` first). With `apply` each account is one transaction that also marks its restore (<see cref="SkillsEstimatedMark"/>, appended to its report), so a second run lists nothing;
     /// without `apply` nothing is written and no write lock is taken (#1199).</summary>
@@ -33,7 +57,8 @@ public sealed partial class State
             var animal = JsonNode.Parse(stats)?["animal"] as JsonObject;
             var held = con.Rows("SELECT kind, key, xp FROM skills WHERE account_id = $a AND kind IN ('tracking', 'spotting')").ToDictionary(r => ((string)r[0], (long)r[1]), r => Convert.ToDouble(r[2]));
             var lines = new List<string>();
-            for (var species = 0L; species < 59; species++)
+            var kept = last.Report.Contains(SkillsKept, StringComparison.Ordinal);
+            for (var species = 0L; species < facts.Animals.Length; species++)
             {
                 var estimate = Skills.Estimate(animal?[species.ToString(CultureInfo.InvariantCulture)]);
                 var line = new JsonObject { ["account"] = account, ["species"] = species, ["name"] = SpeciesName(species) };
@@ -41,7 +66,7 @@ public sealed partial class State
                 foreach (var (kind, xp) in new[] { ("tracking", estimate.Tracking), ("spotting", estimate.Spotting) })
                 {
                     if (!held.TryGetValue((kind, species), out var now)) now = start;
-                    var result = xp is { } e ? Math.Min(Skills.Xp(Skills.MAX_LEVEL), Py.Round(e + Math.Max(0, now - start), 1)) : now;  // the estimate and the XP earned here
+                    var result = xp is { } e ? Math.Min(Skills.Xp(Skills.MAX_LEVEL), Py.Round(e + (kept ? 0 : Math.Max(0, now - start)), 1)) : now;  // the estimate and the XP earned here
                     line[kind + "Before"] = Skills.Value(now);
                     line[kind + "After"] = Skills.Value(Math.Max(now, result));
                     if (result <= now) continue;

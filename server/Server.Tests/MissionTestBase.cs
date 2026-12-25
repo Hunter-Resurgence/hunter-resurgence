@@ -55,7 +55,7 @@ public abstract class MissionTestBase : StateTestBase
 
     /// <summary>A state on `file` whose catalogue is made of these missions (the JSON of the catalogue's `missions`) and the species and items above. `permitted`: no ammunition rule
     /// (every kill is permitted), or these ammunition ids only for species 1. `rules`: the operator's `mission_rules.json`; `areas`: its `mission_areas.json`; `facts`: the facts file (its daily missions); `items`: more items (JSON); `listed`: the catalogue's permitted ammunition of species 1, which the rules' reader goes by; `itemDefs`: the install's item definitions (JSON).</summary>
-    protected State New(string file, string missions, int[]? permitted = null, JsonObject? rules = null, Facts? facts = null, string[]? items = null, string? itemDefs = null, bool upkeep = true, ItemTexts? itemTexts = null, int[]? listed = null, JsonArray? areas = null)
+    protected State New(string file, string missions, int[]? permitted = null, JsonObject? rules = null, Facts? facts = null, string[]? items = null, string? itemDefs = null, bool upkeep = true, ItemTexts? itemTexts = null, int[]? listed = null, JsonArray? areas = null, MissionTexts? texts = null)
     {
         var app = APP;
         if (listed is not null)
@@ -74,7 +74,7 @@ public abstract class MissionTestBase : StateTestBase
         var connect = CONNECT;
         connect["ethical"] = permitted is null ? new JsonArray() : new JsonArray([.. Enumerable.Range(0, 59).Select(i => (JsonNode?)new JsonArray([.. permitted.Where(_ => i == 1).Select(a => (JsonNode?)a)]))]);
         connect["species"] = new JsonArray(Enumerable.Range(0, 59).Select(i => (JsonNode?)new JsonObject { ["scale_factor"] = 1.0, ["variant_id"] = i }).ToArray());
-        return new State(Path.Combine(tmp, file), Py.DumpBytes(connect), BASE, ICON, app, LOCALE, TEXTURES, itemDefs: itemDefs is null ? null : JsonNode.Parse(itemDefs)!.AsArray(), offline: false, facts: facts, missionRules: rules, upkeep: upkeep, missionAreas: areas) { ItemTexts = itemTexts ?? ItemTexts.None };
+        return new State(Path.Combine(tmp, file), Py.DumpBytes(connect), BASE, ICON, app, LOCALE, TEXTURES, itemDefs: itemDefs is null ? null : JsonNode.Parse(itemDefs)!.AsArray(), offline: false, facts: facts ?? FactsWithLists(connect), missionRules: rules, upkeep: upkeep, missionAreas: areas) { ItemTexts = itemTexts ?? ItemTexts.None, Texts = texts ?? MissionTexts.None };
     }
 
     /// <summary>One kill of a deer (species 1): the spawn, `hits` shots of the same settings (or one for each of `organs`) and the harvest. `pose` is the player's stance with the shot's flag;
@@ -100,11 +100,13 @@ public abstract class MissionTestBase : StateTestBase
         O($$"""{"event": 11, "individual": {{individual}}, "location": {{location}}}"""),
     ];
 
+    static int clues;  // each clue lies somewhere else, as in the game: a heartbeat equal to the one before is that one sent again (#2375)
+
     /// <summary>A clue (`trackType` 9 is a heard call, 2 footprints, 1 droppings, 0 a blood trail) of an animal that is a deer (species 1) and a male unless said.</summary>
     protected static JsonNode[] Clue(int individual, int trackType, int species = 1, int gender = 0) =>
     [
         O($$"""{"event": 7, "individual": {{individual}}, "species": {{species}}, "gender": {{gender}}, "weight_grams": 90000, "texture": 0, "special": 0}"""),
-        O($$"""{"event": 12, "individual": {{individual}}, "track_type": {{trackType}}}"""),
+        O($$"""{"event": 12, "individual": {{individual}}, "track_type": {{trackType}}, "x": {{Interlocked.Increment(ref clues)}}}"""),
     ];
 
     /// <summary>The player enters (or leaves) a place of the reserve (event 101).</summary>

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Components;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Resurgence.Services;
@@ -60,7 +61,14 @@ public sealed class EventPanelTests : UiContext
             return Task.FromResult(seasonal ?? new SeasonalEvents(play, "halloween_2026", []));
         }
 
-        public Task<Result> SetAsync(bool play) => Task.FromResult(Result.Success);
+        /// <summary>When set, saving the setting answers only once it is completed.</summary>
+        public TaskCompletionSource? Saving { get; init; }
+
+        public async Task<Result> SetAsync(bool play)
+        {
+            if (Saving is { } saving) await saving.Task;
+            return Result.Success;
+        }
     }
 
     static async Task<MockSeasonalEventsService> Service(string? mock, bool play)
@@ -76,7 +84,7 @@ public sealed class EventPanelTests : UiContext
     {
         Services.AddSingleton(events);
         var cut = Render<EventModal>();
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".content")));
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".scroll")));
         return cut;
     }
 
@@ -201,82 +209,6 @@ public sealed class EventPanelTests : UiContext
     }
 
     [Fact]
-    public async Task TheWindowOfAPlayerWhoOptedOutSaysTheEventIsOffAndOffersTheSwitch()
-    {
-        Services.AddSingleton<ISeasonalEventsService>(await Service("events:running", false));
-        var modal = Services.GetRequiredService<ModalService>();
-        modal.Show<EventModal>();
-
-        var cut = Render<EventModal>();
-
-        cut.WaitForAssertion(() => Assert.Contains("event is off for you", cut.Find(".off p").TextContent));
-        Assert.Equal("Halloween 2026", cut.Find("#event-title").TextContent);
-        Assert.Contains("Play seasonal events", cut.Find(".off").TextContent);
-        Assert.False(cut.Find("#play-events-inline").HasAttribute("checked"));
-        Assert.Empty(cut.FindAll(".content"));
-        Assert.Equal(typeof(EventModal), modal.Type);  // it stays open
-
-        cut.Find("#play-events-inline").Change(true);  // turning it on shows the event's panel in the same window
-
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".content")));
-        Assert.Empty(cut.FindAll(".off"));
-    }
-
-    [Theory]
-    [InlineData("events:running", true)]
-    [InlineData("events:locked", false)]
-    public async Task TheWindowAdvisesTurningTheEventOffOnlyWhileItCanBeTurnedOff(string mock, bool advises)
-    {
-        Services.AddSingleton<ISeasonalEventsService>(await Service(mock, true));
-
-        var cut = Render<EventModal>();
-
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".content")));
-        cut.WaitForAssertion(() => Assert.Equal(advises, cut.FindAll(".setting").Count == 1 && cut.Find(".setting").TextContent.Contains("Turn off")));  // at the foot of the window, with the setting
-        Assert.Equal(!advises, cut.FindAll(".event-switch .locked").Count == 1);
-        if (!advises) Assert.True(cut.Find("#play-events-inline").HasAttribute("disabled"));
-    }
-
-    // an event without a campaign (the Christmas one) shows the locked box too
-    [Fact]
-    public async Task ALockedEventWithoutACampaignShowsTheLockedBox()
-    {
-        var data = (await Data()) with { Campaign = null };
-        Services.AddSingleton<ISeasonalEventsService>(new Kept(data, new SeasonalEvents(true, "christmas", [5], Locked: true)));
-
-        var cut = Render<EventModal>();
-
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".event-switch .locked")));
-        Assert.True(cut.Find("#play-events-inline").HasAttribute("disabled"));
-        Assert.Empty(cut.FindAll(".hero"));
-    }
-
-    // the window opens at once with the panel the banner kept; until the lock is known it advises nothing, and a refresh that fails does not bring the advice back
-    sealed class Kept(EventPanelData panel, SeasonalEvents? known = null) : ISeasonalEventsService
-    {
-        public TaskCompletionSource<SeasonalEvents> Status { get; } = new();
-        int panels;
-        public Task<EventPanelData?> PanelAsync(bool fresh = false) => ++panels == 1 ? Task.FromResult<EventPanelData?>(panel) : Task.FromResult<EventPanelData?>(null);
-        public Task<SeasonalEvents> GetAsync() => known is { } k ? Task.FromResult(k) : Status.Task;
-        public Task<Result> SetAsync(bool play) => Task.FromResult(Result.Success);
-    }
-
-    [Fact]
-    public async Task AKeptPanelShowsNoAdviceUntilTheLockIsKnownAndAFailedRefreshKeepsItSo()
-    {
-        var service = new Kept((await Service("events:locked", true).ContinueWith(t => t.Result.PanelAsync().Result))!);
-        Services.AddSingleton<ISeasonalEventsService>(service);
-
-        var cut = Render<EventModal>();
-
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".content")));
-        Assert.Empty(cut.FindAll(".setting"));  // the lock is not known yet
-        service.Status.SetResult(new SeasonalEvents(true, "halloween_2026", [], Locked: true));
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".event-switch .locked")));
-        Assert.Empty(cut.FindAll(".setting"));
-    }
-
-    [Fact]
     public async Task TheBannerStartsThePanelsReadAndPreloadsTheWindowsPicture()
     {
         var events = new Fake(await Data());
@@ -328,12 +260,12 @@ public sealed class EventPanelTests : UiContext
         var window = Render<EventModal>();
 
         Assert.Equal(typeof(EventModal), Services.GetRequiredService<ModalService>().Type);  // open while the read is pending
-        Assert.Equal("Loading", window.Find(".event .loading").TextContent);
+        Assert.Equal("Loading…", window.Find(".event .wait").TextContent);
         Assert.Equal("Loading", window.Find(".event").GetAttribute("aria-label"));  // a name before the title is there
-        Assert.Empty(window.FindAll(".content"));
+        Assert.Empty(window.FindAll(".scroll"));
         server.Gate.SetResult();
         window.WaitForAssertion(() => Assert.Equal("Halloween 2026", window.Find("#event-title").TextContent));
-        Assert.Empty(window.FindAll(".loading"));
+        Assert.Empty(window.FindAll(".wait"));
         Assert.Equal("event-title", window.Find(".event").GetAttribute("aria-labelledby"));
         Assert.Equal(1, server.Panels);  // the window used the banner's request
     }
@@ -345,7 +277,7 @@ public sealed class EventPanelTests : UiContext
         var modal = Services.GetRequiredService<ModalService>();
         modal.Show<EventModal>();
         var window = Render<EventModal>();
-        window.Find(".pending .close").Click();
+        window.Find(".event .close").Click();
         Assert.Null(modal.Type);
 
         modal.Show<EventModal>();
@@ -379,8 +311,9 @@ public sealed class EventPanelTests : UiContext
         var fake = new Fake(await Data());
         var cut = Window(fake);
         var before = fake.Asked.Count(f => f);
+        Open(cut, "Missions");
 
-        cut.Find(".upnext .btn-primary").Click();
+        cut.Find(".activate").Click();
 
         cut.WaitForAssertion(() => Assert.Equal(before + 1, fake.Asked.Count(f => f)));
     }
@@ -431,7 +364,8 @@ public sealed class EventPanelTests : UiContext
         var data = await Data();
         var events = new Steered(data);
         var cut = Steer(events);
-        cut.Find(".upnext .btn-primary").Click();  // a second read while the opening's refresh is still out
+        Open(cut, "Missions");
+        cut.Find(".activate").Click();  // a second read while the opening's refresh is still out
         cut.WaitForAssertion(() => Assert.Equal(2, events.Reads.Count));
 
         events.Reads[1].SetResult(data with { Title = "Newer" });
@@ -501,561 +435,662 @@ public sealed class EventPanelTests : UiContext
         Assert.Equal(typeof(EventModal), Services.GetRequiredService<ModalService>().Type);
     }
 
+    // ---- the window itself
+
+    // a text as it reads, without the markup's line breaks
+    /// <summary>The element the last focus call went to.</summary>
+    string Focused() => ((ElementReference)JSInterop.Invocations["Blazor._internal.domWrapper.focus"].Last().Arguments[0]!).Id;
+
+    // bUnit's markup carries no reference ids here, so what an element's reference is comes from the window's own field
+    static T Referenced<T>(IRenderedComponent<EventModal> cut, string field) => (T)typeof(EventModal).GetField(field, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(cut.Instance)!;
+
+    static string Read(AngleSharp.Dom.IElement element) => string.Join(" ", element.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+    static string Read(IRenderedComponent<EventModal> cut, string selector) => Read(cut.Find(selector));
+
+    static string[] ReadAll(IRenderedComponent<EventModal> cut, string selector) => [.. cut.FindAll(selector).Select(Read)];
+
+    static string[] Menu(IRenderedComponent<EventModal> cut) => ReadAll(cut, ".nav .name");
+
+    // a view of the window by the name of its menu entry
+    static void Open(IRenderedComponent<EventModal> cut, string name) => cut.FindAll(".nav").First(b => b.QuerySelector(".name")!.TextContent == name).Click();
+
+    [Fact]
+    public async Task TheMenuListsAViewForEachKindOfDataTheEventHas()
+    {
+        var full = await Data("events:christmas:full");
+
+        Assert.Equal(["Campaign", "Presents", "Missions", "Competitions", "Animals", "Store"], Menu(Window(new Fake(full))));
+    }
+
+    [Fact]
+    public async Task ASmallEventHasOnlyItsViewsInTheMenu()
+    {
+        var full = await Data("events:christmas:full");
+
+        var cut = Window(new Fake(full with { Presents = null, Animals = null, Competitions = [], Items = [] }));
+
+        Assert.Equal(["Campaign", "Missions"], Menu(cut));
+    }
+
+    [Fact]
+    public async Task TheMenuSaysThePlayersStateAndMarksWhatIsDone()
+    {
+        using var _ = new Culture("en-US").Set();
+
+        var data = await Data("events:christmas:full");
+
+        var cut = Window(new Fake(data with { Campaign = data.Campaign! with { Own = 23, Qualified = true }, Presents = data.Presents! with { Own = 14, Qualified = true } }));
+
+        var states = cut.FindAll(".nav").Select(b => (b.QuerySelector(".name")!.TextContent, State: b.QuerySelector(".own > span:last-child")?.TextContent, Done: b.QuerySelector(".own .check") is not null));
+        Assert.Equal([
+            ("Campaign", "23 reindeer", true), ("Presents", "14 presents", true), ("Missions", "12 of 30", false), ("Competitions", "best place 14", false),
+            ("Animals", null, false), ("Store", null, false)], states);
+    }
+
+    [Fact]
+    public async Task AnUnfinishedCampaignAndPresentsSayHowFarThePlayerIs()
+    {
+        using var _ = new Culture("en-US").Set();
+
+        var cut = Window(await Service("events:christmas:short", true));
+
+        Assert.Equal(["6 of 10", "4 of 10"], ReadAll(cut, ".nav .own").Take(2));
+    }
+
+    [Fact]
+    public async Task AChosenViewIsMarkedAndShownAlone()
+    {
+        var cut = Window(new Fake(await Data("events:christmas:full")));
+        Assert.Equal("Campaign", Read(cut, ".nav[aria-current=page] .name"));
+
+        Open(cut, "Store");
+
+        Assert.Equal("Store", Read(cut, ".nav[aria-current=page] .name"));
+        Assert.Equal(4, cut.FindAll(".shop li").Count);
+        Assert.Empty(cut.FindAll(".you, .community"));
+    }
+
+    // ---- the campaign: one sentence for each state of the player
+
+    [Fact]
+    public async Task APlayerOnTheWaySeesWhatIsStillMissingForWhichPrize()
+    {
+        using var _ = new Culture("en-US").Set();
+
+        var cut = Window(await Service("events:christmas", true));
+
+        Assert.Equal("4 more reindeer to win 150 em$", Read(cut, ".you h2"));
+        Assert.Equal("150 em$", Read(cut, ".you h2 .gold"));
+        Assert.Equal("6 of 10 reindeer", cut.Find(".you [role=progressbar]").GetAttribute("aria-valuetext"));
+        Assert.Equal("60 more reindeer raise the prize to 300 em$", Read(cut, ".community h2"));  // the community's next level
+        Assert.Equal("140 so far", Read(cut, ".community .chead p"));
+    }
+
+    [Fact]
+    public async Task WithoutAReachedLevelThePlayerIsToldWhatQualifies()
+    {
+        using var _ = new Culture("en-US").Set();
+        var data = await Data("events:christmas");
+
+        var cut = Window(new Fake(data with { Campaign = data.Campaign! with { Tiers = [.. data.Campaign.Tiers.Select(t => t with { Reached = false })] } }));
+
+        Assert.Equal("4 more reindeer to qualify", Read(cut, ".you h2"));
+    }
+
+    [Theory]
+    [InlineData(23, false, "You win 300 em$", "23 reindeer, 15 were needed")]
+    [InlineData(15, false, "You win 300 em$", "15 of 15 reindeer")]
+    [InlineData(23, true, "You won 900 em$", "23 reindeer, 15 were needed")]
+    public async Task AQualifiedPlayerSeesThePrizeOfTheHighestReachedLevel(int own, bool all, string headline, string count)
+    {
+        using var _ = new Culture("en-US").Set();
+        var data = await Data("events:christmas:full");
+        var campaign = data.Campaign! with { Own = own, Qualified = true, Tiers = all ? [.. data.Campaign.Tiers.Select(t => t with { Reached = true })] : data.Campaign.Tiers };
+
+        var cut = Window(new Fake(data with { Campaign = campaign }));
+
+        Assert.Equal(headline, Read(cut, ".you h2"));
+        Assert.Equal(count, Read(cut, ".you .ok"));
+        Assert.Contains("Paid when the event ends", Read(cut, ".you"));
+        Assert.Empty(cut.FindAll(".you [role=progressbar]"));
+        Assert.Equal(all ? "Every tier is reached" : "1,500 more reindeer raise the prize to 450 em$", Read(cut, ".community h2"));
+        Assert.Equal(all ? 0 : 1, cut.FindAll(".community .chead p").Count);
+    }
+
+    [Fact]
+    public async Task TheBoardShowsTheTopThreeAndThePlayersOwnRowBelowThem()
+    {
+        using var _ = new Culture("en-US").Set();
+
+        var cut = Window(new Fake(await Data("events:christmas:full")));
+
+        Assert.Equal(["1 Frostbite 88", "2 OldTom 71", "3 Snowshoe 60", "84 You 6"], ReadAll(cut, ".board li"));
+    }
+
+    [Fact]
+    public async Task APlayerAmongTheTopThreeIsMarkedThereAndHasNoRowOfTheirOwn()
+    {
+        var data = await Data("events:christmas:full");
+
+        var cut = Window(new Fake(data with { Campaign = data.Campaign! with { Leaderboard = data.Campaign.Leaderboard with { Rank = 2 } } }));
+
+        Assert.Equal(3, cut.FindAll(".board li").Count);
+        Assert.Equal("OldTom", cut.Find(".board li.me a").TextContent);
+    }
+
+    [Theory]
+    [InlineData("events:running", null, "Hunt Halloween Feral Hogs", true)]
+    [InlineData("events:running", "easter_2027", "Hunt the event's animals", false)]
+    [InlineData("events:christmas", null, "Hunt Christmas Reindeer in Hemmeldal", false)]
+    public async Task TheCampaignsTextsFollowTheRunningEvent(string mock, string? name, string headline, bool silver)
+    {
+        var data = await Data(mock);
+
+        var cut = Window(name is null ? await Service(mock, true) : new Fake(data with { Name = name }));
+
+        cut.WaitForAssertion(() => Assert.Equal(headline, Read(cut, ".phead h1")));  // the map's name comes with the catalogue
+        Assert.Equal(silver, Read(cut, ".phead").Contains("silver ammunition"));
+    }
+
+    // ---- the presents
+
+    [Theory]
+    [InlineData("events:christmas:short", "6 more presents to get every community gift", null)]
+    [InlineData("events:christmas", "You get every community gift", "12 presents, 10 were needed")]
+    [InlineData("events:christmas:all", "You got every community gift", "15 presents, 10 were needed")]
+    public async Task ThePresentsSayOneSentenceForThePlayersState(string mock, string headline, string? count)
+    {
+        using var _ = new Culture("en-US").Set();
+        var cut = Window(await Service(mock, true));
+
+        Open(cut, "Presents");
+
+        Assert.Equal(headline, Read(cut, ".you h2"));
+        Assert.Equal(count, cut.FindAll(".you .ok").Select(Read).SingleOrDefault());
+    }
+
+    [Fact]
+    public async Task TheCommunityGiftsSayWhatComesNextAndWhatHasArrived()
+    {
+        using var _ = new Culture("en-US").Set();
+        var cut = Window(await Service("events:christmas", true));
+
+        Open(cut, "Presents");
+
+        Assert.Equal("229 more presents unlock the Holiday Sweater", Read(cut, ".community h2"));
+        Assert.Equal(["300", "600", "1,000", "1,500"], ReadAll(cut, ".gifts .min"));
+        Assert.Equal(["Holiday Beanie", "Holiday Sweater", "Classicly Ugly Sweater, Holiday Mittens", "Happy Camper Heated Tent"], ReadAll(cut, ".gifts .name"));
+        Assert.Equal(["Received", "", "", ""], cut.FindAll(".gifts li").Select(li => li.QuerySelector(".st") is { } status ? Read(status) : ""));
+    }
+
+    [Theory]
+    [InlineData(new int[0], "Pick up gift boxes on any map")]
+    [InlineData(new[] { 5, 8 }, "Pick up gift boxes in Hemmeldal, Bushrangers Run")]
+    public async Task ThePresentsSayWhereTheyLie(int[] on, string headline)
+    {
+        var data = await Data("events:christmas:full");
+        var cut = Window(new Fake(data with { Presents = data.Presents! with { Reserves = on } }));
+
+        Open(cut, "Presents");
+
+        cut.WaitForAssertion(() => Assert.Equal(headline, Read(cut, ".phead h1")));
+    }
+
+    [Fact]
+    public async Task EachPresentColourShowsWhatItPaysAndItsOwnPicture()
+    {
+        using var _ = new Culture("en-US").Set();
+        var cut = Window(new Fake(await Data("events:christmas:full")));
+
+        Open(cut, "Presents");
+
+        var golden = cut.FindAll(".colours li")[5];
+        Assert.Contains("10 em$ +", Read(golden.QuerySelector(".gold")!));
+        Assert.Contains("300 gm$", Read(golden));
+        Assert.Equal("event-christmas-present-golden", golden.QuerySelector(".asset-slot")!.TextContent);  // a picture slot without a picture shows its name
+    }
+
+    // ---- the missions
+
+    [Fact]
+    public async Task ALongMissionShowsItsObjectivesInTensBehindTabsAndOnAPhoneInFives()
+    {
+        using var _ = new Culture("en-US").Set();
+        var cut = Window(new Fake(await Data("events:christmas:full")));
+
+        Open(cut, "Missions");
+
+        Assert.Equal("18 more objectives to win 20,000 gm$ + 375 em$", Read(cut, ".mission h2"));
+        Assert.Equal(["1–10", "11–20", "21–30"], ReadAll(cut, ".tabs.tens [role=tab] > span:first-child"));
+        Assert.Equal(["1–5", "6–10", "11–15", "16–20", "21–25", "26–30"], ReadAll(cut, ".tabs.fives [role=tab] > span:first-child"));
+        foreach (var groups in new[] { ".groups.tens", ".groups.fives", ".groups.all" }) Assert.Equal(30, cut.FindAll($"{groups} .goals li").Count);
+        Assert.Equal(Enumerable.Range(11, 10).Select(n => n.ToString()), ReadAll(cut, ".groups.tens .group.sel .n"));  // the next one is 13
+        Assert.Equal("13", Read(cut, ".groups.fives .group.sel .next .n"));
+        Assert.Equal("Next", Read(cut, ".groups.tens .next b"));
+        // a tab's panel is labelled by it, on a phone too; the groups side by side are no tab panels
+        foreach (var tab in cut.FindAll("[role=tab]")) Assert.Equal(tab.Id, cut.Find("#" + tab.GetAttribute("aria-controls")).GetAttribute("aria-labelledby"));
+        Assert.All(cut.FindAll("[role=tabpanel]"), panel => Assert.NotNull(panel.Closest(".groups.tens, .groups.fives")));
+        Assert.Equal(["1–10", "11–20", "21–30"], cut.FindAll(".groups.all [role=group]").Select(g => g.GetAttribute("aria-label")));
+        foreach (var tab in cut.FindAll("[role=tab]")) Assert.NotNull(cut.Find("#" + tab.GetAttribute("aria-controls")));
+        Assert.Equal(["true", "false", "false"], cut.FindAll(".tabs.tens [role=tab]").Select(t => t.QuerySelector(".check") is null ? "false" : "true"));
+        Assert.Equal(["true", "true", "false", "false", "false", "false"], cut.FindAll(".tabs.fives [role=tab]").Select(t => t.QuerySelector(".check") is null ? "false" : "true"));
+
+        cut.FindAll(".tabs.tens [role=tab]")[2].Click();
+
+        Assert.Equal("21", ReadAll(cut, ".groups.tens .group.sel .n")[0]);
+        Assert.Equal("21", ReadAll(cut, ".groups.fives .group.sel .n")[0]);
+    }
+
+    [Theory]
+    [InlineData("ArrowRight", 2)]
+    [InlineData("ArrowLeft", 0)]
+    [InlineData("Home", 0)]
+    [InlineData("End", 2)]
+    public async Task TheArrowKeysMoveAlongTheTabs(string key, int selected)
+    {
+        var cut = Window(new Fake(await Data("events:christmas:full")));
+        Open(cut, "Missions");
+
+        cut.FindAll(".tabs.tens [role=tab]")[1].KeyDown(key);
+
+        var tabs = cut.FindAll(".tabs.tens [role=tab]");
+        Assert.Equal(selected, tabs.ToList().FindIndex(t => t.GetAttribute("aria-selected") == "true"));
+        Assert.Equal(["-1", "-1", "-1"], tabs.Where((_, i) => i != selected).Select(t => t.GetAttribute("tabindex")).Append("-1"));
+        Assert.Equal("0", tabs[selected].GetAttribute("tabindex"));
+        Assert.Equal(Referenced<Dictionary<string, ElementReference>>(cut, "tabButtons")[tabs[selected].Id!].Id, Focused());
+    }
+
+    [Theory]
+    [InlineData(1, new string[0])]
+    [InlineData(10, new string[0])]
+    [InlineData(11, new[] { "1–10", "11" })]
+    [InlineData(23, new[] { "1–10", "11–20", "21–23" })]
+    public async Task OnlyMoreThanTenObjectivesHaveTabs(int count, string[] labels)
+    {
+        var data = await Data("events:christmas:full");
+        var mission = data.Missions[0];
+        var objectives = mission.Mission.Objectives.Take(count).Select(o => o with { Done = false }).ToArray();
+
+        var cut = Window(new Fake(data with { Missions = [mission with { Mission = mission.Mission with { Objectives = objectives }, Done = 0 }] }));
+        Open(cut, "Missions");
+
+        var shown = labels.Length == 0 ? ".groups.one" : ".groups.tens";
+        Assert.Equal(count, cut.FindAll($"{shown} .goals li").Count);
+        Assert.Equal(labels, ReadAll(cut, ".tabs.tens [role=tab] > span:first-child"));
+        Assert.Equal(labels.Length, cut.FindAll(".groups.tens [role=tabpanel]").Count);
+        if (labels.Length == 0) Assert.Empty(cut.FindAll("[role=tabpanel], [role=tab]"));
+        Assert.Equal("1", Read(cut, $"{shown} .group.sel .next .n"));
+    }
+
+    [Fact]
+    public async Task AFinishedMissionSaysWhatWasWon()
+    {
+        using var _ = new Culture("en-US").Set();
+        var cut = Window(await Service("events:christmas:all", true));
+
+        Open(cut, "Missions");
+
+        Assert.Equal("You finished the missions", Read(cut, ".phead h1"));
+        Assert.Equal("You won 20,000 gm$ + 375 em$", Read(cut, ".mission h2"));
+        Assert.Equal("3 of 3 objectives", Read(cut, ".mission .ok"));
+        Assert.Equal(3, cut.FindAll(".groups.one .goals li.done").Count);
+        Assert.Equal("You also got", Read(cut, ".mission .also h3"));
+        Assert.Equal("Mission trophy", ReadAll(cut, ".rewards li > span:last-child")[^1]);
+    }
+
+    [Theory]
+    [InlineData(6, 528, "4 more days to win the fox trophy")]
+    [InlineData(6, 6, "The fox trophy needs 10 days")]  // the last day: not enough days are left
+    [InlineData(9, 6, "1 more day to win the fox trophy")]
+    [InlineData(10, 6, "You won the fox trophy")]
+    public async Task TheDailyCardSaysTheDaysToTheTrophy(int days, int hoursLeft, string headline)
+    {
+        using var _ = new Culture("en-US").Set();
+        var data = await Data("events:christmas:full");
+        var cut = Window(new Fake(data with { End = DateTimeOffset.UtcNow.AddHours(hoursLeft), Daily = data.Daily! with { Days = days } }));
+
+        Open(cut, "Missions");
+
+        Assert.Equal(headline, Read(cut, ".daily h2"));
+    }
+
+    [Theory]
+    [InlineData(new[] { "100 gm$", "Next special reward: a trophy" }, "Today: Spot a male Rusa Deer in Hirschfelden, 100 gm$")]
+    [InlineData(new string[0], "Today: Spot a male Rusa Deer in Hirschfelden, ")]
+    public async Task TheDailyCardShowsTodaysMissionAndTheStreakOfTheDailyPage(string[] rewards, string today)
+    {
+        using var _ = new Culture("en-US").Set();
+        var missions = ServiceSpy<IMissionsService>.Wrap(new MockMissionsService(), out var spy);
+        var calendar = await new MockMissionsService().DailyAsync();
+        calendar = calendar with { Missions = [.. calendar.Missions.Select(m => m with { Rewards = rewards })] };
+        spy.Replace["DailyAsync"] = _ => Task.FromResult(calendar);
+        Services.AddSingleton(missions);
+        var cut = Window(await Service("events:christmas", true));
+
+        Open(cut, "Missions");
+
+        cut.WaitForAssertion(() => Assert.StartsWith(today, Read(cut, ".daily .today")));
+        Assert.Equal(7, cut.FindAll(".streak li").Count);
+        Assert.Single(cut.FindAll(".streak li[aria-current=date]"));
+        Assert.Equal("/missions/daily", cut.Find(".daily a").GetAttribute("href"));
+    }
+
+    // ---- the competitions
+
+    [Fact]
+    public async Task TheCompetitionsShowTheOwnPlaceThePlaceToBeatAndThePrizes()
+    {
+        using var _ = new Culture("en-US").Set();
+        var cut = Window(new Fake(await Data("events:christmas:full")));
+
+        Open(cut, "Competitions");
+
+        Assert.Equal(["Top Reindeer", "Top Fox", "Yule Cat", "Moose of the Week: Heaviest"], ReadAll(cut, ".now tbody a"));  // the whole event's first
+        var first = cut.Find(".now tbody tr");
+        Assert.Equal("14th, 30.5", Read(first.QuerySelector(".place .v")!));
+        Assert.Equal("60.1", Read(first.QuerySelector(".third .v")!));
+        Assert.Equal("600 / 300 / 200 em$", Read(first.QuerySelector(".prize")!));
+        Assert.StartsWith("Highest score", Read(first.QuerySelector(".sub")!));
+        Assert.DoesNotContain("Heaviest animal", Read(cut.FindAll(".now tbody tr")[3]));  // the name says what counts
+        var ended = cut.FindAll(".later tbody tr").Single(r => r.QuerySelector("a")!.TextContent == "Roe Deer Week");
+        Assert.Equal("You came 2nd: 225 em$", Read(ended.QuerySelector(".result")!));
+    }
+
+    [Theory]
+    [InlineData("en", 1, "One")]
+    [InlineData("en", 2, "Two")]
+    [InlineData("en", 3, "Few")]
+    [InlineData("en", 11, "Other")]
+    [InlineData("en", 22, "Two")]
+    [InlineData("fr", 1, "One")]
+    [InlineData("fr", 21, "Other")]
+    [InlineData("sv", 2, "One")]
+    [InlineData("sv", 12, "Other")]
+    [InlineData("de", 1, "Other")]
+    public void APlaceHasTheOrdinalFormOfItsLanguage(string language, int place, string form) => Assert.Equal(form, EventWindow.OrdinalForm(language, place));
+
+    // ---- the animals
+
+    [Fact]
+    public async Task TheVariantsOfAnAnimalShareACardAndSayTheirChances()
+    {
+        using var _ = new Culture("en-US").Set();
+        var cut = Window(new Fake(await Data("events:christmas:full")));
+
+        Open(cut, "Animals");
+
+        Assert.Equal("Pick a map to see its animals", Read(cut, ".phead h1"));
+        Assert.Equal(["Christmas Reindeer", "Clarice", "Christmas Fox", "Yule Cat", "Christmas Moose", "Christmas Roe Deer"], ReadAll(cut, ".animals h2"));
+        var cards = cut.FindAll(".animals > li");
+        Assert.Equal("10 % of female reindeer", Read(cards[1].QuerySelector(".chances li")!));
+        Assert.Equal(["Hearth 50 %", "Evergreen 10 %", "Solstice 5 %"], cards[2].QuerySelectorAll(".chances li").Select(Read));
+        Assert.Equal("Solstice 5 %", Read(cards[2].QuerySelector(".chances .rarest")!));
+        Assert.Equal(["Classic every roe deer", "Snowy Spruce 10 % of bucks"], cards[5].QuerySelectorAll(".chances li").Select(Read));
+        Assert.Equal(3, cards[2].QuerySelectorAll(".asset-slot").Length);
+    }
+
+    [Fact]
+    public async Task AChosenMapShowsItsAnimalsAndTheHeadlineAnswers()
+    {
+        using var _ = new Culture("en-US").Set();
+        var cut = Window(new Fake(await Data("events:christmas:full")));
+        Open(cut, "Animals");
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".maps")));
+
+        cut.FindAll(".maps button").Single(b => Read(b) == "Hirschfelden").Click();
+
+        Assert.Equal("2 animals in Hirschfelden", Read(cut, ".phead h1"));
+        Assert.Equal(["Christmas Fox", "Christmas Roe Deer"], ReadAll(cut, ".animals h2"));
+        Assert.Equal("Hirschfelden", Read(cut, ".maps [aria-pressed=true]"));
+
+        cut.FindAll(".maps button")[0].Click();
+
+        Assert.Equal("Pick a map to see its animals", Read(cut, ".phead h1"));
+    }
+
+    [Fact]
+    public async Task AnAnimalWithoutReservesLivesOnEveryReserve()
+    {
+        var data = await Data("events:christmas");
+        var cut = Window(new Fake(data with { Animals = [new("yule-cat", 49, null, null, null)] }));
+
+        Open(cut, "Animals");
+
+        Assert.Equal("every reserve", Read(cut, ".animals .about p"));
+    }
+
+    // ---- the store
+
+    [Fact]
+    public async Task TheStoreSaysWhereAnItemIsAlsoWonAndLeadsThere()
+    {
+        var cut = Window(new Fake(await Data("events:christmas:full")));
+        Open(cut, "Store");
+        var items = cut.FindAll(".shop li");
+
+        Assert.Equal(["Also a mission reward"], items[0].QuerySelectorAll(".also button").Select(Read));
+        Assert.Equal(["Also a mission reward", "and community gift"], items[2].QuerySelectorAll(".also button").Select(Read));
+        Assert.Equal(["Also a community gift"], items[3].QuerySelectorAll(".also button").Select(Read));
+        Assert.Equal("/store/item/971", items[0].QuerySelector("a")!.GetAttribute("href"));
+        Assert.Equal("Open in the store: Santa Hat", items[0].QuerySelector("a")!.GetAttribute("aria-label"));
+
+        items[0].QuerySelector(".also button")!.Click();
+
+        Assert.Equal("Missions", Read(cut, ".nav[aria-current=page] .name"));
+    }
+
+    // ---- the time, the hunt and the settings
+
+    [Theory]
+    [InlineData(720, false)]
+    [InlineData(6, true)]
+    public async Task TheTimeLeftStandsOutOnTheLastDay(int hours, bool last)
+    {
+        var data = await Data("events:christmas");
+
+        var cut = Window(new Fake(data with { End = DateTimeOffset.UtcNow.AddHours(hours) }));
+
+        Assert.EndsWith(" left", Read(cut, ".left"));
+        Assert.Equal(last, cut.Find(".left").ClassList.Contains("last"));
+    }
+
     [Fact]
     public async Task TheEndIsTheTimeInTheViewersZone()
     {
         using var culture = new Culture("en-US").Set();
-        Services.AddSingleton<ISeasonalEventsService>(await Service("events:running", true));
-        var cut = Render<EventModal>(p => p.AddCascadingValue("Zone", TimeZoneInfo.FindSystemTimeZoneById("America/New_York")));   // the end is 2026-12-15 00:00 UTC
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".content")));
-        Assert.Contains("until 2026-12-14 19:00", cut.Find(".until").TextContent);
+        var data = await Data();
+        Services.AddSingleton<ISeasonalEventsService>(new Fake(data with { End = new(2030, 1, 15, 0, 0, 0, TimeSpan.Zero) }));
+
+        var cut = Render<EventModal>(p => p.AddCascadingValue("Zone", TimeZoneInfo.FindSystemTimeZoneById("America/New_York")));
+
+        cut.WaitForAssertion(() => Assert.Equal("Ends 2030-01-14 19:00", cut.Find(".left").GetAttribute("title")));
     }
 
-    // a tab of the window by its name
-    static void Open(IRenderedComponent<EventModal> cut, string name) => cut.FindAll(".nav button").First(b => b.TextContent.Trim() == name).Click();
+    [Theory]
+    [InlineData("18,19,20,21,22,23,0", "Start your hunt at 18:00 to 00:00 game time")]
+    [InlineData("6,18", "Start your hunt at 06:00, 18:00 game time")]
+    [InlineData("18", "Start your hunt at 18:00 game time")]
+    [InlineData(null, null)]
+    public async Task HuntNowIsUnderTheHoursTheEventStartsAt(string? hours, string? line)
+    {
+        using var _ = new Culture("en-US").Set();
 
-    // the top three of each competition is behind its button
-    static void OpenTops(IRenderedComponent<EventModal> cut) { for (var i = cut.FindAll(".cc .toggle").Count - 1; i >= 0; i--) cut.FindAll(".cc .toggle")[i].Click(); }
+        var cut = Window(new Fake(await Data("events:christmas"), seasonal: new(true, "christmas_2026", [5], hours?.Split(',').Select(int.Parse).ToArray())));
 
-    static string[] Tabs(IRenderedComponent<EventModal> cut) => [.. cut.FindAll(".nav button").Select(b => b.TextContent.Trim())];
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".settings")));  // the setting is read
+        Assert.Equal(line, cut.FindAll(".hunt p").Select(Read).SingleOrDefault());
+    }
+
+    [Theory]
+    [InlineData(true, "5", "/launch-map/1?map=6", null)]
+    [InlineData(true, "0,1", "/dashboard", null)]  // no single main map
+    [InlineData(false, "5", "/download", "hunter-resurgence://open")]  // the website opens the launcher, as the menu does
+    public async Task HuntNowStartsAHuntAsTheMenuDoesAndClosesTheWindow(bool launcher, string reserves, string href, string? launch)
+    {
+        Services.AddSingleton<ISeasonalEventsService>(new Fake(await Data("events:christmas"), seasonal: new(true, "christmas_2026", [.. reserves.Split(',').Select(int.Parse)])));
+        Services.GetRequiredService<HostMode>().Launcher = launcher;
+        var modal = Services.GetRequiredService<ModalService>();
+        modal.Show<EventModal>();
+        var cut = Render<EventModal>();
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".settings")));
+
+        var hunt = cut.Find(".hunt a");
+
+        Assert.Equal(href, hunt.GetAttribute("href"));
+        Assert.Equal(launch, hunt.GetAttribute("data-launch"));
+        hunt.Click();
+        Assert.Null(modal.Type);
+    }
+
+    [Fact]
+    public async Task TheWindowOfAPlayerWhoOptedOutSaysTheEventIsOffAndOffersTheSwitch()
+    {
+        Services.AddSingleton<ISeasonalEventsService>(await Service("events:running", false));
+        var modal = Services.GetRequiredService<ModalService>();
+        modal.Show<EventModal>();
+
+        var cut = Render<EventModal>();
+
+        cut.WaitForAssertion(() => Assert.Equal("The event is off for you.", Read(cut, ".offcard > p")));
+        Assert.Equal("Halloween 2026", cut.Find("#event-title").TextContent);
+        Assert.False(cut.Find("#play-events-inline").HasAttribute("checked"));
+        Assert.Empty(cut.FindAll(".scroll"));
+        Assert.Equal(typeof(EventModal), modal.Type);  // it stays open
+
+        cut.Find("#play-events-inline").Change(true);  // turning it on shows the event's panel in the same window
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".scroll")));
+        Assert.Empty(cut.FindAll(".offcard"));
+    }
+
+    [Fact]
+    public async Task TurningTheEventOffAndOnLeavesTheFocusInTheWindow()
+    {
+        var events = await Service("events:running", true);
+        var cut = Window(events);
+        cut.WaitForAssertion(() => cut.Find(".settings > button"));
+        cut.Find(".settings > button").Click();
+        var before = JSInterop.Invocations["Blazor._internal.domWrapper.focus"].Count;
+
+        cut.Find(".setup input").Change(false);
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".offcard")));
+        Assert.Equal(before + 1, JSInterop.Invocations["Blazor._internal.domWrapper.focus"].Count);
+        Assert.Equal(Referenced<ElementReference>(cut, "box").Id, Focused());
+
+        cut.Find(".offcard input").Change(true);
+
+        cut.WaitForAssertion(() => Assert.Equal(before + 2, JSInterop.Invocations["Blazor._internal.domWrapper.focus"].Count));
+        Assert.Equal(Referenced<ElementReference>(cut, "box").Id, Focused());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AWindowClosedWhileTheSettingIsSavedTakesNoFocus(bool on)
+    {
+        var saving = new TaskCompletionSource();
+        Services.AddSingleton<ISeasonalEventsService>(new Fake(on ? await Data() : null, on) { Saving = saving });
+        var cut = Render<EventModal>();
+        if (on) cut.WaitForElement(".settings > button").Click();
+        cut.WaitForElement(on ? ".setup input" : ".offcard input").Change(!on);
+        var before = JSInterop.Invocations["Blazor._internal.domWrapper.focus"].Count;
+
+        await DisposeComponentsAsync();
+        await Renderer.Dispatcher.InvokeAsync(saving.SetResult);
+        await Renderer.Dispatcher.InvokeAsync(() => { });
+
+        Assert.Equal(before, JSInterop.Invocations["Blazor._internal.domWrapper.focus"].Count);  // the element is gone: a focus call would throw
+    }
+
+    [Fact]
+    public async Task AnEventWithoutLevelsPromisesNoneAndCallsNoneReached()
+    {
+        using var _ = new Culture("en-US").Set();
+        var data = await Data("events:christmas:full");
+
+        var cut = Window(new Fake(data with { Campaign = data.Campaign! with { Tiers = [] }, Presents = data.Presents! with { Tiers = [] } }));
+
+        Assert.Empty(cut.FindAll(".community"));
+        Open(cut, "Presents");
+        Assert.Empty(cut.FindAll(".community, .you h2"));
+        Assert.Equal("4 of 10", Read(cut, ".you .bar b"));
+    }
+
+    [Fact]
+    public async Task ACardSharedWithAnAnimalOfEveryReserveNamesEveryReserve()
+    {
+        using var _ = new Culture("en-US").Set();
+        var data = await Data("events:christmas:full");
+        var moose = data.Animals!.First(a => a.Key == "moose");
+
+        var cut = Window(new Fake(data with { Animals = [moose with { Reserves = null }, moose with { Key = "moose-rime", Reserves = [4] }] }));
+        Open(cut, "Animals");
+
+        Assert.Equal("every reserve", Read(cut, ".animals .about p"));
+    }
+
+    [Fact]
+    public async Task TheSettingsTurnTheEventOffAndEscapeClosesThemBeforeTheWindow()
+    {
+        Services.AddSingleton<ISeasonalEventsService>(await Service("events:running", true));
+        var modal = Services.GetRequiredService<ModalService>();
+        modal.Show<EventModal>();
+        var cut = Render<EventModal>();
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".settings")));
+        Assert.Empty(cut.FindAll(".setup"));
+        var escape = new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Escape" };
+
+        cut.Find(".settings > button").Click();
+        Assert.Contains("Play seasonal events", Read(cut, ".setup"));
+        Assert.Contains("Turn it off to hunt the normal animals", Read(cut, ".setup"));
+        cut.Find(".event").KeyDown(escape);
+        Assert.Empty(cut.FindAll(".setup"));
+        // the focus stays in the window, so the next Escape reaches it
+        Assert.Equal(Referenced<ElementReference>(cut, "settingsButton").Id, Focused());
+        Assert.Equal(typeof(EventModal), modal.Type);
+
+        cut.Find(".settings > button").Click();
+        cut.Find("#play-events-inline").Change(false);
+
+        cut.WaitForAssertion(() => Assert.Equal("The event is off for you.", Read(cut, ".offcard > p")));
+    }
+
+    [Fact]
+    public async Task ALockedEventCannotBeTurnedOffAndSaysSo()
+    {
+        var cut = Window(await Service("events:locked", true));
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".settings")));
+
+        cut.Find(".settings > button").Click();
+
+        Assert.Equal("This event can't be turned off.", Read(cut, ".setup .locked"));
+        Assert.True(cut.Find("#play-events-inline").HasAttribute("disabled"));
+        Assert.DoesNotContain("Turn it off", Read(cut, ".setup"));
+    }
+
+    // ---- the frame
 
     [Fact]
     public async Task TheCountsAreWrittenInTheUiCulture()
     {
         using var _ = new Culture("de-DE").Set();
 
-        var cut = Window(await Service("events:running", true));
+        var cut = Window(new Fake(await Data("events:christmas:full")));
 
-        Assert.Equal("1.240", cut.Find(".hero .big-n").TextContent);
-        Assert.Equal("2.500", cut.FindAll(".hero .tier .min")[4].TextContent);
+        Assert.Equal("3.000 so far", Read(cut, ".community .chead p"));
+        Assert.Equal("11.000", ReadAll(cut, ".tiers .min")[^1]);
     }
 
     [Fact]
-    public async Task TheWindowShowsTheTitleTheEndAndThePictureOfTheEvent()
+    public async Task TheWindowShowsTheTitleAndTheEventsScene()
     {
-        using var culture = new Culture("en-US").Set();
         var cut = Window(await Service("events:running", true));
 
         Assert.Equal("Halloween 2026", cut.Find("#event-title").TextContent);
-        Assert.Contains("until 2026-12-15 00:00", cut.Find(".until").TextContent);
         Assert.Equal("event-halloween_2026-background", cut.Find(".asset-slot.scene").TextContent);  // a picture slot without a picture shows its name
-    }
-
-    [Theory]
-    [InlineData("events:running", new[] { "Overview", "Campaign & presents", "Missions", "Competitions", "Store" })]
-    [InlineData("events:christmas:full", new[] { "Overview", "Campaign & presents", "Animals", "Missions", "Competitions", "Store" })]
-    public async Task TheWindowHasATabForEachKindOfDataTheEventHas(string mock, string[] tabs)
-    {
-        Assert.Equal(tabs, Tabs(Window(await Service(mock, true))));
-    }
-
-    [Fact]
-    public async Task AnEventWithoutAnimalsOrCompetitionsHasNeitherTheirTabsNorTheirBlocks()
-    {
-        var data = await Data("events:christmas:full");
-
-        var cut = Window(new Fake(data with { Animals = null, Competitions = [] }));
-
-        Assert.Equal(["Overview", "Campaign & presents", "Missions", "Store"], Tabs(cut));
-        Assert.Empty(cut.FindAll(".strip, .comps"));
-    }
-
-    // the texts follow the event's name without its year: the Halloween ones, the reindeer ones, and the neutral ones (no species, no silver) for a name without texts of its own
-    [Theory]
-    [InlineData("events:christmas", "christmas", "Hunt Christmas Reindeer in Hemmeldal", "Level 2 reward: 200 reindeer, 300 em$, trophy")]
-    [InlineData("events:running", "halloween_2026", "Hunt Halloween Feral Hogs", "Level 2 reward: 1,000 hogs, 300 em$, lantern")]
-    [InlineData("events:running", "easter_2027", "Hunt the event's animals", "Level 2 reward: 1,000 kills, 300 em$, trophy")]
-    public async Task TheWindowsTextsFollowTheRunningEvent(string mock, string name, string rule, string tip)
-    {
-        using var _ = new Culture("en-US").Set();
-        var cut = Window(new Fake((await Data(mock)) with { Name = name }));
-        Open(cut, "Campaign & presents");
-
-        Assert.StartsWith(rule, cut.Find(".phead .mut").TextContent);
-        Assert.Equal(tip, cut.FindAll(".hero .tier")[1].GetAttribute("title"));
-        cut.WaitForAssertion(() => Assert.Contains("Turn off \"Play seasonal events\"", cut.Find(".setting").TextContent));  // the advice to turn the event off is with the setting, not with the ammunition
-    }
-
-    [Fact]
-    public async Task TheCommunityBarShowsTheReachedLevelsTheFillAndTheHogsToTheNextLevel()
-    {
-        using var _ = new Culture("en-US").Set();
-        var cut = Window(await Service("events:running", true));
-
-        Assert.Equal([true, true, false, false, false], cut.FindAll(".hero .tier").Select(t => t.ClassList.Contains("reached")));
-        Assert.Equal(["150 em$", "300 em$", "350 em$", "400 em$", "500 em$"], cut.FindAll(".hero .tier .em").Select(e => e.TextContent));  // each level pays its own em$, not a running total
-        Assert.StartsWith("Level 1 reward: 500 hogs, 150 em$, lantern", cut.FindAll(".hero .tier")[0].GetAttribute("title"));  // replaced by level 2: it says so
-        Assert.Equal("Level 3 reward: 1,500 hogs, 350 em$, lantern", cut.FindAll(".hero .tier")[2].GetAttribute("title"));
-        Assert.Equal("Level 5 reward: 2,500 hogs, 500 em$, lantern", cut.FindAll(".hero .tier")[4].GetAttribute("title"));
-        Assert.Equal("trophy-halloween-2026-campaign-gold", cut.FindAll(".hero .tier .asset-slot")[4].TextContent);
-        Assert.Equal("width:49.6%", cut.Find(".hero .bar.seg i").GetAttribute("style"));  // two levels of five (40%) and 240 of the 500 hogs to the third
-        Assert.Equal("--n:5", cut.Find(".hero .bar.seg").GetAttribute("style"));  // one segment for each level
-        Assert.Equal("1,240", cut.Find(".hero .big-n").TextContent);
-        Assert.Contains("260 to the next tier", cut.Find(".hero .heads").TextContent);
-        Assert.Contains("next", cut.FindAll(".hero .tier")[2].ClassList);
-    }
-
-    [Fact]
-    public async Task TheLevelsEmIsItsOwnWhateverTheFacts()
-    {
-        using var _ = new Culture("en-US").Set();
-        var data = await Data();
-        int[] ems = [10, 20, 40, 5, 1];
-        var own = data with { Campaign = data.Campaign! with { Tiers = [.. data.Campaign.Tiers.Select((t, i) => t with { Em = ems[i] })] } };
-
-        var cut = Window(new Fake(own));
-
-        Assert.Equal(["10 em$", "20 em$", "40 em$", "5 em$", "1 em$"], cut.FindAll(".hero .tier .em").Select(e => e.TextContent));
-        Assert.Contains("40 em$", cut.FindAll(".hero .tier")[2].GetAttribute("title"));
-    }
-
-    [Theory]
-    [InlineData(2, new[] { true, false, false, false, false })]  // the lantern of level 2 is the one given; 3 to 5 may still be
-    [InlineData(5, new[] { true, true, true, true, false })]
-    [InlineData(0, new[] { false, false, false, false, false })]
-    public async Task OnlyTheReachedLanternsBelowTheHighestReachedAreReplaced(int reached, bool[] replaced)
-    {
-        var data = await Data();
-        var cut = Window(new Fake(data with { Campaign = data.Campaign! with { Tiers = [.. data.Campaign.Tiers.Select((t, i) => t with { Reached = i < reached })] } }));
-
-        Assert.Equal(replaced, cut.FindAll(".hero .tier").Select(t => t.ClassList.Contains("replaced")));
-        Assert.All(cut.FindAll(".hero .tier"), t => Assert.Contains("hogs", t.GetAttribute("title")));  // a replaced lantern keeps its tooltip
-        Assert.Equal(replaced, cut.FindAll(".hero .tier").Select(t => t.GetAttribute("title")!.Contains("prize not given: a higher level is reached")));
-    }
-
-    [Fact]
-    public async Task WhenEveryLevelIsReachedTheBarIsFullAndTheTextSaysSo()
-    {
-        var data = await Data();
-        var all = data with { Campaign = data.Campaign! with { Community = 2600, Tiers = [.. data.Campaign.Tiers.Select(t => t with { Reached = true })] } };
-
-        var cut = Window(new Fake(all));
-
-        Assert.Equal(5, cut.FindAll(".hero .tier.reached").Count);
-        Assert.Equal("width:100%", cut.Find(".hero .bar.seg i").GetAttribute("style"));
-        Assert.Contains("All prizes reached!", cut.Find(".hero .heads").TextContent);
-        Assert.Empty(cut.FindAll(".hero .tier.next"));
-    }
-
-    [Fact]
-    public async Task TheOwnBarShowsTheHogsToQualifyAndNoRewardYet()
-    {
-        var cut = Window(await Service("events:running", true));
-
-        Assert.Equal("Your score: 18 hogs · 12 to qualify", cut.Find(".ownrow .line").TextContent);
-        Assert.Equal("width:60%", cut.Find(".ownrow .bar i").GetAttribute("style"));
-        Assert.Empty(cut.FindAll(".ownrow .chip"));  // not qualified: nothing is paid
-        Assert.Equal("none yet", cut.FindAll(".mine .r b")[1].TextContent);
-    }
-
-    [Fact]
-    public async Task AQualifiedPlayerSeesTheFullBarTheCongratulationAndTheRewardOfTheHighestLevelOnly()
-    {
-        using var _ = new Culture("en-US").Set();
-        var cut = Window(await Service("event:qualified", true));
-
-        Assert.Equal("Qualified for the community prizes!", cut.Find(".ownrow .line").TextContent);
-        Assert.Equal("width:100%", cut.Find(".ownrow .bar i").GetAttribute("style"));  // 34 of 30 is not above the bar
-        Assert.Equal("Reward now: 300 em$ · highest tier only", cut.Find(".ownrow .chip").TextContent);  // levels 1 and 2 are reached: 300, not 450
-        Assert.Equal("300 em$", cut.FindAll(".mine .r b")[1].TextContent);
-        Assert.Equal("qualified ✓ 34", cut.FindAll(".mine .r b")[0].TextContent);
-    }
-
-    [Fact]
-    public async Task TheOwnBarIsNeverEmpty()
-    {
-        var data = await Data();
-
-        var cut = Window(new Fake(data with { Campaign = data.Campaign! with { Own = 0 } }));
-
-        Assert.Equal("width:1%", cut.Find(".ownrow .bar i").GetAttribute("style"));
-        Assert.Equal("Your score: 0 hogs · 30 to qualify", cut.Find(".ownrow .line").TextContent);
-    }
-
-    [Theory]
-    [InlineData("events:running", 9)]
-    [InlineData("event:qualified", 5)]
-    public async Task TheBoardListsTheTopThreeAndSaysAnOwnRankBelowThem(string mock, int rank)
-    {
-        var cut = Window(await Service(mock, true));
-        Open(cut, "Campaign & presents");
-
-        var rows = cut.FindAll(".board .row");
-        Assert.Equal(["1", "2", "3"], rows.Select(r => r.QuerySelector(".n")!.TextContent));
-        Assert.Equal("/profile/Nightfall", rows[0].QuerySelector("a")!.GetAttribute("href"));
-        Assert.Empty(cut.FindAll(".board .row.own"));
-        Assert.Equal($"Your rank: {rank}", cut.Find(".board .rank").TextContent);  // below the top 3: the line says it
-        Assert.Equal("200 hogs", rows[0].QuerySelector(".count")!.TextContent);  // right-aligned count with its word
-    }
-
-    [Theory]
-    [InlineData(77, "Your rank: 77")]  // outside the list
-    [InlineData(null, "You are not ranked yet.")]
-    public async Task TheBoardSaysAnOwnRankOutsideTheListAndToldAPlayerWithoutOneSo(int? rank, string says)
-    {
-        var data = await Data();
-
-        var cut = Window(new Fake(data with { Campaign = data.Campaign! with { Leaderboard = data.Campaign.Leaderboard with { Rank = rank } } }));
-        Open(cut, "Campaign & presents");
-
-        Assert.Equal(says, cut.Find(".board .rank").TextContent);
-        Assert.Empty(cut.FindAll(".board .row.own"));
-    }
-
-    [Fact]
-    public async Task TheCampaignTabListsTheLevelsWithTheirStateAndSaysOnlyTheHighestIsPaid()
-    {
-        var cut = Window(await Service("events:running", true));
-        Open(cut, "Campaign & presents");
-
-        Assert.Equal(["reached", "reached", "Next", "Locked", "Locked"], cut.FindAll(".hero.big .tier .st .tx").Select(s => s.TextContent));
-        Assert.Contains("Only the highest tier reached is paid", cut.Find(".hero.big > .note").TextContent);
-    }
-
-    [Fact]
-    public async Task TheMissionsTabListsItsObjectivesFoldedAndItsRewardsWithPictures()
-    {
-        using var _ = new Culture("en-US").Set();
-        var cut = Window(await Service("events:running", true));
-        Open(cut, "Missions");
-
-        Assert.Contains("Progressive Pursuits", cut.Find(".mission h3").TextContent);
-        Assert.Contains("Finish them all to gain the trophy.", cut.Find(".mission .desc").TextContent);
-        Assert.Equal("Mission 1201", cut.Find(".mission .kicker").TextContent);
-        Assert.Equal("18 / 30", cut.Find(".mission .count").TextContent);
-        Assert.Equal(30, cut.FindAll(".pips i").Count);
-        Assert.Equal(18, cut.FindAll(".pips i.on").Count);
-        var tiles = cut.FindAll(".rw4 .reward").Select(r => r.TextContent.Trim()).ToList();
-        Assert.Equal(["15,000gm$", "450em$", "13items"], tiles[..3]);
-        Assert.EndsWith("Halloween 2026 Mission", tiles[3]);  // the item rewards are counted from their "6×" names
-        Assert.Equal("trophy-halloween-2026-mission", cut.FindAll(".rw4 .asset-slot")[0].TextContent);
-        Assert.Single(cut.FindAll(".mission .btn-primary"));  // an available mission is activated here
-        Assert.Equal("OL", cut.Find(".objectives").TagName);
-        Assert.Equal(12, cut.FindAll(".objectives li:not(.fold)").Count);  // the 18 done ones are folded
-        Assert.Equal("✓ 18 objectives done · show", cut.Find(".objectives .fold button").TextContent);
-        Assert.Single(cut.FindAll(".objectives li.soon"));
-
-        cut.Find(".objectives .fold button").Click();
-
-        Assert.Equal(30, cut.FindAll(".objectives li:not(.fold)").Count);
-        Assert.Equal(18, cut.FindAll(".objectives li.done").Count);
-        Assert.Equal(18, cut.FindAll(".objectives input[checked]").Count);
-        Assert.All(cut.FindAll(".objectives li:not(.fold)"), o => Assert.Contains("Harvest a Halloween Feral Hog.", o.TextContent));
-        Assert.Equal("true", cut.Find(".objectives .fold button").GetAttribute("aria-expanded"));
-    }
-
-    [Fact]
-    public async Task AFinishedMissionIsMarkedAndNotRepeatedAndTheChristmasWindowLinksToTheDailyMissions()
-    {
-        var done = await Data("events:christmas");
-        var cut = Window(new Fake(done with { Missions = [done.Missions[0] with { Mission = done.Missions[0].Mission with { State = "completed" } }] }));
-        Assert.Equal("/missions/daily", cut.Find(".dailies a").GetAttribute("href"));
-        Assert.Empty(cut.FindAll(".upnext .objs, .upnext .btn-primary"));
-        Assert.EndsWith(" Completed", cut.Find("#event-next + h3").TextContent);  // a space before the badge
-
-        Open(cut, "Missions");
-
-        Assert.Equal("Completed", cut.Find(".mission .state").TextContent);
-        Assert.Empty(cut.FindAll(".mission .objectives, .mission .rw4, .mission .btn"));
-        Assert.Equal("/missions/daily", cut.Find(".dailies a").GetAttribute("href"));
-    }
-
-    [Fact]
-    public async Task AnActiveEventMissionsTitleStandsApartFromItsBadge()
-    {
-        using var _ = new Culture("en-US").Set();
-        var data = await Data("events:running");
-        var cut = Window(new Fake(data with { Missions = [data.Missions[0] with { Mission = data.Missions[0].Mission with { State = "active" } }] }));
-        Open(cut, "Missions");
-
-        Assert.EndsWith(" Active", cut.Find(".mission h3").TextContent);
-    }
-
-    [Fact]
-    public async Task AnEventWithoutDailyTextsOfItsOwnHasNoDailyMissionsBlock()
-    {
-        var cut = Window(new Fake(await Data()));
-
-        Assert.Empty(cut.FindAll(".dailies"));  // the Halloween event has no daily missions of its own
-    }
-
-    [Fact]
-    public async Task TheCompetitionsTabGroupsThemByTheirWeekAndShowsPrizesPortraitsAndStanding()
-    {
-        var cut = Window(await Service("events:christmas:full", true));
-        Open(cut, "Competitions");
-
-        var lanes = cut.FindAll(".lane");
-        Assert.Equal(6, lanes.Count);
-        Assert.Equal(["Top Reindeer", "Top Fox", "Yule Cat"], lanes[0].QuerySelectorAll("h3 a").Select(a => a.TextContent));  // the whole event first
-        Assert.Equal("Whole event", lanes[0].QuerySelector("h3")!.TextContent);
-        Assert.Contains("whole", lanes[0].ClassList);
-        Assert.Equal(["Roe Deer Week"], lanes[1].QuerySelectorAll("h3 a").Select(a => a.TextContent));  // the ended week, by its start
-        Assert.Equal(["Moose of the Week: Heaviest"], lanes[2].QuerySelectorAll("h3 a").Select(a => a.TextContent));
-        Assert.Equal(1, cut.FindAll(".lane.whole").Count);
-        Assert.Equal(5, cut.FindAll(".wkbar > span").Count);  // the weeks of the other lanes, as the timeline
-        var reindeer = cut.FindAll(".cc")[0];
-        Assert.Equal("event-christmas-animal-reindeer", reindeer.QuerySelector(".cph .asset-slot")!.TextContent);  // the competition's animal
-        Assert.Equal(["1 600 em$", "2 300 em$", "3 200 em$"], reindeer.QuerySelectorAll(".medal").Select(m => m.TextContent));
-        Assert.Equal("Highest score", reindeer.QuerySelector(".ct .mut")!.TextContent);
-        Assert.Equal("Your place: 14 (30.5)", reindeer.QuerySelector(".place")!.TextContent);
-        Assert.Equal(["trophy-christmas-2026-competition-gold", "trophy-christmas-2026-competition-silver", "trophy-christmas-2026-competition-bronze"], cut.FindAll(".trophies .asset-slot").Select(s => s.TextContent));
-        var whitetail = cut.FindAll(".cc").Single(c => c.QuerySelector("h3 a")!.TextContent == "Whitetail Week");
-        Assert.Equal("trophy-christmas-2026-competition-gold", whitetail.QuerySelector(".cph .asset-slot")!.TextContent);  // no animal: the first prize's trophy
-        Assert.Equal("Upcoming", whitetail.QuerySelector(".stp")!.TextContent);
-    }
-
-    [Fact]
-    public async Task TheOverviewListsTheRunningCompetitionsAndLeadsToTheTab()
-    {
-        var cut = Window(await Service("events:christmas:full", true));
-
-        Assert.Equal(["Top Reindeer", "Top Fox", "Moose of the Week: Heaviest", "Yule Cat"], cut.FindAll(".comps .live b").Select(b => b.TextContent));  // the running ones, not the upcoming
-        Assert.Equal("All 8 competitions", cut.Find(".comps .btn").TextContent);
-
-        cut.Find(".comps .btn").Click();
-
-        Assert.Equal("Competitions", cut.Find(".nav button.on").TextContent.Trim());
-    }
-
-    [Fact]
-    public async Task TheWindowHasACompetitionsBlockWithTheRunningOnesPlaceAndTopThreeAndTheUpcomingOnesStart()
-    {
-        var cut = Window(new Fake(await Data()));
-        Open(cut, "Competitions");
-        OpenTops(cut);
-
-        var items = cut.FindAll(".cc");
-        Assert.Equal(["Moose of the Week 2", "Top Reindeer", "Yule Cat"], items.Select(a => a.QuerySelector("h3 a")!.TextContent));  // by their window: the moose week (5 days) ends first
-        var (moose, reindeer, yule) = (items[0], items[1], items[2]);
-        Assert.Equal("/competitions/details/1000001", reindeer.QuerySelector("h3 a")!.GetAttribute("href"));
-        Assert.Equal("Your place: 4 (830.8)", reindeer.QuerySelector(".place")!.TextContent);
-        Assert.Equal(["Nightfall", "OldTom", "Ironside"], reindeer.QuerySelectorAll("ol.top a").Select(a => a.TextContent));
-        Assert.Equal("The podium starts at 840.1 (place 3).", reindeer.QuerySelector(".note")!.TextContent);
-        Assert.Equal("4 You 830.8", string.Join(" ", reindeer.QuerySelectorAll("ol.top li.mine span").Select(x => x.TextContent).Where(x => x.Length > 0)));  // below the podium: the own row follows the top three
-        Assert.Equal("Ongoing", reindeer.QuerySelector(".stp")!.TextContent);
-        Assert.Equal("Upcoming", yule.QuerySelector(".stp")!.TextContent);
-        Assert.Null(moose.QuerySelector(".place"));  // an unranked player reads the hint alone, not "Not ranked" and then the same again
-        Assert.StartsWith("You are not ranked yet.", moose.QuerySelector(".note")!.TextContent);
-        Assert.StartsWith("Starts ", yule.QuerySelector(".me")!.TextContent);
-        Assert.Empty(yule.QuerySelectorAll(".place, ol.top"));  // an upcoming one has only its start
-        Assert.Empty(cut.FindAll(".medal"));  // no prizes in the panel: no chips
-    }
-
-    [Fact]
-    public async Task AnEventWithoutCompetitionsHasNoBlock()
-    {
-        var cut = Window(new Fake((await Data()) with { Competitions = [] }));
-
-        Assert.Empty(cut.FindAll("section.comps"));
-    }
-
-    [Fact]
-    public async Task APlayerOnThePodiumIsMarkedInTheTopThreeAndGetsNoSecondRow()
-    {
-        var data = await Data();
-        var comp = data.Competitions![0] with { Own = new(2, "871.9") };
-
-        var cut = Window(new Fake(data with { Competitions = [comp] }));
-        Open(cut, "Competitions");
-        OpenTops(cut);
-
-        var rows = cut.FindAll(".cc ol.top li");
-        Assert.Equal(3, rows.Count);
-        Assert.Equal([false, true, false], rows.Select(r => r.ClassList.Contains("mine")));
-        Assert.Equal("true", rows[1].GetAttribute("aria-current"));
-        Assert.Equal("You are on the podium.", cut.Find(".cc .note").TextContent);
-    }
-
-    [Fact]
-    public async Task ATieAtPlaceTwoLeavesNoEmptyHintParagraph()
-    {
-        var data = await Data();
-        var comp = data.Competitions![0] with { Own = new(4, "30.5"), Top = [new(1, "A", "avatar-2", "9"), new(2, "B", "avatar-3", "8"), new(2, "C", "avatar-5", "8")] };
-
-        var cut = Window(new Fake(data with { Competitions = [comp] }));
-        Open(cut, "Competitions");
-        OpenTops(cut);
-
-        Assert.Empty(cut.FindAll(".cc .note"));
-        Assert.Equal("true", cut.Find(".cc ol.top li.mine").GetAttribute("aria-current"));
-    }
-
-    [Theory]
-    [InlineData(74, "until ", "3d 1h left", false)]  // 3 days 2 hours less a moment
-    [InlineData(5, "Last day: ends ", "left", true)]
-    public async Task TheFactsShowTheEndTheTimeLeftAndTheLastDay(int hours, string until, string left, bool last)
-    {
-        using var _ = new Culture("en-US").Set();
-        var data = await Data("events:christmas");
-
-        var cut = Window(new Fake(data with { End = DateTimeOffset.UtcNow.AddHours(hours) }));
-
-        Assert.StartsWith(until, cut.Find(".facts .until").TextContent);
-        Assert.Equal(last, cut.Find(".facts .until").ClassList.Contains("last"));
-        Assert.Contains(left, cut.Find(".facts .left").TextContent.Replace('\u00A0', ' '));
-    }
-
-    [Fact]
-    public async Task TheWindowSaysWhereAndAtWhatHoursToHuntAndWhereEachAnimalLives()
-    {
-        using var _ = new Culture("en-US").Set();
-
-        var cut = Window(await Service("events:christmas", true));
-
-        cut.WaitForAssertion(() => Assert.Equal("Where: Hirschfelden, Hemmeldal, Val-des-Bois, Bushrangers Run, Whiterime Ridge", cut.Find(".where .map").TextContent));
-        Assert.Equal("Hunts can start between 18:00 and 00:00.", cut.Find(".where .when").TextContent);
-        var rows = cut.FindAll(".where .wh dt").Zip(cut.FindAll(".where .wh dd"), (a, b) => a.TextContent + " | " + b.TextContent).ToList();
-        Assert.Contains("Christmas Reindeer, Clarice, Yule Cat | Hemmeldal", rows);  // the animals of one set of reserves, from the facts' list
-        Assert.Contains("Christmas Roe Deer, Christmas Roe Deer: Snowy Spruce | Hirschfelden, Hemmeldal, Val-des-Bois", rows);
-    }
-
-    [Fact]
-    public async Task TheWindowsWhereListsTheReservesWhereOnlyAnAnimalOfTheEventIsDrawn()
-    {
-        using var _ = new Culture("en-US").Set();
-        var panel = await Data("events:christmas");
-
-        var cut = Window(new Fake(panel, seasonal: new(true, "christmas_2026", [5], Drawn: [4, 9])));
-
-        cut.WaitForAssertion(() => Assert.Equal("Where: Hirschfelden, Hemmeldal, Whiterime Ridge", cut.Find(".where .map").TextContent));
-    }
-
-    [Theory]
-    [InlineData("18", "Hunts start at 18:00.")]
-    [InlineData("6,18", "Hunts start at 06:00, 18:00.")]
-    public async Task WithoutTheCatalogueTheWhereLineIsLeftOutAndASingleHourOrHoursWithGapsAreListed(string hours, string expected)
-    {
-        using var _ = new Culture("en-US").Set();
-        Services.AddSingleton<IServersService>(new NoCatalogue());
-        var panel = await Data("events:christmas");
-
-        var cut = Window(new Fake(panel, seasonal: new(true, "christmas_2026", [5], [.. hours.Split(',').Select(int.Parse)])));
-
-        cut.WaitForAssertion(() => Assert.Equal(expected, cut.Find(".where .when").TextContent));
-        Assert.Empty(cut.FindAll(".where .map"));  // an event on one reserve never says "every reserve" because the names are missing
-    }
-
-    [Fact]
-    public async Task TheOverviewFollowsTheOrderOfWhatToDo()
-    {
-        var cut = Window(await Service("events:christmas", true));
-
-        Assert.Equal(["hero", "strip", "two"], cut.FindAll(".page > *").Select(e => e.ClassList.First()));
-        Assert.Equal(["event-where", "event-dailies", "event-next"], cut.FindAll(".rrail > section h2").Select(h => h.Id));
-        Assert.Equal(["Find the presents!", "Live competitions"], cut.FindAll(".two h2").Select(h => h.TextContent));
-    }
-
-    [Fact]
-    public async Task ThePresentColoursAreShownWithTheirTranslatedNames()
-    {
-        var old = System.Globalization.CultureInfo.CurrentUICulture;
-        System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("de");
-        try
-        {
-            var cut = Window(await Service("events:christmas:full", true));
-
-            var names = cut.FindAll(".colours li b").Select(x => x.TextContent).ToList();
-            Assert.Contains("Gold", names);
-            Assert.Contains("Rot", names);
-            Assert.DoesNotContain("Golden", names);
-        }
-        finally { System.Globalization.CultureInfo.CurrentUICulture = old; }
-    }
-
-    [Fact]
-    public async Task EachPresentColourShowsWhatItPaysAndItsOwnPicture()
-    {
-        var cut = Window(await Service("events:christmas:full", true));
-
-        Assert.Equal(["40 gm$", "50 gm$", "60 gm$", "100 gm$", "150 gm$", "10 em$ + 300 gm$"], cut.FindAll(".presents .colours li > span:last-child").Select(s => s.TextContent));
-        Assert.Equal("event-christmas-present-golden", cut.FindAll(".presents .colours .asset-slot")[5].TextContent);
-    }
-
-    [Fact]
-    public async Task ThePresentsShowTheCommunityBarAndGiftsFirstAndTheOwnShareAfterThem()
-    {
-        var cut = Window(await Service("events:christmas:short", true));
-
-        var parts = cut.FindAll(".presents > .bar, .presents > ol.tiers, .presents > .own").Select(e => e.ClassList.Contains("own") ? "own" : e.ClassList.Contains("bar") ? "bar" : "tiers");
-        Assert.Equal(["bar", "tiers", "own"], parts);
-        Assert.Contains("6 more", cut.Find(".presents .own .line").TextContent);
-    }
-
-    [Fact]
-    public async Task TheAnimalsTabShowsEachCardsPictureNameWhereAndRarity()
-    {
-        using var _ = new Culture("en-US").Set();
-        var data = await Data("events:christmas");
-
-        var cut = Window(new Fake(data));
-        Open(cut, "Animals");
-
-        var cards = cut.FindAll(".acard");
-        Assert.Equal(data.Animals!.Count, cards.Count);
-        var roe = cards.Single(c => c.QuerySelector("h3")!.TextContent == "Christmas Roe Deer: Snowy Spruce");
-        Assert.Equal("About 10 % of roe bucks", roe.QuerySelector(".callout")!.TextContent);
-        Assert.Equal("Hirschfelden, Hemmeldal, Val-des-Bois", roe.QuerySelector(".amaps")!.TextContent);
-        Assert.Equal("event-christmas-animal-roe-snowy-spruce", roe.QuerySelector(".asset-slot")!.TextContent);
-        var moose = cards.Single(c => c.QuerySelector("h3")!.TextContent == "Christmas Moose");
-        Assert.Equal("Replaces every moose on its maps", moose.QuerySelector(".callout")!.TextContent);
-    }
-
-    [Fact]
-    public async Task ACoatShowsItsShareInPercent()
-    {
-        using var _ = new Culture("en-US").Set();
-        var cut = Window(await Service("events:christmas:full", true));
-        Open(cut, "Animals");
-
-        var reindeer = cut.FindAll(".acard")[0];
-        Assert.Equal(["Midnight", "Nordic", "Frost", "Royal"], reindeer.QuerySelectorAll(".coats li span").Select(s => s.TextContent));
-        Assert.Equal(["60 %", "35 %", "4 %", "1 %"], reindeer.QuerySelectorAll(".coats li b").Select(b => b.TextContent));
-        Assert.Equal("60 %", reindeer.QuerySelector(".coats li")!.GetAttribute("title"));
-        Assert.Equal("--w:60%", reindeer.QuerySelector(".coats li i")!.GetAttribute("style"));
-        Assert.Equal("Clarice coat", cut.FindAll(".acard")[1].QuerySelectorAll(".coats li span")[3].TextContent);
-    }
-
-    [Fact]
-    public async Task TheMapChipsShowTheAnimalsOfThatReserveAndTheOnesOnEveryReserve()
-    {
-        var data = await Data("events:christmas:full");
-        var cut = Window(new Fake(data with { Animals = [.. data.Animals!, new("fox", 14, null, null, null)] }));
-        Open(cut, "Animals");
-        Assert.Equal(["All maps", "Hirschfelden", "Hemmeldal", "Val-des-Bois", "Bushrangers Run", "Whiterime Ridge"], cut.FindAll(".chips .chip").Select(c => c.TextContent));
-        Assert.Equal(11, cut.FindAll(".acard").Count);
-
-        cut.FindAll(".chips .chip").First(c => c.TextContent == "Bushrangers Run").Click();
-
-        Assert.Equal(["Christmas Fox: Hearth", "Christmas Fox: Evergreen", "Christmas Fox: Solstice", "fox"], cut.FindAll(".acard h3").Select(h => h.TextContent).Select(x => x == "Events.Animal.fox" ? "fox" : x));  // the three foxes live there, so does an animal without reserves
-        Assert.Equal("true", cut.Find(".chips .chip.on").GetAttribute("aria-pressed"));
-        Assert.Equal("every reserve", cut.FindAll(".acard .amaps").Last().TextContent);
-    }
-
-    [Fact]
-    public async Task TheStoreTabShowsTheItemsTheirGiftsAndTheCommunityGifts()
-    {
-        var cut = Window(await Service("events:christmas:full", true));
-        Open(cut, "Store");
-
-        Assert.Equal(["Santa Hat", "Holiday Beanie", "Holiday Sweater", "Happy Camper Heated Tent"], cut.FindAll(".scard h3").Select(h => h.TextContent));
-        Assert.Equal("/store/item/383", cut.FindAll(".scard a")[2].GetAttribute("href"));
-        Assert.Equal("Also a community gift at 600 presents", cut.FindAll(".scard")[2].QuerySelector("p")!.TextContent);
-        Assert.Null(cut.FindAll(".scard")[0].QuerySelector("p"));  // not a gift
-        Assert.Equal(["Received", "Received", "Next", "Locked"], cut.FindAll(".gifts-card .gifts .status").Select(s => s.TextContent));
-        Assert.Equal("item-383", cut.FindAll(".scard .asset-slot")[2].TextContent);  // the launcher's item slot
-    }
-
-    [Fact]
-    public async Task AnAnimalWithoutReservesLivesOnEveryReserve()
-    {
-        using var _ = new Culture("en-US").Set();
-        var data = await Data("events:christmas");
-
-        var cut = Window(new Fake(data with { Animals = [new("fox", 14, null, null, null)] }));
-        Open(cut, "Animals");
-
-        Assert.Equal("every reserve", cut.Find(".acard .amaps").TextContent);
+        Assert.Contains(AssetImages.Key("event-halloween_2026-scene"), Services.GetRequiredService<AssetImages>().Missing.Keys);  // listed as wanted while the background is drawn
     }
 
     // the real service reads the facts' coats, and each competition's prizes and animal, from the panel
@@ -1088,7 +1123,7 @@ public sealed class EventPanelTests : UiContext
         Assert.Equal(("weight", "lowest"), (comp.Metric, comp.Order));
         Assert.Equal([new EventPrize(1, 600, 0, "trophy-gold"), new EventPrize(2, 300, 10, null)], comp.Prizes);
         Assert.Equal([false, true], data.Competitions.Select(c => c.Ended));
-        Assert.Equal([5], data.Presents!.Reserves);
+        Assert.Equal([5], data.Presents!.Reserves!);
     }
 
     [Theory]
@@ -1113,130 +1148,5 @@ public sealed class EventPanelTests : UiContext
         Assert.Equal(40, EventWindow.Fill(levels, 1000), 6);  // exactly on a level, none of the next share yet
         Assert.Equal(100, EventWindow.Fill([(500, true)], 9000));
         Assert.Equal(0, EventWindow.Fill([(500, false), (900, false)], 0));
-    }
-
-    [Theory]
-    [InlineData(0, 30, 1)]  // never empty
-    [InlineData(18, 30, 60)]
-    [InlineData(34, 30, 100)]  // never above the bar
-    public void TheOwnBarIsBetweenOneAndOneHundredPercent(int own, int qualify, int percent)
-    {
-        Assert.Equal(percent, EventWindow.Own(own, qualify));
-    }
-
-    [Fact]
-    public void TheRewardNowIsTheHighestReachedLevelsOnlyAndOnlyForAQualifiedPlayer()
-    {
-        CampaignTier[] tiers = [new(1, 100, 150, "t1", true), new(2, 200, 300, "t2", true), new(3, 300, 450, "t3", false)];
-        var campaign = new EventCampaign(10, 12, true, 250, tiers, new(null, []), DateTimeOffset.UnixEpoch);
-
-        Assert.Equal(300, EventWindow.RewardNow(campaign));
-        Assert.Equal(0, EventWindow.RewardNow(campaign with { Qualified = false }));
-        Assert.Equal(0, EventWindow.RewardNow(campaign with { Tiers = [.. tiers.Select(t => t with { Reached = false })] }));
-    }
-
-    [Fact]
-    public void ItemRewardsAreCountedFromTheirNames()
-    {
-        MissionReward[] rewards = [new("gm", 5, null, "5 gm$", null), new("item", null, 1, "6× First Aid Kit", null), new("item", null, 2, "Wind Indicator", null), new("item", null, 3, "2× Face Paint", null), new("trophy", null, null, "3× not an item", null)];
-
-        Assert.Equal(9, EventWindow.Items(rewards));
-    }
-
-    [Fact]
-    public void CompetitionsShareALaneWhenTheyShareTheirWindowAndTheEventsOwnIsTheWholeLane()
-    {
-        var start = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
-        var end = start.AddDays(30);
-        EventCompetition C(long id, int from, int until, bool running = true) => new(id, "c" + id, running, start.AddDays(from), start.AddDays(until), null, []);
-
-        var lanes = EventWindow.Lanes([C(1, 10, 17), C(2, 0, 30), C(3, 10, 17, false), C(4, 5, 30), C(5, 0, 7)], start, end);
-
-        Assert.Equal([(true, new long[] { 2 }), (false, new long[] { 5 }), (false, new long[] { 4 }), (false, new long[] { 1, 3 })], lanes.Select(l => (l.Whole, l.Items.Select(c => c.Id).ToArray())));
-        Assert.Equal(start.AddDays(10), lanes[3].From);
-    }
-
-    [Fact]
-    public async Task AnEndedCompetitionShowsItsFinalTopThreeAndTheOwnPlaceButNoHint()
-    {
-        using var _ = new Culture("en-US").Set();
-        var cut = Window(await Service("events:christmas:full", true));
-        Open(cut, "Competitions");
-        OpenTops(cut);
-
-        var ended = cut.FindAll(".cc").Single(c => c.QuerySelector("h3 a")!.TextContent == "Roe Deer Week");
-
-        Assert.Contains("end", ended.ClassList);
-        Assert.Equal("Ended", ended.QuerySelector(".stp")!.TextContent);
-        Assert.Equal("Your place: 2 (54.2)", ended.QuerySelector(".place")!.TextContent);
-        Assert.Equal(["Frostbite", "OldTom", "Snowshoe"], ended.QuerySelectorAll("ol.top a").Select(a => a.TextContent));
-        Assert.Null(ended.QuerySelector(".note"));  // nothing left to win
-    }
-
-    [Theory]
-    [InlineData(new int[0], "every reserve")]
-    [InlineData(new[] { 5, 8 }, "Hemmeldal, Bushrangers Run")]
-    public async Task ThePresentsRowSaysWhereTheyLie(int[] on, string where)
-    {
-        using var _ = new Culture("en-US").Set();
-        var data = await Data("events:christmas:full");
-
-        var cut = Window(new Fake(data with { Presents = data.Presents! with { Reserves = on } }));
-
-        Assert.Equal("Presents", cut.Find(".where .wh dt").TextContent);
-        Assert.Equal(where, cut.Find(".where .wh dd").TextContent);
-    }
-
-    [Fact]
-    public async Task TheMissionsTabShowsTheDailyStreakOfTheDailyPage()
-    {
-        using var _ = new Culture("en-US").Set();
-        var cut = Window(await Service("events:christmas", true));
-        Open(cut, "Missions");
-
-        cut.WaitForAssertion(() => Assert.Equal(7, cut.FindAll(".streak li").Count));
-        var today = cut.FindAll(".streak li.today");
-        Assert.Single(today);
-        Assert.Equal("date", today[0].GetAttribute("aria-current"));
-        Assert.Matches(@"^Day \d+$", today[0].QuerySelector("span")!.TextContent);
-        Assert.All(cut.FindAll(".streak li"), li => Assert.Matches(@"^(Protected|[\d,]+ gm\$)$", li.QuerySelector("b")!.TextContent));
-    }
-
-
-    [Fact]
-    public async Task TheTopThreeOfACompetitionIsBehindAButtonThatToggles()
-    {
-        var cut = Window(new Fake(await Data()));
-        Open(cut, "Competitions");
-        var button = cut.FindAll(".cc .toggle")[0];
-        var region = cut.Find("#" + button.GetAttribute("aria-controls"));  // the button names an element that is there
-
-        Assert.True(region.HasAttribute("hidden"));
-        Assert.Equal("false", button.GetAttribute("aria-expanded"));
-
-        button.Click();
-
-        Assert.False(cut.Find("#" + region.Id).HasAttribute("hidden"));
-        Assert.Equal("true", cut.FindAll(".cc .toggle")[0].GetAttribute("aria-expanded"));
-        cut.FindAll(".cc .toggle")[0].Click();
-        Assert.True(cut.Find("#" + region.Id).HasAttribute("hidden"));
-    }
-
-    [Fact]
-    public async Task ASceneWithoutAFileIsListedAsWantedWhileTheBackgroundIsDrawn()
-    {
-        var cut = Window(await Service("events:running", true));
-
-        Assert.Contains(AssetImages.Key("event-halloween_2026-scene"), Services.GetRequiredService<AssetImages>().Missing.Keys);
-        Assert.Equal("event-halloween_2026-background", cut.Find(".asset-slot.scene").TextContent);
-    }
-
-    [Fact]
-    public async Task TheDailyCardShowsTheDaysOfTheEventsDailyTrophy()
-    {
-        var cut = Window(await Service("events:christmas:full", true));
-
-        Assert.Contains("6 of 10 days", cut.Find(".dailies .dtr").TextContent);
-        Assert.Equal("6", cut.Find(".dailies [role=progressbar]").GetAttribute("aria-valuenow"));
     }
 }

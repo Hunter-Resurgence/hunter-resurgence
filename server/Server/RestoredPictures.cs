@@ -218,40 +218,53 @@ public sealed partial class State
     /// declares is the uploader's and is never used to size a buffer. An entry over the cap throws <see cref="InvalidDataException"/> (the reader refused such a zip already). Returns a warning when the drawn card copies (#1962) of the account could not be swept from the store (the restore itself went through; null: swept).</summary>
     internal string? Unpack(long account, string? zipPath, string? linksPath, Unpacking u)
     {
-        lock (PhotoLock(account))  // a delete of the account holds it around its picture passes (see Uploads.Delete)
+        // the account's picture lock is held for one store call at a time, so that the game's uploads get in between (#1863). The restore lock keeps a delete and another restore out for the whole (the callers hold it already)
+        using var one = RestoreLock(account).Enter();
+        if (!Store.AccountExists(account)) return null;  // deleted since the restore committed: nothing is written for it
+        string? cleanup = null;
+        var pauses = 20;  // for held uploads (OfPictures), in all: 3 s at most, however many uploads the player keeps waiting
+        // a name that is written again below is overwritten, not deleted first: `admin photos-move` takes an upload back when the folder's file is gone, and would take this write back with it (#1863)
+        var coming = u.Files.Select(f => f.Name).ToHashSet(StringComparer.Ordinal);
+        if (u.Replace)
         {
-            if (!Store.AccountExists(account)) return null;  // deleted since the restore committed: nothing is written for it
-            string? cleanup = null;
-            if (u.Replace)
-            {
-                cleanup = TrySweepCards(account);  // the drawn copies (#1962): their token was replaced in the restore's transaction, so this is cleanup only and never stops the restore
-                foreach (var name in u.Stale.SelectMany(f => new[] { f, ThumbName(f) }))
-                    Photos.Delete(account, name);
-                foreach (var folder in StoredFolders)
-                    foreach (var p in Photos.List(account, folder + "_"))
-                        Photos.Delete(account, p.Name);
-                Photos.Delete(account, ImportedAvatar);
-            }
-            if (u.Files.Count == 0)
-                return cleanup;
-            using var zip = u.Files.Any(f => !f.Linked) ? ZipFile.OpenRead(zipPath!) : null;
-            using var linked = u.Files.Any(f => f.Linked) ? ZipFile.OpenRead(linksPath!) : null;
-            foreach (var (name, entry, link) in u.Files)
-            {
-                var found = (link ? linked! : zip!).GetEntry(entry) ?? throw new InvalidDataException($"{entry} is not in the zip");
-                using var from = found.Open();
-                using var held = new MemoryStream();
-                var buffer = new byte[81920];
-                int n;
-                while ((n = from.Read(buffer)) > 0)
-                {
-                    if (held.Length + n > EntryCap) throw new InvalidDataException($"{entry} is over {EntryCap} bytes");
-                    held.Write(buffer, 0, n);
-                }
-                Photos.Write(account, name, held.ToArray());
-            }
-            return cleanup;
+            cleanup = TrySweepCards(account);  // the drawn copies (#1962): their token was replaced in the restore's transaction, so this is cleanup only and never stops the restore
+            foreach (var name in u.Stale.SelectMany(f => new[] { f, ThumbName(f) }).Where(n => !coming.Contains(n)))
+                OfPictures(account, () => Photos.Delete(account, name), ref pauses);
+            foreach (var folder in StoredFolders)
+                foreach (var p in Photos.List(account, folder + "_").Where(p => !coming.Contains(p.Name)))
+                    OfPictures(account, () => Photos.Delete(account, p.Name), ref pauses);
+            if (!coming.Contains(ImportedAvatar)) OfPictures(account, () => Photos.Delete(account, ImportedAvatar), ref pauses);
         }
+        if (u.Files.Count == 0)
+            return cleanup;
+        using var zip = u.Files.Any(f => !f.Linked) ? ZipFile.OpenRead(zipPath!) : null;
+        using var linked = u.Files.Any(f => f.Linked) ? ZipFile.OpenRead(linksPath!) : null;
+        foreach (var (name, entry, link) in u.Files)
+        {
+            var found = (link ? linked! : zip!).GetEntry(entry) ?? throw new InvalidDataException($"{entry} is not in the zip");
+            using var from = found.Open();
+            using var held = new MemoryStream();
+            var buffer = new byte[81920];
+            int n;
+            while ((n = from.Read(buffer)) > 0)
+            {
+                if (held.Length + n > EntryCap) throw new InvalidDataException($"{entry} is over {EntryCap} bytes");
+                held.Write(buffer, 0, n);
+            }
+            var bytes = held.ToArray();
+            OfPictures(account, () => Photos.Write(account, name, bytes), ref pauses);
+        }
+        return cleanup;
+    }
+
+    /// <summary>One call of the picture store that changes the account's pictures, under its picture lock.</summary>
+    void OfPictures(long account, Action write, ref int pauses)
+    {
+        lock (PhotoLock(account))
+            write();
+        if (pauses == 0 || !UploadHeld(account)) return;
+        pauses--;
+        Thread.Sleep(150);  // a held upload tries about every 120 ms and waits on no thread in between: this lets it in
     }
 
     /// <summary>A restore that adopted another user id: move the pictures of `from` to `to`, replacing one of the same name there. Each name is read, written under the new id and only then deleted from the old:
@@ -260,26 +273,22 @@ public sealed partial class State
     /// the error reaches the operator, and `from` holds pictures no link serves. The rows hold file names only, so the links (built from the account id) follow.</summary>
     public string? MovePhotos(long from, long to)
     {
-        var (first, second) = from < to ? (from, to) : (to, from);
         string? cardNote = null;
-        lock (PhotoLock(first))
-            lock (PhotoLock(second))  // lower id first: two moves in opposite directions cannot wait on each other
-            {
-                Store.RotateCardToken(to);  // the pictures that arrive change what its cards are of (the other id has no account any more)
-                try
-                {
-                    MoveUnderLock(from, to);
-                }
-                finally
-                {
-                    // the drawn copies (#1962) are not moved: both folders are swept, whether the move went through or not; a store failure is the note returned, it never stops the restore
-                    cardNote = string.Join(" ", new[] { TrySweepCards(from), TrySweepCards(to) }.OfType<string>()) is { Length: > 0 } note ? note : null;
-                }
-            }
+        Store.RotateCardToken(to);  // the pictures that arrive change what its cards are of (the other id has no account any more)
+        try
+        {
+            Move(from, to);
+        }
+        finally
+        {
+            // the drawn copies (#1962) are not moved: both folders are swept, whether the move went through or not; a store failure is the note returned, it never stops the restore
+            cardNote = string.Join(" ", new[] { TrySweepCards(from), TrySweepCards(to) }.OfType<string>()) is { Length: > 0 } note ? note : null;
+        }
         return cardNote;
     }
 
-    void MoveUnderLock(long from, long to)
+    /// <summary>The picture locks of both ids are held for one picture at a time, as in <see cref="Unpack"/>.</summary>
+    void Move(long from, long to)
     {
         IReadOnlyList<PhotoInfo> names;
         try
@@ -294,9 +303,13 @@ public sealed partial class State
         {
             try
             {
-                if (Photos.Read(from, p.Name) is not { } bytes) continue;
-                Photos.Write(to, p.Name, bytes);
-                Photos.Delete(from, p.Name);
+                lock (PhotoLock(Math.Min(from, to)))
+                    lock (PhotoLock(Math.Max(from, to)))  // lower id first: two moves in opposite directions cannot wait on each other
+                    {
+                        if (Photos.Read(from, p.Name) is not { } bytes) continue;
+                        Photos.Write(to, p.Name, bytes);
+                        Photos.Delete(from, p.Name);
+                    }
             }
             catch (Exception e) when (e is not ArgumentException)
             {

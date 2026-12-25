@@ -67,7 +67,7 @@
                     {
                         <div class="@(m.Mine ? "me" : "you")">
                             @if (m.Mine || Linked) { <a href="/profile/@(m.Mine ? me : Title)" class="h">@(m.Mine ? me : Title)</a> } else { <span class="h">@Title</span> }
-                            <div class="body"><AssetSlot Name="@(m.Mine ? meAvatar : partnerAvatar)" Width="60" Height="60" Class="av" /><div class="msg"><p>@m.Text</p><small title="@Fmt.Stamp(DateTime.UtcNow - m.Ago, Zone, DateFormat, TimeFormat)">@L["Msg.Sent", Fmt.Ago(L, m.Ago)]@if (m.Id > 0) { <text> · </text><button type="button" class="linkbtn report" disabled="@working" @onclick="() => Report(m.Id)">@L["Msg.Report"]</button> }</small></div></div>
+                            <div class="body"><AssetSlot Name="@(m.Mine ? meAvatar : partnerAvatar)" Width="60" Height="60" Class="av" /><div class="msg"><p>@m.Text</p><small title="@Fmt.Stamp(DateTime.UtcNow - m.Ago, Zone, DateFormat, TimeFormat)">@L["Msg.Sent", Fmt.Ago(L, m.Ago)]@if (m.Id > 0) { <text> · </text><button type="button" class="linkbtn report" disabled="@working" @onclick="() => Report(m)">@L["Msg.Report"]</button> }</small></div></div>
                         </div>
                     }
                 </div>
@@ -169,10 +169,17 @@
         finally { working = false; }
     }
 
-    async Task Report(long id)
+    // a click only asks (#1677): the dialog's Report sends
+    void Report(Message message) => Modal.Show<ReportMessageDialog>(new Dictionary<string, object?>
+    {
+        [nameof(ReportMessageDialog.Text)] = message.Text,
+        [nameof(ReportMessageDialog.Send)] = EventCallback.Factory.Create<string?>(this, reason => SendReport(message.Id, reason)),
+    }, "alert");
+
+    async Task SendReport(long id, string? reason)
     {
         working = true;
-        try { Modal.Alert(L[(await Service.ReportAsync(id)).Ok ? "Msg.Reported" : "Msg.Failed"]); }
+        try { Modal.Alert(L[(await Service.ReportAsync(id, reason)).Ok ? "Msg.Reported" : "Msg.Failed"]); }
         finally { working = false; }
     }
 

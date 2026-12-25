@@ -41,7 +41,7 @@ public sealed partial class State : ICampaignCount
     {
         using var con = Store.Open();
         return StandingOf([.. con.Rows("SELECT a.id, a.handle, a.seasonal_events, n.count, COALESCE(n.own, n.count) FROM event_counts n JOIN accounts a ON a.id = n.account_id WHERE n.event = ? AND (n.count > 0 OR n.own > 0) AND a.banned = 0 AND a.id IS NOT ?",
-                                       e.Name, LocalAccount).Select(r => new HogCount((long)r[0], (string)r[1], Locked || (long)r[2] != 0, (long)r[3], (long)r[4]))]);
+                                       e.Name, LocalAccount).Select(r => new HogCount((long)r[0], (string)r[1], !e.OptOut || (long)r[2] != 0, (long)r[3], (long)r[4]))]);
     }
 
     string? ICampaignCount.Event => Seasonal is { } e && CampaignOf(e.Name) is not null ? e.Name : null;
@@ -80,7 +80,7 @@ public sealed partial class State : ICampaignCount
     {
         List<(long Id, string Handle, bool Plays)> accounts;
         using (var all = Store.Open())
-            accounts = [.. all.Rows("SELECT id, handle, seasonal_events FROM accounts WHERE banned = 0 AND id IS NOT ?", LocalAccount).Select(a => ((long)a[0], (string)a[1], Locked || (long)a[2] != 0))];
+            accounts = [.. all.Rows("SELECT id, handle, seasonal_events FROM accounts WHERE banned = 0 AND id IS NOT ?", LocalAccount).Select(a => ((long)a[0], (string)a[1], !e.OptOut || (long)a[2] != 0))];
         var counts = new List<HogCount>();
         foreach (var (id, handle, plays) in accounts)
         {
@@ -101,15 +101,42 @@ public sealed partial class State : ICampaignCount
     static string AmmoOf(JsonArray? ammo) => ammo is null ? "none" : string.Join(',', ammo.Select(a => a?.ToJsonString() ?? "null").Order(StringComparer.Ordinal));
 
     /// <summary>settings.json `event` changed (<see cref="GmBonusWatch"/>): new hunts decide by <paramref name="e"/>, a hunt that decided already keeps the event it decided under (<see cref="EventOf"/>), the community missions
-    /// are the new event's, and `event_counts` is filled again when its rule changed (what the next start would do).</summary>
+    /// are the new event's, and `event_counts` is filled again when its rule changed (what the next start would do). When that fails, the previous event stays in force and the exception goes to the caller.</summary>
     public void SetSeasonal(SeasonalEvent? e)
     {
-        seasonal = e;
-        LoadCommunity();
-        string? mark;
-        using (var con = Store.Open()) mark = con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = ?", EventCountsTable.Instance.Table) as string;
-        if (mark != CountsFingerprint() && RefillCampaignCounts() is { } ms)
-            Console.WriteLine($"event_counts: filled from every account's harvests in {ms} ms (the event changed)");
+        var (previous, next) = (eventInForce, EventInForceOf(e));  // an event that cannot be built changes nothing: its mark stays, and nothing is to be filled again
+        try
+        {
+            eventInForce = next;
+            if (countsStale || CountsMark() != CountsFingerprint())
+            {
+                if (RefillCampaignCounts() is { } ms)
+                    Console.WriteLine($"event_counts: filled from every account's harvests in {ms} ms (the event changed)");
+                else if (CountsMark() != CountsFingerprint())  // taken over by a fill of the same rule: the table is what this one would have written
+                    throw new InvalidOperationException("event_counts: another refill took over");
+            }
+            countsStale = false;
+        }
+        catch
+        {
+            eventInForce = previous;  // the swap did not happen: the table holds no rows of this refill, as the watcher's log says
+            countsStale = true;  // a harvest stored while the refill ran was counted by the other rule: the next call fills again, even when the mark is still there
+            try  // and so does the next start, when the database lets the mark go
+            {
+                using var con = Store.Open();
+                con.Exec("DELETE FROM aggregate_marks WHERE name = ?", EventCountsTable.Instance.Table);
+            }
+            catch (Microsoft.Data.Sqlite.SqliteException) { }
+            throw;
+        }
+    }
+
+    bool countsStale;
+
+    string? CountsMark()
+    {
+        using var con = Store.Open();
+        return con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = ?", EventCountsTable.Instance.Table) as string;
     }
 
     /// <summary>`event_counts` made again from every account's harvests under the rule of today, outside the write lock and swapped in by one short transaction, as the schema step does when the rule changed; returns the milliseconds it took (`admin campaign-check` prints it), null when another refill took over.</summary>

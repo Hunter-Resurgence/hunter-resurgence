@@ -163,24 +163,34 @@ public class ProgramServeTests : IDisposable
 
     [Fact]
     [Trait("Category", "E2E")]
-    public async Task AKillShotWithTheWrongAmmunitionIsScoredAfterTheOperatorChangesTheRuleAndRunsTheToolBetweenTwoStarts()
+    public async Task AKillRefusedUnderAnOlderRuleIsScoredByTheToolBetweenTwoStarts()
     {
         var (id, cookie, token) = host.SignedIn("hunter1", ProgramHost.Steam);
         await using (var first = await host.ServeAsync())
         {
             Eq("1", Update(await Hunt(first, token, 81), 6)["kill_id"]);
-            var refused = await Hunt(first, token, 82, ammo: 10);  // not permitted on a rabbit: no score, no gm$
-            Eq("""["Disqualified ", -1]""", T(Update(refused, 6)["score_text"], Update(refused, 6)["score"]));
             Assert.Equal(0, await first.StopAsync());
         }
 
-        // the rule now permits it: the operator's tool lists the kill and, with --apply, scores and pays it
-        File.WriteAllText(host.SampleFile, File.ReadAllText(host.SampleFile).Replace("[14, 15]]", "[14, 15, 10]]"));
+        // a kill made under an older rule (a rabbit permitted 14 and 15 only): no score, no gm$
+        var older = host.Open(Fixtures.FactsWithLists(JsonNode.Parse(File.ReadAllText(host.SampleFile))!.AsObject()));
+        older.NoteLaunch(id, "start=0&reserve=1"u8.ToArray());
+        older.ConnectReply(id);
+        older.HeartbeatReply(id, ProgramHost.Events(ProgramHost.RabbitKill(82, ammo: 86)));
+        var refused = JsonNode.Parse(older.HeartbeatReply(id, ProgramHost.Events()))!["updates"]!.AsArray().Select(u => u!).ToList();
+        Eq("""["Disqualified ", -1]""", T(Update(refused, 6)["score_text"], Update(refused, 6)["score"]));
+        older.Disconnect(id, "{}"u8.ToArray());  // a closed hunt: its stored statistics count the refusal
+
+        // the shipped facts permit it: the operator's tool lists the kill and, with --apply, scores and pays it
         var (code, dry, _) = host.Run(["admin", "ethics"]);
         Assert.Equal(0, code);
         Assert.Contains($"\"account\":{id},\"kill\":2,\"species\":17,\"change\":\"requalify\"", dry);
         Assert.Contains("\"gmsPaid\":24", dry);
-        Assert.Equal(0, host.Run(["admin", "ethics", "--apply"]).Code);
+        // the dry run says which closed hunt it would count again, with what it holds and what it would hold
+        Assert.Matches($$"""\{"account":{{id}},"hunt":\d+,"change":"huntStatistics","kills":1,"ethicalKills":0,"newKills":1,"newEthicalKills":1\}""", dry);
+        var (applied, written, _) = host.Run(["admin", "ethics", "--apply"]);
+        Assert.Equal(0, applied);
+        Assert.DoesNotContain("huntStatistics", written);
 
         await using var second = await host.ServeAsync();
         Eq("15048.0", (await Api(second, Replay.ME, token))["gms"]);  // 15000 and the two kills' 24 each
