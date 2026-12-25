@@ -1,7 +1,7 @@
 use crate::game::{Game, Outcome, check_all, d, h, rel};
 
-/// A player who leaves a hunt is taken off the player list, but his figure was only removed with his player object, and every dead animal he shared the hunt with holds that object until it is harvested or despawns: he stayed standing for the others.
-/// The store that marks him as leaving is replaced by a jump to a routine that does the store and then switches his character off with the game's own call for a player who is far away, which hides his body and the items he wears or holds, and has the game put away what he wields: only that hides the ammunition on a weapon and in a quiver. Nothing is freed: his player, character and items stay in memory until the game drops the player object. Things he placed in the world are untouched.
+/// A player who leaves a hunt is taken off the player list, but his figure was only removed with his player object, and every dead animal he shared the hunt with, of those the other PC runs itself, holds that object until it is harvested or despawns: he stayed standing on that PC.
+/// The store that marks him as leaving is replaced by a jump to a routine that does the store and then switches his character off with the game's own call for a player who is far away, which hides his body and the items he wears or holds (hiding alone would not do: the figure is animated apart from the player list, so a change of weapon under way would finish and show the weapon again, and a switched-off character gets no animation updates), and has the game put away what he wields: only that hides the ammunition on a weapon and in a quiver. Nothing is freed: his player, character and items stay in memory until the game drops the player object. Things he placed in the world are untouched.
 /// Every checked place must match before anything is written; on any other exe or any other value nothing is written.
 #[derive(Debug, Clone, Copy)]
 pub struct LeftPlayer {
@@ -28,7 +28,7 @@ impl LeftPlayer {
                 1933480,
                 "8B 8F F4 15 00 00 8B 81 B4 00 00 00 8B 50 10 81 C1 B4 00 00 00 FF D2",
             ),
-            // the player's spawned flag, the character's shown bit
+            // the player's spawned flag, the character's switched-on bit
             (1933606, "C6 87 80 1B 00 00 00"),
             (
                 1933618,
@@ -56,7 +56,7 @@ impl LeftPlayer {
         // the replaced store; all registers kept; edi = the player, esi = his character, without one there is nothing to hide
         c.extend(h(Self::STORE));
         c.extend(h("60 8BFA 8BB7F4150000 85F6 743F"));
-        // spawned, or shown all the same; else only what he wields is left to put away: a change of weapon shows it even when he is not
+        // spawned, or switched on all the same; else only what he wields is left to put away: a change of weapon shows it even when he is off
         c.extend(h("80BF801B000000 7509 F686E403000002 7412"));
         // the character off; no longer spawned
         c.extend(h("8D8EB4000000 8B01 FF5010 C687801B000000"));
@@ -123,6 +123,7 @@ mod tests {
             assert_eq!(LeftPlayer::SIZE, game.allocated);
             assert_eq!(2, game.writes.len());
             assert_eq!(PAGE, game.writes[0].0);
+            assert_eq!(LeftPlayer::KNOWN.code(image, PAGE), game.writes[0].1);
             let mut jump = h("E9");
             jump.extend(d(PAGE.wrapping_sub(image + 3361885 + 5)));
             jump.extend(h("9090"));
@@ -177,6 +178,29 @@ mod tests {
         let n = call.len();
         let displacement = u32::from_le_bytes(call[n - 4..].try_into().unwrap());
         assert_eq!(known.unwield, (at + n as u32).wrapping_add(displacement));
+    }
+
+    #[test]
+    fn the_player_hidden_is_the_one_just_taken_from_the_list() {
+        use iced_x86::{Decoder, DecoderOptions, Mnemonic, Register};
+        let known = LeftPlayer::KNOWN;
+        // the first checked place ends at the replaced store, and its last instruction loads the player
+        let (at, expected) = known.checks[0];
+        let taken = expect(expected, IMAGE);
+        assert_eq!(known.site, at + taken.len() as u32);
+        let load = Decoder::new(32, &taken, DecoderOptions::NONE)
+            .into_iter()
+            .last()
+            .unwrap();
+        // the routine takes that register as the player, after the store and the save of the registers
+        let code = known.code(IMAGE, PAGE);
+        let player = Decoder::new(32, &code[8..], DecoderOptions::NONE).decode();
+        assert_eq!(
+            (Mnemonic::Mov, Mnemonic::Mov),
+            (load.mnemonic(), player.mnemonic())
+        );
+        assert_eq!(load.op0_register(), player.op1_register());
+        assert_eq!(Register::EDI, player.op0_register());
     }
 
     #[test]
