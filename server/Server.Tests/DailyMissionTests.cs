@@ -66,7 +66,8 @@ public class DailyMissionTests : StateTestBase
 
     JsonNode SpotOf() => O($$"""{"event": 11, "individual": {{individual}}, "milliseconds_viewed": 3000, "percentage": 80}""");
 
-    JsonNode Track() => O($$"""{"event": 12, "individual": {{individual}}, "track_type": 2}""");
+    int tracks;  // each track lies somewhere else, as in the game: a heartbeat equal to the one before is that one sent again (#2375)
+    JsonNode Track() => O($$"""{"event": 12, "individual": {{individual}}, "track_type": 2, "x": {{++tracks}}}""");
 
     /// <summary>The events that finish today's easy mission, whichever it is: a male deer spotted and a wolf's tracks.</summary>
     JsonNode[] Easy() => [Spawn(1, 0), SpotOf(), Spawn(56, 0), Track()];
@@ -272,6 +273,7 @@ public class DailyMissionTests : StateTestBase
         var updates = Hb(SpotOf());
         Assert.NotNull(Update(updates, 17));
         Assert.Equal((1, before + 100), (Days("1"), Gm()));
+        Hb();  // answered: the next spot is a second one, not this heartbeat sent again
         Hb(SpotOf());
         Assert.Equal((1, before + 100), (Days("1"), Gm()));  // once
     }

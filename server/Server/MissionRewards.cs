@@ -66,8 +66,8 @@ public sealed partial class State
         return items.FirstOrDefault(i => i.Value is not null && string.Equals(Py.Str(G(i.Value, "name", "")).Split(" (")[0], text, StringComparison.OrdinalIgnoreCase)) is { Value: not null } item ? item.Key : null;
     }
 
-    /// <summary>The event (of the facts file, running or not) whose personal missions list the mission; null for a regular mission.</summary>
-    string? EventOfMission(long id) => facts.EventNames.FirstOrDefault(n => Ids(facts.EventOf(n)?["missions"]).Contains(id));
+    /// <summary>The event (of the facts file, running or not) whose personal missions list the mission (`missions`, or a pack of `mission_packs`); null for a regular mission.</summary>
+    string? EventOfMission(long id) => facts.EventNames.FirstOrDefault(n => MissionsOfEvent(n).Contains(id));
 
     /// <summary>The item and trophy lines an event mission gives on completion; none for any other mission.</summary>
     (string Event, List<RewardLine> Lines)? Owed(MissionDef m) =>

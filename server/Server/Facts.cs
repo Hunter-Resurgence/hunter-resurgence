@@ -303,6 +303,9 @@ public sealed class Facts
                 throw new InvalidDataException($"{at}.{where}: {unknown} is no species of `animals`");
             return [.. a.Select(Py.L)];
         }
+        foreach (var key in (string[])["missions", "mission_packs"])
+            if (ev[key] is { } listed)
+                Ids(listed, key, false);
         // written into the trophy row when the mission completes, for good: a name the picture route does not answer is refused here
         if (ev["mission_trophy_image"] is { } image && !(Py.IsStr(image) && Competition.TrophyName.IsMatch(Py.Str(image))))
             throw new InvalidDataException($"{at}.mission_trophy_image: a picture name of lower-case letters, digits and _");
