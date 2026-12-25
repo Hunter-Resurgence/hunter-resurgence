@@ -124,6 +124,7 @@ public sealed class MissionItemsPageTests : UiContext
         Assert.Contains("Active", tip.QuerySelector(".state")!.TextContent);
         Assert.Contains("1 of 2 objectives done", tip.TextContent);
         Assert.Single(tip.QuerySelectorAll("li.ok"));  // the first objective
+        Assert.Equal(["", "Progress: 3 of 5"], tip.QuerySelectorAll("li").Select(l => l.QuerySelector(".progress")?.TextContent ?? ""));
         Assert.Equal("Next objective: Reserve 01", tip.QuerySelector(".where")!.TextContent.Trim());
     }
 
@@ -133,6 +134,7 @@ public sealed class MissionItemsPageTests : UiContext
         var cut = Render<MissionItems>();
         cut.FindAll("button.btn").Single(b => b.GetAttribute("aria-expanded") is not null).Click();
         Assert.Equal(2, cut.FindAll(".agenda article").Count);  // Test Deer 02 and Test Boar 02
+        Assert.Equal(["Progress: 3 of 5", "Progress: 0 of 5"], cut.FindAll(".agenda .progress").Select(p => p.TextContent));
 
         cut.FindAll(".reserves input[type=radio]").Single(r => r.ParentElement!.TextContent.Contains("Reserve 03")).Change(true);
 

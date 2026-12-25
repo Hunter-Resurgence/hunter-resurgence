@@ -88,6 +88,26 @@ public sealed class MissionsPageTests : UiContext
         Assert.Single(cut.FindAll("ol.goals span.empty"));
     }
 
+    [Theory]  // the third objective is finished
+    [InlineData("""[{"count": 0, "target": 5}, null, {"count": 1, "target": 2}]""", "Progress: 0 of 5", "")]
+    [InlineData("""[{"count": 3, "target": 5}]""", "Progress: 3 of 5", "")]  // shorter than the objectives
+    [InlineData("""[null, {"count": 1, "target": 2}, null, {"count": 1, "target": 9}]""", "", "Progress: 1 of 2")]  // longer
+    [InlineData(null, "", "")]  // no member: an earlier server, or nothing counted
+    public void AnOpenCountedObjectiveShowsHowFarItIs(string? counts, string first, string second)
+    {
+        var body = Server.Replace("""{"id": 1, "title": "Test One", "desc": "", "state": "active", "objectives": []""",
+            """{"id": 1, "title": "Test One", "desc": "", "state": "active", "objectives": ["A", "B", "C"], "objectives_done": [false, false, true]"""
+            + (counts is null ? "" : $", \"objective_counts\": {counts}"));
+        Services.AddSingleton(new HostMode { Live = true });
+        Services.AddSingleton<IMissionsService>(new ServerMissionsService(new HttpClient(new Answer(body)) { BaseAddress = new Uri("http://server.test") },
+            new ServerCookie { Value = "abc" }, NullLogger<ServerMissionsService>.Instance));
+
+        var cut = Render<Missions>();
+        cut.Find("section.box > ul.rows button.row").Click();
+
+        Assert.Equal([first, second, ""], cut.FindAll("ol.goals > li").Select(l => l.QuerySelector(".progress")?.TextContent ?? ""));
+    }
+
     [Fact]
     public void AnObjectiveThatNamesWeaponsListsThemUnderWeaponsThatCountAndTheOthersListNothing()
     {
@@ -327,7 +347,19 @@ public sealed class DailyMissionsPageTests : UiContext
     [Fact]
     public void AnOlderServerSendsNoObjectivesDoneAndNothingIsTicked()
     {
-        Assert.Empty(OpenJson(live: true, Active("null")).FindAll(".box.ticked"));
+        var cut = OpenJson(live: true, Active("null"));
+
+        Assert.Empty(cut.FindAll(".box.ticked"));
+        Assert.Empty(cut.FindAll(".progress"));
+    }
+
+    [Fact]
+    public void TodaysOpenCountedObjectiveShowsHowFarItIsAndAFinishedOneDoesNot()
+    {
+        var cut = OpenJson(live: true, Active("null").Replace("""["Spot a Test Deer"]""",
+            """["A", "B", "C"], "objectives_done": [false, true, false], "objective_counts": [{"count": 1, "target": 3}, {"count": 1, "target": 2}]"""));
+
+        Assert.Equal(["Progress: 1 of 3", "", ""], cut.FindAll(".detail ol > li").Select(l => l.QuerySelector(".progress")?.TextContent ?? ""));
     }
 
     [Fact]

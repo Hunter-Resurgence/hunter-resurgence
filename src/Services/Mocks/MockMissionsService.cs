@@ -25,13 +25,13 @@ public sealed class MockMissionsService(string? mock = null) : IMissionsService
     static Mission Active(int id, string name, int i, string? species, bool firstDone)
     {
         var m = Make(id, name, "active", i, species);
-        return m with { Objectives = [new(m.Objectives[0].Title, firstDone), new($"Harvest 5 different {species ?? "animal"}", false)] };
+        return m with { Objectives = [new(m.Objectives[0].Title, firstDone), new($"Harvest 5 different {species ?? "animal"}", false, Progress: new(id == 1022 ? 3 : 0, 5))] };
     }
 
     readonly List<Mission> missions =
     [
         Make(1, "Active Mission 01", "active", 0) with { Placed = [Reserves[0]], Objectives = [new("Harvest 3 different Test Deer", true), new("Spot a Test Deer", true),
-            new("Harvest 5 different Test Deer", false), new("Harvest two Test Deer within 5 minutes of one another", false),
+            new("Harvest 5 different Test Deer", false, Progress: new(3, 5)), new("Harvest two Test Deer within 5 minutes of one another", false, Progress: new(0, 2)),
             new("Harvest a Test Deer with the Compound Bow \"Test Falcon\"", false, ["Compound Bow \"Test Ember\"", "Compound Bow \"Test Falcon\"", "Test Orion Rifle (Camo, Engraved, Wood)", "Test Vega Carbine", "Test Hollow Pistol (Plain, Dusk)", "Test Pump Shotgun (Carbon, Snow, Wood)", "Test Elk Rifle", "Test Elk Rifle II (Camo, Wood)", "Test Duck Gun (Plain, Royal)", "Test Recurve Bow"])] },
         .. Enumerable.Range(1, 19).Select(n => Make(10 + n, $"Available Mission {n:00}", "available", n)),
     ];
@@ -61,7 +61,8 @@ public sealed class MockMissionsService(string? mock = null) : IMissionsService
             {
                 Frozen = frozen,
                 Done = mock == "missions:done",
-                ObjectivesDone = [true, mock == "missions:done", mock == "missions:done"]
+                ObjectivesDone = [true, mock == "missions:done", mock == "missions:done"],
+                ObjectiveCounts = frozen || mock == "missions:done" ? null : [null, new(1, 3), null]
             } : None).ToList(), (int)(dayEnd - DateTime.UtcNow).TotalSeconds, new(1051, "Resume Streak", resumeOwned), broken,
             ProtectionFrom: mock == "missions:streak" ? DateOnly.FromDateTime(DateTime.UtcNow).AddDays(13) : null));
     }
