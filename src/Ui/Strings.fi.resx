@@ -320,6 +320,7 @@
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Suljetaan edellistä peliä…</value></data>
   <data name="Launch.ContentDownload" xml:space="preserve"><value>Ladataan pelin sisältöä… ({0} / {1} Mt)</value></data>
   <data name="Launch.ContentSkip" xml:space="preserve"><value>Käynnistä ilman latausta</value></data>
+  <data name="Launch.ContentCheck" xml:space="preserve"><value>Tarkistetaan pelin sisältöä…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Peliä ei löytynyt. Tarkista sen kansio asetuksista.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Peliä ei voitu käynnistää.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Peliä ei voitu käynnistää: Windows vaatii siihen järjestelmänvalvojan oikeudet. Avaa pelin ohjelmatiedoston Ominaisuudet, Yhteensopivuus-välilehti, poista valinta kohdasta "Suorita tämä ohjelma järjestelmänvalvojana" (myös kohdassa "Muuta kaikkien käyttäjien asetuksia") ja käynnistä uudelleen.</value></data>

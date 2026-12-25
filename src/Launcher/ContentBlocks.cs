@@ -38,6 +38,50 @@ public sealed partial class ContentPackages
         }
     }
 
+    /// <summary>The files (by SHA-256) that are taken whole, at this start and later ones: their block list turned out wrong, or the server did not give their ranges. Kept beside the content folder.</summary>
+    readonly HashSet<string> wholeOnly = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>The files (by SHA-256) whose ranges were refused in this sync.</summary>
+    readonly HashSet<string> refused = new(StringComparer.OrdinalIgnoreCase);
+    string WholeOnly => live + ".whole";
+
+    void ReadWholeOnly()
+    {
+        wholeOnly.Clear();
+        try
+        {
+            if (File.Exists(WholeOnly) && !IsLink(WholeOnly)) wholeOnly.UnionWith(File.ReadAllLines(WholeOnly).Where(line => Hex().IsMatch(line)));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log?.LogWarning("The list of files taken whole was not read: {Why}", e.Message); }
+    }
+
+    void TakeWhole(string sha)
+    {
+        if (wholeOnly.Add(sha)) SaveWholeOnly();
+    }
+
+    /// <summary>Forgets the files the list no longer names.</summary>
+    void KeepWholeOnly(IEnumerable<string> listed)
+    {
+        var before = wholeOnly.Count;
+        wholeOnly.IntersectWith(listed);
+        if (wholeOnly.Count != before) SaveWholeOnly();
+    }
+
+    void SaveWholeOnly()
+    {
+        try
+        {
+            if (IsLink(WholeOnly)) File.Delete(WholeOnly);  // a link is deleted as a link, never written through
+            if (wholeOnly.Count == 0) File.Delete(WholeOnly);
+            else
+            {
+                File.Delete(WholeOnly + ".part");
+                FileSwap.Replace(WholeOnly, System.Text.Encoding.ASCII.GetBytes(string.Join('\n', wholeOnly)));
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log?.LogWarning("The list of files taken whole was not saved: {Why}", e.Message); }
+    }
+
     /// <summary>The recipes of the archives of <paramref name="download"/> that have a block list and something to take from <paramref name="sources"/>, by file name. The sources are read once, as streams.</summary>
     async Task<Dictionary<string, Recipe>> Recipes(List<ListedFile> download, List<string> sources, CancellationToken ct)
     {
@@ -110,16 +154,14 @@ public sealed partial class ContentPackages
         return fetch < size && ranges <= MaxRanges ? new(size, blocks, fetch) : null;
     }
 
-    /// <summary>The block list of <paramref name="f"/>, null when there is none to use: none published, no answer after the attempts of a download, or not exactly as long as the listed size says (at most 16 MiB at the largest file).</summary>
+    /// <summary>The block list of <paramref name="f"/>, null when there is none to use: none published, not there in time (20 s and a second for every 64 KiB; it is only a help, so it is asked once), or not exactly as long as the listed size says (at most 16 MiB at the largest file).</summary>
     async Task<ulong[]?> BlockList(ListedFile f, CancellationToken ct)
     {
         var path = "/content/files/" + Path.GetFileNameWithoutExtension(f.Name) + ".blocks";
         var count = (int)((f.Size + Block - 1) / Block);
         try
         {
-            byte[]? bytes = null;
-            await Retrying(async () => bytes = await Get(path, count * BlockHash, ct), () => 0, ct);  // without it a slow line would load the whole file
-            if (bytes is null) return null;
+            if (await Get(path, count * BlockHash, stall * 2 / 3 + TimeSpan.FromSeconds(count * BlockHash / 65536.0), ct) is not { } bytes) return null;
             if (bytes.Length != count * BlockHash) throw new InvalidDataException(path + " is too short");
             var list = new ulong[count];
             for (var i = 0; i < count; i++) list[i] = BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(i * BlockHash));
@@ -132,15 +174,19 @@ public sealed partial class ContentPackages
         }
     }
 
+    /// <summary>How a build ended: the listed file; a range that was not answered as asked (another status, the whole file, another part, the file changed); a file on this PC that cannot be read or is shorter; a result with another SHA-256.</summary>
+    enum Built { Done, Refused, NoSource, WrongList }
+
     /// <summary>
     /// Builds <paramref name="f"/> in <paramref name="part"/> from where it stands (a block boundary; <paramref name="hash"/> holds what is before it): the file is written front to back, so what an interrupted build leaves is a start of the file, resumed like that of a whole download.
-    /// False when the recipe did not lead to the listed file: a range is not answered as asked (the server or a proxy sends the whole file, another part of it, or the file changed), a file on this PC cannot be read or has changed, or the result's SHA-256 is another. <paramref name="fetched"/> gets the bytes downloaded by this call so far.
+    /// <paramref name="fetched"/> gets the bytes downloaded by this call so far.
     /// </summary>
-    async Task<bool> Assemble(ListedFile f, Recipe recipe, FileStream part, IncrementalHash hash, byte[] buffer, Action<long> fetched, CancellationToken ct)
+    async Task<Built> Assemble(ListedFile f, Recipe recipe, FileStream part, IncrementalHash hash, byte[] buffer, Action<long> fetched, CancellationToken ct)
     {
         var at = part.Length;
         part.Position = at;
-        long copied = 0, downloaded = 0;
+        long downloaded = 0;
+        using var local = new LocalFile();
         RangeConditionHeaderValue? unchanged = null;  // what the first range was answered for, so that a file changed meanwhile is never mixed with it
         var blocks = recipe.Blocks;
         while (at < f.Size)
@@ -154,20 +200,22 @@ public sealed partial class ContentPackages
             if (from.File is not null)
             {
                 FileStream source;
-                try { source = new(from.File, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true) { Position = from.Offset }; }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
-                await using (source)
-                    while (at < end)
-                    {
-                        int n;
-                        try { n = await source.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, end - at)), ct); }
-                        catch (IOException) { return false; }
-                        if (n == 0) return false;
-                        hash.AppendData(buffer, 0, n);
-                        await part.WriteAsync(buffer.AsMemory(0, n), ct);
-                        at += n;
-                        copied += n;
-                    }
+                try
+                {
+                    source = local.Of(from.File);
+                    source.Position = from.Offset;
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return Built.NoSource; }
+                while (at < end)
+                {
+                    int n;
+                    try { n = await source.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, end - at)), ct); }
+                    catch (IOException) { return Built.NoSource; }
+                    if (n == 0) return Built.NoSource;
+                    hash.AppendData(buffer, 0, n);
+                    await part.WriteAsync(buffer.AsMemory(0, n), ct);
+                    at += n;
+                }
                 continue;
             }
 
@@ -175,17 +223,18 @@ public sealed partial class ContentPackages
             request.Headers.Range = new RangeHeaderValue(at, end - 1);
             request.Headers.IfRange = unchanged;
             using var quiet = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            using var answer = await Send(request, quiet, ct);
-            if (answer.StatusCode is HttpStatusCode.OK or HttpStatusCode.RequestedRangeNotSatisfiable) return false;
-            answer.EnsureSuccessStatusCode();
+            HttpResponseMessage reply;
+            try { reply = await Send(request, quiet, ct); }
+            catch (Broken e) when (e.Answered) { return Built.Refused; }
+            using var answer = reply;
             var range = answer.Content.Headers.ContentRange;
-            if (answer.StatusCode != HttpStatusCode.PartialContent || range?.From != at || range.To != end - 1 || range.Length != f.Size) return false;
+            if (answer.StatusCode != HttpStatusCode.PartialContent || range?.From != at || range.To != end - 1 || range.Length != f.Size) return Built.Refused;
             unchanged ??= answer.Headers.ETag is { IsWeak: false } tag ? new RangeConditionHeaderValue(tag)
                 : answer.Content.Headers.LastModified is { } date ? new RangeConditionHeaderValue(date) : null;
             await using var body = await answer.Content.ReadAsStreamAsync(ct);
             for (int n; (n = await Read(f.Name!, body, buffer, quiet, ct)) > 0;)
             {
-                if (n > end - at) return false;
+                if (n > end - at) return Built.Refused;
                 hash.AppendData(buffer, 0, n);
                 await part.WriteAsync(buffer.AsMemory(0, n), ct);
                 at += n;
@@ -193,9 +242,26 @@ public sealed partial class ContentPackages
             }
             if (at != end) throw new Broken($"{f.Name}: the answer ended early");  // the part stays
         }
-        if (!Convert.ToHexString(hash.GetHashAndReset()).Equals(f.Sha256, StringComparison.OrdinalIgnoreCase)) return false;
-        log?.LogInformation("{File}: copied {Copied:F1} MB from this PC, downloaded {Downloaded:F1} MB", f.Name, copied / 1e6, downloaded / 1e6);
-        return true;
+        if (!Convert.ToHexString(hash.GetHashAndReset()).Equals(f.Sha256, StringComparison.OrdinalIgnoreCase)) return Built.WrongList;
+        // by the recipe, not by this call: an earlier attempt may have built a part of it
+        log?.LogInformation("{File}: copied {Copied:F1} MB from this PC, downloaded {Downloaded:F1} MB", f.Name, (f.Size - recipe.Fetch) / 1e6, recipe.Fetch / 1e6);
+        return Built.Done;
+    }
+
+    /// <summary>The file the last local run came from, held open: one update can have thousands of runs.</summary>
+    sealed class LocalFile : IDisposable
+    {
+        FileStream? open;
+
+        public FileStream Of(string path)
+        {
+            if (open?.Name == path) return open;
+            open?.Dispose();
+            open = null;
+            return open = new(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
+        }
+
+        public void Dispose() => open?.Dispose();
     }
 
     /// <summary>The archives a new file may take blocks from: those of the content folder and of the add-on's package wherever it stands, and of <paramref name="target"/>.</summary>

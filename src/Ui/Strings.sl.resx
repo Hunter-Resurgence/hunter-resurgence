@@ -320,6 +320,7 @@
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Zapiranje prejšnje igre …</value></data>
   <data name="Launch.ContentDownload" xml:space="preserve"><value>Prenašanje vsebine igre… ({0} / {1} MB)</value></data>
   <data name="Launch.ContentSkip" xml:space="preserve"><value>Zaženi brez prenosa</value></data>
+  <data name="Launch.ContentCheck" xml:space="preserve"><value>Preverjanje vsebine igre…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Igre ni bilo mogoče najti. Preveri njeno mapo v nastavitvah.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Igre ni bilo mogoče zagnati.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Igre ni bilo mogoče zagnati: Windows zanjo zahteva skrbniške pravice. Odpri Lastnosti programske datoteke igre, zavihek Združljivost, odkljukaj "Zaženi ta program kot skrbnik" (tudi pod "Spremeni nastavitve za vse uporabnike") in znova zaženi.</value></data>

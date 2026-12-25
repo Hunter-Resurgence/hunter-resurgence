@@ -320,6 +320,7 @@
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Закрывается предыдущая игра…</value></data>
   <data name="Launch.ContentDownload" xml:space="preserve"><value>Загрузка содержимого игры… ({0} / {1} МБ)</value></data>
   <data name="Launch.ContentSkip" xml:space="preserve"><value>Запустить без загрузки</value></data>
+  <data name="Launch.ContentCheck" xml:space="preserve"><value>Проверка содержимого игры…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Игра не найдена. Проверьте её папку в настройках.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Не удалось запустить игру.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Игру не удалось запустить: Windows требует для неё права администратора. Откройте Свойства файла программы игры, вкладку Совместимость, снимите флажок "Выполнять эту программу от имени администратора" (также в "Изменить параметры для всех пользователей") и запустите игру снова.</value></data>

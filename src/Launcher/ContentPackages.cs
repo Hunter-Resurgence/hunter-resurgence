@@ -29,8 +29,10 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
     /// <summary>A download is given up after this many broken connections in a row that did not get at least <see cref="Headway"/> further.</summary>
     const int Attempts = 4;
     const long Headway = 1 << 20;
-    /// <summary>A request that has brought nothing for this long is broken off: connecting, waiting for the answer, or between two reads. Nothing bounds the time of a whole download.</summary>
+    /// <summary>A request that has brought nothing for this long is broken off: connecting, waiting for the answer, or between two reads. Nothing bounds the time of a file that keeps arriving; the small requests have a limit in all.</summary>
     readonly TimeSpan stall = stall ?? TimeSpan.FromSeconds(30);
+    /// <summary>How long the list, and its signature, may take in all: they are a few KB.</summary>
+    TimeSpan ListWithin => stall * 1.5;
     const string P256 = "1.2.840.10045.3.1.7";
     /// <summary>The permanent package, whose version the server is told, and the package of the add-on <see cref="FlocksAddon"/>, which the game mounts only while that add-on is on: both are recognised by these names in the list.</summary>
     public const string CommunityPackage = "community", FlocksPackage = "mandarin_flocks", FlocksAddon = "mandarin_duck";
@@ -122,6 +124,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
         if (!Path.IsPathFullyQualified(live)) { log?.LogWarning("The content packages are not checked: {Folder} is not an absolute path", folder); return "the content folder is not an absolute path"; }
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         running = limit;
+        refused.Clear();
         HeldFolder? parentDir = null;
         try
         {
@@ -137,13 +140,14 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
             Park(ct);  // before the server is asked anything: whatever happens next, the add-on's package is mounted only when this start puts it back
             Sweep(live, ct);
             Sweep(Parked, ct);
-            if (await Get("/content/list", MaxList, ct) is not { } list)
+            ReadWholeOnly();
+            if (await Get("/content/list", MaxList, ListWithin, ct) is not { } list)
             {
                 log?.LogInformation("The server publishes no content list: the content folder is left as it is");
                 await UseInstalled(flocks, gameRunning, ct);
                 return null;
             }
-            var signature = await Get("/content/list.sig", MaxSignature, ct) ?? throw new InvalidDataException("the list has no signature");
+            var signature = await Get("/content/list.sig", MaxSignature, ListWithin, ct) ?? throw new InvalidDataException("the list has no signature");
             if (!key.VerifyData(list, signature, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence)) throw new CryptographicException("the list's signature is not valid");
             var packages = Parse(list);
             var add = FilesOf(packages.Where(p => p.Name == FlocksPackage));
@@ -153,12 +157,13 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
             Record(list);
             if (!Directory.Exists(Added))
             {
-                if (add.Count > 0) await Bring(Parked, add, gameRunning, progress: null, ct);
+                if (add.Count > 0) await Bring(Parked, add, gameRunning, progress, ct);
                 else if (Directory.Exists(Parked)) Remove(new DirectoryInfo(Parked), ct, defer: true);
             }
             var version = packages.Find(p => p.Name == CommunityPackage)?.Version ?? 0;
             Mounted = (version, false);
             Mounted = (version, await Place(flocks && version > 0, add, gameRunning, ct));
+            KeepWholeOnly(packages.SelectMany(p => p.Files!).Select(f => f!.Sha256!));
             return null;
         }
         catch (Exception e) when (e is HttpRequestException or IOException or UnauthorizedAccessException or CryptographicException or JsonException or InvalidDataException or OperationCanceledException)
@@ -229,7 +234,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or OperationCanceledException)
         {
-            log?.LogWarning("The content in the folder could not be checked: {Why}", e is OperationCanceledException ? "it took too long" : e.Message);
+            log?.LogWarning("The content in the folder could not be checked: {Why}", e is OperationCanceledException ? "it was cancelled" : e.Message);
         }
     }
 
@@ -255,7 +260,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
         try
         {
             var liveId = IdOf(target);
-            // what the folder holds now, by its stored names (a name that differs in case only is another file: the game reads the exact one); every listed file is hashed in full at every start (tens of MB: well under a second)
+            // what the folder holds now, by its stored names (a name that differs in case only is another file: the game reads the exact one); every listed file is hashed in full at every start
             var current = Entries(target);
             var liveOk = new HashSet<string>(StringComparer.Ordinal);
             foreach (var f in files)
@@ -289,13 +294,13 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
             void DropSpare() { foreach (var s in spare) Remove(s, ct, defer: false); spare.Clear(); }
 
             // old and new lie side by side until the swap: said before anything is downloaded, not by the write that fails
-            var needed = files.Where(f => !stagedOk.Contains(f.Name!)).Sum(f => f.Size) - download.Sum(f => Math.Min(f.Size, PartLength(Path.Combine(staging, f.Name + ".part"), f.Size)));
+            var needed = files.Where(f => !stagedOk.Contains(f.Name!)).Sum(f => f.Size) - download.Sum(f => new FileInfo(Path.Combine(staging, f.Name + ".part")) is { Exists: true, LinkTarget: null } p ? Math.Min(f.Size, p.Length) : 0);
             if (FreeSpace(staging) < needed) DropSpare();
             if (FreeSpace(staging) is var free && free < needed) throw new IOException($"not enough free space on the drive: {needed / 1e6:F0} MB are needed, {free / 1e6:F0} MB are free");
 
             foreach (var f in files.Where(f => !stagedOk.Contains(f.Name!) && liveOk.Contains(f.Name!)))
                 await Copy(Path.Combine(target, f.Name!), Path.Combine(staging, f.Name!), ct);
-            var recipes = await Recipes(download, [.. Sources(target), .. spare.Select(s => s.FullName)], ct);
+            var recipes = await Recipes([.. download.Where(f => !wholeOnly.Contains(f.Sha256!))], [.. Sources(target), .. spare.Select(s => s.FullName)], ct);
             var estimates = download.Select(f =>
             {
                 var have = PartLength(Path.Combine(staging, f.Name + ".part"), f.Size);
@@ -312,9 +317,19 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
             }
             for (var n = 0; n < download.Count; n++)
             {
+                var file = download[n];
                 var had = estimates[n];  // the bytes of this file the progress counts
-                await Retrying(() => Download(download[n], staging, recipes, had, ct, (more, longer) => { had += more; Count(more, longer); }), () => had, ct);
-                File.Move(Path.Combine(staging, download[n].Name + ".part"), Path.Combine(staging, download[n].Name!));
+                Task Load() => Retrying(() => Download(file, staging, recipes, had, ct, (more, longer) => { had += more; Count(more, longer); }), () => had, ct);
+                try { await Load(); }
+                catch (Broken e) when (had <= estimates[n] && recipes.ContainsKey(file.Name!))
+                {
+                    log?.LogInformation("{File}: no range arrived, the whole file is downloaded: {Why}", file.Name, e.Message);
+                    Count(0, file.Size - recipes[file.Name!].Fetch);
+                    recipes.Remove(file.Name!);
+                    refused.Add(file.Sha256!);
+                    await Load();
+                }
+                File.Move(Path.Combine(staging, file.Name + ".part"), Path.Combine(staging, file.Name!));
             }
             DropSpare();
 
@@ -461,7 +476,11 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
     static long PartLength(string part, long size) => File.Exists(part) && !IsLink(part) && new FileInfo(part).Length is var n && n < size ? n : 0;
 
     /// <summary>A request that brought nothing for the stall limit, or whose connection failed or ended early. What was loaded stays, and another attempt may go on from there.</summary>
-    sealed class Broken(string message, Exception? inner = null) : IOException(message, inner);
+    sealed class Broken(string message, Exception? inner = null, bool answered = false) : IOException(message, inner)
+    {
+        /// <summary>The server said so: it answered with a status that may pass.</summary>
+        public bool Answered => answered;
+    }
 
     /// <summary>The answer to <paramref name="request"/> as soon as its headers are there, within the stall limit. <paramref name="quiet"/> is the request's own token, linked to <paramref name="ct"/> and armed anew before every read (<see cref="Read"/>).</summary>
     async Task<HttpResponseMessage> Send(HttpRequestMessage request, CancellationTokenSource quiet, CancellationToken ct)
@@ -472,7 +491,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
         try { answer = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, quiet.Token); }
         catch (Exception e) when (e is HttpRequestException or IOException || (e is OperationCanceledException && !ct.IsCancellationRequested)) { throw Break(path, e); }
         if (answer.StatusCode is not (HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests) && (int)answer.StatusCode < 500) return answer;
-        using (answer) throw new Broken($"{path}: the server answered {(int)answer.StatusCode}");
+        using (answer) throw new Broken($"{path}: the server answered {(int)answer.StatusCode}", answered: true);
     }
 
     /// <summary>One read of an answer's body, within the stall limit.</summary>
@@ -488,9 +507,9 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
     /// <summary>Runs <paramref name="attempt"/> again after a broken connection, a little later each time; it goes on from where the last one stopped. <paramref name="done"/> says how far it is.</summary>
     async Task Retrying(Func<Task> attempt, Func<long> done, CancellationToken ct)
     {
+        var mark = done();  // the furthest point that counted: a server that starts over must get past it again
         for (var failed = 0; ;)
         {
-            var before = done();
             try
             {
                 await attempt();
@@ -498,7 +517,8 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
             }
             catch (Broken e)
             {
-                failed = done() - before >= Headway ? 1 : failed + 1;
+                if (done() - mark >= Headway) (mark, failed) = (done(), 1);
+                else failed++;
                 if (failed >= Attempts) throw;
                 log?.LogInformation("The download broke off and is tried again: {Why}", e.Message);
                 await Task.Delay(stall / 30 * failed, ct);
@@ -506,16 +526,24 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
         }
     }
 
-    /// <summary>The body of <paramref name="path"/>, null for a 404, never longer than <paramref name="max"/> (also when the answer has no length).</summary>
-    async Task<byte[]?> Get(string path, long max, CancellationToken ct)
+    /// <summary>The body of <paramref name="path"/>, null for a 404, never longer than <paramref name="max"/> (also when the answer has no length) and there within <paramref name="within"/> however it trickles.</summary>
+    async Task<byte[]?> Get(string path, long max, TimeSpan within, CancellationToken ct)
     {
-        using var quiet = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        using var all = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        all.CancelAfter(within);
+        try { return await GetAll(path, max, all.Token, ct); }
+        catch (Broken) when (all.IsCancellationRequested && !ct.IsCancellationRequested) { throw new Broken($"{path}: not there after {within.TotalSeconds:0.#} s"); }
+    }
+
+    async Task<byte[]?> GetAll(string path, long max, CancellationToken until, CancellationToken ct)
+    {
+        using var quiet = CancellationTokenSource.CreateLinkedTokenSource(until);
         using var request = new HttpRequestMessage(HttpMethod.Get, path);
         using var answer = await Send(request, quiet, ct);
         if (answer.StatusCode == HttpStatusCode.NotFound) return null;
         answer.EnsureSuccessStatusCode();
         if (answer.Content.Headers.ContentLength > max) throw new InvalidDataException(path + " is too long");
-        await using var body = await answer.Content.ReadAsStreamAsync(ct);
+        await using var body = await answer.Content.ReadAsStreamAsync(quiet.Token);
         using var all = new MemoryStream();
         var buffer = new byte[8192];
         for (int n; (n = await Read(path, body, buffer, quiet, ct)) > 0;)
@@ -692,23 +720,37 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
             if (recipe is not null)
             {
                 var before = Counted(have);
-                if (await Assemble(f, recipe, fs, hash, buffer, got => Report(before + got), ct)) return;
-                log?.LogInformation("{File} could not be built from what is on this PC, the whole file is downloaded", f.Name);
-                Empty();
+                var built = await Assemble(f, recipe, fs, hash, buffer, got => Report(before + got), ct);
+                if (built == Built.Done) return;
+                log?.LogInformation("{File} could not be built ({Why}), the whole file is downloaded", f.Name, built);
                 count(0, f.Size - planned);
                 recipes.Remove(f.Name!);  // a later attempt goes on with the whole file
                 recipe = null;
+                have = fs.Length;
+                Report(have);
+                if (built == Built.WrongList)
+                {
+                    TakeWhole(f.Sha256!);
+                    Empty();
+                }
+                else if (built == Built.Refused) refused.Add(f.Sha256!);
             }
 
             while (true)
             {
+                // ranges that were refused once are not asked for again in this sync; what is loaded stays until the whole file comes
+                var ranged = have > 0 && !refused.Contains(f.Sha256!);
                 using var request = new HttpRequestMessage(HttpMethod.Get, "/content/files/" + f.Name);
-                if (have > 0) request.Headers.Range = new RangeHeaderValue(have, null);
+                if (ranged) request.Headers.Range = new RangeHeaderValue(have, null);
                 using var quiet = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                using var answer = await Send(request, quiet, ct);
-                // 416: the part is not a start of this file any more
-                if (answer.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable && have > 0) { Empty(); continue; }
+                HttpResponseMessage reply;
+                try { reply = await Send(request, quiet, ct); }
+                catch (Broken e) when (ranged && e.Answered) { refused.Add(f.Sha256!); continue; }
+                using var answer = reply;
+                // any status but the asked range or the whole file (416: the part is not a start of this file any more)
+                if (ranged && (!answer.IsSuccessStatusCode || (answer.StatusCode == HttpStatusCode.PartialContent && answer.Content.Headers.ContentRange?.From != have))) { refused.Add(f.Sha256!); continue; }
                 answer.EnsureSuccessStatusCode();
+                if (refused.Contains(f.Sha256!)) TakeWhole(f.Sha256!);  // the server gives the file but not its ranges: also at the next start
                 var resumed = have > 0 && answer.StatusCode == HttpStatusCode.PartialContent && answer.Content.Headers.ContentRange?.From == have;
                 if (have > 0 && !resumed) Empty();
                 var total = have;
@@ -722,6 +764,8 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
                     await fs.WriteAsync(buffer.AsMemory(0, n), ct);
                     Report(total);
                 }
+                // an answer with a length that ends early fails in the read; one without says nothing, so it is taken for a cut connection
+                if (total < f.Size && answer.Content.Headers.ContentLength is null) throw new Broken($"{f.Name}: the answer ended early");
                 if (total != f.Size || !Convert.ToHexString(hash.GetHashAndReset()).Equals(f.Sha256, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException($"{f.Name} does not match the list (size or SHA-256)");
                 log?.LogInformation("Downloaded {File}, {Size} bytes{Resumed}", f.Name, total, resumed ? $" (resumed at {have})" : "");
                 return;

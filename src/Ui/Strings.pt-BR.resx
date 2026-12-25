@@ -320,6 +320,7 @@
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Fechando o jogo anterior…</value></data>
   <data name="Launch.ContentDownload" xml:space="preserve"><value>Baixando o conteúdo do jogo… ({0} / {1} MB)</value></data>
   <data name="Launch.ContentSkip" xml:space="preserve"><value>Iniciar sem baixar</value></data>
+  <data name="Launch.ContentCheck" xml:space="preserve"><value>Verificando o conteúdo do jogo…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Jogo não encontrado. Verifique a pasta dele nas configurações.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Não foi possível iniciar o jogo.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Não foi possível iniciar o jogo: o Windows exige direitos de administrador para ele. Abra as Propriedades do arquivo de programa do jogo, guia Compatibilidade, desmarque "Executar este programa como administrador" (também em "Alterar configurações de todos os usuários") e inicie de novo.</value></data>

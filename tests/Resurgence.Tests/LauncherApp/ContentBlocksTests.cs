@@ -167,10 +167,6 @@ public sealed partial class ContentPackagesTests
         var next = Data(Enumerable.Range(0, 100).Select(i => i is >= 40 and < 50 or 90 ? 1000 + i : i));
         Delta(old, next);
         server.StallAfter[Arc] = 43 * Block + 100;
-        // the block list's first answer never comes: it is asked again, and the file is still not downloaded whole
-        var lists = 0;
-        server.Hang.Add("/content/files/pack_v2.blocks");
-        server.OnAsk = path => { if (path == "/content/files/pack_v2.blocks" && ++lists == 2) server.Hang.Clear(); };
 
         Assert.Contains("no data for", await Packages(TimeSpan.FromMilliseconds(500)).SyncAsync(() => false));
         Assert.Equal(["pack_v1.arc"], Names());  // the old file stays
@@ -239,5 +235,73 @@ public sealed partial class ContentPackagesTests
         packages.FreeSpace = _ => next.Length;
         Assert.Null(await packages.SyncAsync(() => false));
         Assert.Equal(["pack_v2.arc"], Names());
+    }
+
+    [Theory]
+    [InlineData("never answers")]
+    [InlineData("trickles")]
+    public async Task ABlockListThatDoesNotArriveInTimeIsAskedOnceAndTheWholeFileIsDownloaded(string fault)
+    {
+        var next = Data(1, 2, 3, 4);
+        Delta(Data(1, 2, 3, 9), next);
+        if (fault == "never answers") server.Hang.Add(Blocks);
+        else server.Drip[Blocks] = (1, TimeSpan.FromMilliseconds(400));  // never quiet for the stall limit, and 13 s in all
+
+        Assert.Null(await Packages(TimeSpan.FromSeconds(1)).SyncAsync(() => false));
+
+        Assert.Equal(next, File.ReadAllBytes(Path.Combine(Folder, "pack_v2.arc")));
+        Assert.Single(server.Asked, Blocks);
+        Assert.Equal([null], ArcRanges());
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Forbidden)]
+    [InlineData(HttpStatusCode.RequestedRangeNotSatisfiable)]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    public async Task ARefusedRangeEndsInTheWholeFile(HttpStatusCode status)
+    {
+        var next = Data(1, 2, 3, 4);
+        Delta(Data(1, 2, 3, 9), next);
+        server.RangeStatus = status;
+
+        await Built(next);
+
+        Assert.Equal([Range(3, 4), null], ArcRanges());
+    }
+
+    [Theory]
+    [InlineData("refused")]
+    [InlineData("never delivers")]
+    [InlineData("wrong list")]
+    public async Task AfterARecipeThatFailedTheNextStartResumesTheWholeFile(string fault)
+    {
+        var old = Data(Enumerable.Range(0, 100));
+        var next = Data(Enumerable.Range(0, 100).Select(i => i is >= 50 and < 60 ? 1000 + i : i));
+        Delta(old, next, fault == "wrong list" ? BlockList(Data(Enumerable.Range(0, 100).Select(i => i == 0 ? 5000 : i))) : null);  // blocks 50 to 59 are said to be the old ones
+        const int got = 40 * Block;
+        if (fault == "refused") server.RangeStatus = HttpStatusCode.Forbidden;
+        // the whole file stops after 40 blocks; the ranges of the recipe are answered (wrong list), refused or never deliver
+        var whole = false;
+        server.OnAsk = path =>
+        {
+            if (path != Arc) return;
+            server.StallAfter.Clear();
+            whole = server.Ranges.Count > 0 && server.Asked.Count(p => p == Arc) > (fault == "never delivers" ? 4 : 1);
+            if (whole) server.StallAfter[Arc] = got;
+            else if (fault == "never delivers") server.StallAfter[Arc] = 0;
+        };
+
+        Assert.Contains("no data for", await Packages(TimeSpan.FromMilliseconds(500)).SyncAsync(() => false));
+        server.OnAsk = null;
+        server.StallAfter.Clear();
+        server.RangeStatus = null;
+        server.Asked.Clear();
+        server.Ranges.Clear();
+
+        await Built(next);
+
+        Assert.DoesNotContain(Blocks, server.Asked);
+        Assert.Equal([$"bytes={got}-"], ArcRanges());
+        Assert.Equal(Sha(next).ToUpperInvariant(), File.ReadAllText(Folder + ".whole").ToUpperInvariant());  // kept while the list names the file
     }
 }
