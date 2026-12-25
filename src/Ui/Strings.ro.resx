@@ -1967,6 +1967,7 @@ Dezactivat: launcherul îl pornește direct.</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Încă inaccesibil</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Nu vă puteți alătura acestui joc: conexiunea gazdei nu este acceptată (jocul nu se poate conecta prin IPv6). Rugați gazda să actualizeze launcherul și să pornească jocul din nou.</value></data>
   <data name="Join.ContentMissing" xml:space="preserve"><value>Această vânătoare folosește conținut pe care launcherul dvs. nu l-a descărcat încă. Reporniți launcherul ca să îl primiți.</value></data>
+  <data name="Launch.SignedOut" xml:space="preserve"><value>Autentificarea dvs. a expirat. Conectați-vă din nou.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>Harta și echipamentul gazdei sunt afișate doar jucătorilor care se pot alătura acestui joc.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ la tariful normal, fără bonusuri.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Evenimente bonus în această perioadă:</value></data>

@@ -9,6 +9,7 @@ using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Win32.SafeHandles;
+using Resurgence.Services;
 
 namespace Resurgence.Launcher;
 
@@ -114,8 +115,8 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
     public (int Version, bool Flocks) Mounted { get; private set; }
 
     /// <summary>Brings the folder to the signed list. Null: it is in step (or the server publishes no list: the folder is left alone); else why it was left as it was. <paramref name="progress"/> gets the bytes done and the bytes to download when a download starts and then about once per MiB.
-    /// <paramref name="gameRunning"/> is asked at the start and again at the commit boundary, after the last hash. <paramref name="cancel"/> ends the download: the folder stays as it was, what was loaded stays for the next sync. Nothing else limits how long a sync may take. With <paramref name="flocks"/> the add-on <see cref="FlocksAddon"/> is on for the start that follows, so the game is to mount <see cref="FlocksPackage"/> too; else that package is moved out of the folder; when it cannot be (a file of it is held open) it stays mounted and a warning is logged.</summary>
-    public async Task<string?> SyncAsync(Func<bool> gameRunning, Action<long, long>? progress = null, bool flocks = false, CancellationToken cancel = default)
+    /// <paramref name="gameRunning"/> is asked at the start and again at the commit boundary, after the last hash. <paramref name="cancel"/> ends the download: the folder stays as it was, what was loaded stays for the next sync. Nothing else limits how long a sync may take. <paramref name="session"/>: the player's sign-in as it is at each request, sent with every request over https; null when signed out. With <paramref name="flocks"/> the add-on <see cref="FlocksAddon"/> is on for the start that follows, so the game is to mount <see cref="FlocksPackage"/> too; else that package is moved out of the folder; when it cannot be (a file of it is held open) it stays mounted and a warning is logged.</summary>
+    public async Task<string?> SyncAsync(Func<bool> gameRunning, Action<long, long>? progress = null, bool flocks = false, CancellationToken cancel = default, Func<string?>? session = null)
     {
         Mounted = default;
         seen.Clear();
@@ -124,6 +125,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
         if (!Path.IsPathFullyQualified(live)) { log?.LogWarning("The content packages are not checked: {Folder} is not an absolute path", folder); return "the content folder is not an absolute path"; }
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         running = limit;
+        signedIn = session;
         refused.Clear();
         HeldFolder? parentDir = null;
         try
@@ -140,6 +142,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
             Park(ct);  // before the server is asked anything: whatever happens next, the add-on's package is mounted only when this start puts it back
             Sweep(live, ct);
             Sweep(Parked, ct);
+            if (signedIn?.Invoke() is { } now && now == bannedSession) throw new HttpRequestException("the server refused this account");
             ReadWholeOnly();
             if (await Get("/content/list", MaxList, ListWithin, ct) is not { } list)
             {
@@ -486,13 +489,33 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
     async Task<HttpResponseMessage> Send(HttpRequestMessage request, CancellationTokenSource quiet, CancellationToken ct)
     {
         var path = request.RequestUri!.OriginalString;
+        // the one place every content request passes: the player's sign-in goes to the configured server only, over https (its client follows no redirect), and into no message
+        var sent = signedIn?.Invoke();
+        if (sent is not null && http.BaseAddress?.Scheme == Uri.UriSchemeHttps) request.Headers.TryAddWithoutValidation("Cookie", $"{ServerSessionApi.Cookie}={sent}");
         quiet.CancelAfter(stall);
         HttpResponseMessage answer;
         try { answer = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, quiet.Token); }
         catch (Exception e) when (e is HttpRequestException or IOException || (e is OperationCanceledException && !ct.IsCancellationRequested)) { throw Break(path, e); }
+        if (answer.StatusCode == HttpStatusCode.Forbidden && sent is not null && await SaysBanned(answer, quiet.Token)) bannedSession = sent;
         if (answer.StatusCode is not (HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests) && (int)answer.StatusCode < 500) return answer;
         using (answer) throw new Broken($"{path}: the server answered {(int)answer.StatusCode}", answered: true);
     }
+
+    /// <summary>Whether a refusal is the server's <c>{"error":"banned"}</c> and not another 403, such as a page of the bot protection.</summary>
+    static async Task<bool> SaysBanned(HttpResponseMessage answer, CancellationToken ct)
+    {
+        try
+        {
+            await answer.Content.LoadIntoBufferAsync(1024, ct);
+            using var body = JsonDocument.Parse(await answer.Content.ReadAsStringAsync(ct));
+            return body.RootElement.ValueKind == JsonValueKind.Object && body.RootElement.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.String && error.ValueEquals("banned");
+        }
+        catch (Exception e) when (e is HttpRequestException or IOException or JsonException or OperationCanceledException) { return false; }
+    }
+
+    /// <summary>The sign-in of the sync that runs now, and the one the server refused as banned: it is not asked again with that.</summary>
+    Func<string?>? signedIn;
+    string? bannedSession;
 
     /// <summary>One read of an answer's body, within the stall limit.</summary>
     async Task<int> Read(string path, Stream body, byte[] buffer, CancellationTokenSource quiet, CancellationToken ct)

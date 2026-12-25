@@ -13,6 +13,9 @@ namespace Resurgence.Services;
 public sealed class ServerServersService(HttpClient http, ServerCookie cookie, ServerCache<ServerLaunchCatalogue> cache, ILauncherBridge bridge, IGameSettingsService settings, IAddonsService addons, ILogger<ServerServersService> log) : IServersService
 {
     const string Failed = "Launch.Failed";
+
+    /// <summary>The server answered 401: the sign-in ended (expired, signed out elsewhere). Nothing here signs the player out; he is told to sign in again.</summary>
+    const string SignedOut = "Launch.SignedOut";
     /// <summary>A start or a map of a game that got no answer: the network error, not the generic failure.</summary>
     const string Unreached = "Signin.LinkFailed";
 
@@ -31,7 +34,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         (await LoadAsync()).Reserves.Where(r => r.Id == reserve).SelectMany(r => r.Starts).Select(s => Marker(s)).OfType<MapMarker>();
 
     /// <summary>The starts of the game's reserve and the host's placed items there (<see cref="ServerCatalogApi.GamePlaced"/>): the host's tents can be picked as the start (<see cref="JoinAsync"/>), its other items are shown only (<see cref="MapMarker.Only"/>). Without markers when the server does not give them, with the message key of
-    /// the reason: the 403's <c>why</c> (<see cref="ServerPlacedRefusal"/>; a password it has was not given or is wrong, <see cref="ServerCatalogApi.GamePassword"/>, percent-encoded), else the generic <c>Launch.Failed</c> (the game is gone, the player is signed out, the server does not answer).</summary>
+    /// the reason: the 403's <c>why</c> (<see cref="ServerPlacedRefusal"/>; a password it has was not given or is wrong, <see cref="ServerCatalogApi.GamePassword"/>, percent-encoded), else the generic <c>Launch.Failed</c> (the game is gone, the server does not answer), or <c>Launch.SignedOut</c> for an ended sign-in (401).</summary>
     public async Task<JoinMap> JoinMarkersAsync(long server, int reserve, string? password)
     {
         if (cookie.Value is null) return new(null, Failed);
@@ -44,6 +47,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
             if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<ServerPlaced>() is { Items: not null } placed)
                 return new([.. await StartsAsync(reserve), .. placed.Items.Where(i => i.Reserve == reserve && i.Id is > 0 and <= int.MaxValue).Select(Placed).OfType<MapMarker>().Select(m => m.Kind == MarkerKind.Tent ? m : m with { Only = true })]);
             log.LogWarning("The server answered {Path} with {Status}: no map of the game", path, (int)response.StatusCode);
+            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized) return new(null, SignedOut);
             if (response.StatusCode == System.Net.HttpStatusCode.Forbidden && await response.Content.ReadFromJsonAsync<ServerPlacedRefusal>() is { Why: { } why } && PlacedRefusals.TryGetValue(why, out var key))
                 return new(null, key);
         }
@@ -300,6 +304,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
                 return started;
             }
             log.LogWarning("The server refused {Path} ({Status})", ServerLaunchApi.Launch, (int)response.StatusCode);
+            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized) return Result.Fail(SignedOut);  // the server answers 401 only to a session it does not take any more
             if (response.StatusCode == System.Net.HttpStatusCode.Forbidden && await response.Content.ReadFromJsonAsync<ServerRefusal>() is { Error: "locked" })
                 return Result.Fail("Account.Locked");  // the operator locked the account (docs/server.md#account-locks)
             // a refused join says why; any other refusal is the generic failure
