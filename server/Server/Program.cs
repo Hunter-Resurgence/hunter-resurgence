@@ -15,6 +15,8 @@ const string AdminUsage = """
                        dotnet run --project server/Server -- admin spawn <reserve> <animal> <males> [females] [x z radius]
     --account names another account (user id or handle); without it the local account gets it.
     admin migrate, with the server stopped, brings the database to this server's schema and starts nothing else: the other commands refuse one that is behind (docs/deploy.md#backups). It does not check that the server is stopped; beside a running one it can clear the mark of the competition counts and leave them behind until a restart fills them again.
+    admin content-counts (#2442) prints how the content packages were read, one JSON line per UTC day, newest first, the last 90 days: {"day", "lists": {"signedIn", "stale", "none"}, "files": {...}}:
+    reads of the list and file downloads with a valid session, with a session cookie that is none and without one (docs/server.md#content-packages). The running server writes them once a minute. Reads only.
     admin player-ref --hash <ref> | --account <id> | --handle <name> | --hunt <id> tells which account a value of the anti-cheat service's calls is, and back: one JSON line {"ref", "account", "handle"}, with "hunt" (the hunt's value) for --hunt (docs/server.md#anti-cheat-service). Reads only.
     admin brought-harvests <ref> | admin restore-brought <ref> lists the harvests one player's game brought to others (<ref>: his value in the anti-cheat service's calls), one JSON line each, newest first; restore-brought puts all of them back on the boards, and a decision made before the command does not leave them out again (docs/server.md#anti-cheat-service). brought-harvests reads only; restore-brought writes nothing when there is nothing to restore.
     admin maintenance --at <UTC time> [--minutes <expected length>] [--note "<text>"] | admin maintenance --cancel announces a planned downtime (docs/server.md#planned-downtime): hunting players get an in-game notice 30, 10, 5 and 1 minute before it and the website and the launcher show a banner. Without options it says what is announced.
@@ -47,9 +49,10 @@ const string AdminUsage = """
     Without --apply it is the list: one JSON line per changed row (account, shot or photo, what it was and becomes) and a total line (shots, photos, skipped, applied); it opens an existing database of this schema, takes no write lock and writes nothing; --apply changes each row in one statement that holds only while the row is as listed; a second run lists nothing. It writes to stderr how many locale scripts, species and reserves it loaded from mirror_dir and warns when there are none. The exit code is 1 when a row was skipped (it changed meanwhile). Run it after `backup` (docs/server.md#local-trophy-shots).
     admin ammo-fit [--apply] [--account <id or handle>] lists the ammunition stacks that sit in an equipped ammunition slot beside a weapon the catalogue says they do not fit (one line per stack: account, slot, weapon, ammunition, stack) and a total line; with --apply it moves each stack, whole, to the lodge (nothing is lost, the player can equip it under a weapon it fits).
     admin used-up-stacks [--apply] [--account <id or handle>] lists the stacks of consumables (not ammunition, not the free items) that have 0 units left, in the lodge, a backpack or an equipped slot (one line per stack: account, slot, item, stack) and a total line; with --apply it deletes them (the game never loads such a row, and it reports each with quantity 0 at every connect).
+    admin empty-ammo [--account <id or handle>] [--apply --undo <new file>] | admin empty-ammo --restore <undo file> [--apply] (#1746; once, with the server stopped) deletes the ammunition boxes with 0 rounds, except the last one of a kind (the proof that the account owns it, a bought one if there is one); skips accounts that played in the last hour, have an open hunt, or a hunt closed for silence that was heard in the last 7 days
     admin empty-hunts [--account <id or handle>] [--apply --undo <new file>] | admin empty-hunts --restore <undo file> [--apply] (#1861) makes every closed hunt that never had a heartbeat (no `last_seen`) count 0 s: it ends at its start, with distance 0, and the `duration` and `distance` of its stored statistics are 0; nothing else is written (no hunterscore, wallet or referral row). One JSON line per hunt as it was ({account, hunt, start, oldEnd, oldDistance, oldStatsDuration, oldStatsDistance}, times as stored) and a total line {hunts, accounts, hoursRemoved, applied} on stdout; --apply needs --undo <file> (a file that does not exist yet, in a folder you keep, e.g. /data in the container): each account's lines are written and flushed there before its rows change, so a run that stops half way leaves the record of what it did. Without --apply it opens an existing database of this schema, takes no write lock and writes nothing. --restore gives the hunts of an undo file back, only those still as the step left them. A second run lists none. Run it once after the deploy that closes such hunts by itself, with the server stopped (docs/server.md#hunt-without-a-heartbeat).
-    admin restore-repair [--apply] [--account <id or handle>] gives back the items an account bought in the store here before a restore that replaced its profile and lost them (#1473; read from the wallet history; one line per account and item, then totals by kind of restore, and a total line). It refunds nothing and takes nothing back: a copy over the item's limit, a lodge of a type the account has, a consumable, a paid service or a bundle is left and counted. Without --apply it only lists.
-    A second run lists nothing; without --apply nothing is written. Run it once, with the server stopped, after `backup`.
+    admin restore-repair [--account <id or handle>] [--apply --undo <new file>] | admin restore-repair --restore <undo file> [--apply] gives back what past restores that replaced a profile dropped: the items bought in the store here (#1473; read from the wallet history) and the items got here (#1924; read from the reward records and the wallet history, lines with "from": "got here"); one line per account and item, then totals by kind of restore, and a total line. It refunds nothing and takes nothing back: a copy over the item's limit, a lodge of a type the account has, a consumable, a paid service or a bundle is left and counted. Skills and trophies are not given back. Without --apply it only lists. --apply needs --undo: what each account was given is written there before its commit, and --restore takes it back.
+    A second run gives nothing (it still lists an account with only undecided copies; what stays undecided of an account it gave to is in the undo file); without --apply nothing is written. Run it once, with the server stopped, after `backup`.
     admin backfill-bundle-shares [--apply] [--account <id or handle> --force-run --payment <wallet id>] [--exclude <id or handle>]... (#1729) lets the copies of a bundle bought before each copy had a price be sold back (docs/server.md#selling-back): from the wallet history it finds each bundle payment and the account's copies of its items that have no purchase row, and writes their rows at their share of the price paid. One JSON line per payment (account, payment, currency, paid, the copies with their guid, item and share) and a total line; it ties a payment only when its items are one catalogue bundle's whole list, no other wallet row delivers one of them and exactly one run of copies without a purchase row holds them (every other payment is left with a `skipped` line giving the reason), and records the payment so a second run lists nothing. --exclude leaves an account out (repeatable); --force-run (with --account and --payment only) judges that one payment alone and drops the neighbour and window tests for it, for an account whose history the operator has read. An empty value is refused. It opens an existing database of this schema and never creates or migrates one; without --apply nothing is written and no write lock is taken. Run it once, after `backup` and one start of this version.
     admin mark-restored --account <id or handle> --from <guid> --to <guid> [--apply] (#1450) lets items put into an account by hand be sold back (docs/server.md#selling-back): each copy of the account with a guid from --from to --to (inclusive) that has no purchase row gets the restored mark a restored copy has. It prints one line per copy and a total line; a copy bought here keeps its price, a second run marks nothing, other accounts are untouched, and the sale rules (start kit, equipped, ammunition...) still decide each copy. Without --apply nothing is written.
     admin weapon-skills [--apply] [--account <id or handle>] gives each weapon type one shooting skill: every account's weapon skill rows of one weapon family become one row under the family's representative, with the highest XP any of them holds (no skill is lowered).
@@ -84,7 +87,8 @@ const string AdminUsage = """
     unscored (made before the schema-41 step, unethical now and ethical by the rule it was judged by then, no score stored: nothing to change, listed on every run so the list is complete), requalify (ethical, no score: scored and paid as rescore does), flag (only flagged), unflag (its flag goes: the cause is gone).
     flag: kept (unethical and taxidermied or mounted in a lodge, which it keeps) or undecided (a kill of a hunt the server could not decide: it keeps the verdict it was made under, ifNormal and ifPossessed give the rule's two verdicts).
     reason: silver_on_normal | not_silver_on_possessed | not_permitted | undecided; basis: coat | species | hunt | undecided. board: it holds a leaderboard row now (boardRows of them, top10 in a top 10). gm$ already paid, taxidermies, lodge mounts and trophy shots stay.
-    Then a total line. Without --apply the judging writes nothing and takes no lock (the start-up takes the short write transactions of every admin command); --apply writes each change in its own short transaction (players may hunt meanwhile). A second --apply changes nothing (it prints the unscored lines again).
+    Closed hunts whose stored statistics count a verdict otherwise than today's rule are counted again, and the hunterscore with them: whole when a hunt holds a kill with a changed verdict or names an event's species; any other only when nothing but its ethical_kills differs, and never when it has no events of its own (a restored hunt). A dry run first prints one line per such hunt, also for a hunt none of whose kills has a line: {account, hunt, change: "huntStatistics", kills, ethicalKills, newKills, newEthicalKills} (over all species, as stored and as counted now).
+    Then a total line. Without --apply the judging writes nothing and takes no lock (the start-up takes the short write transactions of every admin command); --apply writes each change and each account's recount in its own short transaction, and is meant to be run with the server stopped (docs/deploy.md). A second --apply changes nothing (it prints the unscored lines again).
     admin ethics list [--account <id or handle>] [--kind kept|undecided] [--reason <reason>] [--species <id>] [--since <ISO date>] prints the flagged kills (table unethical_kills), one JSON line each, and a total line.
     admin carcasses [--apply] (#2175) gives the stored carcass pick-ups and carcass sightings the elk's species, flags their events and takes what they added off the hunt statistics, the achievement counters and the hunterscore (no gm$ or mission ever counted one). One JSON line per row that changes: {account, change, kill|event|hunt|id, from, to}, then a total line with the number per kind of change. Without --apply it only reads and takes no write lock; --apply writes each account in its own short transaction (players may hunt meanwhile). A second --apply changes nothing.
     admin kill <account: id or handle> <kill> (#1966) prints one JSON line with what the server stored of that kill: {account, kill, species, context, hits: [{event, context}], hunt: {id, event, sent, undecided, source, at}}: the kill's context, its hits (the rows its context names; for a kill with no context the rows of its harvest, null when another kill has the same harvest) with their contexts, and the event decision of the kill's own hunt with its source (connect, host, backfill) and time (null: unknown; hunt null when that hunt is gone). A context, or a copy's missing columns, reads null. It opens an existing database of this schema without migrating it and writes nothing; the start-up's diagnostics go to stderr.
@@ -215,13 +219,18 @@ catch (Exception e) when (e is InvalidDataException or IOException)
 Scoring.Load(settings.Cfg);
 
 var cmd = words.Count > 0 ? words[0] : "serve";
+if (PictureCommand.Parse([.. words]) is { } pictureCommand)  // claim, import, most of review and the admin commands that write pictures or delete accounts
+{
+    await RunPictures([.. words], pictureCommand);
+    return 0;
+}
 switch (cmd)
 {
     case "serve": await Serve(); break;
     case "admin": Admin([.. words.Skip(1)]); break;
-    case "import": Import([.. words.Skip(1)]); break;
+    case "import": Die(ImportUsage); break;  // a usage is PictureCommand's
     case "review": Review([.. words.Skip(1)]); break;
-    case "claim": ClaimCommand([.. words.Skip(1)]); break;
+    case "claim": Die(ClaimUsage); break;  // a usage is PictureCommand's
     case "coverage": Coverage(words.Contains("--rules")); break;
     case "backup":  // `--offsite` with a backup_store block also uploads the copies (#1871); exit 2 when one failed
         if (DbBackup.Command(words.Skip(1), settings.DataDir, settings.Cfg, Console.Out, Console.Error) is var backupCode and not 0) CliHooks.Exit(backupCode);
@@ -264,11 +273,38 @@ State? CommandState(bool readOnly = false, bool migrate = false, bool olderCopy 
     catch (InvalidOperationException e) { Die(e.Message); return null; }
 }
 
-// a command that migrates would make a new, empty database where there is none (the other opens refuse that themselves, Store.RequireCurrent)
+// a command that migrates would make a new, empty database where there is none, or a schema in an empty file (the other opens refuse that themselves, Store.RequireCurrent)
 void RequireDatabase()
 {
     var path = Path.Combine(settings.DataDir, "state.db");
     if (!File.Exists(path)) Die($"no database at {path}");
+    if (Store.WhyNotMigrated(path) is { } why) Die($"{path}: {why}: nothing was changed");
+}
+
+// A command that writes pictures or deletes accounts works on its own only while no server runs on the data folder; beside one it runs inside it, where the pictures' locks cover it (docs/server.md#picture-commands-and-the-running-server, #1863).
+async Task RunPictures(string[] words, PictureCommand command)
+{
+    FileStream? alone = null;
+    if (command.Loading == PictureCommand.Load.Import) Directory.CreateDirectory(settings.DataDir);
+    if (command.Writes && Directory.Exists(settings.DataDir))  // no folder: no server holds it, and the command says that there is no database
+    {
+        try { alone = ServerLock.TryAlone(settings.DataDir); }
+        catch (InvalidOperationException e) { Die($"{e.Message}; nothing was changed"); }
+        if (alone is null)
+        {
+            if (words[0] == "import") words[2] = Path.GetFullPath(words[2]);  // the zip as this folder names it, not the server's
+            var sent = await CommandRelay.SendAsync(settings.Listeners, settings.DataDir, words, Console.Out, Console.Error);
+            if (sent != 0) CliHooks.Exit(sent);
+            return;
+        }
+    }
+    using var held = alone;
+    State? state;
+    try { state = command.Loading == PictureCommand.Load.Import ? Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false) : CommandState(readOnly: command.Loading == PictureCommand.Load.ReadOnly); }
+    catch (RefillTakenOverException e) { Die($"{e.Message}: the command can simply be run again"); return; }
+    if (state == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
+    var code = await command.RunAsync(new(state, () => new Uploads(state, settings.DataDir) { Pictures = PictureLinks.FromCfg(settings.Cfg) }, () => OpenClaims(state), settings.Cfg, settings.DataDir, Console.Out, Console.Error));
+    if (code != 0) CliHooks.Exit(code);
 }
 
 // the same for a command that needs no player state; `olderCopy`: it answers without the tables a database from before an additive step lacks
@@ -316,6 +352,17 @@ void Admin(string[] a)
         if (!File.Exists(path)) Die($"no database at {path}: the server has not run here yet");
         var code = NewsCommand.Run(a[1..], () => new News(CommandStore(), settings.DataDir), settings.Cfg, Console.Out, Console.Error, Console.In);
         if (code != 0) CliHooks.Exit(code);
+        return;
+    }
+    if (a.Length > 0 && a[0] == "content-counts")
+    {
+        if (a.Length != 1) { Die(AdminUsage); return; }
+        var path = Path.Combine(settings.DataDir, "state.db");
+        if (!File.Exists(path)) Die($"no database at {path}: the server has not run here yet");
+        var reading = CommandStore(olderCopy: true);  // a read: nothing is created, migrated or written
+        reading.ReadOnly();
+        foreach (var day in ContentCounts.Days(reading))
+            Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(day, System.Text.Json.JsonSerializerOptions.Web));
         return;
     }
     if (a.Length > 0 && a[0] == "player-ref")
@@ -610,39 +657,7 @@ void Admin(string[] a)
         catch (RestoreException e) { Die($"refused: {Shown(e.Message)}"); }
         return;
     }
-    if (a.Length > 0 && a[0] == "avatars" && a.Contains("--from-game"))
-    {
-        var apply = a.Contains("--apply");
-        var rest = a[1..].Where(x => x is not ("--from-game" or "--apply")).ToArray();
-        if (rest is not ([] or ["--account", _])) Die(AdminUsage);
-        var loaded = CommandState(readOnly: true);
-        if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
-        long? only = null;
-        if (rest.Length == 2 && (only = AdminApi.ResolveAccount(loaded, rest[1])) is null) Die($"no account {rest[1]}");
-        foreach (var line in loaded.BackfillGameAvatars(only, apply)) Console.WriteLine(line);
-        if (!apply) Console.WriteLine("dry run: nothing written; add --apply to write");
-        return;
-    }
-    if (a is ["avatar", "reset", var resetName])
-    {
-        var loaded = CommandState();
-        if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
-        if (AdminApi.ResolveAccount(loaded, resetName) is not { } target || !loaded.Store.AccountExists(target)) { Die($"no account {resetName}"); return; }
-        Console.WriteLine(loaded.ResetAvatar(target));
-        return;
-    }
-    if (a.Length > 0 && a[0] == "avatars")
-    {
-        var dry = a.Contains("--dry-run");
-        var rest = a[1..].Where(x => x != "--dry-run").ToArray();
-        if (rest is not ([] or ["--account", _])) Die(AdminUsage);
-        var loaded = CommandState();
-        if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
-        long? only = null;
-        if (rest.Length == 2 && (only = AdminApi.ResolveAccount(loaded, rest[1])) is null) Die($"no account {rest[1]}");
-        foreach (var line in loaded.SweepAvatars(PictureLinks.FromCfg(settings.Cfg), only, dry).GetAwaiter().GetResult()) Console.WriteLine(line);
-        return;
-    }
+    if (a is ["avatars", ..]) Die(AdminUsage);  // the usages of these are PictureCommand's
     if (a.Length > 0 && a[0] == "referral")
     {
         DateTimeOffset from = default;
@@ -950,7 +965,7 @@ void Admin(string[] a)
         foreach (var line in loaded.DeleteUsedUpStacks(apply, only)) Console.WriteLine(line);
         return;
     }
-    if (a.Length > 0 && a[0] == "empty-hunts")
+    if (a.Length > 0 && a[0] is "empty-hunts" or "empty-ammo")
     {
         var apply = a.Contains("--apply");
         var rest = a[1..].Where(x => x != "--apply").ToArray();
@@ -969,13 +984,13 @@ void Admin(string[] a)
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         if (restoreFile is not null)
         {
-            Console.WriteLine(loaded.RestoreEmptyHunts(File.ReadLines(restoreFile), apply));
+            Console.WriteLine(a[0] == "empty-ammo" ? loaded.RestoreEmptyAmmo(File.ReadLines(restoreFile), apply) : loaded.RestoreEmptyHunts(File.ReadLines(restoreFile), apply));
             return;
         }
         long? only = null;
         if (accountWord is not null && (only = AdminApi.ResolveAccount(loaded, accountWord)) is null) Die($"no account {accountWord}");
         using var undo = undoFile is null ? null : new StreamWriter(new FileStream(undoFile, FileMode.CreateNew, FileAccess.Write, FileShare.Read));
-        foreach (var line in loaded.EmptyNoHeartbeatHunts(apply, only, undo)) Console.WriteLine(line);
+        foreach (var line in a[0] == "empty-ammo" ? loaded.DeleteEmptyAmmo(apply, only, undo) : loaded.EmptyNoHeartbeatHunts(apply, only, undo)) Console.WriteLine(line);
         return;
     }
     if (a.Length > 0 && a[0] == "mark-restored")
@@ -1024,12 +1039,30 @@ void Admin(string[] a)
     {
         var apply = a.Contains("--apply");
         var rest = a[1..].Where(x => x != "--apply").ToArray();
-        if (rest is not ([] or ["--account", _])) Die(AdminUsage);
+        string? undoFile = null, restoreFile = null, accountWord = null;
+        for (var i = 0; i < rest.Length; i += 2)
+        {
+            if (i + 1 >= rest.Length) { Die(AdminUsage); return; }
+            if (rest[i] == "--undo" && undoFile is null) undoFile = rest[i + 1];
+            else if (rest[i] == "--restore" && restoreFile is null) restoreFile = rest[i + 1];
+            else if (rest[i] == "--account" && accountWord is null) accountWord = rest[i + 1];
+            else { Die(AdminUsage); return; }
+        }
+        if ((restoreFile is not null && (undoFile is not null || accountWord is not null)) || (apply && restoreFile is null && undoFile is null) || (!apply && undoFile is not null)) { Die(AdminUsage); return; }
+        if (undoFile is not null && File.Exists(undoFile)) { Die($"{undoFile} exists: an undo record is never overwritten"); return; }
+        Directory.CreateDirectory(settings.DataDir);
         var loaded = CommandState(migrate: apply);
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
+        if (restoreFile is not null)
+        {
+            foreach (var line in loaded.UndoRepair(File.ReadLines(restoreFile), apply))
+                Console.WriteLine(line);
+            return;
+        }
         long? only = null;
-        if (rest.Length == 2 && (only = AdminApi.ResolveAccount(loaded, rest[1])) is null) Die($"no account {rest[1]}");
-        foreach (var line in loaded.RepairRestores(apply, only)) Console.WriteLine(line);
+        if (accountWord is not null && (only = AdminApi.ResolveAccount(loaded, accountWord)) is null) Die($"no account {accountWord}");
+        using var undo = undoFile is null ? null : new StreamWriter(new FileStream(undoFile, FileMode.CreateNew, FileAccess.Write, FileShare.Read));
+        foreach (var line in loaded.RepairRestores(apply, only, undo)) Console.WriteLine(line);
         return;
     }
     if (a.Length > 0 && a[0] == "weapon-skills")
@@ -1255,18 +1288,7 @@ void Admin(string[] a)
         Console.WriteLine($"spawn entry {spawner.Add(req).Id} added: the next hunt has it");
         return;
     }
-    if (a.Length > 0 && a[0] == "revoke")
-    {
-        if (AdminApi.ParseRevokeArgs(a[1..]) is not var (target, delete, force, apply, reason)) { Die($"admin revoke: no account, an unknown or repeated option, or a reason of more than {AdminApi.MaxReason} characters.\n{AdminUsage}"); return; }
-        var loaded = CommandState();
-        if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
-        if (AdminApi.ResolveAccount(loaded, target) is not { } id) { Die($"no account {target}"); return; }
-        var done = OpenClaims(loaded).Revoke(id, delete, force, apply, reason, new Uploads(loaded, settings.DataDir));
-        foreach (var (kind, n) in done.Counts) Console.WriteLine($"{kind}: {n}");
-        if (done.Status != 200) Die($"refused: {Shown(done.Message)}");
-        Console.WriteLine(done.Message);
-        return;
-    }
+    if (a is ["revoke", ..]) Die($"admin revoke: no account, an unknown or repeated option, or a reason of more than {AdminApi.MaxReason} characters.\n{AdminUsage}");
     if (a.Length > 0 && a[0] == "rename")
     {
         if (AdminApi.ParseRenameArgs(a[1..]) is not var (target, handle, apply)) { Die(AdminUsage); return; }
@@ -1503,44 +1525,6 @@ void Admin(string[] a)
     }
 }
 
-void Import(string[] a)
-{
-    long? account = null;
-    if (a is ["pictures", var zip, "--account", var who] && long.TryParse(who, out var target) && target > 0)
-    {
-        Directory.CreateDirectory(settings.DataDir);
-        State? loaded;
-        try { loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false); }
-        catch (RefillTakenOverException e) { Die($"{e.Message}: the command can simply be run again"); return; }
-        if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
-        try
-        {
-            var (report, avatar) = Restorer.ImportPictures(loaded, zip, target, settings.DataDir, PictureLinks.FromCfg(settings.Cfg));
-            Console.WriteLine(report);
-            Console.WriteLine($"avatar: {avatar}");
-        }
-        catch (RestoreException e) { Die($"refused: {Shown(e.Message)}"); }
-        catch (Exception e) when (e is IOException or InvalidDataException) { Die($"cannot read: {Shown(e.Message)}"); }
-        return;
-    }
-    if (a.Length is not (2 or 4) || a[0] != "backup" || (a.Length == 4 && (a[2] != "--account" || !long.TryParse(a[3], out var id) || id < 1)))
-        Die(ImportUsage);
-    if (a.Length == 4) account = long.Parse(a[3]);
-    Directory.CreateDirectory(settings.DataDir);
-    State? state;
-    try { state = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false); }
-    catch (RefillTakenOverException e) { Die($"{e.Message}: the command can simply be run again"); return; }
-    if (state == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
-    if (account is null && (bool?)settings.Cfg["offline_mode"] != false)
-        account = state.LocalAccount;  // a local server has one account, the one the client connects as
-    try
-    {
-        Console.Write(Restorer.Import(state, a[1], account, settings.DataDir, PictureLinks.FromCfg(settings.Cfg)).Report);
-    }
-    catch (RestoreException e) { Die($"refused: {Shown(e.Message)}"); }
-    catch (Exception e) when (e is IOException or InvalidDataException) { Die($"cannot read: {Shown(e.Message)}"); }
-}
-
 void Review(string[] a)
 {
     if (a is ["reports", ..] or ["diagnostics", _])
@@ -1548,135 +1532,20 @@ void Review(string[] a)
         ReviewReports(a);
         return;
     }
-    if (a is ["shots", ..])
-    {
-        ReviewShots(a);
-        return;
-    }
     if (a is ["messages"] or ["messages", _, "dismiss"])
     {
         ReviewMessages(a);
         return;
     }
-    long id = 0;
-    long? onlyAccount = null;
-    if (Array.IndexOf(a, "--account") is var at and >= 0)
-    {
-        if (at + 1 >= a.Length || !long.TryParse(a[at + 1], out var acc)) { Die(ReviewUsage); return; }
-        onlyAccount = acc;
-        a = [.. a[..at], .. a[(at + 2)..]];
-    }
-    var isClaim = false;
-    long? renameOf = null;  // n<account>: the rename of a held account
-    string? refusedId = null;
-    var reason = "";
-    bool Id(string s)  // 12 is a kept zip, c12 a claim, r2000000001-1a2b3c4d a refused zip
-    {
-        if (s.Length > 1 && s[0] is 'r' or 'R' && s.Contains('-')) { refusedId = s.ToLowerInvariant(); return true; }
-        if (s.Length > 1 && s[0] is 'n' or 'N' && long.TryParse(s[1..], out var renamed)) { renameOf = renamed; return true; }
-        isClaim = s.Length > 1 && (s[0] is 'c' or 'C');
-        return long.TryParse(isClaim ? s[1..] : s, out id);
-    }
-    if (a is ["reject", var r, .. var rest] && Id(r)) reason = string.Join(' ', rest);
-    else if (!(a is ["list"] || (a is ["approve", var n, .. var opt] && opt is [] or ["--keep-handle"] && Id(n)))) Die(ReviewUsage);
-    var state = CommandState();
-    if (state == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
-    var uploads = new Uploads(state, settings.DataDir) { Pictures = PictureLinks.FromCfg(settings.Cfg) };
-    var claims = OpenClaims(state);
-    long? zipAccount = null;
-    if (a[0] != "list" && !isClaim && refusedId is null && renameOf is null)
-    {
-        zipAccount = uploads.AccountOf(id);
-        if (onlyAccount is { } want && uploads.WrongAccount(id, want) is { } wrong) Die($"refused: {wrong}");
-    }
-    else if (onlyAccount is not null) Die("--account is for kept zips, not for list, claims or refused zips");
-    switch (a[0])
-    {
-        case "list":
-            var kept = uploads.List();
-            foreach (var p in kept)
-                Console.WriteLine($"{p.Id}\taccount {p.Account}\tuser id {p.UserId}\thandle {Shown(p.Handle ?? "(unreadable)")}\t{DateTimeOffset.FromUnixTimeSeconds(p.Ts):u}\t{(p.SteamMatch ? "steam id matches" : "steam id does not match")}\t{Shown(p.Note)}");
-            var waiting = claims.Waiting();
-            var refusedZips = uploads.ListRefused();
-            foreach (var z in refusedZips)
-                Console.WriteLine($"{z.Id}\trefused\taccount {z.Account}\thandle {Shown(z.Handle ?? "(deleted)")}\t{DateTimeOffset.FromUnixTimeSeconds(z.Ts):u}\t{z.Size} bytes\t{Shown(z.Reason)}");
-            foreach (var c in waiting)
-                Console.WriteLine($"c{c.Id}\tclaim\taccount {c.Account}\tarchived {c.Uid}\thandle {Shown(c.Handle)}\thunterscore {c.Hunterscore}\t{DateTimeOffset.FromUnixTimeSeconds(c.Ts):u}\t{(c.BackupRestored ? "backup restored\t" : "")}{c.Note}"
-                                  + (c.EarlierBan is { } earlier ? $"\tsteam id banned before: {earlier}" : ""));
-            var banTries = state.Store.BanAttempts();
-            foreach (var (steam, attempts, last) in banTries)
-                Console.WriteLine($"banned\tsteam id {steam}\taccount {state.Store.AccountBySteam(steam)?.ToString() ?? "none"}\t{attempts} sign-in attempts\tlast {DateTimeOffset.FromUnixTimeSeconds(last):u}");
-            var renames = state.Store.WaitingRenames();
-            foreach (var w in renames)
-                Console.WriteLine($"n{w.Id}\trename\taccount {w.Account}\thandle {w.Old} -> {w.New}\t{DateTimeOffset.FromUnixTimeSeconds(w.Ts):u}\theld account");
-            var holds = state.Store.Lines();
-            foreach (var line in holds) Console.WriteLine(line);
-            var locks = state.Store.LockLines();
-            foreach (var line in locks) Console.WriteLine(line);
-            if (kept.Count + waiting.Count + refusedZips.Count + banTries.Count + renames.Count + holds.Count + locks.Count == 0) Console.WriteLine("nothing waits for review");
-            break;
-        case "approve":
-            if (renameOf is { } renaming)  // n<request>: the request's own number, never an account's
-            {
-                if (state.Store.WaitingRenames(renaming).SingleOrDefault() is not { } wanted) { Die($"no waiting rename n{renaming}"); break; }
-                var result = Handles.Decide(state, wanted.Account, wanted.New, wanted.Ts, con => Holds.Take(con, renaming, wanted.New), claims);
-                if (result != "ok") Die(result == "stale" ? $"refused: n{renaming} is decided, or the player has renamed himself since he asked; reject it to drop it" : $"refused: the rename of account {wanted.Account} to {wanted.New} is not possible now ({result}); it stays waiting, reject it to drop it");
-                Console.WriteLine($"approved n{renaming}: account {wanted.Account} is now {wanted.New}, its own-rename cooldown runs from the request");
-                break;
-            }
-            if (refusedId is not null) Die("a refused zip cannot be approved: reject it to delete it");
-            var keep = a is [_, _, "--keep-handle"];
-            if (isClaim)
-            {
-                var claimed = claims.Approve(id, keep);
-                if (claimed.Kind != "restored") Die($"refused: {Shown(claimed.Message)}");
-                Console.WriteLine(claimed.Message);
-                break;
-            }
-            var done = uploads.Approve(id, keepHandle: keep);
-            if (done.Kind != "restored") Die($"refused: {Shown(done.Message)}");
-            Console.WriteLine($"approved {id}, account {zipAccount}");
-            Console.WriteLine(done.Message);
-            Console.Write(done.Report);
-            break;
-        default:
-            if (renameOf is { } declined)
-            {
-                if (!state.Store.RejectRename(declined)) Die($"no waiting rename n{declined}");
-                Console.WriteLine($"rejected n{declined}: the account keeps its name and may rename again");
-                break;
-            }
-            if (refusedId is not null)
-            {
-                if (!uploads.RejectRefused(refusedId)) Die($"no refused zip {refusedId}");
-                Console.WriteLine($"rejected {refusedId}: the refused zip is deleted");
-                break;
-            }
-            if (isClaim)
-            {
-                if (!claims.Reject(id, reason)) Die($"no waiting claim c{id}");
-                Console.WriteLine($"rejected c{id}: the player has the reason in the inbox");
-                break;
-            }
-            if (!uploads.Reject(id, reason)) Die($"no kept zip {id}");
-            Console.WriteLine($"rejected {id}, account {zipAccount}: the zip and its row are deleted");
-            break;
-    }
+    Die(ReviewUsage);  // list, approve, reject and shots are PictureCommand's
 }
 
 Claims OpenClaims(State state) => new(state, new Archive((string)settings.Cfg["archive_db"]!), settings.DataDir) { Pictures = PictureLinks.FromCfg(settings.Cfg) };
 
-void ClaimCommand(string[] a)
+async Task<FileStream> HoldServerLock()
 {
-    var keep = a is [_, _, "--keep-handle"];
-    if (a.Contains("--help") || !(a.Length == 2 || keep)) { Die(ClaimUsage); return; }
-    var state = CommandState();
-    if (state == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
-    var account = AdminApi.ResolveAccount(state, a[0]);
-    if (account is null) Die($"no account {a[0]}");
-    var done = OpenClaims(state).Claim(account!.Value, a[1], useOldName: !keep, confirmOverwrite: true, byOperator: true);
-    if (done.Kind != "restored") Die($"refused: {Shown(done.Message)}");
-    Console.WriteLine(done.Message);
+    try { return await ServerLock.ServeAsync(settings.DataDir, Console.WriteLine, CliHooks.Stop); }
+    catch (InvalidOperationException e) { Die(e.Message); throw; }
 }
 
 // The missions the catalogue defines and how many of their objectives the server understands (State.MissionCoverage), on the data files of data_dir. --rules adds every objective's rule in words, sorted
@@ -1706,8 +1575,13 @@ async Task Serve()
         foreach (var file in new[] { l.Cert, l.Key })
             if (file is not null && !File.Exists(file)) Die($"{file}: not found (listener {l.Address}:{l.Port})");
     Directory.CreateDirectory(settings.DataDir);
+    var start = new StartLog(Console.Out);
+    start.Step("process and settings");
+    using var serverLock = await HoldServerLock();  // before the folder is touched: a command that writes pictures on its own must see this server, also while it starts or hangs (#1863)
+    start.Step("server lock");
     Console.WriteLine($"archives: {ArcList.ArchiveIndex((string)settings.Cfg["install_dir"]!).Count} entries");
-    var state = Replay.LoadState(settings.Cfg, settings.DataDir, Console.Out, recount: false);  // the recount is one of the start passes (StartPasses)
+    start.Step("archive index");
+    var state = Replay.LoadState(settings.Cfg, settings.DataDir, Console.Out, recount: false, start: start);  // the recount is one of the start passes (StartPasses)
     Console.WriteLine("player state: " + (state != null ? Path.Combine(settings.DataDir, "state.db") : "off (no connect sample in the install)"));
     if (state != null) Console.WriteLine(PhotoStores.StartLine(settings.Cfg, settings.DataDir));
     if (state is { Online: true })
@@ -1728,9 +1602,12 @@ async Task Serve()
         Console.WriteLine($"missions: finish_all on {string.Join(", ", finishAll)}");
     if (state is not null && (bool?)settings.Cfg["offline_mode"] == false)  // a community server
     {
+        start.Step("places, NAT clients, games");
         state.BackfillLodges();  // the lodges its accounts' lodge items lack
+        start.Step("lodge backfill");
         foreach (var line in state.EnforceOwnLimits())  // once: the copies over an item's limit. The server makes no backup at start and the deploy takes none: the operator copies the database before (docs/deploy.md)
             Console.WriteLine(line);
+        start.Step("ownership limits");
     }
     var certs = new List<X509Certificate2>();
     try
@@ -1739,7 +1616,7 @@ async Task Serve()
         ClientPages.LogChoice(game, Console.Out);
         var app = ServerApp.Build(new ServerOptions(game, settings.DataDir,
             Console: true, settings.TrustedProxies, settings.HostHeader, settings.MaxBodyBytes,
-            AdminListeners: settings.AdminListeners, WebsitePeers: settings.WebsitePeers), k =>
+            AdminListeners: settings.AdminListeners, WebsitePeers: settings.WebsitePeers, Start: start), k =>
         {
             foreach (var l in settings.Listeners)
             {
@@ -1766,7 +1643,10 @@ async Task Serve()
             app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(() => bonuses.Run(app.Lifetime.ApplicationStopping)));
         }
         app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(() => Replay.CheckMirror(settings.MirrorDir, app.Lifetime.ApplicationStopping)));  // the mirror's pictures are looked at beside the serving (docs/server.md#mirror-pictures)
+        start.Step("server built");
         await app.StartAsync();
+        start.Step("ports opened");
+        start.Listening();
         if (state is not null)  // the server answers while the stamp is decided and the passes run: each account in transactions of its own (docs/server.md, "The start passes")
             _ = Task.Run(() =>
             {
@@ -1778,7 +1658,11 @@ async Task Serve()
                 }
                 finally { state.LiveReferrals = true; }  // the passes never pay a referral reward themselves (Referrals.cs); a recruit's change meanwhile settles at his next one
             });
-        try { await app.WaitForShutdownAsync(CliHooks.Stop); }
+        try
+        {
+            await app.WaitForShutdownAsync(CliHooks.Stop);
+            await CommandRelay.FinishAsync(TimeSpan.FromSeconds(15));  // the last sync is sent; a restore of an admin command gets the rest of the stop to write its pictures
+        }
         finally { await app.DisposeAsync(); }
     }
     finally
@@ -1830,54 +1714,3 @@ void ReviewMessages(string[] a)
     if (all.Count == 0) Console.WriteLine("no reported messages");
 }
 
-void ReviewShots(string[] a)
-{
-    var json = a.Contains("--json");
-    a = [.. a.Where(x => x != "--json")];
-    if (!(a is ["shots"] or ["shots", "account", _] or ["shots", _, "save", _] or ["shots", _, "approve"] or ["shots", _, "approve", _] or ["shots", _, "reject"])) Die(ReviewUsage);  // `approve <kill id> --gallery` has five words: a usage error
-    long[]? ids = a is ["shots"] or ["shots", "account", _] ? [] : State.ParseShotIds(a[1]);
-    var gallery = a is [_, _, "approve", "--gallery"];
-    var kill = a is [_, _, "approve", var word] && !gallery ? word : null;  // `approve <kill id>`: one id only
-    long? killId = long.TryParse(kill, out var n) ? n : null;
-    if (ids is null || (kill != null && (killId is null || ids.Length != 1)) || (a is [_, _, "save", _] && ids.Length != 1)) { Die(ReviewUsage); return; }
-    var state = CommandState();
-    if (state == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
-    if (a is ["shots"] or ["shots", "account", _])
-    {
-        long? only = null;
-        if (a.Length == 3)
-        {
-            if (AdminApi.ResolveAccount(state, a[2]) is not { } account) { Die($"no account {a[2]}"); return; }
-            only = account;
-        }
-        var rows = state.ListShots(only);
-        static string Time(long ts) => DateTimeOffset.FromUnixTimeSeconds(ts).ToString("u");
-        if (json)
-        {
-            Console.WriteLine(State.ShotsJson(rows).ToJsonString());
-            return;
-        }
-        foreach (var r in rows)
-            Console.WriteLine($"{r.Id}\taccount {r.Account}\thandle {r.Handle}\t{Time(r.Ts)}\t{r.State}{(r.Imported ? " imported" : "")}\t{r.Size} bytes\t{Shown(r.Name)}\t{r.Path ?? "-"}\t"
-                              + (r.Proposed is { } p ? $"proposed kill {p.Kill}: {p.Animal}, {p.Reserve}, {Time(p.Time)}, score {p.Score}{(p.HasPicture ? ", has a picture" : "")}" : "no proposed kill")
-                              + (r.Candidates.Count > 0 ? "\tfits: " + string.Join("; ", r.Candidates.Select(c => $"kill {c.Kill} ({c.Animal}, {c.Reserve}, {Time(c.Time)}{(c.HasPicture ? ", has a picture" : "")})")) : ""));
-        if (rows.Count == 0) Console.WriteLine("no trophy shots wait for review");
-        return;
-    }
-    if (a[2] == "save")
-    {
-        var id = ids[0];
-        if (state.ShotPath(id) is not { } path) { Die($"no kept picture {id}"); return; }
-        try { File.Copy(path, a[3]); }
-        catch (IOException e) { Die($"cannot write {a[3]}: {e.Message}"); }
-        Console.WriteLine($"{id} saved to {a[3]}");
-        return;
-    }
-    var approve = a[2] == "approve";
-    var refused = state.ReviewShots(ids, approve, killId, gallery, (id, why) =>
-    {
-        if (why is null) Console.WriteLine(!approve ? $"{id} rejected" : gallery ? $"{id} approved: it is a picture in the player's gallery now, with no kill" : $"{id} approved: it is the trophy shot of its kill now");
-        else Console.Error.WriteLine(ids.Length > 1 ? $"{id} refused: {why}" : approve ? $"refused: {why}" : why);
-    });
-    if (refused > 0) CliHooks.Exit(1);
-}

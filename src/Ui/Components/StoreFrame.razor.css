@@ -10,3 +10,20 @@
 .menu a.sub.active { border-left: 4px solid var(--accent); padding-left: 16px; color: #fff; }
 .menu a:hover { color: #fff; }
 .failed { margin: 0 0 10px; padding: 10px; background: var(--surface-3); font-size: 14px; color: var(--text-3); }
+.fold { display: none; }
+
+/* phones (#1794): the categories stand above the page, folded behind the shown one's name */
+@media (max-width: 899px) {
+    .web .cols { flex-direction: column; }
+    .web .menu { width: auto; align-self: stretch; }
+    .web .fold { display: block; }
+    .web summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 12px; background: var(--surface-5); font-size: 18px; line-height: 24px; color: #fff; list-style: none; cursor: pointer; }
+    .web summary::-webkit-details-marker { display: none; }
+    /* the menu's box clips what lies outside it: the focus ring goes inside */
+    .web .menu :is(summary, a):focus-visible { outline-offset: -2px; }
+    .web .fold[open] summary ::deep .icon { rotate: 180deg; }
+    .web .entries { display: none; }
+    .web .fold[open] ~ .entries { display: block; }
+    .web .menu a { min-height: 44px; }
+    .web .menu a.sub { padding-block: 10px; }
+}

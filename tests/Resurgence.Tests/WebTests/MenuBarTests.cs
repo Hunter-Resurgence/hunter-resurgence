@@ -169,4 +169,23 @@ public sealed class MenuBarTests : UiContext
     {
         Assert.Equal([Services.GetRequiredService<IStringLocalizer<Strings>>()["Menu.Rewards"].Value], ActiveItems("/rewards", false));
     }
+
+    [Fact]
+    public void TheNarrowWindowsMenuButtonIsANativeDisclosureThatNamesItsList()
+    {
+        var cut = Render<MenuBar>(p => p.Add(m => m.SignedIn, true));
+        // a details element opens by itself and says whether it is open, without the circuit
+        var button = cut.Find("details.fold > summary");
+        Assert.Equal(Services.GetRequiredService<IStringLocalizer<Strings>>()["Menu.Label"].Value, button.GetAttribute("aria-label"));
+        Assert.Equal(cut.Find("ul.items").Id, button.GetAttribute("aria-controls"));
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void TheLauncherAndTheStatusBarsMenuHaveNoButton(bool launcher, bool inBar)
+    {
+        Services.GetRequiredService<HostMode>().Launcher = launcher;
+        Assert.Empty(Render<MenuBar>(p => p.Add(m => m.SignedIn, true).Add(m => m.InBar, inBar)).FindAll(".fold"));
+    }
 }

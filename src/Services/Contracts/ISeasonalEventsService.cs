@@ -12,6 +12,9 @@ public sealed record SeasonalEvents(bool Play, string? Event, IReadOnlyList<int>
     /// <summary>The player sees the event's mark on the launch map's reserve <paramref name="reserve"/>: the event runs, is on it (covers it or draws one of its animals there) and the player did not opt out.</summary>
     public bool Shows(int reserve) => Covers(reserve) || Play && Event is not null && Drawn?.Contains(reserve - 1) == true;
 
+    /// <summary>The launch map's id of the event's main map: the one reserve it covers; null for no event, or one on several reserves or on every one.</summary>
+    public int? MainMap => Event is not null && Reserves.Count == 1 ? Reserves[0] + 1 : null;
+
     /// <summary>The names of the reserves the event is on among <paramref name="all"/> (the launch map's reserves).</summary>
     public IEnumerable<string> ReserveNames(IReadOnlyList<Reserve> all) => all.Where(r => Reserves.Contains(r.Id - 1) || Drawn?.Contains(r.Id - 1) == true).Select(r => r.Name);
 

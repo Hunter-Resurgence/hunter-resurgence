@@ -8,3 +8,6 @@
 .buttons .btn { margin-left: 6px; }
 .empty { margin: 200px 0 0; text-align: center; font-size: 1.8em; font-weight: 100; color: #ccc; }
 .buttons .btn-inverse { background: #3a3a3a; color: #fff; }
+
+/* phones (#1794): the buttons take a line of their own */
+@media (max-width: 899px) { .web .list li { flex-wrap: wrap; } .web .handle { min-width: 0; overflow-wrap: anywhere; } .web .buttons .btn { min-height: 40px; box-sizing: border-box; padding-block: 10px; } }

@@ -433,6 +433,16 @@ public class MissionApiTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public async Task TestTheReserveBoxIsStoredOnlyForTheTokensAccountAndOnlyAsTrueOrFalse()  // #2221
+    {
+        Assert.Equal("true", await Post(Replay.MISSION_ONLY_RESERVE, "only_this_reserve=true"));
+        Assert.Equal("false", await Post(Replay.MISSION_ONLY_RESERVE, "only_this_reserve=2"));
+        var unsigned = await server.SendAsync("POST", "api.test", Replay.MISSION_ONLY_RESERVE, [("Content-Type", "application/x-www-form-urlencoded")], Encoding.ASCII.GetBytes("only_this_reserve=false"));
+        Assert.NotEqual("true", Encoding.UTF8.GetString(unsigned.Body));
+        Assert.True((bool)JsonNode.Parse(await Post(Replay.MISSIONS))!["only_this_reserve"]!);
+    }
+
+    [Fact]
     public async Task TestWithoutAMissionTheEmptyReplyStands()
     {
         var empty = new State(Path.Combine(tmp, "empty.db"), Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false);

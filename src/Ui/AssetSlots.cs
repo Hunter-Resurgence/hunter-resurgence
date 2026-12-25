@@ -144,8 +144,8 @@ public static class AssetSlots
         new("dog-trophy-ribbon-", "dogs", "64x64", "DogsTab"),
         new("antler-diagram-", "score sheet", "380x220", "SheetTab"),
         new("antler-guide-", "score sheet", "560x460", "SheetTab"),
-        new("event-christmas-present-", "events", "128x128", "EventModal", Values("event-christmas-present-", "red", "green", "blue", "silver", "purple", "golden")),  // drawn at 48 x 48; the colours of `presents.types`
-        new("event-christmas-animal-", "events", "256x256", "EventModal", Values("event-christmas-animal-", "reindeer", "clarice", "fox-hearth", "fox-evergreen", "fox-solstice", "yule-cat", "moose", "moose-rime", "roe", "roe-snowy-spruce")),  // drawn at 128 x 128; the keys are the facts' `events.christmas.animals`
+        new("event-christmas-present-", "events", "128x128", "EventModal", Values("event-christmas-present-", "red", "green", "blue", "silver", "purple", "golden")),  // drawn at 104 x 104; the colours of `presents.types`
+        new("event-christmas-animal-", "events", "256x256", "EventModal", Values("event-christmas-animal-", "reindeer", "clarice", "fox-hearth", "fox-evergreen", "fox-solstice", "yule-cat", "moose", "moose-rime", "roe", "roe-snowy-spruce")),  // drawn at 136 x 136; the keys are the facts' `events.christmas.animals`
         new("event-", "events", "1220x220", "ShellLayout (banner), EventModal (background)"),  // event-<name>-banner and -background (and -scene, 1920x1080, the full-screen window's scene: the background without a file); the running event's are listed in Literals
     ];
 

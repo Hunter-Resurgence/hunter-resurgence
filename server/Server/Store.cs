@@ -88,6 +88,7 @@ public sealed class Store
         CREATE TABLE IF NOT EXISTS local_shots (
             id INTEGER PRIMARY KEY, account_id INTEGER NOT NULL, ts INTEGER NOT NULL, sha256 TEXT NOT NULL, name TEXT NOT NULL, state TEXT NOT NULL, photo_id INTEGER, size INTEGER NOT NULL, proposed INTEGER);
         CREATE INDEX IF NOT EXISTS local_shots_account ON local_shots (account_id, sha256);
+        CREATE INDEX IF NOT EXISTS local_shots_sha ON local_shots (sha256);
         """;
 
     // the account's daily missions: one JSON row (frozen, the day of the streak and its date, the finished objectives, the broken streak, the days completed here)
@@ -214,7 +215,7 @@ public sealed class Store
 
     // once, when the table is made: the copies an account that restored a backup or claimed an archive holds then are marked restored, except those of an item the account also bought here before the table
     // existed (its wallet_log lists the item id): which copy is which cannot be told, so none of them is. Copies given after the table exists (purchases, grants) are not marked
-    const string RestoredBackfill = """
+    internal const string RestoredBackfill = """
         INSERT OR IGNORE INTO purchases (account_id, guid, item_id, currency, paid, ts, restored)
             SELECT i.account_id, i.guid, i.item_id, 'gm', 0, CAST(strftime('%s', 'now') AS INTEGER), 1 FROM items i
             WHERE EXISTS (SELECT 1 FROM restore_audit r WHERE r.account_id = i.account_id)
@@ -534,6 +535,10 @@ public sealed class Store
     // keeps what a running game is told. Shared, not in PlayerTables; every start and guarded by IF NOT EXISTS (`Version` unchanged). NO foreign key, like `present_hunts`; `DeleteAccount` drops the account's, `Restorer.Adopt` moves them.
     const string SpeciesReports = "CREATE TABLE IF NOT EXISTS species_reports (account_id INTEGER NOT NULL, launch TEXT NOT NULL, ok INTEGER NOT NULL, PRIMARY KEY (account_id, launch)) WITHOUT ROWID";
 
+    // #2375, the mark of each account's last heartbeat with events (State.MarkEvents): how many it had and their SHA-256, nothing of their content. Shared, not in PlayerTables; every start and
+    // guarded by IF NOT EXISTS (`Version` unchanged). NO foreign key, like `present_hunts`; `DeleteAccount` drops the account's (a start drops those an older server's delete left), `Restorer.Adopt` moves it.
+    const string HeartbeatMarks = "CREATE TABLE IF NOT EXISTS heartbeat_marks (account_id INTEGER PRIMARY KEY, n INTEGER NOT NULL, digest BLOB NOT NULL) WITHOUT ROWID";
+
     // #2284, what a launch's report says of its game for the add-ons (State.LaunchContent): the version of the permanent content package it mounted (0: none) and the add-ons it was started with, comma-separated. Beside `species_reports`
     // and written with its row, as a table of its own: an older server writes that one without naming its columns. Kept and moved as that table is.
     const string AddonReports = "CREATE TABLE IF NOT EXISTS addon_reports (account_id INTEGER NOT NULL, launch TEXT NOT NULL, content_version INTEGER NOT NULL, addons TEXT NOT NULL, PRIMARY KEY (account_id, launch)) WITHOUT ROWID";
@@ -677,12 +682,12 @@ public sealed class Store
     readonly string path;
 
     /// <summary><paramref name="campaign"/>: the counter of the campaign's harvests every connection carries (<see cref="EventCountsTable"/> needs the ammunition rule of the <see cref="State"/>); a store opened without one (an admin tool) leaves `event_counts` as it is.</summary>
-    public Store(string path, ICampaignCount? campaign = null, bool upkeep = true, bool migrate = true)
+    public Store(string path, ICampaignCount? campaign = null, bool upkeep = true, bool migrate = true, StartLog? start = null)
     {
         this.path = path;
         Campaign = campaign;
         connectionString = new SqliteConnectionStringBuilder { DataSource = path, Pooling = true }.ToString();
-        if (migrate) Migrate();
+        if (migrate) Migrate(start: start);
         else
         {
             RequireCurrent();
@@ -690,7 +695,10 @@ public sealed class Store
             Filtering = Decisions.Marked(con);
         }
         if (upkeep)
+        {
             Upkeep();
+            start?.Step("database: data passes");
+        }
     }
 
     /// <summary>A pooled connection for one account (null: only the shared tables, accounts and tokens).</summary>
@@ -901,7 +909,7 @@ public sealed class Store
     }
 
     /// <param name="done">Sees the database on the connection the steps ran on, after them (<see cref="Expected"/>: a database in memory is gone with that connection).</param>
-    void Migrate(Action<Db>? done = null)
+    void Migrate(Action<Db>? done = null, StartLog? start = null)
     {
         using var con = Open();
         con.Script("PRAGMA journal_mode = WAL");  // persistent: set once, with the schema
@@ -910,6 +918,7 @@ public sealed class Store
         if ((long)con.Scalar("PRAGMA user_version")! is > 0 and < Version || Aggregates.Due(con))
             ReadAhead.Database(path);
         con.Begin();
+        start?.Step("database: opened, write lock taken");
         var version = (long)con.Scalar("PRAGMA user_version")!;
         if (version > Version)
             throw Newer(version);
@@ -1220,13 +1229,16 @@ public sealed class Store
         con.Script($"INSERT INTO restore_keep SELECT * FROM (SELECT COALESCE(MAX(CAST(id AS INTEGER)), 0), {Now()} FROM lodges) WHERE NOT EXISTS (SELECT 1 FROM restore_keep)");
         // #1159, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above: a heartbeat's challenge reads the deaths of the last minutes (Challenges.cs, DeathRows) and the harvests by receive time through it, not all the account's events under the write lock
         con.Script("CREATE INDEX IF NOT EXISTS events_ts ON events (account_id, event, ts)");
+        start?.Step("database: schema");
         Aggregates.Migrate(con);  // schema 54 (#747), every start and guarded by its tables (not by the version), like the steps above: the per-player aggregates (`bests`, ...) are made and filled once
+        start?.Step("database: aggregate tables");
         con.Script(PrivateMessageTables);  // schema 55 (#1545), every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         // additive column (#1677), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: the reason code the player picked with a report (NULL: none, and every report before this column)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('message_reports') WHERE name = 'reason'")! == 0)
             con.Script("ALTER TABLE message_reports ADD COLUMN reason TEXT");
         Holds.Migrate(con);  // #1760, every start and guarded by its own IF NOT EXISTS and by the placeholder rows themselves (not by the version): the operator's holds, and the hand-written `held` claim rows turned into profile holds
         Locks.Migrate(con);  // the same, guarded by its own IF NOT EXISTS: the operator's account locks
+        ContentCounts.Migrate(con);  // #2442, the same, guarded by its own IF NOT EXISTS: the reads of the content packages per day
         // #1402, once (the mark in `schema_marks` is keyed by the issue number, not a schema number; every start, guarded by it and not by the version): the loadout rows of the accounts that own more units of the loadout item
         // than they have loadouts (a profile restored from public data brought the item and no loadout), State.AddMissingLoadouts. No other table is written; an older server ignores the mark.
         con.Script("CREATE TABLE IF NOT EXISTS schema_marks (version INTEGER PRIMARY KEY, ts INTEGER NOT NULL, last_event INTEGER NOT NULL)");
@@ -1240,11 +1252,15 @@ public sealed class Store
             if (rows > 0) Console.WriteLine($"loadouts: {rows} empty loadouts added for {accounts} accounts that own more loadout slots than loadouts");
         }
         con.Script(SpeciesReports);  // #2138, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
+        con.Script(HeartbeatMarks);  // #2375, the same
+        con.Exec("DELETE FROM heartbeat_marks WHERE account_id NOT IN (SELECT id FROM accounts)");
         con.Exec("INSERT OR IGNORE INTO schema_marks VALUES (2138, ?, 0)", Now());  // once: since when this database keeps the reports, a launch from before has none (State.LaunchPredatesReports)
         // #1458, every start and guarded by the column and by its own `ts IS NULL` (not by the version), like the steps above: `photos.ts`, the time the gallery is ordered by, is added and every picture without one gets it (State.FillPhotoTimes); a second start sets none
         if (State.FillPhotoTimes(con) is var (photoTimes, photoTimesImported) && photoTimes > 0)
             Console.WriteLine($"photo times set: {photoTimes} ({photoTimesImported} imported)");
+        start?.Step("database: schema after the aggregate tables");
         State.KeyTrophyPosts(con);  // #2167 and #2226, every start, idempotent; after the photo times, which it reads
+        start?.Step("database: trophy post keys");
         // #1573, every start and guarded by its own IF NOT EXISTS (not by the version): `photo_counter` is the highest photo id ever handed out (State.NextPhotoId), seeded from the photos there are. `photos.id` is a bare
         // rowid, so without it deleting the newest photo lets the next one take its id, and with it the name (a name is made of the account and the id): the deleted photo's public link would open the new picture. An older server ignores the table
         con.Script("CREATE TABLE IF NOT EXISTS photo_counter (last INTEGER NOT NULL); INSERT INTO photo_counter SELECT COALESCE((SELECT MAX(id) FROM photos), 0) WHERE NOT EXISTS (SELECT 1 FROM photo_counter);");
@@ -1270,6 +1286,7 @@ public sealed class Store
             con.Script($"PRAGMA user_version = {Version}");
         con.Commit();
         Decisions.Repair(con);  // #2253: rows an older server left astray, in a transaction of their own only when there are any
+        start?.Step("database: rest of the schema step, commit");
         done?.Invoke(con);
     }
 
@@ -1421,13 +1438,12 @@ public sealed class Store
         return con.Scalar("SELECT MAX(COALESCE(asked_ts, ts)) FROM handle_history WHERE account_id = ? AND kind = 'self'", id) as long?;
     }
 
-    /// <summary>Make a stored copy of an account's Me/me or `account` object name <paramref name="handle"/>; its `hostname` follows when it was the old handle in lower case (a restored one that is another text stays).</summary>
+    /// <summary>Make a stored copy of an account's Me/me or `account` object name <paramref name="handle"/>: its `handle`, and its `hostname` as that handle in lower case, whatever text the copy held (the pages
+    /// build a player's profile link from `hostname`, which is looked up as a handle).</summary>
     public static void Retitle(JsonObject copy, string handle)
     {
-        if (copy["handle"] is JsonValue old && old.TryGetValue(out string? was) && copy["hostname"] is JsonValue host && host.TryGetValue(out string? hostname)
-            && string.Equals(hostname, was, StringComparison.OrdinalIgnoreCase))
-            copy["hostname"] = handle.ToLowerInvariant();
         copy["handle"] = handle;
+        copy["hostname"] = handle.ToLowerInvariant();
     }
 
     /// <summary>Has the account played: a hunt was opened (`expeditions`) or an event came in (`events`). Only its starting rows otherwise.</summary>
@@ -1670,6 +1686,7 @@ public sealed class Store
         con.Exec("DELETE FROM daily_link_claims WHERE account_id = ?", id);
         con.Exec("DELETE FROM addon_reports WHERE account_id = ?", id);
         con.Exec("DELETE FROM species_reports WHERE account_id = ?", id);  // no foreign key (the table's comment)
+        con.Exec("DELETE FROM heartbeat_marks WHERE account_id = ?", id);  // no foreign key (the table's comment)
         Decisions.Delete(con, this, id, at ?? Now());  // no foreign key (the tables' comment); solo_players names no account and stays
         DropTrophyRowsOfGoneAccounts(con, id);  // no foreign key (the table's comment); the account is deleted below, its Discord posts by the feed's loop
         con.Exec("DELETE FROM accounts WHERE id = ?", id);
@@ -2284,13 +2301,17 @@ public sealed class Store
     public sealed record WebSession(string Hash, long Account, string? Kind, bool Launcher, string? Browser, string? Label, long? Created, long? Last, string? Lang = null, string? KeyJkt = null, string? KeyKind = null, long? Rekeyed = null);
 
     /// <summary>The session of a cookie; null when it is unknown, expired or its account is banned. A read that finds `last_ts` <see cref="SlideSeconds"/> old (or none) writes it and moves the expiry <see cref="Lifetimes.Cookie"/> on.</summary>
-    public WebSession? FindWebSession(string cookie)
+    public WebSession? FindWebSession(string cookie) => FindWebSession(cookie, out _);
+
+    /// <summary><see cref="FindWebSession(string)"/>; <paramref name="banned"/>: null because the cookie is an unexpired session of a banned account (a lock is not a ban).</summary>
+    public WebSession? FindWebSession(string cookie, out bool banned)
     {
         var (hash, now) = (Hash(cookie), Now());
         using var con = Open();
-        var r = con.Rows("SELECT s.account_id, s.kind, s.launcher, s.browser, s.label, s.created_ts, s.last_ts, s.lang, s.key_jkt, s.key_kind, s.rekey_ts FROM web_sessions s JOIN accounts a ON a.id = s.account_id"
-                         + " WHERE s.hash = ? AND s.expires_ts > ? AND a.banned = 0", hash, now).FirstOrDefault();
-        if (r is null) return null;
+        var r = con.Rows("SELECT s.account_id, s.kind, s.launcher, s.browser, s.label, s.created_ts, s.last_ts, s.lang, s.key_jkt, s.key_kind, s.rekey_ts, a.banned FROM web_sessions s JOIN accounts a ON a.id = s.account_id"
+                         + " WHERE s.hash = ? AND s.expires_ts > ?", hash, now).FirstOrDefault();
+        banned = r is not null && (long)r[11]! == 1;
+        if (r is null || (long)r[11]! != 0) return null;
         var last = r[6] as long?;
         if (last is not { } at || now - at >= SlideSeconds)
             con.Exec("UPDATE web_sessions SET last_ts = ?2, expires_ts = MAX(expires_ts, ?2 + ?3) WHERE hash = ?1", hash, now, (long)Lifetimes.Cookie.TotalSeconds);

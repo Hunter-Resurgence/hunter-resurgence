@@ -340,6 +340,10 @@ public class InventoryTests : StateTestBase
                  })
             Assert.Contains(cell, score);
         Assert.Null(state.ScorePageReply(ME, 2));
+
+        // the score page's hits name the hunter's `hostname`: his current handle in lower case (#2434)
+        Assert.Null(state.Store.Rename(ME, "Second_Name", apply: true, self: false, 0, days: 30).Refusal);
+        Assert.Contains("\"hostname\":\"second_name\"", Encoding.UTF8.GetString(state.ScorePageReply(ME, 1)!));
     }
 
     static JsonObject MuleAntler(int beam, int[] h, int[] g)  // event 22 antler: main beam (type 0) and points G-1..G-4, mm
