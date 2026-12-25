@@ -64,6 +64,7 @@ pub mod sound_device;
 pub mod spawn_fuel;
 pub mod species_kin;
 pub mod species_slots;
+pub mod stand_pickup;
 pub mod stuck_death;
 pub mod track_fade;
 pub mod trophy_drag;
@@ -292,6 +293,11 @@ pub fn apply_all(
         "decoy_message",
         decoy_message::DecoyMessage::KNOWN.apply(game),
     );
+    tell(
+        report,
+        "stand_pickup",
+        stand_pickup::StandPickup::KNOWN.apply(game),
+    );
     if start.frameless {
         tell(
             report,
@@ -508,6 +514,7 @@ mod tests {
             shot_weapon_name::ShotWeaponName,
             sound_device::SoundDevice,
             spawn_fuel::SpawnFuel,
+            stand_pickup::StandPickup,
             stuck_death::StuckDeath,
             track_fade::TrackFade,
             trophy_drag::TrophyDrag,
@@ -534,7 +541,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 56);
+        assert_eq!(fixes.len(), 57);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
