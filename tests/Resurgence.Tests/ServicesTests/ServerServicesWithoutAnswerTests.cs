@@ -29,7 +29,7 @@ public class ServerServicesWithoutAnswerTests
 
         Assert.Equal(Result.Fail("Mis.Failed"), await profile.DeleteGalleryImageAsync(5));
         Assert.Equal(Result<TaxidermyDone>.Fail("Taxidermy.Failed"), await profile.TaxidermizeAsync(1107254527, "taxidermy", "ems"));
-        Assert.Empty(await profile.GalleryZipAsync("Hunter01"));
+        Assert.Equal(Result<byte[]>.Fail("Mis.Failed"), await profile.GalleryZipAsync("Hunter01"));
     }
 
     [Fact]
@@ -164,7 +164,7 @@ public class ServerServicesWithoutAnswerTests
 
         Assert.Equal(Result.Fail("Msg.Failed"), await messages.SendAsync("Ranger_Test", "hello"));
         Assert.Equal(Result.Fail("Msg.Failed"), await messages.BlockAsync("Ranger_Test", true));
-        Assert.Equal(Result.Fail("Msg.Failed"), await messages.ReportAsync(5));
+        Assert.Equal(Result.Fail("Msg.Failed"), await messages.ReportAsync(5, null));
     }
 
     [Fact]

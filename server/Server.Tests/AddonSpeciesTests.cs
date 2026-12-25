@@ -84,7 +84,7 @@ public class AddonSpeciesTests : StateTestBase
     [Fact]
     public void TheShippedAddonsNameTheirPopulationRows()
     {
-        Assert.Equal([("wolverine", 59, 15, "308"), ("mandarin_duck", 60, 16, "611")],
+        Assert.Equal([("wolverine", 59, 16, "308"), ("mandarin_duck", 60, 17, "611")],
                      Facts.Default.Addons.Values.Select(a => (a.Id, a.Species, a.MinContentVersion, string.Join(",", a.Rows))));
     }
 

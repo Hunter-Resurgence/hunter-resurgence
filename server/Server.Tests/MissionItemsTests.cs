@@ -45,6 +45,20 @@ public class MissionItemsTests : MissionTestBase
         [.. page["missions"]!.AsArray().Where(m => (long)m!["id"]! == mission).SelectMany(m => m!["objectives"]!.AsArray()).SelectMany(o => o!["needs"]!.AsArray())
             .Select(n => $"{n!["kind"]}:{string.Join(",", n["ids"]!.AsArray().Select(i => (long)i!))}")];
 
+    /// <summary>A single-player mission carries `solo`; the others have no such member.</summary>
+    [Fact]
+    public void TestASinglePlayerMissionIsMarkedSolo()
+    {
+        var catalogue = JsonNode.Parse(WithPacks(Catalogue(Titles, ", \"reserves\": [2]")))!;
+        catalogue["missions"]!.AsArray().Single(m => (long)m!["id"]! == 2)!["singleplayer"] = true;
+        state = New("items-solo.db", catalogue.ToJsonString(), items: Extra);
+
+        var missions = state.WebMissionItems()!["missions"]!.AsArray();
+
+        Assert.Equal([2L], missions.Where(m => (bool?)m!["solo"] == true).Select(m => (long)m!["id"]!));
+        Assert.All(missions.Where(m => (long)m!["id"]! != 2), m => Assert.False(m!.AsObject().ContainsKey("solo")));
+    }
+
     [Fact]
     public void TestEachObjectiveListsTheItemsItsRuleNames()
     {
@@ -326,6 +340,67 @@ public class MissionItemsTests : MissionTestBase
         Assert.Equal(["Hirsch=1"], Named(german, 6));
         Assert.Equal("Erlege einen Sika Hirsch am ".Length, (int)german["missions"]![5]!["objectives"]![0]!["animals"]![0]!["at"]!);  // the card is on the one that stands alone
         Assert.Equal("Hirsch", (string)german["species"]!.AsArray().Single(s => (long)s!["id"]! == 1)!["name"]!);
+        // an asked animal the title's names do not show gets its card after the title, from the rule; a named one, any animal and a place do not
+        static string Unnamed(JsonNode page, int mission) => page["missions"]!.AsArray().Single(m => (long)m!["id"]! == mission)!["objectives"]![0]!["unnamed"]?.ToJsonString() ?? "";
+        Assert.Equal(["", "", "", "[5]", "", "", "", ""], Enumerable.Range(1, titles.Length).Select(m => Unnamed(page, m)));
+    }
+
+    /// <summary>A name the text writes as it stands is marked in it, also where the language's file ends it with a space; the objective's other animal gets its label; a rule of more than three animals gets none.</summary>
+    [Fact]
+    public void TestMarkedNamesAndLabelsShareAnObjectiveUpToThreeAnimals()
+    {
+        static Dictionary<string, Dictionary<string, string>> German(Dictionary<string, string> texts) => new() { ["de"] = texts };
+        state = New("labels.db",
+            Catalogue(["Harvest a Test Deer or a Test Fox", "Harvest a Test Deer or a Test Fox or a Test Mallard", "Harvest a Test Deer or a Test Fox or a Test Mallard or a Plains Elk"]),
+            facts: Facts.Parse("""{"format": 1, "variants": {"1": {"min_score": 10, "max_score": 110, "css_multiplier": 1}, "3": {"min_score": 10, "max_score": 110, "css_multiplier": 1}, "5": {"min_score": 10, "max_score": 110, "css_multiplier": 1}, "7": {"min_score": 10, "max_score": 110, "css_multiplier": 1}}}"""),
+            texts: new MissionTexts(German(new() { ["m1.o0"] = "Erlege einen Hirsch oder Füchse", ["m2.o0"] = "Erlege etwas", ["m3.o0"] = "Erlege etwas" }), []),
+            itemTexts: new ItemTexts(new MissionTexts(German(new() { ["s1.name"] = "Hirsch ", ["s5.name"] = "Fuchs" }), [])));
+
+        var page = state.WebMissionItems("de")!;
+        JsonNode Objective(int mission) => page["missions"]![mission]!["objectives"]![0]!;
+
+        Assert.Equal("""[{"at":13,"length":6,"species":1}]""", Objective(0)["animals"]!.ToJsonString());
+        Assert.Equal("[5]", Objective(0)["unnamed"]!.ToJsonString());
+        Assert.Equal("[1,5,7]", Objective(1)["unnamed"]!.ToJsonString());
+        Assert.Null(Objective(2)["unnamed"]);
+        Assert.Equal("Hirsch", (string)page["species"]!.AsArray().Single(s => (long)s!["id"]! == 1)!["name"]!);
+    }
+
+    /// <summary>A rule that asks for nearly every animal names none: no chips and no cards.</summary>
+    [Fact]
+    public void TestARuleForAnyAnimalButOneNamesNoAnimalAfterTheTitle()
+    {
+        state = New("many.db", Catalogue(["Harvest any animal except a Test Fox"]), facts: Facts.Parse("""{"format": 1, "variants": {"1": {"min_score": 10, "max_score": 110, "css_multiplier": 1}, "3": {"min_score": 10, "max_score": 110, "css_multiplier": 1}, "4": {"min_score": 10, "max_score": 110, "css_multiplier": 1}, "6": {"min_score": 10, "max_score": 110, "css_multiplier": 1}, "7": {"min_score": 10, "max_score": 110, "css_multiplier": 1}}}"""));
+
+        var page = state.WebMissionItems()!;
+
+        Assert.Null(page["missions"]![0]!["objectives"]![0]!["unnamed"]);
+        Assert.Empty(page["species"]!.AsArray());
+    }
+
+    /// <summary>A name whose ending the language changed, or that lies in another animal's name, is not marked (no word stems): the card comes from the rule's own animal, after the title.</summary>
+    [Theory]
+    [InlineData("de", "Rothirsch", "Erlege die Spur eines Rothirsches")]
+    [InlineData("fi", "Kettu", "Kaada kaksi kettua")]
+    [InlineData("hu", "Róka", "Ejts el egy rókát")]
+    [InlineData("pl", "Lis", "Upoluj lisa lub zobacz listek")]
+    [InlineData("cs", "Liška", "Ulovte lišku")]
+    [InlineData("ru", "Лисица", "Добудьте лисицу")]
+    [InlineData("tr", "Tilki", "Bir tilkiyi avlayın")]
+    [InlineData("de", "Hirsch", "Erlege einen Sika-Hirsch beim Hirschrudel")]
+    [InlineData("ru", "Олень", "Добудьте северного оленя")]
+    public void TestAnInflectedNameStaysTextAndTheRulesAnimalGetsTheCard(string lang, string name, string title)
+    {
+        static Dictionary<string, Dictionary<string, string>> Of(string lang, string key, string text) => new() { [lang] = new() { [key] = text } };
+        state = New("inflected.db", Catalogue(["Harvest a Test Deer"]), facts: Facts.Parse("""{"format": 1, "variants": {"1": {"min_score": 10, "max_score": 110, "css_multiplier": 1}}}"""),
+            texts: new MissionTexts(Of(lang, "m1.o0", title), []), itemTexts: new ItemTexts(new MissionTexts(Of(lang, "s1.name", name), [])));
+
+        var page = state.WebMissionItems(lang)!;
+        var objective = page["missions"]![0]!["objectives"]![0]!;
+        Assert.Equal(title, (string)objective["title"]!);
+        Assert.Null(objective["animals"]);
+        Assert.Equal("[1]", objective["unnamed"]!.ToJsonString());
+        Assert.Equal(name, (string)page["species"]![0]!["name"]!);
     }
 
     /// <summary>A mission of an event on an animal the event possesses is judged with the event's list: the silver slug stays and the normal one goes; a regular mission the other way round (#2095).</summary>
@@ -333,7 +408,7 @@ public class MissionItemsTests : MissionTestBase
     public void TestAnEventsMissionKeepsTheAmmunitionTheEventsAnimalsPermit()
     {
         state = New("silver.db", WithPacks(Catalogue([SlugTitles[2], SlugTitles[2]])), permitted: [430], listed: [430], items: [.. Extra, .. WeaponItems, .. SlugItems],
-            facts: Facts.Parse("""{"format": 1, "events": {"season": {"title": "Season", "missions": [2], "items": [], "creatures": [], "ethical": {"ammo": [433], "species": [1]}}}}"""));
+            facts: Facts.Parse("""{"format": 1, "events": {"season": {"title": "Season", "missions": [2], "items": [], "creatures": [], "ethical": {"ammo": [433], "species": [1]}}}, "species_rules": {"1": {"ammo": [430]}}}"""));
         state.SetSeasonal(new("season", "SEASON", [], EventStart, EventStart.AddDays(10)));
         state.Clock = () => EventStart.ToUnixTimeSeconds();
         var page = state.WebMissionItems()!;

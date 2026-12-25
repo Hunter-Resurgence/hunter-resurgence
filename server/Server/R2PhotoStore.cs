@@ -41,22 +41,39 @@ sealed class R2ConfigRedacted : JsonConverter<R2Config>
     public override void Write(Utf8JsonWriter writer, R2Config value, JsonSerializerOptions options) => writer.WriteStringValue(value.ToString());
 }
 
-/// <summary>R2 answered with an error, or did not answer: the operation, the HTTP status and the S3 error code. Never a key, a name or a signature.</summary>
-public sealed class R2Exception(string message, Exception? inner = null) : IOException(message, inner);
+/// <summary>R2 answered with an error, or did not answer: the operation, the HTTP status and the S3 error code. Never a key, a name or a signature.
+/// `Status` is that HTTP status, 0 when there was no usable answer.</summary>
+public class R2Exception(string message, Exception? inner = null, int status = 0) : IOException(message, inner)
+{
+    public int Status => status;
+
+    /// <summary>The store answered, and the time ran out while the body was still arriving (seen only where the body is read apart from the headers, the limited reads).</summary>
+    public bool Stalled { get; init; }
+}
 
 /// <summary>Size, modification time and ETag come from HeadObject; the ETag of a single PUT is the object's MD5, so `Md5` is set when the ETag is 32 hex digits (a multipart upload's is not).
-/// A request is tried up to three times when it times out, fails to connect, or answers 5xx or 429; any 4xx is final.</summary>
+/// A request is tried up to three times when it times out, fails to connect, or answers 5xx or 429; any 4xx is final.
+/// The reads of a request a player waits for (<see cref="PictureReads.PlayerWaits"/>) are limited instead (<see cref="PhotoReadLimits"/>, <see cref="PictureReadGate"/>); writes and deletes, their own lookups included, never are.</summary>
 public sealed class R2PhotoStore : IPhotoStore
 {
     const int DeleteBatch = 1000;
 
-    readonly R2Client client;
+    readonly R2Client client, limited;
+    readonly PictureReadGate gate;
 
-    public R2PhotoStore(R2Config config, HttpClient? http = null) => client = new R2Client(config, http);
+    public R2PhotoStore(R2Config config, HttpClient? http = null, PhotoReadLimits? limits = null, Func<long>? ticks = null, Action<string>? log = null)
+    {
+        limits ??= PhotoReadLimits.Default;
+        client = new R2Client(config, http);
+        limited = new R2Client(config, http) { Tries = limits.Tries, TryLimit = limits.Timeout };
+        gate = new PictureReadGate(limits, ticks ?? (() => Environment.TickCount64), log ?? Console.WriteLine);
+    }
+
+    T Read<T>(Func<R2Client, T> read) => PictureReads.PlayerWaits.Value ? gate.Read(_ => read(limited)) : read(client);
 
     /// <summary>Tests set the clock and a zero backoff.</summary>
-    internal Func<DateTime> Clock { get => client.Clock; init => client.Clock = value; }
-    internal TimeSpan Backoff { get => client.Backoff; init => client.Backoff = value; }
+    internal Func<DateTime> Clock { get => client.Clock; init => client.Clock = limited.Clock = value; }
+    internal TimeSpan Backoff { get => client.Backoff; init => client.Backoff = limited.Backoff = value; }
 
     internal static string KeyOf(long account, string name) => $"{Prefix(account)}{PhotoStores.CheckName(name)}";
 
@@ -72,19 +89,27 @@ public sealed class R2PhotoStore : IPhotoStore
 
     public PhotoInfo? Stat(long account, string name)
     {
-        var reply = client.Call("HeadObject", HttpMethod.Head, client.ObjectPath(KeyOf(account, name)), []);
-        if (client.Missing(reply, "HeadObject", "photos/")) return null;
-        client.Expect(reply, "HeadObject");
-        if (reply.Length is not { } length || reply.Modified is not { } modified) throw new R2Exception("R2 HeadObject: the answer has no Content-Length or Last-Modified");
-        return new PhotoInfo(name, length, modified, R2Client.Md5Of(reply.ETag));
+        var key = KeyOf(account, name);  // a refused name throws before a turn is waited for
+        return Read(client =>
+        {
+            var reply = client.Call("HeadObject", HttpMethod.Head, client.ObjectPath(key), []);
+            if (client.Missing(reply, "HeadObject", "photos/")) return null;
+            client.Expect(reply, "HeadObject");
+            if (reply.Length is not { } length || reply.Modified is not { } modified) throw new R2Exception("R2 HeadObject: the answer has no Content-Length or Last-Modified");
+            return new PhotoInfo(name, length, modified, R2Client.Md5Of(reply.ETag));
+        });
     }
 
     public byte[]? Read(long account, string name)
     {
-        var reply = client.Call("GetObject", HttpMethod.Get, client.ObjectPath(KeyOf(account, name)), []);
-        if (client.Missing(reply, "GetObject", "photos/")) return null;
-        client.Expect(reply, "GetObject");
-        return reply.Body;
+        var key = KeyOf(account, name);
+        return Read(client =>
+        {
+            var reply = client.Call("GetObject", HttpMethod.Get, client.ObjectPath(key), []);
+            if (client.Missing(reply, "GetObject", "photos/")) return null;
+            client.Expect(reply, "GetObject");
+            return reply.Body;
+        });
     }
 
     public bool Write(long account, string name, byte[] bytes, bool overwrite = true)
@@ -110,11 +135,12 @@ public sealed class R2PhotoStore : IPhotoStore
     public IReadOnlyList<PhotoInfo> List(long account, string prefix = "")
     {
         var head = Prefix(account);
-        return [.. client.Objects(head + prefix)
-            .Select(o => (Name: o.Key[head.Length..], o.Length, o.ModifiedUtc, o.Md5))
+        IReadOnlyList<PhotoInfo> Listed(R2Client from, Action answered) => [.. from.Objects(head + prefix)
+            .Select(o => { answered(); return (Name: o.Key[head.Length..], o.Length, o.ModifiedUtc, o.Md5); })  // the first page is the answer a probe waits for, however many follow
             .Where(o => PhotoStores.ValidName(o.Name))  // a key under another folder or a temporary name is no picture of the account
             .Select(o => new PhotoInfo(o.Name, o.Length, o.ModifiedUtc, o.Md5))
             .OrderBy(p => p.Name, StringComparer.Ordinal)];
+        return PictureReads.PlayerWaits.Value ? gate.Read(answered => Listed(limited, answered)) : Listed(client, () => { });
     }
 
     /// <summary>Lists the prefix, then deletes in batches of 1000. A batch that fails, or reports one key it could not delete, throws: the account is not deleted.</summary>

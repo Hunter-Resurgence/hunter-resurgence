@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Windows.Threading;
 using Microsoft.Extensions.Logging;
@@ -131,9 +132,8 @@ public class LauncherLogTests
     [Fact]
     public void AFailedRebuildAfterADisplayChangeIsHandledAndLoggedAsAWarning()
     {
-        // the real method still exists under this name in the shipped WebView2 SDK, else the filter would silently stop matching
-        Assert.NotNull(typeof(Microsoft.Web.WebView2.Wpf.WebView2CompositionControl).Assembly.GetType("Microsoft.Web.WebView2.Wpf.GraphicsItemD3DImage")
-            ?.GetMethod("RecoverAfterDisplayChange", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic));
+        var control = new Microsoft.Web.WebView2.Wpf.GraphicsItemD3DImage();
+        var (withFrame, withoutFrame, retry) = control.OnDisplaySettingsChanged();
         using var temp = new TempDir("resurgence-test-");
         var log = new LauncherLog(Path.Combine(temp.Path, "launcher.log"));
         var handled = new List<bool>();
@@ -142,7 +142,10 @@ public class LauncherLogTests
             var dispatcher = Dispatcher.CurrentDispatcher;
             using var watch = log.WatchUi(dispatcher);
             dispatcher.UnhandledException += (_, e) => { handled.Add(e.Handled); e.Handled = true; };
-            dispatcher.BeginInvoke(new Action(Microsoft.Web.WebView2.Wpf.GraphicsItemD3DImage.RecoverAfterDisplayChange));
+            dispatcher.BeginInvoke(withFrame);
+            dispatcher.BeginInvoke(withoutFrame);
+            dispatcher.BeginInvoke(retry);
+            dispatcher.BeginInvoke(new Action(control.UpdateSize)); // the same error of the same call, not from a display change
             dispatcher.BeginInvoke(new Action(() => Boom("other failure")));
             dispatcher.BeginInvoke(new Action(dispatcher.InvokeShutdown));
             Dispatcher.Run();
@@ -151,11 +154,26 @@ public class LauncherLogTests
         ui.Start();
         ui.Join();
 
-        Assert.Equal([true, false], handled); // only the display change's failure
+        Assert.Equal([true, true, true, false, false], handled); // only the display change's failures
         var text = File.ReadAllText(log.FilePath);
-        Assert.Contains("Warning WebView2 could not rebuild its drawing after a display change", text);
-        Assert.Contains("Error Unhandled exception on the UI thread", text);
+        Assert.Equal(3, text.Split("Warning WebView2 could not rebuild its drawing after a display change").Length - 1);
+        Assert.Equal(2, text.Split("Error Unhandled exception on the UI thread").Length - 1);
+        Assert.Equal(1, text.Split("at Microsoft.Web.WebView2.Wpf.GraphicsItemD3DImage.RecoverAfterDisplayChange(").Length - 1); // the other two have no such frame
+        Assert.Contains("at Microsoft.Web.WebView2.Wpf.GraphicsItemD3DImage.<OnDisplaySettingsChanged>b__", text);
         Assert.Contains("other failure", text);
+    }
+
+    [Fact]
+    public void TheMethodsOfADisplayChangeRebuildStillExistInTheReferencedWebView2()
+    {
+        // the filter goes by these names: a package update that renames them would switch it off unnoticed
+        const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+        var control = typeof(Microsoft.Web.WebView2.Wpf.WebView2CompositionControl).Assembly.GetType("Microsoft.Web.WebView2.Wpf.GraphicsItemD3DImage", throwOnError: true)!;
+        var found = control.GetNestedTypes(all).Prepend(control).SelectMany(t => t.GetMethods(all)).Where(LauncherLog.IsDisplayChangeRebuild).ToList();
+
+        Assert.Contains(found, m => m.Name == "RecoverAfterDisplayChange");
+        Assert.Contains(found, m => m.DeclaringType == control && m.Name.StartsWith("<OnDisplaySettingsChanged>", StringComparison.Ordinal)); // the dispatcher's callback
+        Assert.Contains(found, m => m.DeclaringType != control); // the retry timer's
     }
 
     [Fact]

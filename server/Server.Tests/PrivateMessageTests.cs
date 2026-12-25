@@ -158,6 +158,21 @@ public class PrivateMessageTests : StateTestBase, IAsyncLifetime
         Assert.Equal(401, (await server.SendAsync("POST", "web.test", "/account/messages/block", [("X-Requested-With", "XMLHttpRequest")], "handle=Me_Hunter"u8.ToArray())).Status);
     }
 
+    [Theory]
+    [InlineData("", null)]  // the page of a launcher before reasons
+    [InlineData("&reason=spam", "spam")]
+    [InlineData("&reason=abuse", "abuse")]
+    [InlineData("&reason=threat", "threat")]
+    [InlineData("&reason=other", "other")]
+    [InlineData("&reason=rude+words", null)]  // a code this server does not know: the report goes through without one
+    public async Task TestAReportKeepsAKnownReason(string form, string? kept)
+    {
+        Friends(Me, Bob);
+        await Send(Me, "Bob", "rude words");
+        Assert.Equal(200, (await Post(Bob, "/account/messages/report", $"id={await ReceivedId(Bob, "Me_Hunter")}{form}")).Status);
+        Assert.Equal(kept, Assert.Single(MessageReports.List(state.Store)).Reason);
+    }
+
     [Fact]
     public async Task TestAReportedMessageIsKeptForTheOperatorOnceAndGoesWithTheSender()
     {
@@ -197,7 +212,7 @@ public class PrivateMessageTests : StateTestBase, IAsyncLifetime
         await Post(Bob, "/account/messages/block", "handle=Me_Hunter");
         await Post(Cara, "/account/messages/block", "handle=Me_Hunter");
         await Send(Cara, "Me_Hunter", "from Cara to me");
-        await Post(Me, "/account/messages/report", $"id={await ReceivedId(Me, "Cara")}");
+        await Post(Me, "/account/messages/report", $"id={await ReceivedId(Me, "Cara")}&reason=abuse");
         Assert.Equal(4, Rows("private_messages"));
 
         state.Store.DeleteAccount(Me);

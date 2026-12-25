@@ -33,13 +33,13 @@ public sealed class CaseSource
         State Build(string at, bool place)
         {
             Directory.CreateDirectory(at);
-            return new State(Path.Combine(at, "state.db"), Py.DumpBytes(connect), BASE, ICON, App, LOCALE, TEXTURES, offline: false, missionRules: overrides, spawnNamedAnimals: place);
+            return new State(Path.Combine(at, "state.db"), Py.DumpBytes(connect), BASE, ICON, App, LOCALE, TEXTURES, offline: false, facts: FactsWithLists(connect), missionRules: overrides, spawnNamedAnimals: place);
         }
         Engine = Build(dir, false);
         rebuild = (at, rules) =>
         {
             Directory.CreateDirectory(at);
-            return new State(Path.Combine(at, "state.db"), Py.DumpBytes(connect), BASE, ICON, App, LOCALE, TEXTURES, offline: false, missionRules: rules);
+            return new State(Path.Combine(at, "state.db"), Py.DumpBytes(connect), BASE, ICON, App, LOCALE, TEXTURES, offline: false, facts: FactsWithLists(connect), missionRules: rules);
         };
         placed = new(() => Build(Path.Combine(dir, "placed"), true));
         var lines = Engine.RuleLines().Select(l => (Match: Regex.Match(l, @"\Amission (\d+) objective (\d+)"), Line: l)).ToDictionary(x => (long.Parse(x.Match.Groups[1].Value), long.Parse(x.Match.Groups[2].Value)), x => x.Line);
@@ -121,7 +121,8 @@ public sealed class CaseSource
 
 /// <summary>The two sources of cases, each loaded on first use. `sample`: the invented catalogue of server/Server.Tests/mission-cases (`catalogue.json`, an application fragment over the test
 /// fixture's, its `mission_rules.json` and its `cases/`), committed so CI proves the runner. `real`: the operator's catalogue and the real cases, never committed here: MISSION_CASES is the folder of
-/// case files, MISSION_CATALOGUE the catalogue's application JSON, MISSION_RULES the operator's mission_rules.json (optional: without it the reader's rules alone).</summary>
+/// case files, MISSION_CATALOGUE the catalogue's application JSON, MISSION_RULES the operator's mission_rules.json (optional: without it the reader's rules alone).
+/// Never name a sample ammunition `Test` plus a generic word (`Test Arrows`): the reader drops the word, so every title that says "test" would name it.</summary>
 public sealed class MissionCaseSources : IDisposable
 {
     public static readonly string SampleDir = Path.Combine(AppContext.BaseDirectory, "mission-cases");
@@ -163,7 +164,8 @@ public sealed class MissionCaseSources : IDisposable
 }
 
 /// <summary>Every mission objective's cases (docs/mission-cases.md), authored from its wording: a scenario that must finish it, others that must too and near misses that must not, each played on a
-/// fresh account through the real engine against the catalogue's rules. A known disagreement is reported, not failed; one that agrees again fails until its mark is removed.</summary>
+/// fresh account through the real engine against the catalogue's rules. A known disagreement is reported, not failed; one that agrees again fails until its mark is removed.
+/// Gap: a harvest skinned by another member of the session cannot be a case, because it needs a second account in the same game with both sending heartbeats.</summary>
 public abstract class MissionCaseBase : MissionTestBase, IClassFixture<MissionCaseSources>
 {
     protected readonly MissionCaseSources sources;
@@ -260,16 +262,20 @@ public abstract class MissionCaseBase : MissionTestBase, IClassFixture<MissionCa
             {
                 cases++;
                 bool done;
+                string? miscounted;
                 var placed = (variant?["placed"] ?? e["placed"]) is { } placedMark && (bool)placedMark;  // the server places the named animals (spawn_named_animals on)
                 try
                 {
-                    done = Play(key.Item1, key.Item2, variant is null ? e["pass"]!.AsArray() : Variant(e["pass"]!.AsArray(), variant), passes, placed);
+                    var counts = (variant is null ? e["counts"] : variant["counts"]) as JsonArray;
+                    (done, miscounted) = Play(key.Item1, key.Item2, variant is null ? e["pass"]!.AsArray() : Variant(e["pass"]!.AsArray(), variant), passes, placed, counts);
                 }
                 catch (Exception x) when (x is InvalidDataException or InvalidOperationException or InvalidCastException or FormatException or KeyNotFoundException)
                 {
                     problems.Add($"{about}, {name}: the case cannot be played: {x.Message}");
                     continue;
                 }
+                if (miscounted is not null)
+                    problems.Add($"{about}, {name}: {miscounted}\n    rule: {objective.Rule}");
                 var verdict = $"{about}, {name}: the wording says {(expected ? "done" : "not done")}, the server says {(done ? "done" : "not done")}\n    rule: {objective.Rule}";
                 if (done != expected && mark is null) problems.Add(verdict);
                 else if (done != expected) known.Add($"{verdict}\n    known: {mark}");
@@ -298,7 +304,7 @@ public abstract class MissionCaseBase : MissionTestBase, IClassFixture<MissionCa
         return steps;
     }
 
-    static readonly string[] EntryKeys = ["mission", "objective", "hash", "doubt", "placed", "pass", "passKnown", "also", "fail"], VariantKeys = ["why", "placed", "set", "step", "steps", "known"];
+    static readonly string[] EntryKeys = ["mission", "objective", "hash", "doubt", "placed", "pass", "passKnown", "counts", "also", "fail"], VariantKeys = ["why", "placed", "set", "step", "steps", "known", "counts"];
 
     static readonly Dictionary<string, string[]> Keys = new()
     {
@@ -346,8 +352,9 @@ public abstract class MissionCaseBase : MissionTestBase, IClassFixture<MissionCa
     long objectiveNow;  // the objective the case being played is about
     // ponytail: one engine per class, one case at a time (about 5 ms each, the heartbeat most of it); the chunk classes play a file's cases in parallel, as State.Clock is one per engine
     /// <summary>Plays the steps on a fresh account whose only active mission is `mission` (a hunt in the mission's first reserve first, unless the steps start with one); is the objective done, and
-    /// still every objective a `done` step did (a single-hunt mission forgets them at the next hunt)?</summary>
-    bool Play(long mission, long objective, JsonArray written, Dictionary<(long, long), JsonArray> passes, bool placed)
+    /// still every objective a `done` step did (a single-hunt mission forgets them at the next hunt)? `counts`: the count of the objective the missions page shows after each step as written (null: none);
+    /// the second value says where it differs, or that the counts made again from the stored events are not the ones playing gave.</summary>
+    (bool Done, string? Miscounted) Play(long mission, long objective, JsonArray written, Dictionary<(long, long), JsonArray> passes, bool placed, JsonArray? counts)
     {
         objectiveNow = objective;
         var s = placed ? c.Placed : c.Engine;
@@ -361,7 +368,28 @@ public abstract class MissionCaseBase : MissionTestBase, IClassFixture<MissionCa
             con.Commit();
         }
         var required = new HashSet<long> { objective };
-        var steps = Expand(mission, written, passes, required).ToList();
+        var groups = written.Select(w => Expand(mission, new JsonArray(w?.DeepClone()), passes, required).ToList()).ToList();  // the steps of each step as written
+        if (counts is not null && counts.Count != groups.Count)
+            throw new InvalidDataException($"`counts` has one entry for each of the {groups.Count} steps, not {counts.Count}");
+        var steps = groups.SelectMany(g => g).ToList();
+        var index = c.Mission(mission)["objectives"]!.AsArray().Select((o, i) => ((long)o!["id"]!, i)).First(o => o.Item1 == objective).i;
+        JsonArray? Shown() => s.WebMissions(account)!["missions"]!.AsArray().First(m => (long)m!["id"]! == mission)!["objective_counts"] as JsonArray;
+        string? miscounted = null;
+        var (group, left) = (0, 0);
+        void Counted()
+        {
+            while (group < groups.Count && left == groups[group].Count)
+            {
+                if (counts is not null && miscounted is null)
+                {
+                    var far = Shown()?[index] is JsonObject o ? (long?)o["count"]! : null;
+                    var expected = (long?)counts[group];
+                    if (far != expected)
+                        miscounted = $"after step {group} the count is {far?.ToString() ?? "none"}, the case says {expected?.ToString() ?? "none"}";
+                }
+                (group, left) = (group + 1, 0);
+            }
+        }
         long? reserve = null;
         if (steps.FirstOrDefault()?.ContainsKey("hunt") != true && c.Mission(mission)["reserves"] is JsonArray { Count: > 0 } reserves)
             Hunt((long)reserves[0]!, null);
@@ -383,6 +411,9 @@ public abstract class MissionCaseBase : MissionTestBase, IClassFixture<MissionCa
         }
         foreach (var step in steps)
         {
+            if (left > 0)
+                Counted();
+            left++;
             now += 1;
             List<JsonNode> events;
             switch (Kind(step))
@@ -414,10 +445,23 @@ public abstract class MissionCaseBase : MissionTestBase, IClassFixture<MissionCa
             }
             if (step["place"] is { } place)
                 events.Insert(1, Arrival(new JsonObject(), place.ToString(), "enter"));  // after the spawn: the player is there at the spot, the clue or the killing hit
+            foreach (var e in events.OfType<JsonObject>())
+                e["sent"] = now;  // the game's events differ by where and when; a heartbeat equal to the one before is that one sent again (#2375)
             s.HeartbeatReply(account, Events([.. events]));
         }
+        Counted();
+        if (Shown()?.ToJsonString() is { } live)  // replaying the stored events gives the counts playing them gave
+        {
+            using var con = s.Store.Open(account);
+            con.Begin();
+            con.Exec("UPDATE missions SET counts = NULL WHERE account_id = $a");
+            s.Recount(con);
+            con.Commit();
+            if (Shown()?.ToJsonString() is var again && again != live)
+                miscounted ??= $"played live the counts are {live}, made again from the stored events {again ?? "none"}";
+        }
         var state = Reply(s.MissionsReply(account)!)["states"]![mission.ToString()];
-        return state is not null && ((long)state["state"]! == 3 || required.All(r => state["objectives"]!.AsArray().Any(o => (long)o! == r)));
+        return (state is not null && ((long)state["state"]! == 3 || required.All(r => state["objectives"]!.AsArray().Any(o => (long)o! == r))), miscounted);
     }
 
     static int Gender(JsonObject step) => step["gender"]?.ToString() switch
@@ -505,7 +549,9 @@ public abstract class MissionCaseBase : MissionTestBase, IClassFixture<MissionCa
             e7["population"] = c.Population(species, at, mission, objectiveNow);
         var family = Scoring.FAMILY.GetValueOrDefault((int)scored);
         var weighed = family is "weight_lb" or "weight_kg" or "weight_g" or "weight_mg" or "turkey" or "tusks";
-        var measured = step["score"] is not null && family is not null && !weighed && family != "skull";  // antlers, horns, a tail: a trophy measured to the score
+        // antlers, horns, a tail: a trophy measured to the score. A doe, cow or hen is measured too though the game gives her none, so a gender near miss leaves `score` out
+        // (unless the title's gender word already refuses her).
+        var measured = step["score"] is not null && family is not null && !weighed && family != "skull";
         if (measured && (step["beard"] ?? step["spurs"] ?? step["tusks"]) is not null)
             throw new InvalidDataException("a measured trophy's `score` with a beard, spurs or tusks is not expressible");
         var rack = measured || step["points"] is not null || step["abnormal"] is not null;

@@ -101,7 +101,6 @@
   <data name="Settings.SeasonalEvents" xml:space="preserve"><value>Sezonski dogodki</value></data>
   <data name="Events.Info" xml:space="preserve"><value>Dokler poteka sezonski dogodek, strežnik skupnosti igri doda njegove živali, zaganjalnik pa prikaže njegove slike. Izklopi to, če želiš igrati brez dogodka. Sprememba velja ob naslednjem zagonu igre.</value></data>
   <data name="Events.Play" xml:space="preserve"><value>Igraj sezonske dogodke</value></data>
-  <data name="Events.Off" xml:space="preserve"><value>Dogodek je zate izklopljen: v tvojih lovih ni ničesar iz njegove vsebine. Vklopi "Igraj sezonske dogodke", da sodeluješ od naslednjega lova.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Nastavitve ni bilo mogoče shraniti. Poskusi znova.</value></data>
   <data name="Addons.Title" xml:space="preserve"><value>Dodatki</value></data>
   <data name="Addons.NextStart" xml:space="preserve"><value>Sprememba velja od naslednjega zagona igre.</value></data>
@@ -113,47 +112,13 @@
   <data name="Events.Locked" xml:space="preserve"><value>Tega dogodka ni mogoče izklopiti.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Odpri dogodek {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Odpri</value></data>
-  <data name="Events.Until" xml:space="preserve"><value>do {0}</value></data>
-  <data name="Events.halloween.Rule" xml:space="preserve"><value>Lovi Halloween Feral Hogs v katerem koli revirju, sam ali s prijatelji. Vsaka svinja šteje za vso skupnost. Doseži {0} svinj, da se kvalificiraš za nagrade skupnosti, ki se podelijo ob koncu dogodka.</value></data>
-  <data name="Events.CommunityTitle" xml:space="preserve"><value>Cilj skupnosti</value></data>
-  <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Skupnost: {0} svinj · še {1} do naslednje ravni</value></data>
-  <data name="Events.AllReached" xml:space="preserve"><value>Vse nagrade so dosežene! Podelijo se ob koncu dogodka.</value></data>
-  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Nagrada ravni {0}: {1} svinj, {2} em$, svetilka</value></data>
-  <data name="Events.TierReached" xml:space="preserve"><value>doseženo</value></data>
-  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Tvoj rezultat: {0} svinj · še {1} do kvalifikacije</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Kvalificiran za nagrade skupnosti!</value></data>
-  <data name="Events.Board" xml:space="preserve"><value>Lestvica</value></data>
-  <data name="Events.YourRank" xml:space="preserve"><value>Tvoje mesto: {0}</value></data>
-  <data name="Events.NoRank" xml:space="preserve"><value>Še nisi na lestvici.</value></data>
   <data name="Events.Competitions" xml:space="preserve"><value>Tekmovanja</value></data>
   <data name="Events.CompEnds" xml:space="preserve"><value>Konča se {0}</value></data>
-  <data name="Events.CompStarts" xml:space="preserve"><value>Začne se {0}</value></data>
-  <data name="Events.CompOwn" xml:space="preserve"><value>Tvoje mesto: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Misije</value></data>
-  <data name="Events.halloween.Count" xml:space="preserve"><value>{0} svinj</value></data>
   <data name="Events.halloween.Ammo" xml:space="preserve"><value>V revirjih dogodka že en sam zadetek s strelivom, ki ni srebrno, naredi uplenitev neetično (diskvalificirano), tudi pri mali divjadi in tudi če jo srebro dokonča. Vse obsedene živali, tudi kojot in črnorepa jelenjad, umrejo le od srebra v srce ali glavo oziroma skozi obe pljučni krili. Po drugih zadetkih lahko še dolgo živijo ranjene, hudo zadeta pa obstane na mestu: dokončaj jo s strelom v srce ali glavo.</value></data>
-  <data name="Events.Rule" xml:space="preserve"><value>Lovi živali dogodka v katerem koli njegovem revirju, sam ali s prijatelji. Vsak ulov šteje za vso skupnost. Doseži {0} ulovov, da se kvalificiraš za nagrade skupnosti, ki se podelijo ob koncu dogodka.</value></data>
-  <data name="Events.CommunityLine" xml:space="preserve"><value>Skupnost: {0} ulovov · še {1} do naslednje ravni</value></data>
-  <data name="Events.OwnScore" xml:space="preserve"><value>Tvoj rezultat: {0} ulovov · še {1} do kvalifikacije</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Nagrada ravni {0}: {1} ulovov, {2} em$, trofeja</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>nagrada se ne podeli: dosežena je višja raven</value></data>
-  <data name="Events.Count" xml:space="preserve"><value>{0} ulovov</value></data>
-  <data name="Events.PresentsTitle" xml:space="preserve"><value>Poišči darila!</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>Na vsakem zemljevidu ležijo darila. Poberi enega in plača takoj, glede na barvo.</value></data>
-  <data name="Events.PresentsLine" xml:space="preserve"><value>Skupnost: najdenih {0} daril · še {1} do naslednjega darila</value></data>
-  <data name="Events.PresentsAll" xml:space="preserve"><value>Vsa darila so odklenjena!</value></data>
-  <data name="Events.PresentsOwn" xml:space="preserve"><value>Tvoja darila: {0} od {1} · še {2}, da boš deležen daril</value></data>
-  <data name="Events.PresentsQualified" xml:space="preserve"><value>Tvoja darila: {0} · deležen si vsakega darila, ki ga skupnost odklene!</value></data>
-  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Odklenjena darila se med lovom dodajo v tvoj inventar; igra prikaže sporočilo, ko eno prispe.</value></data>
-  <data name="Events.GiftLocked" xml:space="preserve"><value>Zaklenjeno</value></data>
-  <data name="Events.GiftNext" xml:space="preserve"><value>Naslednje</value></data>
-  <data name="Events.GiftUnlocked" xml:space="preserve"><value>Odklenjeno</value></data>
   <data name="Events.GiftReceived" xml:space="preserve"><value>Prejeto</value></data>
-  <data name="Events.PresentsGifts" xml:space="preserve"><value>Vsak lovec s {0} lastnimi darili prejme vsako darilo, ki ga skupnost odklene.</value></data>
   <data name="Events.Left" xml:space="preserve"><value>Še {0}</value></data>
-  <data name="Events.LastDay" xml:space="preserve"><value>Zadnji dan: konča se {0}</value></data>
-  <data name="Events.Where" xml:space="preserve"><value>Kje: {0}</value></data>
-  <data name="Events.AnimalsTitle" xml:space="preserve"><value>Božične živali</value></data>
   <data name="Events.Animal.reindeer" xml:space="preserve"><value>Božični severni jelen</value></data>
   <data name="Events.Animal.clarice" xml:space="preserve"><value>Clarice</value></data>
   <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Božična lisica: Ognjišče</value></data>
@@ -164,13 +129,11 @@
   <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Božični los: Ivje</value></data>
   <data name="Events.Animal.roe" xml:space="preserve"><value>Božična srna</value></data>
   <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Božična srna: Zasnežena smreka</value></data>
-  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Približno {0} % samic severnega jelena</value></data>
-  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Približno {0} % rdečih lisic</value></data>
-  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Približno {0} % risov</value></data>
-  <data name="Events.Rarity.moose" xml:space="preserve"><value>Približno {0} % losov</value></data>
-  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Približno {0} % srnjakov</value></data>
-  <data name="Events.When" xml:space="preserve"><value>Lov se lahko začne med {0} in {1}.</value></data>
-  <data name="Events.WhenAt" xml:space="preserve"><value>Lov se začne ob {0}.</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>{0} % samic severnega jelena</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>{0} % rdečih lisic</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>{0} % risov</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>{0} % losov</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>{0} % srnjakov</value></data>
   <data name="Events.christmas.Dailies" xml:space="preserve"><value>Vsak dan nova dnevna misija. Medtem ko traja božič, je vsaka dnevna misija božična, v Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Opravi dnevno misijo v 10 dneh med dogodkom in prejmi trofejo »Christmas 2026 Daily«.</value></data>
   <data name="Events.Colour.Red" xml:space="preserve"><value>Rdeče</value></data>
   <data name="Events.Colour.Green" xml:space="preserve"><value>Zeleno</value></data>
@@ -178,13 +141,6 @@
   <data name="Events.Colour.Silver" xml:space="preserve"><value>Srebrno</value></data>
   <data name="Events.Colour.Purple" xml:space="preserve"><value>Vijolično</value></data>
   <data name="Events.Colour.Golden" xml:space="preserve"><value>Zlato</value></data>
-  <data name="Events.christmas.Rule" xml:space="preserve"><value>Lovi Christmas Reindeer v revirju Hemmeldal, sam ali s prijatelji. Vsak severni jelen šteje za vso skupnost. Doseži {0} severnih jelenov, da se kvalificiraš za nagrade skupnosti, ki se podelijo ob koncu dogodka.</value></data>
-  <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Skupnost: {0} severnih jelenov · še {1} do naslednje ravni</value></data>
-  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Tvoj rezultat: {0} severnih jelenov · še {1} do kvalifikacije</value></data>
-  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Nagrada ravni {0}: {1} severnih jelenov, {2} em$, trofeja</value></data>
-  <data name="Events.christmas.Count" xml:space="preserve"><value>{0} severnih jelenov</value></data>
-  <data name="Events.Items" xml:space="preserve"><value>Predmeti dogodka v trgovini</value></data>
-  <data name="Events.AmmoOff" xml:space="preserve"><value>Če želiš loviti običajne živali, izklopi »Igraj sezonske dogodke«; to velja od tvojega naslednjega lova. V skupinskem lovu velja nastavitev gostitelja.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Dogodek poteka: {0}, v: {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>vseh revirjih</value></data>
   <data name="Event.Mark" xml:space="preserve"><value>Sezonski dogodek</value></data>
@@ -208,7 +164,15 @@
   <data name="Settings.CacheGameRunning" xml:space="preserve"><value>Najprej zapri igro, nato izprazni njen predpomnilnik.</value></data>
   <data name="Settings.CacheFailed" xml:space="preserve"><value>Nekaterih datotek ni bilo mogoče izbrisati. Poskusi znova pozneje.</value></data>
   <data name="Friends.Title" xml:space="preserve"><value>Prijatelji ({0})</value></data>
-  <data name="Friends.Search" xml:space="preserve"><value>Poišči druge lovce ...</value></data>
+  <data name="Friends.Requests" xml:space="preserve"><value>Prošnje za prijateljstvo ({0})</value></data>
+  <data name="Friends.Filter" xml:space="preserve"><value>Filtriraj prijatelje, najdi lovce...</value></data>
+  <data name="Friends.Online" xml:space="preserve"><value>Na spletu ({0})</value></data>
+  <data name="Friends.Offline" xml:space="preserve"><value>Brez povezave ({0})</value></data>
+  <data name="Friends.Yours" xml:space="preserve"><value>Tvoji prijatelji ({0})</value></data>
+  <data name="Friends.Others" xml:space="preserve"><value>Drugi lovci ({0})</value></data>
+  <data name="Friends.SendMessageTo" xml:space="preserve"><value>Pošlji sporočilo: {0}</value></data>
+  <data name="Friends.More" xml:space="preserve"><value>Več dejanj: {0}</value></data>
+  <data name="Friends.ViewProfile" xml:space="preserve"><value>Ogled profila</value></data>
   <data name="Friends.SendMessage" xml:space="preserve"><value>Pošlji sporočilo</value></data>
   <data name="Friends.Remove" xml:space="preserve"><value>Odstrani</value></data>
   <data name="Friends.RemoveConfirm" xml:space="preserve"><value>Ali res želiš s seznama prijateljev odstraniti tega lovca: {0}?</value></data>
@@ -218,12 +182,8 @@
   <data name="Friends.SearchLimit" xml:space="preserve"><value>Iskal si prepogosto. Poskusi znova čez eno uro.</value></data>
   <data name="Friends.SendRequest" xml:space="preserve"><value>Pošlji prošnjo za prijateljstvo</value></data>
   <data name="Friends.RequestSent" xml:space="preserve"><value>Prošnja je poslana</value></data>
-  <data name="Friends.Request" xml:space="preserve"><value>Prošnja za prijateljstvo {0} od {1}</value></data>
-  <data name="Friends.WantsToBe" xml:space="preserve"><value>{0} želi biti tvoj prijatelj!</value></data>
   <data name="Friends.Accept" xml:space="preserve"><value>Sprejmi</value></data>
   <data name="Friends.Decline" xml:space="preserve"><value>Zavrni</value></data>
-  <data name="Friends.Previous" xml:space="preserve"><value>Prejšnja prošnja</value></data>
-  <data name="Friends.Next" xml:space="preserve"><value>Naslednja prošnja</value></data>
   <data name="Language.Title" xml:space="preserve"><value>Izberi jezik</value></data>
   <data name="Language.English" xml:space="preserve"><value>English</value></data>
   <data name="Language.French" xml:space="preserve"><value>Français</value></data>
@@ -283,6 +243,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Koče:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Šotori:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>V tem rezervatu nimaš šotorov. Šotori, ki jih postaviš v rezervatu, služijo kot prenosne začetne točke in dostop do inventarja. Šotore dobiš v {0}trgovini{1}.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Živali:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Približaj</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Oddalji</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Zemljevid: povleci za premik, kolesce miške ali + / − za povečavo, puščice premikajo zemljevid</value></data>
@@ -317,7 +278,13 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Igra teče s skrbniškimi pravicami. Zapri jo v upravitelju opravil ali zaženi zaganjalnik kot skrbnik.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Zapiranje igre …</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Zapiranje prejšnje igre …</value></data>
-  <data name="Launch.ContentDownload" xml:space="preserve"><value>Prenašanje vsebine igre… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Prenašanje vsebine igre… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentFirst" xml:space="preserve"><value>Vsebina skupnosti še ni prenesena. Brez nje boš igral brez živali iz dogodkov in drugih dodatkov ter se ne boš mogel pridružiti lovom, ki jih uporabljajo.</value></data>
+  <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Igraj brez nje</value></data>
+  <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Igraj zdaj, prenesi pozneje</value></data>
+  <data name="Content.Title" xml:space="preserve"><value>Nova vsebina igre</value></data>
+  <data name="Content.Paused" xml:space="preserve"><value>Začasno ustavljeno, dokler igra teče.</value></data>
+  <data name="Launch.ContentCheck" xml:space="preserve"><value>Preverjanje vsebine igre…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Igre ni bilo mogoče najti. Preveri njeno mapo v nastavitvah.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Igre ni bilo mogoče zagnati.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Igre ni bilo mogoče zagnati: Windows zanjo zahteva skrbniške pravice. Odpri Lastnosti programske datoteke igre, zavihek Združljivost, odkljukaj "Zaženi ta program kot skrbnik" (tudi pod "Spremeni nastavitve za vse uporabnike") in znova zaženi.</value></data>
@@ -404,6 +371,7 @@
   <data name="GameSettings.Windowed" xml:space="preserve"><value>V oknu</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Vertikalna sinhronizacija</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Ločljivost zaslona</value></data>
+  <data name="GameSettings.PageSize" xml:space="preserve"><value>Velikost strani v igri</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
   <data name="GameSettings.Scene" xml:space="preserve"><value>Kompleksnost scene</value></data>
   <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Določa, kako daleč vidiš (nizka 220 m, srednja 270 m, visoka in zelo visoka 320 m) in kako gosto je rastlinje.</value></data>
@@ -700,6 +668,7 @@
   <data name="Mis.Objectives" xml:space="preserve"><value>Naloge</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Orožje, ki šteje:</value></data>
   <data name="Mis.Placed" xml:space="preserve"><value>Žival za to misijo je v rezervatu {0}. Pojavi se, ko se tam začne lov, medtem ko je misija aktivna.</value></data>
+  <data name="Mis.Solo" xml:space="preserve"><value>Ta misija šteje samo na samostojnem lovu.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>Za odklenitev misije {0} moraš dokončati naslednje misije:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Rezervati</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Nagrade</value></data>
@@ -1001,6 +970,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>Tega igralca si blokiral: sporočila, ki ti jih pošlje, se ne dostavijo.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Prijavi</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Prijavljeno. Upravljavec tega strežnika bo sporočilo prebral.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Želiš prijaviti to sporočilo?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Razlog (neobvezno)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Ni navedeno</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Neželena sporočila ali oglaševanje</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Žalitve ali nadlegovanje</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Grožnje</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Drugo</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Na obvestila strežnika tukaj ni mogoče odgovoriti.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Nastavitve računa</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Avatar</value></data>
@@ -1260,6 +1236,7 @@
   <data name="Prof.DownloadGallery" xml:space="preserve"><value>Prenesi galerijo</value></data>
   <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Galerija za prenos se ustvarja</value></data>
   <data name="Prof.GalleryReady" xml:space="preserve"><value>Tvoja galerija je pripravljena za prenos!</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Tvoja galerija se še pripravlja za prenos ali pa je strežnik zaseden. Poskusi znova čez minuto.</value></data>
   <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Ne zapiraj okna</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Ali res želiš izbrisati to sliko? Tega dejanja ni mogoče razveljaviti!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Uplenil {0}</value></data>
@@ -1474,7 +1451,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>Strežnik skupnosti vzdržujejo prostovoljci. Uradne podpore in sistema za prijave ni: igralci in tisti, ki strežnik vodijo, odgovorijo, ko lahko.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Kje dobiš pomoč</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: vprašaj v #🆘-help ali prijavi napako z objavo v forumu #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>V zaganjalniku odpri {0}, nato {1}. Ustvari se zip z dnevniki in nastavitvami igre ter nekaj podatki o tvojem računalniku. Iz dnevnikov se odstranijo gesla in žetoni; izpis zrušitve, če ga je Windows naredil, se doda nespremenjen. Zip se takoj pošlje strežniku skupnosti, ki ti da referenco za navedbo; kopijo lahko shraniš tudi v Prenose.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>V zaganjalniku odpri {0}, nato {1}. Ustvari se zip z dnevniki in nastavitvami igre ter nekaj podatki o tvojem računalniku. Iz dnevnikov se odstranijo gesla in žetoni; izpis zrušitve, če ga je Windows naredil, se doda nespremenjen. Če je igra zamrznila, se doda tudi majhen zapis njenega pomnilnika. Zip se takoj pošlje strežniku skupnosti, ki ti da referenco za navedbo; kopijo lahko shraniš tudi v Prenose.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: napako ali idejo lahko prijaviš tudi v sledilniku težav (issues) projekta. To ni okence za podporo.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Vprašanja o varnostni kopiji ali računu? Vprašaj na Discordu</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1562,7 +1539,7 @@
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Ko jo kupiš, jo lahko uporabiš neposredno na strani DM:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Kako igrati na Hunter Resurgence</value></data>
   <data name="Download.Need.Title" xml:space="preserve"><value>Kaj potrebuješ</value></data>
-  <data name="Download.Need.Text" xml:space="preserve"><value>Računalnik z Windows 10 ali 11, Steam in lastno kopijo igre, nameščeno iz knjižnice Steam. Hunter Resurgence ne vsebuje datotek igre: njegov launcher poveže tvojo kopijo s skupnostnim strežnikom.</value></data>
+  <data name="Download.Need.Text" xml:space="preserve"><value>Računalnik z Windows 10 ali 11, Steam in lastno kopijo igre, nameščeno iz knjižnice Steam. Launcher Hunter Resurgence poveže tvojo kopijo s skupnostnim strežnikom.</value></data>
   <data name="Download.Installed" xml:space="preserve"><value>Že nameščeno? Zaženi Hunter Resurgence iz menija Start.</value></data>
   <data name="Download.Step1.Text" xml:space="preserve"><value>Prenesi zaganjalnik Hunter Resurgence in ga zaženi. Namesti se samo za tvojega uporabnika (brez vprašanja za skrbnika), doda bližnjico in se sam posodablja.</value></data>
   <data name="Download.Restore.Title" xml:space="preserve"><value>Si že igral? Povrni svoj profil</value></data>
@@ -1577,7 +1554,7 @@
   <data name="Footer.YourData" xml:space="preserve"><value>Tvoji podatki</value></data>
   <data name="Restore.Title" xml:space="preserve"><value>Obnovitev varnostne kopije</value></data>
   <data name="Restore.Intro" xml:space="preserve"><value>Naloži zip, ki ga je ustvarilo orodje za varnostno kopiranje. Operater ga preveri ročno in, če je vse v redu, na tem strežniku obnovi tvoj inventar, denarnico, spretnosti, statistiko, dosežke, trofeje, shranjene komplete opreme in misije.</value></data>
-  <data name="Restore.Hint" xml:space="preserve"><value>Z nalaganjem varnostne kopije se tvoj profil na tem strežniku zamenja: predmeti, denarnica, spretnosti, statistika, dosežki, trofeje, koče, shranjeni kompleti opreme in misije. Lovi, odigrani tukaj, ostanejo, prav tako predmeti, kupljeni tukaj v trgovini.</value></data>
+  <data name="Restore.Hint" xml:space="preserve"><value>Z nalaganjem varnostne kopije se tvoj profil na tem strežniku zamenja: predmeti, denarnica, statistika, dosežki, trofeje, koče, shranjeni kompleti opreme in misije. Lovi, odigrani tukaj, ostanejo, prav tako predmeti, ki si jih tukaj kupil, osvojil ali prejel, in trofeje, ki si jih tukaj osvojil. Nobena spretnost se ne zniža: pri vsaki ostane višja od tvoje vrednosti tukaj in tiste iz kopije.</value></data>
   <data name="Restore.Rule1" xml:space="preserve"><value>Uporabi varnostno kopijo, narejeno v načinu „My account“. Operater vidi, ali je bila narejena za račun Steam, s katerim si se prijavil; to je namig, ne dokaz.</value></data>
   <data name="Restore.Rule2" xml:space="preserve"><value>Varnostno kopijo je mogoče obnoviti enkrat. Če na tem strežniku še nisi igral, tvoj račun nato prevzame uporabniški id in ime iz varnostne kopije.</value></data>
   <data name="Restore.Rule3" xml:space="preserve"><value>Vsak zip se shrani, da ga operater preveri ročno. Nič se ne obnovi samodejno, zato lahko traja nekaj časa.</value></data>
@@ -1682,7 +1659,7 @@
   <data name="Claim.Yes" xml:space="preserve"><value>da</value></data>
   <data name="Claim.No" xml:space="preserve"><value>ne</value></data>
   <data name="Claim.UseName" xml:space="preserve"><value>Uporabi moje staro ime</value></data>
-  <data name="Claim.Warning" xml:space="preserve"><value>To na tem strežniku zamenja tvoje predmete, spretnosti, dosežke, trofeje, koče in shranjene komplete opreme s starim profilom. Misije, opravljene tukaj, ostanejo. Stari profil nima shranjenih kompletov opreme in misij: stare se vrnejo samo iz tvojega zipa z varnostno kopijo. Predmeti, kupljeni tukaj v trgovini, ter predmeti in trofeje, osvojeni tukaj, ostanejo. Če si že obnovil svojo varnostno kopijo, se nič iz nje ne zamenja: zahtevek doda le tisto, česar v kopiji ni. Lovi, odstreli in fotografije, narejene tukaj, ostanejo. Zahtevaš lahko samo en profil.</value></data>
+  <data name="Claim.Warning" xml:space="preserve"><value>To na tem strežniku zamenja tvoje predmete, dosežke, trofeje, koče in shranjene komplete opreme s starim profilom. Tvoja denarnica in misije, opravljene tukaj, ostanejo. Stari profil nima shranjenih kompletov opreme in misij: stare se vrnejo samo iz tvojega zipa z varnostno kopijo. Predmeti, ki si jih tukaj kupil, osvojil ali prejel, ter trofeje, ki si jih tukaj osvojil, ostanejo. Nobena spretnost se ne zniža: pri vsaki ostane višja od tvoje vrednosti tukaj in tiste iz starega profila. Če si že obnovil svojo varnostno kopijo, se nič iz nje ne zamenja: zahtevek doda le tisto, česar v kopiji ni. Lovi, odstreli in fotografije, narejene tukaj, ostanejo. Zahtevaš lahko samo en profil.</value></data>
   <data name="Claim.Button" xml:space="preserve"><value>Zahtevaj ta profil</value></data>
   <data name="Claim.State.waiting" xml:space="preserve"><value>Tvoja zahteva za {0} (oddana {1}) čaka na operaterja.</value></data>
   <data name="Claim.State.restored" xml:space="preserve"><value>Tvoj stari profil {0} je obnovljen ({1}).</value></data>
@@ -1693,6 +1670,7 @@
   <data name="Data.Intro" xml:space="preserve"><value>Kaj ta strežnik hrani o tebi in kako se tega znebiš.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Kaj je shranjeno</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Tvoj račun in podatki igre (lovi, točke, sporočila), tvoje slike (in njihove kopije s tvojo kartico ulova za povezave za deljenje, izbrisane iz naše shrambe skupaj s sliko; predogledi, ki so jih shranila druga spletna mesta v predpomnilnik, tam potečejo sami), zip-i varnostnih kopij in poročila o težavah, ki jih pošlješ, tvoj Discord id, če ga povežeš, in podatki o povezavi. Drugi lovci vidijo tvoje ime, love, točke in slike.</value></data>
+  <data name="Data.Stored.Hang" xml:space="preserve"><value>Če igra zamrzne, lahko poročilo o težavi vsebuje tudi majhen tehnični zapis: programske datoteke, naložene v igri (ime, različica, velikost, kontrolna vsota, časovni žig, mesto v pomnilniku ter ime in ID njihove datoteke s simboli), niti igre in mesto v programu, kjer je bila vsaka od njih, tvoj procesor in različico sistema Windows ter nekaj števil iz pomnilnika igre. Narejen je tako, da tvoja besedila, imena in gesla izpusti. Poročila o težavah se izbrišejo po 30 dneh; dokler je račun blokiran ali pod nadzorom (hold), se njegova poročila hranijo dlje.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Brisanje tvojih podatkov</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Prijavi se, odpri Obnovitev varnostne kopije in uporabi Izbriši moje podatke. Izbriše tvoj račun, podatke igre, slike in zip-e ter te odjavi. Nekaj zapisov ostane za kratek čas ali zaradi varnosti (na primer prepoved), tvoji podatki pa izginejo iz naših varnostnih kopij, ko se stare izbrišejo.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Pogoji uporabe</value></data>
@@ -1713,7 +1691,7 @@
   <data name="Data.Helpers.Text" xml:space="preserve"><value>Naši ponudniki gostovanja, omrežja, shranjevanja in sledenja napakam. Podatke obdelujejo le za nas.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Kako dolgo se hranijo</value></data>
   <data name="Data.Keep.Text" xml:space="preserve"><value>Dokler jih ne izbrišeš. Podatki o povezavi, varnosti in napakah se samodejno izbrišejo po nekaj tednih, najkasneje po treh mesecih, razen če se hranijo zaradi varnosti (na primer prepoved).</value></data>
-  <data name="Data.Keep.Holds" xml:space="preserve"><value>Upravljavec lahko vodi varnostni zapis o Steam id: blokado ali nadzor (hold), s katerim spremlja račun zaradi zlorabe, ne da bi ga blokiral. Zapis o nadzoru so Steam id, čas in razlog upravljavca; ostane, dokler ga upravljavec ne odpravi, in ostane tudi po izbrisu računa. Za nadzorovani račun zasebni kanal opozoril upravljavca prejme vrstico ob vsaki prijavi, zagonu igre in iskanju profila z računom, časom in naslovom IP; ta sporočila se ne čistijo po 14 ali 30 dneh, ostanejo, dokler jih upravljavec ne izbriše.</value></data>
+  <data name="Data.Keep.Holds" xml:space="preserve"><value>Upravljavec lahko vodi varnostni zapis o Steam id: blokado ali nadzor (hold), s katerim spremlja račun zaradi zlorabe, ne da bi ga blokiral. Zapis o nadzoru so Steam id, čas, razlog upravljavca in njegove datirane opombe; ostane, dokler ga upravljavec ne odpravi, in ostane tudi po izbrisu računa. Za nadzorovani račun zasebni kanal opozoril upravljavca prejme vrstico z računom in njegovim imenom ob vsaki prijavi, zagonu igre in iskanju profila (s časom in naslovom IP), ob vsaki prošnji za preimenovanje (z novim imenom), ob zahtevi za arhivirani profil, ki čaka na upravljavca (z imenom, id in točkami tega profila, povezavo do profila Steam, podatkom, ali je bila obnovljena varnostna kopija, in datumi prejšnje, že odpravljene blokade), in po vsakem lovu, ter znova, če se ta lov po svoji vrstici nadaljuje (z rezervatom, številko lova, časom konca in trajanjem lova, ubitimi živalmi in zabeleženim ulovom, izplačanimi gm$, najboljšo trofejo in namigi o neobičajnih vrednostih, ki nastanejo s primerjavo lova z lovi drugih igralcev in iz tega, od kod in kdaj se je streljalo). Če se izbriše nadzorovani ali blokirani račun ali njegov izbris ne uspe, zasebni kanal opozoril upravljavca prejme vrstico s številko računa. Nobeno od teh sporočil se ne počisti po 14 ali 30 dneh: ostanejo, dokler jih upravljavec ne izbriše. Drugače, kot je navedeno zgoraj, upravljavec hrani arhiv podatkov takega računa, vključno z njegovimi slikami, zip datotekami varnostnih kopij in povezanim Discord id, kot dokaz, dokler ga upravljavec ne izbriše, tudi po odpravi nadzora.</value></data>
   <data name="Data.Keep.Bounty" xml:space="preserve"><value>Če je bilo eno od tvojih poročil o napaki nagrajeno, hranimo nečitljiv znak tega poročila, da ga ni mogoče nagraditi dvakrat. Znak ne vsebuje računa, imena ali zneska in brez skrivnega ključa strežnika ga ni mogoče spremeniti nazaj v poročilo.</value></data>
   <data name="Data.Keep.Terms" xml:space="preserve"><value>Podatki, potrebni za obravnavo kršitve Pogojev uporabe, se lahko po izbrisu hranijo, samo za upravljavca.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Brskalnik je odprt. Tam se prijavi s Steamom.</value></data>
@@ -1819,7 +1797,8 @@
   <data name="WebView.NotLoaded" xml:space="preserve"><value>Okno launcherja se ni prikazalo v 20 sekundah. Želiš ponovno zagnati launcher brez strojnega pospeševanja? Launcher si bo to izbiro zapomnil. Da ga ponovno zažene, Ne čaka naprej.</value></data>
   <data name="WebView.Last" xml:space="preserve"><value>Okno launcherja se ni prikazalo niti brez strojnega pospeševanja. Posodobi grafični gonilnik in Microsoft Edge WebView2 ter ponovno zaženi launcher. Kaj se je zgodilo, je zapisano v datoteki launcher.log v mapi %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Prijavi težavo</value></data>
-  <data name="Report.Info" xml:space="preserve"><value>Pošlje dnevnike in dogodke zrušitev igre in zaganjalnika (vključno z WebView2) strežniku skupnosti, da lahko pomagamo. Hranjeni 30 dni.</value></data>
+  <data name="Report.Info" xml:space="preserve"><value>Pošlje dnevnike in dogodke zrušitev igre in zaganjalnika (vključno z WebView2) strežniku skupnosti, da lahko pomagamo. Če je igra zamrznila, se priloži še majhen zapis njenega pomnilnika. Hranjeni 30 dni; dlje, dokler je račun blokiran ali pod nadzorom (hold).</value></data>
+  <data name="Report.HangAsk" xml:space="preserve"><value>Pošljem tudi zapis o zamrznitvi? Če izberete Ne, se poročilo pošlje brez njega.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Zbiranje datotek…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>Poročilo vsebuje te datoteke:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Teh datotek ni bilo mogoče prebrati, zato manjkajo:</value></data>
@@ -1835,10 +1814,15 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Poročila o težavi ni bilo mogoče poslati: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Je šlo kaj narobe? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Pošiljam poročila o težavah?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Če se igra ne zažene, nam lahko zaganjalnik pošlje svoj dnevnik, dnevnike igre, dogodke zrušitev sistema Windows za igro, zaganjalnik in WebView2 ter zadnji izpis sesutja igre, da jo popravimo.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Če se igra ne zažene, nam lahko zaganjalnik pošlje svoj dnevnik, dnevnike igre, dogodke zrušitev sistema Windows za igro, zaganjalnik in WebView2 ter zadnji izpis sesutja igre, da jo popravimo. Če je igra zamrznila, lahko pošlje tudi majhen zapis pomnilnika igre.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Pokaži datoteke</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Pošlji samodejno</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Vprašaj me vsakič</value></data>
+  <data name="Report.NoticeTitle" xml:space="preserve"><value>Novost pri samodejnih poročilih</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Zaganjalniku dovoliš, da poročila o težavah pošilja sam. Novo: če je igra zamrznila, tako poročilo zdaj vsebuje tudi majhen izpis pomnilnika igre. Med drugim pokaže, kateri deli igre so tekli, in imena v njej naloženih programskih datotek. Narejen je tako, da tvoja besedila, imena in gesla izpusti. Stran »{0}« pove vse, kar vsebuje, in kako dolgo se hrani.</value></data>
+  <data name="Report.NoticeWith" xml:space="preserve"><value>Pošiljaj tudi tega</value></data>
+  <data name="Report.NoticeWithout" xml:space="preserve"><value>Pošiljaj poročila brez njega</value></data>
+  <data name="Report.NoticeOff" xml:space="preserve"><value>Ustavi samodejna poročila</value></data>
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Nisi prijavljen. Prijavi se znova in poskusi še enkrat.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Strežnik skupnosti poročila ni sprejel.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Poročilo je preveliko za pošiljanje. Raje ga shrani.</value></data>
@@ -1964,6 +1948,7 @@ Porabi več grafičnega pomnilnika kot običajni izrisovalnik. Izklopite, če je
 Celozaslonski način: igra ima zaslon samo zase. Preklop drugam traja dlje.
 V oknu: igra teče v običajnem oknu.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Koliko pik riše igra in kolikokrat na sekundo se zaslon osveži. Nižja ločljivost teče hitreje, a je slika manj ostra.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Poveča strani same igre: inventar, naloge, zemljevid, možnosti, trofejno kočo, točkovne liste in nalagalno stran. Pogled med lovom in prikaz na zaslonu se ne spremenita. V majhnem oknu igre se strani povečajo le toliko, da ostanejo cele. Velja od naslednjega zagona igre.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Skupaj nastavi kompleksnost scene, kakovost tekstur in kakovost senc. Nižje teče hitreje, višje je videti bolje.
 Po meri: vse tri so nastavljene posebej v naprednih nastavitvah.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Razdalje in teže v igri, zaganjalniku in na spletnem mestu: metri in kilogrami ali jardi in funti.</value></data>
@@ -1989,6 +1974,7 @@ Izklopljeno: zaganjalnik jo zažene neposredno.</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Še ni dosegljiva</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Tej igri se ne moreš pridružiti: povezava gostitelja ni podprta (igra se ne more povezati prek IPv6). Prosi gostitelja, naj posodobi zaganjalnik in igro zažene znova.</value></data>
   <data name="Join.ContentMissing" xml:space="preserve"><value>Ta lov uporablja vsebino, ki je tvoj launcher še ni prenesel. Znova zaženi launcher, da jo dobi.</value></data>
+  <data name="Launch.SignedOut" xml:space="preserve"><value>Tvoja prijava je potekla. Prijavi se znova.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>Zemljevid in opremo gostitelja vidijo samo igralci, ki se smejo pridružiti tej igri.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ po običajni stopnji, brez bonusov.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Bonus dogodki v obdobju:</value></data>
@@ -2052,8 +2038,6 @@ Izklopljeno: zaganjalnik jo zažene neposredno.</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Pošlji povezavo prijatelju. Ko se registrira in vnese tvojo kodo, boš njegov napredek videl tukaj.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Svojo kodo deli s prijatelji, ne v igrah drugih igralcev.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Poglej napredek svojih povabljencev</value></data>
-  <data name="Referral.Summary" xml:space="preserve"><value>Kvalificirani povabljenci: {0} · naslednja stopnja nagrade: {1}</value></data>
-  <data name="Referral.SummaryAll" xml:space="preserve"><value>Kvalificirani povabljenci: {0} · vse stopnje nagrad so dosežene</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Kvalificirani povabljenci: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Imaš kodo prijatelja?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Koda za priporočilo</value></data>
@@ -2079,7 +2063,7 @@ Izklopljeno: zaganjalnik jo zažene neposredno.</value></data>
   <data name="Referral.OfScore" xml:space="preserve"><value>{0} od {1}</value></data>
   <data name="Referral.Rewards" xml:space="preserve"><value>Stopnje nagrad</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Vse stopnje so dosežene.</value></data>
-  <data name="Referral.TierHead" xml:space="preserve"><value>Kvalificirani povabljenci</value></data>
+  <data name="Referral.TierHead" xml:space="preserve"><value>Povabljenci</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Doseženo</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Nagrada bo objavljena</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Vsak naslednji povabljenec: {0}</value></data>
@@ -2442,12 +2426,12 @@ Izklopljeno: zaganjalnik jo zažene neposredno.</value></data>
   <data name="Referral.Linked" xml:space="preserve"><value>Povezan</value></data>
   <data name="Referral.NotLinked" xml:space="preserve"><value>Ni povezan</value></data>
   <data name="Referral.NotQualified" xml:space="preserve"><value>Še ni kvalificiran</value></data>
+  <data name="Referral.NotCounted" xml:space="preserve"><value>Kvalificiran, vendar ne šteje</value></data>
   <data name="Referral.Money" xml:space="preserve"><value>Denar</value></data>
   <data name="Referral.Gear" xml:space="preserve"><value>Oprema</value></data>
   <data name="Referral.Further" xml:space="preserve"><value>Vsak naslednji povabljenec</value></data>
   <data name="Referral.WithDiscord" xml:space="preserve"><value>s povezanim Discordom</value></data>
-  <data name="Referral.DiscordCount" xml:space="preserve"><value>Povabljenci s povezanim Discordom: {0}</value></data>
-  <data name="Referral.OfRecruits" xml:space="preserve"><value>Kvalificirani povabljenci: {0} od {1}</value></data>
+  <data name="Referral.OfRecruits" xml:space="preserve"><value>Povabljenci: {0} od {1}</value></data>
   <data name="DailyLinks.ClaimedReward" xml:space="preserve"><value>{0} prevzeto</value></data>
   <data name="Referral.MoreTo.One" xml:space="preserve"><value>Še {0} povabljenec do stopnje {1}</value></data>
   <data name="Referral.MoreTo.Two" xml:space="preserve"><value>Še {0} povabljenca do stopnje {1}</value></data>
@@ -2499,51 +2483,218 @@ Izklopljeno: zaganjalnik jo zažene neposredno.</value></data>
   <data name="Card.Shadow" xml:space="preserve"><value>Senca besedila</value></data>
   <data name="Card.Drag" xml:space="preserve"><value>Kartico povleci po sliki ali jo premikaj s smernimi tipkami.</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>Kartice ni bilo mogoče shraniti ali prenesti. Poskusi znova.</value></data>
-  <data name="Events.AllChances" xml:space="preserve"><value>Vse možnosti</value></data>
-  <data name="Events.AllComps" xml:space="preserve"><value>Vseh {0} tekmovanj</value></data>
   <data name="Events.AllMaps" xml:space="preserve"><value>Vsi zemljevidi</value></data>
-  <data name="Events.AllObjectives" xml:space="preserve"><value>Vseh {0} ciljev</value></data>
-  <data name="Events.AnimalsLede" xml:space="preserve"><value>Posebne živali živijo na zemljevidih dogodka. Možnost velja za živali te vrste.</value></data>
-  <data name="Events.CompWhole" xml:space="preserve"><value>Cel dogodek</value></data>
-  <data name="Events.GiftAt" xml:space="preserve"><value>Tudi skupnostno darilo pri {0} darilih</value></data>
-  <data name="Events.GiftsTitle" xml:space="preserve"><value>Darila skupnosti</value></data>
-  <data name="Events.HideDone" xml:space="preserve"><value>{0} opravljenih ciljev · skrij</value></data>
-  <data name="Events.ShowDone" xml:space="preserve"><value>{0} opravljenih ciljev · pokaži</value></data>
-  <data name="Events.HighestOnly" xml:space="preserve"><value>Izplača se le najvišja dosežena stopnja, ne vsota stopenj.</value></data>
-  <data name="Events.LiveComps" xml:space="preserve"><value>Tekmovanja v teku</value></data>
-  <data name="Events.MissionNo" xml:space="preserve"><value>Naloga {0}</value></data>
-  <data name="Events.MyCampaign" xml:space="preserve"><value>Kampanja</value></data>
-  <data name="Events.MyEvent" xml:space="preserve"><value>Moj dogodek</value></data>
-  <data name="Events.MyNone" xml:space="preserve"><value>še ni</value></data>
-  <data name="Events.christmas.MyCount" xml:space="preserve"><value>Severni jeleni</value></data>
-  <data name="Events.halloween.MyCount" xml:space="preserve"><value>Svinje</value></data>
-  <data name="Events.MyCount" xml:space="preserve"><value>Ulovi</value></data>
   <data name="Events.DailyDays" xml:space="preserve"><value>{0} od {1} dni</value></data>
-  <data name="Events.MyQualified" xml:space="preserve"><value>kvalificiran</value></data>
   <data name="Events.CompEndsIn" xml:space="preserve"><value>Konča se čez {0}</value></data>
-  <data name="Events.CoatChance" xml:space="preserve"><value>Najredkejša – {0}: {1} %</value></data>
-  <data name="Events.TopThree" xml:space="preserve"><value>Prvi trije</value></data>
-  <data name="Events.MyPresents" xml:space="preserve"><value>Darila</value></data>
-  <data name="Events.MyReward" xml:space="preserve"><value>Nagrada zdaj</value></data>
+  <data name="Events.NavPresents" xml:space="preserve"><value>Darila</value></data>
   <data name="Events.Of" xml:space="preserve"><value>{0} od {1}</value></data>
+  <data name="Events.HuntNow" xml:space="preserve"><value>Lovi zdaj</value></data>
+  <data name="Events.NavCampaign" xml:space="preserve"><value>Kampanja</value></data>
+  <data name="Events.BestPlace" xml:space="preserve"><value>najboljše mesto: {0}</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>Začni lov med {0} in {1} po času v igri</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>Začni lov ob {0} po času v igri</value></data>
+  <data name="Events.Settings" xml:space="preserve"><value>Nastavitve dogodka</value></data>
+  <data name="Events.OffHint" xml:space="preserve"><value>Izklopi, če želiš od naslednjega lova loviti običajne živali. V večigralskem načinu šteje nastavitev gostitelja.</value></data>
+  <data name="Events.OffShort" xml:space="preserve"><value>Dogodek imaš izklopljen.</value></data>
+  <data name="Events.CampaignLede" xml:space="preserve"><value>Sam ali s prijatelji.</value></data>
+  <data name="Events.YourHunt" xml:space="preserve"><value>Tvoj lov</value></data>
+  <data name="Events.Won" xml:space="preserve"><value>Osvojil si {0}</value></data>
+  <data name="Events.Win" xml:space="preserve"><value>Dobiš {0}</value></data>
+  <data name="Events.PaidAtEnd" xml:space="preserve"><value>Izplačilo ob koncu dogodka</value></data>
+  <data name="Events.TopHunters" xml:space="preserve"><value>Najboljši lovci</value></data>
+  <data name="Events.AllTiers" xml:space="preserve"><value>Vse stopnje so dosežene</value></data>
+  <data name="Events.SoFar" xml:space="preserve"><value>doslej {0}</value></data>
+  <data name="Events.Reached" xml:space="preserve"><value>Doseženo</value></data>
+  <data name="Events.PickUp" xml:space="preserve"><value>Pobiraj darilne škatle na katerem koli zemljevidu</value></data>
+  <data name="Events.PickUpOn" xml:space="preserve"><value>Pobiraj darilne škatle v {0}</value></data>
+  <data name="Events.PaysAtOnce" xml:space="preserve"><value>Vsaka izplača takoj.</value></data>
+  <data name="Events.YourPresents" xml:space="preserve"><value>Tvoja darila</value></data>
+  <data name="Events.ColourPays" xml:space="preserve"><value>Koliko izplača vsaka barva</value></data>
+  <data name="Events.CommunityPresents" xml:space="preserve"><value>Darila skupnosti</value></data>
+  <data name="Events.GetEvery" xml:space="preserve"><value>Dobiš vsa darila skupnosti</value></data>
+  <data name="Events.GotEvery" xml:space="preserve"><value>Dobil si vsa darila skupnosti</value></data>
+  <data name="Events.GiftsArrive" xml:space="preserve"><value>Darila prispejo v zalogo med lovom.</value></data>
+  <data name="Events.MissionsTitle" xml:space="preserve"><value>Dokončaj misije</value></data>
+  <data name="Events.MissionsDone" xml:space="preserve"><value>Dokončal si misije</value></data>
+  <data name="Events.Next" xml:space="preserve"><value>Naslednje</value></data>
+  <data name="Events.AlsoGet" xml:space="preserve"><value>Dobiš tudi</value></data>
+  <data name="Events.AlsoGot" xml:space="preserve"><value>Dobil si tudi</value></data>
+  <data name="Events.MissionTrophy" xml:space="preserve"><value>Trofeja za misije</value></data>
+  <data name="Events.DaysLabel" xml:space="preserve"><value>Dnevi z dnevno misijo</value></data>
+  <data name="Events.Today" xml:space="preserve"><value>Danes: {0} v {1}, {2}</value></data>
+  <data name="Events.RewardPerDay" xml:space="preserve"><value>Nagrada na dan v gm$</value></data>
+  <data name="Events.OpenDaily" xml:space="preserve"><value>Odpri dnevne misije</value></data>
+  <data name="Events.CompTitle" xml:space="preserve"><value>Premagaj tretje mesto in osvoji nagrado</value></data>
+  <data name="Events.CompLede" xml:space="preserve"><value>Šteje vsak ustrezen ulov.</value></data>
+  <data name="Events.CompRunning" xml:space="preserve"><value>Potekajo zdaj</value></data>
+  <data name="Events.CompLater" xml:space="preserve"><value>Prihajajoča in končana</value></data>
+  <data name="Events.ColCompetition" xml:space="preserve"><value>Tekmovanje</value></data>
+  <data name="Events.ColThird" xml:space="preserve"><value>Tretje mesto</value></data>
+  <data name="Events.ColPrizeEm" xml:space="preserve"><value>Nagrada za 1 / 2 / 3, v em$</value></data>
+  <data name="Events.ColPrize" xml:space="preserve"><value>Nagrada za 1 / 2 / 3</value></data>
+  <data name="Events.ColEnds" xml:space="preserve"><value>Konča se čez</value></data>
+  <data name="Events.ColWhat" xml:space="preserve"><value>Kaj šteje</value></data>
+  <data name="Events.ColDate" xml:space="preserve"><value>Datum</value></data>
+  <data name="Events.ColResult" xml:space="preserve"><value>Nagrada ali rezultat</value></data>
+  <data name="Events.EndsInAfter" xml:space="preserve"><value>konča se čez {0}</value></data>
+  <data name="Events.StartsOn" xml:space="preserve"><value>začetek {0}</value></data>
+  <data name="Events.EndedOn" xml:space="preserve"><value>končano {0}</value></data>
+  <data name="Events.Pair" xml:space="preserve"><value>{0}, {1}</value></data>
+  <data name="Events.PlaceValue" xml:space="preserve"><value>{0} mesto, {1}</value></data>
+  <data name="Events.YouCame" xml:space="preserve"><value>Osvojil si {0} mesto: {1}</value></data>
+  <data name="Events.YouCameOnly" xml:space="preserve"><value>Osvojil si {0} mesto</value></data>
+  <data name="Events.PickMap" xml:space="preserve"><value>Izberi zemljevid in si oglej njegove živali</value></data>
+  <data name="Events.MapsLabel" xml:space="preserve"><value>Zemljevid</value></data>
+  <data name="Events.Chances" xml:space="preserve"><value>Možnosti</value></data>
+  <data name="Events.ChanceNote" xml:space="preserve"><value>Možnost je delež te živali na njenih zemljevidih.</value></data>
+  <data name="Events.Classic" xml:space="preserve"><value>Klasične</value></data>
+  <data name="Events.Every.moose" xml:space="preserve"><value>vsak los</value></data>
+  <data name="Events.Every.roe" xml:space="preserve"><value>vsa srnjad</value></data>
+  <data name="Events.StoreNote" xml:space="preserve"><value>Na voljo, dokler traja dogodek.</value></data>
+  <data name="Events.AlsoMission" xml:space="preserve"><value>Tudi nagrada za misijo</value></data>
+  <data name="Events.AndGift" xml:space="preserve"><value>in darilo skupnosti</value></data>
+  <data name="Events.AlsoGift" xml:space="preserve"><value>Tudi darilo skupnosti</value></data>
+  <data name="Events.Ordinal.One" xml:space="preserve"><value>{0}.</value></data>
+  <data name="Events.Ordinal.Two" xml:space="preserve"><value>{0}.</value></data>
+  <data name="Events.Ordinal.Few" xml:space="preserve"><value>{0}.</value></data>
+  <data name="Events.Ordinal.Other" xml:space="preserve"><value>{0}.</value></data>
+  <data name="Events.CampaignTitle" xml:space="preserve"><value>Lovi živali dogodka v {0}</value></data>
+  <data name="Events.CampaignTitleAnywhere" xml:space="preserve"><value>Lovi živali dogodka</value></data>
+  <data name="Events.christmas.CampaignTitle" xml:space="preserve"><value>Lovi božične severne jelene v {0}</value></data>
+  <data name="Events.christmas.CampaignTitleAnywhere" xml:space="preserve"><value>Lovi božične severne jelene</value></data>
+  <data name="Events.halloween.CampaignTitle" xml:space="preserve"><value>Lovi divje svinje za noč čarovnic v {0}</value></data>
+  <data name="Events.halloween.CampaignTitleAnywhere" xml:space="preserve"><value>Lovi divje svinje za noč čarovnic</value></data>
+  <data name="Events.CommunityLabel" xml:space="preserve"><value>Živali skupnosti</value></data>
+  <data name="Events.christmas.CommunityLabel" xml:space="preserve"><value>Severni jeleni skupnosti</value></data>
+  <data name="Events.YourLabel" xml:space="preserve"><value>Tvoje živali</value></data>
+  <data name="Events.christmas.YourLabel" xml:space="preserve"><value>Tvoji severni jeleni</value></data>
+  <data name="Events.StoreTitle" xml:space="preserve"><value>Kupi predmete dogodka</value></data>
+  <data name="Events.christmas.StoreTitle" xml:space="preserve"><value>Kupi božične predmete</value></data>
+  <data name="Events.halloween.StoreTitle" xml:space="preserve"><value>Kupi predmete za noč čarovnic</value></data>
+  <data name="Events.TrophyWon" xml:space="preserve"><value>Osvojil si trofejo</value></data>
+  <data name="Events.christmas.TrophyWon" xml:space="preserve"><value>Osvojil si lisičjo trofejo</value></data>
+  <data name="Events.Animals.One" xml:space="preserve"><value>{0} žival</value></data>
+  <data name="Events.Animals.Two" xml:space="preserve"><value>{0} živali</value></data>
+  <data name="Events.Animals.Few" xml:space="preserve"><value>{0} živali</value></data>
+  <data name="Events.Animals.Many" xml:space="preserve"><value>{0} živali</value></data>
+  <data name="Events.Animals.Other" xml:space="preserve"><value>{0} živali</value></data>
+  <data name="Events.christmas.Animals.One" xml:space="preserve"><value>{0} severni jelen</value></data>
+  <data name="Events.christmas.Animals.Two" xml:space="preserve"><value>{0} severna jelena</value></data>
+  <data name="Events.christmas.Animals.Few" xml:space="preserve"><value>{0} severni jeleni</value></data>
+  <data name="Events.christmas.Animals.Many" xml:space="preserve"><value>{0} severnih jelenov</value></data>
+  <data name="Events.christmas.Animals.Other" xml:space="preserve"><value>{0} severnih jelenov</value></data>
+  <data name="Events.ToWin.One" xml:space="preserve"><value>Še {0} žival za {1}</value></data>
+  <data name="Events.ToWin.Two" xml:space="preserve"><value>Še {0} živali za {1}</value></data>
+  <data name="Events.ToWin.Few" xml:space="preserve"><value>Še {0} živali za {1}</value></data>
+  <data name="Events.ToWin.Many" xml:space="preserve"><value>Še {0} živali za {1}</value></data>
+  <data name="Events.ToWin.Other" xml:space="preserve"><value>Še {0} živali za {1}</value></data>
+  <data name="Events.christmas.ToWin.One" xml:space="preserve"><value>Še {0} severni jelen za {1}</value></data>
+  <data name="Events.christmas.ToWin.Two" xml:space="preserve"><value>Še {0} severna jelena za {1}</value></data>
+  <data name="Events.christmas.ToWin.Few" xml:space="preserve"><value>Še {0} severni jeleni za {1}</value></data>
+  <data name="Events.christmas.ToWin.Many" xml:space="preserve"><value>Še {0} severnih jelenov za {1}</value></data>
+  <data name="Events.christmas.ToWin.Other" xml:space="preserve"><value>Še {0} severnih jelenov za {1}</value></data>
+  <data name="Events.ToQualify.One" xml:space="preserve"><value>Še {0} žival do kvalifikacije</value></data>
+  <data name="Events.ToQualify.Two" xml:space="preserve"><value>Še {0} živali do kvalifikacije</value></data>
+  <data name="Events.ToQualify.Few" xml:space="preserve"><value>Še {0} živali do kvalifikacije</value></data>
+  <data name="Events.ToQualify.Many" xml:space="preserve"><value>Še {0} živali do kvalifikacije</value></data>
+  <data name="Events.ToQualify.Other" xml:space="preserve"><value>Še {0} živali do kvalifikacije</value></data>
+  <data name="Events.christmas.ToQualify.One" xml:space="preserve"><value>Še {0} severni jelen do kvalifikacije</value></data>
+  <data name="Events.christmas.ToQualify.Two" xml:space="preserve"><value>Še {0} severna jelena do kvalifikacije</value></data>
+  <data name="Events.christmas.ToQualify.Few" xml:space="preserve"><value>Še {0} severni jeleni do kvalifikacije</value></data>
+  <data name="Events.christmas.ToQualify.Many" xml:space="preserve"><value>Še {0} severnih jelenov do kvalifikacije</value></data>
+  <data name="Events.christmas.ToQualify.Other" xml:space="preserve"><value>Še {0} severnih jelenov do kvalifikacije</value></data>
+  <data name="Events.Raise.One" xml:space="preserve"><value>Še {0} žival in nagrada zraste na {1}</value></data>
+  <data name="Events.Raise.Two" xml:space="preserve"><value>Še {0} živali in nagrada zraste na {1}</value></data>
+  <data name="Events.Raise.Few" xml:space="preserve"><value>Še {0} živali in nagrada zraste na {1}</value></data>
+  <data name="Events.Raise.Many" xml:space="preserve"><value>Še {0} živali in nagrada zraste na {1}</value></data>
+  <data name="Events.Raise.Other" xml:space="preserve"><value>Še {0} živali in nagrada zraste na {1}</value></data>
+  <data name="Events.christmas.Raise.One" xml:space="preserve"><value>Še {0} severni jelen in nagrada zraste na {1}</value></data>
+  <data name="Events.christmas.Raise.Two" xml:space="preserve"><value>Še {0} severna jelena in nagrada zraste na {1}</value></data>
+  <data name="Events.christmas.Raise.Few" xml:space="preserve"><value>Še {0} severni jeleni in nagrada zraste na {1}</value></data>
+  <data name="Events.christmas.Raise.Many" xml:space="preserve"><value>Še {0} severnih jelenov in nagrada zraste na {1}</value></data>
+  <data name="Events.christmas.Raise.Other" xml:space="preserve"><value>Še {0} severnih jelenov in nagrada zraste na {1}</value></data>
+  <data name="Events.OfCount.One" xml:space="preserve"><value>{0} od {1} živali</value></data>
+  <data name="Events.OfCount.Two" xml:space="preserve"><value>{0} od {1} živali</value></data>
+  <data name="Events.OfCount.Few" xml:space="preserve"><value>{0} od {1} živali</value></data>
+  <data name="Events.OfCount.Many" xml:space="preserve"><value>{0} od {1} živali</value></data>
+  <data name="Events.OfCount.Other" xml:space="preserve"><value>{0} od {1} živali</value></data>
+  <data name="Events.christmas.OfCount.One" xml:space="preserve"><value>{0} od {1} severnega jelena</value></data>
+  <data name="Events.christmas.OfCount.Two" xml:space="preserve"><value>{0} od {1} severnih jelenov</value></data>
+  <data name="Events.christmas.OfCount.Few" xml:space="preserve"><value>{0} od {1} severnih jelenov</value></data>
+  <data name="Events.christmas.OfCount.Many" xml:space="preserve"><value>{0} od {1} severnih jelenov</value></data>
+  <data name="Events.christmas.OfCount.Other" xml:space="preserve"><value>{0} od {1} severnih jelenov</value></data>
+  <data name="Events.Needed.One" xml:space="preserve"><value>{0}, zahtevano: {1}</value></data>
+  <data name="Events.Needed.Two" xml:space="preserve"><value>{0}, zahtevano: {1}</value></data>
+  <data name="Events.Needed.Few" xml:space="preserve"><value>{0}, zahtevano: {1}</value></data>
+  <data name="Events.Needed.Many" xml:space="preserve"><value>{0}, zahtevano: {1}</value></data>
+  <data name="Events.Needed.Other" xml:space="preserve"><value>{0}, zahtevano: {1}</value></data>
+  <data name="Events.PresentsCount.One" xml:space="preserve"><value>{0} darilo</value></data>
+  <data name="Events.PresentsCount.Two" xml:space="preserve"><value>{0} darili</value></data>
+  <data name="Events.PresentsCount.Few" xml:space="preserve"><value>{0} darila</value></data>
+  <data name="Events.PresentsCount.Many" xml:space="preserve"><value>{0} daril</value></data>
+  <data name="Events.PresentsCount.Other" xml:space="preserve"><value>{0} daril</value></data>
+  <data name="Events.PresentsOf.One" xml:space="preserve"><value>{0} od {1} darila</value></data>
+  <data name="Events.PresentsOf.Two" xml:space="preserve"><value>{0} od {1} daril</value></data>
+  <data name="Events.PresentsOf.Few" xml:space="preserve"><value>{0} od {1} daril</value></data>
+  <data name="Events.PresentsOf.Many" xml:space="preserve"><value>{0} od {1} daril</value></data>
+  <data name="Events.PresentsOf.Other" xml:space="preserve"><value>{0} od {1} daril</value></data>
+  <data name="Events.PresentsToGet.One" xml:space="preserve"><value>Še {0} darilo do vseh daril skupnosti</value></data>
+  <data name="Events.PresentsToGet.Two" xml:space="preserve"><value>Še {0} darili do vseh daril skupnosti</value></data>
+  <data name="Events.PresentsToGet.Few" xml:space="preserve"><value>Še {0} darila do vseh daril skupnosti</value></data>
+  <data name="Events.PresentsToGet.Many" xml:space="preserve"><value>Še {0} daril do vseh daril skupnosti</value></data>
+  <data name="Events.PresentsToGet.Other" xml:space="preserve"><value>Še {0} daril do vseh daril skupnosti</value></data>
+  <data name="Events.PresentsUnlock.One" xml:space="preserve"><value>Še {0} darilo in odklene se: {1}</value></data>
+  <data name="Events.PresentsUnlock.Two" xml:space="preserve"><value>Še {0} darili in odklene se: {1}</value></data>
+  <data name="Events.PresentsUnlock.Few" xml:space="preserve"><value>Še {0} darila in odklene se: {1}</value></data>
+  <data name="Events.PresentsUnlock.Many" xml:space="preserve"><value>Še {0} daril in odklene se: {1}</value></data>
+  <data name="Events.PresentsUnlock.Other" xml:space="preserve"><value>Še {0} daril in odklene se: {1}</value></data>
+  <data name="Events.ObjectivesToWin.One" xml:space="preserve"><value>Še {0} naloga za {1}</value></data>
+  <data name="Events.ObjectivesToWin.Two" xml:space="preserve"><value>Še {0} nalogi za {1}</value></data>
+  <data name="Events.ObjectivesToWin.Few" xml:space="preserve"><value>Še {0} naloge za {1}</value></data>
+  <data name="Events.ObjectivesToWin.Many" xml:space="preserve"><value>Še {0} nalog za {1}</value></data>
+  <data name="Events.ObjectivesToWin.Other" xml:space="preserve"><value>Še {0} nalog za {1}</value></data>
+  <data name="Events.ObjectivesToFinish.One" xml:space="preserve"><value>Še {0} naloga do konca misije</value></data>
+  <data name="Events.ObjectivesToFinish.Two" xml:space="preserve"><value>Še {0} nalogi do konca misije</value></data>
+  <data name="Events.ObjectivesToFinish.Few" xml:space="preserve"><value>Še {0} naloge do konca misije</value></data>
+  <data name="Events.ObjectivesToFinish.Many" xml:space="preserve"><value>Še {0} nalog do konca misije</value></data>
+  <data name="Events.ObjectivesToFinish.Other" xml:space="preserve"><value>Še {0} nalog do konca misije</value></data>
+  <data name="Events.ObjectivesOf.One" xml:space="preserve"><value>{0} od {1} naloge</value></data>
+  <data name="Events.ObjectivesOf.Two" xml:space="preserve"><value>{0} od {1} nalog</value></data>
+  <data name="Events.ObjectivesOf.Few" xml:space="preserve"><value>{0} od {1} nalog</value></data>
+  <data name="Events.ObjectivesOf.Many" xml:space="preserve"><value>{0} od {1} nalog</value></data>
+  <data name="Events.ObjectivesOf.Other" xml:space="preserve"><value>{0} od {1} nalog</value></data>
+  <data name="Events.AnimalsIn.One" xml:space="preserve"><value>{0} žival v {1}</value></data>
+  <data name="Events.AnimalsIn.Two" xml:space="preserve"><value>{0} živali v {1}</value></data>
+  <data name="Events.AnimalsIn.Few" xml:space="preserve"><value>{0} živali v {1}</value></data>
+  <data name="Events.AnimalsIn.Many" xml:space="preserve"><value>{0} živali v {1}</value></data>
+  <data name="Events.AnimalsIn.Other" xml:space="preserve"><value>{0} živali v {1}</value></data>
+  <data name="Events.DaysToTrophy.One" xml:space="preserve"><value>Še {0} dan do trofeje</value></data>
+  <data name="Events.DaysToTrophy.Two" xml:space="preserve"><value>Še {0} dneva do trofeje</value></data>
+  <data name="Events.DaysToTrophy.Few" xml:space="preserve"><value>Še {0} dnevi do trofeje</value></data>
+  <data name="Events.DaysToTrophy.Many" xml:space="preserve"><value>Še {0} dni do trofeje</value></data>
+  <data name="Events.DaysToTrophy.Other" xml:space="preserve"><value>Še {0} dni do trofeje</value></data>
+  <data name="Events.christmas.DaysToTrophy.One" xml:space="preserve"><value>Še {0} dan do lisičje trofeje</value></data>
+  <data name="Events.christmas.DaysToTrophy.Two" xml:space="preserve"><value>Še {0} dneva do lisičje trofeje</value></data>
+  <data name="Events.christmas.DaysToTrophy.Few" xml:space="preserve"><value>Še {0} dnevi do lisičje trofeje</value></data>
+  <data name="Events.christmas.DaysToTrophy.Many" xml:space="preserve"><value>Še {0} dni do lisičje trofeje</value></data>
+  <data name="Events.christmas.DaysToTrophy.Other" xml:space="preserve"><value>Še {0} dni do lisičje trofeje</value></data>
+  <data name="Events.TrophyNeeds.One" xml:space="preserve"><value>Za trofejo je potreben {0} dan</value></data>
+  <data name="Events.TrophyNeeds.Two" xml:space="preserve"><value>Za trofejo sta potrebna {0} dneva</value></data>
+  <data name="Events.TrophyNeeds.Few" xml:space="preserve"><value>Za trofejo so potrebni {0} dnevi</value></data>
+  <data name="Events.TrophyNeeds.Many" xml:space="preserve"><value>Za trofejo je potrebnih {0} dni</value></data>
+  <data name="Events.TrophyNeeds.Other" xml:space="preserve"><value>Za trofejo je potrebnih {0} dni</value></data>
+  <data name="Events.christmas.TrophyNeeds.One" xml:space="preserve"><value>Za lisičjo trofejo je potreben {0} dan</value></data>
+  <data name="Events.christmas.TrophyNeeds.Two" xml:space="preserve"><value>Za lisičjo trofejo sta potrebna {0} dneva</value></data>
+  <data name="Events.christmas.TrophyNeeds.Few" xml:space="preserve"><value>Za lisičjo trofejo so potrebni {0} dnevi</value></data>
+  <data name="Events.christmas.TrophyNeeds.Many" xml:space="preserve"><value>Za lisičjo trofejo je potrebnih {0} dni</value></data>
+  <data name="Events.christmas.TrophyNeeds.Other" xml:space="preserve"><value>Za lisičjo trofejo je potrebnih {0} dni</value></data>
   <data name="Events.OpenStore" xml:space="preserve"><value>Odpri v trgovini</value></data>
-  <data name="Events.RewardItems" xml:space="preserve"><value>predmeti</value></data>
-  <data name="Events.RewardNow" xml:space="preserve"><value>Nagrada zdaj: {0} em$ · samo najvišja stopnja</value></data>
-  <data name="Events.RewardNowShort" xml:space="preserve"><value>Nagrada zdaj: {0} em$</value></data>
-  <data name="Events.Setting" xml:space="preserve"><value>Nastavitev</value></data>
-  <data name="Events.StoreLede" xml:space="preserve"><value>Predmeti dogodka, dokler traja.</value></data>
   <data name="Events.TabAnimals" xml:space="preserve"><value>Živali</value></data>
-  <data name="Events.TabCampaign" xml:space="preserve"><value>Kampanja in darila</value></data>
-  <data name="Events.TabOverview" xml:space="preserve"><value>Pregled</value></data>
   <data name="Events.TabStore" xml:space="preserve"><value>Trgovina</value></data>
-  <data name="Events.ToNext" xml:space="preserve"><value>{0} do naslednje stopnje</value></data>
-  <data name="Events.WhereTitle" xml:space="preserve"><value>Kje loviti</value></data>
   <data name="Events.Coat.midnight" xml:space="preserve"><value>Polnoč</value></data>
   <data name="Events.Coat.nordic" xml:space="preserve"><value>Nordijski</value></data>
   <data name="Events.Coat.frost" xml:space="preserve"><value>Slana</value></data>
   <data name="Events.Coat.royal" xml:space="preserve"><value>Kraljevski</value></data>
   <data name="Events.Coat.common" xml:space="preserve"><value>Navaden</value></data>
   <data name="Events.Coat.clarice" xml:space="preserve"><value>Dlaka Clarice</value></data>
-  <data name="Events.Replaces.moose" xml:space="preserve"><value>Nadomesti vse losose na svojih zemljevidih</value></data>
-  <data name="Events.Replaces.roe" xml:space="preserve"><value>Nadomesti vse srnjake na svojih zemljevidih</value></data>
 </root>

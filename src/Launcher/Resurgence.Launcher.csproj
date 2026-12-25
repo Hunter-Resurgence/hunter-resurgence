@@ -84,6 +84,8 @@
 
   <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
     <None Include="$(HrCoreDir)target\i686-pc-windows-msvc\release\hr_core.dll" Link="hr_core.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <!-- the writer of the hang record's dump (docs/launcher.md#the-hang-record), 32-bit like the game -->
+    <None Include="$(HrCoreDir)target\i686-pc-windows-msvc\release\hr_dump.exe" Link="hr_dump.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 
   <Target Name="BuildHrCore" BeforeTargets="BeforeBuild" Condition="$([MSBuild]::IsOSPlatform('Windows'))">

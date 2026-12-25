@@ -2,7 +2,7 @@
 .card { position: absolute; left: calc(50% - var(--pw) / 2); top: 0; width: var(--pw); aspect-ratio: var(--nw) / var(--nh); pointer-events: none; }
 .card[hidden] { display: none; }
 
-/* the box over the card while it is edited (shell.js sets its place and size): the card is dragged by it, or moved by the arrow keys while it has the focus; a band has none (hidden) */
+/* the box over the card while it is edited (shell.js sets its place and size): the card is dragged by it, or moved by the arrow keys while it has the focus; a band moves only up and down */
 .handle { position: absolute; box-sizing: border-box; cursor: grab; touch-action: none; border-radius: 4px; outline: 1px dashed rgba(255, 255, 255, .85); outline-offset: 2px; transition: outline-color .15s; }
 .handle[hidden] { display: none; }
 .handle:hover { outline: 2px dashed #fff; }

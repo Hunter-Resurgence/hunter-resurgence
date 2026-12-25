@@ -65,10 +65,10 @@ public static partial class ItemTextsTool
     }
 
     // a species', reserve's or place's name: translated by the original only, never asked for
-    static bool NameOnly(string key) => ItemTexts.NamedSections.Any(s => key.StartsWith(s.Kind, StringComparison.Ordinal));
+    static bool NameOnly(string key) => key.EndsWith(".name", StringComparison.Ordinal) && ItemTexts.NamedSections.Any(s => key.StartsWith(s.Kind, StringComparison.Ordinal));
 
     /// <summary>The catalogue's texts by key, in the order of the catalogue: `i&lt;id&gt;.name`, `.variant`, `.desc` of each item, then `b&lt;id&gt;.name` and `.desc` of each bundle, then the `.name` of each
-    /// species (`s&lt;id&gt;`), reserve (`r&lt;id&gt;`) and place (`l&lt;id&gt;`). A text that is empty is left out.</summary>
+    /// species (`s&lt;id&gt;`), reserve (`r&lt;id&gt;`) and place (`l&lt;id&gt;`), and each place's `.desc`. A text that is empty is left out.</summary>
     public static List<KeyValuePair<string, string>> CatalogueTexts(JsonObject catalogue)
     {
         List<KeyValuePair<string, string>> texts = [];
@@ -83,9 +83,9 @@ public static partial class ItemTextsTool
             Add("i", i, [("name", "name"), ("variationname", "variant"), ("description", "desc")]);
         foreach (var b in catalogue["bundles"] as JsonArray ?? [])
             Add("b", b, [("name", "name"), ("description", "desc")]);
-        foreach (var (section, kind) in ItemTexts.NamedSections)
+        foreach (var (section, kind, fields) in ItemTexts.NamedSections)
             foreach (var entry in catalogue[section] as JsonArray ?? [])
-                Add(kind, entry, [("name", "name")]);
+                Add(kind, entry, fields);
         return texts;
     }
 
