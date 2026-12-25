@@ -97,11 +97,10 @@ else if (signedIn)
             @if (next is not null)
             {
                 var missing = next.Recruits - data.CountedCount;
-                var held = data.CountedCount < data.QualifiedCount;  // fewer counted than qualified: the row says which number it follows
-                var progress = held ? L["Referral.LevelsCount", $"{data.CountedCount} / {next.Recruits}"].Value : L["Referral.OfRecruits", data.CountedCount, next.Recruits].Value;
+                var progress = L["Referral.OfRecruits", data.CountedCount, next.Recruits].Value;
                 <h4 id="referral-title">@L["Referral.MoreTo." + Fmt.Plural(Languages.Current.Code, missing), missing, next.Recruits]</h4>
                 <div class="so-far @(data.CountedCount == 0 ? "none" : null)">
-                    <ReferralBar Percent="ReferralBar.Of(data.CountedCount, next.Recruits)" Label="@L[held ? "Referral.Rewards" : "Referral.TierHead"].Value" Text="@progress" />
+                    <ReferralBar Percent="ReferralBar.Of(data.CountedCount, next.Recruits)" Label="@L["Referral.Rewards"].Value" Text="@progress" />
                     <span>@progress</span>
                 </div>
             }
@@ -133,7 +132,7 @@ else if (signedIn)
         </div>
     </section>;
 
-    /// <summary>The recruits in the server's order, a row each: a bar for each of the two goals, whether Discord is linked and whether the recruit qualified.</summary>
+    /// <summary>The recruits in the server's order, a row each: a bar for each of the two goals, whether Discord is linked, and whether the recruit qualified and counts.</summary>
     RenderFragment Recruits(Referral data) => @<table class="recruits">
         <thead><tr><th scope="col">@L["Set.TabName"]</th><th scope="col">@L["Referral.Played"]</th><th scope="col">@L["Referral.Gained"]</th><th scope="col">Discord</th><th scope="col">@L["Wal.Status"]</th></tr></thead>
         <tbody>
@@ -145,7 +144,7 @@ else if (signedIn)
                     @Goal(L["Referral.Played"], L["Referral.OfHours", Played(r.Hours), Played(q.Hours)], ReferralBar.Of(r.Hours, q.Hours))
                     @Goal(L["Referral.Gained"], L["Referral.OfScore", r.Score, q.Score], ReferralBar.Of(r.Score, q.Score))
                     <td class="linked" data-label="Discord">@if (r.DiscordLinked) { <span class="ok"><Icon Name="check" /> @L["Referral.Linked"]</span> } else { @L["Referral.NotLinked"] }</td>
-                    <td class="status" title="@(r.QualifiedAt is { } at ? Fmt.Zoned(DateTimeOffset.FromUnixTimeSeconds(at).UtcDateTime, Zone, DateFormat, TimeFormat) : null)">@if (r.Qualified) { <span class="ok"><Icon Name="check" /> @L["Referral.Qualified"]</span> } else { @L["Referral.NotQualified"] }</td>
+                    <td class="status" title="@(r.QualifiedAt is { } at ? Fmt.Zoned(DateTimeOffset.FromUnixTimeSeconds(at).UtcDateTime, Zone, DateFormat, TimeFormat) : null)">@if (r.Paid) { <span class="ok"><Icon Name="check" /> @L["Referral.Qualified"]</span> } else { @L[r.Qualified ? "Referral.NotCounted" : "Referral.NotQualified"] }</td>
                 </tr>
             }
         </tbody>

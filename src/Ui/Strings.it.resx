@@ -2019,10 +2019,7 @@ Disattivo: il launcher lo avvia direttamente.</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Invia il link a un amico. Quando si sarà registrato e avrà inserito il tuo codice, vedrai i suoi progressi qui.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Condividi il tuo codice con gli amici, non nelle partite degli altri giocatori.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Vedi i progressi delle tue reclute</value></data>
-  <data name="Referral.Summary" xml:space="preserve"><value>Reclute qualificate: {0} · prossimo livello di ricompensa: {1}</value></data>
-  <data name="Referral.SummaryAll" xml:space="preserve"><value>Reclute qualificate: {0} · tutti i livelli di ricompensa raggiunti</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Reclute qualificate: {0}</value></data>
-  <data name="Referral.LevelsCount" xml:space="preserve"><value>Contate per i livelli: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Hai il codice di un amico?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Codice di invito</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Inserisci il codice</value></data>
@@ -2047,7 +2044,7 @@ Disattivo: il launcher lo avvia direttamente.</value></data>
   <data name="Referral.OfScore" xml:space="preserve"><value>{0} di {1}</value></data>
   <data name="Referral.Rewards" xml:space="preserve"><value>Livelli di ricompensa</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Tutti i livelli sono raggiunti.</value></data>
-  <data name="Referral.TierHead" xml:space="preserve"><value>Reclute qualificate</value></data>
+  <data name="Referral.TierHead" xml:space="preserve"><value>Reclute</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Raggiunto</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Ricompensa da annunciare</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Ogni recluta in più: {0}</value></data>
@@ -2410,12 +2407,12 @@ Disattivo: il launcher lo avvia direttamente.</value></data>
   <data name="Referral.Linked" xml:space="preserve"><value>Collegato</value></data>
   <data name="Referral.NotLinked" xml:space="preserve"><value>Non collegato</value></data>
   <data name="Referral.NotQualified" xml:space="preserve"><value>Non ancora qualificato</value></data>
+  <data name="Referral.NotCounted" xml:space="preserve"><value>Qualificato, ma non conteggiato</value></data>
   <data name="Referral.Money" xml:space="preserve"><value>Denaro</value></data>
   <data name="Referral.Gear" xml:space="preserve"><value>Equipaggiamento</value></data>
   <data name="Referral.Further" xml:space="preserve"><value>Ogni recluta in più</value></data>
   <data name="Referral.WithDiscord" xml:space="preserve"><value>con Discord collegato</value></data>
-  <data name="Referral.DiscordCount" xml:space="preserve"><value>Reclute con Discord collegato: {0}</value></data>
-  <data name="Referral.OfRecruits" xml:space="preserve"><value>Reclute qualificate: {0} di {1}</value></data>
+  <data name="Referral.OfRecruits" xml:space="preserve"><value>Reclute: {0} di {1}</value></data>
   <data name="DailyLinks.ClaimedReward" xml:space="preserve"><value>{0} riscattati</value></data>
   <data name="Referral.MoreTo.One" xml:space="preserve"><value>Ancora {0} recluta per il livello {1}</value></data>
   <data name="Referral.MoreTo.Two" xml:space="preserve"><value>Ancora {0} reclute per il livello {1}</value></data>

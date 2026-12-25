@@ -2019,10 +2019,7 @@ Ki: az indító közvetlenül indítja.</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Küldd el a linket egy barátodnak. Ha regisztrált és beírta a kódodat, a haladását itt látod.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>A kódodat a barátaiddal oszd meg, ne más játékosok játékaiban.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Meghívottaid haladásának megtekintése</value></data>
-  <data name="Referral.Summary" xml:space="preserve"><value>Teljesítő meghívottak: {0} · következő jutalomszint: {1}</value></data>
-  <data name="Referral.SummaryAll" xml:space="preserve"><value>Teljesítő meghívottak: {0} · minden jutalomszint elérve</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Teljesítő meghívottak: {0}</value></data>
-  <data name="Referral.LevelsCount" xml:space="preserve"><value>A szintekhez beszámítva: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Van egy barátod kódja?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Meghívókód</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Kód beírása</value></data>
@@ -2047,7 +2044,7 @@ Ki: az indító közvetlenül indítja.</value></data>
   <data name="Referral.OfScore" xml:space="preserve"><value>{0} / {1}</value></data>
   <data name="Referral.Rewards" xml:space="preserve"><value>Jutalomszintek</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Minden szint elérve.</value></data>
-  <data name="Referral.TierHead" xml:space="preserve"><value>Teljesítő meghívottak</value></data>
+  <data name="Referral.TierHead" xml:space="preserve"><value>Meghívottak</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Elérve</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>A jutalmat később közöljük</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Minden további meghívott: {0}</value></data>
@@ -2410,12 +2407,12 @@ Ki: az indító közvetlenül indítja.</value></data>
   <data name="Referral.Linked" xml:space="preserve"><value>Összekapcsolva</value></data>
   <data name="Referral.NotLinked" xml:space="preserve"><value>Nincs összekapcsolva</value></data>
   <data name="Referral.NotQualified" xml:space="preserve"><value>Még nem teljesítette</value></data>
+  <data name="Referral.NotCounted" xml:space="preserve"><value>Teljesítette, de nem számít be</value></data>
   <data name="Referral.Money" xml:space="preserve"><value>Pénz</value></data>
   <data name="Referral.Gear" xml:space="preserve"><value>Felszerelés</value></data>
   <data name="Referral.Further" xml:space="preserve"><value>Minden további meghívott</value></data>
   <data name="Referral.WithDiscord" xml:space="preserve"><value>összekapcsolt Discorddal</value></data>
-  <data name="Referral.DiscordCount" xml:space="preserve"><value>Meghívottak összekapcsolt Discorddal: {0}</value></data>
-  <data name="Referral.OfRecruits" xml:space="preserve"><value>Teljesítő meghívottak: {0} / {1}</value></data>
+  <data name="Referral.OfRecruits" xml:space="preserve"><value>Meghívottak: {0} / {1}</value></data>
   <data name="DailyLinks.ClaimedReward" xml:space="preserve"><value>{0} átvéve</value></data>
   <data name="Referral.MoreTo.One" xml:space="preserve"><value>Még {0} meghívott a(z) {1}. szinthez</value></data>
   <data name="Referral.MoreTo.Two" xml:space="preserve"><value>Még {0} meghívott a(z) {1}. szinthez</value></data>

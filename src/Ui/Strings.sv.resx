@@ -2019,10 +2019,7 @@ Av: startprogrammet startar det direkt.</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Skicka länken till en vän. När vännen har registrerat sig och angett din kod ser du hens framsteg här.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Dela din kod med vänner, inte i andra spelares spel.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Se dina rekryters framsteg</value></data>
-  <data name="Referral.Summary" xml:space="preserve"><value>Kvalificerade rekryter: {0} · nästa belöningsnivå: {1}</value></data>
-  <data name="Referral.SummaryAll" xml:space="preserve"><value>Kvalificerade rekryter: {0} · alla belöningsnivåer är nådda</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Kvalificerade rekryter: {0}</value></data>
-  <data name="Referral.LevelsCount" xml:space="preserve"><value>Medräknade för nivåerna: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Har du en väns kod?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Hänvisningskod</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Ange kod</value></data>
@@ -2047,7 +2044,7 @@ Av: startprogrammet startar det direkt.</value></data>
   <data name="Referral.OfScore" xml:space="preserve"><value>{0} av {1}</value></data>
   <data name="Referral.Rewards" xml:space="preserve"><value>Belöningsnivåer</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Alla nivåer är nådda.</value></data>
-  <data name="Referral.TierHead" xml:space="preserve"><value>Kvalificerade rekryter</value></data>
+  <data name="Referral.TierHead" xml:space="preserve"><value>Rekryter</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Nådd</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Belöning meddelas senare</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Varje ytterligare rekryt: {0}</value></data>
@@ -2410,12 +2407,12 @@ Av: startprogrammet startar det direkt.</value></data>
   <data name="Referral.Linked" xml:space="preserve"><value>Länkad</value></data>
   <data name="Referral.NotLinked" xml:space="preserve"><value>Inte länkad</value></data>
   <data name="Referral.NotQualified" xml:space="preserve"><value>Inte kvalificerad än</value></data>
+  <data name="Referral.NotCounted" xml:space="preserve"><value>Kvalificerad, men räknas inte</value></data>
   <data name="Referral.Money" xml:space="preserve"><value>Pengar</value></data>
   <data name="Referral.Gear" xml:space="preserve"><value>Utrustning</value></data>
   <data name="Referral.Further" xml:space="preserve"><value>Varje ytterligare rekryt</value></data>
   <data name="Referral.WithDiscord" xml:space="preserve"><value>med länkad Discord</value></data>
-  <data name="Referral.DiscordCount" xml:space="preserve"><value>Rekryter med länkad Discord: {0}</value></data>
-  <data name="Referral.OfRecruits" xml:space="preserve"><value>Kvalificerade rekryter: {0} av {1}</value></data>
+  <data name="Referral.OfRecruits" xml:space="preserve"><value>Rekryter: {0} av {1}</value></data>
   <data name="DailyLinks.ClaimedReward" xml:space="preserve"><value>{0} hämtade</value></data>
   <data name="Referral.MoreTo.One" xml:space="preserve"><value>{0} rekryt till för nivå {1}</value></data>
   <data name="Referral.MoreTo.Two" xml:space="preserve"><value>{0} rekryter till för nivå {1}</value></data>

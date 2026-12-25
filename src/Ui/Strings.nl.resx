@@ -2019,10 +2019,7 @@ Uit: de launcher start het rechtstreeks.</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Stuur de link naar een vriend. Als hij zich heeft aangemeld en jouw code heeft ingevoerd, zie je zijn voortgang hier.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Deel je code met vrienden, niet in de spellen van andere spelers.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Bekijk de voortgang van je uitgenodigden</value></data>
-  <data name="Referral.Summary" xml:space="preserve"><value>Gekwalificeerde uitgenodigden: {0} · volgende beloningsniveau: {1}</value></data>
-  <data name="Referral.SummaryAll" xml:space="preserve"><value>Gekwalificeerde uitgenodigden: {0} · alle beloningsniveaus bereikt</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Gekwalificeerde uitgenodigden: {0}</value></data>
-  <data name="Referral.LevelsCount" xml:space="preserve"><value>Meegeteld voor de niveaus: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Heb je de code van een vriend?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Uitnodigingscode</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Code invoeren</value></data>
@@ -2047,7 +2044,7 @@ Uit: de launcher start het rechtstreeks.</value></data>
   <data name="Referral.OfScore" xml:space="preserve"><value>{0} van {1}</value></data>
   <data name="Referral.Rewards" xml:space="preserve"><value>Beloningsniveaus</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Alle niveaus zijn bereikt.</value></data>
-  <data name="Referral.TierHead" xml:space="preserve"><value>Gekwalificeerde uitgenodigden</value></data>
+  <data name="Referral.TierHead" xml:space="preserve"><value>Uitgenodigden</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Bereikt</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Beloning wordt nog bekendgemaakt</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Elke volgende uitgenodigde: {0}</value></data>
@@ -2410,12 +2407,12 @@ Uit: de launcher start het rechtstreeks.</value></data>
   <data name="Referral.Linked" xml:space="preserve"><value>Gekoppeld</value></data>
   <data name="Referral.NotLinked" xml:space="preserve"><value>Niet gekoppeld</value></data>
   <data name="Referral.NotQualified" xml:space="preserve"><value>Nog niet gekwalificeerd</value></data>
+  <data name="Referral.NotCounted" xml:space="preserve"><value>Gekwalificeerd, maar telt niet mee</value></data>
   <data name="Referral.Money" xml:space="preserve"><value>Geld</value></data>
   <data name="Referral.Gear" xml:space="preserve"><value>Uitrusting</value></data>
   <data name="Referral.Further" xml:space="preserve"><value>Elke volgende uitgenodigde</value></data>
   <data name="Referral.WithDiscord" xml:space="preserve"><value>met gekoppelde Discord</value></data>
-  <data name="Referral.DiscordCount" xml:space="preserve"><value>Uitgenodigden met gekoppelde Discord: {0}</value></data>
-  <data name="Referral.OfRecruits" xml:space="preserve"><value>Gekwalificeerde uitgenodigden: {0} van {1}</value></data>
+  <data name="Referral.OfRecruits" xml:space="preserve"><value>Uitgenodigden: {0} van {1}</value></data>
   <data name="DailyLinks.ClaimedReward" xml:space="preserve"><value>{0} opgehaald</value></data>
   <data name="Referral.MoreTo.One" xml:space="preserve"><value>Nog {0} uitgenodigde tot niveau {1}</value></data>
   <data name="Referral.MoreTo.Two" xml:space="preserve"><value>Nog {0} uitgenodigden tot niveau {1}</value></data>

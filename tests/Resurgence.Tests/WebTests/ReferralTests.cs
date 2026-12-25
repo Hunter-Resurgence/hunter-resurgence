@@ -73,7 +73,7 @@ public sealed class ReferralTests : UiContext
         Use();
         var cut = Render<ReferralBlock>();
 
-        Assert.Equal(T("Referral.Summary", 2, 3), cut.Find(".summary").TextContent);
+        Assert.Equal(T("Referral.MoreTo.One", 1, 3), cut.Find(".summary").TextContent);
         // 2 of the 3 recruits the next level asks for
         Assert.Equal("67", cut.Find("section [role=progressbar]").GetAttribute("aria-valuenow"));
     }
@@ -87,8 +87,20 @@ public sealed class ReferralTests : UiContext
         Shell();
         var cut = Render<ReferralBlock>();
 
-        Assert.Equal(T("Referral.Summary", 3, 3), cut.Find(".summary").TextContent);
+        Assert.Equal(T("Referral.MoreTo.Other", 2, 3), cut.Find(".summary").TextContent);
         Assert.Equal("33", cut.Find("section [role=progressbar]").GetAttribute("aria-valuenow"));
+    }
+
+    [Fact]
+    public void WithEveryLevelReachedTheBlockSaysSoWithoutANumberOrABar()
+    {
+        var page = new MockReferralService().GetAsync().Result!;
+        Services.AddSingleton<IReferralService>(new Fixed(page with { Tiers = [.. page.Tiers.Select(t => t with { Reached = true })] }));
+        Shell();
+        var cut = Render<ReferralBlock>();
+
+        Assert.Equal(T("Referral.TierAll"), cut.Find(".summary").TextContent);
+        Assert.Empty(cut.FindAll("section [role=progressbar]"));
     }
 
     [Fact]
@@ -364,23 +376,23 @@ public sealed class ReferralTests : UiContext
         Shell();
         var cut = Render<ReferralProgress>();
 
-        // 3 qualified, but the weekly cap counts 1: the page says both, and the levels follow the counted one
-        Assert.Equal([T("Referral.SummaryNone", 3), T("Referral.LevelsCount", 1)], cut.FindAll(".counts > span").Take(2).Select(s => s.TextContent));
-        Assert.Equal(T("Referral.LevelsCount", "1 / 3"), cut.Find(".so-far > span").TextContent);
+        // 3 qualified, but only 1 counts
+        Assert.Equal(T("Referral.OfRecruits", 1, 3), cut.Find(".so-far > span").TextContent);
         Assert.Equal("33", cut.Find("section.recruit [role=progressbar]").GetAttribute("aria-valuenow"));
         Assert.Equal(T("Referral.ToGo", 2), cut.Find(".levels tr.next .state").TextContent);
     }
 
     [Fact]
-    public void WithEveryQualifiedRecruitCountedThePageNamesOneNumber()
+    public void AQualifiedRecruitThatDoesNotCountSaysSoInTheList()
     {
-        Services.AddSingleton<IReferralService>(new Fixed(new MockReferralService().GetAsync().Result! with { QualifiedCount = 3, CountedCount = 3 }));
+        Services.AddSingleton<IReferralService>(new MockReferralService("referral:capped"));
         Shell();
+        var rows = Render<ReferralProgress>().FindAll("table.recruits tbody tr");
 
-        var counts = Render<ReferralProgress>().FindAll(".counts > span").Select(s => s.TextContent).ToArray();
-
-        Assert.Contains(T("Referral.SummaryNone", 3), counts);
-        Assert.DoesNotContain(T("Referral.LevelsCount", 3), counts);
+        string Status(string handle) => rows.Single(r => r.TextContent.Contains(handle)).QuerySelector(".status")!.TextContent.Trim();
+        Assert.Equal(T("Referral.NotQualified"), Status("Ranger_Test"));
+        Assert.Equal(T("Referral.Qualified"), Status("Old_Bear"));
+        Assert.Equal(T("Referral.NotCounted"), Status("Moss_Walker"));
     }
 
     [Fact]
@@ -562,7 +574,7 @@ public sealed class ReferralTests : UiContext
         Assert.Equal(["1", "3", null, "5", "10", "20"], rows.Select(r => r.QuerySelector(".n")?.TextContent));
         Assert.Equal([T("Referral.AtDiscord", 1), T("Referral.AtDiscord", 3), T("Referral.AtDiscord", 4), null, null, null], rows.Select(r => r.QuerySelector(".discord .need")?.TextContent));
         Assert.Equal("700 em$", rows[2].QuerySelector(".discord b")!.TextContent);
-        Assert.Equal([" " + T("Referral.Reached"), T("Referral.ToGo", 1), ""], rows.Take(3).Select(r => r.QuerySelectorAll(".discord .need").Last().TextContent));
+        Assert.Equal([" " + T("Referral.Reached"), T("Referral.ToGo", 2), ""], rows.Take(3).Select(r => r.QuerySelectorAll(".discord .need").Last().TextContent));
     }
 
     [Fact]

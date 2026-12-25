@@ -18,6 +18,7 @@ public sealed record ReferralQualification(double Hours, int Score);
 /// <param name="Hours">Played since the code was entered.</param>
 /// <param name="Score">HunterScore gained since the code was entered.</param>
 /// <param name="QualifiedAt">Unix seconds; null until <see cref="Qualified"/>.</param>
+/// <param name="Paid">Qualified and counted for the reward levels (see <see cref="Referral.CountedCount"/>).</param>
 public sealed record ReferralRecruit(string Handle, double Hours, int Score, bool Qualified, long? QualifiedAt, bool DiscordLinked, bool Paid);
 
 /// <summary>A milestone: reaching <see cref="Recruits"/> pays <see cref="Reward"/> once (null: to be announced).</summary>
