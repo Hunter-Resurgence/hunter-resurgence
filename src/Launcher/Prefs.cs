@@ -23,9 +23,6 @@ public sealed class Prefs
     /// Saved as <c>dxvk_opt_in</c>: 0.62.0 saved <c>dxvk</c> as true for every player who saved a setting, so that old key is ignored.</summary>
     [JsonPropertyName("dxvk_opt_in")]
     public bool Dxvk { get; set; }
-    int pageSize = 100;
-    /// <summary>The Game settings' size of the in-game pages in percent (#1972): one of <see cref="Resurgence.Services.GameOptions.PageSizes"/>, any other stored value reads as 100.</summary>
-    public int PageSize { get => Resurgence.Services.GameOptions.PageSizeOr100(pageSize); set => pageSize = value; }
     /// <summary>Why the launcher turned <see cref="Dxvk"/> off by itself: the exit of the start that closed while DXVK was on. Cleared when the player checks the box again; null: the player's own choice.</summary>
     public string? DxvkFallback { get; set; }
     /// <summary>The files the launcher wrote into the game folder for DXVK, by SHA-256 (<see cref="Launcher.Dxvk"/>): only a file that still matches is removed. Null: none written.</summary>
@@ -44,6 +41,9 @@ public sealed class Prefs
     public string? GameLanguage { get; set; }
     /// <summary>The language the player chose last for the games it hosts, a launcher language code (<c>fr</c>, <c>pt-BR</c>; <see cref="Resurgence.Ui.Languages"/>); null until it has chosen one (the host form then preselects the launcher's language).</summary>
     public string? HostLanguage { get; set; }
+    int pageSize = 100;
+    /// <summary>The Game settings' size of the in-game pages in percent (#1972): one of <see cref="Resurgence.Services.GameOptions.PageSizes"/>, any other stored value reads as 100.</summary>
+    public int PageSize { get => Resurgence.Services.GameOptions.PageSizeOr100(pageSize); set => pageSize = value; }
     /// <summary>The reserve, start and start time of the last hunt started (#1658), shared by the single-player and the multiplayer launch map; null until one was started.</summary>
     public LastStart? LastStart { get; set; }
     /// <summary>The Game settings' display mode as stored (<c>borderless</c>, <c>fullscreen</c>, <c>windowed</c>): text, so a value this launcher does not know reads as no choice instead of damaging the whole file.</summary>
