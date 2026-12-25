@@ -709,6 +709,7 @@ public sealed class Store
     {
         if (!on && !Filtering) return;
         using var con = Open();
+        if (on != Filtering) ReadAhead.Database(path);  // the change refills the aggregates, under the write lock
         con.Begin();
         con.Script(on ? "CREATE TABLE IF NOT EXISTS boards_mark (enforce INTEGER PRIMARY KEY); INSERT OR IGNORE INTO boards_mark VALUES (1)" : "DELETE FROM boards_mark");
         Filtering = con.Filtering = on;
@@ -908,6 +909,10 @@ public sealed class Store
     {
         using var con = Open();
         con.Script("PRAGMA journal_mode = WAL");  // persistent: set once, with the schema
+        con.Filtering = Decisions.Marked(con);
+        // a schema step or a rebuild of an aggregate is due: before the write lock is taken (the checks in it are made again)
+        if ((long)con.Scalar("PRAGMA user_version")! is > 0 and < Version || Aggregates.Due(con))
+            ReadAhead.Database(path);
         con.Begin();
         var version = (long)con.Scalar("PRAGMA user_version")!;
         if (version > Version)
@@ -1199,6 +1204,9 @@ public sealed class Store
         con.Script(EventPrizes);  // #962, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         con.Script(CompetitionTables);  // #1976, the same
         con.Script(HarvestFlagTables);  // #1975, the same; before the aggregates, whose rows leave a flagged harvest out
+        // #2386, the same: a hunt's start (State.HuntStart, part of every sighting lookup) walks the account's hunts from the newest and stops at the first that began before the row, in the index alone. Without it each lookup
+        // read and sorted all of the account's hunts. Before the aggregates, whose `bests` rebuild looks up every kill, and before Decisions' index of the shadowed hunts: of two indexes that fit, SQLite takes the one made later
+        con.Script("CREATE INDEX IF NOT EXISTS expeditions_account_id ON expeditions (account_id, id, first_event)");
         Decisions.Migrate(con);  // #2253, every start and guarded by its own IF NOT EXISTS and column checks (not by the version): the anti-cheat service's decisions
         con.Filtering = Filtering = Decisions.Marked(con);  // before the aggregates, whose rows depend on it
         con.Script(MissionRewards);  // #1356, the same
