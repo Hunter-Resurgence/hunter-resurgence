@@ -7,7 +7,7 @@ using Resurgence.Launcher;
 namespace Resurgence.Tests.LauncherApp;
 
 /// <summary>The content packages: a launcher keeps its folder equal to the list the operator signed, and any failure leaves the folder as it was.</summary>
-public sealed class ContentPackagesTests : IDisposable
+public sealed partial class ContentPackagesTests : IDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory().FullName;
     readonly ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
@@ -50,6 +50,10 @@ public sealed class ContentPackagesTests : IDisposable
         public HashSet<string> Hang { get; } = [];
         public Dictionary<string, int> StallAfter { get; } = [];
         public bool IgnoreRange { get; set; }
+        /// <summary>Added to the first byte a partial answer says it starts at: a proxy that answers another range.</summary>
+        public int RangeShift { get; set; }
+        /// <summary>The Last-Modified of the file answers; an If-Range of another time gets the whole file.</summary>
+        public DateTimeOffset? Modified { get; set; }
         public List<string> Asked { get; } = [];
         public List<string?> Ranges { get; } = [];
         /// <summary>Called with the path of each request, before it is answered.</summary>
@@ -64,13 +68,16 @@ public sealed class ContentPackagesTests : IDisposable
             if (Hang.Contains(path)) await Task.Delay(Timeout.Infinite, ct);
             if (Status.TryGetValue(path, out var status)) return new HttpResponseMessage(status);
             if (!Bodies.TryGetValue(path, out var body)) return new HttpResponseMessage(HttpStatusCode.NotFound);
-            var from = !IgnoreRange && request.Headers.Range?.Ranges.First().From is { } f ? (int)f : 0;
-            var sent = body[from..];
+            var range = IgnoreRange || (request.Headers.IfRange?.Date is { } unchangedSince && Modified > unchangedSince) ? null : request.Headers.Range?.Ranges.First();
+            var from = (int)(range?.From ?? 0);
+            var sent = body[from..(range?.To is { } to ? (int)to + 1 : body.Length)];
+            var partial = from > 0 || range?.To is not null;
             HttpContent content = StallAfter.TryGetValue(path, out var stall)
                 ? new StreamContent(new Stalling(sent[..Math.Min(stall, sent.Length)]))
                 : new ByteArrayContent(sent);
-            var answer = new HttpResponseMessage(from > 0 ? HttpStatusCode.PartialContent : HttpStatusCode.OK) { Content = content };
-            if (from > 0) answer.Content.Headers.ContentRange = new(from, body.Length - 1, body.Length);
+            var answer = new HttpResponseMessage(partial ? HttpStatusCode.PartialContent : HttpStatusCode.OK) { Content = content };
+            if (partial) answer.Content.Headers.ContentRange = new(from + RangeShift, from + RangeShift + sent.Length - 1, body.Length);
+            answer.Content.Headers.LastModified = Modified;
             return answer;
         }
     }
@@ -664,7 +671,7 @@ public sealed class ContentPackagesTests : IDisposable
     {
         Old("pack_v0.arc", "old");
         Directory.CreateDirectory(Staging);
-        File.WriteAllText(Path.Combine(Staging, "junk.arc"), "junk");
+        File.WriteAllText(Path.Combine(Staging, "junk.tab"), "junk");
         Publish(new() { ["pack_v1.arc"] = [1] });
         var packages = Packages();
         packages.Reached = (step, limit) => { if (step == "remove") limit.Cancel(); };
@@ -672,7 +679,7 @@ public sealed class ContentPackagesTests : IDisposable
         Assert.Equal("it took too long", await packages.SyncAsync(() => false));
 
         Assert.Equal(["pack_v0.arc"], Names());
-        Assert.Equal(["junk.arc"], Staged());  // not even the first entry was removed
+        Assert.Equal(["junk.tab"], Staged());  // not even the first entry was removed
 
         packages = Packages();
         packages.Reached = (step, limit) => { if (step == "remove" && Retired().Length > 0) limit.Cancel(); };
@@ -946,7 +953,7 @@ public sealed class ContentPackagesTests : IDisposable
         server.Ranges.Clear();
         Assert.Null(await Packages().SyncAsync(() => false));
 
-        Assert.Equal(["bytes=100000-"], server.Ranges.Skip(2));  // the list and its signature came first
+        Assert.Equal(["bytes=100000-"], server.Ranges.Where(r => r is not null));
         Assert.Equal(["pack_v2.arc"], Names());
         Assert.Equal(body, File.ReadAllBytes(Path.Combine(Folder, "pack_v2.arc")));
     }

@@ -15,7 +15,7 @@ namespace Resurgence.Launcher;
 /// <summary>
 /// The content packages (docs/launcher.md#content-packages): archive pairs of content the community made, published by the community server in a list its operator signed offline (never the publisher's game files). Before a start, while no game runs, the launcher reads <c>/content/list</c> and
 /// <c>/content/list.sig</c>, checks the signature against <c>content_key</c> of settings.json (ECDSA P-256, SHA-256, DER), builds the complete new set in <c>content.new</c> next to the content folder (a file that already matches is copied, any other is downloaded to a <c>.part</c>, a part left by an interrupted download is
-/// resumed with a Range request), checks every file's size and SHA-256, and only then swaps the folders with renames (<c>content</c> to a retired name of its own, <c>content.new</c> to <c>content</c>), so the folder is always the old set or the new one, never a mix. Any failure leaves the old folder as it was, is logged, and the game starts anyway.
+/// resumed with a Range request; of an archive with a block list only the blocks this PC lacks are downloaded, <c>ContentBlocks.cs</c>), checks every file's size and SHA-256, and only then swaps the folders with renames (<c>content</c> to a retired name of its own, <c>content.new</c> to <c>content</c>), so the folder is always the old set or the new one, never a mix. Any failure leaves the old folder as it was, is logged, and the game starts anyway.
 /// The package <see cref="FlocksPackage"/> belongs to an add-on the player can switch off: it is brought to the list the same way in <c>content.flocks</c> beside the content folder, where the game does not look, and moved into the content folder, as a folder of its own, only for a start with the add-on on.
 /// </summary>
 public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient http, ILogger? log = null, TimeSpan? within = null)
@@ -93,6 +93,13 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
     readonly Dictionary<string, string> seen = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>Tests only: called at "hash" (before each file is hashed), at "remove" (before each entry of a cleanup is looked at), at "swap" (right before the last look at the time limit) and at "release" (the checked folders are let go, the renames follow) with the source of the one token that bounds the whole sync.</summary>
     internal Action<string, CancellationTokenSource>? Reached { get; set; }
+
+    /// <summary>The free bytes of the drive a path is on (a test replaces it).</summary>
+    internal Func<string, long> FreeSpace { get; set; } = path =>
+    {
+        try { return new DriveInfo(Path.GetPathRoot(path)!).AvailableFreeSpace; }
+        catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException) { return long.MaxValue; }  // not known: the write says it
+    };
 
     /// <summary>What the last <see cref="SyncAsync"/> left for the game to mount, from the files it saw on disk: the version of <see cref="CommunityPackage"/> (0: not there, or not known) and whether <see cref="FlocksPackage"/> is mounted for the add-on: the add-on is on for this start, and the package is in the folder with its files as the list has them. With the add-on off it is false, also when the package could not be moved out.</summary>
     public (int Version, bool Flocks) Mounted { get; private set; }
@@ -261,19 +268,47 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
             foreach (var f in files)
                 if (staged.GetValueOrDefault(f.Name!) is FileInfo { LinkTarget: null } s && await Matches(s, f, ct)) stagedOk.Add(f.Name!);
             var download = files.Where(f => !stagedOk.Contains(f.Name!) && !liveOk.Contains(f.Name!)).ToList();
-            // what stays in the staging folder: the files that are right, and a part only for a file that still has to be downloaded (a part of any other is dead weight that would fail the final membership check every time)
+            // what stays in the staging folder: the files that are right, and a part only for a file that still has to be downloaded (a part of any other is dead weight that would fail the final membership check every time). An archive or a part of one that
+            // an interrupted update to another list left is a source of blocks, so it goes only after the downloads
             var wanted = stagedOk.Concat(download.Select(f => f.Name + ".part")).ToHashSet(StringComparer.Ordinal);
-            foreach (var e in staged.Values.Where(e => e is DirectoryInfo || !wanted.Contains(e.Name)).ToList()) Remove(e, ct, defer: false);
+            var listed = files.Select(f => f.Name!).ToHashSet(StringComparer.Ordinal);
+            var spare = new List<FileInfo>();
+            foreach (var e in staged.Values.Where(e => e is DirectoryInfo || !wanted.Contains(e.Name)).ToList())
+            {
+                var archive = e.Name.EndsWith(".part", StringComparison.Ordinal) ? e.Name[..^5] : e.Name;
+                if (e is FileInfo { LinkTarget: null } left && archive.EndsWith(".arc", StringComparison.Ordinal) && !listed.Contains(archive)) spare.Add(left);
+                else Remove(e, ct, defer: false);
+            }
+            void DropSpare() { foreach (var s in spare) Remove(s, ct, defer: false); spare.Clear(); }
+
+            // old and new lie side by side until the swap: said before anything is downloaded, not by the write that fails
+            var needed = files.Where(f => !stagedOk.Contains(f.Name!)).Sum(f => f.Size) - download.Sum(f => Math.Min(f.Size, PartLength(Path.Combine(staging, f.Name + ".part"), f.Size)));
+            if (FreeSpace(staging) < needed) DropSpare();
+            if (FreeSpace(staging) is var free && free < needed) throw new IOException($"not enough free space on the drive: {needed / 1e6:F0} MB are needed, {free / 1e6:F0} MB are free");
+
             foreach (var f in files.Where(f => !stagedOk.Contains(f.Name!) && liveOk.Contains(f.Name!)))
                 await Copy(Path.Combine(target, f.Name!), Path.Combine(staging, f.Name!), ct);
-            var estimates = download.Select(f => PartLength(Path.Combine(staging, f.Name + ".part"), f.Size)).ToList();
-            var (done, total) = (estimates.Sum(), download.Sum(f => f.Size));
+            var recipes = await Recipes(download, [.. Sources(target), .. spare.Select(s => s.FullName)], ct);
+            var estimates = download.Select(f =>
+            {
+                var have = PartLength(Path.Combine(staging, f.Name + ".part"), f.Size);
+                return recipes.TryGetValue(f.Name!, out var r) ? r.FetchBelow(have - have % Block) : have;
+            }).ToList();
+            // the progress counts what is downloaded, not the size of the files
+            var (done, total) = (estimates.Sum(), download.Sum(f => recipes.GetValueOrDefault(f.Name!)?.Fetch ?? f.Size));
             if (total > 0) progress?.Invoke(done, total);
+            void Count(long more, long longer)
+            {
+                done += more;
+                total += longer;
+                if (longer != 0 || done == total || (done - more) >> 20 != done >> 20) progress?.Invoke(done, total);
+            }
             for (var n = 0; n < download.Count; n++)
             {
-                await Download(download[n], staging, estimates[n], ct, d => { done += d; if (done == total || (done - d) >> 20 != done >> 20) progress?.Invoke(done, total); });
+                await Download(download[n], staging, recipes.GetValueOrDefault(download[n].Name!), estimates[n], ct, Count);
                 File.Move(Path.Combine(staging, download[n].Name + ".part"), Path.Combine(staging, download[n].Name!));
             }
+            DropSpare();
 
             // the commit boundary: every staged file is held (no writer, no delete) while it is hashed and until the renames, then the membership, the folders' identities and the game are looked at once more, after the last hash
             foreach (var f in files)
@@ -548,9 +583,10 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
 
     /// <summary>
     /// Downloads <paramref name="f"/> into its part file in the staging folder <paramref name="staging"/>, continuing the bytes of it that are there (<paramref name="estimate"/> is what the progress counted; a Range request, a server that answers the whole file starts it over). The part is held open from the check to the end:
-    /// nothing can put a link in its place meanwhile, and a part that is wrong is emptied and deleted. <paramref name="read"/> gets the change of the bytes done.
+    /// nothing can put a link in its place meanwhile, and a part that is wrong is emptied and deleted. With a <paramref name="recipe"/> the file is built from what is on this PC and the ranges it lacks (<see cref="Assemble"/>); when that does not give the listed file, the whole file is downloaded.
+    /// <paramref name="count"/> gets the change of the bytes done and of the bytes to download.
     /// </summary>
-    async Task Download(ListedFile f, string staging, long estimate, CancellationToken ct, Action<long> read)
+    async Task Download(ListedFile f, string staging, Recipe? recipe, long estimate, CancellationToken ct, Action<long, long> count)
     {
         var part = Path.Combine(staging, f.Name + ".part");
         var fs = OpenPart(part);
@@ -560,7 +596,10 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             var have = fs.Length;
             var reported = estimate;
-            void Report(long to) { read(to - reported); reported = to; }
+            var planned = recipe?.Fetch ?? f.Size;
+            void Report(long to) { count(to - reported, 0); reported = to; }
+            // what a part of this length counts as done: with a recipe, only what of it had to be downloaded
+            long Counted(long length) => recipe?.FetchBelow(length) ?? length;
             var buffer = new byte[81920];
 
             async Task Start(long upTo)
@@ -583,14 +622,25 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
                 Report(0);
             }
 
+            if (recipe is not null && have < f.Size && have % Block != 0) fs.SetLength(have -= have % Block);
             if (have > f.Size) Empty();
             else if (have > 0) await Start(have);
             if (have == f.Size)
             {
-                if (Convert.ToHexString(hash.GetHashAndReset()).Equals(f.Sha256, StringComparison.OrdinalIgnoreCase)) { Report(have); return; }  // whole and right
+                if (Convert.ToHexString(hash.GetHashAndReset()).Equals(f.Sha256, StringComparison.OrdinalIgnoreCase)) { Report(planned); return; }  // whole and right
                 Empty();
             }
-            else Report(have);
+            else Report(Counted(have));
+
+            if (recipe is not null)
+            {
+                var before = Counted(have);
+                if (await Assemble(f, recipe, fs, hash, buffer, got => Report(before + got), ct)) return;
+                log?.LogInformation("{File} could not be built from what is on this PC, the whole file is downloaded", f.Name);
+                Empty();
+                count(0, f.Size - planned);
+                recipe = null;
+            }
 
             while (true)
             {

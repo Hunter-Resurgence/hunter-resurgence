@@ -14,8 +14,8 @@ public static partial class ContentApi
     /// <summary>The list and its detached signature.</summary>
     public const string ListFile = "list.json", SignatureFile = "list.sig";
 
-    /// <summary>A package file: a name the game reads (letters, digits, <c>_</c> and <c>-</c>) and the extension of an archive or its table. It cannot be one of the two list files or name a path.</summary>
-    [GeneratedRegex(@"\A[A-Za-z0-9_-]{1,64}\.(arc|tab)\z")]
+    /// <summary>A package file: a name the game reads (letters, digits, <c>_</c> and <c>-</c>) and the extension of an archive, its table or the archive's block list. It cannot be one of the two list files or name a path.</summary>
+    [GeneratedRegex(@"\A[A-Za-z0-9_-]{1,64}\.(arc|tab|blocks)\z")]
     public static partial Regex PackageFile();
 
     public static void MapContent(this WebApplication app, Game game)
@@ -41,7 +41,7 @@ public static partial class ContentApi
             .Produces(200, contentType: "application/octet-stream").Produces(404);
         group.MapGet("/files/{name}", (HttpContext ctx, string name) => PackageFile().IsMatch(name) ? Serve(ctx, name, "application/octet-stream") : TypedResults.NotFound())
             .WithName("ContentFile").WithSummary("A content package file")
-            .WithDescription("A file of `<data_dir>/content/` by its name (letters, digits, `_` and `-`, then `.arc` or `.tab`), with range requests. The launcher gets the names, sizes and hashes from the list and refuses a file that does not match.")
+            .WithDescription("A file of `<data_dir>/content/` by its name (letters, digits, `_` and `-`, then `.arc`, `.tab` or `.blocks`), with range requests. The launcher gets the names, sizes and hashes from the list and refuses a file that does not match; a `.blocks` file (the hashes of an archive's 2,048-byte blocks) only tells it which ranges it lacks.")
             .Produces(200, contentType: "application/octet-stream").Produces(404);
     }
 }
