@@ -88,7 +88,7 @@ public class MockMissionsServiceTests
         var today = (await new MockMissionsService("missions:done").DailyAsync()).TodayMission!;
 
         Assert.True(today.Done);
-        Assert.Equal([true], today.ObjectivesDone);
+        Assert.Equal([true, true, true], today.ObjectivesDone);
     }
 
     [Fact]

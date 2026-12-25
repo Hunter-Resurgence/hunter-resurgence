@@ -23,7 +23,8 @@ public sealed class MockMissionItemsService(string? mock = null) : IMissionItems
     static NeedMission M(int pack, int n, string title, long gms, string reserve, params (string Kind, int[] Ids)[] needs) =>
         new(1000 + pack * 20 + n, title, gms, 0, reserve.Length > 0 ? [reserve] : [],
             [new(0, $"Harvest a {title.Split(' ')[1]} animal", [.. needs.Select(x => new Need(x.Kind, x.Ids))], reserve.Length > 0 ? [reserve] : [], title.Split(' ')[1], [new(10, title.Split(' ')[1].Length, pack)]),
-             new(1, $"Harvest a second {title.Split(' ')[1]} animal", [], reserve.Length > 0 ? [reserve] : [], title.Split(' ')[1])]);
+             // the second mission of a pack is the one under way in the missions page's mock: its second objective is counted
+             new(1, n == 2 ? $"Harvest 5 different {title.Split(' ')[1]} animals" : $"Harvest a second {title.Split(' ')[1]} animal", [], reserve.Length > 0 ? [reserve] : [], title.Split(' ')[1])]);
 
     // the animals of the first five packs, by the pack's id: the first objective's title names its pack's animal at 10
     static readonly AnimalStats[] Animals =

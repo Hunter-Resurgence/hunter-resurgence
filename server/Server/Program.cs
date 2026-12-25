@@ -1,4 +1,4 @@
-// Entry point: serve (default), admin, import, review, claim, coverage, backup, mission-texts. Every command but mission-texts reads settings.json: --settings <file>, else the
+// Entry point: serve (default), admin, import, review, claim, coverage, backup, check-in, mission-texts. Every command but mission-texts reads settings.json: --settings <file>, else the
 // SERVER_SETTINGS environment variable, else settings.json in the current folder (docs/server.md).
 using System.Globalization;
 using System.Security.Cryptography.X509Certificates;
@@ -47,6 +47,7 @@ const string AdminUsage = """
     Without --apply it is the list: one JSON line per changed row (account, shot or photo, what it was and becomes) and a total line (shots, photos, skipped, applied); it opens an existing database of this schema, takes no write lock and writes nothing; --apply changes each row in one statement that holds only while the row is as listed; a second run lists nothing. It writes to stderr how many locale scripts, species and reserves it loaded from mirror_dir and warns when there are none. The exit code is 1 when a row was skipped (it changed meanwhile). Run it after `backup` (docs/server.md#local-trophy-shots).
     admin ammo-fit [--apply] [--account <id or handle>] lists the ammunition stacks that sit in an equipped ammunition slot beside a weapon the catalogue says they do not fit (one line per stack: account, slot, weapon, ammunition, stack) and a total line; with --apply it moves each stack, whole, to the lodge (nothing is lost, the player can equip it under a weapon it fits).
     admin used-up-stacks [--apply] [--account <id or handle>] lists the stacks of consumables (not ammunition, not the free items) that have 0 units left, in the lodge, a backpack or an equipped slot (one line per stack: account, slot, item, stack) and a total line; with --apply it deletes them (the game never loads such a row, and it reports each with quantity 0 at every connect).
+    admin empty-ammo [--account <id or handle>] [--apply --undo <new file>] | admin empty-ammo --restore <undo file> [--apply] (#1746; once, with the server stopped) deletes the ammunition boxes with 0 rounds, except the last one of a kind (the proof that the account owns it, a bought one if there is one); skips accounts that played in the last hour, have an open hunt, or a hunt closed for silence that was heard in the last 7 days
     admin empty-hunts [--account <id or handle>] [--apply --undo <new file>] | admin empty-hunts --restore <undo file> [--apply] (#1861) makes every closed hunt that never had a heartbeat (no `last_seen`) count 0 s: it ends at its start, with distance 0, and the `duration` and `distance` of its stored statistics are 0; nothing else is written (no hunterscore, wallet or referral row). One JSON line per hunt as it was ({account, hunt, start, oldEnd, oldDistance, oldStatsDuration, oldStatsDistance}, times as stored) and a total line {hunts, accounts, hoursRemoved, applied} on stdout; --apply needs --undo <file> (a file that does not exist yet, in a folder you keep, e.g. /data in the container): each account's lines are written and flushed there before its rows change, so a run that stops half way leaves the record of what it did. Without --apply it opens an existing database of this schema, takes no write lock and writes nothing. --restore gives the hunts of an undo file back, only those still as the step left them. A second run lists none. Run it once after the deploy that closes such hunts by itself, with the server stopped (docs/server.md#hunt-without-a-heartbeat).
     admin restore-repair [--apply] [--account <id or handle>] gives back the items an account bought in the store here before a restore that replaced its profile and lost them (#1473; read from the wallet history; one line per account and item, then totals by kind of restore, and a total line). It refunds nothing and takes nothing back: a copy over the item's limit, a lodge of a type the account has, a consumable, a paid service or a bundle is left and counted. Without --apply it only lists.
     A second run lists nothing; without --apply nothing is written. Run it once, with the server stopped, after `backup`.
@@ -209,7 +210,8 @@ catch (Exception e) when (e is InvalidDataException or IOException)
 {
     // `backup --offsite` (compose's loop) exits 3, never 1: the loop takes exit 1 for an image from before --offsite and makes a plain copy, without the upload (#1871)
     Console.Error.WriteLine(e.Message);
-    CliHooks.Exit(words is ["backup", ..] && words.Contains("--offsite") ? 3 : 1);
+    // check-in's 1 is a wrong command line: unreadable settings are a check-in that was not sent
+    CliHooks.Exit(words is ["backup", ..] && words.Contains("--offsite") ? 3 : words is ["check-in", ..] ? 2 : 1);
 }
 Scoring.Load(settings.Cfg);
 
@@ -235,7 +237,10 @@ switch (cmd)
         return CheckHosts.Run(new Replay.Game(settings.Cfg, null, settings.MirrorDir), File.Exists(db) ? db : null, allow, Console.Out);  // read-only: safe beside a running server
     }
     case "check-facts": return FactsCheck.Run((string)settings.Cfg["install_dir"]!, Console.Out);  // docs/server.md#the-facts-file
-    default: Die($"unknown command {cmd}: serve | admin | import | review | claim | coverage | backup | check-hosts | check-facts | mission-texts"); break;
+    case "check-in":  // the host's audit script reports its jobs with it (docs/deploy.md#monitoring)
+        if (CheckIn.Command([.. words.Skip(1)], settings.Cfg, Console.Out, Console.Error) is var checkInCode and not 0) CliHooks.Exit(checkInCode);
+        break;
+    default: Die($"unknown command {cmd}: serve | admin | import | review | claim | coverage | backup | check-hosts | check-facts | check-in | mission-texts"); break;
 }
 return 0;
 
@@ -946,7 +951,7 @@ void Admin(string[] a)
         foreach (var line in loaded.DeleteUsedUpStacks(apply, only)) Console.WriteLine(line);
         return;
     }
-    if (a.Length > 0 && a[0] == "empty-hunts")
+    if (a.Length > 0 && a[0] is "empty-hunts" or "empty-ammo")
     {
         var apply = a.Contains("--apply");
         var rest = a[1..].Where(x => x != "--apply").ToArray();
@@ -965,13 +970,13 @@ void Admin(string[] a)
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         if (restoreFile is not null)
         {
-            Console.WriteLine(loaded.RestoreEmptyHunts(File.ReadLines(restoreFile), apply));
+            Console.WriteLine(a[0] == "empty-ammo" ? loaded.RestoreEmptyAmmo(File.ReadLines(restoreFile), apply) : loaded.RestoreEmptyHunts(File.ReadLines(restoreFile), apply));
             return;
         }
         long? only = null;
         if (accountWord is not null && (only = AdminApi.ResolveAccount(loaded, accountWord)) is null) Die($"no account {accountWord}");
         using var undo = undoFile is null ? null : new StreamWriter(new FileStream(undoFile, FileMode.CreateNew, FileAccess.Write, FileShare.Read));
-        foreach (var line in loaded.EmptyNoHeartbeatHunts(apply, only, undo)) Console.WriteLine(line);
+        foreach (var line in a[0] == "empty-ammo" ? loaded.DeleteEmptyAmmo(apply, only, undo) : loaded.EmptyNoHeartbeatHunts(apply, only, undo)) Console.WriteLine(line);
         return;
     }
     if (a.Length > 0 && a[0] == "mark-restored")

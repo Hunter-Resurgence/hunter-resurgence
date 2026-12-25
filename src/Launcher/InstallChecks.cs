@@ -382,7 +382,7 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
     InstallCheck Dlls(GameInstall g, string? build)
     {
         if (!CleanDlls.Judges(build)) return Ok("dlls");
-        var foreign = CleanDlls.Foreign(Path.GetDirectoryName(g.ClientExe)!, cleanDlls ?? CleanDlls.Files).Where(f => f.State != CleanDlls.State.Unreadable && f.File.Extension.Equals(".dll", StringComparison.OrdinalIgnoreCase)).ToList(); // a file that cannot be read tells nothing: the report names it
+        var foreign = CleanDlls.Foreign(Path.GetDirectoryName(g.ClientExe)!, cleanDlls ?? CleanDlls.Files).Where(f => f.State != CleanDlls.State.Unreadable && !CleanDlls.Harmless(f) && f.File.Extension.Equals(".dll", StringComparison.OrdinalIgnoreCase)).ToList(); // a file that cannot be read tells nothing: the report names it
         InstallCheck Warn(string text, CleanDlls.State state, string fix)
         {
             var names = foreign.Where(f => f.State == state).Select(f => f.File.Name).ToList();
