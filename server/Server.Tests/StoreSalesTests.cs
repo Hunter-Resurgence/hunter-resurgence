@@ -58,6 +58,37 @@ public class StoreSalesTests : StateTestBase
 
     void Sales(string json) => state.LoadStoreSales(Json(json));
 
+    [Fact]
+    public void TestTheDailyMissionsRewardItemsAreNeverSoldNorPickedByARandomSale()
+    {
+        // the facts file lists them at price 0, which the install's catalogue marks `notbuyable`
+        var facts = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json")))!;
+        long[] ids = [1100, 1101, 1102, 1103, 1104];
+        var listed = facts["items"]!.AsObject().Select(i => i.Value!).Where(i => ids.Contains((long)i["id"]!)).ToList();
+        Assert.Equal(5, listed.Count);
+        Assert.All(listed, i => Assert.Equal((0, 0), ((int)i["price"]!, (int)i["silver_price"]!)));
+        var catalogue = Catalogue();
+        foreach (var id in ids)
+            catalogue["items"]!.AsArray().Add(new JsonObject
+            {
+                ["id"] = id, ["name"] = $"Reward {id}", ["subcat"] = new JsonObject { ["id"] = 0 }, ["price"] = 0, ["silver_price"] = 0,
+                ["notbuyable"] = 1, ["hidden"] = 0, ["inventory"] = new JsonObject(), ["fit"] = new JsonObject(),
+            });
+        at = 1796000000;
+        state = Open(catalogue: catalogue);
+        Sales("""[{"name": "All", "from": "2026-11-28T00:00:00Z", "until": "2026-12-05T00:00:00Z", "random": {"count": 45, "percent": [10, 10], "categories": ["Rifles"]}}]""");
+
+        var shown = Shop().Where(i => ids.Contains((long)i!["id"]!)).ToList();
+        Assert.Equal(5, shown.Count);
+        Assert.All(shown, i => Assert.Equal((false, (JsonNode?)null), ((bool)i!["buyable"]!, i["sale"])));
+        foreach (var id in ids)
+        {
+            Assert.Equal(State.BUY_FAILED, state.BuyReply(ME, Encoding.ASCII.GetBytes($"item_id={id}&amount=1&wallet=GOLD")));
+            Assert.Null(state.WebBuy(ME, id, false, 1));
+            Assert.Null(state.WebBuy(ME, id, false, 1, gms: true));
+        }
+    }
+
     JsonArray Shop(State? s = null) => (s ?? state).StoreCatalogue()["items"]!.AsArray();
 
     JsonNode Item(int n) => Shop().Single(i => (long)i!["id"]! == Id(n))!;

@@ -214,7 +214,7 @@ public sealed class Store
 
     // once, when the table is made: the copies an account that restored a backup or claimed an archive holds then are marked restored, except those of an item the account also bought here before the table
     // existed (its wallet_log lists the item id): which copy is which cannot be told, so none of them is. Copies given after the table exists (purchases, grants) are not marked
-    const string RestoredBackfill = """
+    internal const string RestoredBackfill = """
         INSERT OR IGNORE INTO purchases (account_id, guid, item_id, currency, paid, ts, restored)
             SELECT i.account_id, i.guid, i.item_id, 'gm', 0, CAST(strftime('%s', 'now') AS INTEGER), 1 FROM items i
             WHERE EXISTS (SELECT 1 FROM restore_audit r WHERE r.account_id = i.account_id)
@@ -533,6 +533,10 @@ public sealed class Store
     // #2138, the launchers' reports of whether the game of a launch has the client-side species (State.SetSpeciesContent): one row per launch that reported, kept while the launch has a token (PurgeExpired), so a restart of the server
     // keeps what a running game is told. Shared, not in PlayerTables; every start and guarded by IF NOT EXISTS (`Version` unchanged). NO foreign key, like `present_hunts`; `DeleteAccount` drops the account's, `Restorer.Adopt` moves them.
     const string SpeciesReports = "CREATE TABLE IF NOT EXISTS species_reports (account_id INTEGER NOT NULL, launch TEXT NOT NULL, ok INTEGER NOT NULL, PRIMARY KEY (account_id, launch)) WITHOUT ROWID";
+
+    // #2375, the mark of each account's last heartbeat with events (State.MarkEvents): how many it had and their SHA-256, nothing of their content. Shared, not in PlayerTables; every start and
+    // guarded by IF NOT EXISTS (`Version` unchanged). NO foreign key, like `present_hunts`; `DeleteAccount` drops the account's (a start drops those an older server's delete left), `Restorer.Adopt` moves it.
+    const string HeartbeatMarks = "CREATE TABLE IF NOT EXISTS heartbeat_marks (account_id INTEGER PRIMARY KEY, n INTEGER NOT NULL, digest BLOB NOT NULL) WITHOUT ROWID";
 
     // #2284, what a launch's report says of its game for the add-ons (State.LaunchContent): the version of the permanent content package it mounted (0: none) and the add-ons it was started with, comma-separated. Beside `species_reports`
     // and written with its row, as a table of its own: an older server writes that one without naming its columns. Kept and moved as that table is.
@@ -1240,6 +1244,8 @@ public sealed class Store
             if (rows > 0) Console.WriteLine($"loadouts: {rows} empty loadouts added for {accounts} accounts that own more loadout slots than loadouts");
         }
         con.Script(SpeciesReports);  // #2138, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
+        con.Script(HeartbeatMarks);  // #2375, the same
+        con.Exec("DELETE FROM heartbeat_marks WHERE account_id NOT IN (SELECT id FROM accounts)");
         con.Exec("INSERT OR IGNORE INTO schema_marks VALUES (2138, ?, 0)", Now());  // once: since when this database keeps the reports, a launch from before has none (State.LaunchPredatesReports)
         // #1458, every start and guarded by the column and by its own `ts IS NULL` (not by the version), like the steps above: `photos.ts`, the time the gallery is ordered by, is added and every picture without one gets it (State.FillPhotoTimes); a second start sets none
         if (State.FillPhotoTimes(con) is var (photoTimes, photoTimesImported) && photoTimes > 0)
@@ -1421,13 +1427,12 @@ public sealed class Store
         return con.Scalar("SELECT MAX(COALESCE(asked_ts, ts)) FROM handle_history WHERE account_id = ? AND kind = 'self'", id) as long?;
     }
 
-    /// <summary>Make a stored copy of an account's Me/me or `account` object name <paramref name="handle"/>; its `hostname` follows when it was the old handle in lower case (a restored one that is another text stays).</summary>
+    /// <summary>Make a stored copy of an account's Me/me or `account` object name <paramref name="handle"/>: its `handle`, and its `hostname` as that handle in lower case, whatever text the copy held (the pages
+    /// build a player's profile link from `hostname`, which is looked up as a handle).</summary>
     public static void Retitle(JsonObject copy, string handle)
     {
-        if (copy["handle"] is JsonValue old && old.TryGetValue(out string? was) && copy["hostname"] is JsonValue host && host.TryGetValue(out string? hostname)
-            && string.Equals(hostname, was, StringComparison.OrdinalIgnoreCase))
-            copy["hostname"] = handle.ToLowerInvariant();
         copy["handle"] = handle;
+        copy["hostname"] = handle.ToLowerInvariant();
     }
 
     /// <summary>Has the account played: a hunt was opened (`expeditions`) or an event came in (`events`). Only its starting rows otherwise.</summary>
@@ -1670,6 +1675,7 @@ public sealed class Store
         con.Exec("DELETE FROM daily_link_claims WHERE account_id = ?", id);
         con.Exec("DELETE FROM addon_reports WHERE account_id = ?", id);
         con.Exec("DELETE FROM species_reports WHERE account_id = ?", id);  // no foreign key (the table's comment)
+        con.Exec("DELETE FROM heartbeat_marks WHERE account_id = ?", id);  // no foreign key (the table's comment)
         Decisions.Delete(con, this, id, at ?? Now());  // no foreign key (the tables' comment); solo_players names no account and stays
         DropTrophyRowsOfGoneAccounts(con, id);  // no foreign key (the table's comment); the account is deleted below, its Discord posts by the feed's loop
         con.Exec("DELETE FROM accounts WHERE id = ?", id);

@@ -405,6 +405,7 @@
   <data name="GameSettings.Windowed" xml:space="preserve"><value>I vindue</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Vertikal sync</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Skærmopløsning</value></data>
+  <data name="GameSettings.PageSize" xml:space="preserve"><value>Sidestørrelse i spillet</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
   <data name="GameSettings.Scene" xml:space="preserve"><value>Scenekompleksitet</value></data>
   <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Bestemmer, hvor langt du kan se (lav 220 m, mellem 270 m, høj og meget høj 320 m), og hvor tæt planterne står.</value></data>
@@ -701,6 +702,7 @@
   <data name="Mis.Objectives" xml:space="preserve"><value>Mål</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Våben der tæller:</value></data>
   <data name="Mis.Placed" xml:space="preserve"><value>Dyret til denne mission er i {0}. Det dukker op, når en jagt starter der, mens missionen er aktiv.</value></data>
+  <data name="Mis.Solo" xml:space="preserve"><value>Denne mission tæller kun i singleplayer-jagter.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>Du skal gennemføre følgende missioner for at låse {0} op:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Jagtområder</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Belønninger</value></data>
@@ -1972,6 +1974,7 @@ Bruger mere videohukommelse end den normale renderer. Slå det fra, hvis billede
 Fuld skærm: spillet har skærmen for sig selv. Det tager længere tid at skifte væk.
 I vindue: spillet kører i et almindeligt vindue.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Hvor mange pixels spillet tegner, og hvor ofte i sekundet skærmen opdateres. En lavere opløsning kører hurtigere, men er mindre skarp.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Gør spillets egne sider større: inventar, missioner, kort, indstillinger, trofæhytte, scoreark og indlæsningssiden. Jagtbilledet og skærmvisningen ændres ikke. I et lille spilvindue vokser siderne kun så meget, at de stadig kan ses helt. Gælder fra næste gang spillet startes.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Indstiller scenekompleksitet, teksturkvalitet og skyggekvalitet samlet. Lavere kører hurtigere, højere ser bedre ud.
 Tilpasset: de tre er indstillet hver for sig i de avancerede indstillinger.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Afstande og vægte i spillet, launcheren og på hjemmesiden: meter og kilogram eller yards og pund.</value></data>

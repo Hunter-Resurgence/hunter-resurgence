@@ -531,7 +531,7 @@ public sealed partial class State
         if (con.Scalar("SELECT 1 FROM mission_prefs WHERE account_id = $a") is null)
             return (reopened, [], 0, noShape);
         var (rows, marks) = (MissionRows(con), Marks(con));
-        var before = Available(rows).Select(m => m.Id).ToList();
+        var before = Available(rows, []).Select(m => m.Id).ToList();  // an event's mission too, hidden or not: what was unlocked stays unlocked
         var events = new Lazy<List<Recorded>>(() => [.. RecordedOf(con, 0).Where(h => gone is null || !gone.Contains(h.Id))]);
         var without = new Lazy<List<Recorded>>(() => [.. events.Value.Where(h => h.Id != moving)]);
         var placed = new Lazy<List<Recorded>>(() => RecordedOf(con, 0, noShapeIsIn: true));

@@ -624,7 +624,7 @@ public sealed partial class State
         var a = Account(account);
         return new JsonObject
         {
-            ["id"] = C(a["user_id"]), ["uuid"] = "", ["handle"] = C(a["handle"]), ["hostname"] = C(a["hostname"]) ?? Py.Str(a["handle"]).ToLowerInvariant(),
+            ["id"] = C(a["user_id"]), ["uuid"] = "", ["handle"] = C(a["handle"]), ["hostname"] = C(a["hostname"]),
             ["avatar"] = C(G(a, "avatar_url", "")), ["gender"] = C(G(a, "gender", 0)), ["locale"] = "", ["timezone"] = "",
             ["continent"] = "", ["country"] = "", ["hunterscore"] = C(G(a, "hunterscore", 0)),
             ["membershipType"] = "freeplay", ["membershipTitle"] = "Hunter", ["memberSince"] = 0,  // ponytail: no join date shown
@@ -640,13 +640,13 @@ public sealed partial class State
         return C(MeOf(con, account)["avatar"]);
     }
 
-    volatile Tuple<(MissionTexts, ItemTexts, long, string), string>? catalogueVersion;
+    volatile Tuple<(MissionTexts, ItemTexts, long, string, HashSet<long>), string>? catalogueVersion;
 
     /// <summary>A value that changes with <see cref="ClientApplicationReply"/> in any language: a hash of the English reply and of the loaded texts. Made again only for other texts,
-    /// another season or another running mission bonus.</summary>
+    /// another season, another running mission bonus or other hidden missions (an event's start or end).</summary>
     public string CatalogueVersion()
     {
-        var key = (Texts, ItemTexts, Online ? (long)Store.Seasons().Last().No : 0L, Boosted(1000, Clock()).Mark);
+        var key = (Texts, ItemTexts, Online ? (long)Store.Seasons().Last().No : 0L, Boosted(1000, Clock()).Mark, HiddenMissions());
         if (catalogueVersion is { } made && made.Item1.Equals(key)) return made.Item2;
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         hash.AppendData(ClientApplicationReply());
@@ -666,6 +666,7 @@ public sealed partial class State
         foreach (var key in (string[])["items", "locale", "locations", "mission_groups", "missions", "reserves", "season", "species"])
             reply[key] = C(application[key]) ?? key switch { "locale" => JsonValue.Create("en_us"), "season" => JsonValue.Create(0), _ => new JsonArray() };
         if (Online) reply["season"] = Store.Seasons().Last().No;  // the current leaderboard season, not the recorded one
+        HideMissions(reply, HiddenMissions());
         foreach (var sp in reply["species"]!.AsArray().OfType<JsonObject>())  // the facts file's list, never the recorded catalogue's (#2247); empty for a species the harvest rule has none for
         {
             var id = Py.L(sp["id"]) % 100;  // a non-typical id takes its typical species' list
