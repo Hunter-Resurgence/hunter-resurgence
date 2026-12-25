@@ -118,7 +118,8 @@ public sealed class PictureCommandTests : IDisposable
         Assert.Contains($"approved {kept}", approved.Out);
 
         var state = host.Open();
-        var now = id;  // an account that has played keeps its id
+        const long now = 1001;  // an account that has not hunted takes the user id of the backup
+        Assert.True(state.Store.AccountExists(now));
         state.Store.HoldAccount(ProgramHost.Steam, "watched");
         var deleted = host.Run(["admin", "revoke", now.ToString(), "--delete", "--force", "--apply"]);
         Assert.True(deleted.Code == 0, deleted.Err + deleted.Out);
