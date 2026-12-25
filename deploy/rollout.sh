@@ -174,10 +174,16 @@ start_tags=$(grep -E '^(WEB|SERVER|NATPT)_TAG=' .env)
 start_server=$(printf '%s\n' "$start_tags" | sed -n 's/^SERVER_TAG=//p')
 # The rollback level (#2110): deploy/rollback-level of a version's commit, raised when an older server must not run on the data a newer one wrote. .env holds the running version's
 # (SERVER_LEVEL, also when that version failed its checks), `versions` in its fourth column the healthy ones'. Empty: unknown.
-start_level=$(sed -n 's/^SERVER_LEVEL=//p' .env)
-back=$start_tags back_server=$start_server back_level=$start_level noback=
 level_of() { awk -v s="$1" '$2 == s && $4 ~ /^[0-9]+$/ {l = $4} END {print l}' versions 2> /dev/null; }
-highest() { printf '%s\n' "$@" | awk '/^[0-9]+$/ && $1 + 0 >= m + 0 {m = $1} END {print m}'; }
+listed() { awk -v s="$1" 'NF >= 3 && $2 == s {f = 1} END {exit !f}' versions 2> /dev/null; }
+# for a version that is listed, `versions` counts: a SERVER_LEVEL line stays behind when the tags are changed by hand or by a roll-out from before levels were recorded
+if listed "$start_server"; then start_level=$(level_of "$start_server"); else start_level=$(sed -n 's/^SERVER_LEVEL=//p' .env); fi
+back=$start_tags back_server=$start_server back_level=$start_level noback=
+# what the lines for the operator say about going back
+advice="the previous images only with the database copy from before the deploy when the new server migrated it"
+keep_off() { advice="do not start $1 on this data, even when the schema number is the same: go back only with the database copy from before the deploy"; }
+# `failed` lists the versions whose server did not get healthy the last time they were rolled out: no way back leads to one by itself
+passed() { ! grep -qxF "$sha" failed 2> /dev/null || sed -i "/^$sha\$/d" failed; }
 # the KEY=value lines on stdin and the level $1 (empty: none) into .env in one write, so that a script stopped on the way does not leave the tags of one version with the level of another
 set_env() {
 	script=
@@ -199,7 +205,6 @@ EOF
 [ -n "${r_level:-}" ] || r_to= # an incomplete note records nothing
 # written beside and moved: a full disk keeps the old one
 note() { cat > replaced.new && mv replaced.new replaced; }
-listed() { awk -v s="$1" 'NF >= 3 && $2 == s {f = 1} END {exit !f}' versions 2> /dev/null; }
 if [ "$mode" = rollback ]; then
 	refuse() { echo "::error::no rollback, nothing changed: $1"; exit 1; }
 	# a rollback that was cut off, or left its target failing, goes on: the way back is still the version it started from
@@ -226,8 +231,8 @@ if [ "$mode" = rollback ]; then
 		$(awk -v s="$sha" 'NF >= 3 && $2 == s {n = $3; l = $4} END {print n, l}' versions 2> /dev/null)
 	EOF
 	[ -n "$natpt" ] || refuse "$sha ran directly before $back_server but never passed its checks. ${choose:-}"
-	# the higher of the two: .env may hold the level of an older version after its tags were edited by hand
-	running_level=$(highest "$back_level" "$(level_of "$back_server")")
+	running_level=$(level_of "$back_server")
+	running_level=${running_level:-$back_level}
 	case $level in ''|*[!0-9]*) refuse "the rollback level of $sha is not recorded, so nobody knows whether it may run on today's data (docs/deploy.md, \"Rollback\")";; esac
 	case $running_level in ''|*[!0-9]*) refuse "the rollback level of the running $back_server is not recorded (docs/deploy.md, \"Rollback\")";; esac
 	[ "$level" -ge "$running_level" ] || refuse "$sha (rollback level $level) must not run on the data of $back_server (level $running_level): see the notes of the releases in between and docs/deploy.md, \"Rollback\""
@@ -239,25 +244,30 @@ else
 	[ -n "$level" ] || [ -z "${ROLLOUT_ID:-}" ] || level=$(cat rollback-level 2> /dev/null)
 	case $level in *[!0-9]*) level=;; esac
 	# .env already names $sha, which never passed its checks: a roll-out of it was cut off or left in place, and the way back is what ran before it, not itself. It may have served players
-	# for days, so only to a version whose rollback level is not lower.
+	# for days, so only to a version whose rollback level is not lower. No level recorded for that one counts as 1, as below.
 	if [ "$sha" = "$start_server" ] && [ "${r_to:-}" = "$sha" ] && [ -z "$r_state" ] && [ "$r_from" != - ] && ! listed "$sha"; then
-		if [ "$r_level" -ge "$start_level" ] 2> /dev/null; then
+		older_level=${r_level#-}
+		if [ "${older_level:-1}" -ge "$start_level" ] 2> /dev/null; then
 			back_server=$r_from
 			back=$(printf '%s\n' "WEB_TAG=$r_from" "SERVER_TAG=$r_from" "NATPT_TAG=$r_natpt")
-			back_level=$r_level
+			back_level=${r_level#-}
 		else
 			noback="$r_from ran before it, but its rollback level (${r_level:--}) is not known to be at least the one of $sha (${start_level:--}), see docs/deploy.md, \"Rollback\""
-			not_back=$r_from
+			keep_off "$r_from"
 		fi
-	else
+	elif [ "$sha" != "$start_server" ]; then
 		# a release with a higher level may write what the running server must not run on, so it is not put back when the release fails. No level recorded for the running version: it is
 		# from before any was, so 1, the number deploy/rollback-level began with.
-		running_level=$(highest 1 "$start_level" "$(level_of "$start_server")")
+		running_level=${start_level:-1}
 		if [ -n "$level" ] && [ "$level" -gt "$running_level" ]; then
 			noback="$start_server ran before it, but the rollback level of $sha ($level) is higher than the one it ran at ($running_level): it may have changed the stored data, see docs/deploy.md, \"Rollback\""
-			not_back=$start_server
+			keep_off "$start_server"
 		fi
 	fi
+fi
+if [ -z "$noback" ] && [ "$back_server" != "$sha" ] && grep -qxF "$back_server" failed 2> /dev/null; then
+	noback="$back_server ran before it, but it had failed itself (its server did not get healthy), so it is no way back"
+	advice="$back_server had failed before: go back only to an earlier version of ~/web/versions, by its tag, after comparing the rollback levels"
 fi
 new=$(printf '%s\n' "WEB_TAG=$sha" "SERVER_TAG=$sha" "NATPT_TAG=$natpt")
 # set while the server is stopped for the probe: whatever ends the script then (an error, a cancelled job, a dropped ssh session) removes the probe and starts the server it stopped
@@ -328,11 +338,11 @@ logs() { # what failed and the logs of the failed containers, before an up -d re
 	# shellcheck disable=SC2086 # a list of service names
 	docker compose logs --no-color --tail 30 ${failed:-web server caddy}
 }
-manual() { # $1: what to say about going back instead of the last line
+manual() {
 	echo "  docker compose ps && docker compose logs --tail 100 <service>   # why it fails"
 	echo "  docker compose up -d && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile   # the new images again once that is fixed"
 	echo "  docker compose restart server   # a server that hangs: up -d leaves its running container alone"
-	echo "  ${1:-the previous images only with the database copy from before the deploy when the new server migrated it}: docs/deploy.md, \"Rollback\""
+	echo "  $advice: docs/deploy.md, \"Rollback\""
 }
 # what the operator does with a release that runs: when only slow pages are left, finishing needs no restart, while running the deploy job again can restart the server (it rebuilds the images)
 left() {
@@ -439,6 +449,7 @@ record_start
 unstarted=
 if start; then
 	verdict=healthy
+	passed
 	case $(cat replaced 2> /dev/null) in "$sha "*" rollback") echo "$sha - - -" | note;; esac
 	docker image prune -f
 	retain
@@ -452,12 +463,15 @@ if server_healthy; then # the new server runs (its pages may be slow) and may ha
 	else
 		echo "::error::nothing rolled back: the server of $sha runs and is healthy (it may have migrated the database), what fails is $what. On the VPS, in ~/web:"
 	fi
+	passed
 	left
 	exit 1
 fi
+grep -qxF "$sha" failed 2> /dev/null || echo "$sha" >> failed
 if [ -n "$noback" ]; then
+	verdict='failed, nothing put back (see the log of the deploy job)' # its own words: a rollback by hand is no next step here
 	echo "::error::the server of $sha fails and nothing is put back, .env stays on it: $noback. On the VPS, in ~/web:"
-	manual "do not start $not_back on this data, even when the schema number is the same: go back only with the database copy from before the deploy"
+	manual
 	exit 1
 fi
 # how the messages call the two sides: in a rollback "previous" would mean the release being left
@@ -494,6 +508,7 @@ else
 	printf '%s\n' "$probe" | tail -20
 fi
 if start; then
+	passed
 	echo "::error::the release $sha is in place and healthy after a second start; the first start's logs above say why it failed"
 	verdict='in place after a second start'
 	exit 1
@@ -504,5 +519,5 @@ if server_healthy; then
 else
 	echo "::error::the release $sha is NOT in place and $older_images were not put back: $what still fails $bound s after the second start. On the VPS, in ~/web:"
 fi
-if server_healthy; then left; else manual; fi
+if server_healthy; then passed; left; else manual; fi
 exit 1

@@ -382,6 +382,113 @@ test('a failed release with a higher rollback level is left as it is, on every r
   }
 });
 
+test('the record tells a release that nothing was put back for from an ordinary failure', () => {
+  const dir = released('c', 1, [['b', 1], ['c', 1]]);
+  job(dir, 'e', 2, restarting);
+  assert.equal(read(dir, 'rollout-record/12-1/done'), 'failed, nothing put back (see the log of the deploy job)\n');
+});
+
+/** One deploy.yml run of `sha` at rollback level `level`; `ps` breaks it. */
+function job(dir, sha, level, ps) {
+  writeFileSync(join(dir, 'rollback-level'), `${level}\n`);
+  writeFileSync(join(dir, 'log'), '');
+  const r = rollout(dir, [sha], { ROLLOUT_ID: '12-1', PACE: '10', ...(ps && { PS: ps }) });
+  assert.equal(r.status, ps ? 1 : 0, r.out);
+  return r.out;
+}
+const tag = dir => read(dir, '.env').match(/^SERVER_TAG=(.*)$/m)[1];
+
+test('a SERVER_LEVEL line left behind does not stand for a listed version', () => {
+  for (const listedAt of [1, undefined]) {
+    const dir = released('c', 2, [['b', 1], ['c', listedAt]]);
+    for (const run of ['first', 'second']) {
+      assert.match(job(dir, 'e', 2, restarting), /nothing is put back/, run);
+      assert.equal(tag(dir), 'e', run);
+    }
+  }
+  const equal = released('c', 2, [['b', 1], ['c', 1]]);
+  for (const run of ['first', 'second']) {
+    assert.match(job(equal, 'e', 1, restarting), /back to the previous images/, run);
+    runs(equal, 'c', 1);
+  }
+});
+
+test('a release that failed and stayed is no way back for the next one', () => {
+  const dir = released('c', 1, [['b', 1], ['c', 1]]);
+  job(dir, 'e', 2, restarting);
+  for (const run of ['first', 'second']) {
+    const out = job(dir, 'd', 2, restarting);
+    assert.match(out, run === 'first' ? /nothing is put back[^\n]*e ran before it, but it had failed itself/ : /nothing is put back/, run);
+    assert.match(out, /e had failed before: go back only to an earlier version/, run);
+    assert.doesNotMatch(out, /back to the previous images|previous server/, run);
+    assert.equal(tag(dir), 'd', run);
+    assert.doesNotMatch(read(dir, 'log'), /compose (stop|run)/, run);
+  }
+});
+
+test('a release that passes after it failed is a way back again, and so is a good one in between', () => {
+  const fixed = released('c', 1, [['b', 1], ['c', 1]]);
+  job(fixed, 'e', 2, restarting);
+  job(fixed, 'e', 2);
+  assert.match(job(fixed, 'd', 2, restarting), /back to the previous images/);
+  runs(fixed, 'e', 2);
+  const between = released('c', 1, [['b', 1], ['c', 1]]);
+  job(between, 'e', 2, restarting);
+  job(between, 'd', 2);
+  assert.match(job(between, 'a', 2, restarting), /back to the previous images/);
+  runs(between, 'd', 2);
+});
+
+test('a higher level with only the website failing still asks for the database copy', () => {
+  const dir = released('c', 1, [['b', 1], ['c', 1]]);
+  const out = job(dir, 'e', 2, 'web restarting \\nserver running healthy\\ncaddy running\\n');
+  assert.match(out, /do not start c on this data, even when the schema number is the same/);
+  assert.doesNotMatch(out, /when the new server migrated it/);
+});
+
+test('a release is never told not to start itself', () => {
+  const dir = released('c', undefined, [['b', 1], ['c']]);
+  const out = job(dir, 'c', 2, restarting);
+  assert.doesNotMatch(out, /do not start c|nothing is put back/);
+});
+
+test('a repeated cut-off run counts no recorded level as 1 too', () => {
+  const dir = released('e', 1, [['c']], { replaced: 'e c c -\n' });
+  assert.match(job(dir, 'e', 1, restarting), /back to the previous images/);
+  runs(dir, 'c');
+  assert.doesNotMatch(read(dir, '.env'), /SERVER_LEVEL/);
+});
+
+// The host as the script before levels left it: three tags and no SERVER_LEVEL in .env, three fields a line in `versions`, no `replaced`, `failed` or level file. A release that was
+// only slow is not in `versions`.
+test('the first roll-out over the state of the old script: recorded when healthy, put back when its server fails, unless its level is above 1', () => {
+  for (const [state, versions, noRollback] of [
+    ['listed', history('b', 'c'), /the rollback level of c is not recorded/],
+    ['only slow', history('a', 'b'), /c ran directly before e but never passed its checks/],
+  ]) {
+    const old = () => host({ files: { ...images(['e', 'c', 'b']), versions } });
+
+    const healthy = old();
+    job(healthy, 'e', 1);
+    runs(healthy, 'e', 1);
+    assert.equal(read(healthy, 'versions'), `${versions}e e e 1\n`, state);
+    assert.equal(read(healthy, 'replaced'), 'e c c -\n', state);
+    writeFileSync(join(healthy, 'log'), '');
+    refused(healthy, noRollback);
+
+    const failing = old();
+    for (const run of ['first', 'second']) {
+      assert.match(job(failing, 'e', 1, restarting), /back to the previous images/, `${state}, ${run}`);
+      runs(failing, 'c');
+      assert.doesNotMatch(read(failing, '.env'), /SERVER_LEVEL/, `${state}, ${run}`);
+    }
+
+    const raised = old();
+    assert.match(job(raised, 'e', 2, restarting), /nothing is put back[^\n]*rollback level of e \(2\) is higher than the one it ran at \(1\)/, state);
+    assert.equal(tag(raised), 'e', state);
+  }
+});
+
 test('a release run by hand with no recorded level counts as no higher', () => {
   const dir = released('c', 1, [['b', 1], ['c', 1]]);
   const r = rollout(dir, ['e'], { PACE: '10', PS: restarting });
