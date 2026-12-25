@@ -32,7 +32,8 @@ The [website](website.md) (`src/Web/`) and the community server ([server.md](ser
 | `.github/workflows/virustotal.yml`, `.github/scripts/virustotal-notes.mjs` | after a release is published, scans the Setup and the update stub and launcher exe on VirusTotal and appends the result to the release notes ([VirusTotal scan](#virustotal-scan)) |
 | `.github/workflows/discord-release-threads.yml`, `.github/scripts/discord-release-threads.mjs` | after a launcher release is published or a server deploy succeeds, tells the Discord forum threads linked in the pull requests it ships, and the issues they close, that the fix is out, and resolves them ([Discord threads at release](#discord-threads-at-release)) |
 | `.github/workflows/ghcr-retention.yml` | every Monday (and by hand, a dry run unless told otherwise), deletes the old versions of the three image packages: it keeps the newest 20 tagged versions of each, `latest`, `staging` (the image [Staging](#staging) runs; it is not a deploy and takes no slot) and `buildcache`, and removes the rest and the untagged ones older than a week ([Rollback](#rollback)) |
-| `.github/workflows/codeql-caches.yml` | every 6 hours (and by hand), deletes the Actions caches `codeql-overlay-base-database-*` that CodeQL's default setup saves for every push to `main` (about 1 GB a day), except the newest per language, the only one CodeQL reads |
+| `.github/workflows/codeql.yml` | CodeQL's code scanning on every push to `main` (a newer push cancels the older scan), weekly, and by hand for one commit of `main`; not on pull requests. GitHub's default setup (Settings → Advanced Security → CodeQL analysis) must stay off: while it is on, GitHub refuses this workflow's results |
+| `.github/workflows/codeql-caches.yml` | every 6 hours (and by hand), deletes the Actions caches `codeql-overlay-base-database-*` that CodeQL saves for every push to `main` (about 1 GB a day), except the newest per language |
 | `.github/actions/setup-sdk/action.yml` | installs exactly the SDK of `global.json` for `ci`, `release` and `dependabot-locks`: it reads `sdk.version`, turns `rollForward` off in the runner's copy of `global.json` (never committed), runs `setup-dotnet` with that version and the NuGet package cache (keyed by every `packages.lock.json`) and prints `dotnet --version` |
 | `.github/actions/build-image/action.yml` | `docker buildx build` for the `docker*` jobs of `ci`, with the layer cache in the `buildcache` tag of the image's GHCR package (`ghcr.io/<owner>/<repo>-web:buildcache`, `-server`, `-natpt`): read by every run, written (all stages, `mode=max`) by a push to `main` only; a cache that cannot be read or written never fails the build. Every Docker Hub image the workflows use (BuildKit, the Dockerfiles' base images, the `docker run` images of `ci`) is pulled through `mirror.gcr.io`, because anonymous Docker Hub pulls are rate-limited per runner IP and hosted runners share IPs; the VPS pulls from Docker Hub itself |
 
@@ -218,6 +219,18 @@ git tag -a server-1.1.0 -m "What changed, one line per change"
 git push origin server-1.1.0
 ```
 
+<a id="code-scan-before-a-tag"></a>**No deploy and no launcher release without a successful code scan of exactly the tagged commit.** A newer push to `main` cancels the older scan, so the commit may have none. Before pushing a `server-*` or `v*` tag:
+
+```
+sha=$(git rev-parse server-1.1.0^{commit})
+gh api --paginate "repos/{owner}/{repo}/code-scanning/analyses?ref=refs/heads/main&tool_name=CodeQL&per_page=100" \
+  --jq ".[] | select(.commit_sha == \"$sha\" and .error == \"\") | \"\(.category) \(.results_count)\"" | sort -u
+```
+
+It must print six lines, each with the number of findings in that commit: `/language:actions`, `/language:c-cpp`, `/language:csharp`, `/language:javascript-typescript`, `/language:python` and `/language:rust`. When a number is not 0, look at the findings before tagging: the repository's Security page shows the state of `main`, where a later commit may have fixed them already.
+
+When a line is missing, scan that commit by hand, and ask again when the run is green: `gh workflow run codeql.yml --ref main -f sha=$sha`. The results of an older commit then count as the newest of `main` and can reopen or close alerts there, so scan the newest commit afterwards: `gh workflow run codeql.yml --ref main`.
+
 `git log server-1.0.0..main --oneline` lists what the next deploy takes. The run first checks, and fails without rolling anything out, that the tag has that form, that its commit is on `main` (a commit of an unmerged branch is refused), and that the `ci` run of that commit's push to `main` succeeded; a tag pushed while that `ci` still runs waits for it, up to 30 minutes. Deploys run one at a time, in the order the tags were pushed: push one tag at a time. Forks get no secrets. Then the deploy:
 
 1. builds the website and server images from that commit and pushes `ghcr.io/<owner>/<repo>-web:<sha>` and `-server:<sha>`, each also as `:latest`; the layers come from the `buildcache` tag that the `ci` run of the same commit on `main` wrote, so the log shows them `CACHED` and nothing is compiled again. The punch-through image is `-natpt:<natpt sha>`, where `<natpt sha>` is the last commit up to the tag that changed `server/natpt` (its whole build context): when GHCR has that tag already, nothing is built or pushed for it, so the image the host runs is the same image id and `docker compose up -d` leaves the `natpt` container running ([Punch-through server](#punch-through-server));
@@ -299,7 +312,7 @@ An image that any container uses stays, the [staging](#staging) stack's too (an 
 
 ## Rollback
 
-Tag an older commit of `main` with the next version and push it: `git tag -a server-1.1.1 <older sha> -m "Roll back to server-1.0.0"`. The deploy rolls that commit out like any other (its image is rebuilt from the commit). A tag is never moved or reused.
+Check the older commit's [code scan](#code-scan-before-a-tag), then tag it (a commit of `main`) with the next version and push it: `git tag -a server-1.1.1 <older sha> -m "Roll back to server-1.0.0"`. The deploy rolls that commit out like any other (its image is rebuilt from the commit). A tag is never moved or reused.
 
 **Rolling back to a commit from before the `deploy` environment (#2243):** a tag push runs the tagged commit's own `deploy.yml`, and an older one does not name the environment. Once the repository-level `DEPLOY_*` secrets are deleted, such a run reads none, ends green with the "not set" notice and deploys nothing, and the next deploy's range of changes starts at that tag, which shipped nothing. Roll back to such a commit by hand, with the command at the end of this section. That needs the commit's images to still exist (the newest 20 pushes are kept); when they are gone, put the three repository-level secrets back for that one tag run and delete them again afterwards.
 
@@ -400,6 +413,8 @@ print('counted as already paid by hand:', dict(hand) or 'nothing', file=sys.stde
 **Rolling back to an image from before the anti-cheat decisions (#2253):** the older server ignores `expeditions.shadowed` and `shadowed_at` and the tables `solo_players`, `brought_harvests`, `brought_decisions` and `decision_deletions` (added at every start, the schema number is unchanged): it stores no decision, purges none of them and keeps what is stored. An account it deletes leaves its hashes and its own brought rows behind, a restore of it that changes a user id leaves the rows under the old one, and its `admin mp-harvests` moves a harvest without its row. The next start of a newer server moves the rows of a renumbered account to the hunt's owner and drops those whose harvest is gone, among them a row of a harvest moved meanwhile: that harvest has no row and no mark any more. Its hourly purge takes the hashes no account has as deleted from then on. An account deleted by the older server whose player signed in again before that purge is not told apart: its hashes stay as long as the new account.
 
 **Rolling back to an image from before the add-on animals (#2284):** the older server ignores the `addons` key of settings.json, the columns `accounts.addons_off` and `expeditions.addons` and the table `addon_reports`, all kept for the next upgrade (the schema number is unchanged). It sends no add-on species in a new connect, also to a hunt that began with one, and serves a mounted wolverine to every game again, also to one whose content cannot load it. The skill rows of the two species stay, so its skill lists are two entries longer (the game reads them by species id).
+
+**Rolling back to an image from before the content sign-in (#2442):** the older server ignores `content_sign_in`, so **the content packages are public again while it runs**, also with the setting `true`. It ignores the table `content_days` (the schema number is unchanged) and counts nothing. Nothing else needs doing: after the roll-forward the setting is in force again and the stored counts are still there.
 
 **Rolling back to an image from before the carcass rule (#2175):** the older server knows no carcass. A stored one stays out of its missions, boards and competitions, because its harvest, spot and clue events have a row in `harvest_flags` (state `carcass`), which every server since the harvest checks (#1975) obeys; its `admin harvest-flags` lists those rows: **don't `--clear` or `--void` them**. A carcass picked up, spotted or tracked *during* the rollback has no row, so the older server counts it as any animal: in the hunt statistics, the hunterscore and the achievements, and in a mission or daily mission it meets. After rolling forward again, run `admin carcasses` and then `admin carcasses --apply` ([A picked-up carcass](server.md#a-picked-up-carcass-2175)): it takes off the statistics, achievement counters and hunterscore what the new pick-ups added, and what the older server counted again of the stored carcasses in a hunt it closed. `admin carcasses` must run after **every** such roll forward: no start does it. An earned achievement time, a finished mission and a paid reward stay.
 
@@ -1136,11 +1151,11 @@ A start (or `admin migrate`) that has to fill a table from every account's data 
 
 ## Missions audit
 
-Once a day a cron line of the `deploy` user writes the server's `admin missions-audit` and `admin missions-stuck` ([server.md](server.md#missions)) to files on the VPS: `~/web/reports/missions-audit-<date>.txt` (the mission completions of the last 24 hours that look suspicious, with the count of each flag) and `~/web/reports/missions-stuck-<date>.txt` (the objectives players attempt and nobody completes), the date in UTC, kept 30 days. They are read on demand: when a player says a mission does not complete, grep the newest stuck file for its mission id to see which condition refused the attempts and the values it saw; compare the two newest files to see what is new. The script, `~/web/missions-audit.sh`:
+Once a day a cron line of the `deploy` user writes the server's `admin missions-stuck` ([server.md](server.md#missions)) to a file on the VPS: `~/web/reports/missions-stuck-<date>.txt` (the objectives players attempt and nobody completes), the date in UTC, kept 30 days. `admin missions-audit` is run by hand. The daily files are read on demand: when a player says a mission does not complete, grep the newest stuck file for its mission id to see which condition refused the attempts and the values it saw; compare the two newest files to see what is new. The script, `~/web/missions-audit.sh`:
 
 ```
 #!/bin/sh
-# Daily: the disk, then the mission reports as ~/web/reports/missions-{audit,stuck}-<UTC date>.txt (kept 30 days). Each tells its monitor (docs/deploy.md#monitoring).
+# Daily: the disk, then the stuck report as ~/web/reports/missions-stuck-<UTC date>.txt (kept 30 days). Each tells its monitor (docs/deploy.md#monitoring).
 cd ~/web || exit 1
 check_in() {
   docker compose exec -T server-backup dotnet server.dll check-in "$1" "$2" </dev/null ||
@@ -1150,10 +1165,8 @@ used=$(df -P / | awk 'NR == 2 { print $5 + 0 }')
 if [ "${used:-100}" -le 85 ]; then check_in disk ok; else check_in disk error; fi
 mkdir -p reports && d=$(date -u +%F) || exit 1
 status=ok
-for audit in missions-audit missions-stuck; do
-  timeout 25m docker compose exec -T server timeout -k 30 24m dotnet server.dll admin $audit </dev/null > reports/$audit-$d.txt 2>&1 || status=error
-done
-check_in missions-audit $status
+timeout 52m docker compose exec -T server timeout -k 30 50m dotnet server.dll admin missions-stuck </dev/null > reports/missions-stuck-$d.txt 2>&1 || status=error
+check_in missions-stuck $status
 find reports -name 'missions-*.txt' -mtime +30 -delete
 ```
 
@@ -1163,9 +1176,9 @@ The crontab line (`crontab -e` as `deploy`):
 0 6 * * * sh ~/web/missions-audit.sh >> ~/web/missions-audit.log 2>&1
 ```
 
-The script checks in for two [monitors](#monitoring): `disk`, `ok` while `/` is at most 85% full, sent first so that nothing later can hold it back; and `missions-audit`, `ok` when both commands ended with 0 within 24 minutes (the inner `timeout` ends the command in the container, the outer one a Docker client that hangs). It sends from `server-backup`, the container with a way out; when `exec` fails (the container is down), from a one-off container of that service.
+The script checks in for two [monitors](#monitoring): `disk`, `ok` while `/` is at most 85% full, sent first so that nothing later can hold it back; and `missions-stuck`, `ok` when the command ended with 0 within 50 minutes (the inner `timeout` ends the command in the container, the outer one a Docker client that hangs). It sends from `server-backup`, the container with a way out; when `exec` fails (the container is down), from a one-off container of that service.
 
-`sh ~/web/missions-audit.sh` by hand writes today's files and checks in at once (about 9 minutes for both on 2026-12-09). Both reports only read the database, so they run in the live container. The stuck file uses the command's defaults (5 candidates), so it lists every objective worth looking up; the daily Discord post this replaced asked for 50 and was read by nobody.
+`sh ~/web/missions-audit.sh` by hand writes today's file and checks in at once (26 minutes on 2026-12-25; the time grows until [#2425](https://github.com/Hunter-Resurgence/hunter-resurgence/issues/2425) is done). The report only reads the database, so it runs in the live container. The stuck file uses the command's defaults (5 candidates), so it lists every objective worth looking up; the daily Discord post this replaced asked for 50 and was read by nobody.
 
 ## Logs
 
@@ -1200,16 +1213,16 @@ The daily jobs can stop without a word, so each tells the server's error trackin
 |---|---|---|---|---|
 | `backup` | interval: every 1 day | 180 minutes | at least one copy written | the copy failed, there was no database, or (without `backup_store`) the [rotation](#the-daily-backup-run-log-lines-and-alerts) failed after the copy: the log then has `backup: <copy>` |
 | `backup-offsite` (only with `backup_store`) | interval: every 1 day | 180 minutes | this run made its copy and every upload is done | an upload failed or was too big, or `backup` is `error` |
-| `missions-audit` | `0 6 * * *`, the host's time zone | 60 minutes | both [audit](#missions-audit) commands ended with 0 | one did not, or ran over 24 minutes |
+| `missions-stuck` | `0 6 * * *`, the host's time zone | 60 minutes | the [stuck report](#missions-audit) ended with 0 | it did not, or ran over 50 minutes |
 | `disk` | `0 6 * * *`, the host's time zone | 60 minutes | `/` at most 85% full | above 85% |
 
-The schedule of `backup` and `backup-offsite` is an interval, not a crontab: the loop runs every 24 hours from the container's start, so every deploy moves the hour. `missions-audit` and `disk` run from cron and take a crontab schedule.
+The schedule of `backup` and `backup-offsite` is an interval, not a crontab: the loop runs every 24 hours from the container's start, so every deploy moves the hour. `missions-stuck` and `disk` run from cron and take a crontab schedule.
 
 A run that cannot report sends nothing and shows as missed: the backup exiting 3 (unreadable `settings.json`), a killed or stopped container, a dead cron or host, an image from before the check-ins. A backup refused because another run holds the folder's lock sends nothing either: the running one reports if it was started with `--offsite`, else the day shows as missed.
 
 - **The monitors must exist before the deploy that sends to them**: the service answers 202 to a check-in for an unknown monitor and drops it.
 - Pause the monitors for a planned stop of the server or the host, and mute them before [a rollback](#rollback) to an image without check-ins.
-- Do not deploy between 06:00 and 06:15: a deploy recreates the containers and ends a running audit. After one that did, run `sh ~/web/missions-audit.sh` again.
+- Do not deploy between 06:00 and 07:00: a deploy recreates the containers and ends a running stuck report. After one that did, run `sh ~/web/missions-audit.sh` again.
 - A `backup --offsite` run by hand checks in like the daily one.
 - The service mutes a monitor that stayed broken for 28 days: unmute it after the fix.
 
@@ -1651,7 +1664,15 @@ A **staging** server serves `/content/*` only when its Caddy site has the path: 
 
 No restart: the server reads the folder per request. Check what players get: `curl -s https://<site-domain>/content/list | openssl dgst -sha256 -verify content-key.pub -signature <(curl -s https://<site-domain>/content/list.sig)` prints `Verified OK`. An empty list (`{"packages": []}`, signed) empties the folder on every PC; removing `list.json` instead only stops the launchers from changing anything. The `content/` folder is in the data volume, which the `backup` does not copy: keep the source folder.
 
-**Before a package with new or changed event animals or coats** (#2454). Give each new one, and each changed one that an older package cannot show, the new `community` version as its `min_content_version` in the facts file ([Content of a later package](server.md#later-content)), deploy that server, and only then publish. Without the number the server takes it for content every game with the event has: it sends it to games with an older package and lets them join hunts that show it. The server compares the number with the `community` version only, so new event animals and coats go into a new version of that package, also when a seasonal package changes with them. A launcher that reports no version (no released one up to 0.82 does) gets nothing that has a number, although its game may have downloaded the package: release the launcher that reports it first. A host on such a launcher still draws new coats on his own hunts, and the server cannot tell, so it does not refuse his guests. A [daily mission](server.md#event-dailies) is not checked against the number.
+**Before a package with new or changed event animals or coats** (#2454). Give each new one, and each changed one that an older package cannot show, the new `community` version as its `min_content_version` in the facts file ([Content of a later package](server.md#later-content)), deploy that server, and only then publish. Without the number the server takes it for content every game with the event has: it sends it to games with an older package and lets them join hunts that show it. The server compares the number with the `community` version only, so new event animals and coats go into a new version of that package, also when a seasonal package changes with them. A launcher that reports no version (no released one up to 0.82 does) gets nothing that has a number, although its game may have downloaded the package: release the launcher that reports it first. A host on such a launcher still draws new coats on his own hunts, and the server cannot tell, so it does not refuse his guests. A number above the published version hides the entry from everyone, with no message: compare it with the `community` version in the published `list.json`.
+
+**Sign-in for the content** (`content_sign_in`, [server.md](server.md#content-packages)). Older launchers send no session: switch it on only when nearly all players have a launcher that sends it. `docker compose exec -T server dotnet server.dll admin content-counts` (in `~/web`) is a hint, not a head count: it counts requests, refused and repeated ones too, not players, and a signed-out player of a new launcher counts as `none` like an old launcher. Look at several days, and at the launcher versions in use, before you switch on. Then set `"content_sign_in": true` in `settings.json` (no restart); `false` takes it back. The [staging](#staging) site has its own `settings.json` and its own content folder (`staging_serverdata`): the setting, the files and the counts there are separate from production's.
+
+While it is on, the `curl` check above gets 401. Do not give `curl` a player's session cookie: it is that player's sign-in, and the [session guard](server.md#session-guard) may end it. Check a publish where the files lie instead:
+
+1. Before the copy, on your own PC: `openssl dgst -sha256 -verify content-key.pub -signature list.sig list.json` prints `Verified OK`.
+2. After the copy, on the VPS: `docker run --rm -v web_serverdata:/data:ro alpine sh -c 'cd /data/content && sha256sum list.json list.sig *.arc *.tab'`. The two list files match `sha256sum list.json list.sig` of your own folder, and every listed file the `sha256` in the list.
+3. `curl -s -o /dev/null -w '%{http_code}\n' https://<site-domain>/content/list` prints `401`: the route answers and asks for the sign-in. A signed-in launcher's next start downloads the change.
 
 **Withdrawing content a running event needs:** the server cannot tell which package is an event's. A game that runs through the withdrawal keeps its content and can finish its mission. The launcher reports only that the game mounted its content folder (with the species fixes), not which packages were in it, so what follows depends on the list you publish.
 

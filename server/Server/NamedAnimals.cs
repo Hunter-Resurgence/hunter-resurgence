@@ -95,6 +95,22 @@ public sealed partial class State
                 yield return (animal, population);
     }
 
+    /// <summary>The named animals that the account's open objectives ask for on the reserve and a game of content version <paramref name="version"/> can show, with their populations.</summary>
+    List<(NamedAnimal Animal, long Population)> OpenNamedPopulations(Db con, long reserve, int version)
+    {
+        var (missionRows, _) = ReadMissions(con);
+        var wanted = new SortedSet<long>();
+        var hidden = HiddenMissions();
+        foreach (var (id, (state, done)) in missionRows)
+            if (state == 2 && !hidden.Contains(id) && missions.TryGetValue(id, out var m))
+                wanted.UnionWith(OpenNamedAnimals(m, done).Select(a => a.Population));
+        return [.. namedPopulations.Where(p => wanted.Contains(p.Value) && p.Key.Reserve == reserve && facts.NeededVersion(p.Key.Species, p.Key.Coat) <= version).OrderBy(p => p.Value).Select(p => (p.Key, p.Value))];
+    }
+
+    /// <summary>The content version a guest's game needs for the named animals a host's hunt on the reserve places; 0 for none.</summary>
+    int NamedVersion(Db con, long reserve, int version) => namedPopulations.Count == 0 ? 0
+        : OpenNamedPopulations(con, reserve, version).Select(a => facts.NeededVersion(a.Animal.Species, a.Animal.Coat)).DefaultIfEmpty().Max();
+
     /// <summary>Add to the reply of a hunt in `reserve` (the catalogue's number) a `spawn` entry for each named animal of an open objective of the account's active missions there
     /// (<see cref="OpenNamedAnimals"/>). The entry is a new population of the reserve (its id is the objective's, <see cref="PlaceNamedAnimals"/>) of one
     /// animal after the client's dummy record 0 (it never applies that one); its species must live on the reserve (its population row names the density map the client loads), and
@@ -103,19 +119,12 @@ public sealed partial class State
     {
         if (namedPopulations.Count == 0 || reply["populations"] is not JsonArray rows)
             return;
-        Dictionary<long, (long State, List<long> Done)> missionRows;
+        List<(NamedAnimal, long)> open;
         using (var con = Con(account))
-            (missionRows, _) = ReadMissions(con);
-        var wanted = new SortedSet<long>();
-        var hidden = HiddenMissions();
-        foreach (var (id, (state, done)) in missionRows)
-            if (state == 2 && !hidden.Contains(id) && missions.TryGetValue(id, out var m))
-                wanted.UnionWith(OpenNamedAnimals(m, done).Select(a => a.Population));
+            open = OpenNamedPopulations(con, reserve, version);
         List<JsonObject> entries = [];
-        foreach (var (animal, population) in namedPopulations.Where(p => wanted.Contains(p.Value) && p.Key.Reserve == reserve).OrderBy(p => p.Value))
+        foreach (var (animal, population) in open)
         {
-            if (facts.NeededVersion(animal.Species, animal.Coat) > version)
-                continue;  // an animal or a coat of a newer content than this game has
             var name = facts.Animals[animal.Species];
             var home = rows.OfType<JsonObject>().FirstOrDefault(p => Py.L(p["index"]) / 100 == reserve - 1 && Py.Str(p["animal"]) == name);
             var map = home is null ? -1 : Array.IndexOf(facts.Animals, Py.Str(home["density_map"]));

@@ -1231,6 +1231,7 @@ public sealed class Store
             con.Script("ALTER TABLE message_reports ADD COLUMN reason TEXT");
         Holds.Migrate(con);  // #1760, every start and guarded by its own IF NOT EXISTS and by the placeholder rows themselves (not by the version): the operator's holds, and the hand-written `held` claim rows turned into profile holds
         Locks.Migrate(con);  // the same, guarded by its own IF NOT EXISTS: the operator's account locks
+        ContentCounts.Migrate(con);  // #2442, the same, guarded by its own IF NOT EXISTS: the reads of the content packages per day
         // #1402, once (the mark in `schema_marks` is keyed by the issue number, not a schema number; every start, guarded by it and not by the version): the loadout rows of the accounts that own more units of the loadout item
         // than they have loadouts (a profile restored from public data brought the item and no loadout), State.AddMissingLoadouts. No other table is written; an older server ignores the mark.
         con.Script("CREATE TABLE IF NOT EXISTS schema_marks (version INTEGER PRIMARY KEY, ts INTEGER NOT NULL, last_event INTEGER NOT NULL)");
@@ -1427,13 +1428,12 @@ public sealed class Store
         return con.Scalar("SELECT MAX(COALESCE(asked_ts, ts)) FROM handle_history WHERE account_id = ? AND kind = 'self'", id) as long?;
     }
 
-    /// <summary>Make a stored copy of an account's Me/me or `account` object name <paramref name="handle"/>; its `hostname` follows when it was the old handle in lower case (a restored one that is another text stays).</summary>
+    /// <summary>Make a stored copy of an account's Me/me or `account` object name <paramref name="handle"/>: its `handle`, and its `hostname` as that handle in lower case, whatever text the copy held (the pages
+    /// build a player's profile link from `hostname`, which is looked up as a handle).</summary>
     public static void Retitle(JsonObject copy, string handle)
     {
-        if (copy["handle"] is JsonValue old && old.TryGetValue(out string? was) && copy["hostname"] is JsonValue host && host.TryGetValue(out string? hostname)
-            && string.Equals(hostname, was, StringComparison.OrdinalIgnoreCase))
-            copy["hostname"] = handle.ToLowerInvariant();
         copy["handle"] = handle;
+        copy["hostname"] = handle.ToLowerInvariant();
     }
 
     /// <summary>Has the account played: a hunt was opened (`expeditions`) or an event came in (`events`). Only its starting rows otherwise.</summary>
@@ -2291,13 +2291,17 @@ public sealed class Store
     public sealed record WebSession(string Hash, long Account, string? Kind, bool Launcher, string? Browser, string? Label, long? Created, long? Last, string? Lang = null, string? KeyJkt = null, string? KeyKind = null, long? Rekeyed = null);
 
     /// <summary>The session of a cookie; null when it is unknown, expired or its account is banned. A read that finds `last_ts` <see cref="SlideSeconds"/> old (or none) writes it and moves the expiry <see cref="Lifetimes.Cookie"/> on.</summary>
-    public WebSession? FindWebSession(string cookie)
+    public WebSession? FindWebSession(string cookie) => FindWebSession(cookie, out _);
+
+    /// <summary><see cref="FindWebSession(string)"/>; <paramref name="banned"/>: null because the cookie is an unexpired session of a banned account (a lock is not a ban).</summary>
+    public WebSession? FindWebSession(string cookie, out bool banned)
     {
         var (hash, now) = (Hash(cookie), Now());
         using var con = Open();
-        var r = con.Rows("SELECT s.account_id, s.kind, s.launcher, s.browser, s.label, s.created_ts, s.last_ts, s.lang, s.key_jkt, s.key_kind, s.rekey_ts FROM web_sessions s JOIN accounts a ON a.id = s.account_id"
-                         + " WHERE s.hash = ? AND s.expires_ts > ? AND a.banned = 0", hash, now).FirstOrDefault();
-        if (r is null) return null;
+        var r = con.Rows("SELECT s.account_id, s.kind, s.launcher, s.browser, s.label, s.created_ts, s.last_ts, s.lang, s.key_jkt, s.key_kind, s.rekey_ts, a.banned FROM web_sessions s JOIN accounts a ON a.id = s.account_id"
+                         + " WHERE s.hash = ? AND s.expires_ts > ?", hash, now).FirstOrDefault();
+        banned = r is not null && (long)r[11]! == 1;
+        if (r is null || (long)r[11]! != 0) return null;
         var last = r[6] as long?;
         if (last is not { } at || now - at >= SlideSeconds)
             con.Exec("UPDATE web_sessions SET last_ts = ?2, expires_ts = MAX(expires_ts, ?2 + ?3) WHERE hash = ?1", hash, now, (long)Lifetimes.Cookie.TotalSeconds);

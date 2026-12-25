@@ -15,6 +15,8 @@ const string AdminUsage = """
                        dotnet run --project server/Server -- admin spawn <reserve> <animal> <males> [females] [x z radius]
     --account names another account (user id or handle); without it the local account gets it.
     admin migrate, with the server stopped, brings the database to this server's schema and starts nothing else: the other commands refuse one that is behind (docs/deploy.md#backups). It does not check that the server is stopped; beside a running one it can clear the mark of the competition counts and leave them behind until a restart fills them again.
+    admin content-counts (#2442) prints how the content packages were read, one JSON line per UTC day, newest first, the last 90 days: {"day", "lists": {"signedIn", "stale", "none"}, "files": {...}}:
+    reads of the list and file downloads with a valid session, with a session cookie that is none and without one (docs/server.md#content-packages). The running server writes them once a minute. Reads only.
     admin player-ref --hash <ref> | --account <id> | --handle <name> | --hunt <id> tells which account a value of the anti-cheat service's calls is, and back: one JSON line {"ref", "account", "handle"}, with "hunt" (the hunt's value) for --hunt (docs/server.md#anti-cheat-service). Reads only.
     admin brought-harvests <ref> | admin restore-brought <ref> lists the harvests one player's game brought to others (<ref>: his value in the anti-cheat service's calls), one JSON line each, newest first; restore-brought puts all of them back on the boards, and a decision made before the command does not leave them out again (docs/server.md#anti-cheat-service). brought-harvests reads only; restore-brought writes nothing when there is nothing to restore.
     admin maintenance --at <UTC time> [--minutes <expected length>] [--note "<text>"] | admin maintenance --cancel announces a planned downtime (docs/server.md#planned-downtime): hunting players get an in-game notice 30, 10, 5 and 1 minute before it and the website and the launcher show a banner. Without options it says what is announced.
@@ -85,7 +87,8 @@ const string AdminUsage = """
     unscored (made before the schema-41 step, unethical now and ethical by the rule it was judged by then, no score stored: nothing to change, listed on every run so the list is complete), requalify (ethical, no score: scored and paid as rescore does), flag (only flagged), unflag (its flag goes: the cause is gone).
     flag: kept (unethical and taxidermied or mounted in a lodge, which it keeps) or undecided (a kill of a hunt the server could not decide: it keeps the verdict it was made under, ifNormal and ifPossessed give the rule's two verdicts).
     reason: silver_on_normal | not_silver_on_possessed | not_permitted | undecided; basis: coat | species | hunt | undecided. board: it holds a leaderboard row now (boardRows of them, top10 in a top 10). gm$ already paid, taxidermies, lodge mounts and trophy shots stay.
-    Then a total line. Without --apply the judging writes nothing and takes no lock (the start-up takes the short write transactions of every admin command); --apply writes each change in its own short transaction (players may hunt meanwhile). A second --apply changes nothing (it prints the unscored lines again).
+    Closed hunts whose stored statistics count a verdict otherwise than today's rule are counted again, and the hunterscore with them: whole when a hunt holds a kill with a changed verdict or names an event's species; any other only when nothing but its ethical_kills differs, and never when it has no events of its own (a restored hunt). A dry run first prints one line per such hunt, also for a hunt none of whose kills has a line: {account, hunt, change: "huntStatistics", kills, ethicalKills, newKills, newEthicalKills} (over all species, as stored and as counted now).
+    Then a total line. Without --apply the judging writes nothing and takes no lock (the start-up takes the short write transactions of every admin command); --apply writes each change and each account's recount in its own short transaction, and is meant to be run with the server stopped (docs/deploy.md). A second --apply changes nothing (it prints the unscored lines again).
     admin ethics list [--account <id or handle>] [--kind kept|undecided] [--reason <reason>] [--species <id>] [--since <ISO date>] prints the flagged kills (table unethical_kills), one JSON line each, and a total line.
     admin carcasses [--apply] (#2175) gives the stored carcass pick-ups and carcass sightings the elk's species, flags their events and takes what they added off the hunt statistics, the achievement counters and the hunterscore (no gm$ or mission ever counted one). One JSON line per row that changes: {account, change, kill|event|hunt|id, from, to}, then a total line with the number per kind of change. Without --apply it only reads and takes no write lock; --apply writes each account in its own short transaction (players may hunt meanwhile). A second --apply changes nothing.
     admin kill <account: id or handle> <kill> (#1966) prints one JSON line with what the server stored of that kill: {account, kill, species, context, hits: [{event, context}], hunt: {id, event, sent, undecided, source, at}}: the kill's context, its hits (the rows its context names; for a kill with no context the rows of its harvest, null when another kill has the same harvest) with their contexts, and the event decision of the kill's own hunt with its source (connect, host, backfill) and time (null: unknown; hunt null when that hunt is gone). A context, or a copy's missing columns, reads null. It opens an existing database of this schema without migrating it and writes nothing; the start-up's diagnostics go to stderr.
@@ -349,6 +352,17 @@ void Admin(string[] a)
         if (!File.Exists(path)) Die($"no database at {path}: the server has not run here yet");
         var code = NewsCommand.Run(a[1..], () => new News(CommandStore(), settings.DataDir), settings.Cfg, Console.Out, Console.Error, Console.In);
         if (code != 0) CliHooks.Exit(code);
+        return;
+    }
+    if (a.Length > 0 && a[0] == "content-counts")
+    {
+        if (a.Length != 1) { Die(AdminUsage); return; }
+        var path = Path.Combine(settings.DataDir, "state.db");
+        if (!File.Exists(path)) Die($"no database at {path}: the server has not run here yet");
+        var reading = CommandStore(olderCopy: true);  // a read: nothing is created, migrated or written
+        reading.ReadOnly();
+        foreach (var day in ContentCounts.Days(reading))
+            Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(day, System.Text.Json.JsonSerializerOptions.Web));
         return;
     }
     if (a.Length > 0 && a[0] == "player-ref")

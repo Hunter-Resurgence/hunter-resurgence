@@ -269,9 +269,17 @@ public sealed class Facts
     /// <summary>The coats of `content_coats` that need a newer content than the first (`min_content_version`), with their event.</summary>
     readonly Dictionary<(long Species, long Coat), (int Version, string Event)> CoatVersions = [];
 
-    /// <summary>The lowest content version of a game that shows this species (a client-side species' own `min_content_version`) in this coat (`content_coats`); 0 for what no later content package added.</summary>
-    public int NeededVersion(long species, long? coat = null) => Math.Max(ClientSpecies.GetValueOrDefault(species % 100)?.MinContentVersion ?? 0,
-        coat is { } c ? CoatVersions.GetValueOrDefault((Folded(species) % 100, c)).Version : 0);
+    /// <summary>The lowest content version of a game that shows this species (a client-side species' own `min_content_version`) in this coat; 0 for what no later content package added. A coat of `content_coats` needs its own number
+    /// and that of the client-side species of its base, which draw it (the lowest of them).</summary>
+    public int NeededVersion(long species, long? coat = null)
+    {
+        var own = ClientSpecies.GetValueOrDefault(species % 100)?.MinContentVersion ?? 0;
+        if (coat is not { } c)
+            return own;
+        var key = (Species: Folded(species) % 100, c);
+        var drawn = ContentCoats.ContainsKey(key) ? ClientSpecies.Values.Where(v => v.Base == key.Species).Select(v => v.MinContentVersion).DefaultIfEmpty().Min() : 0;
+        return Math.Max(Math.Max(own, drawn), CoatVersions.GetValueOrDefault(key).Version);
+    }
 
     /// <summary>The newest content version among the coats of the event <paramref name="name"/> that a game of content version <paramref name="version"/> has; 0 for none.</summary>
     public int CoatsVersion(string name, int version) => CoatVersions.Values.Where(c => c.Event == name && c.Version <= version).Select(c => c.Version).DefaultIfEmpty().Max();
