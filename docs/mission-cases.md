@@ -1,6 +1,6 @@
 # Mission cases
 
-Every mission objective is a title in English; the server turns it into a rule ([server.md](server.md#missions)). A **case** says, from the title's wording alone, what must finish the objective and what must not. `MissionCaseChunk0Tests` to `MissionCaseChunk7Tests` play every case through the server's real mission engine and the real rules, and fail when the server disagrees with the wording.
+For contributors and the operator who write mission cases. Every mission objective is a title in English; the server turns it into a rule ([server.md](server.md#missions)). A **case** says, from the title's wording alone, what must finish the objective and what must not. The tests play every case through the server's real mission engine and the real rules, and fail when the server disagrees with the wording.
 
 Write the cases from the title, **never from the rule the server prints** (`coverage --rules`): the point is to catch the rules that read the title wrong.
 
@@ -13,11 +13,11 @@ Write the cases from the title, **never from the rule the server prints** (`cove
 Run one file's real cases (the summary of known disagreements and doubts is in the output):
 
 ```
-# MissionItems* also read the real catalogue as the live server loads it: add MISSION_INSTALL=<the game's folder>
+# some tests also read the real catalogue as the live server loads it: add MISSION_INSTALL=<the game's folder>
 MISSION_CASES=<cases folder> MISSION_CATALOGUE=<app.json> MISSION_RULES=<mission_rules.json> dotnet test server/Server.Tests -c Release --filter-display-name "*missions-0130-0179.json*" --output Detailed
 ```
 
-All of them, with the sample and the coverage counts: `--filter-class "Resurgence.Server.Tests.MissionCase*"` (a file's cases are played by eight classes at once, each every eighth objective of the file, so the output of one file comes in eight parts). A file of 50 missions plays in a few seconds (about 5 ms a case, after 3 s to load the catalogue).
+All of them, with the sample and the coverage counts: `--filter-class "Resurgence.Server.Tests.MissionCase*"`. A file is played in eight parallel parts, so its output comes in eight parts.
 
 ## The format
 
@@ -59,11 +59,9 @@ A file is a JSON list (`//` comments and trailing commas allowed) of one entry p
 | `passKnown` | the pass case is a known disagreement (below) |
 | `counts` | optional, also a key of a variant: the count the missions page shows for the objective after each step of `pass` as written (of a variant: of its steps), a number, or `null` for none (not counted, or finished), one entry per step ([How far an objective is](server.md#objective-counts)) |
 
-Every case whose mission shows a count is also counted again from its stored events, and that must give the counts playing it gave.
-
 A variant (`also`, `fail`) has `why` (a short reason) and either `set`, the keys of one step of `pass` replaced (`null` removes one; `step` is the index of that step in `pass` as written, default the last), or `steps`, all its steps; `placed` runs it alone with the server's placement of named animals (below). Prefer `set`: it changes one thing by construction.
 
-**Known disagreements.** A case where the server disagrees with the wording today gets `known` (`passKnown` for the pass): the reason and, once filed, the issue number. The test reports it instead of failing; when the server agrees again the test fails until the mark is removed. Never mark a case known without saying why the server is wrong: a `known` mark is for a real disagreement only (the sample keeps one, mission 27 objective 1, to prove the path). A mark that is no text, and an objective written twice in one file, are problem lines of the file, not a crash.
+**Known disagreements.** A case where the server disagrees with the wording today gets `known` (`passKnown` for the pass): the reason and, once filed, the issue number. The test reports it instead of failing; when the server agrees again the test fails until the mark is removed. Never mark a case known without saying why the server is wrong: a `known` mark is for a real disagreement only (the sample keeps one, mission 27 objective 1, to prove the path). An objective may be written only once in a file.
 
 ### Steps
 
@@ -93,14 +91,14 @@ A harvest's keys, and what they are when left out:
 | `value` | 100 | harvest value in % |
 | `weight` | 90 | kilograms; with a `score` only for a species scored by its antlers, horns, tail or skull (a species scored by its weight gets the weight of its score) |
 | `score` | | the trophy score, as the server's own scoring scores the kill, for any species that has one (below) |
-| `points` | | typical points of both antlers together, main beams included (the left antler has the odd one). Without a `score`, every point is 500 mm long and nothing else is measured, so the score follows from the points (a Boone and Crockett score of 39.37 per point); write a `score` instead to set it |
+| `points` | | typical points of both antlers together, main beams included (the left antler has the odd one). Without a `score`, every point is 500 mm long and nothing else is measured, so the score follows from the points (for a species with a Boone and Crockett score, 39.37 per matching left and right pair, and an odd point adds nothing; other species, such as moose and red deer, are scored by other rules); write a `score` instead to set it |
 | `abnormal` | 0 | non-typical (abnormal) points, besides `points` (8 when not given); they never count as typical points |
 | `nonTypical` | | `true`: a non-typical rack (the species' variant 100 up, e.g. 101 for species 1): the server never counts its typical points |
 | `beard`, `spurs`, `tusks` | | millimetres; `spurs` and `tusks` are both sides, or `[left, right]` for two lengths (`"tusks": [102, 95]`: the shorter is 95) |
 | `coat` | `common` | the game's coat name (`albino`, `blonde`, `piebald` ...), or `coat <id>` (a Halloween coat: `server/facts/facts.json`, `events.halloween_2026.coats.<species>.possessed`) |
 | `place` | | the player was in that place at the killing shot (also for a spot or a clue) |
 | `at` | `[0, 0]` | the animal's `[x, z]` in metres (a title's `(X: -12.614, Y: -6.282)` is `[-12614, -6282]`) |
-| `named` | | `true`: the named animal. With the server's placement off (the default) the game marks it as special; with `placed`, it is the animal the server placed for the objective (the population of that species nearest `at`) |
+| `named` | | `true`: the named animal. With the server's placement off (the default) the game marks it as special; with `placed`, it is the animal the server placed for the objective (the one at the point the objective's rule names, else the one of that species nearest `at`) |
 | `population` | | the population of an animal the server placed, by its number |
 | `animal` | a new animal | a label: steps with the same label are the same animal (in one hunt) |
 | `shot` | a new shot | a shot number: harvests with the same one were killed by the same shot |
@@ -114,7 +112,7 @@ A harvest's keys, and what they are when left out:
 
 The first: a rifle wounded the elk, the bow killed it. The second: the fox was running at the first hit (not unspooked) and standing at the killing one (not spooked).
 
-**Scores.** `score` makes the kill score what it asks by the server's own scoring (`Scoring`), for every species that has a score:
+**Scores.** `score` makes the kill score what it asks by the server's own scoring, for every species that has a score:
 
 - a species scored by its weight (foxes, birds, the turkey, a boar's weight and tusks): the harness sets the weight; a species scored by its skull: the skull's size;
 - a species scored by its antlers, horns or tail: the harness sends a measured trophy (main beams, points, circumferences, spreads, palms, a tail and spurs, all of one middling trophy) scaled up or down until its score is the one asked. Its `points` and `abnormal` are kept; `beard`, `spurs` or `tusks` with such a `score` are refused.
@@ -128,11 +126,11 @@ The measures are whole millimetres, so a measured trophy's score climbs in steps
 | `"<=150"` | 150, else the greatest score under it | the near miss of `more than 150` |
 | `">150"` | the least score above 150 | the pass of `more than 150` |
 
-A doe, a cow or a hen has no antlers and no score in the game; the harness still measures a trophy when the step asks a `score`, so a near miss of the gender leaves `score` out (`"set": {"gender": "female", "score": null}`) unless the title's gender word already refuses her.
+A doe, a cow or a hen has no antlers and no score in the game, but a step that asks a `score` still gets a measured trophy. So a near miss of the gender leaves `score` out (`"set": {"gender": "female", "score": null}`) unless the title's gender word already refuses her.
 
 **Named animals placed or not.** By default the server runs as with `spawn_named_animals` off: a named animal is met by its species (and coat, gender) near the title's place, within 1000 m. `"placed": true` on the entry or on a variant runs that case on an engine with it on: the server places the animal, and only that animal (`"named": true`) meets the objective. The near miss "an ordinary animal at the named animal's place" is then `{"why": "…", "placed": true, "set": {}}`.
 
-**Multiplayer credit** (a harvest skinned by another member of the session, credited to the shooter) is not expressible yet: it needs a second account hosting or joining the case account's game and both sending heartbeats while it runs (as `MpHarvestTests` does), which the harness does not do.
+**Multiplayer credit** (a harvest skinned by another member of the session, credited to the shooter) is not expressible yet: it needs a second account in the case account's game, and both sending heartbeats while it runs.
 
 Names are the catalogue's English names (species without `(Typical)`; reserves; items; locations). A place is a catalogue location's name (a tower is `Tower 92`, looked up in the hunt's reserve first) or the name the game sends for it (capital letters, as the sample's `TEST_PASS`) when no location of the catalogue is that place.
 
@@ -209,7 +207,7 @@ When the wording itself has two readings and the pass or a near miss depends on 
 - **Places**: the catalogue lists lodges, towers and points of interest; the areas of many titles (`the ... area`, `north of ...`) are only known by the name the game sends there. Without it, write a `doubt`.
 - **Named animals**: by default the harness runs with `spawn_named_animals` off, so the server meets a named animal by its species near the title's place (1000 m); add the near misses of the placed animal with `placed`.
 - **Arrivals with coordinates** are met by the place's name too: a near miss far away must use another name.
-- **Halloween animals** are a species with a Halloween coat: `coat <id>`; their permitted ammunition is the event's, not the species'. A title with the word `Halloween` is also met by any animal the hunt's event possesses (`State.KindOf`), whatever its coat, when that event is a Halloween one.
+- **Halloween animals** are a species with a Halloween coat: `coat <id>`; their permitted ammunition is the event's, not the species'. A title with the word `Halloween` is also met, when the coat proves neither way, by an animal the hunt's Halloween event possesses; an ordinary coat of the species never counts.
 - **Item names that end in a generic word** (`... Arrows`, `... Shells`): the reader names an ammunition by its name without those words, so an invented `Test Arrows` would be read in every title that says "test".
 
 ## What the harness cannot express yet
