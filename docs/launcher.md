@@ -9,9 +9,9 @@ It needs the WebView2 Runtime. Windows 11 comes with it; on a PC without it the 
 ## What it promises
 
 - **The game's own files are never changed.** The fixes and the server's name go into the memory of the running game.
-- **It writes into the game folder only this:** two files for the [Performance renderer](#vulkan-renderer-dxvk) while it is on; the game's network logs, moved into a `logs` folder beside the game's exe (the newest 50 are kept, older ones deleted); and, when you ask, mod files it [moves out](#files-moved-out-of-the-game-folder) and back.
-- **Outside the game folder** it keeps its own files, changes the game's graphics settings, a Windows compatibility setting and the screen's gamma for the display mode, removes what an older launcher set up and, with your OK, changes Steam's launch option. [Files on the PC](#files-on-the-pc) lists it.
-- **It closes only a game it started itself**, and a helper process left behind by a game that has quit. A copy started by Steam, by hand or by another launcher only makes a start wait for you to close it.
+- **It writes into the game folder only this:** two files for the [Performance renderer](#vulkan-renderer-dxvk) while it is on; the game's network logs, moved into a `logs` folder beside the game's exe (the newest 50 are kept, older ones deleted); when you ask, mod files it [moves out](#files-moved-out-of-the-game-folder) and back; and, when you choose **Delete** under **Older setup found**, stray game logs, which it removes.
+- **Outside the game folder** it keeps its own files, changes the game's graphics settings, a Windows compatibility setting and the screen's gamma for the display mode, removes what an older launcher set up and, with your OK, changes Steam's launch option or runs the installers of components the game needs. [Files on the PC](#files-on-the-pc) lists it.
+- **It closes only a game it started itself**, and a helper process left behind by a game that has quit. A copy started by Steam, by hand or by another launcher only makes the launcher refuse a start until you close it.
 - **It reads pictures from your Windows Pictures folder** only when you press **Find them on this PC** on the restore page.
 
 ## Build and run
@@ -51,7 +51,7 @@ The operator can add content to the game (new animals, event items, menu texts) 
 - Before a hunt the launcher downloads what is new. You can play without it, or play now and download later. When an update fails, the old content stays and the game starts.
 - Where the operator publishes block lists, only the changed parts of a large file are downloaded.
 - <a id="content-background"></a>While the launcher is open it looks for new content every 10 minutes and downloads it in the background, at no more than about 2 MB per second, after a random wait of up to an hour, and never while a game runs. On a connection Windows calls metered it downloads only at a hunt's start, where you can play without it.
-- A folder named `content.kept-<digits>` or `content.flocks.kept-<digits>` beside the content folder is something another program put there while the launcher updated. The launcher never reads or deletes it; take what is yours out of it and delete it.
+- A folder named `content.kept-<8 letters or digits>` or `content.flocks.kept-<8 letters or digits>` beside the content folder is something another program put there while the launcher updated. The launcher never reads or deletes it; take what is yours out of it and delete it.
 
 ## What is real and what is mock
 
@@ -99,7 +99,7 @@ A support tool for finding out whether a fix causes a problem. Close the game, a
 
 - Every fix can be left out, crash fixes too. The patch that points the game at the community server cannot.
 - Leaving out a species fix also leaves out the species fixes after it, the content folder and the content's own texts.
-- Without the far lodge fix, other players' lodges are not shown.
+- Without any one of the fixes `lodge_join`, `lodge_flag` and `lodge_far`, other players' lodges are not shown.
 
 ## Direct connection
 
@@ -122,7 +122,7 @@ After a start whose game never reached the server, the launcher reads the game's
 
 ### What the game still contacts
 
-The game talks to the community server (through Cloudflare) and, for multiplayer, to the server's punch-through host and the other players. The launcher turns the game's crash reporter off and points it at the community server. What else remains:
+The game talks to the community server (through Cloudflare) and, for multiplayer, to the server's punch-through host and the other players. The game's crash reports, which hold your player id, go to the community server instead of the original third-party service and are kept for 30 days, longer while the account is banned or held ([server.md](server.md#crash-reports)). When that cannot be set up, the crash reporter stays off. What else remains:
 
 - The game's built-in browser (Chromium) still contacts Google hosts (`www.google.com`, `safebrowsing.googleapis.com`, `update.googleapis.com`, `clients2.google.com`, `content-autofill.googleapis.com`, `android.clients.google.com`, `accounts.google.com`, `mtalk.google.com` on port 5228, and `dns.google` when the PC's DNS is Google's). The launcher asks it not to run background services; that they stop has not been shown ([#1132](https://github.com/hunter-resurgence/hunter-resurgence/issues/1132)).
 - The pages link the original publisher's forum, support, news and sign-up sites; they are contacted only when you click.
@@ -148,7 +148,7 @@ Older launchers reached the server through lines in the Windows hosts file, a lo
 
 The window is a web page. When one of its browser processes fails, the launcher builds the page again, at most twice in a row. A page left black after that is built once more when you minimize the launcher and show it again. From a black window you can still send a report: Alt+Space (or a click on the title bar's icon), **Report a problem**.
 
-If the page cannot start or draws nothing, a plain Windows message offers a restart without hardware acceleration. The choice is kept: to undo it, close the launcher, set `disable_gpu` to `false` in `launcher.json` (or delete the line) and start again.
+If the page cannot start or has not loaded after 20 seconds, a plain Windows message offers a restart without hardware acceleration. The choice is kept: to undo it, close the launcher, set `disable_gpu` to `false` in `launcher.json` (or delete the line) and start again.
 
 A crash of `resurgence-launcher.exe` inside Windows' `CoreMessaging.dll`, usually with the message that the page did not load, has been seen with an old graphics driver that cannot draw: update the driver.
 
@@ -166,7 +166,7 @@ The launcher keeps your last sign-in, says that it is retrying, offers **Try aga
 
 ## Report a problem
 
-Settings, **Report a problem** builds one zip and sends it to the community server at once, so opening it is the choice to send. You get a reference to quote, and can save a copy. After a failed start (no window, an error exit code, a quit within a minute, a refused start) the launcher offers a report; or it sends it by itself, if you agreed when asked once after your first sign-in. You can send at most ten by hand and ten automatic ones a day.
+Settings, **Report a problem** builds one zip and sends it to the community server at once, so opening it is the choice to send. You get a reference to quote, and can save a copy. After a failed start (no window, a quit within a minute, a refused start) or a game that ended with an error code, also in the middle of a hunt, the launcher offers a report; or it sends it by itself, if you agreed when asked once after your first sign-in. You can send at most ten by hand and ten automatic ones a day.
 
 **What the zip holds** (at most 5 MB):
 
@@ -185,7 +185,7 @@ The sign-in token file, the Steam sign-in, the hosts file and the launcher's ses
 
 ### The hang record
 
-When the game's window has not responded for 30 seconds, the launcher (on Windows, not under Wine) writes once per start a few lines in `launcher.log` and a small memory dump of the game. It only watches; it never ends the game. The dump holds the threads' stacks and the list of loaded program files, with words that are not return addresses zeroed: no other memory of the game, command line, environment, thread names or time zone. A rare four-byte piece that looks like a return address could remain, such as two letters of a non-Latin script.
+When the game's window has not responded for 30 seconds, the launcher (on Windows, not under Wine) writes once per start a few lines in `launcher.log` and a small memory dump of the game. It only watches; it never ends the game. The dump holds the threads' stacks and the list of loaded program files, with words that are not return addresses zeroed: no other memory of the game, command line, environment, thread names or time zone. A rare four-byte piece that looks like a return address could remain, such as two Chinese characters.
 
 The dump stays in `%APPDATA%\hunter-resurgence` until the launcher next starts the game, so a player who stops playing keeps it. A report you send by hand includes it (from the window menu it asks first); an automatic one only when you agreed to automatic reports and did not choose to send them without it; a report of a refused start never.
 
@@ -198,6 +198,8 @@ The launcher and the report name these codes when the game ends.
 | Code | Meaning |
 |---|---|
 | 0 | the game closed by itself (the launcher mentions a clock that is more than 5 minutes off) |
+| 1 | the game was ended, for example in Task Manager |
+| 3489660927 | Windows ended a window that did not respond |
 | 16001 | the server did not accept the session |
 | 16002 | the game could not connect |
 | 16004 | it was not started by the launcher, or the server's name was not in place |
@@ -219,7 +221,7 @@ A game started without Steam that shows no window within 60 seconds is ended. An
 
 ## The install check
 
-Under the menu on the Hunt now pages one line says whether the game is ready, with a button that fixes what it can. It checks the game's version against the one the server supports, its files and exe, the folder's path, Steam, Windows, free disk space, the screen mode, a running copy, DLLs that are not the game's, the runtime the game needs and the content packages. It changes nothing in the game folder; its one fix that writes is the graphics settings file.
+Under the menu on the Hunt now pages one line says whether the game is ready, with a button that fixes what it can. It checks the game's version against the one the server supports, its files and exe, the folder's path, Steam, Windows, free disk space, the screen mode, a running copy, DLLs that are not the game's, the runtime the game needs and the content packages. It changes nothing in the game folder; its fixes write the graphics settings file or, when you ask, run the installers of the components the game needs.
 
 A start also is refused when less than 512 MB of memory is free (the game would close at once), and warns below 1 GB of free space on the system drive or when the PC's clock is more than 5 minutes off.
 
@@ -290,7 +292,7 @@ To build one, write a `settings.json` with the keys of the release's "Write sett
 
 On the first start, the launcher looks in fixed places for what an older setup left (old launcher copies and folders, stray game logs) and lists it under **Older setup found**; nothing is deleted before you choose **Delete**. Uninstall in Windows' Installed apps ([what it removes](#files-on-the-pc)).
 
-The installed launcher checks this repository's releases at start, downloads a newer one in the background and applies it when you press OK, never during a game. A copy that the Setup did not install never updates itself. The release pipeline and the signing are in [deploy.md](deploy.md#code-signing).
+The installed launcher checks this repository's releases at start, downloads a newer one in the background and applies it when you press OK or at the launcher's next start, never during a game. A copy that the Setup did not install never updates itself. The release pipeline and the signing are in [deploy.md](deploy.md#code-signing).
 
 ## Languages
 

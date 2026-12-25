@@ -346,7 +346,8 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     /// What Steam's first-time setup installs for the 32-bit game, from the first redist folder that has any (<c>_CommonRedist</c> or <c>redist</c> in the game folder, else Steam's shared <c>_CommonRedist</c> beside the
     /// game's library folder), in this order and only the ones present: Visual C++ 2010 and 2005 (<c>vcredist/&lt;year&gt;/vcredist_x86.exe</c>), then DirectX's <c>DirectX/*/DXSETUP.exe</c>. Never the x64, 2012 or 2022 ones
     /// (the game ships the 2015-2022 DLLs). <c>/passive</c> (progress, no questions) is the 2010 installer's documented switch, <c>/silent</c> DXSETUP's; the 2005 installer has no switch that keeps its progress.
-    ///  Offered because the launcher starts the exe itself, so Steam's first-time setup never runs for a new install. The 32-bit exe imports Visual C++ 2010 and DirectX June 2010, the game's python DLL Visual C++ 2005.</summary>
+    /// Offered because the launcher starts the exe itself, so Steam's first-time setup never runs for a new install. The 32-bit exe imports Visual C++ 2010 and DirectX June 2010, the game's python DLL Visual C++ 2005.
+    /// </summary>
     internal static IReadOnlyList<(string File, string Args)> Runtimes(string folder)
     {
         foreach (var root in new[] { "_CommonRedist", "redist", Path.Combine("..", "Steamworks Shared", "_CommonRedist") }.Select(r => Path.GetFullPath(Path.Combine(folder, r))).Where(Directory.Exists))

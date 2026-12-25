@@ -78,7 +78,8 @@ public sealed class DirectMode(Prefs prefs, Action save, string? canonical, Func
     /// the <see cref="SslPolicyErrors"/> and, for each element of the chain the PC built, the common name and organization of its subject and issuer (never the rest of the names), thumbprint (with colons: a bare hash would pass for a
     /// credential in the report's scrub), validity and status flags. Nothing else. The names are the server's, or whoever answered's: free text, so line breaks and other control characters become spaces and the text is cut short
     /// (a name <see cref="NameMax"/> characters, an element <see cref="ElementMax"/>, the whole <see cref="ChainMax"/>).
-    ///  Reading a failed chain: an untrusted root or partial chain with the server's own issuers is a PC that lacks the server's roots; another issuer is a security product that intercepts HTTPS; NotTimeValid is a wrong PC clock.</summary>
+    /// Reading a failed chain: an untrusted root or partial chain with the server's own issuers is a PC that lacks the server's roots; another issuer is a security product that intercepts HTTPS; NotTimeValid is a wrong PC clock.
+    /// </summary>
     internal static bool Validate(HttpRequestMessage request, X509Certificate2? certificate, X509Chain? chain, SslPolicyErrors errors)
     {
         if (errors != SslPolicyErrors.None)

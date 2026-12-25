@@ -35,7 +35,8 @@ sealed record HungHelper(int Id, string Kind, TimeSpan Cpu, int Threads);
 /// The hang record (docs/launcher.md#the-hang-record, #1836): while a game this launcher started runs, a look every second at whether its window responds (<c>IsHungAppWindow</c>, which asks Windows and sends the game nothing); after
 /// <see cref="NotResponding"/> in a row, once per game process, a line in <c>launcher.log</c> per thread of the game and per browser helper, and a small dump (<c>hr_dump.exe</c>: threads' stacks and the module list) next to the log,
 /// which the problem report of that run takes (<see cref="Diagnostics"/>). It only observes: the game is never ended or restarted. Windows only: under Wine nothing runs.
-///  A long load that blocks the window uses up the game's one record, and a later real hang is not recorded.</summary>
+/// A long load that blocks the window uses up the game's one record, and a later real hang is not recorded.
+/// </summary>
 static class HangWatch
 {
     public static readonly TimeSpan NotResponding = TimeSpan.FromSeconds(30);

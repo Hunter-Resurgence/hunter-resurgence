@@ -26,7 +26,7 @@ mod clean {
 
     /// A word that reads as text is dropped even when a call ends before it: four printable ASCII bytes, or two UTF-16 code units that are both
     /// printable Latin, Greek or Cyrillic. A real return address caught by this is a small loss for the trace.
-    /// Text can still stay only as a word that equals the address after a call and is not caught here: two UTF-16 units outside those scripts, or bytes of UTF-8, or of UTF-16 at an odd address, that are not all printable ASCII.
+    /// Text can still stay only as a word that equals the address after a call and is not caught here: two UTF-16 units of which at least one is outside those scripts (printable ASCII counts as Latin), or bytes of UTF-8, or of UTF-16 at an odd address, that are not all four printable ASCII.
     fn reads_as_text(word: u32) -> bool {
         let plain = |u: u32| matches!(u, 0x20..=0x7e | 0xa0..=0x24f | 0x370..=0x52f);
         word.to_le_bytes().iter().all(|b| matches!(b, 0x20..=0x7e))

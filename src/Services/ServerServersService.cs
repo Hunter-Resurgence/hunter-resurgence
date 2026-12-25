@@ -294,7 +294,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
                 if (launch.DayEnd == false) game = game with { NoDayEnd = true };  // an evening start of a seasonal event: the day must not end at 19:00
                 urlKnown?.Invoke(launch.Url);
                 // off the UI thread: the launcher may wait for Steam to sign in
-                // a game with a content folder to mount tells the server whether it has the species fixes, between the patches and the game's first code (GameLaunch.SpeciesReport), so before its first connect
+                // a game whose report does not say the content folder patch is off for want of a folder (applied; refused or skipped count as not applied) tells the server whether it has the species fixes, between the patches and the game's first code (GameLaunch.SpeciesReport), so before its first connect
                 // a join of a host whose game got the content is refused by the server at the connect unless this game has the species: it does not run without them (Launch.SpeciesFixes). A server that does not say whether the host has content gets the same
                 var stops = form.Contains(("mp", "join")) && launch.HostContent != false;
                 // a game that runs without the content (not ok) has mounted no version and no add-on

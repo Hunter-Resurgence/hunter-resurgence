@@ -6,7 +6,7 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 /// at a routine which turns 12 into 48 for these eight files, then makes them as before.
 /// Every other file, and any other number, is left alone. Every value is checked before anything is written.
 /// The game that runs a bird, usually the host's, says where it is and sends no pose for a bird without a body: with an unpatched host dead ducks hang in the air on a patched guest's screen too.
-/// While all 11 usable bodies of a set are held by birds still falling, the next bird gets none.
+/// While all usable bodies of a set (11 in the unpatched game, 47 with the fix) are held by birds still falling, the next bird gets none.
 #[derive(Debug, Clone, Copy)]
 pub struct DeadBirds {
     /// Offset of the call that makes a file's bodies.
