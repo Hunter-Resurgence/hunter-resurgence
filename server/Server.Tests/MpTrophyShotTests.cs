@@ -42,8 +42,9 @@ public class MpTrophyShotTests : StateTestBase
         return spawn ? [Spawn(individual), trophy, harvest] : [trophy, harvest];
     }
 
-    /// <summary>`who`'s game asks for a photo of the animal and uploads it: the picture's path and the upload's query.</summary>
     int shots;  // each picture has its own hash, as in the game: a heartbeat equal to the one before is that one sent again (#2375)
+
+    /// <summary>`who`'s game asks for a photo of the animal and uploads it: the picture's path and the upload's query.</summary>
     (string Path, string Query) Upload(long who, int individual, int type = 2)
     {
         var update = Beat(who, O($$"""{"event": 4, "hash": {{++shots}}, "photo_type": {{type}}, "individual": {{individual}}}""")).Single(u => Py.Eq(u!["update"], 11))!;

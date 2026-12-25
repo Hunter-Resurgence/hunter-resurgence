@@ -8,7 +8,7 @@ namespace Resurgence.Server;
 public partial class State
 {
     /// <summary>How many of the heartbeat's first events the account's heartbeat before stored: its whole list, when this one begins with exactly it and it holds an event that names an animal
-    /// (`individual`) or a shot (`shot_id`), else 0. A list without one, like a lone item use, can be two real actions that look the same, so it is stored again. Replaces the account's mark
+    /// (`individual`), a shot (`shot_id`) or a picture (a photo request's `hash`), else 0. A list without one, like a lone item use, can be two real actions that look the same, so it is stored again. Replaces the account's mark
     /// (`heartbeat_marks`, the count and SHA-256 of the list) with this list's, so only the very next heartbeat is compared; call inside the transaction that stores the events.
     /// <paramref name="bodies"/> are the events as stored, which have no newline.</summary>
     static int MarkEvents(Db con, JsonArray events, string[] bodies)
@@ -28,10 +28,33 @@ public partial class State
             if (i + 1 == before && hash.GetCurrentHash().AsSpan().SequenceEqual((byte[])mark![1]))
                 repeated = i + 1;
         }
-        if (!events.Take(repeated).Any(e => e is JsonObject o && (o.ContainsKey("individual") || o.ContainsKey("shot_id"))))
+        if (!events.Take(repeated).Any(e => e is JsonObject o && (o.ContainsKey("individual") || o.ContainsKey("shot_id") || Is(o["event"], 4) && o.ContainsKey("hash"))))
             repeated = 0;
         con.Exec("INSERT OR REPLACE INTO heartbeat_marks (account_id, n, digest) VALUES (?, ?, ?)", con.Account, bodies.Length, hash.GetHashAndReset());
         return repeated;
+    }
+
+    /// <summary>The score (update 6) of a harvest that is already stored, from the kill's record: the answer that carried it may be lost again. Null when the account holds no kill of this very
+    /// event (the shooter got it), when <paramref name="updates"/> has it already (queued by the heartbeat before) or when the kill recorded nothing. Its `css` is the whole gm$ paid, as the screen shows it.</summary>
+    static JsonObject? ScoreAgain(Db con, JsonObject e, string body, JsonArray updates)
+    {
+        if (con.Rows("SELECT kill_id, context FROM kills WHERE account_id = $a AND individual IS ?1 AND harvest = ?2 ORDER BY kill_id DESC LIMIT 1", e["individual"], body).FirstOrDefault()
+            is not { } kill || kill[1] is not string context || updates.Any(u => Is(u!["update"], 6) && Is(u["kill_id"], (long)kill[0])))
+            return null;
+        var recorded = JsonNode.Parse(context)!;
+        var disqualified = Py.Truthy(recorded["verdict"]?["disqualified"]);
+        var score = recorded["score"];
+        return new JsonObject
+        {
+            ["individual"] = C(e["individual"]),
+            ["trophy_shot"] = disqualified ? 0 : 1,
+            ["score_text"] = C(score?["text"]),
+            ["update"] = 6,
+            ["score_type"] = C(score?["type"]),
+            ["score"] = disqualified ? -1 : Py.Truthy(score?["value"]) ? C(score!["value"]) : 0,
+            ["kill_id"] = (long)kill[0],
+            ["css"] = C(recorded["pay"]?["due"]),
+        };
     }
 
     /// <summary>The answer to a photo request (event 4) that is already stored: the upload link of its row again (the game holds the picture until it has one), the account's own or

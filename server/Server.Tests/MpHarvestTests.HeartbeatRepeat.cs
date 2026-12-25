@@ -79,6 +79,32 @@ public partial class MpHarvestTests
     }
 
     [Fact]
+    public void APhotoRequestWithOnlyItsHashSentAgainMakesNoSecondRow()
+    {
+        var photo = O("""{"event": 4, "hash": 77, "photo_type": 3}""");
+        var first = Beat(HOST, photo);
+
+        var again = Beat(HOST, photo);
+
+        Assert.Equal(1L, Count(HOST, "photos"));
+        Eq(Assert.Single(first, u => Py.Eq(u!["update"], 11))!.ToJsonString(), Assert.Single(again, u => Py.Eq(u!["update"], 11)));
+    }
+
+    [Fact]
+    public void TheScoreOfAHarvestComesAgainHoweverOftenTheAnswerIsLost()
+    {
+        JsonNode[] kill = [Spawn(504), Hit(504), .. Skinned(504, spawn: false)];
+        Beat(HOST, kill);
+        var second = Assert.Single(Beat(HOST, kill), u => Py.Eq(u!["update"], 6))!;  // the queued one, once
+
+        var third = Assert.Single(Beat(HOST, kill), u => Py.Eq(u!["update"], 6))!;
+
+        foreach (var key in new[] { "individual", "trophy_shot", "score_text", "score_type", "score", "kill_id" })
+            Assert.Equal(second[key]?.ToJsonString(), third[key]?.ToJsonString());
+        Assert.Equal(Math.Round(Py.D(second["css"])), Py.D(third["css"]));
+    }
+
+    [Fact]
     public void NewEventsBehindTheRepeatedOnesAreStoredAloneHoweverOftenTheAnswerIsLost()
     {
         JsonNode[] first = [Spawn(501), Hit(501)], second = [.. first, Miss(1), Use(2)], third = [.. second, Miss(2), Use(2)];

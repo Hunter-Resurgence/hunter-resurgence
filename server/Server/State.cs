@@ -260,11 +260,13 @@ public sealed partial class State
         {
             index++;
             if (node is not JsonObject e) continue;
-            // a pickup is counted once anyway, and the game waits for its update 7
+            // a pickup is counted once a hunt anyway, and the game waits for its update 7
             if (index < repeated && !Is(e["event"], 24) && !Is(e["event"], 36))
             {
                 if (Is(e["event"], 4))
                     updates.Add(PhotoAgain(con, e, uploadUrl));
+                else if (Is(e["event"], 3) && ScoreAgain(con, e, bodies[index], updates) is { } scored)
+                    updates.Add(scored);
                 continue;
             }
             JsonNode? species = null;

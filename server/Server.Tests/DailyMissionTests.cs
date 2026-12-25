@@ -273,6 +273,7 @@ public class DailyMissionTests : StateTestBase
         var updates = Hb(SpotOf());
         Assert.NotNull(Update(updates, 17));
         Assert.Equal((1, before + 100), (Days("1"), Gm()));
+        Hb();  // answered: the next spot is a second one, not this heartbeat sent again
         Hb(SpotOf());
         Assert.Equal((1, before + 100), (Days("1"), Gm()));  // once
     }
