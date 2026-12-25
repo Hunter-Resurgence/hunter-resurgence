@@ -283,6 +283,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Cabanas:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Tendas:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Não tem nenhuma tenda nesta reserva. As tendas que coloca numa reserva funcionam como pontos de partida portáteis e pontos de acesso ao inventário. Obtenha as suas tendas na {0}loja{1}.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Animais:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Aumentar zoom</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Diminuir zoom</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Mapa: arraste para mover, use a roda do rato ou + / − para ampliar, as setas movem o mapa</value></data>
@@ -404,6 +405,7 @@
   <data name="GameSettings.Windowed" xml:space="preserve"><value>Janela</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Sincronização vertical</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Resolução do ecrã</value></data>
+  <data name="GameSettings.PageSize" xml:space="preserve"><value>Tamanho das páginas no jogo</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
   <data name="GameSettings.Scene" xml:space="preserve"><value>Complexidade do cenário</value></data>
   <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Define a distância de visão (Baixo 220 m, Médio 270 m, Alto e Muito alto 320 m) e a densidade da vegetação.</value></data>
@@ -700,6 +702,7 @@
   <data name="Mis.Objectives" xml:space="preserve"><value>Objetivos</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Armas que contam:</value></data>
   <data name="Mis.Placed" xml:space="preserve"><value>O animal desta missão está na reserva {0}. Aparece quando uma caçada começa lá com a missão ativa.</value></data>
+  <data name="Mis.Solo" xml:space="preserve"><value>Esta missão só conta em caçadas para um jogador.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>Tem de concluir as seguintes missões para desbloquear {0}:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Reservas</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Recompensas</value></data>
@@ -1001,6 +1004,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>Bloqueou este jogador: as mensagens que ele lhe enviar não são entregues.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Denunciar</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Denunciada. O operador deste servidor vai ler a mensagem.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Denunciar esta mensagem?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Motivo (opcional)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Não indicado</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Spam ou publicidade</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Insultos ou assédio</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Ameaças</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Outro</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Os avisos do servidor não podem ser respondidos aqui.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Definições da conta</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Avatar</value></data>
@@ -1713,7 +1723,7 @@
   <data name="Data.Helpers.Text" xml:space="preserve"><value>Os nossos fornecedores de alojamento, rede, armazenamento e deteção de erros. Tratam os dados apenas por nossa conta.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Durante quanto tempo é guardado</value></data>
   <data name="Data.Keep.Text" xml:space="preserve"><value>Até os eliminar. Os dados de ligação, segurança e erros são removidos automaticamente após algumas semanas, no máximo três meses, a menos que sejam mantidos por segurança (por exemplo, um banimento).</value></data>
-  <data name="Data.Keep.Holds" xml:space="preserve"><value>O operador pode manter um registo de segurança sobre um ID Steam: um banimento, ou uma vigilância (hold) usada para observar uma conta por abuso sem a banir. Um registo de vigilância é o ID Steam, a hora e o motivo do operador; fica até o operador o levantar e permanece quando a conta é eliminada. Para uma conta vigiada, o canal privado de alertas do operador recebe uma linha por cada início de sessão, arranque do jogo e pesquisa de perfil, com a conta, a hora e o endereço IP; essas mensagens não são apagadas após 14 ou 30 dias: ficam até o operador as eliminar.</value></data>
+  <data name="Data.Keep.Holds" xml:space="preserve"><value>O operador pode manter um registo de segurança sobre um ID Steam: um banimento, ou uma vigilância (hold) usada para observar uma conta por abuso sem a banir. Um registo de vigilância é o ID Steam, a hora, o motivo do operador e as notas datadas deste; fica até o operador o levantar e permanece quando a conta é eliminada. Para uma conta vigiada, o canal privado de alertas do operador recebe uma linha com a conta e o nome desta por cada início de sessão, arranque do jogo e pesquisa de perfil (com a hora e o endereço IP), por cada pedido de mudança de nome (com o novo nome), por cada pedido de um perfil arquivado que aguarda o operador (com o nome, o ID e a pontuação desse perfil, uma ligação para o perfil Steam, se foi reposta uma cópia de segurança e as datas de um banimento anterior que foi levantado) e depois de cada caçada, e novamente se essa caçada continuar depois da respetiva linha (com a reserva, o número, a hora de fim e a duração da caçada, os animais mortos, os abates recolhidos, os gm$ pagos, o melhor troféu e indícios sobre valores invulgares, obtidos ao comparar a caçada com as caçadas de outros jogadores e a partir de onde e quando foram disparados os tiros). Nenhuma destas mensagens é apagada após 14 ou 30 dias: ficam até o operador as eliminar.</value></data>
   <data name="Data.Keep.Bounty" xml:space="preserve"><value>Se um dos seus relatórios de erro foi recompensado, guardamos uma marca ilegível desse relatório, para que não possa ser recompensado duas vezes. A marca não contém conta, nome nem valor, e sem a chave secreta do servidor não é possível recuperar o relatório a partir dela.</value></data>
   <data name="Data.Keep.Terms" xml:space="preserve"><value>Os dados necessários para tratar uma violação dos Termos de utilização podem ser mantidos após uma eliminação, apenas para o operador.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>O seu navegador está aberto. Inicie sessão lá com o Steam.</value></data>
@@ -1964,6 +1974,7 @@ Utiliza mais memória de vídeo do que o renderizador normal. Desligue se a imag
 Ecrã inteiro: o jogo fica com o ecrã só para si. Mudar para outra janela demora mais.
 Janela: o jogo corre numa janela normal.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Quantos píxeis o jogo desenha e quantas vezes por segundo o ecrã atualiza. Uma resolução mais baixa corre mais depressa, mas é menos nítida.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Mostra maiores as páginas do próprio jogo: inventário, missões, mapa, opções, cabana de troféus, fichas de pontuação e a página de carregamento. A vista de caça e a informação no ecrã não mudam. Numa janela de jogo pequena, as páginas só aumentam enquanto continuarem inteiras. Aplica-se a partir do próximo arranque do jogo.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Define em conjunto a complexidade do cenário, a qualidade das texturas e a das sombras. Mais baixo corre mais depressa, mais alto tem melhor aspeto.
 Personalizada: as três são definidas uma a uma nas definições avançadas.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Distâncias e pesos no jogo, no launcher e no site: metros e quilogramas, ou jardas e libras.</value></data>

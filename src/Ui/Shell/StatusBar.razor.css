@@ -34,7 +34,7 @@
 .user { display: flex; align-items: center; height: 40px; margin: 4px 0 0 0; padding: 0 8px; }
 .user .name { max-width: 100px; margin-left: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-muted); }
 .user .name:hover { color: #fff; }
-.friends-pos { position: fixed; inset: auto; left: 271px; top: var(--h-statusbar); margin: 0; padding: 0; border: 0; background: none; overflow: visible; }
+.friends-pos { position: fixed; inset: auto; left: max(0px, min(271px, 100% - 402px)); top: var(--h-statusbar); max-width: 100%; margin: 0; padding: 0; border: 0; background: none; overflow: visible; }
 .bar:has(#friends:popover-open) .friends { background: #111; border-bottom-color: var(--accent); color: #fff; }
 /* the narrower the window (the website's bar too: its row is at most --w-container wide and shrinks with the window), the lower-value items go first: the words of the ammo and fuel badges (clipped, not removed, so screen readers keep them; the tooltip names them), the player's name, the infinity signs and the sections' padding, then the wallet icon (em$ and gm$ lead to the same pages). The badges with the days stay at every width: they are the only place the days are shown. Nothing overlaps and the row never makes the page scroll sideways */
 @media (max-width: 1400px) { .service .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }

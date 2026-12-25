@@ -446,10 +446,6 @@ public sealed partial class State
         [.. con.Rows($"SELECT node FROM {table} WHERE account_id = $a AND source = ?{(id is null ? "" : " AND id = ?")} ORDER BY n",
                      id is null ? [source] : [source, id]).Select(r => JsonNode.Parse((string)r[0]))];
 
-    /// <summary>One restored record as the reply it was read from; null when the account has none with this id.</summary>
-    public byte[]? RowReply(long account, string table, string source, string id) =>
-        Restored(account, table, source, id).FirstOrDefault() is { } node ? Py.DumpBytes(node) : null;
-
     static readonly string[] TrophyFields = ["species", "species_define", "score", "score_type", "is_skull", "gender", "weight", "scale", "reserve_id", "timestamp",
                                              "texture_id", "base_texture", "fur_texture", "antlers_seed", "antlers_score_percentage", "holed"];
 
@@ -557,6 +553,7 @@ public sealed partial class State
         foreach (var row in rows.OfType<JsonObject>())
         {
             row.Remove(Facts.RawSpeciesKey);  // the placing list shows the species itself
+            FixAntlerSeed(row);
             facts.ForViewer(row, content, mount: false);
         }
         return Py.DumpBytes(new JsonArray(rows.ToArray()));
@@ -643,13 +640,13 @@ public sealed partial class State
         return C(MeOf(con, account)["avatar"]);
     }
 
-    volatile Tuple<(MissionTexts, ItemTexts, long, string), string>? catalogueVersion;
+    volatile Tuple<(MissionTexts, ItemTexts, long, string, HashSet<long>), string>? catalogueVersion;
 
     /// <summary>A value that changes with <see cref="ClientApplicationReply"/> in any language: a hash of the English reply and of the loaded texts. Made again only for other texts,
-    /// another season or another running mission bonus.</summary>
+    /// another season, another running mission bonus or other hidden missions (an event's start or end).</summary>
     public string CatalogueVersion()
     {
-        var key = (Texts, ItemTexts, Online ? (long)Store.Seasons().Last().No : 0L, Boosted(1000, Clock()).Mark);
+        var key = (Texts, ItemTexts, Online ? (long)Store.Seasons().Last().No : 0L, Boosted(1000, Clock()).Mark, HiddenMissions());
         if (catalogueVersion is { } made && made.Item1.Equals(key)) return made.Item2;
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         hash.AppendData(ClientApplicationReply());
@@ -669,15 +666,13 @@ public sealed partial class State
         foreach (var key in (string[])["items", "locale", "locations", "mission_groups", "missions", "reserves", "season", "species"])
             reply[key] = C(application[key]) ?? key switch { "locale" => JsonValue.Create("en_us"), "season" => JsonValue.Create(0), _ => new JsonArray() };
         if (Online) reply["season"] = Store.Seasons().Last().No;  // the current leaderboard season, not the recorded one
-        foreach (var sp in reply["species"]!.AsArray().OfType<JsonObject>())
-            if (sp["ethicalAmmo"] is null && Py.L(sp["id"]) is >= 0 and var id)
-                if (facts.Addons.Values.FirstOrDefault(a => a.Species == id) is { } addon)  // past the connect sample's lists: the facts' own, while the add-on is on offer
-                {
-                    if (OfferedAddons.Contains(addon.Id) && facts.SpeciesAmmo.TryGetValue(addon.Species, out var own))
-                        sp["ethicalAmmo"] = new JsonArray([.. own.Select(x => (JsonNode?)x)]);
-                }
-                else if (id < ethicalAmmo.Count)
-                    sp["ethicalAmmo"] = C(ethicalAmmo[(int)id]);
+        HideMissions(reply, HiddenMissions());
+        foreach (var sp in reply["species"]!.AsArray().OfType<JsonObject>())  // the facts file's list, never the recorded catalogue's (#2247); empty for a species the harvest rule has none for
+        {
+            var id = Py.L(sp["id"]) % 100;  // a non-typical id takes its typical species' list
+            if (!facts.HasSpecies(id, OfferedAddons)) sp.Remove("ethicalAmmo");  // an add-on that is not on offer
+            else sp["ethicalAmmo"] = id >= 0 && id < ethicalAmmo.Count ? C(ethicalAmmo[(int)id]) : new JsonArray();
+        }
         foreach (var dependencies in (reply["missions"] as JsonArray ?? []).OfType<JsonObject>().Select(m => m["dependencies"]).OfType<JsonArray>())  // the in-game page lists a locked mission's prerequisites from these: the ones the server ignores must not show (#1012)
             for (var i = dependencies.Count - 1; i >= 0; i--)
                 if (TryKey(dependencies[i], out _) && Beginner.Contains(Py.L(dependencies[i])))

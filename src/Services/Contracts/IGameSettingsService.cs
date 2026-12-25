@@ -8,9 +8,16 @@ public enum DisplayMode { Borderless, Fullscreen, Windowed }
 /// <summary>Quality values are the list positions of the dialog: Scene and Shadow 0 Low to 3 Very High, Texture 0 to 2, Msaa 0 Off to 3 8x, Aniso 0 Off to 4 16x. A null switch is not offered by the game's files and is not shown.
 /// In Borderless the resolution is the monitor's size. StartWithSteam is the launcher's box "Start the game using Steam",
 /// MinimizeLauncher its box "Minimize the launcher while the game runs" (on by default), Dxvk its box "Vulkan renderer (DXVK)" (on by default; #1637). While the game runs on DXVK Msaa is at most <see cref="MaxMsaaWithDxvk"/> (4x; #1679): the dialog does not offer 8x then.
+/// PageSize is the launcher's size of the game's in-game pages in percent, one of <see cref="PageSizes"/> (#1972).
 /// Every value is given (no defaults): a dialog that saves the options starts from the ones it read (<c>with</c>), so what it does not show keeps its value.</summary>
-public sealed record GameOptions(DisplayMode Display, bool Vsync, Resolution Resolution, int Scene, int Texture, int Shadow, int Msaa, int Aniso, bool? ContextualHelp, bool? ExtendedAudio, bool StartWithSteam, bool MinimizeLauncher, bool Dxvk)
+public sealed record GameOptions(DisplayMode Display, bool Vsync, Resolution Resolution, int Scene, int Texture, int Shadow, int Msaa, int Aniso, bool? ContextualHelp, bool? ExtendedAudio, bool StartWithSteam, bool MinimizeLauncher, bool Dxvk, int PageSize)
 {
+    /// <summary>The sizes the in-game pages can be drawn at, in percent; 100, the first, is the game's own.</summary>
+    public static readonly IReadOnlyList<int> PageSizes = [100, 125, 150];
+
+    /// <summary><paramref name="percent"/> when it is one of <see cref="PageSizes"/>, else 100.</summary>
+    public static int PageSizeOr100(int percent) => PageSizes.Contains(percent) ? percent : PageSizes[0];
+
     /// <summary>The highest Msaa while the game runs on DXVK: 2, 4x. At 8x aiming without a scope over foliage costs about 1.3 ms a frame there (#1679).</summary>
     public const int MaxMsaaWithDxvk = 2;
 }

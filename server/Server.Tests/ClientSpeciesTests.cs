@@ -32,6 +32,8 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     static Facts EventFacts(bool species = true, Action<JsonObject>? edit = null)
     {
         var root = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json")))!.AsObject();
+        // a permitted list that names its species, so a reply shows whose list a slot carries
+        root["species_rules"] = new JsonObject(Enumerable.Range(0, Facts.Default.Animals.Length).Select(i => KeyValuePair.Create(i.ToString(), (JsonNode?)new JsonObject { ["ammo"] = new JsonArray(1000 + i) })));
         root["events"]!["christmas"] = O("""{"reserves": {"5": {"ammo": [], "populations": [{"index": 599, "animal": "event_animal", "endangered": false, "license": 1, "groups": [{"x": 0, "z": 0, "radius": 0, "males": 3, "females": 3}]}]}}}""");
         if (!species) root["client_species"] = new JsonObject();
         edit?.Invoke(root["client_species"]!.AsObject());
@@ -59,7 +61,6 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         connect["populations"] = new JsonArray(O("""{"index": 510, "animal": "reindeer", "density_map": "reindeer", "reserve": 6}"""), O("""{"index": 511, "animal": "mule_deer", "density_map": "mule_deer", "reserve": 6}"""),
                                                  O("""{"index": 512, "animal": "moose", "density_map": "moose", "reserve": 6, "groups": [{"x": 0, "z": 0, "radius": 0, "males": 2, "females": 4}]}"""), O("""{"index": 513, "animal": "roe_deer", "density_map": "roe_deer", "reserve": 6, "groups": [{"x": 0, "z": 0, "radius": 0, "males": 2, "females": 4}]}"""));
         connect["species"] = Per(i => new JsonObject { ["scale_factor"] = 1.0 + i, ["variant_id"] = i });
-        connect["ethical"] = Per(i => new JsonArray(1000 + i));
         connect["global"] = new JsonObject { ["hearing"] = Per(i => i), ["smell"] = Per(i => 100 + i), ["vision"] = Per(i => 200 + i) };
         connect["spawn_licenses"] = Per(i => i is 18 or 8 or 11 ? 1 : 0);
         connect["species_ammo"] = new JsonArray(O("""{"species_id": "18", "ammo": [11, 12]}"""), O("""{"species_id": "1", "ammo": [13]}"""), O("""{"species_id": "8", "ammo": [14]}"""), O("""{"species_id": "11", "ammo": [15]}"""));

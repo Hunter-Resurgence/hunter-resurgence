@@ -37,15 +37,18 @@ public sealed record Diagnostics(List<CrashReports.Row> Crashes, List<Diagnostic
 
     static string At(long ts) => DateTimeOffset.FromUnixTimeSeconds(ts).ToString("u", CultureInfo.InvariantCulture);
 
-    static string Line(Hunt h) => $"  hunt {h.Id}\t{At(h.Start)}\t{h.Seconds} s" + (h.Launcher is null ? "" : $"\tlauncher {h.Launcher}")
-        + (h.Connection is null && h.Why is null ? "" : $"\tconnection {h.Connection ?? "none"}" + (h.Why is null ? "" : $" ({h.Why})"));
+    /// <summary>A client's text in a column of a line: no control or direction character of it reaches the operator's terminal.</summary>
+    static string Shown(string s) => State.Printable(s, int.MaxValue, '?');
+
+    static string Line(Hunt h) => $"  hunt {h.Id}\t{At(h.Start)}\t{h.Seconds} s" + (h.Launcher is null ? "" : $"\tlauncher {Shown(h.Launcher)}")
+        + (h.Connection is null && h.Why is null ? "" : $"\tconnection {Shown(h.Connection ?? "none")}" + (h.Why is null ? "" : $" ({Shown(h.Why)})"));
 
     /// <summary>The text of the `review diagnostics` command.</summary>
     public IEnumerable<string> Lines()
     {
         yield return $"crash reports, last {Days} days: {Crashes.Count}";
         foreach (var c in Crashes)
-            yield return $"  {At(c.Ts)}\t{c.Kind}\t{c.Module ?? "-"}\t{string.Join(" < ", c.Frames.Take(3))}\t{c.Message}";
+            yield return $"  {At(c.Ts)}\t{Shown(c.Kind)}\t{Shown(c.Module ?? "-")}\t{string.Join(" < ", c.Frames.Take(3).Select(Shown))}\t{Shown(c.Message)}";
         yield return $"hunts that ended without a disconnect: {NoDisconnect.Count}";
         foreach (var h in NoDisconnect)
             yield return Line(h);

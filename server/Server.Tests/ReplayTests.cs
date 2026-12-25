@@ -160,12 +160,93 @@ public class ReplayTests : IAsyncLifetime
         Assert.Contains("data-hr-src=\"/static/app/9.9.9/client.js", page);
     }
 
-    async Task<string> ServedInGamePage()
+    // #2286: the page's script is asked for with the stored language unless it is English or unknown, so English is served as before
+    [Theory]
+    [InlineData("""{"locale":"fr_FR"}""", null, "/static/app/9.9.9/client.js?t=page13&lang=fr_FR")]
+    [InlineData("""{"locale":"en_US"}""", null, "/static/app/9.9.9/client.js?t=page13")]
+    [InlineData(null, null, "/static/app/9.9.9/client.js?t=page13")]
+    // the Missions page stored the reply's "en_us" over the game's language: the next page opened asks for the game's all the same
+    [InlineData("""{"locale":"en_us"}""", "fr_FR", "/static/app/9.9.9/client.js?t=page13&lang=fr_FR")]
+    [InlineData("""{"locale":"fr_FR"}""", "en_US", "/static/app/9.9.9/client.js?t=page13")]
+    public async Task TestTheInGamePageAsksForItsScriptInTheGamesLanguage(string? stored, string? game, string asked)
+    {
+        if (!HasNode()) return;
+        var page = await ServedInGamePage();
+        var from = page.IndexOf("<script>(function(){function put()", StringComparison.Ordinal) + "<script>".Length;
+        var loader = page[from..page.IndexOf("</script>", from, StringComparison.Ordinal)];
+        var src = System.Text.RegularExpressions.Regex.Match(page, "data-hr-src=\"(/static/app/9\\.9\\.9/client\\.js[^\"]*)\"").Groups[1].Value;
+        var lines = await Node("var store={jStorage:" + System.Text.Json.JsonSerializer.Serialize(stored) + ",hrLocale:" + System.Text.Json.JsonSerializer.Serialize(game) + "};var localStorage={getItem:function(k){return store[k]===undefined?null:store[k]}};"
+            + "var made=[];var location={hash:'#inventory'};var el={tagName:'SCRIPT',getAttribute:function(){return " + System.Text.Json.JsonSerializer.Serialize(src) + "},parentNode:{replaceChild:function(){}}};"
+            + "var document={querySelectorAll:function(){return [el]},createElement:function(){var n={};made.push(n);return n},addEventListener:function(e,f){f()}};"
+            + loader + ";console.log(made[0].src)");
+        Assert.Equal(asked, lines[0]);
+    }
+
+    async Task<string> ServedInGamePage(Loopback? from = null)
     {
         var f = Path.Combine(mirror, "game_web.test", "client/index.html");
         Directory.CreateDirectory(Path.GetDirectoryName(f)!);
         File.WriteAllText(f, "<html><head><title>x</title></head><body><script src=\"/static/app/9.9.9/client.js?t=v1\"></script></body></html>");
-        return Encoding.UTF8.GetString((await R("GET", "game_web.test", "/client")).Body);
+        return Encoding.UTF8.GetString((await (from ?? server).SendAsync("GET", "game_web.test", "/client")).Body);
+    }
+
+    /// <summary>Runs the served `/client` head (its scripts that hold or add the page's files) in node on a page with the hash, the local storage and a game that answers <paramref name="getLocale"/>, and returns the storage
+    /// as it is when the page's first script is put back (null: nothing stored).</summary>
+    async Task<System.Text.Json.Nodes.JsonObject?> AtThePagesFirstScript(string? stored, string hash = "#loading/2", string getLocale = "en_US", ItemTexts? texts = null, bool storageThrows = false)
+    {
+        var state = new State(Path.Combine(tmp, $"{Guid.NewGuid():N}.db"), Py.DumpBytes(Fixtures.CONNECT), Fixtures.BASE, Fixtures.ICON, Fixtures.APP, Fixtures.LOCALE, Fixtures.TEXTURES);
+        if (texts is not null) state.ItemTexts = texts;
+        await using var withState = await Loopback.StartAsync(new Game(Cfg, state, mirror));
+        var page = await ServedInGamePage(withState);
+        var scripts = System.Text.RegularExpressions.Regex.Matches(page, "<script>(.*?)</script>", System.Text.RegularExpressions.RegexOptions.Singleline)
+            .Select(m => m.Groups[1].Value).Where(s => s.Contains("hrReady"));
+        var js = "var window=globalThis,hooks={},store={};" + (stored is null ? "" : "store.jStorage=" + System.Text.Json.JsonSerializer.Serialize(stored) + ";")
+            + "var localStorage={getItem:function(k){return store[k]===undefined?null:store[k]},setItem:function(k,v){if(" + (storageThrows ? "true" : "false") + ")throw new Error('full');store[k]=v}};"
+            + "var location={hash:" + System.Text.Json.JsonSerializer.Serialize(hash) + "};window.hunter={getLocale:function(){return " + System.Text.Json.JsonSerializer.Serialize(getLocale) + "}};"
+            + "var addEventListener=function(n,f){hooks[n]=f};var src={tagName:'SCRIPT',getAttribute:function(){return 'client.js'},parentNode:{replaceChild:function(){console.log(store.jStorage===undefined?'null':store.jStorage)}}};"
+            + "var document={querySelectorAll:function(){return[src]},createElement:function(){return{}},addEventListener:addEventListener};"
+            + string.Join(";", scripts) + ";(hooks.load||hooks.DOMContentLoaded)();";
+        return System.Text.Json.Nodes.JsonNode.Parse(Assert.Single(await Node(js)))?.AsObject();
+    }
+
+    // #2265: the loading page takes the reserve's name, and with it its picture, from the stored list, which only a later page wrote: an empty profile showed a black "LOADING"
+    [Theory]
+    [InlineData("de_de", "Tal \"</script>\" Ö")]  // the language the page is stored in, and a name that must neither end the script nor lose a letter
+    [InlineData("fr_fr", "Test Reserve")]         // no text for the language
+    public async Task TestAnEmptyProfilesLoadingPageHasTheReservesBeforeItsScriptsRun(string getLocale, string name)
+    {
+        Assert.SkipUnless(HasNode(), "node is not installed");
+        var texts = new ItemTexts(new(new() { ["de"] = new() { ["r2.name"] = "Tal \"</script>\" Ö" } }, []));
+        var stored = await AtThePagesFirstScript(null, getLocale: getLocale, texts: texts);
+        var reserve = Assert.Single(stored!["reserves"]!.AsArray())!;
+        Assert.Equal((2, name), ((int)reserve["id"]!, (string)reserve["name"]!));
+        Assert.Null(stored["globalApplicationToken"]);  // without the data's mark a later page loads the whole data over this list
+    }
+
+    [Theory]
+    [InlineData("""{"reserves":[{"id":2,"name":"Stored","species":[1]}],"globalApplicationToken":"g","locale":"en_US"}""", "#loading/2")]  // the whole data
+    [InlineData("""{"globalApplicationToken":"g","locale":"en_US"}""", "#loading/2")]                                                     // a marked storage gets no partial list
+    [InlineData("""{"locale":"en_US"}""", "#inventory")]                                                                                  // a menu page loads the data itself
+    public async Task TestTheReserveListNeverReplacesWhatThePageStored(string stored, string hash)
+    {
+        Assert.SkipUnless(HasNode(), "node is not installed");
+        Assert.Equal(stored, (await AtThePagesFirstScript(stored, hash))!.ToJsonString());
+    }
+
+    [Fact]
+    public async Task TestAReserveListWithoutTheDatasMarkIsRefreshed()  // the script's own, from before the server had this reserve
+    {
+        Assert.SkipUnless(HasNode(), "node is not installed");
+        var stored = await AtThePagesFirstScript("""{"reserves":[{"id":1,"name":"Stored"}],"locale":"en_US"}""");
+        Assert.Equal("""[{"id":2,"name":"Test Reserve"}]""", stored!["reserves"]!.ToJsonString());
+        Assert.Equal("en_US", (string)stored["locale"]!);  // the rest of the storage stays
+    }
+
+    [Fact]
+    public async Task TestAStorageThatRefusesTheReserveListStillGetsThePagesScripts()
+    {
+        Assert.SkipUnless(HasNode(), "node is not installed");
+        Assert.Null(await AtThePagesFirstScript(null, storageThrows: true));
     }
 
     /// <summary>Runs the served head script in node with a stub `window`, `localStorage` and the game's `getLocale` (<paramref name="getLocale"/>: JS source of its body, null: no `window.hunter`), and returns what it left: `{stored, ready, ms}`.</summary>
@@ -178,7 +259,7 @@ public class ReplayTests : IAsyncLifetime
         var js = "var store={jStorage:" + System.Text.Json.JsonSerializer.Serialize(stored) + "};var window=globalThis;"
             + "var localStorage={getItem:function(k){return store[k]===undefined?null:store[k]},setItem:function(k,v){if(" + (storageThrows ? "true" : "false") + ")throw new Error('full');store[k]=v}};"
             + (getLocale is null ? "" : "window.hunter={getLocale:function(){" + getLocale + "}};")
-            + script + ";var t0=Date.now();window.hrReady.then(function(){var o=JSON.parse(store.jStorage);console.log(JSON.stringify({stored:o,ready:true,ms:Date.now()-t0}))});"
+            + script + ";var t0=Date.now();window.hrReady.then(function(){var o=JSON.parse(store.jStorage);console.log(JSON.stringify({stored:o,game:store.hrLocale===undefined?null:store.hrLocale,ready:true,ms:Date.now()-t0}))});"
             + "setTimeout(function(){console.log(JSON.stringify({late:store.jStorage}))},2600);";
         var lines = await Node(js);
         var result = System.Text.Json.Nodes.JsonNode.Parse(lines[0])!.AsObject();
@@ -297,6 +378,7 @@ public class ReplayTests : IAsyncLifetime
         var r = await RunSeed(getLocale);
         Assert.True(r["ms"]!.GetValue<double>() < 1500, "the scripts are not held for a failing or answered getLocale");
         Assert.Equal(stored, (string?)r["stored"]!["locale"]);
+        Assert.Equal(stored, (string?)r["game"]);  // the same language under a key the page does not write (#2286)
         Assert.Equal("t", (string)r["stored"]!["token"]!);  // what the page stored stays
     }
 
@@ -528,6 +610,25 @@ public class ReplayTests : IAsyncLifetime
         Assert.Contains(("Cache-Control", "no-cache"), reply.Headers);
         File.WriteAllText(f, "<html><body></body></html>");  // a page without a head is served as it is
         Same(("<html><body></body></html>"u8.ToArray(), "mirror"), await R("GET", "game_web.test", "/client"));
+    }
+
+    // #1972: what the launcher's switches say (LauncherBridgeTests: 14 and 15) is read by a script that runs before anything else of the page
+    [Fact]
+    public async Task TheInGamePageReadsItsSizeFromTheGamesBrowserFirst()
+    {
+        var f = Path.Combine(mirror, "game_web.test", "client/index.html");
+        Directory.CreateDirectory(Path.GetDirectoryName(f)!);
+        File.WriteAllText(f, "<!doctype html><html><HEAD lang=\"en\"><link rel=\"stylesheet\" href=\"/a.css\"></HEAD><body></body></html>");
+        var page = Encoding.UTF8.GetString((await R("GET", "game_web.test", "/client")).Body);
+        Assert.StartsWith("<!doctype html><html><HEAD lang=\"en\"><script>(function(){try{", page);  // before the style sheet, so before the first paint
+        Assert.SkipUnless(HasNode(), "node is not installed");
+        var script = System.Text.RegularExpressions.Regex.Match(page, "<script>(.*?)</script>").Groups[1].Value;
+        // a stub page per run: the fixed-width size the browser answers, the window's width and height, a probe that throws; [viewport tag, elements left in the page]
+        var lines = await Node("var run=function(size,innerWidth,innerHeight,fails){var tag=null,left=0,document={documentElement:{appendChild:function(p){left++;return p},removeChild:function(){left--}},"
+            + "createElement:function(){return{style:{}}},head:{appendChild:function(m){tag=m.name+' '+m.content}}},getComputedStyle=function(){if(fails)throw 1;return{fontSize:size+'px'}};"
+            + script + ";return[tag,left]};console.log(JSON.stringify([run(13,1920,1080),run(16,1920,1080),run(14,1920,1080),run(15,1920,1080),run(15,1920,768),run(15,1280,1080),run(15,1920,300),run(15,1920,1080,true)]))");
+        static string Tag(string k) => $"[\"viewport initial-scale={k},minimum-scale={k},maximum-scale={k},user-scalable=no\",0]";
+        Assert.Equal($"[[null,0],[null,0],{Tag("1.25")},{Tag("1.5")},{Tag("1.0816901408450703")},{Tag("1.25")},{Tag("1")},[null,0]]", Assert.Single(lines).Trim());
     }
 
     [Fact]
@@ -807,7 +908,7 @@ public class ReplayTests : IAsyncLifetime
         var frame = await own.SendAsync("GET", "game_web.test", "/static/app/9.9.9/webgui/index.html");
         var page = Encoding.UTF8.GetString(frame.Body);
         Assert.StartsWith("<style>._2nkM,._2m_7,._1bAk,.XHcy,._3Y-A,._35mG{zoom:1}html,body{min-height:100%}body{background:#050505 linear-gradient(rgba(40,41,43,.65),rgba(7,5,12,.3))}body .OjlL,body ._15Yq{background:none;box-sizing:border-box;padding:2vmin}body .TfqS.fit,body ._1P0L.fit{box-sizing:border-box;width:100%;max-width:80rem;max-height:100%;overflow:auto}", page);  // the editor's panel is the window's size, not a fixed box; the other pages' panels are not touched
-        Assert.Contains("</style><script>(function(){var n=window.hunter,f=window.fetch,g=0,u,z=function(x){u=x;};window.setURL=z;", page);  // before the script runs: requests that carry no token get the player's, and the game's functions that answer with a promise are made to answer at once
+        Assert.Contains("</style><script>(function(){var n=window.hunter,f=window.fetch,g=0,L=\"\",u,z=function(x){u=x;};window.setURL=z;", page);  // before the script runs: requests that carry no token get the player's, and the game's functions that answer with a promise are made to answer at once
         Assert.DoesNotContain("px", page[..page.IndexOf("</style>", StringComparison.Ordinal)]);  // no fixed size in the style
         Assert.Contains("body .TfqS ._2nkM,body ._1P0L .XHcy{height:auto}", page);  // both scripts' names
         Assert.Contains("body ._2JVh ._2Ubp,body ._2JVh .w3T7,body ._3eN0 ._30FN,body ._3eN0 ._1UXP{zoom:calc(1/var(--z,1))}", page);  // the tooltips stay where the icon's measured position puts them inside the zoomed map

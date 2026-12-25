@@ -299,7 +299,8 @@ public sealed class DeviceKeySource(Func<DeviceKey?> open, Func<DeviceKey, Devic
 /// and without the cookie within 5 minutes) never sees a real launcher on its "without" side. The value is the last proof this process got, live or run out (the server counts one that ran out for neither side), or `pending` before the first.
 /// A new one is fetched in the background, never inside a request: when the last is 10 minutes old (the age is the tick count, which goes on while the PC sleeps; the PC's clock is never read), from <c>/auth/device/refresh</c>
 /// (a nonce signed with the key; the same signed nonce goes to <c>/auth/device/bind</c> only after a 409 for a session bound to a different key), under its own 30-second limit. A failed fetch keeps the last proof and tries again after 1, 2, 4, 8, then 10 minutes; a key that
-/// cannot sign 3 times in a row is made again once. The server's 404 (binding off, an older server) or a launcher without a key asks again in an hour; a refused key once a day.</summary>
+/// cannot sign 3 times in a row is made again once. Only a 404 that says `off` (binding off, a session the server does not bind) or a launcher without a key asks again in an hour, a refused key once a day; a 404 without it
+/// (a server restarting, one without this route) is a failed fetch like any other.</summary>
 /// <param name="keys">The device key (null: none on this PC).</param>
 /// <param name="ticks">Milliseconds that go on through sleep (<see cref="Environment.TickCount64"/>; the tests pass theirs).</param>
 public sealed class DeviceProof(DeviceKeySource keys, ILogger log, Func<long>? ticks = null)
@@ -369,7 +370,7 @@ public sealed class DeviceProof(DeviceKeySource keys, ILogger log, Func<long>? t
         }
     }
 
-    /// <summary>A new proof and when to ask again; no proof (null) when there is none to have: binding off, an older server, a signed-out session, no key, a refused key. Anything else throws.</summary>
+    /// <summary>A new proof and when to ask again; no proof (null) when there is none to have: binding off, a signed-out session, no key, a refused key. Anything else throws.</summary>
     async Task<(string? Proof, TimeSpan After)> Ask(string session, Uri root, string agent, Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send, CancellationToken ct)
     {
         async Task<(HttpStatusCode Status, JsonNode? Body)> Post(string path, Dictionary<string, string> form)
@@ -385,7 +386,7 @@ public sealed class DeviceProof(DeviceKeySource keys, ILogger log, Func<long>? t
             return (response.StatusCode, body);
         }
         var (status, asked) = await Post("/auth/device/refresh", []).ConfigureAwait(false);
-        if (status == HttpStatusCode.NotFound) return (null, Off);  // binding off, a session that is not the launcher's own, an older server
+        if (status == HttpStatusCode.NotFound && (string?)asked?["status"] == "off") return (null, Off);  // binding off, a session that is not the launcher's own. Any other 404 is a failure: a server restarting misses every route
         if (status == HttpStatusCode.Unauthorized) return (null, Every);  // the session ended: the request itself says so
         if (status != HttpStatusCode.OK || (string?)asked?["nonce"] is not { } nonce) throw new HttpRequestException($"the server answered {(int)status}");
         DeviceKey? k;

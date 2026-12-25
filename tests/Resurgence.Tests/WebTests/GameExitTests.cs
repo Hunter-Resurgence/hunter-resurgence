@@ -275,21 +275,24 @@ public sealed class GameExitTests : UiContext
     [Theory]
     [InlineData("tutorials")]
     [InlineData("signup")]
-    public void ATutorialThatEndsNormallyStaysSilent(string page)
+    public async Task ATutorialThatEndsNormallyStaysSilent(string page)
     {
         var bridge = Use(null); // the mock's normal hunt: it ends after five seconds
         var modal = Services.GetRequiredService<ModalService>();
-        if (page == "tutorials") Render<Ui.Pages.Tutorials>().WaitForElement(".cards .btn").Click();
-        else
-        {
-            var signup = Render<Ui.Pages.Signup.Page4>();
-            signup.WaitForAssertion(() => Assert.False(signup.Find(".su-btn.large").HasAttribute("disabled")));
-            signup.Find(".su-btn.large").Click();
-        }
-        Assert.True(SpinWait.SpinUntil(() => bridge.LastRun is not null, TimeSpan.FromSeconds(15)));
         var game = Services.GetRequiredService<RunningGame>();
-        Assert.True(SpinWait.SpinUntil(() => !game.Running, Guard)); // the watch heard it, however late a loaded PC gave it a thread
-        Thread.Sleep(300); // the watch opens the dialog next, on the same thread, if at all
+        // the watch says that the game is gone, then decides on a dialog, both under one lock
+        await Until(() =>
+        {
+            if (page == "tutorials") Render<Ui.Pages.Tutorials>().WaitForElement(".cards .btn").Click();
+            else
+            {
+                var signup = Render<Ui.Pages.Signup.Page4>();
+                signup.WaitForAssertion(() => Assert.False(signup.Find(".su-btn.large").HasAttribute("disabled")));
+                signup.Find(".su-btn.large").Click();
+            }
+            return null;
+        }, () => bridge.LastRun is not null && !game.Running, h => modal.Changed += h, h => modal.Changed -= h);
+        modal.HearExit(); // takes that lock: the watch has decided when it returns
         Assert.Null(modal.Type);
     }
 
