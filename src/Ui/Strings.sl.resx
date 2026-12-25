@@ -1677,7 +1677,7 @@
   <data name="Data.Stored.Cookies" xml:space="preserve"><value>Piškotki te ohranjajo prijavljenega in si zapomnijo tvoje nastavitve. Nobenega ne uporabljamo za sledenje.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Brisanje tvojih podatkov</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Prijavi se, odpri Obnovitev varnostne kopije in uporabi Izbriši moje podatke.</value></data>
-  <data name="Data.Delete.Records" xml:space="preserve"><value>Nekateri zapisi ostanejo: tvoj Steam id za 24 ur ali za vedno, če si kdaj vnesel kodo za priporočilo; oznake brez tvojega imena, da se nobena nagrada ne izplača dvakrat; in varnostni zapisi. Podatki blokiranega ali nadzorovanega računa se lahko hranijo kot dokaz, samo za upravljavca. Varnostne kopije še vsebujejo tvoje podatke, dokler jih ne nadomestijo novejše.</value></data>
+  <data name="Data.Delete.Records" xml:space="preserve"><value>Nekateri zapisi ostanejo: tvoj Steam id za 24 ur ali za vedno, če si kdaj vnesel kodo za priporočilo; oznake brez tvojega imena, da se nobena nagrada ne izplača dvakrat; in varnostni zapisi. Podatki blokiranega ali nadzorovanega računa se lahko hranijo kot dokaz, samo za operaterja. Varnostne kopije še vsebujejo tvoje podatke, dokler jih ne nadomestijo novejše.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Pogoji uporabe</value></data>
   <data name="Terms.Intro" xml:space="preserve"><value>Hunter Resurgence je brezplačen, neuradni projekt oboževalcev. Ni povezan z založnikom igre.</value></data>
   <data name="Terms.AsIs" xml:space="preserve"><value>Storitev je ponujena takšna, kot je, brez jamstva, da deluje, ostaja na voljo ali hrani tvoje podatke.</value></data>
@@ -1698,9 +1698,9 @@
   <data name="Data.Why.Title" xml:space="preserve"><value>Zakaj se hranijo</value></data>
   <data name="Data.Why.Text" xml:space="preserve"><value>Za delovanje strežnika igre in spletnega mesta ter za njuno varnost. Nič se ne prodaja ali uporablja za oglaševanje.</value></data>
   <data name="Data.Helpers.Title" xml:space="preserve"><value>Kdo nam pomaga</value></data>
-  <data name="Data.Helpers.Text" xml:space="preserve"><value>Naši ponudniki gostovanja, omrežja, shrambe in sledenja napak. Steam te prijavi. Discord prejme trofeje, objavljene tam, in opozorila, poslana upravljavcu.</value></data>
+  <data name="Data.Helpers.Text" xml:space="preserve"><value>Naši ponudniki gostovanja, omrežja, shrambe in sledenja napak. Steam te prijavi. Discord prejme trofeje, objavljene tam, in opozorila, poslana operaterju.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Kako dolgo se hranijo</value></data>
-  <data name="Data.Keep.Text" xml:space="preserve"><value>Dokler jih ne izbrišeš. IP-naslovi, podatki o prijavi in podatki o napakah se izbrišejo samodejno, najkasneje po treh mesecih, razen če se hranijo zaradi varnosti (na primer blokada). Opozorila upravljavec briše ročno.</value></data>
+  <data name="Data.Keep.Text" xml:space="preserve"><value>Dokler jih ne izbrišeš. IP-naslovi, podatki o prijavi in podatki o napakah se izbrišejo samodejno, najkasneje po treh mesecih, razen če se hranijo zaradi varnosti (na primer blokada). Opozorila operater briše ročno.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Brskalnik je odprt. Tam se prijavi s Steamom.</value></data>
   <data name="Signin.LinkCopy" xml:space="preserve"><value>Se brskalnik ni odprl? Kopiraj ta naslov v svoj brskalnik.</value></data>
   <data name="Signin.LinkNotOpened" xml:space="preserve"><value>Brskalnika ni bilo mogoče odpreti: kopiraj ta naslov v svoj brskalnik.</value></data>
