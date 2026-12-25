@@ -86,6 +86,8 @@ export function unwatchScroll() {
 // A page can't ask whether the link is registered, so if neither the window blurred nor the page hid within 2 s (the browser's prompt or the
 // launcher's window took the focus), the launcher is not installed and the page goes to the href. Elsewhere, and with a modified click, the href works as usual.
 // Capture phase: Blazor's own link handling must see a click that was already handled.
+// Known limit: with 'always open' ticked in the browser, a launcher whose window needs more than 2 s to appear starts, yet the page goes to the download page too:
+// it cannot tell that apart from a missing launcher.
 function launch(e) {
     const a = e.target.closest?.('a[data-launch]');
     if (!a || e.button || e.ctrlKey || e.shiftKey || e.altKey || e.metaKey || !/Windows NT/.test(navigator.userAgent)) return;

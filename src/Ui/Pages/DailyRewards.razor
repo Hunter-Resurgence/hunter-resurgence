@@ -23,6 +23,7 @@
                         @if (Fmt.Cash(link.Reward) is var cash && link.Claimed) { <p class="ok"><Icon Name="check" /> @(cash.Length > 0 ? L["DailyLinks.ClaimedReward", cash] : L["DailyLinks.Claimed"])</p> }
                         else if (cash.Length > 0) { <p class="reward">@cash</p> }
                         @if (!link.Claimed && link.Reward.Items is { Length: > 0 }) { <ReferralItems Items="link.Reward.Items" /> }
+                        @* date and time in the viewer's zone, right on both sides of UTC midnight; "tomorrow" would not be *@
                         @if (link.Claimed) { <p class="back"><Phrase Text="@L["DailyLinks.Next"].Value">@Fmt.Clock(DateTimeOffset.FromUnixTimeSeconds(data.ResetAt).UtcDateTime, Zone, DateFormat, TimeFormat)</Phrase></p> }
                     </div>
                     @if (Mode.Launcher)

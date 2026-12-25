@@ -38,6 +38,7 @@
                                     <dd><span class="status @f.Status">@StatusText(f)</span></dd>
                                 </dl>
                                 <span class="buttons">
+                                    @* a refill pack pays only for the service; the bait it needs is priced in gm$ *@
                                     @if (feeders.Packs > 0) { <button type="button" class="btn btn-inverse refill" disabled="@(busy || !canFill || missing > 0 && f.BaitPrice.Gm <= 0)" @onclick='() => Refill(f, "pack", missing > 0 ? stacks * f.BaitPrice.Gm : null)'>@(missing > 0 ? L["GM.RefillBuy", topUp - f.BaitAmount, units, name, stacks * f.BaitPrice.Gm] : L["GM.Refill"])</button> }
                                     else
                                     {
