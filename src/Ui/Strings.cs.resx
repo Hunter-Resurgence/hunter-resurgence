@@ -2019,10 +2019,8 @@ Vypnuto: launcher ji spustí přímo.</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Pošlete odkaz příteli. Až se zaregistruje a zadá váš kód, uvidíte jeho postup zde.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Svůj kód sdílejte s přáteli, ne ve hrách ostatních hráčů.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Zobrazit postup vašich rekrutů</value></data>
-  <data name="Referral.Summary" xml:space="preserve"><value>Kvalifikovaní rekruti: {0} · další úroveň odměny: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Kvalifikovaní rekruti: {0} · všechny úrovně odměn dosaženy</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Kvalifikovaní rekruti: {0}</value></data>
-  <data name="Referral.LevelsCount" xml:space="preserve"><value>Započítáno do úrovní: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Máte kód od přítele?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Kód pozvánky</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Zadat kód</value></data>
@@ -2410,12 +2408,12 @@ Vypnuto: launcher ji spustí přímo.</value></data>
   <data name="Referral.Linked" xml:space="preserve"><value>Propojen</value></data>
   <data name="Referral.NotLinked" xml:space="preserve"><value>Nepropojen</value></data>
   <data name="Referral.NotQualified" xml:space="preserve"><value>Zatím nekvalifikován</value></data>
+  <data name="Referral.NotCounted" xml:space="preserve"><value>Kvalifikován, ale nezapočítán</value></data>
   <data name="Referral.Money" xml:space="preserve"><value>Peníze</value></data>
   <data name="Referral.Gear" xml:space="preserve"><value>Vybavení</value></data>
   <data name="Referral.Further" xml:space="preserve"><value>Každý další rekrut</value></data>
   <data name="Referral.WithDiscord" xml:space="preserve"><value>s propojeným Discordem</value></data>
-  <data name="Referral.DiscordCount" xml:space="preserve"><value>Rekruti s propojeným Discordem: {0}</value></data>
-  <data name="Referral.OfRecruits" xml:space="preserve"><value>Kvalifikovaní rekruti: {0} z {1}</value></data>
+  <data name="Referral.OfRecruits" xml:space="preserve"><value>Rekruti: {0} z {1}</value></data>
   <data name="DailyLinks.ClaimedReward" xml:space="preserve"><value>{0} vyzvednuto</value></data>
   <data name="Referral.MoreTo.One" xml:space="preserve"><value>Ještě {0} rekrut do úrovně {1}</value></data>
   <data name="Referral.MoreTo.Two" xml:space="preserve"><value>Ještě {0} rekruti do úrovně {1}</value></data>

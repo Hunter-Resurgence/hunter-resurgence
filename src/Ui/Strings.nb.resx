@@ -2019,10 +2019,8 @@ Av: starteren starter det direkte.</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Send lenken til en venn. Når vennen har registrert seg og skrevet inn koden din, ser du fremgangen her.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Del koden din med venner, ikke i andre spilleres spill.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Se fremgangen til rekruttene dine</value></data>
-  <data name="Referral.Summary" xml:space="preserve"><value>Kvalifiserte rekrutter: {0} · neste belønningsnivå: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Kvalifiserte rekrutter: {0} · alle belønningsnivåer er nådd</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Kvalifiserte rekrutter: {0}</value></data>
-  <data name="Referral.LevelsCount" xml:space="preserve"><value>Talt med til nivåene: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Har du en venns kode?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Henvisningskode</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Skriv inn kode</value></data>
@@ -2410,12 +2408,12 @@ Av: starteren starter det direkte.</value></data>
   <data name="Referral.Linked" xml:space="preserve"><value>Koblet</value></data>
   <data name="Referral.NotLinked" xml:space="preserve"><value>Ikke koblet</value></data>
   <data name="Referral.NotQualified" xml:space="preserve"><value>Ikke kvalifisert ennå</value></data>
+  <data name="Referral.NotCounted" xml:space="preserve"><value>Kvalifisert, men teller ikke med</value></data>
   <data name="Referral.Money" xml:space="preserve"><value>Penger</value></data>
   <data name="Referral.Gear" xml:space="preserve"><value>Utstyr</value></data>
   <data name="Referral.Further" xml:space="preserve"><value>Hver ekstra rekrutt</value></data>
   <data name="Referral.WithDiscord" xml:space="preserve"><value>med Discord koblet</value></data>
-  <data name="Referral.DiscordCount" xml:space="preserve"><value>Rekrutter med Discord koblet: {0}</value></data>
-  <data name="Referral.OfRecruits" xml:space="preserve"><value>Kvalifiserte rekrutter: {0} av {1}</value></data>
+  <data name="Referral.OfRecruits" xml:space="preserve"><value>Rekrutter: {0} av {1}</value></data>
   <data name="DailyLinks.ClaimedReward" xml:space="preserve"><value>{0} hentet</value></data>
   <data name="Referral.MoreTo.One" xml:space="preserve"><value>{0} rekrutt til for nivå {1}</value></data>
   <data name="Referral.MoreTo.Two" xml:space="preserve"><value>{0} rekrutter til for nivå {1}</value></data>

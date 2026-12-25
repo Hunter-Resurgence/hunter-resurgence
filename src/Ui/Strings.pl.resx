@@ -2019,10 +2019,8 @@ Wyłączone: launcher uruchamia ją bezpośrednio.</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Wyślij link znajomemu. Gdy się zarejestruje i wpisze Twój kod, jego postępy zobaczysz tutaj.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Dziel się swoim kodem ze znajomymi, nie w grach innych graczy.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Zobacz postępy swoich zaproszonych</value></data>
-  <data name="Referral.Summary" xml:space="preserve"><value>Zaproszeni, którzy spełnili warunki: {0} · następny poziom nagrody: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Zaproszeni, którzy spełnili warunki: {0} · osiągnięto wszystkie poziomy nagród</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Zaproszeni, którzy spełnili warunki: {0}</value></data>
-  <data name="Referral.LevelsCount" xml:space="preserve"><value>Wliczeni do poziomów: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Masz kod od znajomego?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Kod polecający</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Wpisz kod</value></data>
@@ -2410,12 +2408,12 @@ Wyłączone: launcher uruchamia ją bezpośrednio.</value></data>
   <data name="Referral.Linked" xml:space="preserve"><value>Połączony</value></data>
   <data name="Referral.NotLinked" xml:space="preserve"><value>Niepołączony</value></data>
   <data name="Referral.NotQualified" xml:space="preserve"><value>Warunki jeszcze niespełnione</value></data>
+  <data name="Referral.NotCounted" xml:space="preserve"><value>Warunki spełnione, ale nie wliczono</value></data>
   <data name="Referral.Money" xml:space="preserve"><value>Pieniądze</value></data>
   <data name="Referral.Gear" xml:space="preserve"><value>Wyposażenie</value></data>
   <data name="Referral.Further" xml:space="preserve"><value>Każdy kolejny zaproszony</value></data>
   <data name="Referral.WithDiscord" xml:space="preserve"><value>z połączonym Discordem</value></data>
-  <data name="Referral.DiscordCount" xml:space="preserve"><value>Zaproszeni z połączonym Discordem: {0}</value></data>
-  <data name="Referral.OfRecruits" xml:space="preserve"><value>Zaproszeni, którzy spełnili warunki: {0} z {1}</value></data>
+  <data name="Referral.OfRecruits" xml:space="preserve"><value>Zaproszeni: {0} z {1}</value></data>
   <data name="DailyLinks.ClaimedReward" xml:space="preserve"><value>Odebrano {0}</value></data>
   <data name="Referral.MoreTo.One" xml:space="preserve"><value>Jeszcze {0} zaproszony do poziomu {1}</value></data>
   <data name="Referral.MoreTo.Two" xml:space="preserve"><value>Jeszcze {0} zaproszonych do poziomu {1}</value></data>

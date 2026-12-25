@@ -2019,10 +2019,8 @@ Aus: der Launcher startet es direkt.</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Schicken Sie den Link an einen Freund. Sobald er sich angemeldet und Ihren Code eingegeben hat, sehen Sie hier seinen Fortschritt.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Teilen Sie Ihren Code mit Freunden, nicht in den Spielen anderer Spieler.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Fortschritt Ihrer Empfehlungen ansehen</value></data>
-  <data name="Referral.Summary" xml:space="preserve"><value>Qualifizierte Empfehlungen: {0} · nächste Belohnungsstufe: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Qualifizierte Empfehlungen: {0} · alle Belohnungsstufen erreicht</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Qualifizierte Empfehlungen: {0}</value></data>
-  <data name="Referral.LevelsCount" xml:space="preserve"><value>Für die Stufen gezählt: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Sie haben den Code eines Freundes?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Empfehlungscode</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Code eingeben</value></data>
@@ -2410,12 +2408,12 @@ Aus: der Launcher startet es direkt.</value></data>
   <data name="Referral.Linked" xml:space="preserve"><value>Verknüpft</value></data>
   <data name="Referral.NotLinked" xml:space="preserve"><value>Nicht verknüpft</value></data>
   <data name="Referral.NotQualified" xml:space="preserve"><value>Noch nicht qualifiziert</value></data>
+  <data name="Referral.NotCounted" xml:space="preserve"><value>Qualifiziert, zählt aber nicht</value></data>
   <data name="Referral.Money" xml:space="preserve"><value>Geld</value></data>
   <data name="Referral.Gear" xml:space="preserve"><value>Ausrüstung</value></data>
   <data name="Referral.Further" xml:space="preserve"><value>Jede weitere Empfehlung</value></data>
   <data name="Referral.WithDiscord" xml:space="preserve"><value>mit verknüpftem Discord</value></data>
-  <data name="Referral.DiscordCount" xml:space="preserve"><value>Geworbene mit verknüpftem Discord: {0}</value></data>
-  <data name="Referral.OfRecruits" xml:space="preserve"><value>Qualifizierte Empfehlungen: {0} von {1}</value></data>
+  <data name="Referral.OfRecruits" xml:space="preserve"><value>Empfehlungen: {0} von {1}</value></data>
   <data name="DailyLinks.ClaimedReward" xml:space="preserve"><value>{0} abgeholt</value></data>
   <data name="Referral.MoreTo.One" xml:space="preserve"><value>Noch {0} Empfehlung bis Stufe {1}</value></data>
   <data name="Referral.MoreTo.Two" xml:space="preserve"><value>Noch {0} Empfehlungen bis Stufe {1}</value></data>

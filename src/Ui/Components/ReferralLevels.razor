@@ -1,17 +1,6 @@
 @* every reward level in one table, a row per number of recruits: what the qualified recruits give (money, then the items with their pictures) and the Discord milestone of the same number, which counts the recruits with Discord linked (a milestone whose number no level has gets a row of its own); a reached one is ticked, the next one says how many are missing; (reward to be announced) while none is set. The last row is what each further recruit gives, when it is set. On a phone each level is a block and the last row two lines *@
 <section aria-labelledby="levels-title">
-    <div class="top">
-        <h3 id="levels-title">@L["Referral.Rewards"]</h3>
-        <p class="counts">
-            @if (Data.Tiers.Length > 0)
-            {
-                <span><Phrase Text="@L["Referral.SummaryNone"].Value"><b>@Data.QualifiedCount</b></Phrase></span>
-                @* some do not count for the levels, or not yet: the weekly cap, a device shared with the recruiter, a hold *@
-                @if (Data.CountedCount < Data.QualifiedCount) { <span><Phrase Text="@L["Referral.LevelsCount"].Value"><b>@Data.CountedCount</b></Phrase></span> }
-            }
-            @if (Milestones.Length > 0) { <span><Phrase Text="@L["Referral.DiscordCount"].Value"><b>@Data.Discord.LinkedCount</b></Phrase></span> }
-        </p>
-    </div>
+    <h3 id="levels-title">@L["Referral.Rewards"]</h3>
     <table class="levels">
         <thead><tr><th scope="col">@L["Referral.TierHead"]</th><th scope="col">@L["Referral.Money"]</th><th scope="col">@L["Referral.Gear"]</th><th scope="col">@L["Referral.Discord"]</th></tr></thead>
         <tbody>

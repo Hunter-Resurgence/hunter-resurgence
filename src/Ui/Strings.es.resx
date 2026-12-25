@@ -2019,10 +2019,8 @@ Desactivado: el launcher lo inicia directamente.</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Envía el enlace a un amigo. Cuando se haya registrado e introducido tu código, verás su progreso aquí.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Comparte tu código con amigos, no en las partidas de otros jugadores.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Ver el progreso de tus reclutas</value></data>
-  <data name="Referral.Summary" xml:space="preserve"><value>Reclutas cualificados: {0} · siguiente nivel de recompensa: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Reclutas cualificados: {0} · todos los niveles de recompensa alcanzados</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Reclutas cualificados: {0}</value></data>
-  <data name="Referral.LevelsCount" xml:space="preserve"><value>Contados para los niveles: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>¿Tienes el código de un amigo?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Código de referido</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Introducir código</value></data>
@@ -2410,12 +2408,12 @@ Desactivado: el launcher lo inicia directamente.</value></data>
   <data name="Referral.Linked" xml:space="preserve"><value>Vinculado</value></data>
   <data name="Referral.NotLinked" xml:space="preserve"><value>No vinculado</value></data>
   <data name="Referral.NotQualified" xml:space="preserve"><value>Aún no cualificado</value></data>
+  <data name="Referral.NotCounted" xml:space="preserve"><value>Cualificado, pero no cuenta</value></data>
   <data name="Referral.Money" xml:space="preserve"><value>Dinero</value></data>
   <data name="Referral.Gear" xml:space="preserve"><value>Equipamiento</value></data>
   <data name="Referral.Further" xml:space="preserve"><value>Cada recluta adicional</value></data>
   <data name="Referral.WithDiscord" xml:space="preserve"><value>con Discord vinculado</value></data>
-  <data name="Referral.DiscordCount" xml:space="preserve"><value>Reclutas con Discord vinculado: {0}</value></data>
-  <data name="Referral.OfRecruits" xml:space="preserve"><value>Reclutas cualificados: {0} de {1}</value></data>
+  <data name="Referral.OfRecruits" xml:space="preserve"><value>Reclutas: {0} de {1}</value></data>
   <data name="DailyLinks.ClaimedReward" xml:space="preserve"><value>{0} reclamados</value></data>
   <data name="Referral.MoreTo.One" xml:space="preserve"><value>Falta {0} recluta para el nivel {1}</value></data>
   <data name="Referral.MoreTo.Two" xml:space="preserve"><value>Faltan {0} reclutas para el nivel {1}</value></data>

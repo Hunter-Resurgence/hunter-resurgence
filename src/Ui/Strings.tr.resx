@@ -2019,10 +2019,8 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Bağlantıyı bir arkadaşınıza gönderin. Kaydolup kodunuzu girdiğinde, ilerlemesini burada görürsünüz.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Kodunuzu arkadaşlarınızla paylaşın, başka oyuncuların oyunlarında değil.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Davet ettiklerinizin ilerlemesini görün</value></data>
-  <data name="Referral.Summary" xml:space="preserve"><value>Koşulu sağlayan davetliler: {0} · sonraki ödül seviyesi: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Koşulu sağlayan davetliler: {0} · tüm ödül seviyelerine ulaşıldı</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Koşulu sağlayan davetliler: {0}</value></data>
-  <data name="Referral.LevelsCount" xml:space="preserve"><value>Seviyeler için sayılan: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Bir arkadaşınızın kodu var mı?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Davet kodu</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Kodu gir</value></data>
@@ -2410,12 +2408,12 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="Referral.Linked" xml:space="preserve"><value>Bağlı</value></data>
   <data name="Referral.NotLinked" xml:space="preserve"><value>Bağlı değil</value></data>
   <data name="Referral.NotQualified" xml:space="preserve"><value>Henüz koşulu sağlamadı</value></data>
+  <data name="Referral.NotCounted" xml:space="preserve"><value>Koşulu sağladı, ancak sayılmıyor</value></data>
   <data name="Referral.Money" xml:space="preserve"><value>Para</value></data>
   <data name="Referral.Gear" xml:space="preserve"><value>Ekipman</value></data>
   <data name="Referral.Further" xml:space="preserve"><value>Her ek davetli için</value></data>
   <data name="Referral.WithDiscord" xml:space="preserve"><value>Discord'u bağlı davetli</value></data>
-  <data name="Referral.DiscordCount" xml:space="preserve"><value>Discord'u bağlı davetliler: {0}</value></data>
-  <data name="Referral.OfRecruits" xml:space="preserve"><value>Koşulu sağlayan davetliler: {0} / {1}</value></data>
+  <data name="Referral.OfRecruits" xml:space="preserve"><value>Davetliler: {0} / {1}</value></data>
   <data name="DailyLinks.ClaimedReward" xml:space="preserve"><value>{0} alındı</value></data>
   <data name="Referral.MoreTo.One" xml:space="preserve"><value>{1}. seviye için {0} davetli daha</value></data>
   <data name="Referral.MoreTo.Two" xml:space="preserve"><value>{1}. seviye için {0} davetli daha</value></data>
