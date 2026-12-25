@@ -34,6 +34,7 @@
         @* the host's event setting is the game's for every player: says which it is, and why the player's own setting does not decide it when it differs *@
         @if (Server.Event is not null || Server.EventDiffers)
         {
+            @* Join.EventHost names no cause on purpose: event_differs is true both when the player's own setting differs and when the event's window is closed for him *@
             <p class="event">@(Server.Event is null ? L["Join.EventWithout"].Value : L["Join.EventWith"].Value)@if (Server.EventDiffers) { <small>@L["Join.EventHost"]</small> }</p>
         }
         <LoadoutPicker Loadouts="loadouts" Value="loadout" ValueChanged="PickLoadout" Id="join-loadout" />

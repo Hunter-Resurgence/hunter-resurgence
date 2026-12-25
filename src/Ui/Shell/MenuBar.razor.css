@@ -27,6 +27,7 @@
 .in-bar .items { margin-left: 22px; line-height: 55px; }
 /* narrower than the content column: the menu's own text size, so the bar (fixed, over the page) stays at two lines */
 @media (max-width: 1235px) { .in-bar .items { font-size: var(--fs-menu); } }
+/* a new menu item or a longer translation: measure all 19 languages again in the website's menu bar, the launcher's and the one in the status bar (.in-bar) */
 /* the translations with the longest words: the eight items do not fit the bar at full spacing, so the letters and gaps close up (Russian most, then the others; every other language fits as it is) */
 :lang(de) .items, :lang(es) .items, :lang(fr) .items, :lang(pt) .items, :lang(ro) .items, :lang(ru) .items { --ls-menu: 1px; }
 :lang(de) .items li, :lang(es) .items li, :lang(fr) .items li, :lang(pt) .items li, :lang(ro) .items li, :lang(ru) .items li { margin-right: 7px; }

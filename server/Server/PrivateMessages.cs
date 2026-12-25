@@ -155,6 +155,8 @@ public sealed partial class State
                 twin.Archived.Add(uids[i]);
                 if (Time(game["ts"]) > Time(twin.Game["ts"])) foreach (var key in new[] { "ts", "preview", "read" }) twin.Game[key] = game[key]?.DeepClone();
             }
+            // a restored conversation saved unread is listed as read on purpose: restored ones stay as saved, so nothing could mark it read and its orange dot would never go.
+            // Only the notice thread and conversations with messages sent here can be unread.
             else order.Add(others[partner] = new(partner, game, false, [uids[i]]));
         }
         foreach (var (partner, handle, ts, preview, unreadFrom) in Online ? MessagePartners(account) : [])

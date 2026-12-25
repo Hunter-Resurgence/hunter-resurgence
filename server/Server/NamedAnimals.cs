@@ -115,6 +115,7 @@ public sealed partial class State
     /// (<see cref="OpenNamedAnimals"/>). The entry is a new population of the reserve (its id is the objective's, <see cref="PlaceNamedAnimals"/>) of one
     /// animal after the client's dummy record 0 (it never applies that one); its species must live on the reserve (its population row names the density map the client loads), and
     /// not be unlicensed (2). Nothing is added, and the reply stays as it was, when there is none.</summary>
+    // In a multiplayer hunt a guest gets a mission's named animal only if the host has that mission open, because the host's game creates the animals.
     void AddNamedAnimals(long account, long reserve, JsonObject reply, int version)
     {
         if (namedPopulations.Count == 0 || reply["populations"] is not JsonArray rows)
