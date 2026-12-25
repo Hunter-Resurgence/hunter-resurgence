@@ -199,7 +199,34 @@ A staging server runs a copy of the live data beside production ([deploy.md](dep
 <a id="start-log"></a>
 ### The start log
 
-`serve` logs what each step of its start took (#2102), as `start: <step>: <ms> ms`, each line the time since the one before it (the first: since the process started), and `start: listening <ms> ms after the process started` once the ports are open. Nothing is answered before that last line; a [refill left for after it](#refill-after-the-start) logs its own time. A step that takes long is named by its line: `database: opened, write lock taken` is the wait for another process's write transaction, `database: aggregate tables` a table filled again from every account's data, `database: trophy post keys` the step that keys every post of the trophy feed by its kill, `database: data passes` the passes of every start over accounts, `purges` the deletion of what is past its keep time. An admin command logs none of these.
+`serve` logs what each step of its start took (#2102), as `start: <step>: <ms> ms`, each line the time since the one before it (the first: since the process started), and `start: listening <ms> ms after the process started` once the ports are open. Nothing is answered before `server built`; the ports open and answer shortly before the last line, so a request's line can come before it. A [refill left for after the start](#refill-after-the-start) logs its own time there. A step that throws prints no line: it is the one after the last `start:` line. An admin command logs none of these. The steps, in order (the database and account steps are there only with player state, `places, NAT clients, games`, `lodge backfill` and `ownership limits` only on a community server):
+
+| Step | What takes its time |
+|---|---|
+| `process and settings` | the runtime and reading `settings.json` |
+| `archive index` | the list of the game's archives |
+| `game files and data files` | what is read from the install, and the operator's data files |
+| `items and facts` | the catalogue's items as the state holds them |
+| `database: opened, write lock taken` | the wait for another process's write transaction |
+| `database: schema` | the schema steps before the aggregate tables |
+| `database: aggregate tables` | a table filled again from every account's data |
+| `database: schema after the aggregate tables` | the steps between them and the trophy posts |
+| `database: trophy post keys` | keying every post of the trophy feed by its kill |
+| `database: rest of the schema step, commit` | the remaining steps and the commit |
+| `database: data passes` | the passes of every start over accounts |
+| `accounts: tokens, start items, add-on skills` | expired tokens, the start kit and add-on skills of older accounts |
+| `settings in force` | the settings' rewards, sales and texts |
+| `competitions` | a changed `competitions` block refills `competition_entries` |
+| `picture and avatar names` | photo and avatar rows of older servers |
+| `places, NAT clients, games` | the location database, the punch-through list, the games kept over a restart |
+| `lodge backfill` | the lodges the accounts' lodge items lack |
+| `ownership limits` | the copies over an item's limit |
+| `server services` | the web server's services |
+| `anti-cheat decisions` | in mode `enforce`, the boards brought to the stored decisions; after a change of mode, the aggregate tables filled again here |
+| `server routes` | the routes and timers |
+| `purges` | the deletion of what is past its keep time |
+| `server built` | the web server itself |
+| `ports opened` | binding the listeners and starting the background services |
 
 ## How a request is answered
 
