@@ -1,5 +1,5 @@
 name: codeql-caches
-# CodeQL's default setup saves an overlay base database per language for every push to main (about 1 GB a day) and reads only the newest:
+# CodeQL (codeql.yml) saves an overlay base database per language for every push to main (about 1 GB a day) and reads only the newest:
 # every 6 hours, delete the others, so the Actions caches stay far under their 10 GB limit (docs/deploy.md)
 on:
   schedule:
