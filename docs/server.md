@@ -19,7 +19,7 @@ For contributors and server operators. Tests: `server/Server.Tests` ([Tests](#te
 dotnet run --project server/Server -c Release -- [--settings <file>] serve | admin ... | import backup|pictures ... | review ... | claim ... | coverage [--rules] | backup <folder> [keep] [--offsite] | check-hosts [--allow <name or source>]... | check-facts | check-in <monitor> ok|error
 ```
 
-`serve` is the default. The settings file is `--settings <file>`, else the environment variable `SERVER_SETTINGS`, else `settings.json` in the current folder. Never commit it. Start from [settings.example.json](../server/Server/settings.example.json); relative paths are relative to the settings file. Every other key, with its default and meaning, is in [Settings.cs](../server/Server/Settings.cs).
+`serve` is the default. The settings file is `--settings <file>`, else the environment variable `SERVER_SETTINGS`, else `settings.json` in the current folder. Never commit it. Start from [settings.example.json](../server/Server/settings.example.json); relative paths are relative to the settings file. Every other key is in [Settings.cs](../server/Server/Settings.cs), with its meaning or the name of the file that has it.
 
 To start, a server needs only its game files (`install_dir`) and these settings. It needs no [data file](#data-files).
 
@@ -32,7 +32,7 @@ To start, a server needs only its game files (`install_dir`) and these settings.
 | `offline_mode` | **`false` on a community server.** The default `true` is a player's own PC: a request without a valid token is the local account's |
 | `crash_host` | Recommended. Without it the game's crash reports go to a placeholder name and none is kept |
 
-The other `*_host` keys are optional; one left out is a placeholder no client asks for. `nat_host` is the name players reach the punch-through server by (UDP 10000), default `web_host`. If `web_host` is proxied by Cloudflare, set `nat_host` to a DNS-only name that points at the machine: the proxy does not carry UDP, and without this multiplayer joins fail with nothing on the server saying why.
+The other `*_host` keys are optional; one left out is a placeholder no client asks for. Set `map_host` and `static_host` too if you have a mirror: they also name its folders of map tiles and of organ, lodge and award pictures. `nat_host` is the name players reach the punch-through server by (UDP 10000), default `web_host`. If `web_host` is proxied by Cloudflare, set `nat_host` to a DNS-only name that points at the machine: the proxy does not carry UDP, and without this multiplayer joins fail with nothing on the server saying why.
 
 **Game files.** `install_dir` need not be the whole game: the server reads `game/archives/*.tab` with their `*.arc` and two JSON files in `game/`, never models, textures or sounds (about 97 % of the archives' bytes). An archive pair holding only the entries it reads works too.
 
@@ -63,7 +63,7 @@ The other `*_host` keys are optional; one left out is a placeholder no client as
 - Some keys need a restart and log `<key>: changed, needs a restart`. The list, with the reasons, is in [the settings watcher's source](../server/Server/GmBonusWatch.cs). `attestation_keep_days` needs one too and logs nothing.
 
 <a id="admin-commands-lock"></a>
-**Admin commands.** `admin --help` prints every command and opens no database. A command never holds the database's write lock for long, and a repair writes nothing without `--apply`. [deploy.md](deploy.md#admin-commands-on-the-vps) lists the dry runs that are safe in the live container, the `--apply` runs that need the server stopped, and when to run `admin migrate` for a database that is behind. Take a `backup` before any `--apply`.
+**Admin commands.** `admin --help` prints every command and opens no database. A command never holds the database's write lock for long, and most repairs write nothing without `--apply`. Three write at once: `gallery-details`, `card-copies`, and `avatars` without `--from-game` (its dry run is `--dry-run`). Read a command's help before you run it. [deploy.md](deploy.md#admin-commands-on-the-vps) lists the dry runs that are safe in the live container, the `--apply` runs that need the server stopped, and when to run `admin migrate` for a database that is behind. Take a `backup` before any `--apply`.
 
 One-off repairs (most take `--account <user id or handle>`):
 
@@ -72,7 +72,7 @@ One-off repairs (most take `--account <user id or handle>`):
 - <a id="restore-stats"></a>`admin restore-stats [--apply]`: gives statistics to archive claims made before a restore read them. Server stopped for `--apply`.
 - <a id="restore-skills"></a>`admin restore-skills [--apply]`: estimates tracking and spotting for archive claims that stored a new player's skills. A skill is never lowered. Run `restore-stats` first; server stopped for `--apply`.
 - `admin restore-repair [--apply --undo <new file>]`: gives back items that a restore lost ([restore](server/restore.md#what-a-restore-keeps)). Server stopped for `--apply`.
-- `admin empty-ammo`, `used-up-stacks`, `ammo-fit`: clear empty ammunition boxes and used-up consumables, and move ammunition that does not fit its weapon to the lodge. Server stopped for `--apply`.
+- `admin empty-ammo`, `used-up-stacks`, `ammo-fit`: clear empty ammunition boxes and used-up consumables, and move ammunition that does not fit its weapon to the lodge. Server stopped for `--apply`; `empty-ammo --apply` also needs `--undo <new file>`.
 - `admin mark-restored --account <who> --from <guid> --to <guid> [--apply]`: items an operator copied into an account by hand can then be sold back.
 - `admin backfill-lodges [--apply]` and `admin renumber-lodge [--apply]` ([lodge ids](server/lodges.md#lodge-ids); renumber with the server stopped and nobody in a lodge).
 
@@ -196,7 +196,7 @@ Every player is an account in `state.db`: the game's user id, an optional Steam 
 
 On a local server (`offline_mode`) a request without a valid token is the local account's. `admin item`, `em` and `gm` act on the local account unless `--account` names another.
 
-In code, a statement that touches a per-player table without naming the account (`$a`) throws. A write lock held for more than 500 ms is logged (`write lock held <ms> ms by ...`); heartbeats wait behind it.
+A write lock held for more than 500 ms is logged (`write lock held <ms> ms by ...`); heartbeats wait behind it.
 
 ## Scoring and paying a harvest
 
@@ -271,9 +271,9 @@ A change needs no restart. The game reads the event once per start of the game, 
 
 **The event's permitted ammunition** is judged per animal. A possessed animal permits only the event's silver ammunition, an event creature its own list, and a normal animal its species' list, without silver. The animal's coat says which it was. A coat that proves nothing (some hare, arctic fox, feral hog and female axis deer coats, every European rabbit) follows the hunt's event.
 
-A hunt's event is decided once, by its first connect, and kept to its end. In multiplayer it is the host's, whatever a guest's own setting says.
+A hunt's event is decided once, by its first connect, and kept to its end. After a server restart it uses the `event` then set, if the name is the same, so don't remove or rename an event in the same step as a restart while players hunt. In multiplayer it is the host's, whatever a guest's own setting says.
 
-<a id="later-content"></a>**Content of a later package** (#2454). An event animal or coat that a later version of the content package added or changed has that version as `min_content_version` in the facts file. A game with an older package is not sent it. A guest who lacks an animal the hunt can show is refused `content_missing`; a guest who lacks only a coat may join, and his game draws another coat. So don't give an event numbered coats that its own ammunition goes by: such a guest's harvests could then count against him. A launcher that reports no version counts as version 14. When publishing, deploy the server with the number first, then publish the package ([deploy.md](deploy.md)).
+<a id="later-content"></a>**Content of a later package** (#2454). An event animal or coat that a later version of the content package added or changed has that version as `min_content_version` in the facts file. A game with an older package is not sent it. A guest who lacks an animal the hunt can show is refused `content_missing`; a guest who lacks only a coat may join, and his game draws another coat. So don't give an event numbered coats that its own ammunition goes by: such a guest's harvests could then count against him. A game that has the event content but whose launcher reports no version counts as version 14. When publishing, deploy the server with the number first, then publish the package ([deploy.md](deploy.md)).
 
 <a id="hidden-event-missions"></a>**Outside its event a mission is hidden** (#2288). Its missions cannot be seen or activated on a community server, but progress is kept and still judged, so a harvest made before the end and reported after it counts and pays.
 
@@ -322,7 +322,7 @@ The operator defines competitions in `competitions` of `settings.json`. There is
 | `rule.pick` | `{"best": 1}` (default) or `{"sum": N}`, N up to 50 |
 | `prizes` | optional: `{"place": 1 to 3, "em", "gm", "trophy"}` |
 
-A wrong list stops the start; on a reload it is not applied and the log says why. Before a competition by weapon category, check that the category takes the weapons you mean: the finishes of a seasonal event are in no category, so name them by item id. Christmas 2026 coat ids: Yule Cat is lynx coat 14 (rare ones 109 to 111), the hat coats of the red fox are 87 to 89 (rare 98 to 108), and the reindeer Clarice is 90.
+A wrong list stops the start; on a reload, a list of the wrong form refuses the whole settings file, and an unknown species, coat, reserve or weapon refuses only the competitions. Before a competition by weapon category, check that the category takes the weapons you mean: the finishes of a seasonal event are in no category, so name them by item id. Christmas 2026 coat ids: Yule Cat is lynx coat 14 (rare ones 109 to 111), the hat coats of the red fox are 87 to 89 (rare 98 to 108), and the reindeer Clarice is 90.
 
 **Prizes are paid by hand** after the end, so that the kills can be reviewed first:
 
@@ -344,7 +344,7 @@ Missions come from the operator's `catalogue.json` (without it there are none); 
 
 **Progress.** The game keeps no mission state, so the server turns each objective's English title into a rule when it starts (`server/Server/Missions.cs`, `MissionConditions.cs`): harvest, spot, clue, arrive, start or present pickup, plus conditions on the animal, the weapon, the shot, the place and so on. Every condition must hold.
 
-- A mission's objectives count only in the reserves the mission lists.
+- Harvests, spots and clues count only in the reserves the mission lists (any reserve when it lists none), unless the title names its own.
 - One event finishes the first open objective it meets in each active mission (see [`finish_all`](#missions-finish-all)).
 - `Then ...` and `After ...` wait for the objectives before them.
 - In multiplayer a harvest objective counts for the player who picked the animal up, not the shooter, and nothing made in a multiplayer game counts for a single-player mission.
@@ -413,7 +413,7 @@ The player's position decides only when the hunt has no enter event of the place
 
 <a id="the-start-passes"></a>**The start passes** (#1308). The hunterscore recount and the mission check above read every account and can take minutes, so `serve` runs them after it listens, and only when something they read has changed. It keeps a stamp of the last complete run in `passes.stamp` of the data folder: the schema, the operator's mission files, the facts and catalogue, how every objective is read, `spawn_named_animals`, `offline_mode` and the server's build. One small pass runs before listening at every start: it adds missing skill rows of the add-on species.
 
-The passes are skipped when nothing they read changed (the server's build, the data and settings they judge by). A pass that fails logs `start passes: stopped, they run again at the next start` while the health check stays green, so watch the log for that line.
+A pass that fails logs `start passes: stopped, they run again at the next start` while the health check stays green, so watch the log for that line.
 
 - **Delete `data_dir/passes.stamp`** before the next start after a database copy is put back by hand ([deploy.md](deploy.md#backups)), or after a server image from before #1308 ran on the data ([deploy.md](deploy.md#rollback)). Such an image never writes the file, so the next start would skip its passes and players would keep results of the old rules.
 - **Install a new `mission_rules.json` before the restart of a deploy**, so that start's re-check already judges by it.
@@ -435,7 +435,7 @@ The files are in `mission_texts_dir` on the data volume ([deploy.md](deploy.md#t
 
 `dotnet run --project server/Server -- mission-texts <folder> build <english catalogue.json> <apps folder>`, then `todo` and `check`. Add translations to `<lang>.mt.json`, `check`, upload and restart. `<lang>.fix.json` corrects the original's text. `check` refuses a lost protected name (species, reserves, weapons and so on as the game shows them).
 
-Names the operator writes in settings or facts (competitions, trophies, coats, event toasts) are translated in the same files, with keys such as `k<competition id>.name` (`OperatorKeys` in [`MissionTexts.cs`](../server/Server/MissionTexts.cs)).
+Names the operator writes in settings or facts (competitions, trophies, coats, event toasts) are translated in the same files, with keys such as `k<competition id>.name` ([`MissionTexts.cs`](../server/Server/MissionTexts.cs)).
 
 The game's toast font lacks some letters; a toast that needs one is sent in English.
 
@@ -491,7 +491,7 @@ Species boards rank each hunter's best score and longest shot per season; season
 
 ## Per-player aggregates
 
-Boards, event campaign counts and competition entries are kept per account in tables of their own. A new write that changes whether a harvest counts must call `Aggregates.Rebuild` ([`Aggregates.cs`](../server/Server/Aggregates.cs)). Check with `admin campaign-check` or `admin competition-check <copy of state.db>`.
+Boards, event campaign counts and competition entries are kept per account in tables of their own. Check them ([`Aggregates.cs`](../server/Server/Aggregates.cs)) with `admin campaign-check` or `admin competition-check <copy of state.db>`.
 
 ## Who sees whom
 
@@ -601,7 +601,7 @@ For payments made before the log existed: with the server stopped, after `backup
 
 ## Placed items and stacks
 
-The server keeps where a player placed an item and how many units each stack holds. A used-up consumable stack is deleted at the next connect. `admin used-up-stacks` and `admin empty-ammo` delete leftovers from before (dry run without `--apply`).
+The server keeps where a player placed an item and how many units each stack holds. A used-up consumable stack is deleted at the next connect. `admin used-up-stacks` deletes leftover empty stacks from before (dry run without `--apply`); `admin empty-ammo` is run once, with the server stopped, as `--apply --undo <new file>`.
 
 ### Bait feeders
 
@@ -617,7 +617,7 @@ Settings, Game Management on the website and in the launcher changes a player's 
 
 ## Taxidermy
 
-A harvest made here can be taxidermized or its skull mounted once, within 72 hours, in game or from the player's hunt page, for 10 em$ or 2,000 gm$ (facts file). Not for disqualified kills; skull mounts only for species with a skull. A kill mounted before the ammunition rule reached stored kills keeps its mount because it was paid for; `admin ethics` only flags it `kept`. The operator can list and undo mounts ([Admin API](#admin-api)).
+A harvest made here can be taxidermized or its skull mounted once, within 72 hours, in game or from the player's hunt page, for 10 em$ or 2,000 gm$ (facts file). Not for disqualified kills or carcasses that were picked up; skull mounts only for species with a skull. A kill mounted before the ammunition rule reached stored kills keeps its mount because it was paid for; `admin ethics` only flags it `kept`. The operator can list and undo mounts ([Admin API](#admin-api)).
 
 ## Loadouts
 
@@ -739,7 +739,7 @@ With `unlimited_fuel` on (the default) fuel is free and not sold. A vehicle owne
 
 ## Buying from the website
 
-The website and launcher sell at the store's prices, sales and limits, for em$ or gm$. An item with no gm$ price is not sold for gm$.
+The website and launcher sell at the store's prices, sales and limits, for em$ or gm$.
 
 ## Selling back
 
@@ -757,7 +757,7 @@ See [server/sign-in.md](server/sign-in.md#session-guard).
 
 ## A player's own rename
 
-Players rename themselves under Settings, once per `rename_cooldown_days` (30; the first is free). The old handle stays reserved for its owner that long, also after `admin rename`, but old profile links stop working. A rename is refused during a hunt, for banned accounts and while a claim waits; a [held](#operator-holds) account's waits for you.
+Players rename themselves under Settings, once per `rename_cooldown_days` (30; the first is free). The old handle stays reserved for its owner that long, also after `admin rename`, but old profile links stop working. A rename is refused during a hunt, for banned accounts and while a claim or an uploaded backup waits; a [held](#operator-holds) account's waits for you.
 
 ## Steam licence
 
@@ -841,13 +841,13 @@ The server stores the game's errors and abnormal ends for known accounts, withou
 
 ## Network logs
 
-Providers in some countries cut connections to the server's Cloudflare host: starts that never connect, black in-game pages. To measure it each hunt records country, network number, IP address and longest heartbeat silence.
+Providers in some countries cut connections to the server's Cloudflare host: starts that never connect, black in-game pages. To measure it each hunt records country, network number, IP address and longest heartbeat silence. The addresses an account signs in and plays from are kept as well, for the IP bans.
 
 **Add the Cloudflare rule that sets `X-Client-ASN` before the server reads it** ([deploy.md](deploy.md#the-network-number-header)), for every new zone too, or visitors can write any value.
 
 `admin traffic [--country XX] [--since <time>] [--gap <seconds>]`: a provider problem shows as one country's `failed %` and `heartbeat gaps` against the others'. A hunt silent for 120 s is closed, so gaps mostly show silences the game recovered from; longer cuts show under `no disconnect`.
 
-**Privacy promise.** Addresses are kept 14 days at most (longer for banned, locked or held accounts). The privacy page says connection data goes after three months at most unless kept for security; with bucket backups an address lasts about 22 days. Check that sum before keeping anything longer. A local copy not proven to be in the bucket is never deleted, and `pre-*`/`post-*` copies have no age limit: remove hand-kept ones before 75 days ([deploy.md](deploy.md#old-copies)). Deleting an account does not reach backups.
+**Privacy promise.** Addresses are kept 14 days at most (longer for banned, locked or held accounts). Alerts in the review channel hold addresses too (held accounts, session alerts), and stay until you delete them. The privacy page says connection data goes after three months at most unless kept for security; with bucket backups an address lasts about 22 days. Check that sum before keeping anything longer. A local copy not proven to be in the bucket is never deleted, and `pre-*`/`post-*` copies have no age limit: remove hand-kept ones before 75 days ([deploy.md](deploy.md#old-copies)). Deleting an account does not reach backups.
 
 ## IP bans
 
@@ -862,7 +862,7 @@ admin ban-ip --sync                # reconcile Cloudflare
 
 IPv6 bans the /64. Too wide, private or shared (CGNAT), Cloudflare's and proxy ranges are refused.
 
-- **Preview first.** More accounts than the player's own mean a shared address (mobile or CGNAT looks like a home). A ban cuts everyone's running hunt at the next heartbeat. Then ban the account alone, or a narrower range.
+- **Preview first.** More accounts than the player's own mean a shared address (mobile or CGNAT looks like a home): then ban the account alone, or a narrower range. A ban cuts everyone's running hunt at the next heartbeat.
 - `--with-ips` shows no preview: list addresses with `review diagnostics <account>` and preview each.
 - Unbanning does not restore website sessions the ban ended; game tokens work again.
 - After adding to `trusted_proxies`, run `ban-ip --list`: a ban holding the new entry is not enforced at all. Ban the other parts separately and lift the old row.
@@ -913,7 +913,7 @@ cd ~/web && docker compose exec -T server dotnet server.dll admin news add --tit
 
 Archive pairs in `<data_dir>/content/` go to the launcher and the game ([launcher.md](launcher.md#content-packages)). The server only serves them: the list is signed offline, so a stolen server cannot make a launcher accept a file. Steps: [deploy.md](deploy.md#the-content-packages).
 
-With `content_sign_in` (default off) only a signed-in player who is not banned or locked gets them ([before you switch it on](#settings-a-community-server-should-decide)). `admin content-counts` shows downloads per day. A harvest records which published list was live (see [Client-side species](server/lodges.md#lodges-and-trophy-visibility)), so keep old `list.json` files.
+With `content_sign_in` (default off) only a signed-in player who is not banned or locked gets them ([before you switch it on](#settings-a-community-server-should-decide)). `admin content-counts` shows downloads per day. A harvest of a seasonal or add-on animal records which published list was live (see [Client-side species](server/lodges.md#lodges-and-trophy-visibility)), so keep old `list.json` files.
 
 ## Operator holds
 
@@ -925,9 +925,9 @@ admin hold-account <account | Steam id> [reason]         admin unhold-account <.
 admin hold-note <account> "<text>"    admin hold --list    admin hold --report <account> [--days N]
 ```
 
-A held profile's claims wait for you. A held account's claims, renames and uploads wait; its addresses and reports are kept; sign-ins, starts, lookups and hunts alert `review_webhook`; it gets no referral rewards and no trophy feed posts. Otherwise it plays as usual and sees nothing special. Those Discord messages stay until you delete them. Decide renames with `review approve|reject n<id>`.
+A held profile's claims wait for you. A held account's claims, renames and uploads wait; its addresses and reports are kept; sign-ins, starts, lookups and hunts alert `review_webhook`; as a recruiter it is paid nothing and it is not counted as someone's recruit, but it still gets its own welcome reward; it gets no trophy feed posts. Otherwise it plays as usual and sees nothing special. Those Discord messages hold addresses and stay until you delete them. After `unhold-account`, run `admin referral pay-qualified` (dry run, then `--apply`) for the referral steps it reached meanwhile. A hold follows the Steam id, so it survives a delete. Decide renames with `review approve|reject n<id>`.
 
-Flags on a held hunt are hints, not proof. *Harvests per hour* fires for a hunt of 20 minutes or more, with at least 20 server hunts on the reserve (same length, last 14 days, no held, banned or locked accounts), above their 95th percentile. The other rules are in `HoldReport.cs`.
+Flags on a held hunt are hints, not proof. *Harvests per hour* fires for a hunt of 20 minutes or more, with at least 20 server hunts on the reserve (also 20 minutes or more, last 14 days, no held, banned or locked accounts), above their 95th percentile. The other rules are in `HoldReport.cs`.
 
 ## Account locks
 
@@ -966,11 +966,11 @@ The service decides on hunts, solo-only players and harvests a game brought to o
 | left-out brought harvest | off others' boards, galleries and counts | stays on the shooter's views |
 | solo-only | nobody can join a game he hosts | joins no game |
 
-Missions, referral rewards, achievements and wallet are unchanged. `admin brought-harvests <hash>` lists them, `admin restore-brought <hash>` puts all back.
+Missions, referral rewards, achievements and wallet are unchanged. `admin brought-harvests <ref>` lists a player's brought harvests (`<ref>`: his value in the anti-cheat service's calls), `admin restore-brought <ref>` puts them all back.
 
 ## Picture commands and the running server
 
-Commands that write or delete pictures or accounts run inside a running server, which needs a listener marked `"admin": true`; without one they change nothing. The data folder must be a local file system. If the server stops during a restore, check the account afterwards.
+Commands that write or delete pictures or accounts run inside a running server, which needs a listener marked `"admin": true`; without one they change nothing. With the server stopped they run on their own. The data folder must be a local file system. If the server stops during a restore, check the account afterwards.
 
 ## Admin API
 

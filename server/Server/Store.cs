@@ -2526,13 +2526,13 @@ public sealed class Store
         PurgeDeletions(now);
     }
 
-    /// <summary>Days an address is kept: a hunt's (`expeditions.ip`; its country and network stay with the hunt) and an account's (`account_ips`), except for an account whose ban lasts or that is held.
+    /// <summary>Days an address is kept: a hunt's (`expeditions.ip`; its country and network stay with the hunt) and an account's (`account_ips`), except for an account that is banned (a ban that lasts), locked or held.
     /// A public promise depends on it: the privacy text (`Data.Keep.Text`) says connection data is gone after at most three months, and an address stays up to about 22 days with working backups (14 in the database
     /// and 8 in the bucket; about 21 without the bucket, with seven daily copies). Before raising this or the days a backup stays, check that sum and the text.</summary>
     public const int IpDays = 14;
 
     /// <summary>Clears the address of every hunt that started, and deletes every account address last seen, more than <c>IpDays - 1</c> days before <paramref name="now"/> (at startup and in the daily purge), so that with a purge a day apart no address is older than <see cref="IpDays"/> days;
-    /// the addresses of an account that is banned or held now stay (the next purge after its unban or unhold clears them). The number of hunts cleared.</summary>
+    /// the addresses of an account that is banned, locked or held now stay (the next purge after its unban, unlock or unhold clears them). The number of hunts cleared.</summary>
     public int ClearOldIps(long now)
     {
         using var con = Open();

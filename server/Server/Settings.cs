@@ -190,7 +190,7 @@ public sealed class Settings
         cfg["cloudflare_zone_id"] = cloudflareZone;
         // error tracking (ErrorReports.cs, docs/server.md#error-tracking): the operator's DSN (never committed) and the environment its events are filed under. No DSN: the SDK is never started
         cfg["sentry_dsn"] = SentryDsn(root);
-        cfg["sentry_environment"] = Text(root, "sentry_environment");
+        cfg["sentry_environment"] = Text(root, "sentry_environment");  // the environment name on Sentry's events; unset: production
         // what the server stores for the operator (Uploads.cs): zips and bytes an account may have waiting or refused, bytes on the whole server, and the data disk's free bytes below which uploads stop
         cfg["upload_account_files"] = Whole(root, "upload_account_files", Uploads.AccountFilesDefault, 1);
         cfg["upload_account_bytes"] = Whole(root, "upload_account_bytes", Uploads.AccountBytesDefault, 1);

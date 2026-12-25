@@ -307,7 +307,7 @@ public sealed partial class State
     }
 
     /// <summary>`finished` objectives of the row's mission are stored; when they are all, the day is completed: its gm$ are paid (update 15 and a wallet row), the game is told (update 17) and the day is counted.</summary>
-    // Update 17 only makes the client count the day for its achievements; the original showed the player nothing for it, and no capture holds a completed daily mission.
+    // Update 17 only makes the client count the day for its achievements; the original showed the player nothing for it, and no saved reply shows a completed daily mission.
     void DailyFinish(Db con, JsonObject s, Daily d, List<long> finished, Action<JsonObject> now, double? paidAt = null)
     {
         var day = Py.L(s["day"]);

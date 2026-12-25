@@ -17,7 +17,7 @@ Restores the zip and prints the report: what was restored, what was dropped and 
 - For an account that exists, the database is first copied to `state.db.bak-<UTC time>`. The zip is kept as `restores/<account id>/<SHA-256>.zip`.
 - The account takes the zip's name if the name is allowed and free. Otherwise it keeps its own (a new one is named `user-<user id>`) and the report warns. A new account whose zip names another account's handle is refused.
 - A zip with a wallet replaces the account's wallet. One without a wallet (a public zip) leaves it. An account that no zip has restored before keeps up to 1,000 em$ of its own if the zip holds less. Missing start kit items are added.
-- Exit code 1: a refused or unreadable zip, a `--account` that does not exist, or the handle refusal above.
+- Exit code 1: a refused or unreadable zip, a `--account` that does not exist, or the handle refusal above. It is also 1 when the account is restored but not all its pictures were stored: the message says so. Then run `import pictures`, not the import again.
 
 ```
 dotnet run --project server/Server -c Release -- import pictures <zip> --account <id>
@@ -57,7 +57,7 @@ Order:
 
 1. Deploy, and let the new server start once: the repair covers only restores made before that first start. Do it soon: a later restore can hide one owed item without a line in the list.
 2. Run the list and read it. It can list an item that you already gave back or took back by hand. A line's `restored` count shows copies marked as a restore's; one may be an item you gave back by hand and marked with `admin mark-restored`.
-3. Stop the server, run [`backup`](../deploy.md#backups), then run with `--apply --undo <new file>` (an existing file is refused).
+3. Stop the server, run [`backup`](../deploy.md#backups), then run with `--apply --undo <new file>` (an existing file is refused). Stop the server for `--restore <undo file> --apply` too.
 4. Keep the undo file. `--restore` is the only way back, and the items the repair could not decide (`undecided`) are recorded only there. It takes back only what is still as the repair wrote it.
 
 Not given back, only counted: a copy over the limit, a lodge of a type the account has, consumables, paid services and bundles. Not recoverable at all: skills and trophies (skills from a [backup](../deploy.md#backups) by hand, or estimated with [`admin restore-skills`](../server.md#restore-skills)), an item with no record, and rewards an older own-backup restore removed with their records.
@@ -66,7 +66,7 @@ Not given back, only counted: a copy over the limit, a lodge of a type the accou
 
 A signed-in player uploads a zip on the website or in the launcher. **Nothing is restored automatically**: every readable zip waits for the operator.
 
-- A user id is restored once, ever. A zip with a restored id, or with an id another account holds, is refused and nothing is kept.
+- A user id is restored once, until that restore is revoked or the account is deleted. A zip with a restored id, or with an id another account holds, is refused and nothing is kept.
 - A zip that arrived whole but cannot be read as a backup is kept as a refused zip. The player sees why.
 - A zip may be at most 1 GiB. One upload runs at a time per account, four on the whole server.
 - An account may have 3 stored zips (waiting plus refused) and 1 GB of them. The server takes at most 5 GB and none with less than 10 GB of free disk (settings `upload_account_files`, `upload_account_bytes`, `upload_total_bytes`, `upload_min_free_bytes`). A player cannot remove a stored zip. Only `review reject` or "Delete my data" frees the room, so **reject zips you will not restore**. Nothing deletes a refused zip by time.
@@ -84,7 +84,7 @@ Beside a running server the command runs inside it. `list` shows the kept zips, 
 - **Whether the Steam id matches is information, not proof**: anyone holding a zip can edit it. Only our backup tool writes a Steam id, so a zip of another tool always shows "does not match".
 - **Approve** replaces the profile as an import does. There is no database copy: the kept zip in `restores/<account id>/` is the way back, so do not delete it. An account that has not played takes the zip's user id; one that has played keeps its own ([ADR 0009](../adr/0009-restore-a-zip-onto-an-account-that-has-played.md)). The account takes the zip's name if it may; `--keep-handle` keeps its own. A refused approve leaves the zip with the reason as its note.
 - A public save that belongs to the account's own archive claim is merged instead: approving it only adds what the claim lacked.
-- **Reject** deletes the zip (a refused one too). The reason you type is shown to the player as typed, untranslated, in the inbox and on the website: write it for them.
+- **Reject** deletes the zip (a refused one too). For a waiting zip or claim, the reason you type is shown to the player as typed, untranslated: write it for them. For a refused zip or a rename it is not used.
 
 ## Undo a restore
 
@@ -92,15 +92,22 @@ Beside a running server the command runs inside it. `list` shows the kept zips, 
 admin revoke <account> [--delete] [--force] [--apply] [reason]
 ```
 
-Without `--apply` it only lists what would go. It takes back every restore and claim of the account: the account is back to the starting profile (items, trophies, lodges, achievements, restored gallery, friends, skills, and the wallet if a zip was restored), the copies the restore had kept go too, and the restored user id is free again. Hunts, kills and photos taken here stay, and so does the zip, so you can import the right one afterwards.
+Without `--apply` it only lists what would go. It takes back every restore and claim of the account: the account is back to the starting profile (items, trophies, lodges, achievements, missions, loadouts, challenges, restored gallery, imported trophy shots without a kill, friends, avatar, skills, and the wallet if a zip was restored), the copies the restore had kept go too, a name the restore gave becomes `user-<id>`, and the restored user id is free again. Hunts, kills and photos taken here stay, and so do the kept zips, so you can import the right one afterwards. The player gets the reason in the inbox.
+
+Nothing undoes a revoke: read the dry run, run [`backup`](../deploy.md#backups), then add `--apply`.
 
 - It refuses an account that has played since the restore, or that restored its own backup on top of a claim, unless `--force`.
-- If the zip gave the account its user id, only `--delete` works. **The delete removes `restores/<id>/`, zip included: copy the zip elsewhere first.** Do not delete an account just to fix a wrong restore.
+- If the zip gave the account its user id (usual for an account that had not played), only `--delete` works, and everything done on the account is lost. The reason reaches nobody, so tell the player yourself.
+  1. Copy all of `restores/<id>/` to a folder outside it (on the VPS, on the data volume): the delete removes it.
+  2. Run `admin revoke <account> --delete` and read it, then `backup`, then add `--apply` (with `--force` if it is refused because the account has played).
+  3. The player signs in again and gets a new account. Its number is in the sign-up [alert](../server.md#discord-alerts) (`signup_webhook`), else in the `accounts` table of `state.db`.
+  4. If a `<name>.pictures.zip` lies beside the right zip, copy it to `restores/<new id>/`. Then run `import backup <right zip> --account <new id>`.
+- In every other case do not delete the account: a revoke without `--delete` keeps the zips.
 - A claim is revoked the same way ([Revoking a restore](../server.md#revoking-a-restore)).
 
 ## <a id="what-a-delete-keeps"></a>Delete my data
 
-The player's button, and `admin revoke --delete`, remove the account and everything of it: rows, sessions and tokens, pictures, kept zips and reports. If a picture cannot be deleted first (the picture store is down), nothing of the account is removed and the player can try again. Signing in again later makes a new account.
+The player's button, and `admin revoke --delete`, remove the account and everything of it: rows, sessions and tokens, pictures, kept zips and reports. If a picture cannot be deleted first (the picture store is down), the account stays, though some pictures may be gone already, and the player can try again. Signing in again later makes a new account.
 
 **By hand after a failure.** An alert or warning that pictures remained means: remove the objects under `photos/<id>/` and `photos/-<id>/` once the store is back. A log line that a folder remains means: remove that folder. Nothing tries again. Likewise, if moving pictures to an adopted user id fails part way, the rest stay under the old id until you move them.
 
