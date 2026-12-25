@@ -9,6 +9,7 @@ use crate::game::Game;
 pub mod animation_list;
 pub mod antler_location;
 pub mod arrow_bone;
+pub mod blind_seat;
 pub mod body_remove;
 pub mod box_announce;
 pub mod built_in_sight;
@@ -320,6 +321,7 @@ pub fn apply_all(
     );
     fix!("empty_ammo", empty_ammo::EmptyAmmo::KNOWN.apply(game),);
     fix!("screen_ratio", screen_ratio::ScreenRatio::KNOWN.apply(game),);
+    fix!("blind_seat", blind_seat::BlindSeat::KNOWN.apply(game),);
     fix!("log_lock", log_lock::LogLock::KNOWN.apply(game),);
     true
 }
@@ -368,6 +370,7 @@ mod tests {
         let mut fixes = with_checks!(
             animation_list::AnimationList,
             arrow_bone::ArrowBone,
+            blind_seat::BlindSeat,
             body_remove::BodyRemove,
             box_announce::BoxAnnounce,
             built_in_sight::BuiltInSight,
@@ -453,7 +456,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 60);
+        assert_eq!(fixes.len(), 61);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
