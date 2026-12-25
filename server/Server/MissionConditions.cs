@@ -165,8 +165,19 @@ public sealed partial class State
     /// <summary>Does the condition count up to its `Min` over several events: a sequence, or more than one clue of an animal?</summary>
     static bool IsCount(Test t) => (IsSequence(t.Check) || t.Check == Check.Clue) && t.Min > 1;
 
-    /// <summary>The condition whose count an objective shows (the largest `Min`; a title gives one); null for a rule that counts nothing, which stays done or not done.</summary>
-    static Test? CountOf(Rule r) => r.Unknown ? null : r.Tests?.Where(IsCount).MaxBy(t => t.Min);
+    /// <summary>The condition whose count an objective shows; null for a rule that counts nothing, which stays done or not done, and for one with two counted conditions (`3 tracks from a second Deer`), which one number cannot tell.</summary>
+    static Test? CountOf(Rule r)
+    {
+        Test? counted = null;
+        foreach (var t in r.Unknown ? [] : r.Tests ?? [])
+            if (IsCount(t))
+            {
+                if (counted is not null)
+                    return null;
+                counted = t;
+            }
+        return counted;
+    }
 
     /// <summary>What one event says of a counted objective: how far it got (`Count` of the condition's `Min`), and for a condition with a time window the second each counted event, or animal, stops counting at (`Until`).</summary>
     sealed record Reading(int Count, double[]? Until);

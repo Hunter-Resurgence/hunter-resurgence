@@ -238,18 +238,22 @@ public sealed partial class State
             SaveDaily(con, s);
     }
 
-    /// <summary>A daily mission that holds a count is counted again from the day's stored events: one of them stopped counting. Nothing is finished.</summary>
+    /// <summary>A daily mission with a counted objective is counted again from the day's stored events: one of them started or stopped counting. Nothing is finished.</summary>
     void DailyRecount(Db con)
     {
-        if (dailies.Count == 0 || con.Scalar("SELECT body FROM daily_missions WHERE account_id = $a AND json_extract(body, '$.counts') IS NOT NULL") is not string text)
+        if (dailies.Count == 0 || con.Scalar("SELECT body FROM daily_missions WHERE account_id = $a") is not string text)
             return;
         var s = Parse(text).AsObject();
-        if (Py.Truthy(s["done"]) || MissionOf(s) is not { } d || DailyCounts(s).Count == 0)
+        // a row with `since` has its day judged, and counted, at its next event (<see cref="DailyJudge"/>)
+        if (Py.Truthy(s["frozen"]) || Py.Truthy(s["done"]) || s["since"] is not null || MissionOf(s) is not { } d || !d.Def.Objectives.Any(o => CountOf(o.Rule) is not null))
             return;
         var from = Math.Max(DayStartEvent(con, s), s["from"] is { } first ? Py.L(first) : 0);
         var (begun, hunt) = (BeginOf(s), LatestHunt(con));
         var seen = RecordedOf(con, from, spots: true).Where(e => e.Ts >= begun && e.Ts < begun + 86400).ToList();
-        SetDailyCounts(s, CountsFrom(d.Def, Ids(s["objectives"]).ToList(), from, hunt, kind => Enumerable.Reverse(seen).Where(e => e.Kind == kind)));
+        var counts = CountsFrom(d.Def, Ids(s["objectives"]).ToList(), from, hunt, kind => Enumerable.Reverse(seen).Where(e => e.Kind == kind));
+        if (Py.Dumps(counts) == Py.Dumps(DailyCounts(s)))
+            return;
+        SetDailyCounts(s, counts);
         SaveDaily(con, s);
     }
 

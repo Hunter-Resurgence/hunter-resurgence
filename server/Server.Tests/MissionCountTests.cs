@@ -254,6 +254,73 @@ public class MissionCountTests : MissionTestBase
         Assert.Equal("1/3", Daily());
     }
 
+    [Fact]
+    public void TestTheDaysFirstHarvestCountsOnceItsFlagIsCleared()
+    {
+        state = Timed("flag-first.db", Catalogue([]), facts: DailyDeer);
+        state.DailyActivate(ME);
+        Launch();
+        var kill = Flagged(() => Deer(1));
+        Assert.Equal("0/3", Daily());
+        Assert.True(state.HarvestFlagDecide(ME.ToString(), kill, true).Ok);
+        Assert.Equal("1/3", Daily());
+        Deer(2);
+        Assert.Equal("2/3", Daily());
+    }
+
+    [Fact]
+    public void TestARuleWithTwoCountsShowsNone()
+    {
+        state = Timed("two-counts.db", Mission(["ID 3 tracks from a second Test Deer", Within]));
+        ActivateAll();
+        Hb(Clue(1, 2));
+        Assert.Equal("-,0/3", Shown());
+    }
+
+    [Fact]
+    public void TestABackfillCountsTheMissionItActivates()
+    {
+        const string two = """
+            {"missions": [
+              {"id": 9001, "title": "First", "dependencies": [], "rewards": [], "objectives": [{"id": 0, "title": "Harvest a Test Deer"}, {"id": 1, "title": "Harvest a Test Deer from over 100 meters"}]},
+              {"id": 9002, "title": "Second", "dependencies": [9001], "rewards": [], "objectives": [{"id": 0, "title": "Harvest three Test Foxes within 30 minutes."}]}]}
+            """;
+        state = Timed("backfill.db", two);
+        state.MissionCall(ME, "update_automatic_activation", Encoding.ASCII.GetBytes("auto_mission_activate=true"));
+        ActivateAll();
+        Hb(Shot(1, distance: 15000));  // finishes the first objective only
+        Fox(2);
+        state = New("backfill.db", two, rules: new JsonObject { ["9001"] = new JsonObject { ["finish_all"] = true } });
+        state.Clock = () => now;
+        state.RecheckMissions(backfill: true, apply: true).ToList();
+        Assert.Equal("1", Completed());
+        Assert.Equal("1/3", Shown(mission: 9002));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TestARowThatChangesBetweenTheStartsReadAndItsWriteIsCountedAgain(bool heartbeat)
+    {
+        state = Timed($"race-{heartbeat}.db", Mission([Within]));
+        Launch();
+        ActivateAll();
+        Fox(1);
+        Sql("UPDATE missions SET counts = NULL WHERE account_id = $a");
+        var reads = 0;
+        state.AfterRecountRead = _ =>
+        {
+            if (reads++ > 0)
+                return;
+            if (heartbeat)
+                Fox(2);  // the heartbeat's count is the newer one: the read's is not written over it
+            else
+                Sql("UPDATE missions SET counts = '{}' WHERE account_id = $a");  // a change that leaves the count wrong: the next round writes it
+        };
+        state.ConfirmMissions();
+        Assert.Equal(heartbeat ? "2/3" : "1/3", Shown());
+    }
+
     static readonly Facts DailyDeer = Facts.Parse("""
         {"format": 1,
          "reserves": [{"id": 2, "name": "Test Reserve", "species": [1]}],

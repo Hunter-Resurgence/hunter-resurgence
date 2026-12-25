@@ -187,7 +187,10 @@ public sealed partial class State
                 con.Begin();  // what the start would write is written in this transaction and rolled back: the write lock is held for those writes (and the judging of what they changed, in memory), not for the judging of the account
                 ConfirmAccountPass(con, report, found, every: every);
                 if (apply)
+                {
+                    Recount(con);  // a mission it activated counts the events since the one that completed its predecessor
                     con.Commit();
+                }
                 else
                     con.Rollback();
             }
@@ -431,6 +434,9 @@ public sealed partial class State
         DailyRecount(con);
     }
 
+    /// <summary>A test's hook: called after a read of <see cref="RecountAtStart"/> found counts to write and before it writes them, where a heartbeat can land.</summary>
+    internal Action<long>? AfterRecountRead;
+
     /// <summary>The same for the start: counted in a read snapshot, which takes no lock, and written in one short transaction; a mission whose row changed meanwhile is counted again.</summary>
     void RecountAtStart(long account)
     {
@@ -442,6 +448,7 @@ public sealed partial class State
             look.Rollback();
             if (due.Count == 0)
                 return;
+            AfterRecountRead?.Invoke(account);
             using var con = Con(account);
             con.Begin();
             var changed = false;
