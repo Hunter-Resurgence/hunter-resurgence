@@ -11,7 +11,7 @@ pub struct DeadBirds {
     pub site: u32,
     /// Offset of the function it calls, which takes the file's id and the number of bodies as its first two stack arguments.
     pub create: u32,
-    /// The ids of the four files: ducks, Canada goose, snow goose, magpie goose.
+    /// The ids of the files: ducks, Canada goose, the three sizes each of snow goose and magpie goose.
     pub files: [u32; 8],
     pub checks: &'static [(u32, &'static str)],
 }
@@ -129,7 +129,7 @@ mod tests {
     }
 
     #[test]
-    fn the_routine_is_the_four_files_the_number_and_the_jump() {
+    fn the_routine_is_the_files_the_number_and_the_jump() {
         // page above the image and below it; the jump's distance worked out from the two addresses alone
         for (image, page, jump) in [(IMAGE, PAGE, "ACF48BFC"), (HIGH, 0x0020_0000, "ACF42B08")] {
             let expected = [
@@ -178,7 +178,7 @@ mod tests {
     }
 
     #[test]
-    fn only_the_shipped_number_of_the_four_bird_files_is_raised() {
+    fn only_the_shipped_number_of_these_bird_files_is_raised() {
         let code = KNOWN.code(IMAGE, PAGE);
         for file in KNOWN.files {
             assert_eq!(48, run(&code, file, 12));
