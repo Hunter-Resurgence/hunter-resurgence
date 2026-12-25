@@ -1254,7 +1254,7 @@ void Admin(string[] a)
         if (AdminApi.ResolveAccount(loaded, target) is not { } id) { Die($"no account {target}"); return; }
         var done = OpenClaims(loaded).Revoke(id, delete, force, apply, reason, new Uploads(loaded, settings.DataDir));
         foreach (var (kind, n) in done.Counts) Console.WriteLine($"{kind}: {n}");
-        if (done.Status != 200) Die($"refused: {done.Message}");
+        if (done.Status != 200) Die($"refused: {Shown(done.Message)}");
         Console.WriteLine(done.Message);
         return;
     }
@@ -1486,7 +1486,7 @@ void Import(string[] a)
             Console.WriteLine($"avatar: {avatar}");
         }
         catch (RestoreException e) { Die($"refused: {Shown(e.Message)}"); }
-        catch (IOException e) { Die($"cannot read: {e.Message}"); }
+        catch (Exception e) when (e is IOException or InvalidDataException) { Die($"cannot read: {Shown(e.Message)}"); }
         return;
     }
     if (a.Length is not (2 or 4) || a[0] != "backup" || (a.Length == 4 && (a[2] != "--account" || !long.TryParse(a[3], out var id) || id < 1)))
@@ -1502,7 +1502,7 @@ void Import(string[] a)
         Console.Write(Restorer.Import(state, a[1], account, settings.DataDir, PictureLinks.FromCfg(settings.Cfg)).Report);
     }
     catch (RestoreException e) { Die($"refused: {Shown(e.Message)}"); }
-    catch (IOException e) { Die($"cannot read: {e.Message}"); }
+    catch (Exception e) when (e is IOException or InvalidDataException) { Die($"cannot read: {Shown(e.Message)}"); }
 }
 
 void Review(string[] a)
@@ -1559,7 +1559,7 @@ void Review(string[] a)
         case "list":
             var kept = uploads.List();
             foreach (var p in kept)
-                Console.WriteLine($"{p.Id}\taccount {p.Account}\tuser id {p.UserId}\thandle {Shown(p.Handle ?? "(unreadable)")}\t{DateTimeOffset.FromUnixTimeSeconds(p.Ts):u}\t{(p.SteamMatch ? "steam id matches" : "steam id does not match")}\t{p.Note}");
+                Console.WriteLine($"{p.Id}\taccount {p.Account}\tuser id {p.UserId}\thandle {Shown(p.Handle ?? "(unreadable)")}\t{DateTimeOffset.FromUnixTimeSeconds(p.Ts):u}\t{(p.SteamMatch ? "steam id matches" : "steam id does not match")}\t{Shown(p.Note)}");
             var waiting = claims.Waiting();
             var refusedZips = uploads.ListRefused();
             foreach (var z in refusedZips)
@@ -1593,12 +1593,12 @@ void Review(string[] a)
             if (isClaim)
             {
                 var claimed = claims.Approve(id, keep);
-                if (claimed.Kind != "restored") Die($"refused: {claimed.Message}");
+                if (claimed.Kind != "restored") Die($"refused: {Shown(claimed.Message)}");
                 Console.WriteLine(claimed.Message);
                 break;
             }
             var done = uploads.Approve(id, keepHandle: keep);
-            if (done.Kind != "restored") Die($"refused: {done.Message}");
+            if (done.Kind != "restored") Die($"refused: {Shown(done.Message)}");
             Console.WriteLine($"approved {id}, account {zipAccount}");
             Console.WriteLine(done.Message);
             Console.Write(done.Report);
@@ -1639,7 +1639,7 @@ void ClaimCommand(string[] a)
     var account = AdminApi.ResolveAccount(state, a[0]);
     if (account is null) Die($"no account {a[0]}");
     var done = OpenClaims(state).Claim(account!.Value, a[1], useOldName: !keep, confirmOverwrite: true, byOperator: true);
-    if (done.Kind != "restored") Die($"refused: {done.Message}");
+    if (done.Kind != "restored") Die($"refused: {Shown(done.Message)}");
     Console.WriteLine(done.Message);
 }
 

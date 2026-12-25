@@ -663,6 +663,29 @@ public class ProgramCommandTests : IDisposable
     }
 
     [Fact]
+    public void WhatAZipSaysCannotBreakALineOfItsReportOrOfTheReviewList()
+    {
+        var state = Seed();
+        var marked = TestZip.Own().Replace("Skill_list.json", """{"weapon":{"a\n\u001bb":1},"tracking":[],"spotting":[]}""").Write(host.Root, "marked.zip");
+        Assert.Contains(Ok("import", "backup", marked, "--account", Alice.ToString()), l => l.Contains("skill weapon entry \"a??b\""));
+
+        // one zip that waits for the operator and one that was refused, as the upload leaves them
+        var data = host.Data;
+        var kept = Directory.CreateDirectory(Path.Combine(data, "restores", Bob.ToString())).FullName;
+        File.Copy(TestZip.Own(uid: "1002", handle: "zip\\nname").Write(host.Root), Path.Combine(kept, "abc.zip"));
+        using (var con = state.Store.Open(Bob))
+            con.Exec("INSERT INTO uploads (account_id, ts, zip_sha256, user_id, note) VALUES ($a, 1, 'abc', 1002, 'lodge ' || char(10) || 'refused')");
+        var refused = Directory.CreateDirectory(Path.Combine(data, "refused", Bob.ToString())).FullName;
+        File.WriteAllText(Path.Combine(refused, new string('d', 64) + ".zip"), "x");
+        File.WriteAllText(Path.Combine(refused, new string('d', 64) + ".reason"), "bad\r\u001bzip");
+
+        var list = Ok("review", "list");
+        var waiting = Assert.Single(list, l => l.Contains("\thandle zip?name\t"));
+        Assert.EndsWith("\tlodge ?refused", waiting);
+        Assert.EndsWith("\tbad??zip", Assert.Single(list, l => l.Contains("\trefused\t")));
+    }
+
+    [Fact]
     [Trait("Category", "Integration")]
     public void ReviewSaysNothingWaitsAndRefusesWhatIsNotThere()
     {

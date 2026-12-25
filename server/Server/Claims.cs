@@ -214,7 +214,7 @@ public sealed class Claims(State state, Archive archive, string dataDir)
         }
         catch (RestoreException e)
         {
-            Console.Error.WriteLine($"claim of account {account}: archived {p.Uid}: {e.Message}");
+            Console.Error.WriteLine($"claim of account {account}: archived {p.Uid}: {State.Printable(e.Message, int.MaxValue, '?')}");
             return ClaimOutcome.Of(409, "refused", "claim_unrestorable");
         }
         while (true)
@@ -259,7 +259,7 @@ public sealed class Claims(State state, Archive archive, string dataDir)
         }
         catch (RestoreException e)  // refused before anything was written (a lodge id of the server's range): as a profile the reader refuses
         {
-            Console.Error.WriteLine($"claim of account {account}: archived {p.Uid}: {e.Message}");
+            Console.Error.WriteLine($"claim of account {account}: archived {p.Uid}: {State.Printable(e.Message, int.MaxValue, '?')}");
             return ClaimOutcome.Of(409, "refused", "claim_unrestorable");
         }
         finally

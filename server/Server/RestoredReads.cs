@@ -89,7 +89,7 @@ public static class RestoredReads
             }
             catch (JsonException e)
             {
-                Console.WriteLine($"statistics: a hunt is not counted: {e.Message}");
+                Console.WriteLine($"statistics: a hunt is not counted: {State.Printable(e.Message, int.MaxValue, '?')}");
                 continue;
             }
             distance += Py.IsNum(hunt["distance"]) ? Py.D(hunt["distance"]) : 0;
