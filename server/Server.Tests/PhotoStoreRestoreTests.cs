@@ -163,6 +163,56 @@ public class PhotoStoreRestoreTests : StateTestBase
         Assert.Single(photos.List(-1001));
     }
 
+    string[] GalleryRows(long account)
+    {
+        using var con = state.Store.Open(account);
+        return [.. con.Rows("SELECT id, photo_type, saved, file FROM photos WHERE account_id = $a ORDER BY id").Select(r => string.Join('|', r))];
+    }
+
+    [Fact]
+    public void ImportPicturesAfterAStoreFailureFillsTheEmptyEntries()
+    {
+        var zip = Zip(TestZip.Own().Pictures());
+        photos.Fail(nameof(MemoryPhotoStore.Write), new IOException("bucket down"), skip: 1);  // the first gallery picture is stored, no other
+        Assert.ThrowsAny<IOException>(() => Restorer.Import(state, zip, null, tmp));
+        photos.Heal(nameof(MemoryPhotoStore.Write));
+        var rows = GalleryRows(1001);
+        Assert.Equal(2, rows.Length);
+
+        var report = Restorer.ImportPictures(state, zip, 1001, tmp).Report;
+
+        Assert.Contains("empty gallery entries filled: 1", report);
+        Assert.Equal(rows, GalleryRows(1001));
+        Assert.Equal(Sorted(new[] { "a", "b" }.Select(s => Convert.ToHexString(TestZip.Jpeg(s)))), Sorted(Gallery(1001).Select(f => Convert.ToHexString(photos.Read(1001, f)!))));
+        var stored = Names(1001);
+        Restorer.ImportPictures(state, zip, 1001, tmp);
+        Assert.Equal(rows, GalleryRows(1001));
+        Assert.Equal(stored, Names(1001));
+    }
+
+    [Fact]
+    public void ImportPicturesRemovesAnEmptyEntryWhosePictureWasAddedAnewAndNoOther()
+    {
+        var zip = Zip(TestZip.Own().Pictures());
+        Restorer.Import(state, zip, null, tmp);
+        var rows = GalleryRows(1001);
+        using (var con = state.Store.Open(1001))
+        {
+            // what an earlier `import pictures` left after a store failure: the same picture in a second entry, the first with no file
+            con.Exec("INSERT INTO photos (id, account_id, photo_type, saved, ts, file) SELECT 900, $a, photo_type, saved, ts, '900-empty.jpg' FROM photos WHERE account_id = $a ORDER BY id LIMIT 1");
+            con.Exec("""INSERT INTO photos (id, account_id, photo_type, saved, ts, file) VALUES (901, $a, 2, '{"label": "other"}', 1, '901-empty.jpg')""");  // another restore's
+        }
+
+        var report = Restorer.ImportPictures(state, zip, 1001, tmp).Report;
+
+        Assert.Contains("empty gallery entries removed: 1", report);
+        var after = GalleryRows(1001);
+        Assert.Equal(rows, after[..^1]);
+        Assert.StartsWith("901|", after[^1]);
+        Restorer.ImportPictures(state, zip, 1001, tmp);
+        Assert.Equal(after, GalleryRows(1001));
+    }
+
     [Fact]
     public void ImportPicturesOnlyAddsAndAnotherRunAddsNothingMore()
     {

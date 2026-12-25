@@ -102,7 +102,7 @@ public static class Restorer
             avatar = state.RestoredAvatarUrl(read, id, state.AvatarFetched(read, hashes));
             using var con = store.Open(id);
             con.Begin();
-            pictures = state.PreparePictures(con, read, hashes, replace: false);
+            pictures = state.PreparePictures(con, read, hashes, replace: false, repair: true);
             var account = store.AccountJson(id);
             var (face, picture, gender) = state.AvatarFace(state.ListedAvatarOf(read), account["gender"] is JsonValue g0 && g0.TryGetValue<long>(out var g1) ? g1 : 0);
             SetAvatar(account, face, picture, avatar);
