@@ -49,6 +49,7 @@ pub mod species_kin;
 pub mod species_slots;
 pub mod stuck_death;
 pub mod track_fade;
+pub mod track_jam;
 pub mod trophy_drag;
 #[cfg(test)]
 mod vectors;
@@ -203,6 +204,7 @@ pub fn apply_all(
         "lost_track",
         lost_track::LostTrack::KNOWN.apply(game),
     );
+    tell(report, "track_jam", track_jam::TrackJam::KNOWN.apply(game));
     tell(
         report,
         "migration_spot",
@@ -410,6 +412,7 @@ mod tests {
             spawn_fuel::SpawnFuel,
             stuck_death::StuckDeath,
             track_fade::TrackFade,
+            track_jam::TrackJam,
             trophy_drag::TrophyDrag,
             wide_view::WideView,
         );
@@ -434,7 +437,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 39);
+        assert_eq!(fixes.len(), 40);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
