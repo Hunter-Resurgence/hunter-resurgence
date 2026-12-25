@@ -47,3 +47,26 @@
 .card.shielded .gms { color: #d8f2ff; }
 .timer { margin: 20px 0 0; font-size: 14px; line-height: 20px; color: var(--text-3); }
 .timer b { font-weight: 400; color: var(--text-1); }
+
+/* phones (#1794): Resume Streak on a line of its own, the week in rows of four; the card's parts stand below each other, so the objectives take its width */
+@media (max-width: 899px) {
+    .web .calendar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+    .web .resume { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; gap: 6px 10px; padding: 4px 0; }
+    .web .resume ::deep .asset-slot { width: 44px !important; height: 44px !important; }
+    .web .resume .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
+    .web .card h6 { display: flex; align-items: center; justify-content: center; height: auto; min-height: 38px; line-height: 15px; }
+    .web .body { height: auto; padding-bottom: 8px; }
+    .web .body ::deep .badge { max-width: 100%; height: auto !important; aspect-ratio: 100 / 111; object-fit: contain; }
+    .web .card + .card::before, .web .active::after { display: none; }
+    .web .active + .card:not(.active) { border-left: 0; }
+    .web .detail { padding: 18px 10px 14px; min-height: 0; }
+    .web .calendar + .detail { margin-top: 10px; }
+    .web .detail h2 { padding-inline-end: 64px; font-size: 24px; line-height: 30px; }
+    .web .ribbon { right: -62px; top: 20px; width: 200px; font-size: 16px; line-height: 26px; }
+    .web .detail:has(> .pic) { display: block; }
+    .web .detail ::deep .pic { display: block; width: min(250px, 100%) !important; margin: 0 auto 22px; }
+    .web .who { flex-direction: column; align-items: center; }
+    .web .who > div { align-self: stretch; }
+    .web .detail ol, .web .detail ul { padding-inline-start: 22px; }
+    .web #activate-dm { min-height: 44px; }
+}

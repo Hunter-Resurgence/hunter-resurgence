@@ -83,8 +83,16 @@ public interface ILauncherBridge
     event Action? StartStateChanged;
     /// <summary>The text key of what the launcher is closing now: <c>Launch.ClosingPrevious</c> while a start waits for a game without a window to exit, <c>Launch.Closing</c> while <see cref="CloseGameAsync"/> works; null otherwise. Raises <see cref="StartStateChanged"/>.</summary>
     string? ClosingGame => null;
-    /// <summary>How far the content download of the start that runs now is (bytes done of bytes to download, <c>Launch.ContentDownload</c>); null when none runs. Raises <see cref="StartStateChanged"/> when it changes.</summary>
+    /// <summary>How far the content download of the start that runs now is (bytes done of bytes to download, <c>Launch.ContentDownload</c>); null when none runs; 0 of 0 while the content step takes a while and has nothing to count yet (<c>Launch.ContentCheck</c>). Raises <see cref="StartStateChanged"/> when it changes.</summary>
     ContentDownload? ContentDownload => null;
+    /// <summary>Ends that download: the start goes on with the content that is there, and what was loaded stays for the next time.</summary>
+    void SkipContentDownload() { }
+    /// <summary>The download of newly published content while the launcher is open, for its popup: bytes done of bytes to download; null when there is nothing to show (nothing to download, closed by the player, or a start has it). Raises <see cref="StartStateChanged"/> when it changes.</summary>
+    ContentDownload? BackgroundContent => null;
+    /// <summary>That download waits while the game runs.</summary>
+    bool BackgroundContentPaused => false;
+    /// <summary>The player closed the popup: it stays away until other content is published.</summary>
+    void CloseBackgroundContent() { }
     /// <summary>"steam" or "nosteam" for the last start, null before any. A start that quit with 16010 (Steam missing) and was tried again reads "nosteam".</summary>
     string? LastStartMode { get; }
     /// <summary>Builds the problem report zip (never throws; a missing file is listed as missing).</summary>
@@ -95,11 +103,15 @@ public interface ILauncherBridge
     string SaveReport(ProblemReport report);
     /// <summary>"unset" (never asked), "auto" (send after a failed start), "ask" (offer only). Stored in the launcher's prefs.</summary>
     string ReportConsent { get; set; }
+    /// <summary>"auto" was chosen before the consent text named the dump of a hung game: the player is told before an automatic report takes one.</summary>
+    bool ReportNoticeDue { get; }
+    /// <summary>The player's answer to that notice.</summary>
+    void AnswerReportNotice(string consent, bool withDump);
     /// <summary>Runs every install check (#631) and returns one result per check, in the order of the Id list; never throws.</summary>
     Task<IReadOnlyList<InstallCheck>> CheckInstallAsync();
     /// <summary>The fix of the <c>display</c> check (<c>fix-display</c>): writes the display's current mode into the graphics file that is full screen at a mode the display does not offer. A failure is a <see cref="Result"/> whose Error is a text key (<c>GameSettings.*</c>).</summary>
     Result FixDisplay();
 }
 
-/// <summary>The content download of a start: the bytes done of the bytes to download.</summary>
+/// <summary>A content download: the bytes done of the bytes to download.</summary>
 public readonly record struct ContentDownload(long Done, long Total);

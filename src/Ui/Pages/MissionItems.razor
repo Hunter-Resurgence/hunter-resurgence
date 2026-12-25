@@ -1,5 +1,6 @@
 @page "/missions/items"
 @page "/missions/items/agenda"
+@* Mission Items and Permitted Ammo rebuild two tools the community made for the original game, with this server's live data; the columns and the two pages follow them. *@
 @inject IMissionItemsService Service
 @inject IJSRuntime JS
 @inject NavigationManager Nav
@@ -100,12 +101,13 @@ else
                                 <b>@(pack.Missions.ToList().IndexOf(shown) + 1) - @tm.Title</b>
                                 <span>@tm.Gms gm$@(tm.Ems > 0 ? $" + {tm.Ems} em$" : "")@(tm.Reserves.Count > 0 ? " · " + string.Join(", ", tm.Reserves) : "")</span>
                                 @if (StateText(tm) is { Length: > 0 } st) { <span class="state">@st</span> }
+                                @if (tm.Solo) { <span class="solo">@L["Mis.Solo"]</span> }
                                 @if (Live(tm.Id) is { } lv && lv.Objectives.Count > 0 && lv.State is "active" or "completed") { <span>@L["MI.Progress", lv.Objectives.Count(o => o.Done), lv.Objectives.Count]</span> }
                                 <ol>
                                     @foreach (var (o, i) in tm.Objectives.Select((o, i) => (o, i)))
                                     {
                                         var ok = ObjDone(tm.Id, i);
-                                        <li class="@(ok ? "ok" : "")">@if (ok) { <span class="tick"><Icon Name="check" /><span class="sr">@L["MI.KeyDone"]</span></span> }<ObjectiveText Objective="o" Data="data" />
+                                        <li class="@(ok ? "ok" : "")">@if (ok) { <span class="tick"><Icon Name="check" /><span class="sr">@L["MI.KeyDone"]</span></span> }<ObjectiveText Objective="o" Data="data" /><ObjectiveProgress Value="Progress(tm.Id, i)" />
                                             @foreach (var n in o.Needs)
                                             {
                                                 <div class="need">@L["MI.Needs"] @NeedText(n)</div>
@@ -307,6 +309,8 @@ else
 
     bool ObjDone(int id, int i) => Live(id) is { } m && (m.State == "completed" || i < m.Objectives.Count && m.Objectives[i].Done);
 
+    ObjectiveCount? Progress(int id, int i) => Live(id) is { } m && i < m.Objectives.Count ? m.Objectives[i].Progress : null;
+
     static int Percent(Mission? m) => m is { State: "active", Objectives.Count: > 0 } ? 100 * m.Objectives.Count(o => o.Done) / m.Objectives.Count : 0;
 
     // the first objective of an active or not yet done mission that is not done
@@ -481,10 +485,11 @@ else
                             @foreach (var (o, i) in m.Objectives.Select((o, i) => (o, i)))
                             {
                                 var ok = ObjDone(m.Id, i);
-                                <li class="@(ok ? "ok" : "")"><ObjectiveText Objective="o" Data="data" /> @foreach (var n in o.Needs) { <span class="need">@L["MI.Needs"] @NeedText(n)</span> }
+                                <li class="@(ok ? "ok" : "")"><ObjectiveText Objective="o" Data="data" /><ObjectiveProgress Value="Progress(m.Id, i)" /> @foreach (var n in o.Needs) { <span class="need">@L["MI.Needs"] @NeedText(n)</span> }
                                     @if (!ok && NextObjective(m) == i) { <span class="where">@L["MI.NextIn", Where(m, o)]</span> }</li>
                             }
                         </ol>
+                        @if (m.Solo) { <p class="solo">@L["Mis.Solo"]</p> }
                     }
                 </article>
             }

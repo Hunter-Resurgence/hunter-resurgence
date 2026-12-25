@@ -32,6 +32,8 @@ public sealed class BareBridge : ILauncherBridge
     public Task<ReportSent> SendReportAsync(ProblemReport report) => Task.FromResult(new ReportSent(null, null));
     public string SaveReport(ProblemReport report) => "";
     public string ReportConsent { get; set; } = "unset";
+    public bool ReportNoticeDue => false;
+    public void AnswerReportNotice(string consent, bool withDump) { }
     public Task<IReadOnlyList<InstallCheck>> CheckInstallAsync() => Task.FromResult<IReadOnlyList<InstallCheck>>([]);
     public Result FixDisplay() => Result.Success;
 }

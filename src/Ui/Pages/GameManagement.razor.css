@@ -30,3 +30,14 @@
 .reason { flex: 1 1 100%; margin: 0; text-align: end; color: var(--text-2); }
 .error { margin: 0 0 8px; color: #e55; }
 .empty { margin: 60px 0; text-align: center; font-size: 1.8em; font-weight: 100; color: #ccc; }
+
+/* phones (#1794): a feeder's and a lodge's buttons stand below each other at the card's width, their long texts wrap */
+@media (max-width: 899px) {
+    .web .pane { padding: 8px; }
+    .web .topup input, .web .name:is(input) { min-height: 44px; }
+    .web .btn { min-height: 44px; white-space: normal; }
+    .web .feeder { gap: 12px; }
+    .web .feeder .buttons { flex-direction: column; }
+    .web .list li { flex-wrap: wrap; }
+    .web .list .name { min-width: 0; overflow-wrap: anywhere; }
+}
