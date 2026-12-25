@@ -1,7 +1,7 @@
 use crate::game::{Game, Outcome, check_all, d, h, rel};
 
 /// A player who leaves a hunt is taken off the player list, but his figure was only removed with his player object, and every dead animal he shared the hunt with, of those the other PC runs itself, holds that object until it is harvested or despawns: he stayed standing on that PC.
-/// The store that marks him as leaving is replaced by a jump to a routine that does the store and then switches his character off with the game's own call for a player who is far away, which hides his body and the items he wears or holds (hiding alone would not do: the figure is animated apart from the player list, so a change of weapon under way would finish and show the weapon again, and a switched-off character gets no animation updates), and has the game put away what he wields: only that hides the ammunition on a weapon and in a quiver. Nothing is freed: his player, character and items stay in memory until the game drops the player object. Things he placed in the world are untouched.
+/// Just after the game has marked him as leaving, one instruction is replaced by a jump to a routine that switches his character off with the game's own call for a player who is far away, which hides his body and the items he wears or holds (hiding alone would not do: the figure is animated apart from the player list, so a change of weapon under way would finish and show the weapon again, and a switched-off character gets no animation updates), has the game put away what he wields (only that hides the ammunition on a weapon and in a quiver), and does the replaced instruction. The mark itself stays where it is: the lost page fix checks it. Nothing is freed: his player, character and items stay in memory until the game drops the player object. Things he placed in the world are untouched.
 /// Every checked place must match before anything is written; on any other exe or any other value nothing is written.
 #[derive(Debug, Clone, Copy)]
 pub struct LeftPlayer {
@@ -13,14 +13,14 @@ pub struct LeftPlayer {
 
 impl LeftPlayer {
     pub const KNOWN: Self = Self {
-        site: 3361885,
+        site: 3361915,
         unwield: 4165520,
         checks: &[
-            // the leaving player, taken from the list
-            (3361873, "8B 4D 58 8B 1D @16311812 8B 14 0F"),
-            // the replaced store and what follows it
-            (3361885, "C6 82 68 1A 00 00 01"),
-            (3361892, "85 DB 75 0D"),
+            // the leaving player, taken from the list after the game marked him
+            (3361909, "8B 75 58 8B 04 3E"),
+            // the replaced instruction and what follows it, which sets the flags anew
+            (3361915, "0F BE 80 6A 1A 00 00"),
+            (3361922, "03 F7 83 F8 FF"),
             // the test for an initialised inventory
             (1932550, "8A 83 69 1A 00 00"),
             // how the game switches a far player's character off
@@ -45,17 +45,16 @@ impl LeftPlayer {
         ],
     };
 
-    /// The replaced instruction.
-    const STORE: &'static str = "C6 82 68 1A 00 00 01";
+    /// The replaced instruction: the player's group, read from him (`eax`).
+    const REPLACED: &'static str = "0F BE 80 6A 1A 00 00";
     /// The routine's size.
     pub const SIZE: usize = 89;
 
     /// The routine for an image loaded at `image`, written at `page`.
     pub fn code(&self, image: u32, page: u32) -> Vec<u8> {
         let mut c = Vec::with_capacity(Self::SIZE);
-        // the replaced store; all registers kept; edi = the player, esi = his character, without one there is nothing to hide
-        c.extend(h(Self::STORE));
-        c.extend(h("60 8BFA 8BB7F4150000 85F6 743F"));
+        // all registers kept; edi = the player, esi = his character, without one there is nothing to hide
+        c.extend(h("60 8BF8 8BB7F4150000 85F6 743F"));
         // spawned, or switched on all the same; else only what he wields is left to put away: a change of weapon shows it even when he is off
         c.extend(h("80BF801B000000 7509 F686E403000002 7412"));
         // the character off; no longer spawned
@@ -64,10 +63,12 @@ impl LeftPlayer {
         c.extend(h("8B8644040000 85C0 7411 80BF691A000000 7408 6A01 50 E8"));
         let next = page.wrapping_add(c.len() as u32 + 4);
         c.extend(d(image.wrapping_add(self.unwield).wrapping_sub(next)));
-        // registers back, then the game after the replaced store
-        c.extend(h("61 E9"));
+        // registers back, the replaced instruction, then the game after it
+        c.extend(h("61"));
+        c.extend(h(Self::REPLACED));
+        c.extend(h("E9"));
         let next = page.wrapping_add(c.len() as u32 + 4);
-        let back = image.wrapping_add(self.site + h(Self::STORE).len() as u32);
+        let back = image.wrapping_add(self.site + h(Self::REPLACED).len() as u32);
         c.extend(d(back.wrapping_sub(next)));
         c
     }
@@ -116,7 +117,7 @@ mod tests {
     }
 
     #[test]
-    fn the_store_becomes_a_jump_to_the_routine_and_nothing_else_changes() {
+    fn the_instruction_becomes_a_jump_to_the_routine_and_nothing_else_changes() {
         for image in [IMAGE, 0x4000_0000] {
             let mut game = game(image);
             assert_eq!(Ok(()), LeftPlayer::KNOWN.apply(&mut game));
@@ -125,24 +126,24 @@ mod tests {
             assert_eq!(PAGE, game.writes[0].0);
             assert_eq!(LeftPlayer::KNOWN.code(image, PAGE), game.writes[0].1);
             let mut jump = h("E9");
-            jump.extend(d(PAGE.wrapping_sub(image + 3361885 + 5)));
+            jump.extend(d(PAGE.wrapping_sub(image + 3361915 + 5)));
             jump.extend(h("9090"));
-            assert_eq!((image + 3361885, jump), game.writes[1].clone());
+            assert_eq!((image + 3361915, jump), game.writes[1].clone());
         }
     }
 
     #[test]
-    fn the_routine_stores_hides_and_goes_back() {
+    fn the_routine_hides_does_the_replaced_instruction_and_goes_back() {
         for (image, page) in [(IMAGE, PAGE), (0x4000_0000, 0x0020_0000)] {
             let expected = [
-                h("C6 82 68 1A 00 00 01 60 8B FA 8B B7 F4 15 00 00 85 F6 74 3F"),
+                h("60 8B F8 8B B7 F4 15 00 00 85 F6 74 3F"),
                 h("80 BF 80 1B 00 00 00 75 09 F6 86 E4 03 00 00 02 74 12"),
                 h("8D 8E B4 00 00 00 8B 01 FF 50 10"),
                 h("C6 87 80 1B 00 00 00"),
                 h("8B 86 44 04 00 00 85 C0 74 11 80 BF 69 1A 00 00 00 74 08 6A 01 50 E8"),
-                d((image + 4165520).wrapping_sub(page + 83)).to_vec(),
-                h("61 E9"),
-                d((image + 3361892).wrapping_sub(page + 89)).to_vec(),
+                d((image + 4165520).wrapping_sub(page + 76)).to_vec(),
+                h("61 0F BE 80 6A 1A 00 00 E9"),
+                d((image + 3361922).wrapping_sub(page + 89)).to_vec(),
             ]
             .concat();
             assert_eq!(expected, LeftPlayer::KNOWN.code(image, page));
@@ -155,11 +156,11 @@ mod tests {
         let code = LeftPlayer::KNOWN.code(IMAGE, PAGE);
         // (where the short branch is, where it must land, the step's first bytes there)
         for (from, to, step) in [
-            (18, 83, "61 E9"),
-            (27, 38, "8D 8E B4 00 00 00"),
-            (36, 56, "8B 86 44 04 00 00"),
-            (64, 83, "61 E9"),
-            (73, 83, "61 E9"),
+            (11, 76, "61 0F BE"),
+            (20, 31, "8D 8E B4 00 00 00"),
+            (29, 49, "8B 86 44 04 00 00"),
+            (57, 76, "61 0F BE"),
+            (66, 76, "61 0F BE"),
         ] {
             assert!([0x74, 0x75].contains(&code[from]), "no branch at {from}");
             assert_eq!(to, from + 2 + code[from + 1] as usize, "branch at {from}");
@@ -168,9 +169,9 @@ mod tests {
     }
 
     #[test]
-    fn the_replaced_store_and_the_call_are_the_ones_checked() {
+    fn the_replaced_instruction_and_the_call_are_the_ones_checked() {
         let known = LeftPlayer::KNOWN;
-        assert_eq!((known.site, LeftPlayer::STORE), known.checks[1]);
+        assert_eq!((known.site, LeftPlayer::REPLACED), known.checks[1]);
         assert_eq!(known.unwield, known.checks[8].0);
         // the game's own call, at the end of the checked bytes, goes to the same place
         let (at, expected) = known.checks[7];
@@ -184,7 +185,7 @@ mod tests {
     fn the_player_hidden_is_the_one_just_taken_from_the_list() {
         use iced_x86::{Decoder, DecoderOptions, Mnemonic, Register};
         let known = LeftPlayer::KNOWN;
-        // the first checked place ends at the replaced store, and its last instruction loads the player
+        // the first checked place ends at the replaced instruction, and its last instruction loads the player
         let (at, expected) = known.checks[0];
         let taken = expect(expected, IMAGE);
         assert_eq!(known.site, at + taken.len() as u32);
@@ -192,9 +193,9 @@ mod tests {
             .into_iter()
             .last()
             .unwrap();
-        // the routine takes that register as the player, after the store and the save of the registers
+        // the routine takes that register as the player, after the save of the registers
         let code = known.code(IMAGE, PAGE);
-        let player = Decoder::new(32, &code[8..], DecoderOptions::NONE).decode();
+        let player = Decoder::new(32, &code[1..], DecoderOptions::NONE).decode();
         assert_eq!(
             (Mnemonic::Mov, Mnemonic::Mov),
             (load.mnemonic(), player.mnemonic())
@@ -239,7 +240,11 @@ mod tests {
             (&mut no_jump, "the jump to the routine could not be written"),
         ] {
             assert_eq!(Err(why.to_string()), LeftPlayer::KNOWN.apply(game));
-            assert_eq!(h(LeftPlayer::STORE), game.at(IMAGE + 3361885, 7), "{why}");
+            assert_eq!(
+                h(LeftPlayer::REPLACED),
+                game.at(IMAGE + 3361915, 7),
+                "{why}"
+            );
         }
     }
 }
