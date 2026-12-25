@@ -28,7 +28,9 @@
   <data name="Menu.GetEms" xml:space="preserve"><value>SKAFFA EM$</value></data>
   <data name="Menu.News" xml:space="preserve"><value>NYHETER</value></data>
   <data name="Menu.Competitions" xml:space="preserve"><value>TÄVLINGAR</value></data>
+  <data name="Menu.Rankings" xml:space="preserve"><value>RANKNINGAR</value></data>
   <data name="Menu.Leaderboards" xml:space="preserve"><value>TOPPLISTOR</value></data>
+  <data name="Menu.Statistics" xml:space="preserve"><value>STATISTIK</value></data>
   <data name="Menu.Missions" xml:space="preserve"><value>UPPDRAG</value></data>
   <data name="Feed.LatestNews" xml:space="preserve"><value>SENASTE NYTT</value></data>
   <data name="Feed.News" xml:space="preserve"><value>NYHETER</value></data>

@@ -28,7 +28,9 @@
   <data name="Menu.GetEms" xml:space="preserve"><value>FÅ EM$</value></data>
   <data name="Menu.News" xml:space="preserve"><value>NYHETER</value></data>
   <data name="Menu.Competitions" xml:space="preserve"><value>KONKURRANSER</value></data>
+  <data name="Menu.Rankings" xml:space="preserve"><value>RANGERINGER</value></data>
   <data name="Menu.Leaderboards" xml:space="preserve"><value>POENGTAVLER</value></data>
+  <data name="Menu.Statistics" xml:space="preserve"><value>STATISTIKK</value></data>
   <data name="Menu.Missions" xml:space="preserve"><value>OPPDRAG</value></data>
   <data name="Feed.LatestNews" xml:space="preserve"><value>SISTE NYTT</value></data>
   <data name="Feed.News" xml:space="preserve"><value>NYHETER</value></data>

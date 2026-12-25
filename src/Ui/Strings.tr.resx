@@ -28,7 +28,9 @@
   <data name="Menu.GetEms" xml:space="preserve"><value>EM$ AL</value></data>
   <data name="Menu.News" xml:space="preserve"><value>HABERLER</value></data>
   <data name="Menu.Competitions" xml:space="preserve"><value>YARIŞMALAR</value></data>
-  <data name="Menu.Leaderboards" xml:space="preserve"><value>SIRALAMALAR</value></data>
+  <data name="Menu.Rankings" xml:space="preserve"><value>SIRALAMALAR</value></data>
+  <data name="Menu.Leaderboards" xml:space="preserve"><value>TÜM SIRALAMALAR</value></data>
+  <data name="Menu.Statistics" xml:space="preserve"><value>İSTATİSTİKLER</value></data>
   <data name="Menu.Missions" xml:space="preserve"><value>GÖREVLER</value></data>
   <data name="Feed.LatestNews" xml:space="preserve"><value>SON HABERLER</value></data>
   <data name="Feed.News" xml:space="preserve"><value>HABERLER</value></data>

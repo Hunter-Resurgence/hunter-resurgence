@@ -28,7 +28,9 @@
   <data name="Menu.GetEms" xml:space="preserve"><value>ZÍSKAT EM$</value></data>
   <data name="Menu.News" xml:space="preserve"><value>NOVINKY</value></data>
   <data name="Menu.Competitions" xml:space="preserve"><value>SOUTĚŽE</value></data>
-  <data name="Menu.Leaderboards" xml:space="preserve"><value>ŽEBŘÍČKY</value></data>
+  <data name="Menu.Rankings" xml:space="preserve"><value>ŽEBŘÍČKY</value></data>
+  <data name="Menu.Leaderboards" xml:space="preserve"><value>VŠECHNY ŽEBŘÍČKY</value></data>
+  <data name="Menu.Statistics" xml:space="preserve"><value>STATISTIKY</value></data>
   <data name="Menu.Missions" xml:space="preserve"><value>MISE</value></data>
   <data name="Feed.LatestNews" xml:space="preserve"><value>NEJNOVĚJŠÍ NOVINKY</value></data>
   <data name="Feed.News" xml:space="preserve"><value>NOVINKY</value></data>

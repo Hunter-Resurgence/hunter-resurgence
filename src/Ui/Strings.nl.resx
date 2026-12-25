@@ -28,7 +28,9 @@
   <data name="Menu.GetEms" xml:space="preserve"><value>KOOP EM$</value></data>
   <data name="Menu.News" xml:space="preserve"><value>NIEUWS</value></data>
   <data name="Menu.Competitions" xml:space="preserve"><value>WEDSTRIJDEN</value></data>
-  <data name="Menu.Leaderboards" xml:space="preserve"><value>RANGLIJSTEN</value></data>
+  <data name="Menu.Rankings" xml:space="preserve"><value>RANGLIJSTEN</value></data>
+  <data name="Menu.Leaderboards" xml:space="preserve"><value>ALLE RANGLIJSTEN</value></data>
+  <data name="Menu.Statistics" xml:space="preserve"><value>STATISTIEKEN</value></data>
   <data name="Menu.Missions" xml:space="preserve"><value>MISSIES</value></data>
   <data name="Feed.LatestNews" xml:space="preserve"><value>LAATSTE NIEUWS</value></data>
   <data name="Feed.News" xml:space="preserve"><value>NIEUWS</value></data>

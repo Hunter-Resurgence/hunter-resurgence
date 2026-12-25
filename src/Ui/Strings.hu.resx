@@ -28,7 +28,9 @@
   <data name="Menu.GetEms" xml:space="preserve"><value>EM$ SZERZÉSE</value></data>
   <data name="Menu.News" xml:space="preserve"><value>HÍREK</value></data>
   <data name="Menu.Competitions" xml:space="preserve"><value>VERSENYEK</value></data>
+  <data name="Menu.Rankings" xml:space="preserve"><value>RANGSOROK</value></data>
   <data name="Menu.Leaderboards" xml:space="preserve"><value>HELYEZÉSEK</value></data>
+  <data name="Menu.Statistics" xml:space="preserve"><value>STATISZTIKÁK</value></data>
   <data name="Menu.Missions" xml:space="preserve"><value>KÜLDETÉSEK</value></data>
   <data name="Feed.LatestNews" xml:space="preserve"><value>LEGFRISSEBB HÍREK</value></data>
   <data name="Feed.News" xml:space="preserve"><value>HÍREK</value></data>

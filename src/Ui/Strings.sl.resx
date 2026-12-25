@@ -28,7 +28,9 @@
   <data name="Menu.GetEms" xml:space="preserve"><value>KUPI EM$</value></data>
   <data name="Menu.News" xml:space="preserve"><value>NOVICE</value></data>
   <data name="Menu.Competitions" xml:space="preserve"><value>TEKMOVANJA</value></data>
-  <data name="Menu.Leaderboards" xml:space="preserve"><value>LESTVICE</value></data>
+  <data name="Menu.Rankings" xml:space="preserve"><value>LESTVICE</value></data>
+  <data name="Menu.Leaderboards" xml:space="preserve"><value>VSE LESTVICE</value></data>
+  <data name="Menu.Statistics" xml:space="preserve"><value>STATISTIKA</value></data>
   <data name="Menu.Missions" xml:space="preserve"><value>MISIJE</value></data>
   <data name="Feed.LatestNews" xml:space="preserve"><value>NAJNOVEJŠE NOVICE</value></data>
   <data name="Feed.News" xml:space="preserve"><value>NOVICE</value></data>

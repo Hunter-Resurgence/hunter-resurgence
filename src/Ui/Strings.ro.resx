@@ -28,7 +28,9 @@
   <data name="Menu.GetEms" xml:space="preserve"><value>OBȚINEȚI EM$</value></data>
   <data name="Menu.News" xml:space="preserve"><value>ȘTIRI</value></data>
   <data name="Menu.Competitions" xml:space="preserve"><value>COMPETIȚII</value></data>
-  <data name="Menu.Leaderboards" xml:space="preserve"><value>CLASAMENTE</value></data>
+  <data name="Menu.Rankings" xml:space="preserve"><value>CLASAMENTE</value></data>
+  <data name="Menu.Leaderboards" xml:space="preserve"><value>TOATE CLASAMENTELE</value></data>
+  <data name="Menu.Statistics" xml:space="preserve"><value>STATISTICI</value></data>
   <data name="Menu.Missions" xml:space="preserve"><value>MISIUNI</value></data>
   <data name="Feed.LatestNews" xml:space="preserve"><value>ULTIMELE ȘTIRI</value></data>
   <data name="Feed.News" xml:space="preserve"><value>ȘTIRI</value></data>

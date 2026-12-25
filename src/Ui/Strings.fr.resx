@@ -28,7 +28,9 @@
   <data name="Menu.GetEms" xml:space="preserve"><value>OBTENEZ DES EM$</value></data>
   <data name="Menu.News" xml:space="preserve"><value>ACTUALITÉS</value></data>
   <data name="Menu.Competitions" xml:space="preserve"><value>COMPÉTITIONS</value></data>
-  <data name="Menu.Leaderboards" xml:space="preserve"><value>CLASSEMENTS</value></data>
+  <data name="Menu.Rankings" xml:space="preserve"><value>CLASSEMENTS</value></data>
+  <data name="Menu.Leaderboards" xml:space="preserve"><value>TOUS LES CLASSEMENTS</value></data>
+  <data name="Menu.Statistics" xml:space="preserve"><value>STATISTIQUES</value></data>
   <data name="Menu.Missions" xml:space="preserve"><value>MISSIONS</value></data>
   <data name="Feed.LatestNews" xml:space="preserve"><value>DERNIÈRES ACTUALITÉS</value></data>
   <data name="Feed.News" xml:space="preserve"><value>ACTUALITÉS</value></data>

@@ -28,7 +28,9 @@
   <data name="Menu.GetEms" xml:space="preserve"><value>HANKI EM$</value></data>
   <data name="Menu.News" xml:space="preserve"><value>UUTISET</value></data>
   <data name="Menu.Competitions" xml:space="preserve"><value>KILPAILUT</value></data>
+  <data name="Menu.Rankings" xml:space="preserve"><value>SIJOITUKSET</value></data>
   <data name="Menu.Leaderboards" xml:space="preserve"><value>PISTETAULUKOT</value></data>
+  <data name="Menu.Statistics" xml:space="preserve"><value>TILASTOT</value></data>
   <data name="Menu.Missions" xml:space="preserve"><value>TEHTÄVÄT</value></data>
   <data name="Feed.LatestNews" xml:space="preserve"><value>VIIMEISIMMÄT UUTISET</value></data>
   <data name="Feed.News" xml:space="preserve"><value>UUTISET</value></data>
