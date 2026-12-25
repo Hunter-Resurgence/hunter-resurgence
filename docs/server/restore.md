@@ -101,7 +101,7 @@ Nothing undoes a revoke: read the dry run, run [`backup`](../deploy.md#backups),
   1. Copy all of `restores/<id>/` to a folder outside it (on the VPS, on the data volume): the delete removes it.
   2. Run `admin revoke <account> --delete` and read it, then `backup`, then add `--apply` (with `--force` if it is refused because the account has played).
   3. The player signs in again and gets a new account. Its number is in the sign-up [alert](../server.md#discord-alerts) (`signup_webhook`), else in the `accounts` table of `state.db`.
-  4. If a `<name>.pictures.zip` lies beside the right zip, copy it to `restores/<new id>/`. Then run `import backup <right zip> --account <new id>`.
+  4. If a `<name>.pictures.zip` lies beside the right zip, copy it to `restores/<new id>/` (create the folder if it is missing, writable for the server's user). Then run `import backup <right zip> --account <new id>`. When the result is right, delete the copy from step 1: it is the player's data.
 - In every other case do not delete the account: a revoke without `--delete` keeps the zips.
 - A claim is revoked the same way ([Revoking a restore](../server.md#revoking-a-restore)).
 
