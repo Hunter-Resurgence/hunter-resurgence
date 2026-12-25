@@ -56,7 +56,7 @@ public sealed class MissionsPageTests : UiContext
         """;
 
     [Fact]
-    public void OnlyALockedRowShowsAnIconTheClosedPadlock()
+    public void ALockedRowShowsTheClosedPadlockAndTheOthersNoIcon()
     {
         Services.AddSingleton(new HostMode { Live = true });
         Services.AddSingleton<IMissionsService>(new ServerMissionsService(new HttpClient(new Answer(Server)) { BaseAddress = new Uri("http://server.test") },
@@ -133,6 +133,11 @@ public sealed class MissionsPageTests : UiContext
         AngleSharp.Dom.IElement Row() => cut.FindAll("li[data-pack] ul.rows button.row").Single(b => b.TextContent.Contains(title));
 
         Assert.Equal(marked, Row().QuerySelector(".solo-mark") is not null);
+        if (marked)
+        {
+            Assert.Equal(Solo, Row().QuerySelector(".solo-mark")!.GetAttribute("title"));
+            Assert.Equal(Solo, Row().QuerySelector(".solo-mark .sr")!.TextContent.Trim());
+        }
         Row().Click();
 
         Assert.Equal(title == "Test Three" ? [] : new[] { Solo }, cut.FindAll("li[data-pack] li.open .more p.solo").Select(p => p.TextContent));

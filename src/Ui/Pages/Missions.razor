@@ -150,7 +150,7 @@ else { <div class="skeleton skeleton-page"></div> }
         Apply();
     }
 
-    // the game's mission row: a caret and the title; only a locked one (greyed) has an icon, the small closed padlock
+    // the game's mission row: a caret and the title; a locked one (greyed) has the small closed padlock, an active or available single-player one the one-person mark
     RenderFragment Rows(IReadOnlyList<Mission> list, string scope) => @<ul class="rows">
         @foreach (var m in list)
         {
