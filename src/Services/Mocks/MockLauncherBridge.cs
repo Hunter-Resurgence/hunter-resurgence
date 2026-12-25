@@ -87,15 +87,17 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
         if (url.StartsWith("steam://")) check = null; // the player fixes it in Steam
         if (url.StartsWith("steam://install/") && mock == "licence:owned") installed = true; // Steam installs the game; the next look for it finds it
     }
+    public bool HasContentFolder { get; set; }
     /// <summary>The content packages step of a start, before the launch (as the launcher's): "content:download" shows the download notice for <see cref="Pause"/>.</summary>
-    public void PrepareStart()
+    public MountedContent? PrepareStart(IReadOnlyList<string> addons)
     {
-        if (mock != "content:download") return;
-        ContentDownload = new(12 << 20, 85 << 20);
+        if (mock is not ("content:download" or "content:check")) return null;
+        ContentDownload = mock == "content:check" ? new(0, 0) : new(12 << 20, 85 << 20);
         StartStateChanged?.Invoke();
         downloadDone.Wait(Pause); // ends early with FinishDownload
         ContentDownload = null;
         StartStateChanged?.Invoke();
+        return null;
     }
     public Result StartGame(GameLaunch launch)
     {
@@ -115,7 +117,7 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
             skipWait.Reset();
             WaitingForSteam = true;
             StartStateChanged?.Invoke();
-            skipWait.Wait(TimeSpan.FromSeconds(20)); // the launcher's longest wait
+            skipWait.Wait(SteamWait);
             WaitingForSteam = false;
         }
         LastStartMode = check is "steam" or "steam-none" ? "nosteam" : "steam";
@@ -145,10 +147,13 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
     }
     /// <summary>How long the closing states last: long enough to look at the progress text.</summary>
     public TimeSpan Pause { get; set; } = TimeSpan.FromSeconds(10);
+    /// <summary>How long "steam:wait" waits for Steam unless the button ends it: the launcher's longest wait.</summary>
+    public TimeSpan SteamWait { get; set; } = TimeSpan.FromSeconds(20);
     public bool WaitingForSteam { get; private set; }
     public void StartWithoutSteam() => skipWait.Set();
     /// <summary>Ends the content download of <see cref="PrepareStart"/> now (a test looks at the notice for as long as it needs).</summary>
     public void FinishDownload() => downloadDone.Set();
+    public void SkipContentDownload() => downloadDone.Set();
     /// <summary>The closing game is gone now (a test looks at the text for as long as it needs).</summary>
     public void FinishClosing() => closingDone.TrySetResult();
     public event Action? StartStateChanged;
@@ -224,7 +229,10 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
 
     // problem reports: nothing is collected here; a start that "ran" five seconds counts as a short one
     public GameRun? LastRun { get; private set; }
-    public string ReportConsent { get; set; } = "unset";
+    public string ReportConsent { get; set; } = mock == "report:notice" ? "auto" : "unset";
+    bool noticed;
+    public bool ReportNoticeDue => mock == "report:notice" && !noticed;
+    public void AnswerReportNotice(string consent, bool withDump) => (noticed, ReportConsent) = (true, consent);
     public Task<ProblemReport> BuildReportAsync(string trigger) =>
         Task.FromResult(new ProblemReport(Path.Combine(Path.GetTempPath(), "problem-report.zip"), ["debug.log", "settings.json", "events.txt", "starts.json", "system.txt"], ["cef.log"], 48_213, trigger));
     public Task<ReportSent> SendReportAsync(ProblemReport report) { log.LogInformation("send report {Trigger}", report.Trigger); return Task.FromResult(new ReportSent("p1-0a1b2c3d", null)); }

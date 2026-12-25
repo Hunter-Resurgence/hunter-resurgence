@@ -54,8 +54,8 @@
 
     string Summary(Referral r) => r.Tiers.FirstOrDefault(t => !t.Reached) switch
     {
-        { } next => L["Referral.Summary", r.QualifiedCount, next.Recruits].Value,
-        null when r.Tiers.Length > 0 => L["Referral.SummaryAll", r.QualifiedCount].Value,
+        { } next when next.Recruits - r.CountedCount is var missing => L["Referral.MoreTo." + Fmt.Plural(Languages.Current.Code, missing), missing, next.Recruits].Value,
+        null when r.Tiers.Length > 0 => L["Referral.TierAll"].Value,
         _ => L["Referral.SummaryNone", r.QualifiedCount].Value,
     };
 

@@ -1,5 +1,5 @@
 // The cleanup of the harvests a multiplayer game credited to the player who harvested the animal and not to the one who shot it last (#857): the operator's
-// `admin mp-harvests`. docs/server.md, "Multiplayer". The live rule is <see cref="CreditOf"/>; the games are not kept after they end, so here the other accounts' stored events stand in for the game.
+// `admin mp-harvests`. docs/server/multiplayer.md#multiplayer. The live rule is <see cref="CreditOf"/>; the games are not kept after they end, so here the other accounts' stored events stand in for the game.
 using System.Text.Json.Nodes;
 
 namespace Resurgence.Server;
@@ -31,6 +31,8 @@ public sealed partial class State
     /// stays (counted in the total). A move is one transaction of both accounts: the page (taxidermy or skull bought with it too), the kill row and the events go to the shooter under a new kill id of his, a trophy mounted in the
     /// harvester's lodge is taken down, the score is judged again on the shooter's hits, the harvester's missions lose only the objectives that harvest had finished and no other event meets, the shooter's missions and
     /// challenges are checked again (the confirmation of #718), the hunterscore of both is made again, and a record per account is kept in `mission_rollbacks`. A failed move is undone whole and counted.
+    /// Run it with the operator's `mission_areas.json` in place: without it an objective that only a map shape confirmed stays with the old harvester, and the command does not list it. Known limits: it matches by the other
+    /// accounts' events and times, not by a kept game, so a player who left and rejoined the reserve within the ten minutes can be matched wrongly; a taxidermy bought with a moved harvest stays paid by the harvester.
     /// **The gm$ are not moved**: what the harvester was paid stays his and the shooter gets none (a wallet row of 0 keeps `admin rescore` from paying it). One line per moved harvest (kill, species, from, to, gm$) with a
     /// line under it for each mission objective reopened and each mission activated to stay unlocked, then a total. Without `apply` nothing is written.
     /// ponytail: a challenge the harvester completed with the harvest stays completed (a completed challenge keeps no event); the shooter's challenges see the shooter's latest events as the harvest's hunt.</summary>
@@ -202,6 +204,8 @@ public sealed partial class State
         ChallengeEvent(theirs, e3);
         if (missions.Count > 0)
             ConfirmAccount(theirs);
+        Recount(theirs);  // also the daily missions, which a server without a mission catalogue has too
+        Recount(con);
         HunterscoreIn(con, h.Account, true);
         HunterscoreIn(theirs, to, true);
         var record = new JsonObject { ["mpHarvest"] = new JsonObject { ["kill"] = h.Kill, ["species"] = h.Species, ["from"] = h.Account, ["to"] = to, ["newKill"] = kill, ["gms"] = gms } };

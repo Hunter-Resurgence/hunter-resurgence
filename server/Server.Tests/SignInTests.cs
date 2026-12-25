@@ -589,7 +589,7 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
         var game = await Get("apiv2.test", "/game/user/9/ranks", bearer);
         Assert.Equal("application/vnd.game_data.user.rank+json; type=collection", game.Headers.Single(h => h.Name == "Content-Type").Value);
         var rows = JsonNode.Parse(game.Body)!.AsArray();
-        Assert.Equal(Facts.Default.Ranks.Length, rows.Count);
+        Assert.Equal(Facts.Default.Ranks.Length - Facts.Default.Addons.Count, rows.Count);  // an add-on's rank is listed only while it is on offer
         Eq("""{"id": 1, "category_id": 1, "value": 1504}""", rows.Single(r => (long)r!["id"]! == 1));
         Eq("""{"id": 41, "category_id": 2, "value": 7}""", rows.Single(r => (long)r!["id"]! == 41));
         Eq("""{"id": 38, "category_id": 3, "value": 0}""", rows.Single(r => (long)r!["id"]! == 38));
@@ -2114,7 +2114,7 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
     [Fact]
     public async Task TestAnAccountIdIsReplaceableUntilItPlays()
     {
-        // the rule the restore follows (docs/server.md#sign-in-and-tokens-and-tokens): the account of a first sign-in has only the starting rows, no hunt
+        // the rule the restore follows (docs/adr/0009-restore-a-zip-onto-an-account-that-has-played.md): the account of a first sign-in has only the starting rows, no hunt
         await SignIn();
         var id = state.Store.AccountBySteam("99999999999999991")!.Value;
         using var con = state.Store.Open(id);

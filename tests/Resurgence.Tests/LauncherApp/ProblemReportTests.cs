@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.IO.Compression;
+using System.Runtime.InteropServices;
+using System.Windows;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -31,9 +33,9 @@ public class ProblemReportTests
     }
 
     static Diagnostics Make(TempDir temp, GameInstall? install, string[]? settings = null, Func<IEnumerable<string>>? processes = null, Func<IReadOnlyList<GameRun>>? runs = null, string? outFolder = null, Func<string, IEnumerable<string>>? dumps = null,
-        string? launcherLog = null, Func<IReadOnlyList<string>, IEnumerable<string>>? events = null, Func<IReadOnlyList<string>, IEnumerable<Diagnostics.WinEvent>>? faults = null) =>
+        string? launcherLog = null, Func<IReadOnlyList<string>, IEnumerable<string>>? events = null, Func<IReadOnlyList<string>, IEnumerable<Diagnostics.WinEvent>>? faults = null, Func<Prefs?>? launcherSettings = null) =>
         new(() => install, settings ?? [], "1.2.3", runs ?? (() => []), outFolder ?? Path.Combine(temp.Path, "out"), processes ?? (() => ["explorer"]), () => ["Test Antivirus"], () => ["Graphics: Test GPU"],
-            events ?? (names => names.Select(n => $"event 1000 {n} crashed")), dumps: dumps, launcherLog: launcherLog, faults: faults ?? (_ => []));
+            events ?? (names => names.Select(n => $"event 1000 {n} crashed")), dumps: dumps, launcherLog: launcherLog, faults: faults ?? (_ => []), launcherSettings: launcherSettings);
 
     static Dictionary<string, string> Read(string zip)
     {
@@ -63,6 +65,29 @@ public class ProblemReportTests
         _ = Diagnostics.ReadPopups("no-such-game.exe").ToList();
     }
 
+    // #1443: a hang Windows notes itself (Application Hang, 1002) is in events.txt. The event is written to this PC's Application log, naming an exe that does not exist
+    // CI only: the entry stays in the Windows log of the PC that runs this, among the real hangs somebody may look for
+    public static bool OnCi => Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true";
+
+    [Fact(SkipUnless = nameof(OnCi), Skip = "writes to the Windows event log, so only on the CI runner")]
+    public void WindowsApplicationHangEventIsRead()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var exe = $"hr-test-{Guid.NewGuid().ToString("N")[..8]}.exe"; // short: the scrub removes long hex runs
+        var log = RegisterEventSource(null, "Application Hang");
+        Assert.NotEqual(0, log);
+        try { Assert.True(ReportEvent(log, 1 /* error */, 0, 1002, 0, 2, 0, [exe, "1.0.0.0"], 0)); }
+        finally { DeregisterEventSource(log); }
+        var read = new List<string>();
+        for (var waited = System.Diagnostics.Stopwatch.StartNew(); read.Count == 0 && waited.Elapsed < TimeSpan.FromSeconds(30); Thread.Sleep(100))
+            read = Diagnostics.ReadEvents([exe]).ToList();
+        Assert.Contains(exe, Assert.Single(read));
+    }
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, EntryPoint = "RegisterEventSourceW")] static extern nint RegisterEventSource(string? server, string source);
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, EntryPoint = "ReportEventW")] static extern bool ReportEvent(nint log, ushort type, ushort category, uint id, nint user, ushort strings, uint dataSize, string[] texts, nint data);
+    [DllImport("advapi32.dll")] static extern bool DeregisterEventSource(nint log);
+
     /// <summary>A clean install of one DLL, steam_api.dll of "steam", as the table of a clean install lists it.</summary>
     static readonly Dictionary<string, (long, string)> CleanTable = new() { ["steam_api.dll"] = (5, Convert.ToHexString(SHA256.HashData("steam"u8))) };
 
@@ -81,16 +106,143 @@ public class ProblemReportTests
             Language = "fr", GameFolder = @"C:\Users\someone\Games\hunter", StartWithSteam = false, MinimizeWhileRunning = false, Dxvk = true, DxvkFallback = "exit 5", DxvkWritten = new() { Folder = "dxvk-folder-marker" },
             ModsIgnored = "d3d9.dll:1", ModsAnswer = "started anyway\r\n  disable_gpu: false\nfake: line", DirectHost = "direct-host-marker", Compression = false, GameSettingsSaved = true, GameLanguage = "de", HostLanguage = "pt-BR", LastStart = new(3, 2, 14),
             DisplayMode = DisplayMode.Fullscreen, SteamOptionSet = "/steam", SteamOptionBefore = "before-marker", SteamOptionFile = "file-marker", SteamOptionAsked = new(2026, 12, 3, 20, 0, 0, TimeSpan.Zero), SteamOptionNever = true,
-            ReportConsent = "ask", Window = new(11111, 22222, 33333, 44444, true), DisableGpu = true, OldSetupCleanup = new(true, ["old-setup-marker"]),
+            ReportConsent = "ask", Window = new(11111, 22222, 33333, 44444, true), DisableGpu = true, OldSetupCleanup = new(true, ["old-setup-marker"]), SkipPatches = ["log_lock", "goose call"],
         };
         var system = Read(Direct(temp, g.Install, launcherSettings: () => prefs).Build("manual").Path)["system.txt"].Replace("\r", "").Split('\n');
         var block = system.SkipWhile(l => l != "Launcher settings:").Skip(1).TakeWhile(l => l.StartsWith("  ")).ToList();
         Assert.Equal([
             "  language: fr", "  game_language: de", "  host_language: pt-BR", "  start_with_steam: false", "  minimize_while_running: false", "  dxvk_opt_in: true", "  dxvk_fallback: exit 5", "  dxvk_written: set",
-            "  display_mode: fullscreen", "  disable_gpu: true", "  compression: false", "  game_settings_saved: true", "  report_consent: ask", "  mods_answer: started anyway   disable_gpu: false fake: line", "  mods_ignored: d3d9.dll:1",
+            "  display_mode: fullscreen", "  disable_gpu: true", "  compression: false", "  skip_patches: log_lock, goose call", "  game_settings_saved: true", "  report_consent: ask", "  report_text: 0", "  report_without_dump: false", "  mods_answer: started anyway   disable_gpu: false fake: line", "  mods_ignored: d3d9.dll:1",
             "  steam_option_set: /steam", "  steam_option_never: true", "  steam_option_asked: 2026-12-03", @"  game_folder: C:\Users\<user>\Games\hunter", "  last_start: reserve 3, start 2, hour 14"], block);
         var all = string.Join('\n', system);
         foreach (var left in new[] { "direct-host-marker", "before-marker", "file-marker", "old-setup-marker", "dxvk-folder-marker", "11111", "44444" }) Assert.DoesNotContain(left, all);
+    }
+
+    /// <summary>A report of <paramref name="runs"/> with the launcher's log, and next to it what the hang record left.</summary>
+    static (ProblemReport Report, string Folder) HungReport(TempDir temp, byte[] dump, IReadOnlyList<GameRun> runs, string trigger = "manual", int pid = 4242, Func<Prefs?>? settings = null)
+    {
+        var folder = Path.Combine(temp.Path, "data");
+        var log = Path.Combine(folder, "launcher.log");
+        Files.Write(log, "a line");
+        File.WriteAllBytes(HangWatch.DumpPath(folder, pid), dump);
+        return (Make(temp, NewGame(temp).Install, runs: () => runs, launcherLog: log, launcherSettings: settings).Build(trigger), folder);
+    }
+
+    static GameRun Run(TimeSpan started, TimeSpan ran, int? pid) => new(DateTimeOffset.Now - started, ran, -805306369, true, Pid: pid);
+
+    // #1836: the dump goes into the report of the run it is of, and into no other
+    [Theory]
+    [InlineData(60, 50, 4242, "manual", true)]  // the last run's own process
+    [InlineData(60, 50, null, "manual", true)]  // a run that kept no process id
+    [InlineData(60, 50, 4242, "exitcode", false)] // an automatic report never takes it
+    [InlineData(60, 50, 4242, "nowindow", false)]
+    [InlineData(60, 50, 4242, "short", false)]
+    [InlineData(7200, 100, 7, "manual", true)]  // written after the last recorded run ended: a game that still hangs
+    [InlineData(60, 90, 7, "manual", false)]    // another process than the last run's, and not after it
+    [InlineData(-60, 1, 4242, "manual", false)] // written before the last run started: an earlier game's
+    [InlineData(60, 50, 4242, "patch", false)]  // a start that never ran
+    public void TheHangDumpIsInTheReportOfItsRunOnly(int startedAgo, int ran, int? pid, string trigger, bool included)
+    {
+        using var temp = new TempDir("resurgence-test-");
+        var (report, _) = HungReport(temp, "MDMP-hang"u8.ToArray(), [Run(TimeSpan.FromSeconds(startedAgo), TimeSpan.FromSeconds(ran), pid)], trigger);
+        Assert.Equal(included, report.Files.Contains("game/hang.dmp"));
+        if (included) Assert.Equal("MDMP-hang", Read(report.Path)["game/hang.dmp"]);
+        Assert.DoesNotContain(report.Missing, m => m.Contains("hang", StringComparison.Ordinal));
+    }
+
+    // the window menu's "Report a problem" shows nothing before it sends: with the dump it asks, and the dump goes only with a Yes
+    [Theory]
+    [InlineData(MessageBoxResult.Yes, true)]
+    [InlineData(MessageBoxResult.No, false)]
+    [InlineData(MessageBoxResult.Cancel, null)]
+    public async Task TheWindowMenuAsksBeforeItSendsAHangDump(MessageBoxResult answer, bool? withDump)
+    {
+        using var temp = new TempDir("resurgence-test-");
+        var (built, _) = HungReport(temp, "MDMP-hang"u8.ToArray(), [Run(TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(50), 4242)]);
+        var asked = 0;
+        ProblemReport? sent = null;
+        var result = await MainWindow.ReportFromMenu(() => Task.FromResult(built), r => { sent = r; return Task.FromResult(new ReportSent("p1-0a1b2c3d", null)); }, () => { asked++; return answer; });
+        Assert.Equal(1, asked);
+        Assert.Equal(withDump is null, result is null);
+        Assert.Equal(withDump is not null, File.Exists(built.Path)); // Cancel leaves no packed report behind
+        Assert.Equal(withDump, sent?.Files.Contains("game/hang.dmp"));
+        if (sent is null) return;
+        Assert.Equal(withDump, Read(sent.Path).ContainsKey("game/hang.dmp"));
+        Assert.Contains("launcher.log", Read(sent.Path).Keys);
+        Assert.Equal(withDump, Read(sent.Path)["report.json"].Contains("game/hang.dmp"));
+    }
+
+    [Fact]
+    public async Task TheWindowMenuSendsAReportWithoutAHangDumpAtOnce()
+    {
+        var report = new ProblemReport("none.zip", ["launcher.log"], [], 1, "manual");
+        var result = await MainWindow.ReportFromMenu(() => Task.FromResult(report), _ => Task.FromResult(new ReportSent("p1-0a1b2c3d", null)), () => throw new InvalidOperationException("asked"));
+        Assert.NotNull(result);
+    }
+
+    // an automatic report takes the dump only of a player who allowed it knowing that; one sent by hand always does
+    [Theory]
+    [InlineData("auto", 0, false, "exitcode", false)] // allowed under the old text, not told yet
+    [InlineData("auto", 1, false, "exitcode", true)]
+    [InlineData("auto", 1, false, "nowindow", true)]
+    [InlineData("auto", 1, true, "exitcode", false)]  // kept automatic reports without it
+    [InlineData("ask", 1, false, "exitcode", false)]
+    [InlineData("auto", 1, false, "patch", false)]
+    [InlineData("auto", 0, false, "manual", true)]
+    [InlineData("auto", 1, true, "manual", true)]
+    public void AnAutomaticReportTakesTheHangDumpOnlyAfterTheNotice(string consent, int text, bool without, string trigger, bool included)
+    {
+        using var temp = new TempDir("resurgence-test-");
+        var prefs = new Prefs { ReportConsent = consent, ReportText = text, ReportWithoutDump = without };
+        var (report, _) = HungReport(temp, "MDMP-hang"u8.ToArray(), [Run(TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(50), 4242)], trigger, settings: () => prefs);
+        Assert.Equal(included, report.Files.Contains("game/hang.dmp"));
+    }
+
+    [Fact]
+    public void TheNoticeIsDueOnlyForAutomaticReportsOfTheOldTextAndItsAnswerIsKept()
+    {
+        using var temp = new TempDir("resurgence-test-");
+        var prefs = new Prefs { ReportConsent = "auto" };
+        var saved = 0;
+        var reporter = new ProblemReporter(Make(temp, null), prefs, () => saved++);
+        Assert.True(reporter.NoticeDue);
+        reporter.AnswerNotice("auto", false);
+        Assert.Equal((false, "auto", true, 1), (reporter.NoticeDue, prefs.ReportConsent, prefs.ReportWithoutDump, saved));
+        prefs.ReportText = 0;
+        reporter.AnswerNotice("ask", false);
+        Assert.Equal((false, "ask", true), (reporter.NoticeDue, prefs.ReportConsent, prefs.ReportWithoutDump));
+        reporter.Consent = "auto"; // the box of "Report a problem" later: still without the dump
+        Assert.Equal((false, true), (reporter.NoticeDue, prefs.ReportWithoutDump));
+
+        // the page reaches this through the bridge
+        prefs.ReportText = 0;
+        var rest = new MockLauncherBridge(NullLogger<MockLauncherBridge>.Instance);
+        var bridge = new LauncherBridge(() => null, rest, _ => false, LauncherFakes.Up, LauncherFakes.Signed, null, reports: reporter);
+        Assert.True(bridge.ReportNoticeDue);
+        bridge.AnswerReportNotice("auto", true);
+        Assert.Equal((false, "auto", false), (bridge.ReportNoticeDue, prefs.ReportConsent, prefs.ReportWithoutDump));
+        Assert.False(new ProblemReporter(Make(temp, null), new Prefs(), () => { }).NoticeDue); // never asked: the choice comes instead
+    }
+
+    [Fact]
+    public void AHangEventIsNeverAHelperExit()
+    {
+        // the values of a helper exit at the places Windows Error Reporting has them
+        var values = new string?[] { null, null, "APPCRASH", null, null, null, null, null, "client.exe", null, CleanDlls.ExeStamp.ToString("x8"), "c0000005", "00005c5a" };
+        Assert.True(Diagnostics.HelperExit(new(null, 1001, "Windows Error Reporting", "", values), ["client.exe"]));
+        Assert.False(Diagnostics.HelperExit(new(null, 1002, "Application Hang", "", values), ["client.exe"]));
+    }
+
+    [Fact]
+    public void AHangDumpOverTheLimitIsLeftOutAndListedAsMissing()
+    {
+        using var temp = new TempDir("resurgence-test-");
+        var dump = RandomNumberGenerator.GetBytes((int)Diagnostics.Limit + 1);
+        var (report, _) = HungReport(temp, dump, [Run(TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(50), 4242)]);
+        Assert.DoesNotContain("game/hang.dmp", report.Files);
+        Assert.Contains("game/hang.dmp (the report would be over the size limit)", report.Missing);
+        Assert.True(report.Bytes <= Diagnostics.Limit);
+        Assert.Contains("launcher.log", report.Files); // the rest is there
     }
 
     [Fact]

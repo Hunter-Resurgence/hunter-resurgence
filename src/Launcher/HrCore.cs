@@ -49,7 +49,7 @@ public static class HrCore
     /// <summary>Whether this PC has content the game will mount: hr_core's rules (<c>content_folder::resolve</c>), which this mirrors and the cases in <c>native/hr_core/tests_data/vectors/content_walk.json</c> pin on both sides (hr_core is 32-bit and runs inside the game, so the launcher cannot call it). The launcher knows only this before the game starts, not whether the fixes will apply on this exe.</summary>
     internal static bool HasContent(string? localAppData, LauncherProfile profile) => ContentIn(localAppData, profile) == Content.Found;
 
-    /// <summary>The walk of <c>content_folder::resolve</c>. Nothing without a base or a folder, and when the walk finds no archive with its table (whatever the folder's spelling). Refused when the base is not absolute, the profile's folder or <c>content</c> is a link (any reparse point), and in the walk (names that start with a dot are checked as entries but not entered) a link, an <c>.arc</c>'s <c>.tab</c> that is a link, a read error; and, only when an archive is found, a folder or archive the walk reaches with a name that is not ASCII, or a folder path over 259 bytes (<c>&lt;folder&gt;\*.*</c>) or an archive's, or a folder path the game cannot be given in under 200 bytes (<see cref="Spell"/>; no spelling at all is <see cref="Content.PathUnreadable"/>). Found: an <c>.arc</c> (lower case) with its <c>.tab</c> beside it, at any depth.</summary>
+    /// <summary>The walk of <c>content_folder::resolve</c>. Nothing without a base or a folder, and when the walk finds no archive with its table (whatever the folder's spelling). Refused when the base is not absolute, the profile's folder or <c>content</c> is a link (any reparse point), and in the walk (names that start with a dot are checked as entries but not entered) a link, an <c>.arc</c>'s <c>.tab</c> that is a link or cannot be opened for reading (access denied, held without sharing; the next start tries again), a folder whose <c>\*.*</c> pattern is over 259 bytes even below no path (it is not read), a read error; and, only when an archive is found, a folder or archive the walk reaches with a name that is not ASCII, or a folder path over 259 bytes (<c>&lt;folder&gt;\*.*</c>) or an archive's, or a folder path the game cannot be given in under 200 bytes (<see cref="Spell"/>; no spelling at all is <see cref="Content.PathUnreadable"/>). Found: an <c>.arc</c> (lower case) with its <c>.tab</c> beside it, at any depth.</summary>
     internal static Content ContentIn(string? localAppData, LauncherProfile profile, Func<string, byte[]?>? spell = null)
     {
         const int MaxPathBytes = 200, Longest = 259;
@@ -65,7 +65,7 @@ public static class HrCore
             if (info.Attributes.HasFlag(FileAttributes.ReparsePoint)) return Content.Refused;
         }
         var walk = new Walk();
-        if (!Scan(dir, 0, walk)) return Content.Refused;
+        if (!Scan(dir, walk)) return Content.Refused;
         if (!walk.Pair) return Content.Nothing;
         if (walk.Unspellable) return Content.Refused;
         var text = spell is null ? Spell(dir, 0, ShortName) : spell(dir);
@@ -73,34 +73,42 @@ public static class HrCore
         return text.Length >= MaxPathBytes || text.Length + walk.Longest > Longest ? Content.Refused : Content.Found;
 
         // false: refused
-        static bool Scan(string dir, int below, Walk walk)
+        static bool Scan(string root, Walk walk)
         {
+            // the folders still to read, each with the length of its path below the content folder; one of them is open at a time
+            var folders = new Stack<(string Path, int Below)>([(root, 0)]);
             try
             {
-                foreach (var e in new DirectoryInfo(dir).EnumerateFileSystemInfos())
-                {
-                    if (e.Attributes.HasFlag(FileAttributes.ReparsePoint)) return false;
-                    if (e.Name.StartsWith('.')) continue;
-                    var at = below + 1 + e.Name.Length;
-                    if (e is DirectoryInfo d)
+                while (folders.TryPop(out var folder))
+                    foreach (var e in new DirectoryInfo(folder.Path).EnumerateFileSystemInfos())
                     {
-                        walk.Longest = Math.Max(walk.Longest, at + 4);
-                        walk.Unspellable |= !IsAscii(e.Name);
-                        if (!Scan(d.FullName, at, walk)) return false;
+                        if (e.Attributes.HasFlag(FileAttributes.ReparsePoint)) return false;
+                        if (e.Name.StartsWith('.')) continue;
+                        var at = folder.Below + 1 + e.Name.Length;
+                        if (e is DirectoryInfo d)
+                        {
+                            // a search pattern over the limit even below no path at all: it is not read
+                            if (at + 4 > Longest) return false;
+                            walk.Longest = Math.Max(walk.Longest, at + 4);
+                            walk.Unspellable |= !IsAscii(e.Name);
+                            folders.Push((d.FullName, at));
+                        }
+                        else if (e.Extension == ".arc")
+                        {
+                            // the table is looked at without following a link; only "not found" means none, any other error refuses
+                            FileAttributes table;
+                            try { table = File.GetAttributes(Path.ChangeExtension(e.FullName, ".tab")); }
+                            catch (Exception x) when (x is FileNotFoundException or DirectoryNotFoundException) { continue; }
+                            if (table.HasFlag(FileAttributes.ReparsePoint)) return false;
+                            if (table.HasFlag(FileAttributes.Directory)) continue;
+                            // as the game reads it: access denied or held without sharing refuses (the catch below)
+                            try { File.Open(Path.ChangeExtension(e.FullName, ".tab"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete).Dispose(); }
+                            catch (Exception x) when (x is FileNotFoundException or DirectoryNotFoundException) { continue; }
+                            walk.Pair = true;
+                            walk.Longest = Math.Max(walk.Longest, at);
+                            walk.Unspellable |= !IsAscii(e.Name);
+                        }
                     }
-                    else if (e.Extension == ".arc")
-                    {
-                        // the table is looked at without following a link
-                        FileAttributes table;
-                        try { table = File.GetAttributes(Path.ChangeExtension(e.FullName, ".tab")); }
-                        catch (Exception x) when (x is FileNotFoundException or DirectoryNotFoundException) { continue; }
-                        if (table.HasFlag(FileAttributes.ReparsePoint)) return false;
-                        if (table.HasFlag(FileAttributes.Directory)) continue;
-                        walk.Pair = true;
-                        walk.Longest = Math.Max(walk.Longest, at);
-                        walk.Unspellable |= !IsAscii(e.Name);
-                    }
-                }
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
             return true;
@@ -165,7 +173,7 @@ public static class HrCore
     /// <summary>Where the parts of the execute-read page start (its <see cref="CodeSize"/> bytes): the routine, then its four texts (<c>LoadLibraryW</c>, <c>ExitProcess</c>, <c>Sleep</c>, then <c>kernel32.dll</c> in the width of the import used).</summary>
     public const int StubAt = 0, LoadLibraryAt = 144, ExitProcessAt = 160, SleepAt = 176, KernelAt = 192, CodeSize = 224;
 
-    /// <summary>Where the read-write page's parts start: the block (<see cref="BlockSize"/> bytes), the DLL's path (UTF-16) and, at the next multiple of 16, the report.</summary>
+    /// <summary>Where the read-write page's parts start: the block (<see cref="BlockSize"/> bytes), the DLL's path (UTF-16), the list of the fixes to leave out (<see cref="Request.Skip"/>) and, at the next multiple of 16, the report.</summary>
     public const int PathAt = 400;
 
     /// <summary>The report's room; hr_core drops a line that does not fit whole.</summary>
@@ -174,8 +182,8 @@ public static class HrCore
     /// <summary>How long the launcher waits for hr_core's answer, and how often it looks.</summary>
     public static readonly TimeSpan AnswerWithin = TimeSpan.FromSeconds(30), Every = TimeSpan.FromMilliseconds(5);
 
-    /// <summary>What one start hands hr_core: the <see cref="Flag"/>s, the names of a direct start (the one the game has built in and the one to use), the server's launch (seed, launch id, payload) and the server's time in seconds since 1970 (0: not known).</summary>
-    public sealed record Request(uint Flags, string? Canonical = null, string? Host = null, GameLaunch? Launch = null, long Now = 0);
+    /// <summary>What one start hands hr_core: the <see cref="Flag"/>s, the names of a direct start (the one the game has built in and the one to use), the server's launch (seed, launch id, payload), the server's time in seconds since 1970 (0: not known) and the ids of the fixes to leave out (<see cref="PatchSkips"/>).</summary>
+    public sealed record Request(uint Flags, string? Canonical = null, string? Host = null, GameLaunch? Launch = null, long Now = 0, IReadOnlyList<string>? Skip = null);
 
     /// <summary>
     /// How a start went. <paramref name="Resumed"/>: the game runs (every other game was ended). <paramref name="Refused"/>: why the game was ended on purpose (the host patch's reason, or why hr_core could not run).
@@ -219,15 +227,18 @@ public static class HrCore
             if (!WriteBack(game, payload, blob)) return Refuse("the payload could not be written");
         }
         var path = Encoding.Unicode.GetBytes(dll + "\0");
-        var reportAt = (PathAt + path.Length + 15) & ~15;
+        var skipAt = PathAt + path.Length;
+        var skip = request.Skip is { Count: > 0 } ids ? Encoding.ASCII.GetBytes(string.Join(',', ids) + "\0") : [];
+        var reportAt = (skipAt + skip.Length + 15) & ~15;
         // the routine and its texts in a page that cannot be written once they are in; the block, the path and the report in one that cannot run
         var code = game.Allocate(CodeSize);
         var data = game.Allocate(reportAt + ReportCap, executable: false);
         if (code == 0 || data == 0) return Refuse("no memory could be allocated in the game");
         byte[] kernel = slots.Wide ? Encoding.Unicode.GetBytes("kernel32.dll\0") : [.. "kernel32.dll\0"u8];
         var page = new byte[reportAt + ReportCap];
-        Block(request, entry, entryBytes, payload, (uint)blob.Length, data + (uint)reportAt).CopyTo(page, 0);
+        Block(request, entry, entryBytes, payload, (uint)blob.Length, data + (uint)reportAt, skip.Length == 0 ? 0 : data + (uint)skipAt).CopyTo(page, 0);
         path.CopyTo(page, PathAt);
+        skip.CopyTo(page, skipAt);
         var text = new byte[CodeSize];
         Stub(code, data, image, slots.GetModule, slots.GetProc, init, entry).CopyTo(text, StubAt);
         "LoadLibraryW\0"u8.CopyTo(text.AsSpan(LoadLibraryAt));
@@ -323,6 +334,11 @@ public static class HrCore
     /// <summary>One line of the report as launcher.log had it when the launcher applied the fix itself. The host patch is not logged here (its refusal is the start's), nor is a start without a payload.</summary>
     static void Tell(ILogger? log, string id, char kind, string why, string? host)
     {
+        if (kind == 's')
+        {
+            log?.LogInformation("The game's {Patch} is not applied (skipped by the player's setting)", PatchNames.GetValueOrDefault(id, id));
+            return;
+        }
         switch (id, kind)
         {
             case ("host_patch", _): return;
@@ -331,7 +347,7 @@ public static class HrCore
             case ("decompression", 'o'): log?.LogInformation("The game's decompression patch is off (server)"); return;
             case ("content_folder", 'o'): log?.LogInformation("The game's content folder patch is off (no content folder)"); return;
             // off with the content folder: said by its own line
-            case ("species_slots" or "species_kin" or "antler_location", 'o'): return;
+            case ("species_slots" or "species_kin" or "antler_location" or "own_texts", 'o'): return;
         }
         if (Templates.TryGetValue(id, out var t) && kind is 'a' or 'n')
         {
@@ -347,27 +363,44 @@ public static class HrCore
         ["rabbit_sound"] = ("The game's rabbit sound patch is applied", "The game's rabbit sound patch is not applied, the game starts without it: {Why}"),
         ["coat_table"] = ("The game's coat table patch is applied", "The game's coat table patch is not applied, the game starts without it: {Why}"),
         ["dog_answer"] = ("The game's dog answer patch is applied", "The game's dog answer patch is not applied, the game starts without it: {Why}"),
+        ["cupid_arrow"] = ("The game's Cupid arrow patch is applied", "The game's Cupid arrow patch is not applied, the game starts without it: {Why}"),
+        ["built_in_sight"] = ("The game's built-in sight patch is applied", "The game's built-in sight patch is not applied, the game starts without it: {Why}"),
         ["joint_guard"] = ("The game's joint guard is applied", "The game's joint guard is not applied, the game starts without it: {Why}"),
         ["empty_fetch"] = ("The game's empty fetch patch is applied", "The game's empty fetch patch is not applied, the game starts without it: {Why}"),
         ["body_remove"] = ("The game's body remove guard is applied", "The game's body remove guard is not applied, the game starts without it: {Why}"),
+        ["dog_bird"] = ("The game's dog bird patch is applied", "The game's dog bird patch is not applied, the game starts without it: {Why}"),
+        ["dog_in_blind"] = ("The game's dog in blind patch is applied", "The game's dog in blind patch is not applied, the game starts without it: {Why}"),
         ["shot_weapon_name"] = ("The game's shot weapon name patch is applied", "The game's shot weapon name patch is not applied, the game starts without it: {Why}"),
+        ["box_announce"] = ("The game's added items patch is applied", "The game's added items patch is not applied, the game starts without it: {Why}"),
+        ["item_position"] = ("The game's item position guard is applied", "The game's item position guard is not applied, the game starts without it: {Why}"),
         ["help_hint"] = ("The game's help hint patch is applied", "The game's help hint patch is not applied, the game starts without it: {Why}"),
         ["confirm_score"] = ("The game's confirm kill score patch is applied", "The game's confirm kill score patch is not applied, the game starts without it: {Why}"),
         ["predator_self"] = ("The game's own-predator patch is applied", "The game's own-predator patch is not applied, the game starts without it: {Why}"),
         ["carcass_feeding"] = ("The game's carcass feeding patch is applied", "The game's carcass feeding patch is not applied, the game starts without it: {Why}"),
         ["rack_draw"] = ("The game's antler build patch is applied", "The game's antler build patch is not applied, the game starts without it: {Why}"),
         ["pellet_organs"] = ("The game's pellet organ patch is applied", "The game's pellet organ patch is not applied, the game starts without it: {Why}"),
+        ["hit_part"] = ("The game's hit body part patch is applied", "The game's hit body part patch is not applied: {Why}"),
         ["lodge_join"] = ("The game's lodge join patch is applied", "The game's lodge join patch is not applied, the game starts without it: {Why}"),
         ["lodge_flag"] = ("The game's lodge mark patch is applied", "The game's lodge mark patch is not applied, the game starts without it: {Why}"),
         ["lodge_far"] = ("The game's far lodge patch is applied", "The game's far lodge patch is not applied: {Why}"),
+        ["lodge_floor"] = ("The game's lodge floor patch is applied", "The game's lodge floor patch is not applied: {Why}"),
         ["lodge_visibility"] = ("The game's lodge visibility patch is applied", "The game's lodge visibility patch is not applied: {Why}"),
         ["lodge_recount"] = ("The game's lodge recount patch is applied", "The game's lodge recount patch is not applied, the game starts without it: {Why}"),
         ["remote_kill"] = ("The game's remote kill patch is applied", "The game's remote kill patch is not applied, the game starts without it: {Why}"),
+        ["stuck_death"] = ("The game's stuck death patch is applied", "The game's stuck death patch is not applied, the game starts without it: {Why}"),
         ["spawn_fuel"] = ("The game's spawn fuel patch is applied", "The game's spawn fuel patch is not applied, the game starts without it: {Why}"),
         ["lost_track"] = ("The game's lost track patch is applied", "The game's lost track patch is not applied, the game starts without it: {Why}"),
         ["migration_spot"] = ("The game's migration spot patch is applied", "The game's migration spot patch is not applied, the game starts without it: {Why}"),
         ["shot_scale"] = ("The game's screenshot size patch is applied", "The game's screenshot size patch is not applied, the game starts without it: {Why}"),
         ["animation_list"] = ("The game's animation list patch is applied", "The game's animation list patch is not fully applied: {Why}"),
+        ["track_fade"] = ("The game's track fade patch is applied", "The game's track fade patch is not applied, the game starts without it: {Why}"),
+        ["trophy_drag"] = ("The game's trophy drag guard is applied", "The game's trophy drag guard is not applied, the game starts without it: {Why}"),
+        ["arrow_bone"] = ("The game's arrow bone guard is applied", "The game's arrow bone guard is not applied, the game starts without it: {Why}"),
+        ["mission_call"] = ("The game's mission call guard is applied", "The game's mission call guard is not fully applied: {Why}"),
+        ["decoy_message"] = ("The game's decoy message patch is applied", "The game's decoy message patch is not fully applied: {Why}"),
+        ["stand_pickup"] = ("The game's stand pick-up patch is applied", "The game's stand pick-up patch is not applied, the game starts without it: {Why}"),
+        ["left_player"] = ("The game's left player patch is applied", "The game's left player patch is not applied, the game starts without it: {Why}"),
+        ["dead_birds"] = ("The game's dead bird patch is applied", "The game's dead bird patch is not applied, the game starts without it: {Why}"),
         ["frameless_start"] = ("The game's frameless start patch is applied", "The game's frameless start patch is not applied, the window is made borderless after it opens: {Why}"),
         ["day_end"] = ("The game's end of day patch is applied", "The game's end of day patch is not applied: {Why}"),
         ["key_bindings"] = ("The game's key binding patch is applied", "The game's key binding patch is not applied, the game starts anyway (each template keeps its length, a template written calls the pages' callback object, one not written does nothing as before): {Why}"),
@@ -376,20 +409,34 @@ public static class HrCore
         ["species_kin"] = ("The game's species kin patch is applied", "The game's species kin patch is not applied, the game starts without the content folder: {Why}"),
         ["antler_location"] = ("The game's antler location patch is applied", "The game's antler location patch is not applied, the game starts without the content folder: {Why}"),
         ["content_folder"] = ("The game's content folder patch is applied", "The game's content folder patch is not applied, the game starts without it: {Why}"),
+        ["own_texts"] = ("The game's own texts patch is applied", "The game's own texts patch is not applied, the game starts without it: {Why}"),
         ["guest_clock"] = ("The game's guest clock patch is applied", "The game's guest clock patch is not applied, the game starts without it: {Why}"),
         ["guest_calls"] = ("The game's guest calls patch is applied", "The game's guest calls patch is not applied, the game starts without it: {Why}"),
+        ["caller_sender"] = ("The game's unknown caller patch is applied", "The game's unknown caller patch is not applied, the game starts without it: {Why}"),
+        ["late_pong"] = ("The game's late answer patch is applied", "The game's late answer patch is not applied, the game starts without it: {Why}"),
+        ["lost_page"] = ("The game's missed reconnect patch is applied", "The game's missed reconnect patch is not applied, the game starts without it: {Why}"),
         ["device_lost"] = ("The game's lost device patch is applied", "The game's lost device patch is not applied, the game starts without it: {Why}"),
+        ["sound_device"] = ("The game's sound device patch is applied", "The game's sound device patch is not applied, the game starts without it: {Why}"),
         ["wide_view"] = ("The game's wide view patch is applied", "The game's wide view patch is not applied, the game starts without it: {Why}"),
+        ["host_answer"] = ("The game's host answer patch is applied", "The game's host answer patch is not applied, the game starts without it: {Why}"),
+        ["flock_landing"] = ("The game's flock landing patch is applied", "The game's flock landing patch is not applied, the game starts without it: {Why}"),
+        ["empty_ammo"] = ("The game's empty ammo patch is applied", "The game's empty ammo patch is not applied, the game starts without it: {Why}"),
+        ["screen_ratio"] = ("The game's screen ratio patch is applied", "The game's screen ratio patch is not applied, the game starts without it: {Why}"),
         ["blind_seat"] = ("The game's blind seat patch is applied", "The game's blind seat patch is not applied, the game starts without it: {Why}"),
         ["log_lock"] = ("The game's log lock is applied", "The game's log lock is not applied, the game starts without it: {Why}"),
         ["payload"] = ("The game's payload is started", "The game's payload is not started, the game starts without it: {Why}"),
     };
 
+    /// <summary>The fixes a player may leave out (<c>skip_patches</c>), each by hr_core's id with what <c>launcher.log</c> calls it: every one of <see cref="Templates"/> but the payload, and the crash reporter's redirect. Never the host patch.</summary>
+    internal static readonly Dictionary<string, string> PatchNames = Templates.Where(t => t.Key != "payload")
+        .ToDictionary(t => t.Key, t => t.Value.Applied["The game's ".Length..t.Value.Applied.IndexOf(" is ", StringComparison.Ordinal)])
+        .Append(new("crash_redirect", "crash reporter")).ToDictionary();
+
     /// <summary>
-    /// The launch block (<see cref="BlockSize"/> bytes) of a page whose report starts at <paramref name="report"/>. A seed that is not 16 bytes is left zero; a launch id, a built-in name or a name to use that is not ASCII or longer than its field
+    /// The launch block (<see cref="BlockSize"/> bytes) of a page whose report starts at <paramref name="report"/> and, when the start leaves fixes out, whose list of them is at <paramref name="skip"/>. A seed that is not 16 bytes is left zero; a launch id, a built-in name or a name to use that is not ASCII or longer than its field
     /// (63, 127, 127) is left empty: hr_core then refuses a name with the reason of a wrong one.
     /// </summary>
-    public static byte[] Block(Request request, uint entry, byte[] entryBytes, uint payload, uint payloadLength, uint report)
+    public static byte[] Block(Request request, uint entry, byte[] entryBytes, uint payload, uint payloadLength, uint report, uint skip = 0)
     {
         var b = new byte[BlockSize];
         "HRLB"u8.CopyTo(b);
@@ -406,6 +453,7 @@ public static class HrCore
         Text(b, 256, 127, request.Host);
         Put(b, 384, report);
         Put(b, 388, ReportCap);
+        Put(b, 396, skip);
         return b;
     }
 

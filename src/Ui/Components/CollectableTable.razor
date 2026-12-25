@@ -1,7 +1,7 @@
-<table class="tbl tbl-c">
+<div class="tbl-scroll"><table class="tbl tbl-c">
     <thead><tr><th></th><th>@L["Stat.Name"]</th><th>@L["Stat.Collected"]</th><th>@L["Stat.Total"]</th><th>@L["Stat.Max"]</th></tr></thead>
-    <tbody>@foreach (var c in Rows.Alphabetical(x => x.Name)) { <tr><td><AssetSlot Name="@($"collectable-{c.Name}")" Width="@Icon" Height="@Icon" /></td><td>@c.Name</td><td>@c.Collected</td><td>@(ByCategory ? Fmt.CollectableTotal(c.Category, c.Total) : Fmt.Score(c.Total))</td><td>@(ByCategory ? Fmt.CollectableMax(c.Category, c.Max) : Fmt.Score(c.Max))</td></tr> }</tbody>
-</table>
+    <tbody>@foreach (var c in Rows) { <tr><td><AssetSlot Name="@($"collectable-{c.Name}")" Width="@Icon" Height="@Icon" /></td><td>@c.Name</td><td>@c.Collected</td><td>@(ByCategory ? Fmt.CollectableTotal(c.Category, c.Total) : Fmt.Score(c.Total))</td><td>@(ByCategory ? Fmt.CollectableMax(c.Category, c.Max) : Fmt.Score(c.Max))</td></tr> }</tbody>
+</table></div>
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<CollectableStat> Rows { get; set; } = [];

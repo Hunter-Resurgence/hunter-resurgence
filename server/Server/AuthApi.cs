@@ -63,7 +63,9 @@ public static class AuthApi
              .WithDescription("Optional form `lang`: the game's language, one of its 22 codes (`en_US`, `fr_FR`, …) for the launch URL's `lang` segment; `en_US` when missing or unknown.");
         group.MapPost("/species_content", Do(game, auth.SpeciesContent)).WithName("AuthSpeciesContent").WithSummary("The launcher reports that the game it started has the client-side species")
              .WithDescription("Needs the cookie and `X-Requested-With` (or a same-origin `Origin`), and a form `session` (a token of the launch URL) and `ok` (1 records it, anything else forgets it). `{species_content}`: true when the report was taken: the session is the player's and has a launch. "
-                              + "Only that launch's game then gets the species of facts `client_species` in its connect (while the event of the species runs) and in the lodge replies; any other game, and this one until the report, gets the answers without them.");
+                              + "Only that launch's game then gets the species of facts `client_species` in its connect (while the event of the species runs) and in the lodge replies; any other game, and this one until the report, gets the answers without them. "
+                              + "Optional, for the add-on animals (docs/server.md#add-on-animals): `content_version`, the version of the permanent content package the game mounted (a whole number from 1; absent: none), and `addons`, the ids of the add-ons it was started with, with commas (absent: none); "
+                              + "a bad value is a 400, another answer than the launch's first (of any of the three) a 409 `{\"error\": \"report_exists\"}`. The join form of `/auth/launch` takes both fields too.");
         group.MapPost("/lodge_join", Do(game, auth.LodgeJoin)).WithName("AuthLodgeJoin").WithSummary("The launcher reports whether the game it started for a join has every lodge patch applied")
              .WithDescription("Needs the cookie and `X-Requested-With` (or a same-origin `Origin`), and a form `session` (the join's session token from the launch URL) and `ok` (1 or 0). `{lodge_join}`: true when the report was taken: the player is a joiner of a game and the session is his current join's (the door page then shows him the other players' lodges when `ok` is 1, `GET /v1/game/user/lodge_join`); false for the host, a player of no game and a session of an earlier join.");
 
@@ -128,6 +130,7 @@ public static class AuthApi
             || (refresh ??= tokens.Sign(id, "refresh", scope, Lifetimes.Refresh, launch, under)) is null)
             return new(401, Json(), """{"error":{"code":"auth.invalid_refresh_token","message":"Invalid refresh token","details":[]}}"""u8.ToArray(), "denied");
         var life = deadline - now;  // the cookie ends with the token's last day
+        // `expires_in` and the access cookie's Max-Age are not the access JWT's real life (`Lifetimes.AccessJwt`). The reason is not known: don't change them without a check in the game
         return new(200, [("Content-Type", "application/json"), ("Cache-Control", "no-store"),
                          ("Set-Cookie", $"{ProtocolLiterals.AccessCookie}={access}; HttpOnly; Max-Age=63072000; Path=/; SameSite=lax; Secure"),
                          ("Set-Cookie", $"{ProtocolLiterals.RefreshCookie}={refresh}; HttpOnly; Max-Age={life}; Path=/auth/jwt/refresh; SameSite=lax; Secure")],

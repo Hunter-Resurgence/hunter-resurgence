@@ -27,6 +27,8 @@
   "game_build": 26432499,
   "event": null,
   "event_community_divisor": 20,
+  "addons": [],
+  "content_sign_in": false,
   "discord_role_bot_token": "",
   "discord_guild_id": "",
   "discord_role_verified": "",

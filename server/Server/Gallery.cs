@@ -2,6 +2,7 @@
 // deleted by their owner, and the picture a kill links. Only a camera photo and a trophy shot (GalleryTypes), and a picture a restore unpacked (a saved gallery entry,
 // whatever its saved type), are gallery pictures; the game's other photos (its automatic screenshots, the avatar picture) are stored and never listed or linked, and every file name carries a token nobody can guess.
 // On the website's host a picture's link (its opaque display name) opens for anyone who has it, signed in or not (<see cref="WebPhoto"/>, #1573); the original file names are served to a signed-in player only.
+// The served `client.js` also holds `profile/gallery`, `profile/galleryDownload` and `profile/profileLayout` templates that no route renders: the game has no gallery screen.
 using System.Globalization;
 using System.IO.Compression;
 using System.Security.Cryptography;
@@ -246,9 +247,11 @@ public sealed partial class State
 
     /// <summary>Delete the account's photo (its row and files): true, false for an id that is not one of the account's photos. Under <see cref="PhotoLock"/>, so an upload of its parts is not in flight: one that comes after finds no row and writes nothing,
     /// and its name is never served other bytes.</summary>
-    public bool DeletePhoto(long account, long photoId)
+    public bool DeletePhoto(long account, long photoId, bool request = false)
     {
-        lock (PhotoLock(account))
+        var gate = PhotoLock(account);
+        if (!request) Monitor.Enter(gate);
+        using var pictures = !request ? new Hold(gate) : PlayerHold(account, gate) ?? throw new AccountBusyException();
         {
             using var con = Con(account);
             var row = con.Rows($"SELECT file, photo_type, COALESCE(file IS NOT NULL AND (photo_type IN ({GalleryTypes}) OR saved IS NOT NULL), 0) FROM photos WHERE account_id = $a AND id = ?", photoId).FirstOrDefault();

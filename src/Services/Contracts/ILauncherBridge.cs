@@ -1,5 +1,8 @@
 namespace Resurgence.Services;
 
+/// <summary>What a start's content step left for the game to mount: <paramref name="Version"/> of the permanent content package, from its files on disk, and the ids of the add-ons that are on and have everything they need in the folder.</summary>
+public sealed record MountedContent(int Version, IReadOnlyList<string> Addons);
+
 /// <summary>What only the launcher window can do; the website gets a stub that logs.</summary>
 public interface ILauncherBridge
 {
@@ -30,8 +33,8 @@ public interface ILauncherBridge
     void OpenExternal(string url);
     /// <summary>Asked before the server's launch endpoint (#1832): the failure <see cref="StartGame"/> would give at once for a start that needs no server answer to be refused (another game runs, another start holds the lock, this launcher is already starting); null when none. A refused Play leaves no trace on the server.</summary>
     Result? RefuseStart() => null;
-    /// <summary>Called after <see cref="RefuseStart"/> let a start go on and before the server's launch endpoint: the launcher brings its content packages to the server's signed list (docs/launcher.md#content-packages). Never fails; nothing by default.</summary>
-    void PrepareStart() { }
+    /// <summary>Called after <see cref="RefuseStart"/> let a start go on and before the server's launch endpoint: the launcher brings its content packages to the server's signed list (docs/launcher.md#content-packages). <paramref name="addons"/> are the ids of the add-ons the player has on now (<see cref="IAddonsService"/>); the package of one that is off is not mounted. Returns what the game is to mount, for the join and the start's report; null when the version of the content is not known. Never fails; nothing by default.</summary>
+    MountedContent? PrepareStart(IReadOnlyList<string> addons) => null;
     /// <summary>Starts the game client; a failure is a <see cref="Result"/> whose Error is a text key.</summary>
     Result StartGame(GameLaunch launch);
     /// <summary>Closes the game this launcher started like its window's × and stops it when it does not (also an error-reporting window that holds it); a game found running that this launcher did not start (another launcher's, Steam's) is never touched and fails with <c>Launch.OtherGame</c>. Starts nothing: the player starts again from the page. Fails when the game is still there: with <c>Launch.CloseDenied</c> when Windows refused to end it (it runs with administrator rights or for another user), else <c>Launch.CloseFailed</c>.</summary>
@@ -80,8 +83,10 @@ public interface ILauncherBridge
     event Action? StartStateChanged;
     /// <summary>The text key of what the launcher is closing now: <c>Launch.ClosingPrevious</c> while a start waits for a game without a window to exit, <c>Launch.Closing</c> while <see cref="CloseGameAsync"/> works; null otherwise. Raises <see cref="StartStateChanged"/>.</summary>
     string? ClosingGame => null;
-    /// <summary>How far the content download of the start that runs now is (bytes done of bytes to download, <c>Launch.ContentDownload</c>); null when none runs. Raises <see cref="StartStateChanged"/> when it changes.</summary>
+    /// <summary>How far the content download of the start that runs now is (bytes done of bytes to download, <c>Launch.ContentDownload</c>); null when none runs; 0 of 0 while the content step takes a while and has nothing to count yet (<c>Launch.ContentCheck</c>). Raises <see cref="StartStateChanged"/> when it changes.</summary>
     ContentDownload? ContentDownload => null;
+    /// <summary>Ends that download: the start goes on with the content that is there, and what was loaded stays for the next time.</summary>
+    void SkipContentDownload() { }
     /// <summary>"steam" or "nosteam" for the last start, null before any. A start that quit with 16010 (Steam missing) and was tried again reads "nosteam".</summary>
     string? LastStartMode { get; }
     /// <summary>Builds the problem report zip (never throws; a missing file is listed as missing).</summary>
@@ -92,6 +97,10 @@ public interface ILauncherBridge
     string SaveReport(ProblemReport report);
     /// <summary>"unset" (never asked), "auto" (send after a failed start), "ask" (offer only). Stored in the launcher's prefs.</summary>
     string ReportConsent { get; set; }
+    /// <summary>"auto" was chosen before the consent text named the dump of a hung game: the player is told before an automatic report takes one.</summary>
+    bool ReportNoticeDue { get; }
+    /// <summary>The player's answer to that notice.</summary>
+    void AnswerReportNotice(string consent, bool withDump);
     /// <summary>Runs every install check (#631) and returns one result per check, in the order of the Id list; never throws.</summary>
     Task<IReadOnlyList<InstallCheck>> CheckInstallAsync();
     /// <summary>The fix of the <c>display</c> check (<c>fix-display</c>): writes the display's current mode into the graphics file that is full screen at a mode the display does not offer. A failure is a <see cref="Result"/> whose Error is a text key (<c>GameSettings.*</c>).</summary>

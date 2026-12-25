@@ -235,6 +235,7 @@ fn every_fix_is_part_of_a_start() {
         content: Ok(None),
         antler_colour: true,
         no_day_end: true,
+        skip: "",
     };
     let mut reported = Vec::new();
     assert!(apply_all(&mut game(&case), &start, &mut |id, _| {
@@ -247,6 +248,50 @@ fn every_fix_is_part_of_a_start() {
         .collect();
     modules.sort_unstable();
     assert_eq!(modules, reported);
+}
+
+/// A start whose skip list names every fix writes nothing but the host patch, and reports each one as skipped: a registration that ignores the player's setting shows here.
+#[test]
+fn a_start_writes_nothing_for_a_skipped_fix() {
+    let case = cases(include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests_data/vectors/full.json"
+    )))
+    .into_iter()
+    .find(|c| c.args["direct"].is_object() && c.result.is_none())
+    .expect("full: no direct start that is not refused");
+    let direct = &case.args["direct"];
+    let canonical = direct["canonical"].as_str().expect("no canonical name");
+    let host = direct["host"].as_str().expect("no host");
+    let every_fix = include_str!("mod.rs")
+        .lines()
+        .filter_map(|l| l.strip_prefix("pub mod ")?.strip_suffix(';'))
+        .collect::<Vec<_>>()
+        .join(",");
+    let start = Start {
+        direct: Some(Direct { canonical, host }),
+        frameless: true,
+        compression: true,
+        reporter_off: true,
+        dlls_clean: true,
+        content: Ok(Some(b"C:\\content".to_vec())),
+        antler_colour: true,
+        no_day_end: true,
+        skip: &every_fix,
+    };
+    let mut skipped = game(&case);
+    assert!(apply_all(&mut skipped, &start, &mut |id, line| {
+        let expected = matches!(
+            (id, &line),
+            ("host_patch", Line::Applied) | (_, Line::Skipped)
+        );
+        assert!(expected, "{id} is not skipped");
+    }));
+    let mut host_only = game(&case);
+    crate::patches::host_patch::HostPatch::KNOWN
+        .apply(&mut host_only, canonical, host)
+        .expect("the host patch does not apply");
+    assert_eq!(skipped.writes, host_only.writes);
 }
 
 /// Whole starts on one image that holds every fix's places: the same writes in the same order, and a refused host patch stops the start with its reason.
@@ -271,6 +316,7 @@ fn full() {
             content: Ok(None),
             antler_colour: true,
             no_day_end: false,
+            skip: "",
         };
         let mut game = game(case);
         let mut refused = None;

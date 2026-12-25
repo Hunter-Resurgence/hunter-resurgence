@@ -10,7 +10,7 @@ public class CarcassTests : MissionTestBase
 {
     const string Skin = "rocky_mountains_elk_tset6_dif.dds";
 
-    static readonly Facts Ranks = Facts.Parse("""
+    static readonly Facts Ranks = Fixtures.FactsNotJudgingAmmo("""
         {"format": 1, "ranks": {"cap": 1000, "rows": [
           {"id": 1, "title": "Whitetail", "category": "animal", "species": 0},
           {"id": 2, "title": "Elk", "category": "animal", "species": 38}]}}
@@ -329,7 +329,7 @@ public class CarcassTests : MissionTestBase
         Assert.Equal(0, (long)statistics["to"]!["weapon.50.52.kills"]!);
     }
 
-    static readonly Facts ElkDaily = Facts.Parse("""
+    static readonly Facts ElkDaily = Fixtures.FactsNotJudgingAmmo("""
         {"format": 1,
          "reserves": [{"id": 2, "name": "Test Reserve", "species": [38]}],
          "daily_missions": {

@@ -100,6 +100,7 @@ static class LauncherServices
         services.AddSingleton<IMissionItemsService>(sp => new ServerMissionItemsService(sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ServerCache<ServerMissionItems>>(),
             sp.GetRequiredService<ServerCache<ServerPermittedAmmo>>(), sp.GetRequiredService<ILogger<ServerMissionItemsService>>()));
         services.AddSingleton<ISeasonalEventsService>(sp => new ServerSeasonalEventsService(sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerSeasonalEventsService>>()));
+        services.AddSingleton<IAddonsService>(sp => new ServerAddonsService(sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerAddonsService>>()));
         // the competitions are the server's: automatic entry, no sign-up (docs/launcher.md#competitions)
         services.AddSingleton<ICompetitionsService>(sp => new ServerCompetitionsService(sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerCompetitionsService>>()));
         services.AddSingleton<IDiscordInviteService>(sp => new ServerDiscordInviteService(sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerDiscordInviteService>>()));
@@ -124,7 +125,7 @@ static class LauncherServices
         // the launch map: the server's reserves and starts, the player's loadouts; a start opens the hunt there and gives the game its launch URL
         services.AddSingleton<ServerCache<ServerLaunchCatalogue>>();
         services.AddSingleton<IServersService>(sp => new ServerServersService(sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<ServerCookie>(),
-            sp.GetRequiredService<ServerCache<ServerLaunchCatalogue>>(), sp.GetRequiredService<ILauncherBridge>(), sp.GetRequiredService<IGameSettingsService>(), sp.GetRequiredService<ILogger<ServerServersService>>()));
+            sp.GetRequiredService<ServerCache<ServerLaunchCatalogue>>(), sp.GetRequiredService<ILauncherBridge>(), sp.GetRequiredService<IGameSettingsService>(), sp.GetRequiredService<IAddonsService>(), sp.GetRequiredService<ILogger<ServerServersService>>()));
         // a player's backup upload takes longer than the 5 s of the other calls
         services.AddSingleton<IRestoreService>(sp => new ServerRestoreService(ServerClient(server, TimeSpan.FromMinutes(10)),
             sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerRestoreService>>()));
@@ -132,6 +133,9 @@ static class LauncherServices
 
     /// <summary>The store's client: it waits as long as the boards' (see <see cref="ServerClient"/>).</summary>
     internal static HttpClient StoreClient(Uri server) => ServerClient(server, TimeSpan.FromSeconds(30));
+
+    /// <summary>The client of the content packages, whose requests carry the sign-in (<see cref="ContentPackages"/>).</summary>
+    internal static HttpClient ContentClient(Uri server) => ServerClient(server, TimeSpan.FromSeconds(30));
 
     /// <summary>The launcher's pause of the profile and hunt reads after a 429 (<see cref="ReadPauseHandler"/>): one for every client of the process, so every page waits together.</summary>
     static readonly ReadPause Pause = new();
@@ -146,10 +150,11 @@ static class LauncherServices
     static readonly DeviceProof Proof = new(Keys, KeyLog);
 
     /// <summary>A client for the community server. It names the launcher: the site's bot protection (Cloudflare) challenges a request without a User-Agent,
-    /// and the launcher cannot answer a challenge, so on a flagged home connection sign-in and every page failed. Every request with the session cookie carries the device key's proof (<see cref="DeviceProofHandler"/>).</summary>
+    /// and the launcher cannot answer a challenge, so on a flagged home connection sign-in and every page failed. Every request with the session cookie carries the device key's proof (<see cref="DeviceProofHandler"/>).
+    /// It follows no redirect: the cookie is a header set by hand, which would go to whatever host the answer names, so a 3xx is a failed call.</summary>
     internal static HttpClient ServerClient(Uri? server, TimeSpan timeout)
     {
-        var http = new HttpClient(new ReadPauseHandler(Pause) { InnerHandler = new DeviceProofHandler(Proof) { InnerHandler = new SocketsHttpHandler { UseCookies = false, AutomaticDecompression = DecompressionMethods.All } } }) { BaseAddress = server, Timeout = timeout };
+        var http = new HttpClient(new ReadPauseHandler(Pause) { InnerHandler = new DeviceProofHandler(Proof) { InnerHandler = new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.All } } }) { BaseAddress = server, Timeout = timeout };
         http.DefaultRequestHeaders.UserAgent.ParseAdd($"HunterResurgence-Launcher/{LauncherEnv.AppVersion}");
         return http;
     }

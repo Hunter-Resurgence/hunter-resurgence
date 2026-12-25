@@ -12,14 +12,21 @@ public sealed partial class State
     /// <summary>The launcher says whether the game it started for the launch of <paramref name="session"/> (a token of <paramref name="account"/> from the launch URL) has the client-side species. It posts once, before the game runs: the
     /// first answer of a launch stands, the same answer again is taken as it is, and another answer is refused, so nothing can revoke what a game's connect already got (the hosted session pins its mode at that connect).
     /// The report is kept in the database (`species_reports`) while its launch has a token, so a restart of the server changes nothing a running game is told. It never outlives its game: a launch is one start of the game, which mounts
-    /// its content then, and the next start (after an update or a withdrawal of the content) is another launch that has to report for itself.</summary>
-    public SpeciesReport SetSpeciesContent(long account, string session, bool ok)
+    /// its content then, and the next start (after an update or a withdrawal of the content) is another launch that has to report for itself.
+    /// <paramref name="game"/> (default: nothing) is what the same report says for the add-ons, kept beside the answer (`addon_reports`) and part of it.</summary>
+    public SpeciesReport SetSpeciesContent(long account, string session, bool ok, LaunchContent game = default)
     {
         if (Store.ResolveToken(session) != account || Store.LaunchOf(session) is not { } launch)
             return SpeciesReport.Unknown;
-        using var con = Store.Open();
-        con.Exec("INSERT OR IGNORE INTO species_reports VALUES (?1, ?2, ?3)", account, launch, ok ? 1 : 0);
-        return ReportOf(account, launch) == ok ? SpeciesReport.Taken : SpeciesReport.Exists;
+        game = game with { Addons = game.Addons ?? "" };
+        using (var con = Store.Open())
+        {
+            con.Begin();
+            if (con.Exec("INSERT OR IGNORE INTO species_reports VALUES (?1, ?2, ?3)", account, launch, ok ? 1 : 0) > 0)
+                con.Exec("INSERT OR REPLACE INTO addon_reports VALUES (?1, ?2, ?3, ?4)", account, launch, game.Version, game.Addons);
+            con.Commit();
+        }
+        return ReportOf(account, launch) == ok && LaunchReport(account, launch) == game ? SpeciesReport.Taken : SpeciesReport.Exists;
     }
 
     /// <summary>The report of a launch; null when it has none.</summary>
@@ -49,9 +56,12 @@ public sealed partial class State
     public bool AccountHasSpeciesContent(long account)
     {
         using var con = Store.Open();
-        return con.Scalar("SELECT r.ok FROM (SELECT launch FROM tokens WHERE account_id = ?1 AND launch IS NOT NULL AND (expires_ts IS NULL OR expires_ts > ?2) GROUP BY launch ORDER BY MIN(created_ts) DESC, MIN(rowid) DESC LIMIT 1) n"
-            + " JOIN species_reports r ON r.account_id = ?1 AND r.launch = n.launch", account, Store.Now()) is long ok && ok != 0;
+        return con.Scalar("SELECT r.ok " + NewestReport, account, Store.Now()) is long ok && ok != 0;
     }
+
+    /// <summary>The report `r` of the account ?1's newest launch `n` at the time ?2; no row for an account without a launch or whose newest one has not reported.</summary>
+    const string NewestReport = "FROM (SELECT launch FROM tokens WHERE account_id = ?1 AND launch IS NOT NULL AND (expires_ts IS NULL OR expires_ts > ?2) GROUP BY launch ORDER BY MIN(created_ts) DESC, MIN(rowid) DESC LIMIT 1) n"
+        + " JOIN species_reports r ON r.account_id = ?1 AND r.launch = n.launch";
 
     /// <summary>The content packages' folder (`<data_dir>/content`), where <see cref="ContentRecord"/> reads the list the server published; null where the server has none.</summary>
     public ContentFolder? Content { get; set; }
@@ -117,10 +127,14 @@ public sealed partial class State
     /// <summary>Whether the connect of <paramref name="session"/> is refused: its player joined a game whose host's game got the event's content and declared at join that its own game has it (`species_content` 1), but its launcher's
     /// report of that launch is `ok` 0 or has not come (<see cref="HasSpeciesContent"/>). The game would be handed species and coats it cannot load, so the connect is refused as an expired token, the player leaves the game and the session token ends (the launch's other tokens stay: its connect with that session is
     /// refused again). The launcher answers its report before its game runs, so a report is there by the connect. The report is read outside the games' lock, and only the declared member of this account and session is removed (a player who
-    /// has joined another game since keeps it).</summary>
+    /// has joined another game since keeps it). A member whose launch reported a content version below what the game's add-ons need (<see cref="Games.Game.AddonVersion"/>) is refused the same way: he declared another at join, or the host's first connect
+    /// decided the set after he joined.</summary>
     public bool RefuseUnreportedJoin(long account, string? session)
     {
-        if (!Online || session is null || !games.DeclaredContent(Clock(), session) || HasSpeciesContent(account, Store.LaunchOf(session)) || !games.DropDeclared(Clock(), account, session))
+        if (!Online || session is null || games.Joiner(Clock(), account, session) is not var (declared, addonVersion))
+            return false;
+        var launch = Store.LaunchOf(session);
+        if ((!declared || HasSpeciesContent(account, launch)) && LaunchReport(account, launch).Version >= addonVersion || !games.DropJoiner(Clock(), account, session))
             return false;
         Store.DeleteToken(session);
         return true;
@@ -163,6 +177,43 @@ public sealed partial class State
                 foreach (var row in populations.OfType<JsonObject>().Where(p => Py.Str(p["animal"]) == baseType))
                     row["animal"] = v.Type;
         }
+    }
+
+    /// <summary>The connect's per-species data of the add-ons a hunt has (<paramref name="ids"/>, empty for none), and nothing of the others: their `species_ammo` rows go, and the lists the connect sample ends before (licences,
+    /// permitted ammunition, senses, the species rows) are extended to the hunt's last add-on. An id between that the hunt does not have is filled as not available, so no list has a gap.</summary>
+    void AddAddonSpecies(JsonObject reply, IReadOnlyCollection<string> ids)
+    {
+        var rows = reply["species_ammo"] as JsonArray;
+        if (rows is not null)
+            for (var i = rows.Count - 1; i >= 0; i--)
+                if (long.TryParse(Py.Str(rows[i]!["species_id"]), out var sid) && !facts.HasSpecies(sid, ids))
+                    rows.RemoveAt(i);
+        var added = facts.Addons.Values.Where(a => ids.Contains(a.Id)).Select(a => a.Species).ToHashSet();
+        if (added.Count == 0)
+            return;
+        var end = added.Max() + 1;
+        Extend(reply["ethical"], end, _ => new JsonArray());
+        if (reply["ethical"] is JsonArray permitted)
+            foreach (var species in added)
+                permitted[species] = new JsonArray([.. (facts.SpeciesAmmo.GetValueOrDefault(species) ?? []).Select(a => (JsonNode?)a)]);
+        foreach (var sense in new[] { reply["global"]?["hearing"], reply["global"]?["smell"], reply["global"]?["vision"] })
+            Extend(sense, end, _ => 100);
+        Extend(reply["spawn_licenses"], end, i => added.Contains(i) ? 1 : 2);  // 2: not available
+        foreach (var species in added.Order())
+        {
+            if (facts.SpeciesLike.TryGetValue(species, out var like) && reply["species"] is JsonArray known && !known.Any(r => JsonNode.DeepEquals(r?["variant_id"], JsonValue.Create(species))))
+                CopyRow(known, "variant_id", JsonValue.Create(like), JsonValue.Create(species));
+            if (rows is not null && reply["ethical"] is JsonArray ethical && species < ethical.Count)
+                foreach (var row in rows.OfType<JsonObject>().Where(r => Py.Str(r["species_id"]) == species.ToString(System.Globalization.CultureInfo.InvariantCulture)))
+                    row["ammo"] = ethical[species]?.DeepClone();
+        }
+    }
+
+    static void Extend(JsonNode? list, int count, Func<int, JsonNode?> at)
+    {
+        if (list is JsonArray a)
+            while (a.Count < count)
+                a.Add(at(a.Count));
     }
 
     /// <summary>The row of <paramref name="rows"/> whose <paramref name="key"/> is <paramref name="source"/>, copied with <paramref name="slot"/> as its key (a row that has it already is replaced).</summary>

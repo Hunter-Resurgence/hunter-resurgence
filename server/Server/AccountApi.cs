@@ -24,7 +24,13 @@ public static class AccountApi
     static Reply? WriteLimited(State state, long account, State.Write route)
     {
         if (state.WriteRetryAfter(account, route) is not (var wait and > 0)) return null;
-        var r = Refuse(429, "rate_limited", wait > 60 ? "Too many requests today: wait until 00:00 UTC." : "Too many requests: wait a minute.");
+        return TooMany(wait > 60 ? "Too many requests today: wait until 00:00 UTC." : "Too many requests: wait a minute.", wait);
+    }
+
+    /// <summary>The 429 `rate_limited` with its `Retry-After`.</summary>
+    static Reply TooMany(string message, int wait)
+    {
+        var r = Refuse(429, "rate_limited", message);
         r.Headers.Add(("Retry-After", wait.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         return r;
     }
@@ -123,7 +129,7 @@ public static class AccountApi
                 return Outcome(new(o.Status, o.Kind, o.Message));
             })
             .WithName("AccountArchiveClaim").WithSummary("Claim an archived profile (form `name`, `old_name=1|0`, `confirm=overwrite`)")
-            .WithDescription("One claim per account, ever. The archived profile replaces the account's items, skills, achievements, trophies and lodges; the user id never changes. Below hunterscore 10,000 it is restored at once "
+            .WithDescription("One claim per account, ever. The archived profile replaces the account's items, achievements, trophies and lodges (items bought or got here and higher skills stay); the user id never changes. Below hunterscore 10,000 it is restored at once "
                              + "(`restored`); from 10,000, or when another account claimed the same profile, an operator decides (`review`). `confirm=overwrite` is needed when the account has played (else `409` `confirm`). "
                              + "Answers `{status, message}`: `restored`, `review`, `refused` (409), `unknown` (404), `limit` (429) or `confirm` (409). `old_name=1` takes the archived handle when it is allowed and free.")
             .Produces(200, contentType: "application/json");
@@ -131,7 +137,7 @@ public static class AccountApi
         // one line per upload outcome: a refused upload keeps nothing, so the log is its only record (the request line has no account or kind)
         Reply Logged(long account, UploadOutcome o)
         {
-            if (o.Kind != "received") Console.WriteLine($"upload of account {account}: {o.Kind}: {o.Message.ReplaceLineEndings(" ")}"); // a reader's message can quote the zip
+            if (o.Kind != "received") Console.WriteLine($"upload of account {account}: {o.Kind}: {State.Printable(o.Message.ReplaceLineEndings(" "), int.MaxValue, '?')}"); // a reader's message can quote the zip
             return Outcome(o);
         }
 
@@ -186,6 +192,8 @@ public static class AccountApi
             .WithDescription("Answers what `POST /account/restore` answers; the upload ends whatever the outcome.")
             .Produces(200, contentType: "application/json");
 
+        var deleting = new System.Collections.Concurrent.ConcurrentDictionary<long, byte>();
+
         group.MapPost("/delete", async (HttpContext ctx) =>
             {
                 if (!OwnPost(ctx)) return Refuse(400, "invalid", "This request is not from a page of this server.");
@@ -194,29 +202,57 @@ public static class AccountApi
                 if (!form.TryGetValue("confirm", out var c) || c[0] != "delete")
                     return Refuse(400, "invalid", "Deleting needs confirm=delete.");
                 if (uploads.Busy(account) || reports.Busy(account)) return Refuse(429, "busy", "An upload or report of yours is still being processed. Try again in a minute.");
-                Uploads.EvidenceKept kept;
+                if (!deleting.TryAdd(account, 0)) return Refuse(429, "busy", AccountBusyException.Text);  // one delete of an account at a time: one evidence archive
                 try
                 {
-                    kept = uploads.KeepEvidence(account);  // before Discord's unlink, which deletes the link row
+                    Uploads.EvidenceKept kept;
+                    try
+                    {
+                        using var one = state.RestoreLock(account).TryEnter() ?? throw new AccountBusyException();  // nothing restores into what is being archived
+                        kept = uploads.KeepEvidence(account);  // before Discord's unlink, which deletes the link row
+                    }
+                    catch (AccountBusyException e)
+                    {
+                        return Refuse(429, "busy", e.Message);
+                    }
+                    catch (EvidenceException)  // logged by KeepEvidence; nothing was deleted
+                    {
+                        return Refuse(500, "failed", "Your account could not be deleted right now. It is still there; try again later.");
+                    }
+                    var deleted = false;
+                    try
+                    {
+                        if (discord is null) uploads.Delete(account, kept, request: true);
+                        else
+                        {
+                            state.BeforeDiscordStep?.Invoke();
+                            if (state.Restoring(account)) throw new AccountBusyException();  // before Discord's access is revoked
+                            await discord.UnlinkAsync(account, () => uploads.Delete(account, kept, request: true));  // Discord's access is revoked first, with no push in between
+                        }
+                        deleted = true;
+                    }
+                    catch (AccountBusyException e)
+                    {
+                        return Refuse(429, "busy", e.Message);
+                    }
+                    catch (DeleteRefusedException)  // logged by Delete; the account and its rows stay (some pictures may be gone already)
+                    {
+                        return Refuse(500, "failed", "Your account could not be deleted right now. It is still there; try again later.");
+                    }
+                    finally  // busy, or Discord's side failed before the delete ran
+                    {
+                        if (!deleted) uploads.TellNotDeleted(account, kept);
+                    }
+                    return Json(200, new JsonObject { ["status"] = "deleted", ["message"] = "Your account was deleted." },
+                                $"{SignIn.SessionCookie}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax");
                 }
-                catch (EvidenceException)  // logged by KeepEvidence; nothing was deleted
+                finally
                 {
-                    return Refuse(500, "failed", "Your account could not be deleted right now. Nothing was changed; try again later.");
+                    deleting.TryRemove(account, out _);
                 }
-                try
-                {
-                    if (discord is null) uploads.Delete(account, kept);
-                    else await discord.UnlinkAsync(account, () => uploads.Delete(account, kept));  // Discord's access is revoked first, with no push in between
-                }
-                catch (DeleteRefusedException)  // logged by Delete; the account and its rows stay (some pictures may be gone already)
-                {
-                    return Refuse(500, "failed", "Your account could not be deleted right now. It is still there; try again later.");
-                }
-                return Json(200, new JsonObject { ["status"] = "deleted", ["message"] = "Your account and all its data were deleted." },
-                            $"{SignIn.SessionCookie}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax");
             })
-            .WithName("AccountDelete").WithSummary("Delete the account and all its data (form `confirm=delete`)")
-            .WithDescription("Deletes the account's rows (crash reports included), tokens, sessions, kept backup zips, problem reports and photos, its Steam id and handle. Signs the browser out. A linked Discord account first loses its two roles on the Discord server (with the role bot) and its role connection, and Discord's access is revoked (best effort: a failure is logged and the delete goes on). Kept: the Steam id and the time of the delete, for the 24-hour claim cooldown (removed by the next daily cleanup after that), and a ban record of the Steam id, if it was ever banned (Steam id, time, reason, lift time). The answer is the same for every account; `500` `failed` (the account stays) when the operator's evidence archive of a held or banned account could not be written, or when a picture of the account could not be deleted (some pictures may be gone already).")
+            .WithName("AccountDelete").WithSummary("Delete the account (form `confirm=delete`)")
+            .WithDescription("Deletes the account's rows (crash reports included), tokens, sessions, kept backup zips, problem reports and photos, its Steam id and handle. Signs the browser out. A linked Discord account first loses its two roles on the Discord server (with the role bot) and its role connection, and Discord's access is revoked (best effort: a failure is logged and the delete goes on). Kept: the Steam id and the time of the delete, for the 24-hour claim cooldown (removed by the next daily cleanup after that), and a ban record of the Steam id, if it was ever banned (Steam id, time, reason, lift time). The answer is the same for every account; `500` `failed` when the account could not be deleted: it is still there (some pictures may be gone already). `429` `busy` while an upload, a report, a restore or another delete of the account is at work.")
             .Produces(200, contentType: "application/json");
 
         group.MapPost("/report", async (HttpContext ctx) =>
@@ -354,12 +390,16 @@ public static class AccountApi
                 if (!OwnPost(ctx)) return Refuse(400, "invalid", "This request is not from a page of this server.");
                 if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
                 var form = Py.ParseQs(await new StreamReader(ctx.Request.Body, Encoding.UTF8).ReadToEndAsync());
-                return form.TryGetValue("id", out var id) && long.TryParse(id[0], NumberStyles.None, CultureInfo.InvariantCulture, out var photo) && state.DeletePhoto(account, photo)
-                    ? Json(200, new JsonObject { ["status"] = "deleted" })
-                    : Refuse(404, "invalid", "This is not a photo of yours.");
+                try
+                {
+                    return form.TryGetValue("id", out var id) && long.TryParse(id[0], NumberStyles.None, CultureInfo.InvariantCulture, out var photo) && state.DeletePhoto(account, photo, request: true)
+                        ? Json(200, new JsonObject { ["status"] = "deleted" })
+                        : Refuse(404, "invalid", "This is not a photo of yours.");
+                }
+                catch (AccountBusyException e) { return Refuse(429, "busy", e.Message); }
             })
             .WithName("AccountGalleryDelete").WithSummary("Delete a photo of the player's own gallery (form `id`)")
-            .WithDescription("Deletes the photo's row and files: `{status: deleted}`; 404 `invalid` for an id that is none of the player's photos.")
+            .WithDescription("Deletes the photo's row and files: `{status: deleted}`; 404 `invalid` for an id that is none of the player's photos. `429` `busy` while a restore or delete of the account is at work, or too many picture requests of the account wait.")
             .Produces(200, contentType: "application/json");
 
         group.MapGet("/gallery/zip", (HttpContext ctx) => Account(ctx) is { } account
@@ -429,7 +469,7 @@ public static class AccountApi
                 ? Json(200, state.WebInventory(account, Lang(ctx)))
                 : Refuse(401, "signed_out", "Sign in first."))
             .WithName("AccountInventory").WithSummary("The player's own items")
-            .WithDescription("`{hunting, items: [{guid, id, name, variant, category, categoryName, units, slot, equipped, expires, sell}]}`, one row per owned copy, oldest first: name, variant and the store's sub-category are the catalogue's, `units` is null for an item that is not counted, `equipped` is a slot above 0, `expires` is the end of a license or timed item in unix seconds (0 for an unlimited one), null for an item with none; `sell` is `{currency, refund}` when the copy sells now, else null; `hunting` is true while a hunt is open and alive, when no copy sells (docs/server.md#selling-back). Optional query `lang` (`fr`, `pt-BR`): name and variant in that language, English where it has none (docs/server.md#item-texts).")
+            .WithDescription("`{hunting, items: [{guid, id, name, variant, category, categoryName, units, slot, equipped, expires, sell}]}`, one row per owned copy, oldest first: name, variant and the store's sub-category are the catalogue's, `units` is null for an item that is not counted, `equipped` is a slot above 0, `expires` is the end of a license or timed item in unix seconds (0 for an unlimited one), null for an item with none; `sell` is `{currency, refund}` when the copy sells now, else null; an event item of a known kind (a rifle of an event, say) also has `kindCategory` and `kindCategoryName`, the store's sub-category of its kind, both left out otherwise; `hunting` is true while a hunt is open and alive, when no copy sells (docs/server.md#selling-back). Optional query `lang` (`fr`, `pt-BR`): name and variant in that language, English where it has none (docs/server.md#item-texts).")
             .Produces(200, contentType: "application/json");
 
         group.MapGet("/bundles", (HttpContext ctx) => Account(ctx) is { } account
@@ -443,9 +483,9 @@ public static class AccountApi
         group.MapGet("/placed", (HttpContext ctx) => Account(ctx) is { } account
                 ? Json(200, state.PlacedItems(account))
                 : Refuse(401, "signed_out", "Sign in first."))
-            .WithName("AccountPlaced").WithSummary("The player's own placed tents, callers, blinds, stands, tripods, towers, climbing ropes and bait sites, for the launcher's map")
+            .WithName("AccountPlaced").WithSummary("The player's own placed tents, callers, blinds, stands, tripods, towers, climbing ropes, bait sites and decoys, for the launcher's map")
             .WithDescription("`{items: [{id, reserve, kind, name, x, y}]}`: `id` is the item's guid (the number `POST /auth/launch` takes as `tent` for a tent), `reserve` the web's reserve number, `kind` one of "
-                             + "`tent`, `caller`, `waterfowlblind`, `groundblind`, `treestand`, `tripod`, `deployabletower`, `climbing`, `bait` (a bait barrel), `feeder` (another bait site: a catalogue row with `bait_item`), `name` the catalogue's, `x` and `y` percent of the reserve's map picture, as the starts of `GET /catalog/reserves`. "
+                             + "`tent`, `caller`, `waterfowlblind`, `groundblind`, `treestand`, `tripod`, `deployabletower`, `climbing`, `decoy`, `bait` (a bait barrel), `feeder` (another bait site: a catalogue row with `bait_item`), `name` the catalogue's, `x` and `y` percent of the reserve's map picture, as the starts of `GET /catalog/reserves`. "
                              + "Only items in slot 23 with a position and a reserve.")
             .Produces(200, contentType: "application/json");
 
@@ -562,6 +602,27 @@ public static class AccountApi
             })
             .WithName("AccountEventsSet").WithSummary("Play seasonal events or not (form `play=1` or `play=0`)")
             .WithDescription("Stored for the account; the game's next connect carries no event for a player who turned it off (a running hunt keeps the event it started with). Answers like `GET /account/events`. 409 `locked`, nothing stored, while the event's `opt_out` is false.")
+            .Produces(200, contentType: "application/json");
+
+        group.MapGet("/addons", (HttpContext ctx) => Account(ctx) is { } account
+                ? Json(200, state.AddonStatus(account))
+                : Refuse(401, "signed_out", "Sign in first."))
+            .WithName("AccountAddons").WithSummary("The add-on animals on offer and the player's switches")
+            .WithDescription("`{addons: [{id, on}]}`: the add-ons of settings.json `addons` in the facts file's order (none on offer: an empty list) and the player's switch of each, on until he turns it off (docs/server.md#add-on-animals).")
+            .Produces(200, contentType: "application/json");
+
+        group.MapPost("/addons", async (HttpContext ctx) =>
+            {
+                if (!OwnPost(ctx)) return Refuse(400, "invalid", "This request is not from a page of this server.");
+                if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
+                var form = Py.ParseQs(await new StreamReader(ctx.Request.Body, Encoding.UTF8).ReadToEndAsync());
+                if (!form.TryGetValue("id", out var id) || !state.OfferedAddons.Contains(id[0]) || !form.TryGetValue("on", out var on) || on[0] is not ("1" or "0"))
+                    return Refuse(400, "invalid", "This needs id=<an add-on on offer> and on=1 or on=0.");
+                state.Store.SetAddonOn(account, id[0], on[0] == "1");
+                return Json(200, state.AddonStatus(account));
+            })
+            .WithName("AccountAddonsSet").WithSummary("Switch an add-on animal on or off (form `id=<add-on>` and `on=1` or `on=0`)")
+            .WithDescription("Stored for the account; it counts from the next start of the game, and in multiplayer the host's choice counts. Answers like `GET /account/addons`. 400 `invalid`, nothing stored, for an id that is unknown or not on offer.")
             .Produces(200, contentType: "application/json");
 
         group.MapGet("/trophy-feed", (HttpContext ctx) => Account(ctx) is { } account
@@ -693,8 +754,8 @@ public static class AccountApi
             .WithDescription("`code` (8 characters of A-Z and 2-9, stable) and `link` (`/join/<code>` on the website); `canEnter` and `enterUntil` (unix seconds; null when `canEnter` is false): whether a code may still be entered, once, "
                              + "at sign-up or within `enter_hours` (72) of the account's making, and for an account made before the feature, `existing_days` (31) after its release; `enteredCode` and `recruiter` (his handle) once entered, else null; "
                              + "`qualification` `{hours, score}`: the hours played here and hunterscore gained since the code was entered that make a recruit count; `recruits` `[{handle, hours, score, qualified, qualifiedAt, discordLinked, paid}]` "
-                             + "(`hours` and `score` since his entry; not qualified first, the closest to qualifying first, then the qualified, the latest first; `paid`: counted for the tiers, a recruit over the weekly cap stays qualified and unpaid until he fits); "
-                             + "`qualifiedCount` and `countedCount` (the qualified recruits, and those counted under the weekly cap: the tiers follow the latter); `tiers` `[{recruits, reward, reached}]` (reached by the counted recruits); `discord` `{linkedCount, milestones: [{recruits, reward, reached}]}` (counted recruits who linked Discord); `recruitReward`: what a recruit gets when he enters a code. "
+                             + "(`hours` and `score` since his entry; not qualified first, the closest to qualifying first, then the qualified, the latest first; `paid`: counted for the tiers, a recruit over the weekly cap, or held, stays qualified and unpaid until a later check counts him; one on the recruiter's device when he qualified is never counted); "
+                             + "`qualifiedCount` and `countedCount` (the qualified recruits, and those counted: under the weekly cap, not on the same device or held; the tiers follow the latter); `tiers` `[{recruits, reward, reached}]` (reached by the counted recruits); `discord` `{linkedCount, milestones: [{recruits, reward, reached}]}` (counted recruits who linked Discord); `recruitReward`: what a recruit gets when he enters a code. "
                              + "A reward is `{gm, em, items: [{id, name, count}]}`, null while the operator has not set one (to be announced). The recruits are brought up to date first. 401 `signed_out`.")
             .Produces(200, contentType: "application/json");
 
@@ -707,14 +768,17 @@ public static class AccountApi
                 catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException) { code = null; }
                 if (code is null) return Refuse(400, "invalid", "This needs a JSON body {\"code\": \"ABCD2345\"}.");
                 if (WriteLimited(state, account, State.Write.Reward) is { } limited) return limited;
-                var (status, recruiter, reward) = state.EnterReferralCode(account, code, Lang(ctx));
+                var address = ctx.Items[Req.IpKey] as string;
+                var (status, recruiter, reward) = state.EnterReferralCode(account, code, Lang(ctx), address);
+                if (status == "wait") return TooMany("Too many requests: wait a minute.", state.ReferralCodeRetryAfter(account, address));
                 return status == "ok"
                     ? Json(200, new JsonObject { ["status"] = "ok", ["recruiter"] = recruiter, ["reward"] = state.RewardJson(reward) })
                     : Json(409, new JsonObject { ["status"] = status });
             })
             .WithName("AccountReferralCode").WithSummary("Enter a referral code (JSON `{code}`)")
             .WithDescription("Once per account, never changed. The code is read without case, spaces and dashes. Answers `{status: ok, recruiter, reward}` (the recruiter's handle; `reward` the recruit reward paid at once, null when none is set; its `gm` includes the price of items paid in gm$ instead, listed in `instead`; the game gets it with its next heartbeat or connect), "
-                             + "or 409 `{status}` with `unknown` (no such code), `own` (his own), `already` (he entered one), `expired` (the window closed) or `banned` (the code's owner is banned); 400 `invalid` for another body; 401 `signed_out`.")
+                             + "or 409 `{status}` with `unknown` (no such code), `own` (his own), `already` (he entered one), `expired` (the window closed) or `banned` (the code's owner is banned); 400 `invalid` for another body; 401 `signed_out`; "
+                             + "429 `rate_limited` with `Retry-After` after 5 refused codes in an hour of the account or 20 of its address.")
             .Produces(200, contentType: "application/json");
 
         group.MapGet("/daily-links", (HttpContext ctx) =>
@@ -857,12 +921,16 @@ public static class AccountApi
                 if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
                 var form = Py.ParseQs(await new StreamReader(ctx.Request.Body, Encoding.UTF8).ReadToEndAsync());
                 var id = form.TryGetValue("id", out var v) ? v[0] : "";
-                return (id is "imported" or "ingame" ? state.SetAvatar(account, null, id == "ingame") : long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var listed) && state.SetAvatar(account, listed))
-                    ? Json(200, state.AvatarChoices(account, site))
-                    : Refuse(404, "invalid", "This is none of the avatars you can choose.");
+                try
+                {
+                    return (id is "imported" or "ingame" ? state.SetAvatar(account, null, id == "ingame") : long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var listed) && state.SetAvatar(account, listed))
+                        ? Json(200, state.AvatarChoices(account, site))
+                        : Refuse(404, "invalid", "This is none of the avatars you can choose.");
+                }
+                catch (AccountBusyException e) { return Refuse(429, "busy", e.Message); }
             })
             .WithName("AccountAvatar").WithSummary("Choose the player's avatar (form `id`: a game avatar's id, `imported` or `ingame`)")
-            .WithDescription("The game sees it at its next start (`avatar_url`, `face`, `avatar`, `avatar_id`, and for a listed avatar `gender`; `imported` and `ingame` change only the picture and keep a `face` that is a 3D head of the account's gender). 200 like `GET /account/avatars`; 404 `invalid` for an id that is not in the game's list, a store avatar whose item the player does not own, or `imported` or `ingame` without such a picture.")
+            .WithDescription("The game sees it at its next start (`avatar_url`, `face`, `avatar`, `avatar_id`, and for a listed avatar `gender`; `imported` and `ingame` change only the picture and keep a `face` that is a 3D head of the account's gender). 200 like `GET /account/avatars`; 404 `invalid` for an id that is not in the game's list, a store avatar whose item the player does not own, or `imported` or `ingame` without such a picture. `429` `busy` while a restore or delete of the account is at work, or too many picture requests of the account wait.")
             .Produces(200, contentType: "application/json");
 
         group.MapGet("/headers", (HttpContext ctx) => Account(ctx) is { } account
@@ -948,12 +1016,13 @@ public static class AccountApi
                 if (!OwnPost(ctx)) return Refuse(400, "invalid", "This request is not from a page of this server.");
                 if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
                 var form = Py.ParseQs(await new StreamReader(ctx.Request.Body, Encoding.UTF8).ReadToEndAsync());
-                return form.TryGetValue("id", out var id) && long.TryParse(id[0], NumberStyles.None, CultureInfo.InvariantCulture, out var message) && state.ReportMessage(account, message)
+                return form.TryGetValue("id", out var id) && long.TryParse(id[0], NumberStyles.None, CultureInfo.InvariantCulture, out var message)
+                        && state.ReportMessage(account, message, form.TryGetValue("reason", out var reason) ? reason[0] : null)
                     ? Json(200, new JsonObject { ["status"] = "ok" })
                     : Refuse(404, "invalid", "This is none of the messages you received.");
             })
-            .WithName("AccountMessagesReport").WithSummary("Report a message the player received (form `id`: the `id` of the message in `GET /account/messages/thread`)")
-            .WithDescription("The text is kept for the operator (`review messages`), once per message. `{status: ok}`; 404 `invalid` for an id that is not a message the player received.")
+            .WithName("AccountMessagesReport").WithSummary("Report a message the player received (form `id`: the `id` of the message in `GET /account/messages/thread`; optional `reason`)")
+            .WithDescription("The text is kept for the operator (`review messages`), once per message, with `reason`: `spam`, `abuse`, `threat` or `other` (absent or any other value: none). `{status: ok}`; 404 `invalid` for an id that is not a message the player received.")
             .Produces(200, contentType: "application/json");
 
         foreach (var (path, name, add) in new[] { ("/friends/add", "AccountFriendAdd", true), ("/friends/remove", "AccountFriendRemove", false) })
@@ -975,7 +1044,7 @@ public static class AccountApi
                 : state.WebMissions(account, Lang(ctx)) is { } missions ? Json(200, missions) : Refuse(404, "invalid", "This server has no missions."))
             .WithName("AccountMissions").WithSummary("The player's own missions page")
             .WithDescription("`{missions: [{id, title, desc, state: active|available|completed|locked, objectives, objectives_done, reward, reserve, species, weapon}], groups: [{id, title, desc, favourite, missions}], completed, "
-                             + "auto_mission_activate, activate_only_favourite, hide_completed_favourite}`; 404 `invalid` when the catalogue has no missions. Optional query `lang` (`fr`, `pt-BR`): the titles, descriptions and objectives in that language, English where it has none (docs/server.md, Mission texts).")
+                             + "auto_mission_activate, activate_only_favourite, hide_completed_favourite}`; an active mission with an open counted objective also has `objective_counts` (per objective `{count, target}` or null); 404 `invalid` when the catalogue has no missions. Optional query `lang` (`fr`, `pt-BR`): the titles, descriptions and objectives in that language, English where it has none (docs/server.md, Mission texts).")
             .Produces(200, contentType: "application/json");
 
         group.MapPost("/missions/{call}", async (HttpContext ctx, string call) =>
@@ -1002,7 +1071,7 @@ public static class AccountApi
                 : state.WebDaily(account, Lang(ctx)) is { } daily ? Json(200, daily) : Refuse(404, "invalid", "This server has no daily missions."))
             .WithName("AccountDailyMissions").WithSummary("The player's own daily missions page")
             .WithDescription("`{today, ends_in, frozen, broken, days: [{number, stars, gms}], missions: [{title, desc, objectives, objectives_done, reserve, rewards, done}]}`: the 7 days of the streak's block and the mission of each (empty for a day "
-                             + "without one); 404 `invalid` when the server has no daily missions. Optional query `lang`: the texts in that language (`fr`, `pt-BR`), English where it has none.")
+                             + "without one), today's with `objective_counts` (per objective `{count, target}` or null) while a counted objective is open; 404 `invalid` when the server has no daily missions. Optional query `lang`: the texts in that language (`fr`, `pt-BR`), English where it has none.")
             .Produces(200, contentType: "application/json");
 
         group.MapPost("/missions/daily/activate", (HttpContext ctx) => !OwnPost(ctx) ? Refuse(400, "invalid", "This request is not from a page of this server.")

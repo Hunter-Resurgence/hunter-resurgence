@@ -10,9 +10,12 @@ namespace Resurgence.Services;
 /// <param name="http">Base address is the server, <c>UseCookies</c> off.</param>
 /// <param name="cookie">The catalogue is the same for everyone and is asked without the session cookie; the loadouts and a start carry it.</param>
 /// <param name="settings">The game's language (<see cref="IGameSettingsService.LanguageAsync"/>) goes with every start, as the form's <c>lang</c>.</param>
-public sealed class ServerServersService(HttpClient http, ServerCookie cookie, ServerCache<ServerLaunchCatalogue> cache, ILauncherBridge bridge, IGameSettingsService settings, ILogger<ServerServersService> log) : IServersService
+public sealed class ServerServersService(HttpClient http, ServerCookie cookie, ServerCache<ServerLaunchCatalogue> cache, ILauncherBridge bridge, IGameSettingsService settings, IAddonsService addons, ILogger<ServerServersService> log) : IServersService
 {
     const string Failed = "Launch.Failed";
+
+    /// <summary>The server answered 401: the sign-in ended (expired, signed out elsewhere). Nothing here signs the player out; he is told to sign in again.</summary>
+    const string SignedOut = "Launch.SignedOut";
     /// <summary>A start or a map of a game that got no answer: the network error, not the generic failure.</summary>
     const string Unreached = "Signin.LinkFailed";
 
@@ -31,7 +34,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         (await LoadAsync()).Reserves.Where(r => r.Id == reserve).SelectMany(r => r.Starts).Select(s => Marker(s)).OfType<MapMarker>();
 
     /// <summary>The starts of the game's reserve and the host's placed items there (<see cref="ServerCatalogApi.GamePlaced"/>): the host's tents can be picked as the start (<see cref="JoinAsync"/>), its other items are shown only (<see cref="MapMarker.Only"/>). Without markers when the server does not give them, with the message key of
-    /// the reason: the 403's <c>why</c> (<see cref="ServerPlacedRefusal"/>; a password it has was not given or is wrong, <see cref="ServerCatalogApi.GamePassword"/>, percent-encoded), else the generic <c>Launch.Failed</c> (the game is gone, the player is signed out, the server does not answer).</summary>
+    /// the reason: the 403's <c>why</c> (<see cref="ServerPlacedRefusal"/>; a password it has was not given or is wrong, <see cref="ServerCatalogApi.GamePassword"/>, percent-encoded), else the generic <c>Launch.Failed</c> (the game is gone, the server does not answer), or <c>Launch.SignedOut</c> for an ended sign-in (401).</summary>
     public async Task<JoinMap> JoinMarkersAsync(long server, int reserve, string? password)
     {
         if (cookie.Value is null) return new(null, Failed);
@@ -44,6 +47,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
             if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<ServerPlaced>() is { Items: not null } placed)
                 return new([.. await StartsAsync(reserve), .. placed.Items.Where(i => i.Reserve == reserve && i.Id is > 0 and <= int.MaxValue).Select(Placed).OfType<MapMarker>().Select(m => m.Kind == MarkerKind.Tent ? m : m with { Only = true })]);
             log.LogWarning("The server answered {Path} with {Status}: no map of the game", path, (int)response.StatusCode);
+            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized) return new(null, SignedOut);
             if (response.StatusCode == System.Net.HttpStatusCode.Forbidden && await response.Content.ReadFromJsonAsync<ServerPlacedRefusal>() is { Why: { } why } && PlacedRefusals.TryGetValue(why, out var key))
                 return new(null, key);
         }
@@ -140,6 +144,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         "tripod" => new MapMarker(-(int)i.Id, MarkerKind.Tripod, i.Name, i.X, i.Y),
         "deployabletower" => new MapMarker(-(int)i.Id, MarkerKind.DeployableTower, i.Name, i.X, i.Y),
         "climbing" => new MapMarker(-(int)i.Id, MarkerKind.Climbing, i.Name, i.X, i.Y),
+        "decoy" => new MapMarker(-(int)i.Id, MarkerKind.Decoy, i.Name, i.X, i.Y),
         "bait" => new MapMarker(-(int)i.Id, MarkerKind.Bait, i.Name, i.X, i.Y),
         "feeder" => new MapMarker(-(int)i.Id, MarkerKind.Feeder, i.Name, i.X, i.Y),
         _ => null,
@@ -165,10 +170,10 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
     {
         List<(string, string)> form = [("mp", "join"), ("network_id", $"{server}"), Start(marker), ("loadout", $"{loadout}")];
         if (marker < 0) form.Add(("host_tent", "1"));
-        // species_content (a content folder with an archive: hr_core mounts it with the species fixes where they apply, docs/hr-core.md; a host whose game has the content's species lets only such a launcher join) is the last field read: LaunchAsync's `late`
+        // species_content (a content folder with an archive: hr_core mounts it with the species fixes where they apply, docs/hr-core.md; a host whose game has the content's species lets only such a launcher join) and, with it, what the content step mounted are the last fields read: LaunchAsync's `late`
         if (password is { Length: > 0 }) form.Add(("password", password));
         joinSession = null;
-        var started = await LaunchAsync([.. form], url => joinSession = SessionOf(url), late: () => bridge.HasContentFolder ? [("species_content", "1")] : []);
+        var started = await LaunchAsync([.. form], url => joinSession = SessionOf(url), late: content => bridge.HasContentFolder ? [("species_content", "1"), .. content] : []);
         // the game is patched at its start, so only now is known whether it loads a lodge the host allows: the door page then shows this player the other players' lodges (#1311)
         if (started.Ok && bridge.JoinsLodges && joinSession is { } session) await ReportStartAsync(ServerLaunchApi.LodgeJoin, "lodge_join", session);
         return started;
@@ -192,14 +197,14 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
     static string? SessionOf(string url) => SessionInUrl.Match(url) is { Success: true } m ? m.Groups[1].Value : null;
 
     /// <summary>Tells the server, on <paramref name="path"/> (<see cref="ServerLaunchApi.LodgeJoin"/>: the game started for the join of <paramref name="session"/> has every lodge patch applied; <see cref="ServerLaunchApi.SpeciesContent"/>: the game of the start has the content folder mounted with the species fixes, or <paramref name="ok"/> false: it does not); a failure or no answer within <see cref="ReportWithin"/> only leaves the server without the answer, which it takes as a no. Returns the answer's status (0: none) and whether its body says <paramref name="key"/> true.</summary>
-    async Task<(int Status, bool Said)> ReportStartAsync(string path, string key, string session, bool ok = true)
+    async Task<(int Status, bool Said)> ReportStartAsync(string path, string key, string session, bool ok = true, (string, string)[]? more = null)
     {
         try
         {
             using var timeout = new CancellationTokenSource(ReportWithin);
             using var request = cookie.Request(HttpMethod.Post, path);
             request.Headers.Add("X-Requested-With", "XMLHttpRequest");
-            request.Content = new FormUrlEncodedContent([KeyValuePair.Create("session", session), KeyValuePair.Create("ok", ok ? "1" : "0")]);
+            request.Content = new FormUrlEncodedContent([KeyValuePair.Create("session", session), KeyValuePair.Create("ok", ok ? "1" : "0"), .. (more ?? []).Select(f => KeyValuePair.Create(f.Item1, f.Item2))]);
             using var response = await http.SendAsync(request, timeout.Token);
             if (!response.IsSuccessStatusCode)
             {
@@ -216,6 +221,14 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         }
         return (0, false);
     }
+
+    /// <summary><c>content_version</c> and <c>addons</c> of a join and of a start's report: neither when nothing is mounted, no <c>addons</c> when none is.</summary>
+    static (string, string)[] ContentFields(MountedContent? mounted) => mounted switch
+    {
+        null => [],
+        { Addons: [] } => [("content_version", $"{mounted.Version}")],
+        _ => [("content_version", $"{mounted.Version}"), ("addons", string.Join(',', mounted.Addons))],
+    };
 
     /// <summary>#1970: once the game this start launched has exited, for any reason (menu quit, window close, crash), tells the server to end the account's open hunt (<see cref="ServerAccountApi.HuntEnd"/>) so the store sells and the page stops saying a hunt is on without the heartbeat timeout. <paramref name="session"/> is a token of the start's launch: the server ends the hunt only while that launch is still the latest. The bridge's watch is shared with the UI's; no watch (null: a game this launcher did not start) makes no call. A failure or no answer leaves the heartbeat timeout to end it; a launcher that is killed never calls it.</summary>
     internal Task HuntEnd { get; private set; } = Task.CompletedTask;
@@ -252,18 +265,22 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         _ => null,
     };
 
-    /// <param name="late">Fields that depend on the PC and are read as late as possible (a walk of the content folder, off the UI thread): after the refusal check, right before the request, so whatever a start prepares first (a download of the content) counts.</param>
-    async Task<Result> LaunchAsync((string, string)[] form, Action<string>? urlKnown = null, Func<(string, string)[]>? late = null)
+    /// <param name="late">Fields that depend on the PC and are read as late as possible (a walk of the content folder, off the UI thread): after the refusal check, right before the request, so whatever a start prepares first (a download of the content) counts. It gets the fields that say what the content step mounted.</param>
+    async Task<Result> LaunchAsync((string, string)[] form, Action<string>? urlKnown = null, Func<(string, string)[], (string, string)[]>? late = null)
     {
         if (cookie.Value is not { } session) return Result.Fail(Failed);
         // a start the launcher refuses anyway (another game runs) leaves no trace on the server (#1832); a process list is slow, so off the UI thread
         if (await Task.Run(bridge.RefuseStart) is { } refused) return refused;
+        // the add-on switches as the server answers them now (none when it does not): the content step puts the add-ons' packages in place by them
+        string[] on = [.. (await addons.GetAsync() ?? []).Where(a => a.On).Select(a => a.Id)];
         // the content packages first: a download holds the start, which must not age the launch below (its grace and token)
-        await Task.Run(bridge.PrepareStart);
+        var mounted = await Task.Run(() => bridge.PrepareStart(on));
         // what the download took long enough for: a game that started meanwhile or a lost start lock refuses again, before the server opens a hunt that the launcher would then refuse; and a player who signed out and in again is another player: this Play is the old session's
         if (await Task.Run(bridge.RefuseStart) is { } refusedNow) return refusedNow;
         if (cookie.Value != session) return Result.Fail(Failed);
-        if (late is not null) form = [.. form, .. await Task.Run(late)];
+        // one set for the join and the report: what was mounted, whatever the switches are by then
+        var content = ContentFields(mounted);
+        if (late is not null) form = [.. form, .. await Task.Run(() => late(content))];
         try
         {
             using var request = cookie.Request(HttpMethod.Post, ServerLaunchApi.Launch, session);
@@ -280,12 +297,14 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
                 // a game with a content folder to mount tells the server whether it has the species fixes, between the patches and the game's first code (GameLaunch.SpeciesReport), so before its first connect
                 // a join of a host whose game got the content is refused by the server at the connect unless this game has the species: it does not run without them (Launch.SpeciesFixes). A server that does not say whether the host has content gets the same
                 var stops = form.Contains(("mp", "join")) && launch.HostContent != false;
-                if (SessionOf(launch.Url) is { } launchSession) game = game with { SpeciesReport = ok => SpeciesVerdictOf(ReportStartAsync(ServerLaunchApi.SpeciesContent, "species_content", launchSession, ok).GetAwaiter().GetResult(), ok, stops) };
+                // a game that runs without the content (not ok) has mounted no version and no add-on
+                if (SessionOf(launch.Url) is { } launchSession) game = game with { SpeciesReport = ok => SpeciesVerdictOf(ReportStartAsync(ServerLaunchApi.SpeciesContent, "species_content", launchSession, ok, ok ? content : []).GetAwaiter().GetResult(), ok, stops) };
                 var started = await Task.Run(() => bridge.StartGame(game));
                 if (started.Ok && SessionOf(launch.Url) is { } launched) HuntEnd = EndHuntWhenGameExitsAsync(session, launched);
                 return started;
             }
             log.LogWarning("The server refused {Path} ({Status})", ServerLaunchApi.Launch, (int)response.StatusCode);
+            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized) return Result.Fail(SignedOut);  // the server answers 401 only to a session it does not take any more
             if (response.StatusCode == System.Net.HttpStatusCode.Forbidden && await response.Content.ReadFromJsonAsync<ServerRefusal>() is { Error: "locked" })
                 return Result.Fail("Account.Locked");  // the operator locked the account (docs/server.md#account-locks)
             // a refused join says why; any other refusal is the generic failure
