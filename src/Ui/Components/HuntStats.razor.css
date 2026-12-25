@@ -40,3 +40,15 @@ p { margin: 0 0 10px; font-size: 13px; line-height: 20px; color: var(--text-2); 
 .kill dt, .antler dt { flex: 0 0 11em; color: var(--text-3); }
 .kill dd, .antler dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .tip { margin-inline-start: 6px; color: var(--text-4); }
+
+/* phones (#1794): a kill's and an antler's picture stands above its rows, the achievements' pictures shrink */
+@media (max-width: 899px) {
+    .web .head { flex-direction: column; font-size: 18px; line-height: 26px; }
+    .web .kill header { flex-wrap: wrap; }
+    .web .kill .body, .web .antler { flex-direction: column; }
+    .web .kill dl, .web .antler dl { align-self: stretch; }
+    .web .kill dt, .web .antler dt { flex-basis: 8em; }
+    .web .achievements .icon { width: 56px; }
+    .web .achievements .icon ::deep .asset-slot { width: 48px !important; height: 48px !important; }
+    .web .achievements .date, .web .achievements .val { width: auto; }
+}
