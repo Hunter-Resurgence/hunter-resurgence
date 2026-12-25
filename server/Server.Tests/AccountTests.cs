@@ -525,6 +525,43 @@ public class AccountRequestTests : StateTestBase, IAsyncLifetime
     void HarvestOf8() => state.HeartbeatReply(8, Events(AccountIsolationTests.Harvest(71, 72270)));
 
     [Fact]
+    public async Task TestAGamesPhotoUploadWaitsForTheAccountsPicturesAndIsNotLost()
+    {
+        var urls = Updates(await Send("POST", "gameserver.test", Replay.HEARTBEAT, tokenB, """{"events": [{"event": 4, "hash": 5, "photo_type": 2}, {"event": 4, "hash": 6, "photo_type": 2}]}"""))
+            .Select(u => new Uri((string)u!["url"]!).Query).ToList();
+        Task<Reply> Upload(string query) => server.SendAsync("POST", "gameserver.test", State.UPLOAD_PATH + query, [("X-Hun-Session", tokenB)], PhotoJpeg());
+        using var held = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var writer = new Thread(() =>  // a restore writing the account's pictures
+        {
+            using var one = state.RestoreLock(8).Enter();
+            lock (state.PhotoLock(8))
+            {
+                held.Set();
+                release.Wait();
+            }
+        });
+        writer.Start();
+        held.Wait(TestContext.Current.CancellationToken);
+        try
+        {
+            var waiting = Upload(urls[0]);
+            await Task.Delay(500, TestContext.Current.CancellationToken);
+            Assert.False(waiting.IsCompleted);
+            state.UploadWait = TimeSpan.FromMilliseconds(200);
+            Assert.Equal(429, (await Upload(urls[1]).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)).Status);  // past the wait: the game tries again
+            release.Set();
+            Assert.Equal(200, (await waiting.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)).Status);
+        }
+        finally
+        {
+            release.Set();
+            writer.Join();
+        }
+        Assert.Equal(200, (await Upload(urls[1])).Status);
+    }
+
+    [Fact]
     public async Task TestTheGameServerReadsTheSessionHeader()
     {
         Assert.Single(Updates(await Send("POST", "gameserver.test", Replay.HEARTBEAT, tokenB, """{"events": [{"event": 4, "hash": 77, "photo_type": 2}]}""")));

@@ -1273,4 +1273,31 @@ public class LocalShotTests : StateTestBase, IAsyncLifetime
             Assert.Equal((200, "review"), Send(A, Name(Rabbit, Garbled(right, page)), Jpeg(fill: fill)));
         Assert.Equal([Name(Rabbit, "Łoś"), Name(Rabbit, "Иволга")], state.ListShots(null).Select(r => r.Name));
     }
+
+    [Fact]
+    public async Task TestAShotSentDuringARestoreOfTheAccountIsAnsweredBusyAtOnce()
+    {
+        Kill(A, 1, 17, Rabbit);
+        using var held = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var restore = new Thread(() =>
+        {
+            using var one = state.RestoreLock(A).Enter();
+            held.Set();
+            release.Wait();
+        });
+        restore.Start();
+        held.Wait(TestContext.Current.CancellationToken);
+        try
+        {
+            var (reply, body) = await Post(Name(Rabbit, "Test Rabbit"), Jpeg()).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            Assert.Equal((429, "busy"), (reply.Status, (string?)body["status"]));
+        }
+        finally
+        {
+            release.Set();
+            restore.Join();
+        }
+        Assert.Equal(200, (await Post(Name(Rabbit, "Test Rabbit"), Jpeg())).Reply.Status);
+    }
 }

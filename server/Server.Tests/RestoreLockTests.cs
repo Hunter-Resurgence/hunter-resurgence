@@ -111,4 +111,35 @@ public class RestoreLockTests : StateTestBase, IAsyncLifetime
         Assert.Equal("restored", (await one).Kind);
         Assert.NotEqual("invalid", (await two).Kind);  // not "the kept zip cannot be read": its files moved with the account
     }
+
+    [Fact]
+    public async Task TestAPlayersDeleteDoesNotWaitForARestoreNorSayDeletedForAnAccountThatMoved()
+    {
+        var (player, cookie) = SignedIn("player", "76561190000000000");
+        var id = await Keep(player, cookie, "mine.zip");
+        using var held = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var restore = new Thread(() =>
+        {
+            using var one = state.RestoreLock(player).Enter();
+            held.Set();
+            release.Wait();
+        });
+        restore.Start();
+        held.Wait();
+        try
+        {
+            // what the web delete does inside the Discord gate: it refuses at once instead of holding it for the restore
+            await Assert.ThrowsAsync<AccountBusyException>(() => Task.Run(() => Uploads.Delete(player, request: true)).WaitAsync(TimeSpan.FromSeconds(20)));
+            Assert.True(state.Store.AccountExists(player));
+        }
+        finally
+        {
+            release.Set();
+            restore.Join();
+        }
+        Assert.Equal("restored", Uploads.Approve(id).Kind);  // the account is 1001 now
+        Assert.Throws<AccountBusyException>(() => Uploads.Delete(player, request: true));
+        Assert.True(state.Store.AccountExists(1001));
+    }
 }

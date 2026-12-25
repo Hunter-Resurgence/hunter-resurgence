@@ -99,7 +99,7 @@ public static class GameApi
                 {
                     var (status, body) = s.UploadReply(a, r.Query, r.Body);
                     return new(status, [("Content-Type", "application/json; charset=UTF-8")], body, "state");
-                }), (State.PhotoMaxBytes, "{\"error\": {\"code\": 413, \"message\": \"Payload too large\"}}"u8.ToArray()))
+                }), (State.PhotoMaxBytes, "{\"error\": {\"code\": 413, \"message\": \"Payload too large\"}}"u8.ToArray()), waitsWhileBusy: true)
               .WithName("UploadPhoto").WithSummary("Upload a requested photo (GCS resumable-upload shape)")
               .WithDescription("Target of the `update: 11` URL a heartbeat photo request (event 4) gets. Stores the JPEG in "
                                + "the photos folder, each part once; replies like GCS `storage#object`, 404 for an unknown upload id, a part already stored, a body that is not a JPEG "
@@ -771,11 +771,35 @@ public static class GameApi
         return new(200, headers, Py.DumpBytes(new JsonObject { ["session_id"] = session, ["network_id"] = network }), "state");
     }
 
+    /// <summary>A `429` of the handler is not sent at once: the request is held, with no thread of its own, and handled again until the handler takes it or <see cref="State.UploadWait"/> is over.</summary>
+    static Func<HttpContext, Task<Reply>> WhileBusy(Game game, Func<HttpContext, Task<Reply>> handle) => async ctx =>
+    {
+        var reply = await handle(ctx);
+        if (reply.Status != 429 || game.State is not { } state) return reply;
+        var stopping = ctx.RequestServices.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping;
+        try
+        {
+            if (Interlocked.Increment(ref state.UploadsWaiting) > 16) return reply;
+            var until = Environment.TickCount64 + (long)state.UploadWait.TotalMilliseconds;
+            while (reply.Status == 429 && Environment.TickCount64 < until && !stopping.IsCancellationRequested && !ctx.RequestAborted.IsCancellationRequested)
+            {
+                await Task.Delay(100);
+                reply = await handle(ctx);
+            }
+            return reply;
+        }
+        finally
+        {
+            Interlocked.Decrement(ref state.UploadsWaiting);
+        }
+    };
+
     /// <summary>A POST endpoint that answers only exactly this raw path: routing alone also matches other cases, a
     /// trailing slash, percent-encodings and dot segments. `cap`: a body over its `Max` gets 413 with the JSON `TooLarge`, unread (the request is logged without it); otherwise the limit is set, so a chunked one stops there too.</summary>
-    static RouteHandlerBuilder MapExactPost(this RouteGroupBuilder group, Game game, string path, Func<Req, Reply?> handle, (long Max, byte[] TooLarge)? cap = null)
+    static RouteHandlerBuilder MapExactPost(this RouteGroupBuilder group, Game game, string path, Func<Req, Reply?> handle, (long Max, byte[] TooLarge)? cap = null, bool waitsWhileBusy = false)
     {
         var exact = Handle(game, r => r.Method == "POST" && r.Path == path ? handle(r) : null);
+        if (waitsWhileBusy) exact = WhileBusy(game, exact);
         if (cap is not { } c) return group.MapPost(path, exact);
         // typed, not a bare lambda: a lambda that returns a Task would bind to the RequestDelegate overload, which drops the reply
         Func<HttpContext, Task<Reply>> capped = ctx =>

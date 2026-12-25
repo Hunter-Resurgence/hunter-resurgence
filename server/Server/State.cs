@@ -855,6 +855,12 @@ public sealed partial class State
     // ponytail: one lock object per account ever seen, never pruned; a few thousand objects
     internal object PhotoLock(long account) => photoLocks.GetOrAdd(account, _ => new());
 
+    /// <summary>How long a game's photo upload is held open while the account's pictures are locked, before the `429` the game tries again a few times.</summary>
+    public TimeSpan UploadWait { get; set; } = TimeSpan.FromSeconds(20);
+
+    /// <summary>Uploads held open for that now: each holds its body in memory, so there are only so many.</summary>
+    internal int UploadsWaiting;
+
     readonly System.Collections.Concurrent.ConcurrentDictionary<long, AccountGate> restoreLocks = new();
 
     /// <summary>Held, for the whole of it, by whatever restores, revokes or deletes an account (#1863): one of them at a time for one account, while other accounts go on. A restore takes it for the account and for the user id it restores,
@@ -892,7 +898,7 @@ public sealed partial class State
     public string? SavePhoto(Db con, long photoId, byte[] data, Func<bool, Action?> admit, string part = "")
     {
         var account = con.Account!.Value;
-        using var pictures = PlayerHold(account, PhotoLock(account)) ?? throw new AccountBusyException();
+        lock (PhotoLock(account))
         {
             var row = con.Rows("SELECT photo_type, file FROM photos WHERE account_id = $a AND id = ?", photoId).FirstOrDefault();
             if (row is null || row[0] is string)  // photo_type comes from the heartbeat: a string could carry a path
@@ -3951,19 +3957,25 @@ public sealed partial class State
                 taken = con.Rows("SELECT account_id FROM photos WHERE id = ? AND taker = $a", id).FirstOrDefault();
             if (taken is not null)
                 owner = (long)taken[0];
+            // a restore writing the account's pictures, or a delete, holds the lock: this never waits for it on a thread. The route asks again (GameApi): a 429 sent to the game at once would cost the photo, as it tries only a few times.
+            // another upload's short hold is waited out
+            var pictures = PhotoLock(owner);
+            while (!Monitor.TryEnter(pictures, 20))
+                if (Restoring(owner))
+                    return (429, "{\"error\": {\"code\": 429, \"message\": \"Try again\"}}"u8.ToArray());
             try
             {
-                using var con = Con(owner);
-                name = SavePhoto(con, id, data, Admit, part);
+                using (var con = Con(owner))
+                    name = SavePhoto(con, id, data, Admit, part);
+                if (part == "thumb" && !string.IsNullOrEmpty(name) && owner == account)
+                    AdoptGamePicture(account, id, data);  // a look-at-self picture's thumbnail is the player's avatar (#1782)
             }
-            catch (AccountBusyException)
+            finally
             {
-                return (429, "{\"error\": {\"code\": 429, \"message\": \"Try again in a few minutes\"}}"u8.ToArray());
+                Monitor.Exit(pictures);
             }
             if (part == "" && !string.IsNullOrEmpty(name) && TrophyFeed is { } feed) QueueTrophySafely(owner, id, feed);  // #2053
         }
-        if (part == "thumb" && !string.IsNullOrEmpty(name))
-            AdoptGamePicture(account, id, data);  // a look-at-self picture's thumbnail is the player's avatar (#1782)
         if (capped)
             Refused(account, $"{PhotoDayCaps.Uploads} photo uploads or {PhotoDayCaps.Bytes >> 20} MiB a day");
         if (string.IsNullOrEmpty(name))

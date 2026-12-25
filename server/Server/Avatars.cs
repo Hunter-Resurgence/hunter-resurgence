@@ -204,14 +204,12 @@ public sealed partial class State
     bool AdoptGamePicture(long account, long photo, byte[] thumbnail)
     {
         if (ShotJpeg.Size(thumbnail) is not (242, 242)) return false;
-        using var pictures = PlayerHold(account, PhotoLock(account));  // busy: the restore at work sets the avatar itself
-        if (pictures is not null)
+        lock (PhotoLock(account))
         {
             if (!IsLookAtSelf(account, photo)) return false;
             if (GameAvatar(account) is { } last && (photo <= last.Photo || DateTime.UtcNow - last.At < GameAvatarEvery)) return false;
             return WriteGameAvatar(account, photo, thumbnail);
         }
-        return false;
     }
 
     /// <summary>Is `photo` a look-at-self picture of the account (its row is there)?</summary>
