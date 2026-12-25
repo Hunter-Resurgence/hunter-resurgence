@@ -153,10 +153,10 @@ public class RestoreLockTests : StateTestBase, IAsyncLifetime
         var query = new Uri((string)JsonNode.Parse(asked)!["updates"]![0]!["url"]!).Query;
         var zip = Path.Combine(tmp, "many.zip");
         using (var z = ZipFile.Open(zip, ZipArchiveMode.Create))
-            for (var i = 0; i < 10; i++)
+            for (var i = 0; i < 20; i++)
                 using (var entry = z.CreateEntry($"{i}.jpg").Open())
                     entry.Write(PhotoJpeg());
-        var files = Enumerable.Range(0, 10).Select(i => ($"kills_{i}.jpg", $"{i}.jpg", false)).ToList();
+        var files = Enumerable.Range(0, 20).Select(i => ($"kills_{i}.jpg", $"{i}.jpg", false)).ToList();
         using var writing = new ManualResetEventSlim();
         store.BeforeWrite = name =>
         {
@@ -164,7 +164,7 @@ public class RestoreLockTests : StateTestBase, IAsyncLifetime
             writing.Set();
             Thread.Sleep(300);  // a slow store
         };
-        state.UploadWait = TimeSpan.FromSeconds(1);
+        state.UploadWait = TimeSpan.FromSeconds(3);  // a third of what the restore takes
         var restore = Task.Run(() =>
         {
             using var one = state.RestoreLock(player).Enter();

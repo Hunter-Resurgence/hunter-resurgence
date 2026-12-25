@@ -222,17 +222,18 @@ public sealed partial class State
         using var one = RestoreLock(account).Enter();
         if (!Store.AccountExists(account)) return null;  // deleted since the restore committed: nothing is written for it
         string? cleanup = null;
+        var pauses = 20;  // for held uploads (OfPictures), in all: 3 s at most, however many uploads the player keeps waiting
         // a name that is written again below is overwritten, not deleted first: `admin photos-move` takes an upload back when the folder's file is gone, and would take this write back with it (#1863)
         var coming = u.Files.Select(f => f.Name).ToHashSet(StringComparer.Ordinal);
         if (u.Replace)
         {
             cleanup = TrySweepCards(account);  // the drawn copies (#1962): their token was replaced in the restore's transaction, so this is cleanup only and never stops the restore
             foreach (var name in u.Stale.SelectMany(f => new[] { f, ThumbName(f) }).Where(n => !coming.Contains(n)))
-                OfPictures(account, () => Photos.Delete(account, name));
+                OfPictures(account, () => Photos.Delete(account, name), ref pauses);
             foreach (var folder in StoredFolders)
                 foreach (var p in Photos.List(account, folder + "_").Where(p => !coming.Contains(p.Name)))
-                    OfPictures(account, () => Photos.Delete(account, p.Name));
-            if (!coming.Contains(ImportedAvatar)) OfPictures(account, () => Photos.Delete(account, ImportedAvatar));
+                    OfPictures(account, () => Photos.Delete(account, p.Name), ref pauses);
+            if (!coming.Contains(ImportedAvatar)) OfPictures(account, () => Photos.Delete(account, ImportedAvatar), ref pauses);
         }
         if (u.Files.Count == 0)
             return cleanup;
@@ -251,17 +252,19 @@ public sealed partial class State
                 held.Write(buffer, 0, n);
             }
             var bytes = held.ToArray();
-            OfPictures(account, () => Photos.Write(account, name, bytes));
+            OfPictures(account, () => Photos.Write(account, name, bytes), ref pauses);
         }
         return cleanup;
     }
 
     /// <summary>One call of the picture store that changes the account's pictures, under its picture lock.</summary>
-    void OfPictures(long account, Action write)
+    void OfPictures(long account, Action write, ref int pauses)
     {
         lock (PhotoLock(account))
             write();
-        if (UploadHeld(account)) Thread.Sleep(150);  // a held upload tries about every 120 ms and waits on no thread in between: this lets it in
+        if (pauses == 0 || !UploadHeld(account)) return;
+        pauses--;
+        Thread.Sleep(150);  // a held upload tries about every 120 ms and waits on no thread in between: this lets it in
     }
 
     /// <summary>A restore that adopted another user id: move the pictures of `from` to `to`, replacing one of the same name there. Each name is read, written under the new id and only then deleted from the old:

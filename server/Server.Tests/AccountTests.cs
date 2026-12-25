@@ -524,12 +524,21 @@ public class AccountRequestTests : StateTestBase, IAsyncLifetime
 
     void HarvestOf8() => state.HeartbeatReply(8, Events(AccountIsolationTests.Harvest(71, 72270)));
 
+    /// <summary>The status of one request of its own: <see cref="Loopback.SendAsync"/> answers with the last reply of the server, whichever request it was.</summary>
+    async Task<int> Status(string path, string session, byte[] body)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "http://gameserver.test" + path) { Content = new ByteArrayContent(body) };
+        request.Headers.Add("X-Hun-Session", session);
+        using var response = await server.Http.SendAsync(request, TestContext.Current.CancellationToken);
+        return (int)response.StatusCode;
+    }
+
     [Fact]
     public async Task TestAGamesPhotoUploadWaitsForTheAccountsPicturesAndIsNotLost()
     {
         var urls = Updates(await Send("POST", "gameserver.test", Replay.HEARTBEAT, tokenB, """{"events": [{"event": 4, "hash": 5, "photo_type": 2}, {"event": 4, "hash": 6, "photo_type": 2}, {"event": 4, "hash": 7, "photo_type": 2}, {"event": 4, "hash": 8, "photo_type": 2}]}"""))
             .Select(u => new Uri((string)u!["url"]!).Query).ToList();
-        Task<Reply> Upload(string query) => server.SendAsync("POST", "gameserver.test", State.UPLOAD_PATH + query, [("X-Hun-Session", tokenB)], PhotoJpeg());
+        Task<int> Upload(string query) => Status(State.UPLOAD_PATH + query, tokenB, PhotoJpeg());
         using var held = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
         var writer = new Thread(() =>  // a restore writing the account's pictures
@@ -546,22 +555,22 @@ public class AccountRequestTests : StateTestBase, IAsyncLifetime
         try
         {
             state.UploadWait = TimeSpan.FromMilliseconds(200);
-            Assert.Equal(429, (await Upload(urls[3]).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)).Status);  // past the wait
+            Assert.Equal(429, await Upload(urls[3]).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));  // past the wait
             state.UploadWait = TimeSpan.FromMinutes(1);
             var waiting = urls.Take(3).Select(Upload).ToList();
             await Task.Delay(1500, TestContext.Current.CancellationToken);
             Assert.DoesNotContain(waiting, w => w.IsCompleted);
             // only so many of one account are held: the next is answered at once
-            Assert.Equal(429, (await Upload(urls[3]).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)).Status);
+            Assert.Equal(429, await Upload(urls[3]).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
             release.Set();
-            Assert.All(await Task.WhenAll(waiting).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken), r => Assert.Equal(200, r.Status));
+            Assert.All(await Task.WhenAll(waiting).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken), r => Assert.Equal(200, r));
         }
         finally
         {
             release.Set();
             writer.Join();
         }
-        Assert.Equal(200, (await Upload(urls[3])).Status);
+        Assert.Equal(200, await Upload(urls[3]));
     }
 
     [Fact]
@@ -584,21 +593,21 @@ public class AccountRequestTests : StateTestBase, IAsyncLifetime
         try
         {
             var burst = Enumerable.Range(1, 200)
-                .Select(i => server.SendAsync("POST", "gameserver.test", $"{State.UPLOAD_PATH}?uploadType=resumable&upload_id={i}", [("X-Hun-Session", tokenB)], PhotoJpeg()))
+                .Select(i => Status($"{State.UPLOAD_PATH}?uploadType=resumable&upload_id={i}", tokenB, PhotoJpeg()))
                 .ToList();
-            var other = await Send("POST", "gameserver.test", Replay.HEARTBEAT, tokenA).WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
-            Assert.Equal(200, other.Status);
+            var other = await Status(Replay.HEARTBEAT, tokenA, []).WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+            Assert.Equal(200, other);
             var pending = burst.ToList();
             while (pending.Count > 3)  // all but the few that are held are refused
             {
                 var done = await Task.WhenAny(pending).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
-                Assert.Equal(429, (await done).Status);
+                Assert.Equal(429, await done);
                 pending.Remove(done);
             }
             await Task.Delay(500, TestContext.Current.CancellationToken);
             Assert.DoesNotContain(pending, p => p.IsCompleted);
             release.Set();
-            Assert.All(await Task.WhenAll(pending).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken), r => Assert.Equal(404, r.Status));  // made-up ids
+            Assert.All(await Task.WhenAll(pending).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken), r => Assert.Equal(404, r));  // made-up ids
         }
         finally
         {
