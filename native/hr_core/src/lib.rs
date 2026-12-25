@@ -55,6 +55,13 @@ mod exports {
 
         let canonical = text(&snap.canonical, snap.canonical_len);
         let host = text(&snap.host, snap.host_len);
+        let skip = match snap.skip {
+            0 => String::new(),
+            // SAFETY: the launcher wrote a zero-terminated list there, in the page of the block, before the game ran.
+            at => unsafe { core::ffi::CStr::from_ptr(at as usize as *const core::ffi::c_char) }
+                .to_string_lossy()
+                .into_owned(),
+        };
         let start = Start {
             direct: (snap.flags & flags::DIRECT != 0).then_some(Direct {
                 canonical: &canonical,
@@ -74,6 +81,7 @@ mod exports {
             },
             antler_colour: snap.flags & flags::NO_ANTLER_COLOUR == 0,
             no_day_end: snap.flags & flags::NO_DAY_END != 0,
+            skip: &skip,
         };
         let mut game = InProcGame::new(snap.entry, &snap.entry_bytes[..5]);
         if !patches::apply_all(&mut game, &start, &mut |id, line| shared.report(id, line)) {

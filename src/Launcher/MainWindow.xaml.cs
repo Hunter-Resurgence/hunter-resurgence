@@ -341,18 +341,39 @@ public partial class MainWindow : Window
 
     bool reporting;
 
+    /// <summary>Builds and sends the window menu's report. Nothing is shown before it, so a report that holds the hang dump asks first: Yes sends it with the dump, No without, anything else sends nothing (null).</summary>
+    internal static async Task<ReportSent?> ReportFromMenu(Func<Task<ProblemReport>> build, Func<ProblemReport, Task<ReportSent>> send, Func<MessageBoxResult> ask)
+    {
+        var report = await build();
+        if (Diagnostics.HoldsHangDump(report))
+            switch (ask())
+            {
+                case MessageBoxResult.Yes: break;
+                case MessageBoxResult.No: report = Diagnostics.LeaveOutHangDump(report); break;
+                default: File.Delete(report.Path); return null; // the packed report holds the dump he did not agree to send
+            }
+        return await send(report);
+    }
+
     async Task SendReportFromMenu()
     {
         if (reporting) return;
         reporting = true;
-        ReportSent sent;
+        ReportSent? sent;
         Mouse.OverrideCursor = Cursors.Wait;
         try
         {
             var bridge = services.GetRequiredService<ILauncherBridge>();
-            sent = await bridge.SendReportAsync(await bridge.BuildReportAsync("manual"));
+            sent = await ReportFromMenu(() => bridge.BuildReportAsync("manual"), bridge.SendReportAsync, () =>
+            {
+                Mouse.OverrideCursor = null;
+                var answer = MessageBox.Show(this, Texts.S("Report.Info") + "\n\n" + Texts.S("Report.HangAsk"), Texts.S("Report.Menu"), MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+                Mouse.OverrideCursor = Cursors.Wait;
+                return answer;
+            });
         }
         finally { Mouse.OverrideCursor = null; reporting = false; }
+        if (sent is null) return;
         var text = sent.Reference is { } r ? $"{Texts.S("Report.Sent")}\n{Texts.S("Report.Give")}: {r}" : Texts.S(ReportModal.ErrorKey(sent.Error));
         MessageBox.Show(this, text, Texts.S("Report.Menu"), MessageBoxButton.OK, sent.Reference is null ? MessageBoxImage.Warning : MessageBoxImage.Information);
     }

@@ -22,6 +22,9 @@ form .btn { padding: 6px 12px; font-size: 14px; line-height: 20px; }
 .locked .row ::deep .icon { color: #777; }
 .row { display: flex; align-items: center; width: 100%; box-sizing: border-box; min-height: 32px; padding: 0 10px; border: 0; background: none; font-size: 13px; line-height: 32px; text-align: left; color: var(--text-2); cursor: pointer; }
 .row ::deep .icon { margin-left: auto; color: var(--text-4); }
+/* a mission that counts in solo hunts only: one person at the row's end, said in words to a screen reader and on hover */
+.solo-mark { position: relative; margin-left: auto; padding-left: 8px; }
+.solo-mark .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .tri { display: inline-block; margin-right: 10px; border: 4px solid transparent; border-left: 6px solid #aaa; border-right: 0; }
 .open > .row .tri, .open > .packline .tri { transform: rotate(90deg); }
 .more { padding: 4px 16px 14px; }
