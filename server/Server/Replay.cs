@@ -541,7 +541,9 @@ public static class Replay
         /// (and in single player), a bar of tabs is added above the list: My lodges, Players Lodges (the other players of the game) (`getPlayerList`) and the player's friends (`Me/friends`); a tab lists the people, and a person's click lists his unlocked lodges
         /// (`GET /game/user/&lt;id&gt;/lodges`, which the server answers only for a player of the same game or a friend, [Lodges](docs/server/lodges.md#lodges-and-trophy-visibility)), each with the lodge's picture and name and nothing to edit; the chosen tab and the chosen person are marked with the page's `active` class. A click on such a lodge
         /// asks the game to load it with its owner's id instead of the player's own (`loadLodge(owner, lodge)`). A joining player's game loads a lodge only with the launcher's patch (`lodge_join` of his join, answered by `GET /v1/game/user/lodge_join`), so he gets the tabs only when the server says so. Three exact replacements,
-        /// all or none: not found exactly once each (the script changed): skipped, one warning.</summary>
+        /// all or none: not found exactly once each (the script changed): skipped, one warning.
+        /// Known fault left: in a joiner's game without the launcher's patches a click even on his own lodge takes a place on the host and pins the shared position (#1311); `lodge_join` only keeps that game away from other players'
+        /// lodges, which it cannot load. The tabs in a single-player game are only render-checked, never tried in a real one.</summary>
         public static readonly (string From, string To)[] LodgeTabs =
             [("this.$(\".lodge-select__loading\").remove(),e.n=6;break;", "this.$(\".lodge-select__loading\").remove(),this.hrOthers(i),e.n=6;break;"),
              ("renderLodge:function(e){return this.itemTemplate(", OthersTabs + "renderLodge:function(e){return this.itemTemplate("),
