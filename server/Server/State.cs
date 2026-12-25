@@ -1289,7 +1289,7 @@ public sealed partial class State
                  Dictionary<long, string> textures, JsonArray? sampleInfos = null,
                  Dictionary<int, byte[]>? reserveConnects = null, JsonArray? itemDefs = null, bool offline = true,
                  Facts? facts = null, JsonArray? avatars = null, JsonArray? challenges = null, SeasonalEvent? seasonal = null, JsonObject? missionRules = null, bool spawnNamedAnimals = false, bool writeNamedAnimals = true, bool upkeep = true,
-                 bool recount = true, bool migrate = true, JsonArray? missionAreas = null)
+                 bool recount = true, bool migrate = true, JsonArray? missionAreas = null, StartLog? startLog = null)
     {
         this.facts = facts ?? Facts.Default;
         eventInForce = new(seasonal, []);
@@ -1391,7 +1391,8 @@ public sealed partial class State
                 if (named.Add(Py.L(i["id"])))
                     names.Add(new JsonObject { ["define"] = C(i["define"]), ["item_id"] = C(i["id"]), ["name"] = C(i["name"]), ["variationName"] = C(i["variationname"]) });
         }
-        Store = new Store(dbPath, this, upkeep, migrate);  // the aggregates of its connections, and the fill of the schema step, judge the campaign's harvests by this state's ammunition rule (EventCountsTable)
+        startLog?.Step("items and facts");
+        Store = new Store(dbPath, this, upkeep, migrate, startLog);  // the aggregates of its connections, and the fill of the schema step, judge the campaign's harvests by this state's ammunition rule (EventCountsTable)
         games.Hidden = Store.HiddenAmong;
         games.Solo = Solo;
         if (upkeep)
@@ -1435,6 +1436,7 @@ public sealed partial class State
         // `recount` false (the serving start, which runs it after it listens, or not at all while nothing it reads changed: <see cref="StartPasses"/>): the hunterscores are left as stored
         if (upkeep && recount)
             RecountHunterscores();
+        startLog?.Step("accounts: tokens, start items, add-on skills");
     }
 
     /// <summary>Every closed hunt has its statistics, and the stored hunterscores follow the rank table and the counts of today, also after a server update: each account in a transaction of its own (a start pass, <see cref="StartPasses"/>).</summary>
