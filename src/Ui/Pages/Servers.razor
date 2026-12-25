@@ -154,7 +154,7 @@
         asking = g.Id;
         var map = await Service.JoinMarkersAsync(g.Id, g.Reserve, null);
         if (asking != g.Id) return;  // the player moved on: an old answer must not replace the shown game's
-        structures = (g.Id, [.. (map.Markers ?? []).Select(m => m with { Only = true })]);
+        structures = (g.Id, [.. MapPlaceholder.Spreads(g.Reserve, map.Markers ?? []).Select(m => m with { Only = true })]);
         StateHasChanged();
     }
 

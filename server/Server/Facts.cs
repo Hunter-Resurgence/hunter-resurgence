@@ -25,10 +25,17 @@ public sealed class Facts
                 Families[(int)Py.L(id)] = family;
         foreach (var (id, rule) in Obj("species_rules"))
         {
-            var species = int.Parse(id, CultureInfo.InvariantCulture);
-            SpeciesAmmo[species] = [.. (rule!["ammo"] as JsonArray ?? []).Select(Py.L)];
-            if (WholeId(rule["like"])) SpeciesLike[species] = (int)Py.L(rule["like"]);
+            var at = $"facts: species_rules.{id}";
+            // an empty list is refused: no list means no rule, which only `no_rule` may say
+            if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var species) || species > 99 || rule is not JsonObject o
+                || (o["ammo"] is null ? !Py.IsStr(o["no_rule"]) : o["no_rule"] is not null || o["ammo"] is not JsonArray { Count: > 0 } list || !list.All(WholeId)))
+                throw new InvalidDataException($"{at}: a species id below 100 with either `ammo` (a non-empty list of item ids) or `no_rule` (why it has none)");
+            SpeciesAmmo[species] = [.. (o["ammo"] as JsonArray ?? []).Select(Py.L)];
+            if (WholeId(o["like"])) SpeciesLike[species] = (int)Py.L(o["like"]);
         }
+        for (var i = 0; i < Animals.Length; i++)
+            if (!SpeciesAmmo.ContainsKey(i))
+                throw new InvalidDataException($"facts: species_rules: no row for species {i} ({Animals[i]})");
         foreach (var (id, v) in Obj("variants"))
             Variants[int.Parse(id, CultureInfo.InvariantCulture)] = (Py.D(v!["min_score"]), Py.D(v["max_score"]), Py.D(v["css_multiplier"]));
         foreach (var (id, def) in Section("collectables"))
@@ -296,6 +303,9 @@ public sealed class Facts
                 throw new InvalidDataException($"{at}.{where}: {unknown} is no species of `animals`");
             return [.. a.Select(Py.L)];
         }
+        foreach (var key in (string[])["missions", "mission_packs"])
+            if (ev[key] is { } listed)
+                Ids(listed, key, false);
         // written into the trophy row when the mission completes, for good: a name the picture route does not answer is refused here
         if (ev["mission_trophy_image"] is { } image && !(Py.IsStr(image) && Competition.TrophyName.IsMatch(Py.Str(image))))
             throw new InvalidDataException($"{at}.mission_trophy_image: a picture name of lower-case letters, digits and _");
@@ -381,8 +391,13 @@ public sealed class Facts
     /// <summary>Species id → score family (Scoring).</summary>
     public readonly Dictionary<int, string> Families = [];
 
-    /// <summary>The permitted ammo of a species whose connect lists none (`species_rules`, by species id): today the event creatures.</summary>
+    /// <summary>The permitted ammunition of each species (`species_rules`, by species id), which kills are judged by and the store shows; empty for a species that has no rule by design
+    /// (`no_rule`: the dogs, ...). A species without an entry is one the file does not know.</summary>
     public readonly Dictionary<int, long[]> SpeciesAmmo = [];
+
+    /// <summary><see cref="SpeciesAmmo"/> as a list per species id, empty where the species has no rule or no row: what the server judges by, and, without the add-ons' rows, the connect reply's `ethical`.</summary>
+    public JsonArray AmmoTable() => new([.. Enumerable.Range(0, SpeciesAmmo.Count == 0 ? 0 : SpeciesAmmo.Keys.Max() + 1)
+        .Select(id => (JsonNode?)new JsonArray([.. SpeciesAmmo.GetValueOrDefault(id, []).Select(a => (JsonNode?)a)]))]);
 
     /// <summary>`species_rules.<id>.like`: the species whose connect `species` row (behaviour and scale) a species the connect sample does not list takes.</summary>
     public readonly Dictionary<int, int> SpeciesLike = [];

@@ -343,9 +343,9 @@ public static class Replay
     /// labels, the texture names and the populations of every reserve. The operator's data files in `data_dir` (`DataFile`): `catalogue.json` (the application catalogue: species, items, reserves, locations, missions; without it the install's
     /// catalogue, so no missions and no bundles), `avatars.json` (the avatar list), `challenges.json` (the challenge definitions), `mission_rules.json` and `mission_areas.json`. Null when there is no connect
     /// sample in the install. `upkeep` false (an admin command): the start's writing passes are left out (<see cref="State"/>), so the command never holds the write lock the running server's players wait for (#1199). `recount` false: only the hunterscore recount is left out (the serving start runs it itself, <see cref="StartPasses"/>).</summary>
-    public static State? LoadState(JsonObject cfg, string workDir, TextWriter? log = null, bool readOnly = false, bool upkeep = true, bool recount = true, bool migrate = true)
+    public static State? LoadState(JsonObject cfg, string workDir, TextWriter? log = null, bool readOnly = false, bool upkeep = true, bool recount = true, bool migrate = true, Facts? facts = null)
     {
-        var facts = Facts.Default;
+        facts ??= Facts.Default;
         var item = Install.ItemDefinitions(S(cfg, "install_dir"));  // the item definitions the game keeps in its archives: the `parent` chain groups weapon variants into the family that shares one weapon skill
         var connect = Install.Connect(cfg, facts, item);  // what every new account starts from
         var offline = (bool?)cfg["offline_mode"] ?? true;
@@ -358,7 +358,7 @@ public static class Replay
         var missionAreas = catalogue is not null ? DataPath(cfg, State.MissionAreasFile) : null;
         var sample = System.IO.Path.Combine(S(cfg, "install_dir"), "game", "json_inventory.json");  // item definitions update 10 sends
         // populations and permitted ammo per reserve: the facts file's
-        var ethical = JsonNode.Parse(connect)!["ethical"] as JsonArray ?? [];
+        var ethical = facts.AmmoTable();
         var reserves = new Dictionary<int, byte[]>();
         foreach (var r in facts.Reserves)
             if (facts.ReserveConnect(r, ethical) is { } body) reserves[r] = body;
@@ -368,6 +368,7 @@ public static class Replay
             File.Exists(sample) ? (JsonArray)JsonNode.Parse(File.ReadAllText(sample, Encoding.UTF8))!["infos"]!.DeepClone() : [],
             reserves,
             itemDefs: item,
+            facts: facts,
             offline: offline,  // a request no token resolves is the local account's; false on a community server
             avatars: avatarsJson as JsonArray,
             challenges: challengesJson as JsonArray,
@@ -384,6 +385,8 @@ public static class Replay
             RenameCooldownDays = (int?)cfg["rename_cooldown_days"] ?? State.DefaultRenameCooldownDays, ReadRefusePerDay = (int?)cfg["read_refuse_per_day"] ?? 0
         };
         Configure(state, cfg);
+        if (state.UnknownEventMissions.Length > 0) log?.WriteLine($"facts: WARNING the catalogue lacks, so ignored: {state.UnknownEventMissions}");
+        foreach (var line in state.EventMissionLines()) log?.WriteLine(line);
         if (state.JudgesPlaces && !File.Exists(missionAreas)) log?.WriteLine($"{State.MissionAreasFile}: WARNING not found in data_dir, a \"place\" condition is met only where the game says the player entered");
         if (state.UnusedMissionAreas is { Length: > 0 } unused) log?.WriteLine($"{State.MissionAreasFile}: WARNING no harvest, spot or clue objective asks for {string.Join(", ", unused)}: is the name right?");
         if (cfg["session_rules"] is JsonObject sessionRules) state.Guard.Modes = SessionRules.Of(sessionRules);
@@ -400,7 +403,7 @@ public static class Replay
         catch (InvalidDataException bad) { state.BountyRefusal = bad.Message; Console.WriteLine($"bug_bounty: not applied, nothing is paid: {bad.Message}"); }
         try { state.LoadDailyLinks(cfg["daily_links"]); }
         catch (InvalidDataException bad) { Console.WriteLine($"daily_links: not applied, none are in force: {bad.Message}"); }  // an item the catalogue lacks; the file's shape was checked with the settings
-        state.LoadCompetitions(cfg["competitions"], fill: migrate);  // a species, coat, reserve or weapon the server does not know stops the start (InvalidDataException); a changed definition refills competition_entries
+        state.LoadCompetitions(cfg["competitions"], fill: migrate, again: upkeep);  // a species, coat, reserve or weapon the server does not know stops the start (InvalidDataException); a changed definition refills competition_entries
         if (!upkeep)
             return state;
         state.MigratePhotoNames();  // every server: a photo stored under its old, guessable name gets its token name
@@ -655,14 +658,15 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
                     ? $"url({m.Groups[1].Value}{PictureAlias}{u.AbsolutePath[StaticImg.Length..]}{u.Query}{u.Fragment}{m.Groups[1].Value})" : m.Value);
             return moved == was ? reply : NoCache(reply, Encoding.Latin1.GetBytes(moved));
         }
-        public static Reply Apply(Req r, Reply reply, PageTexts pages)
+        public static Reply Apply(Req r, Reply reply, PageTexts pages, State? state)
         {
             if (reply.Status != 200 || r.Method != "GET") return reply;
             if (r.Path == "/client")
             {
                 var was = Encoding.Latin1.GetString(reply.Body);
                 var page = TrackerIds.Replace(Token.Replace(was, "$1?t=" + Version), "$1\"\"");
-                if (ReplaceOnce(page, ClientPageSrc, ref warnedPage, "the in-game page's head") is { } styled) page = styled;
+                if (ReplaceOnce(page, ClientPageSrc, ref warnedPage, "the in-game page's head") is { } styled)
+                    page = state is null ? styled : styled.Insert(styled.IndexOf(LocaleSeed, StringComparison.Ordinal) + LocaleSeed.Length, state.ReserveListScript());  // after the script whose promise it waits for
                 if (ReplaceOnce(page, ClientFontsSrc, ref warnedClientFonts, "the in-game page's Google Fonts links") is { } fonted) page = fonted;
                 return page == was ? reply : NoCache(reply, Encoding.Latin1.GetBytes(page));
             }
@@ -925,7 +929,7 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
         }
 
         /// <summary>The reply for a file, with the server's changes of the page's files (<see cref="TimerFix"/>).</summary>
-        Reply AsAFile(Req r) => TimerFix.Apply(r, NoStoreMiss(Served(r)), PageTexts);
+        Reply AsAFile(Req r) => TimerFix.Apply(r, NoStoreMiss(Served(r)), PageTexts, State);
 
         /// <summary>A miss may be answered later (a picture the server learns to serve), so the client must not keep it in its disk cache.</summary>
         static Reply NoStoreMiss(Reply reply) =>

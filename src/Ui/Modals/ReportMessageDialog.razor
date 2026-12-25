@@ -1,0 +1,42 @@
+@inject ModalService Modal
+
+@* Report a message (#1677, docs/website.md "Block and report"): the message, an optional reason from a fixed list whose codes the server stores, then Report; Cancel and Escape send nothing *@
+@* the sheet fills the window and can take the focus: a click on the title, the message or beside the card leaves the focus inside it, where Escape is heard *@
+<div class="sheet" tabindex="-1" @onkeydown="Key">
+    <div class="report-message dialog-card" role="alertdialog" aria-modal="true" aria-labelledby="report-message-title" aria-describedby="report-message-text">
+        <h2 id="report-message-title">@L["Msg.ReportTitle"]</h2>
+        <blockquote id="report-message-text">@Text</blockquote>
+        <label for="report-reason">@L["Msg.ReportReason"]</label>
+        <select id="report-reason" class="field-sel" @bind="reason">
+            <option value="">@L["Msg.ReportNone"]</option>
+            <option value="spam">@L["Msg.ReportSpam"]</option>
+            <option value="abuse">@L["Msg.ReportAbuse"]</option>
+            <option value="threat">@L["Msg.ReportThreat"]</option>
+            <option value="other">@L["Msg.ReportOther"]</option>
+        </select>
+        <div class="actions">
+            <button type="button" class="btn btn-primary" id="report-confirm" @onclick="Confirm">@L["Msg.Report"]</button>
+            <button type="button" class="btn btn-inverse" id="report-cancel" autofocus @onclick="Modal.Close">@L["Dialog.Cancel"]</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    /// <summary>The message being reported.</summary>
+    [Parameter, EditorRequired] public string Text { get; set; } = "";
+    /// <summary>Sends the report with the chosen reason code (null: none). Raised once, after the dialog has closed.</summary>
+    [Parameter, EditorRequired] public EventCallback<string?> Send { get; set; }
+
+    string reason = "";
+    bool sent;
+
+    async Task Confirm()
+    {
+        if (sent) return;
+        sent = true;
+        Modal.Close();  // before Send, whose alert takes the dialog's place
+        await Send.InvokeAsync(reason.Length > 0 ? reason : null);
+    }
+
+    void Key(KeyboardEventArgs e) { if (e.Key == "Escape") Modal.Close(); }
+}

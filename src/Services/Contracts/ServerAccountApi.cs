@@ -106,7 +106,7 @@ public static class ServerAccountApi
     public const string Feeders = "/account/feeders";
     /// <summary>GET with the cookie: 200 <see cref="ServerBundleOffers"/>, what each bundle the store lists costs the player now (the list price less the share of the items already owned up to their limit).</summary>
     public const string Bundles = "/account/bundles";
-    /// <summary>GET with the cookie: 200 <see cref="ServerPlaced"/>, the player's own placed tents, callers, blinds, stands, tripods, towers and climbing ropes.</summary>
+    /// <summary>GET with the cookie: 200 <see cref="ServerPlaced"/>, the player's own placed tents, callers, blinds, stands, tripods, towers, climbing ropes, bait sites and decoys.</summary>
     public const string Placed = "/account/placed";
     public const long MaxZipBytes = 1L << 30;
     /// <summary>POST with <c>X-Requested-With</c> and <c>?name=</c> (the file's name): the body is one trophy shot the game saved on the player's PC, at most <see cref="ShotMaxBytes"/>; <c>{status, message}</c>, status
@@ -218,12 +218,14 @@ public sealed record ServerPlaced(ServerPlacedItem[] Items);
 public sealed record ServerLoadout(int Id, string Name);
 
 /// <summary>A mission of <see cref="ServerAccountApi.Missions"/>: <c>State</c> is active, available, completed or locked; <c>Reserve</c>, <c>Species</c> and <c>Weapon</c> are "" for none;
+/// <c>ObjectiveCounts</c> how far each open counted objective of an active mission is, one entry per objective, null for the others (absent without one, and from an earlier server: none shown),
 /// <c>ObjectivesDone</c> holds one flag per objective (absent from an earlier server: none done), <c>ObjectiveWeapons</c> one list per objective of the weapons it accepts, one name per weapon (empty for an objective that names none; absent from an earlier server: none shown),
 /// <c>Placed</c> the reserves where an animal of an open objective of an active mission appears when a hunt starts (absent from an earlier server: none shown).</summary>
 public sealed record ServerMission(int Id, string Title, string Desc, string State, string[] Objectives, string Reward, string Reserve, string Species, string Weapon, string[]? Needs = null,
     [property: System.Text.Json.Serialization.JsonPropertyName("objectives_done")] bool[]? ObjectivesDone = null,
     [property: System.Text.Json.Serialization.JsonPropertyName("objective_weapons")] string[][]? ObjectiveWeapons = null,
-    string[]? Placed = null);
+    string[]? Placed = null,
+    [property: System.Text.Json.Serialization.JsonPropertyName("objective_counts")] ObjectiveCount?[]? ObjectiveCounts = null);
 
 /// <summary>A pack of <see cref="ServerAccountApi.Missions"/>: <c>Missions</c> are mission ids in display order.</summary>
 public sealed record ServerMissionGroup(int Id, string Title, string Desc, bool Favourite, int[] Missions);
@@ -234,7 +236,8 @@ public sealed record ServerDailyDay(int Number, int Stars, int Gms, bool Protect
 
 /// <summary>The mission of a day of <see cref="ServerDaily"/>: empty (no <c>Title</c>) for a day that has none; <c>Done</c> once every objective is finished; <c>Species</c> the species define (null when the mission names none), <c>Gender</c> 0 male or 1 female, <c>Giver</c> the giver's alias in lower case (null when it has none).</summary>
 public sealed record ServerDailyMission(string Title, string Desc, string[] Objectives, string Reserve, string[] Rewards, bool Done, string? Species = null, int Gender = 0, string? Giver = null,
-                                       [property: System.Text.Json.Serialization.JsonPropertyName("objectives_done")] bool[]? ObjectivesDone = null);
+                                       [property: System.Text.Json.Serialization.JsonPropertyName("objectives_done")] bool[]? ObjectivesDone = null,
+                                       [property: System.Text.Json.Serialization.JsonPropertyName("objective_counts")] ObjectiveCount?[]? ObjectiveCounts = null);
 
 /// <summary>The Resume Streak card the daily missions page offers: its store item <c>Id</c>, <c>Name</c> and how many the player <c>Owned</c>.</summary>
 public sealed record ServerResume(int Id, string Name, int Owned);

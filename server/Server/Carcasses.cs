@@ -37,6 +37,7 @@ public sealed partial class State
                 if (lines.Count > 0)
                 {
                     Aggregates.Rebuild(con, id);
+                    Recount(con);  // a carcass's event leaves the counts of unfinished objectives
                     Store.RotateCardToken(con);
                 }
                 con.Commit();

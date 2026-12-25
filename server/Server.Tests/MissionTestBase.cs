@@ -74,7 +74,7 @@ public abstract class MissionTestBase : StateTestBase
         var connect = CONNECT;
         connect["ethical"] = permitted is null ? new JsonArray() : new JsonArray([.. Enumerable.Range(0, 59).Select(i => (JsonNode?)new JsonArray([.. permitted.Where(_ => i == 1).Select(a => (JsonNode?)a)]))]);
         connect["species"] = new JsonArray(Enumerable.Range(0, 59).Select(i => (JsonNode?)new JsonObject { ["scale_factor"] = 1.0, ["variant_id"] = i }).ToArray());
-        return new State(Path.Combine(tmp, file), Py.DumpBytes(connect), BASE, ICON, app, LOCALE, TEXTURES, itemDefs: itemDefs is null ? null : JsonNode.Parse(itemDefs)!.AsArray(), offline: false, facts: facts, missionRules: rules, upkeep: upkeep, missionAreas: areas) { ItemTexts = itemTexts ?? ItemTexts.None, Texts = texts ?? MissionTexts.None };
+        return new State(Path.Combine(tmp, file), Py.DumpBytes(connect), BASE, ICON, app, LOCALE, TEXTURES, itemDefs: itemDefs is null ? null : JsonNode.Parse(itemDefs)!.AsArray(), offline: false, facts: facts ?? FactsWithLists(connect), missionRules: rules, upkeep: upkeep, missionAreas: areas) { ItemTexts = itemTexts ?? ItemTexts.None, Texts = texts ?? MissionTexts.None };
     }
 
     /// <summary>One kill of a deer (species 1): the spawn, `hits` shots of the same settings (or one for each of `organs`) and the harvest. `pose` is the player's stance with the shot's flag;

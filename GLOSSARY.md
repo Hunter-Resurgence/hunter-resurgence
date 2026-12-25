@@ -326,7 +326,7 @@ The small UDP server that introduces a joiner to a host behind a home router, so
 A multiplayer host's own ban of a player from the host's games (the Ban button of the in-game players page); never a ban from the server, and only that host lifts it.
 
 **Hold** (held profile, held account):
-The operator's reversible mark that delays and watches without banning. A held archived profile sends every claim of it to the operator; a held account (kept by Steam id, like a ban) has its claims and renames wait and posts an alert for each sign-in, start and claim lookup. The player sees nothing different. `admin hold-profile`, `hold-account`, `unhold-…`, `hold --list`; listed by `review list`.
+The operator's reversible mark that delays and watches without banning. A held archived profile sends every claim of it to the operator; a held account (kept by Steam id, like a ban) has its claims and renames wait and posts an alert for each sign-in, start, claim lookup and hunt. The player sees nothing different. `admin hold-profile`, `hold-account`, `unhold-…`, `hold --list`, `hold-note`, `hold --report`; listed by `review list`.
 
 **Locked account** (lock):
 An account the operator froze, for a dispute, a legal request or a takeover: its owner cannot sign in, start the game or play (the website and the launcher say "This account is locked"), every other player finds it as a handle that does not exist, and none of its data changes; an unlock gives everything back (the player signs in again). Kept by Steam id, like a ban; not a ban, which ends the account's access for good (its reason is the operator's, never shown to the player). `admin lock-account`, `unlock-account`, `lock --list`; listed by `review list`.
@@ -413,7 +413,7 @@ The rule of one objective that the operator states in `mission_rules.json`, in t
 A place the game names that a mission asks the player to be in ("east of the lodge"). The game tells when the player enters most of them; for the others the operator's `mission_areas.json` gives the shape, and the player's position at the killing hit decides.
 
 **Named animal**:
-An animal a mission objective names ("Old Mossback" at a place), which the game does not mark. With `spawn_named_animals` the community server places it with the hunt's start and only that animal meets the objective; without the setting, any animal of its species near the place does.
+An animal a mission objective names ("Old Mossback" at a place), which the game does not mark. With `spawn_named_animals` the community server places it with the hunt's start, in solo hunts only, and only that animal meets the objective; without the setting, any animal of its species near the place does.
 
 **Clue**:
 What an animal leaves that the player identifies: footprints, droppings, a call, a blood trail, bedding, rooting or water bubbles. No title names the last two, so only an objective that follows one animal's trail counts them.

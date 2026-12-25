@@ -11,8 +11,12 @@ public static class DbBackup
     // operator's safety copy or the claims archive (archive_db), is not copied (#1125, docs/deploy.md).
     internal static readonly string[] Databases = ["state.db"];
 
+    // the HResult of opening a lock file another run holds: ERROR_SHARING_VIOLATION on Windows, on Linux the errno of flock (EAGAIN)
+    static readonly int SharingViolation = OperatingSystem.IsWindows() ? -2147024864 : 11;
+
     /// <summary>`backup &lt;folder&gt; [keep] [--offsite]`: 0, 1 for a wrong command line, 2 when an upload failed (Program.cs: 3 when settings.json cannot be read with --offsite, so compose's loop never takes it for an image from before --offsite).
-    /// The bucket is used only with --offsite and a `backup_store` block; `open` makes its store (tests pass theirs) and its `keep_local` replaces `keep`.</summary>
+    /// The bucket is used only with --offsite and a `backup_store` block; `open` makes its store (tests pass theirs) and its `keep_local` replaces `keep`.
+    /// With --offsite the run checks in with the error tracking service (CheckIn), which changes no exit code.</summary>
     public static int Command(IEnumerable<string> args, string dataDir, JsonObject cfg, TextWriter output, TextWriter error, Func<R2Config, IBackupStore>? open = null, HttpClient? http = null)
     {
         var words = args.ToList();
@@ -24,7 +28,8 @@ public static class DbBackup
         }
         var block = offsite ? BackupStoreConfig.Parse(cfg["backup_store"]) : null;
         var store = block is null ? null : (open ?? (c => new R2BackupStore(c)))(block.Store);
-        return Run(dataDir, words[0], block?.KeepLocal ?? (words.Count == 2 ? int.Parse(words[1], CultureInfo.InvariantCulture) : 7), store, cfg, output, error, http);
+        Action<string, bool>? checkIn = offsite ? (monitor, ok) => CheckIn.Send(cfg, monitor, ok, output, error, http) : null;
+        return Run(dataDir, words[0], block?.KeepLocal ?? (words.Count == 2 ? int.Parse(words[1], CultureInfo.InvariantCulture) : 7), store, cfg, output, error, http, checkIn);
     }
 
     // A consistent copy of each of Databases (VACUUM INTO, not a file copy: ADR 0001) as <name>-<yyyyMMdd>.db in
@@ -34,45 +39,83 @@ public static class DbBackup
     // deleted (#1316). One run at a time per folder (a lock file): a second one fails instead of renaming a half-written
     // copy; a run that fails removes its own .part. With a store the copies then go to the bucket under the same lock (Upload), and <keep> is keep_local:
     // the copies beyond it go only when the bucket is proven to hold them (Prune), never by the plain rotation, which would delete what an outage left unverified.
-    public static int Run(string dataDir, string folder, int keep, IBackupStore? store = null, JsonObject? cfg = null, TextWriter? output = null, TextWriter? error = null, HttpClient? http = null)
+    // `checkIn` is told how the run went (docs/deploy.md#monitoring): `backup` once the copies are made, `backup-offsite` once the uploads are, before the pruning; a run another one's lock refuses says nothing.
+    public static int Run(string dataDir, string folder, int keep, IBackupStore? store = null, JsonObject? cfg = null, TextWriter? output = null, TextWriter? error = null, HttpClient? http = null,
+        Action<string, bool>? checkIn = null)
     {
         output ??= Console.Out;
-        Directory.CreateDirectory(folder);
-        using var _ = new FileStream(Path.Combine(folder, "backup.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+        using var _ = Lock(folder, Copied);
         var day = DateTime.UtcNow.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
-        foreach (var db in Databases.Select(d => Path.Combine(dataDir, d)).Where(File.Exists))
+        var copies = 0;
+        try
         {
-            var name = Path.GetFileNameWithoutExtension(db);
-            var copy = Path.Combine(folder, $"{name}-{day}.db");
-            var part = copy + ".part";
-            foreach (var stale in Directory.GetFiles(folder, name + "-????????.db.part*")) File.Delete(stale);  // what a killed run of any day left: the copy and the journal SQLite keeps beside it
-            try
+            foreach (var db in Databases.Select(d => Path.Combine(dataDir, d)).Where(File.Exists))
             {
-                using (var con = new SqliteConnection($"Data Source={db};Mode=ReadOnly;Pooling=False"))
+                var name = Path.GetFileNameWithoutExtension(db);
+                var copy = Path.Combine(folder, $"{name}-{day}.db");
+                var part = copy + ".part";
+                foreach (var stale in Directory.GetFiles(folder, name + "-????????.db.part*")) File.Delete(stale);  // what a killed run of any day left: the copy and the journal SQLite keeps beside it
+                try
                 {
-                    con.Open();
-                    using var cmd = con.CreateCommand();
-                    cmd.CommandText = "VACUUM INTO $to";
-                    cmd.Parameters.AddWithValue("$to", part);
-                    cmd.ExecuteNonQuery();
+                    using (var con = new SqliteConnection($"Data Source={db};Mode=ReadOnly;Pooling=False"))
+                    {
+                        con.Open();
+                        using var cmd = con.CreateCommand();
+                        cmd.CommandText = "VACUUM INTO $to";
+                        cmd.Parameters.AddWithValue("$to", part);
+                        cmd.ExecuteNonQuery();
+                    }
+                    File.Delete(copy + OffsiteMarker.Suffix);  // before the new bytes take the name: the old copy's proof never covers them, even with the same length and mtime
+                    File.Move(part, copy, overwrite: true);
                 }
-                File.Delete(copy + OffsiteMarker.Suffix);  // before the new bytes take the name: the old copy's proof never covers them, even with the same length and mtime
-                File.Move(part, copy, overwrite: true);
+                catch
+                {
+                    foreach (var left in Directory.GetFiles(folder, Path.GetFileName(part) + "*")) File.Delete(left);  // a full disk: not left until the next run
+                    throw;
+                }
+                output.WriteLine($"backup: {copy}");  // before the rotation: a failed one leaves the line beside its error
+                if (store is null)
+                    foreach (var old in Dailies(folder, name).Skip(keep)) Remove(old);
+                if (File.Exists(copy)) copies++;  // the rotation takes the new one too when `keep` later-dated files exist
             }
-            catch
-            {
-                foreach (var left in Directory.GetFiles(folder, Path.GetFileName(part) + "*")) File.Delete(left);  // a full disk: not left until the next run
-                throw;
-            }
-            if (store is null)
-                foreach (var old in Dailies(folder, name).Skip(keep)) Remove(old);
-            output.WriteLine($"backup: {copy}");
         }
+        catch
+        {
+            Copied(false);
+            throw;
+        }
+        Copied(copies > 0);
         if (store is null) return 0;
         HashSet<string> failed = [];
-        var code = Upload(store, folder, cfg ?? [], output, error ?? Console.Error, http, failed);
+        var code = 2;
+        try { code = Upload(store, folder, cfg ?? [], output, error ?? Console.Error, http, failed); }
+        finally
+        {
+            if (copies > 0) checkIn?.Invoke("backup-offsite", code == 0);  // without a copy, Copied said error already
+        }
         Prune(store, folder, keep, day, failed, output);
         return code;
+
+        void Copied(bool ok)
+        {
+            checkIn?.Invoke("backup", ok);
+            if (!ok && store is not null) checkIn?.Invoke("backup-offsite", false);  // no copy of this run, nothing of it can be in the bucket
+        }
+    }
+
+    // one run at a time per folder
+    static FileStream Lock(string folder, Action<bool> copied)
+    {
+        try
+        {
+            Directory.CreateDirectory(folder);
+            return new FileStream(Path.Combine(folder, "backup.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+        }
+        catch (Exception e)
+        {
+            if (e is not IOException || e.HResult != SharingViolation) copied(false);  // another run holds it: that one reports if it has --offsite, else the day shows as missed
+            throw;
+        }
     }
 
     // The daily copies <name>-<8 digits>.db<tail> of the folder, newest first. GetFiles' ? also matches no character (state-1.db), so the tag is checked here
