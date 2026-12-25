@@ -164,6 +164,7 @@ public static class ServerApp
                 ("handle", Alerts.Handle(state.Store.HandleOf(account) ?? "")), ("account", account), ("limit", limit)));  // its own dedupe (WriteLimit.cs): not the guard's hourly budget
             var uploads = new Uploads(state, o.WorkDir) { Alert = text => Alerts.Review(o.Game.Cfg, text) };
             builder.Services.AddSingleton(uploads);
+            builder.Services.AddSingleton(sp => new AccountDeletes(state, uploads, sp.GetService<LinkedRoles>()));  // what POST /account/delete ordered (docs/server/restore.md#what-a-delete-keeps)
             var reports = new ProblemReports(state, o.WorkDir)
             {
                 Alert = (account, handle, reference, trigger, bytes) => Alerts.ProblemReport(o.Game.Cfg, account, handle, reference, trigger, bytes), FreeBytes = uploads.FreeBytes,
@@ -411,6 +412,8 @@ public static class ServerApp
                 }
                 catch (OperationCanceledException) { }
             }));
+        if (app.Services.GetService<AccountDeletes>() is { } deletes)  // the orders left by a stop are taken up at the start
+            app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(() => deletes.RunAsync(app.Lifetime.ApplicationStopping)));
         if (app.Services.GetService<LinkedRoles>() is { } linked)
             app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
             {
@@ -596,6 +599,9 @@ public sealed class Loopback : IAsyncDisposable
         await response.Content.ReadAsByteArrayAsync();
         return last ?? throw new InvalidOperationException($"{method} {host}{pathAndQuery}: no game reply (HTTP {(int)response.StatusCode})");
     }
+
+    /// <summary>A service of the running server (tests).</summary>
+    public T Service<T>() where T : notnull => app.Services.GetRequiredService<T>();
 
     public async ValueTask DisposeAsync()
     {

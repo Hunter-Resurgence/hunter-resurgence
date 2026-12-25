@@ -1778,6 +1778,7 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Dit Steam-account is geblokkeerd en kan niet inloggen.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Dit formulier komt niet van deze server.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Dit inloggen is al bevestigd.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Je account wordt verwijderd. Zodra dat klaar is, kun je je opnieuw aanmelden: probeer het over een paar minuten.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Dit account is vergrendeld. Neem contact met ons op via Discord.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Gekoppeld</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Je Discord-account is gekoppeld aan je jager en je hebt 5000 gm$ en 250 em$ ontvangen. Je rollen op de Discord-server volgen je HunterScore.</value></data>

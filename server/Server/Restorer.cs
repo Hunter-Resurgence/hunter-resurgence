@@ -85,6 +85,7 @@ public static class Restorer
         var store = state.Store;
         using var one = state.RestoreLock(id).Enter();  // one restore or delete of the account at a time
         if (!store.AccountExists(id)) throw new RestoreException($"account {id} does not exist");
+        if (store.DeletePending(id)) throw new RestoreException($"account {id} is being deleted");
         var kept = Path.Combine(dataDir, "restores", id.ToString(), Sha256(zipPath) + ".zip");
         var copied = !File.Exists(kept);
         if (copied)
@@ -164,6 +165,9 @@ public static class Restorer
                 && (v.TryGetValue<string>(out var s) ? State.InServerLodgeRange(s) : v.TryGetValue<double>(out var d) && d >= State.ServerLodgeBase)) is { } lodge)
             throw new RestoreException($"lodge '{lodge.Id}' has an id in the range of the lodges this server makes");
         var store = state.Store;
+        // every restore and claim goes through here, under the restore lock of both ids, as the delete's order does
+        if (store.DeletePending(current)) throw new RestoreException($"account {current} is being deleted");
+        if (finalId != current && store.DeletePending(finalId)) throw new RestoreException($"account {finalId} is being deleted");
         var kept = Path.Combine(dataDir, "restores", finalId.ToString(), sha + ".zip");
         var copied = zipPath is not null && !File.Exists(kept);
         var (madeDir, madeCompanion) = (copied && !Directory.Exists(Path.GetDirectoryName(kept)), copied && !File.Exists(PicturesZip(kept)));

@@ -230,20 +230,6 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
-    public void TestNoLineSaysNotDeletedWhenAnotherDeleteCameFirst()
-    {
-        var (id, steam, _) = Player();
-        state.Store.HoldAccount(steam, null);
-        var up = Make();
-        var decided = up.KeepEvidence(id);  // the player's request
-        Make().Delete(id);  // the operator's
-        alerts.Clear();
-        Assert.Throws<AccountBusyException>(() => up.Delete(id, decided, request: true));
-        up.TellNotDeleted(id, decided);
-        Assert.Empty(alerts);
-    }
-
-    [Fact]
     public void TestAPartFileOfAnEndedArchiveGoesAtTheNextArchiveOfTheAccount()
     {
         var (id, steam, _) = Player();
@@ -503,14 +489,15 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
-    public async Task TestWhenTheArchiveCannotBeWrittenTheDeleteIsRefusedWith500AndTheAccountStays()
+    public async Task TestWhenTheArchiveCannotBeWrittenNothingIsDeletedUntilItCanBe()
     {
         var (id, steam, cookie) = Player();
         state.Store.HoldAccount(steam, null);
         File.WriteAllText(EvidenceDir, "a file where the folder goes");
-        Task<Reply> Delete() => server.SendAsync("POST", "web.test", "/account/delete",
+        var reply = await server.SendAsync("POST", "web.test", "/account/delete",
             [("Content-Type", "application/x-www-form-urlencoded"), ("X-Requested-With", "x"), ("Cookie", "hr_session=" + cookie)], "confirm=delete"u8.ToArray());
-        Assert.Equal(500, (await Delete()).Status);
+        Assert.Equal(200, reply.Status);
+        await server.FinishDeletes(state);
         Assert.True(state.Store.AccountExists(id));
         Assert.True(File.Exists(Path.Combine(tmp, "photos", id.ToString(), "a.jpg")));
         var failing = Make();
@@ -519,9 +506,9 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
         Assert.True(state.Store.AccountExists(id));
 
         File.Delete(EvidenceDir);
-        var done = await Delete();
-        Assert.Equal(200, done.Status);
-        Assert.Equal("deleted", (string)JsonNode.Parse(done.Body)!["status"]!);
+        var clock = state.Clock;
+        state.Clock = () => clock() + 3600;  // past the pause of the failed try
+        await server.FinishDeletes(state);
         Assert.False(state.Store.AccountExists(id));
         Assert.Contains("photos/a.jpg", Open(Only()).Entries);
     }
@@ -534,7 +521,8 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
         var reply = await server.SendAsync("POST", "web.test", "/account/delete",
             [("Content-Type", "application/x-www-form-urlencoded"), ("X-Requested-With", "x"), ("Cookie", "hr_session=" + cookie)], "confirm=delete"u8.ToArray());
         Assert.Equal(200, reply.Status);
-        Assert.Equal("Your account was deleted.", (string)JsonNode.Parse(reply.Body)!["message"]!);
+        Assert.Equal("Your account is closed. Its data is being deleted.", (string)JsonNode.Parse(reply.Body)!["message"]!);
+        await server.FinishDeletes(state);
         Assert.Equal(2, Open(Only()).Db["tables"]!["events"]!["rows"]!.AsArray().Count);
         Assert.False(state.Store.AccountExists(id));
     }
@@ -611,8 +599,9 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
             return (int)response.StatusCode;
         }
         var statuses = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => Delete()));
-        Assert.Single(statuses, s => s == 200);
+        Assert.Contains(200, statuses);
         Assert.All(statuses, s => Assert.Contains(s, (int[])[200, 401, 429]));  // one too late finds itself signed out
+        await server.FinishDeletes(state);
         Only();
         Assert.False(state.Store.AccountExists(id));
     }

@@ -1778,6 +1778,7 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Ce compte Steam est banni et ne peut pas se connecter.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Ce formulaire ne provient pas de ce serveur.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Cette connexion a déjà été confirmée.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Votre compte est en cours de suppression. Une fois terminée, vous pourrez vous réinscrire : réessayez dans quelques minutes.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Ce compte est verrouillé. Contactez-nous sur Discord.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Lié</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Votre compte Discord est lié à votre chasseur et vous avez reçu 5000 gm$ et 250 em$. Vos rôles sur le serveur Discord suivent votre HunterScore.</value></data>

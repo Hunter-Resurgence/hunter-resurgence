@@ -1778,6 +1778,7 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Tämä Steam-tili on estetty, eikä sillä voi kirjautua sisään.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Tämä lomake ei ole tältä palvelimelta.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Tämä kirjautuminen on jo vahvistettu.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Tiliäsi poistetaan. Kun se on valmis, voit rekisteröityä uudelleen: yritä muutaman minuutin kuluttua.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Tämä tili on lukittu. Ota meihin yhteyttä Discordissa.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Yhdistetty</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Discord-tilisi on yhdistetty metsästäjääsi ja sait 5000 gm$ ja 250 em$. Roolisi Discord-palvelimella määräytyvät HunterScoren mukaan.</value></data>

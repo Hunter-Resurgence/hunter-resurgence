@@ -1778,6 +1778,7 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Tento účet Steam je zablokován a nemůže se přihlásit.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Tento formulář nepochází z tohoto serveru.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Toto přihlášení už bylo potvrzeno.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Váš účet se právě maže. Až to bude hotové, můžete se zaregistrovat znovu: zkuste to za pár minut.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Tento účet je uzamčen. Kontaktujte nás na Discordu.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Propojeno</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Váš účet Discord je propojen s vaším lovcem a získali jste 5000 gm$ a 250 em$. Vaše role na serveru Discord se řídí vaším HunterScore.</value></data>

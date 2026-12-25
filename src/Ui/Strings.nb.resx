@@ -1778,6 +1778,7 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Denne Steam-kontoen er utestengt og kan ikke logge inn.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Dette skjemaet kommer ikke fra denne serveren.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Denne påloggingen er allerede bekreftet.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Kontoen din blir slettet. Når det er gjort, kan du registrere deg på nytt: prøv om noen minutter.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Denne kontoen er låst. Kontakt oss på Discord.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Koblet</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Discord-kontoen din er koblet til jegeren din, og du har fått 5000 gm$ og 250 em$. Rollene dine på Discord-serveren styres av HunterScore.</value></data>

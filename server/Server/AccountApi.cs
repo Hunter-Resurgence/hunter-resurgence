@@ -192,8 +192,6 @@ public static class AccountApi
             .WithDescription("Answers what `POST /account/restore` answers; the upload ends whatever the outcome.")
             .Produces(200, contentType: "application/json");
 
-        var deleting = new System.Collections.Concurrent.ConcurrentDictionary<long, byte>();
-
         group.MapPost("/delete", async (HttpContext ctx) =>
             {
                 if (!OwnPost(ctx)) return Refuse(400, "invalid", "This request is not from a page of this server.");
@@ -202,57 +200,14 @@ public static class AccountApi
                 if (!form.TryGetValue("confirm", out var c) || c[0] != "delete")
                     return Refuse(400, "invalid", "Deleting needs confirm=delete.");
                 if (uploads.Busy(account) || reports.Busy(account)) return Refuse(429, "busy", "An upload or report of yours is still being processed. Try again in a minute.");
-                if (!deleting.TryAdd(account, 0)) return Refuse(429, "busy", AccountBusyException.Text);  // one delete of an account at a time: one evidence archive
-                try
-                {
-                    Uploads.EvidenceKept kept;
-                    try
-                    {
-                        using var one = state.RestoreLock(account).TryEnter() ?? throw new AccountBusyException();  // nothing restores into what is being archived
-                        kept = uploads.KeepEvidence(account);  // before Discord's unlink, which deletes the link row
-                    }
-                    catch (AccountBusyException e)
-                    {
-                        return Refuse(429, "busy", e.Message);
-                    }
-                    catch (EvidenceException)  // logged by KeepEvidence; nothing was deleted
-                    {
-                        return Refuse(500, "failed", "Your account could not be deleted right now. It is still there; try again later.");
-                    }
-                    var deleted = false;
-                    try
-                    {
-                        if (discord is null) uploads.Delete(account, kept, request: true);
-                        else
-                        {
-                            state.BeforeDiscordStep?.Invoke();
-                            if (state.Restoring(account)) throw new AccountBusyException();  // before Discord's access is revoked
-                            await discord.UnlinkAsync(account, () => uploads.Delete(account, kept, request: true));  // Discord's access is revoked first, with no push in between
-                        }
-                        deleted = true;
-                    }
-                    catch (AccountBusyException e)
-                    {
-                        return Refuse(429, "busy", e.Message);
-                    }
-                    catch (DeleteRefusedException)  // logged by Delete; the account and its rows stay (some pictures may be gone already)
-                    {
-                        return Refuse(500, "failed", "Your account could not be deleted right now. It is still there; try again later.");
-                    }
-                    finally  // busy, or Discord's side failed before the delete ran
-                    {
-                        if (!deleted) uploads.TellNotDeleted(account, kept);
-                    }
-                    return Json(200, new JsonObject { ["status"] = "deleted", ["message"] = "Your account was deleted." },
-                                $"{SignIn.SessionCookie}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax");
-                }
-                finally
-                {
-                    deleting.TryRemove(account, out _);
-                }
+                // the request only stores the order and closes the account; the work is the server's own (AccountDeletes)
+                using var one = state.RestoreLock(account).TryEnter();  // not while a restore writes into the account
+                if (one is null || !state.Store.OrderDelete(account, (long)state.Clock())) return Refuse(429, "busy", AccountBusyException.Text);
+                return Json(200, new JsonObject { ["status"] = "deleted", ["message"] = "Your account is closed. Its data is being deleted." },
+                            $"{SignIn.SessionCookie}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax");
             })
             .WithName("AccountDelete").WithSummary("Delete the account (form `confirm=delete`)")
-            .WithDescription("Deletes the account's rows (crash reports included), tokens, sessions, kept backup zips, problem reports and photos, its Steam id and handle. Signs the browser out. A linked Discord account first loses its two roles on the Discord server (with the role bot) and its role connection, and Discord's access is revoked (best effort: a failure is logged and the delete goes on). Kept: the Steam id and the time of the delete, for the 24-hour claim cooldown (removed by the next daily cleanup after that), and a ban record of the Steam id, if it was ever banned (Steam id, time, reason, lift time). The answer is the same for every account; `500` `failed` when the account could not be deleted: it is still there (some pictures may be gone already). `429` `busy` while an upload, a report, a restore or another delete of the account is at work.")
+            .WithDescription("Answers at once: the order is stored and the account is closed (every session and token of it stops working, no sign-in, no restore, off the boards and every page of others). The server then deletes, a restart included and tried again with growing pauses when something fails; it cannot be taken back. Deleted: the account's rows (crash reports included), tokens, sessions, kept backup zips, problem reports and photos, its Steam id and handle. A linked Discord account first loses its two roles on the Discord server (with the role bot) and its role connection, and Discord's access is revoked (best effort: a failure is logged and the delete goes on). Kept: the Steam id and the time of the delete, for the 24-hour claim cooldown (removed by the next daily cleanup after that), and a ban record of the Steam id, if it was ever banned (Steam id, time, reason, lift time). The answer is the same for every account. Signs the browser out. `429` `busy` while an upload, a report or a restore of the account is at work.")
             .Produces(200, contentType: "application/json");
 
         group.MapPost("/report", async (HttpContext ctx) =>

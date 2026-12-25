@@ -298,7 +298,8 @@ public sealed class Store
     const string LockedAccounts = "SELECT a.id FROM accounts a JOIN locked_accounts l ON l.steam_id64 = a.steam_id64";
 
     // the accounts whose addresses are kept past the 14 days: banned or locked now (the flag, or an active ban of the Steam id), and the rows of `account_ips` that belong to one (an account deleted since is known by the Steam id on its rows)
-    const string BannedAccounts = "SELECT id FROM accounts WHERE banned <> 0 OR steam_id64 IN (SELECT steam_id64 FROM banned_steam WHERE lifted_ts IS NULL)";
+    // `banned` 3 is a delete order (AccountDeletes.Flag), no ban: such an account counts when it is locked too
+    const string BannedAccounts = "SELECT id FROM accounts WHERE banned NOT IN (0, 3) OR (banned = 3 AND steam_id64 IN (SELECT steam_id64 FROM locked_accounts)) OR steam_id64 IN (SELECT steam_id64 FROM banned_steam WHERE lifted_ts IS NULL)";
     const string KeptForBan = $"(account_id IN ({BannedAccounts}) OR COALESCE(steam_id64 IN (SELECT steam_id64 FROM banned_steam WHERE lifted_ts IS NULL), 0))";
     // the accounts whose Steam id is held now (#1791, Holds): their addresses and reports are kept like a banned account's, until the hold is lifted
     const string HeldAccounts = "SELECT a.id FROM accounts a JOIN held_accounts h ON h.steam_id64 = a.steam_id64";
@@ -1238,6 +1239,7 @@ public sealed class Store
             con.Script("ALTER TABLE message_reports ADD COLUMN reason TEXT");
         Holds.Migrate(con);  // #1760, every start and guarded by its own IF NOT EXISTS and by the placeholder rows themselves (not by the version): the operator's holds, and the hand-written `held` claim rows turned into profile holds
         Locks.Migrate(con);  // the same, guarded by its own IF NOT EXISTS: the operator's account locks
+        AccountDeletes.Migrate(con);  // #2502, the same, guarded by its own IF NOT EXISTS (an older server ignores the table, so `Version` stays): the delete orders
         ContentCounts.Migrate(con);  // #2442, the same, guarded by its own IF NOT EXISTS: the reads of the content packages per day
         // #1402, once (the mark in `schema_marks` is keyed by the issue number, not a schema number; every start, guarded by it and not by the version): the loadout rows of the accounts that own more units of the loadout item
         // than they have loadouts (a profile restored from public data brought the item and no loadout), State.AddMissingLoadouts. No other table is written; an older server ignores the mark.
@@ -1732,7 +1734,8 @@ public sealed class Store
         using var con = Open();
         con.Begin();
         var lifted = con.Exec("UPDATE banned_steam SET lifted_ts = ?2 WHERE steam_id64 = ?1 AND lifted_ts IS NULL", steamId64, at) > 0;
-        lifted |= con.Exec($"UPDATE accounts SET banned = CASE WHEN steam_id64 IN (SELECT steam_id64 FROM locked_accounts) THEN {Locks.Flag} ELSE 0 END WHERE steam_id64 = ? AND banned = 1", steamId64) > 0;
+        lifted |= con.Exec($"UPDATE accounts SET banned = CASE WHEN id IN (SELECT account_id FROM account_deletions) THEN {AccountDeletes.Flag} WHEN steam_id64 IN (SELECT steam_id64 FROM locked_accounts) THEN {Locks.Flag} ELSE 0 END"
+                            + " WHERE steam_id64 = ? AND banned = 1", steamId64) > 0;
         if (con.Scalar("SELECT id FROM accounts WHERE steam_id64 = ?", steamId64) is long unbanned) Aggregates.Rebuild(con, unbanned);
         con.Commit();
         return lifted;

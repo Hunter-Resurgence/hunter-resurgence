@@ -66,6 +66,7 @@ public class LinkedRolesEdgeTests : StateTestBase, IAsyncLifetime
         var reply = await server.SendAsync("POST", "web.test", "/account/delete",
             [("Content-Type", "application/x-www-form-urlencoded"), ("X-Requested-With", "x"), ("Cookie", "hr_session=" + cookie)], "confirm=delete"u8.ToArray());
         Assert.Equal(200, reply.Status);
+        await server.FinishDeletes(state);
         Assert.Contains("discord unlink of account 8: no token left to revoke", log);
         Assert.Empty(discord.Revokes);
         Assert.False(state.Store.AccountExists(8));

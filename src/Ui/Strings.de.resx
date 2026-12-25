@@ -1778,6 +1778,7 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Dieses Steam-Konto ist gesperrt und kann sich nicht anmelden.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Dieses Formular stammt nicht von diesem Server.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Diese Anmeldung wurde schon bestätigt.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Dein Konto wird gerade gelöscht. Sobald das erledigt ist, kannst du dich neu registrieren: Versuche es in ein paar Minuten.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Dieses Konto ist eingefroren. Melden Sie sich bei uns auf Discord.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Verknüpft</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Ihr Discord-Konto ist mit Ihrem Jäger verknüpft und Sie haben 5000 gm$ und 250 em$ erhalten. Ihre Rollen auf dem Discord-Server folgen Ihrem HunterScore.</value></data>
