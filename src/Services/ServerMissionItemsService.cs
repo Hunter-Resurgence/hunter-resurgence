@@ -9,7 +9,7 @@ public sealed class ServerMissionItemsService(HttpClient http, ServerCookie cook
     public async Task<MissionNeeds?> ItemsAsync() =>
         await GetAsync(itemsCache.In(ServerAccountApi.Language), ServerAccountApi.InLanguage(ServerCatalogApi.MissionItems), r => r is { Packs: not null, Missions: not null, Items: not null }, r => r.Until) is { Packs: { } packs, Missions: { } missions, Items: { } items } read
             ? new([.. packs.Select(p => new NeedPack(p.Id, p.Title, p.Missions))], [.. missions.Select(m => new NeedMission(m.Id, m.Title, m.Gms, m.Ems, m.Reserves, [.. m.Objectives.Select(o => new NeedObjective(o.Id, o.Title, [.. o.Needs.Select(n => new Need(n.Kind, n.Ids))], o.Reserves ?? [], o.Species,
-                      o.Animals is { } named ? [.. named.Select(a => new AnimalMention(a.At, a.Length, a.Species))] : null, o.Unnamed))], m.Until))],
+                      o.Animals is { } named ? [.. named.Select(a => new AnimalMention(a.At, a.Length, a.Species))] : null, o.Unnamed))], m.Until, m.Solo))],
                   [.. items.Select(i => new NeedItem(i.Id, i.Name, i.Variant, i.Kind, i.Ems, i.Gms, i.Buyable, i.Unlimited, i.Group))],
                   [.. (read.Species ?? []).Select(a => new AnimalStats(a.Id, a.Name, a.Min, a.Max, a.Taxidermy))])
             : null;

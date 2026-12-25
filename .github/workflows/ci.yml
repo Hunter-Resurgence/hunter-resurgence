@@ -95,7 +95,7 @@ jobs:
       - name: Rust tests
         if: ${{ !cancelled() }}
         working-directory: native
-        run: cargo test --workspace --locked
+        run: cargo test --workspace --locked && cargo test -p hr_dump --target i686-pc-windows-msvc --locked # the dump writer is 32-bit only
   # the tests of tests/Resurgence.Tests (launcher, restore, backup, services, website), split over two runners by the test class's name (.github/scripts/test-shards.mjs).
   # Shard 1 builds the whole solution, shard 2 only the test project; the server's tests run in server-tests, because the server ships on Linux
   launcher-tests:
@@ -200,7 +200,7 @@ jobs:
         shell: pwsh
         run: |
           $out = "src\Launcher\bin\Release\net10.0-windows10.0.17763.0\win-x64"
-          foreach ($n in "resurgence-launcher.exe", "hr_core.dll", "settings.json", "wwwroot\index.html", "wwwroot\_framework\blazor.webview.js", "dxvk\d3d9.dll", "dxvk\LICENSE.txt") { if (-not (Test-Path "$out\publish\$n")) { throw "publish lacks $n" } }
+          foreach ($n in "resurgence-launcher.exe", "hr_core.dll", "hr_dump.exe", "settings.json", "wwwroot\index.html", "wwwroot\_framework\blazor.webview.js", "dxvk\d3d9.dll", "dxvk\LICENSE.txt") { if (-not (Test-Path "$out\publish\$n")) { throw "publish lacks $n" } }
           foreach ($n in "HunterResurgence-win-Setup.exe", "HunterResurgence-0.0.1-ci-full.nupkg", "releases.win.json") { if (-not (Test-Path "$out\releases\$n")) { throw "releases lack $n" } }
       # the Setup itself: installs for the CI user with no prompt, the install hook writes the link scheme, the uninstall hook removes it; the Setup, the package's and the installed exes are signed
       - name: Install and uninstall the launcher
@@ -354,7 +354,7 @@ jobs:
             if [ -f "$f" ]; then shellcheck "$f"; sh "$f" --selftest; fi
           done
       - name: Workflow scripts
-        run: node --test .github/scripts/*.test.mjs
+        run: node --test .github/scripts/*.test.mjs tools/checks/*.test.mjs
       # iptables and curl are stubs that log their calls: no ranges from Cloudflare must change nothing
       - name: Firewall script with stubbed iptables
         run: |

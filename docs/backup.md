@@ -95,7 +95,7 @@ The conversation list is saved first and unchanged, so the zip keeps which conve
 
 After a run that made a zip, the result bar offers "Send to the community server" (only when `settings.json` names one). Nothing is sent until you press it and then "Send" in the dialog, which names the file and the server. You sign in with Steam in your browser ([how](server/sign-in.md#the-loopback-sign-in)), and the tool uploads that one zip, as the website's restore page does ([limits and answers](server/restore.md#upload-a-backup-zip)). Since the official servers closed there is no new zip to send this way: upload a zip made earlier on the website.
 
-A received backup is not restored by itself. An operator approves it, and it replaces your profile on the community server (your hunts played there and the items you bought in its store stay), once per profile.
+A received backup is not restored by itself. An operator approves it, and it replaces your profile on the community server (your hunts played there, the items you bought, won or were given there and the trophies you won there stay, and no skill is lowered), once per profile.
 
 ## What is not saved
 

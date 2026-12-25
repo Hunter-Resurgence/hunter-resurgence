@@ -26,7 +26,7 @@ public sealed record ServerOptions(Replay.Game Game, string? WorkDir, bool Conso
     IReadOnlyList<(IPAddress Address, int Port)>? AdminListeners = null,
     HttpClient? SteamHttp = null, HttpClient? DiscordHttp = null, HttpClient? LicenceHttp = null, HttpClient? CloudflareHttp = null,
     IReadOnlyList<IPNetwork>? WebsitePeers = null, Sentry.Extensibility.ITransport? SentryTransport = null,
-    HttpClient? SeamHttp = null, Action<string>? SeamLog = null);
+    HttpClient? SeamHttp = null, Action<string>? SeamLog = null, StartLog? Start = null);
 
 public static class ServerApp
 {
@@ -120,7 +120,9 @@ public static class ServerApp
         if (o.Game.State is { Online: true } && SteamLicence.FromCfg(o.Game.Cfg, o.LicenceHttp ?? new HttpClient { Timeout = TimeSpan.FromSeconds(5), MaxResponseContentBufferSize = 1 << 20 }) is { } licence)
             builder.Services.AddSingleton(licence);  // docs/server.md#steam-licence
         // the anti-cheat service (docs/server.md#anti-cheat-service): its status line in every mode; calls, the sync loop and the last sync at a stop only when the settings turn it on
+        o.Start?.Step("server services");
         var seam = o.Game.State is { } asked ? new Seam(asked, o.Game.Cfg, o.SeamHttp, o.WorkDir is null ? null : Path.Combine(o.WorkDir, "seam"), o.SeamLog) : null;
+        o.Start?.Step("anti-cheat decisions");  // Store.Filter: account-wide database work in `enforce`, and a refill when the mode was switched
         if (seam is not null)
         {
             o.Game.State!.Seam = seam.On ? seam : null;
@@ -468,8 +470,10 @@ public static class ServerApp
                     ErrorReports.Capture(e, "session purge");
                 }
             }
+            o.Start?.Step("server routes");
             Purge();
             PurgeSessions();
+            o.Start?.Step("purges");
             app.Lifetime.ApplicationStopping.Register(kept.FlushReadDays);  // a restart loses at most what the day counted since the last purge if the process is killed
             app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
             {

@@ -164,7 +164,15 @@
   <data name="Settings.CacheGameRunning" xml:space="preserve"><value>Lukk spillet først, og tøm deretter hurtigbufferen.</value></data>
   <data name="Settings.CacheFailed" xml:space="preserve"><value>Noen filer kunne ikke slettes. Prøv igjen senere.</value></data>
   <data name="Friends.Title" xml:space="preserve"><value>Venner ({0})</value></data>
-  <data name="Friends.Search" xml:space="preserve"><value>Finn andre jegere...</value></data>
+  <data name="Friends.Requests" xml:space="preserve"><value>Venneforespørsler ({0})</value></data>
+  <data name="Friends.Filter" xml:space="preserve"><value>Filtrer venner, finn jegere...</value></data>
+  <data name="Friends.Online" xml:space="preserve"><value>Pålogget ({0})</value></data>
+  <data name="Friends.Offline" xml:space="preserve"><value>Avlogget ({0})</value></data>
+  <data name="Friends.Yours" xml:space="preserve"><value>Vennene dine ({0})</value></data>
+  <data name="Friends.Others" xml:space="preserve"><value>Andre jegere ({0})</value></data>
+  <data name="Friends.SendMessageTo" xml:space="preserve"><value>Send melding til {0}</value></data>
+  <data name="Friends.More" xml:space="preserve"><value>Flere handlinger for {0}</value></data>
+  <data name="Friends.ViewProfile" xml:space="preserve"><value>Vis profil</value></data>
   <data name="Friends.SendMessage" xml:space="preserve"><value>Send melding</value></data>
   <data name="Friends.Remove" xml:space="preserve"><value>Fjern</value></data>
   <data name="Friends.RemoveConfirm" xml:space="preserve"><value>Er du sikker på at du vil fjerne {0} fra vennelisten din?</value></data>
@@ -174,12 +182,8 @@
   <data name="Friends.SearchLimit" xml:space="preserve"><value>Du har søkt for ofte. Prøv igjen om en time.</value></data>
   <data name="Friends.SendRequest" xml:space="preserve"><value>Send venneforespørsel</value></data>
   <data name="Friends.RequestSent" xml:space="preserve"><value>Venneforespørsel sendt</value></data>
-  <data name="Friends.Request" xml:space="preserve"><value>Venneforespørsel {0} av {1}</value></data>
-  <data name="Friends.WantsToBe" xml:space="preserve"><value>{0} vil være vennen din!</value></data>
   <data name="Friends.Accept" xml:space="preserve"><value>Godta</value></data>
   <data name="Friends.Decline" xml:space="preserve"><value>Avslå</value></data>
-  <data name="Friends.Previous" xml:space="preserve"><value>Forrige forespørsel</value></data>
-  <data name="Friends.Next" xml:space="preserve"><value>Neste forespørsel</value></data>
   <data name="Language.Title" xml:space="preserve"><value>Velg språk</value></data>
   <data name="Language.English" xml:space="preserve"><value>Engelsk</value></data>
   <data name="Language.French" xml:space="preserve"><value>Fransk</value></data>
@@ -274,7 +278,13 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Spillet kjører med administratorrettigheter. Lukk det fra Oppgavebehandling, eller start launcheren som administrator.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Lukker spillet…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Lukker forrige spill…</value></data>
-  <data name="Launch.ContentDownload" xml:space="preserve"><value>Laster ned spillinnhold… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Laster ned spillinnhold… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentFirst" xml:space="preserve"><value>Fellesskapsinnholdet er ikke lastet ned ennå. Uten det spiller du uten begivenhetsdyr og andre tillegg, og du kan ikke bli med i jakter som bruker dem.</value></data>
+  <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Spill uten det</value></data>
+  <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Spill nå, last ned senere</value></data>
+  <data name="Content.Title" xml:space="preserve"><value>Nytt spillinnhold</value></data>
+  <data name="Content.Paused" xml:space="preserve"><value>Satt på pause mens spillet kjører.</value></data>
+  <data name="Launch.ContentCheck" xml:space="preserve"><value>Kontrollerer spillinnholdet…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Fant ikke spillet. Sjekk mappen i innstillingene.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Spillet kunne ikke startes.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Spillet kunne ikke startes: Windows krever administratorrettigheter for det. Åpne Egenskaper for spillets programfil, fanen Kompatibilitet, fjern avmerkingen for "Kjør dette programmet som administrator" (også under "Endre innstillinger for alle brukere"), og start på nytt.</value></data>
@@ -1440,7 +1450,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>Fellesskapsserveren drives av frivillige. Det finnes ingen offisiell support og intet billettsystem: spillere og de som driver serveren svarer når de kan.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Hvor du får hjelp</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: spør i #🆘-help, eller meld fra om en feil med et innlegg i forumet #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>Åpne {0} i starteren og deretter {1}. Det lager en zip med spillets logger og innstillinger og noen opplysninger om PC-en din. Passord og tokens fjernes fra loggene; en krasjdump, hvis Windows lagde en, legges ved uendret. Zip-filen sendes med en gang til fellesskapsserveren, som gir deg en referanse du kan oppgi; du kan også lagre en kopi i Nedlastinger.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>Åpne {0} i starteren og deretter {1}. Det lager en zip med spillets logger og innstillinger og noen opplysninger om PC-en din. Passord og tokens fjernes fra loggene; en krasjdump, hvis Windows lagde en, legges ved uendret. Hvis spillet frøs, legges også et lite utdrag av minnet ved. Zip-filen sendes med en gang til fellesskapsserveren, som gir deg en referanse du kan oppgi; du kan også lagre en kopi i Nedlastinger.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: du kan også melde fra om en feil eller en idé i prosjektets issue-tracker. Det er ikke en supportskranke.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Spørsmål om sikkerhetskopien eller kontoen din? Spør på Discord</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1543,7 +1553,7 @@
   <data name="Footer.YourData" xml:space="preserve"><value>Dine data</value></data>
   <data name="Restore.Title" xml:space="preserve"><value>Gjenopprett sikkerhetskopien din</value></data>
   <data name="Restore.Intro" xml:space="preserve"><value>Last opp zip-filen sikkerhetskopiverktøyet har laget. En operatør sjekker den manuelt og gjenoppretter, hvis alt er i orden, inventaret, lommeboken, ferdighetene, statistikken, prestasjonene, trofeene, de lagrede utstyrssettene og oppdragene dine på denne serveren.</value></data>
-  <data name="Restore.Hint" xml:space="preserve"><value>Når du laster opp en sikkerhetskopi, erstatter den profilen din på denne serveren: gjenstander, lommebok, ferdigheter, statistikk, prestasjoner, trofeer, hytter, lagrede utstyrssett og oppdrag. Jakter du har spilt her, blir, og det samme gjør gjenstander du har kjøpt i butikken her.</value></data>
+  <data name="Restore.Hint" xml:space="preserve"><value>Når du laster opp en sikkerhetskopi, erstatter den profilen din på denne serveren: gjenstander, lommebok, statistikk, prestasjoner, trofeer, hytter, lagrede utstyrssett og oppdrag. Jakter du har spilt her, blir, og det samme gjør gjenstander du har kjøpt, vunnet eller fått her, og trofeer du har vunnet her. Ingen ferdighet blir lavere: hver beholder den høyeste av verdien din her og den i sikkerhetskopien.</value></data>
   <data name="Restore.Rule1" xml:space="preserve"><value>Bruk en sikkerhetskopi laget i modusen «My account». Operatøren får se om den ble laget for Steam-kontoen du logget inn med; det er et hint, ikke et bevis.</value></data>
   <data name="Restore.Rule2" xml:space="preserve"><value>En sikkerhetskopi kan gjenopprettes én gang. Hvis du ikke har spilt på denne serveren ennå, får kontoen din deretter bruker-ID-en og navnet fra sikkerhetskopien.</value></data>
   <data name="Restore.Rule3" xml:space="preserve"><value>Hver zip-fil lagres slik at en operatør kan sjekke den manuelt. Ingenting gjenopprettes automatisk, så det kan ta en stund.</value></data>
@@ -1648,7 +1658,7 @@
   <data name="Claim.Yes" xml:space="preserve"><value>ja</value></data>
   <data name="Claim.No" xml:space="preserve"><value>nei</value></data>
   <data name="Claim.UseName" xml:space="preserve"><value>Bruk mitt gamle navn</value></data>
-  <data name="Claim.Warning" xml:space="preserve"><value>Dette erstatter gjenstandene, ferdighetene, prestasjonene, trofeene, hyttene og de lagrede utstyrssettene dine på denne serveren med den gamle profilen. Oppdrag du har gjort her, blir. Den gamle profilen har verken lagrede utstyrssett eller oppdrag: gamle kommer bare fra din egen zip-fil med sikkerhetskopi. Gjenstander du har kjøpt i butikken her, og gjenstander og trofeer du har vunnet her, blir. Hvis du allerede har gjenopprettet din egen sikkerhetskopi, erstattes ingenting av den: kravet legger bare til det sikkerhetskopien mangler. Jakter, fellinger og bilder du har tatt her blir. Du kan bare kreve én profil.</value></data>
+  <data name="Claim.Warning" xml:space="preserve"><value>Dette erstatter gjenstandene, prestasjonene, trofeene, hyttene og de lagrede utstyrssettene dine på denne serveren med den gamle profilen. Lommeboken din og oppdrag du har gjort her, blir. Den gamle profilen har verken lagrede utstyrssett eller oppdrag: gamle kommer bare fra din egen zip-fil med sikkerhetskopi. Gjenstander du har kjøpt, vunnet eller fått her, og trofeer du har vunnet her, blir. Ingen ferdighet blir lavere: hver beholder den høyeste av verdien din her og den i den gamle profilen. Hvis du allerede har gjenopprettet din egen sikkerhetskopi, erstattes ingenting av den: kravet legger bare til det sikkerhetskopien mangler. Jakter, fellinger og bilder du har tatt her blir. Du kan bare kreve én profil.</value></data>
   <data name="Claim.Button" xml:space="preserve"><value>Krev denne profilen</value></data>
   <data name="Claim.State.waiting" xml:space="preserve"><value>Kravet ditt for {0} (sendt {1}) venter på en operatør.</value></data>
   <data name="Claim.State.restored" xml:space="preserve"><value>Din gamle profil {0} ble gjenopprettet ({1}).</value></data>
@@ -1659,6 +1669,7 @@
   <data name="Data.Intro" xml:space="preserve"><value>Hva denne serveren lagrer om deg, og hvordan du kan bli kvitt det.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Hva som lagres</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Kontoen din og spilldataene dine (jakter, poeng, meldinger), bildene dine (og kopier av dem med fellingskortet ditt til delingslenker, slettet fra lagringen vår sammen med bildet; forhåndsvisninger som andre nettsteder har bufret, utløper der av seg selv), sikkerhetskopi-zipene og problemrapportene du sender, Discord-ID-en din hvis du knytter den til, og tilkoblingsdata. Andre jegere ser brukernavnet, jaktene, poengene og bildene dine.</value></data>
+  <data name="Data.Stored.Hang" xml:space="preserve"><value>Hvis spillet fryser, kan en feilrapport også inneholde en liten teknisk opptegnelse: programfilene som var lastet inn i spillet (navn, versjon, størrelse, sjekksum, datostempel, plass i minnet og navn og ID på symbolfilen), spillets tråder og hvor i programmet hver av dem var, prosessoren og Windows-versjonen din og noen tall fra spillets minne. Den er laget for å utelate tekstene, navnene og passordene dine. Feilrapporter slettes etter 30 dager; så lenge en konto er utestengt eller under overvåking (hold), lagres rapportene lenger.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Sletting av dataene dine</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Logg inn, åpne Gjenopprett sikkerhetskopien din og bruk Slett dataene mine. Det sletter kontoen din, spilldataene, bildene og zipene dine, og logger deg ut. Noen få poster blir en kort tid eller av sikkerhetshensyn (for eksempel en utestengelse), og dataene dine forsvinner fra sikkerhetskopiene våre når gamle slettes.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Bruksvilkår</value></data>
@@ -1785,7 +1796,8 @@
   <data name="WebView.NotLoaded" xml:space="preserve"><value>Launcherens vindu har ikke dukket opp etter 20 sekunder. Vil du starte launcheren på nytt uten maskinvareakselerasjon? Launcheren husker valget. Ja starter den på nytt, Nei fortsetter å vente.</value></data>
   <data name="WebView.Last" xml:space="preserve"><value>Launcherens vindu dukket ikke opp, heller ikke uten maskinvareakselerasjon. Oppdater grafikkdriveren og Microsoft Edge WebView2, og start launcheren på nytt. Det som skjedde, står i launcher.log i mappen %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Rapporter et problem</value></data>
-  <data name="Report.Info" xml:space="preserve"><value>Sender logger og krasjhendelser for spillet og launcheren (inkludert WebView2) til fellesskapsserveren slik at vi kan hjelpe. Lagres i 30 dager.</value></data>
+  <data name="Report.Info" xml:space="preserve"><value>Sender logger og krasjhendelser for spillet og launcheren (inkludert WebView2) til fellesskapsserveren slik at vi kan hjelpe. Hvis spillet frøs, sendes et lite utdrag av minnet med. Lagres i 30 dager; lenger så lenge en konto er utestengt eller under overvåking (hold).</value></data>
+  <data name="Report.HangAsk" xml:space="preserve"><value>Vil du sende opptegnelsen av frysingen også? Hvis du velger Nei, sendes rapporten uten den.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Samler inn filene…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>Rapporten inneholder disse filene:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Disse kunne ikke leses og er utelatt:</value></data>
@@ -1801,10 +1813,15 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Problemrapporten kunne ikke sendes: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Gikk noe galt? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Sende problemrapporter?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Hvis spillet ikke starter, kan launcheren sende oss sin egen logg, spillets logger, Windows-krasjhendelser for spillet, launcheren og WebView2 og spillets siste krasjdump slik at vi kan fikse det.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Hvis spillet ikke starter, kan launcheren sende oss sin egen logg, spillets logger, Windows-krasjhendelser for spillet, launcheren og WebView2 og spillets siste krasjdump slik at vi kan fikse det. Hvis spillet frøs, kan den også sende et lite utdrag av spillets minne.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Vis filer</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Send automatisk</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Spør meg hver gang</value></data>
+  <data name="Report.NoticeTitle" xml:space="preserve"><value>Nytt i automatiske feilrapporter</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Du lar launcheren sende feilrapporter av seg selv. Nytt: hvis spillet frøs, inneholder en slik rapport nå også en liten minnedump av spillet. Den viser blant annet hvilke deler av spillet som kjørte, og navnene på programfilene som var lastet inn. Den er laget for å utelate tekstene, navnene og passordene dine. Siden «{0}» sier alt den inneholder og hvor lenge den lagres.</value></data>
+  <data name="Report.NoticeWith" xml:space="preserve"><value>Send den også</value></data>
+  <data name="Report.NoticeWithout" xml:space="preserve"><value>Send rapporter uten den</value></data>
+  <data name="Report.NoticeOff" xml:space="preserve"><value>Stopp automatiske rapporter</value></data>
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Du er ikke logget inn. Logg inn på nytt og prøv igjen.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Fellesskapsserveren godtok ikke rapporten.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Rapporten er for stor til å sendes. Lagre den i stedet.</value></data>
@@ -1956,6 +1973,7 @@ Av: starteren starter det direkte.</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Ikke tilgjengelig ennå</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Du kan ikke bli med i dette spillet: vertens tilkobling støttes ikke (spillet kan ikke koble til via IPv6). Be verten om å oppdatere launcheren og starte spillet på nytt.</value></data>
   <data name="Join.ContentMissing" xml:space="preserve"><value>Denne jakten bruker innhold som launcheren din ikke har lastet ned ennå. Start launcheren på nytt for å få det.</value></data>
+  <data name="Launch.SignedOut" xml:space="preserve"><value>Påloggingen din er utløpt. Logg inn på nytt.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>Kartet og vertens utstyr vises bare for spillere som kan bli med i dette spillet.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ til normal sats, bonuser er utelatt.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Bonushendelser i perioden:</value></data>
@@ -2019,10 +2037,7 @@ Av: starteren starter det direkte.</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Send lenken til en venn. Når vennen har registrert seg og skrevet inn koden din, ser du fremgangen her.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Del koden din med venner, ikke i andre spilleres spill.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Se fremgangen til rekruttene dine</value></data>
-  <data name="Referral.Summary" xml:space="preserve"><value>Kvalifiserte rekrutter: {0} · neste belønningsnivå: {1}</value></data>
-  <data name="Referral.SummaryAll" xml:space="preserve"><value>Kvalifiserte rekrutter: {0} · alle belønningsnivåer er nådd</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Kvalifiserte rekrutter: {0}</value></data>
-  <data name="Referral.LevelsCount" xml:space="preserve"><value>Talt med til nivåene: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Har du en venns kode?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Henvisningskode</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Skriv inn kode</value></data>
@@ -2047,7 +2062,7 @@ Av: starteren starter det direkte.</value></data>
   <data name="Referral.OfScore" xml:space="preserve"><value>{0} av {1}</value></data>
   <data name="Referral.Rewards" xml:space="preserve"><value>Belønningsnivåer</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Alle nivåer er nådd.</value></data>
-  <data name="Referral.TierHead" xml:space="preserve"><value>Kvalifiserte rekrutter</value></data>
+  <data name="Referral.TierHead" xml:space="preserve"><value>Rekrutter</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Nådd</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Belønning kunngjøres senere</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Hver ekstra rekrutt: {0}</value></data>
@@ -2410,12 +2425,12 @@ Av: starteren starter det direkte.</value></data>
   <data name="Referral.Linked" xml:space="preserve"><value>Koblet</value></data>
   <data name="Referral.NotLinked" xml:space="preserve"><value>Ikke koblet</value></data>
   <data name="Referral.NotQualified" xml:space="preserve"><value>Ikke kvalifisert ennå</value></data>
+  <data name="Referral.NotCounted" xml:space="preserve"><value>Kvalifisert, men teller ikke med</value></data>
   <data name="Referral.Money" xml:space="preserve"><value>Penger</value></data>
   <data name="Referral.Gear" xml:space="preserve"><value>Utstyr</value></data>
   <data name="Referral.Further" xml:space="preserve"><value>Hver ekstra rekrutt</value></data>
   <data name="Referral.WithDiscord" xml:space="preserve"><value>med Discord koblet</value></data>
-  <data name="Referral.DiscordCount" xml:space="preserve"><value>Rekrutter med Discord koblet: {0}</value></data>
-  <data name="Referral.OfRecruits" xml:space="preserve"><value>Kvalifiserte rekrutter: {0} av {1}</value></data>
+  <data name="Referral.OfRecruits" xml:space="preserve"><value>Rekrutter: {0} av {1}</value></data>
   <data name="DailyLinks.ClaimedReward" xml:space="preserve"><value>{0} hentet</value></data>
   <data name="Referral.MoreTo.One" xml:space="preserve"><value>{0} rekrutt til for nivå {1}</value></data>
   <data name="Referral.MoreTo.Two" xml:space="preserve"><value>{0} rekrutter til for nivå {1}</value></data>

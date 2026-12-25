@@ -164,7 +164,15 @@
   <data name="Settings.CacheGameRunning" xml:space="preserve"><value>Sluit eerst de game en wis daarna de cache.</value></data>
   <data name="Settings.CacheFailed" xml:space="preserve"><value>Sommige bestanden konden niet worden verwijderd. Probeer het later opnieuw.</value></data>
   <data name="Friends.Title" xml:space="preserve"><value>Vrienden ({0})</value></data>
-  <data name="Friends.Search" xml:space="preserve"><value>Zoek andere jagers...</value></data>
+  <data name="Friends.Requests" xml:space="preserve"><value>Vriendschapsverzoeken ({0})</value></data>
+  <data name="Friends.Filter" xml:space="preserve"><value>Filter vrienden of zoek jagers...</value></data>
+  <data name="Friends.Online" xml:space="preserve"><value>Online ({0})</value></data>
+  <data name="Friends.Offline" xml:space="preserve"><value>Offline ({0})</value></data>
+  <data name="Friends.Yours" xml:space="preserve"><value>Jouw vrienden ({0})</value></data>
+  <data name="Friends.Others" xml:space="preserve"><value>Andere jagers ({0})</value></data>
+  <data name="Friends.SendMessageTo" xml:space="preserve"><value>Bericht sturen naar {0}</value></data>
+  <data name="Friends.More" xml:space="preserve"><value>Meer acties voor {0}</value></data>
+  <data name="Friends.ViewProfile" xml:space="preserve"><value>Profiel bekijken</value></data>
   <data name="Friends.SendMessage" xml:space="preserve"><value>Bericht sturen</value></data>
   <data name="Friends.Remove" xml:space="preserve"><value>Verwijderen</value></data>
   <data name="Friends.RemoveConfirm" xml:space="preserve"><value>Weet je zeker dat je {0} uit je vriendenlijst wilt verwijderen?</value></data>
@@ -174,12 +182,8 @@
   <data name="Friends.SearchLimit" xml:space="preserve"><value>Je hebt te vaak gezocht. Probeer het over een uur opnieuw.</value></data>
   <data name="Friends.SendRequest" xml:space="preserve"><value>Vriendschapsverzoek sturen</value></data>
   <data name="Friends.RequestSent" xml:space="preserve"><value>Vriendschapsverzoek verstuurd</value></data>
-  <data name="Friends.Request" xml:space="preserve"><value>Vriendschapsverzoek {0} van {1}</value></data>
-  <data name="Friends.WantsToBe" xml:space="preserve"><value>{0} wil je vriend zijn!</value></data>
   <data name="Friends.Accept" xml:space="preserve"><value>Accepteren</value></data>
   <data name="Friends.Decline" xml:space="preserve"><value>Weigeren</value></data>
-  <data name="Friends.Previous" xml:space="preserve"><value>Vorig verzoek</value></data>
-  <data name="Friends.Next" xml:space="preserve"><value>Volgend verzoek</value></data>
   <data name="Language.Title" xml:space="preserve"><value>Kies je taal</value></data>
   <data name="Language.English" xml:space="preserve"><value>Engels</value></data>
   <data name="Language.French" xml:space="preserve"><value>Frans</value></data>
@@ -274,7 +278,13 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Het spel draait met beheerdersrechten. Sluit het af via Taakbeheer of start de launcher als beheerder.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Het spel wordt gesloten…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Het vorige spel wordt gesloten…</value></data>
-  <data name="Launch.ContentDownload" xml:space="preserve"><value>Spelinhoud downloaden… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Spelinhoud downloaden… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentFirst" xml:space="preserve"><value>De community-inhoud is nog niet gedownload. Zonder die inhoud speel je zonder evenementdieren en andere toevoegingen en kun je niet meedoen aan jachten die ze gebruiken.</value></data>
+  <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Spelen zonder</value></data>
+  <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Nu spelen, later downloaden</value></data>
+  <data name="Content.Title" xml:space="preserve"><value>Nieuwe spelinhoud</value></data>
+  <data name="Content.Paused" xml:space="preserve"><value>Gepauzeerd zolang het spel draait.</value></data>
+  <data name="Launch.ContentCheck" xml:space="preserve"><value>Spelinhoud controleren…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Het spel is niet gevonden. Controleer de map in de instellingen.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Het spel kon niet worden gestart.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Het spel kon niet worden gestart: Windows vereist er beheerdersrechten voor. Open de Eigenschappen van het programmabestand van het spel, tabblad Compatibiliteit, schakel "Dit programma als beheerder uitvoeren" uit (ook onder "Instellingen voor alle gebruikers wijzigen") en start opnieuw.</value></data>
@@ -1440,7 +1450,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>De communityserver wordt door vrijwilligers gerund. Er is geen officiële support en geen ticketsysteem: spelers en de mensen die de server beheren antwoorden als ze kunnen.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Waar je hulp krijgt</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: stel je vraag in #🆘-help, of meld een bug met een bericht in het forum #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>Open in de launcher {0} en dan {1}. Dit maakt een zip met de logs en instellingen van het spel en een paar gegevens over je pc. Wachtwoorden en tokens worden uit de logs gehaald; een crashdump, als Windows er een maakte, wordt ongewijzigd toegevoegd. De zip wordt meteen naar de communityserver gestuurd, die je een referentie geeft om te noemen; je kunt ook een kopie opslaan in Downloads.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>Open in de launcher {0} en dan {1}. Dit maakt een zip met de logs en instellingen van het spel en een paar gegevens over je pc. Wachtwoorden en tokens worden uit de logs gehaald; een crashdump, als Windows er een maakte, wordt ongewijzigd toegevoegd. Als het spel vastliep, wordt ook een kleine momentopname van zijn geheugen toegevoegd. De zip wordt meteen naar de communityserver gestuurd, die je een referentie geeft om te noemen; je kunt ook een kopie opslaan in Downloads.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: je kunt een bug of idee ook melden in de issuetracker van het project. Het is geen supportloket.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Vragen over je back-up of account? Vraag het op Discord</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1543,7 +1553,7 @@
   <data name="Footer.YourData" xml:space="preserve"><value>Jouw gegevens</value></data>
   <data name="Restore.Title" xml:space="preserve"><value>Je back-up herstellen</value></data>
   <data name="Restore.Intro" xml:space="preserve"><value>Upload de zip die de back-uptool heeft gemaakt. Een operator controleert hem met de hand en herstelt, als alles klopt, je inventaris, portemonnee, vaardigheden, statistieken, prestaties, trofeeën, opgeslagen uitrustingssets en missies op deze server.</value></data>
-  <data name="Restore.Hint" xml:space="preserve"><value>Een back-up uploaden vervangt je profiel op deze server: voorwerpen, portemonnee, vaardigheden, statistieken, prestaties, trofeeën, jachthutten, opgeslagen uitrustingssets en missies. Jachten die je hier hebt gespeeld blijven, net als de voorwerpen die je hier in de winkel hebt gekocht.</value></data>
+  <data name="Restore.Hint" xml:space="preserve"><value>Een back-up uploaden vervangt je profiel op deze server: voorwerpen, portemonnee, statistieken, prestaties, trofeeën, jachthutten, opgeslagen uitrustingssets en missies. Jachten die je hier hebt gespeeld blijven, net als de voorwerpen die je hier hebt gekocht, gewonnen of gekregen en de trofeeën die je hier hebt gewonnen. Geen vaardigheid gaat omlaag: elke houdt de hoogste van jouw waarde hier en die van de back-up.</value></data>
   <data name="Restore.Rule1" xml:space="preserve"><value>Gebruik een back-up die is gemaakt in de modus "My account". De operator ziet of hij is gemaakt voor het Steam-account waarmee je bent ingelogd; dat is een aanwijzing, geen bewijs.</value></data>
   <data name="Restore.Rule2" xml:space="preserve"><value>Een back-up kan één keer worden hersteld. Als je nog niet op deze server hebt gespeeld, krijgt je account dan het gebruikers-id en de naam uit de back-up.</value></data>
   <data name="Restore.Rule3" xml:space="preserve"><value>Elke zip wordt bewaard zodat een operator hem met de hand kan controleren. Er wordt niets automatisch hersteld, dus het kan even duren.</value></data>
@@ -1648,7 +1658,7 @@
   <data name="Claim.Yes" xml:space="preserve"><value>ja</value></data>
   <data name="Claim.No" xml:space="preserve"><value>nee</value></data>
   <data name="Claim.UseName" xml:space="preserve"><value>Mijn oude naam gebruiken</value></data>
-  <data name="Claim.Warning" xml:space="preserve"><value>Dit vervangt je voorwerpen, vaardigheden, prestaties, trofeeën, jachthutten en opgeslagen uitrustingssets op deze server door het oude profiel. Missies die je hier deed, blijven. Het oude profiel heeft geen opgeslagen uitrustingssets of missies: oude komen alleen uit je eigen back-upzip. Voorwerpen die je hier in de winkel hebt gekocht, en voorwerpen en trofeeën die je hier hebt gewonnen, blijven. Als je al je eigen back-up hebt hersteld, wordt daar niets van vervangen: de claim voegt alleen toe wat de back-up mist. Jachten, afschotten en foto's die je hier maakte blijven. Je kunt maar één profiel claimen.</value></data>
+  <data name="Claim.Warning" xml:space="preserve"><value>Dit vervangt je voorwerpen, prestaties, trofeeën, jachthutten en opgeslagen uitrustingssets op deze server door het oude profiel. Je portemonnee en de missies die je hier deed, blijven. Het oude profiel heeft geen opgeslagen uitrustingssets of missies: oude komen alleen uit je eigen back-upzip. Voorwerpen die je hier hebt gekocht, gewonnen of gekregen, en trofeeën die je hier hebt gewonnen, blijven. Geen vaardigheid gaat omlaag: elke houdt de hoogste van jouw waarde hier en die van het oude profiel. Als je al je eigen back-up hebt hersteld, wordt daar niets van vervangen: de claim voegt alleen toe wat de back-up mist. Jachten, afschotten en foto's die je hier maakte blijven. Je kunt maar één profiel claimen.</value></data>
   <data name="Claim.Button" xml:space="preserve"><value>Dit profiel claimen</value></data>
   <data name="Claim.State.waiting" xml:space="preserve"><value>Je claim voor {0} (gedaan op {1}) wacht op een operator.</value></data>
   <data name="Claim.State.restored" xml:space="preserve"><value>Je oude profiel {0} is hersteld ({1}).</value></data>
@@ -1659,6 +1669,7 @@
   <data name="Data.Intro" xml:space="preserve"><value>Wat deze server over jou bewaart en hoe je het kunt laten verwijderen.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Wat er wordt opgeslagen</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Je account en spelgegevens (jachten, scores, berichten), je afbeeldingen (en kopieën ervan met je afschotkaart voor deellinks, die samen met de afbeelding uit onze opslag worden verwijderd; voorvertoningen die andere sites in de cache hebben, verlopen daar vanzelf), de back-up-zips en probleemmeldingen die je verstuurt, je Discord-id als je die koppelt, en verbindingsgegevens. Andere jagers zien je handle, jachten, scores en afbeeldingen.</value></data>
+  <data name="Data.Stored.Hang" xml:space="preserve"><value>Als het spel vastloopt, kan een probleemrapport ook een kleine technische opname bevatten: de programmabestanden die in het spel geladen waren (naam, versie, grootte, controlesom, datumstempel, plaats in het geheugen en de naam en id van hun symboolbestand), de threads van het spel en waar in het programma elk ervan was, je processor en Windows-versie, en enkele getallen uit het geheugen van het spel. Ze is zo gemaakt dat je teksten, namen en wachtwoorden erbuiten blijven. Probleemrapporten worden na 30 dagen verwijderd; zolang een account geblokkeerd is of onder bewaking (hold) staat, worden de rapporten langer bewaard.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Je gegevens verwijderen</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Log in, open Je back-up herstellen en gebruik Mijn gegevens verwijderen. Dat verwijdert je account, spelgegevens, afbeeldingen en zips, en logt je uit. Een paar gegevens blijven kort bewaard of voor de veiligheid (bijvoorbeeld een ban), en je gegevens verdwijnen uit onze back-ups als oude worden verwijderd.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Gebruiksvoorwaarden</value></data>
@@ -1785,7 +1796,8 @@
   <data name="WebView.NotLoaded" xml:space="preserve"><value>Het venster van de launcher is na 20 seconden niet verschenen. De launcher opnieuw starten zonder hardwareversnelling? De launcher onthoudt deze keuze. Ja start hem opnieuw, Nee blijft wachten.</value></data>
   <data name="WebView.Last" xml:space="preserve"><value>Het venster van de launcher is ook zonder hardwareversnelling niet verschenen. Werk het grafische stuurprogramma en Microsoft Edge WebView2 bij en start de launcher opnieuw. Wat er gebeurd is, staat in launcher.log in de map %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Een probleem melden</value></data>
-  <data name="Report.Info" xml:space="preserve"><value>Stuurt de logs en crashgebeurtenissen van het spel en de launcher (inclusief WebView2) naar de communityserver zodat we kunnen helpen. 30 dagen bewaard.</value></data>
+  <data name="Report.Info" xml:space="preserve"><value>Stuurt de logs en crashgebeurtenissen van het spel en de launcher (inclusief WebView2) naar de communityserver zodat we kunnen helpen. Als het spel vastliep, gaat er een kleine momentopname van zijn geheugen mee. 30 dagen bewaard; langer zolang een account geblokkeerd is of onder bewaking (hold) staat.</value></data>
+  <data name="Report.HangAsk" xml:space="preserve"><value>Ook de opname van het vastlopen meesturen? Als je Nee kiest, wordt het rapport zonder verzonden.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>De bestanden worden verzameld…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>Het rapport bevat deze bestanden:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Deze konden niet worden gelezen en ontbreken:</value></data>
@@ -1801,10 +1813,15 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Het probleemrapport kon niet worden verzonden: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Is er iets misgegaan? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Probleemrapporten sturen?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Als het spel niet start, kan de launcher ons zijn eigen log, de logs van het spel, Windows-crashgebeurtenissen van het spel, de launcher en WebView2 en de laatste crashdump van het spel sturen zodat we het kunnen oplossen.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Als het spel niet start, kan de launcher ons zijn eigen log, de logs van het spel, Windows-crashgebeurtenissen van het spel, de launcher en WebView2 en de laatste crashdump van het spel sturen zodat we het kunnen oplossen. Als het spel vastliep, kan hij ook een kleine momentopname van het geheugen van het spel sturen.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Bestanden tonen</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Automatisch sturen</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Elke keer vragen</value></data>
+  <data name="Report.NoticeTitle" xml:space="preserve"><value>Nieuw in automatische probleemrapporten</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Je laat de launcher zelf probleemrapporten sturen. Nieuw: als het spel vastliep, bevat zo’n rapport nu ook een kleine geheugendump van het spel. Die laat onder meer zien welke onderdelen van het spel draaiden en de namen van de geladen programmabestanden. Hij is zo gemaakt dat je teksten, namen en wachtwoorden erbuiten blijven. De pagina ‘{0}’ noemt alles wat erin staat en hoe lang het bewaard wordt.</value></data>
+  <data name="Report.NoticeWith" xml:space="preserve"><value>Ook meesturen</value></data>
+  <data name="Report.NoticeWithout" xml:space="preserve"><value>Rapporten zonder sturen</value></data>
+  <data name="Report.NoticeOff" xml:space="preserve"><value>Automatische rapporten stoppen</value></data>
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Je bent niet aangemeld. Meld je opnieuw aan en probeer het nog eens.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>De communityserver heeft het rapport niet geaccepteerd.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Het rapport is te groot om te verzenden. Sla het in plaats daarvan op.</value></data>
@@ -1956,6 +1973,7 @@ Uit: de launcher start het rechtstreeks.</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Nog niet bereikbaar</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Je mag niet meedoen aan dit spel: de verbinding van de host wordt niet ondersteund (het spel kan niet verbinden via IPv6). Vraag de host de launcher bij te werken en het spel opnieuw te starten.</value></data>
   <data name="Join.ContentMissing" xml:space="preserve"><value>Deze jacht gebruikt inhoud die je launcher nog niet heeft gedownload. Herstart de launcher om die te krijgen.</value></data>
+  <data name="Launch.SignedOut" xml:space="preserve"><value>Je aanmelding is verlopen. Meld je opnieuw aan.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>De kaart en de uitrusting van de host zijn alleen te zien voor spelers die aan dit spel mogen meedoen.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ tegen het normale tarief, zonder bonussen.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Bonusevenementen in deze periode:</value></data>
@@ -2019,10 +2037,7 @@ Uit: de launcher start het rechtstreeks.</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Stuur de link naar een vriend. Als hij zich heeft aangemeld en jouw code heeft ingevoerd, zie je zijn voortgang hier.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Deel je code met vrienden, niet in de spellen van andere spelers.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Bekijk de voortgang van je uitgenodigden</value></data>
-  <data name="Referral.Summary" xml:space="preserve"><value>Gekwalificeerde uitgenodigden: {0} · volgende beloningsniveau: {1}</value></data>
-  <data name="Referral.SummaryAll" xml:space="preserve"><value>Gekwalificeerde uitgenodigden: {0} · alle beloningsniveaus bereikt</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Gekwalificeerde uitgenodigden: {0}</value></data>
-  <data name="Referral.LevelsCount" xml:space="preserve"><value>Meegeteld voor de niveaus: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Heb je de code van een vriend?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Uitnodigingscode</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Code invoeren</value></data>
@@ -2047,7 +2062,7 @@ Uit: de launcher start het rechtstreeks.</value></data>
   <data name="Referral.OfScore" xml:space="preserve"><value>{0} van {1}</value></data>
   <data name="Referral.Rewards" xml:space="preserve"><value>Beloningsniveaus</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Alle niveaus zijn bereikt.</value></data>
-  <data name="Referral.TierHead" xml:space="preserve"><value>Gekwalificeerde uitgenodigden</value></data>
+  <data name="Referral.TierHead" xml:space="preserve"><value>Uitgenodigden</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Bereikt</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Beloning wordt nog bekendgemaakt</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Elke volgende uitgenodigde: {0}</value></data>
@@ -2410,12 +2425,12 @@ Uit: de launcher start het rechtstreeks.</value></data>
   <data name="Referral.Linked" xml:space="preserve"><value>Gekoppeld</value></data>
   <data name="Referral.NotLinked" xml:space="preserve"><value>Niet gekoppeld</value></data>
   <data name="Referral.NotQualified" xml:space="preserve"><value>Nog niet gekwalificeerd</value></data>
+  <data name="Referral.NotCounted" xml:space="preserve"><value>Gekwalificeerd, maar telt niet mee</value></data>
   <data name="Referral.Money" xml:space="preserve"><value>Geld</value></data>
   <data name="Referral.Gear" xml:space="preserve"><value>Uitrusting</value></data>
   <data name="Referral.Further" xml:space="preserve"><value>Elke volgende uitgenodigde</value></data>
   <data name="Referral.WithDiscord" xml:space="preserve"><value>met gekoppelde Discord</value></data>
-  <data name="Referral.DiscordCount" xml:space="preserve"><value>Uitgenodigden met gekoppelde Discord: {0}</value></data>
-  <data name="Referral.OfRecruits" xml:space="preserve"><value>Gekwalificeerde uitgenodigden: {0} van {1}</value></data>
+  <data name="Referral.OfRecruits" xml:space="preserve"><value>Uitgenodigden: {0} van {1}</value></data>
   <data name="DailyLinks.ClaimedReward" xml:space="preserve"><value>{0} opgehaald</value></data>
   <data name="Referral.MoreTo.One" xml:space="preserve"><value>Nog {0} uitgenodigde tot niveau {1}</value></data>
   <data name="Referral.MoreTo.Two" xml:space="preserve"><value>Nog {0} uitgenodigden tot niveau {1}</value></data>

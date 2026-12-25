@@ -164,7 +164,15 @@
   <data name="Settings.CacheGameRunning" xml:space="preserve"><value>Cierra primero el juego y vacía después su caché.</value></data>
   <data name="Settings.CacheFailed" xml:space="preserve"><value>No se pudieron eliminar algunos archivos. Inténtalo de nuevo más tarde.</value></data>
   <data name="Friends.Title" xml:space="preserve"><value>Amigos ({0})</value></data>
-  <data name="Friends.Search" xml:space="preserve"><value>Buscar otros cazadores…</value></data>
+  <data name="Friends.Requests" xml:space="preserve"><value>Solicitudes de amistad ({0})</value></data>
+  <data name="Friends.Filter" xml:space="preserve"><value>Filtra amigos o busca cazadores...</value></data>
+  <data name="Friends.Online" xml:space="preserve"><value>En línea ({0})</value></data>
+  <data name="Friends.Offline" xml:space="preserve"><value>Desconectados ({0})</value></data>
+  <data name="Friends.Yours" xml:space="preserve"><value>Tus amigos ({0})</value></data>
+  <data name="Friends.Others" xml:space="preserve"><value>Otros cazadores ({0})</value></data>
+  <data name="Friends.SendMessageTo" xml:space="preserve"><value>Enviar mensaje a {0}</value></data>
+  <data name="Friends.More" xml:space="preserve"><value>Más acciones para {0}</value></data>
+  <data name="Friends.ViewProfile" xml:space="preserve"><value>Ver perfil</value></data>
   <data name="Friends.SendMessage" xml:space="preserve"><value>Enviar mensaje</value></data>
   <data name="Friends.Remove" xml:space="preserve"><value>Eliminar</value></data>
   <data name="Friends.RemoveConfirm" xml:space="preserve"><value>¿Seguro que quieres eliminar a {0} de tu lista de amigos?</value></data>
@@ -174,12 +182,8 @@
   <data name="Friends.SearchLimit" xml:space="preserve"><value>Has buscado demasiadas veces. Vuelve a intentarlo dentro de una hora.</value></data>
   <data name="Friends.SendRequest" xml:space="preserve"><value>Enviar solicitud de amistad</value></data>
   <data name="Friends.RequestSent" xml:space="preserve"><value>Solicitud de amistad enviada</value></data>
-  <data name="Friends.Request" xml:space="preserve"><value>Solicitud de amistad {0} de {1}</value></data>
-  <data name="Friends.WantsToBe" xml:space="preserve"><value>¡{0} quiere ser tu amigo!</value></data>
   <data name="Friends.Accept" xml:space="preserve"><value>Aceptar</value></data>
   <data name="Friends.Decline" xml:space="preserve"><value>Rechazar</value></data>
-  <data name="Friends.Previous" xml:space="preserve"><value>Solicitud anterior</value></data>
-  <data name="Friends.Next" xml:space="preserve"><value>Solicitud siguiente</value></data>
   <data name="Language.Title" xml:space="preserve"><value>Selecciona tu idioma</value></data>
   <data name="Language.English" xml:space="preserve"><value>Inglés</value></data>
   <data name="Language.French" xml:space="preserve"><value>Francés</value></data>
@@ -274,7 +278,13 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>El juego se ejecuta con derechos de administrador. Ciérralo desde el Administrador de tareas o inicia el launcher como administrador.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Cerrando el juego…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Cerrando el juego anterior…</value></data>
-  <data name="Launch.ContentDownload" xml:space="preserve"><value>Descargando el contenido del juego… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Descargando el contenido del juego… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentFirst" xml:space="preserve"><value>El contenido de la comunidad aún no se ha descargado. Sin él, jugarás sin animales de evento ni otras novedades, y no podrás unirte a las cacerías que los usen.</value></data>
+  <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Jugar sin él</value></data>
+  <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Jugar ahora, descargar después</value></data>
+  <data name="Content.Title" xml:space="preserve"><value>Nuevo contenido del juego</value></data>
+  <data name="Content.Paused" xml:space="preserve"><value>En pausa mientras el juego está abierto.</value></data>
+  <data name="Launch.ContentCheck" xml:space="preserve"><value>Comprobando el contenido del juego…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>No se encontró el juego. Comprueba su carpeta en los ajustes.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>No se pudo iniciar el juego.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>No se pudo iniciar el juego: Windows exige derechos de administrador para él. Abre las Propiedades del archivo de programa del juego, pestaña Compatibilidad, desmarca "Ejecutar este programa como administrador" (también en "Cambiar la configuración de todos los usuarios") y vuelve a iniciar.</value></data>
@@ -1440,7 +1450,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>El servidor de la comunidad lo llevan voluntarios. No hay soporte oficial ni sistema de tickets: los jugadores y quienes llevan el servidor responden cuando pueden.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Dónde conseguir ayuda</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: pregunta en #🆘-help, o avisa de un fallo con una publicación en el foro #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>En el lanzador, abre {0} y luego {1}. Crea un zip con los registros y los ajustes del juego y algunos datos de tu PC. De los registros se quitan contraseñas y tokens; el volcado de fallo, si Windows hizo uno, se añade tal cual. El zip se envía enseguida al servidor de la comunidad, que te da una referencia para citar; también puedes guardar una copia en Descargas.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>En el lanzador, abre {0} y luego {1}. Crea un zip con los registros y los ajustes del juego y algunos datos de tu PC. De los registros se quitan contraseñas y tokens; el volcado de fallo, si Windows hizo uno, se añade tal cual. Si el juego se quedó congelado, se añade también un pequeño registro de su memoria. El zip se envía enseguida al servidor de la comunidad, que te da una referencia para citar; también puedes guardar una copia en Descargas.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: también puedes abrir una incidencia con un fallo o una idea en el gestor de incidencias del proyecto. No es una ventanilla de soporte.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>¿Preguntas sobre tu copia de seguridad o tu cuenta? Pregunta en Discord</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1543,7 +1553,7 @@
   <data name="Footer.YourData" xml:space="preserve"><value>Tus datos</value></data>
   <data name="Restore.Title" xml:space="preserve"><value>Restaurar tu copia de seguridad</value></data>
   <data name="Restore.Intro" xml:space="preserve"><value>Sube el zip que creó la herramienta de copia de seguridad. Un operador lo revisa a mano y, si todo está bien, restaura tu inventario, cartera, habilidades, estadísticas, logros, trofeos, conjuntos de equipamiento guardados y misiones en este servidor.</value></data>
-  <data name="Restore.Hint" xml:space="preserve"><value>Subir una copia de seguridad reemplaza tu perfil en este servidor: objetos, cartera, habilidades, estadísticas, logros, trofeos, refugios, conjuntos de equipamiento guardados y misiones. Las cacerías que jugaste aquí se conservan, y también los objetos que compraste aquí en la tienda.</value></data>
+  <data name="Restore.Hint" xml:space="preserve"><value>Subir una copia de seguridad reemplaza tu perfil en este servidor: objetos, cartera, estadísticas, logros, trofeos, refugios, conjuntos de equipamiento guardados y misiones. Las cacerías que jugaste aquí se conservan, y también los objetos que compraste, ganaste o recibiste aquí y los trofeos que ganaste aquí. Ninguna habilidad baja: en cada una queda el valor más alto entre el tuyo aquí y el de la copia.</value></data>
   <data name="Restore.Rule1" xml:space="preserve"><value>Usa una copia hecha en el modo «Mi cuenta». Al operador se le muestra si se hizo para la cuenta de Steam con la que has iniciado sesión; es una pista, no una prueba.</value></data>
   <data name="Restore.Rule2" xml:space="preserve"><value>Una copia solo se puede restaurar una vez. Si aún no has jugado en este servidor, tu cuenta adopta entonces el id de usuario y el nombre de la copia.</value></data>
   <data name="Restore.Rule3" xml:space="preserve"><value>Cada zip se conserva para que un operador lo revise a mano. No se restaura nada automáticamente, así que puede tardar un poco.</value></data>
@@ -1648,7 +1658,7 @@
   <data name="Claim.Yes" xml:space="preserve"><value>sí</value></data>
   <data name="Claim.No" xml:space="preserve"><value>no</value></data>
   <data name="Claim.UseName" xml:space="preserve"><value>Usar mi nombre antiguo</value></data>
-  <data name="Claim.Warning" xml:space="preserve"><value>Esto sustituye tus objetos, habilidades, logros, trofeos, cotos y conjuntos de equipamiento guardados en este servidor por el perfil antiguo. Las misiones que hiciste aquí se conservan. El perfil antiguo no tiene conjuntos de equipamiento guardados ni misiones: los antiguos solo vuelven con tu propio zip de copia de seguridad. Los objetos que compraste aquí en la tienda, y los objetos y trofeos que ganaste aquí, se conservan. Si ya restauraste tu propia copia de seguridad, no se sustituye nada de ella: la reclamación solo añade lo que a la copia le falta. Las cacerías, las piezas y las fotos que hiciste aquí se conservan. Solo puedes reclamar un perfil.</value></data>
+  <data name="Claim.Warning" xml:space="preserve"><value>Esto sustituye tus objetos, logros, trofeos, cotos y conjuntos de equipamiento guardados en este servidor por el perfil antiguo. Tu cartera y las misiones que hiciste aquí se conservan. El perfil antiguo no tiene conjuntos de equipamiento guardados ni misiones: los antiguos solo vuelven con tu propio zip de copia de seguridad. Los objetos que compraste, ganaste o recibiste aquí, y los trofeos que ganaste aquí, se conservan. Ninguna habilidad baja: en cada una queda el valor más alto entre el tuyo aquí y el del perfil antiguo. Si ya restauraste tu propia copia de seguridad, no se sustituye nada de ella: la reclamación solo añade lo que a la copia le falta. Las cacerías, las piezas y las fotos que hiciste aquí se conservan. Solo puedes reclamar un perfil.</value></data>
   <data name="Claim.Button" xml:space="preserve"><value>Reclamar este perfil</value></data>
   <data name="Claim.State.waiting" xml:space="preserve"><value>Tu solicitud para {0} (hecha el {1}) espera a un operador.</value></data>
   <data name="Claim.State.restored" xml:space="preserve"><value>Tu perfil antiguo {0} se restauró ({1}).</value></data>
@@ -1659,6 +1669,7 @@
   <data name="Data.Intro" xml:space="preserve"><value>Lo que este servidor guarda sobre ti y cómo borrarlo.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Qué se guarda</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Tu cuenta y tus datos de juego (cacerías, puntuaciones, mensajes), tus imágenes (y las copias con tu tarjeta de cobro para los enlaces de compartir, que se borran de nuestro almacenamiento con la imagen; las vistas previas que otros sitios guardaron en caché caducan allí por sí solas), los zips de copia de seguridad y los informes de problemas que envías, tu id de Discord si lo vinculas y los datos de conexión. Otros cazadores ven tu nombre, tus cacerías, puntuaciones e imágenes.</value></data>
+  <data name="Data.Stored.Hang" xml:space="preserve"><value>Si el juego se queda congelado, un informe de problema puede incluir también un pequeño registro técnico: los archivos de programa cargados en el juego (nombre, versión, tamaño, suma de comprobación, marca de fecha, lugar en la memoria, y nombre e ID de su archivo de símbolos), los hilos del juego y en qué punto del programa estaba cada uno, tu procesador y tu versión de Windows, y algunos números de la memoria del juego. Está hecho para dejar fuera tus textos, nombres y contraseñas. Los informes de problemas se borran a los 30 días; mientras una cuenta esté baneada o bajo vigilancia (hold), sus informes se conservan más tiempo.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Eliminar tus datos</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Inicia sesión, abre Restaurar tu copia de seguridad y usa Eliminar mis datos. Elimina tu cuenta, tus datos de juego, imágenes y zips, y cierra tu sesión. Algunos registros permanecen un tiempo breve o por seguridad (por ejemplo, un veto), y tus datos salen de nuestras copias de seguridad cuando se borran las antiguas.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Términos de uso</value></data>
@@ -1785,7 +1796,8 @@
   <data name="WebView.NotLoaded" xml:space="preserve"><value>La ventana del launcher no ha aparecido tras 20 segundos. ¿Reiniciar el launcher sin aceleración por hardware? El launcher recuerda esta elección. Sí lo reinicia, No sigue esperando.</value></data>
   <data name="WebView.Last" xml:space="preserve"><value>La ventana del launcher no apareció, ni siquiera sin aceleración por hardware. Actualiza el controlador de la tarjeta gráfica y Microsoft Edge WebView2, y vuelve a iniciar el launcher. Lo ocurrido está escrito en launcher.log, en la carpeta %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Informar de un problema</value></data>
-  <data name="Report.Info" xml:space="preserve"><value>Envía los registros y eventos de fallo del juego y del launcher (incluido WebView2) al servidor comunitario para que podamos ayudarte. Se conservan 30 días.</value></data>
+  <data name="Report.Info" xml:space="preserve"><value>Envía los registros y eventos de fallo del juego y del launcher (incluido WebView2) al servidor comunitario para que podamos ayudarte. Si el juego se quedó congelado, se envía también un pequeño registro de su memoria. Se conservan 30 días; más tiempo mientras una cuenta esté baneada o bajo vigilancia (hold).</value></data>
+  <data name="Report.HangAsk" xml:space="preserve"><value>¿Enviar también el registro del bloqueo? Si eliges No, el informe se envía sin él.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Recopilando los archivos…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>El informe contiene estos archivos:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Estos no se pudieron leer y se han omitido:</value></data>
@@ -1801,10 +1813,15 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>No se pudo enviar el informe de problema: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>¿Algo salió mal? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>¿Enviar informes de problemas?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Si el juego no arranca, el launcher puede enviarnos su propio registro, los registros del juego, los eventos de fallo de Windows del juego, del launcher y de WebView2 y el último volcado de fallo del juego para que lo arreglemos.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Si el juego no arranca, el launcher puede enviarnos su propio registro, los registros del juego, los eventos de fallo de Windows del juego, del launcher y de WebView2 y el último volcado de fallo del juego para que lo arreglemos. Si el juego se quedó congelado, también puede enviar un pequeño registro de la memoria del juego.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Mostrar archivos</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Enviar automáticamente</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Preguntarme cada vez</value></data>
+  <data name="Report.NoticeTitle" xml:space="preserve"><value>Novedad en los informes automáticos</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Dejas que el launcher envíe informes de problemas por sí solo. Novedad: si el juego se quedó congelado, ese informe ahora incluye también un pequeño volcado de memoria del juego. Muestra, entre otras cosas, qué partes del juego estaban en marcha y los nombres de los archivos de programa cargados en él. Está hecho para dejar fuera tus textos, nombres y contraseñas. La página «{0}» dice todo lo que contiene y cuánto tiempo se conserva.</value></data>
+  <data name="Report.NoticeWith" xml:space="preserve"><value>Enviarlo también</value></data>
+  <data name="Report.NoticeWithout" xml:space="preserve"><value>Enviar informes sin él</value></data>
+  <data name="Report.NoticeOff" xml:space="preserve"><value>No enviar informes automáticos</value></data>
   <data name="Report.ErrSignIn" xml:space="preserve"><value>No has iniciado sesión. Inicia sesión de nuevo e inténtalo otra vez.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>El servidor comunitario no aceptó el informe.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>El informe es demasiado grande para enviarlo. Guárdalo en su lugar.</value></data>
@@ -1956,6 +1973,7 @@ Desactivado: el launcher lo inicia directamente.</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Aún no accesible</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>No puedes unirte a esta partida: la conexión del anfitrión no es compatible (el juego no puede conectarse por IPv6). Pide al anfitrión que actualice el launcher y vuelva a iniciar la partida.</value></data>
   <data name="Join.ContentMissing" xml:space="preserve"><value>Esta cacería usa contenido que tu launcher aún no ha descargado. Reinicia el launcher para obtenerlo.</value></data>
+  <data name="Launch.SignedOut" xml:space="preserve"><value>Tu sesión ha terminado. Vuelve a iniciar sesión.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>El mapa y el equipo del anfitrión solo se muestran a los jugadores que pueden unirse a esta partida.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ a la tarifa normal, sin bonificaciones.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Eventos de bonificación en este periodo:</value></data>
@@ -2019,10 +2037,7 @@ Desactivado: el launcher lo inicia directamente.</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Envía el enlace a un amigo. Cuando se haya registrado e introducido tu código, verás su progreso aquí.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Comparte tu código con amigos, no en las partidas de otros jugadores.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Ver el progreso de tus reclutas</value></data>
-  <data name="Referral.Summary" xml:space="preserve"><value>Reclutas cualificados: {0} · siguiente nivel de recompensa: {1}</value></data>
-  <data name="Referral.SummaryAll" xml:space="preserve"><value>Reclutas cualificados: {0} · todos los niveles de recompensa alcanzados</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Reclutas cualificados: {0}</value></data>
-  <data name="Referral.LevelsCount" xml:space="preserve"><value>Contados para los niveles: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>¿Tienes el código de un amigo?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Código de referido</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Introducir código</value></data>
@@ -2047,7 +2062,7 @@ Desactivado: el launcher lo inicia directamente.</value></data>
   <data name="Referral.OfScore" xml:space="preserve"><value>{0} de {1}</value></data>
   <data name="Referral.Rewards" xml:space="preserve"><value>Niveles de recompensa</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Todos los niveles están alcanzados.</value></data>
-  <data name="Referral.TierHead" xml:space="preserve"><value>Reclutas cualificados</value></data>
+  <data name="Referral.TierHead" xml:space="preserve"><value>Reclutas</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Alcanzado</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Recompensa por anunciar</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Cada recluta adicional: {0}</value></data>
@@ -2410,12 +2425,12 @@ Desactivado: el launcher lo inicia directamente.</value></data>
   <data name="Referral.Linked" xml:space="preserve"><value>Vinculado</value></data>
   <data name="Referral.NotLinked" xml:space="preserve"><value>No vinculado</value></data>
   <data name="Referral.NotQualified" xml:space="preserve"><value>Aún no cualificado</value></data>
+  <data name="Referral.NotCounted" xml:space="preserve"><value>Cualificado, pero no cuenta</value></data>
   <data name="Referral.Money" xml:space="preserve"><value>Dinero</value></data>
   <data name="Referral.Gear" xml:space="preserve"><value>Equipamiento</value></data>
   <data name="Referral.Further" xml:space="preserve"><value>Cada recluta adicional</value></data>
   <data name="Referral.WithDiscord" xml:space="preserve"><value>con Discord vinculado</value></data>
-  <data name="Referral.DiscordCount" xml:space="preserve"><value>Reclutas con Discord vinculado: {0}</value></data>
-  <data name="Referral.OfRecruits" xml:space="preserve"><value>Reclutas cualificados: {0} de {1}</value></data>
+  <data name="Referral.OfRecruits" xml:space="preserve"><value>Reclutas: {0} de {1}</value></data>
   <data name="DailyLinks.ClaimedReward" xml:space="preserve"><value>{0} reclamados</value></data>
   <data name="Referral.MoreTo.One" xml:space="preserve"><value>Falta {0} recluta para el nivel {1}</value></data>
   <data name="Referral.MoreTo.Two" xml:space="preserve"><value>Faltan {0} reclutas para el nivel {1}</value></data>

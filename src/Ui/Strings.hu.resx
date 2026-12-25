@@ -164,7 +164,15 @@
   <data name="Settings.CacheGameRunning" xml:space="preserve"><value>Előbb zárd be a játékot, utána ürítsd a gyorsítótárát.</value></data>
   <data name="Settings.CacheFailed" xml:space="preserve"><value>Néhány fájlt nem sikerült törölni. Próbáld újra később.</value></data>
   <data name="Friends.Title" xml:space="preserve"><value>Barátok ({0})</value></data>
-  <data name="Friends.Search" xml:space="preserve"><value>Keress további vadászokat...</value></data>
+  <data name="Friends.Requests" xml:space="preserve"><value>Barátkérelmek ({0})</value></data>
+  <data name="Friends.Filter" xml:space="preserve"><value>Barátok szűrése, vadászok keresése...</value></data>
+  <data name="Friends.Online" xml:space="preserve"><value>Online ({0})</value></data>
+  <data name="Friends.Offline" xml:space="preserve"><value>Offline ({0})</value></data>
+  <data name="Friends.Yours" xml:space="preserve"><value>Barátaid ({0})</value></data>
+  <data name="Friends.Others" xml:space="preserve"><value>Más vadászok ({0})</value></data>
+  <data name="Friends.SendMessageTo" xml:space="preserve"><value>Üzenet küldése neki: {0}</value></data>
+  <data name="Friends.More" xml:space="preserve"><value>További műveletek: {0}</value></data>
+  <data name="Friends.ViewProfile" xml:space="preserve"><value>Profil megtekintése</value></data>
   <data name="Friends.SendMessage" xml:space="preserve"><value>Üzenet küldése</value></data>
   <data name="Friends.Remove" xml:space="preserve"><value>Eltávolítás</value></data>
   <data name="Friends.RemoveConfirm" xml:space="preserve"><value>Biztosan eltávolítod a barátlistádról a következő felhasználót: {0}?</value></data>
@@ -174,12 +182,8 @@
   <data name="Friends.SearchLimit" xml:space="preserve"><value>Túl gyakran kerestél. Próbáld újra egy óra múlva.</value></data>
   <data name="Friends.SendRequest" xml:space="preserve"><value>Barátkérelem küldése</value></data>
   <data name="Friends.RequestSent" xml:space="preserve"><value>Barátkérelem elküldve</value></data>
-  <data name="Friends.Request" xml:space="preserve"><value>{0}. barátkérelem a(z) {1} közül</value></data>
-  <data name="Friends.WantsToBe" xml:space="preserve"><value>{0} a barátod szeretne lenni!</value></data>
   <data name="Friends.Accept" xml:space="preserve"><value>Elfogadás</value></data>
   <data name="Friends.Decline" xml:space="preserve"><value>Elutasítás</value></data>
-  <data name="Friends.Previous" xml:space="preserve"><value>Előző kérelem</value></data>
-  <data name="Friends.Next" xml:space="preserve"><value>Következő kérelem</value></data>
   <data name="Language.Title" xml:space="preserve"><value>Válaszd ki a nyelvedet</value></data>
   <data name="Language.English" xml:space="preserve"><value>Angol</value></data>
   <data name="Language.French" xml:space="preserve"><value>Francia</value></data>
@@ -274,7 +278,13 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>A játék rendszergazdai jogokkal fut. Zárd be a Feladatkezelőből, vagy indítsd a launchert rendszergazdaként.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>A játék bezárása…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Az előző játék bezárása…</value></data>
-  <data name="Launch.ContentDownload" xml:space="preserve"><value>Játéktartalom letöltése… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Játéktartalom letöltése… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentFirst" xml:space="preserve"><value>A közösségi tartalom még nincs letöltve. Nélküle eseményállatok és más kiegészítések nélkül játszol, és nem csatlakozhatsz az ezeket használó vadászatokhoz.</value></data>
+  <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Játék nélküle</value></data>
+  <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Játék most, letöltés később</value></data>
+  <data name="Content.Title" xml:space="preserve"><value>Új játéktartalom</value></data>
+  <data name="Content.Paused" xml:space="preserve"><value>Szünetel, amíg a játék fut.</value></data>
+  <data name="Launch.ContentCheck" xml:space="preserve"><value>Játéktartalom ellenőrzése…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>A játék nem található. Ellenőrizd a mappáját a beállításokban.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>A játékot nem sikerült elindítani.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>A játékot nem sikerült elindítani: a Windows rendszergazdai jogot követel hozzá. Nyisd meg a játék programfájljának Tulajdonságait, a Kompatibilitás fület, vedd ki a pipát a "Program futtatása rendszergazdaként" mellől (a "Beállítások módosítása minden felhasználóhoz" alatt is), majd indítsd újra.</value></data>
@@ -1440,7 +1450,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>A közösségi szervert önkéntesek üzemeltetik. Nincs hivatalos támogatás és jegykezelő rendszer: a játékosok és a szerver üzemeltetői válaszolnak, amikor tudnak.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Hol kaphatsz segítséget</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: kérdezz a #🆘-help csatornán, vagy jelentsd a hibát egy bejegyzéssel a #bug-reports fórumban.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>Az indítóban: {0}, majd {1}. Ez egy zipet készít a játék naplóiból és beállításaiból, meg néhány adatból a gépedről. A jelszavakat és tokeneket eltávolítja a naplókból; az összeomlási képet, ha a Windows készített ilyet, változtatás nélkül hozzáteszi. A zip azonnal elmegy a közösségi szervernek, amely ad egy hivatkozási azonosítót; másolatot a Letöltések mappába is menthetsz.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>Az indítóban: {0}, majd {1}. Ez egy zipet készít a játék naplóiból és beállításaiból, meg néhány adatból a gépedről. A jelszavakat és tokeneket eltávolítja a naplókból; az összeomlási képet, ha a Windows készített ilyet, változtatás nélkül hozzáteszi. Ha a játék lefagyott, a memóriájának egy kis lenyomatát is hozzáteszi. A zip azonnal elmegy a közösségi szervernek, amely ad egy hivatkozási azonosítót; másolatot a Letöltések mappába is menthetsz.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: hibát vagy ötletet a projekt hibakövetőjében (issue tracker) is jelezhetsz. Nem ügyfélszolgálat.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Kérdésed van a mentéseddel vagy a fiókoddal kapcsolatban? Kérdezz a Discordon</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1543,7 +1553,7 @@
   <data name="Footer.YourData" xml:space="preserve"><value>Adataid</value></data>
   <data name="Restore.Title" xml:space="preserve"><value>Mentés visszaállítása</value></data>
   <data name="Restore.Intro" xml:space="preserve"><value>Töltsd fel a mentőeszköz által készített zipet. Egy üzemeltető kézzel ellenőrzi, és ha minden rendben van, visszaállítja a felszerelésedet, a pénztárcádat, a készségeidet, a statisztikáidat, az eredményeidet, a trófeáidat, a mentett felszerelés-összeállításaidat és a küldetéseidet ezen a szerveren.</value></data>
-  <data name="Restore.Hint" xml:space="preserve"><value>A mentés feltöltése lecseréli a profilodat ezen a szerveren: a tárgyakat, a pénztárcát, a készségeket, a statisztikákat, az eredményeket, a trófeákat, a vadászházakat, a mentett felszerelés-összeállításokat és a küldetéseket. Az itt lejátszott vadászatok megmaradnak, és az itt az üzletben vásárolt tárgyak is.</value></data>
+  <data name="Restore.Hint" xml:space="preserve"><value>A mentés feltöltése lecseréli a profilodat ezen a szerveren: a tárgyakat, a pénztárcát, a statisztikákat, az eredményeket, a trófeákat, a vadászházakat, a mentett felszerelés-összeállításokat és a küldetéseket. Az itt lejátszott vadászatok megmaradnak, ahogy az itt vásárolt, nyert vagy kapott tárgyak és az itt nyert trófeák is. Egyik készség sem csökken: mindegyiknél az itteni és a mentésbeli érték közül a magasabb marad.</value></data>
   <data name="Restore.Rule1" xml:space="preserve"><value>Olyan mentést használj, amely a „My account” módban készült. Az üzemeltető látja, hogy a mentés arra a Steam-fiókra készült-e, amellyel bejelentkeztél; ez támpont, nem bizonyíték.</value></data>
   <data name="Restore.Rule2" xml:space="preserve"><value>A mentés egyszer állítható vissza. Ha még nem játszottál ezen a szerveren, a fiókod ezután átveszi a mentés felhasználói azonosítóját és nevét.</value></data>
   <data name="Restore.Rule3" xml:space="preserve"><value>Minden zipet megőrzünk, hogy egy üzemeltető kézzel ellenőrizhesse. Semmi sem áll vissza automatikusan, ezért ez eltarthat egy ideig.</value></data>
@@ -1648,7 +1658,7 @@
   <data name="Claim.Yes" xml:space="preserve"><value>igen</value></data>
   <data name="Claim.No" xml:space="preserve"><value>nem</value></data>
   <data name="Claim.UseName" xml:space="preserve"><value>Régi nevem használata</value></data>
-  <data name="Claim.Warning" xml:space="preserve"><value>Ez a régi profilra cseréli a tárgyaidat, képességeidet, teljesítményeidet, trófeáidat, vadászházaidat és mentett felszerelés-összeállításaidat ezen a szerveren. Az itt teljesített küldetések megmaradnak. A régi profilban nincsenek mentett felszerelés-összeállítások és küldetések: a régiek csak a saját mentési zipedből jönnek vissza. Az itt az üzletben vásárolt tárgyak, valamint az itt nyert tárgyak és trófeák megmaradnak. Ha már visszaállítottad a saját mentésedet, abból semmi nem cserélődik le: az igénylés csak azt adja hozzá, ami a mentésből hiányzik. Az itt végzett vadászatok, lövések és fotók megmaradnak. Csak egy profilt igényelhetsz.</value></data>
+  <data name="Claim.Warning" xml:space="preserve"><value>Ez a régi profilra cseréli a tárgyaidat, teljesítményeidet, trófeáidat, vadászházaidat és mentett felszerelés-összeállításaidat ezen a szerveren. A pénztárcád és az itt teljesített küldetések megmaradnak. A régi profilban nincsenek mentett felszerelés-összeállítások és küldetések: a régiek csak a saját mentési zipedből jönnek vissza. Az itt vásárolt, nyert vagy kapott tárgyak, valamint az itt nyert trófeák megmaradnak. Egyik képesség sem csökken: mindegyiknél az itteni és a régi profilbeli érték közül a magasabb marad. Ha már visszaállítottad a saját mentésedet, abból semmi nem cserélődik le: az igénylés csak azt adja hozzá, ami a mentésből hiányzik. Az itt végzett vadászatok, lövések és fotók megmaradnak. Csak egy profilt igényelhetsz.</value></data>
   <data name="Claim.Button" xml:space="preserve"><value>Profil igénylése</value></data>
   <data name="Claim.State.waiting" xml:space="preserve"><value>A(z) {0} profilra (igényelve: {1}) vonatkozó kérésed operátorra vár.</value></data>
   <data name="Claim.State.restored" xml:space="preserve"><value>A régi profilod ({0}) vissza lett állítva ({1}).</value></data>
@@ -1659,6 +1669,7 @@
   <data name="Data.Intro" xml:space="preserve"><value>Mit tart nyilván rólad ez a szerver, és hogyan szabadulhatsz meg tőle.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Mi van tárolva</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>A fiókod és a játékadataid (vadászatok, pontok, üzenetek), a képeid (és a zsákmánykártyáddal készült másolataik a megosztási hivatkozásokhoz, amelyek a képpel együtt törlődnek a tárhelyünkről; a más oldalak által gyorsítótárazott előnézetek ott maguktól lejárnak), az általad küldött mentés-zipek és hibajelentések, a Discord-azonosítód, ha összekapcsolod, és a kapcsolati adatok. A többi vadász látja a nevedet, a vadászataidat, a pontjaidat és a képeidet.</value></data>
+  <data name="Data.Stored.Hang" xml:space="preserve"><value>Ha a játék lefagy, a hibajelentés egy kis műszaki feljegyzést is tartalmazhat: a játékba betöltött programfájlokat (név, verzió, méret, ellenőrző összeg, időbélyeg, hely a memóriában, valamint a szimbólumfájljuk neve és azonosítója), a játék szálait és azt, hogy mindegyik a program mely pontján volt, a processzorodat és a Windows verzióját, valamint néhány számot a játék memóriájából. Úgy készült, hogy a szövegeid, a nevek és a jelszavak kimaradjanak belőle. A hibajelentéseket 30 nap után töröljük; amíg egy fiók ki van tiltva vagy megfigyelés (hold) alatt áll, a jelentéseit tovább őrizzük.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Adataid törlése</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Jelentkezz be, nyisd meg a(z) Mentés visszaállítása oldalt, és használd a(z) Adataim törlése gombot. Ez törli a fiókodat, a játékadataidat, a képeidet és a zipeket, és kijelentkeztet. Néhány bejegyzés rövid ideig vagy biztonsági okból (például egy kitiltás) megmarad, az adataid pedig akkor tűnnek el a mentéseinkből, amikor a régieket törlik.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Felhasználási feltételek</value></data>
@@ -1785,7 +1796,8 @@
   <data name="WebView.NotLoaded" xml:space="preserve"><value>A launcher ablaka 20 másodperc után sem jelent meg. Újraindítod a launchert hardveres gyorsítás nélkül? A launcher megjegyzi a választást. Az Igen újraindítja, a Nem tovább vár.</value></data>
   <data name="WebView.Last" xml:space="preserve"><value>A launcher ablaka hardveres gyorsítás nélkül sem jelent meg. Frissítsd a videokártya-illesztőprogramot és a Microsoft Edge WebView2-t, majd indítsd újra a launchert. A történtek a launcher.log fájlban vannak a %APPDATA%\hunter-resurgence mappában.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Probléma bejelentése</value></data>
-  <data name="Report.Info" xml:space="preserve"><value>Elküldi a játék és az indító naplóit és összeomlási eseményeit (a WebView2-ét is) a közösségi szervernek, hogy segíthessünk. 30 napig őrizzük.</value></data>
+  <data name="Report.Info" xml:space="preserve"><value>Elküldi a játék és az indító naplóit és összeomlási eseményeit (a WebView2-ét is) a közösségi szervernek, hogy segíthessünk. Ha a játék lefagyott, a memóriájának egy kis lenyomata is megy velük. 30 napig őrizzük; tovább, amíg egy fiók ki van tiltva vagy megfigyelés (hold) alatt áll.</value></data>
+  <data name="Report.HangAsk" xml:space="preserve"><value>Elküldi a lefagyásról készült feljegyzést is? Ha a Nem gombot választja, a jelentés nélküle megy el.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>A fájlok összegyűjtése…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>A jelentés ezeket a fájlokat tartalmazza:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Ezeket nem sikerült beolvasni, ezért kimaradtak:</value></data>
@@ -1801,10 +1813,15 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>A problémajelentést nem sikerült elküldeni: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Valami elromlott? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Küldjünk problémajelentéseket?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Ha a játék nem indul el, az indító elküldheti nekünk a saját naplóját, a játék naplóit, a játék, az indító és a WebView2 Windows-összeomlási eseményeit, valamint a játék utolsó összeomlási memóriaképét, hogy kijavíthassuk.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Ha a játék nem indul el, az indító elküldheti nekünk a saját naplóját, a játék naplóit, a játék, az indító és a WebView2 Windows-összeomlási eseményeit, valamint a játék utolsó összeomlási memóriaképét, hogy kijavíthassuk. Ha a játék lefagyott, a játék memóriájának egy kis lenyomatát is elküldheti.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Fájlok megjelenítése</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Küldés automatikusan</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Kérdezz mindig</value></data>
+  <data name="Report.NoticeTitle" xml:space="preserve"><value>Újdonság az automatikus hibajelentésekben</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Engedélyezted, hogy a launcher magától küldjön hibajelentéseket. Újdonság: ha a játék lefagyott, a jelentés mostantól a játék kis memóriakivonatát is tartalmazza. Ebből látszik többek között, mely részei futottak, és a benne betöltött programfájlok neve. Úgy készült, hogy a szövegeid, a nevek és a jelszavak kimaradjanak belőle. A(z) „{0}” oldal leírja, mi minden van benne, és meddig őrizzük meg.</value></data>
+  <data name="Report.NoticeWith" xml:space="preserve"><value>Azt is küldje</value></data>
+  <data name="Report.NoticeWithout" xml:space="preserve"><value>Jelentések küldése nélküle</value></data>
+  <data name="Report.NoticeOff" xml:space="preserve"><value>Automatikus jelentések leállítása</value></data>
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Nem vagy bejelentkezve. Jelentkezz be újra, és próbáld meg még egyszer.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>A közösségi szerver nem fogadta el a jelentést.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>A jelentés túl nagy a küldéshez. Inkább mentsd el.</value></data>
@@ -1956,6 +1973,7 @@ Ki: az indító közvetlenül indítja.</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Még nem elérhető</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Nem csatlakozhatsz ehhez a játékhoz: a házigazda kapcsolata nem támogatott (a játék nem tud IPv6-on csatlakozni). Kérd meg a házigazdát, hogy frissítse a launchert, és indítsa újra a játékot.</value></data>
   <data name="Join.ContentMissing" xml:space="preserve"><value>Ez a vadászat olyan tartalmat használ, amelyet az indítód még nem töltött le. Indítsd újra az indítót, hogy megkapja.</value></data>
+  <data name="Launch.SignedOut" xml:space="preserve"><value>A bejelentkezésed lejárt. Jelentkezz be újra.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>A térképet és a házigazda felszerelését csak azok a játékosok látják, akik csatlakozhatnak ehhez a játékhoz.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ a normál díjszabással, a bónuszok nélkül.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Bónuszesemények az időszakban:</value></data>
@@ -2019,10 +2037,7 @@ Ki: az indító közvetlenül indítja.</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Küldd el a linket egy barátodnak. Ha regisztrált és beírta a kódodat, a haladását itt látod.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>A kódodat a barátaiddal oszd meg, ne más játékosok játékaiban.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Meghívottaid haladásának megtekintése</value></data>
-  <data name="Referral.Summary" xml:space="preserve"><value>Teljesítő meghívottak: {0} · következő jutalomszint: {1}</value></data>
-  <data name="Referral.SummaryAll" xml:space="preserve"><value>Teljesítő meghívottak: {0} · minden jutalomszint elérve</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Teljesítő meghívottak: {0}</value></data>
-  <data name="Referral.LevelsCount" xml:space="preserve"><value>A szintekhez beszámítva: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Van egy barátod kódja?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Meghívókód</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Kód beírása</value></data>
@@ -2047,7 +2062,7 @@ Ki: az indító közvetlenül indítja.</value></data>
   <data name="Referral.OfScore" xml:space="preserve"><value>{0} / {1}</value></data>
   <data name="Referral.Rewards" xml:space="preserve"><value>Jutalomszintek</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Minden szint elérve.</value></data>
-  <data name="Referral.TierHead" xml:space="preserve"><value>Teljesítő meghívottak</value></data>
+  <data name="Referral.TierHead" xml:space="preserve"><value>Meghívottak</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Elérve</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>A jutalmat később közöljük</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Minden további meghívott: {0}</value></data>
@@ -2410,12 +2425,12 @@ Ki: az indító közvetlenül indítja.</value></data>
   <data name="Referral.Linked" xml:space="preserve"><value>Összekapcsolva</value></data>
   <data name="Referral.NotLinked" xml:space="preserve"><value>Nincs összekapcsolva</value></data>
   <data name="Referral.NotQualified" xml:space="preserve"><value>Még nem teljesítette</value></data>
+  <data name="Referral.NotCounted" xml:space="preserve"><value>Teljesítette, de nem számít be</value></data>
   <data name="Referral.Money" xml:space="preserve"><value>Pénz</value></data>
   <data name="Referral.Gear" xml:space="preserve"><value>Felszerelés</value></data>
   <data name="Referral.Further" xml:space="preserve"><value>Minden további meghívott</value></data>
   <data name="Referral.WithDiscord" xml:space="preserve"><value>összekapcsolt Discorddal</value></data>
-  <data name="Referral.DiscordCount" xml:space="preserve"><value>Meghívottak összekapcsolt Discorddal: {0}</value></data>
-  <data name="Referral.OfRecruits" xml:space="preserve"><value>Teljesítő meghívottak: {0} / {1}</value></data>
+  <data name="Referral.OfRecruits" xml:space="preserve"><value>Meghívottak: {0} / {1}</value></data>
   <data name="DailyLinks.ClaimedReward" xml:space="preserve"><value>{0} átvéve</value></data>
   <data name="Referral.MoreTo.One" xml:space="preserve"><value>Még {0} meghívott a(z) {1}. szinthez</value></data>
   <data name="Referral.MoreTo.Two" xml:space="preserve"><value>Még {0} meghívott a(z) {1}. szinthez</value></data>

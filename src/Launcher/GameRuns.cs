@@ -84,16 +84,20 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
     /// </summary>
     public static GameProcess? Start(ProcessStartInfo info, ILogger? log, GameLaunch? launch = null, long now = 0)
     {
+        SkipNote = "";
+        // the record of an earlier hung game goes with every try to start, also one that fails
+        HangWatch.Clear(LauncherProfile.Current.DataDir, log);
         var sha = KnownExe.Sha256Of(info.FileName);
         if (sha != KnownExe.Sha256)
         {
             log?.LogInformation("The game's patches are not applied, the game starts without them: not the known exe ({Sha256})", sha ?? "unreadable");
-            return StartUnpatched(info, log);
+            return HangWatch.Watch(StartUnpatched(info, log), info.FileName, log);
         }
+        var skip = ReadSkips(log);
         if (SuspendedProcess.Create(info, log) is not { } game) return null;
-        var outcome = Patch(game, null, log, launch: launch, now: now);
+        var outcome = Patch(game, null, log, launch: launch, now: now, skip: skip);
         if (outcome.Refused is { } refused) log?.LogWarning("The game was ended before it ran: {Why}", refused);
-        return outcome.Resumed ? game.Started() : null;
+        return HangWatch.Watch(outcome.Resumed ? game.Started() : null, info.FileName, log);
     }
 
     /// <summary>A direct start (docs/launcher.md#direct-connection) of the known exe (the caller checked its SHA-256): started suspended, pointed at <paramref name="host"/> instead of <paramref name="canonical"/> by the host patch, then patched as <see cref="Start"/>
@@ -101,15 +105,29 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
     public static GameStart StartDirect(ProcessStartInfo info, string canonical, string host, bool compression, GameLaunch launch, long now, ILogger? log)
     {
         // the crash reporter's redirect (applied by hr_core) is for a start whose arguments turn the reporter off; its DLLs are checked before the game exists (a throw leaves no suspended game), in the folder the loader reads them from
+        SkipNote = "";
+        HangWatch.Clear(LauncherProfile.Current.DataDir, log);
         var off = info.Arguments.Contains(LauncherBridge.NoCrashReports, StringComparison.Ordinal);
         var clean = off && Path.GetDirectoryName(info.FileName) is { } folder && HrCore.ReporterDlls.All(d => CleanDlls.Clean(Path.Combine(folder, d)));
+        var skip = ReadSkips(log);
         if (SuspendedProcess.Create(info, log) is not { } game) return new(null);
-        var outcome = Patch(game, (canonical, host), log, off, clean, compression, launch, now);
-        return new(outcome.Resumed ? game.Started() : null, outcome.Refused, outcome.CrashRedirected, Tampered, outcome.ExitCode, outcome.Ran);
+        var outcome = Patch(game, (canonical, host), log, off, clean, compression, launch, now, skip: skip);
+        return new(HangWatch.Watch(outcome.Resumed ? game.Started() : null, info.FileName, log), outcome.Refused, outcome.CrashRedirected, Tampered, outcome.ExitCode, outcome.Ran);
     }
 
     /// <summary>Whether the last <see cref="Patch"/> applied all three lodge patches (the join, the mark and the far one): the game then loads a lodge another player's host allows, so a join may say so to the server (<see cref="ILauncherBridge.JoinsLodges"/>). The start that wants the answer (<see cref="LauncherBridge"/>) clears it first and reads it after, on its own thread: a start that does not call <see cref="Patch"/> (another exe) leaves it false.</summary>
     [ThreadStatic] internal static bool LodgePatches;
+
+    /// <summary>What the last <see cref="Start"/> or <see cref="StartDirect"/> on this thread adds to the start's line in <c>launcher.log</c>: the patches the player's setting leaves out; empty without any.</summary>
+    [ThreadStatic] internal static string? SkipNote;
+
+    /// <summary>The patches this start leaves out, read from launcher.json at each start (<see cref="PatchSkips"/>).</summary>
+    static string[] ReadSkips(ILogger? log)
+    {
+        var skip = PatchSkips.Read(Prefs.DefaultPath, log);
+        SkipNote = skip.Length == 0 ? "" : ", skipped patches " + string.Join(", ", skip);
+        return skip;
+    }
 
     /// <summary>Input of <see cref="Patch"/>, set by <see cref="LauncherBridge"/> around a start (false otherwise, and after it): the start's display mode is Borderless, so the window is created without a frame (the frameless start patch hr_core applies, docs/hr-core.md). The start is synchronous, so the thread is the start's.</summary>
     [ThreadStatic] internal static bool Frameless;
@@ -132,11 +150,11 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
     /// A game that is not resumed, whatever the reason (a refusal, a failed resume, an exception), is ended: it is never left suspended.
     /// </summary>
     internal static HrCore.Outcome Patch(ISuspendedGame game, (string Canonical, string Host)? direct, ILogger? log, bool reporterOff = false, bool dllsClean = false, bool compression = true,
-        GameLaunch? launch = null, long now = 0, string? dll = null)
+        GameLaunch? launch = null, long now = 0, string? dll = null, IReadOnlyList<string>? skip = null)
     {
         LodgePatches = Tampered = false;
         var flags = Flags(direct is not null, Frameless, compression, reporterOff, dllsClean, launch?.NoDayEnd == true, LauncherProfile.Current);
-        var outcome = HrCore.Start(game, new(flags, direct?.Canonical, direct?.Host, launch, now), log, dll);
+        var outcome = HrCore.Start(game, new(flags, direct?.Canonical, direct?.Host, launch, now, skip), log, dll);
         (LodgePatches, Tampered) = (outcome.LodgePatches, outcome.Tampered);
         return outcome;
     }

@@ -48,13 +48,13 @@ public sealed class MockReferralService(string? mock = null) : IReferralService
             new("Elk_Hunter", 1.25, 4, false, null, true, false),
             new("Duck_Caller", 0.5, 9, false, null, false, false),
             new("Fresh_Boots", 0.1, 0, false, null, false, false),
-            new("Moss_Walker", 3.5, 25, qualifies, qualifies ? now - 2 * Day : null, true, set && qualifies),
-            new("Old_Bear", 2.25, 12, qualifies, qualifies ? now - 9 * Day : null, false, set && qualifies),
+            new("Moss_Walker", 3.5, 25, qualifies, qualifies ? now - 2 * Day : null, true, qualifies && mock != "referral:capped"),
+            new("Old_Bear", 2.25, 12, qualifies, qualifies ? now - 5 * Day : null, false, qualifies),
         ];
         var qualified = recruits.Count(r => r.Qualified);
-        var counted = mock == "referral:capped" ? 1 : qualified;
+        var counted = recruits.Count(r => r.Paid);
         var canEnter = entered is null && mock != "referral:closed";
-        var discord = recruits.Count(r => r.DiscordLinked);
+        var discord = recruits.Count(r => r.Paid && r.DiscordLinked);  // like the server: linked and counted
         return Task.FromResult<Referral?>(new(Own, $"https://example.com/join/{Own}", canEnter, canEnter ? now + 2 * Day : null, entered, recruiter, Qualification, recruits, qualified, counted, Tiers(set, counted),
             new(discord, [new(1, set ? new(1000, 100, null) : null, discord >= 1), new(3, set ? new(0, 250, [Blind]) : null, discord >= 3)], new(set ? new(0, 150, null) : null, 0)), set ? Welcome : null, new(set ? new(1500, 0, null) : null, 0)));
     }

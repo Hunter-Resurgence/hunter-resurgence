@@ -1,0 +1,23 @@
+using System.Diagnostics;
+
+namespace Resurgence.Server;
+
+/// <summary>The times of a server's start in its log (docs/server.md#start-log): <see cref="Step"/> after each step prints what it took since the line before (the first one since the process started),
+/// <see cref="Listening"/> the whole time until the ports are open. Only `serve` makes one, so an admin command logs none.</summary>
+public sealed class StartLog(TextWriter output)
+{
+    readonly TimeSpan before = DateTime.UtcNow - Process.GetCurrentProcess().StartTime.ToUniversalTime();  // the process started before this object
+    readonly long made = Stopwatch.GetTimestamp();
+    TimeSpan last;
+
+    TimeSpan Elapsed => before + Stopwatch.GetElapsedTime(made);
+
+    public void Step(string name)
+    {
+        var now = Elapsed;
+        output.WriteLine(FormattableString.Invariant($"start: {name}: {(now - last).TotalMilliseconds:0} ms"));
+        last = now;
+    }
+
+    public void Listening() => output.WriteLine(FormattableString.Invariant($"start: listening {Elapsed.TotalMilliseconds:0} ms after the process started"));
+}

@@ -101,6 +101,7 @@ public static class AssetSlots
     static readonly Pattern[] Patterns =
     [
         // the store: one picture per item and bundle, scaled to each slot that shows it; HostMode says which names the site uses
+        // the mock's items, weapons, ammunition and competition trophies are fictional: their pictures are stand-ins of the same kind
         new("item-", "store", "150x110", "Store, ItemDetail, BundleDetail, Inventory, the feeders of GameManagement, the rewards of Rewards and ReferralBlock", s => s.Mode.Live ? None : ItemKeys(s)),
         new("store-item-", "store", "150x110", "Store, ItemDetail, BundleDetail, Inventory, the dogs of DogsTab, the feeders of GameManagement, the rewards of Rewards and ReferralBlock", s => s.Mode.Live ? ItemKeys(s) : None),
         new("bundle-", "store", "150x110", "Store, BundleDetail", async s => s.Mode.Live ? [] : (await s.Store.BundlesAsync()).Select(b => s.Mode.BundleSlot(b.Id))),
@@ -109,18 +110,19 @@ public static class AssetSlots
         new("species-", "species", "135x135", "Leaderboards, MissionAmmo", async s =>
         {
             try { return (await s.Boards.BoardsAsync("score", 0)).Select(b => AssetImages.SpeciesSlot(b.Name)); }
-            catch (BoardUnavailableException) { return []; }  // the server's boards are not there: no species slots now, like an empty store
+            catch (BoardUnavailableException) { return []; }  // the server's boards are not there: no species slots in this list
         }),
         // the reserves the server's catalogue holds (the website's mock: 01 to 12); marker kinds are the enum's
         new("reserve-", "reserves and maps", "70x70", "LaunchMap, MissionAmmo", async s => (await s.Servers.ReservesAsync()).Select(r => $"reserve-{r.Id:00}")),
         new("map-", "reserves and maps", "", "LaunchMap, JoinMapModal", async s => (await s.Servers.ReservesAsync()).Select(r => $"map-{r.Id:00}")),
         new("marker-", "reserves and maps", "24x24", "LaunchMap, JoinMapModal", _ => Task.FromResult<IEnumerable<string>>(
-            [.. Enum.GetNames<MarkerKind>().Select(k => "marker-" + k.ToLowerInvariant()).SelectMany(k => new[] { k, k + "-active" })])),  // -active is optional (docs/images.md)
+            [.. Enum.GetNames<MarkerKind>().Select(k => "marker-" + k.ToLowerInvariant()).SelectMany(k => new[] { k, k + "-active" })])),  // -active is optional: without it the selected marker keeps its picture
         new("avatar-", "avatars", "60x60", "Settings, everywhere a player is drawn", async s => (await s.Account.AvatarsAsync()).Where(a => a.Id.StartsWith("avatar-", StringComparison.Ordinal)).Select(a => a.Id)),
         new("video-", "help", "185x138", "Help, VideoModal", async s => (await s.Help.TutorialsAsync()).SelectMany(t => t.Videos).Select(v => "video-" + v.Id)),
-        new("competition-hero-", "competitions", "980x340", "CompetitionView", MockOnly(CompetitionHeroes)),  // the server's competitions have no hero picture
+        new("competition-hero-", "competitions", "980x340", "CompetitionView", MockOnly(CompetitionHeroes)),  // the server's competitions have no hero picture; the original had none for species 54, 55 and 57
         new("competition-", "competitions", "45x45", "CompetitionTable", MockOnly(Values("competition-", "board", "weight"))),
         new("em-pack-", "bank", "100x80", "BankModal", MockOnly(async s => (await s.Bank.CatalogAsync()).EmPacks.Select(p => "em-pack-" + p.Ems))),
+        // special and basic stay without a picture on purpose: the original had more such cards than the mock's two sample keys can tell apart
         new("membership-", "bank", "100x70", "BankModal", MockOnly(Values("membership-", "starter", "special", "basic"))),
         new("paw-badge-", "missions", "100x111", "DailyMissions", Values("paw-badge-", "easy", "medium", "hard")),
         new("mission-giver-", "missions", "150x150", "DailyMissions", Values("mission-giver-", "vera_herzschlag", "buck_williams", "angelica_rodriguez", "harley_lovegrove", "clinton_douglas", "igsivalitaq", "laura_francese", "taxidermist_max")),  // the givers of the server's templates; one that is not here is listed when drawn
@@ -145,8 +147,8 @@ public static class AssetSlots
         new("antler-diagram-", "score sheet", "380x220", "SheetTab"),
         new("antler-guide-", "score sheet", "560x460", "SheetTab"),
         new("event-christmas-present-", "events", "128x128", "EventModal", Values("event-christmas-present-", "red", "green", "blue", "silver", "purple", "golden")),  // drawn at 104 x 104; the colours of `presents.types`
-        new("event-christmas-animal-", "events", "256x256", "EventModal", Values("event-christmas-animal-", "reindeer", "clarice", "fox-hearth", "fox-evergreen", "fox-solstice", "yule-cat", "moose", "moose-rime", "roe", "roe-snowy-spruce")),  // drawn at 136 x 136; the keys are the facts' `events.christmas.animals`
-        new("event-", "events", "1220x220", "ShellLayout (banner), EventModal (background)"),  // event-<name>-banner and -background (and -scene, 1920x1080, the full-screen window's scene: the background without a file); the running event's are listed in Literals
+        new("event-christmas-animal-", "events", "256x256", "EventModal", Values("event-christmas-animal-", "reindeer", "clarice", "fox-hearth", "fox-evergreen", "fox-solstice", "yule-cat", "moose", "moose-rime", "roe", "roe-snowy-spruce")),  // the keys are the facts' `events.christmas.animals`
+        new("event-", "events", "1220x220", "ShellLayout (banner), EventModal (background)"),  // event-<name>-banner and -background (and -scene, 1920x1080, the full-screen window's scene: the background without a file); only Halloween's banner and background are in Literals
     ];
 
     /// <summary>Whether <paramref name="name"/>, a literal of a .razor slot name, is a fixed key or the start of a pattern (a trailing '-' does not matter: <c>$"x-{y}"</c> and <c>"x" + "-" + y</c>).</summary>
@@ -179,7 +181,7 @@ public static class AssetSlots
 
 /// <summary>The reply of /images-missing.json, with its manifest part (<see cref="AssetSlots.Report"/>) kept for <see cref="Lifetime"/>: the folder is read once at start, so it changes only when the catalogue does,
 /// and the endpoint is public. Only <c>seenWithoutFile</c> is built per request, from the runtime list. A start of the website refreshes it at once. A reply computed while the store was empty (the server not answering)
-/// is kept for <see cref="Retry"/> only, so a failure does not stay for an hour.</summary>
+/// is kept for <see cref="Retry"/> only, so a failure does not stay for an hour. When the store answered and the leaderboards did not, the species slots stay out for the whole <see cref="Lifetime"/>.</summary>
 public sealed class MissingList(AssetImages images)
 {
     public static readonly TimeSpan Lifetime = TimeSpan.FromHours(1);

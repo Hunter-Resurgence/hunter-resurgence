@@ -41,19 +41,50 @@ public sealed class SteamStartTests : UiContext
         Assert.NotEmpty(cut.FindAll("#router-hint")); // under the Steam line
     }
 
-    [Fact]
-    public async Task WhileTheContentDownloadsTheLineSaysHowMuchOfItIsDoneAndGoesWhenTheStartGoesOn()
+    [Theory]
+    [InlineData("content:download", "Downloading game content… (12\u00a0/\u00a085\u00a0MB)")]
+    [InlineData("content:check", "Checking game content…")]  // nothing to count yet
+    public async Task WhileTheContentDownloadsTheLineSaysHowMuchOfItIsDoneAndGoesWhenTheStartGoesOn(string state, string line)
     {
-        var bridge = Use("content:download");
+        var bridge = Use(state);
         bridge.Pause = Timeout.InfiniteTimeSpan;
         var cut = Render<SteamStart>();
         var start = await RunUntil(bridge, () => { bridge.PrepareStart([]); return true; }, () => bridge.ContentDownload is not null);  // the content step of a start, before the launch
-        await cut.InvokeAsync(() => Assert.Equal("Downloading game content… (12 / 85 MB)", cut.Find("#content-download .text").TextContent));
-        bridge.FinishDownload(); // the notice stays until now, however late the page renders on a loaded runner
+        await cut.InvokeAsync(() => Assert.Equal(line, cut.Find("#content-download .text").TextContent));
+        await cut.InvokeAsync(() => cut.Find("#skip-content-download").Click()); // the notice stays until now, however late the page renders on a loaded runner
         await start;
         Assert.True(bridge.StartGame("x").Ok);
         await cut.InvokeAsync(() => Assert.Empty(cut.FindAll("#content-download")));
         Assert.Null(bridge.ContentDownload);
+    }
+
+    [Theory]
+    [InlineData(false, "Play without it")]
+    [InlineData(true, "Play now, download later")]
+    public async Task TheDownloadsButtonSaysWhatThePlayerGetsAndOnlyAPlayerWithoutTheContentGetsTheExplanation(bool finished, string button)
+    {
+        var bridge = Use("content:download");
+        bridge.HasContentFolder = finished;
+        bridge.Pause = Timeout.InfiniteTimeSpan;
+        var cut = Render<SteamStart>();
+        var start = await RunUntil(bridge, () => { bridge.PrepareStart([]); return true; }, () => bridge.ContentDownload is not null);
+        await cut.InvokeAsync(() => Assert.Equal(button, cut.Find("#skip-content-download").TextContent));
+        var skip = cut.Find("#skip-content-download");
+        if (finished)
+        {
+            Assert.Empty(cut.FindAll("#content-first"));
+            Assert.False(skip.HasAttribute("aria-describedby"));
+        }
+        else
+        {
+            Assert.Equal("The community content isn't downloaded yet. Without it, you'll play without event animals and other additions, and can't join hunts that use them.", cut.Find("#content-first").TextContent);
+            Assert.Equal("content-first", skip.GetAttribute("aria-describedby"));
+        }
+        // the Enter that started the hunt may still be held: nothing moves the focus here, and a repeated key presses nothing
+        Assert.False(skip.HasAttribute("autofocus"));
+        Assert.Equal("if (event.repeat) event.preventDefault()", skip.GetAttribute("onkeydown"));
+        bridge.FinishDownload();
+        await start;
     }
 
     [Fact]

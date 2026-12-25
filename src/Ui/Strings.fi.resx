@@ -164,7 +164,15 @@
   <data name="Settings.CacheGameRunning" xml:space="preserve"><value>Sulje ensin peli ja tyhjennä sitten sen välimuisti.</value></data>
   <data name="Settings.CacheFailed" xml:space="preserve"><value>Joitakin tiedostoja ei voitu poistaa. Yritä myöhemmin uudelleen.</value></data>
   <data name="Friends.Title" xml:space="preserve"><value>Kaverit ({0})</value></data>
-  <data name="Friends.Search" xml:space="preserve"><value>Etsi muita metsästäjiä...</value></data>
+  <data name="Friends.Requests" xml:space="preserve"><value>Kaveripyynnöt ({0})</value></data>
+  <data name="Friends.Filter" xml:space="preserve"><value>Suodata kavereita, etsi metsästäjiä...</value></data>
+  <data name="Friends.Online" xml:space="preserve"><value>Paikalla ({0})</value></data>
+  <data name="Friends.Offline" xml:space="preserve"><value>Poissa ({0})</value></data>
+  <data name="Friends.Yours" xml:space="preserve"><value>Kaverisi ({0})</value></data>
+  <data name="Friends.Others" xml:space="preserve"><value>Muut metsästäjät ({0})</value></data>
+  <data name="Friends.SendMessageTo" xml:space="preserve"><value>Lähetä viesti: {0}</value></data>
+  <data name="Friends.More" xml:space="preserve"><value>Lisää toimintoja: {0}</value></data>
+  <data name="Friends.ViewProfile" xml:space="preserve"><value>Näytä profiili</value></data>
   <data name="Friends.SendMessage" xml:space="preserve"><value>Lähetä viesti</value></data>
   <data name="Friends.Remove" xml:space="preserve"><value>Poista</value></data>
   <data name="Friends.RemoveConfirm" xml:space="preserve"><value>Haluatko varmasti poistaa käyttäjän {0} kaverilistaltasi?</value></data>
@@ -174,12 +182,8 @@
   <data name="Friends.SearchLimit" xml:space="preserve"><value>Olet hakenut liian usein. Yritä uudelleen tunnin kuluttua.</value></data>
   <data name="Friends.SendRequest" xml:space="preserve"><value>Lähetä kaveripyyntö</value></data>
   <data name="Friends.RequestSent" xml:space="preserve"><value>Kaveripyyntö lähetetty</value></data>
-  <data name="Friends.Request" xml:space="preserve"><value>Kaveripyyntö {0}/{1}</value></data>
-  <data name="Friends.WantsToBe" xml:space="preserve"><value>{0} haluaa olla kaverisi!</value></data>
   <data name="Friends.Accept" xml:space="preserve"><value>Hyväksy</value></data>
   <data name="Friends.Decline" xml:space="preserve"><value>Hylkää</value></data>
-  <data name="Friends.Previous" xml:space="preserve"><value>Edellinen pyyntö</value></data>
-  <data name="Friends.Next" xml:space="preserve"><value>Seuraava pyyntö</value></data>
   <data name="Language.Title" xml:space="preserve"><value>Valitse kielesi</value></data>
   <data name="Language.English" xml:space="preserve"><value>englanti</value></data>
   <data name="Language.French" xml:space="preserve"><value>ranska</value></data>
@@ -274,7 +278,13 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Peli toimii järjestelmänvalvojan oikeuksilla. Sulje se Tehtävienhallinnasta tai käynnistä launcher järjestelmänvalvojana.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Suljetaan peliä…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Suljetaan edellistä peliä…</value></data>
-  <data name="Launch.ContentDownload" xml:space="preserve"><value>Ladataan pelin sisältöä… ({0} / {1} Mt)</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Ladataan pelin sisältöä… ({0} / {1} Mt)</value></data>
+  <data name="Launch.ContentFirst" xml:space="preserve"><value>Yhteisön sisältöä ei ole vielä ladattu. Ilman sitä pelaat ilman tapahtumaeläimiä ja muita lisäyksiä etkä voi liittyä metsästyksiin, jotka käyttävät niitä.</value></data>
+  <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Pelaa ilman sitä</value></data>
+  <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Pelaa nyt, lataa myöhemmin</value></data>
+  <data name="Content.Title" xml:space="preserve"><value>Uutta pelisisältöä</value></data>
+  <data name="Content.Paused" xml:space="preserve"><value>Keskeytetty, kun peli on käynnissä.</value></data>
+  <data name="Launch.ContentCheck" xml:space="preserve"><value>Tarkistetaan pelin sisältöä…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Peliä ei löytynyt. Tarkista sen kansio asetuksista.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Peliä ei voitu käynnistää.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Peliä ei voitu käynnistää: Windows vaatii siihen järjestelmänvalvojan oikeudet. Avaa pelin ohjelmatiedoston Ominaisuudet, Yhteensopivuus-välilehti, poista valinta kohdasta "Suorita tämä ohjelma järjestelmänvalvojana" (myös kohdassa "Muuta kaikkien käyttäjien asetuksia") ja käynnistä uudelleen.</value></data>
@@ -1440,7 +1450,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>Yhteisön palvelinta ylläpitävät vapaaehtoiset. Virallista tukea tai tikettijärjestelmää ei ole: pelaajat ja palvelimen ylläpitäjät vastaavat, kun ehtivät.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Mistä saat apua</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: kysy kanavalla #🆘-help tai ilmoita virheestä viestillä #bug-reports-foorumilla.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>Avaa käynnistimessä {0} ja sitten {1}. Se tekee zip-paketin pelin lokeista ja asetuksista sekä muutamasta tiedosta tietokoneestasi. Salasanat ja tunnisteet poistetaan lokeista; kaatumisvedos, jos Windows teki sellaisen, lisätään sellaisenaan. Zip lähetetään heti yhteisön palvelimelle, joka antaa sinulle viitenumeron mainittavaksi; voit tallentaa kopion myös Lataukset-kansioon.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>Avaa käynnistimessä {0} ja sitten {1}. Se tekee zip-paketin pelin lokeista ja asetuksista sekä muutamasta tiedosta tietokoneestasi. Salasanat ja tunnisteet poistetaan lokeista; kaatumisvedos, jos Windows teki sellaisen, lisätään sellaisenaan. Jos peli jumiutui, mukaan lisätään myös pieni tallenne sen muistista. Zip lähetetään heti yhteisön palvelimelle, joka antaa sinulle viitenumeron mainittavaksi; voit tallentaa kopion myös Lataukset-kansioon.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: voit ilmoittaa virheen tai idean myös projektin issue-seurannassa. Se ei ole tukipiste.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Kysyttävää varmuuskopiosta tai tilistä? Kysy Discordissa</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1542,8 +1552,8 @@
   <data name="Settings.Restore" xml:space="preserve"><value>Palauta varmuuskopiosi</value></data>
   <data name="Footer.YourData" xml:space="preserve"><value>Tietosi</value></data>
   <data name="Restore.Title" xml:space="preserve"><value>Palauta varmuuskopiosi</value></data>
-  <data name="Restore.Intro" xml:space="preserve"><value>Lähetä varmuuskopiotyökalun tekemä zip. Operaattori tarkistaa sen käsin ja, jos kaikki on kunnossa, palauttaa varusteesi, lompakkosi, taitosi, tilastosi, saavutuksesi, palkintosi, tallennetut varustesarjasi ja tehtäväsi tälle palvelimelle.</value></data>
-  <data name="Restore.Hint" xml:space="preserve"><value>Varmuuskopion lähettäminen korvaa profiilisi tällä palvelimella: esineet, lompakon, taidot, tilastot, saavutukset, palkinnot, majat, tallennetut varustesarjat ja tehtävät. Täällä pelaamasi metsästykset säilyvät, samoin täällä kaupasta ostamasi esineet.</value></data>
+  <data name="Restore.Intro" xml:space="preserve"><value>Lähetä varmuuskopiotyökalun tekemä zip. Operaattori tarkistaa sen käsin ja, jos kaikki on kunnossa, palauttaa varusteesi, lompakkosi, taitosi, tilastosi, saavutuksesi, trofeesi, tallennetut varustesarjasi ja tehtäväsi tälle palvelimelle.</value></data>
+  <data name="Restore.Hint" xml:space="preserve"><value>Varmuuskopion lähettäminen korvaa profiilisi tällä palvelimella: esineet, lompakon, tilastot, saavutukset, trofeet, majat, tallennetut varustesarjat ja tehtävät. Täällä pelaamasi metsästykset säilyvät, samoin täällä ostamasi, voittamasi tai saamasi esineet sekä täällä voittamasi trofeet. Yksikään taito ei laske: jokaisessa säilyy suurempi arvo, joko sinun täällä tai varmuuskopion.</value></data>
   <data name="Restore.Rule1" xml:space="preserve"><value>Käytä varmuuskopiota, joka on tehty tilassa ”My account”. Operaattori näkee, onko se tehty Steam-tilille, jolla kirjauduit sisään; se on vihje, ei todiste.</value></data>
   <data name="Restore.Rule2" xml:space="preserve"><value>Varmuuskopion voi palauttaa vain kerran. Jos et ole vielä pelannut tällä palvelimella, tilisi saa silloin varmuuskopion käyttäjätunnuksen ja nimen.</value></data>
   <data name="Restore.Rule3" xml:space="preserve"><value>Jokainen zip säilytetään, jotta operaattori voi tarkistaa sen käsin. Mitään ei palauteta automaattisesti, joten se voi viedä hetken.</value></data>
@@ -1648,7 +1658,7 @@
   <data name="Claim.Yes" xml:space="preserve"><value>kyllä</value></data>
   <data name="Claim.No" xml:space="preserve"><value>ei</value></data>
   <data name="Claim.UseName" xml:space="preserve"><value>Käytä vanhaa nimeäni</value></data>
-  <data name="Claim.Warning" xml:space="preserve"><value>Tämä korvaa esineesi, taitosi, saavutuksesi, trofeesi, majasi ja tallennetut varustesarjasi tällä palvelimella vanhalla profiililla. Täällä tekemäsi tehtävät säilyvät. Vanhassa profiilissa ei ole tallennettuja varustesarjoja eikä tehtäviä: vanhat palautuvat vain omasta varmuuskopio-zipistäsi. Täällä kaupasta ostamasi esineet sekä täällä voittamasi esineet ja trofeet säilyvät. Jos olet jo palauttanut oman varmuuskopiosi, mitään siitä ei korvata: lunastus vain lisää sen, mikä varmuuskopiosta puuttuu. Täällä tekemäsi metsästykset, kaadot ja kuvat säilyvät. Voit lunastaa vain yhden profiilin.</value></data>
+  <data name="Claim.Warning" xml:space="preserve"><value>Tämä korvaa esineesi, saavutuksesi, trofeesi, majasi ja tallennetut varustesarjasi tällä palvelimella vanhalla profiililla. Lompakkosi ja täällä tekemäsi tehtävät säilyvät. Vanhassa profiilissa ei ole tallennettuja varustesarjoja eikä tehtäviä: vanhat palautuvat vain omasta varmuuskopio-zipistäsi. Täällä ostamasi, voittamasi tai saamasi esineet sekä täällä voittamasi trofeet säilyvät. Yksikään taito ei laske: jokaisessa säilyy suurempi arvo, joko sinun täällä tai vanhan profiilin. Jos olet jo palauttanut oman varmuuskopiosi, mitään siitä ei korvata: lunastus vain lisää sen, mikä varmuuskopiosta puuttuu. Täällä tekemäsi metsästykset, kaadot ja kuvat säilyvät. Voit lunastaa vain yhden profiilin.</value></data>
   <data name="Claim.Button" xml:space="preserve"><value>Lunasta tämä profiili</value></data>
   <data name="Claim.State.waiting" xml:space="preserve"><value>Pyyntösi ({0}, tehty {1}) odottaa operaattoria.</value></data>
   <data name="Claim.State.restored" xml:space="preserve"><value>Vanha profiilisi {0} palautettiin ({1}).</value></data>
@@ -1659,6 +1669,7 @@
   <data name="Data.Intro" xml:space="preserve"><value>Mitä tämä palvelin säilyttää sinusta ja miten pääset niistä eroon.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Mitä tallennetaan</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Tilisi ja pelitietosi (metsästykset, pisteet, viestit), kuvasi (ja niistä jakolinkkejä varten tehdyt kopiot saalikortillasi, jotka poistetaan tallennustilastamme kuvan mukana; muiden sivustojen välimuistiin tallentamat esikatselut vanhenevat siellä itsestään), lähettämäsi varmuuskopio-zipit ja ongelmaraportit, Discord-tunnuksesi jos yhdistät sen, sekä verkkoyhteyden tiedot. Muut metsästäjät näkevät nimimerkkisi, metsästyksesi, pisteesi ja kuvasi.</value></data>
+  <data name="Data.Stored.Hang" xml:space="preserve"><value>Jos peli jumiutuu, ongelmaraportti voi sisältää myös pienen teknisen tallenteen: peliin ladatut ohjelmatiedostot (nimi, versio, koko, tarkistussumma, aikaleima, paikka muistissa sekä symbolitiedoston nimi ja tunniste), pelin säikeet ja missä kohdassa ohjelmaa kukin niistä oli, suorittimesi ja Windows-versiosi sekä joitakin lukuja pelin muistista. Se on tehty jättämään tekstisi, nimet ja salasanat pois. Ongelmaraportit poistetaan 30 päivän kuluttua; kun tili on estetty tai seurannassa (hold), sen raportit säilytetään pidempään.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Tietojesi poistaminen</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Kirjaudu sisään, avaa Palauta varmuuskopiosi ja käytä Poista tietoni. Se poistaa tilisi, pelitietosi, kuvasi ja zipit, ja kirjaa sinut ulos. Muutama tietue säilyy lyhyen aikaa tai turvallisuussyistä (esimerkiksi porttikielto), ja tietosi poistuvat varmuuskopioistamme, kun vanhat poistetaan.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Käyttöehdot</value></data>
@@ -1785,7 +1796,8 @@
   <data name="WebView.NotLoaded" xml:space="preserve"><value>Launcherin ikkuna ei ole tullut näkyviin 20 sekunnin kuluessa. Käynnistetäänkö launcher uudelleen ilman laitteistokiihdytystä? Launcher muistaa valinnan. Kyllä käynnistää sen uudelleen, Ei jää odottamaan.</value></data>
   <data name="WebView.Last" xml:space="preserve"><value>Launcherin ikkuna ei tullut näkyviin edes ilman laitteistokiihdytystä. Päivitä näytönohjaimen ajuri ja Microsoft Edge WebView2 ja käynnistä launcher uudelleen. Tapahtunut on kirjattu tiedostoon launcher.log kansiossa %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Ilmoita ongelmasta</value></data>
-  <data name="Report.Info" xml:space="preserve"><value>Lähettää pelin ja launcherin lokit ja kaatumistapahtumat (WebView2 mukaan lukien) yhteisöpalvelimelle, jotta voimme auttaa. Säilytetään 30 päivää.</value></data>
+  <data name="Report.Info" xml:space="preserve"><value>Lähettää pelin ja launcherin lokit ja kaatumistapahtumat (WebView2 mukaan lukien) yhteisöpalvelimelle, jotta voimme auttaa. Jos peli jumiutui, mukaan liitetään pieni tallenne sen muistista. Säilytetään 30 päivää; pidempään, kun tili on estetty tai seurannassa (hold).</value></data>
+  <data name="Report.HangAsk" xml:space="preserve"><value>Lähetetäänkö myös tallenne jumiutumisesta? Jos valitset Ei, raportti lähetetään ilman sitä.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Kootaan tiedostoja…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>Raportti sisältää nämä tiedostot:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Näitä ei voitu lukea, ja ne jätettiin pois:</value></data>
@@ -1801,10 +1813,15 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Ongelmaraporttia ei voitu lähettää: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Meni jokin pieleen? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Lähetetäänkö ongelmaraportit?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Jos peli ei käynnisty, launcher voi lähettää meille oman lokinsa, pelin lokit, pelin, launcherin ja WebView2:n Windows-kaatumistapahtumat sekä pelin viimeisimmän kaatumisvedoksen, jotta voimme korjata ongelman.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Jos peli ei käynnisty, launcher voi lähettää meille oman lokinsa, pelin lokit, pelin, launcherin ja WebView2:n Windows-kaatumistapahtumat sekä pelin viimeisimmän kaatumisvedoksen, jotta voimme korjata ongelman. Jos peli jumiutui, se voi lähettää myös pienen tallenteen pelin muistista.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Näytä tiedostot</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Lähetä automaattisesti</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Kysy joka kerta</value></data>
+  <data name="Report.NoticeTitle" xml:space="preserve"><value>Uutta automaattisissa ongelmaraporteissa</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Olet antanut launcherin lähettää ongelmaraportit itsestään. Uutta: jos peli jumiutui, raportti sisältää nyt myös pienen muistivedoksen pelistä. Siitä näkyy muun muassa, mitkä pelin osat olivat käynnissä, ja siihen ladattujen ohjelmatiedostojen nimet. Se on tehty jättämään tekstisi, nimet ja salasanat pois. Sivu ”{0}” kertoo kaiken, mitä se sisältää ja kuinka kauan se säilytetään.</value></data>
+  <data name="Report.NoticeWith" xml:space="preserve"><value>Lähetä myös se</value></data>
+  <data name="Report.NoticeWithout" xml:space="preserve"><value>Lähetä raportit ilman sitä</value></data>
+  <data name="Report.NoticeOff" xml:space="preserve"><value>Lopeta automaattiset raportit</value></data>
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Et ole kirjautunut sisään. Kirjaudu uudelleen ja yritä uudestaan.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Yhteisöpalvelin ei hyväksynyt raporttia.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Raportti on liian suuri lähetettäväksi. Tallenna se sen sijaan.</value></data>
@@ -1956,6 +1973,7 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Ei vielä tavoitettavissa</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Et voi liittyä tähän peliin: isännän yhteyttä ei tueta (peli ei voi yhdistää IPv6:n kautta). Pyydä isäntää päivittämään launcher ja aloittamaan peli uudelleen.</value></data>
   <data name="Join.ContentMissing" xml:space="preserve"><value>Tämä metsästys käyttää sisältöä, jota launcherisi ei ole vielä ladannut. Käynnistä launcher uudelleen saadaksesi sen.</value></data>
+  <data name="Launch.SignedOut" xml:space="preserve"><value>Kirjautumisesi on päättynyt. Kirjaudu uudelleen.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>Kartta ja isännän varusteet näytetään vain pelaajille, jotka saavat liittyä tähän peliin.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ perustasolla, bonukset jätetty pois.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Bonustapahtumat jaksolla:</value></data>
@@ -2019,10 +2037,7 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Lähetä linkki kaverille. Kun hän on rekisteröitynyt ja syöttänyt koodisi, näet hänen edistymisensä täällä.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Jaa koodisi kavereille, älä muiden pelaajien peleissä.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Katso kutsumiesi kavereiden edistyminen</value></data>
-  <data name="Referral.Summary" xml:space="preserve"><value>Hyväksytyt kaverit: {0} · seuraava palkintotaso: {1}</value></data>
-  <data name="Referral.SummaryAll" xml:space="preserve"><value>Hyväksytyt kaverit: {0} · kaikki palkintotasot saavutettu</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Hyväksytyt kaverit: {0}</value></data>
-  <data name="Referral.LevelsCount" xml:space="preserve"><value>Laskettu mukaan tasoihin: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Onko sinulla kaverin koodi?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Kutsukoodi</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Syötä koodi</value></data>
@@ -2047,7 +2062,7 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="Referral.OfScore" xml:space="preserve"><value>{0} / {1}</value></data>
   <data name="Referral.Rewards" xml:space="preserve"><value>Palkintotasot</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Kaikki tasot on saavutettu.</value></data>
-  <data name="Referral.TierHead" xml:space="preserve"><value>Hyväksytyt kaverit</value></data>
+  <data name="Referral.TierHead" xml:space="preserve"><value>Kaverit</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Saavutettu</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Palkinto julkistetaan myöhemmin</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Jokainen lisäkaveri: {0}</value></data>
@@ -2410,12 +2425,12 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="Referral.Linked" xml:space="preserve"><value>Yhdistetty</value></data>
   <data name="Referral.NotLinked" xml:space="preserve"><value>Ei yhdistetty</value></data>
   <data name="Referral.NotQualified" xml:space="preserve"><value>Ei vielä hyväksytty</value></data>
+  <data name="Referral.NotCounted" xml:space="preserve"><value>Hyväksytty, mutta ei laskettu mukaan</value></data>
   <data name="Referral.Money" xml:space="preserve"><value>Raha</value></data>
   <data name="Referral.Gear" xml:space="preserve"><value>Tarvikkeet</value></data>
   <data name="Referral.Further" xml:space="preserve"><value>Jokainen lisäkaveri</value></data>
   <data name="Referral.WithDiscord" xml:space="preserve"><value>jolla Discord on yhdistetty</value></data>
-  <data name="Referral.DiscordCount" xml:space="preserve"><value>Kaverit, joilla Discord on yhdistetty: {0}</value></data>
-  <data name="Referral.OfRecruits" xml:space="preserve"><value>Hyväksytyt kaverit: {0} / {1}</value></data>
+  <data name="Referral.OfRecruits" xml:space="preserve"><value>Kaverit: {0} / {1}</value></data>
   <data name="DailyLinks.ClaimedReward" xml:space="preserve"><value>{0} noudettu</value></data>
   <data name="Referral.MoreTo.One" xml:space="preserve"><value>Vielä {0} kaveri tasoon {1}</value></data>
   <data name="Referral.MoreTo.Two" xml:space="preserve"><value>Vielä {0} kaveria tasoon {1}</value></data>

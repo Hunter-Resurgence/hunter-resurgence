@@ -1292,7 +1292,7 @@ public sealed partial class State
                  Dictionary<long, string> textures, JsonArray? sampleInfos = null,
                  Dictionary<int, byte[]>? reserveConnects = null, JsonArray? itemDefs = null, bool offline = true,
                  Facts? facts = null, JsonArray? avatars = null, JsonArray? challenges = null, SeasonalEvent? seasonal = null, JsonObject? missionRules = null, bool spawnNamedAnimals = false, bool writeNamedAnimals = true, bool upkeep = true,
-                 bool recount = true, bool migrate = true, JsonArray? missionAreas = null)
+                 bool recount = true, bool migrate = true, JsonArray? missionAreas = null, StartLog? startLog = null)
     {
         this.facts = facts ?? Facts.Default;
         eventInForce = new(seasonal, []);
@@ -1394,7 +1394,8 @@ public sealed partial class State
                 if (named.Add(Py.L(i["id"])))
                     names.Add(new JsonObject { ["define"] = C(i["define"]), ["item_id"] = C(i["id"]), ["name"] = C(i["name"]), ["variationName"] = C(i["variationname"]) });
         }
-        Store = new Store(dbPath, this, upkeep, migrate);  // the aggregates of its connections, and the fill of the schema step, judge the campaign's harvests by this state's ammunition rule (EventCountsTable)
+        startLog?.Step("items and facts");
+        Store = new Store(dbPath, this, upkeep, migrate, startLog);  // the aggregates of its connections, and the fill of the schema step, judge the campaign's harvests by this state's ammunition rule (EventCountsTable)
         games.Hidden = Store.HiddenAmong;
         games.Solo = Solo;
         if (upkeep)
@@ -1438,6 +1439,7 @@ public sealed partial class State
         // `recount` false (the serving start, which runs it after it listens, or not at all while nothing it reads changed: <see cref="StartPasses"/>): the hunterscores are left as stored
         if (upkeep && recount)
             RecountHunterscores();
+        startLog?.Step("accounts: tokens, start items, add-on skills");
     }
 
     /// <summary>Every closed hunt has its statistics, and the stored hunterscores follow the rank table and the counts of today, also after a server update: each account in a transaction of its own (a start pass, <see cref="StartPasses"/>).</summary>
@@ -2350,6 +2352,7 @@ public sealed partial class State
         var thisLaunch = session is null ? null : Store.LaunchOf(session);
         var hasContent = HasSpeciesContent(account, thisLaunch);  // the launcher reported the game: it has the event's content (ClientSpecies.cs)
         var gameContent = LaunchReport(account, thisLaunch);  // and what it reported for the add-ons (Addons.cs)
+        var version = VersionShown(gameContent.Version, hasContent);  // its content version: what of the event's content it shows (facts `min_content_version`)
         string[] addons = [];  // the hunt's add-ons; a tutorial has none
         var guestHunt = false;  // its set is its host's, whatever the guest's game was started with
         if (tutorial is null)
@@ -2363,6 +2366,8 @@ public sealed partial class State
             var hostRecorded = recorded is null && host is { } h ? HostRecorded(h) : null;
             var configured = Seasonal;  // read once: whether the player plays it and what is decided are about the same event
             var plays = recorded is null && hostRecorded is null && PlaysEvent(configured, host ?? account);
+            if (host is { } capping)  // a guest is sent no newer event content than its host's game has: the hunt's, pinned at his first connect
+                version = Math.Min(version, mpSession is { Game.ContentPinned: true } pinnedGame ? pinnedGame.Game.NeededVersion : NewestContentVersion(capping));
             var decidedAt = Clock();
             var decision = recorded ?? hostRecorded ?? Decide(configured, plays, host is { } h2 ? AccountHasSpeciesContent(h2) : hasContent || LaunchPredatesReports(account, session), clientReserve, decidedAt);
             sent = EventOf(decision);  // the event as it was when the hunt decided: an edit of settings.json since reaches new hunts only
@@ -2375,7 +2380,7 @@ public sealed partial class State
                 : mpSession is { Game.ContentPinned: true } hosted ? hosted.Game.Addons : HostAddons(owner, clientReserve, decidedAt);
             if (mpSession is { } hosting && hosting.Game.Host == account && session is not null)  // the host's first connect pins the game's mode, plain included: later connects are served the same
             {
-                var pinned = games.Pin(account, session, hasContent && SendsContent(sent, clientReserve), addons, VersionFor(addons));
+                var pinned = games.Pin(account, session, hasContent && SendsContent(sent, clientReserve, version), addons, Math.Max(Math.Max(VersionFor(addons), NamedVersion(con, clientReserve + 1L, version)), hasContent ? EventVersion(sent, clientReserve, version) : 0));
                 (hasContent, addons) = (pinned.Content, hidden ? [] : pinned.Addons);
             }
             if (sent is not null)
@@ -2403,11 +2408,11 @@ public sealed partial class State
                 if (Py.L(licensed[i]) != 2)
                     licensed[i] = 1;
         if (tutorial is null)
-            AddNamedAnimals(account, clientReserve + 1L, reply);
+            AddNamedAnimals(account, clientReserve + 1L, reply, version);
         Spawns.Apply(account, reply, TryKey(reserve, out var launched) && reserve is not null ? launched : null,
                      animal => facts.Addons.Values.All(a => facts.Animals[a.Species] != animal || addons.Contains(a.Id)));
         if (sent is not null && hasContent)  // only a game whose launcher reported the content (the connect of any other is the one without it)
-            AddClientSpecies(reply, sent, clientReserve);
+            AddClientSpecies(reply, sent, clientReserve, version);
         return Py.DumpBytes(reply, utf8: true);  // the game draws item, lodge and location names from it, and reads a \uXXXX escape as nothing (#1395); the original sent UTF-8
     }
 
@@ -2464,7 +2469,7 @@ public sealed partial class State
     JsonObject WithDrawn(JsonObject status, SeasonalEvent e)
     {
         var animals = Arr(facts.EventOf(e.Name)?["animals"]).Select(a => Arr(a!["reserves"])).ToArray();
-        var drawn = facts.Reserves.Select(id => id - 1).Where(r => !e.Covers(r) && (EventReserve(e, r) || animals.Any(on => on.Count == 0 || on.Any(x => Py.L(x) == r)))).Order().ToArray();
+        var drawn = facts.Reserves.Select(id => id - 1).Where(r => !e.Covers(r) && (EventReserve(e, r, int.MaxValue) || animals.Any(on => on.Count == 0 || on.Any(x => Py.L(x) == r)))).Order().ToArray();
         if (drawn.Length > 0) status["drawn_reserves"] = new JsonArray([.. drawn.Select(r => (JsonNode?)r)]);
         return status;
     }

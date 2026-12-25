@@ -164,7 +164,15 @@
   <data name="Settings.CacheGameRunning" xml:space="preserve"><value>Сначала закройте игру, затем очистите её кэш.</value></data>
   <data name="Settings.CacheFailed" xml:space="preserve"><value>Некоторые файлы удалить не удалось. Повторите попытку позже.</value></data>
   <data name="Friends.Title" xml:space="preserve"><value>Друзья ({0})</value></data>
-  <data name="Friends.Search" xml:space="preserve"><value>Найти других охотников...</value></data>
+  <data name="Friends.Requests" xml:space="preserve"><value>Запросы в друзья ({0})</value></data>
+  <data name="Friends.Filter" xml:space="preserve"><value>Фильтр друзей и поиск охотников...</value></data>
+  <data name="Friends.Online" xml:space="preserve"><value>В сети ({0})</value></data>
+  <data name="Friends.Offline" xml:space="preserve"><value>Не в сети ({0})</value></data>
+  <data name="Friends.Yours" xml:space="preserve"><value>Ваши друзья ({0})</value></data>
+  <data name="Friends.Others" xml:space="preserve"><value>Другие охотники ({0})</value></data>
+  <data name="Friends.SendMessageTo" xml:space="preserve"><value>Отправить сообщение: {0}</value></data>
+  <data name="Friends.More" xml:space="preserve"><value>Другие действия: {0}</value></data>
+  <data name="Friends.ViewProfile" xml:space="preserve"><value>Открыть профиль</value></data>
   <data name="Friends.SendMessage" xml:space="preserve"><value>Отправить сообщение</value></data>
   <data name="Friends.Remove" xml:space="preserve"><value>Удалить</value></data>
   <data name="Friends.RemoveConfirm" xml:space="preserve"><value>Вы действительно хотите удалить {0} из списка друзей?</value></data>
@@ -174,12 +182,8 @@
   <data name="Friends.SearchLimit" xml:space="preserve"><value>Вы искали слишком часто. Попробуйте снова через час.</value></data>
   <data name="Friends.SendRequest" xml:space="preserve"><value>Отправить запрос в друзья</value></data>
   <data name="Friends.RequestSent" xml:space="preserve"><value>Запрос отправлен</value></data>
-  <data name="Friends.Request" xml:space="preserve"><value>Запрос в друзья {0} из {1}</value></data>
-  <data name="Friends.WantsToBe" xml:space="preserve"><value>{0} хочет стать вашим другом!</value></data>
   <data name="Friends.Accept" xml:space="preserve"><value>Принять</value></data>
   <data name="Friends.Decline" xml:space="preserve"><value>Отклонить</value></data>
-  <data name="Friends.Previous" xml:space="preserve"><value>Предыдущий запрос</value></data>
-  <data name="Friends.Next" xml:space="preserve"><value>Следующий запрос</value></data>
   <data name="Language.Title" xml:space="preserve"><value>Выберите язык</value></data>
   <data name="Language.English" xml:space="preserve"><value>Английский</value></data>
   <data name="Language.French" xml:space="preserve"><value>Французский</value></data>
@@ -274,7 +278,13 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Игра запущена с правами администратора. Закройте её в диспетчере задач или запустите лаунчер от имени администратора.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Закрывается игра…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Закрывается предыдущая игра…</value></data>
-  <data name="Launch.ContentDownload" xml:space="preserve"><value>Загрузка содержимого игры… ({0} / {1} МБ)</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Загрузка содержимого игры… ({0} / {1} МБ)</value></data>
+  <data name="Launch.ContentFirst" xml:space="preserve"><value>Контент сообщества ещё не скачан. Без него вы будете играть без событийных животных и других дополнений и не сможете присоединяться к охотам, где они есть.</value></data>
+  <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Играть без него</value></data>
+  <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Играть сейчас, скачать позже</value></data>
+  <data name="Content.Title" xml:space="preserve"><value>Новое содержимое игры</value></data>
+  <data name="Content.Paused" xml:space="preserve"><value>Приостановлено, пока игра запущена.</value></data>
+  <data name="Launch.ContentCheck" xml:space="preserve"><value>Проверка содержимого игры…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Игра не найдена. Проверьте её папку в настройках.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Не удалось запустить игру.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Игру не удалось запустить: Windows требует для неё права администратора. Откройте Свойства файла программы игры, вкладку Совместимость, снимите флажок "Выполнять эту программу от имени администратора" (также в "Изменить параметры для всех пользователей") и запустите игру снова.</value></data>
@@ -1440,7 +1450,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>Сервером сообщества занимаются добровольцы. Официальной поддержки и системы тикетов нет: игроки и те, кто ведёт сервер, отвечают, когда могут.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Где получить помощь</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: спросите в #🆘-help или сообщите об ошибке записью на форуме #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>В лаунчере откройте {0}, затем {1}. Будет создан zip с журналами и настройками игры и несколькими сведениями о вашем ПК. Из журналов удаляются пароли и токены; дамп сбоя, если Windows его создала, добавляется как есть. Zip сразу отправляется серверу сообщества, который даёт вам номер, чтобы на него сослаться; копию можно также сохранить в «Загрузки».</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>В лаунчере откройте {0}, затем {1}. Будет создан zip с журналами и настройками игры и несколькими сведениями о вашем ПК. Из журналов удаляются пароли и токены; дамп сбоя, если Windows его создала, добавляется как есть. Если игра зависла, добавляется и небольшой снимок её памяти. Zip сразу отправляется серверу сообщества, который даёт вам номер, чтобы на него сослаться; копию можно также сохранить в «Загрузки».</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: об ошибке или идее можно сообщить и в трекере задач проекта. Это не служба поддержки.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Вопросы о резервной копии или аккаунте? Спросите в Discord</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Вики</value></data>
@@ -1543,7 +1553,7 @@
   <data name="Footer.YourData" xml:space="preserve"><value>Ваши данные</value></data>
   <data name="Restore.Title" xml:space="preserve"><value>Восстановить резервную копию</value></data>
   <data name="Restore.Intro" xml:space="preserve"><value>Загрузите zip-архив, созданный инструментом резервного копирования. Оператор проверит его вручную и, если всё в порядке, восстановит на этом сервере ваш инвентарь, кошелёк, навыки, статистику, достижения, трофеи, сохранённые комплекты снаряжения и миссии.</value></data>
-  <data name="Restore.Hint" xml:space="preserve"><value>Загрузка резервной копии заменяет ваш профиль на этом сервере: предметы, кошелёк, навыки, статистику, достижения, трофеи, залы трофеев, сохранённые комплекты снаряжения и миссии. Охоты, сыгранные здесь, остаются, как и предметы, купленные здесь в магазине.</value></data>
+  <data name="Restore.Hint" xml:space="preserve"><value>Загрузка резервной копии заменяет ваш профиль на этом сервере: предметы, кошелёк, статистику, достижения, трофеи, залы трофеев, сохранённые комплекты снаряжения и миссии. Охоты, сыгранные здесь, остаются, как и купленные, выигранные или полученные здесь предметы и выигранные здесь трофеи. Ни один навык не понижается: в каждом остаётся большее из вашего здешнего значения и значения из копии.</value></data>
   <data name="Restore.Rule1" xml:space="preserve"><value>Используйте резервную копию, созданную в режиме «Мой аккаунт». Оператор видит, создана ли она для аккаунта Steam, с которым вы вошли; это подсказка, а не доказательство.</value></data>
   <data name="Restore.Rule2" xml:space="preserve"><value>Резервную копию можно восстановить один раз. Если вы ещё не играли на этом сервере, ваш аккаунт получит ID пользователя и имя из резервной копии.</value></data>
   <data name="Restore.Rule3" xml:space="preserve"><value>Каждый zip-архив сохраняется, чтобы оператор проверил его вручную. Ничего не восстанавливается автоматически, поэтому это может занять некоторое время.</value></data>
@@ -1648,7 +1658,7 @@
   <data name="Claim.Yes" xml:space="preserve"><value>да</value></data>
   <data name="Claim.No" xml:space="preserve"><value>нет</value></data>
   <data name="Claim.UseName" xml:space="preserve"><value>Использовать моё старое имя</value></data>
-  <data name="Claim.Warning" xml:space="preserve"><value>Это заменит ваши предметы, навыки, достижения, трофеи, залы трофеев и сохранённые комплекты снаряжения на этом сервере старым профилем. Миссии, выполненные здесь, остаются. В старом профиле нет сохранённых комплектов снаряжения и миссий: старые берутся только из zip с вашей собственной резервной копией. Предметы, купленные здесь в магазине, а также выигранные здесь предметы и трофеи остаются. Если вы уже восстановили собственную резервную копию, ничего из неё не заменяется: заявка лишь добавляет то, чего в копии нет. Охоты, добытые животные и фото, сделанные здесь, останутся. Вернуть можно только один профиль.</value></data>
+  <data name="Claim.Warning" xml:space="preserve"><value>Это заменит ваши предметы, достижения, трофеи, залы трофеев и сохранённые комплекты снаряжения на этом сервере старым профилем. Ваш кошелёк и миссии, выполненные здесь, остаются. В старом профиле нет сохранённых комплектов снаряжения и миссий: старые берутся только из zip с вашей собственной резервной копией. Купленные, выигранные или полученные здесь предметы, а также выигранные здесь трофеи остаются. Ни один навык не понижается: в каждом остаётся большее из вашего здешнего значения и значения из старого профиля. Если вы уже восстановили собственную резервную копию, ничего из неё не заменяется: заявка лишь добавляет то, чего в копии нет. Охоты, добытые животные и фото, сделанные здесь, останутся. Вернуть можно только один профиль.</value></data>
   <data name="Claim.Button" xml:space="preserve"><value>Вернуть этот профиль</value></data>
   <data name="Claim.State.waiting" xml:space="preserve"><value>Ваша заявка на {0} (подана {1}) ждёт оператора.</value></data>
   <data name="Claim.State.restored" xml:space="preserve"><value>Ваш старый профиль {0} восстановлен ({1}).</value></data>
@@ -1659,6 +1669,7 @@
   <data name="Data.Intro" xml:space="preserve"><value>Что этот сервер хранит о вас и как это удалить.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Что хранится</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Ваш аккаунт и игровые данные (охоты, очки, сообщения), ваши изображения (и их копии с вашей карточкой добычи для ссылок для обмена, которые удаляются из нашего хранилища вместе с изображением; превью, сохранённые в кэше других сайтов, истекают там сами), zip-архивы резервных копий и отчёты о проблемах, которые вы отправляете, ваш Discord id, если вы его привяжете, и данные о подключении. Другие охотники видят ваше имя, охоты, очки и изображения.</value></data>
+  <data name="Data.Stored.Hang" xml:space="preserve"><value>Если игра зависает, отчёт о проблеме может содержать и небольшую техническую запись: загруженные в игру программные файлы (название, версия, размер, контрольная сумма, отметка даты, место в памяти, а также имя и идентификатор их файла символов), потоки игры и место программы, где был каждый из них, ваш процессор и версию Windows, а также некоторые числа из памяти игры. Она сделана так, чтобы ваши тексты, имена и пароли в неё не попадали. Отчёты о проблемах удаляются через 30 дней; пока аккаунт заблокирован или находится под наблюдением (hold), его отчёты хранятся дольше.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Удаление ваших данных</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Войдите, откройте «Восстановить резервную копию» и нажмите «Удалить мои данные». Это удалит ваш аккаунт, игровые данные, изображения и zip-архивы, и вы выйдете из аккаунта. Несколько записей остаются на короткое время или в целях безопасности (например, бан), а ваши данные исчезают из наших резервных копий, когда старые копии удаляются.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Условия использования</value></data>
@@ -1785,7 +1796,8 @@
   <data name="WebView.NotLoaded" xml:space="preserve"><value>Окно лаунчера не появилось за 20 секунд. Перезапустить лаунчер без аппаратного ускорения? Лаунчер запомнит этот выбор. «Да» перезапустит его, «Нет» продолжит ожидание.</value></data>
   <data name="WebView.Last" xml:space="preserve"><value>Окно лаунчера не появилось даже без аппаратного ускорения. Обновите драйвер видеокарты и Microsoft Edge WebView2 и снова запустите лаунчер. Что произошло, записано в файле launcher.log в папке %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Сообщить о проблеме</value></data>
-  <data name="Report.Info" xml:space="preserve"><value>Отправляет журналы и события сбоев игры и лаунчера (включая WebView2) на сервер сообщества, чтобы мы могли помочь. Хранятся 30 дней.</value></data>
+  <data name="Report.Info" xml:space="preserve"><value>Отправляет журналы и события сбоев игры и лаунчера (включая WebView2) на сервер сообщества, чтобы мы могли помочь. Если игра зависла, вместе с ними отправляется небольшой снимок её памяти. Хранятся 30 дней; дольше, пока аккаунт заблокирован или находится под наблюдением (hold).</value></data>
+  <data name="Report.HangAsk" xml:space="preserve"><value>Отправить также запись о зависании? Если вы выберете «Нет», отчёт будет отправлен без неё.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Сбор файлов…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>В отчёте эти файлы:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Эти файлы не удалось прочитать, они не включены:</value></data>
@@ -1801,10 +1813,15 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Не удалось отправить отчёт о проблеме: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Что-то пошло не так? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Отправлять отчёты о проблемах?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Если игра не запускается, лаунчер может отправить нам свой журнал, журналы игры, события сбоев Windows для игры, лаунчера и WebView2 и последний дамп сбоя игры, чтобы мы это исправили.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Если игра не запускается, лаунчер может отправить нам свой журнал, журналы игры, события сбоев Windows для игры, лаунчера и WebView2 и последний дамп сбоя игры, чтобы мы это исправили. Если игра зависла, он может отправить и небольшой снимок памяти игры.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Показать файлы</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Отправлять автоматически</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Спрашивать каждый раз</value></data>
+  <data name="Report.NoticeTitle" xml:space="preserve"><value>Новое в автоматических отчётах</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Вы разрешили лаунчеру самому отправлять отчёты о проблемах. Новое: если игра зависла, такой отчёт теперь содержит и небольшой дамп памяти игры. По нему видно, в частности, какие части игры работали и названия загруженных в неё программных файлов. Он сделан так, чтобы ваши тексты, имена и пароли в него не попадали. Всё, что он содержит и как долго хранится, описано на странице «{0}».</value></data>
+  <data name="Report.NoticeWith" xml:space="preserve"><value>Отправлять и его</value></data>
+  <data name="Report.NoticeWithout" xml:space="preserve"><value>Отправлять отчёты без него</value></data>
+  <data name="Report.NoticeOff" xml:space="preserve"><value>Отключить автоматические отчёты</value></data>
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Вы не вошли в систему. Войдите снова и повторите попытку.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Сервер сообщества не принял отчёт.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Отчёт слишком велик для отправки. Сохраните его вместо этого.</value></data>
@@ -1956,6 +1973,7 @@
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Пока недоступна</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Вы не можете присоединиться к этой игре: подключение хозяина не поддерживается (игра не может подключаться по IPv6). Попросите хозяина обновить лаунчер и запустить игру заново.</value></data>
   <data name="Join.ContentMissing" xml:space="preserve"><value>Эта охота использует содержимое, которое ваш лаунчер ещё не скачал. Перезапустите лаунчер, чтобы получить его.</value></data>
+  <data name="Launch.SignedOut" xml:space="preserve"><value>Срок действия входа истёк. Войдите снова.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>Карту и снаряжение хозяина видят только игроки, которые могут присоединиться к этой игре.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ по обычной ставке, без бонусов.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Бонусные события за этот период:</value></data>
@@ -2019,10 +2037,7 @@
   <data name="Referral.Share" xml:space="preserve"><value>Отправьте ссылку другу. Когда он зарегистрируется и введёт ваш код, его прогресс появится здесь.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Делитесь своим кодом с друзьями, а не в играх других игроков.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>Посмотреть прогресс приглашённых</value></data>
-  <data name="Referral.Summary" xml:space="preserve"><value>Приглашённых, выполнивших условия: {0} · следующий уровень награды: {1}</value></data>
-  <data name="Referral.SummaryAll" xml:space="preserve"><value>Приглашённых, выполнивших условия: {0} · все уровни наград достигнуты</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Приглашённых, выполнивших условия: {0}</value></data>
-  <data name="Referral.LevelsCount" xml:space="preserve"><value>Засчитано для уровней: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Есть код друга?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Реферальный код</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Ввести код</value></data>
@@ -2047,7 +2062,7 @@
   <data name="Referral.OfScore" xml:space="preserve"><value>{0} из {1}</value></data>
   <data name="Referral.Rewards" xml:space="preserve"><value>Уровни наград</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Все уровни достигнуты.</value></data>
-  <data name="Referral.TierHead" xml:space="preserve"><value>Приглашённых с выполненными условиями</value></data>
+  <data name="Referral.TierHead" xml:space="preserve"><value>Приглашённые</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Достигнуто</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Награда будет объявлена позже</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>За каждого следующего приглашённого: {0}</value></data>
@@ -2410,12 +2425,12 @@
   <data name="Referral.Linked" xml:space="preserve"><value>Привязан</value></data>
   <data name="Referral.NotLinked" xml:space="preserve"><value>Не привязан</value></data>
   <data name="Referral.NotQualified" xml:space="preserve"><value>Условия ещё не выполнены</value></data>
+  <data name="Referral.NotCounted" xml:space="preserve"><value>Условия выполнены, но приглашённый не засчитан</value></data>
   <data name="Referral.Money" xml:space="preserve"><value>Деньги</value></data>
   <data name="Referral.Gear" xml:space="preserve"><value>Снаряжение</value></data>
   <data name="Referral.Further" xml:space="preserve"><value>За каждого следующего приглашённого</value></data>
   <data name="Referral.WithDiscord" xml:space="preserve"><value>с привязанным Discord</value></data>
-  <data name="Referral.DiscordCount" xml:space="preserve"><value>Приглашённых с привязанным Discord: {0}</value></data>
-  <data name="Referral.OfRecruits" xml:space="preserve"><value>Приглашённых с выполненными условиями: {0} из {1}</value></data>
+  <data name="Referral.OfRecruits" xml:space="preserve"><value>Приглашённых: {0} из {1}</value></data>
   <data name="DailyLinks.ClaimedReward" xml:space="preserve"><value>Получено {0}</value></data>
   <data name="Referral.MoreTo.One" xml:space="preserve"><value>Ещё {0} приглашённый до уровня {1}</value></data>
   <data name="Referral.MoreTo.Two" xml:space="preserve"><value>Ещё {0} приглашённых до уровня {1}</value></data>

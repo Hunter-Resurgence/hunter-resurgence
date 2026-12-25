@@ -326,6 +326,40 @@ public class NamedAnimalTests : MissionTestBase
     }
 
     [Fact]
+    public void ANamedAnimalInACoatOfALaterContentPackageIsPlacedOnlyForAGameThatHasIt()
+    {
+        var facts = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json")))!;
+        facts["content_coats"]!["1"] = O("""{"event": "christmas", "base_texture": "plain.dds", "coats": [6], "min_content_version": {"6": 17}}""");
+        state = Make("coat.db", Catalogue(["Harvest the angry blonde Test Deer near the lake"], ", \"reserves\": [2, 3]"),
+            rules: new() { ["1/0"] = "harvest; species: Test Deer; female; coat: blonde; reserve: Test Reserve; named animal near (500, -700) m" }, facts: Facts.Parse(facts.ToJsonString()));
+        state.MissionCall(ME, "activate", "mission_id=1"u8.ToArray());
+        Hunt(state);
+        var today = state.Store.CreateToken(ME, launch: "today");
+        state.SetSpeciesContent(ME, today, true);  // no version: today's content, not the later package's
+        Hunt(state);
+        Assert.Empty(Spawn(state.ConnectReply(ME, today)));
+        var session = state.Store.CreateToken(ME, launch: "later");
+        state.SetSpeciesContent(ME, session, true, new(17, ""));
+        Hunt(state);
+        Assert.Single(Spawn(state.ConnectReply(ME, session)));
+        // hosted on a hunt without event content, the placed coat is still what a guest needs, also once the host starts its mission later in the session
+        state.CreateAccount(2, "mate");
+        state.CreateAccount(3, "host");
+        var host = state.Store.CreateToken(3, launch: "host");
+        state.SetSpeciesContent(3, host, true, new(17, ""));
+        state.HostGame(3, host, "start=101&reserve=2&name=Camp&max_players=3"u8.ToArray());
+        state.ConnectReply(3, host, "203.0.113.1");
+        state.HeartbeatReply(3, Events(O("""{"event": 29, "port": 32303, "guid": "9007199254740993", "color": "c73378"}""")));
+        var game = (long)Reply(state.NetworkListReply())[0]!["id"]!;
+        string? Join(int version) => state.JoinGame(2, System.Text.Encoding.ASCII.GetBytes($"start=101&reserve=2&network_id={game}&content_version={version}")).Error;
+        Assert.Null(Join(16));  // no mission: nothing of the later package on the hunt
+        state.MissionCall(3, "activate", "mission_id=1"u8.ToArray());
+        state.ConnectReply(3, host, "203.0.113.1");
+        Assert.Equal("content_missing", Join(16));
+        Assert.Null(Join(17));
+    }
+
+    [Fact]
     public void TestAnIdNeverMovesWhenAnEarlierMissionBecomesPlaceableLater()
     {
         var missions = Catalogue(["Harvest Old Mossback the Test Deer", Lake], OnTest);  // 1: a name with no quotes, not read yet; 2: the lake's animal

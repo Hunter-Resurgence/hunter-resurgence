@@ -164,7 +164,15 @@
   <data name="Settings.CacheGameRunning" xml:space="preserve"><value>Close the game first, then clear its cache.</value></data>
   <data name="Settings.CacheFailed" xml:space="preserve"><value>Some files could not be deleted. Try again later.</value></data>
   <data name="Friends.Title" xml:space="preserve"><value>Friends ({0})</value></data>
-  <data name="Friends.Search" xml:space="preserve"><value>Find other hunters...</value></data>
+  <data name="Friends.Requests" xml:space="preserve"><value>Friend requests ({0})</value></data>
+  <data name="Friends.Filter" xml:space="preserve"><value>Filter friends or find hunters...</value></data>
+  <data name="Friends.Online" xml:space="preserve"><value>Online ({0})</value></data>
+  <data name="Friends.Offline" xml:space="preserve"><value>Offline ({0})</value></data>
+  <data name="Friends.Yours" xml:space="preserve"><value>Your friends ({0})</value></data>
+  <data name="Friends.Others" xml:space="preserve"><value>Other hunters ({0})</value></data>
+  <data name="Friends.SendMessageTo" xml:space="preserve"><value>Send message to {0}</value></data>
+  <data name="Friends.More" xml:space="preserve"><value>More actions for {0}</value></data>
+  <data name="Friends.ViewProfile" xml:space="preserve"><value>View profile</value></data>
   <data name="Friends.SendMessage" xml:space="preserve"><value>Send message</value></data>
   <data name="Friends.Remove" xml:space="preserve"><value>Remove</value></data>
   <data name="Friends.RemoveConfirm" xml:space="preserve"><value>Are you sure that you want to remove {0} from your friends list?</value></data>
@@ -174,12 +182,8 @@
   <data name="Friends.SearchLimit" xml:space="preserve"><value>You searched too often. Try again in an hour.</value></data>
   <data name="Friends.SendRequest" xml:space="preserve"><value>Send friend request</value></data>
   <data name="Friends.RequestSent" xml:space="preserve"><value>Friend request sent</value></data>
-  <data name="Friends.Request" xml:space="preserve"><value>Friend request {0} of {1}</value></data>
-  <data name="Friends.WantsToBe" xml:space="preserve"><value>{0} wants to be your friend!</value></data>
   <data name="Friends.Accept" xml:space="preserve"><value>Accept</value></data>
   <data name="Friends.Decline" xml:space="preserve"><value>Decline</value></data>
-  <data name="Friends.Previous" xml:space="preserve"><value>Previous request</value></data>
-  <data name="Friends.Next" xml:space="preserve"><value>Next request</value></data>
   <data name="Language.Title" xml:space="preserve"><value>Select your language</value></data>
   <data name="Language.English" xml:space="preserve"><value>English</value></data>
   <data name="Language.French" xml:space="preserve"><value>French</value></data>
@@ -274,7 +278,13 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>The game runs with administrator rights; close it from Task Manager or start the launcher as administrator.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Closing the game…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Closing the previous game…</value></data>
-  <data name="Launch.ContentDownload" xml:space="preserve"><value>Downloading game content… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Downloading game content… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentFirst" xml:space="preserve"><value>The community content isn't downloaded yet. Without it, you'll play without event animals and other additions, and can't join hunts that use them.</value></data>
+  <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Play without it</value></data>
+  <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Play now, download later</value></data>
+  <data name="Content.Title" xml:space="preserve"><value>New game content</value></data>
+  <data name="Content.Paused" xml:space="preserve"><value>Paused while the game runs.</value></data>
+  <data name="Launch.ContentCheck" xml:space="preserve"><value>Checking game content…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>The game was not found. Check its folder in the settings.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>The game could not be started.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>The game could not be started: Windows requires administrator rights for it. Open the Properties of the game's program file, go to Compatibility, untick "Run this program as an administrator" (also under "Change settings for all users"), then start again.</value></data>
@@ -1440,7 +1450,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>The community server is run by volunteers. There is no official support and no ticket system: players and the people who run the server answer when they can.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Where to get help</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: ask in #🆘-help, or report a bug as a post in the #bug-reports forum.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>In the launcher, open {0}, then {1}. It makes a zip of the game's logs and settings and a few facts about your PC. Passwords and tokens are removed from the logs; a crash dump, if Windows made one, is added as it is. The zip is sent to the community server at once, which gives you a reference to quote; you can also save a copy to Downloads.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>In the launcher, open {0}, then {1}. It makes a zip of the game's logs and settings and a few facts about your PC. Passwords and tokens are removed from the logs; a crash dump, if Windows made one, is added as it is. If the game froze, a small record of its memory is added too. The zip is sent to the community server at once, which gives you a reference to quote; you can also save a copy to Downloads.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: you can also file a bug or an idea on the project's issue tracker. It is not a support desk.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Questions about your backup or account? Ask on Discord</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1543,7 +1553,7 @@
   <data name="Footer.YourData" xml:space="preserve"><value>Your data</value></data>
   <data name="Restore.Title" xml:space="preserve"><value>Restore your backup</value></data>
   <data name="Restore.Intro" xml:space="preserve"><value>Upload the zip the backup tool made. An operator checks it by hand and, if all is well, restores your inventory, wallet, skills, statistics, achievements, trophies, loadouts and missions on this server.</value></data>
-  <data name="Restore.Hint" xml:space="preserve"><value>Uploading a backup replaces your profile on this server: items, wallet, skills, statistics, achievements, trophies, lodges, loadouts and missions. Hunts you played here stay, and so do the items you bought in the store here.</value></data>
+  <data name="Restore.Hint" xml:space="preserve"><value>Uploading a backup replaces your profile on this server: items, wallet, statistics, achievements, trophies, lodges, loadouts and missions. Hunts you played here stay, and so do the items you bought, won or were given here and the trophies you won here. No skill is lowered: each keeps the higher of your value here and the backup's.</value></data>
   <data name="Restore.Rule1" xml:space="preserve"><value>Use a backup made in My account mode. The operator is shown whether it was made for the Steam account you signed in with; that is a hint, not proof.</value></data>
   <data name="Restore.Rule2" xml:space="preserve"><value>A backup can be restored once. If you have not played on this server yet, your account then takes the user id and name of the backup.</value></data>
   <data name="Restore.Rule3" xml:space="preserve"><value>Every zip is kept for an operator to check by hand. Nothing is restored automatically, so it can take a while.</value></data>
@@ -1648,7 +1658,7 @@
   <data name="Claim.Yes" xml:space="preserve"><value>yes</value></data>
   <data name="Claim.No" xml:space="preserve"><value>no</value></data>
   <data name="Claim.UseName" xml:space="preserve"><value>Use my old name</value></data>
-  <data name="Claim.Warning" xml:space="preserve"><value>This replaces your items, skills, achievements, trophies, lodges and loadouts on this server with the old profile. Missions you did here stay. The old profile has no loadouts or missions: old ones only come from your own backup zip. Items you bought in the store here, and items and trophies you won here, stay. If you already restored your own backup, nothing of it is replaced: the claim only adds what the backup lacks. Hunts, kills and photos you made here stay. You can claim only one profile.</value></data>
+  <data name="Claim.Warning" xml:space="preserve"><value>This replaces your items, achievements, trophies, lodges and loadouts on this server with the old profile. Your wallet and the missions you did here stay. The old profile has no loadouts or missions: old ones only come from your own backup zip. Items you bought, won or were given here, and trophies you won here, stay. No skill is lowered: each keeps the higher of your value here and the old profile's. If you already restored your own backup, nothing of it is replaced: the claim only adds what the backup lacks. Hunts, kills and photos you made here stay. You can claim only one profile.</value></data>
   <data name="Claim.Button" xml:space="preserve"><value>Claim this profile</value></data>
   <data name="Claim.State.waiting" xml:space="preserve"><value>Your claim for {0} (made {1}) is waiting for an operator.</value></data>
   <data name="Claim.State.restored" xml:space="preserve"><value>Your old profile {0} was restored ({1}).</value></data>
@@ -1659,6 +1669,7 @@
   <data name="Data.Intro" xml:space="preserve"><value>What this server keeps about you, and how to get rid of it.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>What is stored</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Your account and game data (hunts, scores, messages), your pictures (and the copies of them with your harvest card for share links, deleted from our storage with the picture; previews that other sites cached expire there on their own), the backup zips and problem reports you send, your Discord id if you link it, and connection data. Other hunters can see your handle, hunts, scores and pictures.</value></data>
+  <data name="Data.Stored.Hang" xml:space="preserve"><value>If the game freezes, a problem report can also hold a small technical record of it: the program files loaded in the game (name, version, size, checksum, date stamp, place in memory, and the name and ID of their symbol file), the game's threads and where in the program each of them was, your processor and Windows version, and some numbers from the game's memory. It is made to leave out your texts, names and passwords. Problem reports are deleted after 30 days; while an account is banned or on hold, its reports are kept longer.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Deleting your data</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Sign in, open Restore your backup and use Delete my data. It deletes your account, game data, pictures and zips, and signs you out. A few records stay a short time or for security (for example a ban), and your data leaves our backups as old ones are deleted.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Terms of use</value></data>
@@ -1785,7 +1796,8 @@
   <data name="WebView.NotLoaded" xml:space="preserve"><value>The launcher's window has not appeared after 20 seconds. Restart the launcher without hardware acceleration? The launcher remembers this choice. Yes restarts it, No keeps waiting.</value></data>
   <data name="WebView.Last" xml:space="preserve"><value>The launcher's window did not appear, even without hardware acceleration. Update your graphics driver and Microsoft Edge WebView2, then start the launcher again. What happened is written in launcher.log, in the folder %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Report a problem</value></data>
-  <data name="Report.Info" xml:space="preserve"><value>Sends the game's and the launcher's logs and crash events (WebView2's included) to the community server so we can help. Kept 30 days.</value></data>
+  <data name="Report.Info" xml:space="preserve"><value>Sends the game's and the launcher's logs and crash events (WebView2's included) to the community server so we can help. If the game froze, a small record of its memory goes with them. Kept 30 days; longer while an account is banned or on hold.</value></data>
+  <data name="Report.HangAsk" xml:space="preserve"><value>Send the record of the freeze as well? If you choose No, the report is sent without it.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Collecting the files…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>The report holds these files:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>These could not be read and are left out:</value></data>
@@ -1801,10 +1813,15 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>The problem report could not be sent: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Something went wrong? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Send problem reports?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>If the game fails to start, the launcher can send us its own log, the game's logs, Windows crash events of the game, the launcher and WebView2, and the game's last crash dump so we can fix it.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>If the game fails to start, the launcher can send us its own log, the game's logs, Windows crash events of the game, the launcher and WebView2, and the game's last crash dump so we can fix it. If the game froze, it can also send a small record of the game's memory.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Show files</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Send automatically</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Ask me each time</value></data>
+  <data name="Report.NoticeTitle" xml:space="preserve"><value>New in automatic problem reports</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>You let the launcher send problem reports by itself. New: if the game froze, such a report now also holds a small memory dump of the game. Among other things it shows which parts of the game were running and the names of the program files loaded in it. It is made to leave out your texts, names and passwords. The page “{0}” says everything it holds and how long it is kept.</value></data>
+  <data name="Report.NoticeWith" xml:space="preserve"><value>Send it too</value></data>
+  <data name="Report.NoticeWithout" xml:space="preserve"><value>Send reports without it</value></data>
+  <data name="Report.NoticeOff" xml:space="preserve"><value>Stop automatic reports</value></data>
   <data name="Report.ErrSignIn" xml:space="preserve"><value>You are not signed in. Sign in again and try once more.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>The community server did not accept the report.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>The report is too big to send. Save it instead.</value></data>
@@ -1956,6 +1973,7 @@ Off: the launcher starts it directly.</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Not reachable yet</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>You cannot join this game: the host's connection is not supported (the game cannot connect over IPv6). Ask the host to update the launcher and start the game again.</value></data>
   <data name="Join.ContentMissing" xml:space="preserve"><value>This hunt uses content your launcher hasn't downloaded yet. Restart the launcher to get it.</value></data>
+  <data name="Launch.SignedOut" xml:space="preserve"><value>Your sign-in has ended. Sign in again.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>The map and the host's setup are only shown to players who may join this game.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ at the normal rate, bonuses left out.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Bonus events in this period:</value></data>
@@ -2019,10 +2037,7 @@ Off: the launcher starts it directly.</value></data>
   <data name="Referral.Share" xml:space="preserve"><value>Send the link to a friend. When they have signed up and entered your code, their progress shows here.</value></data>
   <data name="Referral.FriendsOnly" xml:space="preserve"><value>Share your code with friends, not in other players' games.</value></data>
   <data name="Referral.Progress" xml:space="preserve"><value>See your recruits' progress</value></data>
-  <data name="Referral.Summary" xml:space="preserve"><value>Qualified recruits: {0} · next reward level: {1}</value></data>
-  <data name="Referral.SummaryAll" xml:space="preserve"><value>Qualified recruits: {0} · every reward level reached</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Qualified recruits: {0}</value></data>
-  <data name="Referral.LevelsCount" xml:space="preserve"><value>Counted for the levels: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Got a friend's code?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Referral code</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Enter code</value></data>
@@ -2047,7 +2062,7 @@ Off: the launcher starts it directly.</value></data>
   <data name="Referral.OfScore" xml:space="preserve"><value>{0} of {1}</value></data>
   <data name="Referral.Rewards" xml:space="preserve"><value>Reward levels</value></data>
   <data name="Referral.TierAll" xml:space="preserve"><value>Every level is reached.</value></data>
-  <data name="Referral.TierHead" xml:space="preserve"><value>Qualified recruits</value></data>
+  <data name="Referral.TierHead" xml:space="preserve"><value>Recruits</value></data>
   <data name="Referral.Reached" xml:space="preserve"><value>Reached</value></data>
   <data name="Referral.Tba" xml:space="preserve"><value>Reward to be announced</value></data>
   <data name="Referral.ExtraTier" xml:space="preserve"><value>Each further recruit: {0}</value></data>
@@ -2410,12 +2425,12 @@ Off: the launcher starts it directly.</value></data>
   <data name="Referral.Linked" xml:space="preserve"><value>Linked</value></data>
   <data name="Referral.NotLinked" xml:space="preserve"><value>Not linked</value></data>
   <data name="Referral.NotQualified" xml:space="preserve"><value>Not qualified yet</value></data>
+  <data name="Referral.NotCounted" xml:space="preserve"><value>Qualified, but not counted</value></data>
   <data name="Referral.Money" xml:space="preserve"><value>Money</value></data>
   <data name="Referral.Gear" xml:space="preserve"><value>Gear</value></data>
   <data name="Referral.Further" xml:space="preserve"><value>Each further recruit</value></data>
   <data name="Referral.WithDiscord" xml:space="preserve"><value>with Discord linked</value></data>
-  <data name="Referral.DiscordCount" xml:space="preserve"><value>Recruits with Discord linked: {0}</value></data>
-  <data name="Referral.OfRecruits" xml:space="preserve"><value>{0} of {1} qualified recruits</value></data>
+  <data name="Referral.OfRecruits" xml:space="preserve"><value>{0} of {1} recruits</value></data>
   <data name="DailyLinks.ClaimedReward" xml:space="preserve"><value>{0} claimed</value></data>
   <data name="Referral.MoreTo.One" xml:space="preserve"><value>{0} more recruit for level {1}</value></data>
   <data name="Referral.MoreTo.Two" xml:space="preserve"><value>{0} more recruits for level {1}</value></data>

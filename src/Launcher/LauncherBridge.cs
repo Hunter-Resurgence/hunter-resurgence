@@ -55,7 +55,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     DirectMode? direct = null, Func<ProcessStartInfo, string, GameLaunch, long, GameStart>? startDirect = null, TimeSpan? connectEvery = null, Func<string>? winHttp = null, TimeSpan? leftOverWithin = null, TimeSpan? noWindowWithin = null, TimeSpan? routerWithin = null, Func<long?>? availableMemory = null,
     string? movedFiles = null, TimeSpan? modsWithin = null, Func<string, bool>? blocks = null, Func<string, bool>? blocksReadOnly = null, TimeSpan? scanWithin = null, Prefs? prefs = null, Action? savePrefs = null, Func<string?, TimeSpan, bool>? legacyDue = null, Dxvk? dxvk = null, Func<string, bool>? dpiAware = null,
     GameOwner? owner = null, Func<IDisposable?>? startLock = null, Func<string, IReadOnlyList<ClientCopy>>? copies = null, Func<IReadOnlyList<ClientCopy>, TimeSpan, Task<bool>>? stopCopies = null, ContentPackages? content = null,
-    Func<int, int, Func<bool>, TimeSpan, bool, Task>? gamma = null, Func<int>? gammaRun = null, Action? missionsChanged = null) : ILauncherBridge
+    Func<int, int, Func<bool>, TimeSpan, bool, Task>? gamma = null, Func<int>? gammaRun = null, Action? missionsChanged = null, TimeSpan? contentNoticeAfter = null, Func<string?>? session = null) : ILauncherBridge
 {
     readonly GameOwner owner = owner ?? new();
 
@@ -72,8 +72,9 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         dpiAware: exe => DpiCompat.Aware(Microsoft.Win32.Registry.CurrentUser, Microsoft.Win32.Registry.LocalMachine, exe), owner: GameOwner.Launcher, startLock: () => GameStartLock.TryTake(),
         copies: exe => ClientCopies.Read(exe), stopCopies: (left, grace) => GameFiles.StopCopiesAsync(left, grace, bridgeLog), content: env.Content,
         gamma: (run, pid, running, step, windowed) => Gamma.KeepAsync(Borderless.Win32, env.Gamma, () => Gamma.Read(env.Settings.OptionsFile is { } f ? Path.Combine(GameFiles.AppData, f) : null), pid, running, step, run: run, windowed: windowed), gammaRun: env.Gamma.Begin,
-        missionsChanged: running is null ? null : running.NoteMissions)
-    { }
+        missionsChanged: running is null ? null : running.NoteMissions, session: () => cookie?.Value) =>
+        // a launcher update goes first
+        StartBackgroundContent(updater is null ? null : () => updater.Pending || updater.Checking, metered: MeteredNetwork.Now);
 
     static ProblemReporter Reporter(LauncherEnv env, ServerCookie? cookie)
     {
@@ -85,7 +86,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         return new(new Diagnostics(() => env.Install, settings, env.Version, history.Load, installChecks: () => env.Checks.RunAsync(false).GetAwaiter().GetResult(), launcherLog: LauncherLog.Default.FilePath,
             connection: () => env.Install is { } g ? env.Direct.Describe(g.ClientExe) : null, clockOffset: () => env.Clock.Offset,
             movedFiles: () => GameFolderMods.Newest(GameFolderMods.RootNextTo(env.PrefsPath), env.Install is { } g ? Path.GetDirectoryName(g.ClientExe) : null),
-            webView2: () => Microsoft.Web.WebView2.Core.CoreWebView2Environment.GetAvailableBrowserVersionString(), clientCopies: exe => ClientCopies.Read(exe, true), renderer: env.Dxvk.Describe, dxvkLogs: env.Dxvk.Logs, launcherSettings: () => Prefs.Read(env.PrefsPath) is null ? null : env.Prefs), env.Prefs, env.Save, http, cookie);
+            webView2: () => Microsoft.Web.WebView2.Core.CoreWebView2Environment.GetAvailableBrowserVersionString(), clientCopies: exe => ClientCopies.Read(exe, true), renderer: env.Dxvk.Describe, dxvkLogs: env.Dxvk.Logs, launcherSettings: () => Prefs.Read(env.PrefsPath) is { } saved ? env.Prefs.WithSkipPatchesOf(saved) : null), env.Prefs, env.Save, http, cookie);
     }
 
     /// <summary>The last game start this watcher saw; null before any.</summary>
@@ -231,7 +232,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     // #1812: the game folder is written by one launcher at a time: a move of its files waits for no start, it is refused while another launcher is starting its game
     FileMove Locked(Func<FileMove> move)
     {
-        using var held = startLock?.Invoke();
+        using var held = TakeStartLock();
         if (startLock is not null && held is null)
         {
             log?.LogWarning("The files were not moved: another launcher is starting the game");
@@ -395,7 +396,8 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         if (startLock is not null)
         {
             using var probe = startLock();
-            if (probe is null)
+            // this launcher's own download swapping the folder is no other launcher: the content step waits for it
+            if (probe is null && background?.Swapping != true)
             {
                 log?.LogWarning("The game is not started: another launcher is starting it");
                 return Result.Fail("Launch.OtherGame");
@@ -404,13 +406,22 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         return isRunning(g.ClientExe) ? WaitForPrevious(g.ClientExe, peek: true) : null;
     }
 
+    /// <summary>The game-start lock, after the moment this launcher's own content download holds it for a swap.</summary>
+    IDisposable? TakeStartLock()
+    {
+        var held = startLock?.Invoke();
+        for (var since = Environment.TickCount64; startLock is not null && held is null && background?.Swapping == true && Environment.TickCount64 - since < 10_000; held = startLock())
+            Thread.Sleep(50);
+        return held;
+    }
+
     Result StartOne(GameLaunch launch)
     {
         var url = launch.Url;
         if (install() is not { } g || !File.Exists(g.ClientExe)) return Result.Fail("Launch.NoGame");
         if (url.Any(c => char.IsWhiteSpace(c) || c == '"')) return Result.Fail("Launch.Failed");
         // #1812: one start at a time on this PC, whichever launcher it is: held from the check of the running game to the end of the start (the Steam retry included), so two launchers never both pass that check
-        using var starting = startLock?.Invoke();
+        using var starting = TakeStartLock();
         if (startLock is not null && starting is null)
         {
             log?.LogWarning("The game is not started: another launcher is starting it");
@@ -655,6 +666,24 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     /// <summary>The content download of this start for the status line; null when none runs.</summary>
     public ContentDownload? ContentDownload => download?.Value;
     volatile System.Runtime.CompilerServices.StrongBox<ContentDownload>? download;
+    /// <summary>Ends the content step of the start that runs now.</summary>
+    volatile CancellationTokenSource? skip;
+    public void SkipContentDownload() => skip?.Cancel();
+
+    /// <summary>The download of newly published content while the launcher is open; null until <see cref="StartBackgroundContent"/>.</summary>
+    ContentBackground? background;
+    public ContentDownload? BackgroundContent => background?.Shown?.Download;
+    public bool BackgroundContentPaused => background?.Shown is { Paused: true };
+    public void CloseBackgroundContent() => background?.Close();
+
+    /// <summary>Lets the content download itself while the launcher is open (<see cref="ContentBackground"/>); nothing without content packages.</summary>
+    /// <param name="holdBack">True while something goes first: a launcher update.</param>
+    internal void StartBackgroundContent(Func<bool>? holdBack = null, TimeSpan? every = null, TimeSpan? tick = null, Func<bool>? metered = null, TimeSpan? spread = null)
+    {
+        if (content is null || background is not null) return;
+        background = new(content, () => install() is { } g && isRunning(g.ClientExe), startLock ?? (() => Stream.Null), () => session?.Invoke(), () => StartStateChanged?.Invoke(), holdBack, log, every, tick, metered) { Spread = spread ?? TimeSpan.FromHours(1) };
+        _ = background.RunAsync();
+    }
 
     /// <summary>
     /// The content packages follow the server's signed list while no game runs (docs/launcher.md#content-packages). Asked before the server's launch endpoint, so that the server's grace for a multiplayer start and the launch's access token do not age while a download holds the start, and
@@ -665,24 +694,35 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         if (content is null || install() is not { } g || !File.Exists(g.ClientExe)) return null;
         // this launcher is starting while it downloads: a second Play says "already starting" (RefuseStart, StartGame)
         if (Interlocked.Exchange(ref starting, 1) == 1) return null;
+        // a sync that takes a while shows its line, with the button, also before there is a figure (the list, the block lists, the wait for the background download)
+        var slow = new Timer(_ => { if (Interlocked.CompareExchange(ref download, new(new(0, 0)), null) is null) StartStateChanged?.Invoke(); }, null, contentNoticeAfter ?? TimeSpan.FromSeconds(2), Timeout.InfiniteTimeSpan);
         try
         {
+            var cancel = skip = new();  // never disposed: a press that comes late then does nothing
+            // the background download ends first, its swap included: this start shows the window and goes on with what was loaded
+            using var turn = background is null ? null : Task.Run(() => background.YieldAsync(cancel.Token)).GetAwaiter().GetResult();
+            // taken and released on this thread (a mutex), after the background download let it go
             using var held = startLock?.Invoke();
             if (startLock is not null && held is null) { log?.LogInformation("The content packages are not checked: another launcher is starting the game"); return null; }
-            Task.Run(() => SyncContent(content, g.ClientExe, addons.Contains(ContentPackages.FlocksAddon))).GetAwaiter().GetResult();
+            var why = Task.Run(() => content.SyncAsync(() => isRunning(g.ClientExe), (done, total) => { download = new(new(done, total)); StartStateChanged?.Invoke(); }, addons.Contains(ContentPackages.FlocksAddon), cancel.Token, session)).GetAwaiter().GetResult();
+            if (turn is not null) turn.Done = why is null;
             var (version, flocks) = content.Mounted;
             // every add-on is in the permanent package; the ducks also need their flocks' package
             return version > 0 ? new(version, [.. addons.Where(a => flocks || a != ContentPackages.FlocksAddon)]) : null;
         }
-        finally { Volatile.Write(ref starting, 0); }
-    }
-
-    async Task SyncContent(ContentPackages packages, string exe, bool flocks)
-    {
-        try { await packages.SyncAsync(() => isRunning(exe), (done, total) => { download = new(new(done, total)); StartStateChanged?.Invoke(); }, flocks); }
         // the content step never fails a start, whatever it throws
-        catch (Exception e) { log?.LogWarning(e, "The content packages were not updated, the game starts anyway"); }
-        finally { if (Interlocked.Exchange(ref download, null) is not null) StartStateChanged?.Invoke(); }
+        catch (Exception e)
+        {
+            log?.LogWarning(e, "The content packages were not updated, the game starts anyway");
+            return null;
+        }
+        finally
+        {
+            slow.DisposeAsync().AsTask().GetAwaiter().GetResult();  // gone, with its callback done, before the line is taken away
+            if (Interlocked.Exchange(ref download, null) is not null) StartStateChanged?.Invoke();
+            skip = null;
+            Volatile.Write(ref starting, 0);
+        }
     }
 
     /// <summary>A text key while a start waits for the previous game or "Close the game" works; null otherwise.</summary>
@@ -961,6 +1001,8 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     public Task<ProblemReport> BuildReportAsync(string trigger) => reports is null ? rest.BuildReportAsync(trigger) : reports.BuildAsync(trigger);
     public Task<ReportSent> SendReportAsync(ProblemReport report) => reports is null ? rest.SendReportAsync(report) : reports.SendAsync(report);
     public string SaveReport(ProblemReport report) => reports is null ? rest.SaveReport(report) : reports.Save(report);
+    public bool ReportNoticeDue => reports?.NoticeDue ?? rest.ReportNoticeDue;
+    public void AnswerReportNotice(string consent, bool withDump) { if (reports is null) rest.AnswerReportNotice(consent, withDump); else reports.AnswerNotice(consent, withDump); }
     public string ReportConsent
     {
         get => reports?.Consent ?? rest.ReportConsent;
@@ -1123,8 +1165,8 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         finally { GameProcess.Frameless = false; }
         // off: -nosentry in the arguments; redirected: the call that starts the reporter was retargeted at the launcher's routine as well
         var reporter = redirected ? "redirected" : "off";
-        if (game is null) log?.LogWarning("The game did not start, mode {Mode}, connection {Connection} ({Why}), host patch {Patch}, crash reporter {Reporter}", mode, connection ?? "none", why, patch ?? "none", reporter);
-        else log?.LogInformation("Game process started, mode {Mode}, connection {Connection} ({Why}), host patch {Patch}, crash reporter {Reporter}", mode, connection ?? "none", why, patch ?? "none", reporter);
+        if (game is null) log?.LogWarning("The game did not start, mode {Mode}, connection {Connection} ({Why}), host patch {Patch}, crash reporter {Reporter}{Skipped}", mode, connection ?? "none", why, patch ?? "none", reporter, GameProcess.SkipNote ?? "");
+        else log?.LogInformation("Game process started, mode {Mode}, connection {Connection} ({Why}), host patch {Patch}, crash reporter {Reporter}{Skipped}", mode, connection ?? "none", why, patch ?? "none", reporter, GameProcess.SkipNote ?? "");
         lodges = game is not null && GameProcess.LodgePatches;
         if (game is not null) owner.Set(game); // from now on this launcher's own (#1812): the only game it closes, ends, watches or brings forward
         return game is null ? null : new(game, mode, DateTimeOffset.Now, asked, Stopwatch.StartNew(), Connection: connection, Patch: patch, Url: url, Param: param, Preflight: preflight, Renderer: dxvkPlan,
