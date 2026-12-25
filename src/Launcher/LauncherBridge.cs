@@ -113,7 +113,6 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     public const string BrowserSwitches = "--disable-background-networking --disable-component-update --disable-sync --disable-client-side-phishing-detection --no-pings --disable-quic";
 
     public bool JoinsLodges => lodges;
-    public bool ContentNeedsSignIn => content?.NeedsSignIn == true;
     public bool HasContentFolder => HrCore.HasContent(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), LauncherProfile.Current);
     public bool AcceptsPayload => HrCore.AcceptsPayload();
     volatile bool lodges;
@@ -710,7 +709,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
             await using var slow = new Timer(_ => { if (Interlocked.CompareExchange(ref download, new(new(0, 0)), null) is null) StartStateChanged?.Invoke(); }, null, contentNoticeAfter ?? TimeSpan.FromSeconds(2), Timeout.InfiniteTimeSpan);
             // the background download ends first: this start shows the window and goes on with what was loaded
             using var turn = background is null ? null : await background.YieldAsync(cancel);
-            var why = await packages.SyncAsync(() => isRunning(exe), (done, total) => { download = new(new(done, total)); StartStateChanged?.Invoke(); }, flocks, cancel, session?.Invoke());
+            var why = await packages.SyncAsync(() => isRunning(exe), (done, total) => { download = new(new(done, total)); StartStateChanged?.Invoke(); }, flocks, cancel, session);
             if (turn is not null) turn.Done = why is null;
         }
         // the content step never fails a start, whatever it throws

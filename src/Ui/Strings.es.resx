@@ -1969,7 +1969,7 @@ Desactivado: el launcher lo inicia directamente.</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Aún no accesible</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>No puedes unirte a esta partida: la conexión del anfitrión no es compatible (el juego no puede conectarse por IPv6). Pide al anfitrión que actualice el launcher y vuelva a iniciar la partida.</value></data>
   <data name="Join.ContentMissing" xml:space="preserve"><value>Esta cacería usa contenido que tu launcher aún no ha descargado. Reinicia el launcher para obtenerlo.</value></data>
-  <data name="Join.ContentSignIn" xml:space="preserve"><value>Esta cacería usa contenido que tu launcher aún no ha descargado. Vuelve a iniciar sesión para obtenerlo.</value></data>
+  <data name="Launch.SignedOut" xml:space="preserve"><value>Tu sesión ha terminado. Vuelve a iniciar sesión.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>El mapa y el equipo del anfitrión solo se muestran a los jugadores que pueden unirse a esta partida.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ a la tarifa normal, sin bonificaciones.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Eventos de bonificación en este periodo:</value></data>

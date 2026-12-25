@@ -118,10 +118,11 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
     public bool NeedsSignIn { get; private set; }
 
     /// <summary>Brings the folder to the signed list. Null: it is in step (or the server publishes no list: the folder is left alone); else why it was left as it was. <paramref name="progress"/> gets the bytes done and the bytes to download when a download starts and then about once per MiB.
-    /// <paramref name="gameRunning"/> is asked at the start and again at the commit boundary, after the last hash. <paramref name="cancel"/> ends the download: the folder stays as it was, what was loaded stays for the next sync. Nothing else limits how long a sync may take. <paramref name="session"/>: the player's sign-in, sent with every request over https; null when signed out. With <paramref name="flocks"/> the add-on <see cref="FlocksAddon"/> is on for the start that follows, so the game is to mount <see cref="FlocksPackage"/> too; else that package is moved out of the folder; when it cannot be (a file of it is held open) it stays mounted and a warning is logged.</summary>
-    public async Task<string?> SyncAsync(Func<bool> gameRunning, Action<long, long>? progress = null, bool flocks = false, CancellationToken cancel = default, string? session = null, Func<IDisposable?>? background = null)
+    /// <paramref name="gameRunning"/> is asked at the start and again at the commit boundary, after the last hash. <paramref name="cancel"/> ends the download: the folder stays as it was, what was loaded stays for the next sync. Nothing else limits how long a sync may take. <paramref name="session"/>: the player's sign-in as it is at each request, sent with every request over https; null when signed out. With <paramref name="flocks"/> the add-on <see cref="FlocksAddon"/> is on for the start that follows, so the game is to mount <see cref="FlocksPackage"/> too; else that package is moved out of the folder; when it cannot be (a file of it is held open) it stays mounted and a warning is logged.</summary>
+    public async Task<string?> SyncAsync(Func<bool> gameRunning, Action<long, long>? progress = null, bool flocks = false, CancellationToken cancel = default, Func<string?>? session = null, Func<IDisposable?>? background = null)
     {
         Mounted = default;
+        NeedsSignIn = false;
         seen.Clear();
         // the game keeps its archives open for the whole session
         if (gameRunning()) { log?.LogInformation("The content packages are not checked: a game runs"); return "a game runs"; }
@@ -129,7 +130,6 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         running = limit;
         signedIn = session;
-        NeedsSignIn = false;
         refused.Clear();
         HeldFolder? parentDir = null;
         try
@@ -150,7 +150,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
                 Sweep(live, ct);
                 Sweep(Parked, ct);
             }
-            if (signedIn is not null && signedIn == bannedSession) throw new HttpRequestException("the server refused this account");
+            if (signedIn?.Invoke() is { } now && now == bannedSession) throw new HttpRequestException("the server refused this account");
             ReadWholeOnly();
             if (await Get("/content/list", MaxList, ListWithin, ct) is not { } list)
             {
@@ -201,7 +201,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
 
     /// <summary>The list the server publishes now when the folder was not brought to it: what a background download has to do; null when there is nothing (no list, or the recorded one). Only the list and its signature are asked for, so asking often costs next to nothing.
     /// Throws as a failed sync would (<see cref="NeedsSignIn"/> says when a sign-in is what is missing).</summary>
-    public async Task<byte[]?> PublishedIsNewAsync(string? session, CancellationToken ct)
+    public async Task<byte[]?> PublishedIsNewAsync(Func<string?>? session, CancellationToken ct)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         running = limit;
@@ -209,7 +209,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
         NeedsSignIn = false;
         try
         {
-            if (signedIn is not null && signedIn == bannedSession) throw new HttpRequestException("the server refused this account");
+            if (signedIn?.Invoke() is { } now && now == bannedSession) throw new HttpRequestException("the server refused this account");
             if (await Get("/content/list", MaxList, ListWithin, limit.Token) is not { } list) return null;
             if (Directory.Exists(live) && File.Exists(Installed) && FileSwap.ReadAll(Installed).AsSpan().SequenceEqual(list)) return null;
             var signature = await Get("/content/list.sig", MaxSignature, ListWithin, limit.Token) ?? throw new InvalidDataException("the list has no signature");
@@ -535,13 +535,14 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
     {
         var path = request.RequestUri!.OriginalString;
         // the one place every content request passes: the player's sign-in goes to the configured server only, over https (its client follows no redirect), and into no message
-        if (signedIn is not null && http.BaseAddress?.Scheme == Uri.UriSchemeHttps) request.Headers.TryAddWithoutValidation("Cookie", $"{ServerSessionApi.Cookie}={signedIn}");
+        var sent = signedIn?.Invoke();
+        if (sent is not null && http.BaseAddress?.Scheme == Uri.UriSchemeHttps) request.Headers.TryAddWithoutValidation("Cookie", $"{ServerSessionApi.Cookie}={sent}");
         quiet.CancelAfter(stall);
         HttpResponseMessage answer;
         try { answer = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, quiet.Token); }
         catch (Exception e) when (e is HttpRequestException or IOException || (e is OperationCanceledException && !ct.IsCancellationRequested)) { throw Break(path, e); }
         if (answer.StatusCode == HttpStatusCode.Unauthorized) NeedsSignIn = true;
-        if (answer.StatusCode == HttpStatusCode.Forbidden && signedIn is not null && await SaysBanned(answer, quiet.Token)) bannedSession = signedIn;
+        if (answer.StatusCode == HttpStatusCode.Forbidden && sent is not null && await SaysBanned(answer, quiet.Token)) bannedSession = sent;
         if (answer.StatusCode is not (HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests) && (int)answer.StatusCode < 500) return answer;
         using (answer) throw new Broken($"{path}: the server answered {(int)answer.StatusCode}", answered: true);
     }
@@ -559,7 +560,8 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
     }
 
     /// <summary>The sign-in of the sync that runs now, and the one the server refused as banned: it is not asked again with that.</summary>
-    string? signedIn, bannedSession;
+    Func<string?>? signedIn;
+    string? bannedSession;
 
     /// <summary>One read of an answer's body, within the stall limit.</summary>
     async Task<int> Read(string path, Stream body, byte[] buffer, CancellationTokenSource quiet, CancellationToken ct)

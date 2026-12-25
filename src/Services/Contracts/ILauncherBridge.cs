@@ -10,9 +10,6 @@ public interface ILauncherBridge
     bool JoinsLodges => false;
     /// <summary>The profile's content folder holds an archive the game would find (the rule of hr_core's content folder patch): the most the launcher knows before it starts the game that it will mount the content, so a join says so (<c>species_content</c>). Whether the fixes then apply on this exe is told by the start itself (<see cref="GameLaunch.SpeciesReport"/>).</summary>
     bool HasContentFolder => false;
-
-    /// <summary>The content step of the last start was refused for want of a sign-in (401): what is then missing comes by signing in, not by a restart.</summary>
-    bool ContentNeedsSignIn => false;
     /// <summary>The launcher's <c>hr_core.dll</c> accepts a signed payload (it was built with a payload key: it exports <c>payload_keyed</c>). When false a launch's payload is never fetched or handed over: the game starts with the seed and launch id only. The website's stub says false.</summary>
     bool AcceptsPayload => false;
     /// <summary>Opens a folder in Explorer; a failure is a <see cref="Result"/> whose Error is a text key (<c>Settings.NoFolder</c>).</summary>

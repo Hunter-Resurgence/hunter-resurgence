@@ -93,9 +93,9 @@ public sealed class ContentBackground(ContentPackages packages, Func<bool> gameR
         var done = false;
         try
         {
-            if (await packages.PublishedIsNewAsync(signIn, ct) is not { } published) { done = true; return; }
+            if (await packages.PublishedIsNewAsync(session, ct) is not { } published) { done = true; return; }
             lock (gate) (list, paused) = (published, false);
-            var why = await packages.SyncAsync(gameRunning, (d, t) => { lock (gate) progress = new(d, t); changed(); }, cancel: ct, session: signIn, background: startLock);
+            var why = await packages.SyncAsync(gameRunning, (d, t) => { lock (gate) progress = new(d, t); changed(); }, cancel: ct, session: session, background: startLock);
             done = why is null;
         }
         catch (Exception e) when (!ct.IsCancellationRequested) { log?.LogInformation("The background download of the content packages failed: {Why}", e.Message); }

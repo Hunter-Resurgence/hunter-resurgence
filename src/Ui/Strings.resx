@@ -1969,7 +1969,7 @@ Off: the launcher starts it directly.</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Not reachable yet</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>You cannot join this game: the host's connection is not supported (the game cannot connect over IPv6). Ask the host to update the launcher and start the game again.</value></data>
   <data name="Join.ContentMissing" xml:space="preserve"><value>This hunt uses content your launcher hasn't downloaded yet. Restart the launcher to get it.</value></data>
-  <data name="Join.ContentSignIn" xml:space="preserve"><value>This hunt uses content your launcher hasn't downloaded yet. Sign in again to get it.</value></data>
+  <data name="Launch.SignedOut" xml:space="preserve"><value>Your sign-in has ended. Sign in again.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>The map and the host's setup are only shown to players who may join this game.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ at the normal rate, bonuses left out.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Bonus events in this period:</value></data>
