@@ -916,6 +916,111 @@ public partial class RestoreKeepTests : StateTestBase
         RestoreWith(Other);
     }
 
+    // ---- third review: the count in time order, lodges
+
+    const string ZipLodge = """{"id": 61, "lodge_type_id": 780, "name": "Zip lodge", "animal_slots": [{"trophy_id": 30}], "weapon_slots": []}""";
+
+    void RestoreWithLodge(string? lodge, bool wallet = true)
+    {
+        File.Delete(Path.Combine(tmp, "backup.zip"));
+        Restorer.Import(state, Zip(Other, lodge, wallet), ME, tmp);
+    }
+
+    [Theory]
+    [InlineData(true)]  // given
+    [InlineData(false)]  // bought, the zip's wallet replaces the account's
+    public void TestALodgeGotHereStaysEmptyWhenABackupWithItIsFollowedByOneWithout(bool given)
+    {
+        if (given) Assert.True(state.GrantItems(ME, 780));
+        else Buy(780);
+        RestoreWithLodge(ZipLodge);
+
+        RestoreWithLodge(null);
+
+        Assert.Equal((1, 1L), (Owned(780).Length, LodgesOfType(780)));
+        using var con = state.Store.Open(ME);
+        var mine = con.Rows("SELECT node FROM lodges WHERE account_id = $a AND source = ?", State.LodgeOne).Select(r => JsonNode.Parse((string)r[0])!).Single(n => (long?)n["lodge_type_id"] == 780);
+        Assert.True((long)mine["id"]! >= State.ServerLodgeBase);  // the server's own, not the backup's
+        Assert.Empty(mine["animal_slots"]!.AsArray());
+    }
+
+    [Fact]
+    public void TestALodgeIsNotASecondOneWhereTheNextBackupBringsOne()
+    {
+        Assert.True(state.GrantItems(ME, 780));
+        RestoreWithLodge(ZipLodge);
+
+        RestoreWithLodge(ZipLodge);
+
+        Assert.Equal(1L, LodgesOfType(780));
+    }
+
+    [Fact]
+    public void TestARefundedOrRevokedLodgeDoesNotComeBack()
+    {
+        Buy(780);
+        RestoreWithLodge(ZipLodge, wallet: false);  // the claim or public zip pays it back
+        RestoreWithLodge(null);
+        Assert.Equal(0L, LodgesOfType(780));
+
+        Assert.True(state.GrantItems(ME, 780));
+        Sql("UPDATE wallet_log SET ts = ts - 10 WHERE account_id = $a");
+        Sql("INSERT OR REPLACE INTO restore_repairs (account_id, payment, ts, given) VALUES ($a, 0, ?, 0)", Store.Now());  // a revoke
+        RestoreWithLodge(ZipLodge);
+        RestoreWithLodge(null);
+        Assert.Equal(0L, LodgesOfType(780));
+    }
+
+    [Theory]
+    [InlineData(true)]  // the record of a gift the account already held: nothing was handed over
+    [InlineData(false)]  // a backup's copy sold, then the item got here
+    public void TestTheCountOfAnItemHeldOnceIsTakenInTimeOrder(bool extraRecord)
+    {
+        if (extraRecord)
+        {
+            Assert.True(state.GrantItems(ME, 6101));
+            Sql("INSERT INTO present_prizes (event, account_id, level, item, gm, ts) VALUES ('e', $a, 1, 6101, 0, ?)", Store.Now());
+        }
+        RestoreWith(Copy(6101, 9201));
+        Sql("UPDATE wallet_log SET ts = ts - 10 WHERE account_id = $a");
+        Sql("UPDATE present_prizes SET ts = ts - 10 WHERE account_id = $a");
+        Assert.NotNull(state.WebSell(ME, Owned(6101).Single()).Balance);
+        if (!extraRecord)
+        {
+            Sql("UPDATE wallet_log SET ts = ts - 10 WHERE account_id = $a");
+            Assert.True(state.GrantItems(ME, 6101));
+        }
+        RestoreWith(Copy(6101, 9202));
+
+        RestoreWith(Other);
+
+        Assert.Equal(extraRecord ? 0 : 1, Owned(6101).Length);
+    }
+
+    [Fact]
+    public void TestTheRepairGivesNoSecondCopyForAPaymentAKeptCopyStandsFor()
+    {
+        Buy(6106);
+        DroppedByAnOlderRestore(6106);
+        Sql("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, 970, 6106, 0, '{}', 0)");  // the kept copy, without a row
+        using (var con = state.Store.Open(ME))
+            PlayerRows.AddAudit(con, "abc", "my-account", "account: profile replaced\ngot here, put back: 1\n");
+
+        Assert.Empty(Parts(state.RepairRestores(apply: false)).Items.Where(l => (long)l["item"]! == 6106 && (int)l["given"]! > 0));
+    }
+
+    [Fact]
+    public void TestABundleCopyThatWasSoldIsNotCounted()
+    {
+        Sql("INSERT INTO wallet_log (account_id, ts, currency, amount, after, summary, item_ids) VALUES ($a, ?, 'em', -60, 0, ?, '[6103,6106]')", Store.Now(), State.PAYMENT);
+        Sql("INSERT INTO wallet_log (account_id, ts, currency, amount, after, summary, item_ids) VALUES ($a, ?, 'em', 5, 0, 'Sold: Test Refill', '[6103]')", Store.Now());
+        Sql("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, 971, 6103, 0, '{}', 7)");
+
+        RestoreWith(Other);
+
+        Assert.Empty(Owned(6103));
+    }
+
     // ---- review round 3 of #2342
 
     /// <summary>A fill stores items only for an account that holds none, so it moves no time: the gift given before it is still counted.</summary>

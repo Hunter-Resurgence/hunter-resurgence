@@ -65,35 +65,56 @@ public sealed partial class State
     Dictionary<long, long> Bundled(Db con, long after, Dictionary<long, long> counts)
     {
         var paid = new Dictionary<long, long>();
+        var inBundles = BundleItems();
         foreach (var r in con.Rows("SELECT currency, amount, item_ids FROM wallet_log WHERE account_id = $a AND summary = ? AND amount < 0 AND ts > ?", PAYMENT, after))
         {
             List<long> ids = JsonNode.Parse((string)r[2]) is JsonArray a ? [.. a.Select(Py.L)] : [];
-            if (ids.Count > 0 && (ids.Distinct().Count() > 1 || LooksLikeBundle(ids[0], (string)r[0], -Convert.ToDouble(r[1]), ids.Count)))
+            if (ids.Count > 0 && (ids.Distinct().Count() > 1 || LooksLikeBundle(inBundles, ids[0], (string)r[0], -Convert.ToDouble(r[1]), ids.Count)))
                 foreach (var id in ids)
                     paid[id] = paid.GetValueOrDefault(id) + 1;
         }
         foreach (var (item, count) in paid)
         {
-            var rows = (long)con.Scalar("SELECT COUNT(*) FROM items i JOIN purchases p ON p.guid = i.guid AND p.item_id = i.item_id WHERE i.account_id = $a AND p.account_id = $a AND p.restored = 0 AND i.item_id = ?", item)!;
+            var rows = (long)con.Scalar("SELECT COUNT(*) FROM items i JOIN purchases p ON p.guid = i.guid AND p.item_id = i.item_id WHERE i.account_id = $a AND p.account_id = $a AND p.restored = 0 AND i.item_id = ?", item)!
+                + (long)con.Scalar("SELECT COUNT(*) FROM wallet_log w, json_each(w.item_ids) j WHERE w.account_id = $a AND w.ts > ? AND w.summary LIKE ? AND j.value = ?", after, SOLD + "%", item)!;
             if (count > rows) counts[item] = counts.GetValueOrDefault(item) + count - rows;
         }
         return counts;
     }
 
-    /// <summary>The copies a restore brought that stand for one the account got here: of an item with an ownership limit a backup's copy takes the place of the given or bought one, and the next backup may lack it. As many as the records and payments
-    /// since a revoke say the account has, less the sales and refunds of the item and the copies <paramref name="kept"/> already; never a lodge item (its lodge was kept or retired with the copy) nor what is counted or used up.</summary>
+    /// <summary>The copies a restore brought that stand for one the account got here: of an item with an ownership limit a backup's copy takes the place of the given or bought one, and the next backup may lack it. As many as <see cref="OwnedHere"/> says the
+    /// account has, less the copies <paramref name="kept"/> already; never what is counted or used up. A lodge of a restore stands for its lodge item too, also without a copy of the item: the put-back item gets a new, empty lodge
+    /// after the restore (<see cref="BackfillLodges"/>), and none where the next restore brings a lodge of the type.</summary>
     IEnumerable<Bought> Swapped(Db con, List<Bought> kept)
     {
         var brought = con.Rows("SELECT i.guid, i.item_id, i.metadata, i.units FROM items i JOIN purchases p ON p.guid = i.guid AND p.item_id = i.item_id WHERE i.account_id = $a AND p.account_id = $a AND p.restored = 1 ORDER BY i.item_id, i.guid DESC")
             .Select(r => new Bought((long)r[0], (long)r[1], (string)r[2], r[3], null, 0, 0, Swapped: true))
-            .GroupBy(c => c.ItemId).Where(g => !Counted(g.Key) && facts.LodgeOfItem(g.Key) is null && OwnLimit(g.Key) is not null).ToList();
+            .GroupBy(c => c.ItemId).Where(g => !Counted(g.Key) && OwnLimit(g.Key) is not null).Select(g => (g.Key, Copies: g.ToList())).ToList();
+        var bare = LodgeTypeCounts(con).Keys.Where(t => facts.LodgeOfItem(t) is not null && OwnLimit(t) is not null && con.Scalar("SELECT 1 FROM items WHERE account_id = $a AND item_id = ?", t) is null);
+        brought.AddRange(bare.Order().Select(t => (t, new List<Bought> { new(-t, t, "{}", DBNull.Value, null, 0, 0, Swapped: true) })).ToList());
         if (brought.Count == 0) return [];
+        var owned = OwnedHere(con);
+        return [.. brought.SelectMany(g => g.Copies.Take((int)Math.Max(0, owned.GetValueOrDefault(g.Key) - kept.Count(c => c.ItemId == g.Key))))];
+    }
+
+    /// <summary>How many copies of each item with an ownership limit the account has from here: its gifts, rewards and purchases (+) and its sales and refunds (-) since a revoke, taken in time order with the count held between 0 and the limit, so a gift
+    /// recorded but not handed over (the account had it) adds nothing to a later sale, and the sale of a backup's copy takes nothing from a later gift. Of one second what adds comes first.</summary>
+    Dictionary<long, long> OwnedHere(Db con)
+    {
         var revoked = RevokedAt(con);
-        var owned = GivenHere(con, revoked);
-        foreach (var r in con.Rows("SELECT j.value, SUM(CASE WHEN w.summary = ?1 THEN 1 ELSE -1 END) FROM wallet_log w, json_each(w.item_ids) j WHERE w.account_id = $a AND w.ts > ?2 AND ((w.summary = ?1 AND w.amount < 0) OR w.summary LIKE ?3 OR w.summary LIKE ?4) GROUP BY j.value",
-                     PAYMENT, revoked, SOLD + "%", REFUNDED + "%"))
-            owned[(long)r[0]] = owned.GetValueOrDefault((long)r[0]) + (long)r[1];
-        return [.. brought.SelectMany(g => g.Take((int)Math.Max(0, owned.GetValueOrDefault(g.Key) - kept.Count(c => c.ItemId == g.Key))))];
+        var events = con.Rows("SELECT mission_id, ts FROM mission_rewards WHERE account_id = $a AND ts > ?", revoked)
+            .SelectMany(r => missions.TryGetValue((long)r[0], out var m) && Owed(m) is { } owed
+                ? owed.Lines.Where(l => l.ItemId is not null).Select(l => (Ts: (long)r[1], Item: l.ItemId!.Value, Change: (long)l.Count)) : [])
+            .Concat(con.Rows("SELECT ts, item FROM present_prizes WHERE account_id = $a AND gm = 0 AND ts > ?", revoked).Select(r => (Ts: (long)r[0], Item: (long)r[1], Change: 1L)))
+            .Concat(con.Rows("SELECT w.ts, j.value, CASE WHEN w.summary LIKE ?3 OR w.summary LIKE ?4 THEN -1 ELSE 1 END FROM wallet_log w, json_each(w.item_ids) j WHERE w.account_id = $a AND w.ts > ?1 AND ((w.summary = ?2 AND w.amount < 0)"
+                             + " OR w.summary LIKE ?3 OR w.summary LIKE ?4 OR substr(w.summary, 1, instr(w.summary || ' (', ' (') - 1) IN (?5, ?6, ?7, ?8))",
+                    revoked, PAYMENT, SOLD + "%", REFUNDED + "%", ReferralSummary, BugBountySummary, DailyLinkSummary, GrantSummary)
+                .Select(r => (Ts: (long)r[0], Item: (long)r[1], Change: (long)r[2])));
+        var owned = new Dictionary<long, long>();
+        foreach (var (_, item, change) in events.OrderBy(e => e.Ts).ThenByDescending(e => e.Change))
+            if (OwnLimit(item) is { } limit)
+                owned[item] = Math.Clamp(owned.GetValueOrDefault(item) + change, 0, limit);
+        return owned;
     }
 
     /// <summary>The copies no `purchases` row names, per item, the fullest first and then the newest.</summary>
@@ -278,10 +299,21 @@ public sealed partial class State
     /// <summary>Items that are paid for but leave no copy that lasts: the mission reset, the Resume Streak card (used up by the streak), taxidermy, the skull mount and the bait refill, and any item of the catalogue's service type. Never given back.</summary>
     bool IsPaidService(long item) => item is MissionResetItem or ResumeItem or 744 or 1111 or 791 || ItemInfo(item) is { } i && Is(i["type"], SERVICE);
 
+    /// <summary>The items some bundle holds, built once for a walk over payments.</summary>
+    HashSet<long> BundleItems() => [.. Arr(G(application, "bundles", null)).SelectMany(b => Arr(b!["items"])).Select(x => Py.L(x))];
+
     /// <summary>A payment of one item that the catalogue's bundles list too, paid something else than that item's list price times the count: a bundle that gave one item (the others were owned) or one item several times, not a purchase of the item alone.</summary>
-    bool LooksLikeBundle(long item, string currency, double paid, int count) =>
-        Arr(G(application, "bundles", null)).Any(b => Arr(b!["items"]).Any(x => Py.L(x) == item))
+    bool LooksLikeBundle(HashSet<long> inBundles, long item, string currency, double paid, int count) =>
+        inBundles.Contains(item)
         && items.GetValueOrDefault(item) is { } def && Math.Abs(paid - count * Listed(def, currency == "gm" ? "silver_price" : "price")) > 0.5;
+
+    /// <summary>The copies of an item without a row that no record explains, on an account a restore has kept what was got here for: each may stand for a payment (a backup's copy took its place), so the repair gives none again for it.</summary>
+    int KeptRowless(Db con, long item)
+    {
+        if (con.Scalar("SELECT 1 FROM restore_audit WHERE account_id = $a AND report LIKE ?", $"%{GotHerePutBack}%") is null) return 0;
+        var rowless = (long)con.Scalar("SELECT COUNT(*) FROM items i WHERE i.account_id = $a AND i.item_id = ? AND NOT EXISTS (SELECT 1 FROM purchases p WHERE p.account_id = $a AND p.guid = i.guid AND p.item_id = i.item_id)", item)!;
+        return (int)Math.Max(0, rowless - GivenHere(con, RecordsFrom(con)).GetValueOrDefault(item));
+    }
 
     /// <summary>The repair of one account, read in its connection (<see cref="RepairRestores"/>). The payments are the account's `wallet_log` rows `In-game payment.` before its latest restore that replaced the profile (`restore_audit`, `account: profile replaced`) made before this rule started (`restore_keep.since`: a later restore kept what was bought, so it lost nothing);
     /// a row that bought one item `n` times is `n` copies, each at the price of its share. A `Sold: ` row before that restore takes the oldest copy of its item bought in the same currency at the price whose sell-back is that amount (<see cref="SellBackPercent"/>); a sale of a restored
@@ -295,6 +327,7 @@ public sealed partial class State
         var handled = con.Rows("SELECT payment FROM restore_repairs WHERE account_id = $a").Select(r => (long)r[0]).ToHashSet();
         var pool = new SortedDictionary<long, List<Copy>>();
         var bundles = 0;
+        var inBundles = BundleItems();
         foreach (var r in con.Rows("SELECT n, ts, currency, amount, summary, item_ids FROM wallet_log WHERE account_id = $a AND ts < ?1 AND ts > ?4 AND ((summary = ?2 AND amount < 0) OR summary LIKE ?3) ORDER BY n", restoredAt, PAYMENT, SOLD + "%", RevokedAt(con)))
         {
             List<long> ids = JsonNode.Parse((string)r[5]) is JsonArray a ? [.. a.Select(Py.L)] : [];
@@ -303,7 +336,7 @@ public sealed partial class State
             {
                 if (ids is [var sold] && pool.TryGetValue(sold, out var held) && held.FindIndex(c => c.Currency == currency && c.Paid * SellBackPercent / 100 == amount) is var at and >= 0) held.RemoveAt(at);
             }
-            else if (ids.Distinct().Count() > 1 || ids.Count > 0 && LooksLikeBundle(ids[0], currency, -amount, ids.Count)) bundles++;
+            else if (ids.Distinct().Count() > 1 || ids.Count > 0 && LooksLikeBundle(inBundles, ids[0], currency, -amount, ids.Count)) bundles++;
             else if (ids.Count > 0)
             {
                 var copy = new Copy((long)r[0], (long)r[1], ids[0], currency, (long)(-amount) / ids.Count);
@@ -315,6 +348,7 @@ public sealed partial class State
         foreach (var (item, copies) in pool)
         {
             var open = copies.Where(c => !handled.Contains(c.Payment)).ToList();
+            open = [.. open.Take(open.Count - KeptRowless(con, item))];
             if (open.Count == 0 || ItemInfo(item) is null) continue;
             if (IsPaidService(item))
             {

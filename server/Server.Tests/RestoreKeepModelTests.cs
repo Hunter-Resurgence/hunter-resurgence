@@ -88,6 +88,11 @@ public partial class RestoreKeepTests
                 case 3: Repair(); break;
                 case 4: Undo(); break;
                 case 5 when random.Next(4) == 0: Revoke(); break;
+                // a gift recorded and not handed over, as the account holds the item already: it must add nothing to a later sale
+                case 6 when random.Next(2) == 0 && own.Count > 0 && held.Values.Any(c => c.Item == Limited):
+                    Trace.Add("record only");
+                    t.Sql("INSERT INTO present_prizes (event, account_id, level, item, gm, ts) VALUES (?, $a, 1, ?, 0, ?)", $"r{guid++}", Limited, Store.Now());
+                    break;
                 default: Deed(sell: true); break;
             }
         }
