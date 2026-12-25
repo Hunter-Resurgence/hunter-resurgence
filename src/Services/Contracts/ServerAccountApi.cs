@@ -72,6 +72,8 @@ public static class ServerAccountApi
     public const string Loadouts = "/account/loadouts";
     /// <summary>GET with the cookie: 200 <see cref="ServerEvents"/>, whether the player plays seasonal events, whether the setting is locked and the event that runs now; POST with <c>X-Requested-With</c> and the form <c>play=1</c> or <c>play=0</c>: stores the setting, 200 like the GET, or 409 <c>locked</c> while the event has no opt-out.</summary>
     public const string Events = "/account/events";
+    /// <summary>GET with the cookie: 200 <see cref="ServerAddons"/>, the add-ons the server offers and the player's switches; POST with <c>X-Requested-With</c> and the form <c>id=</c> and <c>on=1</c> or <c>on=0</c>: stores one, 200, or 400 for an add-on not offered. An older server answers 404.</summary>
+    public const string Addons = "/account/addons";
     /// <summary>POST with <c>X-Requested-With</c> and the form <c>use_imperial=1</c> or <c>use_imperial=0</c>: stores the player's units on the account (the game's <c>account.use_imperial</c>, <see cref="ServerAccount.Imperial"/>), 200; or the form <c>time_zone=Europe/Paris</c> (empty: the browser's): stores the time zone of the pages' times (<see cref="ServerAccount.TimeZone"/>).</summary>
     public const string Settings = "/account/settings";
     /// <summary>GET with the cookie: 200 the player's harvest card, <see cref="HarvestCardSettings"/> (camelCase JSON; the default card until one is saved); POST with <c>X-Requested-With</c> and the form <c>card=</c> the settings as JSON (400 for anything else than the exact shape), or <c>reset=1</c>: stores or clears it, 200 like the GET.</summary>
@@ -104,7 +106,7 @@ public static class ServerAccountApi
     public const string Feeders = "/account/feeders";
     /// <summary>GET with the cookie: 200 <see cref="ServerBundleOffers"/>, what each bundle the store lists costs the player now (the list price less the share of the items already owned up to their limit).</summary>
     public const string Bundles = "/account/bundles";
-    /// <summary>GET with the cookie: 200 <see cref="ServerPlaced"/>, the player's own placed tents, callers, blinds, stands, tripods, towers and climbing ropes.</summary>
+    /// <summary>GET with the cookie: 200 <see cref="ServerPlaced"/>, the player's own placed tents, callers, blinds, stands, tripods, towers, climbing ropes, bait sites and decoys.</summary>
     public const string Placed = "/account/placed";
     public const long MaxZipBytes = 1L << 30;
     /// <summary>POST with <c>X-Requested-With</c> and <c>?name=</c> (the file's name): the body is one trophy shot the game saved on the player's PC, at most <see cref="ShotMaxBytes"/>; <c>{status, message}</c>, status
@@ -136,6 +138,9 @@ public sealed record ServerThread(ServerMessage[] Messages);
 /// <summary>The event of <see cref="ServerAccountApi.Events"/> that runs now: its <c>Name</c>, the game's reserve numbers it covers (empty: every reserve) and the start hours it offers there (<c>start_hours</c>, null for none).</summary>
 public sealed record ServerEvent(string Name, string Define, int[] Reserves, [property: System.Text.Json.Serialization.JsonPropertyName("start_hours")] int[]? StartHours = null,
     [property: System.Text.Json.Serialization.JsonPropertyName("drawn_reserves")] int[]? Drawn = null);
+
+/// <summary><see cref="ServerAccountApi.Addons"/>: the offered add-ons, in the server's order.</summary>
+public sealed record ServerAddons(Addon[] Addons);
 
 /// <summary><see cref="ServerAccountApi.Events"/>: <c>Event</c> is null when none runs; <c>Locked</c>: every player plays the event and the setting cannot be changed (an older server sends none: false).</summary>
 public sealed record ServerEvents(bool Play, bool Locked, ServerEvent? Event);
@@ -194,8 +199,9 @@ public sealed record ServerEventPanel(string? Name, string? Title, long Start, l
     EventPresents? Presents = null, ServerEventCompetition[]? Competitions = null, EventAnimal[]? Animals = null, EventDaily? Daily = null,
     [property: System.Text.Json.Serialization.JsonPropertyName("ended_competitions")] ServerEventCompetition[]? EndedCompetitions = null);
 /// <summary>An item of <see cref="ServerAccountApi.Inventory"/>: <c>Guid</c> names the copy; <c>Units</c> is null for an item that is not counted; <c>Category</c> and <c>CategoryName</c> are the store's sub-category, "" for none; <c>Slot</c> is above 0 when <c>Equipped</c>; <c>Expires</c> is unix seconds, 0 for an unlimited license, null for none;
-/// <c>Sell</c> is what selling the copy back pays now, null when it cannot be sold.</summary>
-public sealed record ServerInventoryItem(int Id, string Name, string Variant, string Category, string CategoryName, int? Units, int Slot, bool Equipped, long? Expires = null, long Guid = 0, ServerSellOffer? Sell = null);
+/// <c>Sell</c> is what selling the copy back pays now, null when it cannot be sold. <c>KindCategory</c> and <c>KindCategoryName</c> are the sub-category of an event item's kind; absent for any other item, and from an older server.</summary>
+public sealed record ServerInventoryItem(int Id, string Name, string Variant, string Category, string CategoryName, int? Units, int Slot, bool Equipped, long? Expires = null, long Guid = 0, ServerSellOffer? Sell = null,
+    string? KindCategory = null, string? KindCategoryName = null);
 
 /// <summary>What selling a copy back pays: <c>Currency</c> is <c>em</c> or <c>gm</c>.</summary>
 public sealed record ServerSellOffer(string Currency, long Refund);
@@ -212,12 +218,16 @@ public sealed record ServerPlaced(ServerPlacedItem[] Items);
 public sealed record ServerLoadout(int Id, string Name);
 
 /// <summary>A mission of <see cref="ServerAccountApi.Missions"/>: <c>State</c> is active, available, completed or locked; <c>Reserve</c>, <c>Species</c> and <c>Weapon</c> are "" for none;
+/// <c>ObjectiveCounts</c> how far each open counted objective of an active mission is, one entry per objective, null for the others (absent without one, and from an earlier server: none shown),
 /// <c>ObjectivesDone</c> holds one flag per objective (absent from an earlier server: none done), <c>ObjectiveWeapons</c> one list per objective of the weapons it accepts, one name per weapon (empty for an objective that names none; absent from an earlier server: none shown),
+/// <c>Solo</c> the mission counts in solo hunts only (absent for the others and from an earlier server),
 /// <c>Placed</c> the reserves where an animal of an open objective of an active mission appears when a hunt starts (absent from an earlier server: none shown).</summary>
 public sealed record ServerMission(int Id, string Title, string Desc, string State, string[] Objectives, string Reward, string Reserve, string Species, string Weapon, string[]? Needs = null,
     [property: System.Text.Json.Serialization.JsonPropertyName("objectives_done")] bool[]? ObjectivesDone = null,
     [property: System.Text.Json.Serialization.JsonPropertyName("objective_weapons")] string[][]? ObjectiveWeapons = null,
-    string[]? Placed = null);
+    string[]? Placed = null,
+    [property: System.Text.Json.Serialization.JsonPropertyName("objective_counts")] ObjectiveCount?[]? ObjectiveCounts = null,
+    bool Solo = false);
 
 /// <summary>A pack of <see cref="ServerAccountApi.Missions"/>: <c>Missions</c> are mission ids in display order.</summary>
 public sealed record ServerMissionGroup(int Id, string Title, string Desc, bool Favourite, int[] Missions);
@@ -228,7 +238,8 @@ public sealed record ServerDailyDay(int Number, int Stars, int Gms, bool Protect
 
 /// <summary>The mission of a day of <see cref="ServerDaily"/>: empty (no <c>Title</c>) for a day that has none; <c>Done</c> once every objective is finished; <c>Species</c> the species define (null when the mission names none), <c>Gender</c> 0 male or 1 female, <c>Giver</c> the giver's alias in lower case (null when it has none).</summary>
 public sealed record ServerDailyMission(string Title, string Desc, string[] Objectives, string Reserve, string[] Rewards, bool Done, string? Species = null, int Gender = 0, string? Giver = null,
-                                       [property: System.Text.Json.Serialization.JsonPropertyName("objectives_done")] bool[]? ObjectivesDone = null);
+                                       [property: System.Text.Json.Serialization.JsonPropertyName("objectives_done")] bool[]? ObjectivesDone = null,
+                                       [property: System.Text.Json.Serialization.JsonPropertyName("objective_counts")] ObjectiveCount?[]? ObjectiveCounts = null);
 
 /// <summary>The Resume Streak card the daily missions page offers: its store item <c>Id</c>, <c>Name</c> and how many the player <c>Owned</c>.</summary>
 public sealed record ServerResume(int Id, string Name, int Owned);

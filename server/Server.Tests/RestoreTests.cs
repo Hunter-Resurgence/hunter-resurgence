@@ -24,6 +24,57 @@ public class RestoreTests : StateTestBase
         state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false);
     }
 
+    [Theory]
+    [InlineData("Doc")]     // the server's own name
+    [InlineData("no/good")] // characters no name has
+    public void AnImportDoesNotStoreANameAnApprovedUploadWouldNot(string name)
+    {
+        var created = Restorer.Import(state, Zip(TestZip.Own(handle: name)), null, tmp);
+        Assert.Equal("user-1001", (string)state.Store.AccountJson(1001)["handle"]!);
+        Assert.Contains($"name: the zip's name {name} is not allowed or is taken: the account is named user-1001", created.Report);
+
+        state.CreateAccount(4242, "mine");
+        var into = Restorer.Import(state, Zip(TestZip.Own(handle: name), "into.zip"), 4242, tmp);
+        Assert.Equal("mine", (string)state.Store.AccountJson(4242)["handle"]!);
+        Assert.Contains("the account keeps the name mine", into.Report);
+    }
+
+    [Fact]
+    public void AnImportWritesTheAccountsNameIntoTheProfilesOtherNameField()
+    {
+        Restorer.Import(state, Zip(TestZip.Own(handle: "Newname")), null, tmp);  // the zip's other name field says "sample"
+        Assert.Equal(("newname", "newname"), OtherNames(1001));
+    }
+
+    [Fact]
+    public void ANewAccountsMadeNameTakesANumberWhenItIsTaken()
+    {
+        state.CreateAccount(4242, "user-1001");
+        var created = Restorer.Import(state, Zip(TestZip.Own(handle: "Doc")), null, tmp);
+        Assert.Equal("user-1001-2", (string)state.Store.AccountJson(1001)["handle"]!);
+        using var con = state.Store.Open(1001);
+        Assert.Contains("the account is named user-1001-2", (string)con.Scalar("SELECT report FROM restore_audit WHERE account_id = $a")!);
+    }
+
+    (string, string) OtherNames(long account)
+    {
+        using var con = state.Store.Open(account);
+        var profile = JsonNode.Parse((string)con.Scalar("SELECT body FROM profile WHERE account_id = $a")!)!;
+        return ((string)state.Store.AccountJson(account)["hostname"]!, (string)profile["hostname"]!);
+    }
+
+    [Fact]
+    public void AnImportStoresAnAllowedNameAsItIs()
+    {
+        var created = Restorer.Import(state, Zip(TestZip.Own()), null, tmp);
+        Assert.Equal("sample", (string)state.Store.AccountJson(1001)["handle"]!);
+        Assert.DoesNotContain("name: the zip's name", created.Report);
+
+        state.CreateAccount(4242, "mine");
+        Restorer.Import(state, Zip(TestZip.Own(handle: "other"), "into.zip"), 4242, tmp);
+        Assert.Equal("other", (string)state.Store.AccountJson(4242)["handle"]!);
+    }
+
     [Fact]
     public void TestAnAccountGivenAnotherUserIdKeepsItsMultiplayerBansBothWays()
     {
@@ -259,11 +310,11 @@ public class RestoreTests : StateTestBase
     {
         Restorer.Import(state, Zip(TestZip.Own()), null, tmp);
         Restorer.Import(state, Zip(TestZip.Public(), "public.zip"), 1001, tmp);
-        // the public zip has no wallet: the account's own stays; no skills: new-player values, and nothing else of the first zip is left
+        // the public zip has no wallet and no skills: the account's own stay (#1924), and nothing else of the first zip is left
         Eq("""{"em": 12.5, "gm": 20000.25}""", state.Wallet(1001));
         using var con = state.Store.Open(1001);
         Assert.DoesNotContain(con.Rows("SELECT path FROM extras WHERE account_id = $a"), r => (string)r[0] is "loadout.json" or "Me_me.json");
-        Assert.Equal(118L, Count(1001, "skills"));
+        Assert.Equal(124L, Count(1001, "skills"));  // tracking and spotting of 59 species and the two add-ons, and the two weapon rows of the first zip
         Assert.Equal(2L, Count(1001, "restore_audit"));
     }
 
@@ -610,6 +661,23 @@ public class RestoreTests : StateTestBase
         var gallery = Gallery(1001);
         Assert.Equal(TestZip.Jpeg("new-b"), state.PhotoBytes(Link(gallery[0]!["url"]))!);
         Assert.Equal(TestZip.Jpeg("old"), state.PhotoBytes(Link(gallery[1]!["url"]))!);
+    }
+
+    /// <summary>#1890: a hunt's page finds the saved score pages of the kills not made here with one listing of their prefix, never one lookup per kill (a bucket answers each in about 120 ms).</summary>
+    [Fact]
+    public void TheHuntPageFindsTheSavedScorePagesWithOneListingAndNoLookupPerKill()
+    {
+        Restorer.Import(state, Zip(TestZip.Own().Pictures()), null, tmp);
+        var memory = new MemoryPhotoStore();
+        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false) { Photos = memory };
+        memory.Write(1001, "kills_score_777.html", [1]);  // the backup saved the first kill's page only
+
+        var hunt = state.PublicHunt(1001, 9100)!["kills"]!.AsArray();
+        Eq("[true, false]", T(hunt[0]!["sheet"], hunt[1]!["sheet"]));
+        Assert.Equal(0, memory.Calls(nameof(IPhotoStore.Stat)));
+        Assert.Equal(0, memory.Calls(nameof(IPhotoStore.Read)));
+        Assert.Equal(2, memory.Calls(nameof(IPhotoStore.List)));  // the other one is of the kill photos
+        Assert.Single(memory.ListedPrefixes, "kills_score_");
     }
 
     [Fact]

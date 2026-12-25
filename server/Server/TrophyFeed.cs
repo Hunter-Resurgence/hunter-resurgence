@@ -138,7 +138,7 @@ public sealed partial class State
         if (!Store.TrophyFeedOn(account)) return ("opted out", null);
         if (Store.Hidden(account)) return ("hidden or banned", null);
         if (Store.AccountHeld(account)) return ("held", null);
-        if (OwnRows(account, null, kills: true, thumbnails: false, only: photoId).FirstOrDefault().Row?["kill"] is not JsonValue killNode) return ("no kill", null);
+        if (OwnRows(account, null, kills: true, only: [photoId]).FirstOrDefault().Row?["kill"] is not JsonValue killNode) return ("no kill", null);
         var kill = (long)killNode;
         using var db = Con(account);
         var seasons = Store.SeasonsOf(db);

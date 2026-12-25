@@ -11,7 +11,6 @@
   <data name="NotFound.Title" xml:space="preserve"><value>Az oldal nem található</value></data>
   <data name="NotFound.Lead" xml:space="preserve"><value>Ez az oldal nem létezik.</value></data>
   <data name="SignIn.Required" xml:space="preserve"><value>Jelentkezz be az oldal megtekintéséhez</value></data>
-  <data name="SignIn.Required.Why" xml:space="preserve"><value>A játékosok adatai, a bolt, a küldetések és a versenyek csak a bejelentkezett vadászoknak érhetők el.</value></data>
   <data name="Menu.HuntNow" xml:space="preserve"><value>VADÁSSZ!</value></data>
   <data name="Online.Player" xml:space="preserve"><value>{0} játékos</value></data>
   <data name="Online.Players" xml:space="preserve"><value>{0} játékos</value></data>
@@ -104,6 +103,13 @@
   <data name="Events.Play" xml:space="preserve"><value>Szezonális események játszása</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Az esemény ki van kapcsolva nálad: a vadászataidon nincs semmi a tartalmából. Kapcsold be a „Szezonális események játszása” beállítást, hogy a következő vadászatodtól részt vehess benne.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>A beállítást nem sikerült elmenteni. Próbáld újra.</value></data>
+  <data name="Addons.Title" xml:space="preserve"><value>Kiegészítők</value></data>
+  <data name="Addons.NextStart" xml:space="preserve"><value>A módosítás a játék következő indításától érvényes.</value></data>
+  <data name="Addons.Host" xml:space="preserve"><value>Többjátékos módban a házigazda választása számít.</value></data>
+  <data name="Addon.wolverine.Name" xml:space="preserve"><value>Rozsomák</value></data>
+  <data name="Addon.wolverine.Text" xml:space="preserve"><value>Rozsomákokat ad a vadászataidhoz.</value></data>
+  <data name="Addon.mandarin_duck.Name" xml:space="preserve"><value>Mandarinréce</value></data>
+  <data name="Addon.mandarin_duck.Text" xml:space="preserve"><value>Mandarinrécéket ad a vadászataidhoz.</value></data>
   <data name="Events.Locked" xml:space="preserve"><value>Ez az esemény nem kapcsolható ki.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>{0} esemény megnyitása</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Megnyitás</value></data>
@@ -125,6 +131,7 @@
   <data name="Events.CompOwn" xml:space="preserve"><value>Helyezésed: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Küldetések</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} disznó</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>Az esemény vadászterületein egyetlen nem ezüst lőszeres találat is etikátlanná (kizárttá) teszi az elejtést, apróvadnál is, még ha az ezüst végez is vele. Minden megszállott állat, a prérifarkas és a feketefarkú szarvas is, csak szívbe vagy fejbe kapott ezüsttől pusztul el, vagy mindkét tüdőn át. Más találat után sokáig sebzetten élhet, a súlyosan eltalált állat pedig megáll egy helyben: add meg neki a kegyelemlövést a szívébe vagy a fejébe.</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Vadássz az esemény állataira bármelyik rezervátumában, egyedül vagy barátokkal. Minden zsákmány az egész közösségnek számít. Érj el {0} zsákmányt, hogy kvalifikálj a közösségi díjakra, amelyeket az esemény végén osztunk ki.</value></data>
   <data name="Events.CommunityLine" xml:space="preserve"><value>Közösség: {0} zsákmány · még {1} a következő szintig</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Eredményed: {0} zsákmány · még {1} a kvalifikációig</value></data>
@@ -276,6 +283,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Vadászházak:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Sátrak:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Nincs sátrad ezen a vadászterületen. A vadászterületen felállított sátrak hordozható kezdőpontként és készlethozzáférési pontként szolgálnak. Sátrakat az {0}áruházban{1} szerezhetsz.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Állatok:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Nagyítás</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Kicsinyítés</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Térkép: húzással mozgathatod, az egérgörgővel vagy a + / − gombokkal nagyíthatsz, a nyílbillentyűk mozgatják</value></data>
@@ -327,6 +335,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Frissítés</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Csak azok a játékok jelenjenek meg, amelyekhez csatlakozhatok</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Megjelenített játékok: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Elrejtett játékok: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Játék neve</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Vadászterület</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Játékosok</value></data>
@@ -396,6 +405,7 @@
   <data name="GameSettings.Windowed" xml:space="preserve"><value>Ablakos</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Függőleges szinkron</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Képernyőfelbontás</value></data>
+  <data name="GameSettings.PageSize" xml:space="preserve"><value>Játékbeli oldalak mérete</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
   <data name="GameSettings.Scene" xml:space="preserve"><value>Táj összetettsége</value></data>
   <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Meghatározza, milyen messzire látsz (alacsony 220 m, közepes 270 m, magas és nagyon magas 320 m), és milyen sűrű a növényzet.</value></data>
@@ -692,6 +702,7 @@
   <data name="Mis.Objectives" xml:space="preserve"><value>Feladatok</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Elfogadott fegyverek:</value></data>
   <data name="Mis.Placed" xml:space="preserve"><value>A küldetés állata itt található: {0}. Akkor jelenik meg, amikor ott vadászat kezdődik, miközben a küldetés aktív.</value></data>
+  <data name="Mis.Solo" xml:space="preserve"><value>Ez a küldetés csak egyjátékos vadászatokban számít.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>A(z) {0} feloldásához teljesítened kell a következő küldetéseket:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Vadászterületek</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Jutalmak</value></data>
@@ -993,6 +1004,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>Letiltottad ezt a játékost: a tőle érkező üzenetek nem jutnak el hozzád.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Jelentés</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Jelentve. A szerver üzemeltetője el fogja olvasni az üzenetet.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Jelented ezt az üzenetet?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Indok (nem kötelező)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Nincs megadva</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Kéretlen üzenet vagy reklám</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Sértegetés vagy zaklatás</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Fenyegetés</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Egyéb</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>A szerver értesítéseire itt nem lehet válaszolni.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Fiókbeállítások</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Avatar</value></data>
@@ -1138,7 +1156,7 @@
   <data name="Stat.NoShots" xml:space="preserve"><value>Nincs leadott lövés</value></data>
   <data name="Stat.NoShotsExp" xml:space="preserve"><value>Ezen a vadászaton nem adtál le lövést.</value></data>
   <data name="Stat.NoAnimalsExp" xml:space="preserve"><value>Ezen a vadászaton nem volt találkozás állatokkal.</value></data>
-  <data name="Stat.Carcass" xml:space="preserve"><value>Farkasok hagyta tetem: nem számít elejtett vadnak.</value></data>
+  <data name="Stat.Carcass" xml:space="preserve"><value>Talált tetem: nem számít elejtett vadnak.</value></data>
   <data name="Stat.NoKillsExp" xml:space="preserve"><value>Ezen a vadászaton nem volt megerősített elejtés.</value></data>
   <data name="Stat.NoExpeditions" xml:space="preserve"><value>Ez a vadász még nem vett részt vadászaton.</value></data>
   <data name="Stat.Start" xml:space="preserve"><value>Kezdés</value></data>
@@ -1335,6 +1353,8 @@
   <data name="Term.species.10" xml:space="preserve"><value>Vaddisznó</value></data>
   <data name="Term.species.33" xml:space="preserve"><value>Sarki hófajd</value></data>
   <data name="Term.species.57" xml:space="preserve"><value>Siketfajd</value></data>
+  <data name="Term.species.59" xml:space="preserve"><value>Rozsomák</value></data>
+  <data name="Term.species.60" xml:space="preserve"><value>Mandarinréce</value></data>
   <data name="Term.collectable.0" xml:space="preserve"><value>Légyölő galóca</value></data>
   <data name="Term.collectable.1" xml:space="preserve"><value>Királyvargánya</value></data>
   <data name="Term.collectable.2" xml:space="preserve"><value>Rókagomba</value></data>
@@ -1703,7 +1723,7 @@
   <data name="Data.Helpers.Text" xml:space="preserve"><value>A tárhely-, hálózati, tároló- és hibakövető szolgáltatóink. Az adatokat csak a mi megbízásunkból kezelik.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Meddig tároljuk</value></data>
   <data name="Data.Keep.Text" xml:space="preserve"><value>Amíg nem törlöd őket. A kapcsolati, biztonsági és hibaadatok néhány hét után automatikusan törlődnek, legkésőbb három hónap után, kivéve ha biztonsági okból megőrizzük őket (például egy kitiltás miatt).</value></data>
-  <data name="Data.Keep.Holds" xml:space="preserve"><value>Az üzemeltető biztonsági nyilvántartást vezethet egy Steam-azonosítóról: kitiltást, vagy megfigyelést (hold), amellyel egy fiókot visszaélés miatt figyel, kitiltás nélkül. A megfigyelési nyilvántartás a Steam-azonosító, az idő és az üzemeltető indoka; addig megmarad, amíg az üzemeltető fel nem oldja, és a fiók törlése után is megmarad. Megfigyelt fióknál az üzemeltető privát riasztási csatornájára minden bejelentkezésről, játékindításról és profilkeresésről érkezik egy sor a fiókkal, az idővel és az IP-címmel; ezeket az üzeneteket nem töröljük 14 vagy 30 nap után, addig maradnak, amíg az üzemeltető nem törli őket.</value></data>
+  <data name="Data.Keep.Holds" xml:space="preserve"><value>Az üzemeltető biztonsági nyilvántartást vezethet egy Steam-azonosítóról: kitiltást, vagy megfigyelést (hold), amellyel egy fiókot visszaélés miatt figyel, kitiltás nélkül. A megfigyelési nyilvántartás a Steam-azonosító, az idő, az üzemeltető indoka és keltezett megjegyzései; addig megmarad, amíg az üzemeltető fel nem oldja, és a fiók törlése után is megmarad. Megfigyelt fióknál az üzemeltető privát riasztási csatornájára a fiókot és annak nevét tartalmazó sor érkezik minden bejelentkezésről, játékindításról és profilkeresésről (az idővel és az IP-címmel), minden átnevezési kérelemről (az új névvel), egy archivált profilra vonatkozó, az üzemeltetőre váró igénylésről (annak a profilnak a nevével, azonosítójával és pontszámával, a Steam-profilra mutató hivatkozással, azzal, hogy visszaállítottak-e biztonsági mentést, valamint egy korábbi, azóta feloldott kitiltás dátumaival), valamint minden vadászat után, és újra, ha az a vadászat a sora után folytatódik (a vadászterülettel, a vadászat sorszámával, befejezési idejével és időtartamával, a megölt és a zsákmányként begyűjtött állatokkal, a kifizetett gm$-ral, a legjobb trófeával és a szokatlan értékekre utaló jelzésekkel, amelyek a vadászatnak más játékosok vadászataival való összehasonlításából, valamint abból származnak, hogy honnan és mikor lőttek). Ezen üzenetek egyikét sem töröljük 14 vagy 30 nap után: addig maradnak, amíg az üzemeltető nem törli őket.</value></data>
   <data name="Data.Keep.Bounty" xml:space="preserve"><value>Ha egy hibajelentésedet jutalmazták, megőrzünk róla egy olvashatatlan jelet, hogy ne lehessen kétszer jutalmazni. A jel nem tartalmaz fiókot, nevet vagy összeget, és a szerver titkos kulcsa nélkül nem alakítható vissza a jelentéssé.</value></data>
   <data name="Data.Keep.Terms" xml:space="preserve"><value>A Felhasználási feltételek megsértésének kezeléséhez szükséges adatokat a törlés után is megőrizhetjük, kizárólag az üzemeltető számára.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>A böngésződ megnyílt. Jelentkezz be ott a Steammel.</value></data>
@@ -1954,6 +1974,7 @@ Több videomemóriát használ, mint a szokásos megjelenítő. Kapcsolja ki, ha
 Teljes képernyő: a képernyő csak a játéké. Az átváltás tovább tart.
 Ablakos: a játék egy szokásos ablakban fut.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Hány képpontot rajzol a játék, és másodpercenként hányszor frissül a képernyő. A kisebb felbontás gyorsabb, de kevésbé éles.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Nagyobban jeleníti meg a játék saját oldalait: felszerelés, küldetések, térkép, beállítások, trófeacsarnok, pontozólapok és a betöltőképernyő. A vadászat nézete és a képernyőn lévő kijelzés nem változik. Kis játékablakban az oldalak csak addig nagyobbak, amíg egészben elférnek. A játék következő indításától érvényes.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Együtt állítja a táj összetettségét, a textúrák és az árnyékok minőségét. Alacsonyabban gyorsabb, magasabban szebb.
 Egyéni: a három külön van beállítva a speciális beállításokban.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Távolságok és súlyok a játékban, az indítóban és a weboldalon: méter és kilogramm, vagy yard és font.</value></data>
@@ -1986,6 +2007,7 @@ Ki: az indító közvetlenül indítja.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>Ez a játék szezonális esemény nélkül zajlik.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>Többjátékos módban a játék a házigazda vadászatát követi, függetlenül a saját beállításodtól vagy az esemény időpontjaitól.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>A házigazda kitiltotta</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>Nem lehet csatlakozni</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>Nem csatlakozhatsz ehhez a játékhoz: a házigazda kitiltott a játékaiból.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>Azok a játékosok, akiket a játék játékosoldalán a Kitiltás gombbal kitiltasz, nem csatlakozhatnak a többjátékos játékaidhoz, amíg fel nem oldod a kitiltást.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>Még nem tiltottál ki senkit.</value></data>
@@ -2080,6 +2102,7 @@ Ki: az indító közvetlenül indítja.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>A kód beírásának ideje lejárt.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Ez a kód nem használható.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>A szerver nem válaszolt. Próbáld újra később.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Túl sok próbálkozás. Várj egy ideig, majd próbáld újra.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Trófeaház</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Etetőhelyek</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Trófeaház kiválasztása</value></data>
@@ -2393,6 +2416,9 @@ Ki: az indító közvetlenül indítja.</value></data>
   <data name="MI.NeededAny" xml:space="preserve"><value>Ezekhez a küldetésekhez szükséges</value></data>
   <data name="MI.Live" xml:space="preserve"><value>A tárgyaid és a küldetések állása frissül, amíg az oldal nyitva van.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>Legjobb következő vásárlás: {0} (hozam {1} gm$, ára {2} gm$)</value></data>
+  <data name="MI.CardScore" xml:space="preserve"><value>Pontszám: {0}–{1}</value></data>
+  <data name="MI.CardTaxidermy" xml:space="preserve"><value>Preparálásra érdemes ettől: {0}</value></data>
+  <data name="MI.CardHint" xml:space="preserve"><value>Csak javaslat: a legalacsonyabb és a legmagasabb pontszám közötti út 90 %-a, nem a játék szabálya.</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>A régi kapcsolatbeállítás eltávolítása</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>A régi kapcsolatbeállítás eltávolítása</value></data>
   <data name="LegacyNotice.Text" xml:space="preserve"><value>Az indítónak már nincs szüksége a régi kapcsolatbeállításra (sorok a Windows hosts fájljában és a „Hunter Resurgence local CA” tanúsítvány). Most eltávolítja őket. Ha a Windows megerősítést kér, válaszd az Igen lehetőséget.</value></data>

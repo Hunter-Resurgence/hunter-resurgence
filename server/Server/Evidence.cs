@@ -15,6 +15,8 @@ public static class Evidence
 {
     public const string Folder = "evidence";
 
+    public const string Usage = "usage: admin evidence list | admin evidence delete <file>";
+
     // the account's folders under data_dir, each as <folder>/<account id>; its pictures (`photos/<name>` entries) come from the photo store
     static readonly string[] Folders = ["reports", "restores", "refused"];
 
@@ -39,12 +41,15 @@ public static class Evidence
         table == "accounts" ? ["id"] : [.. columns.Where(c => AccountColumns.Contains(c) && !(table == "messages" && c == "sender"))];
 
     /// <summary>Write <c>evidence/&lt;account&gt;-&lt;UTC time&gt;.zip</c> under <paramref name="dataDir"/> (whole or not at all) and return its file name.
-    /// A picture that cannot be read (or is listed but gone) fails the whole archive: the caller refuses the delete.</summary>
-    public static string Write(Store store, IPhotoStore photos, string dataDir, long account, DateTimeOffset now)
+    /// A picture that cannot be read (or is listed but gone) fails the whole archive: the caller refuses the delete. <paramref name="archived"/> gets the pictures it holds.
+    /// A second archive of the account within one second gets `-2`, `-3`, …</summary>
+    public static string Write(Store store, IPhotoStore photos, string dataDir, long account, DateTimeOffset now, ICollection<PhotoInfo>? archived = null)
     {
         var dir = Path.Combine(dataDir, Folder);
         Directory.CreateDirectory(dir);
-        var name = $"{account}-{now.UtcDateTime.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture)}.zip";
+        var stamp = $"{account}-{now.UtcDateTime.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture)}";
+        var name = $"{stamp}.zip";
+        for (var n = 2; File.Exists(Path.Combine(dir, name)); n++) name = $"{stamp}-{n}.zip";
         var part = Path.Combine(dir, name + ".part");
         try
         {
@@ -58,6 +63,7 @@ public static class Evidence
                     var bytes = photos.Read(account, picture.Name) ?? throw new IOException($"picture {picture.Name} of account {account} is listed but cannot be read");
                     using var file = zip.CreateEntry($"photos/{picture.Name}", CompressionLevel.Fastest).Open();
                     file.Write(bytes);
+                    archived?.Add(picture);
                 }
                 foreach (var folder in Folders)
                 {
@@ -151,7 +157,7 @@ public static class Evidence
                 output.WriteLine($"deleted {file}");
                 return 0;
             default:
-                error.WriteLine("usage: admin evidence list | admin evidence delete <file>");
+                error.WriteLine(Usage);
                 return 1;
         }
     }

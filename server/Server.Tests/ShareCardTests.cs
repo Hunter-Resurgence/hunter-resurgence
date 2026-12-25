@@ -12,7 +12,7 @@ namespace Resurgence.Server.Tests;
 public class ShareCardTests : StateTestBase, IAsyncLifetime
 {
     static readonly JsonObject Cfg = new(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
-    static readonly Facts Boxed = Facts.Parse("""{"format": 1, "reserves": [{"id": 2, "name": "Test Reserve", "map": [-10000, 4000, -6000, 8000]}]}""");
+    static readonly Facts Boxed = Fixtures.FactsNotJudgingAmmo("""{"format": 1, "reserves": [{"id": 2, "name": "Test Reserve", "map": [-10000, 4000, -6000, 8000]}]}""");
     Loopback server = null!;
     readonly MemoryPhotoStore memory = new();  // under the name list the server runs with: a test that counts the store's listings sees what a bucket would be asked
 
@@ -49,6 +49,9 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
     }
 
     Task<Reply> Get(string path) => server.SendAsync("GET", "web.test", path, []);
+
+    /// <summary>Asks for the card of <paramref name="link"/> as its route does, without the network: the call has taken its place in the row (or joined the fill it finds) when it returns, while a request comes as late as a loaded PC serves it.</summary>
+    Task<State.CardReply> Ask(string link) => state.CardPictureAsync(ME, Path.GetFileName(link));
 
     /// <summary>The owner's gallery page as the website's route builds it (the fixture's account is the local one, which no handle route lists).</summary>
     JsonArray Rows(string? lang = null) => state.PublicGallery(ME, 1, "https://web.test", ME, lang)["rows"]!.AsArray();
@@ -435,11 +438,11 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
     {
         var photo = Photo(Picture());
         var old = CardLink(photo)!;
-        Task<Reply> pending;
+        Task<State.CardReply> pending;
         using (var turns = new Turns())
         {
-            pending = Get(old);
-            await Until(() => HarvestCardPainter.Waiting == 1);
+            pending = Ask(old);
+            Assert.Equal(1, HarvestCardPainter.Waiting);
             using (var con = state.Store.Open())
                 con.Exec("UPDATE accounts SET handle = 'someone-else' WHERE id = ?", ME);  // while it waits
             turns.Release();
@@ -548,12 +551,11 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
     {
         var link = CardLink(Photo(Picture()))!;
         var (reads, writes) = (memory.Calls("Read"), memory.Calls("Write"));
-        List<Task<Reply>> asks;
+        List<Task<State.CardReply>> asks;
         using (var turns = new Turns())
         {
-            asks = [.. Enumerable.Range(0, 6).Select(_ => Get(link))];
-            await Until(() => HarvestCardPainter.Waiting == 1);  // one fill waits for its turn; the others wait for that fill
-            await Task.Delay(300);
+            asks = [.. Enumerable.Range(0, 6).Select(_ => Ask(link))];
+            Assert.Equal(1, HarvestCardPainter.Waiting);  // one fill waits for its turn; the others wait for that fill
             Assert.All(asks, t => Assert.False(t.IsCompleted));
             Assert.Equal(reads + 1, memory.Calls("Read"));  // the one look for the copy, shared by the six: nothing else was read before the turn
             turns.Release();
@@ -563,6 +565,10 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
         Assert.All(replies, r => Assert.Equal(replies[0].Body, r.Body));
         Assert.Equal(reads + 2, memory.Calls("Read"));  // the copy (missing, one look for the six) and the original
         Assert.Equal(writes + 1, memory.Calls("Write"));  // the copy
+        var late = await Get(link);  // a request after the fill, over the network: the stored copy, read once and not drawn again
+        Assert.Equal(200, late.Status);
+        Assert.Equal(replies[0].Body, late.Body);
+        Assert.Equal((reads + 3, writes + 1), (memory.Calls("Read"), memory.Calls("Write")));
     }
 
     [Fact]
@@ -656,6 +662,8 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
     public void ASpeciesIsTranslatedAndAnOrganWithANumberHasItInItsText()
     {
         var sheet = state.PublicSheet(ME, 1)!;
+        // the add-on animals too, under the names the game's catalogue gives them
+        Assert.Equal(("Glouton", "Canard mandarin"), (CardTexts.Species("fr", "Wolverine"), CardTexts.Species("fr", "Mandarin Duck")));
         sheet["species"] = "Alpine Ibex";
         ((JsonArray)((JsonObject)((JsonArray)sheet["shotRows"]!)[0]!)["organKeys"]!).Add("animal_organ_spine:3");
         var lines = state.CardLines(sheet, state.CardInputsOf(ME) with { Settings = HarvestCardSettings.Default with { Fields = ["species", "organs"] } }, "fr");
@@ -699,5 +707,31 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
             foreach (var key in english.Keys)
                 Assert.Equal(resx[lang].GetValueOrDefault(key), texts.GetValueOrDefault(key));
         }
+    }
+
+    [Fact]
+    public async Task ACardAskedForDuringARestoreOfTheAccountIsAnsweredBusyAndDrawnAfterwards()
+    {
+        var link = CardLink(Photo(Picture()));
+        using var held = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var restore = new Thread(() =>
+        {
+            using var one = state.RestoreLock(ME).Enter();
+            held.Set();
+            release.Wait();
+        });
+        restore.Start();
+        held.Wait(TestContext.Current.CancellationToken);
+        try
+        {
+            Assert.Equal(503, (await Get(link!).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)).Status);
+        }
+        finally
+        {
+            release.Set();
+            restore.Join();
+        }
+        Assert.Equal(200, (await Get(link!)).Status);
     }
 }

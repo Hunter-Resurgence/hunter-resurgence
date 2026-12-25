@@ -1,3 +1,4 @@
+# `/` and `/maintenance` must stay allowed, or the uptime checks stop.
 # SEO backlink crawlers: no visitors, all server-rendered load
 User-agent: MJ12bot
 Disallow: /
