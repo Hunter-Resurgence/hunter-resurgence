@@ -112,6 +112,15 @@ public class AmmoTableTests : StateTestBase
         Assert.Equal(refusedToday ? 0 : 1, Ethical(after));
         after.JudgeKills(ME, dryRun: false);
         Assert.Equal((0, 0), after.Recounted);
+
+        // the verdicts are settled: a hunt that differs only in ethical_kills has only that written, and what its rows do not count to stays
+        using (var con = after.Store.Open(ME))
+            con.Exec("UPDATE expeditions SET stats = json_set(stats, '$.data.animal.\"38\".ethical_kills', 5, '$.duration', 12345) WHERE account_id = $a");
+        after.JudgeKills(ME, dryRun: false);
+        Assert.Equal((1, 1), after.Recounted);
+        Assert.Equal(refusedToday ? 0 : 1, Ethical(after));
+        using (var con = after.Store.Open(ME))
+            Assert.Equal(12345L, con.Scalar("SELECT json_extract(stats, '$.duration') FROM expeditions WHERE account_id = $a"));
     }
 
     [Fact]
