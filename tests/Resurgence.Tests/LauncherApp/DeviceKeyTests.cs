@@ -150,6 +150,7 @@ public sealed class DeviceKeyTests
         public readonly List<string> Seen = [];
         public string? BoundTo;  // the session's key
         public bool Refuse, Off, Down, Challenge;
+        public (int Status, string Body)? Answer;  // what every device route answers instead
         int proofs;
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -161,6 +162,7 @@ public sealed class DeviceKeyTests
             if (Down) throw new HttpRequestException("no network");
             if (Challenge) return Json(403, "<html>a proxy's challenge</html>");
             if (Off) return Json(404, """{"status":"off"}""");
+            if (Answer is var (status, body)) return Json(status, body);
             Assert.Equal(("launcher", "HunterResurgence-Launcher/9.9.9"), (request.Headers.GetValues("X-Requested-With").Single(), request.Headers.UserAgent.ToString()));  // rule D holds the session to the launcher's User-Agent
             var form = HttpUtility.ParseQueryString(await request.Content!.ReadAsStringAsync(ct));
             if (form["sig"] is not { } sig) return Json(200, """{"nonce":"n1"}""");
@@ -279,6 +281,26 @@ public sealed class DeviceKeyTests
         Assert.EndsWith("hr_bound=proof2", await f.Get());
     }
 
+    [Theory]
+    [InlineData(404, "")]  // a server restarting: the route misses
+    [InlineData(404, "<html>not found</html>")]
+    [InlineData(404, """{"status":"unknown"}""")]
+    [InlineData(500, "")]
+    [InlineData(503, """{"status":"off"}""")]
+    public async Task AnAnswerThatDoesNotSayOffIsAskedAgainAMinuteLaterAndTheProofStaysLive(int status, string body)
+    {
+        using var f = new Fixture();
+        f.Server.BoundTo = f.Key!.Jwk;
+        await f.Get();
+        f.Minutes(10);
+        f.Server.Answer = (status, body);
+        Assert.EndsWith("hr_bound=proof1", await f.Get());
+        f.Server.Answer = null;
+        f.Minutes(1);  // 11 minutes after the last proof, which lives 15
+        await f.Get();
+        Assert.EndsWith("hr_bound=proof2", await f.Get());
+    }
+
     [Fact]
     public async Task ARefusedKeyIsAskedAgainADayLaterAndBindingOffOrNoKeyAnHourLaterWithPendingMeanwhile()
     {
@@ -298,6 +320,9 @@ public sealed class DeviceKeyTests
         off.Minutes(59);
         Assert.EndsWith("hr_bound=pending", await off.Get());
         Assert.Single(off.Device());
+        off.Minutes(1);
+        await off.Get();
+        Assert.Equal(2, off.Device().Length);
 
         using var none = new Fixture(withKey: false);  // Wine, or a PC whose stores keep no key
         Assert.EndsWith("hr_bound=pending", await none.Get());

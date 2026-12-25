@@ -1097,6 +1097,18 @@ public class UploadTests : StateTestBase, IAsyncLifetime
         Assert.False(Directory.Exists(Path.Combine(tmp, "refused")));
     }
 
+    [Fact]
+    public async Task TestAnApprovedUploadWritesTheAccountsNameIntoTheProfilesOtherNameField()
+    {
+        var uploads = new Uploads(state, tmp) { MinFreeBytes = 0 };
+        await Send(uploads, player, File.ReadAllBytes(Zip(TestZip.Own(handle: "Newname"), "other-name.zip")));  // its other name field says "sample"
+        Assert.Equal("restored", uploads.Approve(Waiting(player)).Kind);
+        var account = state.Store.AccountJson(1001);
+        Assert.Equal("newname", (string)account["hostname"]!);
+        using var con = state.Store.Open(1001);
+        Assert.Equal("newname", (string)JsonNode.Parse((string)con.Scalar("SELECT body FROM profile WHERE account_id = $a")!)!["hostname"]!);
+    }
+
     async Task<UploadOutcome> Send(Uploads uploads, long account, byte[] zip)
     {
         var id = uploads.Start(account)!;

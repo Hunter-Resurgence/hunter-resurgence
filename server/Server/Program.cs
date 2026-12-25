@@ -1,4 +1,4 @@
-// Entry point: serve (default), admin, import, review, claim, coverage, backup, mission-texts. Every command but mission-texts reads settings.json: --settings <file>, else the
+// Entry point: serve (default), admin, import, review, claim, coverage, backup, check-in, mission-texts. Every command but mission-texts reads settings.json: --settings <file>, else the
 // SERVER_SETTINGS environment variable, else settings.json in the current folder (docs/server.md).
 using System.Globalization;
 using System.Security.Cryptography.X509Certificates;
@@ -70,7 +70,8 @@ const string AdminUsage = """
     admin boards-check <db file> [--local <account id>] MIGRATES AND WRITES the copy of a state.db it is given (a schema before 54 gets its `bests` table filled): never give it the live file. It makes every leaderboard twice, from the players' data as before schema 54 and from `bests`, and prints both times, the time of the best 100 of every species (score and range) of the current season and of the Hall of Fame of the season before, the time of rebuilding every account's rows (the slowest, and its place by harvests; each rolled back) and the rows on which the two differ; exit 1 when any (docs/server.md#leaderboards-and-seasons). --local is the recorded player's account, on no board; without it, the settings' recorded player (the install's connect sample), as the server takes it.
     admin campaign-check <db file> [runs] works on a scratch copy of a state.db it makes and deletes (give it a copy of the live file, never the live file): the state starts on it (migrates, and fills `event_counts` when the rule of the event changed), then the standing of the event of settings.json that has a campaign is made twice, recounted from every account's harvests as the panel did before the table, and read from `event_counts`, and the whole panel answer of the first hunter of the board is timed three ways: the old way with the standing kept, the old way right after it expired (a recount) and from the table. It prints the times (median of `runs`, 5 by default), the time of the fill alone, the whole panel answer of every account that gets one, in parts (median, p90 and slowest, alone and while a writer holds the write lock), and the lines on which the two standings differ (each account's count, the total, the board, the tiers); exit 1 when any (docs/server.md#per-player-aggregates).
     admin hold-profile <archived name | user id> [reason] makes every claim of that archived profile wait for the operator (whatever its hunterscore and account; a `claim` of yours still works); the player sees the same note as for any waiting claim. admin unhold-profile <archived name | user id> lifts it.
-    admin hold-account <account: user id or handle | Steam id (17 digits)> [reason] watches an account without banning it: its claims, renames and uploads wait for the operator, and each of its sign-ins, starts and claim lookups posts a line (account, action, time, address) to the review channel; hunts, the store and multiplayer are unchanged. It is kept by Steam id, so a new account of it is held too. admin unhold-account <same> lifts it. admin hold --list lists the holds (docs/server.md#operator-holds).
+    admin hold-account <account: user id or handle | Steam id (17 digits)> [reason] watches an account without banning it: its claims, renames and uploads wait for the operator, and each of its sign-ins, starts and claim lookups posts a line (account, action, time, address) to the review channel, and each of its hunts a line with its figures; hunting, the store and multiplayer work as usual. It is kept by Steam id, so a new account of it is held too. admin unhold-account <same> lifts it. admin hold --list lists the holds (docs/server.md#operator-holds).
+    admin hold --report <account> [--days N] prints them for every hunt of the last N days (30) with the server's medians; admin hold-note <account> "<text>" adds a dated note to the hold (at most 500 characters), and the lists show the newest one.
     admin lock-account <account: user id or handle | Steam id (17 digits)> [reason] freezes an account (a dispute, a legal request, a taken-over account): its owner cannot sign in, start the game or play (its web sessions and game tokens end at once), and every other player finds it as a name that does not exist (profile pages, boards, the games list, friends, messages, photos); nothing of it is deleted. It is kept by Steam id, so a new account of it is locked too. A locked contributor is out of the event community total and gets no event prize: unlock before admin event-prizes only an account locked for a dispute or a request, not a taken-over one (the unlock hands it back). Nothing is paid to a locked account (referral rewards, bug bounty), and nothing skipped is paid by itself at the unlock: run `admin referral pay-qualified --apply` and `admin referral pay-welcome --apply` for its referral steps and welcome reward, and `admin bounty pay` for a bug bounty (the log has `bug bounty: issue #<n>: account <id> is banned or locked`). admin unlock-account <same> lifts it and gives everything back (the player signs in again). admin lock --list lists the locks (docs/server.md#account-locks).
     admin avatars [--account <id or handle>] [--dry-run] sets the uploaded avatar of every account (or one) whose avatar is the default or a dead upload link, from the avatar host (it must be in picture_link_hosts);
     it prints one line per account: id, handle, set / no uploaded avatar / fetch failed. --dry-run fetches nothing.
@@ -146,7 +147,7 @@ const string ReviewUsage = """
     --account <account id> (zips only): refuse, and change nothing, when the waiting zip belongs to another account: copy it from the alert or from list.
     list shows each kept zip: id, account, the zip's user id and handle, time and note; "steam id matches" is information, not proof.
     A claim line: c<id>, claim, account, archived user id, archived handle, hunterscore, time, "backup restored" when the account restored its own backup, note; then, when the claiming Steam id was banned before and the ban lifted, "steam id banned before: <ban date>, lifted <date>".
-    A hold line: `held profile` (archived user id, handle) or `held account` (Steam id, account), then the time and the reason. A rename line: n<request>, rename, account, old -> new name, time: a held account's rename waits; `approve n<request>` renames it as the player's own rename (his cooldown starts at his request; the rules are checked again, and it applies only the name that was listed) and `reject n<request>` keeps the name and tells the player.
+    A hold line: `held profile` (archived user id, handle) or `held account` (Steam id, account), then the time, the reason and, for an account with a `hold-note`, the newest one. A rename line: n<request>, rename, account, old -> new name, time: a held account's rename waits; `approve n<request>` renames it as the player's own rename (his cooldown starts at his request; the rules are checked again, and it applies only the name that was listed) and `reject n<request>` keeps the name and tells the player.
     A banned line: banned, Steam id, account (none: it has no account), the number of sign-in attempts and the time of the last, for a Steam id banned now that tried to sign in (nothing to approve: `admin unban` lifts the ban).
     A lock line: `locked account`, Steam id, account (none: it has no account), handle, time and reason (nothing to approve: `admin unlock-account` lifts it).
     A refused line: r<account>-<8 hex>, refused, account, handle, time, size, reason. Those are zips the reader could not read; they stay until you reject them.
@@ -172,7 +173,7 @@ const string ReviewUsage = """
     <ids> is one id, a comma list and/or ranges (226-275, 226,230,240-245; up to 10000 ids) for approve and reject: one process does them in turn, each with its own line (`<id> approved: …`, `<id> rejected`, `<id> refused: <reason>`); a refusal does not stop the others, and the exit code is 1 when any id was refused. A kill id goes with one id only.
     review shots <ids> reject deletes a kept picture, or a picture approved before (from the gallery too); the same picture is not accepted again, except an imported (--gallery) one, which the player can send again.
 
-    review messages lists the private messages players reported, newest report first: id, the reporter (account and handle), the sender, when it was sent and reported, and the text (line breaks shown as \n). A report keeps its own copy of the text.
+    review messages lists the private messages players reported, newest report first: id, the reporter (account and handle), the sender, when it was sent and reported, the reason the reporter picked (spam, abuse, threat, other, or no reason) and the text (line breaks shown as \n). A report keeps its own copy of the text.
     review messages <id> dismiss deletes a report once you have dealt with it (ban the sender with `admin ban`). The reports that name an account go with it when it is deleted.
     """;
 
@@ -208,7 +209,8 @@ catch (Exception e) when (e is InvalidDataException or IOException)
 {
     // `backup --offsite` (compose's loop) exits 3, never 1: the loop takes exit 1 for an image from before --offsite and makes a plain copy, without the upload (#1871)
     Console.Error.WriteLine(e.Message);
-    CliHooks.Exit(words is ["backup", ..] && words.Contains("--offsite") ? 3 : 1);
+    // check-in's 1 is a wrong command line: unreadable settings are a check-in that was not sent
+    CliHooks.Exit(words is ["backup", ..] && words.Contains("--offsite") ? 3 : words is ["check-in", ..] ? 2 : 1);
 }
 Scoring.Load(settings.Cfg);
 
@@ -234,9 +236,15 @@ switch (cmd)
         return CheckHosts.Run(new Replay.Game(settings.Cfg, null, settings.MirrorDir), File.Exists(db) ? db : null, allow, Console.Out);  // read-only: safe beside a running server
     }
     case "check-facts": return FactsCheck.Run((string)settings.Cfg["install_dir"]!, Console.Out);  // docs/server.md#the-facts-file
-    default: Die($"unknown command {cmd}: serve | admin | import | review | claim | coverage | backup | check-hosts | check-facts | mission-texts"); break;
+    case "check-in":  // the host's audit script reports its jobs with it (docs/deploy.md#monitoring)
+        if (CheckIn.Command([.. words.Skip(1)], settings.Cfg, Console.Out, Console.Error) is var checkInCode and not 0) CliHooks.Exit(checkInCode);
+        break;
+    default: Die($"unknown command {cmd}: serve | admin | import | review | claim | coverage | backup | check-hosts | check-facts | check-in | mission-texts"); break;
 }
 return 0;
+
+// text that comes from a player, his backup zip or an archive, as one console line shows it
+static string Shown(string? text) => State.Printable(text, int.MaxValue, '?');
 
 static void Die(string message)
 {
@@ -252,6 +260,7 @@ State? CommandState(bool readOnly = false, bool migrate = false, bool olderCopy 
     if (migrate) RequireDatabase();
     else if (!olderCopy) CommandStore();  // refused before anything is loaded: loading can write the missing bonus-period row
     try { return Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: readOnly, upkeep: false, migrate: migrate); }
+    catch (RefillTakenOverException e) { Die($"{e.Message}: the command can simply be run again"); return null; }
     catch (InvalidOperationException e) { Die(e.Message); return null; }
 }
 
@@ -525,6 +534,9 @@ void Admin(string[] a)
         }
         var apply = opts.ContainsKey("--apply");
         var judged = loaded.JudgeKills(only, !apply);
+        if (!apply)  // a recount can have no kill line: the operator checks it by these
+            foreach (var h in loaded.RecountedHunts)
+                Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new { account = h.Account, hunt = h.Hunt, change = "huntStatistics", kills = h.Kills, ethicalKills = h.Ethical, newKills = h.NewKills, newEthicalKills = h.NewEthical }));
         foreach (var j in judged)
             Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new
             {
@@ -595,7 +607,7 @@ void Admin(string[] a)
         long? only = null;
         if (a.Length == 3 && (only = AdminApi.ResolveAccount(loaded, a[2])) is null) Die($"no account {a[2]}");
         try { foreach (var line in loaded.SweepGalleryDetails(settings.DataDir, only)) Console.WriteLine(line); }
-        catch (RestoreException e) { Die($"refused: {e.Message}"); }
+        catch (RestoreException e) { Die($"refused: {Shown(e.Message)}"); }
         return;
     }
     if (a.Length > 0 && a[0] == "avatars" && a.Contains("--from-game"))
@@ -1225,7 +1237,7 @@ void Admin(string[] a)
         {
             var replies = AdminMessages.Replies(loaded.Store, only);
             foreach (var r in replies)
-                Console.WriteLine($"{DateTimeOffset.FromUnixTimeSeconds(r.Ts):u}\taccount {r.Account} {r.Handle}\t{Flat(r.Text)}");
+                Console.WriteLine($"{DateTimeOffset.FromUnixTimeSeconds(r.Ts):u}\taccount {r.Account} {r.Handle}\t{State.Printable(Flat(r.Text), int.MaxValue, '?')}");
             if (replies.Count == 0) Console.WriteLine("no reply");
         }
         return;
@@ -1251,7 +1263,7 @@ void Admin(string[] a)
         if (AdminApi.ResolveAccount(loaded, target) is not { } id) { Die($"no account {target}"); return; }
         var done = OpenClaims(loaded).Revoke(id, delete, force, apply, reason, new Uploads(loaded, settings.DataDir));
         foreach (var (kind, n) in done.Counts) Console.WriteLine($"{kind}: {n}");
-        if (done.Status != 200) Die($"refused: {done.Message}");
+        if (done.Status != 200) Die($"refused: {Shown(done.Message)}");
         Console.WriteLine(done.Message);
         return;
     }
@@ -1270,7 +1282,7 @@ void Admin(string[] a)
         var loaded = CommandState();
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         if (OpenClaims(loaded).HoldProfile(holdProfile, string.Join(' ', holdProfileWhy)) is not { } held) { Die($"no archived player {holdProfile}"); return; }
-        Console.WriteLine($"held the archived profile {held.Handle} (user id {held.Uid}): every claim of it waits for the operator");
+        Console.WriteLine($"held the archived profile {Shown(held.Handle)} (user id {held.Uid}): every claim of it waits for the operator");
         return;
     }
     if (a is ["unhold-profile", var unholdProfile])
@@ -1291,7 +1303,7 @@ void Admin(string[] a)
         if (a[0] == "hold-account")
         {
             loaded.Store.HoldAccount(steam, string.Join(' ', holdAccountWhy));
-            Console.WriteLine($"held Steam id {steam}{holder}: its claims, renames and uploads wait for the operator, and its sign-ins, starts and claim lookups are alerted");
+            Console.WriteLine($"held Steam id {steam}{holder}: its claims, renames and uploads wait for the operator, and its sign-ins, starts, claim lookups and hunts are alerted");
         }
         else if (loaded.Store.UnholdAccount(steam))
         {
@@ -1320,6 +1332,29 @@ void Admin(string[] a)
             foreach (var (day, reads, peak) in loaded.Store.ReadDaysOf(owner))
                 Console.WriteLine($"reads {DateTimeOffset.FromUnixTimeSeconds(day * 86400):yyyy-MM-dd}\t{reads} reads\tbusiest minute {peak}");
         }
+        return;
+    }
+    if (a is ["hold-note", var noted, _, ..])
+    {
+        var loaded = CommandState();
+        if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
+        var note = string.Join(' ', a[2..]);
+        if (string.IsNullOrWhiteSpace(note)) { Die(AdminUsage); return; }
+        var (steam, _, error) = Holds.Target(loaded, noted);
+        if (steam is null) { Die(error!); return; }
+        if (!loaded.Store.AddHoldNote(steam, note)) { Die($"Steam id {steam} is not held"); return; }
+        Console.WriteLine($"noted on the hold of Steam id {steam}");
+        return;
+    }
+    if (a is ["hold", "--report", var reported, .. var period])
+    {
+        var days = 30;
+        if (period.Length > 0 && (period is not ["--days", var given] || !int.TryParse(given, NumberStyles.None, CultureInfo.InvariantCulture, out days) || days == 0)) { Die(AdminUsage); return; }
+        var loaded = CommandState(readOnly: true);
+        if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
+        if (AdminApi.ResolveAccountOrSteam(loaded, reported) is not { } owner) { Die($"no account {reported}"); return; }
+        if (loaded.HeldHuntReport(owner, days) is not { } report) { Die($"account {owner} is not held"); return; }
+        foreach (var line in report) Console.WriteLine(line);
         return;
     }
     if (a is ["hold", "--list"])
@@ -1474,7 +1509,9 @@ void Import(string[] a)
     if (a is ["pictures", var zip, "--account", var who] && long.TryParse(who, out var target) && target > 0)
     {
         Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        State? loaded;
+        try { loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false); }
+        catch (RefillTakenOverException e) { Die($"{e.Message}: the command can simply be run again"); return; }
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         try
         {
@@ -1482,15 +1519,17 @@ void Import(string[] a)
             Console.WriteLine(report);
             Console.WriteLine($"avatar: {avatar}");
         }
-        catch (RestoreException e) { Die($"refused: {e.Message}"); }
-        catch (IOException e) { Die($"cannot read: {e.Message}"); }
+        catch (RestoreException e) { Die($"refused: {Shown(e.Message)}"); }
+        catch (Exception e) when (e is IOException or InvalidDataException) { Die($"cannot read: {Shown(e.Message)}"); }
         return;
     }
     if (a.Length is not (2 or 4) || a[0] != "backup" || (a.Length == 4 && (a[2] != "--account" || !long.TryParse(a[3], out var id) || id < 1)))
         Die(ImportUsage);
     if (a.Length == 4) account = long.Parse(a[3]);
     Directory.CreateDirectory(settings.DataDir);
-    var state = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+    State? state;
+    try { state = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false); }
+    catch (RefillTakenOverException e) { Die($"{e.Message}: the command can simply be run again"); return; }
     if (state == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
     if (account is null && (bool?)settings.Cfg["offline_mode"] != false)
         account = state.LocalAccount;  // a local server has one account, the one the client connects as
@@ -1498,8 +1537,8 @@ void Import(string[] a)
     {
         Console.Write(Restorer.Import(state, a[1], account, settings.DataDir, PictureLinks.FromCfg(settings.Cfg)).Report);
     }
-    catch (RestoreException e) { Die($"refused: {e.Message}"); }
-    catch (IOException e) { Die($"cannot read: {e.Message}"); }
+    catch (RestoreException e) { Die($"refused: {Shown(e.Message)}"); }
+    catch (Exception e) when (e is IOException or InvalidDataException) { Die($"cannot read: {Shown(e.Message)}"); }
 }
 
 void Review(string[] a)
@@ -1556,13 +1595,13 @@ void Review(string[] a)
         case "list":
             var kept = uploads.List();
             foreach (var p in kept)
-                Console.WriteLine($"{p.Id}\taccount {p.Account}\tuser id {p.UserId}\thandle {p.Handle ?? "(unreadable)"}\t{DateTimeOffset.FromUnixTimeSeconds(p.Ts):u}\t{(p.SteamMatch ? "steam id matches" : "steam id does not match")}\t{p.Note}");
+                Console.WriteLine($"{p.Id}\taccount {p.Account}\tuser id {p.UserId}\thandle {Shown(p.Handle ?? "(unreadable)")}\t{DateTimeOffset.FromUnixTimeSeconds(p.Ts):u}\t{(p.SteamMatch ? "steam id matches" : "steam id does not match")}\t{Shown(p.Note)}");
             var waiting = claims.Waiting();
             var refusedZips = uploads.ListRefused();
             foreach (var z in refusedZips)
-                Console.WriteLine($"{z.Id}\trefused\taccount {z.Account}\thandle {z.Handle ?? "(deleted)"}\t{DateTimeOffset.FromUnixTimeSeconds(z.Ts):u}\t{z.Size} bytes\t{z.Reason}");
+                Console.WriteLine($"{z.Id}\trefused\taccount {z.Account}\thandle {Shown(z.Handle ?? "(deleted)")}\t{DateTimeOffset.FromUnixTimeSeconds(z.Ts):u}\t{z.Size} bytes\t{Shown(z.Reason)}");
             foreach (var c in waiting)
-                Console.WriteLine($"c{c.Id}\tclaim\taccount {c.Account}\tarchived {c.Uid}\thandle {c.Handle}\thunterscore {c.Hunterscore}\t{DateTimeOffset.FromUnixTimeSeconds(c.Ts):u}\t{(c.BackupRestored ? "backup restored\t" : "")}{c.Note}"
+                Console.WriteLine($"c{c.Id}\tclaim\taccount {c.Account}\tarchived {c.Uid}\thandle {Shown(c.Handle)}\thunterscore {c.Hunterscore}\t{DateTimeOffset.FromUnixTimeSeconds(c.Ts):u}\t{(c.BackupRestored ? "backup restored\t" : "")}{c.Note}"
                                   + (c.EarlierBan is { } earlier ? $"\tsteam id banned before: {earlier}" : ""));
             var banTries = state.Store.BanAttempts();
             foreach (var (steam, attempts, last) in banTries)
@@ -1590,12 +1629,12 @@ void Review(string[] a)
             if (isClaim)
             {
                 var claimed = claims.Approve(id, keep);
-                if (claimed.Kind != "restored") Die($"refused: {claimed.Message}");
+                if (claimed.Kind != "restored") Die($"refused: {Shown(claimed.Message)}");
                 Console.WriteLine(claimed.Message);
                 break;
             }
             var done = uploads.Approve(id, keepHandle: keep);
-            if (done.Kind != "restored") Die($"refused: {done.Message}");
+            if (done.Kind != "restored") Die($"refused: {Shown(done.Message)}");
             Console.WriteLine($"approved {id}, account {zipAccount}");
             Console.WriteLine(done.Message);
             Console.Write(done.Report);
@@ -1636,7 +1675,7 @@ void ClaimCommand(string[] a)
     var account = AdminApi.ResolveAccount(state, a[0]);
     if (account is null) Die($"no account {a[0]}");
     var done = OpenClaims(state).Claim(account!.Value, a[1], useOldName: !keep, confirmOverwrite: true, byOperator: true);
-    if (done.Kind != "restored") Die($"refused: {done.Message}");
+    if (done.Kind != "restored") Die($"refused: {Shown(done.Message)}");
     Console.WriteLine(done.Message);
 }
 
@@ -1787,7 +1826,7 @@ void ReviewMessages(string[] a)
     }
     var all = MessageReports.List(state.Store);
     foreach (var r in all)
-        Console.WriteLine($"{r.Id}\treported by account {r.Reporter} {r.ReporterHandle ?? "(deleted)"}\tsent by account {r.Sender} {r.SenderHandle ?? "(deleted)"}\tsent {DateTimeOffset.FromUnixTimeSeconds(r.SentTs):u}\treported {DateTimeOffset.FromUnixTimeSeconds(r.Ts):u}\t{State.Printable(r.Content.ReplaceLineEndings("\\n"), State.MessageMax * 2)}");
+        Console.WriteLine($"{r.Id}\treported by account {r.Reporter} {r.ReporterHandle ?? "(deleted)"}\tsent by account {r.Sender} {r.SenderHandle ?? "(deleted)"}\tsent {DateTimeOffset.FromUnixTimeSeconds(r.SentTs):u}\treported {DateTimeOffset.FromUnixTimeSeconds(r.Ts):u}\t{(r.Reason is { } why ? $"reason {why}" : "no reason")}\t{State.Printable(r.Content.ReplaceLineEndings("\\n"), State.MessageMax * 2)}");
     if (all.Count == 0) Console.WriteLine("no reported messages");
 }
 
@@ -1819,7 +1858,7 @@ void ReviewShots(string[] a)
             return;
         }
         foreach (var r in rows)
-            Console.WriteLine($"{r.Id}\taccount {r.Account}\thandle {r.Handle}\t{Time(r.Ts)}\t{r.State}{(r.Imported ? " imported" : "")}\t{r.Size} bytes\t{r.Name}\t{r.Path ?? "-"}\t"
+            Console.WriteLine($"{r.Id}\taccount {r.Account}\thandle {r.Handle}\t{Time(r.Ts)}\t{r.State}{(r.Imported ? " imported" : "")}\t{r.Size} bytes\t{Shown(r.Name)}\t{r.Path ?? "-"}\t"
                               + (r.Proposed is { } p ? $"proposed kill {p.Kill}: {p.Animal}, {p.Reserve}, {Time(p.Time)}, score {p.Score}{(p.HasPicture ? ", has a picture" : "")}" : "no proposed kill")
                               + (r.Candidates.Count > 0 ? "\tfits: " + string.Join("; ", r.Candidates.Select(c => $"kill {c.Kill} ({c.Animal}, {c.Reserve}, {Time(c.Time)}{(c.HasPicture ? ", has a picture" : "")})")) : ""));
         if (rows.Count == 0) Console.WriteLine("no trophy shots wait for review");

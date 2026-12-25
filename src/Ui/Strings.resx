@@ -283,6 +283,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Lodges:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Tents:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>You don't have any tents in this reserve. Tents that you place in a reserve act as portable spawn points and inventory access points. Get your tents at the {0}store{1}.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Animals:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Zoom in</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Zoom out</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Map: drag to move, mouse wheel or + / − to zoom, arrow keys to move</value></data>
@@ -1001,6 +1002,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>You blocked this player: the messages they send you are not delivered.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Report</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Reported. The operator of this server will read the message.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Report this message?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Reason (optional)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Not specified</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Spam or advertising</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Insults or harassment</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Threats</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Other</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Notices from the server cannot be answered here.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Account settings</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Avatar</value></data>
@@ -1713,7 +1721,7 @@
   <data name="Data.Helpers.Text" xml:space="preserve"><value>Our hosting, network, storage and error-tracking providers. They handle the data only for us.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>How long it is kept</value></data>
   <data name="Data.Keep.Text" xml:space="preserve"><value>Until you delete it. Connection, security and error data go automatically after a few weeks, at most three months, unless kept for security (for example a ban).</value></data>
-  <data name="Data.Keep.Holds" xml:space="preserve"><value>The operator can keep a security record on a Steam id: a ban, or a hold used to watch an account for abuse without banning it. A hold record is the Steam id, the time and the operator's reason; it is kept until the operator lifts it and stays when the account is deleted. For an account on hold, the operator's private alert channel receives a line for each sign-in, game start and profile lookup with the account, the time and the IP address; those messages are not cleared after 14 or 30 days: they stay until the operator deletes them.</value></data>
+  <data name="Data.Keep.Holds" xml:space="preserve"><value>The operator can keep a security record on a Steam id: a ban, or a hold used to watch an account for abuse without banning it. A hold record is the Steam id, the time, the operator's reason and his dated notes; it is kept until the operator lifts it and stays when the account is deleted. For an account on hold, the operator's private alert channel receives a line with the account and its name for each sign-in, game start and profile lookup (with the time and the IP address), for each rename request (with the new name), for a claim of an archived profile that waits for the operator (with that profile's name, id and score, a link to the Steam profile, whether a backup was restored, and the dates of an earlier ban that was lifted), and after each hunt, again if that hunt goes on after its line (with the reserve, the hunt's number, end time and duration, the animals killed and harvested, the gm$ paid, the best trophy and hints about unusual figures, made by comparing the hunt with other players' hunts and from where and when shots were fired). None of these messages is cleared after 14 or 30 days: they stay until the operator deletes them.</value></data>
   <data name="Data.Keep.Bounty" xml:space="preserve"><value>If one of your bug reports was rewarded, we keep a scrambled mark of that report, so it cannot be rewarded twice. The mark holds no account, name or amount, and cannot be turned back into the report without the server's secret key.</value></data>
   <data name="Data.Keep.Terms" xml:space="preserve"><value>Data needed to handle a breach of the Terms of use may be kept after a deletion, for the operator only.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Your browser is open. Sign in with Steam there.</value></data>

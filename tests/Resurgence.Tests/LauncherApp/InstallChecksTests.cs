@@ -261,6 +261,17 @@ public class InstallChecksTests
         Rewrite(original);
         File.Delete(Path.Combine(folder, "steam_api_o.dll"));
 
+        // #2266: the sample modules the game does not use. Absent: no warning; with another absent DLL only that one is named; a changed copy is still reported
+        foreach (var name in new[] { "message_router.dll", "minimal.dll", "resource_manager.dll", "scheme_handler.dll" }) clean[name] = clean["sound.dll"];
+        Assert.Equal("ok", (await Dlls()).Level);
+        File.Delete(Path.Combine(folder, "steam_api.dll"));
+        Assert.Equal(("Check.Dlls.Missing", "steam_api.dll"), await Dlls() is var one ? (one.Text, one.Args!["files"]) : default);
+        Rewrite(original);
+        Files.Write(Path.Combine(folder, "minimal.dll"), "not the game's");
+        var sample = await Dlls();
+        Assert.Equal(("Check.Dlls.Changed", "minimal.dll"), (sample.Text, sample.Args!["files"]));
+        File.Delete(Path.Combine(folder, "minimal.dll"));
+
         Files.Write(Path.Combine(folder, "d3d9.dll"), "wrapper"); // both: the one the player can fix first
         var both = await Dlls();
         Assert.Equal(("Check.Dlls.Extra", "d3d9.dll"), (both.Text, both.Args!["files"]));

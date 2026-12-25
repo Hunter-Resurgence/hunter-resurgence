@@ -283,6 +283,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Lodge:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Tende:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Non hai nessuna tenda in questa riserva. Le tende che posizioni in una riserva fungono da punti di spawn portatili e da punti di accesso all’inventario. Acquista le tue tende nel {0}negozio{1}.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Animali:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Ingrandisci</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Riduci</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Mappa: trascina per spostarla, rotella del mouse o + / − per lo zoom, i tasti freccia la spostano</value></data>
@@ -1001,6 +1002,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>Hai bloccato questo giocatore: i messaggi che ti invia non vengono recapitati.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Segnala</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Segnalato. L’operatore di questo server leggerà il messaggio.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Segnalare questo messaggio?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Motivo (facoltativo)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Non specificato</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Spam o pubblicità</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Insulti o molestie</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Minacce</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Altro</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Qui non è possibile rispondere agli avvisi del server.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Impostazioni account</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Avatar</value></data>
@@ -1713,7 +1721,7 @@
   <data name="Data.Helpers.Text" xml:space="preserve"><value>I nostri fornitori di hosting, rete, archiviazione e tracciamento degli errori. Trattano i dati solo per noi.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Per quanto tempo vengono conservati</value></data>
   <data name="Data.Keep.Text" xml:space="preserve"><value>Finché non li elimini. I dati di connessione, sicurezza ed errori spariscono automaticamente dopo qualche settimana, al massimo tre mesi, salvo che siano conservati per sicurezza (per esempio un ban).</value></data>
-  <data name="Data.Keep.Holds" xml:space="preserve"><value>L’operatore può tenere una registrazione di sicurezza su un id Steam: un ban, oppure una sorveglianza (hold) con cui si osserva un account per possibili abusi senza bannarlo. Una registrazione di sorveglianza è l’id Steam, l’ora e il motivo dell’operatore; resta finché l’operatore non la revoca e resta anche quando l’account viene eliminato. Per un account sorvegliato, il canale privato di avvisi dell’operatore riceve una riga per ogni accesso, avvio del gioco e ricerca di profilo, con l’account, l’ora e l’indirizzo IP; quei messaggi non vengono cancellati dopo 14 o 30 giorni: restano finché l’operatore non li elimina.</value></data>
+  <data name="Data.Keep.Holds" xml:space="preserve"><value>L’operatore può tenere una registrazione di sicurezza su un id Steam: un ban, oppure una sorveglianza (hold) con cui si osserva un account per possibili abusi senza bannarlo. Una registrazione di sorveglianza è l’id Steam, l’ora, il motivo dell’operatore e le sue note datate; resta finché l’operatore non la revoca e resta anche quando l’account viene eliminato. Per un account sorvegliato, il canale privato di avvisi dell’operatore riceve una riga con l’account e il suo nome per ogni accesso, avvio del gioco e ricerca di profilo (con l’ora e l’indirizzo IP), per ogni richiesta di cambio nome (con il nuovo nome), per una richiesta di un profilo archiviato che attende l’operatore (con il nome, l’id e il punteggio di quel profilo, un link al profilo Steam, se è stato ripristinato un backup e le date di un ban precedente che è stato revocato) e dopo ogni caccia, e di nuovo se quella caccia continua dopo la sua riga (con la riserva, il numero, l’ora di fine e la durata della caccia, gli animali abbattuti e quelli catturati, i gm$ pagati, il trofeo migliore e indizi su valori insoliti, ricavati confrontando la caccia con le cacce di altri giocatori e da dove e quando sono stati sparati i colpi). Nessuno di questi messaggi viene cancellato dopo 14 o 30 giorni: restano finché l’operatore non li elimina.</value></data>
   <data name="Data.Keep.Bounty" xml:space="preserve"><value>Se una tua segnalazione di bug è stata premiata, conserviamo un contrassegno illeggibile di quella segnalazione, così non può essere premiata due volte. Il contrassegno non contiene né account, né nome, né importo, e senza la chiave segreta del server non permette di ricostruire la segnalazione.</value></data>
   <data name="Data.Keep.Terms" xml:space="preserve"><value>I dati necessari per gestire una violazione dei Termini di utilizzo possono essere conservati dopo un’eliminazione, solo per l’operatore.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Il tuo browser è aperto. Accedi lì con Steam.</value></data>

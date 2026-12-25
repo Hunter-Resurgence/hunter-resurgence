@@ -283,6 +283,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Lodges:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Zelte:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Sie haben keine Zelte in diesem Revier. Zelte, die Sie in einem Revier aufstellen, dienen als mobile Startpunkte und Zugriffspunkte auf Ihr Inventar. Zelte erhalten Sie im {0}Shop{1}.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Tiere:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Vergrößern</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Verkleinern</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Karte: zum Verschieben ziehen, mit dem Mausrad oder + / − zoomen, Pfeiltasten verschieben die Karte</value></data>
@@ -1001,6 +1002,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>Sie haben diesen Spieler blockiert: Nachrichten, die er Ihnen sendet, werden nicht zugestellt.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Melden</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Gemeldet. Der Betreiber dieses Servers wird die Nachricht lesen.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Diese Nachricht melden?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Grund (optional)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Keine Angabe</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Spam oder Werbung</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Beleidigung oder Belästigung</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Drohung</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Sonstiges</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Mitteilungen des Servers können hier nicht beantwortet werden.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Kontoeinstellungen</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Avatar</value></data>
@@ -1713,7 +1721,7 @@
   <data name="Data.Helpers.Text" xml:space="preserve"><value>Unsere Anbieter für Hosting, Netzwerk, Speicher und Fehlerverfolgung. Sie verarbeiten die Daten nur für uns.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Wie lange es gespeichert wird</value></data>
   <data name="Data.Keep.Text" xml:space="preserve"><value>Bis Sie sie löschen. Verbindungs-, Sicherheits- und Fehlerdaten verschwinden automatisch nach einigen Wochen, spätestens nach drei Monaten, es sei denn, sie werden aus Sicherheitsgründen aufbewahrt (zum Beispiel bei einer Sperre).</value></data>
-  <data name="Data.Keep.Holds" xml:space="preserve"><value>Der Betreiber kann zu einer Steam-ID einen Sicherheitseintrag führen: eine Sperre oder eine Beobachtung (Hold), mit der ein Konto auf Missbrauch beobachtet wird, ohne es zu sperren. Ein Beobachtungseintrag besteht aus der Steam-ID, dem Zeitpunkt und dem Grund des Betreibers; er bleibt, bis der Betreiber ihn aufhebt, und bleibt auch bestehen, wenn das Konto gelöscht wird. Für ein beobachtetes Konto erhält der private Alarmkanal des Betreibers für jede Anmeldung, jeden Spielstart und jede Profilsuche eine Zeile mit Konto, Zeitpunkt und IP-Adresse; diese Nachrichten werden nicht nach 14 oder 30 Tagen gelöscht, sie bleiben, bis der Betreiber sie löscht.</value></data>
+  <data name="Data.Keep.Holds" xml:space="preserve"><value>Der Betreiber kann zu einer Steam-ID einen Sicherheitseintrag führen: eine Sperre oder eine Beobachtung (Hold), mit der ein Konto auf Missbrauch beobachtet wird, ohne es zu sperren. Ein Beobachtungseintrag besteht aus der Steam-ID, dem Zeitpunkt, dem Grund des Betreibers und dessen datierten Notizen; er bleibt, bis der Betreiber ihn aufhebt, und bleibt auch bestehen, wenn das Konto gelöscht wird. Für ein beobachtetes Konto erhält der private Alarmkanal des Betreibers eine Zeile mit dem Konto und seinem Namen für jede Anmeldung, jeden Spielstart und jede Profilsuche (mit Zeitpunkt und IP-Adresse), für jeden Antrag auf Umbenennung (mit dem neuen Namen), für eine Anfrage zu einem archivierten Profil, die auf den Betreiber wartet (mit Name, ID und Punktzahl dieses Profils, einem Link zum Steam-Profil, der Angabe, ob eine Sicherung wiederhergestellt wurde, und den Daten einer früheren Sperre, die aufgehoben wurde) und nach jeder Pirsch, und erneut, wenn diese Pirsch nach ihrer Zeile weitergeht (mit dem Revier, der Nummer, dem Endzeitpunkt und der Dauer der Pirsch, den getöteten und den erlegten Tieren, den ausgezahlten gm$, der besten Trophäe und Hinweisen auf ungewöhnliche Werte, die aus dem Vergleich der Pirsch mit den Pirschen anderer Spieler und daraus entstehen, wo und wann geschossen wurde). Keine dieser Nachrichten wird nach 14 oder 30 Tagen gelöscht: sie bleiben, bis der Betreiber sie löscht.</value></data>
   <data name="Data.Keep.Bounty" xml:space="preserve"><value>Wenn einer Ihrer Fehlerberichte belohnt wurde, bewahren wir eine unlesbare Markierung dieses Berichts auf, damit er nicht zweimal belohnt werden kann. Die Markierung enthält weder Konto noch Namen noch Betrag, und ohne den geheimen Schlüssel des Servers lässt sich der Bericht aus ihr nicht wiederherstellen.</value></data>
   <data name="Data.Keep.Terms" xml:space="preserve"><value>Daten, die zur Bearbeitung eines Verstoßes gegen die Nutzungsbedingungen nötig sind, können nach einer Löschung aufbewahrt werden, ausschließlich für den Betreiber.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Ihr Browser ist geöffnet. Melden Sie sich dort mit Steam an.</value></data>
