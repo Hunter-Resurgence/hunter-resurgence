@@ -1,0 +1,2 @@
+/* the button follows the heading with no line between them: keep them apart */
+h2 { margin-block-end: 1rem; }

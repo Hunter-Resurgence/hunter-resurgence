@@ -108,9 +108,20 @@ public class InstallFallbackTests : IAsyncLifetime
         Assert.Equal((200, "archive"), (reply.Status, reply.Source));
         Assert.Equal(Pic(archived), reply.Body);
         Assert.Equal("miss", (await Get(path, "static.test")).Source);  // an address of the game web host only
-        Put("game_web.test", path, "mirror"u8.ToArray());
+        byte[] own = path.EndsWith(".jpg", StringComparison.Ordinal) ? [0xFF, 0xD8, 0xFF, .. "mirror"u8] : Pic("mirror");  // a picture by its first bytes (#1498)
+        Put("game_web.test", path, own);
         reply = await Get(path);
-        Assert.Equal(("mirror", "mirror"), (reply.Source, Encoding.ASCII.GetString(reply.Body)));
+        Assert.Equal("mirror", reply.Source);
+        Assert.Equal(own, reply.Body);
+    }
+
+    [Theory]
+    [InlineData("/content/items/256/rifle.png")]
+    [InlineData("/content/map/v7/tiles/1/0/0.jpg")]
+    public async Task APageInThePicturesPlaceLeavesTheInstallsCopy(string path)
+    {
+        Put("game_web.test", path, "<!DOCTYPE html><html></html>"u8.ToArray());  // #1498
+        Assert.Equal("archive", (await Get(path)).Source);
     }
 
     [Fact]

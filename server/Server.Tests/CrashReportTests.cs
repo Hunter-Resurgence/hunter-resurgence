@@ -121,6 +121,22 @@ public class CrashReportTests : StateTestBase, IAsyncLifetime
             Assert.DoesNotContain(leak, everything);
     }
 
+    [Fact]
+    public void TestAFrameWithAModuleAndAFunctionKeepsBothAndTheOffset()
+    {
+        var e = Event("e0000001", "fatal", player);
+        e["exception"]!["values"]![0]!["stacktrace"]!["frames"] = new JsonArray(
+            new JsonObject { ["function"] = "main", ["module"] = "nowhere" },  // no address in a loaded image: the name alone
+            new JsonObject { ["instruction_addr"] = Addr(268435456 + 4096) },
+            new JsonObject { ["instruction_addr"] = Addr(4194304 + 26), ["function"] = "Present" });
+        var body = Envelope(("event", e));
+        Assert.Equal(1, CrashReports.Keep(state.Store, body, Now));
+        Assert.Equal(0, CrashReports.Keep(state.Store, body, Now));  // the same crash sent again is still one report
+        var row = Assert.Single(Rows(player));
+        Assert.Equal("game.exe", row[2]);
+        Eq("""["game.exe+1a (Present)", "other.dll+1000", "main"]""", JsonNode.Parse((string)row[3]));
+    }
+
     [Theory]
     [InlineData("opened C:\\Users\\Bob\\x.dll: access denied", "opened x.dll: access denied")]
     [InlineData("C:/Games/My Game/data/core.pak is bad", "core.pak is bad")]
@@ -355,5 +371,16 @@ public class CrashReportTests : StateTestBase, IAsyncLifetime
         Assert.Equal(("fatal", "game.exe"), (crash.Kind, crash.Module));
         Assert.Contains("hunts under 60 s: 2", d.Lines());
         Assert.Empty(Diagnostics.Of(state.Store, Account("quiet"), now).Short);
+    }
+
+    [Fact]  // #2322: a client's text cannot fake a line of `review diagnostics` or steer the operator's terminal
+    public void DiagnosticsLinesShowAClientsTextOnOneLine()
+    {
+        const string hostile = "a\r\nb\tc\u001b[2Jd\u2028e\u202Ef\u200Fg\u009Bh";
+        const string shown = "a??b?c?[2Jd?e?f?g?h";
+        var d = new Diagnostics([new(0, hostile, hostile, [hostile, "Модуль é"], hostile, null)], [new(1, 0, 5, hostile, hostile, hostile)], [], 0, []);
+        var lines = d.Lines().ToList();
+        Assert.Equal($"  1970-01-01 00:00:00Z\t{shown}\t{shown}\t{shown} < Модуль é\t{shown}", lines[1]);
+        Assert.Equal($"  hunt 1\t1970-01-01 00:00:00Z\t5 s\tlauncher {shown}\tconnection {shown} ({shown})", lines[3]);
     }
 }

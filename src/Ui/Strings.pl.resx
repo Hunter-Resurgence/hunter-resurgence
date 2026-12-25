@@ -11,7 +11,6 @@
   <data name="NotFound.Title" xml:space="preserve"><value>Nie znaleziono strony</value></data>
   <data name="NotFound.Lead" xml:space="preserve"><value>Ta strona nie istnieje.</value></data>
   <data name="SignIn.Required" xml:space="preserve"><value>Zaloguj się, aby zobaczyć tę stronę</value></data>
-  <data name="SignIn.Required.Why" xml:space="preserve"><value>Dane graczy, sklep, misje i zawody są tylko dla zalogowanych myśliwych.</value></data>
   <data name="Menu.HuntNow" xml:space="preserve"><value>POLOWANIE</value></data>
   <data name="Online.Player" xml:space="preserve"><value>Gracze: {0}</value></data>
   <data name="Online.Players" xml:space="preserve"><value>Gracze: {0}</value></data>
@@ -104,6 +103,13 @@
   <data name="Events.Play" xml:space="preserve"><value>Graj w wydarzenia sezonowe</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Wydarzenie jest dla ciebie wyłączone: twoje polowania nie mają nic z jego zawartości. Włącz „Graj w wydarzenia sezonowe”, aby dołączyć od następnego polowania.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Nie udało się zapisać ustawienia. Spróbuj ponownie.</value></data>
+  <data name="Addons.Title" xml:space="preserve"><value>Dodatki</value></data>
+  <data name="Addons.NextStart" xml:space="preserve"><value>Zmiana obowiązuje od następnego uruchomienia gry.</value></data>
+  <data name="Addons.Host" xml:space="preserve"><value>W grze wieloosobowej liczy się wybór gospodarza.</value></data>
+  <data name="Addon.wolverine.Name" xml:space="preserve"><value>Rosomak</value></data>
+  <data name="Addon.wolverine.Text" xml:space="preserve"><value>Dodaje rosomaki do twoich polowań.</value></data>
+  <data name="Addon.mandarin_duck.Name" xml:space="preserve"><value>Mandarynka</value></data>
+  <data name="Addon.mandarin_duck.Text" xml:space="preserve"><value>Dodaje mandarynki (kaczki) do twoich polowań.</value></data>
   <data name="Events.Locked" xml:space="preserve"><value>Tego wydarzenia nie można wyłączyć.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Otwórz wydarzenie {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Otwórz</value></data>
@@ -125,6 +131,7 @@
   <data name="Events.CompOwn" xml:space="preserve"><value>Twoje miejsce: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Misje</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} świń</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>W rezerwatach wydarzenia jedno trafienie amunicją inną niż srebrna czyni odstrzał nieetycznym (zdyskwalifikowanym), także u drobnej zwierzyny i nawet jeśli srebro go dobije. Wszystkie opętane zwierzęta, również kojot i jeleń czarnoogoniasty, giną tylko od srebra w serce lub głowę albo przez oba płuca. Po innym trafieniu mogą długo żyć ranne, a ciężko trafione staje w miejscu: dobij je strzałem w serce lub głowę.</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Poluj na zwierzęta wydarzenia w dowolnym z jego rezerwatów, sam lub ze znajomymi. Każde upolowane zwierzę liczy się dla całej społeczności. Upoluj {0} zwierząt, aby zakwalifikować się do nagród społeczności, które zostaną przyznane po zakończeniu wydarzenia.</value></data>
   <data name="Events.CommunityLine" xml:space="preserve"><value>Społeczność: {0} zwierząt · {1} do następnego poziomu</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Twój wynik: {0} zwierząt · {1} do kwalifikacji</value></data>
@@ -276,6 +283,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Leśniczówki:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Namioty:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Nie masz żadnych namiotów w tym rezerwacie. Namioty rozstawione w rezerwacie działają jak przenośne punkty startowe i punkty dostępu do ekwipunku. Namioty kupisz w {0}sklepie{1}.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Zwierzęta:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Przybliż</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Oddal</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Mapa: przeciągnij, aby ją przesunąć, kółko myszy lub + / − przybliża i oddala, strzałki przesuwają mapę</value></data>
@@ -327,6 +335,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Odśwież</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Pokaż tylko gry, do których mogę dołączyć</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Wyświetlone gry: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Ukryte gry: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Nazwa gry</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Rezerwat</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Gracze</value></data>
@@ -396,6 +405,7 @@
   <data name="GameSettings.Windowed" xml:space="preserve"><value>W oknie</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Synchronizacja pionowa</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Rozdzielczość ekranu</value></data>
+  <data name="GameSettings.PageSize" xml:space="preserve"><value>Rozmiar stron w grze</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
   <data name="GameSettings.Scene" xml:space="preserve"><value>Złożoność sceny</value></data>
   <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Określa, jak daleko widzisz (niskie 220 m, średnie 270 m, wysokie i bardzo wysokie 320 m) oraz jak gęsta jest roślinność.</value></data>
@@ -692,6 +702,7 @@
   <data name="Mis.Objectives" xml:space="preserve"><value>Cele</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Bronie, które się liczą:</value></data>
   <data name="Mis.Placed" xml:space="preserve"><value>Zwierzę do tej misji jest w rezerwacie {0}. Pojawia się, gdy polowanie zaczyna się tam przy aktywnej misji.</value></data>
+  <data name="Mis.Solo" xml:space="preserve"><value>Ta misja liczy się tylko w polowaniach jednoosobowych.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>Aby odblokować misję {0}, musisz ukończyć następujące misje:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Rezerwaty</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Nagrody</value></data>
@@ -993,6 +1004,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>Ten gracz jest zablokowany: wiadomości, które do ciebie wyśle, nie będą dostarczane.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Zgłoś</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Zgłoszono. Operator tego serwera przeczyta wiadomość.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Zgłosić tę wiadomość?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Powód (opcjonalnie)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Nie podano</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Spam lub reklama</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Obelgi lub nękanie</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Groźby</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Inny</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Na powiadomienia serwera nie można tu odpowiadać.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Ustawienia konta</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Awatar</value></data>
@@ -1138,7 +1156,7 @@
   <data name="Stat.NoShots" xml:space="preserve"><value>Nie oddano strzałów</value></data>
   <data name="Stat.NoShotsExp" xml:space="preserve"><value>Nie oddano strzałów podczas tej wyprawy.</value></data>
   <data name="Stat.NoAnimalsExp" xml:space="preserve"><value>Brak interakcji ze zwierzętami podczas tej wyprawy.</value></data>
-  <data name="Stat.Carcass" xml:space="preserve"><value>Padlina zostawiona przez wilki: nie liczy się jako upolowana zwierzyna.</value></data>
+  <data name="Stat.Carcass" xml:space="preserve"><value>Znaleziona padlina: nie liczy się jako upolowana zwierzyna.</value></data>
   <data name="Stat.NoKillsExp" xml:space="preserve"><value>Nie potwierdzono zdobyczy podczas tej wyprawy.</value></data>
   <data name="Stat.NoExpeditions" xml:space="preserve"><value>Ten myśliwy nie był jeszcze na żadnych wyprawach.</value></data>
   <data name="Stat.Start" xml:space="preserve"><value>Start</value></data>
@@ -1335,6 +1353,8 @@
   <data name="Term.species.10" xml:space="preserve"><value>Dzik</value></data>
   <data name="Term.species.33" xml:space="preserve"><value>Pardwa Mszarna</value></data>
   <data name="Term.species.57" xml:space="preserve"><value>Głuszec</value></data>
+  <data name="Term.species.59" xml:space="preserve"><value>Rosomak</value></data>
+  <data name="Term.species.60" xml:space="preserve"><value>Mandarynka</value></data>
   <data name="Term.collectable.0" xml:space="preserve"><value>Muchomor Czerwony</value></data>
   <data name="Term.collectable.1" xml:space="preserve"><value>Borowik Szlachetny</value></data>
   <data name="Term.collectable.2" xml:space="preserve"><value>Kurka</value></data>
@@ -1703,7 +1723,7 @@
   <data name="Data.Helpers.Text" xml:space="preserve"><value>Nasi dostawcy hostingu, sieci, przechowywania danych i śledzenia błędów. Przetwarzają dane tylko dla nas.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Jak długo dane są przechowywane</value></data>
   <data name="Data.Keep.Text" xml:space="preserve"><value>Dopóki ich nie usuniesz. Dane o połączeniu, bezpieczeństwie i błędach są usuwane automatycznie po kilku tygodniach, najpóźniej po trzech miesiącach, chyba że są zachowywane ze względów bezpieczeństwa (na przykład ban).</value></data>
-  <data name="Data.Keep.Holds" xml:space="preserve"><value>Operator może prowadzić zapis bezpieczeństwa dotyczący id Steam: blokadę albo obserwację (hold), dzięki której konto jest obserwowane pod kątem nadużyć bez blokowania go. Zapis obserwacji to id Steam, czas i powód podany przez operatora; trwa, dopóki operator go nie zdejmie, i pozostaje po usunięciu konta. Dla obserwowanego konta prywatny kanał alertów operatora dostaje wiersz przy każdym logowaniu, starcie gry i wyszukaniu profilu, z kontem, czasem i adresem IP; te wiadomości nie są czyszczone po 14 ani 30 dniach, zostają, dopóki operator ich nie usunie.</value></data>
+  <data name="Data.Keep.Holds" xml:space="preserve"><value>Operator może prowadzić zapis bezpieczeństwa dotyczący id Steam: blokadę albo obserwację (hold), dzięki której konto jest obserwowane pod kątem nadużyć bez blokowania go. Zapis obserwacji to id Steam, czas, powód podany przez operatora i jego notatki z datami; trwa, dopóki operator go nie zdejmie, i pozostaje po usunięciu konta. Dla obserwowanego konta prywatny kanał alertów operatora dostaje wiersz z kontem i jego nazwą przy każdym logowaniu, starcie gry i wyszukaniu profilu (z czasem i adresem IP), przy każdej prośbie o zmianę nazwy (z nową nazwą), przy wniosku o zarchiwizowany profil, który czeka na operatora (z nazwą, id i wynikiem tego profilu, linkiem do profilu Steam, informacją, czy przywrócono kopię zapasową, oraz datami wcześniejszej, zdjętej już blokady) oraz po każdym polowaniu, i ponownie, jeśli to polowanie trwa dalej po swoim wierszu (z rezerwatem, numerem polowania, czasem jego zakończenia i czasem trwania, zabitymi i upolowanymi zwierzętami, wypłaconymi gm$, najlepszym trofeum oraz wskazówkami o nietypowych wartościach, wynikającymi z porównania polowania z polowaniami innych graczy oraz z tego, skąd i kiedy strzelano). Żadna z tych wiadomości nie jest czyszczona po 14 ani 30 dniach: zostają, dopóki operator ich nie usunie.</value></data>
   <data name="Data.Keep.Bounty" xml:space="preserve"><value>Jeśli jedno z Twoich zgłoszeń błędu zostało nagrodzone, zachowujemy nieczytelny ślad tego zgłoszenia, aby nie dało się go nagrodzić dwa razy. Ślad nie zawiera konta, nazwy ani kwoty i bez tajnego klucza serwera nie da się z niego odtworzyć zgłoszenia.</value></data>
   <data name="Data.Keep.Terms" xml:space="preserve"><value>Dane potrzebne do rozpatrzenia naruszenia Warunków korzystania mogą być przechowywane po usunięciu konta, wyłącznie dla operatora.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Przeglądarka jest otwarta. Zaloguj się tam przez Steam.</value></data>
@@ -1954,6 +1974,7 @@ Zużywa więcej pamięci wideo niż zwykły renderer. Wyłącz, jeśli obraz wyg
 Pełny ekran: gra ma ekran tylko dla siebie. Przełączanie trwa dłużej.
 W oknie: gra działa w zwykłym oknie.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Ile pikseli rysuje gra i ile razy na sekundę odświeża się ekran. Niższa rozdzielczość działa szybciej, ale obraz jest mniej ostry.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Powiększa własne strony gry: ekwipunek, misje, mapę, opcje, salę trofeów, karty punktów i ekran wczytywania. Widok polowania i informacje na ekranie się nie zmieniają. W małym oknie gry strony powiększają się tylko na tyle, by mieściły się w całości. Działa od następnego uruchomienia gry.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Ustawia razem złożoność sceny, jakość tekstur i jakość cieni. Niżej działa szybciej, wyżej wygląda lepiej.
 Własna: wszystkie trzy są ustawione osobno w ustawieniach zaawansowanych.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Odległości i wagi w grze, launcherze i na stronie: metry i kilogramy albo jardy i funty.</value></data>
@@ -1986,6 +2007,7 @@ Wyłączone: launcher uruchamia ją bezpośrednio.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>W tę grę gra się bez wydarzenia sezonowego.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>W grze wieloosobowej gra podąża za polowaniem gospodarza, niezależnie od twojego ustawienia i terminów wydarzenia.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Zbanowany przez gospodarza</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>Nie można dołączyć</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>Nie możesz dołączyć do tej gry: gospodarz zbanował cię w swoich grach.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>Gracze, których zbanujesz przyciskiem Zbanuj na stronie graczy w grze, nie mogą dołączać do twoich gier wieloosobowych, dopóki nie zdejmiesz bana.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>Nie zbanowałeś żadnego gracza.</value></data>
@@ -2080,6 +2102,7 @@ Wyłączone: launcher uruchamia ją bezpośrednio.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Czas na wpisanie kodu minął.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Tego kodu nie można użyć.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Serwer nie odpowiedział. Spróbuj ponownie później.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Zbyt wiele prób. Spróbuj ponownie później.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Chata trofeów</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Miejsca nęcenia</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Wybór chaty trofeów</value></data>
@@ -2393,6 +2416,9 @@ Wyłączone: launcher uruchamia ją bezpośrednio.</value></data>
   <data name="MI.NeededAny" xml:space="preserve"><value>Potrzebne do tych misji</value></data>
   <data name="MI.Live" xml:space="preserve"><value>Twoje przedmioty i postęp misji aktualizują się, gdy ta strona jest otwarta.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>Najlepszy następny zakup: {0} (zysk {1} gm$, koszt {2} gm$)</value></data>
+  <data name="MI.CardScore" xml:space="preserve"><value>Wynik: od {0} do {1}</value></data>
+  <data name="MI.CardTaxidermy" xml:space="preserve"><value>Warto wypchać od {0}</value></data>
+  <data name="MI.CardHint" xml:space="preserve"><value>To tylko sugestia: 90 % drogi od najniższego do najwyższego wyniku, nie zasada gry.</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>Usuń starą konfigurację połączenia</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>Usuwanie starej konfiguracji połączenia</value></data>
   <data name="LegacyNotice.Text" xml:space="preserve"><value>Launcher nie potrzebuje już starej konfiguracji połączenia (wierszy w pliku hosts systemu Windows i certyfikatu „Hunter Resurgence local CA”). Usuwa ją teraz. Jeśli Windows poprosi o potwierdzenie, wybierz Tak.</value></data>

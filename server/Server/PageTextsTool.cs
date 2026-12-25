@@ -65,6 +65,8 @@ public static class PageTextsTool
     static void Build(string dir, string locales, string[] catalogues, TextWriter output)
     {
         var english = Served(locales, "en_us");
+        // the words the pages' scripts hold as English, which no locale script has (FixedTexts): translated like the others
+        foreach (var word in FixedTexts.Words.Where(w => w.Key.StartsWith("hr_ui_", StringComparison.Ordinal))) english[word.Key] = word.English;
         MissionTextsTool.WriteFlat(Path.Combine(dir, MissionTextsTool.English), english);
         output.WriteLine($"{MissionTextsTool.English}: {english.Count} texts");
         var catalogue = catalogues.Length == 2 ? MissionTextsTool.ReadCatalogue(catalogues[0]) : null;

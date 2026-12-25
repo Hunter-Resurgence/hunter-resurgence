@@ -97,7 +97,7 @@
     async Task Load(string? pass)
     {
         var map = await Servers.JoinMarkersAsync(Server.Id, Server.Reserve, pass);
-        (markers, error) = (map.Markers, map.Markers is null ? map.Error : null);
+        (markers, error) = (map.Markers is { } given ? MapPlaceholder.Spreads(Server.Reserve, given) : null, map.Markers is null ? map.Error : null);
     }
 
     /// <summary>The server shows the map of a game with a password only after the right one (it checks it before it sends the host's items).</summary>

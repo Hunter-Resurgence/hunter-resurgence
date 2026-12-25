@@ -116,6 +116,81 @@ public static class Replay
         catch (ArgumentException) { return null; }
     }
 
+    /// <summary>The bytes of a mirror file that the check reads and a picture is judged by: enough for an SVG's prolog.</summary>
+    const int MirrorHead = 4096;
+
+    /// <summary>Whether a file served as `type` starts as one: a JPEG (`.jpg`, `.jpeg`), PNG, GIF or WebP file by its first bytes. A file of any other type is not checked.</summary>
+    static bool StartsAs(string type, ReadOnlySpan<byte> start) => type switch
+    {
+        "image/jpeg" => start is [0xFF, 0xD8, 0xFF, ..],
+        "image/png" => start is [0x89, 0x50, 0x4E, 0x47, ..],
+        "image/gif" => start is [0x47, 0x49, 0x46, 0x38, ..],
+        "image/webp" => start is [0x52, 0x49, 0x46, 0x46, _, _, _, _, 0x57, 0x45, 0x42, 0x50, ..],
+        _ => true,
+    };
+
+    /// <summary>Whether a mirror file may go out as `type`: a file with a picture's name must be a picture, of that type or of another (<see cref="IsPicture"/>). The mirror holds what the original site answered, which for a picture it had dropped was an HTML page under the picture's name; the game cannot read that and shows another picture it has (#1498).</summary>
+    static bool MayServe(string type, ReadOnlySpan<byte> file) => StartsAs(type, file) || IsPicture(file[..Math.Min(file.Length, MirrorHead)]);
+
+    /// <summary>The start's look at the mirror: one warning line with the picture files that are not served (<see cref="MayServe"/>, or unreadable), those that are a picture of another type than their name's, and the folders it could not read; each with its count and first 10 paths, and no line when there is none. Only the first bytes of each file are read and nothing is written. A request judges the bytes it reads itself, so this is only the operator's notice. It never throws.</summary>
+    internal static void CheckMirror(string mirrorDir, CancellationToken stop)
+    {
+        try
+        {
+            if (!Directory.Exists(mirrorDir)) return;
+            List<string> refused = [], misnamed = [], closed = [];
+            string Relative(string path) => System.IO.Path.GetRelativePath(mirrorDir, path).Replace('\\', '/');
+            var options = new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false };  // hidden files are served too; a closed folder is counted
+            var head = new byte[MirrorHead];
+            var folders = new Stack<DirectoryInfo>([new(mirrorDir)]);
+            while (folders.TryPop(out var folder))
+            {
+                try
+                {
+                    foreach (var entry in folder.EnumerateFileSystemInfos("*", options))
+                    {
+                        if (stop.IsCancellationRequested) return;
+                        if (entry is DirectoryInfo sub) { folders.Push(sub); continue; }
+                        var type = ContentType(entry.Name);
+                        if (!type.StartsWith("image/", StringComparison.Ordinal)) continue;  // not opened
+                        int read;
+                        try
+                        {
+                            using var stream = new FileStream(entry.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize: 0);  // the operator may replace it meanwhile
+                            read = stream.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
+                        }
+                        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { refused.Add(Relative(entry.FullName)); continue; }
+                        var start = head.AsSpan(0, read);
+                        if (!StartsAs(type, start)) (IsPicture(start) ? misnamed : refused).Add(Relative(entry.FullName));
+                    }
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { closed.Add(Relative(folder.FullName)); }
+            }
+            static string? Part(List<string> paths, string what)
+            {
+                if (paths.Count == 0) return null;
+                paths.Sort(StringComparer.Ordinal);
+                return $"{paths.Count} {what}: {string.Join(", ", paths.Take(10))}{(paths.Count > 10 ? ", …" : "")}";
+            }
+            string?[] parts = [Part(refused, "file(s) with a picture's name that are no picture or unreadable, not served from the mirror (replace each with the real picture, or delete it)"),
+                Part(misnamed, "picture(s) of another type than the name says, still served (put a picture of the name's type there)"),
+                Part(closed, "folder(s) unreadable, their files not checked (let the server read them)")];
+            if (parts.Any(p => p is not null)) Console.WriteLine("mirror: WARNING " + string.Join("; ", parts.Where(p => p is not null)));
+        }
+        catch (Exception e) { Console.WriteLine($"mirror: WARNING the picture check stopped: {e.Message}"); }  // a notice only: it never takes the server down
+    }
+
+    /// <summary>A mirror file as a reply; null when there is none, the server may not read it, or it may not go out (<see cref="MayServe"/>), so the next place is asked. The bytes are judged as read, so a file the operator replaced counts at once.</summary>
+    static Reply? MirrorReply(string? file)
+    {
+        if (file is null) return null;
+        var type = ContentType(file);
+        byte[] body;
+        try { body = File.ReadAllBytes(file); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+        return MayServe(type, body) ? new(200, [("Content-Type", type)], body, "mirror") : null;
+    }
+
     static readonly Regex PictureUrl = new(@"\A/content/(animal_organs/\d{1,4}/(?:male|female|\d{1,3})\.png|lodge/(?:animals|skulls|weapons|slots|styles|layouts|lodges)/[a-z0-9][\w.-]{0,79})\z", RegexOptions.ECMAScript);
 
     /// <summary>The current build's browser reads every picture whose address contains `static/img` from the game's install and never asks the network, so the in-game page's style sheets (`client.css`, `libs.css`) are served with their pictures under
@@ -254,6 +329,7 @@ public static class Replay
     public static void Configure(State state, JsonObject cfg)
     {
         state.CommunityDivisor = cfg["event_community_divisor"] is { } divisor ? (int)Py.L(divisor) : 20;
+        state.OfferedAddons = [.. (cfg["addons"] as JsonArray ?? []).Select(a => (string)a!)];
         state.AllLicenses = (bool?)cfg["all_licenses"] ?? false;
         state.UnlimitedAmmo = (bool?)cfg["unlimited_ammo"] ?? false;
         state.UnlimitedFuel = (bool?)cfg["unlimited_fuel"] ?? false;
@@ -267,9 +343,9 @@ public static class Replay
     /// labels, the texture names and the populations of every reserve. The operator's data files in `data_dir` (`DataFile`): `catalogue.json` (the application catalogue: species, items, reserves, locations, missions; without it the install's
     /// catalogue, so no missions and no bundles), `avatars.json` (the avatar list), `challenges.json` (the challenge definitions), `mission_rules.json` and `mission_areas.json`. Null when there is no connect
     /// sample in the install. `upkeep` false (an admin command): the start's writing passes are left out (<see cref="State"/>), so the command never holds the write lock the running server's players wait for (#1199). `recount` false: only the hunterscore recount is left out (the serving start runs it itself, <see cref="StartPasses"/>).</summary>
-    public static State? LoadState(JsonObject cfg, string workDir, TextWriter? log = null, bool readOnly = false, bool upkeep = true, bool recount = true, bool migrate = true)
+    public static State? LoadState(JsonObject cfg, string workDir, TextWriter? log = null, bool readOnly = false, bool upkeep = true, bool recount = true, bool migrate = true, Facts? facts = null)
     {
-        var facts = Facts.Default;
+        facts ??= Facts.Default;
         var item = Install.ItemDefinitions(S(cfg, "install_dir"));  // the item definitions the game keeps in its archives: the `parent` chain groups weapon variants into the family that shares one weapon skill
         var connect = Install.Connect(cfg, facts, item);  // what every new account starts from
         var offline = (bool?)cfg["offline_mode"] ?? true;
@@ -282,7 +358,7 @@ public static class Replay
         var missionAreas = catalogue is not null ? DataPath(cfg, State.MissionAreasFile) : null;
         var sample = System.IO.Path.Combine(S(cfg, "install_dir"), "game", "json_inventory.json");  // item definitions update 10 sends
         // populations and permitted ammo per reserve: the facts file's
-        var ethical = JsonNode.Parse(connect)!["ethical"] as JsonArray ?? [];
+        var ethical = facts.AmmoTable();
         var reserves = new Dictionary<int, byte[]>();
         foreach (var r in facts.Reserves)
             if (facts.ReserveConnect(r, ethical) is { } body) reserves[r] = body;
@@ -292,6 +368,7 @@ public static class Replay
             File.Exists(sample) ? (JsonArray)JsonNode.Parse(File.ReadAllText(sample, Encoding.UTF8))!["infos"]!.DeepClone() : [],
             reserves,
             itemDefs: item,
+            facts: facts,
             offline: offline,  // a request no token resolves is the local account's; false on a community server
             avatars: avatarsJson as JsonArray,
             challenges: challengesJson as JsonArray,
@@ -308,6 +385,8 @@ public static class Replay
             RenameCooldownDays = (int?)cfg["rename_cooldown_days"] ?? State.DefaultRenameCooldownDays, ReadRefusePerDay = (int?)cfg["read_refuse_per_day"] ?? 0
         };
         Configure(state, cfg);
+        if (state.UnknownEventMissions.Length > 0) log?.WriteLine($"facts: WARNING the catalogue lacks, so ignored: {state.UnknownEventMissions}");
+        foreach (var line in state.EventMissionLines()) log?.WriteLine(line);
         if (state.JudgesPlaces && !File.Exists(missionAreas)) log?.WriteLine($"{State.MissionAreasFile}: WARNING not found in data_dir, a \"place\" condition is met only where the game says the player entered");
         if (state.UnusedMissionAreas is { Length: > 0 } unused) log?.WriteLine($"{State.MissionAreasFile}: WARNING no harvest, spot or clue objective asks for {string.Join(", ", unused)}: is the name right?");
         if (cfg["session_rules"] is JsonObject sessionRules) state.Guard.Modes = SessionRules.Of(sessionRules);
@@ -324,7 +403,7 @@ public static class Replay
         catch (InvalidDataException bad) { state.BountyRefusal = bad.Message; Console.WriteLine($"bug_bounty: not applied, nothing is paid: {bad.Message}"); }
         try { state.LoadDailyLinks(cfg["daily_links"]); }
         catch (InvalidDataException bad) { Console.WriteLine($"daily_links: not applied, none are in force: {bad.Message}"); }  // an item the catalogue lacks; the file's shape was checked with the settings
-        state.LoadCompetitions(cfg["competitions"], fill: migrate);  // a species, coat, reserve or weapon the server does not know stops the start (InvalidDataException); a changed definition refills competition_entries
+        state.LoadCompetitions(cfg["competitions"], fill: migrate, again: upkeep);  // a species, coat, reserve or weapon the server does not know stops the start (InvalidDataException); a changed definition refills competition_entries
         if (!upkeep)
             return state;
         state.MigratePhotoNames();  // every server: a photo stored under its old, guessable name gets its token name
@@ -500,16 +579,16 @@ public static class Replay
             return path == r.Path ? r : r with { Path = path };
         }
         static readonly string FrameScript = """
-<style>._2nkM,._2m_7,._1bAk,.XHcy,._3Y-A,._35mG{zoom:1}html,body{min-height:100%}body{background:#050505 linear-gradient(rgba(40,41,43,.65),rgba(7,5,12,.3))}body .OjlL,body ._15Yq{background:none;box-sizing:border-box;padding:2vmin}body .TfqS.fit,body ._1P0L.fit{box-sizing:border-box;width:100%;max-width:80rem;max-height:100%;overflow:auto}body .TfqS ._2nkM,body ._1P0L .XHcy{height:auto}body .TfqS ._3xhJ,body ._1P0L .Ati2{float:left}body .TfqS ._1fOv,body ._1P0L ._1K2e{display:block;overflow:hidden;width:auto;text-align:center}body .TfqS ._1nmh,body ._1P0L ._3JtD{height:auto;max-height:var(--l,60vh)}body ._3RH1,body ._2Lkx{width:auto;max-width:100%;max-height:var(--h,60vh);margin:0 auto}body ._2JVh,body ._3eN0{text-align:start}body ._2JVh ._2Ubp,body ._2JVh .w3T7,body ._3eN0 ._30FN,body ._3eN0 ._1UXP{zoom:calc(1/var(--z,1))}</style><script>(function(){var n=window.hunter,f=window.fetch,g=0,u,z=function(x){u=x;};window.setURL=z;
-function go(){if(g)return;g=1;var s=document.createElement("script");s.src="/dist/main.js?t=urls2";s.onload=function(){if(u!==undefined&&window.setURL!==z)window.setURL(u);};document.body.appendChild(s);}
+<style>._2nkM,._2m_7,._1bAk,.XHcy,._3Y-A,._35mG{zoom:1}html,body{min-height:100%}body{background:#050505 linear-gradient(rgba(40,41,43,.65),rgba(7,5,12,.3))}body .OjlL,body ._15Yq{background:none;box-sizing:border-box;padding:2vmin}body .TfqS.fit,body ._1P0L.fit{box-sizing:border-box;width:100%;max-width:80rem;max-height:100%;overflow:auto}body .TfqS ._2nkM,body ._1P0L .XHcy{height:auto}body .TfqS ._3xhJ,body ._1P0L .Ati2{float:left}body .TfqS ._1fOv,body ._1P0L ._1K2e{display:block;overflow:hidden;width:auto;text-align:center}body .TfqS ._1nmh,body ._1P0L ._3JtD{height:auto;max-height:var(--l,60vh)}body ._3RH1,body ._2Lkx{width:auto;max-width:100%;max-height:var(--h,60vh);margin:0 auto}body ._2JVh,body ._3eN0{text-align:start}body ._2JVh ._2Ubp,body ._2JVh .w3T7,body ._3eN0 ._30FN,body ._3eN0 ._1UXP{zoom:calc(1/var(--z,1))}</style><script>(function(){var n=window.hunter,f=window.fetch,g=0,L="",u,z=function(x){u=x;};window.setURL=z;
+function go(){if(g)return;g=1;var s=document.createElement("script");s.src="/dist/main.js?t=urls2"+(/^(?!en)[a-z]{2}_/i.test(L)?"&lang="+L+"&app="+location.pathname.split("/")[3]:"");s.onload=function(){if(u!==undefined&&window.setURL!==z)window.setURL(u);};document.body.appendChild(s);}
 if(f)window.fetch=function(r,o){var s=this,u;try{u=typeof r==="string"?r:r.url;}catch(e){}
 var d=function(){return f.call(s,r,o);};if(typeof u!=="string"||!(u.indexOf(location.origin+"/")===0||(u.charAt(0)==="/"&&u.charAt(1)!=="/")))return d();
 return Promise.resolve().then(function(){return window.hunter.getAuthToken();}).then(function(t){try{if(t){if(typeof r==="string"){o=o||{};var h=new Headers(o.headers||{});if(!h.has("Authorization"))h.set("Authorization","Bearer "+t);o.headers=h;}else if(!r.headers.has("Authorization"))r.headers.set("Authorization","Bearer "+t);}}catch(e){}return d();},d);};
-var v;try{v=n.getLocale();}catch(e){}if(!v||typeof v.then!=="function")return go();
+var v;try{v=n.getLocale();}catch(e){}if(typeof v==="string")L=v;if(!v||typeof v.then!=="function")return go();
 var keep=["getServer","getActiveLodgeId","getHostPlayerGuid","getLocalPlayerGuid","isStaff","isSinglePlayer","getInventory"],c={},S={},H=Object.prototype.hasOwnProperty;
 function w(){window.hunter=new Proxy(Object.create(n),{get:function(t,k){if(k==="getLocalizedString")return function(l){var s=String(l).slice(1,-1);return H.call(S,s)?S[s]:l;};if(H.call(c,k))return function(){return c[k];};var x=n[k];return typeof x==="function"?x.bind(n):x;}});}
 setTimeout(function(){w();go();},8000);
-Promise.all(keep.map(function(k){return Promise.resolve().then(function(){return n[k]();}).then(function(x){c[k]=x;},function(){});}).concat(v.then(function(l){l=GAME_SPELLINGS[String(l).toLowerCase()]||l;c.getLocale=l;return new Promise(function(ok){window.hunterSetLocale=function(o){S=o;};var s=document.createElement("script");s.src=location.pathname.replace(/webgui\/[^\/]*$/,"locale/")+encodeURIComponent(l)+".js";s.onload=s.onerror=ok;document.head.appendChild(s);});}).then(null,function(){}))).then(function(){
+Promise.all(keep.map(function(k){return Promise.resolve().then(function(){return n[k]();}).then(function(x){c[k]=x;},function(){});}).concat(v.then(function(l){l=GAME_SPELLINGS[String(l).toLowerCase()]||l;c.getLocale=L=l;return new Promise(function(ok){window.hunterSetLocale=function(o){S=o;};var s=document.createElement("script");s.src=location.pathname.replace(/webgui\/[^\/]*$/,"locale/")+encodeURIComponent(l)+".js";s.onload=s.onerror=ok;document.head.appendChild(s);});}).then(null,function(){}))).then(function(){
 w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle,n=function(e,k){return parseFloat(cs(e)[k])||0},f=function(){q=0;var p=document.querySelector(".TfqS,._1P0L");if(!p||!p.querySelector("._2nkM,.XHcy"))return;p.classList.add("fit");var b=n(p,"paddingBottom")+n(p.parentNode,"paddingBottom")+4,a=function(e){return Math.max(120,innerHeight-e.getBoundingClientRect().top-p.scrollTop-b)},r=p.querySelector("._1fOv,._1K2e"),l=p.querySelector("._1nmh,._3JtD"),i=p.querySelector('img[src*="lodge/layouts/"]'),m=i&&i.parentNode;if(l)p.style.setProperty("--l",a(l)+"px");if(!r)return;if(ro){ro.observe(p);ro.observe(r);}p.style.setProperty("--h",a(r)+"px");if(!m)return;m.style.zoom=1;var nh=m.offsetHeight,mw=m.offsetWidth+n(m,"marginLeft");if(!nh||!mw)return;var s=Math.max(.3,Math.min(m.parentNode.clientWidth/mw,(a(r)-r.offsetHeight+nh)/nh,1.6));m.style.zoom=s;m.style.setProperty("--z",s);},g=function(){q||(q=requestAnimationFrame(f));},ro=window.ResizeObserver&&new ResizeObserver(g);addEventListener("resize",g);addEventListener("load",g,true);new MutationObserver(g).observe(document,{childList:true,subtree:true});g();})();</script>
 """.Replace("GAME_SPELLINGS", ScriptSpellings);
         const string AppScriptTag = "<script src=\"/dist/main.js\"></script>";
@@ -550,7 +629,7 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
         static readonly string LocaleSeed = "<script>" + LocaleSeedBody + "</script>";
         static string LocaleSeedBody => "(function(){var L=" + System.Text.Json.JsonSerializer.Serialize(GameTokens.PageLanguages) + ",late=0,d,t=new Promise(function(r){d=r;setTimeout(function(){late=1;r()},2000)});window.hrReady=t;"
             + "var S=" + ScriptSpellings + ";function pick(c){if(typeof c!==\"string\")return;c=c.toLowerCase();c=S[c]||c;for(var i=0;i<L.length;i++)if(L[i].toLowerCase()===c)return L[i]}"
-            + "try{Promise.resolve(window.hunter&&window.hunter.getLocale&&window.hunter.getLocale()).then(function(c){c=pick(c);if(late||!c)return;var o={};try{o=JSON.parse(localStorage.getItem(\"jStorage\")||\"{}\")||{}}catch(e){}o.locale=c;localStorage.setItem(\"jStorage\",JSON.stringify(o))}).catch(function(){}).then(d)}catch(e){d()}})()";
+            + "try{Promise.resolve(window.hunter&&window.hunter.getLocale&&window.hunter.getLocale()).then(function(c){c=pick(c);if(late||!c)return;var o={};try{o=JSON.parse(localStorage.getItem(\"jStorage\")||\"{}\")||{}}catch(e){}o.locale=c;localStorage.setItem(\"hrLocale\",c);localStorage.setItem(\"jStorage\",JSON.stringify(o))}).catch(function(){}).then(d)}catch(e){d()}})()";
         static readonly (string From, string To)[] ClientPageSrc = [("</head>", LocaleSeed + KeybindingScript + PaintFix + CarryFix + DragFix + ClientStyle)];
         /// <summary>The in-game page (`/client`) loaded Roboto 400 from Google Fonts (`css?family=Roboto`, with `dns-prefetch` links to Google's two hosts) and the lodge editor's frame page the family in 300, 400, 500 and 700 and the italic 400, 500 and 700, so the game told Google, and its DNS, that a player is playing (#1132). The in-game page's three links are removed: its own `client.css` declares the Roboto 400 that wins over Google's face, so the link was never used. The frame page's link is replaced by a style with the server's own Roboto
         /// (<see cref="GameAssets.RobotoFaces"/>: the same faces, weights and `unicode-range` subsets as Google's CSS for that link, from files of the server). Each page's texts must be found exactly once, else it keeps its Google links and one warning is logged.</summary>
@@ -579,14 +658,15 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
                     ? $"url({m.Groups[1].Value}{PictureAlias}{u.AbsolutePath[StaticImg.Length..]}{u.Query}{u.Fragment}{m.Groups[1].Value})" : m.Value);
             return moved == was ? reply : NoCache(reply, Encoding.Latin1.GetBytes(moved));
         }
-        public static Reply Apply(Req r, Reply reply, PageTexts pages)
+        public static Reply Apply(Req r, Reply reply, PageTexts pages, State? state)
         {
             if (reply.Status != 200 || r.Method != "GET") return reply;
             if (r.Path == "/client")
             {
                 var was = Encoding.Latin1.GetString(reply.Body);
                 var page = TrackerIds.Replace(Token.Replace(was, "$1?t=" + Version), "$1\"\"");
-                if (ReplaceOnce(page, ClientPageSrc, ref warnedPage, "the in-game page's head") is { } styled) page = styled;
+                if (ReplaceOnce(page, ClientPageSrc, ref warnedPage, "the in-game page's head") is { } styled)
+                    page = state is null ? styled : styled.Insert(styled.IndexOf(LocaleSeed, StringComparison.Ordinal) + LocaleSeed.Length, state.ReserveListScript());  // after the script whose promise it waits for
                 if (ReplaceOnce(page, ClientFontsSrc, ref warnedClientFonts, "the in-game page's Google Fonts links") is { } fonted) page = fonted;
                 return page == was ? reply : NoCache(reply, Encoding.Latin1.GetBytes(page));
             }
@@ -777,14 +857,14 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
 
         /// <summary>The kill screen's organ pictures and the lodge pictures (the lodge editor's own too), when the archive lacks one, and the award pictures: the static host's folder of the mirror. The in-game page's style-sheet pictures moved by <see cref="TimerFix"/>
         /// (<see cref="PictureAlias"/> + the path below `static/img/`, #465) and the loader picture the page's script asks for (`/content/ajax-loader2.gif`, #449) are `static/img/<path>` of the game web host's folder, else the static host's.</summary>
-        string? PictureMirror(Req r)
+        Reply? PictureMirror(Req r)
         {
             if (r.Host != GameWeb) return null;
             var staticHost = S(Cfg, "static_host").ToLowerInvariant();
             if (SheetStatic(r) is { } path)
-                return MirrorPath(MirrorDir, GameWeb, path) ?? MirrorPath(MirrorDir, staticHost, path);
-            return PictureUrl.Match(r.Path) is { Success: true } m ? MirrorPath(MirrorDir, staticHost, "/static/img/" + m.Groups[1].Value)
-                : TrophyPictureUrl.Match(r.Path) is { Success: true } t ? MirrorPath(MirrorDir, staticHost, "/static/img/trophies/" + t.Groups[1].Value) : null;
+                return MirrorReply(MirrorPath(MirrorDir, GameWeb, path)) ?? MirrorReply(MirrorPath(MirrorDir, staticHost, path));
+            return PictureUrl.Match(r.Path) is { Success: true } m ? MirrorReply(MirrorPath(MirrorDir, staticHost, "/static/img/" + m.Groups[1].Value))
+                : TrophyPictureUrl.Match(r.Path) is { Success: true } t ? MirrorReply(MirrorPath(MirrorDir, staticHost, "/static/img/trophies/" + t.Groups[1].Value)) : null;
         }
 
         static readonly Regex SheetPicture = new(@"\A/content/(?:img/(" + PictureRest + @")|(ajax-loader2\.gif))\z", RegexOptions.ECMAScript | RegexOptions.IgnoreCase);
@@ -832,13 +912,15 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
             {
                 if (file is null || !File.Exists(file)) continue;
                 var jpeg = file.EndsWith(".jpg", StringComparison.Ordinal);
-                var body = File.ReadAllBytes(file);  // opened once: the check and the reply read the same bytes
+                byte[] body;
+                try { body = File.ReadAllBytes(file); }  // opened once: the check and the reply read the same bytes
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }  // the server may not read it
                 if (!jpeg || PictureLinks.IsJpeg(body)) return (body, jpeg ? "image/jpeg" : "image/png");
             }
             return null;
         }
 
-        /// <summary>Everything the player state does not answer, in order: archive file pinned to the URL's directory, mirror, archive file found by basename,
+        /// <summary>Everything the player state does not answer, in order: archive file pinned to the URL's directory, mirror (each of its places in turn until one has a file that may go out, <see cref="MayServe"/>), archive file found by basename,
         /// else on a community server the empty reply of a per-player endpoint (<see cref="EmptyReplies"/>), else a miss. The in-game page's files are added after its load on a `#loading` page and before its load ends on the menus, and a no-cache reply can be answered 304 (<see cref="FirstLoad"/>). Which page `/client` is: <see cref="ClientPages"/>.</summary>
         public Reply Fallback(Req r)
         {
@@ -847,7 +929,7 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
         }
 
         /// <summary>The reply for a file, with the server's changes of the page's files (<see cref="TimerFix"/>).</summary>
-        Reply AsAFile(Req r) => TimerFix.Apply(r, NoStoreMiss(Served(r)), PageTexts);
+        Reply AsAFile(Req r) => TimerFix.Apply(r, NoStoreMiss(Served(r)), PageTexts, State);
 
         /// <summary>A miss may be answered later (a picture the server learns to serve), so the client must not keep it in its disk cache.</summary>
         static Reply NoStoreMiss(Reply reply) =>
@@ -864,8 +946,7 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
             {
                 if (AvatarPicture(r) is { } avatar) return new(200, [("Content-Type", avatar.Type)], avatar.Body, "image");
                 if (r.Host == GameWeb && GameAssets.Find(r.Path) is { } font) return new(200, [("Content-Type", font.Type), ("Cache-Control", "public, max-age=604800")], font.Body, "font");
-                var f = MirrorPath(MirrorDir, r.Host, r.Path) ?? MapTile(r) ?? PictureMirror(r);
-                if (f != null) return new(200, [("Content-Type", ContentType(System.IO.Path.GetFileName(f)))], File.ReadAllBytes(f), "mirror");
+                if ((MirrorReply(MirrorPath(MirrorDir, r.Host, r.Path)) ?? MirrorReply(MapTile(r)) ?? PictureMirror(r)) is { } mirrored) return mirrored;
                 data = ArchiveFile(Cfg, r.Host, archived, exact: false);
                 if (data != null) return new(200, [("Content-Type", ContentType(r.Path))], data, "archive");
                 if (r.Host == GameWeb && archived == GameAssets.PawIcon) return new(200, [("Content-Type", "image/png")], GameAssets.Paw, "image");

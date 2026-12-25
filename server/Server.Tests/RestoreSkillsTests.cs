@@ -31,7 +31,7 @@ public class RestoreSkillsTests : StateTestBase
         Assert.Equal((null, null), Skills.Estimate(O("""{"spots":"5","tracks":"5"}""")));  // a count in text is none
     }
 
-    /// <summary>The preview and the report (HasSkillCounts) and the estimate read the counts and the slot keys the same way: JSON numbers only, canonical slot keys 0 to 58.</summary>
+    /// <summary>The preview and the report (HasSkillCounts) and the estimate read the counts and the slot keys the same way: JSON numbers only, canonical slot keys 0 to 60.</summary>
     [Fact]
     public void TestThePreviewAndTheEstimateAgreeOnTextCountsAndOddSlotKeys()
     {
@@ -40,7 +40,7 @@ public class RestoreSkillsTests : StateTestBase
         [
             """{"5":{"spots":"5","tracks":"5"}}""",  // counts in text
             """{"05":{"spots":5,"tracks":5}}""",  // a key the restore never looks up
-            """{"59":{"spots":5}}""",  // no skill slot
+            """{"61":{"spots":5}}""",  // no skill slot
             """{"5":{"spots":0,"tracks":-3,"kills":9}}""",
             """{"5":{"spots":true}}""",
         ];
@@ -201,6 +201,20 @@ public class RestoreSkillsTests : StateTestBase
         Assert.Contains("(admin restore-skills)", reports[0].Item2);  // the claim's row
         Assert.DoesNotContain("(admin restore-skills)", reports[1].Item2);
         Assert.Equal(["""{"accounts":0,"rows":0,"skipped":0,"applied":true}"""], state.RestoreSkills(true).ToList());
+    }
+
+    [Fact]
+    public void TestAfterARestoreThatKeptHigherRowsTheEstimateIsNotAddedToThem()
+    {
+        Online();
+        var account = Claim("Bravo");
+        MadeBeforeTheEstimate(account, ("tracking", 5, 1000));
+        using (var con = state.Store.Open(account))
+            con.Exec("UPDATE restore_audit SET report = report || 'skills: kept 1 higher rows of the account' WHERE account_id = $a");
+
+        state.RestoreSkills(true).Last();
+
+        Assert.Equal((1000.0, 200.1), (Skill(account)["tracking5"], Skill(account)["spotting5"]));
     }
 
     [Fact]

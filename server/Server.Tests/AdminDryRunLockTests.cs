@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Resurgence.Server;
 using static Resurgence.Server.Tests.Fixtures;
 
@@ -10,15 +9,13 @@ public class AdminDryRunLockTests : MissionTestBase
     static string Missions(string reserves) =>
         "{\"missions\": [{\"id\": 11, \"title\": \"Harvest a Test Deer\", \"dependencies\": [], \"rewards\": [{\"text\": \"10 gm$\"}]" + reserves + ", \"objectives\": [{\"id\": 0, \"title\": \"Harvest a Test Deer\"}]}]}";
 
-    /// <summary>One write by another connection, as a player's heartbeat makes it; the seconds it waited for the lock (about 34 s while the dry run before the fix held it over an account's judging, with the lock's retries).</summary>
-    static double Write(State of)
+    /// <summary>One write by another connection, as a player's heartbeat makes it. It fails with "database is locked" while this test's own thread holds the lock: nothing can give it back meanwhile.</summary>
+    static void Write(State of)
     {
-        var timer = Stopwatch.StartNew();
         using var con = of.Store.Open(ME);
         con.Begin();
         con.Exec("INSERT INTO pending (account_id, body) VALUES ($a, '{}')");
         con.Commit();
-        return timer.Elapsed.TotalSeconds;
     }
 
     [Fact]
@@ -32,7 +29,7 @@ public class AdminDryRunLockTests : MissionTestBase
         using var lines = strict.RollbackMissions(apply: false).GetEnumerator();
         Assert.True(lines.MoveNext());
         Assert.Contains("mission 11 (completed, active again) objectives 0", lines.Current);  // the dry run is inside its account's transaction here
-        Assert.True(Write(strict) < 1.0);  // another connection writes at once: no wait for a lock, no "database is locked"
+        Write(strict);  // another connection writes: the dry run, which this thread goes on with below, does not hold the lock
         Assert.True(lines.MoveNext());
         Assert.StartsWith("would reopen 1 objectives in 1 missions", lines.Current);
         Assert.Equal("11", Completed(of: strict));  // a dry run: the mission is still completed
@@ -71,23 +68,27 @@ public class AdminDryRunLockTests : MissionTestBase
         var stop = false;
         var writer = Task.Run(() =>
         {
-            var slowest = 0.0;
             while (!Volatile.Read(ref stop))
             {
-                slowest = Math.Max(slowest, Write(later));  // a player's commit between the dry run's reads and its judging of an account
+                Write(later);  // a player's commit between the dry run's reads and its judging of an account
                 Thread.Sleep(1);
             }
-            return slowest;
         });
         var lines = Enumerable.Range(0, 20).SelectMany(_ => later.RecheckMissions()).ToList();  // no SQLITE_BUSY out of it, however often a commit lands in between
         Volatile.Write(ref stop, true);
-        var slowest = writer.Result;
+        writer.GetAwaiter().GetResult();  // every write went through
 
         Assert.All(Enumerable.Range(0, 20), n => Assert.Contains("mission 11 finishes objectives 0 and completes", lines.Where(l => l.StartsWith("account")).ElementAt(n)));
-        Assert.True(slowest < 2.0);  // and the dry run never kept the players waiting
         Assert.Equal("", Completed(of: later));  // rolled back: still open
         Assert.Equal(gm, Gm(later));  // nothing paid
         Assert.Equal(toasts, Toasts(later));  // and no toast left behind
+
+        // and the judging, the long part, keeps no player waiting: it takes no lock. A player's write is open on this thread all through it, so a judging that needed the lock would fail with "database is locked"
+        var elsewhere = New("recheck-lock.db", Missions(", \"reserves\": [3]"), upkeep: false);  // the harvest, made in reserve 2, is judged and meets nothing: there is nothing to write
+        using var player = later.Store.Open(ME);
+        player.Begin();
+        Assert.StartsWith("would finish 0 objectives in 0 accounts", Assert.Single(elsewhere.RecheckMissions()));
+        player.Rollback();
     }
 
     static string Chain(string arrive) =>

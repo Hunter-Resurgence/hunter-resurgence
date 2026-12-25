@@ -43,7 +43,7 @@ public sealed partial class State
     IEnumerable<(string Mission, long Objective, string Title, Rule Rule)> AllObjectives() =>
         missions.Values.OrderBy(m => m.Id).SelectMany(m => m.Objectives.OrderBy(o => o.Id).Select(o => (m.Id.ToString(), o.Id, o.Title, o.Rule)))
             .Concat(dailies.OrderBy(d => d.Template.Id).SelectMany(d => d.Def.Objectives.OrderBy(o => o.Id).Select(o => ($"daily {d.Template.Id}", o.Id, o.Title, o.Rule))))
-            .Concat(community.OrderBy(c => c.Id).Select(c => ($"community {c.Id}", 0L, c.Title, c.Rule)));
+            .Concat(eventInForce.Community.OrderBy(c => c.Id).Select(c => ($"community {c.Id}", 0L, c.Title, c.Rule)));
 
     /// <summary>The weapon condition of a rule: its basis (<see cref="WeaponBasis"/>) and the accepted item ids ascending; null when the rule has none.</summary>
     static (string Basis, long[] Ids)? WeaponsOf(Rule r) =>

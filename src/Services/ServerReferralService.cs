@@ -45,6 +45,8 @@ public sealed class ServerReferralService(HttpClient http, ServerCookie cookie, 
             // a refused code is the player's to hear about, not a warning
             if (response.StatusCode == HttpStatusCode.Conflict && (await response.Content.ReadFromJsonAsync<Refusal>())?.Status is { } reason && Reasons.Contains(reason))
                 return Result<ReferralEntered>.Fail("Referral.Error." + reason);
+            // too many tries: an answer for the player too
+            if (response.StatusCode == HttpStatusCode.TooManyRequests) return Result<ReferralEntered>.Fail("Referral.Error.rate_limited");
             log.LogWarning("The server refused {Path} ({Status})", ServerAccountApi.ReferralCode, (int)response.StatusCode);
             cookie.Refused(response, sent);
         }

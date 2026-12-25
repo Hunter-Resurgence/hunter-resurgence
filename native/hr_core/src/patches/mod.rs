@@ -8,8 +8,11 @@ use crate::game::Game;
 
 pub mod animation_list;
 pub mod antler_location;
+pub mod arrow_bone;
 pub mod body_remove;
+pub mod box_announce;
 pub mod caller_sender;
+pub mod carcass_feeding;
 pub mod coat_table;
 pub mod confirm_score;
 pub mod content_folder;
@@ -19,17 +22,21 @@ pub mod decompression;
 pub mod device_lost;
 pub mod dog_answer;
 pub mod empty_fetch;
+pub mod flock_landing;
 pub mod frameless_start;
 pub mod goose_call;
 pub mod guest_calls;
 pub mod guest_clock;
 pub mod help_hint;
+pub mod host_answer;
 pub mod host_patch;
+pub mod item_position;
 pub mod joint_guard;
 pub mod key_bindings;
 pub mod late_pong;
 pub mod lodge_far;
 pub mod lodge_flag;
+pub mod lodge_floor;
 pub mod lodge_join;
 pub mod lodge_recount;
 pub mod lodge_visibility;
@@ -37,6 +44,7 @@ pub mod log_lock;
 pub mod lost_page;
 pub mod lost_track;
 pub mod migration_spot;
+pub mod mission_call;
 pub mod pellet_organs;
 pub mod predator_self;
 pub mod rabbit_sound;
@@ -47,6 +55,9 @@ pub mod shot_weapon_name;
 pub mod spawn_fuel;
 pub mod species_kin;
 pub mod species_slots;
+pub mod stuck_death;
+pub mod track_fade;
+pub mod trophy_drag;
 #[cfg(test)]
 mod vectors;
 pub mod wide_view;
@@ -137,6 +148,16 @@ pub fn apply_all(
         "shot_weapon_name",
         shot_weapon_name::ShotWeaponName::KNOWN.apply(game),
     );
+    tell(
+        report,
+        "box_announce",
+        box_announce::BoxAnnounce::KNOWN.apply(game),
+    );
+    tell(
+        report,
+        "item_position",
+        item_position::ItemPosition::KNOWN.apply(game),
+    );
     tell(report, "help_hint", help_hint::HelpHint::KNOWN.apply(game));
     tell(
         report,
@@ -147,6 +168,11 @@ pub fn apply_all(
         report,
         "predator_self",
         predator_self::PredatorSelf::KNOWN.apply(game),
+    );
+    tell(
+        report,
+        "carcass_feeding",
+        carcass_feeding::CarcassFeeding::KNOWN.apply(game),
     );
     tell(report, "rack_draw", rack_draw::RackDraw::KNOWN.apply(game));
     tell(
@@ -167,6 +193,11 @@ pub fn apply_all(
     tell(report, "lodge_far", lodge_far::LodgeFar::KNOWN.apply(game));
     tell(
         report,
+        "lodge_floor",
+        lodge_floor::LodgeFloor::KNOWN.apply(game),
+    );
+    tell(
+        report,
         "lodge_visibility",
         lodge_visibility::LodgeVisibility::KNOWN.apply(game),
     );
@@ -179,6 +210,11 @@ pub fn apply_all(
         report,
         "remote_kill",
         remote_kill::RemoteKill::KNOWN.apply(game),
+    );
+    tell(
+        report,
+        "stuck_death",
+        stuck_death::StuckDeath::KNOWN.apply(game),
     );
     tell(
         report,
@@ -204,6 +240,26 @@ pub fn apply_all(
         report,
         "animation_list",
         animation_list::AnimationList::KNOWN.apply(game),
+    );
+    tell(
+        report,
+        "track_fade",
+        track_fade::TrackFade::KNOWN.apply(game),
+    );
+    tell(
+        report,
+        "trophy_drag",
+        trophy_drag::TrophyDrag::KNOWN.apply(game),
+    );
+    tell(
+        report,
+        "arrow_bone",
+        arrow_bone::ArrowBone::KNOWN.apply(game),
+    );
+    tell(
+        report,
+        "mission_call",
+        mission_call::MissionCall::KNOWN.apply(game),
     );
     if start.frameless {
         tell(
@@ -305,6 +361,16 @@ pub fn apply_all(
         device_lost::DeviceLost::KNOWN.apply(game),
     );
     tell(report, "wide_view", wide_view::WideView::KNOWN.apply(game));
+    tell(
+        report,
+        "host_answer",
+        host_answer::HostAnswer::KNOWN.apply(game),
+    );
+    tell(
+        report,
+        "flock_landing",
+        flock_landing::FlockLanding::KNOWN.apply(game),
+    );
     tell(report, "log_lock", log_lock::LogLock::KNOWN.apply(game));
     true
 }
@@ -352,28 +418,36 @@ mod tests {
         }
         let mut fixes = with_checks!(
             animation_list::AnimationList,
+            arrow_bone::ArrowBone,
             body_remove::BodyRemove,
+            box_announce::BoxAnnounce,
             caller_sender::CallerSender,
+            carcass_feeding::CarcassFeeding,
             coat_table::CoatTable,
             confirm_score::ConfirmScore,
             day_end::DayEnd,
             device_lost::DeviceLost,
             dog_answer::DogAnswer,
             empty_fetch::EmptyFetch,
+            flock_landing::FlockLanding,
             frameless_start::FramelessStart,
             guest_calls::GuestCalls,
             guest_clock::GuestClock,
             help_hint::HelpHint,
+            host_answer::HostAnswer,
+            item_position::ItemPosition,
             joint_guard::JointGuard,
             late_pong::LatePong,
             lodge_far::LodgeFar,
             lodge_flag::LodgeFlag,
+            lodge_floor::LodgeFloor,
             lodge_join::LodgeJoin,
             lodge_recount::LodgeRecount,
             lodge_visibility::LodgeVisibility,
             lost_page::LostPage,
             lost_track::LostTrack,
             migration_spot::MigrationSpot,
+            mission_call::MissionCall,
             pellet_organs::PelletOrgans,
             predator_self::PredatorSelf,
             rabbit_sound::RabbitSound,
@@ -382,6 +456,9 @@ mod tests {
             shot_scale::ShotScale,
             shot_weapon_name::ShotWeaponName,
             spawn_fuel::SpawnFuel,
+            stuck_death::StuckDeath,
+            track_fade::TrackFade,
+            trophy_drag::TrophyDrag,
             wide_view::WideView,
         );
         fixes.push(fix(
@@ -405,7 +482,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 36);
+        assert_eq!(fixes.len(), 47);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes

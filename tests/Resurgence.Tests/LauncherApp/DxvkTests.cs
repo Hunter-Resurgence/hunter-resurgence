@@ -641,7 +641,8 @@ public sealed class DxvkTests : IDisposable
         prefs.Dxvk = false;
         // the crashed game's last process or a scan holds the DLL for 300 ms: the removal waits for it (#1663)
         var held = new FileStream(D3d9, FileMode.Open, FileAccess.Read, FileShare.None);
-        _ = Task.Run(() => { Thread.Sleep(300); held.Dispose(); });
+        // its own thread, not the pool's: the parallel tests block the pool's threads, and a queued release then comes after the removal has given up (as in NetLogTests, #1751)
+        new Thread(() => { Thread.Sleep(300); held.Dispose(); }).Start();
         dxvk.Remove();
         Assert.False(File.Exists(D3d9));
         Assert.False(File.Exists(Conf));

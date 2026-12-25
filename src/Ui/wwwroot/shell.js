@@ -151,7 +151,7 @@ export function dialog(el, want, modal, ref, closeOnBackdrop) {
     if (!want) { delete el.dataset.want; if (el.open) el.close(); return; }
     el.dataset.want = '1';
     if (!el.open) show();
-    if (!el.contains(document.activeElement) || document.activeElement === el) el.querySelector('[autofocus]')?.focus({ focusVisible: false });
+    if (!el.contains(document.activeElement) || document.activeElement === el) el.querySelector('[autofocus]:not([popover] *)')?.focus({ focusVisible: false });  // a closed list's chosen entry can't take it
 }
 
 // Scrolls the pack of the missions page (data-pack) into view, once it is open.
@@ -411,16 +411,33 @@ export async function drawCard(canvas, card, lines, mark, handle, dotnet) {
     await cardFonts();
     const img = canvas.closest('.video')?.querySelector('.frame img');
     if (img && !img.complete) { img.addEventListener('load', () => drawCard(canvas, card, lines, mark, handle, dotnet), { once: true }); return; }
-    const r = canvas.getBoundingClientRect(), k = window.devicePixelRatio || 1;
-    canvas.width = Math.round(r.width * k); canvas.height = Math.round(r.height * k);
-    const own = img?.naturalWidth && img.naturalHeight ? contained(canvas.width, canvas.height, img.naturalWidth, img.naturalHeight) : { x: 0, y: 0, w: canvas.width, h: canvas.height };
-    const state = { own, card, lines, mark, handle, plan: null };
+    const state = { img, card, lines, mark, handle, plan: null };
     cards.set(canvas, state);
-    redraw(canvas, state);
+    measure(canvas, state);
+    watch(canvas);
     if (handle && !bound.has(handle)) { bound.add(handle); bindHandle(canvas, handle, dotnet); }
 }
 
-const cards = new WeakMap(), bound = new WeakSet();
+// The canvas takes the size the page gives it, and the card its place on it.
+function measure(canvas, state) {
+    const { img } = state, r = canvas.getBoundingClientRect(), k = window.devicePixelRatio || 1;
+    canvas.width = Math.round(r.width * k); canvas.height = Math.round(r.height * k);
+    state.own = img?.naturalWidth && img.naturalHeight ? contained(canvas.width, canvas.height, img.naturalWidth, img.naturalHeight) : { x: 0, y: 0, w: canvas.width, h: canvas.height };
+    redraw(canvas, state);
+}
+
+// A window that changes size changes the picture's: the card is drawn anew. The observer goes with the canvas (the viewer closed, or another picture).
+function watch(canvas) {
+    if (watched.has(canvas)) return;
+    watched.add(canvas);
+    const seen = new ResizeObserver(() => {
+        if (!canvas.isConnected) seen.disconnect();
+        else if (canvas.getBoundingClientRect().width) measure(canvas, cards.get(canvas));
+    });
+    seen.observe(canvas);
+}
+
+const cards = new WeakMap(), bound = new WeakSet(), watched = new WeakSet();
 
 function redraw(canvas, state) {
     const ctx = canvas.getContext('2d');
@@ -431,7 +448,7 @@ function redraw(canvas, state) {
     handle.hidden = !plan;
     if (handle.hidden) return;
     const { x, y, w, h } = plan.box;
-    Object.assign(handle.style, { left: `${x / k}px`, top: `${y / k}px`, width: `${w / k}px`, height: `${h / k}px` });
+    Object.assign(handle.style, { left: `${canvas.offsetLeft + x / k}px`, top: `${canvas.offsetTop + y / k}px`, width: `${w / k}px`, height: `${h / k}px` });
 }
 
 function bindHandle(canvas, handle, dotnet) {
