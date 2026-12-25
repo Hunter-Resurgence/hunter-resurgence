@@ -262,6 +262,7 @@ Before uninstalling with "delete the data", put them back first: they are in tha
 | The installed launcher, `%LocalAppData%\HunterResurgence` | the program and its updates |
 | The launcher's browser data, `%LOCALAPPDATA%\resurgence-launcher.WebView2` | cache and cookies of the window |
 | `%TEMP%\hunter-resurgence` and Downloads | problem report zips |
+| Windows | the Visual C++ and DirectX components the game needs, only when you ask for them; an uninstall leaves them |
 | Windows key store | the [device key](#device-key) |
 | Registry | the `hunter-resurgence://` link; a high DPI mark on the game's exe |
 | Steam's `localconfig.vdf` | the game's launch option, with your OK; a `.launcher-backup` of the file as it was |
