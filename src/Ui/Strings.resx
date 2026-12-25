@@ -278,6 +278,8 @@
   <data name="Launch.ContentFirst" xml:space="preserve"><value>The community content isn't downloaded yet. Without it, you'll play without event animals and other additions, and can't join hunts that use them.</value></data>
   <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Play without it</value></data>
   <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Play now, download later</value></data>
+  <data name="Content.Title" xml:space="preserve"><value>New game content</value></data>
+  <data name="Content.Paused" xml:space="preserve"><value>Paused while the game runs.</value></data>
   <data name="Launch.ContentCheck" xml:space="preserve"><value>Checking game content…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>The game was not found. Check its folder in the settings.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>The game could not be started.</value></data>

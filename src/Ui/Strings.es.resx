@@ -278,6 +278,8 @@
   <data name="Launch.ContentFirst" xml:space="preserve"><value>El contenido de la comunidad aún no se ha descargado. Sin él, jugarás sin animales de evento ni otras novedades, y no podrás unirte a las cacerías que los usen.</value></data>
   <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Jugar sin él</value></data>
   <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Jugar ahora, descargar después</value></data>
+  <data name="Content.Title" xml:space="preserve"><value>Nuevo contenido del juego</value></data>
+  <data name="Content.Paused" xml:space="preserve"><value>En pausa mientras el juego está abierto.</value></data>
   <data name="Launch.ContentCheck" xml:space="preserve"><value>Comprobando el contenido del juego…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>No se encontró el juego. Comprueba su carpeta en los ajustes.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>No se pudo iniciar el juego.</value></data>

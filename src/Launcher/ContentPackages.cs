@@ -119,7 +119,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
 
     /// <summary>Brings the folder to the signed list. Null: it is in step (or the server publishes no list: the folder is left alone); else why it was left as it was. <paramref name="progress"/> gets the bytes done and the bytes to download when a download starts and then about once per MiB.
     /// <paramref name="gameRunning"/> is asked at the start and again at the commit boundary, after the last hash. <paramref name="cancel"/> ends the download: the folder stays as it was, what was loaded stays for the next sync. Nothing else limits how long a sync may take. <paramref name="session"/>: the player's sign-in, sent with every request over https; null when signed out. With <paramref name="flocks"/> the add-on <see cref="FlocksAddon"/> is on for the start that follows, so the game is to mount <see cref="FlocksPackage"/> too; else that package is moved out of the folder; when it cannot be (a file of it is held open) it stays mounted and a warning is logged.</summary>
-    public async Task<string?> SyncAsync(Func<bool> gameRunning, Action<long, long>? progress = null, bool flocks = false, CancellationToken cancel = default, string? session = null)
+    public async Task<string?> SyncAsync(Func<bool> gameRunning, Action<long, long>? progress = null, bool flocks = false, CancellationToken cancel = default, string? session = null, Func<IDisposable?>? background = null)
     {
         Mounted = default;
         seen.Clear();
@@ -143,42 +143,53 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
                 if (Directory.Exists(live)) OpenDirectory(live, shared: 7).Dispose();
             }
             catch (InvalidDataException e) { log?.LogWarning("The content packages are not checked: {Why}, nothing in it is touched", e.Message); return "the content folder is a link"; }
-            Park(ct);  // before the server is asked anything: whatever happens next, the add-on's package is mounted only when this start puts it back
-            Sweep(live, ct);
-            Sweep(Parked, ct);
+            // before the server is asked anything: whatever happens next, the add-on's package is mounted only when this start puts it back
+            using (Turn(background))
+            {
+                Park(ct);
+                Sweep(live, ct);
+                Sweep(Parked, ct);
+            }
             if (signedIn is not null && signedIn == bannedSession) throw new HttpRequestException("the server refused this account");
             ReadWholeOnly();
             if (await Get("/content/list", MaxList, ListWithin, ct) is not { } list)
             {
                 log?.LogInformation("The server publishes no content list: the content folder is left as it is");
-                await UseInstalled(flocks, gameRunning, ct);
+                if (background is null) await UseInstalled(flocks, gameRunning, ct);
                 return null;
             }
             var signature = await Get("/content/list.sig", MaxSignature, ListWithin, ct) ?? throw new InvalidDataException("the list has no signature");
             if (!key.VerifyData(list, signature, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence)) throw new CryptographicException("the list's signature is not valid");
             var packages = Parse(list);
             var add = FilesOf(packages.Where(p => p.Name == FlocksPackage));
-            if (Directory.Exists(Added) && !gameRunning()) Park(ct);  // once more: what held a file may have let go
+            if (Directory.Exists(Added) && !gameRunning())
+                using (Turn(background)) Park(ct);  // once more: what held a file may have let go
             // a package that still cannot be moved is left where it is: a swap would fail on the same file, so it alone is no reason for one
-            await Bring(live, FilesOf(packages.Where(p => p.Name != FlocksPackage)), gameRunning, progress, ct, keep: Directory.Exists(Added) ? FlocksPackage : null);
+            await Bring(live, FilesOf(packages.Where(p => p.Name != FlocksPackage)), gameRunning, progress, ct, keep: Directory.Exists(Added) ? FlocksPackage : null, background);
             Record(list);
             if (!Directory.Exists(Added))
             {
-                if (add.Count > 0) await Bring(Parked, add, gameRunning, progress, ct);
-                else if (Directory.Exists(Parked)) Remove(new DirectoryInfo(Parked), ct, defer: true);
+                if (add.Count > 0) await Bring(Parked, add, gameRunning, progress, ct, background: background);
+                else if (Directory.Exists(Parked))
+                    using (Turn(background)) Remove(new DirectoryInfo(Parked), ct, defer: true);
             }
+            KeepWholeOnly(packages.SelectMany(p => p.Files!).Select(f => f!.Sha256!));
+            if (background is not null) return null;  // nothing is mounted for a start
             var version = packages.Find(p => p.Name == CommunityPackage)?.Version ?? 0;
             Mounted = (version, false);
             Mounted = (version, await Place(flocks && version > 0, add, gameRunning, ct));
-            KeepWholeOnly(packages.SelectMany(p => p.Files!).Select(f => f!.Sha256!));
             return null;
         }
         catch (Exception e) when (e is HttpRequestException or IOException or UnauthorizedAccessException or CryptographicException or JsonException or InvalidDataException or OperationCanceledException)
         {
             // what was built in a staging folder stays (a part that was cut short is resumed at the next start); a failure before the swap leaves the folder as it was, one during it says in its message what it left
             var why = e is OperationCanceledException ? "it was cancelled" : e.Message;
-            log?.LogWarning("The content packages were not updated and the game starts: {Why}", why);
-            await UseInstalled(flocks, gameRunning, CancellationToken.None);  // also after a cancel: the game starts with what is there
+            if (background is not null) log?.LogInformation("The background download of the content packages stopped: {Why}", why);
+            else
+            {
+                log?.LogWarning("The content packages were not updated and the game starts: {Why}", why);
+                await UseInstalled(flocks, gameRunning, CancellationToken.None);  // also after a cancel: the game starts with what is there
+            }
             return why;
         }
         finally
@@ -187,6 +198,33 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
             running = null;
         }
     }
+
+    /// <summary>The list the server publishes now when the folder was not brought to it: what a background download has to do; null when there is nothing (no list, or the recorded one). Only the list and its signature are asked for, so asking often costs next to nothing.
+    /// Throws as a failed sync would (<see cref="NeedsSignIn"/> says when a sign-in is what is missing).</summary>
+    public async Task<byte[]?> PublishedIsNewAsync(string? session, CancellationToken ct)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        running = limit;
+        signedIn = session;
+        NeedsSignIn = false;
+        try
+        {
+            if (signedIn is not null && signedIn == bannedSession) throw new HttpRequestException("the server refused this account");
+            if (await Get("/content/list", MaxList, ListWithin, limit.Token) is not { } list) return null;
+            if (Directory.Exists(live) && File.Exists(Installed) && FileSwap.ReadAll(Installed).AsSpan().SequenceEqual(list)) return null;
+            var signature = await Get("/content/list.sig", MaxSignature, ListWithin, limit.Token) ?? throw new InvalidDataException("the list has no signature");
+            if (!key.VerifyData(list, signature, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence)) throw new CryptographicException("the list's signature is not valid");
+            return list;
+        }
+        finally { running = null; }
+    }
+
+    /// <summary>The file whose holder downloads (<see cref="ContentBackground"/>): one download at a time across every launcher of this profile.</summary>
+    public string LockPath => live + ".lock";
+
+    /// <summary>For a background sync: the game-start lock around what changes the folder, so that no start runs meanwhile; a start of this launcher (<paramref name="background"/> null) already holds it.</summary>
+    static IDisposable? Turn(Func<IDisposable?>? background) =>
+        background is null ? null : background() ?? throw new InvalidDataException("a game start is in progress");
 
     /// <summary>Moves the add-on's package out of the content folder, in one rename of its folder (a link in either place is removed as a link). When it cannot be moved (a file of it is held open) that is logged and it stays where it is.</summary>
     void Park(CancellationToken ct)
@@ -259,8 +297,9 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
     }
 
     /// <summary>Makes <paramref name="target"/> hold exactly <paramref name="files"/>: nothing to do when it does, else the new set is built complete in its <c>.new</c> sibling and swapped in. Throws when it cannot. An entry named <paramref name="keep"/> does not count against the folder being in step.</summary>
-    async Task Bring(string target, List<ListedFile> files, Func<bool> gameRunning, Action<long, long>? progress, CancellationToken ct, string? keep = null)
+    async Task Bring(string target, List<ListedFile> files, Func<bool> gameRunning, Action<long, long>? progress, CancellationToken ct, string? keep = null, Func<IDisposable?>? background = null)
     {
+        IDisposable? turn = null;
         var staging = target + ".new";
         HeldFolder? stagingDir = null, liveDir = null;
         var held = new List<FileStream>();
@@ -349,6 +388,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
                 if (!(await Hash(stream, ct)).Equals(f.Sha256, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException($"{f.Name} changed in the staging folder");
             }
             // in this order, with nothing between them and the renames: the game (a process list is the slow one), then what the renames would act on: the staging folder's exact members, its identity, and the content folder itself, held open (nobody can rename it) until just before our own rename
+            turn = Turn(background);  // released on the same thread: no await from here to the end of the swap
             if (gameRunning()) throw new InvalidDataException("a game started during the update");
             var now = Entries(staging);
             if (now.Count != files.Count || files.Any(f => now.GetValueOrDefault(f.Name!) is not FileInfo { LinkTarget: null })) throw new InvalidDataException("the staging folder does not hold exactly the listed files");
@@ -368,6 +408,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
         }
         finally
         {
+            turn?.Dispose();
             foreach (var h in held) h.Dispose();
             stagingDir?.Dispose();
             liveDir?.Dispose();

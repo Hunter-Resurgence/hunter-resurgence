@@ -90,6 +90,12 @@ public interface ILauncherBridge
     ContentDownload? ContentDownload => null;
     /// <summary>Ends that download: the start goes on with the content that is there, and what was loaded stays for the next time.</summary>
     void SkipContentDownload() { }
+    /// <summary>The download of newly published content while the launcher is open, for its popup: bytes done of bytes to download; null when there is nothing to show (nothing to download, closed by the player, or a start has it). Raises <see cref="StartStateChanged"/> when it changes.</summary>
+    ContentDownload? BackgroundContent => null;
+    /// <summary>That download waits while the game runs.</summary>
+    bool BackgroundContentPaused => false;
+    /// <summary>The player closed the popup: it stays away until other content is published.</summary>
+    void CloseBackgroundContent() { }
     /// <summary>"steam" or "nosteam" for the last start, null before any. A start that quit with 16010 (Steam missing) and was tried again reads "nosteam".</summary>
     string? LastStartMode { get; }
     /// <summary>Builds the problem report zip (never throws; a missing file is listed as missing).</summary>
@@ -110,5 +116,5 @@ public interface ILauncherBridge
     Result FixDisplay();
 }
 
-/// <summary>The content download of a start: the bytes done of the bytes to download.</summary>
+/// <summary>A content download: the bytes done of the bytes to download.</summary>
 public readonly record struct ContentDownload(long Done, long Total);

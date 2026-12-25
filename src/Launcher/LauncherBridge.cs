@@ -72,8 +72,9 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         dpiAware: exe => DpiCompat.Aware(Microsoft.Win32.Registry.CurrentUser, Microsoft.Win32.Registry.LocalMachine, exe), owner: GameOwner.Launcher, startLock: () => GameStartLock.TryTake(),
         copies: exe => ClientCopies.Read(exe), stopCopies: (left, grace) => GameFiles.StopCopiesAsync(left, grace, bridgeLog), content: env.Content,
         gamma: (run, pid, running, step, windowed) => Gamma.KeepAsync(Borderless.Win32, env.Gamma, () => Gamma.Read(env.Settings.OptionsFile is { } f ? Path.Combine(GameFiles.AppData, f) : null), pid, running, step, run: run, windowed: windowed), gammaRun: env.Gamma.Begin,
-        missionsChanged: running is null ? null : running.NoteMissions, session: () => cookie?.Value)
-    { }
+        missionsChanged: running is null ? null : running.NoteMissions, session: () => cookie?.Value) =>
+        // a launcher update goes first
+        StartBackgroundContent(updater is null ? null : () => updater.Pending || updater.Checking);
 
     static ProblemReporter Reporter(LauncherEnv env, ServerCookie? cookie)
     {
@@ -660,6 +661,21 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     volatile CancellationTokenSource? skip;
     public void SkipContentDownload() => skip?.Cancel();
 
+    /// <summary>The download of newly published content while the launcher is open; null until <see cref="StartBackgroundContent"/>.</summary>
+    ContentBackground? background;
+    public ContentDownload? BackgroundContent => background?.Shown?.Download;
+    public bool BackgroundContentPaused => background?.Shown is { Paused: true };
+    public void CloseBackgroundContent() => background?.Close();
+
+    /// <summary>Lets the content download itself while the launcher is open (<see cref="ContentBackground"/>); nothing without content packages.</summary>
+    /// <param name="holdBack">True while something goes first: a launcher update.</param>
+    internal void StartBackgroundContent(Func<bool>? holdBack = null, TimeSpan? every = null, TimeSpan? tick = null)
+    {
+        if (content is null || background is not null) return;
+        background = new(content, () => install() is { } g && isRunning(g.ClientExe), startLock ?? (() => Stream.Null), () => session?.Invoke(), () => StartStateChanged?.Invoke(), holdBack, log, every, tick);
+        _ = background.RunAsync();
+    }
+
     /// <summary>
     /// The content packages follow the server's signed list while no game runs (docs/launcher.md#content-packages). Asked before the server's launch endpoint, so that the server's grace for a multiplayer start and the launch's access token do not age while a download holds the start, and
     /// so that everything the launch looks at (the join flag, the species report) sees the final folder. Holds the game-start lock (another start on this PC leaves the folder alone) and never fails: whatever the content step throws is logged and the start goes on with the files there are.
@@ -692,7 +708,10 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         {
             // a sync that takes a while shows its line, with the button, also before there is a figure (the list, the block lists); the timer is gone, with its callback done, before the line is taken away
             await using var slow = new Timer(_ => { if (Interlocked.CompareExchange(ref download, new(new(0, 0)), null) is null) StartStateChanged?.Invoke(); }, null, contentNoticeAfter ?? TimeSpan.FromSeconds(2), Timeout.InfiniteTimeSpan);
-            await packages.SyncAsync(() => isRunning(exe), (done, total) => { download = new(new(done, total)); StartStateChanged?.Invoke(); }, flocks, cancel, session?.Invoke());
+            // the background download ends first: this start shows the window and goes on with what was loaded
+            using var turn = background is null ? null : await background.YieldAsync(cancel);
+            var why = await packages.SyncAsync(() => isRunning(exe), (done, total) => { download = new(new(done, total)); StartStateChanged?.Invoke(); }, flocks, cancel, session?.Invoke());
+            if (turn is not null) turn.Done = why is null;
         }
         // the content step never fails a start, whatever it throws
         catch (Exception e) { log?.LogWarning(e, "The content packages were not updated, the game starts anyway"); }
