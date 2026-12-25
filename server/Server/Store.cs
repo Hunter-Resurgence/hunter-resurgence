@@ -1421,13 +1421,12 @@ public sealed class Store
         return con.Scalar("SELECT MAX(COALESCE(asked_ts, ts)) FROM handle_history WHERE account_id = ? AND kind = 'self'", id) as long?;
     }
 
-    /// <summary>Make a stored copy of an account's Me/me or `account` object name <paramref name="handle"/>; its `hostname` follows when it was the old handle in lower case (a restored one that is another text stays).</summary>
+    /// <summary>Make a stored copy of an account's Me/me or `account` object name <paramref name="handle"/>: its `handle`, and its `hostname` as that handle in lower case, whatever text the copy held (the pages
+    /// build a player's profile link from `hostname`, which is looked up as a handle).</summary>
     public static void Retitle(JsonObject copy, string handle)
     {
-        if (copy["handle"] is JsonValue old && old.TryGetValue(out string? was) && copy["hostname"] is JsonValue host && host.TryGetValue(out string? hostname)
-            && string.Equals(hostname, was, StringComparison.OrdinalIgnoreCase))
-            copy["hostname"] = handle.ToLowerInvariant();
         copy["handle"] = handle;
+        copy["hostname"] = handle.ToLowerInvariant();
     }
 
     /// <summary>Has the account played: a hunt was opened (`expeditions`) or an event came in (`events`). Only its starting rows otherwise.</summary>
