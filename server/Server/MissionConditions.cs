@@ -540,7 +540,7 @@ public sealed partial class State
         ];
 
         // the words for a coat that the names lack: `blue` is the game's short name of `Common Blue` (the snow goose's blue phase, its only coat of that name); `halloween` is any coat
-        // the game's Halloween 2026 event gives an animal (each species there has its own, and no animal has one of them outside the event), and also an animal its hunt's event possesses
+        // the game's Halloween 2026 event gives an animal (each species there has its own; the snowshoe hare's 73 and the arctic fox's 72 are also worn outside the event, and count there too), and also an animal its hunt's event possesses
         // without one (<see cref="Kill.Possessed"/>)
         public static readonly long[] Halloween = [43, 44, 45, 46, 47, 48, 54, 55, 56, 57, 58, 59, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82];
         static readonly (string Word, long[] Ids)[] CoatWords = [("blue", [23]), ("halloween", Halloween), ("hearth", [87, 98, 101, 104, 107]), ("evergreen", [88, 99, 102, 105, 108]), ("solstice", [89, 100, 103, 106])];
