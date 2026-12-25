@@ -63,6 +63,11 @@ sudo systemctl restart systemd-journald
 compose.yml               copied by every deploy
 Caddyfile                 copied by every deploy
 rollout.sh                copied by every deploy
+rollback-level            copied by every deploy (## Rollback)
+incoming/                 where a deploy puts its files before it moves them in place
+rollout.lock              held by the roll-out that runs
+versions                  the healthy roll-outs, written by rollout.sh
+replaced                  what the running version replaced, written by rollout.sh
 .env                      from deploy/.env.example, real values
 certs/origin.pem          Cloudflare origin certificate
 certs/origin.key          its key (chmod 600)
@@ -83,6 +88,8 @@ NATPT_TAG=latest
 SERVER_DIR=/home/deploy/server
 SENTRY_DSN=
 ```
+
+`rollout.sh` adds `SERVER_LEVEL` itself, the [rollback level](#rollback) of the version that runs; leave the line to it.
 
 `WEB_IMAGE`, `SERVER_IMAGE` and `NATPT_IMAGE` are in lower case. Every deploy rewrites the `WEB_TAG`, `SERVER_TAG` and `NATPT_TAG` lines with the commit sha it rolled out, so the lines have to exist. Every deploy also replaces the `LINK_DISCORD=<url>` and `LINK_SOURCE=<url>` lines with the repository secrets of the same names, the ones the release uses too (no line for an unset secret; `LINK_SOURCE` defaults to the repository the deploy runs from); compose passes them to `web`, and `LINK_DISCORD` to `server` too. The same replacement writes `SETUP_RELEASE=<tag>` from the repository variable of that name when it is set ([The pinned Setup](#the-pinned-setup); unset: no line).
 
@@ -290,20 +297,24 @@ An image that any container uses stays, the [staging](#staging) stack's too (an 
 **One command, to the version before.** After a bad release that is running, on the VPS:
 
 ```
-cd ~/web && sh rollout.sh rollback
+cd ~/web && sh rollout.sh rollback <sha of the bad release>
 ```
 
 It takes the newest healthy version of `versions` that is not the running one, keeps the database, and rolls it out like a deploy: the same `up -d`, checks, 300 s, clean-up of images, and, when the old server does not start, the same probe and the version you came from back. It needs no registry while the host still has the images (else it pulls them, and changes nothing when the pull fails). `compose.yml` and `Caddyfile` stay those of the newer release. Announce it first like a deploy ([Deploys](#deploys), "Warn the players first"). `sh rollout.sh rollback <sha>` does the same only while `<sha>` is the running commit, so a command copied from an older message cannot roll back a second time.
 
+With the sha, the command acts only while that release runs: a deploy that already put the previous images back (`SERVER_TAG` in `~/web/.env` shows which runs) needs no rollback, and a second one would take away a good version. Without it, `sh rollout.sh rollback` acts on whatever runs.
+
+"The version before" is the one that ran directly before the running one, which `~/web/replaced` notes at every roll-out that changes the version. A rollback that was cut off, or left its target failing, goes on with the same command. After a rollback by tag to a commit that was never healthy on this host, the version before it is the bad release: name the sha.
+
 It refuses, before anything stops or changes, when:
 
 - the server runs another commit than the one you named;
-- `versions` lists no earlier healthy version;
-- the running version was itself put back (the newest other version is newer than it): a second `rollback` never brings the bad release back and never goes two versions back. To go forward, deploy a tag;
+- it is not noted what ran directly before the running version (the last roll-out did not stay, or is older than the command), or the running version was itself put back: a second `rollback` never brings the bad release back and never goes two versions back. The message lists the healthy versions; deploy one by tag;
+- the version that ran directly before never passed its checks (a release that was only slow for its first 5 minutes is such a one);
 - the rollback level of either version is not recorded (every version rolled out before the command existed, so it works from the second deploy that records one);
 - the earlier version's rollback level is lower than the running one's: it must not run on today's data.
 
-A release that failed its checks but stayed in place is not listed in `versions`, so the command goes to the last healthy one. Another roll-out in progress (a deploy, or a second rollback) makes it stop with "another roll-out is running".
+A measurement of the release being left that still runs ([The roll-out's record](#the-roll-outs-record)) ends and writes its record before the rollback changes the server. Another roll-out in progress (a deploy, or a second rollback) makes it stop with "another roll-out is running".
 
 **The window: one release back.** `deploy/rollback-level` is one whole number. A pull request raises it (to one more than `main` has when it merges) when an older server must not run on the data the new one writes, and always when the schema number (`Store.Version`) goes up, which `ci` checks. To keep the window open, a change to the stored data expands first and contracts later: add new tables and columns in one release, and remove or reuse old ones only in a later one, after the release that stopped reading them. A release that cannot keep that raises the level and says in its notes that it cannot be rolled back. The level is the gate for the command only: a release with the same level may still need the step its "Rolling back to ..." note below names (a settings key to remove, a webhook to disable), and the older server runs its own start passes again. A rollback by tag (below) checks no level.
 
@@ -376,7 +387,7 @@ The daily copies in `/backups` made while the newer server ran still hold addres
 A deploy whose containers are not healthy rolls itself back, unless the new server already migrated the database (below; [Deploys](#deploys)). For a rollback that cannot wait for a run, the running versions are the `WEB_TAG`, `SERVER_TAG` and `NATPT_TAG` lines of `~/web/.env`, and the newest 20 pushed shas of each package stay in GHCR ([below](#rollback), `ghcr-retention`); find an older one in the list of `deploy` runs on GitHub, on the package page, or with `docker images` on the VPS. Then:
 
 ```
-ssh deploy@<vps> "cd web && sed -i -e 's/^WEB_TAG=.*/WEB_TAG=<older sha>/' -e 's/^SERVER_TAG=.*/SERVER_TAG=<older sha>/' -e 's/^NATPT_TAG=.*/NATPT_TAG=<natpt sha>/' .env && docker compose up -d"
+ssh deploy@<vps> "cd web && sh rollout.sh <older sha> <natpt sha>"
 ```
 
 `<natpt sha>` is `git log -1 --format=%H <older sha> -- server/natpt` (the punch-through image's tag is that commit, [Deploys](#deploys)). That tag exists only if a deploy after this scheme pushed it: when `docker compose pull` cannot find it (a commit deployed before it), keep the old tag, `NATPT_TAG=<older sha>`, which every earlier deploy pushed; or leave `NATPT_TAG` alone when `server/natpt` did not change in between. The next deploy sets the tags again.
@@ -396,7 +407,7 @@ docker compose ps && docker compose logs --tail 100 server
 docker compose up -d && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
 ```
 
-Going back to the previous images instead means putting the previous tags back in `.env` first (the `sed` command of [Rollback](#rollback) without its `&& docker compose up -d`), then restoring the pre-deploy copy ([Backups](#backups), "The copy before a deploy"), whose last step starts the stack on those tags; never the previous tags alone, which leave the old server restarting in a loop.
+Going back to the previous images instead means putting the previous tags back in `.env` first (the `WEB_TAG`, `SERVER_TAG` and `NATPT_TAG` lines, by hand; remove the `SERVER_LEVEL` line), then restoring the pre-deploy copy ([Backups](#backups), "The copy before a deploy"), whose last step starts the stack on those tags; never the previous tags alone, which leave the old server restarting in a loop.
 
 ## The community server
 

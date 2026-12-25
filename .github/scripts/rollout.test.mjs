@@ -310,7 +310,11 @@ const runs = (dir, version, level) => {
 };
 
 /** The host after healthy roll-outs of `versions`, running `running` at `level`. */
-const released = (running, level, versions, files = {}) => host({ running, level, files: { ...images(['d', 'c', 'b', 'a']), versions: levelled(...versions), ...files } });
+const released = (running, level, versions, files = {}) => {
+  const before = versions.map(([v]) => v).findLast(v => v !== running);
+  const replaced = before ? { replaced: `${running} ${before} ${before} ${level ?? '-'}\n` } : {};
+  return host({ running, level, files: { ...images(['d', 'c', 'b', 'a']), versions: levelled(...versions), ...replaced, ...files } });
+};
 
 /** `rollout.sh rollback` refuses with `why`, having stopped, pulled and written nothing. */
 function refused(dir, why, args = [], env = {}) {
@@ -368,7 +372,7 @@ test('a second rollback neither brings the bad release back nor goes two version
   const dir = released('c', 1, [['a', 1], ['b', 1], ['c', 1]]);
   assert.equal(rollout(dir, ['rollback']).status, 0);
   writeFileSync(join(dir, 'log'), '');
-  refused(dir, /no rollback, nothing changed: the running b was itself put back, c is newer/);
+  refused(dir, /no rollback, nothing changed: the running b was itself put back\./);
 });
 
 test('a rollback whose checks failed cannot be turned around by running it again', () => {
@@ -376,7 +380,7 @@ test('a rollback whose checks failed cannot be turned around by running it again
   assert.equal(rollout(dir, ['rollback'], { PACE: '10' }).status, 1);
   runs(dir, 'b', 1);
   writeFileSync(join(dir, 'log'), '');
-  refused(dir, /the running b was itself put back, c is newer/);
+  refused(dir, /the running b was itself put back\./);
 });
 
 test('rollback named after a release acts only while that release runs', () => {
@@ -393,8 +397,8 @@ test('rollback refuses a version whose level is lower than the running one', () 
 test('rollback refuses a level nobody recorded, and a host with no earlier version', () => {
   refused(released('c', 1, [['b'], ['c', 1]]), /the rollback level of b is not recorded/);
   refused(released('c', undefined, [['b', 1], ['c']]), /the rollback level of the running c is not recorded/);
-  refused(released('c', 1, [['c', 1]]), /no earlier healthy version is listed/);
-  refused(host({ level: 1 }), /no earlier healthy version is listed/);
+  refused(released('c', 1, [['c', 1]]), /it is not recorded what ran directly before c/);
+  refused(host({ level: 1 }), /it is not recorded what ran directly before c/);
 });
 
 test('an earlier image that is gone is pulled; when it cannot be, nothing changes', () => {
@@ -419,6 +423,41 @@ test('a version to roll back to that does not start gives way to the one it came
   assert.deepEqual(ups(dir), ['server b', 'all b', 'server c', 'all c']);
   assert.match(read(dir, 'log'), /^docker compose run .* admin news list \[b\]$/m);
   assert.equal(read(dir, 'versions'), levelled(['b', 1], ['c', 1]));
+});
+
+test('rollback refuses what did not run directly before, or never passed its checks', () => {
+  // b was only slow, so it is not listed: c must not go back to a
+  refused(released('c', 1, [['a', 1], ['c', 1]], { replaced: 'c b b 1\n' }), /b ran directly before c but never passed its checks/);
+  // the deploy of d was put back: c already is the version before
+  refused(released('c', 1, [['b', 1], ['c', 1]], { replaced: 'd c c 1\n' }), /it is not recorded what ran directly before c[\s\S]*b c/);
+});
+
+test('rollback takes the higher of the two levels, when .env was left behind by hand', () => {
+  refused(released('c', 1, [['b', 1], ['c', 2]]), /b \(rollback level 1\) must not run on the data of c \(level 2\)/);
+});
+
+test('a roll-out notes what it replaced; going back to a listed version leaves nothing before it', () => {
+  const dir = released('c', 1, [['b', 1], ['c', 1]], { 'rollback-level': '1\n' });
+  assert.equal(rollout(dir, ['e'], { ROLLOUT_ID: '12-1' }).status, 0);
+  assert.equal(read(dir, 'replaced'), 'e c c 1\n');
+  assert.equal(rollout(dir, ['b']).status, 0);
+  assert.equal(read(dir, 'replaced'), 'b - - -\n');
+});
+
+test('a rollback that was cut off goes on with the same command', () => {
+  // .env already names b; whether c still runs is unknown
+  const dir = released('b', 1, [['b', 1], ['c', 1]], { replaced: 'b c c 1 rollback\n' });
+  const r = rollout(dir, ['rollback', 'c']);
+  assert.equal(r.status, 0, r.out);
+  runs(dir, 'b', 1);
+  assert.equal(read(dir, 'replaced'), 'b - - -\n');
+});
+
+test('rollback by hand ends the measurement of the release it leaves before it changes the server', () => {
+  const dir = released('c', 1, [['b', 1], ['c', 1]]);
+  mkdirSync(join(dir, 'rollout-record/1-1'), { recursive: true });
+  assert.equal(rollout(dir, ['rollback']).status, 0);
+  assert.ok(existsSync(join(dir, 'rollout-record/1-1/stop')));
 });
 
 test('while another roll-out runs, neither a deploy nor a rollback touches anything', () => {

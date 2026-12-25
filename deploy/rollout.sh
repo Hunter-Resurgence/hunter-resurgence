@@ -132,6 +132,7 @@ if [ "${1:-}" = measure ]; then
 		echo "$now $probe" >> "$record/probes"
 		case $probe in '200 0.'*) fast=${fast:-$now};; *) fast=;; esac
 		[ -e "$record/done" ] || fast=
+		[ ! -e "$record/stop" ] || break # a rollback by hand is about to change the server
 		if [ -n "$fast" ] && [ $((now - fast)) -ge 180 ]; then break; fi
 		[ $((now - start)) -lt 1500 ] || break
 		sleep 2
@@ -174,17 +175,46 @@ prev_server=$(printf '%s\n' "$prev" | sed -n 's/^SERVER_TAG=//p')
 # (SERVER_LEVEL, also when that version failed its checks), `versions` in its fourth column the healthy ones'. Empty: unknown.
 prev_level=$(sed -n 's/^SERVER_LEVEL=//p' .env)
 level_of() { awk -v s="$1" '$2 == s && $4 ~ /^[0-9]+$/ {l = $4} END {print l}' versions 2> /dev/null; }
-set_level() { sed -i -e '/^SERVER_LEVEL=/d' -e "\$a\\" .env; [ -z "$1" ] || echo "SERVER_LEVEL=$1" >> .env; }
+# the KEY=value lines on stdin and the level $1 (empty: none) into .env in one write, so that a script stopped on the way does not leave the tags of one version with the level of another
+set_env() {
+	script=
+	grep -q '^SERVER_LEVEL=' .env && script="s/^SERVER_LEVEL=.*/SERVER_LEVEL=$1/"
+	[ -n "$1" ] || script='/^SERVER_LEVEL=/d'
+	while IFS='=' read -r k v; do
+		[ "$k" != SERVER_TAG ] || [ -z "$1" ] || grep -q '^SERVER_LEVEL=' .env || v="$v\\nSERVER_LEVEL=$1"
+		script="$script
+s/^$k=.*/$k=$v/"
+	done
+	sed -i "$script" .env
+}
+# What ran directly before (#2110): `replaced` holds "<version> <the one it replaced> <its natpt> <its level or ->" of the last roll-out that changed the version, with " rollback" at the end while a
+# rollback to <version> is not healthy yet, and "<version> - - -" once the server went back to an earlier one. `versions` cannot say it: a release that was only slow is not listed there.
+was=$(cat replaced 2> /dev/null)
+read -r r_to r_from r_natpt r_level r_state <<-EOF
+	$was
+EOF
+listed() { awk -v s="$1" 'NF >= 3 && $2 == s {f = 1} END {exit !f}' versions 2> /dev/null; }
 if [ "$mode" = rollback ]; then
 	refuse() { echo "::error::no rollback, nothing changed: $1"; exit 1; }
+	# a rollback that was cut off, or left its target failing, goes on: the way back is still the version it started from
+	if [ "$r_state" = rollback ] && { [ "$r_to" = "$prev_server" ] || [ "$r_from" = "$prev_server" ]; }; then
+		prev_server=$r_from
+		prev=$(printf '%s\n' "WEB_TAG=$r_from" "SERVER_TAG=$r_from" "NATPT_TAG=$r_natpt")
+		prev_level=${r_level#-}
+		sha=$r_to
+	else
+		choose="Healthy versions, oldest first: $(awk 'NF >= 3 {printf "%s ", $2}' versions 2> /dev/null); to go to one of them, deploy it by tag (docs/deploy.md, \"Rollback\")"
+		[ "${r_to:-}" = "$prev_server" ] || refuse "it is not recorded what ran directly before $prev_server (the last roll-out did not stay, or is older than this command). $choose"
+		[ "$r_from" != - ] || refuse "the running $prev_server was itself put back. $choose"
+		sha=$r_from
+	fi
 	case $prev_server in "$from"*) ;; *) refuse "the server runs $prev_server, not $from";; esac
-	# the newest healthy version that is not the running one, and whether it first ran after it: then the running one was itself put back, and this would go forward again
-	read -r way sha natpt level <<-EOF
-		$(awk -v s="$prev_server" 'NF >= 3 {if (!($2 in first)) first[$2] = NR; if ($2 != s) t = $0} END {if (t != "") {split(t, f); print ((s in first) && first[s] < first[f[2]] ? "forward" : "back"), f[2], f[3], f[4]}}' versions 2> /dev/null)
+	read -r natpt level <<-EOF
+		$(awk -v s="$sha" 'NF >= 3 && $2 == s {n = $3; l = $4} END {print n, l}' versions 2> /dev/null)
 	EOF
-	[ -n "$way" ] || refuse "no earlier healthy version is listed in versions"
-	[ "$way" = back ] || refuse "the running $prev_server was itself put back, $sha is newer; to go forward, deploy a tag"
-	running_level=${prev_level:-$(level_of "$prev_server")}
+	[ -n "$natpt" ] || refuse "$sha ran directly before $prev_server but never passed its checks. ${choose:-}"
+	# the higher of the two: .env may hold the level of an older version after its tags were edited by hand
+	running_level=$(printf '%s\n' "$prev_level" "$(level_of "$prev_server")" | awk '/^[0-9]+$/ && $1 + 0 >= m + 0 {m = $1} END {print m}')
 	case $level in ''|*[!0-9]*) refuse "the rollback level of $sha is not recorded, so nobody knows whether it may run on today's data (docs/deploy.md, \"Rollback\")";; esac
 	case $running_level in ''|*[!0-9]*) refuse "the rollback level of the running $prev_server is not recorded (docs/deploy.md, \"Rollback\")";; esac
 	[ "$level" -ge "$running_level" ] || refuse "$sha (rollback level $level) must not run on the data of $prev_server (level $running_level): see the notes of the releases in between and docs/deploy.md, \"Rollback\""
@@ -205,7 +235,6 @@ verdict='failed (see the log of the deploy job)'
 trap '[ -z "$stopped" ] || { docker rm -f rollout-probe; docker compose start server; } > /dev/null 2>&1; [ -z "$record" ] || echo "$verdict" > "$record/done"' EXIT
 trap 'exit 1' HUP INT TERM PIPE
 
-tags() { while IFS='=' read -r k v; do sed -i "s/^$k=.*/$k=$v/" .env; done; } # KEY=value lines on stdin
 # the services that are not running (restarting, exited) or whose own health check says so
 bad() { docker compose ps -a --format '{{.Service}} {{.State}} {{.Health}}' | awk '$2 != "running" || $3 == "starting" || $3 == "unhealthy" {print $1}'; }
 server_healthy() { docker compose ps -a --format '{{.Service}} {{.State}} {{.Health}}' | grep -qx 'server running healthy'; }
@@ -339,15 +368,31 @@ have_images() {
 	done
 }
 
-printf '%s\n' "$new" | tags
-set_level "$level"
+# the measurement of the release being left ends now, on its server, before anything changes that
+if [ "$mode" = rollback ]; then
+	for measured in rollout-record/*/; do
+		if [ ! -d "$measured" ] || [ -f "${measured}summary.md" ]; then continue; fi
+		: > "${measured}stop"
+		n=0
+		while [ ! -f "${measured}summary.md" ] && [ "$n" -lt 30 ]; do sleep 2; n=$((n + 1)); done
+	done
+fi
+prev_natpt=$(printf '%s\n' "$prev" | sed -n 's/^NATPT_TAG=//p')
+if [ "$mode" = rollback ]; then
+	echo "$sha $prev_server $prev_natpt ${prev_level:--} rollback" > replaced
+elif [ "$sha" != "$prev_server" ]; then
+	# an earlier healthy version rolled out again is going back, so nothing is "before" it
+	if listed "$sha"; then echo "$sha - - -"; else echo "$sha $prev_server $prev_natpt ${prev_level:--}"; fi > replaced
+fi
+printf '%s\n' "$new" | set_env "$level"
 # a rollback to images the host still has needs no registry
 if [ "$mode" != rollback ] || ! have_images; then
-	docker compose pull || { echo "::error::cannot pull the images of $sha: nothing changed"; printf '%s\n' "$prev" | tags; set_level "$prev_level"; exit 1; }
+	docker compose pull || { echo "::error::cannot pull the images of $sha: nothing changed"; printf '%s\n' "$prev" | set_env "$prev_level"; printf '%s\n' "$was" > replaced; exit 1; }
 fi
 record_start
 if start; then
 	verdict=healthy
+	case $(cat replaced 2> /dev/null) in "$sha "*" rollback") echo "$sha - - -" > replaced;; esac
 	docker image prune -f
 	retain
 	[ "$mode" != rollback ] || echo "::notice::rolled back from $prev_server to $sha (the compose.yml and Caddyfile stay those of the newer release)"
@@ -369,8 +414,8 @@ probe=$(SERVER_TAG=$prev_server timeout 120 docker compose run --rm --no-deps -T
 docker rm -f rollout-probe > /dev/null 2>&1 # timeout stops the compose client, not always its container
 if [ "$status" = 0 ]; then
 	echo "::error::the previous server opens the database: back to the previous images"
-	printf '%s\n' "$prev" | tags
-	set_level "$prev_level"
+	printf '%s\n' "$prev" | set_env "$prev_level"
+	[ "$mode" != rollback ] || printf '%s\n' "$was" > replaced
 	up; stopped=
 	verdict='rolled back to the previous images'
 	exit 1
