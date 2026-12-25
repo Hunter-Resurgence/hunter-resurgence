@@ -15,6 +15,7 @@ td { padding: 10px 8px; vertical-align: top; line-height: 20px; }
     .web th { white-space: normal; }
     .web td.name { min-width: 13em; white-space: normal; }
     .web .btn { min-height: 44px; }
+    .web td.name a { display: flex; align-items: center; min-height: 44px; }
 }
 .auto .s { white-space: normal; }
 .what { display: flex; gap: 14px; }

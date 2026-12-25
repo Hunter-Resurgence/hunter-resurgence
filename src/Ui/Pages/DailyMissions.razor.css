@@ -53,7 +53,7 @@
     .web .calendar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
     .web .resume { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; gap: 6px 10px; padding: 4px 0; }
     .web .resume ::deep .asset-slot { width: 44px !important; height: 44px !important; }
-    .web .resume .btn { min-height: 44px; }
+    .web .resume .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
     .web .card h6 { display: flex; align-items: center; justify-content: center; height: auto; min-height: 38px; line-height: 15px; }
     .web .body { height: auto; padding-bottom: 8px; }
     .web .body ::deep .badge { max-width: 100%; height: auto !important; aspect-ratio: 100 / 111; object-fit: contain; }

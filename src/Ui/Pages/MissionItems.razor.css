@@ -129,8 +129,9 @@ li.ok { color: #8a8; }
 
 /* phones (#1794): each pack's boxes take the whole width under its name, the mission's box opens across the pack, and names wrap */
 @media (max-width: 899px) {
-    .web .head, .web .item { grid-template-columns: minmax(0, 1fr) 56px 52px 52px; }
+    .web .head, .web .item { grid-template-columns: minmax(0, 1fr) 56px 52px 66px; gap: 0 4px; }
     .web .item { min-height: 44px; line-height: 20px; }
+    .web .unlocks { grid-template-columns: auto auto minmax(0, 1fr); gap: 4px 8px; }
     .web .name, .web .fold .ti { white-space: normal; overflow-wrap: anywhere; }
     .web .pack { grid-template-columns: minmax(0, 1fr); margin-bottom: 10px; }
     .web .packname { display: flex; align-items: center; justify-content: flex-start; min-height: 44px; text-align: left; }
