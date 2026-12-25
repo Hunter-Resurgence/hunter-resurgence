@@ -208,7 +208,15 @@
   <data name="Settings.CacheGameRunning" xml:space="preserve"><value>Sulje ensin peli ja tyhjennä sitten sen välimuisti.</value></data>
   <data name="Settings.CacheFailed" xml:space="preserve"><value>Joitakin tiedostoja ei voitu poistaa. Yritä myöhemmin uudelleen.</value></data>
   <data name="Friends.Title" xml:space="preserve"><value>Kaverit ({0})</value></data>
-  <data name="Friends.Search" xml:space="preserve"><value>Etsi muita metsästäjiä...</value></data>
+  <data name="Friends.Requests" xml:space="preserve"><value>Kaveripyynnöt ({0})</value></data>
+  <data name="Friends.Filter" xml:space="preserve"><value>Suodata kavereita, etsi metsästäjiä...</value></data>
+  <data name="Friends.Online" xml:space="preserve"><value>Paikalla ({0})</value></data>
+  <data name="Friends.Offline" xml:space="preserve"><value>Poissa ({0})</value></data>
+  <data name="Friends.Yours" xml:space="preserve"><value>Kaverisi ({0})</value></data>
+  <data name="Friends.Others" xml:space="preserve"><value>Muut metsästäjät ({0})</value></data>
+  <data name="Friends.SendMessageTo" xml:space="preserve"><value>Lähetä viesti: {0}</value></data>
+  <data name="Friends.More" xml:space="preserve"><value>Lisää toimintoja: {0}</value></data>
+  <data name="Friends.ViewProfile" xml:space="preserve"><value>Näytä profiili</value></data>
   <data name="Friends.SendMessage" xml:space="preserve"><value>Lähetä viesti</value></data>
   <data name="Friends.Remove" xml:space="preserve"><value>Poista</value></data>
   <data name="Friends.RemoveConfirm" xml:space="preserve"><value>Haluatko varmasti poistaa käyttäjän {0} kaverilistaltasi?</value></data>
@@ -218,12 +226,8 @@
   <data name="Friends.SearchLimit" xml:space="preserve"><value>Olet hakenut liian usein. Yritä uudelleen tunnin kuluttua.</value></data>
   <data name="Friends.SendRequest" xml:space="preserve"><value>Lähetä kaveripyyntö</value></data>
   <data name="Friends.RequestSent" xml:space="preserve"><value>Kaveripyyntö lähetetty</value></data>
-  <data name="Friends.Request" xml:space="preserve"><value>Kaveripyyntö {0}/{1}</value></data>
-  <data name="Friends.WantsToBe" xml:space="preserve"><value>{0} haluaa olla kaverisi!</value></data>
   <data name="Friends.Accept" xml:space="preserve"><value>Hyväksy</value></data>
   <data name="Friends.Decline" xml:space="preserve"><value>Hylkää</value></data>
-  <data name="Friends.Previous" xml:space="preserve"><value>Edellinen pyyntö</value></data>
-  <data name="Friends.Next" xml:space="preserve"><value>Seuraava pyyntö</value></data>
   <data name="Language.Title" xml:space="preserve"><value>Valitse kielesi</value></data>
   <data name="Language.English" xml:space="preserve"><value>englanti</value></data>
   <data name="Language.French" xml:space="preserve"><value>ranska</value></data>

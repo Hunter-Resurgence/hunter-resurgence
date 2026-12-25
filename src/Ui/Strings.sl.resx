@@ -208,7 +208,15 @@
   <data name="Settings.CacheGameRunning" xml:space="preserve"><value>Najprej zapri igro, nato izprazni njen predpomnilnik.</value></data>
   <data name="Settings.CacheFailed" xml:space="preserve"><value>Nekaterih datotek ni bilo mogoče izbrisati. Poskusi znova pozneje.</value></data>
   <data name="Friends.Title" xml:space="preserve"><value>Prijatelji ({0})</value></data>
-  <data name="Friends.Search" xml:space="preserve"><value>Poišči druge lovce ...</value></data>
+  <data name="Friends.Requests" xml:space="preserve"><value>Prošnje za prijateljstvo ({0})</value></data>
+  <data name="Friends.Filter" xml:space="preserve"><value>Filtriraj prijatelje, najdi lovce...</value></data>
+  <data name="Friends.Online" xml:space="preserve"><value>Na spletu ({0})</value></data>
+  <data name="Friends.Offline" xml:space="preserve"><value>Brez povezave ({0})</value></data>
+  <data name="Friends.Yours" xml:space="preserve"><value>Vaši prijatelji ({0})</value></data>
+  <data name="Friends.Others" xml:space="preserve"><value>Drugi lovci ({0})</value></data>
+  <data name="Friends.SendMessageTo" xml:space="preserve"><value>Pošlji sporočilo: {0}</value></data>
+  <data name="Friends.More" xml:space="preserve"><value>Več dejanj: {0}</value></data>
+  <data name="Friends.ViewProfile" xml:space="preserve"><value>Ogled profila</value></data>
   <data name="Friends.SendMessage" xml:space="preserve"><value>Pošlji sporočilo</value></data>
   <data name="Friends.Remove" xml:space="preserve"><value>Odstrani</value></data>
   <data name="Friends.RemoveConfirm" xml:space="preserve"><value>Ali res želiš s seznama prijateljev odstraniti tega lovca: {0}?</value></data>
@@ -218,12 +226,8 @@
   <data name="Friends.SearchLimit" xml:space="preserve"><value>Iskal si prepogosto. Poskusi znova čez eno uro.</value></data>
   <data name="Friends.SendRequest" xml:space="preserve"><value>Pošlji prošnjo za prijateljstvo</value></data>
   <data name="Friends.RequestSent" xml:space="preserve"><value>Prošnja je poslana</value></data>
-  <data name="Friends.Request" xml:space="preserve"><value>Prošnja za prijateljstvo {0} od {1}</value></data>
-  <data name="Friends.WantsToBe" xml:space="preserve"><value>{0} želi biti tvoj prijatelj!</value></data>
   <data name="Friends.Accept" xml:space="preserve"><value>Sprejmi</value></data>
   <data name="Friends.Decline" xml:space="preserve"><value>Zavrni</value></data>
-  <data name="Friends.Previous" xml:space="preserve"><value>Prejšnja prošnja</value></data>
-  <data name="Friends.Next" xml:space="preserve"><value>Naslednja prošnja</value></data>
   <data name="Language.Title" xml:space="preserve"><value>Izberi jezik</value></data>
   <data name="Language.English" xml:space="preserve"><value>English</value></data>
   <data name="Language.French" xml:space="preserve"><value>Français</value></data>

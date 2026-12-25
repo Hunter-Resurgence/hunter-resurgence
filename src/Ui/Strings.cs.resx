@@ -208,7 +208,15 @@
   <data name="Settings.CacheGameRunning" xml:space="preserve"><value>Nejprve zavřete hru a pak vymažte její mezipaměť.</value></data>
   <data name="Settings.CacheFailed" xml:space="preserve"><value>Některé soubory se nepodařilo smazat. Zkuste to znovu později.</value></data>
   <data name="Friends.Title" xml:space="preserve"><value>Přátelé ({0})</value></data>
-  <data name="Friends.Search" xml:space="preserve"><value>Najít další lovce...</value></data>
+  <data name="Friends.Requests" xml:space="preserve"><value>Žádosti o přátelství ({0})</value></data>
+  <data name="Friends.Filter" xml:space="preserve"><value>Filtrovat přátele, hledat lovce...</value></data>
+  <data name="Friends.Online" xml:space="preserve"><value>Online ({0})</value></data>
+  <data name="Friends.Offline" xml:space="preserve"><value>Offline ({0})</value></data>
+  <data name="Friends.Yours" xml:space="preserve"><value>Vaši přátelé ({0})</value></data>
+  <data name="Friends.Others" xml:space="preserve"><value>Další lovci ({0})</value></data>
+  <data name="Friends.SendMessageTo" xml:space="preserve"><value>Poslat zprávu: {0}</value></data>
+  <data name="Friends.More" xml:space="preserve"><value>Další akce: {0}</value></data>
+  <data name="Friends.ViewProfile" xml:space="preserve"><value>Zobrazit profil</value></data>
   <data name="Friends.SendMessage" xml:space="preserve"><value>Poslat zprávu</value></data>
   <data name="Friends.Remove" xml:space="preserve"><value>Odebrat</value></data>
   <data name="Friends.RemoveConfirm" xml:space="preserve"><value>Opravdu chcete odebrat uživatele {0} ze seznamu přátel?</value></data>
@@ -218,12 +226,8 @@
   <data name="Friends.SearchLimit" xml:space="preserve"><value>Hledali jste příliš často. Zkuste to znovu za hodinu.</value></data>
   <data name="Friends.SendRequest" xml:space="preserve"><value>Poslat žádost o přátelství</value></data>
   <data name="Friends.RequestSent" xml:space="preserve"><value>Žádost o přátelství odeslána</value></data>
-  <data name="Friends.Request" xml:space="preserve"><value>Žádost o přátelství {0} z {1}</value></data>
-  <data name="Friends.WantsToBe" xml:space="preserve"><value>{0} se s vámi chce přátelit!</value></data>
   <data name="Friends.Accept" xml:space="preserve"><value>Přijmout</value></data>
   <data name="Friends.Decline" xml:space="preserve"><value>Odmítnout</value></data>
-  <data name="Friends.Previous" xml:space="preserve"><value>Předchozí žádost</value></data>
-  <data name="Friends.Next" xml:space="preserve"><value>Další žádost</value></data>
   <data name="Language.Title" xml:space="preserve"><value>Vyberte svůj jazyk</value></data>
   <data name="Language.English" xml:space="preserve"><value>Angličtina</value></data>
   <data name="Language.French" xml:space="preserve"><value>Francouzština</value></data>

@@ -208,7 +208,15 @@
   <data name="Settings.CacheGameRunning" xml:space="preserve"><value>Stäng spelet först och töm sedan dess cache.</value></data>
   <data name="Settings.CacheFailed" xml:space="preserve"><value>Vissa filer kunde inte tas bort. Försök igen senare.</value></data>
   <data name="Friends.Title" xml:space="preserve"><value>Vänner ({0})</value></data>
-  <data name="Friends.Search" xml:space="preserve"><value>Hitta andra jägare...</value></data>
+  <data name="Friends.Requests" xml:space="preserve"><value>Vänförfrågningar ({0})</value></data>
+  <data name="Friends.Filter" xml:space="preserve"><value>Filtrera vänner, hitta jägare...</value></data>
+  <data name="Friends.Online" xml:space="preserve"><value>Online ({0})</value></data>
+  <data name="Friends.Offline" xml:space="preserve"><value>Offline ({0})</value></data>
+  <data name="Friends.Yours" xml:space="preserve"><value>Dina vänner ({0})</value></data>
+  <data name="Friends.Others" xml:space="preserve"><value>Andra jägare ({0})</value></data>
+  <data name="Friends.SendMessageTo" xml:space="preserve"><value>Skicka meddelande till {0}</value></data>
+  <data name="Friends.More" xml:space="preserve"><value>Fler åtgärder för {0}</value></data>
+  <data name="Friends.ViewProfile" xml:space="preserve"><value>Visa profil</value></data>
   <data name="Friends.SendMessage" xml:space="preserve"><value>Skicka meddelande</value></data>
   <data name="Friends.Remove" xml:space="preserve"><value>Ta bort</value></data>
   <data name="Friends.RemoveConfirm" xml:space="preserve"><value>Är du säker på att du vill ta bort {0} från din vänlista?</value></data>
@@ -218,12 +226,8 @@
   <data name="Friends.SearchLimit" xml:space="preserve"><value>Du har sökt för ofta. Försök igen om en timme.</value></data>
   <data name="Friends.SendRequest" xml:space="preserve"><value>Skicka vänförfrågan</value></data>
   <data name="Friends.RequestSent" xml:space="preserve"><value>Vänförfrågan skickad</value></data>
-  <data name="Friends.Request" xml:space="preserve"><value>Vänförfrågan {0} av {1}</value></data>
-  <data name="Friends.WantsToBe" xml:space="preserve"><value>{0} vill vara din vän!</value></data>
   <data name="Friends.Accept" xml:space="preserve"><value>Acceptera</value></data>
   <data name="Friends.Decline" xml:space="preserve"><value>Avböj</value></data>
-  <data name="Friends.Previous" xml:space="preserve"><value>Föregående förfrågan</value></data>
-  <data name="Friends.Next" xml:space="preserve"><value>Nästa förfrågan</value></data>
   <data name="Language.Title" xml:space="preserve"><value>Välj språk</value></data>
   <data name="Language.English" xml:space="preserve"><value>Engelska</value></data>
   <data name="Language.French" xml:space="preserve"><value>Franska</value></data>

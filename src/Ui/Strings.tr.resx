@@ -208,7 +208,15 @@
   <data name="Settings.CacheGameRunning" xml:space="preserve"><value>Önce oyunu kapatın, ardından önbelleğini temizleyin.</value></data>
   <data name="Settings.CacheFailed" xml:space="preserve"><value>Bazı dosyalar silinemedi. Daha sonra tekrar deneyin.</value></data>
   <data name="Friends.Title" xml:space="preserve"><value>Arkadaşlar ({0})</value></data>
-  <data name="Friends.Search" xml:space="preserve"><value>Diğer avcıları bulun...</value></data>
+  <data name="Friends.Requests" xml:space="preserve"><value>Arkadaşlık istekleri ({0})</value></data>
+  <data name="Friends.Filter" xml:space="preserve"><value>Arkadaşları süz, avcı bul...</value></data>
+  <data name="Friends.Online" xml:space="preserve"><value>Çevrimiçi ({0})</value></data>
+  <data name="Friends.Offline" xml:space="preserve"><value>Çevrimdışı ({0})</value></data>
+  <data name="Friends.Yours" xml:space="preserve"><value>Arkadaşlarınız ({0})</value></data>
+  <data name="Friends.Others" xml:space="preserve"><value>Diğer avcılar ({0})</value></data>
+  <data name="Friends.SendMessageTo" xml:space="preserve"><value>Mesaj gönder: {0}</value></data>
+  <data name="Friends.More" xml:space="preserve"><value>Diğer işlemler: {0}</value></data>
+  <data name="Friends.ViewProfile" xml:space="preserve"><value>Profili görüntüle</value></data>
   <data name="Friends.SendMessage" xml:space="preserve"><value>Mesaj gönder</value></data>
   <data name="Friends.Remove" xml:space="preserve"><value>Kaldır</value></data>
   <data name="Friends.RemoveConfirm" xml:space="preserve"><value>{0} adlı kişiyi arkadaş listenizden kaldırmak istediğinizden emin misiniz?</value></data>
@@ -218,12 +226,8 @@
   <data name="Friends.SearchLimit" xml:space="preserve"><value>Çok sık arama yaptınız. Bir saat sonra tekrar deneyin.</value></data>
   <data name="Friends.SendRequest" xml:space="preserve"><value>Arkadaşlık isteği gönder</value></data>
   <data name="Friends.RequestSent" xml:space="preserve"><value>Arkadaşlık isteği gönderildi</value></data>
-  <data name="Friends.Request" xml:space="preserve"><value>Arkadaşlık isteği {0} / {1}</value></data>
-  <data name="Friends.WantsToBe" xml:space="preserve"><value>{0} sizinle arkadaş olmak istiyor!</value></data>
   <data name="Friends.Accept" xml:space="preserve"><value>Kabul et</value></data>
   <data name="Friends.Decline" xml:space="preserve"><value>Reddet</value></data>
-  <data name="Friends.Previous" xml:space="preserve"><value>Önceki istek</value></data>
-  <data name="Friends.Next" xml:space="preserve"><value>Sonraki istek</value></data>
   <data name="Language.Title" xml:space="preserve"><value>Dilinizi seçin</value></data>
   <data name="Language.English" xml:space="preserve"><value>İngilizce</value></data>
   <data name="Language.French" xml:space="preserve"><value>Fransızca</value></data>
