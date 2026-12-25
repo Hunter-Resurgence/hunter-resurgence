@@ -21,6 +21,7 @@ pub mod crash_redirect;
 pub mod cupid_arrow;
 pub mod day_end;
 pub mod decompression;
+pub mod decoy_message;
 pub mod device_lost;
 pub mod dog_answer;
 pub mod dog_bird;
@@ -284,6 +285,11 @@ pub fn apply_all(
         "mission_call",
         mission_call::MissionCall::KNOWN.apply(game),
     );
+    tell(
+        report,
+        "decoy_message",
+        decoy_message::DecoyMessage::KNOWN.apply(game),
+    );
     if start.frameless {
         tell(
             report,
@@ -456,6 +462,7 @@ mod tests {
             confirm_score::ConfirmScore,
             cupid_arrow::CupidArrow,
             day_end::DayEnd,
+            decoy_message::DecoyMessage,
             device_lost::DeviceLost,
             dog_answer::DogAnswer,
             dog_bird::DogBird,
@@ -516,7 +523,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 53);
+        assert_eq!(fixes.len(), 54);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
