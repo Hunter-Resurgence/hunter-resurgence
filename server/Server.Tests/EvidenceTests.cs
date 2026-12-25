@@ -125,7 +125,7 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
         Assert.True(File.Exists(locked));
         Assert.True(File.Exists(Path.Combine(tmp, "photos", id.ToString(), "a.jpg")));
         Assert.Empty(Directory.GetFiles(EvidenceDir));  // no archive and no `.part` left
-        Assert.Equal([$"\u26A0 Evidence of account {id} not written, the account is not deleted"], alerts);
+        Assert.Equal([$"\u26A0\uFE0F **Evidence archive not written**\naccount: {id}"], alerts);
     }
 
     [Fact]
@@ -143,8 +143,8 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
             using (new FileStream(photo, FileMode.Open, FileAccess.Read, FileShare.None))
                 Assert.Throws<EvidenceException>(() => Make().Delete(id));
         }
-        var refused = $"\u26A0 Evidence of account {id} not written, the account is not deleted";
-        var lost = $"\u26A0 Evidence of account {id}: waiting shots with no file: 1";
+        var refused = $"\u26A0\uFE0F **Evidence archive not written**\naccount: {id}";
+        var lost = $"\u26A0\uFE0F **Evidence archive incomplete**\naccount: {id}\nfiles: 1";
 
         Refused();
         Refused();
@@ -157,6 +157,11 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
         now += 3600;
         Refused();
         Assert.Equal([refused, lost, refused], alerts);
+        foreach (var (text, title) in new[] { (refused, "Evidence archive not written"), (lost, "Evidence archive incomplete") })
+        {
+            var sent = Alerts.Event(text);  // one group per kind in the error tracking, the account as a tag
+            Assert.Equal((title, $"{id}"), (sent.Message!.Message, sent.Tags["account"]));
+        }
     }
 
     [Fact]
@@ -171,9 +176,39 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
         Make().Delete(id);
         Assert.False(state.Store.AccountExists(id));
         var zip = Path.Combine(EvidenceDir, Only());
-        Assert.Equal($"[{lost}]", Encoding.UTF8.GetString(Bytes(zip, "missing_shots.json")));
+        Assert.Equal($"{{\"{lost}\":\"missing\"}}", Encoding.UTF8.GetString(Bytes(zip, "shot_problems.json")));
         Assert.Contains("shots/" + Path.GetFileName(readable), Open(Only()).Entries);
-        Assert.Equal([$"\u26A0 Evidence of account {id}: waiting shots with no file: 1", $"\U0001F5C2 Evidence kept: account {id} deleted while held"], alerts);
+        Assert.Equal([$"\u26A0\uFE0F **Evidence archive incomplete**\naccount: {id}\nfiles: 1", $"\U0001F5C2 Evidence kept: account {id} deleted while held"], alerts);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(100)]
+    public void TestAnEmptyOrCutShortShotIsKeptAsItIsAndNamedDamaged(int length)
+    {
+        var (id, steam, _) = Player();
+        var file = WaitingShot(id);
+        var shot = state.ListShots(null).Last().Id;
+        state.Store.HoldAccount(steam, null);
+        using (var cut = File.OpenWrite(file))
+            cut.SetLength(length);
+        Make().Delete(id);
+        var zip = Path.Combine(EvidenceDir, Only());
+        Assert.Equal(length, Bytes(zip, "shots/" + Path.GetFileName(file)).Length);
+        Assert.Equal($"{{\"{shot}\":\"damaged\"}}", Encoding.UTF8.GetString(Bytes(zip, "shot_problems.json")));
+        Assert.Contains($"\u26A0\uFE0F **Evidence archive incomplete**\naccount: {id}\nfiles: 1", alerts);
+    }
+
+    [Fact]
+    public void TestAShotFileDatedBefore1980IsKept()
+    {
+        var (id, steam, _) = Player();
+        var file = WaitingShot(id);
+        File.SetLastWriteTimeUtc(file, new DateTime(1970, 1, 2));
+        state.Store.HoldAccount(steam, null);
+        Make().Delete(id);
+        Assert.False(state.Store.AccountExists(id));
+        Assert.Contains("shots/" + Path.GetFileName(file), Open(Only()).Entries);
     }
 
     [Theory]

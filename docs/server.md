@@ -2328,6 +2328,8 @@ Every alert to `review_webhook` and `signup_webhook` is plain text (no embeds) i
 | `📦 Backup waiting for review` | review | `id`, `handle`, `account`, `backup user id`, `steam`, `run: review list` |
 | `📜 Claim waiting for review` | review | `claim` (`c<id>`), `handle`, `account`, `archived id`, `hunterscore`, `steam`, `backup restored` (only when the account has a restore of its own backup), `earlier ban` (only when the Steam id was banned before), `held` (`profile`, `account` or both, when a hold sent it to review), `run: review list` |
 | `⛔ Upload refused` | review | `handle`, `account`, `steam`, `reason`, `kept` (`r<account id>-<8 hex>`) |
+| `⚠️ Evidence archive incomplete` | review | `account`, `files` (the waiting trophy shots whose file is missing or damaged, [What a delete keeps](server/restore.md#what-a-delete-keeps)) |
+| `⚠️ Evidence archive not written` | review | `account` (the account is not deleted) |
 | `🩺 Problem report` | review | `handle`, `account`, `reference`, `trigger` (`manual`, `short`, `exitcode`, `nowindow`, `patch`), `size` |
 | `💾 Backup upload failed` | review | `file` (the copy's name), `why` (the exception type and message, at most 200 characters, never a key), `run: docker compose logs --tail 50 server-backup`; one message a run holds every problem of it |
 | `📝 Settings file refused` | review | `why` (the key and the reason, as the log line `settings: not applied, every setting in force stays: <why>`), `file`; one message per refused edit ([Settings reload](#settings-reload)) |
