@@ -228,22 +228,23 @@ public sealed class ServerProfileService(HttpClient http, ServerCookie cookie, I
         }
         return Result<TaxidermyDone>.Fail("Taxidermy.Failed");
     }
-    /// <summary><c>GET /account/gallery/zip</c> as the signed-in player: their own gallery as a zip. Empty when the server does not answer (the handle is not asked: only the own gallery is downloaded).</summary>
-    public async Task<byte[]> GalleryZipAsync(string handle)
+    /// <summary><c>GET /account/gallery/zip</c> as the signed-in player: their own gallery as a zip. Fails with <c>Prof.GalleryBusy</c> when the server makes too many, else <c>Mis.Failed</c> (the handle is not asked: only the own gallery is downloaded).</summary>
+    public async Task<Result<byte[]>> GalleryZipAsync(string handle)
     {
-        if (cookie.Value is null) return [];
+        if (cookie.Value is null) return Result<byte[]>.Fail("Mis.Failed");
         try
         {
             using var request = cookie.Request(HttpMethod.Get, ServerAccountApi.GalleryZip);
-            using var response = await Send(request);
-            if (response.IsSuccessStatusCode) return await response.Content.ReadAsByteArrayAsync();
+            using var response = await http.SendAsync(request);  // not Send: a busy zip pauses no page's reads
+            if (response.IsSuccessStatusCode) return Result<byte[]>.Success(await response.Content.ReadAsByteArrayAsync());
+            if (response.StatusCode == HttpStatusCode.TooManyRequests) return Result<byte[]>.Fail("Prof.GalleryBusy");
             log.LogWarning("The server answered {Path} with {Status}: no gallery file", ServerAccountApi.GalleryZip, (int)response.StatusCode);
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException)
         {
             log.LogWarning("The server did not answer {Path} ({Reason}): no gallery file", ServerAccountApi.GalleryZip, e.Message);
         }
-        return [];
+        return Result<byte[]>.Fail("Mis.Failed");
     }
     /// <summary><c>GET /hunters/&lt;handle&gt;/trophies?page=n</c>: one page of 24. A failed answer is an empty page.</summary>
     public async Task<Page<Trophy>> TrophiesAsync(string handle, int page)

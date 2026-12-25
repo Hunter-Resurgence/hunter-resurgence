@@ -1236,6 +1236,7 @@
   <data name="Prof.DownloadGallery" xml:space="preserve"><value>Descărcați galeria</value></data>
   <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Se generează galeria pentru descărcare</value></data>
   <data name="Prof.GalleryReady" xml:space="preserve"><value>Galeria dvs. este gata de descărcat!</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Descărcarea galeriei dvs. este încă în pregătire sau serverul este ocupat. Încercați din nou peste un minut.</value></data>
   <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Nu închideți fereastra</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Sigur doriți să ștergeți această imagine? Acțiunea nu poate fi anulată!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Doborât de {0}</value></data>

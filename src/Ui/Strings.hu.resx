@@ -1236,6 +1236,7 @@
   <data name="Prof.DownloadGallery" xml:space="preserve"><value>Galéria letöltése</value></data>
   <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Galéria előkészítése a letöltéshez</value></data>
   <data name="Prof.GalleryReady" xml:space="preserve"><value>A galériád készen áll a letöltésre!</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>A galériád letöltése még készül, vagy a szerver foglalt. Próbáld újra egy perc múlva.</value></data>
   <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Kérjük, ne zárd be az ablakot</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Biztosan törölni szeretnéd ezt a képet? A művelet nem vonható vissza!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Elejtette: {0}</value></data>

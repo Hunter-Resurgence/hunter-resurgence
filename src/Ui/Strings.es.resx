@@ -1236,6 +1236,7 @@
   <data name="Prof.DownloadGallery" xml:space="preserve"><value>Descargar galería</value></data>
   <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Generando la galería para descargar</value></data>
   <data name="Prof.GalleryReady" xml:space="preserve"><value>¡Tu galería está lista para descargar!</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Tu descarga de la galería aún se está preparando, o el servidor está ocupado. Inténtalo de nuevo en un minuto.</value></data>
   <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>No cierres la ventana, por favor</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>¿Seguro que quieres eliminar esta imagen? ¡Esta acción no se puede deshacer!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Abatido por {0}</value></data>
