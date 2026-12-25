@@ -453,10 +453,11 @@ public class LoadoutTests : StateTestBase, IAsyncLifetime
         Assert.Equal([taken], LaunchWithBoxes(unlimited, [(901, 0), (902, 20)], $$"""{"slot_id": 8, {{entry}}}"""));
     }
 
-    [Theory]  // free ammunition (item 10, boxes of 10): the refill after the loadout only tops up the total, so it must not leave the empty box in the slot
-    [InlineData(10)]
-    [InlineData(9)]
-    public void TestALaunchPassesOverAnEmptyBoxOfFreeAmmunition(long second)
+    [Theory]  // free ammunition (item 10, three boxes of 10): the refill after the loadout only tops up the total, so it must not leave the empty box in the slot, nor fill another box first
+    [InlineData(10, 10, 10, 902)]
+    [InlineData(9, 10, 10, 902)]
+    [InlineData(0, 3, 10, 903)]
+    public void TestALaunchPassesOverAnEmptyBoxOfFreeAmmunition(long second, long third, long fourth, long taken)
     {
         var app = Catalogue();
         app["items"]!.AsArray().Add(O("""
@@ -465,10 +466,19 @@ public class LoadoutTests : StateTestBase, IAsyncLifetime
             """));
         state = new(Db, Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false);
         state.GrantItems(OWNER, 811, 1);
-        var id = SetLoadout([(901, 0), (902, second), (903, 10), (904, 10)], 10, """{"slot_id": 8, "item_id": 10}""");
+        var id = SetLoadout([(901, 0), (902, second), (903, third), (904, fourth)], 10, """{"slot_id": 8, "item_id": 10}""");
         state.NoteLaunch(OWNER, Encoding.ASCII.GetBytes($"start=100&reserve=2&loadout_id={id}"));
         using var con = state.Store.Open(OWNER);
-        Assert.Equal(902L, (long)con.Scalar("SELECT guid FROM items WHERE account_id = $a AND slot = 8")!);
+        var row = con.Rows("SELECT guid, units FROM items WHERE account_id = $a AND slot = 8").Single();
+        Assert.Equal((taken, 10L), ((long)row[0], (long)row[1]));
+    }
+
+    [Fact]
+    public void TestAStaleEntryLeavesTheBoxWithRoundsToTheEntryThatNamesNone()
+    {
+        Assert.Equal([902L], LaunchWithBoxes(false, [(901, 0), (902, 20)], """{"slot_id": 30, "item_id": 15, "item_guid": 999}, {"slot_id": 29, "item_id": 15}"""));
+        using var con = state.Store.Open(OWNER);
+        Assert.Equal(29L, (long)con.Scalar("SELECT slot FROM items WHERE account_id = $a AND guid = 902")!);
     }
 
     [Fact]

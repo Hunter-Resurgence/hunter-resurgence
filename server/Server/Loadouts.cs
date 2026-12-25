@@ -139,9 +139,15 @@ public sealed partial class State
         var unlimited = UnlimitedService;
         var entries = (JsonNode.Parse(list) as JsonArray ?? []).OfType<JsonObject>().ToList();
         bool Matters(long item) => !unlimited && IsAmmo(item);  // free ammunition too: the refill after this only tops up its total
-        // the order among the entries of one kind: those that name a row, then those that name an empty or vanished box, then those that name none. So no entry takes a box another one names
-        int Rank(JsonObject e) => !IntOf(e["item_guid"], out var box) ? 2
-            : IntOf(e["item_id"], out var item) && Matters(item) && con.Scalar("SELECT 1 FROM items WHERE account_id = $a AND guid = ? AND item_id = ? AND (units IS NULL OR units > 0)", box, item) is null ? 1 : 0;
+        // the order among the entries of one kind: those that name a row, then those that name an empty box, then those that name none, then those that name a vanished box.
+        // So no entry takes a box another one names, and a stale one takes only what is left
+        int Rank(JsonObject e)
+        {
+            if (!IntOf(e["item_guid"], out var box)) return 2;
+            if (!IntOf(e["item_id"], out var item) || !Matters(item)) return 0;
+            var row = con.Rows("SELECT units FROM items WHERE account_id = $a AND guid = ? AND item_id = ?", box, item).FirstOrDefault();
+            return row is null ? 3 : row[0] is long left && left <= 0 ? 1 : 0;
+        }
         // the weapons go first, so an ammunition entry is judged against the weapon really placed in its slot (an entry for a weapon the account lacks places none), whatever the order of the entries
         foreach (var e in entries.OrderBy(e => IntOf(e["slot_id"], out var s) && s is >= 2 and <= 4 ? 0 : 1).ThenBy(Rank))
         {

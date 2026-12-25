@@ -3327,7 +3327,8 @@ public sealed partial class State
         {
             if (Box(id) is not { } box)
                 continue;
-            var rows = con.Rows("SELECT guid, units FROM items WHERE account_id = $a AND item_id = ? AND units IS NOT NULL ORDER BY guid", id)
+            // a box in an ammunition slot first: the loadout may have put a part-used one there, and the rounds belong in it (#2344)
+            var rows = con.Rows("SELECT guid, units FROM items WHERE account_id = $a AND item_id = ? AND units IS NOT NULL ORDER BY slot NOT IN (8, 9, 10, 40, 41, 42), guid", id)
                 .Select(r => (Guid: Convert.ToInt64(r[0]), Units: Math.Max(0, Convert.ToInt64(r[1])))).ToList();
             var missing = box * boxes - rows.Sum(r => r.Units);
             foreach (var (guid, units) in rows.Where(r => r.Units < box))
