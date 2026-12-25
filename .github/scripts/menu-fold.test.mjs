@@ -23,6 +23,22 @@ function page() {
   return { details, state, fire: (type, target, key) => listeners[type]({ target: from[target], key }) };
 }
 
+test('a menu opened before the circuit connects stays open when the first render replaces it', () => {
+  const prerendered = { open: false }, interactive = { open: false };
+  let shown = prerendered, changed, watching = false;
+  class MutationObserver {
+    constructor(f) { changed = () => { if (watching) f([], this); }; }
+    observe() { watching = true; }
+    disconnect() { watching = false; }
+  }
+  vm.runInNewContext(code, { document: { body: {}, addEventListener: () => {}, querySelector: () => shown }, addEventListener: () => {}, MutationObserver });
+  prerendered.open = true;
+  changed(); // another part of the page changed
+  shown = interactive;
+  changed();
+  assert.deepEqual([interactive.open, watching], [true, false]);
+});
+
 test('Escape inside the menu closes it and focuses the button', () => {
   const p = page();
   p.fire('keydown', 'link', 'Escape');

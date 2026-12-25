@@ -477,5 +477,6 @@ html:has(.su) { overflow: hidden; }
 /* a wide table on a phone (#1794): <div class="tbl-scroll"><table class="tbl">…</table></div>. The box scrolls sideways, the page never does, and each cell keeps one line, so the column cut at the edge shows there is more. From 900 px up the box does nothing. A table with fixed columns gives itself a min-width there */
 @media (max-width: 899px) {
     .web .tbl-scroll { overflow-x: auto; }
-    .web .tbl-scroll th, .web .tbl-scroll td { white-space: nowrap; }
+    /* :where: the website's class adds no weight, so a table's own style sheet can wrap its headers (the hunting board) */
+    :where(.web) .tbl-scroll th, :where(.web) .tbl-scroll td { white-space: nowrap; }
 }

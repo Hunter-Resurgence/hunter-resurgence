@@ -25,5 +25,8 @@ td.rate b { flex: none; min-width: 4ch; font-size: 15px; font-weight: 600; color
 th.text { width: 16%; }
 @media (hover: none) { tbody tr:hover { background: none; } }
 
-/* phones (#1794): the fixed columns keep a readable width and the table scrolls in its box (.tbl-scroll) */
-@media (max-width: 899px) { .web table { min-width: 44rem; } }
+/* phones (#1794): the table scrolls in its box (.tbl-scroll), and each column is at least as wide as its longest word, in every language */
+@media (max-width: 899px) {
+    .web table { table-layout: auto; min-width: 52rem; }
+    .web thead th span { display: inline; }
+}
