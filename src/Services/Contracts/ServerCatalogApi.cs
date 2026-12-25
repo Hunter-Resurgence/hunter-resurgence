@@ -139,7 +139,7 @@ public sealed record ServerNeedPack(int Id, string Title, int[] Missions);
 
 public sealed record ServerNeedMission(int Id, string Title, long Gms, long Ems, string[] Reserves, ServerNeedObjective[] Objectives, DateTimeOffset? Until = null);
 
-public sealed record ServerNeedObjective(int Id, string Title, ServerNeed[] Needs, string[]? Reserves = null, string? Species = null, ServerAnimalMention[]? Animals = null);
+public sealed record ServerNeedObjective(int Id, string Title, ServerNeed[] Needs, string[]? Reserves = null, string? Species = null, ServerAnimalMention[]? Animals = null, int[]? Unnamed = null);
 
 /// <param name="Kind">weapon, ammo or sight.</param>
 /// <param name="Ids">The store items of which one is needed.</param>

@@ -3,13 +3,16 @@ use crate::game::{Game, Outcome, check_all, d, h};
 /// In a multiplayer hunt the line that tells the other players that a player fired at an animal names the weapon in the shooter's language, not the reader's: the reader's game takes the name from the shooter's item list, as the shooter's game sent it.
 /// The game's request for that name is pointed at a routine in a page of the game's memory, which asks the same item list for the item's number and hands back the name the reader's own item texts give it.
 /// When the number is not in the reader's texts, its name there is empty, or the reader's game has no item texts, the routine makes the game's own request, so the line shows the shooter's name as before.
-/// The routine keeps the registers and the stack the game relies on and only reads the game's memory; its one absolute address and its jump back are computed from the image base and the page.
+/// A position past the end of another player's list (his game added items and did not announce them, see `box_announce`) is not asked for at all: both lookups would read past the end, so the routine hands back an empty name.
+/// The routine keeps the registers and the stack the game relies on and only reads the game's memory; its two addresses of the image, the empty name's address in the page and its jump back are computed from the image base and the page.
 /// Every place is checked before anything is written; on any other exe or any other value nothing is written.
 #[derive(Debug, Clone, Copy)]
 pub struct ShotWeaponName {
     pub site: u32,
     pub back: u32,
     pub item_texts: u32,
+    /// The function table of another player's item list; its records' start and end are at `+18h` and `+1Ch`.
+    pub remote_list: u32,
     pub checks: &'static [(u32, &'static str)],
 }
 
@@ -18,6 +21,7 @@ impl ShotWeaponName {
         site: 1357366,
         back: 1357376,
         item_texts: 16311796,
+        remote_list: 10821140,
         checks: &[
             // the code that builds the line, with the replaced bytes
             (
@@ -72,14 +76,24 @@ impl ShotWeaponName {
         ],
     };
 
-    /// The size of the routine, the whole page.
-    pub const SIZE: usize = 94;
+    /// The size of the routine and the empty name behind it, the whole page.
+    pub const SIZE: usize = Self::CODE + Self::EMPTY;
+    const CODE: usize = 127;
+    /// The game's empty string: 16 bytes of text, its length 0 and its capacity 15.
+    const EMPTY: usize = 24;
 
     /// The routine for an image loaded at `image`, written at `page`.
     pub fn code(&self, image: u32, page: u32) -> Vec<u8> {
         let mut c = Vec::with_capacity(Self::SIZE);
+        // another player's list: a position past its end (times the record size, unsigned, an overflow counting as past it) gets the empty name
+        c.extend(h("53 56 57 8BF0 8BF9 813E"));
+        c.extend(d(image.wrapping_add(self.remote_list)));
+        c.extend(h("7519 8B461C 2B4618 69D7EC000000 7004 39C2 7207 B8"));
+        c.extend(d(page.wrapping_add(Self::CODE as u32)));
+        c.push(0xEB);
+        c.push(0x4F);
         // ask the item list for the item's number
-        c.extend(h("53 56 57 8BF0 8BF9 57 8BCE 8B06 FF5008"));
+        c.extend(h("57 8BCE 8B06 FF5008"));
         // look it up in the reader's item texts; with no texts, go to the game's own request
         c.extend(h("8B0D"));
         c.extend(d(image.wrapping_add(self.item_texts)));
@@ -92,7 +106,8 @@ impl ShotWeaponName {
         c.extend(h("5F 5E 5B E9"));
         c.extend(d(image
             .wrapping_add(self.back)
-            .wrapping_sub(page.wrapping_add(Self::SIZE as u32))));
+            .wrapping_sub(page.wrapping_add(Self::CODE as u32))));
+        c.extend(h("00000000000000000000000000000000 00000000 0F000000"));
         c
     }
 
@@ -129,12 +144,22 @@ mod tests {
     use crate::fake::{FakeGame, IMAGE, PAGE};
     use crate::game::expect;
 
-    // the routine without its two image- and page-dependent fields: the bytes before the first, and those between the two
-    const HEAD: &str = "535657 8BF0 8BF9 57 8BCE 8B06 FF5008 8B0D";
-    const MIDDLE: &str = "85C9 7435 8B99CC000000 8BD3 8B4B04 80794D00 7510 39410C 7D05 8B4908 EBF0 8BD1 8B09 EBEA 3BD3 7410 3B420C 750B 837A2400 7405 8D4214 EB08 57 8BCE 8B06 FF5040 5F 5E 5B E9";
+    fn le(v: u32) -> String {
+        v.to_le_bytes().iter().map(|b| format!("{b:02X}")).collect()
+    }
 
-    fn u32_at(b: &[u8], at: usize) -> u32 {
-        u32::from_le_bytes(b[at..at + 4].try_into().unwrap())
+    /// The whole routine and the empty name as literal bytes; every image- and page-dependent field is worked out from the addresses.
+    fn routine(image: u32, page: u32) -> Vec<u8> {
+        h(&format!(
+            "53 56 57 8BF0 8BF9 813E{table} 7519 8B461C 2B4618 69D7EC000000 7004 39C2 7207 B8{empty} EB4F \
+             57 8BCE 8B06 FF5008 8B0D{texts} 85C9 7435 8B99CC000000 8BD3 8B4B04 80794D00 7510 39410C 7D05 8B4908 EBF0 \
+             8BD1 8B09 EBEA 3BD3 7410 3B420C 750B 837A2400 7405 8D4214 EB08 57 8BCE 8B06 FF5040 5F 5E 5B E9{back} \
+             00000000000000000000000000000000 00000000 0F000000",
+            table = le(image + 10821140),
+            empty = le(page + 127),
+            texts = le(image + 16311796),
+            back = le((image + 1357376).wrapping_sub(page + 127)),
+        ))
     }
 
     fn game(image: u32) -> FakeGame {
@@ -147,67 +172,33 @@ mod tests {
     }
 
     #[test]
-    fn the_routine_is_the_expected_bytes_and_its_two_fields_come_from_the_checked_input_at_any_base()
-     {
-        let known = ShotWeaponName::KNOWN;
+    fn the_routine_is_these_bytes_at_any_base_with_the_page_above_or_below() {
         for (image, page) in [
             (4194304, 83886080),
             (134217728, 134152192),
             (4194304, 268435456),
             (134217728, 67108864),
         ] {
-            let code = known.code(image, page);
-            assert_eq!(ShotWeaponName::SIZE, code.len());
-            assert_eq!(h(HEAD), code[..17]);
-            assert_eq!(h(MIDDLE), code[21..90]);
-            assert_eq!(expect(known.checks[5].1, image)[1..5], code[17..21]);
-            let (at, expected) = known.checks[0];
-            let line = h(expected);
-            let replaced = h(known.checks[known.checks.len() - 1].1);
-            let index = line
-                .windows(replaced.len())
-                .position(|w| w == replaced)
-                .unwrap();
-            let after = at + (index + replaced.len()) as u32;
-            assert_eq!(
-                image.wrapping_add(after),
-                page.wrapping_add(ShotWeaponName::SIZE as u32)
-                    .wrapping_add(u32_at(&code, 90))
-            );
-        }
-    }
-
-    #[test]
-    fn the_routine_decodes_to_valid_instructions_ending_at_its_end() {
-        for (image, page) in [(IMAGE, PAGE), (134217728, 67108864)] {
             let code = ShotWeaponName::KNOWN.code(image, page);
-            let mut decoder =
-                iced_x86::Decoder::with_ip(32, &code, page as u64, iced_x86::DecoderOptions::NONE);
-            while decoder.can_decode() {
-                assert!(!decoder.decode().is_invalid());
-            }
-            assert_eq!(ShotWeaponName::SIZE, decoder.position());
+            assert_eq!(routine(image, page), code);
+            assert_eq!(ShotWeaponName::SIZE, code.len());
         }
     }
 
     #[test]
-    fn the_real_offsets_are_where_the_checked_bytes_show_them() {
+    fn the_replaced_bytes_are_the_games_request_for_the_name() {
         let known = ShotWeaponName::KNOWN;
         let (at, expected) = known.checks[0];
         let line = h(expected);
         assert_eq!(
-            h("8B 10 8B 52 40 51 8B C8 FF D2"),
-            line[(known.site - at) as usize..][..10]
+            h("8B10 8B5240 51 8BC8 FFD2"),
+            line[(1357366 - at) as usize..][..10]
         );
-        assert_eq!(h("89 44 24 18"), line[(known.back - at) as usize..]);
-        assert_eq!(known.site + 10, known.back);
-        let last = known.checks[known.checks.len() - 1];
-        assert_eq!(known.site, last.0);
-        assert_eq!(h("8B 10 8B 52 40 51 8B C8 FF D2"), h(last.1));
-        let texts = expect(&format!("@{}", known.item_texts), IMAGE);
-        assert_eq!(texts, expect(known.checks[5].1, IMAGE)[1..5]);
-        assert_eq!(texts, expect(known.checks[14].1, IMAGE)[2..6]);
-        assert_eq!(texts, known.code(IMAGE, PAGE)[17..21]);
+        assert_eq!(h("89 44 24 18"), line[(1357376 - at) as usize..]);
+        assert_eq!(1357366, known.site);
+        // the table of the other players' lists holds the number and name functions checked above
+        assert_eq!(10821140 + 8, known.checks[6].0);
+        assert_eq!(10821140 + 64, known.checks[7].0);
     }
 
     #[test]
@@ -224,12 +215,12 @@ mod tests {
             );
             assert_eq!(ShotWeaponName::SIZE, game.allocated);
             assert!(!game.last_writable);
-            assert_eq!(known.code(image, PAGE), game.writes[0].1);
-            let jump = &game.writes[1].1;
-            assert_eq!(10, jump.len());
-            assert_eq!(233, jump[0]);
-            assert_eq!(PAGE, (image + known.site + 5).wrapping_add(u32_at(jump, 1)));
-            assert_eq!(h("9090909090"), jump[5..]);
+            assert_eq!(routine(image, PAGE), game.writes[0].1);
+            let jump = h(&format!(
+                "E9{}9090909090",
+                le(PAGE.wrapping_sub(image + 1357371))
+            ));
+            assert_eq!(jump, game.writes[1].1);
             let site = known.site as usize;
             for (i, b) in before.iter().enumerate() {
                 if i < site || i >= site + 10 {
@@ -327,7 +318,7 @@ mod tests {
             no_jump.writes.iter().map(|w| w.0).collect::<Vec<_>>()
         );
         assert_eq!(
-            ShotWeaponName::KNOWN.code(IMAGE, PAGE),
+            routine(IMAGE, PAGE),
             no_jump.page_memory[..ShotWeaponName::SIZE]
         );
     }

@@ -20,3 +20,12 @@ th, td { padding: 8px; }
 .load-more-button { margin-top: 16px; }
 .page-min ::deep .tabs.strip a { color: var(--text-2); }
 .page-min ::deep .tabs.strip a:hover { color: #fff; }
+
+/* phones (#1794): the histories scroll in their box; a gift code's line wraps under its row */
+@media (max-width: 899px) {
+    .web .page-title { font-size: 22px; line-height: 30px; overflow-wrap: anywhere; hyphens: auto; }
+    .web .page-min ::deep .tabs.strip a { padding-block: 12px; }
+    .web .panel { padding: 12px 10px 24px; }
+    .web .note td { white-space: normal; }
+    .web .load-more-button { min-height: 44px; }
+}

@@ -12,7 +12,7 @@ namespace Resurgence.Server.Tests;
 public class ShareCardTests : StateTestBase, IAsyncLifetime
 {
     static readonly JsonObject Cfg = new(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
-    static readonly Facts Boxed = Facts.Parse("""{"format": 1, "reserves": [{"id": 2, "name": "Test Reserve", "map": [-10000, 4000, -6000, 8000]}]}""");
+    static readonly Facts Boxed = Fixtures.FactsNotJudgingAmmo("""{"format": 1, "reserves": [{"id": 2, "name": "Test Reserve", "map": [-10000, 4000, -6000, 8000]}]}""");
     Loopback server = null!;
     readonly MemoryPhotoStore memory = new();  // under the name list the server runs with: a test that counts the store's listings sees what a bucket would be asked
 
@@ -707,5 +707,31 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
             foreach (var key in english.Keys)
                 Assert.Equal(resx[lang].GetValueOrDefault(key), texts.GetValueOrDefault(key));
         }
+    }
+
+    [Fact]
+    public async Task ACardAskedForDuringARestoreOfTheAccountIsAnsweredBusyAndDrawnAfterwards()
+    {
+        var link = CardLink(Photo(Picture()));
+        using var held = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var restore = new Thread(() =>
+        {
+            using var one = state.RestoreLock(ME).Enter();
+            held.Set();
+            release.Wait();
+        });
+        restore.Start();
+        held.Wait(TestContext.Current.CancellationToken);
+        try
+        {
+            Assert.Equal(503, (await Get(link!).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)).Status);
+        }
+        finally
+        {
+            release.Set();
+            restore.Join();
+        }
+        Assert.Equal(200, (await Get(link!)).Status);
     }
 }

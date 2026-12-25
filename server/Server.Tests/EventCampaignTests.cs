@@ -293,12 +293,11 @@ public class EventCampaignTests : StateTestBase
     [Fact]
     public void TestTheShippedChristmasCampaignCountsEveryReindeerOfTheEventAndPaysTheTiers()
     {
-        var shipped = Facts.Load(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json"));
         var connect = CONNECT;  // the species' own permitted list: ammunition 1 only
         var ethical = (JsonArray)connect["ethical"]!;
         while (ethical.Count <= 18) ethical.Add(new JsonArray());
         ethical[18] = new JsonArray(1);
-        state = New(facts: shipped, season: new("christmas", "CHRISTMAS", [5], Start, Start.AddSeconds(End - Start.ToUnixTimeSeconds())), connect: connect);
+        state = New(facts: FactsWithLists(connect), season: new("christmas", "CHRISTMAS", [5], Start, Start.AddSeconds(End - Start.ToUnixTimeSeconds())), connect: connect);
         foreach (var coat in new long[] { 0, 2, 5, 16, 83, 84, 85, 86, 90, 95, 96, 97 })
             Hogs(A, 1, species: 18, coat: coat);
         Hogs(A, 3, species: 18, coat: 14);  // the red nose does not spawn

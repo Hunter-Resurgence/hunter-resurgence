@@ -94,9 +94,15 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     /// <summary>
     /// The client's arguments: the switch that turns the game's crash reporter off (<see cref="NoCrashReports"/>: no hosts block sends its reports, with the player's id, to the original third-party service any more; the start patches the
     /// reporter's call to send them to the community server instead, a fix hr_core applies: docs/hr-core.md), the switches for the game's browser (<see cref="BrowserSwitches"/>; the game's own parser reads only the tokens that start with <c>/</c>, its browser
-    /// the ones that start with <c>--</c>), the server, a random number with bit 128 clear, and <c>/steam</c> when the game starts with Steam.
+    /// the ones that start with <c>--</c>), with a bigger page size the switches for it (<see cref="PageSizeSwitches"/>), the server, a random number with bit 128 clear, and <c>/steam</c> when the game starts with Steam.
     /// </summary>
-    public static string Arguments(string url, int param, bool steam) => $"{NoCrashReports} {BrowserSwitches} /connect:{url} /param:{param & int.MaxValue & ~128}{(steam ? " /steam" : "")}";
+    public static string Arguments(string url, int param, bool steam, int pageSize = 100) => $"{NoCrashReports} {BrowserSwitches}{PageSizeSwitches(pageSize)} /connect:{url} /param:{param & int.MaxValue & ~128}{(steam ? " /steam" : "")}";
+
+    /// <summary>The browser switches for in-game pages drawn at <paramref name="percent"/> (Game settings, #1972), with a leading space; "" at 100 and for any value the dialog does not offer, so that start is as without the setting.
+    /// It turns on the browser's handling of a page's viewport tag and sets its default size of fixed-width text to a number that stands for the size (14: 125, 15: 150), which the served <c>/client</c> reads back: a private signal between
+    /// launcher and page, the only one that reaches it (docs/server.md), so a server that does not know it serves the page as before. No spaces: the game reads the same command line.</summary>
+    static string PageSizeSwitches(int percent) => GameOptions.PageSizeOr100(percent) switch { 125 => 14, 150 => 15, _ => 0 } is var mark && mark == 0 ? ""
+        : $" --blink-settings=viewportEnabled=true,viewportMetaEnabled=true,defaultFixedFontSize={mark}";
 
     /// <summary>The command-line switch the game's crash reporter checks: with it the reporter never starts.</summary>
     public const string NoCrashReports = "-nosentry";
@@ -844,14 +850,14 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         return new(code, (int)ran.TotalSeconds, mode, true, cause, File: file, Refused: true, FileKind: kind);
     }
 
-    /// <summary>What the game folder adds to a start-up cause: access denied names the refused file (<see cref="RefusedFile"/>). A changed or absent game DLL there (#1930: a replaced steam_api.dll; #2192) is named, and Steam's verify puts it right: it is
+    /// <summary>What the game folder adds to a start-up cause: access denied names the refused file (<see cref="RefusedFile"/>). A changed or absent game DLL there (#1930: a replaced steam_api.dll; #2192; not an absent one the game does not use, <see cref="CleanDlls.Harmless"/>) is named, and Steam's verify puts it right: it is
     /// the cause of a DLL not found, of the wrong bitness or without a function (<c>dll</c>), and it comes first in an app control block.</summary>
     (string Cause, string? File, RefusedFileKind Kind) Look(GameInstall g, string cause)
     {
         if (cause == "denied") { var (file, kind) = RefusedFile(g); return (cause, file, kind); }
         var broken = Broken(g);
         // an absent DLL blocks nothing for app control: it is the cause of the others
-        var absent = cause == "blocked" ? [] : broken.Where(f => f.State == CleanDlls.State.Missing).Select(f => f.File.Name).ToList();
+        var absent = cause == "blocked" ? [] : broken.Where(f => f.State == CleanDlls.State.Missing && !CleanDlls.Harmless(f)).Select(f => f.File.Name).ToList();
         if (absent.Count > 0) return ("dll", string.Join(", ", absent), RefusedFileKind.Missing);
         var changed = broken.Where(f => f.State == CleanDlls.State.Changed).Select(f => f.File.Name).ToList();
         return changed.Count > 0 ? (cause == "blocked" ? cause : "dll", string.Join(", ", changed), default) : (cause, null, default);
@@ -1082,7 +1088,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     Started? Launch(GameInstall g, GameLaunch launch, int param, bool withSteam, string? host, string why, out string? refused, out bool tampered, out (int? Code, TimeSpan Ran) ended)
     {
         var (url, asked) = (launch.Url, DateTimeOffset.Now);
-        var info = new ProcessStartInfo(g.ClientExe, Arguments(url, param, withSteam)) { WorkingDirectory = Path.GetDirectoryName(g.ClientExe) };
+        var info = new ProcessStartInfo(g.ClientExe, Arguments(url, param, withSteam, prefs?.PageSize ?? 100)) { WorkingDirectory = Path.GetDirectoryName(g.ClientExe) };
         // with the app id set the client does not ask Steam to start it again (that would run Steam's launch option), in either mode
         if (steamAppId is not null) info.Environment["SteamAppId"] = info.Environment["SteamGameId"] = steamAppId;
         // DXVK writes its log and its state cache to the launcher's data folder, not into the game folder
