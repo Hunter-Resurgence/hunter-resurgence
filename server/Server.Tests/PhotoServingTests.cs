@@ -224,6 +224,7 @@ public class PhotoServingTests : StateTestBase, IAsyncLifetime
             using var request = new HttpRequestMessage(HttpMethod.Get, $"http://{host}{path}");
             if (cookie is not null) request.Headers.Add("Cookie", cookie);
             using var response = await server.Http.SendAsync(request);
+            if ((int)response.StatusCode >= 500) Assert.True(response.Headers.CacheControl?.NoStore);  // never kept past the store's return
             return (int)response.StatusCode;
         }
         Assert.Equal(500, await Status("gameserver.test", $"/photos/{Owner}/{file}"));
@@ -235,7 +236,7 @@ public class PhotoServingTests : StateTestBase, IAsyncLifetime
     }
 
     /// <summary>A <see cref="MemoryPhotoStore"/> that records its calls (`Read 8 name`, `List 8 prefix`, `Stat 8 name`) and can fail every read and listing.</summary>
-    sealed class CountingStore : IPhotoStore
+    internal sealed class CountingStore : IPhotoStore
     {
         public MemoryPhotoStore Inner { get; } = new();
         public List<string> Calls { get; } = [];
