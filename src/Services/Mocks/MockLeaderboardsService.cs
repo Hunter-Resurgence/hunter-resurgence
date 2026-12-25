@@ -71,6 +71,12 @@ public sealed class MockLeaderboardsService : ILeaderboardsService
     public Task<IReadOnlyList<HallEntry>> HallAsync(int season) => Task.FromResult<IReadOnlyList<HallEntry>>(
         season != 1 ? [] : [.. Names.Species.OrderBy(s => s.Name).Select(s => new HallEntry(s.Name, Row("score", s.Id, 1, season), Row("range", s.Id, 1, season)))]);
 
+    public Task<HuntingDaily?> HuntingDailyAsync(DateOnly? from = null, DateOnly? to = null, int? reserve = null, int? species = null) => Task.FromResult<HuntingDaily?>(null);
+
+    public Task<HuntingNow?> HuntingNowAsync() => Task.FromResult<HuntingNow?>(null);
+
+    public Task<HuntingMore?> HuntingMoreAsync() => Task.FromResult<HuntingMore?>(null);
+
     // three reserves and eight species, each built from more than 5 hunters (the server leaves a smaller row out)
     public Task<HuntingStats> HuntingAsync() => Task.FromResult(new HuntingStats(
         [.. new[] { "Reserve A", "Reserve B", "Reserve C" }.Select((r, i) => new ReserveHunting(r, 2400.5 - i * 700, 5.8 - i * 0.7, 120 - i * 30, 1500 + i * 380.5, 260 + i * 34.25))],
