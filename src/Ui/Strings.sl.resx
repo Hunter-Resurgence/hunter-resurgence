@@ -1647,7 +1647,7 @@
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Izbriši moje podatke</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Podatkov ni bilo mogoče izbrisati. Poskusi znova.</value></data>
   <data name="Restore.Deleted.Title" xml:space="preserve"><value>Tvoj račun je zaprt</value></data>
-  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Tvoji podatki se brišejo. Ko bo to opravljeno, se lahko znova prijaviš.</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Tvoji podatki se brišejo. Ko bo to opravljeno, se lahko znova registriraš.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>Tvoj račun in vse, kar si počel na tem strežniku (lovi, trofeje, koče, denar, fotografije), bo izbrisano za vedno.&#10;Tega ni mogoče razveljaviti.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Zahtevaj svoj stari profil</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Tvoje staro ime lovca</value></data>
@@ -1781,7 +1781,7 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Ta račun Steam je blokiran in se ne more prijaviti.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Ta obrazec ni s tega strežnika.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Ta prijava je že potrjena.</value></data>
-  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Tvoj račun se briše. Ko bo to opravljeno, se lahko znova prijaviš. Poskusi pozneje.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Tvoj račun se briše. Ko bo to opravljeno, se lahko znova registriraš. Poskusi pozneje.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Ta račun je zaklenjen. Piši nam na Discordu.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Povezano</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Tvoj račun Discord je povezan s tvojim lovcem in prejel si 5000 gm$ in 250 em$. Tvoje vloge na strežniku Discord sledijo tvojemu HunterScore.</value></data>

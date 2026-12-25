@@ -15,14 +15,17 @@ public sealed class AccountDeletes(State state, Uploads uploads, LinkedRoles? di
     public const long Flag = 3;
 
     /// <summary>The least seconds after the order before the account's Discord roles, pictures and rows go: a request that was running when the account closed has ended by then, and its writes go with the rest.
-    /// The wait grows with the gallery (<see cref="WaitFor"/>). The evidence archive, when one is due, is written before, at once.</summary>
+    /// The wait grows with the gallery (<see cref="WaitFor"/>).</summary>
     public const long Settle = 120;
 
-    /// <summary>The longest wait: that of 14,400 pictures, and the longest pause between two tries.</summary>
-    public const long MaxWait = 3600;
+    /// <summary>The longest wait.</summary>
+    public const long MaxWait = 7200;
 
-    /// <summary>The seconds after the order before anything goes: 250 ms a picture, from <see cref="Settle"/> to <see cref="MaxWait"/>.</summary>
-    public static long WaitFor(long pictures) => Math.Clamp((pictures + 3) / 4, Settle, MaxWait);
+    /// <summary>The seconds after the order before anything goes: the wait grows with the gallery, 250 ms a file, from <see cref="Settle"/> to <see cref="MaxWait"/>.</summary>
+    public static long WaitFor(long files) => Math.Clamp((files + 3) / 4, Settle, MaxWait);
+
+    /// <summary>The seconds between two looks at a waiting order's evidence.</summary>
+    const long Look = 60;
 
     /// <summary>The orders worked on at once, so that one whose store calls hang does not hold up the others.</summary>
     const int AtOnce = 4;
@@ -34,23 +37,25 @@ public sealed class AccountDeletes(State state, Uploads uploads, LinkedRoles? di
 
     readonly SemaphoreSlim slots = new(AtOnce, AtOnce);
     readonly Dictionary<long, Task> inFlight = [];
-    readonly ConcurrentDictionary<long, bool> early = new(), unlinked = new();  // the archive's try before the wait is over, made once; Discord's side done once
+    readonly ConcurrentDictionary<long, long> looks = new();  // a waiting order's next look at its evidence
+    readonly ConcurrentDictionary<long, bool> unlinked = new();  // Discord's side done once
 
-    /// <summary>At every start, also after a rollback to an older server and back: an order whose id is another account's by now is dropped; every account with an order is closed, whatever an older
-    /// server's `admin unban` did; and an account closed with no order is opened again.</summary>
-    public static void Migrate(Db con)
+    /// <summary>At every start, also after a rollback to an older server and back. An order whose id is another account's by now (the older server deleted the account, and a new player or a restore has the id) is
+    /// dropped and changes nothing on that account. Every account with an order is closed again, whatever an older server's `admin unban` did. An account at <see cref="Flag"/> with no order stays as it is:
+    /// the older server may have moved a closed account to another id (an approved backup), and it must not open (<see cref="ReportClosed"/>).</summary>
+    public static void Migrate(Db con) => con.Script($"""
+        CREATE TABLE IF NOT EXISTS account_deletions (account_id INTEGER PRIMARY KEY, ts INTEGER NOT NULL, next_ts INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0, evidence TEXT, born INTEGER NOT NULL, wait INTEGER NOT NULL);
+        DELETE FROM account_deletions WHERE EXISTS (SELECT 1 FROM accounts a WHERE a.id = account_deletions.account_id AND a.created_ts <> account_deletions.born);
+        UPDATE accounts SET banned = {Flag} WHERE banned IN (0, {Locks.Flag}) AND id IN (SELECT account_id FROM account_deletions);
+        """);
+
+    /// <summary>Tells the operator, once a start, of each account that is closed with no order.</summary>
+    public void ReportClosed()
     {
-        con.Script($"""
-            CREATE TABLE IF NOT EXISTS account_deletions (account_id INTEGER PRIMARY KEY, ts INTEGER NOT NULL, next_ts INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0, evidence TEXT, born INTEGER NOT NULL, wait INTEGER NOT NULL);
-            DELETE FROM account_deletions WHERE EXISTS (SELECT 1 FROM accounts a WHERE a.id = account_deletions.account_id AND a.created_ts <> account_deletions.born);
-            UPDATE accounts SET banned = {Flag} WHERE banned IN (0, {Locks.Flag}) AND id IN (SELECT account_id FROM account_deletions);
-            """);
-        foreach (var r in con.Rows("SELECT a.id, EXISTS (SELECT 1 FROM locked_accounts l WHERE l.steam_id64 = a.steam_id64) FROM accounts a WHERE a.banned = ? AND a.id NOT IN (SELECT account_id FROM account_deletions)", Flag).ToList())
+        foreach (var account in state.Store.ClosedWithNoOrder())
         {
-            var id = (long)r[0];
-            Console.WriteLine($"account deletes: account {id} was closed with no order, opened again");
-            con.Exec("UPDATE accounts SET banned = ? WHERE id = ?", (long)r[1] == 1 ? Locks.Flag : 0L, id);
-            Aggregates.Rebuild(con, id);
+            uploads.Log($"account {account} is closed with no delete order and stays closed; admin unlock-account {account} opens it");
+            uploads.Alert(Alerts.Text("\u26A0\uFE0F", "Account closed with no delete order", $"admin unlock-account {account}", ("account", account)));
         }
     }
 
@@ -58,10 +63,19 @@ public sealed class AccountDeletes(State state, Uploads uploads, LinkedRoles? di
     public async Task RunAsync(CancellationToken stop)
     {
         using var tick = new PeriodicTimer(Every);
+        var told = false;
         try
         {
             while (await tick.WaitForNextTickAsync(stop))  // the orders a stop left are taken up at the first tick
-                try { Start(stop); }  // not awaited: an order that takes long does not hold up the next tick
+                try
+                {
+                    if (!told)
+                    {
+                        told = true;
+                        ReportClosed();
+                    }
+                    Start(stop);  // not awaited: an order that takes long does not hold up the next tick
+                }
                 catch (Exception e)  // the next tick
                 {
                     Broke(e);
@@ -140,9 +154,17 @@ public sealed class AccountDeletes(State state, Uploads uploads, LinkedRoles? di
         if (state.Store.AccountLocked(account)) return;  // a lock freezes its rows: the order waits for the unlock
         if (state.Clock() < order.Ts + order.Wait)
         {
-            if (!early.TryAdd(account, true)) return;
-            try { Evidence(order); }
-            catch (EvidenceException) { }  // logged and alerted by KeepEvidence; the tries are counted from the end of the wait on
+            var now = (long)state.Clock();
+            if (now < looks.GetValueOrDefault(account)) return;
+            looks[account] = now + Look;
+            try  // what came late is archived now, not when the delete runs
+            {
+                var found = Evidence(order);
+                if (order.Evidence is not null)
+                    using (state.RestoreLock(account).Enter())
+                        uploads.ArchiveLate(account, found, told: false);
+            }
+            catch (EvidenceException) { }  // logged and alerted by the archive; the next look tries again, and the tries are counted from the end of the wait on
             return;
         }
         var decided = Evidence(order);
@@ -170,7 +192,7 @@ public sealed class AccountDeletes(State state, Uploads uploads, LinkedRoles? di
     void Done(long account)
     {
         state.Store.EndDelete(account);
-        early.TryRemove(account, out _);
+        looks.TryRemove(account, out _);
         unlinked.TryRemove(account, out _);
     }
 
@@ -199,8 +221,8 @@ public static class DeleteOrders
             con.Rollback();
             return false;
         }
-        var pictures = (long)con.Scalar("SELECT (SELECT COUNT(*) FROM photos WHERE account_id = $a) + (SELECT COUNT(*) FROM local_shots WHERE account_id = $a AND state = 'review')")!;
-        con.Exec("INSERT OR IGNORE INTO account_deletions (account_id, ts, next_ts, born, wait) VALUES (?1, ?2, 0, ?3, ?4)", account, now, born, AccountDeletes.WaitFor(pictures));
+        var files = (long)con.Scalar("SELECT 2 * (SELECT COUNT(*) FROM photos WHERE account_id = $a) + (SELECT COUNT(*) FROM local_shots WHERE account_id = $a AND state = 'review')")!;
+        con.Exec("INSERT OR IGNORE INTO account_deletions (account_id, ts, next_ts, born, wait) VALUES (?1, ?2, 0, ?3, ?4)", account, now, born, AccountDeletes.WaitFor(files));
         con.Exec("UPDATE accounts SET banned = ? WHERE id = ? AND banned <> 1", AccountDeletes.Flag, account);
         Aggregates.Rebuild(con, account);
         con.Commit();
@@ -216,6 +238,13 @@ public static class DeleteOrders
 
     /// <summary>As <see cref="DeletePending(Store, long)"/>, inside the caller's transaction.</summary>
     internal static bool DeletePending(this Db con, long account) => con.Scalar("SELECT 1 FROM account_deletions WHERE account_id = ?", account) is not null;
+
+    /// <summary>The accounts at <see cref="AccountDeletes.Flag"/> that no order is for.</summary>
+    public static List<long> ClosedWithNoOrder(this Store store)
+    {
+        using var con = store.Open();
+        return [.. con.Rows("SELECT id FROM accounts WHERE banned = ? AND id NOT IN (SELECT account_id FROM account_deletions) ORDER BY id", AccountDeletes.Flag).Select(r => (long)r[0]!)];
+    }
 
     /// <summary>The orders due at <paramref name="now"/>.</summary>
     public static List<DeleteOrder> DueDeletes(this Store store, long now)

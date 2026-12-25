@@ -1647,7 +1647,7 @@
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Mijn gegevens verwijderen</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>De gegevens konden niet worden verwijderd. Probeer het opnieuw.</value></data>
   <data name="Restore.Deleted.Title" xml:space="preserve"><value>Je account is gesloten</value></data>
-  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Je gegevens worden verwijderd. Zodra dat klaar is, kun je je opnieuw aanmelden.</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Je gegevens worden verwijderd. Zodra dat klaar is, kun je je opnieuw registreren.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>Je account en alles wat je op deze server hebt gedaan (jachten, trofeeën, jachthutten, geld, foto’s) worden voorgoed verwijderd.&#10;Dit kan niet ongedaan worden gemaakt.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Claim je oude profiel</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Je oude jagersnaam</value></data>
@@ -1781,7 +1781,7 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Dit Steam-account is geblokkeerd en kan niet inloggen.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Dit formulier komt niet van deze server.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Dit inloggen is al bevestigd.</value></data>
-  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Je account wordt verwijderd. Zodra dat klaar is, kun je je opnieuw aanmelden. Probeer het later opnieuw.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Je account wordt verwijderd. Zodra dat klaar is, kun je je opnieuw registreren. Probeer het later opnieuw.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Dit account is vergrendeld. Neem contact met ons op via Discord.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Gekoppeld</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Je Discord-account is gekoppeld aan je jager en je hebt 5000 gm$ en 250 em$ ontvangen. Je rollen op de Discord-server volgen je HunterScore.</value></data>

@@ -88,8 +88,13 @@ public static class Locks
     {
         using var con = store.Open();
         con.Begin();
-        if (con.Exec("DELETE FROM locked_accounts WHERE steam_id64 = ?", steam) == 0) return false;
-        if (con.Scalar("SELECT id FROM accounts WHERE steam_id64 = ?", steam) is long id)
+        var unlocked = con.Exec("DELETE FROM locked_accounts WHERE steam_id64 = ?", steam) > 0;
+        var account = con.Scalar("SELECT id FROM accounts WHERE steam_id64 = ?", steam) as long?;
+        // also an account closed with no delete order (AccountDeletes.ReportClosed)
+        var opened = account is { } closed && con.Exec("UPDATE accounts SET banned = CASE WHEN steam_id64 IN (SELECT steam_id64 FROM banned_steam WHERE lifted_ts IS NULL) THEN 1 ELSE 0 END"
+                                                      + " WHERE id = ?1 AND banned = ?2 AND id NOT IN (SELECT account_id FROM account_deletions)", closed, AccountDeletes.Flag) > 0;
+        if (!unlocked && !opened) return false;
+        if (account is { } id)
         {
             con.Exec("UPDATE accounts SET banned = 0 WHERE id = ? AND banned = ?", id, Flag);
             Store.EndSessions(con, id);

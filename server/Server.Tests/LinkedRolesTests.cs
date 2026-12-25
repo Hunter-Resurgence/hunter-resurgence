@@ -297,6 +297,16 @@ public class LinkedRolesTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public async Task TestTheDiscordAccountOfAHunterBeingDeletedIsRefusedAsSuch()
+    {
+        var (a, b) = (SessionOf(8), SessionOf(9));
+        Assert.Equal(Redirect + "linked", await Callback(a));
+        Assert.True(state.Store.OrderDelete(8, 1_800_000_000));
+        Assert.Equal(Redirect + "deleting", await Callback(b));
+        Assert.Equal(0L, Count("discord_links", "account_id = 9"));
+    }
+
+    [Fact]
     public async Task TestOneDiscordAccountPerHunterAndOneHunterPerDiscordAccount()
     {
         var (a, b) = (SessionOf(8), SessionOf(9));

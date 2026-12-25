@@ -712,6 +712,15 @@ public sealed class Uploads(State state, string dataDir)
     public EvidenceKept KeepEvidence(long account, bool told = false, string? file = null) =>
         Evidence.Kind(Store, account) is { } kind ? new(kind, Archive(account, kind, told, file)) : new(null);
 
+    /// <summary>Writes the archive of <paramref name="decided"/> again, over itself, when it lacks something that is there now.</summary>
+    public void ArchiveLate(long account, EvidenceKept decided, bool told)
+    {
+        if (decided is not { Kind: { } kind, File: { } file }) return;
+        var newer = false;
+        KeepingEvidence(account, () => newer = Evidence.Lacks(Store, state.Photos, dataDir, account, file), told);
+        if (newer) Archive(account, kind, told, file);
+    }
+
     // writes the archive and returns its name
     string Archive(long account, string kind, bool told, string? file)
     {
@@ -767,12 +776,7 @@ public sealed class Uploads(State state, string dataDir)
             using var one = state.RestoreLock(account).Enter();
             lock (state.PhotoLock(account))
             {
-                if (decided is { Kind: { } earlier, File: { } file })
-                {
-                    var newer = false;
-                    KeepingEvidence(account, () => newer = Evidence.Lacks(Store, state.Photos, dataDir, account, file), told);
-                    if (newer) Archive(account, earlier, told, file);
-                }
+                if (decided is { } before) ArchiveLate(account, before, told);
                 decided ??= KeepEvidence(account, told);
                 DeleteRefusedException Kept(Exception e)
                 {

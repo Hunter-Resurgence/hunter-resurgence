@@ -230,12 +230,45 @@ public class AccountDeleteTests : StateTestBase, IAsyncLifetime
         Assert.True(state.Store.AccountExists(player));
     }
 
+    // an older server moved a closed account to another id (an approved backup): the order is for an id that is no account's, or another's
     [Fact]
-    public void AStartOpensAnAccountThatIsClosedWithNoOrder()
+    public void AnAccountClosedWithNoOrderOfItsOwnStaysClosedUntilTheOperatorOpensIt()
     {
-        using (var con = state.Store.Open()) con.Exec("UPDATE accounts SET banned = ? WHERE id = ?", AccountDeletes.Flag, player);
+        Order();
+        using (var con = state.Store.Open()) con.Exec("UPDATE accounts SET created_ts = created_ts + 100 WHERE id = ?", player);
         state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false) { Photos = store };
+        state.Clock = () => now;
+        Assert.Equal(0, Orders());
+        Assert.True(state.Store.Hidden(player));
+        Worker().ReportClosed();
+        Assert.Contains($"admin unlock-account {player}", Assert.Single(alerts));
+        Assert.Single(logs, l => l.Contains("no delete order"));
+        Assert.Equal(200, Locks.UnlockAccount(state, player.ToString()).Status);
         Assert.False(state.Store.Hidden(player));
+    }
+
+    [Fact]
+    public async Task WhatComesDuringTheWaitIsArchivedThenAndAChangedFileKeepsItsFirstVersion()
+    {
+        state.Store.HoldAccount(Steam, null);
+        var evidence = Path.Combine(tmp, "evidence");
+        File.WriteAllText(evidence, "a file where the folder goes");
+        using (var con = state.Store.Open(player))
+            con.Exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1000) INSERT INTO photos (account_id, id, file) SELECT $a, $a * 100000 + i, i || '-9.jpg' FROM n");
+        Order();  // a wait of 500 s
+        var worker = Worker();
+        await worker.RunDueAsync(TestContext.Current.CancellationToken);
+        File.Delete(evidence);
+        now += 60;
+        await worker.RunDueAsync(TestContext.Current.CancellationToken);  // the first try failed: again within the wait
+        Assert.Single(Archives());
+        store.Write(player, "1-2.jpg", [1, 1]);
+        store.Write(player, "8-2.jpg", [8]);
+        now += 60;
+        await worker.RunDueAsync(TestContext.Current.CancellationToken);
+        Assert.True(state.Store.AccountExists(player));
+        var entries = Entries(Assert.Single(Archives()));
+        Assert.Superset(new HashSet<string> { "photos/1-2.jpg", "first/photos/1-2.jpg", "photos/8-2.jpg" }, entries.ToHashSet());
     }
 
     [Fact]
@@ -260,9 +293,9 @@ public class AccountDeleteTests : StateTestBase, IAsyncLifetime
 
     [Theory]
     [InlineData(1, 120)]
-    [InlineData(481, 121)]
-    [InlineData(2000, 500)]
-    [InlineData(20_000, 3600)]
+    [InlineData(241, 121)]
+    [InlineData(1000, 500)]
+    [InlineData(20_000, 7200)]
     public void TheWaitGrowsWithTheNumberOfPictures(int pictures, int wait)
     {
         foreach (var held in (bool[])[false, true])

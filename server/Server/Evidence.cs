@@ -51,23 +51,33 @@ public static class Evidence
         if (!File.Exists(path)) return true;
         using var zip = ZipFile.OpenRead(path);
         var held = zip.Entries.ToDictionary(e => e.FullName);
-        return photos.List(account).Any(p => !held.TryGetValue($"photos/{p.Name}", out var e) || e.Length != p.Length || Math.Abs((e.LastWriteTime.DateTime - EntryTime(p.ModifiedUtc).DateTime).TotalSeconds) >= 2)
+        return photos.List(account).Any(p => !held.TryGetValue($"photos/{p.Name}", out var e) || !Same(e, p.Length, EntryTime(p.ModifiedUtc).DateTime))
                || ShotRecords(store, account).Any(s => s.Waits && !held.ContainsKey($"shots/{s.Sha}.jpg") && File.Exists(Path.Combine(dataDir, "shots", s.Sha + ".jpg")))
-               || FolderFiles(dataDir, account).Any(f => !held.TryGetValue(f.Entry, out var e) || e.Length != new FileInfo(f.File).Length);
+               || FolderFiles(dataDir, account).Any(f => !held.TryGetValue(f.Entry, out var e) || !Same(e, new FileInfo(f.File).Length, File.GetLastWriteTime(f.File)));
     }
 
     // the times a zip can hold
     static DateTimeOffset EntryTime(DateTime at) => new(at.Year is >= 1980 and <= 2107 ? at.Ticks : new DateTime(1980, 1, 1).Ticks, TimeSpan.Zero);
 
+    // the same file: its length, and its time as near as a zip keeps one
+    static bool Same(ZipArchiveEntry entry, long length, DateTime time) => entry.Length == length && Math.Abs((entry.LastWriteTime.DateTime - time).TotalSeconds) < 2;
+
     // what the archive being replaced holds and this one does not (deleted since): the archive only grows. Its first `db.json` is kept as `db-first.json`: rows may have gone since.
-    static void CarryOver(ZipArchive zip, string previous, HashSet<string> written)
+    static void CarryOver(ZipArchive zip, string previous, HashSet<string> written, Dictionary<string, (long Length, DateTime Time)> versions)
     {
         using var old = ZipFile.OpenRead(previous);
         var first = old.GetEntry("db-first.json") is not null;
         foreach (var entry in old.Entries)
         {
             var name = entry.FullName == "db.json" && !first ? "db-first.json" : entry.FullName;
-            if (name == "db.json" || !written.Add(name)) continue;
+            if (name == "db.json") continue;
+            if (!written.Add(name))
+            {
+                // a file changed under the same name: its first version stays, under `first/`
+                if (old.GetEntry("first/" + name) is not null || !versions.TryGetValue(name, out var now) || Same(entry, now.Length, now.Time)) continue;
+                name = "first/" + name;
+                written.Add(name);
+            }
             var copy = zip.CreateEntry(name, CompressionLevel.Fastest);
             copy.LastWriteTime = entry.LastWriteTime;
             using var from = entry.Open();
@@ -110,6 +120,7 @@ public static class Evidence
                 using (var json = new Utf8JsonWriter(entry, new JsonWriterOptions { Indented = true }))
                     WriteDb(store, account, json);
                 var written = new HashSet<string> { "db.json" };
+                var versions = new Dictionary<string, (long Length, DateTime Time)>();  // of the pictures and folder files written, to tell a changed one
                 var records = ShotRecords(store, account);
                 var gone = AddShots(zip, store, dataDir, account, records, written);  // before the pictures: a shot approved meanwhile is in one of the two
                 if (gone.Count > 0)
@@ -127,13 +138,15 @@ public static class Evidence
                     using var file = entry.Open();
                     file.Write(bytes);
                     written.Add(entry.FullName);
+                    versions[entry.FullName] = (bytes.Length, entry.LastWriteTime.DateTime);
                 }
                 foreach (var (entry, file) in FolderFiles(dataDir, account))
                 {
                     zip.CreateEntryFromFile(file, entry, CompressionLevel.Fastest);
                     written.Add(entry);
+                    versions[entry] = (new FileInfo(file).Length, File.GetLastWriteTime(file));
                 }
-                if (replace && File.Exists(Path.Combine(dir, name))) CarryOver(zip, Path.Combine(dir, name), written);
+                if (replace && File.Exists(Path.Combine(dir, name))) CarryOver(zip, Path.Combine(dir, name), written, versions);
             }
             File.Move(part, Path.Combine(dir, name), overwrite: replace);
         }
