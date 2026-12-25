@@ -59,7 +59,7 @@ services:
       - serverdata:/data # read-write only because a database in WAL mode is opened through its -shm file
       - serverbackups:/backups
       - ${SERVER_DIR}:/srv:ro
-    networks: [egress] # an outbound bridge with no destination allowlist (the backup bucket, the alert webhook), apart from the stack's network: it reaches neither web nor server (#1871)
+    networks: [egress] # an outbound bridge with no destination allowlist (the backup bucket, the alert webhook, the check-ins to error tracking), apart from the stack's network: it reaches neither web nor server (#1871)
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     depends_on:

@@ -32,9 +32,10 @@ public static class Restorer
 
     /// <summary>Restore the zip into an account: any zip is accepted and replaces the account's profile rows (no merge;
     /// hunt history stays). target null: the account of the zip's user id. A missing target account is created only from
-    /// that user id and the zip's handle. An existing account is copied aside first (<see cref="Store.Backup"/>) and keeps
-    /// its handle when the zip's is another account's. The zip is kept as `restores/&lt;account&gt;/&lt;sha256&gt;.zip` in dataDir.</summary>
-    /// <exception cref="RestoreException">The zip is refused, the target does not exist, or the new account's handle is taken.</exception>
+    /// that user id. An existing account is copied aside first (<see cref="Store.Backup"/>). The account takes the zip's handle only
+    /// when <see cref="Uploads.MayAdopt"/> allows it; otherwise it keeps its own, a new one is named `user-&lt;uid&gt;` (`-2`, `-3` when taken),
+    /// and a warning of the report says so. The zip is kept as `restores/&lt;account&gt;/&lt;sha256&gt;.zip` in dataDir.</summary>
+    /// <exception cref="RestoreException">The zip is refused, the target does not exist, or the zip's handle is another account's and the account would be new.</exception>
     public static Result Import(State state, string zipPath, long? target, string dataDir, PictureLinks? links = null)
     {
         var sha = Sha256(zipPath);
@@ -48,19 +49,27 @@ public static class Restorer
         if (!exists && id != uid)
             throw new RestoreException($"account {id} does not exist (a new account takes the zip's user id)");
         var zipHandle = model.Profile.Handle ?? model.Identity.Handle;
-        string handle;
-        if (!exists)
-        {
-            handle = zipHandle ?? $"user-{uid}";
-            if (store.AccountByHandle(handle) is not null)
-                throw new RestoreException("the zip's handle belongs to another account: restore it into that account, or settle the handle first");
-        }
-        else
-        {
-            var owner = zipHandle is null ? null : store.AccountByHandle(zipHandle);
-            handle = zipHandle is not null && (owner is null || owner == id) ? zipHandle : (string)store.AccountJson(id)["handle"]!;
-        }
+        // a new account never takes another's name: the operator most likely means that player's account
+        if (!exists && zipHandle is not null && store.AccountByHandle(zipHandle) is not null)
+            throw new RestoreException("the zip's handle belongs to another account: restore it into that account, or settle the handle first");
+        // otherwise the name checks of `review approve` (Uploads.Approve): a name the zip may not give leaves the account its own, and a new account gets a made one
+        var adopt = zipHandle is not null && Uploads.MayAdopt(state, zipHandle, id);
+        var handle = adopt ? zipHandle! : exists ? (string)store.AccountJson(id)["handle"]! : FreeName(state, uid);
+        var note = adopt || zipHandle == handle ? null
+            : zipHandle is not null ? $"name: the zip's name {State.Printable(zipHandle, 64, '?')} is not allowed or is taken: the account {(exists ? "keeps the name" : "is named")} {handle}"
+            : !exists && handle != $"user-{uid}" ? $"name: the zip has none and user-{uid} is not free: the account is named {handle}"
+            : null;
+        if (note is not null)  // a warning of the report, so the stored audit row has it too
+            read = read with { Report = read.Report with { Warnings = [.. read.Report.Warnings, note] } };
         return Apply(state, zipPath, sha, read, id, id, handle, exists, backupDatabase: true, dataDir, null, pictureLinks: links);
+    }
+
+    static string FreeName(State state, long uid)
+    {
+        var name = $"user-{uid}";
+        for (var n = 2; !Uploads.MayAdopt(state, name, uid); n++)
+            name = $"user-{uid}-{n}";
+        return name;
     }
 
     /// <summary>Restore only the pictures of the zip onto an existing account (<see cref="State.PreparePictures"/>) and its avatar; nothing else of the account changes, and no picture of it is removed:
@@ -402,13 +411,13 @@ public static class Restorer
         a["handle"] = handle;
         a["user_id"] = id;
         a["account_id"] = id;
+        a["hostname"] = handle.ToLowerInvariant();  // the handle's other form, never the zip's own
         a["membership"] = p.MembershipInt;
         a["gender"] = p.Gender;
         a["hunterscore"] = p.Hunterscore;
         SetAvatar(a, m.Account.Face, picture, avatarUrl);
         a["facebook_enabled"] = m.Account.FacebookEnabled;
         a["share_on_facebook"] = m.Account.ShareOnFacebook != 0;
-        Put(a, "hostname", p.Hostname);
         return a;
     }
 
@@ -482,7 +491,7 @@ public static class Restorer
         var p = m.Profile;
         me["id"] = id;
         me["handle"] = handle;
-        Put(me, "hostname", p.Hostname);
+        me["hostname"] = handle.ToLowerInvariant();  // as in the account object
         me["gender"] = p.Gender;
         me["hunterscore"] = p.Hunterscore;
         me["avatar"] = avatarUrl;
