@@ -29,6 +29,11 @@ public sealed class PictureCommand(bool writes, PictureCommand.Load load, Func<P
             context.Error.WriteLine(e.Message);
             return 1;
         }
+        catch (Restorer.PicturesNotStoredException e)
+        {
+            context.Error.WriteLine(Shown(e.Message));
+            return 1;
+        }
         catch (OperationCanceledException) when (OperatorCommand.Stop.IsCancellationRequested)
         {
             context.Error.WriteLine("stopped: the server is stopping and the restore had not been written: run the command again after the restart");
@@ -130,6 +135,7 @@ public sealed class PictureCommand(bool writes, PictureCommand.Load load, Func<P
     {
         try { import(); }
         catch (RestoreException e) { throw new Refused($"refused: {Shown(e.Message)}"); }
+        catch (Restorer.PicturesNotStoredException) { throw; }  // RunAsync says it as it is
         catch (Exception e) when (e is IOException or InvalidDataException) { throw new Refused($"cannot read: {Shown(e.Message)}"); }
     }
 

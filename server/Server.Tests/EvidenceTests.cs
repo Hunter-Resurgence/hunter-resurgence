@@ -311,4 +311,24 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
         }
         Assert.Empty(unreadKeys);
     }
+
+    [Fact]
+    public async Task TestDeletesOfAHeldAccountAtTheSameTimeWriteOneArchive()
+    {
+        var (id, steam, cookie) = Player();
+        state.Store.HoldAccount(steam, null);
+        async Task<int> Delete()
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "http://web.test/account/delete") { Content = new FormUrlEncodedContent([new("confirm", "delete")]) };
+            request.Headers.Add("X-Requested-With", "x");
+            request.Headers.Add("Cookie", "hr_session=" + cookie);
+            using var response = await server.Http.SendAsync(request, TestContext.Current.CancellationToken);
+            return (int)response.StatusCode;
+        }
+        var statuses = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => Delete()));
+        Assert.Single(statuses, s => s == 200);
+        Assert.All(statuses, s => Assert.Contains(s, (int[])[200, 401, 429]));  // one too late finds itself signed out
+        Only();
+        Assert.False(state.Store.AccountExists(id));
+    }
 }

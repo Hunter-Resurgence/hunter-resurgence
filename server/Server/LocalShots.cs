@@ -583,6 +583,7 @@ public sealed partial class State
         catch
         {
             con.Rollback();  // a file that cannot be written takes its record with it
+            DropShotFile(sha);  // and a record that does not commit takes the file, unless another record names it
             throw;
         }
         if (!Store.AccountExists(account))  // deleted after the check: its record and file go (Uploads.Delete had passed this file already)

@@ -15,6 +15,9 @@ public static class Restorer
     /// <summary>The account's own-backup restore changed between the caller's check and the write transaction (<see cref="Apply"/>, `checkFill`): nothing was written.</summary>
     internal sealed class FillChangedException : Exception;
 
+    /// <summary>The restore is committed and not all its pictures are stored; the message says what to run.</summary>
+    internal sealed class PicturesNotStoredException(string message, Exception cause) : IOException(message, cause);
+
     /// <summary>The gm$ an account a restore creates has when the zip holds no wallet: a new account starts with the same (`start.wallet` of the facts file). An existing account's wallet is never raised to it (#1473).</summary>
     public const double StartGm = 15000;
 
@@ -279,8 +282,17 @@ public static class Restorer
                 File.Move(file, Path.Combine(target, Path.GetFileName(file).Replace($"p{current}-", $"p{finalId}-")), overwrite: true);
             Directory.Delete(reports);
         }
-        var cardNote = finalId != current ? state.MovePhotos(current, finalId) : null;  // the photos taken here follow the account (a name clash keeps the account's own photo); after the local moves: it calls the picture store, and its failure must not leave the reports under the old id
-        var cleanup = state.Unpack(finalId, zipPath is null ? null : kept, zipPath is null ? linksZip : PicturesZip(kept), pictures!);  // last: the files follow the committed rows, and a failure here (the disk) leaves the account restored, its hunterscore updated and its zips under its id; a restore again replaces them
+        string? cardNote, cleanup;
+        try
+        {
+            cardNote = finalId != current ? state.MovePhotos(current, finalId) : null;  // the photos taken here follow the account (a name clash keeps the account's own photo); after the local moves: it calls the picture store, and its failure must not leave the reports under the old id
+            cleanup = state.Unpack(finalId, zipPath is null ? null : kept, zipPath is null ? linksZip : PicturesZip(kept), pictures!);  // last: the files follow the committed rows, and a failure here (the disk) leaves the account restored, its hunterscore updated and its zips under its id; a restore again replaces them
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            var again = zipPath is null ? "" : $". Once the picture store works, run `import pictures {kept} --account {finalId}`";
+            throw new PicturesNotStoredException($"account {finalId} is restored, but not all its pictures are stored: {e.Message}{again}", e);
+        }
         state.RematchShots(finalId);  // the trophy shots kept for the operator may fit the kills the restore brought
         return new(finalId, !exists, sha, string.Join("\n", new[] { report, cardNote, cleanup }.Where(n => !string.IsNullOrEmpty(n))));
     }

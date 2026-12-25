@@ -108,6 +108,8 @@ public sealed class Uploads(State state, string dataDir)
         var quota = false;
         using var pictures = state.PlayerHold(account, state.PhotoLock(account));  // as the keeping of a waiting zip: a delete of the account takes the file, or comes first
         if (pictures is null) return AccountBusy;
+        if (!Store.AccountExists(account)) return SignedOut;  // under the lock a delete holds: nothing of a gone account is written
+        var made = false;
         lock (decide)
         {
             var file = Path.Combine(RefusedDir(account), sha + ".zip");
@@ -117,13 +119,22 @@ public sealed class Uploads(State state, string dataDir)
                 Directory.CreateDirectory(RefusedDir(account));
                 File.Move(path, file, overwrite: true);
                 File.SetLastWriteTimeUtc(file, DateTime.UtcNow);
-                kept = file;
+                (kept, made) = (file, true);
             }
             else quota = true;
             if (kept is not null) File.WriteAllText(Path.ChangeExtension(kept, ".reason"), message);
         }
-        using (var con = Store.Open(account))
+        try
+        {
+            using var con = Store.Open(account);
             con.Exec("INSERT INTO upload_results (account_id, ts, kind, user_id, handle, handle_kept, reason) VALUES ($a, ?, 'refused', NULL, NULL, 0, ?)", Store.Now(), message);
+        }
+        catch when (made)  // no row, no file
+        {
+            File.Delete(kept!);
+            File.Delete(Path.ChangeExtension(kept!, ".reason"));
+            throw;
+        }
         if (!quota)
             Alert(Alerts.Text("\u26D4", "Upload refused", null, ("handle", Alerts.Handle((string)Store.AccountJson(account)["handle"]!)), ("account", account),
                 ("steam", Alerts.Steam(Store.SteamId64(account))), ("reason", message), ("kept", $"`{RefusedId(account, sha)}`")));
@@ -245,6 +256,7 @@ public sealed class Uploads(State state, string dataDir)
 
     static readonly UploadOutcome Gone = new(404, "invalid", "This upload is not open: it finished, or got no part for too long. Send the zip again.");
     static readonly UploadOutcome AccountBusy = new(429, "busy", AccountBusyException.Text);
+    static readonly UploadOutcome SignedOut = new(401, "signed_out", "Sign in first.");  // the account was deleted while its upload was at work
     static readonly UploadOutcome Receiving = new(429, "busy", "A part of this upload is still being received.");
     static readonly UploadOutcome TooLarge = new(413, "too_large", "This file is too large: a backup zip is at most 1 GiB.");
 
@@ -412,6 +424,7 @@ public sealed class Uploads(State state, string dataDir)
             if (known || Pictures is null || state.MissingPictures(read) is not { Count: > 0 } missing || await Pictures.Fetch(missing, links) == 0) links = null;
             using var pictures = state.PlayerHold(account, state.PhotoLock(account));  // a delete of the account holds it: the zip is kept before (and goes with it) or finds no account
             if (pictures is null) return AccountBusy;
+            if (!Store.AccountExists(account)) return SignedOut;  // as in Refuse
             lock (decide)
                 return Refused() ?? Review(account, sha, path, uid, "waiting for the operator", read.Model.Profile.Handle ?? read.Model.Identity.Handle, links);
         }
@@ -457,12 +470,22 @@ public sealed class Uploads(State state, string dataDir)
                     return full;
                 var kept = Path.Combine(dataDir, "restores", account.ToString(), sha + ".zip");
                 Directory.CreateDirectory(Path.GetDirectoryName(kept)!);
-                File.Copy(path, kept, overwrite: true);
-                if (links is not null) File.Move(links, Restorer.PicturesZip(kept), overwrite: true);
-                con.Exec("INSERT INTO uploads (account_id, ts, zip_sha256, user_id, note) VALUES ($a, ?, ?, ?, ?)", Store.Now(), sha, uid, note);
-                keptId = (long)con.Scalar("SELECT MAX(id) FROM uploads WHERE account_id = $a")!;
+                try
+                {
+                    File.Copy(path, kept, overwrite: true);
+                    if (links is not null) File.Move(links, Restorer.PicturesZip(kept), overwrite: true);
+                    con.Exec("INSERT INTO uploads (account_id, ts, zip_sha256, user_id, note) VALUES ($a, ?, ?, ?, ?)", Store.Now(), sha, uid, note);
+                    keptId = (long)con.Scalar("SELECT MAX(id) FROM uploads WHERE account_id = $a")!;
+                    con.Commit();
+                }
+                catch  // no row, no files
+                {
+                    File.Delete(kept);
+                    File.Delete(Restorer.PicturesZip(kept));
+                    throw;
+                }
             }
-            con.Commit();
+            else con.Commit();
         }
         if (keptId is { } n)
         {

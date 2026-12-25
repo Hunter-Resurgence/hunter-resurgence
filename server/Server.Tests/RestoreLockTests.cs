@@ -176,4 +176,50 @@ public class RestoreLockTests : StateTestBase, IAsyncLifetime
         Assert.False(restore.IsCompleted);  // the pictures of the restore still go on: the upload did not wait for the last
         await restore;
     }
+
+    [Fact]
+    public async Task TestOnlyAFewPictureRequestsOfAnAccountWaitAndAnotherPlayerIsNotHeldUp()
+    {
+        var (player, cookie) = SignedIn("player", "76561190000000000");
+        var (_, otherCookie) = SignedIn("other", "76561190000000001");  // this state lists no avatars: a change that gets past the picture lock is 404
+        async Task<int> Change(string session)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "http://web.test/account/avatar") { Content = new FormUrlEncodedContent([new("id", "1000000")]) };
+            request.Headers.Add("X-Requested-With", "x");
+            request.Headers.Add("Cookie", "hr_session=" + session);
+            using var response = await server.Http.SendAsync(request, TestContext.Current.CancellationToken);
+            return (int)response.StatusCode;
+        }
+        using var held = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var writer = new Thread(() =>  // a slow writer of the account's pictures, no restore
+        {
+            lock (state.PhotoLock(player))
+            {
+                held.Set();
+                release.Wait();
+            }
+        });
+        writer.Start();
+        held.Wait(TestContext.Current.CancellationToken);
+        try
+        {
+            var burst = Enumerable.Range(0, 200).Select(_ => Change(cookie)).ToList();
+            Assert.Equal(404, await Change(otherCookie).WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken));
+            var pending = burst.ToList();
+            while (pending.Count > 2)
+            {
+                var done = await Task.WhenAny(pending).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+                Assert.Equal(429, await done);
+                pending.Remove(done);
+            }
+            release.Set();
+            Assert.All(await Task.WhenAll(pending).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken), s => Assert.Equal(404, s));
+        }
+        finally
+        {
+            release.Set();
+            writer.Join();
+        }
+    }
 }

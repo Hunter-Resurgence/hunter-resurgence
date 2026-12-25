@@ -543,7 +543,7 @@ public class PhotoStoreRestoreTests : StateTestBase
         state.CreateAccount(old, "mover");
         var path = Zip(TestZip.Own().Pictures());
         photos.Fail("List", new IOException("bucket down"));
-        Assert.Throws<IOException>(() => Restorer.Apply(state, path, Restorer.Sha256(path), Importer.Read(path, state.Catalogue), old, 1001, "mover", exists: true, backupDatabase: false, tmp, null));
+        Assert.ThrowsAny<IOException>(() => Restorer.Apply(state, path, Restorer.Sha256(path), Importer.Read(path, state.Catalogue), old, 1001, "mover", exists: true, backupDatabase: false, tmp, null));
         Assert.False(Directory.Exists(Path.Combine(tmp, "restores", "1001")));  // nothing stranded under an id the account does not have
         Assert.True(state.Store.AccountExists(old));
         Assert.False(state.Store.AccountExists(1001));
@@ -564,10 +564,12 @@ public class PhotoStoreRestoreTests : StateTestBase
             if (account == old && ++lists == 2) throw new IOException("bucket down");  // the first is the restore's own listing; the second is the move's
         };
         var path = Zip(TestZip.Own().Pictures());
-        var error = Assert.Throws<IOException>(() => Restorer.Apply(state, path, Restorer.Sha256(path), Importer.Read(path, state.Catalogue), old, 1001, "mover", exists: true, backupDatabase: false, tmp, null));
+        var error = Assert.ThrowsAny<IOException>(() => Restorer.Apply(state, path, Restorer.Sha256(path), Importer.Read(path, state.Catalogue), old, 1001, "mover", exists: true, backupDatabase: false, tmp, null));
         Assert.Contains($"account {old}", error.Message);
         Assert.Contains("1001", error.Message);
         Assert.Contains("bucket down", error.Message);
+        Assert.Contains("is restored", error.Message);  // what the operator reads: the next step
+        Assert.Contains("import pictures", error.Message);
         Assert.True(File.Exists(Path.Combine(tmp, "reports", "1001", "p1001-1.zip")));
         Assert.False(Directory.Exists(reports));
     }

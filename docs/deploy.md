@@ -201,6 +201,8 @@ A version from before the move exists only under the old owner. To [roll back](#
 { "address": "127.0.0.1", "port": 8081, "admin": true }
 ```
 
+A staging server that already exists needs the same entry in its own `settings.json`.
+
 `listeners` is read at start, so the next restart (the deploy's own) opens it. The server versions before this one accept the entry too. It is reachable only from inside the `server` container: a loopback address, not published by `compose.yml`, and the admin API serves only a loopback peer with no forwarding header, so neither Caddy nor the website reaches it.
 
 - Run those commands with `docker compose exec -T server dotnet server.dll ...`. A one-off container (`docker compose run`) has a loopback of its own and cannot reach the server: there these commands work only with the server stopped.

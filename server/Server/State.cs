@@ -903,11 +903,39 @@ public sealed partial class State
     /// Another writer's short hold is waited out, looking again for a restore meanwhile.</summary>
     internal Hold? PlayerHold(long account, object gate)
     {
-        do
-            if (Restoring(account))
-                return null;
-        while (!Monitor.TryEnter(gate, 20));
-        return new Hold(gate);
+        if (Restoring(account) || !TryLockPictures(account, gate))
+            return null;
+        if (!Restoring(account))
+            return new Hold(gate);
+        Monitor.Exit(gate);  // one began between the look and the lock
+        return null;
+    }
+
+    /// <summary>The requests that wait for another writer of an account's pictures now: each waits on a server thread, so only a few of one account do, and the next is turned away at once.</summary>
+    readonly Dictionary<long, int> waitingRequests = [];
+
+    /// <summary>Take the lock for a request of a player: false when a restore or delete of the account holds it, or too many of the account's requests wait for it already.</summary>
+    internal bool TryLockPictures(long account, object gate)
+    {
+        if (Monitor.TryEnter(gate)) return true;
+        lock (waitingRequests)
+        {
+            var waiting = waitingRequests.GetValueOrDefault(account);
+            if (waiting >= 2) return false;
+            waitingRequests[account] = waiting + 1;
+        }
+        try
+        {
+            while (!Monitor.TryEnter(gate, 20))  // short: a restore leaves only a gap between two pictures (OfPictures)
+                if (Restoring(account))
+                    return false;
+            return true;
+        }
+        finally
+        {
+            lock (waitingRequests)
+                if (--waitingRequests[account] == 0) waitingRequests.Remove(account);
+        }
     }
 
     internal readonly struct Hold(object gate) : IDisposable
@@ -3988,9 +4016,8 @@ public sealed partial class State
             // a restore writing the account's pictures, or a delete, holds the lock: this does not wait it out on a thread. The route asks again (GameApi): a 429 sent to the game at once could cost a picture taken in a hunt.
             // another upload's short hold is waited out
             var pictures = PhotoLock(owner);
-            while (!Monitor.TryEnter(pictures, 20))  // short: this is a server thread. A restore leaves a gap for a held upload (OfPictures)
-                if (Restoring(owner))
-                    return (429, "{\"error\": {\"code\": 429, \"message\": \"Try again\"}}"u8.ToArray());
+            if (!TryLockPictures(owner, pictures))
+                return (429, "{\"error\": {\"code\": 429, \"message\": \"Try again\"}}"u8.ToArray());
             try
             {
                 using (var con = Con(owner))
