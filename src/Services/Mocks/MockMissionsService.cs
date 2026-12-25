@@ -25,14 +25,15 @@ public sealed class MockMissionsService(string? mock = null) : IMissionsService
     static Mission Active(int id, string name, int i, string? species, bool firstDone)
     {
         var m = Make(id, name, "active", i, species);
-        return m with { Objectives = [new(m.Objectives[0].Title, firstDone), new($"Harvest a second {species ?? "animal"}", false)] };
+        return m with { Objectives = [new(m.Objectives[0].Title, firstDone), new($"Harvest 5 different {species ?? "animal"}", false, Progress: new(id == 1022 ? 3 : 0, 5))] };
     }
 
     readonly List<Mission> missions =
     [
-        Make(1, "Active Mission 01", "active", 0) with { Placed = [Reserves[0]], Objectives = [new("Harvest a Test Deer", true), new("Harvest a second Test Deer", true), new("Harvest a third Test Deer", false),
+        Make(1, "Active Mission 01", "active", 0) with { Solo = true, Placed = [Reserves[0]], Objectives = [new("Harvest 3 different Test Deer", true), new("Spot a Test Deer", true),
+            new("Harvest 5 different Test Deer", false, Progress: new(3, 5)), new("Harvest two Test Deer within 5 minutes of one another", false, Progress: new(0, 2)),
             new("Harvest a Test Deer with the Compound Bow \"Test Falcon\"", false, ["Compound Bow \"Test Ember\"", "Compound Bow \"Test Falcon\"", "Test Orion Rifle (Camo, Engraved, Wood)", "Test Vega Carbine", "Test Hollow Pistol (Plain, Dusk)", "Test Pump Shotgun (Carbon, Snow, Wood)", "Test Elk Rifle", "Test Elk Rifle II (Camo, Wood)", "Test Duck Gun (Plain, Royal)", "Test Recurve Bow"])] },
-        .. Enumerable.Range(1, 19).Select(n => Make(10 + n, $"Available Mission {n:00}", "available", n)),
+        .. Enumerable.Range(1, 19).Select(n => Make(10 + n, $"Available Mission {n:00}", "available", n) with { Solo = n == 2 }),
     ];
 
     readonly List<MissionPack> packs = Names.Species.Select(s => (Name: s.Name + " Missions", Species: (string?)s.Name)).Concat(Enumerable.Range(1, 20).Select(n => (Name: $"Special Pack {n:00}", Species: (string?)null))).OrderBy(n => n.Name)
@@ -46,7 +47,8 @@ public sealed class MockMissionsService(string? mock = null) : IMissionsService
     public Task<IReadOnlyList<Mission>> ActiveAsync() => Task.FromResult<IReadOnlyList<Mission>>(missions.Where(m => m.State == "active").ToList());
 
     // only today's mission is opened (the server gives no other day's): the other days have none
-    static readonly DailyMission Today = new("Spot a male Rusa Deer", "Hello, I need a hand with a small job. Help me and you will be rewarded.", ["Spot a male Rusa Deer"], "Hirschfelden", ["100 gm$"], false, Species: "RUSA_DEER", Giver: "vera_herzschlag");
+    static readonly DailyMission Today = new("Spot a male Rusa Deer", "Hello, I need a hand with a small job. Help me and you will be rewarded.",
+        ["Spot a male Rusa Deer", "Harvest 3 different Rusa Deer", "Harvest a male Rusa Deer"], "Hirschfelden", ["100 gm$"], false, Species: "RUSA_DEER", Giver: "vera_herzschlag");
     static readonly DailyMission None = new("", "", [], "", [], false);
 
     public Task<DailyCalendar> DailyAsync()
@@ -55,7 +57,13 @@ public sealed class MockMissionsService(string? mock = null) : IMissionsService
         if (dayEnd <= DateTime.UtcNow) dayEnd = dayEnd.AddDays(1);
         var (first, today) = mock == "missions:streak" ? (8, 9) : (1, 1);  // the block of 7 streak days that holds today
         return Task.FromResult(new DailyCalendar(today, Enumerable.Range(first, 7).Select(d => new DailyDay(d, d % 4 == 0 ? 2 : 1, d % 4 == 0 ? 500 : 100, mock == "missions:streak" && d == 8)).ToList(),
-            Enumerable.Range(first, 7).Select(d => d == today ? Today with { Frozen = frozen, Done = mock == "missions:done", ObjectivesDone = [mock == "missions:done"] } : None).ToList(), (int)(dayEnd - DateTime.UtcNow).TotalSeconds, new(1051, "Resume Streak", resumeOwned), broken,
+            Enumerable.Range(first, 7).Select(d => d == today ? Today with
+            {
+                Frozen = frozen,
+                Done = mock == "missions:done",
+                ObjectivesDone = [true, mock == "missions:done", mock == "missions:done"],
+                ObjectiveCounts = frozen || mock == "missions:done" ? null : [null, new(1, 3), null]
+            } : None).ToList(), (int)(dayEnd - DateTime.UtcNow).TotalSeconds, new(1051, "Resume Streak", resumeOwned), broken,
             ProtectionFrom: mock == "missions:streak" ? DateOnly.FromDateTime(DateTime.UtcNow).AddDays(13) : null));
     }
 

@@ -19,7 +19,10 @@ public static class FirstLoad
     // scripts added with async=false run in the order they were added, while they download side by side. A `#loading` page may set `window.hrReady` (a promise) to hold them until it has what they read at their start (<see cref="Replay.Game"/> sets the in-game page's locale);
     // a menu page does not wait for it (an answer comes after the load would have ended): the language is fixed for the game's run and the start's `#loading` page has already stored it
     const string Loader = "<script>(function(){function put(){var d=document;[].forEach.call(d.querySelectorAll(\"link[rel=hr-defer],script[data-hr-src]\"),function(o){var n=d.createElement(o.tagName);"
-        + "if(o.tagName===\"LINK\"){n.rel=\"stylesheet\";n.href=o.getAttribute(\"href\")}else{n.async=false;n.src=o.getAttribute(\"data-hr-src\")}o.parentNode.replaceChild(n,o)})}"
+        + "if(o.tagName===\"LINK\"){n.rel=\"stylesheet\";n.href=o.getAttribute(\"href\")}else{n.async=false;var s=o.getAttribute(\"data-hr-src\"),l;try{l=localStorage.getItem(\"hrLocale\")||JSON.parse(localStorage.getItem(\"jStorage\")).locale}catch(e){}"
+        // the game's language as the head script last stored it (`hrLocale`), else the page's: a page stores a reply's locale over its own, and a menu page puts its scripts in before the head script has put it back
+        // the page's script in another language than English is asked for with it: its fixed words are then that language's (FixedTexts, #2286)
+        + "if(/^(?!en)[a-z]{2}_/i.test(l||\"\")&&s.indexOf(\"/client.js\")>0)s+=(s.indexOf(\"?\")<0?\"?\":\"&\")+\"lang=\"+encodeURIComponent(l);n.src=s}o.parentNode.replaceChild(n,o)})}"
         + "if(/^#loading/.test(location.hash))addEventListener(\"load\",function(){Promise.resolve(window.hrReady).then(function(){setTimeout(put)})});else document.addEventListener(\"DOMContentLoaded\",put)})()</script>";
 
     /// <summary>The loading page (`/client#loading/&lt;reserve&gt;`) takes the reserve's name, and with it the picture its style sheet has for that reserve, from `reserves` of the page's local storage (`jStorage`), which the page stores only
@@ -38,10 +41,27 @@ public static class FirstLoad
             + "o.reserves=Object.keys(R).map(function(k){return{id:+k,name:n[k]||R[k]}});localStorage.setItem(\"jStorage\",JSON.stringify(o))}catch(e){}})})()</script>";
     }
 
+    // The Game settings' Page size (#1972) reaches the page only through the game's browser: `GET /client` carries no account, cookie or token, so the server cannot know the player's choice. The launcher (`LauncherBridge.PageSizeSwitches`) sets the
+    // browser's default size of fixed-width text to 14 (125 %) or 15 (150 %) and turns its viewport handling on; this script reads that number back from an element it removes again, and asks with a viewport tag for the page to be laid out on the
+    // window divided by the size and drawn at that size. It is the browser's own page scale, so positions in scripts stay those of the page. The pages' own boxes are 1024 wide, and a scaled page cannot be scrolled sideways by the game's wheel,
+    // and its root does not scroll, so the size is at most the window's width over 1024 and its height over PageHeight (never under 100 %). Any other number, or a probe that fails, leaves the page at 100 %. It must stay the first thing in the head: before any style sheet or script, so before the first paint.
+    const string PageHeight = "710";  // in the page's own pixels: the lowest control of the tallest page (the missions list) ends at about 694, and the root does not scroll
+    const string SizeScript = "<script>(function(){try{var d=document,e=d.documentElement,p=e.appendChild(d.createElement(\"i\"));p.style.font=\"medium monospace\";"
+        + "try{var k={\"14px\":1.25,\"15px\":1.5}[getComputedStyle(p).fontSize]}finally{e.removeChild(p)}if(k){k=Math.max(1,Math.min(k,innerWidth/1024,innerHeight/" + PageHeight + "));var m=d.createElement(\"meta\");m.name=\"viewport\";"
+        + "m.content=\"initial-scale=\"+k+\",minimum-scale=\"+k+\",maximum-scale=\"+k+\",user-scalable=no\";d.head.appendChild(m)}}catch(x){}})()</script>";
+    static readonly Regex Head = new(@"<head\b[^>]*>", RegexOptions.ECMAScript | RegexOptions.IgnoreCase);
+
+    /// <summary>The page with <see cref="SizeScript"/> first in its head; as it was without a `&lt;head&gt;`.</summary>
+    static Reply Sized(Reply reply)
+    {
+        var page = Encoding.Latin1.GetString(reply.Body);
+        return Head.Match(page) is { Success: true } head ? reply with { Body = Encoding.Latin1.GetBytes(page.Insert(head.Index + head.Length, SizeScript)), Source = "patch" } : reply;
+    }
+
     public static Reply Apply(Req r, Reply reply)
     {
         if (reply.Status != 200 || r.Method != "GET") return reply;
-        if (r.Path == "/client") reply = Defer(reply);
+        if (r.Path == "/client") reply = Defer(Sized(reply));
         if (!reply.Headers.Any(h => h.Name.Equals("Cache-Control", StringComparison.OrdinalIgnoreCase) && h.Value == "no-cache")) return reply;
         var tag = "\"" + Convert.ToHexStringLower(SHA256.HashData(reply.Body), 0, 12) + "\"";
         List<(string Name, string Value)> headers = [.. reply.Headers, ("ETag", tag)];

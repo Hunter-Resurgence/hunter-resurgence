@@ -129,7 +129,7 @@ public static class AccountApi
                 return Outcome(new(o.Status, o.Kind, o.Message));
             })
             .WithName("AccountArchiveClaim").WithSummary("Claim an archived profile (form `name`, `old_name=1|0`, `confirm=overwrite`)")
-            .WithDescription("One claim per account, ever. The archived profile replaces the account's items, skills, achievements, trophies and lodges; the user id never changes. Below hunterscore 10,000 it is restored at once "
+            .WithDescription("One claim per account, ever. The archived profile replaces the account's items, achievements, trophies and lodges (items bought or got here and higher skills stay); the user id never changes. Below hunterscore 10,000 it is restored at once "
                              + "(`restored`); from 10,000, or when another account claimed the same profile, an operator decides (`review`). `confirm=overwrite` is needed when the account has played (else `409` `confirm`). "
                              + "Answers `{status, message}`: `restored`, `review`, `refused` (409), `unknown` (404), `limit` (429) or `confirm` (409). `old_name=1` takes the archived handle when it is allowed and free.")
             .Produces(200, contentType: "application/json");
@@ -137,7 +137,7 @@ public static class AccountApi
         // one line per upload outcome: a refused upload keeps nothing, so the log is its only record (the request line has no account or kind)
         Reply Logged(long account, UploadOutcome o)
         {
-            if (o.Kind != "received") Console.WriteLine($"upload of account {account}: {o.Kind}: {o.Message.ReplaceLineEndings(" ")}"); // a reader's message can quote the zip
+            if (o.Kind != "received") Console.WriteLine($"upload of account {account}: {o.Kind}: {State.Printable(o.Message.ReplaceLineEndings(" "), int.MaxValue, '?')}"); // a reader's message can quote the zip
             return Outcome(o);
         }
 
@@ -192,6 +192,8 @@ public static class AccountApi
             .WithDescription("Answers what `POST /account/restore` answers; the upload ends whatever the outcome.")
             .Produces(200, contentType: "application/json");
 
+        var deleting = new System.Collections.Concurrent.ConcurrentDictionary<long, byte>();
+
         group.MapPost("/delete", async (HttpContext ctx) =>
             {
                 if (!OwnPost(ctx)) return Refuse(400, "invalid", "This request is not from a page of this server.");
@@ -200,29 +202,47 @@ public static class AccountApi
                 if (!form.TryGetValue("confirm", out var c) || c[0] != "delete")
                     return Refuse(400, "invalid", "Deleting needs confirm=delete.");
                 if (uploads.Busy(account) || reports.Busy(account)) return Refuse(429, "busy", "An upload or report of yours is still being processed. Try again in a minute.");
-                Uploads.EvidenceKept kept;
+                if (!deleting.TryAdd(account, 0)) return Refuse(429, "busy", AccountBusyException.Text);  // one delete of an account at a time: one evidence archive
                 try
                 {
-                    kept = uploads.KeepEvidence(account);  // before Discord's unlink, which deletes the link row
+                    Uploads.EvidenceKept kept;
+                    try
+                    {
+                        using var one = state.RestoreLock(account).TryEnter() ?? throw new AccountBusyException();  // nothing restores into what is being archived
+                        kept = uploads.KeepEvidence(account);  // before Discord's unlink, which deletes the link row
+                    }
+                    catch (AccountBusyException e)
+                    {
+                        return Refuse(429, "busy", e.Message);
+                    }
+                    catch (EvidenceException)  // logged by KeepEvidence; nothing was deleted
+                    {
+                        return Refuse(500, "failed", "Your account could not be deleted right now. Nothing was changed; try again later.");
+                    }
+                    try
+                    {
+                        if (discord is null) uploads.Delete(account, kept, request: true);
+                        else if (state.Restoring(account)) throw new AccountBusyException();  // before Discord's access is revoked
+                        else await discord.UnlinkAsync(account, () => uploads.Delete(account, kept, request: true));  // Discord's access is revoked first, with no push in between
+                    }
+                    catch (AccountBusyException e)
+                    {
+                        return Refuse(429, "busy", e.Message);
+                    }
+                    catch (DeleteRefusedException)  // logged by Delete; the account and its rows stay (some pictures may be gone already)
+                    {
+                        return Refuse(500, "failed", "Your account could not be deleted right now. It is still there; try again later.");
+                    }
+                    return Json(200, new JsonObject { ["status"] = "deleted", ["message"] = "Your account and all its data were deleted." },
+                                $"{SignIn.SessionCookie}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax");
                 }
-                catch (EvidenceException)  // logged by KeepEvidence; nothing was deleted
+                finally
                 {
-                    return Refuse(500, "failed", "Your account could not be deleted right now. Nothing was changed; try again later.");
+                    deleting.TryRemove(account, out _);
                 }
-                try
-                {
-                    if (discord is null) uploads.Delete(account, kept);
-                    else await discord.UnlinkAsync(account, () => uploads.Delete(account, kept));  // Discord's access is revoked first, with no push in between
-                }
-                catch (DeleteRefusedException)  // logged by Delete; the account and its rows stay (some pictures may be gone already)
-                {
-                    return Refuse(500, "failed", "Your account could not be deleted right now. It is still there; try again later.");
-                }
-                return Json(200, new JsonObject { ["status"] = "deleted", ["message"] = "Your account and all its data were deleted." },
-                            $"{SignIn.SessionCookie}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax");
             })
             .WithName("AccountDelete").WithSummary("Delete the account and all its data (form `confirm=delete`)")
-            .WithDescription("Deletes the account's rows (crash reports included), tokens, sessions, kept backup zips, problem reports and photos, its Steam id and handle. Signs the browser out. A linked Discord account first loses its two roles on the Discord server (with the role bot) and its role connection, and Discord's access is revoked (best effort: a failure is logged and the delete goes on). Kept: the Steam id and the time of the delete, for the 24-hour claim cooldown (removed by the next daily cleanup after that), and a ban record of the Steam id, if it was ever banned (Steam id, time, reason, lift time). The answer is the same for every account; `500` `failed` (the account stays) when the operator's evidence archive of a held or banned account could not be written, or when a picture of the account could not be deleted (some pictures may be gone already).")
+            .WithDescription("Deletes the account's rows (crash reports included), tokens, sessions, kept backup zips, problem reports and photos, its Steam id and handle. Signs the browser out. A linked Discord account first loses its two roles on the Discord server (with the role bot) and its role connection, and Discord's access is revoked (best effort: a failure is logged and the delete goes on). Kept: the Steam id and the time of the delete, for the 24-hour claim cooldown (removed by the next daily cleanup after that), and a ban record of the Steam id, if it was ever banned (Steam id, time, reason, lift time). The answer is the same for every account; `500` `failed` (the account stays) when the operator's evidence archive of a held or banned account could not be written, or when a picture of the account could not be deleted (some pictures may be gone already). `429` `busy` while an upload, a report, a restore or another delete of the account is at work.")
             .Produces(200, contentType: "application/json");
 
         group.MapPost("/report", async (HttpContext ctx) =>
@@ -360,12 +380,16 @@ public static class AccountApi
                 if (!OwnPost(ctx)) return Refuse(400, "invalid", "This request is not from a page of this server.");
                 if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
                 var form = Py.ParseQs(await new StreamReader(ctx.Request.Body, Encoding.UTF8).ReadToEndAsync());
-                return form.TryGetValue("id", out var id) && long.TryParse(id[0], NumberStyles.None, CultureInfo.InvariantCulture, out var photo) && state.DeletePhoto(account, photo)
-                    ? Json(200, new JsonObject { ["status"] = "deleted" })
-                    : Refuse(404, "invalid", "This is not a photo of yours.");
+                try
+                {
+                    return form.TryGetValue("id", out var id) && long.TryParse(id[0], NumberStyles.None, CultureInfo.InvariantCulture, out var photo) && state.DeletePhoto(account, photo, request: true)
+                        ? Json(200, new JsonObject { ["status"] = "deleted" })
+                        : Refuse(404, "invalid", "This is not a photo of yours.");
+                }
+                catch (AccountBusyException e) { return Refuse(429, "busy", e.Message); }
             })
             .WithName("AccountGalleryDelete").WithSummary("Delete a photo of the player's own gallery (form `id`)")
-            .WithDescription("Deletes the photo's row and files: `{status: deleted}`; 404 `invalid` for an id that is none of the player's photos.")
+            .WithDescription("Deletes the photo's row and files: `{status: deleted}`; 404 `invalid` for an id that is none of the player's photos. `429` `busy` while a restore or delete of the account is at work, or too many picture requests of the account wait.")
             .Produces(200, contentType: "application/json");
 
         group.MapGet("/gallery/zip", (HttpContext ctx) => Account(ctx) is { } account
@@ -887,12 +911,16 @@ public static class AccountApi
                 if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
                 var form = Py.ParseQs(await new StreamReader(ctx.Request.Body, Encoding.UTF8).ReadToEndAsync());
                 var id = form.TryGetValue("id", out var v) ? v[0] : "";
-                return (id is "imported" or "ingame" ? state.SetAvatar(account, null, id == "ingame") : long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var listed) && state.SetAvatar(account, listed))
-                    ? Json(200, state.AvatarChoices(account, site))
-                    : Refuse(404, "invalid", "This is none of the avatars you can choose.");
+                try
+                {
+                    return (id is "imported" or "ingame" ? state.SetAvatar(account, null, id == "ingame") : long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var listed) && state.SetAvatar(account, listed))
+                        ? Json(200, state.AvatarChoices(account, site))
+                        : Refuse(404, "invalid", "This is none of the avatars you can choose.");
+                }
+                catch (AccountBusyException e) { return Refuse(429, "busy", e.Message); }
             })
             .WithName("AccountAvatar").WithSummary("Choose the player's avatar (form `id`: a game avatar's id, `imported` or `ingame`)")
-            .WithDescription("The game sees it at its next start (`avatar_url`, `face`, `avatar`, `avatar_id`, and for a listed avatar `gender`; `imported` and `ingame` change only the picture and keep a `face` that is a 3D head of the account's gender). 200 like `GET /account/avatars`; 404 `invalid` for an id that is not in the game's list, a store avatar whose item the player does not own, or `imported` or `ingame` without such a picture.")
+            .WithDescription("The game sees it at its next start (`avatar_url`, `face`, `avatar`, `avatar_id`, and for a listed avatar `gender`; `imported` and `ingame` change only the picture and keep a `face` that is a 3D head of the account's gender). 200 like `GET /account/avatars`; 404 `invalid` for an id that is not in the game's list, a store avatar whose item the player does not own, or `imported` or `ingame` without such a picture. `429` `busy` while a restore or delete of the account is at work, or too many picture requests of the account wait.")
             .Produces(200, contentType: "application/json");
 
         group.MapGet("/headers", (HttpContext ctx) => Account(ctx) is { } account

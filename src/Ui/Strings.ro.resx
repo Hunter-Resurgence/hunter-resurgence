@@ -361,6 +361,7 @@
   <data name="GameSettings.Windowed" xml:space="preserve"><value>În fereastră</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Sincronizare verticală</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Rezoluția ecranului</value></data>
+  <data name="GameSettings.PageSize" xml:space="preserve"><value>Mărimea paginilor din joc</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
   <data name="GameSettings.Scene" xml:space="preserve"><value>Complexitatea scenei</value></data>
   <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Stabilește cât de departe vedeți (Redusă 220 m, Medie 270 m, Ridicată și Foarte ridicată 320 m) și cât de deasă este vegetația.</value></data>
@@ -657,6 +658,7 @@
   <data name="Mis.Objectives" xml:space="preserve"><value>Obiective</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Armele care contează:</value></data>
   <data name="Mis.Placed" xml:space="preserve"><value>Animalul pentru această misiune este în rezervația {0}. Apare când o vânătoare începe acolo în timp ce misiunea este activă.</value></data>
+  <data name="Mis.Solo" xml:space="preserve"><value>Această misiune contează doar în vânătorile single-player.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>Trebuie să finalizați următoarele misiuni pentru a debloca {0}:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Rezervații</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Recompense</value></data>
@@ -1928,6 +1930,7 @@ Folosește mai multă memorie video decât rendererul normal. Dezactivați-l dac
 Ecran complet: jocul are ecranul doar pentru el. Trecerea la altă fereastră durează mai mult.
 În fereastră: jocul rulează într-o fereastră obișnuită.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Câți pixeli desenează jocul și de câte ori pe secundă se reîmprospătează ecranul. O rezoluție mai mică merge mai repede, dar este mai puțin clară.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Afișează mai mari paginile jocului: inventarul, misiunile, harta, opțiunile, cabana de trofee, fișele de scor și pagina de încărcare. Imaginea de vânătoare și informațiile de pe ecran nu se schimbă. Într-o fereastră de joc mică, paginile se măresc doar cât rămân întregi. Se aplică de la următoarea pornire a jocului.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Setează împreună complexitatea scenei, calitatea texturilor și a umbrelor. Mai jos merge mai repede, mai sus arată mai bine.
 Personalizată: cele trei sunt setate una câte una în setările avansate.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Distanțele și greutățile din joc, din launcher și de pe site: metri și kilograme sau yarzi și livre.</value></data>
