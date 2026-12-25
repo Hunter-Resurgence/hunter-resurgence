@@ -254,13 +254,6 @@ a { transition: color var(--t-fast) var(--ease); }
 .hover-tint { position: relative; }
 .hover-tint::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: transparent; pointer-events: none; transition: background-color var(--t-fast) var(--ease); }
 .hover-tint:hover::after { background: var(--tint-2); }
-
-/* a wide table on a phone (#1794): <div class="tbl-scroll"><table class="tbl">…</table></div>. The box scrolls sideways, the page never does, and each cell keeps one line, so the column cut at the edge shows there is more. From 900 px up the box does nothing. A table with fixed columns gives itself a min-width there */
-@media (max-width: 899px) {
-    .tbl-scroll { overflow-x: auto; }
-    .tbl-scroll th, .tbl-scroll td { white-space: nowrap; }
-}
-
 /* data table: one row line, a hover tint; cells are left aligned, .tbl-c centres every column but the first. Callers set widths and margins.
    :where keeps these rules weaker than any scoped override (theme.css loads after the scoped bundle, so equal specificity would win here). */
 .tbl { width: 100%; border-collapse: collapse; font-size: var(--fs-btn); color: var(--text-2); }
@@ -480,3 +473,9 @@ html:has(.su) { overflow: hidden; }
 .su-dialog.tutorial select { justify-self: start; font-size: 12px; }
 .su-dialog.tutorial input[type=checkbox] { justify-self: start; margin: 0; }
 .su-dialog.tutorial .su-actions { margin-top: 14px; }
+
+/* a wide table on a phone (#1794): <div class="tbl-scroll"><table class="tbl">…</table></div>. The box scrolls sideways, the page never does, and each cell keeps one line, so the column cut at the edge shows there is more. From 900 px up the box does nothing. A table with fixed columns gives itself a min-width there */
+@media (max-width: 899px) {
+    .web .tbl-scroll { overflow-x: auto; }
+    .web .tbl-scroll th, .web .tbl-scroll td { white-space: nowrap; }
+}

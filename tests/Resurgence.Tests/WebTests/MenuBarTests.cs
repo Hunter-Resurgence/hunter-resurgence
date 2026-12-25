@@ -170,87 +170,22 @@ public sealed class MenuBarTests : UiContext
         Assert.Equal([Services.GetRequiredService<IStringLocalizer<Strings>>()["Menu.Rewards"].Value], ActiveItems("/rewards", false));
     }
 
-    /// <summary>A player below the threshold: Donate is greyed out.</summary>
-    sealed class Short : IDonateService
-    {
-        public Task<Donation?> GetAsync() => Task.FromResult<Donation?>(new(12, 0, [new("btc", "address")]));
-    }
-
-    /// <summary>The narrow window's menu, its button pressed once.</summary>
-    IRenderedComponent<MenuBar> Unfolded()
-    {
-        var cut = Render<MenuBar>(p => p.Add(m => m.SignedIn, true));
-        Click(cut, "button.toggle");
-        return cut;
-    }
-
-    static string? Expanded(IRenderedComponent<MenuBar> cut) => cut.Find("button.toggle").GetAttribute("aria-expanded");
-
     [Fact]
-    public void TheMenuButtonNamesItsListAndSaysWhetherItIsOpen()
+    public void TheNarrowWindowsMenuButtonIsANativeDisclosureThatNamesItsList()
     {
         var cut = Render<MenuBar>(p => p.Add(m => m.SignedIn, true));
-        var button = cut.Find("button.toggle");
+        // a details element opens by itself and says whether it is open, without the circuit
+        var button = cut.Find("details.fold > summary");
         Assert.Equal(Services.GetRequiredService<IStringLocalizer<Strings>>()["Menu.Label"].Value, button.GetAttribute("aria-label"));
         Assert.Equal(cut.Find("ul.items").Id, button.GetAttribute("aria-controls"));
-        Assert.Equal("false", Expanded(cut));
-        Assert.DoesNotContain("open", cut.Find("nav").ClassList);
-
-        Click(cut, "button.toggle");
-        Assert.Equal("true", Expanded(cut));
-        Assert.Contains("open", cut.Find("nav").ClassList);
-
-        Click(cut, "button.toggle");
-        Assert.Equal("false", Expanded(cut));
     }
 
-    [Fact]
-    public async Task EscapeClosesTheMenuAndPutsTheFocusOnItsButton()
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void TheLauncherAndTheStatusBarsMenuHaveNoButton(bool launcher, bool inBar)
     {
-        var cut = Unfolded();
-
-        await cut.InvokeAsync(() => cut.Find("ul.items a").KeyDown("Escape"));
-
-        Assert.Equal("false", Expanded(cut));
-        JSInterop.VerifyFocusAsyncInvoke();
-    }
-
-    [Fact]
-    public void ChoosingAnEntryClosesTheMenu()
-    {
-        var cut = Unfolded();
-
-        Click(cut, "ul.items a[href='/help']");
-
-        Assert.Equal("false", Expanded(cut));
-        JSInterop.VerifyFocusAsyncInvoke();
-    }
-
-    [Fact]
-    public void GoingToAnotherPageClosesTheMenu()
-    {
-        var cut = Unfolded();
-
-        Services.GetRequiredService<BunitNavigationManager>().NavigateTo("/store");
-
-        cut.WaitForAssertion(() => Assert.Equal("false", Expanded(cut)));
-    }
-
-    [Fact]
-    public void ATapOnTheLockedDonateEntryLeavesTheMenuOpen()
-    {
-        Services.AddSingleton<IDonateService>(new Short());
-        var cut = Unfolded();
-
-        // the entry stops the click: bUnit then finds no handler on its way up, the list's included
-        Assert.Throws<MissingEventHandlerException>(() => Click(cut, "ul.items .locked .item"));
-
-        Assert.Equal("true", Expanded(cut));
-    }
-
-    [Fact]
-    public void TheMenuInTheStatusBarHasNoButton()
-    {
-        Assert.Empty(Render<MenuBar>(p => p.Add(m => m.SignedIn, true).Add(m => m.InBar, true)).FindAll("button.toggle"));
+        Services.GetRequiredService<HostMode>().Launcher = launcher;
+        Assert.Empty(Render<MenuBar>(p => p.Add(m => m.SignedIn, true).Add(m => m.InBar, inBar)).FindAll(".fold"));
     }
 }

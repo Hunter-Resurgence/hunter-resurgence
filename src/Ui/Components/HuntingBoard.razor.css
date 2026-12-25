@@ -24,5 +24,6 @@ td.rate b { flex: none; min-width: 4ch; font-size: 15px; font-weight: 600; color
 .rate .bar3d { flex: 1; min-width: 0; }
 th.text { width: 16%; }
 @media (hover: none) { tbody tr:hover { background: none; } }
+
 /* phones (#1794): the fixed columns keep a readable width and the table scrolls in its box (.tbl-scroll) */
-@media (max-width: 899px) { table { min-width: 44rem; } }
+@media (max-width: 899px) { .web table { min-width: 44rem; } }

@@ -4,7 +4,7 @@
 @inject IDonateService Donations
 
 @* the launcher, scrolled past the threshold: the entries live in the status bar (quick-nav) and this menu keeps its place unseen, at whatever height its lines take, so the page below does not move *@
-<nav class="menu @(InBar ? "in-bar" : Away ? "away" : "") @(open ? "open" : "")" inert="@Away" aria-label="@L["Menu.Label"]" @onkeydown="Key">
+<nav class="menu @(InBar ? "in-bar" : Away ? "away" : "")" inert="@Away" aria-label="@L["Menu.Label"]">
     @if (!InBar) { <OnlineNow Place="4" /> }
     @if (Mode.Launcher && SignedIn)
     {
@@ -25,12 +25,12 @@
         <a href="/download" class="hunt" data-launch="hunter-resurgence://open">@L["Menu.HuntNow"] <Icon Name="chevron-right" /></a>
     }
     @if (SignedIn) { <a class="store" href="/store"><AssetSlot Name="icon-store" Width="46" Height="46" Eager Class="coin" /><span>@L["Menu.Store"]</span></a> }
-    @* a narrow window (phones) folds the entries behind this button; wider, the style sheet hides it and the entries always show *@
-    @if (!InBar)
+    @* the website in a narrow window (phones) folds the entries behind this button; wider, the style sheet hides it and the entries always show. A plain details element: it opens without the circuit (before it connects, while it reconnects); Escape and a chosen entry close it by App.razor's script *@
+    @if (!InBar && !Mode.Launcher)
     {
-        <button @ref="toggle" type="button" class="toggle" aria-expanded="@(open ? "true" : "false")" aria-controls="menu-items" aria-label="@L["Menu.Label"]" @onclick="() => open = !open"><Icon Name="@(open ? "xmark" : "bars")" /></button>
+        <details class="fold"><summary class="toggle" aria-label="@L["Menu.Label"]" aria-controls="menu-items"><span class="shut"><Icon Name="bars" /></span><span class="opened"><Icon Name="xmark" /></span></summary></details>
     }
-    <ul class="items" id="@(InBar ? null : "menu-items")" @onclick="Chosen">
+    <ul class="items" id="@(InBar ? null : "menu-items")">
         @if (Mode.Launcher)
         {
             <li><a href="/feed" class="@Active("feed")">@L["Menu.News"]</a></li>
@@ -53,8 +53,7 @@
             else
             {
                 @* below the threshold: greyed out and no link; hover or keyboard focus shows how many hours are left *@
-                @* a tap on it is no choice: the menu stays open, so its tooltip can be read *@
-                <li class="locked" @onclick:stopPropagation>
+                <li class="locked">
                     <span class="item" tabindex="0" aria-disabled="true" aria-describedby="donate-locked@(InBar ? "-bar" : "")">@L["Menu.Donate"]</span>
                     <span class="tip" id="donate-locked@(InBar ? "-bar" : "")" role="tooltip">@L.PlayMore(offer.HoursLeft)</span>
                 </li>
@@ -72,8 +71,6 @@
     [Parameter] public bool SignedIn { get; set; }
 
     Donation? donation;
-    bool open;
-    ElementReference toggle;
 
     bool Away => !InBar && Mode.Launcher && Quick?.Past == true;
 
@@ -90,25 +87,8 @@
 
     async Task ReadDonate() => donation = SignedIn ? await Donations.GetAsync() : null;
 
-    /// <summary>Escape closes the folded menu and leaves the focus on its button.</summary>
-    async Task Key(KeyboardEventArgs e)
-    {
-        if (e.Key == "Escape") await Close();
-    }
-
-    /// <summary>An entry was chosen: the menu closes, also when the address stays the same. The entry is hidden with it, so the focus goes back to the button.</summary>
-    Task Chosen() => Close();
-
-    async Task Close()
-    {
-        if (!open) return;
-        open = false;
-        await toggle.FocusAsync();
-    }
-
     async void Moved(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
     {
-        open = false;
         await ReadDonate();
         await InvokeAsync(StateHasChanged);
     }
