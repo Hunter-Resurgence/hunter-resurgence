@@ -59,7 +59,9 @@ for url; do :; done
 echo "curl $url" >> log
 f=answers-\${url##*/}
 [ -f $f ] || { echo '200 0.010'; exit; }
-head -n 1 $f
+# as curl: an answer slower than --max-time is cut off there, status 000
+max=$(printf '%s\\n' "$*" | sed -n 's/.*--max-time \\([0-9]*\\).*/\\1/p')
+head -n 1 $f | awk -v max="$max" 'max != "" && $2 + 0 > max + 0 {printf "000 %.3f\\n", max + 0.001; next} {print}'
 [ "$(wc -l < $f)" -le 1 ] || sed -i 1d $f`,
   date: 'cat now',
   // KILL: the signal the caller (the measurement) gets while it sleeps
@@ -262,8 +264,8 @@ test('one good answer between slow ones does not pass', () => {
 });
 
 test('a request that hangs is given up after 5 s and does not pass', () => {
-  // what curl writes when --max-time ends a request
-  const r = ready({ 'answers-news': '000 5.001\n' });
+  // the stub cuts it off at --max-time, as curl does; without the option the request would take 600 s
+  const r = ready({ 'answers-news': '200 600.000\n' });
   assertNotReady(r, '/news');
   assert.match(r.out, /not ready yet: https:\/\/site\.test\/news \(status 000 after 5\.001 s\)/);
 });
@@ -289,6 +291,8 @@ test('a slow server after the second start is reported as running, not as missin
   assert.equal(r.status, 1, r.out);
   assert.match(r.out, /::error::the release e runs, and the previous images were not put back, but https:\/\/site\.test\/news \(status 200 after 1\.400 s\) still fails/);
   assert.match(read(dir, '.env'), /^SERVER_TAG=e$/m);
+  // only a slow page is left: finish by hand, which restarts nothing
+  assert.match(r.out, /do NOT re-run the deploy job[\s\S]*sh rollout\.sh e e/);
 });
 
 // ---- the roll-out's record ----
