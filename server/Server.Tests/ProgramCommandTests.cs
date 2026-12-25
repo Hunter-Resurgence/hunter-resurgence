@@ -553,7 +553,7 @@ public class ProgramCommandTests : IDisposable
         Assert.Equal(["no referral"], Ok("admin", "referral", "list"));
         Assert.Equal(["0 stack(s) to move: dry run, nothing written; add --apply to write"], Ok("admin", "ammo-fit"));
         Assert.Equal(["0 stack(s) moved"], Ok("admin", "ammo-fit", "--apply"));
-        Assert.Equal(["""{"accounts":0,"given":0,"skippedOverLimit":0,"skippedConsumables":0,"skippedServices":0,"skippedBundles":0,"applied":false}"""], Ok("admin", "restore-repair"));
+        Assert.Equal(["""{"accounts":0,"given":0,"skippedOverLimit":0,"skippedConsumables":0,"skippedServices":0,"skippedBundles":0,"undecided":0,"applied":false}"""], Ok("admin", "restore-repair"));
         Assert.Equal(["0 account(s) to change, 0 family(ies): dry run, nothing written; add --apply to write"], Ok("admin", "weapon-skills"));
         Assert.Equal(["0 account(s) changed, 0 family(ies)"], Ok("admin", "weapon-skills", "--apply", "--account", "bob"));
         Assert.Equal(["""{"accounts":0,"skipped":0,"pending":0,"applied":false}"""], Ok("admin", "restore-stats"));

@@ -1,3 +1,6 @@
 /* website and launcher, every width: a slim pill fixed and centred in the 20px gap between the top bar and the menu bar, so it never covers a menu control; a window narrower than the text cuts it with an ellipsis (the full text is its title) */
 .host ::deep .discord-pill { position: fixed; z-index: 9002; top: calc(var(--h-statusbar) + 1px); left: 50%; transform: translateX(-50%); box-sizing: border-box; max-width: calc(100vw - 16px); height: 18px; padding: 0 14px; font-size: 13px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background-color: var(--discord); color: #fff; text-align: center; }
 .host ::deep .discord-pill:hover { background-color: var(--discord-hover); color: #fff; }
+
+/* phones (#1794): the top bar scrolls away with the page there, so the pill does not stay fixed over it: a line of its own above the bar */
+@media (max-width: 899px) { .web .host ::deep .discord-pill { position: static; display: block; transform: none; width: fit-content; height: 40px; margin: 4px auto; line-height: 40px; } }

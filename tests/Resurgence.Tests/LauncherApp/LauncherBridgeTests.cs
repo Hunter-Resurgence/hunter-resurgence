@@ -176,6 +176,33 @@ public class LauncherBridgeTests
     }
 
     [Fact]
+    public async Task SkippingTheContentDownloadLetsTheStartGoOnWithWhatIsThere()
+    {
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        var exe = Path.Combine(dir, "client.exe");
+        File.WriteAllText(exe, "");
+        try
+        {
+            var handler = new Waiting(new TaskCompletionSource());  // the server never answers
+            using var key = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+            var content = new ContentPackages(Path.Combine(dir, "content"), key, new HttpClient(handler) { BaseAddress = new Uri("https://server.test") });
+            var b = new LauncherBridge(() => new(dir, exe), Rest, _ => false, i => LauncherFakes.Alive(), LauncherFakes.Signed, "123", poll: TimeSpan.FromMilliseconds(1), content: content, contentNoticeAfter: TimeSpan.FromMilliseconds(100));
+            var shown = new TaskCompletionSource<Resurgence.Services.ContentDownload>();
+            b.StartStateChanged += () => { if (b.ContentDownload is { } d) shown.TrySetResult(d); };
+            b.SkipContentDownload();  // nothing runs: nothing happens
+
+            var prepare = Task.Run(() => b.PrepareStart([]));
+            // the list is still awaited: the line is there, with nothing to count yet, and its button ends the step
+            Assert.Equal(new Resurgence.Services.ContentDownload(0, 0), await shown.Task.WaitAsync(TimeSpan.FromSeconds(10)));
+            b.SkipContentDownload();
+
+            Assert.Null(await prepare.WaitAsync(TimeSpan.FromSeconds(10)));
+            Assert.Null(b.RefuseStart());
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
     public void StartsTheExeInItsFolderUnlessItAlreadyRuns()
     {
         var dir = Directory.CreateTempSubdirectory().FullName;
