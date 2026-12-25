@@ -236,7 +236,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-sdk
-      - run: dotnet build server/Server.Tests -c Release
+      # without the analyzers, about 20 s faster: the same code is analyzed by the solution's build in launcher-tests
+      - run: dotnet build server/Server.Tests -c Release -p:RunAnalyzers=false
       - name: Count all the server's tests
         id: all
         shell: bash
