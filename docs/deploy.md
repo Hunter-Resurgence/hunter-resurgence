@@ -531,6 +531,15 @@ PY
 
 `docker compose restart server` (or `up -d` when the image changes too; `up -d` alone leaves a running container as it is when only the file changed) is needed only after a change of a key marked `restart` in the settings table ([server.md](server.md#settings-reload) says why for each: the hosts, `listeners`, `data_dir`, `photo_store`, the Discord, Steam, Cloudflare and Sentry keys, ...). The server reads every other setting again within 5 s of a change of the file, so a bonus or a store sale is scheduled, the referral rules changed, direct mode turned on or off, its minimum launcher raised, the event changed, or a donation address changed by editing the file, with no restart. A changed restart key is logged `<key>: changed, needs a restart` and keeps its old value until then; a wrong file changes nothing and is logged `settings: not applied, every setting in force stays: <key>: <why>` (also sent to the review webhook). After each edit wait for its log line and fix a refused file at once: it stays on disk, so the next restart or deploy stops on it, and the rollback of a deploy (`rollout.sh`) reads the same file and fails too. The server image is public like the website's and contains no game files.
 
+### Changing a price or what the store sells
+
+The `store_items` block of `settings.json` ([server.md](server.md#store-items)) applies without a restart:
+
+1. Copy the server's `settings.json` and edit the copy's `store_items` block.
+2. Put the copy where the server can read it and check it: `docker compose exec server dotnet server.dll admin store-items --check <path of the copy>`. It prints each item with its old and new values; with a wrong entry it prints the key and the reason and exits 1.
+3. Install the copy as `settings.json`. The server reads it within a few seconds and logs one `store_items:` line per changed item.
+4. Look at the store on the website: the new price, and an item taken out is gone. `docker compose exec server dotnet server.dll admin store-items` lists what is in force.
+
 ### Data files of the community server
 
 The server reads five files from `data_dir` (`/data`, the volume), never committed: `catalogue.json`, `avatars.json` and `challenges.json`, each the JSON of one reply the game gets, `mission_rules.json` and `mission_areas.json` ([server.md](server.md#data-files)). It logs at start where each came from, and warns for one that is missing. They replaced the HAR recordings the server used to read from `~/server/recordings/` (#1494). **The operator converts the live files once, before the first server tag that no longer reads recordings** (the old server ignores the new files, and the new one ignores the recordings, so the two can sit side by side):

@@ -7,8 +7,8 @@ using System.Text.Json.Nodes;
 
 namespace Resurgence.Server;
 
-/// <summary>What a referral pays: gm$, em$ and items (the catalogue's ids, each `Count` copies). All zero and no items: nothing, which the settings read as no reward. `Bundles` (store bundle ids, as the settings list them) is expanded into `Items` when the settings are read (<see cref="State.ExpandBundles"/>) and is null after; `Shares` is the gm$ a unit of such an item pays when it is not given. `Instead` is set only on what <see cref="State.PayReferral"/> paid: the items the account could not own more of, paid in gm$ (their store price; the gm$ of it is already in `Gm`).</summary>
-public sealed record Reward(long Gm, long Em, (long Id, long Count)[] Items, (long Id, long Count, long Gm)[]? Instead = null, long[]? Bundles = null, (long Id, long Gm)[]? Shares = null)
+/// <summary>What a referral pays: gm$, em$ and items (the catalogue's ids, each `Count` copies). All zero and no items: nothing, which the settings read as no reward. `Bundles` (store bundle ids, as the settings list them) is expanded into `Items` when the settings are read (<see cref="State.ExpandBundles"/>) and is null after; `FromBundles` names the bundle each such item came from. `Instead` is set only on what <see cref="State.PayReferral"/> paid: the items the account could not own more of, paid in gm$ (their store price; the gm$ of it is already in `Gm`).</summary>
+public sealed record Reward(long Gm, long Em, (long Id, long Count)[] Items, (long Id, long Count, long Gm)[]? Instead = null, long[]? Bundles = null, (long Id, long Bundle)[]? FromBundles = null)
 {
     const long MaxMoney = 1_000_000_000;
 
@@ -141,19 +141,18 @@ public sealed partial class State
     }
 
     /// <summary>The reward with its `bundles` expanded into plain items, one of each item the bundle lists (as buying the bundle gives), so everything that pays a reward sees items only. An item that came from a bundle and is not given pays its share of the bundle's gm$ list price
-    /// instead (<see cref="Reward.Shares"/>): the bundle's gm$ price is <see cref="GmPerEm"/> x its em$ list price, never a sale price (as the store works it out), and the item's share is its own em$ list price over the sum of those of all the bundle's items (Bundles in
+    /// instead (<see cref="Reward.FromBundles"/>, <see cref="BundleShare"/>): the bundle's gm$ price is <see cref="GmPerEm"/> x its em$ list price, never a sale price (as the store works it out), and the item's share is its own em$ list price over the sum of those of all the bundle's items (Bundles in
     /// docs/server.md), rounded up to a whole gm$. InvalidDataException: an unknown bundle, an item the catalogue lacks, a license, ammunition, fuel or service in a bundle, or an item listed twice (in `items` and a bundle, or in two bundles).</summary>
     internal Reward ExpandBundles(Reward reward, string where)
     {
         if (reward.Bundles is not { Length: > 0 } bundles) return reward;
         List<(long Id, long Count)> list = [.. reward.Items];
-        List<(long Id, long Gm)> shares = [];
+        List<(long Id, long Bundle)> from = [];
         HashSet<long> listed = [.. reward.Items.Select(i => i.Id)];
         foreach (var id in bundles)
         {
             var bundle = Arr(G(application, "bundles", null)).FirstOrDefault(x => Py.Eq(x!["id"], id)) ?? throw new InvalidDataException($"{where}.bundles: bundle {id} is not in the catalogue");
             var copies = new Dictionary<long, long>();  // an item a bundle lists several times (a consumable) is that many copies, as buying the bundle gives
-            long total = 0;
             foreach (var item in Arr(bundle["items"]).Select(x => Py.L(x)))
             {
                 var def = items.GetValueOrDefault(item) ?? throw new InvalidDataException($"{where}.bundles: bundle {id} lists item {item}, which is not in the catalogue");
@@ -161,18 +160,28 @@ public sealed partial class State
                     throw new InvalidDataException($"{where}.bundles: bundle {id} lists item {item}, a license, ammunition, fuel or service, which a reward cannot give");
                 if (listed.Contains(item)) throw new InvalidDataException($"{where}.bundles: item {item} of bundle {id} is also listed in items or in another bundle of this reward");
                 copies[item] = copies.GetValueOrDefault(item) + 1;
-                total += Whole(def["price"]);
             }
-            long gmList = BundleGmList(bundle);
             foreach (var (item, n) in copies)
             {
                 listed.Add(item);
                 list.Add((item, n));
-                shares.Add((item, total > 0 ? (gmList * Whole(items[item]["price"]) + total - 1) / total : 0));  // one copy's share; every listed copy is in the total
+                from.Add((item, id));
             }
         }
-        return reward with { Items = [.. list], Bundles = null, Shares = [.. shares] };
+        return reward with { Items = [.. list], Bundles = null, FromBundles = [.. from] };
     }
+
+    /// <summary>The gm$ one copy of an item of a bundle stands for, by the prices in force: its share of the bundle's gm$ list price.</summary>
+    long BundleShare(long bundleId, long item)
+    {
+        var bundle = Bundle(Shop, bundleId);
+        var total = Arr(bundle["items"]).Sum(x => Whole(items[Py.L(x)]["price"]));  // every listed copy is in the total
+        return total > 0 ? (BundleGmList(bundle) * Whole(items[item]["price"]) + total - 1) / total : 0;
+    }
+
+    /// <summary>The gm$ one copy of a reward's item pays when it is not given, now: its share of the bundle it came from (<see cref="BundleShare"/>), else its gm$ price (<see cref="ReferralPrice"/>); never more than the store asks for a copy (<see cref="AtMostStorePrice"/>).</summary>
+    internal long RewardValue(Reward reward, long id) =>
+        AtMostStorePrice(id, reward.FromBundles?.Where(x => x.Id == id).Select(x => (long?)BundleShare(x.Bundle, id)).FirstOrDefault() ?? ReferralPrice(id));
 
     /// <summary>A code as typed: letters and digits only, upper case (spaces and dashes are ignored).</summary>
     public static string NormalizeCode(string? raw) => new((raw ?? "").Where(char.IsAsciiLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
@@ -319,7 +328,7 @@ public sealed partial class State
     /// not given them and pays nothing for them.</summary>
     bool FreeForAll(long id) => IsUnlimitedFuel(id) || items.GetValueOrDefault(id) is { } item && (AllLicenses && IsLicense(item) || IsUnlimitedAmmo(item));
 
-    /// <summary>The gm$ a unit of the item pays when it is not given: the catalogue's gm$ price, else 17 x its em$ price, whether or not the store sells it (a `notbuyable` item has its price), never a sale price; 0 for a service and an item with no price.</summary>
+    /// <summary>The gm$ a unit of the item is worth: its gm$ price in force, else 17 x its em$ price, whether or not the store sells it (a `notbuyable` item has its price), never a sale price (<see cref="RewardValue"/> takes a lower store price); 0 for a service and an item with no price.</summary>
     long ReferralPrice(long id) =>
         items.GetValueOrDefault(id) is not { } item || Is(G(item, "type", null), SERVICE) ? 0 : Whole(G(item, "silver_price", null)) is >= 1 and var gm ? gm : GmPerEm * Math.Max(0, Whole(G(item, "price", null)));
 
@@ -337,7 +346,7 @@ public sealed partial class State
             var n = Math.Min(count, Math.Max(0, room));
             if (n > 0) { given.Add((id, n)); if (planned is not null) planned[id] = planned.GetValueOrDefault(id) + n; }
             if (n == count) continue;
-            if ((reward.Shares?.Where(x => x.Id == id).Select(x => (long?)x.Gm).FirstOrDefault() ?? ReferralPrice(id)) is > 0 and var price) instead.Add((id, count - n, (count - n) * price));
+            if (RewardValue(reward, id) is > 0 and var price) instead.Add((id, count - n, (count - n) * price));
             else unpaid.Add((id, count - n));
         }
         return (new Reward(reward.Gm + instead.Sum(i => i.Gm), reward.Em, [.. given], instead.Count > 0 ? [.. instead] : null), [.. unpaid]);

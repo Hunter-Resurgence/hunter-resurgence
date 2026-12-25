@@ -863,6 +863,7 @@
   <data name="Store.Complete" xml:space="preserve"><value>Kauf abgeschlossen!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Viel Spaß mit {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Hoppla.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Der Preis hat sich geändert. Prüfe den neuen Preis und kaufe erneut.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Schließen</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Sie sparen</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Mein Kontostand</value></data>

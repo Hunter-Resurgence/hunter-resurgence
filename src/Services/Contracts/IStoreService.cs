@@ -71,6 +71,6 @@ public interface IStoreService
     Task<StoreProblem> ProblemAsync(bool again = false);
     /// <summary>Forget what the player owns, so the next read asks again; a page does this when it opens (a purchase does it itself).</summary>
     void RefreshOwned();
-    /// <summary>Buys <paramref name="count"/> of an item, or a bundle, with em$ or gm$.</summary>
-    Task<Result> BuyAsync(int id, bool bundle, bool gms, int count = 1);
+    /// <summary>Buys <paramref name="count"/> of an item, or a bundle, with em$ or gm$. <paramref name="price"/> is what the page showed for all of it: the server does not charge more (the error is then <c>Store.PriceChanged</c>).</summary>
+    Task<Result> BuyAsync(int id, bool bundle, bool gms, int count = 1, int? price = null);
 }

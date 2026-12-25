@@ -16,7 +16,7 @@ public sealed partial class State
 
     /// <summary>The offer for one inventory copy, or null and why not (the reason key `POST /account/sell` answers: `unknown`, `hunting`, `equipped`, `placed`, `ammunition`, `consumable`,
     /// `license`, `lodge`, `service`, `start_kit`, `not_sold`, `no_proof`, `no_wallet`, `too_cheap`). Only a copy in the lodge (slot 0, not placed, on no weapon rack of a lodge that may show it) that a purchase of this server (its price paid, in its currency) or a restore
-    /// (the catalogue's gm$ price; a start item only beyond the kit's count, never an item the store does not sell for gm$) tied to it in `purchases` is sold; no time limit. Call inside the account's connection.</summary>
+    /// (the catalogue's gm$ price, or `store_items`' when that is lower; a start item only beyond the kit's count, never an item the catalogue's store does not sell for gm$) tied to it in `purchases` is sold; no time limit. Call inside the account's connection.</summary>
     (SellBackOffer? Offer, string Why) SellCheck(Db con, SellReads reads, long guid, long itemId, long slot, string metadata, object? units, bool hunting)
     {
         if (hunting) return (null, "hunting");
@@ -30,18 +30,20 @@ public sealed partial class State
         if (itemId == LoadoutItem) return (null, "service");  // delivering it made a loadout row the player may have filled: selling the item would leave that unlockable state behind
         if (itemId == MissionResetItem) return (null, "service");  // it is not delivered any more; a copy from before, or a restore's, is inert and sells for nothing
         if (reads.Purchase(guid, itemId) is not { } p) return (null, "no_proof");
-        var (currency, paid) = (p.Currency, p.Paid);
+        var (currency, paid, refundMost) = (p.Currency, p.Paid, long.MaxValue);
         if (p.Restored == 1)
         {
             // a start item sells only beyond the copies the kit gives: the player keeps the kit's count
             if (StartItems().Count(k => Py.L(k!["item_id"]) == itemId) is var kit and > 0
                 && (long)con.Scalar("SELECT COUNT(*) FROM items WHERE account_id = $a AND item_id = ?", itemId)! <= kit) return (null, "start_kit");
-            // only a catalogue gm$ price counts: the 17 x em$ one (Listed) is derived, and a restored copy was never paid for here
-            if (Whole(G(item, "silver_price", null)) < 1 || !StoreSells(item, "silver_price")) return (null, "not_sold");
-            paid = Whole(item["silver_price"]);
+            // only a catalogue gm$ price counts: the 17 x em$ one (Listed) is derived, and a restored copy was never paid for here, so a price `store_items` raised does not count either
+            var was = catalogueShelf.Items[itemId];
+            if (Whole(G(was, "silver_price", null)) < 1 || !StoreSells(was, "silver_price")) return (null, "not_sold");
+            paid = Math.Min(Whole(was["silver_price"]), Whole(item["silver_price"]));
+            refundMost = AtMostStorePrice(itemId, paid * SellBackPercent / 100);
         }
         if (!reads.HasWallet(currency)) return (null, "no_wallet");
-        var refund = paid * SellBackPercent / 100;
+        var refund = Math.Min(paid * SellBackPercent / 100, refundMost);
         return refund > 0 ? (new SellBackOffer(itemId, currency, refund), "") : (null, "too_cheap");
     }
 

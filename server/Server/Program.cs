@@ -32,6 +32,7 @@ const string AdminUsage = """
     admin competition-check <db file> works on a scratch copy of a state.db it makes and deletes (give it a copy of the live file): the state starts on it with the competitions of settings.json (and fills `competition_entries` when they changed), prints each competition with its `visible_from`, then compares the table with the rows made again from every account's harvests, prints the lines that differ and the time of a fill, and exits 1 when any differ.
     admin mission-rewards [--apply] gives the items and the trophy of the event missions (docs/server.md#missions) that an account completed before the server gave them, once each (a restored completion is skipped); a mission completed since is already recorded and gets nothing more. Without --apply it only lists them.
     admin sales lists the store sales of settings.json (docs/server.md#store-sales): each sale, then its current and its next period with the items (and bundles) on sale in it and what each costs then, so the picks of a random sale can be read before it starts. Nothing is written.
+    admin store-items [--check <file>] lists the entries of `store_items` in settings.json (docs/server.md#store-items), each with the item's or bundle's name and its old (catalogue.json) and new em$ and gm$ prices and whether it is for sale; with --check the block of <file>, a candidate settings.json, checked whole as a reload checks it and against the catalogue, before it is installed. Exit 1 and the key and reason for a wrong one. Nothing is written.
     admin referral list [--account <id or handle>] lists the recruiters with their code, their recruits (hours and hunterscore since the entry of 'referral' in settings.json, and the state: waiting, qualified over the weekly cap, qualified (same device) (never counted), qualified (same device, not stored yet), qualified (held), qualified (not counted yet), paid, dropped; 'held: paid nothing' on a held recruiter) and the tiers and Discord milestones reached (docs/server.md#referrals); with --account, that account as recruiter and as recruit. Nothing is written.
     admin referral revoke <recruit: id or handle> drops his entry while the recruiter has not been paid for him (the entry stays on record: he cannot enter another code; paid rewards stay).
     admin referral pay-qualified [--apply] pays the tier, Discord milestone and extra (past the last step) rewards that are set now to the recruiters who already reached them while the reward was unset or while they were banned, locked or held, once each; a banned, locked or held recruiter is paid nothing. Without --apply it only lists them.
@@ -270,7 +271,7 @@ State? CommandState(bool readOnly = false, bool migrate = false, bool olderCopy 
     else if (!olderCopy) CommandStore();  // refused before anything is loaded: loading can write the missing bonus-period row
     try { return Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: readOnly, upkeep: false, migrate: migrate); }
     catch (RefillTakenOverException e) { Die($"{e.Message}: the command can simply be run again"); return null; }
-    catch (InvalidOperationException e) { Die(e.Message); return null; }
+    catch (Exception e) when (e is InvalidOperationException or InvalidDataException) { Die(e.Message); return null; }
 }
 
 // a command that migrates would make a new, empty database where there is none, or a schema in an empty file (the other opens refuse that themselves, Store.RequireCurrent)
@@ -737,6 +738,20 @@ void Admin(string[] a)
                 }
                 break;
         }
+        return;
+    }
+    if (a is ["store-items"] or ["store-items", "--check", _])
+    {
+        // the installed block is not loaded with the state: a wrong one must not stop the check of the file that replaces it
+        var block = settings.Cfg["store_items"];
+        settings.Cfg.Remove("store_items");
+        if (a is [_, _, var file])
+            try { block = Settings.Load(file).Cfg["store_items"]; }
+            catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException) { Die($"{file}: {e.Message}"); return; }
+        var loaded = CommandState();
+        if (loaded == null) { Die("no connect sample in the install: no catalogue to check the store items against"); return; }
+        try { foreach (var line in loaded.StoreItemsReport(block)) Console.WriteLine(line); }
+        catch (InvalidDataException e) { Die(e.Message); }
         return;
     }
     if (a is ["sales"])
@@ -1581,7 +1596,9 @@ async Task Serve()
     start.Step("server lock");
     Console.WriteLine($"archives: {ArcList.ArchiveIndex((string)settings.Cfg["install_dir"]!).Count} entries");
     start.Step("archive index");
-    var state = Replay.LoadState(settings.Cfg, settings.DataDir, Console.Out, recount: false, start: start);  // the recount is one of the start passes (StartPasses)
+    State? state;
+    try { state = Replay.LoadState(settings.Cfg, settings.DataDir, Console.Out, recount: false, start: start); }  // the recount is one of the start passes (StartPasses)
+    catch (InvalidDataException e) { Die(e.Message); return; }  // a block of settings.json or a data file the catalogue refuses
     Console.WriteLine("player state: " + (state != null ? Path.Combine(settings.DataDir, "state.db") : "off (no connect sample in the install)"));
     if (state != null) Console.WriteLine(PhotoStores.StartLine(settings.Cfg, settings.DataDir));
     if (state is { Online: true })

@@ -299,6 +299,34 @@ public class SellBackTests : StateTestBase
         Assert.NotNull(state.WebBuy(ME, 7, false, 1));
     }
 
+    /// <summary>#2510: after `store_items` changed a price a bought copy still pays its share of what was paid, and a restored one the catalogue's gm$ price or a lower one in force, never a raised one, nor more than a copy costs.</summary>
+    [Fact]
+    public void AChangedPriceLeavesABoughtCopysRefundAndOnlyEverLowersARestoredOnes()
+    {
+        long Refund(long guid) => state.WebSell(ME, guid).Offer!.Refund;
+        long Restored()
+        {
+            Assert.True(state.GrantItems(ME, 9));
+            var guid = LastGuid();
+            using var con = state.Store.Open(ME);
+            PlayerRows.MarkRestored(con, guid, 9);
+            return guid;
+        }
+        void Items(string block) => state.LoadStoreItems(JsonNode.Parse(block));
+
+        var bought = Bought(7);  // 100 em$
+        Items("""{"items": {"7": {"em": 500}, "9": {"gm": 9000}}}""");
+        Assert.Equal(40, Refund(bought));
+        Assert.Equal(400, Refund(Restored()));  // 40 % of the catalogue's 1,001, not of 9,000
+        Items("""{"items": {"9": {"gm": 500}}}""");
+        Assert.Equal(200, Refund(Restored()));
+        Items("""{"items": {"9": {"buyable": false}}}""");
+        Assert.Equal(400, Refund(Restored()));  // taken out of the store: an owned copy sells as before
+        Items("{}");
+        state.LoadStoreSales(JsonNode.Parse("""[{"name": "Most", "from": "2020-01-01T00:00:00Z", "until": "2100-01-01T00:00:00Z", "percent": 90, "currencies": ["gm"], "items": [9]}]"""));
+        Assert.Equal(100, Refund(Restored()));  // a copy costs 100 gm$ now
+    }
+
     [Fact]
     public void ARestoredCopySellsForFortyPercentOfTheCatalogueGmPriceInGmAndARestoredStartItemOrOneTheStoreDoesNotSellIsRefused()
     {

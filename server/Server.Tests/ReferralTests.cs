@@ -1065,6 +1065,21 @@ public class ReferralTests : StateTestBase
         Assert.Equal(gm + 68, Gm(b));
     }
 
+    /// <summary>#2510: what a reward pays for a skipped item follows `store_items`, and never passes what a copy costs in the store.</summary>
+    [Fact]
+    public void ASkippedItemPaysThePriceInForceAndNeverMoreThanACopyCosts()
+    {
+        var plain = new Reward(0, 0, [(11, 1)]);
+        var bundled = state.ExpandBundles(new Reward(0, 0, [], null, [900]), "t");
+        void Items(string block) => state.LoadStoreItems(JsonNode.Parse(block));
+
+        Items("""{"items": {"11": {"em": 200, "gm": 1000}}, "bundles": {"900": {"em": 100}}}""");
+        Assert.Equal(1000, state.RewardValue(plain, 11));
+        Assert.Equal(388, state.RewardValue(bundled, 11));  // 1,700 gm$ x 200 of the pieces' 877 em$, rounded up
+        state.LoadStoreSales(JsonNode.Parse("""[{"name": "Most", "from": "2020-01-01T00:00:00Z", "until": "2100-01-01T00:00:00Z", "percent": 90, "currencies": ["gm"], "items": [11]}]"""));
+        Assert.Equal((100, 100), (state.RewardValue(plain, 11), state.RewardValue(bundled, 11)));
+    }
+
     [Fact]
     public void AnItemOfABundleThatIsSkippedPaysItsShareOfTheBundlesGmListPriceRoundedUp()
     {
@@ -1075,7 +1090,7 @@ public class ReferralTests : StateTestBase
         Own(c, 11);
         Referral("""{"recruit_reward": {"bundles": [900]}}""");
         // 570 em$ x 17 = 9690 gm$ for pieces worth 273, 200, 200, 150 and 127 of 950: 2784.6, 2040, 2040, 1530 and 1295.4 rounded up per piece
-        Assert.Equal(new long[] { 2785, 2040, 2040, 1530, 1296 }, new[] { 11L, 12, 13, 14, 15 }.Select(i => state.ExpandBundles(new Reward(0, 0, [], null, [900]), "t").Shares!.Single(x => x.Id == i).Gm));
+        Assert.Equal(new long[] { 2785, 2040, 2040, 1530, 1296 }, new[] { 11L, 12, 13, 14, 15 }.Select(i => state.RewardValue(state.ExpandBundles(new Reward(0, 0, [], null, [900]), "t"), i)));
         var (gmB, gmC) = (Gm(b), Gm(c));
 
         var dry = state.PayWelcomeRewards(apply: false);
@@ -1142,7 +1157,7 @@ public class ReferralTests : StateTestBase
     }
 
     [Fact]
-    public void ThePriceIsTheCatalogueGmPriceElse17TimesTheEmPriceNeverASalePriceAndAnItemWithNoPricePaysNothingAndIsListed()
+    public void ThePriceIsTheCatalogueGmPriceElse17TimesTheEmPriceNoMoreThanASaleAsksAndAnItemWithNoPricePaysNothingAndIsListed()
     {
         var (a, b) = (Account("alice"), Account("bob"));
         Recruit(b, a);
@@ -1152,10 +1167,10 @@ public class ReferralTests : StateTestBase
         var gm = Gm(b);
 
         var dry = state.PayWelcomeRewards(apply: false);
-        Assert.Contains("bob: would pay 125 gm$; the gm$ include, instead of items the account may not own more of: 1 x item 4 = 85 gm$, 1 x item 5 = 40 gm$; not given and not paid (every player has it, or no gm$ price): 1 x item 6", dry[0]);
+        Assert.Contains("bob: would pay 63 gm$; the gm$ include, instead of items the account may not own more of: 1 x item 4 = 43 gm$, 1 x item 5 = 20 gm$; not given and not paid (every player has it, or no gm$ price): 1 x item 6", dry[0]);
         Assert.Equal(gm, Gm(b));
         Assert.Equal("paid 1", state.PayWelcomeRewards(apply: true)[^1]);
-        Assert.Equal(gm + 125, Gm(b));  // the amount the dry run said, with the items on sale
+        Assert.Equal(gm + 63, Gm(b));  // the amount the dry run said: half of 85 (rounded half up) and of 40, as a copy costs today (#2510)
         Assert.Equal([1, 1, 1], new[] { 4L, 5, 6 }.Select(i => Owned(b, i)));
         Assert.Equal(["paid 0"], state.PayWelcomeRewards(apply: true));
     }

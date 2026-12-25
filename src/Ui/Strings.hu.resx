@@ -863,6 +863,7 @@
   <data name="Store.Complete" xml:space="preserve"><value>A vásárlás megtörtént!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Élvezd az új szerzeményt: {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Hoppá.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Az ár megváltozott. Ellenőrizd az új árat, és vásárolj újra.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Bezár</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Megtakarítás</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Pénztárcám</value></data>

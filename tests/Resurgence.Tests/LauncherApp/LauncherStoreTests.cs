@@ -55,6 +55,7 @@ public sealed class LauncherStoreTests : IDisposable
             (int, string) reply = req.Url.AbsolutePath != "/account/buy" ? (404, "{}")
                 : req.Headers["X-Requested-With"] is null ? (400, """{"status":"invalid"}""")
                 : req.Headers["Cookie"] != "hr_session=secret; hr_bound=pending" ? (401, """{"status":"signed_out"}""")  // the device key's marker: this server binds nothing (404)
+                : form.EndsWith("&price=10", StringComparison.Ordinal) ? (409, """{"status":"price_changed"}""")  // the price is higher than 10 now
                 : form.StartsWith("id=1&", StringComparison.Ordinal) ? (200, """{"status":"bought","ems":15}""")
                 : (409, """{"status":"refused"}""");
             var bytes = Encoding.UTF8.GetBytes(reply.Item2);
@@ -94,6 +95,16 @@ public sealed class LauncherStoreTests : IDisposable
         using var _ = services;
 
         Assert.Equal("Store.Oops", (await store.BuyAsync(2, false, false)).Error);
+    }
+
+    [Fact]
+    public async Task APurchaseRefusedForAChangedPriceSaysSoAndReadsTheStoreAgain()
+    {
+        var store = SignedIn(out var services);
+        using var _ = services;
+
+        Assert.Equal("Store.PriceChanged", (await store.BuyAsync(2, false, false, price: 10)).Error);
+        lock (seen) Assert.Equal(["POST /account/buy", "GET /catalog/store"], seen.Select(s => s.Line).Where(l => l != "GET /images.json"));
     }
 
     // the store reply is about 775 KB: it needs the compression the launcher asks for and more than the 5 s of the other calls

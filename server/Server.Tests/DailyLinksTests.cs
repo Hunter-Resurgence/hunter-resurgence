@@ -19,7 +19,7 @@ public class DailyLinksTests : StateTestBase
            {"id": 3, "name": "Test Limited", "subcat": {"id": 4}, "price": 5, "ownLimit": 1, "inventory": {}, "fit": {}}],
          "categories": [{"id": 1, "title": "Weapons", "subcategories": [{"id": 4, "title": "Rifles"}], "default": 4},
                         {"id": 2, "title": "Supplies", "subcategories": [{"id": 5, "title": "Refills"}], "default": 5}],
-         "bundles": [{"id": 900, "name": "Test Set", "price": 8, "items": [3]}]}
+         "bundles": [{"id": 900, "name": "Test Set", "price": 4, "items": [3]}]}
         """;
 
     const string Two = """
@@ -115,7 +115,7 @@ public class DailyLinksTests : StateTestBase
         state.ClaimDailyLink(a, "item");
         state.ClaimDailyLink(b, "set");
 
-        Assert.Equal((gmA + 10 + 85, gmB + 136), (Gm(a), Gm(b)));  // 5 em$ x 17 and the bundle's 8 em$ x 17 as gm$
+        Assert.Equal((gmA + 10 + 85, gmB + 68), (Gm(a), Gm(b)));  // 5 em$ x 17 and the bundle's 4 em$ x 17 as gm$
         Assert.Equal((1L, 1L), (Rows(a), Rows(b)));  // one row each, still called "Daily reward"
         using var con = state.Store.Open(a);
         Assert.Equal(1L, (long)con.Scalar("SELECT COUNT(*) FROM items WHERE account_id = $a AND item_id = 3")!);

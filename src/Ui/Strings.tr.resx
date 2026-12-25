@@ -863,6 +863,7 @@
   <data name="Store.Complete" xml:space="preserve"><value>Satın alma tamamlandı!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Keyfini çıkarın: {0}</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Eyvah.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Fiyat değişti. Yeni fiyatı kontrol edip tekrar satın alın.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Kapat</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Tasarrufunuz</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Cüzdanım</value></data>

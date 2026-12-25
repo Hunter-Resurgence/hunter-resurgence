@@ -863,6 +863,7 @@
   <data name="Store.Complete" xml:space="preserve"><value>Osto suoritettu!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Nauti tuotteesta: {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Hupsista.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Hinta on muuttunut. Tarkista uusi hinta ja osta uudelleen.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Sulje</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Säästät</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Lompakkoni</value></data>

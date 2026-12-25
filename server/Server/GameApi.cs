@@ -140,11 +140,11 @@ public static class GameApi
                .Body<MoveMultiple2Form>(Form).Produces(200, contentType: "application/json");
             api.MapExactPost(game, BUY, r => Own(game, r, a => WriteLimited(s, a, State.Write.Store) is { } limited ? limited : new(200, JsonAnyOrigin(), s.BuyReply(a, r.Body), "state")))
                .WithName("Buy").WithSummary("Buy a catalogue item")
-               .WithDescription("Charges now (the store's price: the catalogue's, or the sale price while a `store_sales` sale of the operator applies, rounded half up, as the "
+               .WithDescription("Charges now (the store's price: the catalogue's or `store_items`', or the sale price while a `store_sales` sale of the operator applies, rounded half up, as the "
                                 + "store shows it); the items (`update: 10`) and the new balance (`update: 15`) come with the "
                                 + "next heartbeat. Between hunts the next connect carries the items and the first heartbeat "
-                                + "still the balance. `{\"success\": false}` for an unknown item, a missing price, a service or "
-                                + "too little currency.")
+                                + "still the balance. `{\"success\": false}` for an unknown item, a missing price, a service, "
+                                + "too little currency or an item that got dearer in `store_items` since the game started.")
                .Body<BuyForm>(Form).Produces<BuyReply>();
             api.MapExactPost(game, ACTIVATE_ITEM, r => !s.Online ? null : Own(game, r, a => WriteLimited(s, a, State.Write.Mission) is { } limited ? limited : new(200, JsonAnyOrigin(), s.ActivateItemReply(a, r.Body), "state")))
                .WithName("ActivateItem").WithSummary("Use a service item: the Resume Streak card of the daily missions")
@@ -336,9 +336,9 @@ public static class GameApi
                .Body<UserForm>(Form).Produces(200, contentType: "application/json");
             // the season the original's pages read: the current one
             api.MapExactPost(game, APPLICATION, r => s.CatalogueFile is not { } catalogue ? null
-                    : s.Online ? new(200, Json(), State.WithGmPrices(s.WithSeason(s.Localized(s.VisibleCatalogue(catalogue), MissionTexts.RequestLanguage(r)))), "patch") : DataReply(catalogue))
+                    : s.Online ? new(200, Json(), State.WithGmPrices(s.WithSeason(s.Localized(s.VisibleCatalogue(catalogue), MissionTexts.RequestLanguage(r)))), "patch") : DataReply(s.StockedCatalogue(catalogue)))
                .WithName("Application").WithSummary("The application catalogue, with the current leaderboard season and the missions, items, bundles, species, reserves and places in the game's language")
-               .WithDescription("The `catalogue.json` file with `season` the current leaderboard season ([docs/server.md](server.md#leaderboards-and-seasons)) and, for the request's `lang` (`de_DE`), the titles, descriptions and objectives of the missions and mission groups ([docs/server.md](server.md#mission-texts)) and the names, variants and descriptions of the items and bundles and the names of the species, reserves and places ([docs/server.md](server.md#item-texts)) in that language; missions of events that are not running, and the packs then left empty, are left out (docs/server.md#hidden-event-missions); items without a gm$ price carry 17 × their em$ price as `silver_price` (docs/server.md#the-store-catalogue); a local server sends the file unchanged.")
+               .WithDescription("The `catalogue.json` file with `season` the current leaderboard season ([docs/server.md](server.md#leaderboards-and-seasons)) and, for the request's `lang` (`de_DE`), the titles, descriptions and objectives of the missions and mission groups ([docs/server.md](server.md#mission-texts)) and the names, variants and descriptions of the items and bundles and the names of the species, reserves and places ([docs/server.md](server.md#item-texts)) in that language; missions of events that are not running, and the packs then left empty, are left out (docs/server.md#hidden-event-missions); items without a gm$ price carry 17 × their em$ price as `silver_price` (docs/server.md#the-store-catalogue); the items and bundles of the `store_items` setting carry its prices and sale flags, a bundle it takes out of the store is left out (docs/server.md#store-items); a local server sends the file unchanged but for `store_items`.")
                .Produces(200, contentType: "application/json");
             api.MapExactPost(game, AVATARS, r => !s.Online ? DataReply(s.AvatarsFile) : s.AvatarListReply(s.Authenticate(r.Tokens(), r.Ip)) is not { } list ? null : new(200, JsonAnyOrigin(), list, "state"))
                .WithName("Avatars").WithSummary("The game's avatars, the store's included")

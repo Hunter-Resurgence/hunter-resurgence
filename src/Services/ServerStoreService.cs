@@ -100,19 +100,30 @@ public sealed class ServerStoreService(HttpClient http, ServerCookie cookie, Ser
         return s.Bundles.Where(b => b.Id == id).Select(b => Bundle(b, s, prices)).FirstOrDefault();
     }
 
-    public async Task<Result> BuyAsync(int id, bool bundle, bool gms, int count = 1)
+    sealed record Refusal(string? Status);
+
+    public async Task<Result> BuyAsync(int id, bool bundle, bool gms, int count = 1, int? price = null)
     {
         if (cookie.Value is null) return Result.Fail("Store.Oops");
         try
         {
             using var request = cookie.Request(HttpMethod.Post, ServerAccountApi.Buy);
             request.Headers.Add("X-Requested-With", "XMLHttpRequest");
-            request.Content = new FormUrlEncodedContent([KeyValuePair.Create("id", $"{id}"), KeyValuePair.Create("count", $"{count}"), KeyValuePair.Create("bundle", bundle ? "1" : "0"), KeyValuePair.Create("wallet", gms ? "SILVER" : "GOLD")]);
+            List<KeyValuePair<string, string>> form = [new("id", $"{id}"), new("count", $"{count}"), new("bundle", bundle ? "1" : "0"), new("wallet", gms ? "SILVER" : "GOLD")];
+            if (price is { } shown) form.Add(new("price", $"{shown}"));
+            request.Content = new FormUrlEncodedContent(form);
             using var response = await http.SendAsync(request);
             if (response.IsSuccessStatusCode) { RefreshOwned(); return Result.Success; }
             log.LogWarning("The server refused {Path} for {Id} ({Status})", ServerAccountApi.Buy, id, (int)response.StatusCode);
+            if (response.StatusCode == System.Net.HttpStatusCode.Conflict && (await response.Content.ReadFromJsonAsync<Refusal>())?.Status == "price_changed")
+            {
+                // the store held here is older than the server's: read it at once, so the page shows the price asked now
+                RefreshOwned();
+                await ReadAsync(again: true);
+                return Result.Fail("Store.PriceChanged");
+            }
         }
-        catch (Exception e) when (e is HttpRequestException or OperationCanceledException)
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or JsonException)
         {
             log.LogWarning("The server did not answer {Path} ({Reason})", ServerAccountApi.Buy, e.Message);
         }

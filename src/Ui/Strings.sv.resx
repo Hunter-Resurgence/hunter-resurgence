@@ -863,6 +863,7 @@
   <data name="Store.Complete" xml:space="preserve"><value>Köpet är klart!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Njut av {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Hoppsan.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Priset har ändrats. Kontrollera det nya priset och köp igen.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Stäng</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Du sparar</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Min plånbok</value></data>

@@ -863,6 +863,7 @@
   <data name="Store.Complete" xml:space="preserve"><value>Achiziție finalizată!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Bucurați-vă de {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Ups!</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Prețul s-a schimbat. Verifică noul preț și cumpără din nou.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Închideți</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Economisiți</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Portofelul meu</value></data>

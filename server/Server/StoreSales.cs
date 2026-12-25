@@ -132,7 +132,6 @@ public sealed partial class State
     sealed class SaleSet(StoreSale[] sales)
     {
         public readonly StoreSale[] Sales = sales;
-        public readonly ConcurrentDictionary<(int Sale, long Start), Dictionary<long, double>> Picks = new();
         public readonly ConcurrentDictionary<(int Sale, long Start), bool> Recorded = new();
     }
 
@@ -198,8 +197,9 @@ public sealed partial class State
 
     Dictionary<long, double> PicksOf(SaleSet set, int sale, StoreSale.Period period)
     {
-        if (!set.Picks.TryGetValue((sale, period.Start), out var picks))
-            set.Picks[(sale, period.Start)] = picks = Pick(set.Sales[sale], period.Start);
+        var shelf = Shop;  // a pick depends on the items' prices and sale flags too
+        if (!shelf.Picks.TryGetValue((set, sale, period.Start), out var picks))
+            shelf.Picks[(set, sale, period.Start)] = picks = Pick(set.Sales[sale], period.Start);
         return picks;
     }
 
@@ -287,7 +287,7 @@ public sealed partial class State
                         .Where(x => x.Item2 > 0).Select(x => $"{x.Item1} {x.Item2} -> {Discounted(x.Item2, percent)}");
                     lines.Add($"    {id} {Py.Str(item["name"])}: {P(percent)} %, {string.Join(", ", prices)}");
                 }
-                foreach (var bundle in Arr(G(application, "bundles", null)).Where(b => s.Bundles.Contains(Py.L(b!["id"]))))
+                foreach (var bundle in Shop.Bundles.Where(b => s.Bundles.Contains(Py.L(b["id"]))))
                 {
                     var list = Whole(bundle!["price"]);
                     var prices = new[] { s.Em ? ("em$", list) : default, s.Gm ? ("gm$", list * GmPerEm) : default }

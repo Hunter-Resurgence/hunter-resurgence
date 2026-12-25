@@ -863,6 +863,7 @@
   <data name="Store.Complete" xml:space="preserve"><value>Nákup dokončen!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Užijte si svůj nákup: {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Jejda.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Cena se změnila. Zkontrolujte novou cenu a kupte znovu.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Zavřít</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Ušetříte</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Moje peněženka</value></data>

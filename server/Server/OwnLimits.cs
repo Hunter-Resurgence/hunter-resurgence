@@ -155,11 +155,11 @@ public sealed partial class State
         return new BundleOffer([.. give], price, gmPrice, owned, of);
     }
 
-    /// <summary>Whether the store leaves a bundle out instead of showing it as not for sale: one made only of ammunition while `unlimited_ammo` is on, or one that lists a fuel while `unlimited_fuel` is.</summary>
+    /// <summary>Whether the store leaves a bundle out instead of showing it as not for sale: one `store_items` took out of the store, one made only of ammunition while `unlimited_ammo` is on, or one that lists a fuel while `unlimited_fuel` is.</summary>
     bool LeftOut(JsonNode b)
     {
         long[] ids = [.. Arr(b["items"]).Select(x => Py.L(x))];
-        return ids.Any(IsUnlimitedFuel) || UnlimitedAmmo && ids.Length > 0 && ids.All(i => items.GetValueOrDefault(i) is { } item && IsUnlimitedAmmo(item));
+        return Py.Truthy(b["hidden"]) || ids.Any(IsUnlimitedFuel) || UnlimitedAmmo && ids.Length > 0 && ids.All(i => items.GetValueOrDefault(i) is { } item && IsUnlimitedAmmo(item));
     }
 
     /// <summary>`GET /account/bundles`: what each bundle <see cref="StoreCatalogue"/> lists costs this account now, `{bundles: [{id, price, owned, of, buyable}]}`: `price` is the server's own (<see cref="Offer"/>), `owned` of `of` items are
@@ -168,7 +168,7 @@ public sealed partial class State
     {
         using var con = Con(account);
         var bundles = new JsonArray();
-        foreach (var b in Arr(G(application, "bundles", null)).Where(x => !LeftOut(x!)))
+        foreach (var b in Shop.Bundles.Where(x => !LeftOut(x)))
         {
             var offer = Offer(con, b!);
             bundles.Add(new JsonObject

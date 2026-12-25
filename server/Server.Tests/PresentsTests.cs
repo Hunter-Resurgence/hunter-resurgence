@@ -500,6 +500,24 @@ public class PresentsTests : StateTestBase
         Assert.Contains("Test present hediyesi 2: Test Beanie sende var: 400 gm$.", Toasts(ME));
     }
 
+    /// <summary>#2510: a gift owned already pays back 40 % of the gm$ price `store_items` set, and never more than a copy costs in the store.</summary>
+    [Theory]
+    [InlineData(false, 200.0)]
+    [InlineData(true, 50.0)]  // a 90 % sale: a copy costs 50 gm$
+    public void TestAGiftOwnedAlreadyPaysBackByThePriceInForce(bool sale, double paid)
+    {
+        state = New();
+        state.ConnectReply(ME);
+        Hb(ME, Pickup(1, 1032), Pickup(2, 1032), Pickup(3, 1034));  // the first tier: the beanie
+        state.LoadStoreItems(JsonNode.Parse("""{"items": {"901": {"gm": 500}}}"""));
+        if (sale)
+            state.LoadStoreSales(JsonNode.Parse("""[{"name": "Most", "from": "2000-01-01T00:00:00Z", "until": "2100-01-01T00:00:00Z", "percent": 90, "currencies": ["gm"], "items": [901]}]"""));
+
+        Hb(ME, Pickup(4, 1034), Pickup(5, 1034));  // the second tier: the beanie once more
+
+        Assert.Equal(paid, state.WalletPage(ME, "gm", 0).Single(r => (string)r!["summary"]! == "Test present gift (Test Beanie)")!["amount"]!.GetValue<double>());
+    }
+
     [Fact]
     public void TestATierPassedGivesEachQualifiedContributorItsItemOnceAndTheSellBackFallbackWhenOwned()
     {

@@ -1,0 +1,272 @@
+// The operator's changes to what the store sells and for how much (settings.json `store_items`, docs/server.md#store-items): made once per change, on copies of the
+// catalogue's items and bundles, and swapped in one step. Every reader takes the items and bundles in force (`items`, `Shop`); the catalogue as loaded stays what it was,
+// for what was bought or given before the change.
+using System.Collections.Concurrent;
+using System.Text.Json.Nodes;
+
+namespace Resurgence.Server;
+
+/// <summary>One entry of `store_items`; what is null stays as the catalogue has it.</summary>
+public sealed record StoreEntry(bool? Buyable, long? Em, long? Gm)
+{
+    /// <summary>The highest price an entry takes: 17 times it times a purchase's count is still a whole number a wallet holds.</summary>
+    public const long Most = 1_000_000_000;
+
+    /// <summary>The entries of the setting by id, none for a missing setting. InvalidDataException names the key that is wrong.</summary>
+    public static (Dictionary<long, StoreEntry> Items, Dictionary<long, StoreEntry> Bundles) Parse(JsonNode? node)
+    {
+        var (items, bundles) = (new Dictionary<long, StoreEntry>(), new Dictionary<long, StoreEntry>());
+        if (node is null)
+            return (items, bundles);
+        foreach (var (block, rows) in node as JsonObject ?? throw new InvalidDataException("store_items: an object with `items` and/or `bundles`"))
+        {
+            var (into, bundle) = block switch
+            {
+                "items" => (items, false),
+                "bundles" => (bundles, true),
+                _ => throw new InvalidDataException($"store_items.{block}: unknown key (items, bundles)"),
+            };
+            foreach (var (key, row) in rows as JsonObject ?? throw new InvalidDataException($"store_items.{block}: an object of entries by id"))
+            {
+                var where = $"store_items.{block}.{key}";
+                if (!Py.IsDigit(key) || !long.TryParse(key, out var id))
+                    throw new InvalidDataException($"{where}: the key is an id, a whole number");
+                var entry = new StoreEntry(null, null, null);
+                foreach (var (name, value) in row as JsonObject ?? throw new InvalidDataException($"{where}: an object with buyable, em and/or gm"))
+                    entry = name switch
+                    {
+                        "buyable" => entry with { Buyable = Py.IsBool(value) ? Py.Truthy(value) : throw new InvalidDataException($"{where}.buyable: true or false") },
+                        "em" => entry with { Em = Price(value, $"{where}.em") },
+                        "gm" when !bundle => entry with { Gm = Price(value, $"{where}.gm") },
+                        "gm" => throw new InvalidDataException($"{where}.gm: a bundle's gm$ price is {State.GmPerEm} x its em$ price; give em"),
+                        _ => throw new InvalidDataException($"{where}.{name}: unknown key (buyable, em{(bundle ? "" : ", gm")})"),
+                    };
+                if (!into.TryAdd(id, entry))
+                    throw new InvalidDataException($"{where}: {id} is listed twice");
+            }
+        }
+        return (items, bundles);
+    }
+
+    static long Price(JsonNode? value, string where) =>
+        Py.IsInt(value) && Py.D(value) is >= 0 and <= Most ? Py.L(value) : throw new InvalidDataException($"{where}: a whole number from 0 to {Most}");
+}
+
+public sealed partial class State
+{
+    /// <summary>The items and bundles of one `store_items` setting. Nothing in it is written after it is made: a request reads one from start to end.</summary>
+    sealed class Shelf
+    {
+        public required Dictionary<long, JsonObject> Items { get; init; }  // the catalogue's, the named ones copied and changed
+        public required JsonObject[] Rows { get; init; }  // the same, in the catalogue's order
+        public required JsonObject[] Bundles { get; init; }
+        public Dictionary<long, StoreEntry> ItemEntries { get; init; } = [];
+        public Dictionary<long, StoreEntry> BundleEntries { get; init; } = [];
+        public readonly ConcurrentDictionary<(SaleSet Sales, int Sale, long Start), Dictionary<long, double>> Picks = new();  // the sales' picks: they depend on the items (StoreSales.cs)
+    }
+
+    static readonly string[] StoreFields = ["price", "silver_price", "notbuyable", "hidden"];  // what an item's entry writes
+
+    readonly Shelf catalogueShelf;  // the catalogue as loaded
+    volatile Shelf inForce;
+    readonly AsyncLocal<Shelf?> pinned = new();  // the one a request started with
+    Shelf Shop => pinned.Value ?? inForce;
+
+    /// <summary>The store items in force, by id.</summary>
+    Dictionary<long, JsonObject> items => Shop.Items;
+
+    /// <summary>The catalogue's own store, from the items the constructor read.</summary>
+    Shelf CatalogueStore(Dictionary<long, JsonObject> read) => new()
+    {
+        Items = read,
+        Rows = [.. Arr(G(application, "items", null)).OfType<JsonObject>()],
+        Bundles = [.. Arr(G(application, "bundles", null)).OfType<JsonObject>()],
+    };
+
+    /// <summary>Called as a request starts (ServerApp.cs): it sees the store in force now until it ends, whatever is loaded meanwhile.</summary>
+    public void PinStore() => pinned.Value = inForce;
+
+    /// <summary>The store `store_items` makes of the catalogue (the catalogue's own for no entry). InvalidDataException: the key that is wrong and why.</summary>
+    Shelf Stock(JsonNode? setting)
+    {
+        var (entries, bundleEntries) = StoreEntry.Parse(setting);
+        if (entries.Count == 0 && bundleEntries.Count == 0)
+            return catalogueShelf;
+        var stocked = new Dictionary<long, JsonObject>(catalogueShelf.Items);
+        foreach (var (id, entry) in entries)
+            stocked[id] = StockItem(id, entry);
+        var bundles = catalogueShelf.Bundles.ToArray();
+        foreach (var (id, entry) in bundleEntries)
+        {
+            var at = Array.FindIndex(bundles, b => Py.Eq(b["id"], id));
+            if (at < 0)
+                throw new InvalidDataException($"store_items.bundles.{id}: the catalogue has no bundle {id}");
+            bundles[at] = StockBundle(id, entry, bundles[at]);
+        }
+        return new()
+        {
+            Items = stocked, Rows = [.. catalogueShelf.Rows.Select(r => entries.ContainsKey(Py.L(r["id"])) ? stocked[Py.L(r["id"])] : r)], Bundles = bundles,
+            ItemEntries = entries, BundleEntries = bundleEntries,
+        };
+    }
+
+    /// <summary>A price written as the catalogue writes the one it replaces (a bundle's are floats).</summary>
+    static JsonNode Number(JsonNode? was, long value) => Py.IsFloat(was) ? JsonValue.Create((double)value) : JsonValue.Create(value);
+
+    /// <summary>A copy of the catalogue's item with the entry on it. `buyable: false` takes it out of the store (not for sale, not shown); what it is worth in gm$ stays, so a present or a reward that pays it in gm$ still does.</summary>
+    JsonObject StockItem(long id, StoreEntry entry)
+    {
+        var where = $"store_items.items.{id}";
+        if (!catalogueShelf.Items.TryGetValue(id, out var was))
+            throw new InvalidDataException($"{where}: the catalogue has no item {id}");
+        if (Is(G(was, "type", null), SERVICE))
+            throw new InvalidDataException($"{where}: a service, which the store does not sell");
+        if (id is TaxidermyItem or SkullItem)
+            throw new InvalidDataException($"{where}: the taxidermy's price is the facts file's (`taxidermy`), not the store's");
+        var item = (JsonObject)was.DeepClone();
+        if (entry.Em is { } em)
+            item["price"] = Number(was["price"], em);
+        if (entry.Gm is { } gm)
+            item["silver_price"] = Number(was["silver_price"], gm);
+        if (entry.Buyable == false)
+        {
+            if (entry.Gm is null && Listed(item, "silver_price") is > 0 and var worth)
+                item["silver_price"] = Number(was["silver_price"], worth);
+            (item["notbuyable"], item["hidden"]) = (1, 1);
+            return item;
+        }
+        if (entry.Buyable == true)
+            (item["notbuyable"], item["hidden"]) = (0, 0);
+        if (Py.Truthy(G(item, "notbuyable", null)) || Py.Truthy(G(item, "hidden", null)))
+            return item;  // not for sale, as before: only what it is worth changed
+        if (entry.Em == 0 || entry.Gm == 0)
+            throw new InvalidDataException($"{where}.{(entry.Em == 0 ? "em" : "gm")}: a price of 0 for something for sale");
+        // put on sale by this entry: an em$ price the catalogue has must be a real one, since the game buys at an em$ price of 0
+        var newly = Py.Truthy(G(was, "notbuyable", null)) || Py.Truthy(G(was, "hidden", null));
+        if (newly && Listed(item, "price") < 1 && (item["price"] is not null || Listed(item, "silver_price") < 1))
+            throw new InvalidDataException($"{where}.em: missing; the catalogue has no price for this item, so it is not put on sale without one");
+        return item;
+    }
+
+    JsonObject StockBundle(long id, StoreEntry entry, JsonObject was)
+    {
+        var where = $"store_items.bundles.{id}";
+        foreach (var listed in Arr(G(was, "items", null)).Select(x => Py.L(x)))
+            if (!catalogueShelf.Items.TryGetValue(listed, out var item))
+                throw new InvalidDataException($"{where}: the bundle lists item {listed}, which the catalogue lacks");
+            else if (Is(G(item, "type", null), SERVICE))
+                throw new InvalidDataException($"{where}: the bundle lists a service (item {listed}), which the store does not sell");
+        var bundle = (JsonObject)was.DeepClone();
+        if (entry.Em is { } em)
+            bundle["price"] = Number(was["price"], em);
+        if (entry.Buyable == false)
+            bundle["hidden"] = 1;
+        else if (entry.Em == 0 || entry.Buyable == true && Whole(bundle["price"]) < 1)
+            throw new InvalidDataException($"{where}.em: a price of 0 for something for sale");
+        return bundle;
+    }
+
+    /// <summary>Whether `store_items` fits the catalogue: InvalidDataException names the key that does not. Nothing changes.</summary>
+    public void CheckStoreItems(JsonNode? setting) => Stock(setting);
+
+    /// <summary>Puts `store_items` in force, the whole of it or nothing (InvalidDataException). Returns one line per item and bundle that is now different, with the old and the new values.</summary>
+    public string[] LoadStoreItems(JsonNode? setting)
+    {
+        var (was, next) = (inForce, Stock(setting));
+        inForce = next;
+        return [.. was.ItemEntries.Keys.Union(next.ItemEntries.Keys).Order()
+            .Select(id => (What: $"item {id} \"{StoreName(id)}\"", Old: StoreValues(was.Items[id]), New: StoreValues(next.Items[id])))
+            .Concat(was.BundleEntries.Keys.Union(next.BundleEntries.Keys).Order()
+                .Select(id => (What: $"bundle {id} \"{BundleLabel(id)}\"", Old: BundleValues(Bundle(was, id)), New: BundleValues(Bundle(next, id)))))
+            .Where(x => x.Old != x.New)
+            .Select(x => $"store_items: {x.What}: {Change(x.Old, x.New)}")];
+    }
+
+    /// <summary>`admin store-items`: every entry of the setting with the name and the old (the catalogue's) and new values. InvalidDataException for a setting that does not fit the catalogue.</summary>
+    public List<string> StoreItemsReport(JsonNode? setting)
+    {
+        var shelf = Stock(setting);
+        if (ReferenceEquals(shelf, catalogueShelf))
+            return ["store_items: no entry; the store sells what the catalogue says, at its prices"];
+        var lines = new List<string>();
+        foreach (var (id, entry) in shelf.ItemEntries.OrderBy(x => x.Key))
+        {
+            var (was, now) = (catalogueShelf.Items[id], shelf.Items[id]);
+            var (old, values) = (StoreValues(was), StoreValues(now));
+            var note = "";
+            if (entry.Em is not null && entry.Gm is null && values.Gm > 0)
+                note = Whole(G(was, "silver_price", null)) >= 1 ? $" (no gm given: gm$ stays {values.Gm}, the catalogue's own)" : $" (no gm given: gm$ is {GmPerEm} x em$)";
+            if (!values.ForSale && entry.Buyable is null && (entry.Em ?? entry.Gm) is not null)
+                note += " (not for sale; \"buyable\": true sells it)";
+            lines.Add($"item {id} \"{StoreName(id)}\": {Change(old, values)}{note}");
+        }
+        foreach (var id in shelf.BundleEntries.Keys.Order())
+            lines.Add($"bundle {id} \"{BundleLabel(id)}\": {Change(BundleValues(Bundle(catalogueShelf, id)), BundleValues(Bundle(shelf, id)))}");
+        return lines;
+    }
+
+    static JsonObject Bundle(Shelf shelf, long id) => shelf.Bundles.First(b => Py.Eq(b["id"], id));
+
+    (long Em, long Gm, bool ForSale) StoreValues(JsonObject item) => (Listed(item, "price"), Listed(item, "silver_price"), Buyable(item));
+
+    (long Em, long Gm, bool ForSale) BundleValues(JsonObject bundle) => (Whole(bundle["price"]), BundleGmList(bundle), BundleSale(bundle) is not null);
+
+    static string Change((long Em, long Gm, bool ForSale) old, (long Em, long Gm, bool ForSale) now) =>
+        $"em$ {old.Em} -> {now.Em}, gm$ {old.Gm} -> {now.Gm}, {ForSale(old.ForSale)} -> {ForSale(now.ForSale)}";
+
+    static string ForSale(bool forSale) => forSale ? "for sale" : "not for sale";
+
+    string StoreName(long id) => ItemName(id) + (Py.IsStr(items[id]["variationname"]) && (string)items[id]["variationname"]! is { Length: > 0 } finish ? $" ({finish})" : "");
+
+    string BundleLabel(long id) => Bundle(Shop, id)["name"] is { } name && Py.IsStr(name) ? (string)name! : "";
+
+    /// <summary>The game's catalogue with the store in force: the changed items' prices and sale flags and the bundles' prices written in, a bundle taken out of the store removed. True when it changed something.</summary>
+    bool Restock(JsonObject catalogue)
+    {
+        var shelf = Shop;
+        if (ReferenceEquals(shelf, catalogueShelf))
+            return false;
+        foreach (var item in Arr(G(catalogue, "items", null)).OfType<JsonObject>())
+            if (item["id"] is { } n && shelf.ItemEntries.ContainsKey(Py.L(n)))
+                foreach (var key in StoreFields)
+                    if (shelf.Items[Py.L(n)].TryGetPropertyValue(key, out var value))
+                        item[key] = value?.DeepClone();
+        var bundles = Arr(G(catalogue, "bundles", null));
+        for (var i = bundles.Count - 1; i >= 0; i--)
+            if (bundles[i] is JsonObject b && b["id"] is { } n && shelf.BundleEntries.TryGetValue(Py.L(n), out var entry))
+                if (entry.Buyable == false)
+                    bundles.RemoveAt(i);
+                else if (entry.Em is not null)
+                    b["price"] = Bundle(shelf, Py.L(n))["price"]!.DeepClone();
+        return true;
+    }
+
+    /// <summary>The offline game's catalogue: the file with the store in force (<see cref="Restock"/>), the file itself without `store_items`.</summary>
+    public byte[] StockedCatalogue(byte[] catalogue) =>
+        !ReferenceEquals(Shop, catalogueShelf) && JsonNode.Parse(catalogue) is JsonObject parsed && Restock(parsed) ? Py.DumpBytes(parsed) : catalogue;
+
+    // What each account's game showed when it started: a purchase from the game carries no price, so one that got dearer since is refused, not charged. The game
+    // session's token names the start of the game (its first connect); a game that sends none is taken as started at each connect. Forgotten by a restart of the server.
+    readonly ConcurrentDictionary<long, (string? Session, Shelf Shelf)> onScreen = new();
+
+    void NoteShown(long account, string? session)
+    {
+        if (session is null || !onScreen.TryGetValue(account, out var held) || held.Session != session)
+            onScreen[account] = (session, Shop);
+    }
+
+    /// <summary>Whether the item costs more now than in the store the account's game started with: today's sales on both.</summary>
+    bool DearerThanShown(long account, long itemId, string key)
+    {
+        if (!onScreen.TryGetValue(account, out var held) || held.Shelf == Shop || !held.Shelf.Items.TryGetValue(itemId, out var was) || !items.TryGetValue(itemId, out var item))
+            return false;
+        var (now, pin) = (Price(item, key), pinned.Value);
+        pinned.Value = held.Shelf;  // the sales' picks of that store
+        try { return now > Price(was, key); }
+        finally { pinned.Value = pin; }
+    }
+
+    /// <summary><paramref name="worth"/> gm$ paid for a copy the player cannot get, or gives back, but never more than the store asks for one in gm$ at this moment (a sale included).</summary>
+    long AtMostStorePrice(long itemId, long worth) =>
+        items.GetValueOrDefault(itemId) is { } item && StoreSells(item, "silver_price") ? Math.Min(worth, Price(item, "silver_price")) : worth;
+}

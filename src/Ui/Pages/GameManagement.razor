@@ -202,7 +202,8 @@
         busy = true;
         try
         {
-            var r = await Service.RefillAsync(f.Id, currency, topUp, baitCost);
+            var shown = currency switch { "em" => feeders.RefillPrice.Em, "gm" => feeders.RefillPrice.Gm, _ => (int?)null };  // a pack pays no price
+            var r = await Service.RefillAsync(f.Id, currency, topUp, baitCost, shown);
             error = r.Error;
             feeders = await Service.FeedersAsync();  // also after a refusal: the button then shows the cost now
         }

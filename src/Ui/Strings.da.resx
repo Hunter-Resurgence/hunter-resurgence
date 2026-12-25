@@ -863,6 +863,7 @@
   <data name="Store.Complete" xml:space="preserve"><value>Købet er gennemført!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>God fornøjelse med {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Hovsa.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Prisen er ændret. Tjek den nye pris, og køb igen.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Luk</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Du sparer</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Min tegnebog</value></data>

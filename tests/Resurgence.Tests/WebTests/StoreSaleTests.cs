@@ -18,7 +18,7 @@ public sealed class StoreSaleTests : UiContext
         public Task<StoreBundle?> BundleAsync(int id) => Task.FromResult(bundle);
         public Task<StoreProblem> ProblemAsync(bool again = false) => Task.FromResult(StoreProblem.None);
         public void RefreshOwned() { }
-        public Task<Result> BuyAsync(int id, bool bundle, bool gms, int count = 1) => Task.FromResult(Result.Success);
+        public Task<Result> BuyAsync(int id, bool bundle, bool gms, int count = 1, int? price = null) => Task.FromResult(Result.Success);
     }
 
     static readonly StoreSale Weekend = new("Made-up weekend", 25, new(2026, 11, 30, 7, 0, 0, TimeSpan.Zero));
