@@ -273,7 +273,7 @@ a { transition: color var(--t-fast) var(--ease); }
 @starting-style { [popover]:popover-open { opacity: 0; transform: translateY(-4px); } }
 .pop { position: fixed; min-width: 158px; max-height: min(var(--pop-max, 100vh), 50dvh - 44px); padding: 6px 0; border: 0; border-radius: var(--r-2); background: var(--surface-3); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
 /* position-try-options is the property's name before Chromium 128 */
-@supports (top: anchor(bottom)) { .pop { inset: auto; top: anchor(bottom); left: anchor(left); min-width: max(158px, anchor-size(width)); margin: 4px 0 0; position-try-options: flip-block; position-try-fallbacks: flip-block; } }
+@supports (top: anchor(bottom)) { .pop { inset: auto; top: anchor(bottom); left: anchor(left); min-width: max(158px, anchor-size(width)); margin: 4px 0 0; position-try-options: flip-block, flip-inline, flip-block flip-inline; position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline; } }
 /* no anchor positioning (Chromium before 125): the list keeps the browser's own popover place, the middle of the window, and scrolls inside it */
 @supports not (top: anchor(bottom)) { .pop { max-height: min(var(--pop-max, 100vh), 100% - 32px); box-shadow: var(--shadow-dropdown); } }
 .pop li { margin: 0; padding: 0; list-style: none; }
