@@ -375,12 +375,13 @@ test('a second rollback neither brings the bad release back nor goes two version
   refused(dir, /no rollback, nothing changed: the running b was itself put back\./);
 });
 
-test('a rollback whose checks failed cannot be turned around by running it again', () => {
+test('a rollback whose checks failed goes on to the same version when run again, never back', () => {
   const dir = released('c', 1, [['b', 1], ['c', 1]], { 'answers-news': slow });
   assert.equal(rollout(dir, ['rollback'], { PACE: '10' }).status, 1);
   runs(dir, 'b', 1);
-  writeFileSync(join(dir, 'log'), '');
-  refused(dir, /the running b was itself put back\./);
+  const r = rollout(dir, ['rollback'], { PACE: '10' });
+  assert.match(r.out, /rolling back from c to b/);
+  runs(dir, 'b', 1);
 });
 
 test('rollback named after a release acts only while that release runs', () => {
