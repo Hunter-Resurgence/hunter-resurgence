@@ -23,7 +23,7 @@ if [ -n "\${STUCK:-}" ]; then
   case "$*" in "compose ps -q server"|"run "*) trap '' TERM; exec /bin/sleep 90;; esac
 fi
 case "$*" in
-  "compose pull") [ -z "\${PULLFAIL:-}" ] || exit 1;;
+  "compose pull") [ -z "\${CUT:-}" ] || { kill -TERM $PPID; exit 1; }; [ -z "\${PULLFAIL:-}" ] || exit 1;;
   "image inspect "*) [ -z "\${GONE:-}" ] || exit 1;;
   "compose up -d --no-deps server") [ -z "\${FIRSTFAIL:-}" ] || exit 1;;
   "compose run "*) [ "\${PROBE:-ok}" = ok ] || { echo 'System.InvalidOperationException: the database is from a newer server (schema 9, this one knows 8)'; exit 134; };;
@@ -37,7 +37,7 @@ case "$*" in
     code=$2; mode=$3; shift 4
     [ "$mode" != report ] || set -- "$folder"
     exec "$PYTHON" -c "$code" "$mode" state.db "$@";;
-  "compose up -d") [ -z "\${UPFAIL:-}" ] || exit 1;;
+  "compose up -d") echo "\${SERVER_TAG:-}" >> upenv; [ -z "\${UPFAIL:-}" ] || exit 1;;
   "compose ps -a"*)
     [ -z "\${LOADING:-}" ] || [ "$(cat now)" -ge "$LOADING" ] || { echo 'server running starting'; exit; }
     [ -z "\${AGAIN:-}" ] || [ "$(grep -c 'compose up -d \\[' log)" -lt 2 ] || PS=$AGAIN
@@ -65,6 +65,9 @@ max=$(printf '%s\\n' "$*" | sed -n 's/.*--max-time \\([0-9]*\\).*/\\1/p')
 head -n 1 $f | awk -v max="$max" 'max != "" && $2 + 0 > max + 0 {printf "000 %.3f\\n", max + 0.001; next} {print}'
 [ "$(wc -l < $f)" -le 1 ] || sed -i 1d $f`,
   date: 'cat now',
+  // FULL: a full disk, `sed -i` on .env fails: always, or once the log has a line matching it
+  sed: `case "$*" in -i*" .env") case \${FULL:-} in '') ;; always) exit 1;; *) ! grep -q "$FULL" log || exit 1;; esac;; esac
+PATH=/usr/bin:/bin exec sed "$@"`,
   // LOCKED: another roll-out holds rollout.lock
   flock: '[ -z "\${LOCKED:-}" ]',
   // KILL: the signal the caller (the measurement) gets while it sleeps
@@ -372,7 +375,7 @@ test('a second rollback neither brings the bad release back nor goes two version
   const dir = released('c', 1, [['a', 1], ['b', 1], ['c', 1]]);
   assert.equal(rollout(dir, ['rollback']).status, 0);
   writeFileSync(join(dir, 'log'), '');
-  refused(dir, /no rollback, nothing changed: the running b was itself put back\./);
+  refused(dir, /no rollback, nothing changed: what ran before the running b is not noted/);
 });
 
 test('a rollback whose checks failed goes on to the same version when run again, never back', () => {
@@ -459,6 +462,62 @@ test('rollback by hand ends the measurement of the release it leaves before it c
   mkdirSync(join(dir, 'rollout-record/1-1'), { recursive: true });
   assert.equal(rollout(dir, ['rollback']).status, 0);
   assert.ok(existsSync(join(dir, 'rollout-record/1-1/stop')));
+});
+
+test('a full disk stops a rollback with an error before anything is recreated', () => {
+  const dir = released('c', 1, [['b', 1], ['c', 1]]);
+  const r = rollout(dir, ['rollback'], { FULL: 'always' });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /::error::cannot write \.env or replaced/);
+  assert.doesNotMatch(r.out, /rolled back from/);
+  assert.doesNotMatch(read(dir, 'log'), /compose (up|pull|stop)/);
+  runs(dir, 'c', 1);
+});
+
+test('when .env cannot be written on the way back, compose gets the previous tags all the same', () => {
+  const dir = released('c', 1, [['b', 1], ['c', 1]], { 'rollback-level': '1\n' });
+  const r = rollout(dir, ['e'], { FULL: 'compose run', PS: 'web running healthy\\nserver restarting \\ncaddy running\\n' });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /the previous images start with their tags given to compose[^\n]*SERVER_TAG=c/);
+  assert.equal(read(dir, 'upenv').trim().split('\n').at(-1), 'c');
+});
+
+test('a deploy cut off during its pull leaves the state of what runs', () => {
+  const dir = released('c', 1, [['b', 1], ['c', 1]]);
+  // the order of the lines in .env does not matter
+  const state = () => [read(dir, '.env').split('\n').sort(), read(dir, 'replaced')];
+  const before = state();
+  assert.notEqual(rollout(dir, ['e'], { CUT: '1' }).status, 0);
+  assert.deepEqual(state(), before);
+});
+
+test('a deploy run again after it was cut off goes back to what ran before it, not to itself', () => {
+  // .env already names d; c is what was healthy
+  const dir = released('d', 1, [['c', 1]], { replaced: 'd c c 1\n' });
+  const r = rollout(dir, ['d'], { PS: 'web running healthy\\nserver restarting \\ncaddy running\\n' });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /back to the previous images/);
+  runs(dir, 'c', 1);
+});
+
+test('a rollback that worked but is slow says so, and a second one names both versions', () => {
+  const dir = released('c', 1, [['b', 1], ['c', 1]], { 'answers-news': slow });
+  const r = rollout(dir, ['rollback'], { PACE: '10' });
+  assert.match(r.out, /::error::rolled back to b and its server runs/);
+  assert.doesNotMatch(r.out, /discord-release-threads|nothing rolled back/);
+  writeFileSync(join(dir, 'log'), '');
+  refused(dir, /the rollback from c to b is not finished[^\n]*sh rollout\.sh rollback c/, ['b']);
+});
+
+test('a rollback takes each image of the older version, the punch-through one too, and puts its own back', () => {
+  const files = () => ({ ...images(['c', 'b']), 'images-natpt': 'f2 i2\nf1 i1\n', versions: 'b b f1 1\nc c f2 1\n', replaced: 'c b f1 1\n' });
+  const back = host({ running: 'c', natpt: 'f2', level: 1, files: files() });
+  assert.equal(rollout(back, ['rollback']).status, 0);
+  assert.match(read(back, '.env'), /^SERVER_TAG=b\n(.*\n)*NATPT_TAG=f1$/m);
+  const broken = host({ running: 'c', natpt: 'f2', level: 1, files: files() });
+  assert.equal(rollout(broken, ['rollback'], { PS: 'web running healthy\\nserver restarting \\ncaddy running\\n' }).status, 1);
+  assert.match(read(broken, '.env'), /^NATPT_TAG=f2$/m);
+  assert.match(read(broken, '.env'), /^SERVER_TAG=c$/m);
 });
 
 test('while another roll-out runs, neither a deploy nor a rollback touches anything', () => {

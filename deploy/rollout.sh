@@ -197,18 +197,25 @@ listed() { awk -v s="$1" 'NF >= 3 && $2 == s {f = 1} END {exit !f}' versions 2> 
 if [ "$mode" = rollback ]; then
 	refuse() { echo "::error::no rollback, nothing changed: $1"; exit 1; }
 	# a rollback that was cut off, or left its target failing, goes on: the way back is still the version it started from
+	unfinished=
 	if [ "$r_state" = rollback ] && { [ "$r_to" = "$prev_server" ] || [ "$r_from" = "$prev_server" ]; }; then
 		prev_server=$r_from
 		prev=$(printf '%s\n' "WEB_TAG=$r_from" "SERVER_TAG=$r_from" "NATPT_TAG=$r_natpt")
 		prev_level=${r_level#-}
 		sha=$r_to
+		unfinished=1
 	else
 		choose="Healthy versions, oldest first: $(awk 'NF >= 3 {printf "%s ", $2}' versions 2> /dev/null); to go to one of them, deploy it by tag (docs/deploy.md, \"Rollback\")"
 		[ "${r_to:-}" = "$prev_server" ] || refuse "it is not recorded what ran directly before $prev_server (the last roll-out did not stay, or is older than this command). $choose"
-		[ "$r_from" != - ] || refuse "the running $prev_server was itself put back. $choose"
+		[ "$r_from" != - ] || refuse "what ran before the running $prev_server is not noted: it is an earlier version rolled out again. $choose"
 		sha=$r_from
 	fi
-	case $prev_server in "$from"*) ;; *) refuse "the server runs $prev_server, not $from";; esac
+	case $prev_server in
+		"$from"*) ;;
+		*)
+			[ -z "$unfinished" ] || refuse "the rollback from $prev_server to $sha is not finished (SERVER_TAG in .env is what was last started): finish it with sh rollout.sh rollback $prev_server"
+			refuse "the server runs $prev_server, not $from";;
+	esac
 	read -r natpt level <<-EOF
 		$(awk -v s="$sha" 'NF >= 3 && $2 == s {n = $3; l = $4} END {print n, l}' versions 2> /dev/null)
 	EOF
@@ -225,14 +232,23 @@ else
 	[ -n "$level" ] || [ "$sha" != "$prev_server" ] || level=$prev_level
 	[ -n "$level" ] || [ -z "${ROLLOUT_ID:-}" ] || level=$(cat rollback-level 2> /dev/null)
 	case $level in *[!0-9]*) level=;; esac
+	# .env already names $sha, which never passed its checks: a roll-out of it was cut off or left in place, and the way back is what ran before it, not itself
+	if [ "$sha" = "$prev_server" ] && [ "${r_to:-}" = "$sha" ] && [ -z "$r_state" ] && [ "$r_from" != - ] && ! listed "$sha"; then
+		prev_server=$r_from
+		prev=$(printf '%s\n' "WEB_TAG=$r_from" "SERVER_TAG=$r_from" "NATPT_TAG=$r_natpt")
+		prev_level=${r_level#-}
+	fi
 fi
 new=$(printf '%s\n' "WEB_TAG=$sha" "SERVER_TAG=$sha" "NATPT_TAG=$natpt")
 # set while the server is stopped for the probe: whatever ends the script then (an error, a cancelled job, a dropped ssh session) removes the probe and starts the server it stopped
 stopped=
+# set from the first write of the new state until the first `up -d`: whatever ends the script then puts .env and `replaced` back, since nothing runs the new version yet
+unstarted=
+restore() { printf '%s\n' "$prev" | set_env "$prev_level"; printf '%s\n' "$was" > replaced; }
 # the folder of this roll-out's record (empty: none), and how the roll-out ended, for it
 record=
 verdict='failed (see the log of the deploy job)'
-trap '[ -z "$stopped" ] || { docker rm -f rollout-probe; docker compose start server; } > /dev/null 2>&1; [ -z "$record" ] || echo "$verdict" > "$record/done"' EXIT
+trap '[ -z "$unstarted" ] || restore; [ -z "$stopped" ] || { docker rm -f rollout-probe; docker compose start server; } > /dev/null 2>&1; [ -z "$record" ] || echo "$verdict" > "$record/done"' EXIT
 trap 'exit 1' HUP INT TERM PIPE
 
 # the services that are not running (restarting, exited) or whose own health check says so
@@ -300,6 +316,10 @@ manual() {
 # what the operator does with a release that runs: when only slow pages are left, finishing needs no restart, while running the deploy job again can restart the server (it rebuilds the images)
 left() {
 	if [ -z "$slow" ] || [ "$what" != "$slow" ]; then manual; return; fi
+	if [ "$mode" = rollback ]; then
+		echo "  once the pages are fast, finish without a restart: cd ~/web && sh rollout.sh $sha $natpt"
+		return
+	fi
 	echo "  do NOT re-run the deploy job: it can restart the server. Once the pages are fast, finish without a restart, then run the discord-release-threads workflow with the tag:"
 	echo "  cd ~/web && sh rollout.sh $sha $natpt"
 }
@@ -378,18 +398,24 @@ if [ "$mode" = rollback ]; then
 	done
 fi
 prev_natpt=$(printf '%s\n' "$prev" | sed -n 's/^NATPT_TAG=//p')
+unwritten() { echo "::error::cannot write .env or replaced in ~/web (a full disk?): nothing was recreated"; exit 1; }
+unstarted=1
 if [ "$mode" = rollback ]; then
-	echo "$sha $prev_server $prev_natpt ${prev_level:--} rollback" > replaced
+	echo "$sha $prev_server $prev_natpt ${prev_level:--} rollback" > replaced || unwritten
 elif [ "$sha" != "$prev_server" ]; then
 	# an earlier healthy version rolled out again is going back, so nothing is "before" it
-	if listed "$sha"; then echo "$sha - - -"; else echo "$sha $prev_server $prev_natpt ${prev_level:--}"; fi > replaced
+	if listed "$sha"; then echo "$sha - - -"; else echo "$sha $prev_server $prev_natpt ${prev_level:--}"; fi > replaced || unwritten
 fi
 printf '%s\n' "$new" | set_env "$level"
+# a failed write must not be taken for a roll-out: compose would run what .env still names, pass the checks and report success
+for line in $new ${level:+SERVER_LEVEL=$level}; do grep -qxF "$line" .env || unwritten; done
 # a rollback to images the host still has needs no registry
 if [ "$mode" != rollback ] || ! have_images; then
-	docker compose pull || { echo "::error::cannot pull the images of $sha: nothing changed"; printf '%s\n' "$prev" | set_env "$prev_level"; printf '%s\n' "$was" > replaced; exit 1; }
+	# the state goes back before the message: a lost SSH connection ends the script at the echo
+	docker compose pull || { restore; unstarted=; echo "::error::cannot pull the images of $sha: nothing changed"; exit 1; }
 fi
 record_start
+unstarted=
 if start; then
 	verdict=healthy
 	case $(cat replaced 2> /dev/null) in "$sha "*" rollback") echo "$sha - - -" > replaced;; esac
@@ -400,7 +426,11 @@ if start; then
 fi
 logs
 if server_healthy; then # the new server runs (its pages may be slow) and may have migrated the database: it stays, and so do the images that fail beside it
-	echo "::error::nothing rolled back: the server of $sha runs and is healthy (it may have migrated the database), what fails is $what. On the VPS, in ~/web:"
+	if [ "$mode" = rollback ]; then
+		echo "::error::rolled back to $sha and its server runs, but $what still fails $bound s after the start. On the VPS, in ~/web:"
+	else
+		echo "::error::nothing rolled back: the server of $sha runs and is healthy (it may have migrated the database), what fails is $what. On the VPS, in ~/web:"
+	fi
 	left
 	exit 1
 fi
@@ -415,6 +445,13 @@ docker rm -f rollout-probe > /dev/null 2>&1 # timeout stops the compose client, 
 if [ "$status" = 0 ]; then
 	echo "::error::the previous server opens the database: back to the previous images"
 	printf '%s\n' "$prev" | set_env "$prev_level"
+	# shellcheck disable=SC2086 # KEY=value words without spaces
+	for line in $prev; do
+		grep -qxF "$line" .env || { echo "::error::cannot write .env (a full disk?): the previous images start with their tags given to compose; put these into ~/web/.env before the next docker compose command:" $prev; break; }
+	done
+	# the environment wins over .env
+	# shellcheck disable=SC2086,SC2163 # each word is KEY=value
+	export $prev
 	[ "$mode" != rollback ] || printf '%s\n' "$was" > replaced
 	up; stopped=
 	verdict='rolled back to the previous images'
