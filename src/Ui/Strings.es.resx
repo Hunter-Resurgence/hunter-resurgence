@@ -283,6 +283,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Refugios:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Tiendas:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>No tienes ninguna tienda de campaña en esta reserva. Las tiendas de campaña que colocas en una reserva funcionan como puntos de aparición portátiles y como puntos de acceso al inventario. Consigue tus tiendas de campaña en la {0}tienda{1}.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Animales:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Acercar</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Alejar</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Mapa: arrastra para moverlo, usa la rueda del ratón o + / − para acercar o alejar, las flechas lo desplazan</value></data>
@@ -1001,6 +1002,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>Has bloqueado a este jugador: los mensajes que te envíe no se entregan.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Denunciar</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Denunciado. El operador de este servidor leerá el mensaje.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>¿Denunciar este mensaje?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Motivo (opcional)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Sin especificar</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Spam o publicidad</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Insultos o acoso</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Amenazas</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Otro</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Los avisos del servidor no se pueden responder aquí.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Configuración de la cuenta</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Avatar</value></data>

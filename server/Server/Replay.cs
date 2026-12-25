@@ -655,14 +655,15 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
                     ? $"url({m.Groups[1].Value}{PictureAlias}{u.AbsolutePath[StaticImg.Length..]}{u.Query}{u.Fragment}{m.Groups[1].Value})" : m.Value);
             return moved == was ? reply : NoCache(reply, Encoding.Latin1.GetBytes(moved));
         }
-        public static Reply Apply(Req r, Reply reply, PageTexts pages)
+        public static Reply Apply(Req r, Reply reply, PageTexts pages, State? state)
         {
             if (reply.Status != 200 || r.Method != "GET") return reply;
             if (r.Path == "/client")
             {
                 var was = Encoding.Latin1.GetString(reply.Body);
                 var page = TrackerIds.Replace(Token.Replace(was, "$1?t=" + Version), "$1\"\"");
-                if (ReplaceOnce(page, ClientPageSrc, ref warnedPage, "the in-game page's head") is { } styled) page = styled;
+                if (ReplaceOnce(page, ClientPageSrc, ref warnedPage, "the in-game page's head") is { } styled)
+                    page = state is null ? styled : styled.Insert(styled.IndexOf(LocaleSeed, StringComparison.Ordinal) + LocaleSeed.Length, state.ReserveListScript());  // after the script whose promise it waits for
                 if (ReplaceOnce(page, ClientFontsSrc, ref warnedClientFonts, "the in-game page's Google Fonts links") is { } fonted) page = fonted;
                 return page == was ? reply : NoCache(reply, Encoding.Latin1.GetBytes(page));
             }
@@ -925,7 +926,7 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
         }
 
         /// <summary>The reply for a file, with the server's changes of the page's files (<see cref="TimerFix"/>).</summary>
-        Reply AsAFile(Req r) => TimerFix.Apply(r, NoStoreMiss(Served(r)), PageTexts);
+        Reply AsAFile(Req r) => TimerFix.Apply(r, NoStoreMiss(Served(r)), PageTexts, State);
 
         /// <summary>A miss may be answered later (a picture the server learns to serve), so the client must not keep it in its disk cache.</summary>
         static Reply NoStoreMiss(Reply reply) =>

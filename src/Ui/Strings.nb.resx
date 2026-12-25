@@ -283,6 +283,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Jakthytter:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Telt:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Du har ingen telt i dette reservatet. Telt du setter opp i et reservat, fungerer som flyttbare startpunkter og tilgangspunkter til inventaret. Skaff deg telt i {0}butikken{1}.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Dyr:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Zoom inn</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Zoom ut</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Kart: dra for å flytte, bruk musehjulet eller + / − for å zoome, piltastene flytter kartet</value></data>
@@ -1001,6 +1002,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>Du har blokkert denne spilleren: meldingene vedkommende sender deg, blir ikke levert.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Rapporter</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Rapportert. Operatøren av denne serveren leser meldingen.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Vil du rapportere denne meldingen?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Årsak (valgfritt)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Ikke oppgitt</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Søppelpost eller reklame</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Fornærmelser eller trakassering</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Trusler</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Annet</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Varsler fra serveren kan ikke besvares her.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Kontoinnstillinger</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Avatar</value></data>
