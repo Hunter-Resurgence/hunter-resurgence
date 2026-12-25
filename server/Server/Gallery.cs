@@ -268,12 +268,30 @@ public sealed partial class State
     }
 
     /// <summary>The account's gallery as a zip of its pictures. ponytail: built in memory; stream it if galleries grow past a few hundred MiB.</summary>
-    public byte[] GalleryZip(long account)
+    public const int ZipsAtOnce = 8;
+
+    readonly HashSet<long> zipping = [];
+
+    /// <summary>A zip of the account's gallery is being made: false while one of this account is, or <see cref="ZipsAtOnce"/> are. <see cref="LeaveZip"/> ends it.</summary>
+    public bool EnterZip(long account)
+    {
+        lock (zipping)
+            return zipping.Count < ZipsAtOnce && zipping.Add(account);
+    }
+
+    public void LeaveZip(long account)
+    {
+        lock (zipping)
+            zipping.Remove(account);
+    }
+
+    /// <summary>`cancel`: the request is gone, the rest of the pictures is not read (what is returned then goes to nobody).</summary>
+    public byte[] GalleryZip(long account, CancellationToken cancel = default)
     {
         PictureReads.TurnWait.Value = TimeSpan.FromSeconds(30);  // one refused picture fails the whole zip: it rather waits for a busy moment to pass
         try
         {
-            return Zipped(account);
+            return Zipped(account, cancel);
         }
         finally
         {
@@ -281,12 +299,13 @@ public sealed partial class State
         }
     }
 
-    byte[] Zipped(long account)
+    byte[] Zipped(long account, CancellationToken cancel)
     {
         using var ms = new MemoryStream();
         using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, true))
             foreach (var (owner, row, ts) in GalleryRows(account))
             {
+                if (cancel.IsCancellationRequested) break;
                 var name = Path.GetFileName((string)row["url"]!);
                 if (PhotoBytes($"{PHOTO_PREFIX}{owner}/{name}") is { } bytes)
                 {

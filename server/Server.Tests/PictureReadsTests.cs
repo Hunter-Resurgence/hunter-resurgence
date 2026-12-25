@@ -190,7 +190,7 @@ public class PictureReadLimitsTests
         var store = Store(Limits with { BreakerFailures = 5, Timeout = TimeSpan.FromMilliseconds(100) });
         held.Stalls = true;
         for (var i = 0; i < 6; i++)
-            Assert.Equal(2, Asks(() => Assert.Contains("the answer stopped arriving", Assert.ThrowsAny<R2Exception>(() => Picture(store)).Message)));
+            Assert.Equal(2, Asks(() => Assert.Contains("the answer did not arrive in time", Assert.ThrowsAny<R2Exception>(() => Picture(store)).Message)));
         held.Stalls = false;
         Assert.NotNull(Picture(store));
         Assert.Empty(log);
@@ -510,6 +510,53 @@ public class PictureReadLimitsServerTests : StateTestBase, IAsyncLifetime
         using var archive = new ZipArchive(new MemoryStream(await zip));
         Assert.Single(archive.Entries);
         Assert.Equal(HttpStatusCode.OK, await first);
+    }
+
+    /// <summary>The website's download of the gallery, signed in as `account`.</summary>
+    async Task<HttpResponseMessage> Zip(long account, CancellationToken cancel)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "http://web.test/account/gallery/zip");
+        request.Headers.Add("Cookie", "hr_session=" + state.Store.CreateWebSession(account, TimeSpan.FromDays(1)));
+        return await server!.Http.SendAsync(request, cancel).WaitAsync(HeldBucket.Patience, cancel);
+    }
+
+    [Fact]
+    public async Task ASecondZipOfAnAccountAndANinthOfAllAreRefusedAndAFailedOrGivenUpOneGivesItsPlaceBack()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await Start(PhotoReadLimits.Default with { Timeout = TimeSpan.FromMinutes(2) });
+        Photo();
+        held.Holds = _ => true;
+        using var givenUp = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var first = Zip(Owner, givenUp.Token);
+        await held.WaitForAsync(1);
+        using (var second = await Zip(Owner, ct))
+        {
+            Assert.Equal(HttpStatusCode.TooManyRequests, second.StatusCode);
+            Assert.Contains("Try again in a minute.", await second.Content.ReadAsStringAsync(ct));
+        }
+        await givenUp.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+        held.Holds = _ => false;
+        held.Release.Set();
+        while (!state.EnterZip(Owner))  // the given-up request ends on its own
+            await Task.Delay(10, ct);
+        state.LeaveZip(Owner);
+
+        bucket.Fault = _ => FakeR2.Error(HttpStatusCode.ServiceUnavailable, "ServiceUnavailable");
+        using (var failed = await Zip(Owner, ct))
+            Assert.Equal(HttpStatusCode.InternalServerError, failed.StatusCode);
+        bucket.Fault = null;
+        using (var after = await Zip(Owner, ct))
+            Assert.Equal(HttpStatusCode.OK, after.StatusCode);
+
+        for (var other = 1; other <= State.ZipsAtOnce; other++)
+            Assert.True(state.EnterZip(1000 + other));
+        using (var ninth = await Zip(Owner, ct))
+            Assert.Equal(HttpStatusCode.TooManyRequests, ninth.StatusCode);
+        state.LeaveZip(1001);
+        using var room = await Zip(Owner, ct);
+        Assert.Equal(HttpStatusCode.OK, room.StatusCode);
     }
 
     [Fact]
