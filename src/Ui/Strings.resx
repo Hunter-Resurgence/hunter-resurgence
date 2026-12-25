@@ -1641,8 +1641,8 @@
   <data name="Restore.Next.claimRejected" xml:space="preserve"><value>You can claim only one profile. If you have a backup zip, upload it instead.</value></data>
   <data name="Restore.Next.empty" xml:space="preserve"><value>Choose your backup zip and upload it.</value></data>
   <data name="Restore.Delete.Title" xml:space="preserve"><value>Delete my data</value></data>
-  <data name="Restore.Delete.Text" xml:space="preserve"><value>This deletes your account on this server and everything stored with it: your name, your game data, the backup zips kept, and your photos. Only your Steam id and the time of the deletion stay, for 24 hours, so that a new account cannot claim an old profile at once; if the operator keeps a security record on your Steam id (a ban, a hold or a lock), that record stays too. You are signed out, and the launcher's sign-in stops working. It cannot be undone.</value></data>
-  <data name="Restore.Delete.Discord" xml:space="preserve"><value>If you linked Discord, one more thing stays: a keyed hash of your Discord id, with no account, name or date, so that the reward for linking is never paid twice. Your Discord id and tokens are deleted.</value></data>
+  <data name="Restore.Delete.Text" xml:space="preserve"><value>This deletes your account on this server: your name, your game data, your backup zips and your pictures.</value></data>
+  <data name="Restore.Delete.SignedOut" xml:space="preserve"><value>You are signed out. It cannot be undone.</value></data>
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>I understand, delete everything</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Delete my data</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>The data could not be deleted. Try again.</value></data>
@@ -1666,21 +1666,31 @@
   <data name="Claim.State.rejected" xml:space="preserve"><value>Your claim for {0} (made {1}) was rejected.</value></data>
   <data name="Claim.Result.restored" xml:space="preserve"><value>Your old profile is restored.</value></data>
   <data name="Claim.Result.review" xml:space="preserve"><value>An operator will check this claim; you will get a message in your inbox.</value></data>
+  <data name="Page.Updated" xml:space="preserve"><value>Last updated: {0}</value></data>
   <data name="Data.Title" xml:space="preserve"><value>Your data</value></data>
   <data name="Data.Intro" xml:space="preserve"><value>What this server keeps about you, and how to get rid of it.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>What is stored</value></data>
-  <data name="Data.Stored.Text" xml:space="preserve"><value>Your account and game data (hunts, scores, messages), your pictures (and the copies of them with your harvest card for share links, deleted from our storage with the picture; previews that other sites cached expire there on their own), the backup zips and problem reports you send, your Discord id if you link it, and connection data. Other hunters can see your handle, hunts, scores and pictures.</value></data>
-  <data name="Data.Stored.Hang" xml:space="preserve"><value>If the game freezes, a problem report can also hold a small technical record of it: the program files loaded in the game (name, version, size, checksum, date stamp, place in memory, and the name and ID of their symbol file), the game's threads and where in the program each of them was, your processor and Windows version, and some numbers from the game's memory. It is made to leave out your texts, names and passwords. Problem reports are deleted after 30 days; while an account is banned or on hold, its reports are kept longer.</value></data>
+  <data name="Data.Stored.Text" xml:space="preserve"><value>Your Steam id, your hunter name, your game data (hunts, scores, messages, friends), your pictures, the backup zips and problem reports you send, and your Discord id if you link it. Also connection data: your IP address, your country, and the browser or PC you sign in with.</value></data>
+  <data name="Data.Stored.Others" xml:space="preserve"><value>Other signed-in hunters can see your name, hunts, scores and pictures. Anyone can open a picture you share by link. Special trophies are posted on our Discord server; you can turn this off in your harvest card settings. If you host a multiplayer hunt, the games of the players who join get your IP address.</value></data>
+  <data name="Data.Stored.Report" xml:space="preserve"><value>A problem report holds logs and details of your PC. After a crash it can also hold a piece of the game's memory, which may contain private data such as your sign-in. You can turn automatic reports off in the launcher. Reports are deleted after 30 days; while an account is banned or on hold, they are kept longer.</value></data>
+  <data name="Data.Stored.Archive" xml:space="preserve"><value>We also keep an archive of public profiles from the original game, so that players can claim their old one.</value></data>
+  <data name="Data.Stored.Cookies" xml:space="preserve"><value>Cookies keep you signed in and remember your settings. We use none for tracking.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Deleting your data</value></data>
-  <data name="Data.Delete.Text" xml:space="preserve"><value>Sign in, open Restore your backup and use Delete my data. It deletes your account, game data, pictures and zips, and signs you out. A few records stay a short time or for security (for example a ban), and your data leaves our backups as old ones are deleted.</value></data>
+  <data name="Data.Delete.Text" xml:space="preserve"><value>Sign in, open Restore your backup and use Delete my data.</value></data>
+  <data name="Data.Delete.Records" xml:space="preserve"><value>Some records stay: your Steam id for 24 hours, or for good if you ever entered an invitation code; marks without your name, so that no reward is paid twice; and security records. The data of a banned or held account may be kept as evidence, for the operator only. Backups still hold your data until they are replaced.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Terms of use</value></data>
   <data name="Terms.Intro" xml:space="preserve"><value>Hunter Resurgence is a free, unofficial fan project. It is not affiliated with the publisher of the game.</value></data>
   <data name="Terms.AsIs" xml:space="preserve"><value>The service is provided as it is, with no guarantee that it works, stays available or keeps your data.</value></data>
-  <data name="Terms.Change" xml:space="preserve"><value>The service and its accounts can change or stop at any time.</value></data>
+  <data name="Terms.Change" xml:space="preserve"><value>The service, its accounts and these terms can change or stop at any time. We announce changes to these terms in the news.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Rules of conduct</value></data>
   <data name="Terms.Conduct.Text" xml:space="preserve"><value>Do not harass or insult other hunters, use another person's account or let someone else use yours (this includes sharing your sign-in, cookies or tokens), claim an archived profile or upload a backup that is not yours, or attack or overload the service.</value></data>
-  <data name="Terms.Cheats" xml:space="preserve"><value>Do not use cheats, memory editing or modified game files.</value></data>
-  <data name="Terms.Suspend" xml:space="preserve"><value>The operator may suspend or ban every account involved when these rules are broken.</value></data>
+  <data name="Terms.Cheats" xml:space="preserve"><value>Do not use cheats, memory editing or modified game files. What our own launcher changes is allowed.</value></data>
+  <data name="Terms.Suspend" xml:space="preserve"><value>The operator may suspend or ban every account involved when these rules are broken. If you think this was a mistake, write to us on Discord or at the contact address.</value></data>
+  <data name="Terms.Trade" xml:space="preserve"><value>Do not sell or buy accounts or in-game money.</value></data>
+  <data name="Terms.Abuse" xml:space="preserve"><value>Do not abuse bugs or invitation rewards. Report bugs instead.</value></data>
+  <data name="Terms.Offensive" xml:space="preserve"><value>Do not use offensive names or pictures.</value></data>
+  <data name="Terms.Money" xml:space="preserve"><value>Em$ and gm$ are play money. They have no real value and can't be paid out. A donation buys nothing.</value></data>
+  <data name="Terms.Uploads" xml:space="preserve"><value>Names and pictures you upload stay yours. We may show them on the website, in the launcher, in the game and on our Discord server.</value></data>
   <data name="Terms.Game" xml:space="preserve"><value>The game itself stays under its own license; these terms do not change it.</value></data>
   <data name="Terms.Data" xml:space="preserve"><value>How your data is handled is explained on the {0} page.</value></data>
   <data name="Data.Who.Title" xml:space="preserve"><value>Who runs this service</value></data>
@@ -1688,12 +1698,9 @@
   <data name="Data.Why.Title" xml:space="preserve"><value>Why it is kept</value></data>
   <data name="Data.Why.Text" xml:space="preserve"><value>To run the game server and the website, and to keep them safe. Nothing is sold or used for advertising.</value></data>
   <data name="Data.Helpers.Title" xml:space="preserve"><value>Who helps us</value></data>
-  <data name="Data.Helpers.Text" xml:space="preserve"><value>Our hosting, network, storage and error-tracking providers. They handle the data only for us.</value></data>
+  <data name="Data.Helpers.Text" xml:space="preserve"><value>Our hosting, network, storage and error-tracking providers. Steam signs you in. Discord receives the trophies posted there and the alerts sent to the operator.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>How long it is kept</value></data>
-  <data name="Data.Keep.Text" xml:space="preserve"><value>Until you delete it. Connection, security and error data go automatically after a few weeks, at most three months, unless kept for security (for example a ban).</value></data>
-  <data name="Data.Keep.Holds" xml:space="preserve"><value>The operator can keep a security record on a Steam id: a ban, or a hold used to watch an account for abuse without banning it. A hold record is the Steam id, the time, the operator's reason and his dated notes; it is kept until the operator lifts it and stays when the account is deleted. For an account on hold, the operator's private alert channel receives a line with the account and its name for each sign-in, game start and profile lookup (with the time and the IP address), for each rename request (with the new name), for a claim of an archived profile that waits for the operator (with that profile's name, id and score, a link to the Steam profile, whether a backup was restored, and the dates of an earlier ban that was lifted), and after each hunt, again if that hunt goes on after its line (with the reserve, the hunt's number, end time and duration, the animals killed and harvested, the gm$ paid, the best trophy and hints about unusual figures, made by comparing the hunt with other players' hunts and from where and when shots were fired). If an account on hold or a banned account is deleted, or its deletion fails, the operator's private alert channel receives a line with the account's number. None of these messages is cleared after 14 or 30 days: they stay until the operator deletes them. Unlike what is said above, the operator keeps an archive of such an account's data, including its pictures, backup zips and linked Discord id, as evidence until the operator deletes it, also after a hold is lifted.</value></data>
-  <data name="Data.Keep.Bounty" xml:space="preserve"><value>If one of your bug reports was rewarded, we keep a scrambled mark of that report, so it cannot be rewarded twice. The mark holds no account, name or amount, and cannot be turned back into the report without the server's secret key.</value></data>
-  <data name="Data.Keep.Terms" xml:space="preserve"><value>Data needed to handle a breach of the Terms of use may be kept after a deletion, for the operator only.</value></data>
+  <data name="Data.Keep.Text" xml:space="preserve"><value>Until you delete it. IP addresses, sign-in data and error data go automatically, after three months at most, unless kept for security (for example a ban). The operator deletes alerts by hand.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Your browser is open. Sign in with Steam there.</value></data>
   <data name="Signin.LinkCopy" xml:space="preserve"><value>The browser didn't open? Copy this address into your browser.</value></data>
   <data name="Signin.LinkNotOpened" xml:space="preserve"><value>Your browser could not be opened: copy this address into your browser.</value></data>
@@ -1815,11 +1822,12 @@
   <data name="Report.Offer" xml:space="preserve"><value>Something went wrong? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Send problem reports?</value></data>
   <data name="Report.ConsentIntro" xml:space="preserve"><value>If the game fails to start, the launcher can send us its own log, the game's logs, Windows crash events of the game, the launcher and WebView2, and the game's last crash dump so we can fix it. If the game froze, it can also send a small record of the game's memory.</value></data>
+  <data name="Report.Dump" xml:space="preserve"><value>A crash dump can contain private data, such as your sign-in.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Show files</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Send automatically</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Ask me each time</value></data>
   <data name="Report.NoticeTitle" xml:space="preserve"><value>New in automatic problem reports</value></data>
-  <data name="Report.NoticeText" xml:space="preserve"><value>You let the launcher send problem reports by itself. New: if the game froze, such a report now also holds a small memory dump of the game. Among other things it shows which parts of the game were running and the names of the program files loaded in it. It is made to leave out your texts, names and passwords. The page “{0}” says everything it holds and how long it is kept.</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>You let the launcher send problem reports by itself. New: if the game froze, such a report now also holds a small memory dump of the game. Among other things it shows which parts of the game were running and the names of the program files loaded in it. It is made to leave out your texts, names and passwords. The page “{0}” says how long reports are kept.</value></data>
   <data name="Report.NoticeWith" xml:space="preserve"><value>Send it too</value></data>
   <data name="Report.NoticeWithout" xml:space="preserve"><value>Send reports without it</value></data>
   <data name="Report.NoticeOff" xml:space="preserve"><value>Stop automatic reports</value></data>

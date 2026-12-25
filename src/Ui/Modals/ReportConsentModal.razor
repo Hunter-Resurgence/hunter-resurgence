@@ -18,7 +18,7 @@ else
 {
     <div class="consent dialog-card" tabindex="-1" autofocus role="dialog" aria-modal="true" aria-labelledby="consent-title" aria-describedby="consent-text">
         <h1 id="consent-title">@L["Report.ConsentTitle"]</h1>
-        <p id="consent-text">@L["Report.ConsentIntro"]</p>
+        <p id="consent-text">@L["Report.ConsentIntro"] @L["Report.Dump"]</p>
         <div class="buttons">
             <button type="button" class="btn btn-inverse" id="consent-ask" @onclick='() => Choose("ask")'>@L["Report.ConsentAsk"]</button>
             <button type="button" class="btn btn-primary" id="consent-auto" @onclick='() => Choose("auto")'>@L["Report.ConsentAuto"]</button>

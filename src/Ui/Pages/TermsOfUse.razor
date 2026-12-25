@@ -5,6 +5,7 @@
 <div class="page-min">
     <h2 class="page-title">@L["Terms.Title"].Value.ToUpper(System.Globalization.CultureInfo.CurrentCulture)</h2>
     <section class="panel box">
+        <p class="note">@L["Page.Updated", Updated.ToString("D", System.Globalization.CultureInfo.CurrentUICulture)]</p>
         <p>@L["Terms.Intro"]</p>
         <ul>
             <li>@L["Terms.AsIs"]</li>
@@ -13,12 +14,18 @@
         <h3>@L["Terms.Conduct.Title"]</h3>
         <p>@L["Terms.Conduct.Text"]</p>
         <p>@L["Terms.Cheats"]</p>
+        <p>@L["Terms.Trade"]</p>
+        <p>@L["Terms.Abuse"]</p>
+        <p>@L["Terms.Offensive"]</p>
         <p>@L["Terms.Suspend"]</p>
+        <p>@L["Terms.Money"]</p>
+        <p>@L["Terms.Uploads"]</p>
         <p>@L["Terms.Game"]</p>
         <p>@L.Frag("Terms.Data", Link)</p>
     </section>
 </div>
 
 @code {
+    static readonly DateOnly Updated = new(2026, 12, 25);
     RenderFragment Link => @<a href="/your-data">@L["Footer.YourData"]</a>;
 }
