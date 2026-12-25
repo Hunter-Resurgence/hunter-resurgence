@@ -481,4 +481,6 @@ html:has(.su) { overflow: hidden; }
     .web .tbl-scroll { overflow-x: auto; }
     /* :where: the website's class adds no weight, so a table's own style sheet can wrap its headers (the hunting board) */
     :where(.web) .tbl-scroll th, :where(.web) .tbl-scroll td { white-space: nowrap; }
+    .web .tabs.main li { padding-block: 2px; }
+    .web .tabs.main a { line-height: 40px; }
 }
