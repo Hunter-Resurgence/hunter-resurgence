@@ -114,13 +114,13 @@ public sealed partial class State
     /// hold under its link (oldest first; its `type`, `label`, `animal` and `kill_id` as saved). A picture the account already has (the same file hash, from <see cref="HashPictures"/>) is not added again.
     /// The kill photos, score pages and images need no row: they are named by their zip path.
     /// Nothing is stored here: <see cref="Unpack"/> does that once the transaction has committed. `keepFiles`: a stored file the account's pictures have already is not written again (an archive claim over a backup restore).
-    /// `repair` (`import pictures`): a restored row whose picture the store does not have (the store failed during a restore) takes the backup's picture of the same type and details, oldest row first; one left over is removed
-    /// when the account already has that picture in another row. Rows of details the backup has no entry for, or lacks a picture of, stay.</summary>
-    internal Unpacking PreparePictures(Db con, Restored read, PictureHashes hashes, bool replace, bool keepFiles = false, bool repair = false)
+    /// `import` (`import pictures`): the card token is replaced only when a gallery row is added, filled or removed. `repair` (its zip is one of the account's restores): a restored row whose picture the store does not have
+    /// (the store failed during a restore) takes the zip's picture of the same type and details, oldest row first; once every picture the zip lists for those is in the gallery, the rows of them left without one are removed,
+    /// whichever save they came from. Rows of details the zip has no entry for, or lacks a picture of, stay.</summary>
+    internal Unpacking PreparePictures(Db con, Restored read, PictureHashes hashes, bool replace, bool keepFiles = false, bool import = false, bool repair = false)
     {
         var stale = replace ? StaleNames(con) : [];
         if (replace) con.Exec("DELETE FROM photos WHERE account_id = $a AND saved IS NOT NULL");
-        Store.RotateCardToken(con);  // a restore changes the pictures and the kills a card is made of: the copies of before are asked for no more, from this commit on
         var have = hashes.Have;
         var media = MediaByPath(read);
         var files = new List<(string, string, bool)>();
@@ -134,9 +134,8 @@ public sealed partial class State
                     if (!empty.TryGetValue(key, out var rows)) empty[key] = rows = new();
                     rows.Enqueue(((long)r[0], (string)r[3]));
                 }
-        // for the leftover rows: the details whose pictures the account had before this run (how many), and those the zips lack a picture of
-        var before = empty.Count > 0 ? new HashSet<string>(have, StringComparer.Ordinal) : null;
-        var had = new Dictionary<(long?, string), int>();
+        // for the leftover rows: the details the zip has an entry for, and those it lacks a picture of
+        var listed = new HashSet<(long?, string)>();
         var unknown = new HashSet<(long?, string)>();
         foreach (var p in GalleryEntries(read))
         {
@@ -146,6 +145,7 @@ public sealed partial class State
             var entry = inZip?.Entry ?? PictureLinks.EntryName(url);
             long? type = Py.IsNum(p["type"]) ? Py.L(p["type"]) : Py.IsStr(p["type"]) && long.TryParse((string)p["type"]!, out var t) ? t : null;
             var saved = Py.Dumps(SavedDetails(p));
+            listed.Add((type, saved));
             if (!hashes.Entries.TryGetValue(entry, out var hash))
             {
                 unknown.Add((type, saved));
@@ -155,7 +155,6 @@ public sealed partial class State
             if (!have.Add(hash))
             {
                 already++;
-                if (before?.Remove(hash) == true) had[(type, saved)] = had.GetValueOrDefault((type, saved)) + 1;
                 continue;
             }
             if (empty.TryGetValue((type, saved), out var waiting) && waiting.TryDequeue(out var row))
@@ -171,8 +170,8 @@ public sealed partial class State
             gallery++;
         }
         foreach (var (key, rows) in empty)
-            if (!unknown.Contains(key))
-                for (var left = had.GetValueOrDefault(key); left > 0 && rows.TryDequeue(out var row); left--)
+            if (listed.Contains(key) && !unknown.Contains(key))
+                while (rows.TryDequeue(out var row))
                     removed += con.Exec("DELETE FROM photos WHERE account_id = $a AND id = ?", row.Id);
         // a zip's path can make a name the store refuses (ending `.tmp`): it is not stored (nor counted), instead of failing the restore after its commit
         var others = media.Values.Where(m => StoredFolders.Any(f => m.Path.StartsWith(f + "/", StringComparison.Ordinal)) && PhotoStores.ValidName(Importer.CleanName(m.Path))).ToList();
@@ -186,6 +185,8 @@ public sealed partial class State
                      + (filled > 0 ? $"; empty gallery entries filled: {filled}" : "")
                      + (removed > 0 ? $"; empty gallery entries removed: {removed}" : "");
         if (keepFiles) files.RemoveAll(f => hashes.Stored.Contains(f.Item1));  // listed before the transaction: no store call under the write lock
+        // a restore changes the pictures and the kills a card is made of: the copies of before are asked for no more, from this commit on. An import changes only gallery rows
+        if (!import || gallery + filled + removed > 0) Store.RotateCardToken(con);
         return new(files, stale, report, replace);
     }
 

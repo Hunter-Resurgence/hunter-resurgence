@@ -76,7 +76,7 @@ public static class Restorer
     }
 
     /// <summary>Restore only the pictures of the zip onto an existing account (<see cref="State.PreparePictures"/>) and its avatar; nothing else of the account changes, and no picture of it is removed:
-    /// only what the account lacks is added, because a zip that holds only links could otherwise wipe a gallery restored from files. The pictures of the gallery links the zip lacks come from the zip of
+    /// only what the account lacks is added (and, with the zip of one of the account's restores, rows left without a picture are filled or removed), because a zip that holds only links could otherwise wipe a gallery restored from files. The pictures of the gallery links the zip lacks come from the zip of
     /// fetched pictures kept with it (<see cref="PicturesZip"/>); with `links`, what that zip still lacks is fetched now. Returns the pictures report and the avatar link.</summary>
     /// <exception cref="RestoreException">The zip is refused or the account does not exist.</exception>
     public static (string Report, string Avatar) ImportPictures(State state, string zipPath, long id, string dataDir, PictureLinks? links = null)
@@ -85,7 +85,8 @@ public static class Restorer
         var store = state.Store;
         using var one = state.RestoreLock(id).Enter();  // one restore or delete of the account at a time
         if (!store.AccountExists(id)) throw new RestoreException($"account {id} does not exist");
-        var kept = Path.Combine(dataDir, "restores", id.ToString(), Sha256(zipPath) + ".zip");
+        var sha = Sha256(zipPath);
+        var kept = Path.Combine(dataDir, "restores", id.ToString(), sha + ".zip");
         var copied = !File.Exists(kept);
         if (copied)
         {
@@ -94,6 +95,7 @@ public static class Restorer
         }
         string avatar;
         State.Unpacking pictures;
+        bool own;  // the zip is one of the account's restores: only then are rows without a picture filled or removed
         try
         {
             var linked = PicturesZip(kept);
@@ -102,7 +104,8 @@ public static class Restorer
             avatar = state.RestoredAvatarUrl(read, id, state.AvatarFetched(read, hashes));
             using var con = store.Open(id);
             con.Begin();
-            pictures = state.PreparePictures(con, read, hashes, replace: false, repair: true);
+            own = con.Scalar("SELECT 1 FROM restore_audit WHERE account_id = $a AND zip_sha256 = ?", sha) is not null;
+            pictures = state.PreparePictures(con, read, hashes, replace: false, import: true, repair: own);
             var account = store.AccountJson(id);
             var (face, picture, gender) = state.AvatarFace(state.ListedAvatarOf(read), account["gender"] is JsonValue g0 && g0.TryGetValue<long>(out var g1) ? g1 : 0);
             SetAvatar(account, face, picture, avatar);
@@ -127,7 +130,9 @@ public static class Restorer
         }
         var cleanup = state.Unpack(id, kept, PicturesZip(kept), pictures);  // a card sweep that fails is a warning in the report: the restore is committed
         state.RematchShots(id);  // the trophy shots kept for the operator may fit the kills the zip brought
-        return (cleanup is null ? pictures.Report : $"{pictures.Report}\n{cleanup}", avatar);
+        var report = own ? pictures.Report
+            : $"{pictures.Report}\nthis zip is none of the account's restores: it is the save of user id {State.Printable(read.Model.Identity.Uid, int.MaxValue, '?')}, name {State.Printable(read.Model.Identity.Handle, int.MaxValue, '?')}; no gallery entry was filled or removed";
+        return (cleanup is null ? report : $"{report}\n{cleanup}", avatar);
     }
 
     /// <summary>The zip of the pictures fetched from the links of a kept backup zip (<see cref="PictureLinks"/>), beside it: `restores/&lt;account&gt;/&lt;sha256&gt;.pictures.zip`.</summary>

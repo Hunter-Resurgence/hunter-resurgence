@@ -140,7 +140,7 @@ const string ImportUsage = """
     replaced, not merged; hunt history stays; the old database is copied beside it first. Without --account the account is the zip's
     user id (created when it does not exist), on a local server (offline_mode true) the local account. The zip is kept in the data folder.
     import pictures restores only the zip's pictures (gallery, kill photos, score pages, avatar) onto an existing account and leaves everything else as it is.
-    It only adds pictures: none of the account's is removed, and one it already has is not added twice. Gallery links the zip holds no file for are read from what the upload kept, or fetched from picture_link_hosts.
+    No picture of the account is removed, and one it already has is not added twice. With the zip of one of the account's restores it also fills the gallery entries left without a picture, or removes them; another zip only adds. Gallery links the zip holds no file for are read from what the upload kept, or fetched from picture_link_hosts.
     """;
 
 const string ReviewUsage = """
