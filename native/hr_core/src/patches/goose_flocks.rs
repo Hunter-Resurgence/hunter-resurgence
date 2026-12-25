@@ -56,7 +56,11 @@ impl GooseFlocks {
         let mut c = Vec::with_capacity(Self::SIZE);
         // keep the settings' owner in esi and read the settings as the game does (the call takes the reserve off)
         c.extend(h("56 8BF1 FF742408 E8"));
-        c.extend(rel(page.wrapping_add(7), 5, image.wrapping_add(self.settings)));
+        c.extend(rel(
+            page.wrapping_add(7),
+            5,
+            image.wrapping_add(self.settings),
+        ));
         // only reserve 4 (Hirschfelden), else to the end
         c.extend(h("837C240804 0F85BE000000"));
         // only the game's own numbers: interval 40 and 70 s, chance 0.125, flock 2 and 14
@@ -67,7 +71,11 @@ impl GooseFlocks {
         c.extend(h("83BEEC1C00000E 0F8574000000"));
         // only one kind of flock, and its name, as the game gives it, is "canada_goose"
         c.extend(h("8B86D4110000 8B96D8110000 2BD0 83FA1C 0F855D000000 E8"));
-        c.extend(rel(page.wrapping_add(120), 5, image.wrapping_add(self.name)));
+        c.extend(rel(
+            page.wrapping_add(120),
+            5,
+            image.wrapping_add(self.name),
+        ));
         c.extend(h("813863616E61 0F854C000000"));
         c.extend(h("81780464615F67 0F853F000000"));
         c.extend(h("8178086F6F7365 0F8532000000"));
@@ -152,8 +160,11 @@ mod tests {
                 "081D00000000C03EC786E81C0000060000005EC20400",
             ));
             // each call's field: from the instruction after it to the function
-            want[8..12]
-                .copy_from_slice(&(image + KNOWN.settings).wrapping_sub(page + 12).to_le_bytes());
+            want[8..12].copy_from_slice(
+                &(image + KNOWN.settings)
+                    .wrapping_sub(page + 12)
+                    .to_le_bytes(),
+            );
             want[121..125]
                 .copy_from_slice(&(image + KNOWN.name).wrapping_sub(page + 125).to_le_bytes());
             assert_eq!(GooseFlocks::SIZE, want.len());
@@ -212,7 +223,12 @@ mod tests {
             of(Mnemonic::Cmp)
         );
         assert_eq!(
-            vec![(7424, f(20.0)), (7428, f(40.0)), (7432, f(0.375)), (7400, 6)],
+            vec![
+                (7424, f(20.0)),
+                (7428, f(40.0)),
+                (7432, f(0.375)),
+                (7400, 6)
+            ],
             of(Mnemonic::Mov)
         );
     }

@@ -320,10 +320,7 @@ pub fn apply_all(
         "flock_landing",
         flock_landing::FlockLanding::KNOWN.apply(game),
     );
-    fix!(
-        "goose_flocks",
-        goose_flocks::GooseFlocks::KNOWN.apply(game),
-    );
+    fix!("goose_flocks", goose_flocks::GooseFlocks::KNOWN.apply(game),);
     fix!("empty_ammo", empty_ammo::EmptyAmmo::KNOWN.apply(game),);
     fix!("screen_ratio", screen_ratio::ScreenRatio::KNOWN.apply(game),);
     fix!("blind_seat", blind_seat::BlindSeat::KNOWN.apply(game),);
