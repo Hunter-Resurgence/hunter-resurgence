@@ -87,6 +87,7 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
         if (url.StartsWith("steam://")) check = null; // the player fixes it in Steam
         if (url.StartsWith("steam://install/") && mock == "licence:owned") installed = true; // Steam installs the game; the next look for it finds it
     }
+    public bool HasContentFolder { get; set; }
     /// <summary>The content packages step of a start, before the launch (as the launcher's): "content:download" shows the download notice for <see cref="Pause"/>.</summary>
     public MountedContent? PrepareStart(IReadOnlyList<string> addons)
     {

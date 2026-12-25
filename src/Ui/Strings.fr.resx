@@ -319,7 +319,9 @@
   <data name="Launch.Closing" xml:space="preserve"><value>Fermeture du jeu…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Fermeture du jeu précédent…</value></data>
   <data name="Launch.ContentDownload" xml:space="preserve"><value>Téléchargement du contenu du jeu… ({0} / {1} Mo)</value></data>
-  <data name="Launch.ContentSkip" xml:space="preserve"><value>Lancer sans le téléchargement</value></data>
+  <data name="Launch.ContentFirst" xml:space="preserve"><value>Le contenu communautaire n'est pas encore téléchargé. Sans lui, vous jouerez sans les animaux d'événement ni les autres ajouts, et ne pourrez pas rejoindre les chasses qui les utilisent.</value></data>
+  <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Jouer sans ce contenu</value></data>
+  <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Jouer maintenant, télécharger plus tard</value></data>
   <data name="Launch.ContentCheck" xml:space="preserve"><value>Vérification du contenu du jeu…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Le jeu est introuvable. Vérifiez son dossier dans les paramètres.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Le jeu n’a pas pu être démarré.</value></data>
