@@ -443,6 +443,8 @@ public abstract class MissionCaseBase : MissionTestBase, IClassFixture<MissionCa
             }
             if (step["place"] is { } place)
                 events.Insert(1, Arrival(new JsonObject(), place.ToString(), "enter"));  // after the spawn: the player is there at the spot, the clue or the killing hit
+            foreach (var e in events.OfType<JsonObject>())
+                e["sent"] = now;  // the game's events differ by where and when; a heartbeat equal to the one before is that one sent again (#2375)
             s.HeartbeatReply(account, Events([.. events]));
         }
         Counted();

@@ -96,16 +96,26 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: native
         run: cargo test --workspace --locked
-  build:
+  # the tests of tests/Resurgence.Tests (launcher, restore, backup, services, website), split over two runners by the test class's name (.github/scripts/test-shards.mjs).
+  # Shard 1 builds the whole solution, shard 2 only the test project; the server's tests run in server-tests, because the server ships on Linux
+  launcher-tests:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    strategy:
+      fail-fast: false # one run shows every failed test
+      matrix:
+        shard: [1, 2]
     runs-on: windows-latest
     env:
       RestoreLockedMode: "true" # every restore of this job (build, test) fails with NU1004 when a packages.lock.json does not match its project
+    outputs:
+      all: ${{ steps.all.outputs.all }}
+      ran1: ${{ steps.tests.outputs.ran1 }}
+      ran2: ${{ steps.tests.outputs.ran2 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-sdk
-      # hr_core.dll (native/): the toolchain of native/rust-toolchain.toml (rustup reads it from the working folder); the solution's build compiles the 32-bit hr_core.dll (the launcher's csproj runs cargo)
+      # hr_core.dll (native/): the toolchain of native/rust-toolchain.toml (rustup reads it from the working folder); the build compiles the 32-bit hr_core.dll (the launcher's csproj runs cargo)
       - name: Install the Rust toolchain
         working-directory: native
         run: rustup toolchain install
@@ -113,10 +123,45 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: native
+          shared-key: build # one cache for both shards, under the name it had before the split
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: dotnet build hunter-resurgence.slnx -c Release
-      # the server's tests run once, in server-tests: the server ships on Linux
-      - run: dotnet test --project tests/Resurgence.Tests -c Release --no-build
+      - run: dotnet build ${{ matrix.shard == 1 && 'hunter-resurgence.slnx' || 'tests/Resurgence.Tests' }} -c Release
+      # once is enough (an empty output of the other shard does not overwrite it), and shard 2 is the one without the solution's build
+      - name: Count all the launcher's tests
+        if: matrix.shard == 2
+        id: all
+        shell: bash
+        run: |
+          dotnet test --project tests/Resurgence.Tests -c Release --no-build --no-ansi --list-tests > "$RUNNER_TEMP/list.log"
+          all=$(tr -d '\r' < "$RUNNER_TEMP/list.log" | sed -n 's/^Discovered \([0-9]*\) tests\.$/\1/p')
+          echo "all=$all" | tee -a "$GITHUB_OUTPUT"
+      - name: Launcher tests (this shard)
+        id: tests
+        shell: bash
+        run: |
+          set -f # the filter's * are the test runner's, not the shell's
+          filter=$(node .github/scripts/test-shards.mjs filter launcher ${{ matrix.shard }})
+          dotnet test --project tests/Resurgence.Tests -c Release --no-build --no-ansi $filter | tee "$RUNNER_TEMP/tests.log"
+          ran=$(tr -d '\r' < "$RUNNER_TEMP/tests.log" | sed -n 's/^ *total: \([0-9]*\)$/\1/p')
+          echo "ran${{ matrix.shard }}=$ran" | tee -a "$GITHUB_OUTPUT"
+  # a required check of the `main: reviewed changes` ruleset: every launcher-tests shard passed (so the solution builds) and together they ran every test.
+  # always(): a skipped required check counts as passed, so this job must run, and fail, when a shard failed or was cancelled
+  build:
+    needs: [changes, launcher-tests]
+    if: ${{ always() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every shard passed
+        env:
+          RESULT: ${{ needs.launcher-tests.result }}
+        run: |
+          echo "launcher-tests: $RESULT"
+          [ "$RESULT" = success ]
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The shards ran every test
+        env:
+          COUNTS: ${{ needs.launcher-tests.outputs.all }} ${{ needs.launcher-tests.outputs.ran1 }} ${{ needs.launcher-tests.outputs.ran2 }}
+        run: node .github/scripts/test-shards.mjs check launcher $COUNTS
   # the launcher: its own job, in parallel with build and rust
   launcher:
     needs: changes
@@ -174,7 +219,7 @@ jobs:
           $p = Start-Process "$root\Update.exe" -ArgumentList "--uninstall", "--silent" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "uninstall exited with $($p.ExitCode)" }
           if (Test-Path "HKCU:\Software\Classes\hunter-resurgence") { throw "the link scheme is still registered" }
-  # the server's tests, on Linux only: operators run the community server on a VPS. Split over parallel runners by the test class's name (.github/scripts/server-shards.mjs)
+  # the server's tests, on Linux only: operators run the community server on a VPS. Split over parallel runners by the test class's name (.github/scripts/test-shards.mjs)
   server-tests:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
@@ -193,7 +238,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-sdk
-      - run: dotnet build server/Server.Tests -c Release
+      # without the analyzers, about 20 s faster: the same code is analyzed by the solution's build in launcher-tests
+      - run: dotnet build server/Server.Tests -c Release -p:RunAnalyzers=false
       - name: Count all the server's tests
         id: all
         shell: bash
@@ -206,7 +252,7 @@ jobs:
         shell: bash
         run: |
           set -f # the filter's * are the test runner's, not the shell's
-          filter=$(node .github/scripts/server-shards.mjs filter ${{ matrix.shard }})
+          filter=$(node .github/scripts/test-shards.mjs filter server ${{ matrix.shard }})
           dotnet test --project server/Server.Tests -c Release --no-build --no-ansi $filter | tee "$RUNNER_TEMP/tests.log"
           ran=$(sed -n 's/^ *total: \([0-9]*\)$/\1/p' "$RUNNER_TEMP/tests.log")
           echo "ran${{ matrix.shard }}=$ran" | tee -a "$GITHUB_OUTPUT"
@@ -227,7 +273,7 @@ jobs:
       - name: The shards ran every test
         env:
           COUNTS: ${{ needs.server-tests.outputs.all }} ${{ needs.server-tests.outputs.ran1 }} ${{ needs.server-tests.outputs.ran2 }} ${{ needs.server-tests.outputs.ran3 }}
-        run: node .github/scripts/server-shards.mjs check $COUNTS
+        run: node .github/scripts/test-shards.mjs check server $COUNTS
   # the workflows, the compose file, the firewall script and the proxy's routes: errors here show only on main, on a tag or on the VPS
   scripts:
     needs: changes

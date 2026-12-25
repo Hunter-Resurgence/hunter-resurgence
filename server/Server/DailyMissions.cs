@@ -13,6 +13,7 @@ public sealed partial class State
 
     const string DailyPath = "Daily_Mission_get_daily_missions_calendar.json";
     const string DateFormat = "yyyy-MM-dd";
+    const string DailyRewardSummary = "Reward for Daily Mission";
     const int CalendarDays = 7, MaxBonusCycles = 10, ProtectionDays = 14;
 
     /// <summary>The longest streak a restored backup's `streak_larger` may claim (ten years of days). It is the day a Resume Streak card goes on at and a backup cannot be checked, so the value is kept inside what the calendar,
@@ -99,6 +100,7 @@ public sealed partial class State
             ["frozen"] = frozen, ["day"] = 0, ["date"] = date.ToString(DateFormat), ["done"] = false, ["objectives"] = new JsonArray(),
             ["has_broken"] = Py.Truthy(info?["has_broken_streak"]) && larger > 0, ["larger"] = larger,  // a streak of no days is not one to resume
             ["days"] = kept?["days"]?.DeepClone() ?? new JsonObject(),
+            ["hard"] = 0, ["hard_paid"] = kept?["hard_paid"]?.DeepClone(),
         };
         if (kept?["events"] is JsonObject counted)
             row["events"] = counted.DeepClone();
@@ -141,6 +143,8 @@ public sealed partial class State
         var s = kept?["frozen"] is null ? NewDaily(con, today, kept) : kept;
         if (kept?["frozen"] is null)
             GiveBackTrophies(con, s);
+        if (s["hard"] is null)  // a row from before the special rewards: the streak's Hard days count, and are not paid afterwards
+            s["hard"] = HardAtStart(con, s);
         if (!Py.Truthy(s["frozen"]) && DateOf(s) is var date && date < today)
         {
             if (s["since"] is not null)  // the hunt the account started in is still unjudged: its events of the date that is over count for it (<see cref="DailyJudge"/>)
@@ -307,11 +311,12 @@ public sealed partial class State
             var days = (JsonObject)s["days"]!;
             var key = difficulty.Id.ToString();
             days[key] = Py.IsNum(days[key]) ? Py.L(days[key]) + 1 : 1;
-            if (PayMission(con, "gm", DailyReward(day), "Reward for Daily Mission", paidAt ?? Clock(), Pays.Daily) is { } balance)
+            if (PayMission(con, "gm", DailyReward(day), DailyRewardSummary, paidAt ?? Clock(), Pays.Daily) is { } balance)
                 now(new JsonObject { ["amount"] = balance, ["type"] = "gm", ["update"] = 15 });
             now(new JsonObject { ["update"] = 17, ["mission_id"] = d.Template.Id, ["difficulty_id"] = difficulty.Id });
             Toast(con, lang => MissionTexts.DailyDone(lang, Texts.Text(lang, $"d{d.Template.Id}.title", d.Template.Title)));
             CountForEvent(con, s, paidAt ?? Clock());
+            GiveSpecialReward(con, s, day, now);
         }
         SaveDaily(con, s);
     }
@@ -349,6 +354,7 @@ public sealed partial class State
         s["objectives"] = new JsonArray();
         s["has_broken"] = false;
         s["larger"] = 0;
+        s["hard"] = 0;
         s.Remove("counts");
         s.Remove("protected_day");
         s.Remove("since");
@@ -532,6 +538,7 @@ public sealed partial class State
         var objectives = today["objectives"] is { } text ? JsonNode.Parse((string)text!)!.AsArray().OfType<JsonObject>().ToList() : [];
         JsonNode? resume = null;  // the card is offered when the catalogue has it: the page shows BUY or USE while the streak is broken
         string? ready = null;  // the date the protection is ready again, null while it is ready
+        string? special = null;  // the next item or trophy of the streak's Hard missions, a line under today's rewards
         JsonArray? far = null;  // the counts of today's mission: the website's only, never in the game's calendar
         using (var con = Con(account))
         {
@@ -539,11 +546,12 @@ public sealed partial class State
                 resume = new JsonObject { ["id"] = ResumeItem, ["name"] = Py.Str(card["name"]), ["owned"] = ResumeCards(con) };
             if (con.Scalar("SELECT body FROM daily_missions WHERE account_id = $a") is string body)
             {
-                var s = Parse(body);
-                if (ProtectionFrom(s) is { } again && again > DayOf(now))
+                var row = Parse(body);
+                if (ProtectionFrom(row) is { } again && again > DayOf(now))
                     ready = again.ToString(DateFormat);
-                if (!Py.Truthy(s["frozen"]) && MissionOf(s) is { } d && Py.Str(s["date"]) == Py.Str(today["date"]))
-                    far = CountsOnPage(d.Def, Ids(s["objectives"]).ToList(), DailyCounts(s), LatestHunt(con), now);
+                special = NextSpecialReward(row, MissionTexts.Code(lang));
+                if (!Py.Truthy(row["frozen"]) && MissionOf(row) is { } d && Py.Str(row["date"]) == Py.Str(today["date"]))
+                    far = CountsOnPage(d.Def, Ids(row["objectives"]).ToList(), DailyCounts(row), LatestHunt(con), now);
             }
         }
         var reply = new JsonObject
@@ -560,7 +568,7 @@ public sealed partial class State
                 ["giver"] = d["character"]?["alias"] is { } alias ? Py.Str(alias).ToLowerInvariant() : null,
                 ["objectives"] = new JsonArray([.. objectives.Select(o => (JsonNode?)Py.Str(o["objective_data"]!["title"]))]),
                 ["objectives_done"] = new JsonArray([.. objectives.Select(o => (JsonNode?)(o["objective_data"]!["completed"] is not null))]),
-                ["reserve"] = m["reserves"]!.DeepClone(), ["rewards"] = new JsonArray([.. d["rewards_translations"]!.AsArray().Select(t => (JsonNode?)Py.Str(t!["text"]))]),
+                ["reserve"] = m["reserves"]!.DeepClone(), ["rewards"] = new JsonArray([.. d["rewards_translations"]!.AsArray().Select(t => (JsonNode?)Py.Str(t!["text"])), .. special is not null && (bool)d["today"]! ? [(JsonNode?)special] : Array.Empty<JsonNode?>()]),
                 ["done"] = objectives.Count > 0 && objectives.All(o => o["objective_data"]!["completed"] is not null),
             } : new JsonObject { ["title"] = "", ["desc"] = "", ["objectives"] = new JsonArray(), ["objectives_done"] = new JsonArray(), ["reserve"] = "", ["rewards"] = new JsonArray(), ["species"] = null, ["gender"] = 0, ["giver"] = null, ["done"] = false }))]),
         };
