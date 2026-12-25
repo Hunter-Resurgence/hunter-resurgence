@@ -55,7 +55,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     DirectMode? direct = null, Func<ProcessStartInfo, string, GameLaunch, long, GameStart>? startDirect = null, TimeSpan? connectEvery = null, Func<string>? winHttp = null, TimeSpan? leftOverWithin = null, TimeSpan? noWindowWithin = null, TimeSpan? routerWithin = null, Func<long?>? availableMemory = null,
     string? movedFiles = null, TimeSpan? modsWithin = null, Func<string, bool>? blocks = null, Func<string, bool>? blocksReadOnly = null, TimeSpan? scanWithin = null, Prefs? prefs = null, Action? savePrefs = null, Func<string?, TimeSpan, bool>? legacyDue = null, Dxvk? dxvk = null, Func<string, bool>? dpiAware = null,
     GameOwner? owner = null, Func<IDisposable?>? startLock = null, Func<string, IReadOnlyList<ClientCopy>>? copies = null, Func<IReadOnlyList<ClientCopy>, TimeSpan, Task<bool>>? stopCopies = null, ContentPackages? content = null,
-    Func<int, int, Func<bool>, TimeSpan, bool, Task>? gamma = null, Func<int>? gammaRun = null, Action? missionsChanged = null) : ILauncherBridge
+    Func<int, int, Func<bool>, TimeSpan, bool, Task>? gamma = null, Func<int>? gammaRun = null, Action? missionsChanged = null, Func<string?>? session = null) : ILauncherBridge
 {
     readonly GameOwner owner = owner ?? new();
 
@@ -72,7 +72,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         dpiAware: exe => DpiCompat.Aware(Microsoft.Win32.Registry.CurrentUser, Microsoft.Win32.Registry.LocalMachine, exe), owner: GameOwner.Launcher, startLock: () => GameStartLock.TryTake(),
         copies: exe => ClientCopies.Read(exe), stopCopies: (left, grace) => GameFiles.StopCopiesAsync(left, grace, bridgeLog), content: env.Content,
         gamma: (run, pid, running, step, windowed) => Gamma.KeepAsync(Borderless.Win32, env.Gamma, () => Gamma.Read(env.Settings.OptionsFile is { } f ? Path.Combine(GameFiles.AppData, f) : null), pid, running, step, run: run, windowed: windowed), gammaRun: env.Gamma.Begin,
-        missionsChanged: running is null ? null : running.NoteMissions)
+        missionsChanged: running is null ? null : running.NoteMissions, session: () => cookie?.Value)
     { }
 
     static ProblemReporter Reporter(LauncherEnv env, ServerCookie? cookie)
@@ -681,7 +681,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
 
     async Task SyncContent(ContentPackages packages, string exe, bool flocks, CancellationToken cancel)
     {
-        try { await packages.SyncAsync(() => isRunning(exe), (done, total) => { download = new(new(done, total)); StartStateChanged?.Invoke(); }, flocks, cancel); }
+        try { await packages.SyncAsync(() => isRunning(exe), (done, total) => { download = new(new(done, total)); StartStateChanged?.Invoke(); }, flocks, cancel, session?.Invoke()); }
         // the content step never fails a start, whatever it throws
         catch (Exception e) { log?.LogWarning(e, "The content packages were not updated, the game starts anyway"); }
         finally { if (Interlocked.Exchange(ref download, null) is not null) StartStateChanged?.Invoke(); }

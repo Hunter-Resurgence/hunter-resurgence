@@ -57,6 +57,9 @@ public sealed partial class ContentPackagesTests : IDisposable
         public DateTimeOffset? Modified { get; set; }
         public List<string> Asked { get; } = [];
         public List<string?> Ranges { get; } = [];
+        public List<string?> Cookies { get; } = [];
+        /// <summary>The body of the answers of <see cref="Status"/>.</summary>
+        public string ErrorBody { get; set; } = "";
         /// <summary>Called with the path of each request, before it is answered.</summary>
         public Action<string>? OnAsk { get; set; }
 
@@ -66,8 +69,9 @@ public sealed partial class ContentPackagesTests : IDisposable
             Asked.Add(path);
             OnAsk?.Invoke(path);
             Ranges.Add(request.Headers.Range?.ToString());
+            Cookies.Add(request.Headers.TryGetValues("Cookie", out var cookies) ? string.Join("; ", cookies) : null);
             if (Hang.Contains(path)) await Task.Delay(Timeout.Infinite, ct);
-            if (Status.TryGetValue(path, out var status)) return new HttpResponseMessage(status);
+            if (Status.TryGetValue(path, out var status)) return new HttpResponseMessage(status) { Content = new StringContent(ErrorBody) };
             if (!Bodies.TryGetValue(path, out var body)) return new HttpResponseMessage(HttpStatusCode.NotFound);
             var range = IgnoreRange || (request.Headers.IfRange?.Date is { } unchangedSince && Modified > unchangedSince) ? null : request.Headers.Range?.Ranges.First();
             var from = (int)(range?.From ?? 0);
@@ -1014,6 +1018,63 @@ public sealed partial class ContentPackagesTests : IDisposable
         Assert.Equal("it was cancelled", why);
         Assert.Equal(["pack_v1.arc"], Names());
         Assert.InRange(new FileInfo(Path.Combine(Staging, "pack_v2.arc.part")).Length, 1, 40_000);
+    }
+
+    [Theory]
+    [InlineData("https://server.test", "abc123", "hr_session=abc123")]
+    [InlineData("https://server.test", null, null)]  // signed out
+    [InlineData("http://server.test", "abc123", null)]  // never in clear text
+    public async Task EveryContentRequestCarriesTheSignInOverHttpsOnly(string server_, string? session, string? sent)
+    {
+        Publish(new() { ["pack_v2.arc"] = Bytes(10_000), ["pack_v2.tab"] = [1] });
+        var packages = new ContentPackages(Folder, ECDsa.Create(key.ExportParameters(false)), new HttpClient(server) { BaseAddress = new Uri(server_) }, log);
+
+        Assert.Null(await packages.SyncAsync(() => false, session: session));
+
+        Assert.Contains("/content/list.sig", server.Asked);
+        Assert.Contains("/content/files/pack_v2.tab", server.Asked);
+        Assert.All(server.Cookies, c => Assert.Equal(sent, c));
+    }
+
+    [Theory]
+    [InlineData("""{"error":"banned"}""", 1)]
+    [InlineData("<html>Just a moment…</html>", 2)]  // another 403, as of the bot protection
+    public async Task ABannedAccountIsNotAskedAgainWithTheSameSignIn(string body, int asked)
+    {
+        Old("pack_v1.arc", "old");
+        Publish(new() { ["pack_v2.arc"] = [1] });
+        server.Status["/content/list"] = HttpStatusCode.Forbidden;
+        server.ErrorBody = body;
+        var packages = Packages();
+
+        Assert.NotNull(await packages.SyncAsync(() => false, session: "one"));
+        Assert.NotNull(await packages.SyncAsync(() => false, session: "one"));
+
+        Assert.Equal(asked, server.Asked.Count);
+        Assert.Equal(["pack_v1.arc"], Names());
+        server.Status.Clear();
+        Assert.Null(await packages.SyncAsync(() => false, session: "two"));
+    }
+
+    [Fact]
+    public async Task TheContentClientFollowsNoRedirectSoTheSignInStaysWithTheServer()
+    {
+        using var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var answered = Task.Run(async () =>
+        {
+            using var client = await listener.AcceptTcpClientAsync();
+            var stream = client.GetStream();
+            var request = new byte[4096];
+            _ = await stream.ReadAsync(request);
+            await stream.WriteAsync("HTTP/1.1 302 Found\r\nLocation: http://elsewhere.invalid/content/list\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"u8.ToArray());
+        });
+        using var http = LauncherServices.ContentClient(new Uri($"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}"));
+
+        using var answer = await http.GetAsync("/content/list");
+
+        Assert.Equal(HttpStatusCode.Redirect, answer.StatusCode);
+        await answered;
     }
 
     [Fact]
