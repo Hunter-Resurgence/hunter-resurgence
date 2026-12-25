@@ -88,6 +88,7 @@ public sealed class Store
         CREATE TABLE IF NOT EXISTS local_shots (
             id INTEGER PRIMARY KEY, account_id INTEGER NOT NULL, ts INTEGER NOT NULL, sha256 TEXT NOT NULL, name TEXT NOT NULL, state TEXT NOT NULL, photo_id INTEGER, size INTEGER NOT NULL, proposed INTEGER);
         CREATE INDEX IF NOT EXISTS local_shots_account ON local_shots (account_id, sha256);
+        CREATE INDEX IF NOT EXISTS local_shots_sha ON local_shots (sha256);
         """;
 
     // the account's daily missions: one JSON row (frozen, the day of the streak and its date, the finished objectives, the broken streak, the days completed here)
