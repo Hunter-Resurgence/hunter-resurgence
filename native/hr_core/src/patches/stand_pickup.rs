@@ -36,7 +36,7 @@ impl StandPickup {
                 "8B87C0030000 53 32DB 55 8B6C240C 3BC8 7419 8B87CC030000 8B0CC8 85C9 743A 8B11 8B02 55 FFD0 5D 5B C20400 56 33F6 85C0 7E1F \
                  8B8FCC030000 8B0CF1 85C9 7409 8B11 8B02 55 FFD0 0AD8 46 3BB7C0030000 7CE1 5E 5D 8AC3 5B C20400 5D 8AC3 5B C20400",
             ),
-            // the game's own "put the item away": the upper body (entry 8 of the list of rules) is asked for the same event
+            // the game's own "put the item away": the upper body (entry 1 of the list of rules) is asked for the same event
             (
                 3110752,
                 "8B86CC030000 8B4008 8B10 8BC8 8B4204 68 @14401248 FFD0",
