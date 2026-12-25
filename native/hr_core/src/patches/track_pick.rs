@@ -56,7 +56,7 @@ impl TrackPick {
                 5355808,
                 "55 8B EC 83 E4 F8 F3 0F 10 00 F3 0F 58 05 @11103000 F3 0F 10 48 08 F3 0F 59",
             ),
-            (5656849, "A1 @16311876 85 C0 74 14 50 8B 44 24 0C E8"),
+            (1462545, "A1 @16311876 85 C0 74 14 50 8B 44 24 0C E8"),
             // a collected track holds its estimates at offset 40
             (708958, "EB 02 33 C0 89 46 28"),
             // a new blood clue's place is noted in the animal (offset 4660; zero until it bled)
