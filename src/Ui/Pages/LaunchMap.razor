@@ -5,6 +5,7 @@
 @inject ISessionService Sessions
 @inject IGameSettingsService GameSettings
 @inject ISeasonalEventsService Events
+@inject IMissionItemsService MissionItems
 @inject AssetImages Images
 @inject ModalService Modal
 @inject ILauncherBridge Bridge
@@ -93,6 +94,13 @@ else
         <p class="legend"><Icon Name="campground" /> @L["Launch.Tents"]</p>
         @if (markers.Any(m => m.Kind == MarkerKind.Tent)) { @Starts(MarkerKind.Tent) }
         else { <p class="no-tents">@L.Html("Launch.NoTents", "<a href=\"/store?category=8&amp;type=30\">", "</a>")</p> }
+        @if (Animals() is { Count: > 0 } animals)
+        {
+            <p class="legend animals"><Icon Name="paw" /> @L["Launch.Animals"]</p>
+            <ul class="animals">
+                @foreach (var animal in animals) { <li>@animal</li> }
+            </ul>
+        }
     </div>
     <MapPlaceholder @ref="mapView" Markers="markers" Reserve="reserve" Height="750" Selected="marker" Hover="hover" OnPick="m => marker = m.Id" World="world" OnWorldPick="ChooseStart">
         @if (markers.FirstOrDefault(m => m.Id == marker) is { } at)
@@ -122,10 +130,11 @@ else
     IReadOnlyList<Loadout> loadouts = [];
     int loadout;
     SeasonalEvents seasonal = new(true, null, []);
+    PermittedAmmo? species;  // the catalogue's animals and each reserve's (GET /catalog/permitted-ammo); null until read, and when the server does not give it
 
     // "patching" ends when the launcher reports its ready state, which PatchWatcher keeps current
     bool ready => Status.State is PatchState.Ready or PatchState.Done;
-    static readonly MarkerKind[] strips = [MarkerKind.Tower, MarkerKind.Campsite, MarkerKind.Interest, MarkerKind.Bait, MarkerKind.Feeder, MarkerKind.TreeStand, MarkerKind.GroundBlind, MarkerKind.WaterfowlBlind, MarkerKind.Caller, MarkerKind.Tripod, MarkerKind.DeployableTower, MarkerKind.Climbing];
+    static readonly MarkerKind[] strips = [MarkerKind.Tower, MarkerKind.Campsite, MarkerKind.Interest, MarkerKind.Bait, MarkerKind.Feeder, MarkerKind.TreeStand, MarkerKind.GroundBlind, MarkerKind.WaterfowlBlind, MarkerKind.Caller, MarkerKind.Tripod, MarkerKind.DeployableTower, MarkerKind.Climbing, MarkerKind.Decoy];
 
     /// <summary>Lodges or tents of the reserve as a list; hovering shows the marker's label on the map.</summary>
     RenderFragment Starts(MarkerKind kind) => @<ul>
@@ -134,6 +143,11 @@ else
             <li class="@(m.Id == marker ? "current" : "")"><a class="@(m.Id == marker ? "" : "hover-tint")" href="#" @onclick="() => marker = m.Id" @onclick:preventDefault @onmouseenter="() => hover = m.Id" @onmouseleave="() => hover = null">@m.Name</a></li>
         }
     </ul>;
+
+    /// <summary>The animals of the chosen reserve by their names in the player's language, without the antler type of the deer (#1660: the species only, not where on the reserve they live).</summary>
+    List<string> Animals() => species?.Reserves?.FirstOrDefault(r => r.Id == reserve) is { } at
+        ? [.. species.Species.Where(s => at.Species.Contains(s.Id)).Select(s => L.Term("species", s.Id, s.Name).Split(" (")[0]).Alphabetical(n => n)]
+        : [];
 
     /// <summary>The time picker; on a reserve the event fixes, the event's time instead; on a reserve the event gives start hours, those (docs/server.md#seasonal-events).</summary>
     RenderFragment StartTime => seasonal.FixedHour(reserve) is { } fixedHour
@@ -166,6 +180,7 @@ else
         loadouts = await Service.LoadoutsAsync();
         seasonal = await Events.GetAsync();
         language = Languages.ForHosting(await GameSettings.HostLanguageAsync()).Code;
+        species = await MissionItems.AmmoAsync();  // last: the map and its starts do not wait for it
     }
 
     /// <summary>The Hunt now menu links between the two pages: the same component then gets another <see cref="Kind"/> without a new start, so the last start comes back too and unsaved choices of the other page do not carry over.</summary>
@@ -186,7 +201,7 @@ else
         var last = await GameSettings.LastStartAsync();
         (reserve, hour) = (last is not null && reserves.Any(r => r.Id == last.Reserve) ? last.Reserve : 2, last is not null && hours.Contains($"{last.Hour:00}:00") ? last.Hour : 9);
         hover = null;
-        markers = await Service.MarkersAsync(reserve);
+        markers = MapPlaceholder.Spreads(reserve, await Service.MarkersAsync(reserve));
         // the start ids are the server's: begin at the first lodge of the reserve, not at a number of the mock
         if (markers.FirstOrDefault(m => m.Kind == MarkerKind.Lodge) is { } lodge) marker = lodge.Id;
         if (last is not null && markers.Any(m => m.Id == last.Start && m.Kind is MarkerKind.Lodge or MarkerKind.Tent)) marker = last.Start;
@@ -204,7 +219,7 @@ else
     async Task Choose(int id)
     {
         (reserve, hover) = (id, null);
-        markers = await Service.MarkersAsync(id);
+        markers = MapPlaceholder.Spreads(id, await Service.MarkersAsync(id));
         if (markers.FirstOrDefault(m => m.Kind == MarkerKind.Lodge) is { } lodge) marker = lodge.Id;
     }
 

@@ -192,7 +192,10 @@ public sealed partial class State
         if (added.Count == 0)
             return;
         var end = added.Max() + 1;
-        Extend(reply["ethical"], end, i => new JsonArray([.. (added.Contains(i) ? facts.SpeciesAmmo.GetValueOrDefault(i) ?? [] : []).Select(a => (JsonNode?)a)]));
+        Extend(reply["ethical"], end, _ => new JsonArray());
+        if (reply["ethical"] is JsonArray permitted)
+            foreach (var species in added)
+                permitted[species] = new JsonArray([.. (facts.SpeciesAmmo.GetValueOrDefault(species) ?? []).Select(a => (JsonNode?)a)]);
         foreach (var sense in new[] { reply["global"]?["hearing"], reply["global"]?["smell"], reply["global"]?["vision"] })
             Extend(sense, end, _ => 100);
         Extend(reply["spawn_licenses"], end, i => added.Contains(i) ? 1 : 2);  // 2: not available

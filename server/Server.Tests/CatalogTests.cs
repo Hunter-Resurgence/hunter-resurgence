@@ -33,7 +33,7 @@ public class CatalogTests : StateTestBase
 
     async Task<Loopback> Start(string application, bool offline = false, Facts? facts = null, SeasonalEvent? seasonal = null, JsonObject? connect = null, Action<State>? setup = null)
     {
-        state = new State(Db, Py.DumpBytes(connect ?? CONNECT), BASE, ICON, (JsonObject)JsonNode.Parse(application)!, LOCALE, TEXTURES, offline: offline, facts: facts, seasonal: seasonal);
+        state = new State(Db, Py.DumpBytes(connect ?? CONNECT), BASE, ICON, (JsonObject)JsonNode.Parse(application)!, LOCALE, TEXTURES, offline: offline, facts: facts ?? FactsWithLists(connect ?? CONNECT), seasonal: seasonal);
         setup?.Invoke(state);
         state.LoadStoreSales(SALES(1, 50));  // item 1 is half price
         return await Loopback.StartAsync(new Replay.Game(Cfg, state, tmp), tmp);
@@ -340,9 +340,9 @@ public class CatalogTests : StateTestBase
     }
 
     // the event "season" names species 17 (and its non-typical 117) and the creature 19, permits the slug (300) on them and owns it (`items`); species 18 is a normal one; 14 is in the lists of 17 and 18, 300 in the one of 19
-    static readonly Facts SilverFacts = Facts.Parse("""
+    const string SilverFacts = """
         {"format": 1, "events": {"season": {"title": "Season", "missions": [], "items": [300], "creatures": [19], "ethical": {"ammo": [300], "species": [17, 19]}}}}
-        """);
+        """;
     static readonly DateTimeOffset EventStart = new(2031, 3, 10, 0, 0, 0, TimeSpan.Zero);
 
     /// <summary>The page of item <paramref name="item"/> for a player at <paramref name="now"/> seconds after the event's start.</summary>
@@ -354,7 +354,7 @@ public class CatalogTests : StateTestBase
         var lists = (JsonArray)connect["ethical"]!;
         lists.Add(new JsonArray(14, 241));  // species 18
         lists.Add(new JsonArray(300));  // species 19, the creature
-        var reply = await Get(Fitting, path: path, facts: SilverFacts, seasonal: new("season", "SEASON", [], EventStart, EventStart.AddDays(10)), connect: connect,
+        var reply = await Get(Fitting, path: path, facts: FactsWithLists(connect, SilverFacts), seasonal: new("season", "SEASON", [], EventStart, EventStart.AddDays(10)), connect: connect,
                               setup: s => { s.Clock = () => EventStart.ToUnixTimeSeconds() + now; s.Store.SetPlaysEvents(ME, plays); });
         return JsonNode.Parse(reply.Body)!;
     }

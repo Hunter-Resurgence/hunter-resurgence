@@ -10,7 +10,7 @@ public class SeasonalEventTests : StateTestBase
 {
     // CONNECT starts at lodge 100: the game's reserve 1. The event adds a deer population and silver-like ammo there, and ammo only on reserve 3
     static readonly Facts EventFacts = Facts.Parse("""
-        {"format": 1,
+        {"format": 1, "species_rules": {"17": {"ammo": [241, 14]}},
          "events": {"season": {"reserves": {
            "1": {"ammo": [962, 963], "populations": [
              {"index": 150, "animal": "deer", "density": "mule_deer", "endangered": false, "license": 1,
@@ -220,7 +220,7 @@ public class SeasonalEventTests : StateTestBase
         ["werewolf"] = [0, 1, 2, 8, 10], ["feral_hog"] = [0, 1, 2, 6, 8, 9, 11], ["snowshoe_hare"] = [9],
     };
 
-    /// <summary>A hunt on the game's <paramref name="reserve"/> with the shipped facts and the shipped event; the recorded connect it starts from already carries
+    /// <summary>A hunt on the game's <paramref name="reserve"/> with the shipped facts (their permitted ammunition that of the recorded connect) and the shipped event; the recorded connect it starts from already carries
     /// an event creature of that reserve (and a row that is no object), as a connect recorded during an event does. Its `ethical` permits 241 and 14 on the rabbit 17
     /// (an event species), on the roe deer 11 (on no reserve of the event) and on the whitetail 0, the coyote 4, the feral hog 5, the blacktail deer 6, the European rabbit 20, the arctic fox 23, the snowshoe hare 25, the
     /// sasquatch 31 (a species that scores nothing) and the axis deer 54. With <paramref name="db"/> the server starts again on that database and launches nothing.</summary>
@@ -243,7 +243,7 @@ public class SeasonalEventTests : StateTestBase
         app["locations"] = new JsonArray([.. new[] { 0, 100, 200, 500, 800, 900 }.Select(l => (JsonNode?)O(
             $$"""{"id": {{l}}, "pos": {"y": 150, "x": -6420, "z": 3310}, "type": "LODGE", "reserve": {{l / 100 + 1}}}"""))]);
         var s = new State(db ?? Path.Combine(tmp, Guid.NewGuid().ToString("N") + ".db"), Py.DumpBytes(connect), BASE, ICON, app, LOCALE, TEXTURES,
-                          offline: false, facts: Facts.Default, seasonal: season ?? Halloween);
+                          offline: false, facts: FactsWithLists(connect), seasonal: season ?? Halloween);
         s.Clock = () => Start.ToUnixTimeSeconds() + 3600;
         if (db is not null)
             return s;
