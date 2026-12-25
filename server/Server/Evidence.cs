@@ -17,7 +17,8 @@ public static class Evidence
 
     public const string Usage = "usage: admin evidence list | admin evidence delete <file>";
 
-    // the account's folders under data_dir, each as <folder>/<account id>; its pictures (`photos/<name>` entries) come from the photo store
+    // the account's folders under data_dir, each as <folder>/<account id>; its pictures (`photos/<name>` entries) come from the photo store,
+    // and its trophy shots that wait for review (`shots/<sha>.jpg`, one folder for all accounts) from its `local_shots` rows
     static readonly string[] Folders = ["reports", "restores", "refused"];
 
     // The columns that name an account by its id, in any table (a negative id: rows a ban moved). The tables are read from the schema at run time,
@@ -41,7 +42,7 @@ public static class Evidence
         table == "accounts" ? ["id"] : [.. columns.Where(c => AccountColumns.Contains(c) && !(table == "messages" && c == "sender"))];
 
     /// <summary>Write <c>evidence/&lt;account&gt;-&lt;UTC time&gt;.zip</c> under <paramref name="dataDir"/> (whole or not at all) and return its file name.
-    /// A picture that cannot be read (or is listed but gone) fails the whole archive: the caller refuses the delete.</summary>
+    /// A picture or waiting shot that cannot be read (or is listed but gone) fails the whole archive: the caller refuses the delete.</summary>
     public static string Write(Store store, IPhotoStore photos, string dataDir, long account, DateTimeOffset now)
     {
         var dir = Path.Combine(dataDir, Folder);
@@ -55,6 +56,7 @@ public static class Evidence
                 using (var entry = zip.CreateEntry("db.json", CompressionLevel.Optimal).Open())
                 using (var json = new Utf8JsonWriter(entry, new JsonWriterOptions { Indented = true }))
                     WriteDb(store, account, json);
+                AddShots(zip, store, dataDir, account);  // before the pictures: a shot approved meanwhile is in one of the two
                 foreach (var picture in photos.List(account))  // one at a time in memory
                 {
                     var bytes = photos.Read(account, picture.Name) ?? throw new IOException($"picture {picture.Name} of account {account} is listed but cannot be read");
@@ -77,6 +79,20 @@ public static class Evidence
             throw;
         }
         return name;
+    }
+
+    // the files the delete would remove with the account (State.DropShotFiles)
+    static void AddShots(ZipArchive zip, Store store, string dataDir, long account)
+    {
+        List<(long Id, string Sha)> waiting;
+        using (var con = store.Open())
+            waiting = [.. con.Rows("SELECT min(id), sha256 FROM local_shots WHERE account_id = ? AND state = 'review' GROUP BY sha256", account).Select(r => ((long)r[0], (string)r[1]))];
+        foreach (var (id, sha) in waiting)
+        {
+            var file = Path.Combine(dataDir, "shots", sha + ".jpg");
+            if (!File.Exists(file)) throw new IOException($"the file of waiting shot {id} is gone (`review shots {id} reject` clears it): {file}");
+            zip.CreateEntryFromFile(file, $"shots/{sha}.jpg", CompressionLevel.Fastest);
+        }
     }
 
     // every row, of every table but tokens, that names the account (or, by steam_id64, its Steam id), with the column names, from one snapshot

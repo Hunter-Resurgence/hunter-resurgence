@@ -76,6 +76,65 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
         Assert.Equal([$"\U0001F5C2 Evidence kept: account {id} deleted while held"], alerts);
     }
 
+    /// <summary>Send a trophy shot that waits for review; the path of its kept file.</summary>
+    string WaitingShot(long account, byte fill = 1)
+    {
+        var sent = state.AddLocalShot(account, $"2026-01-02 120{fill} - Whitehart Island - Red Deer (123.4).jpg", LocalShotTests.Jpeg(fill: fill));
+        Assert.Equal("review", sent.Kind);
+        return state.ShotPath(state.ListShots(null).Last().Id)!;
+    }
+
+    static byte[] Bytes(string zip, string entry)
+    {
+        using var archive = ZipFile.OpenRead(zip);
+        using var from = archive.GetEntry(entry)!.Open();
+        using var to = new MemoryStream();
+        from.CopyTo(to);
+        return to.ToArray();
+    }
+
+    [Fact]
+    public void TestTheWaitingShotsOfAHeldAccountAreKeptThoughAnotherAccountSharesTheFile()
+    {
+        var (id, steam, _) = Player();
+        var (other, _, _) = Player();
+        string own = WaitingShot(id), shared = WaitingShot(id, fill: 2);
+        WaitingShot(other, fill: 2);
+        byte[] ownBytes = File.ReadAllBytes(own), sharedBytes = File.ReadAllBytes(shared);
+        state.Store.HoldAccount(steam, "watched");
+        Make().Delete(id);
+        var zip = Path.Combine(EvidenceDir, Only());
+        Assert.Equal(ownBytes, Bytes(zip, "shots/" + Path.GetFileName(own)));
+        Assert.Equal(sharedBytes, Bytes(zip, "shots/" + Path.GetFileName(shared)));
+        Assert.False(File.Exists(own));
+        Assert.True(File.Exists(shared));  // the other account's shot still waits
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TestAWaitingShotThatCannotBeReadRefusesTheDelete(bool gone)
+    {
+        var (id, steam, _) = Player();
+        var readable = WaitingShot(id);
+        var broken = WaitingShot(id, fill: 2);
+        var shot = state.ListShots(null).Last().Id;
+        state.Store.HoldAccount(steam, null);
+        if (gone) File.Delete(broken);
+        using (var locked = gone ? null : new FileStream(broken, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.Throws<EvidenceException>(() => Make().Delete(id));
+        Assert.True(state.Store.AccountExists(id));
+        Assert.True(File.Exists(readable));
+        Assert.Equal(!gone, File.Exists(broken));
+        Assert.True(File.Exists(Path.Combine(tmp, "photos", id.ToString(), "a.jpg")));
+        Assert.Empty(Directory.GetFiles(EvidenceDir));  // no archive and no `.part` left
+
+        if (!gone) return;
+        Assert.Null(state.RemoveShot(shot));  // the operator's way out for a lost file
+        Make().Delete(id);
+        Assert.False(state.Store.AccountExists(id));
+    }
+
     [Fact]
     public void TestABannedAccountsDeleteKeepsItsRowsAndTheRowsABanMoved()
     {
@@ -161,7 +220,9 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
     public void TestAnAccountNeitherHeldNorBannedLeavesNoArchive()
     {
         var (id, _, _) = Player();
+        var shot = WaitingShot(id);
         Make().Delete(id);
+        Assert.False(File.Exists(shot));
         Assert.False(Directory.Exists(EvidenceDir));
         Assert.False(state.Store.AccountExists(id));
         Assert.Empty(alerts);
