@@ -201,6 +201,7 @@ public class SpecialRewardTests : StateTestBase
     {
         HardDay(1, D0);
         Spot();
+        Sql("UPDATE wallet_log SET ts = ? WHERE account_id = $a", (long)state.Clock());  // the wallet's rows carry the real time, not the test's
         FirstStartOnARowWith(1);
         On(D0.AddDays(1));
         state.DailyCalendarReply(ME);  // read while the streak runs
