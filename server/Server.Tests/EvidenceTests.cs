@@ -214,6 +214,49 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
         Assert.False(File.Exists(sent));
     }
 
+    [Fact]
+    public void TestABackupZipSentBetweenTheArchiveAndTheDeleteIsKeptInASecondArchive()
+    {
+        var (id, steam, _) = Player();
+        state.Store.HoldAccount(steam, null);
+        var up = Make();
+        var decided = up.KeepEvidence(id);
+        var folder = Directory.CreateDirectory(Path.Combine(tmp, "restores", id.ToString())).FullName;
+        File.WriteAllText(Path.Combine(folder, "late.zip"), "a backup");
+        up.Delete(id, decided);
+        var files = Directory.GetFiles(EvidenceDir, "*.zip");
+        Assert.Equal(2, files.Length);
+        Assert.Single(files, f => ZipFile.OpenRead(f) is var zip && Holds(zip, "restores/late.zip"));
+    }
+
+    [Fact]
+    public void TestNoLineSaysNotDeletedWhenAnotherDeleteCameFirst()
+    {
+        var (id, steam, _) = Player();
+        state.Store.HoldAccount(steam, null);
+        var up = Make();
+        var decided = up.KeepEvidence(id);  // the player's request
+        Make().Delete(id);  // the operator's
+        alerts.Clear();
+        Assert.Throws<AccountBusyException>(() => up.Delete(id, decided, request: true));
+        up.TellNotDeleted(id, decided);
+        Assert.Empty(alerts);
+    }
+
+    [Fact]
+    public void TestAPartFileOfAnEndedArchiveGoesAtTheNextArchiveOfTheAccount()
+    {
+        var (id, steam, _) = Player();
+        state.Store.HoldAccount(steam, null);
+        Directory.CreateDirectory(EvidenceDir);
+        string stale = Path.Combine(EvidenceDir, $"{id}-20200101T000000Z.zip.part"), other = Path.Combine(EvidenceDir, $"{id}0-20200101T000000Z.zip.part");
+        File.WriteAllText(stale, "half");
+        File.WriteAllText(other, "another account's");
+        Make().KeepEvidence(id);
+        Assert.False(File.Exists(stale));
+        Assert.True(File.Exists(other));
+    }
+
     static bool Holds(ZipArchive zip, string entry)
     {
         using (zip) return zip.GetEntry(entry) is not null;
@@ -491,7 +534,7 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
         var reply = await server.SendAsync("POST", "web.test", "/account/delete",
             [("Content-Type", "application/x-www-form-urlencoded"), ("X-Requested-With", "x"), ("Cookie", "hr_session=" + cookie)], "confirm=delete"u8.ToArray());
         Assert.Equal(200, reply.Status);
-        Assert.Equal("Your account was deleted. The privacy page says what the operator keeps.", (string)JsonNode.Parse(reply.Body)!["message"]!);
+        Assert.Equal("Your account was deleted.", (string)JsonNode.Parse(reply.Body)!["message"]!);
         Assert.Equal(2, Open(Only()).Db["tables"]!["events"]!["rows"]!.AsArray().Count);
         Assert.False(state.Store.AccountExists(id));
     }

@@ -922,6 +922,9 @@ public sealed partial class State
     /// Only the operator's commands wait for it: a request of a player never does (<see cref="PlayerHold"/>).</summary>
     internal AccountGate RestoreLock(long account) => restoreLocks.GetOrAdd(account, _ => new());
 
+    /// <summary>Tests: runs in the website's delete before its Discord step.</summary>
+    internal Action? BeforeDiscordStep { get; set; }
+
     /// <summary>A restore, revoke or delete of the account is at work (on another thread).</summary>
     internal bool Restoring(long account) => RestoreLock(account).Held;
 

@@ -217,14 +217,18 @@ public static class AccountApi
                     }
                     catch (EvidenceException)  // logged by KeepEvidence; nothing was deleted
                     {
-                        return Refuse(500, "failed", "Your account could not be deleted right now. Nothing was changed; try again later.");
+                        return Refuse(500, "failed", "Your account could not be deleted right now. It is still there; try again later.");
                     }
                     var deleted = false;
                     try
                     {
                         if (discord is null) uploads.Delete(account, kept, request: true);
-                        else if (state.Restoring(account)) throw new AccountBusyException();  // before Discord's access is revoked
-                        else await discord.UnlinkAsync(account, () => uploads.Delete(account, kept, request: true));  // Discord's access is revoked first, with no push in between
+                        else
+                        {
+                            state.BeforeDiscordStep?.Invoke();
+                            if (state.Restoring(account)) throw new AccountBusyException();  // before Discord's access is revoked
+                            await discord.UnlinkAsync(account, () => uploads.Delete(account, kept, request: true));  // Discord's access is revoked first, with no push in between
+                        }
                         deleted = true;
                     }
                     catch (AccountBusyException e)
@@ -237,9 +241,9 @@ public static class AccountApi
                     }
                     finally  // busy, or Discord's side failed before the delete ran
                     {
-                        if (!deleted && state.Store.AccountExists(account)) uploads.TellNotDeleted(account, kept);
+                        if (!deleted) uploads.TellNotDeleted(account, kept);
                     }
-                    return Json(200, new JsonObject { ["status"] = "deleted", ["message"] = "Your account was deleted. The privacy page says what the operator keeps." },
+                    return Json(200, new JsonObject { ["status"] = "deleted", ["message"] = "Your account was deleted." },
                                 $"{SignIn.SessionCookie}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax");
                 }
                 finally
@@ -248,7 +252,7 @@ public static class AccountApi
                 }
             })
             .WithName("AccountDelete").WithSummary("Delete the account (form `confirm=delete`)")
-            .WithDescription("Deletes the account's rows (crash reports included), tokens, sessions, kept backup zips, problem reports and photos, its Steam id and handle. Signs the browser out. A linked Discord account first loses its two roles on the Discord server (with the role bot) and its role connection, and Discord's access is revoked (best effort: a failure is logged and the delete goes on). Kept: the Steam id and the time of the delete, for the 24-hour claim cooldown (removed by the next daily cleanup after that), and a ban record of the Steam id, if it was ever banned (Steam id, time, reason, lift time). The answer is the same for every account; `500` `failed` (the account stays) when the operator's evidence archive of a held or banned account could not be written, or when a picture of the account could not be deleted (some pictures may be gone already). `429` `busy` while an upload, a report, a restore or another delete of the account is at work.")
+            .WithDescription("Deletes the account's rows (crash reports included), tokens, sessions, kept backup zips, problem reports and photos, its Steam id and handle. Signs the browser out. A linked Discord account first loses its two roles on the Discord server (with the role bot) and its role connection, and Discord's access is revoked (best effort: a failure is logged and the delete goes on). Kept: the Steam id and the time of the delete, for the 24-hour claim cooldown (removed by the next daily cleanup after that), and a ban record of the Steam id, if it was ever banned (Steam id, time, reason, lift time). The answer is the same for every account; `500` `failed` when the account could not be deleted: it is still there (some pictures may be gone already). `429` `busy` while an upload, a report, a restore or another delete of the account is at work.")
             .Produces(200, contentType: "application/json");
 
         group.MapPost("/report", async (HttpContext ctx) =>

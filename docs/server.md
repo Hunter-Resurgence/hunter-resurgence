@@ -2386,7 +2386,7 @@ Every alert to `review_webhook` and `signup_webhook` is plain text (no embeds) i
 | `📦 Backup waiting for review` | review | `id`, `handle`, `account`, `backup user id`, `steam`, `run: review list` |
 | `📜 Claim waiting for review` | review | `claim` (`c<id>`), `handle`, `account`, `archived id`, `hunterscore`, `steam`, `backup restored` (only when the account has a restore of its own backup), `earlier ban` (only when the Steam id was banned before), `held` (`profile`, `account` or both, when a hold sent it to review), `run: review list` |
 | `⛔ Upload refused` | review | `handle`, `account`, `steam`, `reason`, `kept` (`r<account id>-<8 hex>`) |
-| `⚠️ Evidence archive incomplete` | review | `account`, `files` (the waiting trophy shots whose file is missing or damaged, [What a delete keeps](server/restore.md#what-a-delete-keeps)) |
+| `⚠️ Evidence archive incomplete` | review | `account`, `files` (the trophy shots with a missing file (waiting ones) or a damaged one (waiting, or left of a decided one), [What a delete keeps](server/restore.md#what-a-delete-keeps)) |
 | `⚠️ Evidence archive not written` | review | `account` (the account is not deleted) |
 | `⚠️ Evidence kept but the account not deleted` | review | `account` (the archive is written and the delete then failed) |
 | `🩺 Problem report` | review | `handle`, `account`, `reference`, `trigger` (`manual`, `short`, `exitcode`, `nowindow`, `patch`), `size` |

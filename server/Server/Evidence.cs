@@ -45,8 +45,8 @@ public static class Evidence
     /// It holds the rows, the pictures, the folders and the files of its trophy shots: those that wait for review, and a decided one's whose removal failed. A picture that cannot be read (or is listed but gone),
     /// or a shot file that is there and cannot be read, fails the whole archive: the caller refuses the delete. A waiting shot with no file, or a shot with a file of another size than its row's (archived as it is),
     /// does not: the entry `shot_problems.json` and <paramref name="lost"/> name its id as "missing" or "damaged". <paramref name="archived"/> gets the pictures it holds,
-    /// <paramref name="waiting"/> the shots that wait. A second archive of the account within one second gets `-2`, `-3`, …</summary>
-    public static string Write(Store store, IPhotoStore photos, string dataDir, long account, DateTimeOffset now, ICollection<PhotoInfo>? archived = null, ICollection<string>? waiting = null, Dictionary<long, string>? lost = null)
+    /// <paramref name="seen"/> the shots that wait and the entry names of the folders' files. A `.part` left by a process that ended is removed. A second archive of the account within one second gets `-2`, `-3`, …</summary>
+    public static string Write(Store store, IPhotoStore photos, string dataDir, long account, DateTimeOffset now, ICollection<PhotoInfo>? archived = null, ICollection<string>? seen = null, Dictionary<long, string>? lost = null)
     {
         var dir = Path.Combine(dataDir, Folder);
         Directory.CreateDirectory(dir);
@@ -54,6 +54,14 @@ public static class Evidence
         var name = $"{stamp}.zip";
         for (var n = 2; File.Exists(Path.Combine(dir, name)); n++) name = $"{stamp}-{n}.zip";
         var part = Path.Combine(dir, name + ".part");
+        foreach (var stale in Directory.GetFiles(dir, $"{account}-*.zip.part"))  // of an archive whose process ended
+        {
+            try
+            {
+                using var gone = new FileStream(stale, FileMode.Open, FileAccess.Read, FileShare.None, 1, FileOptions.DeleteOnClose);  // fails while another archive writes it
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
         try
         {
             using (var zip = new ZipArchive(File.Create(part), ZipArchiveMode.Create))
@@ -63,7 +71,7 @@ public static class Evidence
                     WriteDb(store, account, json);
                 var records = ShotRecords(store, account);
                 foreach (var (_, sha, _, waits) in records)
-                    if (waits) waiting?.Add(sha);
+                    if (waits) seen?.Add(sha);
                 var gone = AddShots(zip, store, dataDir, account, records);  // before the pictures: a shot approved meanwhile is in one of the two
                 if (gone.Count > 0)
                 {
@@ -78,12 +86,10 @@ public static class Evidence
                     file.Write(bytes);
                     archived?.Add(picture);
                 }
-                foreach (var folder in Folders)
+                foreach (var (entry, file) in FolderFiles(dataDir, account))
                 {
-                    var root = Path.Combine(dataDir, folder, account.ToString(CultureInfo.InvariantCulture));
-                    if (!Directory.Exists(root)) continue;
-                    foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
-                        zip.CreateEntryFromFile(file, $"{folder}/{Path.GetRelativePath(root, file).Replace('\\', '/')}", CompressionLevel.Fastest);
+                    zip.CreateEntryFromFile(file, entry, CompressionLevel.Fastest);
+                    seen?.Add(entry);
                 }
             }
             File.Move(part, Path.Combine(dir, name));
@@ -94,6 +100,18 @@ public static class Evidence
             throw;
         }
         return name;
+    }
+
+    /// <summary>The files of the account's folders (<see cref="Folders"/>) with their names in the archive.</summary>
+    internal static IEnumerable<(string Entry, string File)> FolderFiles(string dataDir, long account)
+    {
+        foreach (var folder in Folders)
+        {
+            var root = Path.Combine(dataDir, folder, account.ToString(CultureInfo.InvariantCulture));
+            if (!Directory.Exists(root)) continue;
+            foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+                yield return ($"{folder}/{Path.GetRelativePath(root, file).Replace('\\', '/')}", file);
+        }
     }
 
     // the files the delete would remove with the account (State.DropShotFiles): of every record, as the file of a decided shot stays when its removal failed
