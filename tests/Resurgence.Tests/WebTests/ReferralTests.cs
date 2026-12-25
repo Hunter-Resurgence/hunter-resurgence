@@ -366,7 +366,7 @@ public sealed class ReferralTests : UiContext
 
         // 3 qualified, but the weekly cap counts 1: the page says both, and the levels follow the counted one
         Assert.Equal([T("Referral.SummaryNone", 3), T("Referral.LevelsCount", 1)], cut.FindAll(".counts > span").Take(2).Select(s => s.TextContent));
-        Assert.Equal(T("Referral.OfRecruits", 1, 3), cut.Find(".so-far > span").TextContent);
+        Assert.Equal(T("Referral.LevelsCount", "1 / 3"), cut.Find(".so-far > span").TextContent);
         Assert.Equal("33", cut.Find("section.recruit [role=progressbar]").GetAttribute("aria-valuenow"));
         Assert.Equal(T("Referral.ToGo", 2), cut.Find(".levels tr.next .state").TextContent);
     }

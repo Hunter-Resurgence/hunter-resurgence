@@ -6,7 +6,7 @@
             @if (Data.Tiers.Length > 0)
             {
                 <span><Phrase Text="@L["Referral.SummaryNone"].Value"><b>@Data.QualifiedCount</b></Phrase></span>
-                @* the weekly cap holds some back: they count for the levels later *@
+                @* some do not count for the levels, or not yet: the weekly cap, a device shared with the recruiter, a hold *@
                 @if (Data.CountedCount < Data.QualifiedCount) { <span><Phrase Text="@L["Referral.LevelsCount"].Value"><b>@Data.CountedCount</b></Phrase></span> }
             }
             @if (Milestones.Length > 0) { <span><Phrase Text="@L["Referral.DiscordCount"].Value"><b>@Data.Discord.LinkedCount</b></Phrase></span> }

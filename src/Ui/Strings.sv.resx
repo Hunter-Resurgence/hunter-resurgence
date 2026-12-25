@@ -2022,7 +2022,7 @@ Av: startprogrammet startar det direkt.</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Kvalificerade rekryter: {0} · nästa belöningsnivå: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Kvalificerade rekryter: {0} · alla belöningsnivåer är nådda</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Kvalificerade rekryter: {0}</value></data>
-  <data name="Referral.LevelsCount" xml:space="preserve"><value>Räknade till nivåerna: {0}</value></data>
+  <data name="Referral.LevelsCount" xml:space="preserve"><value>Medräknade för nivåerna: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Har du en väns kod?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Hänvisningskod</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Ange kod</value></data>

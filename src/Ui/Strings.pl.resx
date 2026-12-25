@@ -2022,7 +2022,7 @@ Wyłączone: launcher uruchamia ją bezpośrednio.</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Zaproszeni, którzy spełnili warunki: {0} · następny poziom nagrody: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Zaproszeni, którzy spełnili warunki: {0} · osiągnięto wszystkie poziomy nagród</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Zaproszeni, którzy spełnili warunki: {0}</value></data>
-  <data name="Referral.LevelsCount" xml:space="preserve"><value>Zaliczeni do poziomów: {0}</value></data>
+  <data name="Referral.LevelsCount" xml:space="preserve"><value>Wliczeni do poziomów: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Masz kod od znajomego?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Kod polecający</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Wpisz kod</value></data>
