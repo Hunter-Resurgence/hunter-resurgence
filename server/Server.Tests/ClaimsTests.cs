@@ -21,6 +21,10 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
     {
         var app = APP;
         RestoreKeepTests.AddStoreItems(app);
+        app["items"]!.AsArray().Add(O("""
+            {"id": 6110, "name": "Claim Ammo", "description": "", "define": "TEST_CLAIM_AMMO", "type": 3, "group": 13, "cat": 3, "client_type": 3, "image": "x", "variationname": null,
+             "units": {"count": 10}, "fit": {}, "inventory": {"slots": [0, 8], "capacity": 0, "weight": 1}, "price": 5, "silver_price": 100, "notbuyable": 0, "subcat": {"id": 0}, "hidden": 0}
+            """));
         state = new State(Db, Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false);
         MakeArchive();
         server = await Loopback.StartAsync(new Game(Cfg, state, tmp), tmp);  // the server looks for archive.db in the work folder
@@ -634,15 +638,13 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
         Assert.True(state.GrantItems(player, 780));  // lodge 10,000,000
         Assert.True(state.GrantItems(player, 780));  // lodge 10,000,001
         Assert.True(state.GrantItems(player, 6101));
-        long bow;
         using (var con = state.Store.Open(player))
         {
             con.Exec("DELETE FROM items WHERE account_id = $a AND guid = (SELECT MIN(guid) FROM items WHERE account_id = $a AND item_id = 780)");  // one copy for two lodges
-            bow = (long)con.Scalar("SELECT guid FROM items WHERE account_id = $a AND item_id = 6101")!;
             con.Exec("INSERT INTO harvests (account_id, kill_id, body) VALUES ($a, 30, ?)", """{"species": 2, "score": 5, "taxidermized": true}""");
         }
         Assert.Equal(200, state.SaveLodge(player, 10000001, Encoding.UTF8.GetBytes(
-            $$"""{"name": "newer", "animal_slots": [{"slot_id": 1, "trophy_id": 30, "pose_id": 0}], "weapon_slots": [{"slot_id": 500, "weapon_id": {{bow}}, "rotation": 0}]}""")));
+            $$"""{"name": "newer", "animal_slots": [{"slot_id": 1, "trophy_id": 30, "pose_id": 0}], "weapon_slots": [{"slot_id": 500, "weapon_id": 6101, "rotation": 0}]}""")));
 
         ClaimPlayed(player);
         Assert.Equal("restored", Make().Claim(player, "alpha", useOldName: true, confirmOverwrite: true, byOperator: true).Kind);  // run again: the same lodge is kept
@@ -653,7 +655,7 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
             var node = JsonNode.Parse((string)con.Scalar("SELECT node FROM lodges WHERE account_id = $a AND id = '10000001' AND source = ?", State.LodgeOne)!)!;
             Assert.Equal("newer", (string)node["name"]!);
             Assert.Equal(30L, node["animal_slots"]![0]!["trophy_id"]!.GetValue<long>());
-            Assert.Equal((long)con.Scalar("SELECT guid FROM items WHERE account_id = $a AND item_id = 6101")!, node["weapon_slots"]![0]!["weapon_id"]!.GetValue<long>());
+            Assert.Equal(6101L, node["weapon_slots"]![0]!["weapon_id"]!.GetValue<long>());
         }
     }
 
@@ -1723,5 +1725,19 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
         Assert.Null(AdminApi.ParseRevokeArgs(["12", "--apply", "--apply"]));
         Assert.Null(AdminApi.ParseRevokeArgs(["12", "--nope"]));
         Assert.Null(AdminApi.ParseRevokeArgs(["12", new string('x', AdminApi.MaxReason + 1)]));
+    }
+
+    [Fact]
+    public void TestAClaimKeepsTheBoughtBoxThatStayedWhenTheEmptyOnesWent()  // #1746
+    {
+        var (player, _) = SignedIn("player");
+        using (var con = state.Store.Open(player))
+        {
+            con.Exec("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, 800, 6110, 0, '{}', 0), ($a, 801, 6110, 0, '{}', 0)");
+            con.Exec("INSERT INTO purchases (account_id, guid, item_id, currency, paid, ts, restored) VALUES ($a, 801, 6110, 'gm', 100, 1, 0)");
+        }
+        state.DeleteEmptyAmmo(apply: true, only: player, undo: TextWriter.Null);
+        Assert.Equal("restored", Make().Claim(player, "alpha", useOldName: true, confirmOverwrite: true).Kind);
+        Assert.Equal(1L, Count(player, "items", "item_id = 6110"));
     }
 }
