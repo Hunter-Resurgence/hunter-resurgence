@@ -83,15 +83,7 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
             Apply("referral", "referral settings", cfg, state.LoadReferral, ref appliedReferral);
             Apply("bug_bounty", "bug bounty settings", cfg, state.LoadBugBounty, ref appliedBounty, n => $"bug_bounty: {(n is null ? "off" : "on")}, read from {file}");  // never the block: it holds the secret
             Apply("daily_links", "daily links", cfg, state.LoadDailyLinks, ref appliedLinks);
-            Apply("competitions", "competitions", cfg, n =>
-            {
-                try { state.LoadCompetitions(n); }
-                catch (Exception e) when (e is not InvalidDataException)
-                {
-                    appliedCompetitions = "failed";  // the next look sets the file's list again, also when the edit is taken back
-                    throw;
-                }
-            }, ref appliedCompetitions);  // a changed definition refills competition_entries
+            Apply("competitions", "competitions", cfg, n => state.LoadCompetitions(n), ref appliedCompetitions);  // a changed definition refills competition_entries
             // the minimum first, so a switch turned on in the same edit never runs without it
             Apply("game_direct_min_launcher", "direct mode settings", cfg, n => state.GameDirectMinLauncher = n is null ? null : Version.Parse((string)n!), ref appliedMinLauncher,
                 n => $"game_direct_min_launcher: {(string?)n ?? "none"}, read from {file}");

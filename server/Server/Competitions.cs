@@ -19,6 +19,9 @@ public sealed record WeaponPick(string? Category, long? Item);
 /// best kills are summed (1: the best one). `Typical` keeps only the base species (true), only the non-typical rack (false), or both (null).</summary>
 public sealed record CompetitionRule(long Species, long? ClientSpecies, long[] Coats, long? Gender, long[] Reserves, WeaponPick[] Include, WeaponPick[] Exclude, string Metric, bool Lowest, int Take, bool Sum, bool? Typical = null);
 
+/// <summary>Another process's refill took a refill over and left the table unmarked or marked with other definitions.</summary>
+sealed class RefillTakenOverException(string message) : InvalidOperationException(message);
+
 /// <summary>A competition of settings.json `competitions`: `From` and `Until` are Unix seconds (`Until` excluded), `RuleJson` the rule as it is in the file. <see cref="Included"/> and <see cref="Excluded"/> are the weapon
 /// item ids the rule's weapons stand for, set by <see cref="State.LoadCompetitions"/> (Included null: any weapon). <see cref="VisibleFrom"/> (Unix seconds, null: always) hides it from every read, the event panel and the game's notice
 /// until that time; it does not shape the rows, so it is not in the <see cref="Fingerprint"/>.</summary>
@@ -369,8 +372,9 @@ public sealed partial class State
 
     /// <summary>Sets the competitions from settings.json `competitions` (Settings.cs checked their shape): a species that is not in the catalogue, a client-side species that is not one of the rule's species (facts `client_species`), a coat
     /// or reserve the server does not know, an item id that is no weapon or a category no weapon of the catalogue is in is refused (InvalidDataException, naming the competition) and what is in force stays. Then, with
-    /// <paramref name="fill"/>, `competition_entries` is filled again from every account's harvests when the definitions changed what counts (<see cref="FillCompetitions"/>), so a kill made before a definition counts.</summary>
-    public void LoadCompetitions(JsonNode? cfg, bool fill = true)
+    /// <paramref name="fill"/>, `competition_entries` is filled again from every account's harvests when the definitions changed what counts (<see cref="FillCompetitions"/>), so a kill made before a definition counts.
+    /// <paramref name="again"/> (the server's start, which has no next look): a refill that another process's refill took over is tried once more.</summary>
+    public void LoadCompetitions(JsonNode? cfg, bool fill = true, bool again = false)
     {
         var previous = competitions;
         competitions = [.. Competition.Parse(cfg).Select(Resolve)];
@@ -378,6 +382,13 @@ public sealed partial class State
         {
             if (fill) FillCompetitions(false);  // fills under the new list (the hook points read it from this state)
             entriesStale = false;
+        }
+        catch (RefillTakenOverException) when (again)
+        {
+            competitions = previous;
+            entriesStale = true;
+            LoadCompetitions(cfg, fill);
+            return;
         }
         catch
         {
@@ -446,7 +457,7 @@ public sealed partial class State
             return null;
         var timer = Stopwatch.StartNew();
         if (Aggregates.FillSwapped(Store, CompetitionEntriesTable.Instance, fingerprint, log: Competitions.Count > 0) is null)  // emptying the table of a server without competitions is not worth a line
-            return Marked() ? null : throw new InvalidOperationException("competition_entries: another refill took over");  // taken over by a fill of the same definitions: the table is what this one would have written
+            return Marked() ? null : throw new RefillTakenOverException("competition_entries: another refill took over");  // taken over by a fill of the same definitions: the table is what this one would have written
         if (Competitions.Count > 0)  // emptying the table of a server without competitions is not worth a line
             Console.WriteLine($"competition_entries: filled from every account's harvests in {timer.ElapsedMilliseconds} ms ({Competitions.Count} competitions)");
         return timer.ElapsedMilliseconds;

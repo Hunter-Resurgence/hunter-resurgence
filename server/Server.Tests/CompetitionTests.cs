@@ -498,6 +498,41 @@ public class CompetitionTests : StateTestBase
     }
 
     [Fact]
+    public void TestAfterARefillThatFailedTheNextReadFillsAgainEvenWhenTheMarkIsThere()
+    {
+        state = New();
+        Kill(A, 100);
+        var before = Def(1_000_001, """{"species": 18, "metric": "score"}""");
+        Load(before);
+        var mark = EntriesMark()!;
+        TakeOverRefills("other definitions");
+        Assert.ThrowsAny<InvalidOperationException>(() => Load(Def(1_000_002, """{"species": 18, "metric": "score"}""")));
+        EndTakeOvers();
+        using (var con = state.Store.Open())  // the other process writes the previous list's mark after all, without the harvests made meanwhile
+        {
+            con.Exec("DELETE FROM competition_entries");
+            con.Exec("INSERT OR REPLACE INTO aggregate_marks (name, fingerprint) VALUES ('competition_entries', ?)", mark);
+        }
+
+        Load(before);
+
+        Assert.Equal("alpha:100", Board(1_000_001));
+    }
+
+    [Fact]
+    public void TestTheStartTriesARefillThatWasTakenOverOnceMore()
+    {
+        state = New();
+        Kill(A, 100);
+        using (var con = state.Store.Open())  // takes over the first refill only
+            con.Script("CREATE TRIGGER taken AFTER INSERT ON aggregate_touched WHEN NEW.account_id = 0 AND NOT EXISTS (SELECT 1 FROM aggregate_marks WHERE name = 'taken once') BEGIN UPDATE aggregate_touched SET fill = 0 WHERE account_id = 0; INSERT INTO aggregate_marks (name, fingerprint) VALUES ('taken once', ''); END");
+
+        state.LoadCompetitions(JsonNode.Parse($"[{Def(1_000_001, """{"species": 18, "metric": "score"}""")}]"), again: true);
+
+        Assert.Equal("alpha:100", Board(1_000_001));
+    }
+
+    [Fact]
     public void TestARefillTakenOverByOneOfTheSameDefinitionsIsASuccessAndNothingToDoRefillsNothing()
     {
         state = New();
