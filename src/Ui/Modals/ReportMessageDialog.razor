@@ -1,6 +1,6 @@
 @inject ModalService Modal
 
-@* Report a message (#1677, docs/website.md "Block and report"): the message, an optional reason from a fixed list whose codes the server stores, then Report; Cancel and Escape send nothing *@
+@* Report a message (#1677): the message, an optional reason from a fixed list whose codes the server stores, then Report; Cancel and Escape send nothing *@
 @* the sheet fills the window and can take the focus: a click on the title, the message or beside the card leaves the focus inside it, where Escape is heard *@
 <div class="sheet" tabindex="-1" @onkeydown="Key">
     <div class="report-message dialog-card" role="alertdialog" aria-modal="true" aria-labelledby="report-message-title" aria-describedby="report-message-text">

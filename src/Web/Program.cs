@@ -17,6 +17,7 @@ builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning).AddFilter("S
 
 // a redirect made while a page is rendered on the server is answered as one, not thrown as NavigationException: thrown after an await it also ended the renderer's
 // task of the whole render, which nothing observes (#2236). The code after NavigateTo runs on then
+// What a component draws after a redirect made before any await is still sent in the redirect's body: a page that redirects by itself must draw nothing private.
 AppContext.SetSwitch("Microsoft.AspNetCore.Components.Endpoints.NavigationManager.DisableThrowNavigationException", true);
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 // LINK_SOURCE, LINK_DISCORD, SETUP_RELEASE: set by the deploy (docs/deploy.md); each wins over its key in settings.json (link_source, link_discord, setup_release)
@@ -46,7 +47,9 @@ if (config["SENTRY_DSN"] is { Length: > 0 } sentryDsn)
 }
 if (builder.Configuration["SERVER_URL"] is { Length: > 0 } serverUrl)
 {
-    // SERVER_URL (docs/website.md#sign-in): the session is the community server's, reached by its internal address; the player's cookie is sent by hand, so no client here follows a redirect
+    // SERVER_URL (docs/website.md#sign-in): the session is the community server's, reached by its internal address; the player's cookie is sent by hand, so no client here follows a redirect.
+    // No redirect: the framework would send the hand-set cookie on to whatever host it names. So SERVER_URL must answer by itself: a 3xx is a failed call, and every
+    // visitor would read as signed out.
     builder.Services.AddSingleton<ReadPause>();  // a read the server refused (429) is not asked again for the time it names, by any tab of the same session (docs/website.md)
     builder.Services.AddHttpClient("server", c => { c.BaseAddress = new Uri(serverUrl); c.Timeout = TimeSpan.FromSeconds(5); })
         .AddHttpMessageHandler(sp => new ReadPauseHandler(sp.GetRequiredService<ReadPause>()))
@@ -118,7 +121,7 @@ if (builder.Configuration["SERVER_URL"] is { Length: > 0 })
     builder.Services.Replace(ServiceDescriptor.Scoped<IMessagesService>(sp => new ServerMessagesService(sp.GetRequiredService<IHttpClientFactory>().CreateClient("server"), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerMessagesService>>())));
     builder.Services.AddScoped<IProfileService>(sp => new ServerProfileService(sp.GetRequiredService<IHttpClientFactory>().CreateClient("server"), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ISessionService>(),
         new MockProfileService(sp.GetRequiredService<HostMode>().Mock, sp.GetRequiredService<IFriendsService>()), sp.GetRequiredService<ILogger<ServerProfileService>>(), sp.GetRequiredService<IFriendsService>()));
-    // the balances (status bar) are the account's (docs/website.md#sign-in); the wallet page and the bank are hidden (HostMode.Live)
+    // the balances (status bar) are the account's (docs/website.md#sign-in); the wallet is the server's, the bank is hidden (HostMode.Live)
     builder.Services.Replace(ServiceDescriptor.Scoped<IWalletService>(sp => new ServerWalletService(sp.GetRequiredService<IHttpClientFactory>().CreateClient("server"), sp.GetRequiredService<ServerCookie>(),
         new MockWalletService(sp.GetRequiredService<MockWalletState>(), sp.GetRequiredService<HostMode>().Mock), sp.GetRequiredService<ILogger<ServerWalletService>>())));
     // the missions page is the account's too: the server's missions, their progress and the page's writes and the daily missions
@@ -142,7 +145,7 @@ if (builder.Configuration["SERVER_URL"] is { Length: > 0 })
     // the feed's posts: the server's (the pictures are on the site's own domain, which the proxy routes to the server)
     builder.Services.Replace(ServiceDescriptor.Scoped<INewsFeedService>(sp => new ServerNewsFeedService(sp.GetRequiredService<IHttpClientFactory>().CreateClient("server"), sp.GetRequiredService<ServerCookie>(), "", sp.GetRequiredService<ILogger<ServerNewsFeedService>>())));
     builder.Services.Replace(ServiceDescriptor.Scoped<IRestoreOfferService>(sp => new ServerRestoreOfferService(sp.GetRequiredService<IHttpClientFactory>().CreateClient("server"), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerRestoreOfferService>>())));
-    // the running event's banner on the feed and its window (docs/website.md#seasonal-events)
+    // the running event's banner on the feed and its window
     builder.Services.Replace(ServiceDescriptor.Scoped<ISeasonalEventsService>(sp => new ServerSeasonalEventsService(sp.GetRequiredService<IHttpClientFactory>().CreateClient("server"), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerSeasonalEventsService>>())));
     builder.Services.Replace(ServiceDescriptor.Scoped<IAddonsService>(sp => new ServerAddonsService(sp.GetRequiredService<IHttpClientFactory>().CreateClient("server"), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerAddonsService>>())));
     // the Donate page's settings and the player's time played (docs/website.md#donate)
@@ -177,10 +180,12 @@ _ = app.Services.GetService<Sentry.IHub>();  // with SENTRY_DSN the SDK starts h
 app.Use((ctx, next) =>
 {
     var h = ctx.Response.Headers;
+    // one year, this host only: no includeSubDomains and no preload (the reason isn't recorded)
     h.StrictTransportSecurity = "max-age=31536000"; // browsers ignore it over http (dotnet run, the CI smoke test)
     h.XContentTypeOptions = "nosniff";
     h["Referrer-Policy"] = "strict-origin-when-cross-origin";
     // not frameable (clickjacking); a wider policy would have to allow the inline import map and the offerwall iframe
+    // pages with an antiforgery token also get X-Frame-Options: SAMEORIGIN from the antiforgery; browsers ignore that header where frame-ancestors is set
     h.ContentSecurityPolicy = "frame-ancestors 'none'";
     // only the public pages are for search engines (docs/website.md#search-engines)
     if (!Seo.Indexed(ctx.Request.Path)) h["X-Robots-Tag"] = "noindex";

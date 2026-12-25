@@ -62,6 +62,7 @@
             @if (!composing)
             {
                 @if (conversations.Count == 0) { <p class="empty">@L["Msg.Empty"]</p> }
+                @* newest first, under the composer: the original's order *@
                 <div class="thread">
                     @foreach (var m in thread)
                     {
@@ -79,6 +80,7 @@
 @code {
     readonly CancellationTokenSource stop = new();
     IReadOnlyList<Conversation> conversations = [];
+    // messages go only between friends (the server refuses any other, Msg.NotFriend), so there is no "only friends" setting to offer
     IReadOnlyList<Friend> friends = [];
     IReadOnlyList<Message> thread = [];
     string text = "", recipient = "", me = "", meAvatar = Avatars.Default, current = "";

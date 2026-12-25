@@ -1538,7 +1538,7 @@
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Satın aldıktan sonra bu hizmeti doğrudan Günlük Görev sayfasında kullanabilirsiniz:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Hunter Resurgence ile nasıl oynanır</value></data>
   <data name="Download.Need.Title" xml:space="preserve"><value>Neye ihtiyacınız var</value></data>
-  <data name="Download.Need.Text" xml:space="preserve"><value>Windows 10 veya 11 yüklü bir PC, Steam ve Steam kütüphanenizden kurulmuş kendi oyun kopyanız. Hunter Resurgence oyun dosyası içermez: launcher'ı kopyanızı topluluk sunucusuna bağlar.</value></data>
+  <data name="Download.Need.Text" xml:space="preserve"><value>Windows 10 veya 11 yüklü bir PC, Steam ve Steam kütüphanenizden kurulmuş kendi oyun kopyanız. Hunter Resurgence launcher'ı kopyanızı topluluk sunucusuna bağlar.</value></data>
   <data name="Download.Installed" xml:space="preserve"><value>Zaten yüklü mü? Hunter Resurgence'ı Başlat menüsünden açın.</value></data>
   <data name="Download.Step1.Text" xml:space="preserve"><value>Hunter Resurgence başlatıcısını indirin ve çalıştırın. Yalnızca sizin kullanıcınız için kurulur (yönetici sorusu yok), bir kısayol ekler ve kendini günceller.</value></data>
   <data name="Download.Restore.Title" xml:space="preserve"><value>Daha önce oynadınız mı? Profilinizi geri alın</value></data>

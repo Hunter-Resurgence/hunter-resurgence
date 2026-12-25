@@ -1538,7 +1538,7 @@
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Eenmaal gekocht kun je deze dienst rechtstreeks op de DM-pagina gebruiken:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Zo speel je op Hunter Resurgence</value></data>
   <data name="Download.Need.Title" xml:space="preserve"><value>Wat je nodig hebt</value></data>
-  <data name="Download.Need.Text" xml:space="preserve"><value>Een pc met Windows 10 of 11, Steam en je eigen exemplaar van het spel, geïnstalleerd vanuit je Steam-bibliotheek. Hunter Resurgence bevat geen spelbestanden: de launcher verbindt jouw exemplaar met de communityserver.</value></data>
+  <data name="Download.Need.Text" xml:space="preserve"><value>Een pc met Windows 10 of 11, Steam en je eigen exemplaar van het spel, geïnstalleerd vanuit je Steam-bibliotheek. De launcher van Hunter Resurgence verbindt jouw exemplaar met de communityserver.</value></data>
   <data name="Download.Installed" xml:space="preserve"><value>Al geïnstalleerd? Start Hunter Resurgence via het Startmenu.</value></data>
   <data name="Download.Step1.Text" xml:space="preserve"><value>Download de Hunter Resurgence-launcher en start hem. Hij installeert alleen voor jouw gebruiker (zonder beheerdersvraag), maakt een snelkoppeling en werkt zichzelf bij.</value></data>
   <data name="Download.Restore.Title" xml:space="preserve"><value>Al eerder gespeeld? Haal je profiel terug</value></data>

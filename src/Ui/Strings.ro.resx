@@ -1538,7 +1538,7 @@
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>După achiziție, veți putea folosi acest serviciu direct din pagina MZ:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Cum jucați pe Hunter Resurgence</value></data>
   <data name="Download.Need.Title" xml:space="preserve"><value>De ce aveți nevoie</value></data>
-  <data name="Download.Need.Text" xml:space="preserve"><value>Un PC cu Windows 10 sau 11, Steam și propria copie a jocului, instalată din biblioteca Steam. Hunter Resurgence nu conține fișiere ale jocului: launcherul său conectează copia dvs. la serverul comunității.</value></data>
+  <data name="Download.Need.Text" xml:space="preserve"><value>Un PC cu Windows 10 sau 11, Steam și propria copie a jocului, instalată din biblioteca Steam. Launcherul Hunter Resurgence conectează copia dvs. la serverul comunității.</value></data>
   <data name="Download.Installed" xml:space="preserve"><value>L-ați instalat deja? Porniți Hunter Resurgence din meniul Start.</value></data>
   <data name="Download.Step1.Text" xml:space="preserve"><value>Descărcați launcherul Hunter Resurgence și rulați-l. Se instalează doar pentru utilizatorul dvs. (fără cerere de administrator), adaugă o scurtătură și se actualizează singur.</value></data>
   <data name="Download.Restore.Title" xml:space="preserve"><value>Ați mai jucat? Recuperați-vă profilul</value></data>

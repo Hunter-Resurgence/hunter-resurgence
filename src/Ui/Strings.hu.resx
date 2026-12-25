@@ -1538,7 +1538,7 @@
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>A megvásárlás után a szolgáltatást közvetlenül az NK oldalon használhatod:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Így játszhatsz a Hunter Resurgence-en</value></data>
   <data name="Download.Need.Title" xml:space="preserve"><value>Amire szükséged van</value></data>
-  <data name="Download.Need.Text" xml:space="preserve"><value>Windows 10 vagy 11 rendszerű PC, Steam és a játék saját példánya, a Steam-könyvtáradból telepítve. A Hunter Resurgence nem tartalmaz játékfájlokat: az indítója köti a példányodat a közösségi szerverhez.</value></data>
+  <data name="Download.Need.Text" xml:space="preserve"><value>Windows 10 vagy 11 rendszerű PC, Steam és a játék saját példánya, a Steam-könyvtáradból telepítve. A Hunter Resurgence indítója köti a példányodat a közösségi szerverhez.</value></data>
   <data name="Download.Installed" xml:space="preserve"><value>Már telepítetted? Indítsd el a Hunter Resurgence-t a Start menüből.</value></data>
   <data name="Download.Step1.Text" xml:space="preserve"><value>Töltsd le a Hunter Resurgence indítóját, és futtasd. Csak a te felhasználódnak települ (rendszergazdai kérdés nélkül), parancsikont hoz létre, és magától frissül.</value></data>
   <data name="Download.Restore.Title" xml:space="preserve"><value>Játszottál korábban? Szerezd vissza a profilodat</value></data>
