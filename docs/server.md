@@ -2309,6 +2309,8 @@ The setting is read again within 5 s; a download already being sent goes on. A l
 {"day":"2026-12-24","lists":{"signedIn":310,"stale":4,"none":25},"files":{"signedIn":41,"stale":0,"none":3}}
 ```
 
+An open launcher also reads the list every 10 minutes or so to download new content early ([launcher.md](launcher.md#content-background)), so the reads of the list are far more than the hunt starts.
+
 **Reading a harvest's content record.** On a copy of `state.db` (`server backup`, [Backups](deploy.md#backups)): `sqlite3 state-<yyyymmdd>.db "SELECT account_id, kill_id, json_extract(body, '$.content') FROM harvests WHERE json_extract(body, '$.content') IS NOT NULL"`. The key is `content` of `harvests.body`; what it holds is under [Client-side species](server/lodges.md#lodges-and-trophy-visibility). `list_sha256` names the list that was published at the kill (the operator's `list.json` of that time, kept by the operator).
 
 ## Operator holds

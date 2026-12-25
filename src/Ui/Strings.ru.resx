@@ -274,10 +274,12 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Игра запущена с правами администратора. Закройте её в диспетчере задач или запустите лаунчер от имени администратора.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Закрывается игра…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Закрывается предыдущая игра…</value></data>
-  <data name="Launch.ContentDownload" xml:space="preserve"><value>Загрузка содержимого игры… ({0} / {1} МБ)</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Загрузка содержимого игры… ({0} / {1} МБ)</value></data>
   <data name="Launch.ContentFirst" xml:space="preserve"><value>Контент сообщества ещё не скачан. Без него вы будете играть без событийных животных и других дополнений и не сможете присоединяться к охотам, где они есть.</value></data>
   <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Играть без него</value></data>
   <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Играть сейчас, скачать позже</value></data>
+  <data name="Content.Title" xml:space="preserve"><value>Новое содержимое игры</value></data>
+  <data name="Content.Paused" xml:space="preserve"><value>Приостановлено, пока игра запущена.</value></data>
   <data name="Launch.ContentCheck" xml:space="preserve"><value>Проверка содержимого игры…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Игра не найдена. Проверьте её папку в настройках.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Не удалось запустить игру.</value></data>

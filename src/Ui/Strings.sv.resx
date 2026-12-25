@@ -274,10 +274,12 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Spelet körs med administratörsrättigheter. Stäng det i Aktivitetshanteraren eller starta launchern som administratör.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Stänger spelet…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Stänger det föregående spelet…</value></data>
-  <data name="Launch.ContentDownload" xml:space="preserve"><value>Hämtar spelinnehåll… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Hämtar spelinnehåll… ({0} / {1} MB)</value></data>
   <data name="Launch.ContentFirst" xml:space="preserve"><value>Gemenskapens innehåll har inte hämtats än. Utan det spelar du utan händelsedjur och andra tillägg och kan inte gå med i jakter som använder dem.</value></data>
   <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Spela utan det</value></data>
   <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Spela nu, hämta senare</value></data>
+  <data name="Content.Title" xml:space="preserve"><value>Nytt spelinnehåll</value></data>
+  <data name="Content.Paused" xml:space="preserve"><value>Pausad medan spelet körs.</value></data>
   <data name="Launch.ContentCheck" xml:space="preserve"><value>Kontrollerar spelinnehållet…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Spelet hittades inte. Kontrollera dess mapp i inställningarna.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Spelet kunde inte startas.</value></data>
