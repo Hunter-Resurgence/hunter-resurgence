@@ -19,6 +19,8 @@
     .web .fold { display: block; }
     .web summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 12px; background: var(--surface-5); font-size: 18px; line-height: 24px; color: #fff; list-style: none; cursor: pointer; }
     .web summary::-webkit-details-marker { display: none; }
+    /* the menu's box clips what lies outside it: the focus ring goes inside */
+    .web .menu :is(summary, a):focus-visible { outline-offset: -2px; }
     .web .fold[open] summary ::deep .icon { rotate: 180deg; }
     .web .entries { display: none; }
     .web .fold[open] ~ .entries { display: block; }

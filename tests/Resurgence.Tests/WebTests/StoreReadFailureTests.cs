@@ -47,6 +47,21 @@ public sealed class StoreReadFailureTests : UiContext
         return Render<Store>();
     }
 
+    // on a phone the category list is folded away, so its button must be there for every key (#1794)
+    [Theory]
+    [InlineData("")]        // an item without a sub-category
+    [InlineData("bundles")] // a catalogue without bundles has no such category
+    [InlineData("nope")]    // an old or mistyped address
+    public void AKeyThatIsNoCategoryStillHasTheCategoriesButton(string key)
+    {
+        Services.AddSingleton<IStoreService>(new ServerStoreService(new HttpClient(new Server(() => Reply(HttpStatusCode.OK, Catalogue))) { BaseAddress = new Uri("http://server.test") },
+            new ServerCookie { Value = "secret" }, new ServerCache<ServerStore>(), new NoItems(), NullLogger<ServerStoreService>.Instance));
+        var cut = Render<Resurgence.Ui.Components.StoreFrame>(p => p.Add(x => x.Active, key));
+
+        cut.WaitForAssertion(() => Assert.Equal(Text("Menu.Store"), cut.Find("nav.menu summary").TextContent.Trim()));
+        Assert.Contains(cut.FindAll("#store-categories a.top"), a => a.TextContent.Trim() == "Weapons");
+    }
+
     [Fact]
     public void ASlowServerShowsTheErrorAndTryAgainLoadsTheItemsWithoutARestart()
     {

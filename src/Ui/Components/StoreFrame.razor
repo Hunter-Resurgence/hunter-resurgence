@@ -5,9 +5,11 @@
     <div class="cols">
         <nav class="menu" aria-label="@L["Menu.Store"]">
             @* a narrow window of the website folds the categories behind the shown one's name (StoreFrame.razor.css); App.razor's script closes it like the main menu *@
-            @if (categories.Concat(categories.SelectMany(c => c.Children)).FirstOrDefault(c => c.Key == Active) is { } shown)
+            @if (categories.Count > 0)
             {
-                <details class="fold"><summary aria-controls="store-categories">@Name(shown)<Icon Name="chevron-down" /></summary></details>
+                @* a key that is no category (an item without one, no bundles, an old address) still has the button, named "Store" *@
+                var shown = categories.Concat(categories.SelectMany(c => c.Children)).FirstOrDefault(c => c.Key == Active);
+                <details class="fold"><summary aria-controls="store-categories">@(shown is null ? L["Menu.Store"].Value : Name(shown))<Icon Name="chevron-down" /></summary></details>
             }
             <div class="entries" id="store-categories">
                 @foreach (var c in categories.Where(c => c.Key != "sales" || hasSales))
