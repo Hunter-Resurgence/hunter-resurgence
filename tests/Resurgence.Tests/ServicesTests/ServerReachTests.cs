@@ -125,7 +125,7 @@ public class ServerReachTests
         server.Next = Failing("refused");
         await Read(session, cookie);
         var games = new ServerServersService(new HttpClient(server) { BaseAddress = new Uri("http://server.test") }, cookie, new ServerCache<ServerLaunchCatalogue>(),
-            new MockLauncherBridge(NullLogger<MockLauncherBridge>.Instance), new MockGameSettingsService(NullLogger<MockGameSettingsService>.Instance), NullLogger<ServerServersService>.Instance);
+            new MockLauncherBridge(NullLogger<MockLauncherBridge>.Instance), new MockGameSettingsService(NullLogger<MockGameSettingsService>.Instance), new MockAddonsService(), NullLogger<ServerServersService>.Instance);
 
         Assert.Equal(Result.Fail("Signin.LinkFailed"), await games.StartSingleAsync(2, 1, 540, 0));
         server.Next = () => Server.Say(HttpStatusCode.BadGateway, "<html>");

@@ -13,34 +13,61 @@ public sealed partial class State
     /// confirmation, a place entered (event 101: `Arrival`, no kill).</summary>
     sealed record Recorded(long Id, Kind Kind, Kill Kill, long? Species, long? Gender, double? Ts, Arrival? Arrival = null, Hand Hand = Hand.Own)
     {
-        public bool Meets(Rule r, long after) => Arrival is { } a ? ArrivesAt(r, a) : (r.Species is null || r.Species == Species) && (r.Gender is null || r.Gender == Gender) && State.Meets(r, Kill, after);
+        public bool Meets(Rule r, long after) => Arrival is { } a ? ArrivesAt(r, a) : IsOf(r) && State.Meets(r, Kill, after);
+
+        /// <summary>What the event says of a counted objective (<see cref="ReadingOf"/>); null for another animal.</summary>
+        public Reading? Read(Rule r, long after) => Arrival is null && IsOf(r) ? ReadingOf(r, Kill, after) : null;
+
+        bool IsOf(Rule r) => (r.Species is null || r.Species == Species) && (r.Gender is null || r.Gender == Gender);
     }
 
-    /// <summary>The animal of an event: the latest spawn (event 7) of its individual before it in its hunt (individual ids are reused by the next hunt); {} when there is none.</summary>
-    static JsonObject SpawnBefore(Db con, JsonNode? individual, long eventId) =>
-        con.Rows("SELECT body FROM events WHERE account_id = $a AND event = 7 AND individual = ?1 AND id < ?2 AND id > COALESCE("
-            + "(SELECT first_event FROM expeditions WHERE account_id = $a AND COALESCE(first_event, 0) < ?2 ORDER BY id DESC LIMIT 1), 0) ORDER BY id DESC LIMIT 1", individual, eventId)
-            .Select(r => Parse(r[0])).FirstOrDefault() ?? new JsonObject();
+    /// <summary>The animal of an event: the sighting (<see cref="SightingId"/>) of its individual before it in its hunt (individual ids are reused by the next hunt); {} when there is none.</summary>
+    static JsonObject SpawnBefore(Db con, JsonNode? individual, long eventId) => SpawnRowBefore(con, individual, eventId)?.Body ?? new JsonObject();
+
+    /// <summary><see cref="SpawnBefore"/> with the event's row id; null when there is none.</summary>
+    static (long Id, JsonObject Body)? SpawnRowBefore(Db con, JsonNode? individual, long eventId) =>
+        con.Rows($"SELECT id, body FROM events WHERE account_id = $a AND id = {SightingId("?1", "?2")} AND id > {HuntStart("?2")}", individual, eventId)
+            .Select(r => ((long)r[0], Parse(r[1]))).Cast<(long, JsonObject)?>().FirstOrDefault();
+
+    /// <summary>SQL of the first event of the hunt the event row <paramref name="before"/> is in; 0 without one.</summary>
+    static string HuntStart(string before) =>
+        $"COALESCE((SELECT first_event FROM expeditions WHERE account_id = $a AND COALESCE(first_event, 0) < {before} ORDER BY id DESC LIMIT 1), 0)";
+
+    /// <summary>SQL of the row id of the sighting (event 7) that says what the animal <paramref name="individual"/> is at the event row <paramref name="before"/>: the latest living one of that hunt
+    /// (<see cref="Facts.AnimalSighting"/>: a carcass can carry a living animal's number, and the living animal wins), else the latest of any kind, since a living animal can match a carcass's rule; null
+    /// without any. Not for a carcass's pick-up (<see cref="KillEventRows"/>).</summary>
+    internal static string SightingId(string individual, string before)
+    {
+        var sighted = $"(SELECT MAX(id) FROM events WHERE account_id = $a AND event = 7 AND individual = {individual} AND id < {before}";
+        return $"COALESCE({sighted} AND {Facts.AnimalSighting} AND id > {HuntStart(before)}), {sighted}))";
+    }
 
     /// <summary>The harvests and the clues stored after event `after`, in order; with `spots`, the spotted animals (event 11) too, which only the stuck report reads; with `arrivals`, the places
     /// entered (event 101), which only the confirmation at the start reads. Each with its <see cref="Hand"/> (`events.picked` and `events.hand`): a pick, or an event of a multiplayer session. `noShapeIsIn`: <see cref="InPlace"/>.</summary>
     List<Recorded> RecordedOf(Db con, long after, bool spots = false, bool arrivals = false, bool noShapeIsIn = false) =>
-        [.. con.Rows("SELECT id, event, body, ts, picked, hand FROM events WHERE account_id = $a AND event IN (3, 12" + (spots ? ", 11" : "") + (arrivals ? ", 101" : "") + ") AND id > ?"
-                     + " AND " + UnflaggedEvent + " ORDER BY id", after).Select(r =>  // a flagged harvest meets no objective (HarvestChecks.cs)
+        [.. EventRows(con, after, spots, arrivals).Select(r => RecordedFrom(con, r, noShapeIsIn)).OfType<Recorded>()];
+
+    /// <summary>The stored events <see cref="RecordedOf"/> reads, as rows.</summary>
+    static List<object[]> EventRows(Db con, long after, bool spots, bool arrivals) =>
+        con.Rows("SELECT id, event, body, ts, picked, hand FROM events WHERE account_id = $a AND event IN (3, 12" + (spots ? ", 11" : "") + (arrivals ? ", 101" : "") + ") AND id > ?"
+                 + " AND " + UnflaggedEvent + " ORDER BY id", after);  // a flagged harvest meets no objective (HarvestChecks.cs)
+
+    /// <summary>One row of <see cref="EventRows"/> ready for the rules; null for a place left or an arrival with no name.</summary>
+    Recorded? RecordedFrom(Db con, object[] r, bool noShapeIsIn = false)
+    {
+        var (id, e, ts, hand) = ((long)r[0], Parse(r[2]), r[3] as double?, HandOf(r[4], r[5]));
+        if ((long)r[1] == 101)
+            return ArrivalOf(con, id, e) is { } arrival ? new Recorded(id, Kind.Arrive, null!, null, null, ts, arrival, hand) : null;  // an arrival has no kill
+        if ((long)r[1] is 11 or 12)
         {
-            var (id, e, ts, hand) = ((long)r[0], Parse(r[2]), r[3] as double?, HandOf(r[4], r[5]));
-            if ((long)r[1] == 101)
-                return ArrivalOf(con, id, e) is { } arrival ? new Recorded(id, Kind.Arrive, null!, null, null, ts, arrival, hand) : null;  // an arrival has no kill
-            if ((long)r[1] is 11 or 12)
-            {
-                var e7 = SpawnBefore(con, e["individual"], id);
-                var (clueSpecies, clueGender) = AnimalOf(e7, e7["species"]);
-                return (long)r[1] == 11 ? new Recorded(id, Kind.Spot, SpotOf(con, e, id, e7), clueSpecies, clueGender, ts, Hand: hand) : new Recorded(id, Kind.Track, ClueOf(con, id, e, e7, noShapeIsIn), clueSpecies, clueGender, ts, Hand: hand);
-            }
-            var kill = KillOf(con, e, id, noShapeIsIn: noShapeIsIn);
-            var (species, gender) = AnimalOf(kill.E7, e["extended_species"]);
-            return new Recorded(id, Kind.Harvest, kill, species, gender, ts, Hand: hand);
-        }).OfType<Recorded>()];
+            var e7 = SpawnBefore(con, e["individual"], id);
+            var (clueSpecies, clueGender) = AnimalOf(e7, e7["species"]);
+            return (long)r[1] == 11 ? new Recorded(id, Kind.Spot, SpotOf(con, e, id, e7), clueSpecies, clueGender, ts, Hand: hand) : new Recorded(id, Kind.Track, ClueOf(con, id, e, e7, noShapeIsIn), clueSpecies, clueGender, ts, Hand: hand);
+        }
+        var kill = KillOf(con, e, id, noShapeIsIn: noShapeIsIn);
+        var (species, gender) = AnimalOf(kill.E7, e["extended_species"]);
+        return new Recorded(id, Kind.Harvest, kill, species, gender, ts, Hand: hand);
+    }
 
     /// <summary>Is the objective one a stored event can have finished: a harvest or a clue? A spot, a place and a start leave no stored event the rules can be checked on.</summary>
     static bool IsReplayed(MissionDef m, long objective) => m.Objectives.FirstOrDefault(o => o.Id == objective)?.Rule.Kind is Kind.Harvest or Kind.Track;
@@ -98,7 +125,7 @@ public sealed partial class State
     /// <summary>At the server's start: every account's active missions are checked again, their open harvest, clue and arrive objectives against the harvests, the clues and the places entered
     /// since they were activated (those of the latest hunt for a single-hunt mission), in order. An objective an event meets under the rules of this version is finished now, with its rewards,
     /// as if the event had finished it: a title the server did not understand when the harvest or the clue was made, or a place it did not match by name or by coordinates when it was
-    /// entered, is met once a version understands it. Returns how many objectives were finished.</summary>
+    /// entered, is met once a version understands it. The counts of the open objectives are then made from the same events (<see cref="Recount"/>). Returns how many objectives were finished.</summary>
     public int ConfirmMissions()
     {
         if (missions.Count == 0)
@@ -124,6 +151,7 @@ public sealed partial class State
                     using var con = Con(account);
                     confirmed += ConfirmAccountPass(con, read: read, oneRound: true, commitEach: true, every: false);  // it begins and ends a transaction for each mission it writes
                 }
+                RecountAtStart(account);
             });
         return confirmed;
     }
@@ -159,7 +187,10 @@ public sealed partial class State
                 con.Begin();  // what the start would write is written in this transaction and rolled back: the write lock is held for those writes (and the judging of what they changed, in memory), not for the judging of the account
                 ConfirmAccountPass(con, report, found, every: every);
                 if (apply)
+                {
+                    Recount(con);  // a mission it activated counts the events since the one that completed its predecessor
                     con.Commit();
+                }
                 else
                     con.Rollback();
             }
@@ -318,6 +349,120 @@ public sealed partial class State
         return confirmed;
     }
 
+    // ---- counted again
+
+    /// <summary>The counts of `m` as the events of `newestFirst` give them (all after `after`): for each open counted objective the readings the heartbeat takes, from the newest back to the first that settles it
+    /// (of one hunt's count: the latest hunt's events only; the clues of an animal and one shot: the best of that hunt). Nothing is finished.</summary>
+    static JsonObject CountsFrom(MissionDef m, List<long> done, long after, long hunt, Func<Kind, IEnumerable<Recorded>> newestFirst)
+    {
+        var counts = new JsonObject();
+        foreach (var o in m.Objectives)
+        {
+            if (done.Contains(o.Id) || CountOf(o.Rule) is not { } counted)
+                continue;
+            var from = CountedFrom(counted, after, hunt);
+            var events = newestFirst(o.Rule.Kind).TakeWhile(e => e.Id > from);
+            // one shot: only a shot with more harvests than the best count so far can beat it, and each reading loads the hunt's harvests
+            Dictionary<double, int>? shots = null;
+            if (counted.Check == Check.SameShot)
+            {
+                var all = events.ToList();
+                (events, shots) = (all, all.Select(e => ShotOf(e.Kill)).OfType<double>().CountBy(s => s).ToDictionary());
+            }
+            var best = 0;
+            foreach (var e in events)
+            {
+                if (!Counts(o.Rule, e.Hand) || shots is not null && !(ShotOf(e.Kill) is { } shot && shots[shot] > best) || e.Read(o.Rule, after) is not { } reading)
+                    continue;
+                Tally(counts, o, reading, hunt);
+                best = Math.Max(best, reading.Count);
+                if (!KeepsBest(counted))
+                    break;
+            }
+        }
+        return counts;
+    }
+
+    /// <summary>The event a count of the test starts after: the mission's mark (`after`), and for a count of one hunt the latest hunt's first event (`hunt`) when that is later.</summary>
+    static long CountedFrom(Test counted, long after, long hunt) => counted.Across ? after : Math.Max(after, hunt);
+
+    /// <summary>The account's active missions whose stored counts are not what the stored events give (<see cref="CountsFrom"/>), each with the counts to store (null: none) and what they were counted
+    /// from (<see cref="CountBasis"/>). Reads only.</summary>
+    List<(long Mission, string Basis, string? Counts)> CountsDue(Db con)
+    {
+        List<(long, string, string?)> due = [];
+        var (rows, marks) = (MissionRows(con), Marks(con));
+        var work = rows.Where(r => r.Value.State == 2 && missions.TryGetValue(r.Key, out var m)
+                                   && (marks[r.Key].Counts is not null || m.Objectives.Any(o => CountOf(o.Rule) is not null && !r.Value.Done.Contains(o.Id)))).ToList();
+        if (work.Count == 0)
+            return due;
+        var hunt = LatestHunt(con);
+        // no event before the first one some open count reads: a count of one hunt needs the latest hunt's events only
+        var first = work.SelectMany(r => missions[r.Key].Objectives.Where(o => !r.Value.Done.Contains(o.Id)).Select(o => CountOf(o.Rule)).OfType<Test>()
+            .Select(t => CountedFrom(t, marks[r.Key].Seen, hunt))).DefaultIfEmpty(long.MaxValue).Min();
+        var events = EventRows(con, first, spots: true, arrivals: false);
+        var built = new Recorded?[events.Count];
+        IEnumerable<Recorded> NewestFirst(Kind kind)  // each event made ready only when a count of its kind looks that far back
+        {
+            var type = kind == Kind.Harvest ? 3 : kind == Kind.Spot ? 11 : 12;
+            for (var i = events.Count - 1; i >= 0; i--)
+                if ((long)events[i][1] == type && (built[i] ??= RecordedFrom(con, events[i])) is { } e)
+                    yield return e;
+        }
+        foreach (var (id, (_, done)) in work)
+        {
+            var counts = CountsFrom(missions[id], done, marks[id].Seen, hunt, NewestFirst);
+            var text = counts.Count == 0 ? null : Py.Dumps(counts);
+            if (text != marks[id].Counts)
+                due.Add((id, CountBasis(con, id), text));
+        }
+        return due;
+    }
+
+    /// <summary>What a mission row's counts were counted from, as stored: written only while it is still the same.</summary>
+    static string CountBasis(Db con, long id) =>
+        string.Join('|', con.Rows("SELECT state, objectives, seen, counts FROM missions WHERE account_id = $a AND mission_id = ?", id).SelectMany(r => r));
+
+    static void SaveCounts(Db con, long id, string? counts) =>
+        con.Exec("UPDATE missions SET counts = ? WHERE account_id = $a AND mission_id = ?", counts, id);
+
+    /// <summary>Counts the account's active missions, and a daily mission that shows a count, again from the stored events, in the caller's transaction.</summary>
+    internal void Recount(Db con)
+    {
+        foreach (var (mission, _, counts) in CountsDue(con))
+            SaveCounts(con, mission, counts);
+        DailyRecount(con);
+    }
+
+    /// <summary>A test's hook: called after a read of <see cref="RecountAtStart"/> found counts to write and before it writes them, where a heartbeat can land.</summary>
+    internal Action<long>? AfterRecountRead;
+
+    /// <summary>The same for the start: counted in a read snapshot, which takes no lock, and written in one short transaction; a mission whose row changed meanwhile is counted again.</summary>
+    void RecountAtStart(long account)
+    {
+        using var look = Con(account);
+        for (var round = 0; round < 3; round++)
+        {
+            look.BeginRead();
+            var due = CountsDue(look);
+            look.Rollback();
+            if (due.Count == 0)
+                return;
+            AfterRecountRead?.Invoke(account);
+            using var con = Con(account);
+            con.Begin();
+            var changed = false;
+            foreach (var (mission, basis, counts) in due)
+                if (CountBasis(con, mission) == basis)
+                    SaveCounts(con, mission, counts);
+                else
+                    changed = true;
+            con.Commit();
+            if (!changed)
+                return;  // every due row was written: no second read
+        }
+    }
+
     // ---- rolled back
 
     /// <summary>The operator's rollback of what the lax rules finished: for every account (or `only`), each finished harvest and clue objective of a mission activated here that the
@@ -346,10 +491,14 @@ public sealed partial class State
             using var con = Con(account);
             con.Begin(apply);  // a dry run only reads: it never holds the write lock (#1199)
             var (reopened, activated, kept, noShape) = RollbackAccount(con, apply);
+            if (apply)
+                Recount(con);
             notUnderstood += kept;
             noShapeTotal += noShape.Sum(k => k.Objectives.Count);
             if (reopened.Count == 0)
             {
+                if (apply)
+                    con.Commit();  // the counts
                 if (noShape.Count > 0)
                     yield return $"account {account}: " + Listed("kept, no shape of the place: ", noShape);
                 continue;
@@ -382,7 +531,7 @@ public sealed partial class State
         if (con.Scalar("SELECT 1 FROM mission_prefs WHERE account_id = $a") is null)
             return (reopened, [], 0, noShape);
         var (rows, marks) = (MissionRows(con), Marks(con));
-        var before = Available(rows).Select(m => m.Id).ToList();
+        var before = Available(rows, []).Select(m => m.Id).ToList();  // an event's mission too, hidden or not: what was unlocked stays unlocked
         var events = new Lazy<List<Recorded>>(() => [.. RecordedOf(con, 0).Where(h => gone is null || !gone.Contains(h.Id))]);
         var without = new Lazy<List<Recorded>>(() => [.. events.Value.Where(h => h.Id != moving)]);
         var placed = new Lazy<List<Recorded>>(() => RecordedOf(con, 0, noShapeIsIn: true));
@@ -619,7 +768,7 @@ public sealed partial class State
             Check.Place => "elsewhere",
             Check.Coat or Check.NotCoat => Id(NumOf(k.E7, "texture")),
             Check.Clue => t.Min > 1 && ClueIs(t, e12, k.E7) ? $"{k.Clues.Value.Count(c => c.Id > after && ClueIs(t, c.Body, k.E7))} of {t.Min} clues" : ClueKindOf(e12, AnimalOf(k.E7, k.E7["species"]).Species)?.ToString() ?? "unknown",
-            Check.Within or Check.Each or Check.SameShot or Check.Different => $"{Sequenced(t, k, after, rule)} of {t.Min}",
+            Check.Within or Check.Each or Check.SameShot or Check.Different => $"{Sequenced(t, k, after, rule).Count} of {t.Min}",
             Check.Named => t.Ids is not null ? Id(NumOf(k.E7, "population")) : double.IsInfinity(t.Min) ? Id(NumOf(k.E7, "special")) : "away from the place",
             Check.Permitted => "not permitted",
             Check.OneShot => $"{hits.Count} shots",

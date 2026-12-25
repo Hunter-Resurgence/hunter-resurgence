@@ -972,6 +972,18 @@ public sealed class EventPanelTests : UiContext
         Assert.Equal("event-christmas-present-golden", cut.FindAll(".presents .colours .asset-slot")[5].TextContent);
     }
 
+    [Theory]
+    [InlineData("events:running", true)]
+    [InlineData("events:christmas", false)]
+    public async Task TheOverviewSaysSilverOnlyAtHalloween(string mock, bool note)
+    {
+        var cut = Window(await Service(mock, true));
+
+        var notes = cut.FindAll(".page .ammo");
+        if (note) Assert.Contains("silver ammunition disqualifies the kill", Assert.Single(notes).TextContent);
+        else Assert.Empty(notes);
+    }
+
     [Fact]
     public async Task ThePresentsShowTheCommunityBarAndGiftsFirstAndTheOwnShareAfterThem()
     {
@@ -1202,6 +1214,23 @@ public sealed class EventPanelTests : UiContext
         Assert.All(cut.FindAll(".streak li"), li => Assert.Matches(@"^(Protected|[\d,]+ gm\$)$", li.QuerySelector("b")!.TextContent));
     }
 
+
+    [Theory]
+    [InlineData(new[] { "100 gm$", "Next special reward: a trophy" }, "100 gm$")]
+    [InlineData(new string[0], "")]
+    public async Task TheDailyCardShowsOnlyTodaysFirstRewardLine(string[] rewards, string shown)
+    {
+        using var _ = new Culture("en-US").Set();
+        var missions = ServiceSpy<IMissionsService>.Wrap(new MockMissionsService(), out var spy);
+        var calendar = await new MockMissionsService().DailyAsync();
+        calendar = calendar with { Missions = [.. calendar.Missions.Select(m => m with { Rewards = rewards })] };
+        spy.Replace["DailyAsync"] = _ => Task.FromResult(calendar);
+        Services.AddSingleton(missions);
+        var cut = Window(await Service("events:christmas", true));
+        Open(cut, "Missions");
+
+        cut.WaitForAssertion(() => Assert.Equal(shown, cut.Find(".today-r b").TextContent));
+    }
 
     [Fact]
     public async Task TheTopThreeOfACompetitionIsBehindAButtonThatToggles()

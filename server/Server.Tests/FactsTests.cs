@@ -17,8 +17,17 @@ public class FactsTests
     public void AFileOfTheWrongShapeIsRefusedWithItsMessage(string json) =>
         Assert.Throws<InvalidDataException>(() => Facts.Parse(json));
 
+    [Theory]
+    [InlineData("""{"0": {"ammo": [9]}}""", "species_rules: no row for species 1 (b)")]
+    [InlineData("""{"0": {"ammo": [9]}, "1": {"ammo": []}}""", "species_rules.1: ")]  // an empty list is no rule: only `no_rule` says that
+    [InlineData("""{"0": {"ammo": [9]}, "1": {}}""", "species_rules.1: ")]
+    [InlineData("""{"0": {"ammo": [9]}, "1": {"ammo": [9], "no_rule": "dog"}}""", "species_rules.1: ")]
+    public void ASpeciesWithoutAPermittedAmmunitionRowIsRefusedAtLoad(string rows, string message) =>
+        Assert.Contains(message, Assert.Throws<InvalidDataException>(() => Facts.Parse($$"""{"format": 1, "animals": ["a", "b"], "species_rules": {{rows}}}""")).Message);
+
     const string Rule = """
         {"format": 1, "animals": ["a", "b", "c", "d"],
+         "species_rules": {"3": {"no_rule": "n"}, "2": {"no_rule": "n"}, "1": {"no_rule": "n"}, "0": {"no_rule": "n"}},
          "events": {"ev": {"ethical": {"ammo": [9], "species": [0, 1, 2]}, "creatures": [2], "coats": {"0": {"possessed": [5], "normal": [1]}, "1": {"normal": [3]}}}}}
         """;
 

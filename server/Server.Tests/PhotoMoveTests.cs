@@ -41,7 +41,7 @@ public sealed class PhotoMoveTests : IDisposable
     sealed class TestBucket(IPhotoStore inner, bool etag) : IPhotoStore
     {
         public int WritesAllowed = int.MaxValue;
-        public Action? OnList, OnRead, OnStat;
+        public Action? OnList, OnRead, OnStat, OnWrite;
         public Func<byte[], byte[]>? ReadAs;
         int writes;
 
@@ -58,8 +58,13 @@ public sealed class PhotoMoveTests : IDisposable
             return bytes is not null && ReadAs is { } change ? change(bytes) : bytes;
         }
 
-        public bool Write(long account, string name, byte[] bytes, bool overwrite = true) =>
-            ++writes > WritesAllowed ? throw new IOException("the connection broke") : inner.Write(account, name, bytes, overwrite);
+        public bool Write(long account, string name, byte[] bytes, bool overwrite = true)
+        {
+            if (++writes > WritesAllowed) throw new IOException("the connection broke");
+            var written = inner.Write(account, name, bytes, overwrite);
+            OnWrite?.Invoke();
+            return written;
+        }
 
         public bool Delete(long account, string name) => inner.Delete(account, name);
 
@@ -73,6 +78,17 @@ public sealed class PhotoMoveTests : IDisposable
         public int DeleteAccount(long account) => inner.DeleteAccount(account);
 
         public IEnumerable<long> Accounts() => inner.Accounts();
+    }
+
+    [Fact]
+    public void AFileErasedWhileItsUploadRanDoesNotStayInTheBucket()
+    {
+        Local(1, "a.jpg", "aaaa");
+        var bucket = Bucket(etag: true);
+        bucket.OnWrite = () => File.Delete(Path.Combine(root, "1", "a.jpg"));
+        Run(bucket, "--apply");
+        Assert.Null(memory.Stat(1, "a.jpg"));
+        Assert.Contains("taken away meanwhile: 1", output.ToString());
     }
 
     [Theory]

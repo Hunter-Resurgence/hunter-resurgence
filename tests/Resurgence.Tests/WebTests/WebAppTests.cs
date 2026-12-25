@@ -49,6 +49,18 @@ public class WebAppTests(WebSite site) : IClassFixture<WebSite>
         Assert.Contains("class=\"strip\"", html, StringComparison.Ordinal);
     }
 
+    // #2399: with the outlet's part last in <head>, an extension that edits the head can break the page's updates
+    [Fact]
+    public async Task TheHeadOutletIsNotTheLastElementOfTheHead()
+    {
+        var html = await Html(await Get(Client(), "/feed"));
+        var head = html[..html.IndexOf("</head>", StringComparison.Ordinal)];
+        var outletEnd = head.LastIndexOf("<!--Blazor:", StringComparison.Ordinal);  // the outlet's closing marker
+
+        Assert.True(outletEnd > 0, "the head has no HeadOutlet");
+        Assert.Matches("<(script|link|meta)\\b", head[outletEnd..]);
+    }
+
     [Fact]
     public async Task TheLangQueryPicksTheLanguageAndRemembersItInASecureCookie()
     {

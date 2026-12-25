@@ -49,7 +49,7 @@ public static class HrCore
     /// <summary>Whether this PC has content the game will mount: hr_core's rules (<c>content_folder::resolve</c>), which this mirrors and the cases in <c>native/hr_core/tests_data/vectors/content_walk.json</c> pin on both sides (hr_core is 32-bit and runs inside the game, so the launcher cannot call it). The launcher knows only this before the game starts, not whether the fixes will apply on this exe.</summary>
     internal static bool HasContent(string? localAppData, LauncherProfile profile) => ContentIn(localAppData, profile) == Content.Found;
 
-    /// <summary>The walk of <c>content_folder::resolve</c>. Nothing without a base or a folder, and when the walk finds no archive with its table (whatever the folder's spelling). Refused when the base is not absolute, the profile's folder or <c>content</c> is a link (any reparse point), and in the walk (names that start with a dot are checked as entries but not entered) a link, an <c>.arc</c>'s <c>.tab</c> that is a link, a read error; and, only when an archive is found, a folder or archive the walk reaches with a name that is not ASCII, or a folder path over 259 bytes (<c>&lt;folder&gt;\*.*</c>) or an archive's, or a folder path the game cannot be given in under 200 bytes (<see cref="Spell"/>; no spelling at all is <see cref="Content.PathUnreadable"/>). Found: an <c>.arc</c> (lower case) with its <c>.tab</c> beside it, at any depth.</summary>
+    /// <summary>The walk of <c>content_folder::resolve</c>. Nothing without a base or a folder, and when the walk finds no archive with its table (whatever the folder's spelling). Refused when the base is not absolute, the profile's folder or <c>content</c> is a link (any reparse point), and in the walk (names that start with a dot are checked as entries but not entered) a link, an <c>.arc</c>'s <c>.tab</c> that is a link or cannot be opened for reading (access denied, held without sharing; the next start tries again), a folder whose <c>\*.*</c> pattern is over 259 bytes even below no path (it is not read), a read error; and, only when an archive is found, a folder or archive the walk reaches with a name that is not ASCII, or a folder path over 259 bytes (<c>&lt;folder&gt;\*.*</c>) or an archive's, or a folder path the game cannot be given in under 200 bytes (<see cref="Spell"/>; no spelling at all is <see cref="Content.PathUnreadable"/>). Found: an <c>.arc</c> (lower case) with its <c>.tab</c> beside it, at any depth.</summary>
     internal static Content ContentIn(string? localAppData, LauncherProfile profile, Func<string, byte[]?>? spell = null)
     {
         const int MaxPathBytes = 200, Longest = 259;
@@ -65,7 +65,7 @@ public static class HrCore
             if (info.Attributes.HasFlag(FileAttributes.ReparsePoint)) return Content.Refused;
         }
         var walk = new Walk();
-        if (!Scan(dir, 0, walk)) return Content.Refused;
+        if (!Scan(dir, walk)) return Content.Refused;
         if (!walk.Pair) return Content.Nothing;
         if (walk.Unspellable) return Content.Refused;
         var text = spell is null ? Spell(dir, 0, ShortName) : spell(dir);
@@ -73,34 +73,42 @@ public static class HrCore
         return text.Length >= MaxPathBytes || text.Length + walk.Longest > Longest ? Content.Refused : Content.Found;
 
         // false: refused
-        static bool Scan(string dir, int below, Walk walk)
+        static bool Scan(string root, Walk walk)
         {
+            // the folders still to read, each with the length of its path below the content folder; one of them is open at a time
+            var folders = new Stack<(string Path, int Below)>([(root, 0)]);
             try
             {
-                foreach (var e in new DirectoryInfo(dir).EnumerateFileSystemInfos())
-                {
-                    if (e.Attributes.HasFlag(FileAttributes.ReparsePoint)) return false;
-                    if (e.Name.StartsWith('.')) continue;
-                    var at = below + 1 + e.Name.Length;
-                    if (e is DirectoryInfo d)
+                while (folders.TryPop(out var folder))
+                    foreach (var e in new DirectoryInfo(folder.Path).EnumerateFileSystemInfos())
                     {
-                        walk.Longest = Math.Max(walk.Longest, at + 4);
-                        walk.Unspellable |= !IsAscii(e.Name);
-                        if (!Scan(d.FullName, at, walk)) return false;
+                        if (e.Attributes.HasFlag(FileAttributes.ReparsePoint)) return false;
+                        if (e.Name.StartsWith('.')) continue;
+                        var at = folder.Below + 1 + e.Name.Length;
+                        if (e is DirectoryInfo d)
+                        {
+                            // a search pattern over the limit even below no path at all: it is not read
+                            if (at + 4 > Longest) return false;
+                            walk.Longest = Math.Max(walk.Longest, at + 4);
+                            walk.Unspellable |= !IsAscii(e.Name);
+                            folders.Push((d.FullName, at));
+                        }
+                        else if (e.Extension == ".arc")
+                        {
+                            // the table is looked at without following a link; only "not found" means none, any other error refuses
+                            FileAttributes table;
+                            try { table = File.GetAttributes(Path.ChangeExtension(e.FullName, ".tab")); }
+                            catch (Exception x) when (x is FileNotFoundException or DirectoryNotFoundException) { continue; }
+                            if (table.HasFlag(FileAttributes.ReparsePoint)) return false;
+                            if (table.HasFlag(FileAttributes.Directory)) continue;
+                            // as the game reads it: access denied or held without sharing refuses (the catch below)
+                            try { File.Open(Path.ChangeExtension(e.FullName, ".tab"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete).Dispose(); }
+                            catch (Exception x) when (x is FileNotFoundException or DirectoryNotFoundException) { continue; }
+                            walk.Pair = true;
+                            walk.Longest = Math.Max(walk.Longest, at);
+                            walk.Unspellable |= !IsAscii(e.Name);
+                        }
                     }
-                    else if (e.Extension == ".arc")
-                    {
-                        // the table is looked at without following a link
-                        FileAttributes table;
-                        try { table = File.GetAttributes(Path.ChangeExtension(e.FullName, ".tab")); }
-                        catch (Exception x) when (x is FileNotFoundException or DirectoryNotFoundException) { continue; }
-                        if (table.HasFlag(FileAttributes.ReparsePoint)) return false;
-                        if (table.HasFlag(FileAttributes.Directory)) continue;
-                        walk.Pair = true;
-                        walk.Longest = Math.Max(walk.Longest, at);
-                        walk.Unspellable |= !IsAscii(e.Name);
-                    }
-                }
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
             return true;
@@ -351,22 +359,31 @@ public static class HrCore
         ["empty_fetch"] = ("The game's empty fetch patch is applied", "The game's empty fetch patch is not applied, the game starts without it: {Why}"),
         ["body_remove"] = ("The game's body remove guard is applied", "The game's body remove guard is not applied, the game starts without it: {Why}"),
         ["shot_weapon_name"] = ("The game's shot weapon name patch is applied", "The game's shot weapon name patch is not applied, the game starts without it: {Why}"),
+        ["box_announce"] = ("The game's added items patch is applied", "The game's added items patch is not applied, the game starts without it: {Why}"),
+        ["item_position"] = ("The game's item position guard is applied", "The game's item position guard is not applied, the game starts without it: {Why}"),
         ["help_hint"] = ("The game's help hint patch is applied", "The game's help hint patch is not applied, the game starts without it: {Why}"),
         ["confirm_score"] = ("The game's confirm kill score patch is applied", "The game's confirm kill score patch is not applied, the game starts without it: {Why}"),
         ["predator_self"] = ("The game's own-predator patch is applied", "The game's own-predator patch is not applied, the game starts without it: {Why}"),
+        ["carcass_feeding"] = ("The game's carcass feeding patch is applied", "The game's carcass feeding patch is not applied, the game starts without it: {Why}"),
         ["rack_draw"] = ("The game's antler build patch is applied", "The game's antler build patch is not applied, the game starts without it: {Why}"),
         ["pellet_organs"] = ("The game's pellet organ patch is applied", "The game's pellet organ patch is not applied, the game starts without it: {Why}"),
         ["lodge_join"] = ("The game's lodge join patch is applied", "The game's lodge join patch is not applied, the game starts without it: {Why}"),
         ["lodge_flag"] = ("The game's lodge mark patch is applied", "The game's lodge mark patch is not applied, the game starts without it: {Why}"),
         ["lodge_far"] = ("The game's far lodge patch is applied", "The game's far lodge patch is not applied: {Why}"),
+        ["lodge_floor"] = ("The game's lodge floor patch is applied", "The game's lodge floor patch is not applied: {Why}"),
         ["lodge_visibility"] = ("The game's lodge visibility patch is applied", "The game's lodge visibility patch is not applied: {Why}"),
         ["lodge_recount"] = ("The game's lodge recount patch is applied", "The game's lodge recount patch is not applied, the game starts without it: {Why}"),
         ["remote_kill"] = ("The game's remote kill patch is applied", "The game's remote kill patch is not applied, the game starts without it: {Why}"),
+        ["stuck_death"] = ("The game's stuck death patch is applied", "The game's stuck death patch is not applied, the game starts without it: {Why}"),
         ["spawn_fuel"] = ("The game's spawn fuel patch is applied", "The game's spawn fuel patch is not applied, the game starts without it: {Why}"),
         ["lost_track"] = ("The game's lost track patch is applied", "The game's lost track patch is not applied, the game starts without it: {Why}"),
         ["migration_spot"] = ("The game's migration spot patch is applied", "The game's migration spot patch is not applied, the game starts without it: {Why}"),
         ["shot_scale"] = ("The game's screenshot size patch is applied", "The game's screenshot size patch is not applied, the game starts without it: {Why}"),
         ["animation_list"] = ("The game's animation list patch is applied", "The game's animation list patch is not fully applied: {Why}"),
+        ["track_fade"] = ("The game's track fade patch is applied", "The game's track fade patch is not applied, the game starts without it: {Why}"),
+        ["trophy_drag"] = ("The game's trophy drag guard is applied", "The game's trophy drag guard is not applied, the game starts without it: {Why}"),
+        ["arrow_bone"] = ("The game's arrow bone guard is applied", "The game's arrow bone guard is not applied, the game starts without it: {Why}"),
+        ["mission_call"] = ("The game's mission call guard is applied", "The game's mission call guard is not fully applied: {Why}"),
         ["frameless_start"] = ("The game's frameless start patch is applied", "The game's frameless start patch is not applied, the window is made borderless after it opens: {Why}"),
         ["day_end"] = ("The game's end of day patch is applied", "The game's end of day patch is not applied: {Why}"),
         ["key_bindings"] = ("The game's key binding patch is applied", "The game's key binding patch is not applied, the game starts anyway (each template keeps its length, a template written calls the pages' callback object, one not written does nothing as before): {Why}"),

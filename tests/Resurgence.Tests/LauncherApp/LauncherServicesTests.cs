@@ -54,6 +54,8 @@ public class LauncherServicesTests
         Assert.IsType<Resurgence.Services.Mocks.MockCompetitionsService>(mock.GetRequiredService<Resurgence.Services.ICompetitionsService>());
         Assert.IsType<Resurgence.Services.Mocks.MockDonateService>(mock.GetRequiredService<Resurgence.Services.IDonateService>());
         Assert.IsType<Resurgence.Services.Mocks.MockSeasonalEventsService>(mock.GetRequiredService<Resurgence.Services.ISeasonalEventsService>());
+        Assert.IsType<Resurgence.Services.ServerAddonsService>(live.GetRequiredService<Resurgence.Services.IAddonsService>());
+        Assert.IsType<Resurgence.Services.Mocks.MockAddonsService>(mock.GetRequiredService<Resurgence.Services.IAddonsService>());
         Assert.IsType<Resurgence.Services.ServerAccountService>(live.GetRequiredService<Resurgence.Services.IAccountService>());
         Assert.IsType<Resurgence.Services.ServerSignupService>(live.GetRequiredService<Resurgence.Services.ISignupService>());
         Assert.IsType<Resurgence.Services.Mocks.MockAccountService>(mock.GetRequiredService<Resurgence.Services.IAccountService>());

@@ -305,7 +305,8 @@ public sealed class MockProfileService(string? mock = null, IFriendsService? fri
 
     public Task<Totals> TotalsAsync(string handle) => Task.FromResult(new Totals(WeaponStats,
         [.. Names.Species.Take(22).Select((s, i) => new SpeciesStat(s.Name, i * 7 % 6, i * 5 % 21, i * 3 % 11)), new("Mule Deer (Typical)", 4, 3, 2), new("Mule Deer (Non-Typical)", 2, 1, 1)],
-        [new("Treasure Chest", 2, 6.5, 4.25), new("Common Mushroom", 1, 12.345, 12.345)], 2005.0, 903 * 3600, 12.5, 5 * 3600));
+        // in the server's order, ascending by type id; three types share the knife's name
+        [new("Common Mushroom", 1, 12.345, 12.345), new("Byzantine Coin", 2, 6.5, 4.25), new("Old Aboriginal Knife", 1, 883, 883), new("Old Aboriginal Knife", 1, 1780, 1780), new("Old Aboriginal Knife", 1, 2828, 2828)], 2005.0, 903 * 3600, 12.5, 5 * 3600));
 
     static DateTime StartOf(int n) => new DateTime(2026, 10, 22, 11, 16, 0).AddHours(-n * 9).AddMinutes(-n * 7);
 
@@ -322,7 +323,8 @@ public sealed class MockProfileService(string? mock = null, IFriendsService? fri
             open ? [] : [new Achievement("Hunter", "Harvest 1 " + species, DateOnly.FromDateTime(start), "0/7_90", 1), new Achievement("Long shot", "Hit an animal at 100 m", DateOnly.FromDateTime(start), "1/2_90", 100)], open ? 0 : 3.2 + n, (38 + n) * 60 + n * 17 % 60, [new ShedAntler(species, n % 2 == 0, 40.5, Define(species), start.AddMinutes(25), ShedBase + n)],
             [new(100000200 + n, species, WeaponStats[n % 5].Weapon, WeaponStats[n % 5].Ammo, 120.0 + n, 100.0 + n, 85.0 + n, start.AddMinutes(20), HarvestValue: 62.5 + n, Shots: 1 + n % 3, Define: Define(species), Gender: n % 2 == 0 ? "male" : "female", Texture: n % 4 == 1 ? "albino" : "common", ScoreType: n % 3 == 0 ? "T" : "", SpeciesId: 3 + n % 3, Organs: n % 4 == 3 ? [] : [1, 2 + n % 2],
                 WeaponsUsed: [.. new[] { WeaponStats[n % 5].Weapon, WeaponStats[(n + 1) % 5].Weapon }.Take(1 + n % 2)])], LodgeUnknown: n % 7 == 5,
-            CollectableTypes: open ? [] : [new("Common Mushroom", 2, 25.4, 14.2, "mushroom"), new("Easter Egg Gold", 1, 3, 3, "easter_egg"), new("Skull Rare", 1, 20, 20, "skull"), new("Byzantine Coin", 1, 1, 1, "artifact")]);
+            CollectableTypes: open ? [] : [new("Common Mushroom", 2, 25.4, 14.2, "mushroom"), new("Byzantine Coin", 1, 1, 1, "artifact"), new("Easter Egg Gold", 1, 3, 3, "easter_egg"),
+                new("Old Aboriginal Knife", 1, 883, 883, "artifact"), new("Old Aboriginal Knife", 1, 1780, 1780, "artifact"), new("Old Aboriginal Knife", 1, 2828, 2828, "artifact"), new("Skull Rare", 1, 20, 20, "skull")]);
     }
 
     // the picture name of a species as the server sends it: "Mule Deer (Typical)" is mule_deer

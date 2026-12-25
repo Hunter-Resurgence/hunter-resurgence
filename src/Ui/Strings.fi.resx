@@ -11,7 +11,6 @@
   <data name="NotFound.Title" xml:space="preserve"><value>Sivua ei löytynyt</value></data>
   <data name="NotFound.Lead" xml:space="preserve"><value>Tätä sivua ei ole olemassa.</value></data>
   <data name="SignIn.Required" xml:space="preserve"><value>Kirjaudu sisään nähdäksesi tämän sivun</value></data>
-  <data name="SignIn.Required.Why" xml:space="preserve"><value>Pelaajien tiedot, kauppa, tehtävät ja kilpailut ovat vain sisäänkirjautuneille metsästäjille.</value></data>
   <data name="Menu.HuntNow" xml:space="preserve"><value>METSÄSTÄMÄÄN</value></data>
   <data name="Online.Player" xml:space="preserve"><value>{0} pelaaja</value></data>
   <data name="Online.Players" xml:space="preserve"><value>{0} pelaajaa</value></data>
@@ -104,6 +103,13 @@
   <data name="Events.Play" xml:space="preserve"><value>Pelaa kausitapahtumia</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Tapahtuma on sinulta pois päältä: metsästyksissäsi ei ole mitään sen sisällöstä. Laita päälle "Pelaa kausitapahtumia", niin pääset mukaan seuraavasta metsästyksestä alkaen.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Asetusta ei voitu tallentaa. Yritä uudelleen.</value></data>
+  <data name="Addons.Title" xml:space="preserve"><value>Lisäosat</value></data>
+  <data name="Addons.NextStart" xml:space="preserve"><value>Muutos tulee voimaan, kun peli käynnistetään seuraavan kerran.</value></data>
+  <data name="Addons.Host" xml:space="preserve"><value>Moninpelissä isännän valinta ratkaisee.</value></data>
+  <data name="Addon.wolverine.Name" xml:space="preserve"><value>Ahma</value></data>
+  <data name="Addon.wolverine.Text" xml:space="preserve"><value>Lisää ahmoja metsästysretkillesi.</value></data>
+  <data name="Addon.mandarin_duck.Name" xml:space="preserve"><value>Mandariinisorsa</value></data>
+  <data name="Addon.mandarin_duck.Text" xml:space="preserve"><value>Lisää mandariinisorsia metsästysretkillesi.</value></data>
   <data name="Events.Locked" xml:space="preserve"><value>Tätä tapahtumaa ei voi poistaa käytöstä.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Avaa tapahtuma {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Avaa</value></data>
@@ -125,6 +131,7 @@
   <data name="Events.CompOwn" xml:space="preserve"><value>Sijoituksesi: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Tehtävät</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} sikaa</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>Tapahtuman alueilla yksikin osuma muulla kuin hopea-ammuksella tekee saaliista epäeettisen (hylätty), myös pienriistalla ja vaikka hopea lopettaisi sen. Kaikki riivatut eläimet, myös kojootti ja mustahäntäpeura, kuolevat vain hopeaan sydämessä tai päässä tai molempien keuhkojen läpi. Muu osuma voi jättää ne haavoittuneina henkiin pitkäksi aikaa, ja pahasti haavoittunut eläin pysähtyy paikalleen: lopeta se laukauksella sydämeen tai päähän.</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Metsästä tapahtuman eläimiä millä tahansa sen metsästysalueella, yksin tai kavereiden kanssa. Jokainen saalis lasketaan koko yhteisölle. Saavuta {0} saalista päästäksesi yhteisön palkintojen piiriin; ne jaetaan tapahtuman päättyessä.</value></data>
   <data name="Events.CommunityLine" xml:space="preserve"><value>Yhteisö: {0} saalista · {1} seuraavaan tasoon</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Tuloksesi: {0} saalista · {1} kelpoisuuteen</value></data>
@@ -276,6 +283,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Erämajat:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Teltat:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Sinulla ei ole telttoja tällä alueella. Alueelle pystyttämäsi teltat toimivat siirrettävinä aloituspisteinä ja varusteiden käyttöpisteinä. Hanki teltat {0}kaupasta{1}.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Eläimet:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Lähennä</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Loitonna</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Kartta: siirrä vetämällä, zoomaa hiiren rullalla tai + / −, nuolinäppäimet siirtävät karttaa</value></data>
@@ -327,6 +335,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Päivitä</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Näytä vain pelit, joihin saan liittyä</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Näytetään pelejä: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Piilotettuja pelejä: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Pelin nimi</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Alue</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Pelaajat</value></data>
@@ -993,6 +1002,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>Olet estänyt tämän pelaajan: hänen lähettämiään viestejä ei toimiteta sinulle.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Ilmoita</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Ilmoitettu. Palvelimen ylläpitäjä lukee viestin.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Ilmoitetaanko tämä viesti?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Syy (valinnainen)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Ei määritetty</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Roskaposti tai mainonta</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Loukkaukset tai häirintä</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Uhkailu</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Muu</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Palvelimen ilmoituksiin ei voi vastata täällä.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Tilin asetukset</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Avatar</value></data>
@@ -1138,7 +1154,7 @@
   <data name="Stat.NoShots" xml:space="preserve"><value>Ei laukauksia</value></data>
   <data name="Stat.NoShotsExp" xml:space="preserve"><value>Tällä retkellä ei ammuttu laukauksia.</value></data>
   <data name="Stat.NoAnimalsExp" xml:space="preserve"><value>Tällä retkellä ei ollut eläinkohtaamisia.</value></data>
-  <data name="Stat.Carcass" xml:space="preserve"><value>Susien jättämä raato: ei lasketa saaliiksi.</value></data>
+  <data name="Stat.Carcass" xml:space="preserve"><value>Löydetty raato: ei lasketa saaliiksi.</value></data>
   <data name="Stat.NoKillsExp" xml:space="preserve"><value>Tällä retkellä ei ollut varmistettuja kaatoja.</value></data>
   <data name="Stat.NoExpeditions" xml:space="preserve"><value>Tämä metsästäjä ei ole vielä tehnyt yhtään retkeä.</value></data>
   <data name="Stat.Start" xml:space="preserve"><value>Aloitus</value></data>
@@ -1335,6 +1351,8 @@
   <data name="Term.species.10" xml:space="preserve"><value>Villisika</value></data>
   <data name="Term.species.33" xml:space="preserve"><value>Riekko</value></data>
   <data name="Term.species.57" xml:space="preserve"><value>Metso</value></data>
+  <data name="Term.species.59" xml:space="preserve"><value>Ahma</value></data>
+  <data name="Term.species.60" xml:space="preserve"><value>Mandariinisorsa</value></data>
   <data name="Term.collectable.0" xml:space="preserve"><value>Punakärpässieni</value></data>
   <data name="Term.collectable.1" xml:space="preserve"><value>Herkkutatti</value></data>
   <data name="Term.collectable.2" xml:space="preserve"><value>Kanttarelli</value></data>
@@ -1703,7 +1721,7 @@
   <data name="Data.Helpers.Text" xml:space="preserve"><value>Isännöinti-, verkko-, tallennus- ja virheenseurantapalveluidemme tarjoajat. Ne käsittelevät tietoja vain meitä varten.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Kuinka kauan tiedot säilytetään</value></data>
   <data name="Data.Keep.Text" xml:space="preserve"><value>Kunnes poistat ne. Verkkoyhteyden, turvallisuus- ja virhetiedot poistuvat automaattisesti muutaman viikon kuluttua, viimeistään kolmessa kuukaudessa, ellei niitä säilytetä turvallisuussyistä (esimerkiksi porttikielto).</value></data>
-  <data name="Data.Keep.Holds" xml:space="preserve"><value>Ylläpitäjä voi pitää Steam-tunnuksesta turvallisuustallennetta: esto tai seuranta (hold), jolla tiliä tarkkaillaan väärinkäytön varalta estämättä sitä. Seurantatallenne on Steam-tunnus, ajankohta ja ylläpitäjän syy; se säilyy, kunnes ylläpitäjä poistaa seurannan, ja säilyy myös tilin poistamisen jälkeen. Seurattavan tilin osalta ylläpitäjän yksityiseen hälytyskanavaan tulee rivi jokaisesta kirjautumisesta, pelin käynnistyksestä ja profiilihausta tilin, ajan ja IP-osoitteen kanssa; näitä viestejä ei tyhjennetä 14 tai 30 päivän jälkeen, vaan ne säilyvät, kunnes ylläpitäjä poistaa ne.</value></data>
+  <data name="Data.Keep.Holds" xml:space="preserve"><value>Ylläpitäjä voi pitää Steam-tunnuksesta turvallisuustallennetta: esto tai seuranta (hold), jolla tiliä tarkkaillaan väärinkäytön varalta estämättä sitä. Seurantatallenne on Steam-tunnus, ajankohta, ylläpitäjän syy ja hänen päivätyt muistiinpanonsa; se säilyy, kunnes ylläpitäjä poistaa seurannan, ja säilyy myös tilin poistamisen jälkeen. Seurattavan tilin osalta ylläpitäjän yksityiseen hälytyskanavaan tulee rivi, jossa ovat tili ja sen nimi, jokaisesta kirjautumisesta, pelin käynnistyksestä ja profiilihausta (ajan ja IP-osoitteen kanssa), jokaisesta nimenvaihtopyynnöstä (uuden nimen kanssa), arkistoidun profiilin pyynnöstä, joka odottaa ylläpitäjää (mukana kyseisen profiilin nimi, tunnus ja pisteet, linkki Steam-profiiliin, tieto siitä, onko varmuuskopio palautettu, sekä aiemman, sittemmin poistetun eston päivämäärät) ja jokaisen metsästyksen jälkeen, sekä uudelleen, jos kyseinen metsästys jatkuu rivinsä jälkeen (mukana metsästysalue, metsästyksen numero, päättymisaika ja kesto, tapetut eläimet, niistä saaliiksi kaadetut, maksetut gm$, paras trofee ja vihjeet epätavallisista luvuista, jotka saadaan vertaamalla metsästystä muiden pelaajien metsästyksiin sekä siitä, mistä ja milloin ammuttiin). Yhtäkään näistä viesteistä ei tyhjennetä 14 tai 30 päivän jälkeen: ne säilyvät, kunnes ylläpitäjä poistaa ne.</value></data>
   <data name="Data.Keep.Bounty" xml:space="preserve"><value>Jos yksi virheilmoituksistasi palkittiin, säilytämme siitä sekoitetun merkin, jotta sitä ei voi palkita kahdesti. Merkki ei sisällä tiliä, nimeä eikä summaa, eikä sitä voi muuttaa takaisin ilmoitukseksi ilman palvelimen salaista avainta.</value></data>
   <data name="Data.Keep.Terms" xml:space="preserve"><value>Käyttöehtojen rikkomuksen käsittelyyn tarvittavia tietoja voidaan säilyttää poistamisen jälkeen, vain ylläpitäjän käyttöön.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Selaimesi on auki. Kirjaudu siellä Steamilla.</value></data>
@@ -1986,6 +2004,7 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>Tätä peliä pelataan ilman kausitapahtumaa.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>Moninpelissä peli seuraa isännän metsästystä riippumatta omasta asetuksestasi tai tapahtuman päivämääristä.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Isäntä on estänyt</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>Ei voi liittyä</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>Et voi liittyä tähän peliin: isäntä on estänyt sinut peleistään.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>Pelaajat, jotka estät pelin pelaajasivun Estä-painikkeella, eivät voi liittyä moninpelipeleihisi, ennen kuin poistat eston.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>Et ole estänyt yhtään pelaajaa.</value></data>
@@ -2080,6 +2099,7 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Koodin syöttämisen aika on päättynyt.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Tätä koodia ei voi käyttää.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Palvelin ei vastannut. Yritä myöhemmin uudelleen.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Liian monta yritystä. Yritä myöhemmin uudelleen.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Trofeemaja</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Ruokintapaikat</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Trofeemajan valinta</value></data>
@@ -2393,6 +2413,9 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="MI.NeededAny" xml:space="preserve"><value>Tarvitaan näihin tehtäviin</value></data>
   <data name="MI.Live" xml:space="preserve"><value>Esineesi ja tehtäväedistymisesi päivittyvät, kun tämä sivu on auki.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>Paras seuraava ostos: {0} (tuottaa {1} gm$, maksaa {2} gm$)</value></data>
+  <data name="MI.CardScore" xml:space="preserve"><value>Pisteet: {0}–{1}</value></data>
+  <data name="MI.CardTaxidermy" xml:space="preserve"><value>Kannattaa täyttää alkaen {0}</value></data>
+  <data name="MI.CardHint" xml:space="preserve"><value>Vain ehdotus: 90 % matkasta alimmista pisteistä korkeimpiin, ei pelin sääntö.</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>Poista vanha yhteysasetus</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>Vanhan yhteysasetuksen poistaminen</value></data>
   <data name="LegacyNotice.Text" xml:space="preserve"><value>Käynnistin ei enää tarvitse vanhaa yhteysasetusta (rivejä Windowsin hosts-tiedostossa ja varmenne ”Hunter Resurgence local CA”). Se poistaa ne nyt. Jos Windows pyytää vahvistamaan, valitse Kyllä.</value></data>
