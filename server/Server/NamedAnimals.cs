@@ -104,7 +104,7 @@ public sealed partial class State
         foreach (var (id, (state, done)) in missionRows)
             if (state == 2 && !hidden.Contains(id) && missions.TryGetValue(id, out var m))
                 wanted.UnionWith(OpenNamedAnimals(m, done).Select(a => a.Population));
-        return [.. namedPopulations.Where(p => wanted.Contains(p.Value) && p.Key.Reserve == reserve && facts.NeededVersion(p.Key.Species, p.Key.Coat) <= version).OrderBy(p => p.Value).Select(p => (p.Key, p.Value))];
+        return [.. namedPopulations.Where(p => wanted.Contains(p.Value) && p.Key.Reserve == reserve && (version == 0 || facts.NeededVersion(p.Key.Species, p.Key.Coat) <= version)).OrderBy(p => p.Value).Select(p => (p.Key, p.Value))];
     }
 
     /// <summary>The content version a guest's game needs for the named animals a host's hunt on the reserve places; 0 for none.</summary>

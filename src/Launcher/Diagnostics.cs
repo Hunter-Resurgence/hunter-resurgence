@@ -6,13 +6,14 @@ using System.Management;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Resurgence.Services;
 
 namespace Resurgence.Launcher;
 
 /// <summary>Builds the problem report zip (docs/launcher.md, "Report a problem"): what the game wrote, its settings, the Windows crash events, what runs beside it and the launcher's last starts.
-/// Nothing that carries a sign-in goes in, except the crash dump: <c>jwt.json</c> is never read and every line of every text that looks like a credential is replaced (<see cref="Scrub"/>); the crash dump is the one file that is not cleaned (it is memory of the game). A file that is missing or locked is
+/// Nothing that carries a sign-in goes in, except the crash dump: <c>jwt.json</c> is never read and every line of every text that looks like a credential is replaced (<see cref="Scrub"/>); the crash dump is the one file that is not cleaned (it is memory of the game; the hang record's dump, <see cref="HangWatch"/>, was cleaned by its writer). A file that is missing or locked is
 /// listed in <see cref="ProblemReport.Missing"/>, never an error. The probes are delegates (the default is this PC) so that a test needs no Windows.</summary>
 /// <param name="install">The game's install; null: no game folder to read.</param>
 /// <param name="settingsFiles">The game's settings files (the graphics and options files in %APPDATA%).</param>
@@ -20,12 +21,12 @@ namespace Resurgence.Launcher;
 /// <param name="processes">Names of the running processes (without .exe).</param>
 /// <param name="antivirus">Antivirus products as Windows reports them.</param>
 /// <param name="gpu">Graphics card, driver and screen lines.</param>
-/// <param name="events">Application events of the last 7 days naming one of the exes (the game's, the launcher's, WebView2's: the names passed), each one formatted.</param>
+/// <param name="events">Application events of the last 7 days (errors, Windows Error Reporting, hangs) naming one of the exes (the game's, the launcher's, WebView2's: the names passed), each one formatted.</param>
 /// <param name="installChecks">The install check's results (docs/launcher.md#the-install-check): they go into system.txt and report.json.</param>
 /// <param name="popups">The newest Application Popup events (System log, id 26) naming the exe, each one formatted; default this PC's. Read only after a run that ended with STATUS_ENTRYPOINT_NOT_FOUND or STATUS_DLL_NOT_FOUND.</param>
 /// <param name="cleanDlls">The DLLs of a clean install by name (docs/launcher.md#the-install-check); default <see cref="CleanDlls.Files"/>.</param>
 /// <param name="dumps">Crash dump files that may be the game exe's, by its file name (the default looks where Windows writes them); the newest one written after the start of the last run and of the process that run started (#1812: <see cref="GameRun.Pid"/>; not the browser helper's, see <paramref name="faults"/>; a full-memory .hdmp gives way to a .dmp or .mdmp of the same crash) that opens and, compressed, fits the report limit goes into the zip.</param>
-/// <param name="launcherLog">The launcher's own log (<see cref="LauncherLog"/>); it and its older copy <c>launcher.1.log</c> go into the zip. Null: none.</param>
+/// <param name="launcherLog">The launcher's own log (<see cref="LauncherLog"/>); it and its older copy <c>launcher.1.log</c> go into the zip, and the dump of a hung game next to it when it is of the latest game (<see cref="HangDump"/>). Null: none.</param>
 /// <param name="connection">The connection of the next start (<see cref="DirectMode.Describe"/>): its mode, why, the name the server announced and the exe's SHA-256 go into system.txt and report.json (the SHA-256 into report.json only: the line scrub would remove it). Null: none.</param>
 /// <param name="clockOffset">This PC's clock minus the server's (<see cref="ServerClock.Offset"/>), a line in system.txt (null from it: not measured). Null: no line.</param>
 /// <param name="movedFiles">The newest backup of files the launcher moved out of the game folder and did not put back (<see cref="GameFolderMods.Newest"/>): when and their names, one line in system.txt. Null, or none: no line.</param>
@@ -102,13 +103,25 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
         var run = JsonSerializer.Serialize(history, RunHistory.Json);
         Func<string, string, string> left = (dump, _) => dump; // no game exe, no dumps
         var candidates = exe is null ? [] : Dumps(missing, exe, history.Count > 0 ? history[^1] : null, out left);
-        // the dump is worth more than long log tails: the logs shrink first, and the dump gives way only when it does not fit with the shortest
+        var hang = HangDump(missing, trigger, history.Count > 0 ? history[^1] : null);
+        // a dump is worth more than long log tails: the logs shrink first, and a dump gives way only when it does not fit with the shortest
         ProblemReport Fit(string? dump)
         {
             for (var cap = LogBytes; ; cap /= 4)
             {
-                var r = Zip(trigger, cap, new(missing), system, events, run, checks, link, dump);
+                var r = Zip(trigger, cap, new(missing), system, events, run, checks, link, dump, hang);
                 if (r.Bytes <= Limit || cap < 4096 || dump is not null && !r.Files.Contains($"game/{Path.GetFileName(dump)}")) return r;
+            }
+        }
+        // the hang's dump first: it is what a hung run is reported for, a crash dump takes the room it leaves
+        if (hang is not null)
+        {
+            var r = Fit(null);
+            var fits = r.Bytes <= Limit;
+            if (!r.Files.Contains(HangEntry) || !fits)
+            {
+                missing.Add($"{HangEntry} ({(fits ? "it could not be read" : "the report would be over the size limit")})");
+                hang = null;
             }
         }
         // the newest dump first; one that would push the zip over the limit gives way to the next, then to none
@@ -120,6 +133,52 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
             else missing.Add(left(dump, "the report would be over the size limit"));
         }
         return Fit(null);
+    }
+
+    const string HangEntry = "game/hang.dmp";
+
+    /// <summary>Whether the report's zip holds the hang dump.</summary>
+    internal static bool HoldsHangDump(ProblemReport report) => report.Files.Contains(HangEntry);
+
+    /// <summary>The same report with the hang dump taken out of its zip.</summary>
+    internal static ProblemReport LeaveOutHangDump(ProblemReport report)
+    {
+        using (var zip = ZipFile.Open(report.Path, ZipArchiveMode.Update))
+        {
+            zip.GetEntry(HangEntry)?.Delete();
+            // report.json lists the zip's files
+            if (zip.GetEntry("report.json") is { } about)
+            {
+                JsonNode json;
+                using (var read = about.Open()) json = JsonNode.Parse(read)!;
+                if (json["files"] is JsonArray files && files.FirstOrDefault(f => (string?)f == HangEntry) is { } listed) files.Remove(listed);
+                about.Delete();
+                using var write = zip.CreateEntry("report.json", CompressionLevel.Optimal).Open();
+                JsonSerializer.Serialize(write, json, RunHistory.Json);
+            }
+        }
+        return report with { Files = [.. report.Files.Where(f => f != HangEntry)], Bytes = new FileInfo(report.Path).Length };
+    }
+
+    /// <summary>The one place that decides which reports the hang dump leaves the PC with. Those the player sends or saves himself (the page's dialog says so before it sends, <c>Report.Info</c>; the window menu asks first, <c>Report.HangAsk</c>). Automatic ones when he allowed them knowing that (<see cref="Prefs.ReportTextVersion"/>) and did not leave the dump out; none about a start that never ran (<c>patch</c>).</summary>
+    bool SendsHangDump(string trigger)
+    {
+        if (trigger == "manual") return true;
+        if (trigger == "patch") return false;
+        try { return launcherSettings?.Invoke() is { ReportConsent: "auto", ReportWithoutDump: false, ReportText: >= Prefs.ReportTextVersion }; }
+        catch (Exception e) when (e is not OutOfMemoryException) { return false; }
+    }
+
+    /// <summary>The dump the hang record left next to the launcher's log, when it is of the latest game: of <paramref name="last"/>'s own process, or written after that run ended (a game that still hangs, or one whose end nobody watched).
+    /// Which reports take it: <see cref="SendsHangDump"/>.</summary>
+    string? HangDump(List<string> missing, string trigger, GameRun? last)
+    {
+        if (launcherLog is null || !SendsHangDump(trigger)) return null;
+        return Try(() => HangWatch.Dumps(Path.GetDirectoryName(launcherLog)!).Where(d =>
+        {
+            var written = File.GetLastWriteTimeUtc(d.Path);
+            return last is null || written >= (last.Start + last.Ran).UtcDateTime || written >= last.Start.UtcDateTime && (last.Pid is null || last.Pid == d.Pid);
+        }).Select(d => d.Path).Take(1).ToList(), missing, HangEntry)?.FirstOrDefault();
     }
 
     /// <summary>The game exe's crash dumps of the last run's own process (<see cref="Mine"/>: an older one belongs to another crash, one of another launcher's game or of a game nobody here started to another process; no run, no dump), newest first, at most <see cref="DumpTries"/>; one that is gone is listed in <c>missing</c> and skipped, and so is the dump of a
@@ -204,7 +263,7 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
         return found;
     }
 
-    ProblemReport Zip(string trigger, int cap, List<string> missing, string system, string events, string runsJson, IReadOnlyList<InstallCheck>? checks, Connection? link, string? dump)
+    ProblemReport Zip(string trigger, int cap, List<string> missing, string system, string events, string runsJson, IReadOnlyList<InstallCheck>? checks, Connection? link, string? dump, string? hang)
     {
         var files = new List<string>();
         using var ms = new MemoryStream();
@@ -257,12 +316,11 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
                 foreach (var f in Try(() => Directory.EnumerateFiles(dxvkLogs, "*.log").OrderByDescending(File.GetLastWriteTimeUtc).Take(NetLogs).ToList(), missing, "dxvk/*.log") ?? [])
                     AddFile("dxvk/" + Path.GetFileName(f), f);
             foreach (var f in settingsFiles) AddFile("settings/" + Path.GetFileName(f), f);
-            if (dump is not null)
+            void AddDump(string name, string path)
             {
-                var name = "game/" + Path.GetFileName(dump);
                 try
                 {
-                    using var src = new FileStream(dump, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                    using var src = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                     using var s = zip.CreateEntry(name, CompressionLevel.Optimal).Open();
                     // a dump of dozens of MiB is compressed only as far as the limit: past it the zip is over anyway (Build drops it), so the rest is never read
                     var buf = new byte[81920];
@@ -271,6 +329,8 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { missing.Add(name); }
             }
+            if (hang is not null) AddDump(HangEntry, hang);
+            if (dump is not null) AddDump("game/" + Path.GetFileName(dump), dump);
             files.Add("report.json");
             // JSON is scrubbed by value, not by line (a replaced line is no longer JSON; a name with a non-ASCII letter next to a word such as jwt is escaped into a boundary by the serializer)
             Add("report.json", JsonSerializer.Serialize(new { trigger, created = DateTimeOffset.UtcNow, launcher = version, connection = link?.Mode, connection_why = link?.Why, direct_host = link?.Host, exe_sha256 = link?.ExeSha256, renderer = RendererText(missing) is { } render ? Scrub(render) : null, files = files.Select(Scrub), missing = missing.Select(Scrub), checks = checks?.Select(c => c with { Args = c.Args?.ToDictionary(a => a.Key, a => Scrub(a.Value)) }) }, RunHistory.Json), Encoding.UTF8, scrub: false);
@@ -384,8 +444,8 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
             $"  language: {Text(p.Language)}", $"  game_language: {Text(p.GameLanguage)}", $"  host_language: {Text(p.HostLanguage)}",
             $"  start_with_steam: {Flag(p.StartWithSteam)}", $"  minimize_while_running: {Flag(p.MinimizeWhileRunning)}",
             $"  dxvk_opt_in: {Flag(p.Dxvk)}", $"  dxvk_fallback: {Text(p.DxvkFallback)}", $"  dxvk_written: {(p.DxvkWritten is null ? "not set" : "set")}",
-            $"  display_mode: {Text(p.DisplayModeText)}", $"  disable_gpu: {Flag(p.DisableGpu)}", $"  compression: {Flag(p.Compression)}",
-            $"  game_settings_saved: {Flag(p.GameSettingsSaved)}", $"  report_consent: {Text(p.ReportConsent)}",
+            $"  display_mode: {Text(p.DisplayModeText)}", $"  disable_gpu: {Flag(p.DisableGpu)}", $"  compression: {Flag(p.Compression)}", $"  skip_patches: {Text(string.Join(", ", p.SkipPatches))}",
+            $"  game_settings_saved: {Flag(p.GameSettingsSaved)}", $"  report_consent: {Text(p.ReportConsent)}", $"  report_text: {p.ReportText}", $"  report_without_dump: {Flag(p.ReportWithoutDump)}",
             $"  mods_answer: {Text(p.ModsAnswer)}", $"  mods_ignored: {Text(p.ModsIgnored)}",
             $"  steam_option_set: {Text(p.SteamOptionSet)}", $"  steam_option_never: {Flag(p.SteamOptionNever)}",
             $"  steam_option_asked: {(p.SteamOptionAsked is { } a ? a.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "never")}",
@@ -420,7 +480,7 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
         var list = Try(() => read(names).ToList(), missing, "events.txt");
         // after a DLL or an entry point is missing Windows writes no Application Error, only this popup; its own probe: another log that cannot be read does not hide it
         if (exe is not null && lastExit is LauncherBridge.EntryPointNotFound or LauncherBridge.DllNotFound && Try(() => (popups ?? ReadPopups)(exe).Take(1).ToList(), missing, "application popup") is { Count: > 0 } popup) list = [.. popup, .. list ?? []];
-        return list is null ? "The Windows event log could not be read." : list.Count == 0 ? $"No Application Error or Windows Error Reporting event of the last {EventDays} days names {string.Join(", ", names)}." : string.Join("\n\n", list);
+        return list is null ? "The Windows event log could not be read." : list.Count == 0 ? $"No Application Error, Windows Error Reporting or Application Hang event of the last {EventDays} days names {string.Join(", ", names)}." : string.Join("\n\n", list);
     }
 
     /// <summary>Runs a probe; a probe that fails (Windows services off, no rights, a vanished file) is listed as missing instead of failing the report.</summary>
@@ -450,7 +510,7 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
             using (o) yield return $"Graphics: {o["Name"]}, driver {o["DriverVersion"]}, screen {o["CurrentHorizontalResolution"]}x{o["CurrentVerticalResolution"]} at {o["CurrentRefreshRate"]} Hz";
     }
 
-    /// <summary>The last <see cref="EventDays"/> days of Application Error (1000) and Windows Error Reporting (1001) events whose text names one of the exes, newest first, at most <see cref="EventsMax"/>, without the game's known helper exits (<see cref="HelperExit"/>).</summary>
+    /// <summary>The last <see cref="EventDays"/> days of Application Error (1000), Windows Error Reporting (1001) and Application Hang (1002) events whose text names one of the exes, newest first, at most <see cref="EventsMax"/>, without the game's known helper exits (<see cref="HelperExit"/>).</summary>
     internal static IEnumerable<string> ReadEvents(IReadOnlyList<string> names) => PickEvents(LogEvents(), names);
 
     /// <summary>One Windows event as read: its text and the values of its properties (the same in every Windows language).</summary>
@@ -459,8 +519,8 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
     static IEnumerable<WinEvent> LogEvents()
     {
         var age = (long)TimeSpan.FromDays(EventDays).TotalMilliseconds;
-        // an event id means something per provider: Application Error is 1000, Windows Error Reporting 1001
-        using var reader = new EventLogReader(new EventLogQuery("Application", PathType.LogName, $"*[System[((Provider[@Name='Application Error'] and EventID=1000) or (Provider[@Name='Windows Error Reporting'] and EventID=1001)) and TimeCreated[timediff(@SystemTime) <= {age}]]]") { ReverseDirection = true });
+        // an event id means something per provider: Application Error is 1000, Windows Error Reporting 1001, Application Hang 1002
+        using var reader = new EventLogReader(new EventLogQuery("Application", PathType.LogName, $"*[System[((Provider[@Name='Application Error'] and EventID=1000) or (Provider[@Name='Windows Error Reporting'] and EventID=1001) or (Provider[@Name='Application Hang'] and EventID=1002)) and TimeCreated[timediff(@SystemTime) <= {age}]]]") { ReverseDirection = true });
         while (reader.ReadEvent() is { } e)
             using (e)
                 if (e.FormatDescription() is { } text)
@@ -480,6 +540,7 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
     internal static bool HelperExit(WinEvent e, IReadOnlyList<string> names)
     {
         // the faulting module, its PE time stamp, exception code and offset: Application Error 1000 has them at 3, 5, 6 and 7, Windows Error Reporting's APPCRASH (1001) at 8, 10, 11 and 12
+        if (e.Id is not (1000 or 1001)) return false; // a hang (1002) names no faulting module
         var (module, code, offset) = e.Id == 1000 ? (3, 6, 7) : (8, 11, 12);
         string? At(int i) => i < e.Values.Count ? e.Values[i] : null;
         if (e.Id == 1001 && At(2) != "APPCRASH") return false;

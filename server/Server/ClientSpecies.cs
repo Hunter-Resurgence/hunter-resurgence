@@ -134,7 +134,7 @@ public sealed partial class State
         if (!Online || session is null || games.Joiner(Clock(), account, session) is not var (declared, neededVersion))
             return false;
         var launch = Store.LaunchOf(session);
-        if ((!declared || HasSpeciesContent(account, launch)) && LaunchReport(account, launch).Version >= neededVersion || !games.DropJoiner(Clock(), account, session))
+        if ((!declared || HasSpeciesContent(account, launch)) && ContentVersionOf(account, launch) >= neededVersion || !games.DropJoiner(Clock(), account, session))
             return false;
         Store.DeleteToken(session);
         return true;

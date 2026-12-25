@@ -2114,7 +2114,7 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
     [Fact]
     public async Task TestAnAccountIdIsReplaceableUntilItPlays()
     {
-        // the rule the restore follows (docs/server.md#sign-in-and-tokens-and-tokens): the account of a first sign-in has only the starting rows, no hunt
+        // the rule the restore follows (docs/adr/0009-restore-a-zip-onto-an-account-that-has-played.md): the account of a first sign-in has only the starting rows, no hunt
         await SignIn();
         var id = state.Store.AccountBySteam("99999999999999991")!.Value;
         using var con = state.Store.Open(id);

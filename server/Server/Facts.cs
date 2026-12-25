@@ -82,6 +82,7 @@ public sealed class Facts
             OwnByItem[long.Parse(id, CultureInfo.InvariantCulture)] = Py.IsStr(rule) ? null : Py.L(rule);
         foreach (var (name, ev) in Obj("events"))
             CheckRule(name, ev as JsonObject ?? []);
+        // the coats 83 to 86 are needed here only by a trophy without a content record (a harvest made before the record); 92 and 94 have no entry because a harvest of them always has one
         foreach (var (sp, coats) in Obj("coat_mounts"))
             foreach (var (coat, model) in coats as JsonObject ?? throw new InvalidDataException($"facts: coat_mounts.{sp}: an object of {{coat id: species id}}"))
                 CoatMounts[(long.Parse(sp, CultureInfo.InvariantCulture), long.Parse(coat, CultureInfo.InvariantCulture))] = WholeId(model) ? Py.L(model)
@@ -113,6 +114,7 @@ public sealed class Facts
                 throw new InvalidDataException($"{at}: a species id from 1 to 99 that `animals` does not list");
             if (def is not JsonObject d || !WholeId(d["base"]) || Animals.Length > 0 && Py.L(d["base"]) >= Animals.Length || !Py.IsStr(d["type"]) || !Py.IsStr(d["event"]))
                 throw new InvalidDataException($"{at}: `base` (a species of `animals`), `type` (an animal_types name) and `event` (an event name) are needed");
+            // a variant's own list: never widen the event's `reserves` to show it on more of them, which also moves the start hours, the game's event behaviour and the event ammunition rules
             int[]? reserves = null;
             if (d["reserves"] is { } list)
             {
@@ -632,7 +634,8 @@ public sealed class Facts
 
     /// <summary>A restored award's picture that is an absolute http(s) address whose path is `/content/trophies/&lt;file&gt;` or `/static/img/trophies/&lt;file&gt;` (the original's two forms; the host is not checked: whatever it was, it is not this server's), without a query,
     /// becomes <paramref name="gameWebOrigin"/> (this server's `scheme://game_web_host`, the one host the player's setup redirects here; the static host is not) + <see cref="TrophyPicturePath"/> + the file,
-    /// which the server answers from the mirror. A bare file name and any other address keep their form. The row is changed in place (a parsed copy; the stored one is not).</summary>
+    /// which the server answers from the mirror. A bare file name and any other address keep their form. The row is changed in place (a parsed copy; the stored one is not).
+    /// The game never asks for `Trophy/list` or an award picture, so this can't be seen in the game: it matters to a page that shows the rows, as the original profile page did (#1092).</summary>
     public static void FixTrophyPicture(JsonNode? row, string gameWebOrigin)
     {
         if (row is not JsonObject r || !Py.IsStr(r["image"]) || !Uri.TryCreate(Py.Str(r["image"]), UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https") || u.Query.Length > 0)

@@ -344,7 +344,7 @@ public static class Replay
     /// labels, the texture names and the populations of every reserve. The operator's data files in `data_dir` (`DataFile`): `catalogue.json` (the application catalogue: species, items, reserves, locations, missions; without it the install's
     /// catalogue, so no missions and no bundles), `avatars.json` (the avatar list), `challenges.json` (the challenge definitions), `mission_rules.json` and `mission_areas.json`. Null when there is no connect
     /// sample in the install. `upkeep` false (an admin command): the start's writing passes are left out (<see cref="State"/>), so the command never holds the write lock the running server's players wait for (#1199). `recount` false: only the hunterscore recount is left out (the serving start runs it itself, <see cref="StartPasses"/>).</summary>
-    public static State? LoadState(JsonObject cfg, string workDir, TextWriter? log = null, bool readOnly = false, bool upkeep = true, bool recount = true, bool migrate = true, Facts? facts = null)
+    public static State? LoadState(JsonObject cfg, string workDir, TextWriter? log = null, bool readOnly = false, bool upkeep = true, bool recount = true, bool migrate = true, Facts? facts = null, StartLog? start = null)
     {
         facts ??= Facts.Default;
         var item = Install.ItemDefinitions(S(cfg, "install_dir"));  // the item definitions the game keeps in its archives: the `parent` chain groups weapon variants into the family that shares one weapon skill
@@ -363,6 +363,7 @@ public static class Replay
         var reserves = new Dictionary<int, byte[]>();
         foreach (var r in facts.Reserves)
             if (facts.ReserveConnect(r, ethical) is { } body) reserves[r] = body;
+        start?.Step("game files and data files");
         var state = new State(System.IO.Path.Combine(workDir, "state.db"), connect, $"https://{S(cfg, "game_web_host")}",
             $"https://{S(cfg, "game_web_host")}{ProtocolLiterals.IconPath}",
             catalogueJson is null ? Install.Application(S(cfg, "install_dir"), facts, item) : (JsonObject)catalogueJson, facts.Labels, facts.Textures,
@@ -374,7 +375,7 @@ public static class Replay
             avatars: avatarsJson as JsonArray,
             challenges: challengesJson as JsonArray,
             seasonal: SeasonalEvent.Parse(cfg["event"]), missionRules: File.Exists(missionRules) ? State.ReadMissionRules(missionRules) : null,
-            spawnNamedAnimals: (bool?)cfg["spawn_named_animals"] ?? false, writeNamedAnimals: !readOnly, upkeep: upkeep, recount: recount, migrate: migrate,
+            spawnNamedAnimals: (bool?)cfg["spawn_named_animals"] ?? false, writeNamedAnimals: !readOnly, upkeep: upkeep, recount: recount, migrate: migrate, startLog: start,
             missionAreas: File.Exists(missionAreas) ? State.ReadMissionAreas(missionAreas) : null)
         {
             CatalogueFile = catalogue, AvatarsFile = avatarsFile, ChallengesFile = challengesFile, Photos = PhotoStores.Open(cfg, workDir),
@@ -404,11 +405,14 @@ public static class Replay
         catch (InvalidDataException bad) { state.BountyRefusal = bad.Message; Console.WriteLine($"bug_bounty: not applied, nothing is paid: {bad.Message}"); }
         try { state.LoadDailyLinks(cfg["daily_links"]); }
         catch (InvalidDataException bad) { Console.WriteLine($"daily_links: not applied, none are in force: {bad.Message}"); }  // an item the catalogue lacks; the file's shape was checked with the settings
+        start?.Step("settings in force");
         state.LoadCompetitions(cfg["competitions"], fill: migrate, again: upkeep);  // a species, coat, reserve or weapon the server does not know stops the start (InvalidDataException); a changed definition refills competition_entries
+        start?.Step("competitions");
         if (!upkeep)
             return state;
         state.MigratePhotoNames();  // every server: a photo stored under its old, guessable name gets its token name
         if (!offline) { state.MigrateAvatars(); state.MigrateAvatarGenders(); state.MigrateListedAvatarUrls(); }  // a community server: the pictures its accounts imported before the avatars were served
+        start?.Step("picture and avatar names");
         return state;
     }
 
@@ -537,7 +541,9 @@ public static class Replay
         /// (and in single player), a bar of tabs is added above the list: My lodges, Players Lodges (the other players of the game) (`getPlayerList`) and the player's friends (`Me/friends`); a tab lists the people, and a person's click lists his unlocked lodges
         /// (`GET /game/user/&lt;id&gt;/lodges`, which the server answers only for a player of the same game or a friend, [Lodges](docs/server/lodges.md#lodges-and-trophy-visibility)), each with the lodge's picture and name and nothing to edit; the chosen tab and the chosen person are marked with the page's `active` class. A click on such a lodge
         /// asks the game to load it with its owner's id instead of the player's own (`loadLodge(owner, lodge)`). A joining player's game loads a lodge only with the launcher's patch (`lodge_join` of his join, answered by `GET /v1/game/user/lodge_join`), so he gets the tabs only when the server says so. Three exact replacements,
-        /// all or none: not found exactly once each (the script changed): skipped, one warning.</summary>
+        /// all or none: not found exactly once each (the script changed): skipped, one warning.
+        /// Known fault left: in a joiner's game without the launcher's patches a click even on his own lodge takes a place on the host and pins the shared position (#1311); `lodge_join` only keeps that game away from other players'
+        /// lodges, which it cannot load. The tabs in a single-player game are only render-checked, never tried in a real one.</summary>
         public static readonly (string From, string To)[] LodgeTabs =
             [("this.$(\".lodge-select__loading\").remove(),e.n=6;break;", "this.$(\".lodge-select__loading\").remove(),this.hrOthers(i),e.n=6;break;"),
              ("renderLodge:function(e){return this.itemTemplate(", OthersTabs + "renderLodge:function(e){return this.itemTemplate("),

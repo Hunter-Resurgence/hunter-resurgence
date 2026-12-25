@@ -459,7 +459,7 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     }
 
     // a later content package, version 17: a new moose variant (63) and a new reindeer coat (84). 62, 64 and the other coats are in the content of today, which needs no version
-    static void Later(JsonObject coats) => coats["18"]!["min_content_version"] = O("""{"84": 17}""");
+    static void Later(JsonObject coats) => coats["18"]!["min_content_version"]!["84"] = 17;
 
     static Facts LaterPackage() => EventFacts(edit: s => s["63"]!["min_content_version"] = 17, coats: Later);
 
@@ -514,11 +514,13 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     [Theory]
     [InlineData(true, 16, "3:62 4:62", "3 4")]  // old
     [InlineData(true, 17, "1:63 2:62 3:62 4:62", "1 2 3 4")]  // current
-    [InlineData(false, 0, "3:18 4:18", "3 4")]  // missing
+    [InlineData(false, 0, "1:8 2:18 3:18 4:18", "1 2 3 4")]  // missing
     [InlineData(true, 0, "3:62 4:62", "3 4")]  // no version reported
-    public void AMountOfALaterPackageIsLeftOutOfTheLodgeAndStaysStored(bool content, int version, string shown, string placeable)
+    public void AMountOfALaterPackageIsLeftOutOfTheLodgeAndStaysStored(bool content, int reported, string shown, string placeable)
     {
         state = Build(LaterPackage(), Db, fresh: false);
+        state.SetSpeciesContent(ACC, Session(L1), content, new(reported, ""));
+        var version = state.ContentVersionOf(ACC, L1);  // what the replies and saves of that game go by
         Kill(ACC, 1, 63, 0);
         Kill(ACC, 2, 18, 84);
         Kill(ACC, 3, 18, 83);
@@ -535,6 +537,43 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         foreach (var save in new[] { state.SaveLodgeOfGame(ACC, 7, back, version), state.SaveLodge(ACC, 7, back, version) })
             Assert.Equal(200, save);
         Assert.Equal([1L, 2, 3, 4], Reply(state.LodgesReply(ACC, content: true, contentVersion: 17))[0]!["animal_slots"]!.AsArray().Select(s => Py.L(s!["trophy_id"])).Order());
+    }
+
+    [Theory]
+    [InlineData("&species_content=1&content_version=3", "content_missing")]  // an older version: without the event moose and roe deer
+    [InlineData("&species_content=1&content_version=14", null)]
+    [InlineData("&species_content=1", null)]  // no version reported: today's content
+    public void AHostWithTodaysContentRefusesAGuestWhoseVersionLacksAnAnimalOfTheHunt(string guest, string? refused) =>
+        Assert.Equal(refused, Join(Host(Camp, reported: true, version: 14), Camp, guest));
+
+    /// <summary>The numbers of today's content change nothing for a game that reports no version: what it is sent is what a server without any number sends it.</summary>
+    [Fact]
+    public void WithTodaysContentAndNoReportedVersionTheNumbersChangeNothing()
+    {
+        static void Strip(JsonObject entries) { foreach (var (_, e) in entries) e!.AsObject().Remove("min_content_version"); }
+        string Dump(Facts facts, string db)
+        {
+            state = Build(facts, db);
+            var session = Session(L1);
+            state.SetSpeciesContent(ACC, session, true);
+            var replies = new[] { Camp, Whiterime, Hirschfelden, ValDesBois, Redfeather, Elsewhere, Together }.Select(start => Same(Connect(session, start))).ToList();
+            var coats = facts.ClientSpecies.Count > 0 ? new[] { (62, 0), (63, 92), (64, 94), (18, 90), (18, 97), (14, 108), (49, 111) } : [];
+            var id = 0;
+            foreach (var (species, coat) in coats)
+                Kill(ACC, ++id, species, coat);
+            using (var con = state.Store.Open(ACC))
+                PlayerRows.AddLodge(con, "/game/user/lodges", "7", O($$"""{"id": 7, "name": "seven", "animal_slots": [{{string.Join(",", Enumerable.Range(1, id).Select(k => $$"""{"slot_id": {{k}}, "trophy_id": {{k}}, "pose_id": 1}"""))}}], "weapon_slots": []}"""));
+            replies.Add(Encoding.UTF8.GetString(state.LodgesReply(ACC, content: true, contentVersion: state.ContentVersionOf(ACC, L1))));
+            state.HostGame(ACC, session, Encoding.UTF8.GetBytes($"{Camp}&name=Camp&max_players=3"));
+            state.ConnectReply(ACC, session, "203.0.113.1");
+            state.HeartbeatReply(ACC, Events(O("""{"event": 29, "port": 32303, "guid": "9007199254740993", "color": "c73378"}""")));
+            var game = (long)Reply(state.NetworkListReply())[0]!["id"]!;
+            replies.Add(Join(game, Camp, "&species_content=1") ?? "joined");
+            return string.Join("\n", replies);
+        }
+        var numbered = Dump(EventFacts(), Path.Combine(tmp, "numbered.db"));
+        var plain = Dump(EventFacts(edit: Strip, coats: Strip), Path.Combine(tmp, "plain.db"));
+        Assert.Equal(plain, numbered);
     }
 
     [Theory]

@@ -1575,9 +1575,13 @@ async Task Serve()
         foreach (var file in new[] { l.Cert, l.Key })
             if (file is not null && !File.Exists(file)) Die($"{file}: not found (listener {l.Address}:{l.Port})");
     Directory.CreateDirectory(settings.DataDir);
+    var start = new StartLog(Console.Out);
+    start.Step("process and settings");
     using var serverLock = await HoldServerLock();  // before the folder is touched: a command that writes pictures on its own must see this server, also while it starts or hangs (#1863)
+    start.Step("server lock");
     Console.WriteLine($"archives: {ArcList.ArchiveIndex((string)settings.Cfg["install_dir"]!).Count} entries");
-    var state = Replay.LoadState(settings.Cfg, settings.DataDir, Console.Out, recount: false);  // the recount is one of the start passes (StartPasses)
+    start.Step("archive index");
+    var state = Replay.LoadState(settings.Cfg, settings.DataDir, Console.Out, recount: false, start: start);  // the recount is one of the start passes (StartPasses)
     Console.WriteLine("player state: " + (state != null ? Path.Combine(settings.DataDir, "state.db") : "off (no connect sample in the install)"));
     if (state != null) Console.WriteLine(PhotoStores.StartLine(settings.Cfg, settings.DataDir));
     if (state is { Online: true })
@@ -1598,9 +1602,12 @@ async Task Serve()
         Console.WriteLine($"missions: finish_all on {string.Join(", ", finishAll)}");
     if (state is not null && (bool?)settings.Cfg["offline_mode"] == false)  // a community server
     {
+        start.Step("places, NAT clients, games");
         state.BackfillLodges();  // the lodges its accounts' lodge items lack
+        start.Step("lodge backfill");
         foreach (var line in state.EnforceOwnLimits())  // once: the copies over an item's limit. The server makes no backup at start and the deploy takes none: the operator copies the database before (docs/deploy.md)
             Console.WriteLine(line);
+        start.Step("ownership limits");
     }
     var certs = new List<X509Certificate2>();
     try
@@ -1609,7 +1616,7 @@ async Task Serve()
         ClientPages.LogChoice(game, Console.Out);
         var app = ServerApp.Build(new ServerOptions(game, settings.DataDir,
             Console: true, settings.TrustedProxies, settings.HostHeader, settings.MaxBodyBytes,
-            AdminListeners: settings.AdminListeners, WebsitePeers: settings.WebsitePeers), k =>
+            AdminListeners: settings.AdminListeners, WebsitePeers: settings.WebsitePeers, Start: start), k =>
         {
             foreach (var l in settings.Listeners)
             {
@@ -1636,7 +1643,10 @@ async Task Serve()
             app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(() => bonuses.Run(app.Lifetime.ApplicationStopping)));
         }
         app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(() => Replay.CheckMirror(settings.MirrorDir, app.Lifetime.ApplicationStopping)));  // the mirror's pictures are looked at beside the serving (docs/server.md#mirror-pictures)
+        start.Step("server built");
         await app.StartAsync();
+        start.Step("ports opened");
+        start.Listening();
         if (state is not null)  // the server answers while the stamp is decided and the passes run: each account in transactions of its own (docs/server.md, "The start passes")
             _ = Task.Run(() =>
             {

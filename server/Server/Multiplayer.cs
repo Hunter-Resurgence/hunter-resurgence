@@ -210,7 +210,8 @@ public sealed class Games
     string saved = "";
 
     /// <summary>A session as <see cref="Keep"/> stores it: the form's settings (with the password, if any) and every member (the host first) with the account, the SHA-256 of its session token (never the token), when it joined, its address,
-    /// port, network id, colour, start tent, lodge flag and content (of the game, and declared by the joiner). Not the positions or the time of the last heartbeat.</summary>
+    /// port, network id, colour, start tent, lodge flag and content (of the game, and declared by the joiner). Not the positions or the time of the last heartbeat.
+    /// The file holds session passwords in clear and players' addresses: keep it out of anything public.</summary>
     static JsonObject Dump(Game g) => new()
     {
         ["id"] = g.Id, ["host"] = g.Host, ["reserve"] = g.Reserve, ["name"] = g.Name, ["description"] = g.Description, ["password"] = g.Password, ["time"] = g.Time, ["language"] = g.Language,
@@ -483,6 +484,11 @@ public sealed class Games
                 (g.Content, g.Addons, g.NeededVersion, g.ContentPinned) = (content, addons, neededVersion, true);
                 Save();
             }
+            else if (neededVersion > g.NeededVersion)  // a later connect places more (a named animal of a mission started since): joiners from now need it
+            {
+                g.NeededVersion = neededVersion;
+                Save();
+            }
             return (g.Content, g.Addons);
         }
     }
@@ -583,7 +589,8 @@ public sealed partial class State
         var score = HunterScore(account);
         var friends = Store.FriendsOf(account, LocalAccount).Friends;  // read before the lock: every heartbeat waits on it
         var bannedBy = Store.BannedBy(account);
-        // `host_tent` 1: the start is a tent of the game's host (`start`, a guid of the host's items) rather than one of the joiner's own
+        // `host_tent` 1: the start is a tent of the game's host (`start`, a guid of the host's items) rather than one of the joiner's own.
+        // The join map doesn't offer the joiner's own tents: its tent markers are the host's, and a tent of each can have the same guid, so the flag says whose is meant
         var wantsHostTent = Form1(form, "host_tent") == "1";
         long? hostTent = wantsHostTent && TentDefine.IsMatch(Form1(form, "loctype")) ? Num(Form1(form, "start")) : null;
         // the host's database is read here, before the games lock; a refused player still sees the refusal of `Games.Why` first, `Games.Join` reports `bad_start` only after it
@@ -594,7 +601,8 @@ public sealed partial class State
             startOk = TentAt(con, guid, peek.Reserve);
         }
         // the joiner's content version: what his launcher declares before his game runs (`content_version`), else what the launch of the request reported (a join from a running game)
-        var version = Num(Form1(form, "content_version")) is { } declaredVersion ? (int)Math.Clamp(declaredVersion, 0, int.MaxValue) : LaunchReport(account, Store.LaunchOf(under)).Version;
+        var version = Num(Form1(form, "content_version")) is { } declaredVersion ? (int)Math.Clamp(declaredVersion, 0, int.MaxValue)
+            : Form1(form, "species_content") == "1" ? UnreportedContentVersion : ContentVersionOf(account, Store.LaunchOf(under));
         var (joined, error, session) = games.Join(Clock(), id, account, Form1(form, "password"), score,
             friends.Contains, bannedBy.Contains, () => Store.CreateTokenUnder(under, account, Lifetimes.Session), Store.DeleteToken, hostTent, startOk, Form1(form, "species_content") == "1", version);  // a joiner whose launcher does not declare the content (`species_content` 1) is refused by a host whose game has it
         if (joined is null) return (error, null);

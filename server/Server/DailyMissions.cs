@@ -71,7 +71,7 @@ public sealed partial class State
         var content = running is not null && PlaysEvent(configured, con.Account!.Value) && AccountHasSpeciesContent(con.Account!.Value);
         int? version = null;  // asked only when a template names a coat that needs one
         bool Showable(Daily d) => d.Def.Objectives.All(o => o.Rule.Tests?.All(t => t.Check != Check.Coat
-            || t.Ids!.Any(c => facts.NeededVersion(o.Rule.Species!.Value, c) is var needed && (needed == 0 || needed <= (version ??= NewestContentVersion(con.Account!.Value))))) != false);
+            || t.Ids!.Any(c => facts.NeededVersion(o.Rule.Species!.Value, c) is var needed && (needed == 0 || (version ??= NewestContentVersion(con.Account!.Value)) == 0 || needed <= version))) != false);
         var inDifficulty = dailies.Where(d => d.Template.Difficulty == difficulty && Showable(d)).ToList();
         var pool = running is null ? [] : inDifficulty.Where(d => d.Template.Event == running && (content || !d.Template.NeedsContent)).ToList();
         return pool.Count > 0 ? pool : [.. inDifficulty.Where(d => d.Template.Event is null)];

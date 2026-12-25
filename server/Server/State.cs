@@ -922,6 +922,9 @@ public sealed partial class State
     /// Only the operator's commands wait for it: a request of a player never does (<see cref="PlayerHold"/>).</summary>
     internal AccountGate RestoreLock(long account) => restoreLocks.GetOrAdd(account, _ => new());
 
+    /// <summary>Tests: runs in the website's delete before its Discord step.</summary>
+    internal Action? BeforeDiscordStep { get; set; }
+
     /// <summary>A restore, revoke or delete of the account is at work (on another thread).</summary>
     internal bool Restoring(long account) => RestoreLock(account).Held;
 
@@ -1286,7 +1289,7 @@ public sealed partial class State
                  Dictionary<long, string> textures, JsonArray? sampleInfos = null,
                  Dictionary<int, byte[]>? reserveConnects = null, JsonArray? itemDefs = null, bool offline = true,
                  Facts? facts = null, JsonArray? avatars = null, JsonArray? challenges = null, SeasonalEvent? seasonal = null, JsonObject? missionRules = null, bool spawnNamedAnimals = false, bool writeNamedAnimals = true, bool upkeep = true,
-                 bool recount = true, bool migrate = true, JsonArray? missionAreas = null)
+                 bool recount = true, bool migrate = true, JsonArray? missionAreas = null, StartLog? startLog = null)
     {
         this.facts = facts ?? Facts.Default;
         eventInForce = new(seasonal, []);
@@ -1388,7 +1391,8 @@ public sealed partial class State
                 if (named.Add(Py.L(i["id"])))
                     names.Add(new JsonObject { ["define"] = C(i["define"]), ["item_id"] = C(i["id"]), ["name"] = C(i["name"]), ["variationName"] = C(i["variationname"]) });
         }
-        Store = new Store(dbPath, this, upkeep, migrate);  // the aggregates of its connections, and the fill of the schema step, judge the campaign's harvests by this state's ammunition rule (EventCountsTable)
+        startLog?.Step("items and facts");
+        Store = new Store(dbPath, this, upkeep, migrate, startLog);  // the aggregates of its connections, and the fill of the schema step, judge the campaign's harvests by this state's ammunition rule (EventCountsTable)
         games.Hidden = Store.HiddenAmong;
         games.Solo = Solo;
         if (upkeep)
@@ -1432,6 +1436,7 @@ public sealed partial class State
         // `recount` false (the serving start, which runs it after it listens, or not at all while nothing it reads changed: <see cref="StartPasses"/>): the hunterscores are left as stored
         if (upkeep && recount)
             RecountHunterscores();
+        startLog?.Step("accounts: tokens, start items, add-on skills");
     }
 
     /// <summary>Every closed hunt has its statistics, and the stored hunterscores follow the rank table and the counts of today, also after a server update: each account in a transaction of its own (a start pass, <see cref="StartPasses"/>).</summary>
@@ -2344,7 +2349,7 @@ public sealed partial class State
         var thisLaunch = session is null ? null : Store.LaunchOf(session);
         var hasContent = HasSpeciesContent(account, thisLaunch);  // the launcher reported the game: it has the event's content (ClientSpecies.cs)
         var gameContent = LaunchReport(account, thisLaunch);  // and what it reported for the add-ons (Addons.cs)
-        var version = gameContent.Version;  // its content version: what of the event's content it shows (facts `min_content_version`)
+        var version = VersionShown(gameContent.Version, hasContent);  // its content version: what of the event's content it shows (facts `min_content_version`)
         string[] addons = [];  // the hunt's add-ons; a tutorial has none
         var guestHunt = false;  // its set is its host's, whatever the guest's game was started with
         if (tutorial is null)

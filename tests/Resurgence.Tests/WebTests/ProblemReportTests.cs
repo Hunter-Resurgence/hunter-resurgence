@@ -37,6 +37,9 @@ public sealed class ProblemReportTests : UiContext
 
         public GameRun? LastRun => run;
         public string ReportConsent { get; set; } = consent;
+        public bool ReportNoticeDue { get; set; }
+        public List<(string Consent, bool WithDump)> Answers { get; } = [];
+        public void AnswerReportNotice(string consent, bool withDump) { Answers.Add((consent, withDump)); (ReportNoticeDue, ReportConsent) = (false, consent); }
         public List<string> Built { get; } = [];
         public int Sent { get; private set; }
         public int Saved { get; private set; }
@@ -93,6 +96,60 @@ public sealed class ProblemReportTests : UiContext
         Assert.Null(modal.Type);
     }
 
+    // a player who allowed automatic reports under the old text is told again, never over a running hunt; closing is no answer
+    [Fact]
+    public async Task TheNoticeWaitsForTheHuntToEndAndComesAgainUntilItIsAnswered()
+    {
+        var game = new RunningGame();
+        var modal = new ModalService(game);
+        var bridge = new Bridge("auto") { ReportNoticeDue = true };
+        var run = game.Started();
+        var offer = modal.OfferReportConsentAsync(bridge);
+        Assert.False(offer.IsCompleted);
+        Assert.Null(modal.Type);
+        game.Ended(run);
+        modal.Close(); // the dialog of the hunt's end
+        await offer;
+        Assert.Equal(typeof(ReportConsentModal), modal.Type);
+        modal.Close(); // closed without a choice
+        await modal.OfferReportConsentAsync(bridge);
+        Assert.Equal(typeof(ReportConsentModal), modal.Type);
+    }
+
+    // he answers with "Report a problem"'s box while the notice waits: nothing is asked again
+    [Fact]
+    public async Task AnAnswerGivenWhileTheNoticeWaitsIsNotAskedAgain()
+    {
+        var game = new RunningGame();
+        var modal = new ModalService(game);
+        var bridge = new Bridge("auto") { ReportNoticeDue = true };
+        var run = game.Started();
+        var offer = modal.OfferReportConsentAsync(bridge);
+        (bridge.ReportConsent, bridge.ReportNoticeDue) = ("ask", false);
+        game.Ended(run);
+        modal.Close();
+        await offer;
+        Assert.Null(modal.Type);
+    }
+
+    [Theory]
+    [InlineData("#notice-with", "auto", true)]
+    [InlineData("#notice-without", "auto", false)]
+    [InlineData("#notice-off", "ask", false)]
+    public void TheNoticeAnswersWithOrWithoutTheDumpOrTurnsAutomaticReportsOff(string button, string consent, bool withDump)
+    {
+        var bridge = Use(new Bridge("auto") { ReportNoticeDue = true });
+        var modal = Services.GetRequiredService<ModalService>();
+        modal.Show<ReportConsentModal>();
+        var cut = Render<ReportConsentModal>();
+        Assert.Empty(cut.FindAll("#consent-auto"));
+        Assert.DoesNotContain("{0}", cut.Markup); // the privacy page is named
+        Assert.Empty(cut.FindAll("button[autofocus]"));  // Enter agrees to nothing
+        cut.Find(button).Click();
+        Assert.Equal([(consent, withDump)], bridge.Answers);
+        Assert.Null(modal.Type);
+    }
+
     [Theory]
     [InlineData("#consent-auto", "auto")]
     [InlineData("#consent-ask", "ask")]
@@ -105,7 +162,8 @@ public sealed class ProblemReportTests : UiContext
         Assert.Empty(cut.FindAll("a"));  // no link that would leave the dialog
         Assert.DoesNotContain("password", cut.Markup, StringComparison.OrdinalIgnoreCase);
         Assert.Equal("consent-auto", cut.Find(".btn-primary").Id);  // "Send automatically" is the primary choice
-        Assert.Equal("consent-auto", Assert.Single(cut.FindAll("[autofocus]")).Id);  // so Enter accepts it
+        Assert.Empty(cut.FindAll("button[autofocus]"));  // Enter agrees to nothing
+        Assert.Contains("If the game froze, it can also send a small record", cut.Markup);
 
         cut.Find(button).Click();
         Assert.Equal(consent, bridge.ReportConsent);
@@ -195,7 +253,7 @@ public sealed class ProblemReportTests : UiContext
         Assert.Equal(2, cut.Find("details.files").QuerySelectorAll("ul").Length);  // both lists sit behind "Show files"
 
         cut.WaitForAssertion(() => Assert.Equal("p7-0a1b2c3d", cut.Find("#report-reference").GetAttribute("value")));  // sent without a click
-        Assert.Contains("Kept 30 days", cut.Find(".report p").TextContent);  // Report.Info stays above
+        Assert.Contains("Kept 30 days; longer while an account is banned or on hold", cut.Find(".report p").TextContent);  // Report.Info stays above
         Assert.Empty(cut.FindAll("#report-send"));  // nothing to retry
         cut.Find("#report-save").Click();
         Assert.Contains(@"C:\Downloads\report.zip", cut.Find("#report-saved").TextContent);
