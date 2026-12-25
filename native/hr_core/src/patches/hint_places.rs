@@ -2,7 +2,7 @@ use crate::game::{Game, Outcome, check_all, h};
 
 /// The game shows the red hint of at most 64 clues and dead animals at a time. With the tracks a herd leaves all 64 are in use, and tracks in front of the player have none (#2401). The hints are the last member of their
 /// manager, so the number can grow without anything moving: this fix raises it to 127, the largest number the game's one-byte operands hold. The size of the manager's allocation and the seven places that count to 64 change.
-/// The manager is made when a reserve loads, after this fix.
+/// The manager is made when a reserve loads, after this fix. Where many clues without ground marks lie, some tracks can still be without a hint.
 /// Every value is checked before anything is written. The order of the writes keeps every first part harmless: the allocation first, the constructor, destructor and the clean-up after an exception, the loops over the made
 /// places, and last the search for a free one, which only then can hand out a new place.
 #[derive(Debug, Clone, Copy)]
@@ -101,9 +101,14 @@ mod tests {
         for offset in [2731959, 2732025, 2732445] {
             assert_eq!(127, at(offset));
         }
-        // the search is raised last, or it would hand out places that were never made
-        assert_eq!(IMAGE + 2731251, game.writes.last().unwrap().0);
-        assert_eq!(IMAGE + 2662224, game.writes[0].0);
+        // places are made before they are destroyed or looped over, and the search is raised last, or it would hand out places that were never made
+        let order: Vec<u32> = game.writes.iter().map(|(at, _)| at - IMAGE).collect();
+        assert_eq!(
+            vec![
+                2662224, 2662276, 2661619, 8685009, 2731959, 2732025, 2732445, 2731251
+            ],
+            order
+        );
     }
 
     #[test]

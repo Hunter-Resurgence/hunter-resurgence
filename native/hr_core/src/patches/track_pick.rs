@@ -2,8 +2,8 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 
 /// The HunterMate takes the track the clue update chose, and the game chose it by `cos(angle) / distance` on the ground: a track at the feet, often out of the picture, won over the one the player looked at, and the click then
 /// took another track or nothing (#2401). This fix replaces the game's loop over the drawn tracks by a routine with another rule. A candidate is a drawn track within 3 m of the camera on the ground (the reach of the HunterMate)
-/// that the game's own view test puts in the picture. The lowest number wins: the angle from the middle of the picture to the nearest of its marks (none: the track's place on the ground), 10 degrees off for a track of the
-/// animal the player follows or of a wounded one as long as it is not collected, 2 degrees off for the choice of the frame before (so that two equal tracks do not take turns). While a heard animal call waits in the player's HunterMate, only tracks within 15 degrees of the middle are candidates, so that a click elsewhere answers the call. The 2 degrees of the last choice count here too, so it leaves only past 17 degrees and the choice does not blink at the limit. No candidate: no choice.
+/// that the game's own view test puts in the picture. The lowest number wins: the angle from the middle of the picture to the nearest of its marks (none: where the game shows the clue, the water's surface for one in water, the clue's own height for a raised one, else the ground), 10 degrees off for a track of the
+/// animal the player follows or of a wounded one as long as it is not collected since it was last drawn, 2 degrees off for the choice of the frame before (so that two equal tracks do not take turns). While a heard animal call waits in the player's HunterMate, only tracks within 15 degrees of the middle are candidates, so that a click elsewhere answers the call. The 2 degrees of the last choice count here too, so it leaves only past 17 degrees and the choice does not blink at the limit. No candidate: no choice.
 /// Angles are compared as chords of the unit circle, which the routine has without a trigonometric function. A second write lets a track without a red hint go on to the game's outline and blink, which it left out before; and
 /// the old choice's blink mark is cleared on a change, or the game would leave that track outlined.
 /// The routine runs in the clue update only (one thread), writes the manager's choice and that mark, keeps its values on the stack and in a page it only reads.
@@ -78,17 +78,23 @@ impl TrackPick {
             (757864, "C6 85 1C 07 00 00 01"),
             (758499, "80 BE 1C 07 00 00 00"),
             (758590, "C6 86 1C 07 00 00 00"),
+            // where the red hint of a clue without marks stands: the water's height for the kind 7, else the record's own (offsets 132 and 136), else the ground
+            (
+                2679900,
+                "8B 4E 3C 83 B9 4C 01 00 00 07 F3 0F 11 44 24 10 F3 0F 10 43 08 F3 0F 11 44 24 14 75 0A F3 0F 10 05 @10676172 EB 11 80 BE 84 00 00 00 00 74 0E F3 0F 10 86 88 00 00 00",
+            ),
+            (10676172, "00 00 48 43"),
         ],
     };
 
     /// The size of the page: the numbers and the routine.
-    pub const SIZE: usize = CODE as usize + 627;
+    pub const SIZE: usize = CODE as usize + 668;
 
     /// The page at `page` for an image loaded at `image`: the numbers, then the routine.
     pub fn page(&self, image: u32, page: u32) -> Vec<u8> {
         let mut bytes = vec![0; CODE as usize];
-        // the reach squared, the chords of 10 and of 2 degrees, two, a record's place to metres (times, minus), one and minus one, the chord of 15 degrees
-        let numbers: [f32; 9] = [
+        // the reach squared, the chords of 10 and of 2 degrees, two, a record's place to metres (times, minus), one and minus one, the chord of 15 degrees, the water's height
+        let numbers: [f32; 10] = [
             9.0,
             0.174_311_49,
             0.034_904_81,
@@ -98,6 +104,7 @@ impl TrackPick {
             1.0,
             -1.0,
             0.261_052_37,
+            200.0,
         ];
         for (at, value) in numbers.iter().enumerate() {
             bytes[at * 4..at * 4 + 4].copy_from_slice(&value.to_le_bytes());
@@ -119,7 +126,7 @@ impl TrackPick {
             &of(16311804),
             &h("8B 58 10 C7 04 24 00 00 00 00 C7 44 24 04 FF FF 7F 7F C7 44 24 18 00 00 00 00 31 C0 8B 0D"),
             &of(16311816),
-            &h("85 C9 74 40 8B 51 58 3B 51 5C 74 38 8B 12 85 D2 74 32 8B 82 E4 19 00 00 8B 92 F4 15 00 00 85 D2 74 22 8B 92 44 04 00 00 85 D2 74 18 8B 52 40 85 D2 74 11 80 BA 1C 07 00 00 00 74 08 C7 44 24 18 01 00 00 00 89 44 24 08 3B BD 0C 01 00 00 0F 84 4A 01 00 00 8B 37 83 C7 04 F3 0F 10 46 10 F3 0F 59 05"),
+            &h("85 C9 74 40 8B 51 58 3B 51 5C 74 38 8B 12 85 D2 74 32 8B 82 E4 19 00 00 8B 92 F4 15 00 00 85 D2 74 22 8B 92 44 04 00 00 85 D2 74 18 8B 52 40 85 D2 74 11 80 BA 1C 07 00 00 00 74 08 C7 44 24 18 01 00 00 00 89 44 24 08 3B BD 0C 01 00 00 0F 84 73 01 00 00 8B 37 83 C7 04 F3 0F 10 46 10 F3 0F 59 05"),
             &at(16),
             &h("F3 0F 5C 05"),
             &at(20),
@@ -135,10 +142,12 @@ impl TrackPick {
             &to(306, 2513120),
             &h("84 C0 74 81 F3 0F 10 3D"),
             &at(28),
-            &h("8B 4E 58 8B 56 5C 39 D1 75 28 FF 35"),
+            &h("8B 4E 58 8B 56 5C 39 D1 75 51 8B 46 3C 83 B8 4C 01 00 00 07 75 0A F3 0F 10 05"),
+            &at(36),
+            &h("EB 22 80 BE 84 00 00 00 00 74 0A F3 0F 10 86 88 00 00 00 EB 0F FF 35"),
             &of(16311876),
             &h("8D 44 24 10 E8"),
-            &to(343, 5355808),
+            &to(384, 5355808),
             &h("F3 0F 11 44 24 10 F3 0F 10 3D"),
             &at(28),
             &h("8D 44 24 0C E8 C9 00 00 00 EB 12 8B 01 85 C0 74 05 E8 BC 00 00 00 83 C1 08 39 D1 75 EE F3 0F 10 05"),
@@ -147,14 +156,14 @@ impl TrackPick {
             &at(8),
             &h("0F 2F 0D"),
             &at(32),
-            &h("0F 87 F5 FE FF FF 8B 46 38 85 C0 74 1D 83 7E 28 00 75 17 3B 44 24 08 74 09 83 B8 34 12 00 00 00 74 08 F3 0F 5C 05"),
+            &h("0F 87 CC FE FF FF 8B 46 38 85 C0 74 1D 83 7E 28 00 75 17 3B 44 24 08 74 09 83 B8 34 12 00 00 00 74 08 F3 0F 5C 05"),
             &at(4),
             &h("3B 74 24 24 75 08 F3 0F 5C 05"),
             &at(8),
-            &h("0F 2F 44 24 04 0F 83 B8 FE FF FF F3 0F 11 44 24 04 89 34 24 E9 AA FE FF FF 8B 04 24 83 C4 20 5A 59 89 82 20 01 00 00 39 C8 74 0B 85 C9 74 07 81 61 08 FF EF FF FF F3 0F 10 05"),
+            &h("0F 2F 44 24 04 0F 83 8F FE FF FF F3 0F 11 44 24 04 89 34 24 E9 81 FE FF FF 8B 04 24 83 C4 20 5A 59 89 82 20 01 00 00 39 C8 74 0B 85 C9 74 07 81 61 08 FF EF FF FF F3 0F 10 05"),
             &at(24),
             &h("E9"),
-            &to(567, 2679504),
+            &to(608, 2679504),
             &h("F3 0F 10 00 F3 0F 10 48 04 F3 0F 10 50 08 F3 0F 5C 83 58 02 00 00 F3 0F 5C 8B 5C 02 00 00 F3 0F 5C 93 60 02 00 00 0F 28 D8 F3 0F 59 9B 48 02 00 00 0F 28 E1 F3 0F 59 A3 4C 02 00 00 F3 0F 58 DC 0F 28 E2 F3 0F 59 A3 50 02 00 00 F3 0F 58 DC F3 0F 59 C0 F3 0F 59 C9 F3 0F 59 D2 F3 0F 58 C1 F3 0F 58 C2 F3 0F 51 C0 0F 57 E4 F3 0F 5C E3 F3 0F 5E E0 F3 0F 5F FC C3"),
         ]
         .concat()
@@ -204,7 +213,7 @@ mod tests {
     use iced_x86::{Decoder, DecoderOptions, OpKind};
 
     const KNOWN: TrackPick = TrackPick::KNOWN;
-    const IMAGE_SIZE: usize = 6_000_000;
+    const IMAGE_SIZE: usize = 11_000_000;
 
     fn game() -> FakeGame {
         let mut memory = vec![0u8; IMAGE_SIZE];
@@ -374,7 +383,17 @@ mod tests {
             page.put(0, &KNOWN.page(image.address(), page.address()));
             // the view test: al = the record's byte 12, the other volatile registers spoiled
             image.put(2513120, &h("8A 40 0C 31 C9 31 D2 0F 57 C0 0F 57 C9 0F 57 D2 0F 57 DB 0F 57 E4 0F 57 ED 0F 57 F6 0F 57 FF C3"));
-            image.put(5355808, &h("0F 57 C0 C2 04 00"));
+            // the ground's height: (x + z) / 10000 of the point in eax; the other volatile registers spoiled
+            image.put(0x2000, &1e-4f32.to_le_bytes());
+            image.put(
+                5355808,
+                &[
+                    &h("F3 0F 10 00 F3 0F 58 40 08 F3 0F 59 05")[..],
+                    &d(image.address() + 0x2000),
+                    &h("31 C9 31 D2 0F 57 C9 0F 57 D2 0F 57 DB 0F 57 E4 0F 57 ED 0F 57 F6 0F 57 FF C2 04 00"),
+                ]
+                .concat(),
+            );
             image.put(2679504, &h("C3"));
             // (manager, old choice, out): the registers the hook finds, then ecx, edx and xmm0 as the routine leaves them
             let thunk = [
@@ -413,10 +432,13 @@ mod tests {
 
             let mut dice = Dice(2401);
             let (mut none, mut cleared, mut gated) = (0, 0, 0);
+            let mut water = vec![0u32; 0x150 / 4];
+            water[0x14C / 4] = 7;
+            let dry = vec![0u32; 0x150 / 4];
             for view in 0..3000 {
                 let eye = [
                     dice.between(5991.0, 6009.0),
-                    [1.7, 1.0, 0.35][dice.below(3) as usize],
+                    [1.7, 1.0, 0.35, 201.0][dice.below(4) as usize],
                     dice.between(-4009.0, -3991.0),
                 ];
                 let (yaw, pitch) = (dice.between(0.0, 6.283), dice.between(-1.5, 0.1));
@@ -433,6 +455,14 @@ mod tests {
                 player[0x19E4 / 4] = if follows { address(followed) } else { 0 };
                 let has_player = dice.below(20) != 0;
                 characters[0x5C / 4] = address(&players) + if has_player { 4 } else { 0 };
+                // no character manager, or a list whose first player is missing
+                let gone = dice.below(20);
+                image.put(
+                    16311816,
+                    &d(if gone == 0 { 0 } else { address(&characters) }),
+                );
+                players[0] = if gone == 1 { 0 } else { address(&player) };
+                let has_player = has_player && gone > 1;
 
                 let broken = dice.below(12);
                 let calls = dice.below(2) == 1;
@@ -477,7 +507,21 @@ mod tests {
                         records[i][0x58 / 4] = address(&marks[i]);
                         records[i][0x5C / 4] = address(&marks[i]) + 48;
                     } else {
-                        at.push(place);
+                        // in water, raised, or on the ground
+                        let kind = dice.below(3);
+                        records[i][0x3C / 4] = address(if kind == 0 { &water } else { &dry });
+                        let height = dice.between(0.5, 2.0);
+                        records[i][0x84 / 4] = u32::from(kind == 1);
+                        records[i][0x88 / 4] = height.to_bits();
+                        let y = match kind {
+                            0 => 200.0,
+                            1 => height,
+                            _ => (place[0] + place[2]) * 1e-4,
+                        };
+                        at.push([place[0], y, place[2]]);
+                    }
+                    if has_marks {
+                        records[i][0x3C / 4] = address(&dry);
                     }
                     records[i][2] = 0x1005;
                     records[i][3] = u32::from(seen);
