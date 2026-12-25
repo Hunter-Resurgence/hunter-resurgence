@@ -11,7 +11,6 @@
   <data name="NotFound.Title" xml:space="preserve"><value>Sayfa bulunamadı</value></data>
   <data name="NotFound.Lead" xml:space="preserve"><value>Bu sayfa mevcut değil.</value></data>
   <data name="SignIn.Required" xml:space="preserve"><value>Bu sayfayı görmek için giriş yapın</value></data>
-  <data name="SignIn.Required.Why" xml:space="preserve"><value>Oyuncu verileri, mağaza, görevler ve yarışmalar yalnızca giriş yapmış avcılar içindir.</value></data>
   <data name="Menu.HuntNow" xml:space="preserve"><value>AVA ÇIK</value></data>
   <data name="Online.Player" xml:space="preserve"><value>{0} oyuncu</value></data>
   <data name="Online.Players" xml:space="preserve"><value>{0} oyuncu</value></data>
@@ -104,6 +103,13 @@
   <data name="Events.Play" xml:space="preserve"><value>Sezonluk etkinlikleri oyna</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Etkinlik sizin için kapalı: avlarınızda içeriğinden hiçbir şey yok. Katılmak için "Sezonluk etkinlikleri oyna" seçeneğini açın; bir sonraki avdan itibaren geçerli olur.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Ayar kaydedilemedi. Tekrar deneyin.</value></data>
+  <data name="Addons.Title" xml:space="preserve"><value>Eklentiler</value></data>
+  <data name="Addons.NextStart" xml:space="preserve"><value>Değişiklik, oyunun bir sonraki başlatılışından itibaren geçerli olur.</value></data>
+  <data name="Addons.Host" xml:space="preserve"><value>Çok oyunculu oyunda ev sahibinin seçimi geçerlidir.</value></data>
+  <data name="Addon.wolverine.Name" xml:space="preserve"><value>Kutup porsuğu</value></data>
+  <data name="Addon.wolverine.Text" xml:space="preserve"><value>Avlarınıza kutup porsukları ekler.</value></data>
+  <data name="Addon.mandarin_duck.Name" xml:space="preserve"><value>Mandarin ördeği</value></data>
+  <data name="Addon.mandarin_duck.Text" xml:space="preserve"><value>Avlarınıza mandarin ördekleri ekler.</value></data>
   <data name="Events.Locked" xml:space="preserve"><value>Bu etkinlik kapatılamaz.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>{0} etkinliğini aç</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Aç</value></data>
@@ -125,6 +131,7 @@
   <data name="Events.CompOwn" xml:space="preserve"><value>Sıranız: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Görevler</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} domuz</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>Etkinliğin av alanlarında gümüş dışındaki bir mühimmatla tek bir isabet bile avı etik dışı (diskalifiye) yapar; küçük avda da, gümüş işini bitirse de. Kır kurdu ve kara kuyruklu geyik dahil tüm ele geçirilmiş hayvanlar yalnızca kalbe veya kafaya, ya da iki akciğerden geçen gümüşle ölür. Başka bir isabette uzun süre yaralı halde hayatta kalabilirler; ağır yaralanan hayvan durup bekler: onu kalbe veya kafaya bir atışla bitirin.</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Etkinliğin hayvanlarını sahalarının herhangi birinde, tek başınıza ya da arkadaşlarınızla avlayın. Her av tüm topluluk için sayılır. Etkinlik bittiğinde verilecek topluluk ödüllerine hak kazanmak için {0} ava ulaşın.</value></data>
   <data name="Events.CommunityLine" xml:space="preserve"><value>Topluluk: {0} av · sonraki seviyeye {1} kaldı</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Skorunuz: {0} av · hak kazanmak için {1} kaldı</value></data>
@@ -276,6 +283,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Kulübeler:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Çadırlar:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Bu rezervde hiç çadırınız yok. Bir rezerve kurduğunuz çadırlar taşınabilir doğuş noktası ve envanter erişim noktası görevi görür. Çadırlarınızı {0}mağazadan{1} edinin.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Hayvanlar:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Yakınlaştır</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Uzaklaştır</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Harita: taşımak için sürükleyin, yakınlaştırmak için fare tekerleği veya + / − kullanın, ok tuşları haritayı kaydırır</value></data>
@@ -327,6 +335,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Yenile</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Sadece katılmaya izinli olduğum oyunları göster</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Gösterilen oyun: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Gizlenen oyun: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Oyun adı</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Rezerv</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Oyuncular</value></data>
@@ -396,6 +405,7 @@
   <data name="GameSettings.Windowed" xml:space="preserve"><value>Pencereli</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Dikey Senkronizasyon</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Ekran Çözünürlüğü</value></data>
+  <data name="GameSettings.PageSize" xml:space="preserve"><value>Oyun içi sayfa boyutu</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
   <data name="GameSettings.Scene" xml:space="preserve"><value>Çevre Karmaşıklığı</value></data>
   <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Ne kadar uzağı görebileceğinizi (Düşük 220 m, Orta 270 m, Yüksek ve Çok Yüksek 320 m) ve bitki örtüsünün ne kadar sık olduğunu belirler.</value></data>
@@ -692,6 +702,7 @@
   <data name="Mis.Objectives" xml:space="preserve"><value>Hedefler</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Geçerli silahlar:</value></data>
   <data name="Mis.Placed" xml:space="preserve"><value>Bu görevin hayvanı {0} rezervinde. Görev etkinken orada bir av başladığında ortaya çıkar.</value></data>
+  <data name="Mis.Solo" xml:space="preserve"><value>Bu görev yalnızca tek oyunculu avlarda sayılır.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>{0} görevinin kilidini açmak için şu görevleri tamamlamalısınız:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Rezervler</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Ödüller</value></data>
@@ -993,6 +1004,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>Bu oyuncuyu engellediniz: size gönderdiği mesajlar iletilmez.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Bildir</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Bildirildi. Bu sunucunun operatörü mesajı okuyacak.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Bu mesaj bildirilsin mi?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Neden (isteğe bağlı)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Belirtilmedi</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Spam veya reklam</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Hakaret veya taciz</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Tehdit</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Diğer</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Sunucudan gelen bildirimlere buradan yanıt verilemez.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Hesap ayarları</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Avatar</value></data>
@@ -1335,6 +1353,8 @@
   <data name="Term.species.10" xml:space="preserve"><value>Yaban Domuzu</value></data>
   <data name="Term.species.33" xml:space="preserve"><value>Söğüt Kar Tavuğu</value></data>
   <data name="Term.species.57" xml:space="preserve"><value>Orman Horozu</value></data>
+  <data name="Term.species.59" xml:space="preserve"><value>Kutup porsuğu</value></data>
+  <data name="Term.species.60" xml:space="preserve"><value>Mandarin ördeği</value></data>
   <data name="Term.collectable.0" xml:space="preserve"><value>Sinek Mantarı</value></data>
   <data name="Term.collectable.1" xml:space="preserve"><value>Porçini Mantarı</value></data>
   <data name="Term.collectable.2" xml:space="preserve"><value>Altın Horoz Mantarı</value></data>
@@ -1703,7 +1723,7 @@
   <data name="Data.Helpers.Text" xml:space="preserve"><value>Barındırma, ağ, depolama ve hata izleme sağlayıcılarımız. Verileri yalnızca bizim için işlerler.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Ne kadar süre saklanır</value></data>
   <data name="Data.Keep.Text" xml:space="preserve"><value>Siz silene kadar. Bağlantı, güvenlik ve hata verileri birkaç hafta sonra, en geç üç ay içinde otomatik silinir, güvenlik nedeniyle saklanmadıkça (örneğin bir yasak).</value></data>
-  <data name="Data.Keep.Holds" xml:space="preserve"><value>Operatör bir Steam id hakkında güvenlik kaydı tutabilir: bir yasak ya da bir hesabı yasaklamadan kötüye kullanım için izlemeye yarayan bir izleme (hold). İzleme kaydı Steam id, zaman ve operatörün gerekçesidir; operatör kaldırana kadar saklanır ve hesap silinse de kalır. İzlenen bir hesap için operatörün özel uyarı kanalına her giriş, oyun başlatma ve profil aramasında hesap, zaman ve IP adresiyle bir satır gelir; bu mesajlar 14 ya da 30 gün sonra temizlenmez, operatör silene kadar kalır.</value></data>
+  <data name="Data.Keep.Holds" xml:space="preserve"><value>Operatör bir Steam id hakkında güvenlik kaydı tutabilir: bir yasak ya da bir hesabı yasaklamadan kötüye kullanım için izlemeye yarayan bir izleme (hold). İzleme kaydı Steam id, zaman, operatörün gerekçesi ve tarihli notlarıdır; operatör kaldırana kadar saklanır ve hesap silinse de kalır. İzlenen bir hesap için operatörün özel uyarı kanalına, hesabı ve adını içeren bir satır gelir: her giriş, oyun başlatma ve profil aramasında (zaman ve IP adresiyle), her ad değiştirme isteğinde (yeni adla), arşivlenmiş bir profil için operatörü bekleyen her talepte (o profilin adı, kimliği ve puanı, Steam profiline bir bağlantı, bir yedeğin geri yüklenip yüklenmediği ve daha önce kaldırılmış bir yasağın tarihleriyle) ve her avdan sonra, ayrıca o av kendi satırından sonra sürerse yeniden (rezerv, avın numarası, bitiş zamanı ve süresi, öldürülen ve av olarak alınan hayvanlar, ödenen gm$, en iyi trofe ve alışılmadık değerlere dair ipuçlarıyla; bu ipuçları av başka oyuncuların avlarıyla karşılaştırılarak ve atışların nereden ve ne zaman yapıldığına bakılarak çıkarılır). Bu mesajların hiçbiri 14 ya da 30 gün sonra temizlenmez: operatör silene kadar kalırlar.</value></data>
   <data name="Data.Keep.Bounty" xml:space="preserve"><value>Hata raporlarınızdan biri ödüllendirildiyse, o raporun karıştırılmış bir işaretini saklarız; böylece rapor iki kez ödüllendirilemez. İşaret hesap, ad veya tutar içermez ve sunucunun gizli anahtarı olmadan tekrar rapora dönüştürülemez.</value></data>
   <data name="Data.Keep.Terms" xml:space="preserve"><value>Kullanım Koşulları’nın ihlalini ele almak için gereken veriler, silme işleminden sonra yalnızca operatör için saklanabilir.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Tarayıcınız açık. Orada Steam ile oturum açın.</value></data>
@@ -1954,6 +1974,7 @@ Normal işleyiciden daha fazla video belleği kullanır. Görüntü bozuksa veya
 Tam Ekran: ekran yalnızca oyuna aittir. Başka pencereye geçmek daha uzun sürer.
 Pencereli: oyun normal bir pencerede çalışır.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Oyunun kaç piksel çizdiği ve ekranın saniyede kaç kez yenilendiği. Düşük çözünürlük daha hızlı çalışır ama daha az net görünür.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Oyunun kendi sayfalarını büyütür: envanter, görevler, harita, seçenekler, trofe kulübesi, skor kartları ve yükleme ekranı. Av görüntüsü ve ekrandaki göstergeler değişmez. Küçük bir oyun penceresinde sayfalar ancak tamamı sığacak kadar büyür. Oyunun bir sonraki açılışından itibaren geçerlidir.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Çevre karmaşıklığını, doku kalitesini ve gölge kalitesini birlikte ayarlar. Düşük daha hızlı çalışır, yüksek daha iyi görünür.
 Özel: üçü gelişmiş ayarlarda tek tek ayarlanmıştır.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Oyundaki, başlatıcıdaki ve sitedeki mesafe ve ağırlıklar: metre ve kilogram ya da yarda ve libre.</value></data>
@@ -1986,6 +2007,7 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>Bu oyun sezonluk etkinlik olmadan oynanır.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>Çok oyunculu modda oyun, kendi ayarınızdan veya etkinliğin tarihlerinden bağımsız olarak ev sahibinin avını takip eder.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Ev sahibi tarafından yasaklandı</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>Katılınamıyor</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>Bu oyuna katılamazsınız: ev sahibi sizi oyunlarından yasakladı.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>Oyun içi oyuncular sayfasındaki Yasakla düğmesiyle yasakladığınız oyuncular, yasağı kaldırana kadar çok oyunculu oyunlarınıza katılamaz.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>Hiçbir oyuncuyu yasaklamadınız.</value></data>
@@ -2080,6 +2102,7 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Kod girme süresi doldu.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Bu kod kullanılamaz.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Sunucu yanıt vermedi. Daha sonra tekrar deneyin.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Çok fazla deneme yapıldı. Biraz bekleyip tekrar deneyin.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Ganimet Kulübesi</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Yem Noktaları</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Ganimet Kulübesi Seçimi</value></data>
@@ -2393,6 +2416,9 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="MI.NeededAny" xml:space="preserve"><value>Bu görevler için gerekli</value></data>
   <data name="MI.Live" xml:space="preserve"><value>Eşyalarınız ve görev ilerlemeniz bu sayfa açıkken güncellenir.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>En iyi sonraki alım: {0} ({1} gm$ kazandırır, {2} gm$ tutar)</value></data>
+  <data name="MI.CardScore" xml:space="preserve"><value>Puan: {0} – {1}</value></data>
+  <data name="MI.CardTaxidermy" xml:space="preserve"><value>{0} puandan itibaren doldurmaya değer</value></data>
+  <data name="MI.CardHint" xml:space="preserve"><value>Yalnızca bir öneri: en düşük puandan en yükseğe giden yolun %90'ı; oyunun bir kuralı değildir.</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>Eski bağlantı kurulumunu kaldır</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>Eski bağlantı kurulumu kaldırılıyor</value></data>
   <data name="LegacyNotice.Text" xml:space="preserve"><value>Başlatıcının artık eski bağlantı kurulumuna ihtiyacı yok (Windows hosts dosyasındaki satırlar ve “Hunter Resurgence local CA” sertifikası). Şimdi bunları kaldırıyor. Windows onay isterse Evet’i seçin.</value></data>

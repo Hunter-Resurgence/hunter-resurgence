@@ -288,8 +288,12 @@ public sealed partial class State
 
     /// <summary>`/game/user/&lt;id&gt;/ranks` of an account: `[{id, category_id, value}]`, one per rank row of the facts file (<see cref="RankValues"/>
     /// over the account's statistics, the restored ones plus the server hunts (the open one so far), or the archived ranks reply plus the server hunts when the account has no restored statistics): the same counts the hunterscore adds up, here before its cap).</summary>
-    public byte[] RanksReply(long account, bool own = true) => Py.DumpBytes(new JsonArray([.. CountsOf(account, own).Ranks
-        .Zip(facts.Ranks, (v, r) => (JsonNode?)new JsonObject { ["id"] = r.Id, ["category_id"] = RankCategory(r), ["value"] = v })]));
+    public byte[] RanksReply(long account, bool own = true) => Py.DumpBytes(new JsonArray([.. ShownRanks(CountsOf(account, own).Ranks)
+        .Select(x => (JsonNode?)new JsonObject { ["id"] = x.Rank.Id, ["category_id"] = RankCategory(x.Rank), ["value"] = x.Value })]));
+
+    /// <summary>An account's rank counts, each with its row, without the animal rank of an add-on that is not on offer (the hunterscore counts it as any other).</summary>
+    IEnumerable<(Facts.Rank Rank, long Value)> ShownRanks(long[] counts) =>
+        facts.Ranks.Zip(counts).Where(x => x.First.Category != "animal" || facts.HasSpecies(x.First.Ids[0], OfferedAddons));
 
     /// <summary>The picture of an achievement definition, its `icon_url` without the extension (the website's slot `ach-icon-&lt;icon&gt;`); null without one.</summary>
     static string? AchievementIcon(JsonNode? def) =>
@@ -302,9 +306,9 @@ public sealed partial class State
     public JsonObject PublicRanks(long account, bool own = true)
     {
         var (stats, counts) = CountsOf(account, own);
-        var ranks = counts.Zip(facts.Ranks, (v, r) => (JsonNode?)new JsonObject
+        var ranks = ShownRanks(counts).Select(x => (JsonNode?)new JsonObject
         {
-            ["id"] = r.Id, ["category"] = RankKinds[RankCategory(r) - 1], ["name"] = r.Title, ["value"] = v,
+            ["id"] = x.Rank.Id, ["category"] = RankKinds[RankCategory(x.Rank) - 1], ["name"] = x.Rank.Title, ["value"] = x.Value,
         });
         var milestones = new JsonArray();
         foreach (var def in Arr(G(connect, "achievements", null)).OfType<JsonObject>())

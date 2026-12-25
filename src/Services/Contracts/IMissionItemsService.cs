@@ -11,9 +11,17 @@ public sealed record NeedItem(int Id, string Name, string Variant, string Kind, 
 /// <summary>One need of an objective: the player needs one of <paramref name="Ids"/> (a weapon's finishes, an ammunition's variants).</summary>
 public sealed record Need(string Kind, IReadOnlyList<int> Ids);
 
+/// <summary>An animal's name in an objective's title: <paramref name="Length"/> characters from <paramref name="At"/>, of the animal <paramref name="Species"/> (<see cref="AnimalStats.Id"/>).</summary>
+public sealed record AnimalMention(int At, int Length, int Species);
+
+/// <summary>An animal's card: the lowest and highest score of its trophy-rating range and the score the server suggests as worth a taxidermy.</summary>
+public sealed record AnimalStats(int Id, string Name, double Min, double Max, double Taxidermy);
+
 /// <param name="Reserves">The reserves the objective's rule ties the hunt to; empty when it can be done anywhere.</param>
 /// <param name="Species">The English name of the animal it names, null for none.</param>
-public sealed record NeedObjective(int Id, string Title, IReadOnlyList<Need> Needs, IReadOnlyList<string>? Reserves = null, string? Species = null);
+/// <param name="Animals">The animals its title names, in the title's order, for their cards; null when it names none the server has figures for.</param>
+/// <param name="Unnamed">The animals its rule asks for that <paramref name="Animals"/> does not mark in the title (the language changes the name's ending, or the title does not name it), for cards after the title; null when there are none.</param>
+public sealed record NeedObjective(int Id, string Title, IReadOnlyList<Need> Needs, IReadOnlyList<string>? Reserves = null, string? Species = null, IReadOnlyList<AnimalMention>? Animals = null, IReadOnlyList<int>? Unnamed = null);
 
 /// <summary>A regular mission, or a running event's own, then with <paramref name="Until"/>, the event's end; <paramref name="Gms"/> and <paramref name="Ems"/> are what it pays, <paramref name="Reserves"/> the names of the reserves it lists, <paramref name="Objectives"/> all its objectives (the needs empty for one that names no item).</summary>
 public sealed record NeedMission(int Id, string Title, long Gms, long Ems, IReadOnlyList<string> Reserves, IReadOnlyList<NeedObjective> Objectives, DateTimeOffset? Until = null);

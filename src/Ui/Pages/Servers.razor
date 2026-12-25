@@ -2,11 +2,13 @@
 @inherits PatchWatcher
 @inject ModalService Modal
 @inject IServersService Service
+@inject IJSRuntime JS
 
 <PageTitle>@L["Servers.Title"]</PageTitle>
 
 <GameCheck />
 <h2 class="page-title">@L["Servers.Title"]</h2>
+@{ var games = shown; var current = Pick(games); }
 <div class="layout">
     <div class="list">
         <div class="search">
@@ -15,14 +17,14 @@
             @if (query.Length > 0) { <button type="button" class="clear" data-tip="@L["Servers.Clear"]" aria-label="@L["Servers.Clear"]" @onclick="() => query = string.Empty"><Icon Name="xmark" /></button> }
         </div>
         <div class="tools">
-            <span>@L["Servers.Showing", shown.Count]</span>
+            <span>@L["Servers.Showing", games.Count]@if (allowedOnly && matching.Count(g => !Allowed(g)) is var hidden and > 0) { <text> · @L["Servers.Hidden", hidden]</text> }</span>
             <button id="serverListRefresh" class="btn btn-primary" @onclick="Load">@L["Servers.Refresh"]</button>
         </div>
         <div class="filters">
-            <label><input class="tick" type="checkbox" @bind="allowedOnly" /> @L["Servers.OnlyAllowed"]</label>
+            <label><input class="tick" type="checkbox" id="onlyAllowed" @bind="AllowedOnly" /> @L["Servers.OnlyAllowed"]</label>
             <label><input class="tick" type="checkbox" id="onlyMyLanguage" @bind="languageOnly" /> @L["Servers.OnlyMyLanguage"]</label>
         </div>
-        @if (shown.Count > 0)
+        @if (games.Count > 0)
         {
             <table class="tbl">
                 <thead>
@@ -36,9 +38,9 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var g in shown)
+                    @foreach (var g in games)
                     {
-                        <tr class="@(g == active ? "selected" : "")" @onclick="() => selected = g">
+                        <tr class="@(g == current ? "selected" : "")" @onclick="() => (selected, byPlayer) = (g.Id, true)">
                             <td class="name">@g.Name@if (Reason(g) is { } why) { <small class="why">@why</small> }@if (Fails(g)) { <small class="why">@L["Servers.WhyJoinsFail"]</small> }@if (g.Event is not null) { <small class="event"><span aria-hidden="true">★</span> @L["Event.Mark"]</small> }</td>
                             <td>@reserves.GetValueOrDefault(g.Reserve)</td>
                             <td class="players">@g.Players/@g.Max</td>
@@ -66,15 +68,15 @@
             <p class="attribution"><a href="https://db-ip.com" target="_blank" rel="noopener">IP Geolocation by DB-IP</a></p>
         }
     </div>
-    @if (active is { } s)
+    @if (current is { } s)
     {
         <aside class="preview">
             <p class="muted">@L["Servers.Details"]</p>
             <h3>@s.Name</h3>
             @if (s.Description.Length > 0) { <p class="description">@s.Description</p> }
-            @if (Reason(s) is { } refusal) { <p class="refusal">@refusal</p> }
             @if (Fails(s)) { <p class="refusal">@L["Servers.JoinsFail"] @if (s.Why is "own") { <br /><ExternalLink Key="support_connections">@L["Servers.InfoLink"]</ExternalLink> }</p> }
-            <button class="btn btn-primary btn-large btn-block" disabled="@(!ready || s.Refused)" @onclick="() => Modal.Show<JoinMapModal>(new Dictionary<string, object?> { [nameof(JoinMapModal.Server)] = s, [nameof(JoinMapModal.Loadout)] = loadout, [nameof(JoinMapModal.LoadoutChanged)] = LoadoutFromJoin })">@(ready ? L["Servers.Join"].Value : L["Servers.Patching"].Value)</button>
+            @* a refused game's button is its reason (also its name for a screen reader), greyed; "Patching" and "Join Game" are for a game the player may join *@
+            <button class="btn btn-primary btn-large btn-block @(s.Refused ? "refused" : null)" disabled="@(!ready || s.Refused)" @onclick="() => Modal.Show<JoinMapModal>(new Dictionary<string, object?> { [nameof(JoinMapModal.Server)] = s, [nameof(JoinMapModal.Loadout)] = loadout, [nameof(JoinMapModal.LoadoutChanged)] = LoadoutFromJoin })">@(Reason(s) ?? L[ready ? "Servers.Join" : "Servers.Patching"].Value)</button>
             <h5>@L["Servers.Details"]</h5>
             <p class="line">@L["Servers.HostLabel"] <a href="/profile/@s.Host">@s.Host</a></p>
             @if (Languages.FindHost(s.Language) is { } language) { <p class="line">@L["Servers.LanguageLabel"] @language.Name</p> }
@@ -105,7 +107,9 @@
 @code {
     IReadOnlyList<GameServer> all = [];
     Dictionary<int, string> reserves = [];
-    GameServer? selected;
+    /// <summary>The id of the preview's game: the player's own pick (<see cref="byPlayer"/>), else the automatic one.</summary>
+    long? selected;
+    bool byPlayer;
     IReadOnlyList<Loadout> loadouts = [];
     int loadout;
     /// <summary>The join window's loadout: its picks stay in the preview for the next try, and a join that started the game puts it back to Last used equipment (#1628).</summary>
@@ -140,21 +144,57 @@
     /// <summary>The preview's game gets the map the join dialog shows (<see cref="IServersService.JoinMarkersAsync"/>: the reserve's starts and the host's items), asked when the game is shown (again when the player picks it again), not on the 30-second refresh. A server that gives none leaves the players alone on the map.</summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        // none in a server-side run before the first render, so the remembered choice is read after it
+        if (firstRender)
+        {
+            try { if (await JS.InvokeAsync<string?>("localStorage.getItem", AllowedKey) == "0") { allowedOnly = false; StateHasChanged(); } }
+            catch (JSException) { }  // storage blocked: the default stays
+        }
         if (active is not { } g || !HasMap(g) || structures?.Id == g.Id || asking == g.Id) return;
         asking = g.Id;
         var map = await Service.JoinMarkersAsync(g.Id, g.Reserve, null);
         if (asking != g.Id) return;  // the player moved on: an old answer must not replace the shown game's
-        structures = (g.Id, [.. (map.Markers ?? []).Select(m => m with { Only = true })]);
+        structures = (g.Id, [.. MapPlaceholder.Spreads(g.Reserve, map.Markers ?? []).Select(m => m with { Only = true })]);
         StateHasChanged();
     }
 
     /// <summary>A server that does not say how far any game is (an older one, or one without its IP database) has no dots, no text about them and no attribution of the database.</summary>
     bool located => all.Any(g => g.Distance is not null);
 
-    /// <summary>The preview follows the list: a game that is filtered away gives way to the first one, an empty list closes it.</summary>
-    GameServer? active => shown.FirstOrDefault(g => g == selected) ?? shown.FirstOrDefault();
+    /// <summary>The preview follows the list: a game that is filtered away gives way to <see cref="FirstJoinable"/>. With none to join it shows the first listed game, never the player's own, which only his click opens.</summary>
+    GameServer? active => Pick(shown);
+
+    GameServer? Pick(IReadOnlyList<GameServer> games) => games.FirstOrDefault(g => g.Id == selected) ?? FirstJoinable(games) ?? games.FirstOrDefault(g => g.Why != "own");
+
+    /// <summary>The first game the player may join, one without a password before one that asks for it.</summary>
+    static GameServer? FirstJoinable(IReadOnlyList<GameServer> games) => games.FirstOrDefault(g => g.Joinable) ?? games.FirstOrDefault(g => !g.Refused);
+
+    const string AllowedKey = "serversOnlyAllowed";
     string query = "";
-    bool allowedOnly, languageOnly;
+    bool allowedOnly = true, languageOnly;
+
+    // on until the player switches it off; his choice stays in the browser's own storage, which outlives a launcher restart
+    bool AllowedOnly
+    {
+        get => allowedOnly;
+        set
+        {
+            allowedOnly = value;
+            // switched on, the filter also hides a refused game picked before
+            if (value && all.FirstOrDefault(g => g.Id == selected) is { } g && Hides(g))
+            {
+                (selected, byPlayer) = (null, false);
+                selected = FirstJoinable(shown)?.Id;  // held at once, as Load holds it
+            }
+            _ = JS.InvokeVoidAsync("localStorage.setItem", AllowedKey, value ? "1" : "0");
+        }
+    }
+
+    /// <summary>What the filter takes away: the refused games, but not the player's own, the only place where he reads that joins of it fail.</summary>
+    static bool Hides(GameServer g) => g.Refused && g.Why != "own";
+
+    /// <summary>A game the filter lists. The player's own pick stays when it becomes refused, so the preview says why.</summary>
+    bool Allowed(GameServer g) => !Hides(g) || byPlayer && g.Id == selected;
 
     /// <summary>The words of a game's language the search matches: its name in that language and its code.</summary>
     static string LanguageText(GameServer g) => Languages.FindHost(g.Language) is { } l ? $" {l.Name} {l.Code}" : "";
@@ -173,21 +213,24 @@
         "starting" => L["Servers.WhyStarting"].Value,
         "punch" => L["Servers.WhyPunch"].Value,
         "network" => L["Servers.WhyHostNetwork"].Value,
-        _ => null,
+        // a reason a later server sends and this launcher does not know
+        _ => g.Refused ? L["Servers.WhyOther"].Value : null,
     };
 
     /// <summary>Joins of the game's host failed lately and none worked, and the player is not already refused for another reason (his own game is his to fix): the note, with the Join button kept.</summary>
     static bool Fails(GameServer g) => g.JoinsFail && g.Why is null or "own" or "password";
 
-    /// <summary>The old search: every word must be part of game name plus host.</summary>
+    /// <summary>The games the search and the language filter keep. The old search: every word must be part of game name plus host.</summary>
+    IEnumerable<GameServer> matching => all
+        .Where(g => query.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(w => (g.Name + g.Host + LanguageText(g)).Contains(w, StringComparison.OrdinalIgnoreCase)))
+        .Where(g => !languageOnly || Languages.SamePrimary(g.Language, Languages.Current.Code));
+
     IReadOnlyList<GameServer> shown
     {
         get
         {
-            var rows = all
-                .Where(g => query.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(w => (g.Name + g.Host + LanguageText(g)).Contains(w, StringComparison.OrdinalIgnoreCase)))
-                .Where(g => !allowedOnly || g.Joinable)
-                .Where(g => !languageOnly || Languages.SamePrimary(g.Language, Languages.Current.Code));
+            // a password game is not refused: it stays, with its lock
+            var rows = matching.Where(g => !allowedOnly || Allowed(g));
             Func<GameServer, object> key = sortBy switch
             {
                 "name" => g => g.Name.ToLowerInvariant(),
@@ -245,7 +288,11 @@
     async Task Load()
     {
         all = await Service.ServersAsync();
-        // the first game is selected, as in the old list
-        selected = all.FirstOrDefault(g => g.Id == selected?.Id) ?? all.FirstOrDefault();
+        // a pick holds while its game is listed, so a refresh that brings a nearer game does not swap the preview under the player; an automatic one is given up once its game is refused
+        if (all.FirstOrDefault(g => g.Id == selected) is not { } kept || !byPlayer && kept.Refused)
+        {
+            (selected, byPlayer) = (null, false);
+            selected = FirstJoinable(shown)?.Id;
+        }
     }
 }

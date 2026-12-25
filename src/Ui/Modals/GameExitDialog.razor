@@ -2,7 +2,7 @@
 @implements IDisposable
 @inject ILauncherBridge Bridge
 
-@* "The game closed right away": the game the launcher started ended within seconds (GameExit.Early), or later with one of its own exit codes (GameExit.Cause) or when a direct start could not connect (GameExit.Direct), both titled "The game stopped.". The cause is the message, its how-to or error a group of its own, and one action per cause
+@* "The game closed right away": the game the launcher started ended within seconds (GameExit.Early), or later with one of its own exit codes (GameExit.Cause) or when a direct start could not connect or lost the server in the hunt (GameExit.Direct), both titled "The game stopped.". The cause is the message, its how-to or error a group of its own, and one action per cause
    (docs/website.md, "The game closed right away"); a real hunt opens "Done hunting for now?" instead *@
 <div class="exit dialog-card" role="alertdialog" aria-modal="true" aria-labelledby="exit-title">
     <header>

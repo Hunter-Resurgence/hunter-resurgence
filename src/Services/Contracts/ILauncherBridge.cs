@@ -1,5 +1,8 @@
 namespace Resurgence.Services;
 
+/// <summary>What a start's content step left for the game to mount: <paramref name="Version"/> of the permanent content package, from its files on disk, and the ids of the add-ons that are on and have everything they need in the folder.</summary>
+public sealed record MountedContent(int Version, IReadOnlyList<string> Addons);
+
 /// <summary>What only the launcher window can do; the website gets a stub that logs.</summary>
 public interface ILauncherBridge
 {
@@ -30,8 +33,8 @@ public interface ILauncherBridge
     void OpenExternal(string url);
     /// <summary>Asked before the server's launch endpoint (#1832): the failure <see cref="StartGame"/> would give at once for a start that needs no server answer to be refused (another game runs, another start holds the lock, this launcher is already starting); null when none. A refused Play leaves no trace on the server.</summary>
     Result? RefuseStart() => null;
-    /// <summary>Called after <see cref="RefuseStart"/> let a start go on and before the server's launch endpoint: the launcher brings its content packages to the server's signed list (docs/launcher.md#content-packages). Never fails; nothing by default.</summary>
-    void PrepareStart() { }
+    /// <summary>Called after <see cref="RefuseStart"/> let a start go on and before the server's launch endpoint: the launcher brings its content packages to the server's signed list (docs/launcher.md#content-packages). <paramref name="addons"/> are the ids of the add-ons the player has on now (<see cref="IAddonsService"/>); the package of one that is off is not mounted. Returns what the game is to mount, for the join and the start's report; null when the version of the content is not known. Never fails; nothing by default.</summary>
+    MountedContent? PrepareStart(IReadOnlyList<string> addons) => null;
     /// <summary>Starts the game client; a failure is a <see cref="Result"/> whose Error is a text key.</summary>
     Result StartGame(GameLaunch launch);
     /// <summary>Closes the game this launcher started like its window's × and stops it when it does not (also an error-reporting window that holds it); a game found running that this launcher did not start (another launcher's, Steam's) is never touched and fails with <c>Launch.OtherGame</c>. Starts nothing: the player starts again from the page. Fails when the game is still there: with <c>Launch.CloseDenied</c> when Windows refused to end it (it runs with administrator rights or for another user), else <c>Launch.CloseFailed</c>.</summary>

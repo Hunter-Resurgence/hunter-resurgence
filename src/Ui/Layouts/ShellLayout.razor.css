@@ -8,3 +8,11 @@
 
 /* isolation: a page's own z-indexes stay inside it and never compete with the shell's menus (--z-menu) */
 main { isolation: isolate; box-sizing: border-box; flex: 1; min-width: 0; min-height: 800px; padding: 20px; background: var(--bg-column); }
+
+/* phones (#1794): the top bar is part of the page (StatusBar), except the signed-out visitor's one-line bar, which stays fixed; and nothing in a page widens it: what is wider than the column scrolls inside the column. A page's own wide table takes .tbl-scroll (theme.css), so only the table scrolls */
+@media (max-width: 899px) {
+    .shell.web { padding-top: 0; }
+    .shell.web:has(> .public) { padding-top: var(--h-statusbar); }
+    /* the last resort for a page not yet laid out for phones; let go while a tooltip is open, which would give the box a scrollbar of its own */
+    .web main:not(:has([data-tip]:hover, [data-tip]:focus-visible, .ammoitem:hover, .ammoitem:focus-visible)) { overflow-x: auto; }
+}

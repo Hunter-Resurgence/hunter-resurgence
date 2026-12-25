@@ -11,7 +11,6 @@
   <data name="NotFound.Title" xml:space="preserve"><value>Pagina niet gevonden</value></data>
   <data name="NotFound.Lead" xml:space="preserve"><value>Deze pagina bestaat niet.</value></data>
   <data name="SignIn.Required" xml:space="preserve"><value>Log in om deze pagina te zien</value></data>
-  <data name="SignIn.Required.Why" xml:space="preserve"><value>De gegevens van spelers, de winkel, de missies en de wedstrijden zijn alleen voor ingelogde jagers.</value></data>
   <data name="Menu.HuntNow" xml:space="preserve"><value>JAAG NU</value></data>
   <data name="Online.Player" xml:space="preserve"><value>{0} speler</value></data>
   <data name="Online.Players" xml:space="preserve"><value>{0} spelers</value></data>
@@ -104,6 +103,13 @@
   <data name="Events.Play" xml:space="preserve"><value>Seizoensevenementen spelen</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Het evenement staat voor jou uit: je jachten hebben niets van de inhoud ervan. Zet "Seizoensevenementen spelen" aan om vanaf je volgende jacht mee te doen.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>De instelling kon niet worden opgeslagen. Probeer het opnieuw.</value></data>
+  <data name="Addons.Title" xml:space="preserve"><value>Uitbreidingen</value></data>
+  <data name="Addons.NextStart" xml:space="preserve"><value>Een wijziging geldt vanaf de volgende keer dat het spel start.</value></data>
+  <data name="Addons.Host" xml:space="preserve"><value>In multiplayer telt de keuze van de host.</value></data>
+  <data name="Addon.wolverine.Name" xml:space="preserve"><value>Veelvraat</value></data>
+  <data name="Addon.wolverine.Text" xml:space="preserve"><value>Voegt veelvraten toe aan je jachten.</value></data>
+  <data name="Addon.mandarin_duck.Name" xml:space="preserve"><value>Mandarijneend</value></data>
+  <data name="Addon.mandarin_duck.Text" xml:space="preserve"><value>Voegt mandarijneenden toe aan je jachten.</value></data>
   <data name="Events.Locked" xml:space="preserve"><value>Dit evenement kan niet worden uitgezet.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Evenement {0} openen</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Openen</value></data>
@@ -125,6 +131,7 @@
   <data name="Events.CompOwn" xml:space="preserve"><value>Jouw positie: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Missies</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} varkens</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>In de reservaten van het evenement maakt één treffer met andere munitie dan zilver het afschot onethisch (gediskwalificeerd), ook bij klein wild en ook als zilver het dier afmaakt. Alle bezeten dieren, ook de coyote en het zwartstaarthert, sterven alleen door zilver in het hart of de kop, of door beide longen. Na een andere treffer kunnen ze lang gewond blijven leven, en een zwaar geraakt dier blijft stilstaan: maak het af met een schot in het hart of de kop.</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Schiet de dieren van het evenement op elk van zijn reservaten, alleen of met vrienden. Elk afschot telt mee voor de hele community. Haal {0} afschoten om je te kwalificeren voor de communityprijzen, die worden uitgereikt als het evenement eindigt.</value></data>
   <data name="Events.CommunityLine" xml:space="preserve"><value>Community: {0} afschoten · nog {1} tot het volgende niveau</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Je score: {0} afschoten · nog {1} om je te kwalificeren</value></data>
@@ -276,6 +283,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Jachthutten:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Tenten:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Je hebt geen tenten in dit reservaat. Tenten die je in een reservaat plaatst, fungeren als draagbare spawnpunten en toegangspunten tot je inventaris. Koop je tenten in de {0}winkel{1}.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Dieren:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Inzoomen</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Uitzoomen</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Kaart: sleep om te verplaatsen, zoom met het muiswiel of + / −, de pijltoetsen verplaatsen de kaart</value></data>
@@ -327,6 +335,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Vernieuwen</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Alleen spellen tonen waaraan ik mag meedoen</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Getoonde spellen: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Verborgen spellen: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Spelnaam</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Reservaat</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Spelers</value></data>
@@ -396,6 +405,7 @@
   <data name="GameSettings.Windowed" xml:space="preserve"><value>Venster</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Verticale sync</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Schermresolutie</value></data>
+  <data name="GameSettings.PageSize" xml:space="preserve"><value>Paginagrootte in het spel</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
   <data name="GameSettings.Scene" xml:space="preserve"><value>Omgevingscomplexiteit</value></data>
   <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Bepaalt hoe ver je kunt zien (Laag 220 m, Gemiddeld 270 m, Hoog en Zeer hoog 320 m) en hoe dicht de begroeiing is.</value></data>
@@ -692,6 +702,7 @@
   <data name="Mis.Objectives" xml:space="preserve"><value>Doelen</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Wapens die tellen:</value></data>
   <data name="Mis.Placed" xml:space="preserve"><value>Het dier voor deze missie is in {0}. Het verschijnt wanneer daar een jacht begint terwijl de missie actief is.</value></data>
+  <data name="Mis.Solo" xml:space="preserve"><value>Deze missie telt alleen in singleplayerjachten.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>Je moet de volgende missies voltooien om {0} te ontgrendelen:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Reservaten</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Beloningen</value></data>
@@ -993,6 +1004,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>Je hebt deze speler geblokkeerd: berichten die hij je stuurt, worden niet bezorgd.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Melden</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Gemeld. De beheerder van deze server leest het bericht.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Dit bericht melden?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Reden (optioneel)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Niet opgegeven</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Spam of reclame</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Beledigingen of intimidatie</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Bedreigingen</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Anders</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Meldingen van de server kunnen hier niet worden beantwoord.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Accountinstellingen</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Avatar</value></data>
@@ -1335,6 +1353,8 @@
   <data name="Term.species.10" xml:space="preserve"><value>Wild zwijn</value></data>
   <data name="Term.species.33" xml:space="preserve"><value>Moerassneeuwhoen</value></data>
   <data name="Term.species.57" xml:space="preserve"><value>Auerhoen</value></data>
+  <data name="Term.species.59" xml:space="preserve"><value>Veelvraat</value></data>
+  <data name="Term.species.60" xml:space="preserve"><value>Mandarijneend</value></data>
   <data name="Term.collectable.0" xml:space="preserve"><value>Vliegenzwam</value></data>
   <data name="Term.collectable.1" xml:space="preserve"><value>Eekhoorntjesbrood</value></data>
   <data name="Term.collectable.2" xml:space="preserve"><value>Hanenkam</value></data>
@@ -1703,7 +1723,7 @@
   <data name="Data.Helpers.Text" xml:space="preserve"><value>Onze aanbieders van hosting, netwerk, opslag en foutopsporing. Zij verwerken de gegevens alleen voor ons.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Hoe lang het wordt bewaard</value></data>
   <data name="Data.Keep.Text" xml:space="preserve"><value>Tot je ze verwijdert. Verbindings-, beveiligings- en foutgegevens verdwijnen automatisch na een paar weken, uiterlijk na drie maanden, tenzij ze om veiligheidsredenen worden bewaard (bijvoorbeeld een ban).</value></data>
-  <data name="Data.Keep.Holds" xml:space="preserve"><value>De beheerder kan een beveiligingsrecord bijhouden over een Steam-id: een blokkering, of een bewaking (hold) waarmee een account op misbruik wordt gevolgd zonder het te blokkeren. Een bewakingsrecord is het Steam-id, het tijdstip en de reden van de beheerder; het blijft bewaard tot de beheerder het opheft en blijft ook bestaan als het account wordt verwijderd. Voor een bewaakt account krijgt het privé-waarschuwingskanaal van de beheerder een regel bij elke aanmelding, elke spelstart en elke profielzoekopdracht, met het account, het tijdstip en het IP-adres; die berichten worden niet na 14 of 30 dagen gewist, ze blijven staan tot de beheerder ze verwijdert.</value></data>
+  <data name="Data.Keep.Holds" xml:space="preserve"><value>De beheerder kan een beveiligingsrecord bijhouden over een Steam-id: een blokkering, of een bewaking (hold) waarmee een account op misbruik wordt gevolgd zonder het te blokkeren. Een bewakingsrecord is het Steam-id, het tijdstip, de reden van de beheerder en diens gedateerde notities; het blijft bewaard tot de beheerder het opheft en blijft ook bestaan als het account wordt verwijderd. Voor een bewaakt account krijgt het privé-waarschuwingskanaal van de beheerder een regel met het account en de naam ervan bij elke aanmelding, elke spelstart en elke profielzoekopdracht (met het tijdstip en het IP-adres), bij elk verzoek om een naamswijziging (met de nieuwe naam), bij een claim op een gearchiveerd profiel die op de beheerder wacht (met de naam, het id en de score van dat profiel, een link naar het Steam-profiel, of er een back-up is teruggezet en de datums van een eerdere blokkering die is opgeheven) en na elke jacht, en opnieuw als die jacht na de bijbehorende regel doorgaat (met het reservaat, het nummer, de eindtijd en de duur van de jacht, de gedode en de geoogste dieren, de uitbetaalde gm$, de beste trofee en aanwijzingen over ongewone cijfers, verkregen door de jacht te vergelijken met jachten van andere spelers en uit waar en wanneer er is geschoten). Geen van deze berichten wordt na 14 of 30 dagen gewist: ze blijven staan tot de beheerder ze verwijdert.</value></data>
   <data name="Data.Keep.Bounty" xml:space="preserve"><value>Als een van je bugmeldingen is beloond, bewaren we een onleesbaar merkteken van die melding, zodat hij niet twee keer kan worden beloond. Het merkteken bevat geen account, naam of bedrag en de melding is er zonder de geheime sleutel van de server niet uit terug te halen.</value></data>
   <data name="Data.Keep.Terms" xml:space="preserve"><value>Gegevens die nodig zijn om een overtreding van de Gebruiksvoorwaarden af te handelen, kunnen na een verwijdering bewaard blijven, alleen voor de beheerder.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Je browser is geopend. Log daar in met Steam.</value></data>
@@ -1954,6 +1974,7 @@ Gebruikt meer videogeheugen dan de normale renderer. Zet het uit als het beeld e
 Volledig scherm: het spel heeft het scherm voor zich alleen. Wisselen duurt langer.
 Venster: het spel draait in een gewoon venster.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Hoeveel pixels het spel tekent en hoe vaak per seconde het scherm ververst. Een lagere resolutie loopt sneller, maar is minder scherp.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Toont de pagina's van het spel zelf groter: inventaris, missies, kaart, opties, trofeehut, scorebladen en de laadpagina. Het jachtbeeld en de informatie op het scherm veranderen niet. In een klein spelvenster worden de pagina's alleen zo groot dat ze heel blijven. Geldt vanaf de volgende keer dat het spel start.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Stelt omgevingscomplexiteit, textures en schaduwen samen in. Lager loopt sneller, hoger ziet er beter uit.
 Aangepast: de drie zijn apart ingesteld bij de geavanceerde instellingen.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Afstanden en gewichten in het spel, de launcher en op de website: meters en kilo's, of yards en ponden.</value></data>
@@ -1986,6 +2007,7 @@ Uit: de launcher start het rechtstreeks.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>Dit spel wordt gespeeld zonder het seizoensevenement.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>In multiplayer volgt het spel de jacht van de host, ongeacht je eigen instelling of de data van het evenement.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Verbannen door de host</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>Kan niet meedoen</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>Je mag niet meedoen aan dit spel: de host heeft je uit zijn spellen verbannen.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>Spelers die je verbant met de knop Verbannen op de spelerspagina in het spel, kunnen niet meedoen aan je multiplayerspellen totdat je de ban opheft.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>Je hebt geen spelers verbannen.</value></data>
@@ -2080,6 +2102,7 @@ Uit: de launcher start het rechtstreeks.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>De tijd om een code in te voeren is voorbij.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Deze code kan niet worden gebruikt.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>De server antwoordde niet. Probeer het later opnieuw.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Te veel pogingen. Probeer het later opnieuw.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Trofeeënhut</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Voerplaatsen</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Selectie van trofeeënhut</value></data>
@@ -2393,6 +2416,9 @@ Uit: de launcher start het rechtstreeks.</value></data>
   <data name="MI.NeededAny" xml:space="preserve"><value>Nodig voor deze missies</value></data>
   <data name="MI.Live" xml:space="preserve"><value>Je items en missievoortgang worden bijgewerkt zolang deze pagina openstaat.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>Beste volgende aankoop: {0} (levert {1} gm$, kost {2} gm$)</value></data>
+  <data name="MI.CardScore" xml:space="preserve"><value>Score: {0} tot {1}</value></data>
+  <data name="MI.CardTaxidermy" xml:space="preserve"><value>De moeite van opzetten waard vanaf {0}</value></data>
+  <data name="MI.CardHint" xml:space="preserve"><value>Een suggestie: 90 % van de weg van de laagste naar de hoogste score, geen regel van het spel.</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>Oude verbindingsinstelling verwijderen</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>De oude verbindingsinstelling wordt verwijderd</value></data>
   <data name="LegacyNotice.Text" xml:space="preserve"><value>De launcher heeft de oude verbindingsinstelling niet meer nodig (regels in het hosts-bestand van Windows en het certificaat “Hunter Resurgence local CA”). Hij verwijdert ze nu. Als Windows je om bevestiging vraagt, kies dan Ja.</value></data>

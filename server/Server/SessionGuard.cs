@@ -318,6 +318,14 @@ public sealed class SessionGuard(Store store, Func<long> now)
         return Outcome.Pass;
     }
 
+    /// <summary>Whether a launch of the account other than <paramref name="launch"/> (null: every launch is another) used the game in the last <paramref name="seconds"/> (at most <see cref="RunSeconds"/>). Known only since this process started.</summary>
+    public bool OtherRunLive(long account, string? launch, int seconds)
+    {
+        var at = now();
+        lock (gate)
+            return runs.TryGetValue(account, out var launches) && launches.Any(kv => kv.Key != launch && at - kv.Value[^1] < seconds);
+    }
+
     /// <summary>The game used a token of <paramref name="launch"/> (null: a token without one, ignored): 🎮 once an hour when another launch of the account is in use at the same time (<see cref="RunSeconds"/>). Nothing is revoked.</summary>
     public void GameUse(long account, string? launch)
     {

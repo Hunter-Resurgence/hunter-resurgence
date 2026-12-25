@@ -631,7 +631,7 @@ public class OperatorHoldsCommandTests : IDisposable
     {
         var (code, output, err) = host.Run(words);
         Assert.True(code == 0, $"exit {code}: {err}{output}");
-        return [.. output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r')).Where(l => !l.StartsWith("bests: ") && !l.StartsWith("event_counts: ") && !l.StartsWith("daily missions: "))];
+        return [.. output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r')).Where(l => !l.StartsWith("read ahead: ") && !l.StartsWith("bests: ") && !l.StartsWith("event_counts: ") && !l.StartsWith("daily missions: "))];
     }
 
     string Fails(params string[] words)
@@ -639,6 +639,21 @@ public class OperatorHoldsCommandTests : IDisposable
         var (code, output, err) = host.Run(words);
         Assert.True(code == 1, $"exit {code}: {err}{output}");
         return err.Trim();
+    }
+
+    [Fact]
+    public void TestHoldNoteAndHoldReportRunOnAHeldAccountOnly()
+    {
+        Assert.Equal($"Steam id {AliceSteam} is not held", Fails("admin", "hold-note", "alice", "evidence"));
+        Assert.Equal($"account {Alice} is not held", Fails("admin", "hold", "--report", "alice"));
+        Ok("admin", "hold-account", "alice", "radar");
+        Assert.Equal([$"noted on the hold of Steam id {AliceSteam}"], Ok("admin", "hold-note", "alice", "message 1"));
+        Assert.Contains("message 1", Assert.Single(Ok("admin", "hold", "--list")));
+        Assert.Contains(Ok("admin", "hold", "--report", "alice", "--days", "7"), l => l == "no hunt in the last 7 days");
+        Fails("admin", "hold", "--report", "alice", "--days", "0");
+        using (var con = host.Open().Store.Open()) con.Script("DROP TABLE held_notes");  // a database from before the notes
+        Assert.StartsWith("the database has no held_notes.", Fails("admin", "hold-note", "alice", "message 2"));
+        Assert.StartsWith("the database has no held_notes.", Fails("admin", "hold", "--report", "alice"));
     }
 
     [Fact]
