@@ -11,7 +11,7 @@ public class NamedAnimalTests : MissionTestBase
     const string OnTest = ", \"species\": [1], \"reserves\": [2]";  // the mission's own species and reserve
 
     /// <summary>A server on `file` whose catalogue is these missions (the JSON of `missions`), whose reserve 2 has a deer population and whose reserve 3 a lodge; `on`: the setting.</summary>
-    State Make(string file, string missions, bool on = true, JsonObject? rules = null, Action<JsonObject>? connectOf = null, bool write = true)
+    State Make(string file, string missions, bool on = true, JsonObject? rules = null, Action<JsonObject>? connectOf = null, bool write = true, Facts? facts = null)
     {
         var app = APP;
         app["missions"] = JsonNode.Parse(missions)!["missions"]!.DeepClone();
@@ -20,7 +20,7 @@ public class NamedAnimalTests : MissionTestBase
         connect["populations"] = JsonNode.Parse("""[{"index": 101, "animal": "mule_deer", "density_map": "mule_deer", "endangered": false, "spawn_license": 1, "reserve": 2, "groups": [], "random_groups": null}]""");
         connect["spawn"] = new JsonArray();
         connectOf?.Invoke(connect);
-        return new State(Path.Combine(tmp, file), Py.DumpBytes(connect), BASE, ICON, app, LOCALE, TEXTURES, offline: false, missionRules: rules, spawnNamedAnimals: on, writeNamedAnimals: write);
+        return new State(Path.Combine(tmp, file), Py.DumpBytes(connect), BASE, ICON, app, LOCALE, TEXTURES, offline: false, missionRules: rules, spawnNamedAnimals: on, writeNamedAnimals: write, facts: facts);
     }
 
     static JsonArray Spawn(byte[] connect) => Reply(connect)["spawn"]!.AsArray();
@@ -60,6 +60,23 @@ public class NamedAnimalTests : MissionTestBase
         Eq("""[0, 0, 0, 0, -1]""", new JsonArray(dummy["male_count"]!.DeepClone(), dummy["female_count"]!.DeepClone(), dummy["x"]!.DeepClone(), dummy["z"]!.DeepClone(), dummy["texture_id"]!.DeepClone()));
         Eq("""[1, 0, -1200, 3400, -1, 0, 1]""", new JsonArray(animal["male_count"]!.DeepClone(), animal["female_count"]!.DeepClone(), animal["x"]!.DeepClone(), animal["z"]!.DeepClone(),
             animal["texture_id"]!.DeepClone(), animal["radius"]!.DeepClone(), animal["active"]!.DeepClone()));
+    }
+
+    [Fact]
+    public void TestAHiddenEventMissionPlacesNoNamedAnimal()
+    {
+        var start = new DateTimeOffset(2030, 10, 1, 0, 0, 0, TimeSpan.Zero);
+        var facts = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json")))!;
+        facts["events"]!["season"] = O("""{"title": "Season", "missions": [1], "items": [], "community": []}""");
+        state = Make("event.db", Catalogue([Lake], OnTest), facts: Facts.Parse(facts.ToJsonString()));
+        state.SetSeasonal(new("season", "SEASON", [], start, start.AddDays(10)));
+        state.Clock = () => start.ToUnixTimeSeconds();
+        Assert.True(state.MissionCall(ME, "activate", "mission_id=1"u8.ToArray()));
+        Hunt(state);
+        Assert.Single(Spawn(state.ConnectReply(ME)));
+        state.Clock = () => start.AddDays(10).ToUnixTimeSeconds();
+        Hunt(state);
+        Assert.Empty(Spawn(state.ConnectReply(ME)));
     }
 
     [Fact]

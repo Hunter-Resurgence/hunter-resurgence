@@ -36,7 +36,7 @@ A server started in another mode than before fills the boards again before it se
 
 ## Operator
 
-A deployed server has no admin listener, so these are commands (`docker compose exec -T server dotnet server.dll admin ...`); they work in every mode.
+On a deployed server these are commands (`docker compose exec -T server dotnet server.dll admin ...`); they work in every mode.
 
 | Command | |
 |---|---|

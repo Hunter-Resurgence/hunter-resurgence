@@ -708,4 +708,30 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
                 Assert.Equal(resx[lang].GetValueOrDefault(key), texts.GetValueOrDefault(key));
         }
     }
+
+    [Fact]
+    public async Task ACardAskedForDuringARestoreOfTheAccountIsAnsweredBusyAndDrawnAfterwards()
+    {
+        var link = CardLink(Photo(Picture()));
+        using var held = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var restore = new Thread(() =>
+        {
+            using var one = state.RestoreLock(ME).Enter();
+            held.Set();
+            release.Wait();
+        });
+        restore.Start();
+        held.Wait(TestContext.Current.CancellationToken);
+        try
+        {
+            Assert.Equal(503, (await Get(link!).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)).Status);
+        }
+        finally
+        {
+            release.Set();
+            restore.Join();
+        }
+        Assert.Equal(200, (await Get(link!)).Status);
+    }
 }

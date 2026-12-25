@@ -138,7 +138,8 @@ public sealed partial class State
     CardReply Publish(long owner, long id, string lang, string copy, string token, byte[] drawn)
     {
         var folder = CardFolder(owner);
-        lock (PhotoLock(owner))
+        using var held = PlayerHold(owner, PhotoLock(owner));
+        if (held is null) return Busy;  // a restore or delete of the account is at work: no request waits for it (#1863)
         {
             Cards.Write(folder, copy, drawn);
             using var con = Con(owner);

@@ -320,6 +320,7 @@
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Suljetaan edellistä peliä…</value></data>
   <data name="Launch.ContentDownload" xml:space="preserve"><value>Ladataan pelin sisältöä… ({0} / {1} Mt)</value></data>
   <data name="Launch.ContentSkip" xml:space="preserve"><value>Käynnistä ilman latausta</value></data>
+  <data name="Launch.ContentCheck" xml:space="preserve"><value>Tarkistetaan pelin sisältöä…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Peliä ei löytynyt. Tarkista sen kansio asetuksista.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Peliä ei voitu käynnistää.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Peliä ei voitu käynnistää: Windows vaatii siihen järjestelmänvalvojan oikeudet. Avaa pelin ohjelmatiedoston Ominaisuudet, Yhteensopivuus-välilehti, poista valinta kohdasta "Suorita tämä ohjelma järjestelmänvalvojana" (myös kohdassa "Muuta kaikkien käyttäjien asetuksia") ja käynnistä uudelleen.</value></data>
@@ -406,6 +407,7 @@
   <data name="GameSettings.Windowed" xml:space="preserve"><value>Ikkunoitu</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Pystysynkronointi</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Näytön resoluutio</value></data>
+  <data name="GameSettings.PageSize" xml:space="preserve"><value>Pelin sivujen koko</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
   <data name="GameSettings.Scene" xml:space="preserve"><value>Maiseman monimutkaisuus</value></data>
   <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Määrää, kuinka kauas näet (Matala 220 m, Keskitaso 270 m, Korkea ja Erittäin korkea 320 m) ja kuinka tiheää kasvillisuus on.</value></data>
@@ -1973,6 +1975,7 @@ Käyttää enemmän näyttömuistia kuin tavallinen renderöijä. Ota pois pää
 Kokonäyttö: näyttö on vain pelin käytössä. Pois vaihtaminen kestää pidempään.
 Ikkunoitu: peli on tavallisessa ikkunassa.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Kuinka monta pikseliä peli piirtää ja kuinka monta kertaa sekunnissa näyttö päivittyy. Pienempi resoluutio on nopeampi mutta vähemmän terävä.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Näyttää pelin omat sivut suurempina: varusteet, tehtävät, kartta, asetukset, trofeemaja, pistekortit ja latausnäkymä. Metsästysnäkymä ja ruudun näyttötiedot eivät muutu. Pienessä peli-ikkunassa sivut suurenevat vain sen verran, että ne mahtuvat kokonaan. Tulee voimaan, kun peli seuraavan kerran käynnistetään.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Säätää yhdessä maiseman monimutkaisuuden, tekstuurien laadun ja varjojen laadun. Matalampi on nopeampi, korkeampi näyttää paremmalta.
 Mukautettu: kolme on säädetty erikseen lisäasetuksissa.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Etäisyydet ja painot pelissä, käynnistimessä ja sivustolla: metrit ja kilogrammat tai jaardit ja paunat.</value></data>
@@ -1998,6 +2001,7 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Ei vielä tavoitettavissa</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Et voi liittyä tähän peliin: isännän yhteyttä ei tueta (peli ei voi yhdistää IPv6:n kautta). Pyydä isäntää päivittämään launcher ja aloittamaan peli uudelleen.</value></data>
   <data name="Join.ContentMissing" xml:space="preserve"><value>Tämä metsästys käyttää sisältöä, jota launcherisi ei ole vielä ladannut. Käynnistä launcher uudelleen saadaksesi sen.</value></data>
+  <data name="Join.ContentSignIn" xml:space="preserve"><value>Tämä metsästys käyttää sisältöä, jota launcherisi ei ole vielä ladannut. Kirjaudu uudelleen sisään saadaksesi sen.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>Kartta ja isännän varusteet näytetään vain pelaajille, jotka saavat liittyä tähän peliin.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ perustasolla, bonukset jätetty pois.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Bonustapahtumat jaksolla:</value></data>

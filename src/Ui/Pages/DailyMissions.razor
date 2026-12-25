@@ -57,7 +57,7 @@
         <div class="who">@if (m.Giver is not null) { <AssetSlot Name="@AssetImages.Key($"mission-giver-{m.Giver}")" Width="150" Height="150" /> }<div><h3>@L["Mis.Description"]</h3><p>@m.Description</p></div></div>
         @if (m.Species is not null) { <AssetSlot Name="@AssetImages.Key($"mission-species-{m.Species}-{(m.Female ? "f" : "m")}")" Width="250" Height="360" Class="pic" /> }  @* the original's card: the species picture by the mission's gender *@
         <h3>@L["Mis.Objectives"]</h3>
-        <ol>@foreach (var (o, n) in m.Objectives.Select((o, n) => (o, n))) { var ok = m.ObjectivesDone is { } f && n < f.Count && f[n]; <li>@if (ok) { <span class="box ticked" aria-hidden="true">✔</span><span class="sr">@L["Mis.Completed"]: </span> } else { <span class="box" aria-hidden="true"></span> } @o</li> }</ol>
+        <ol>@foreach (var (o, n) in m.Objectives.Select((o, n) => (o, n))) { var ok = m.ObjectivesDone is { } f && n < f.Count && f[n]; <li>@if (ok) { <span class="box ticked" aria-hidden="true">✔</span><span class="sr">@L["Mis.Completed"]: </span> } else { <span class="box" aria-hidden="true"></span> } @o<ObjectiveProgress Value="ok ? null : m.ObjectiveCounts?.ElementAtOrDefault(n)" /></li> }</ol>
         <h3>@L["Mis.Reserves"]</h3>
         <p class="indent">@m.Reserve</p>
         <h3>@L["Mis.Rewards"]</h3>
@@ -90,6 +90,7 @@ else { <div class="skeleton skeleton-page"></div> }
 
     protected override async Task OnInitializedAsync()
     {
+        Modal.GameChanged += GameChanged;  // before the read: a page left while it loads takes it off again
         tabs = MissionTabs.Of(L);
         await Read();
     }
@@ -113,7 +114,24 @@ else { <div class="skeleton skeleton-page"></div> }
         }
     }
 
-    public void Dispose() => timer?.Dispose();
+    // #1411: a game the launcher started ended: today's ticks and counts may have changed; a server that does not answer (no days) changes nothing
+    void GameChanged()
+    {
+        if (Modal.GameRunning) return;
+        _ = InvokeAsync(async () =>
+        {
+            var next = await Service.DailyAsync();
+            if (next.Days.Count == 0) return;
+            (d, left) = (next, next.EndsIn);
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose()
+    {
+        timer?.Dispose();
+        Modal.GameChanged -= GameChanged;
+    }
 
     string Label(int day) => L["Mis.Day", day] + (day == d!.Today ? $" ({L["Mis.Today"]})" : day == d.Today + 1 ? $" ({L["Mis.Tomorrow"]})" : "");
 

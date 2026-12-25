@@ -33,6 +33,7 @@ public class ServerServersServiceTests
         public List<string> Started { get; } = [];
         public bool JoinsLodges { get; set; }
         public bool HasContentFolder { get; set; }
+        public bool ContentNeedsSignIn { get; set; }
         public bool AcceptsPayload { get; set; } = true;
         public bool WaitingForSteam => false;
         public void StartWithoutSteam() { }
@@ -780,6 +781,14 @@ public class ServerServersServiceTests
         var result = await Make(new Fake(_ => Json(HttpStatusCode.BadRequest, $$"""{"error": "{{why}}"}""")), bridge).JoinAsync(4000000001, 101, null, 0);
         Assert.Equal((false, key), (result.Ok, result.Error));
         Assert.Empty(bridge.Started);
+    }
+
+    [Fact]
+    public async Task ContentThatWasRefusedForWantOfASignInAsksForTheSignInNotARestart()
+    {
+        var bridge = new Bridge { ContentNeedsSignIn = true };
+        var result = await Make(new Fake(_ => Json(HttpStatusCode.BadRequest, """{"error": "content_missing"}""")), bridge).JoinAsync(4000000001, 101, null, 0);
+        Assert.Equal((false, "Join.ContentSignIn"), (result.Ok, result.Error));
     }
 
     [Fact]

@@ -320,6 +320,7 @@
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Das vorherige Spiel wird geschlossen…</value></data>
   <data name="Launch.ContentDownload" xml:space="preserve"><value>Spielinhalte werden heruntergeladen… ({0} / {1} MB)</value></data>
   <data name="Launch.ContentSkip" xml:space="preserve"><value>Ohne Download starten</value></data>
+  <data name="Launch.ContentCheck" xml:space="preserve"><value>Spielinhalte werden geprüft…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Das Spiel wurde nicht gefunden. Prüfen Sie seinen Ordner in den Einstellungen.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Das Spiel konnte nicht gestartet werden.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Das Spiel konnte nicht gestartet werden: Windows verlangt dafür Administratorrechte. Öffnen Sie die Eigenschaften der Programmdatei des Spiels, Registerkarte Kompatibilität, entfernen Sie das Häkchen bei "Programm als Administrator ausführen" (auch unter "Einstellungen für alle Benutzer ändern") und starten Sie erneut.</value></data>
@@ -406,6 +407,7 @@
   <data name="GameSettings.Windowed" xml:space="preserve"><value>Fenster</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>V-Sync</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Bildschirmauflösung</value></data>
+  <data name="GameSettings.PageSize" xml:space="preserve"><value>Seitengröße im Spiel</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
   <data name="GameSettings.Scene" xml:space="preserve"><value>Szenerie-Komplexität</value></data>
   <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Legt fest, wie weit Sie sehen (niedrig 220 m, mittel 270 m, hoch und sehr hoch 320 m) und wie dicht die Pflanzen wachsen.</value></data>
@@ -1973,6 +1975,7 @@ Braucht mehr Grafikspeicher als der normale Renderer. Schalten Sie es aus, wenn 
 Vollbild: das Spiel hat den Bildschirm für sich allein. Das Wechseln dauert länger.
 Fenster: das Spiel läuft in einem normalen Fenster.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Wie viele Pixel das Spiel zeichnet und wie oft pro Sekunde der Bildschirm das Bild erneuert. Eine niedrigere Auflösung läuft schneller, sieht aber weniger scharf aus.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Zeigt die eigenen Seiten des Spiels größer: Inventar, Missionen, Karte, Optionen, Trophäen-Lodge, Punktebögen und die Ladeseite. Die Jagdansicht und die Bildschirmanzeige bleiben unverändert. In einem kleinen Spielfenster werden die Seiten nur so weit vergrößert, wie sie ganz bleiben. Gilt ab dem nächsten Spielstart.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Stellt Szenerie-Komplexität, Texturqualität und Schattenqualität zusammen ein. Niedriger läuft schneller, höher sieht besser aus.
 Benutzerdefiniert: die drei sind in den erweiterten Einstellungen einzeln eingestellt.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Entfernungen und Gewichte im Spiel, im Launcher und auf der Website: Meter und Kilogramm oder Yards und Pfund.</value></data>
@@ -1998,6 +2001,7 @@ Aus: der Launcher startet es direkt.</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Noch nicht erreichbar</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Sie dürfen diesem Spiel nicht beitreten: Die Verbindung des Gastgebers wird nicht unterstützt (das Spiel kann sich nicht über IPv6 verbinden). Bitten Sie den Gastgeber, den Launcher zu aktualisieren und das Spiel neu zu starten.</value></data>
   <data name="Join.ContentMissing" xml:space="preserve"><value>Diese Jagd verwendet Inhalte, die Ihr Launcher noch nicht heruntergeladen hat. Starten Sie den Launcher neu, um sie zu erhalten.</value></data>
+  <data name="Join.ContentSignIn" xml:space="preserve"><value>Diese Jagd verwendet Inhalte, die Ihr Launcher noch nicht heruntergeladen hat. Melden Sie sich erneut an, um sie zu erhalten.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>Die Karte und die Ausrüstung des Gastgebers sehen nur Spieler, die diesem Spiel beitreten dürfen.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ zum normalen Satz, Boni nicht eingerechnet.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Bonus-Ereignisse in diesem Zeitraum:</value></data>

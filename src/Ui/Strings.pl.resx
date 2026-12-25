@@ -320,6 +320,7 @@
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Zamykanie poprzedniej gry…</value></data>
   <data name="Launch.ContentDownload" xml:space="preserve"><value>Pobieranie zawartości gry… ({0} / {1} MB)</value></data>
   <data name="Launch.ContentSkip" xml:space="preserve"><value>Uruchom bez pobierania</value></data>
+  <data name="Launch.ContentCheck" xml:space="preserve"><value>Sprawdzanie zawartości gry…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Nie znaleziono gry. Sprawdź jej folder w ustawieniach.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Nie udało się uruchomić gry.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Nie udało się uruchomić gry: Windows wymaga dla niej uprawnień administratora. Otwórz Właściwości pliku programu gry, kartę Zgodność, odznacz "Uruchom ten program jako administrator" (także w "Zmień ustawienia dla wszystkich użytkowników") i uruchom grę ponownie.</value></data>
@@ -406,6 +407,7 @@
   <data name="GameSettings.Windowed" xml:space="preserve"><value>W oknie</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Synchronizacja pionowa</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Rozdzielczość ekranu</value></data>
+  <data name="GameSettings.PageSize" xml:space="preserve"><value>Rozmiar stron w grze</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
   <data name="GameSettings.Scene" xml:space="preserve"><value>Złożoność sceny</value></data>
   <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Określa, jak daleko widzisz (niskie 220 m, średnie 270 m, wysokie i bardzo wysokie 320 m) oraz jak gęsta jest roślinność.</value></data>
@@ -1973,6 +1975,7 @@ Zużywa więcej pamięci wideo niż zwykły renderer. Wyłącz, jeśli obraz wyg
 Pełny ekran: gra ma ekran tylko dla siebie. Przełączanie trwa dłużej.
 W oknie: gra działa w zwykłym oknie.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Ile pikseli rysuje gra i ile razy na sekundę odświeża się ekran. Niższa rozdzielczość działa szybciej, ale obraz jest mniej ostry.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Powiększa własne strony gry: ekwipunek, misje, mapę, opcje, salę trofeów, karty punktów i ekran wczytywania. Widok polowania i informacje na ekranie się nie zmieniają. W małym oknie gry strony powiększają się tylko na tyle, by mieściły się w całości. Działa od następnego uruchomienia gry.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Ustawia razem złożoność sceny, jakość tekstur i jakość cieni. Niżej działa szybciej, wyżej wygląda lepiej.
 Własna: wszystkie trzy są ustawione osobno w ustawieniach zaawansowanych.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Odległości i wagi w grze, launcherze i na stronie: metry i kilogramy albo jardy i funty.</value></data>
@@ -1998,6 +2001,7 @@ Wyłączone: launcher uruchamia ją bezpośrednio.</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Jeszcze niedostępna</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Nie możesz dołączyć do tej gry: połączenie gospodarza nie jest obsługiwane (gra nie może łączyć się przez IPv6). Poproś gospodarza o aktualizację launchera i ponowne uruchomienie gry.</value></data>
   <data name="Join.ContentMissing" xml:space="preserve"><value>To polowanie używa zawartości, której Twój launcher jeszcze nie pobrał. Uruchom launcher ponownie, aby ją pobrać.</value></data>
+  <data name="Join.ContentSignIn" xml:space="preserve"><value>To polowanie używa zawartości, której Twój launcher jeszcze nie pobrał. Zaloguj się ponownie, aby ją pobrać.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>Mapa i wyposażenie gospodarza są widoczne tylko dla graczy, którzy mogą dołączyć do tej gry.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ według zwykłej stawki, bez premii.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Wydarzenia z premią w tym okresie:</value></data>

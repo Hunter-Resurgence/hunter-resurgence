@@ -320,6 +320,7 @@
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Zavírá se předchozí hra…</value></data>
   <data name="Launch.ContentDownload" xml:space="preserve"><value>Stahuje se obsah hry… ({0} / {1} MB)</value></data>
   <data name="Launch.ContentSkip" xml:space="preserve"><value>Spustit bez stahování</value></data>
+  <data name="Launch.ContentCheck" xml:space="preserve"><value>Kontrola herního obsahu…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Hra nebyla nalezena. Zkontrolujte její složku v nastavení.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Hru se nepodařilo spustit.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Hru se nepodařilo spustit: Windows pro ni vyžaduje práva správce. Otevřete Vlastnosti programového souboru hry, kartu Kompatibilita, zrušte zaškrtnutí "Spustit tento program jako správce" (také v části "Změnit nastavení pro všechny uživatele") a spusťte hru znovu.</value></data>
@@ -406,6 +407,7 @@
   <data name="GameSettings.Windowed" xml:space="preserve"><value>V okně</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Vertikální synchronizace</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Rozlišení obrazovky</value></data>
+  <data name="GameSettings.PageSize" xml:space="preserve"><value>Velikost stránek ve hře</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
   <data name="GameSettings.Scene" xml:space="preserve"><value>Složitost scény</value></data>
   <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Určuje, jak daleko dohlédnete (nízká 220 m, střední 270 m, vysoká a velmi vysoká 320 m) a jak husté je rostlinstvo.</value></data>
@@ -1973,6 +1975,7 @@ Používá víc grafické paměti než běžný renderer. Vypněte, pokud obraz 
 Celá obrazovka: hra má obrazovku jen pro sebe. Přepnutí jinam trvá déle.
 V okně: hra běží v běžném okně.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Kolik pixelů hra kreslí a kolikrát za sekundu se obrazovka obnoví. Nižší rozlišení běží rychleji, ale obraz je méně ostrý.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Zvětší vlastní stránky hry: inventář, mise, mapu, možnosti, trofejní myslivnu, hodnocení úlovků a načítací obrazovku. Pohled při lovu a zobrazení na obrazovce se nemění. V malém okně hry se stránky zvětší jen tak, aby zůstaly celé. Platí od příštího spuštění hry.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Nastaví najednou složitost scény, kvalitu textur a kvalitu stínů. Nižší běží rychleji, vyšší vypadá lépe.
 Vlastní: všechny tři jsou nastavené zvlášť v pokročilých nastaveních.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Vzdálenosti a váhy ve hře, launcheru a na webu: metry a kilogramy, nebo yardy a libry.</value></data>
@@ -1998,6 +2001,7 @@ Vypnuto: launcher ji spustí přímo.</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Zatím nedostupná</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Do této hry se nemůžete připojit: připojení hostitele není podporováno (hra se nedokáže připojit přes IPv6). Požádejte hostitele, aby aktualizoval launcher a hru založil znovu.</value></data>
   <data name="Join.ContentMissing" xml:space="preserve"><value>Tento lov používá obsah, který váš launcher ještě nestáhl. Restartujte launcher, aby ho získal.</value></data>
+  <data name="Join.ContentSignIn" xml:space="preserve"><value>Tento lov používá obsah, který váš launcher ještě nestáhl. Přihlaste se znovu, aby ho získal.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>Mapu a vybavení hostitele vidí jen hráči, kteří se k této hře mohou připojit.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ za běžnou sazbu, bez bonusů.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Bonusové události v tomto období:</value></data>

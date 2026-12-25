@@ -320,6 +320,7 @@
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Lukker forrige spill…</value></data>
   <data name="Launch.ContentDownload" xml:space="preserve"><value>Laster ned spillinnhold… ({0} / {1} MB)</value></data>
   <data name="Launch.ContentSkip" xml:space="preserve"><value>Start uten nedlastingen</value></data>
+  <data name="Launch.ContentCheck" xml:space="preserve"><value>Kontrollerer spillinnholdet…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Fant ikke spillet. Sjekk mappen i innstillingene.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Spillet kunne ikke startes.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Spillet kunne ikke startes: Windows krever administratorrettigheter for det. Åpne Egenskaper for spillets programfil, fanen Kompatibilitet, fjern avmerkingen for "Kjør dette programmet som administrator" (også under "Endre innstillinger for alle brukere"), og start på nytt.</value></data>
@@ -406,6 +407,7 @@
   <data name="GameSettings.Windowed" xml:space="preserve"><value>I vindu</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Vertikal synkronisering</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Skjermoppløsning</value></data>
+  <data name="GameSettings.PageSize" xml:space="preserve"><value>Sidestørrelse i spillet</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
   <data name="GameSettings.Scene" xml:space="preserve"><value>Landskapskompleksitet</value></data>
   <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Bestemmer hvor langt du ser (Lav 220 m, Middels 270 m, Høy og Svært høy 320 m) og hvor tett vegetasjonen er.</value></data>
@@ -1973,6 +1975,7 @@ Bruker mer videominne enn den vanlige rendereren. Slå av hvis bildet ser feil u
 Fullskjerm: spillet har skjermen for seg selv. Det tar lengre tid å bytte bort.
 I vindu: spillet kjører i et vanlig vindu.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Hvor mange piksler spillet tegner, og hvor ofte i sekundet skjermen oppdateres. En lavere oppløsning går raskere, men er mindre skarp.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Gjør spillets egne sider større: inventar, oppdrag, kart, alternativer, trofehytte, poengark og lastesiden. Jaktvisningen og skjermvisningen endres ikke. I et lite spillvindu blir sidene bare så store at de fortsatt vises i sin helhet. Gjelder fra neste gang spillet startes.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Stiller inn landskapskompleksitet, teksturkvalitet og skyggekvalitet samlet. Lavere går raskere, høyere ser bedre ut.
 Tilpasset: de tre er stilt inn hver for seg i de avanserte innstillingene.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Avstander og vekter i spillet, starteren og på nettstedet: meter og kilo, eller yard og pund.</value></data>
@@ -1998,6 +2001,7 @@ Av: starteren starter det direkte.</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Ikke tilgjengelig ennå</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Du kan ikke bli med i dette spillet: vertens tilkobling støttes ikke (spillet kan ikke koble til via IPv6). Be verten om å oppdatere launcheren og starte spillet på nytt.</value></data>
   <data name="Join.ContentMissing" xml:space="preserve"><value>Denne jakten bruker innhold som launcheren din ikke har lastet ned ennå. Start launcheren på nytt for å få det.</value></data>
+  <data name="Join.ContentSignIn" xml:space="preserve"><value>Denne jakten bruker innhold som launcheren din ikke har lastet ned ennå. Logg inn på nytt for å få det.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>Kartet og vertens utstyr vises bare for spillere som kan bli med i dette spillet.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ til normal sats, bonuser er utelatt.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Bonushendelser i perioden:</value></data>

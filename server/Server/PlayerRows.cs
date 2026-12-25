@@ -27,7 +27,7 @@ public static class PlayerRows
         foreach (var table in ModelTables.Concat(keepPrizes ? GivenTables.Where(t => t != "event_prizes") : GivenTables).Except(claim ? ClaimKeeps : []))
             con.Exec($"DELETE FROM {table} WHERE account_id = $a" + (keepPrizes && table == "present_prizes" ? " AND gm = 0" : ""));
         if (!claim)
-            con.Exec("UPDATE daily_missions SET body = json_object('days', json_extract(body, '$.days'), 'events', json_extract(body, '$.events')) WHERE account_id = $a");
+            con.Exec("UPDATE daily_missions SET body = json_object('days', json_extract(body, '$.days'), 'events', json_extract(body, '$.events'), 'hard_paid', json_extract(body, '$.hard_paid')) WHERE account_id = $a");
     }
 
     /// <summary>guid comes from the zip; the client sees it as is. metadata carries anything else the item row has.</summary>

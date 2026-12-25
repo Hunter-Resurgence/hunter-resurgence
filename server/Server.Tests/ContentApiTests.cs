@@ -50,6 +50,26 @@ public class ContentApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ABlockListIsServedWithRangesAndNoNameReachesAnotherFolder()
+    {
+        Directory.CreateDirectory(Path.Combine(Folder, "sub"));
+        File.WriteAllBytes(Path.Combine(Folder, "pack_v1.blocks"), [1, 2, 3, 4]);
+        File.WriteAllText(Path.Combine(Folder, "sub", "pack_v1.blocks"), "below the folder");
+        File.WriteAllText(Path.Combine(tmp, "secret.blocks"), "outside the folder");
+
+        using var whole = await Get("/content/files/pack_v1.blocks");
+        Assert.Equal([1, 2, 3, 4], await whole.Content.ReadAsByteArrayAsync());
+        using var request = new HttpRequestMessage(HttpMethod.Get, "http://web.test/content/files/pack_v1.blocks") { Headers = { Range = new(1, 2) } };
+        using var part = await server.Http.SendAsync(request);
+        Assert.Equal(HttpStatusCode.PartialContent, part.StatusCode);
+        Assert.Equal("bytes 1-2/4", part.Content.Headers.ContentRange?.ToString());
+        Assert.Equal([2, 3], await part.Content.ReadAsByteArrayAsync());
+
+        foreach (var name in new[] { "..%2Fsecret.blocks", "..%5Csecret.blocks", "sub%2Fpack_v1.blocks", "sub%5Cpack_v1.blocks", "sub/pack_v1.blocks", "pack_v1.tab.blocks", ".blocks", "pack_v1.BLOCKS" })
+            Assert.Equal(HttpStatusCode.NotFound, (await Get($"/content/files/{name}")).StatusCode);
+    }
+
+    [Fact]
     public async Task WithoutAListTheAnswerIs404AndOnlyTheWebsitesHostAnswers()
     {
         Assert.Equal(HttpStatusCode.NotFound, (await Get("/content/list")).StatusCode);

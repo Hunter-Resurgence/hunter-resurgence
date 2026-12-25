@@ -55,7 +55,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     DirectMode? direct = null, Func<ProcessStartInfo, string, GameLaunch, long, GameStart>? startDirect = null, TimeSpan? connectEvery = null, Func<string>? winHttp = null, TimeSpan? leftOverWithin = null, TimeSpan? noWindowWithin = null, TimeSpan? routerWithin = null, Func<long?>? availableMemory = null,
     string? movedFiles = null, TimeSpan? modsWithin = null, Func<string, bool>? blocks = null, Func<string, bool>? blocksReadOnly = null, TimeSpan? scanWithin = null, Prefs? prefs = null, Action? savePrefs = null, Func<string?, TimeSpan, bool>? legacyDue = null, Dxvk? dxvk = null, Func<string, bool>? dpiAware = null,
     GameOwner? owner = null, Func<IDisposable?>? startLock = null, Func<string, IReadOnlyList<ClientCopy>>? copies = null, Func<IReadOnlyList<ClientCopy>, TimeSpan, Task<bool>>? stopCopies = null, ContentPackages? content = null,
-    Func<int, int, Func<bool>, TimeSpan, bool, Task>? gamma = null, Func<int>? gammaRun = null, Action? missionsChanged = null, Func<string?>? session = null) : ILauncherBridge
+    Func<int, int, Func<bool>, TimeSpan, bool, Task>? gamma = null, Func<int>? gammaRun = null, Action? missionsChanged = null, TimeSpan? contentNoticeAfter = null, Func<string?>? session = null) : ILauncherBridge
 {
     readonly GameOwner owner = owner ?? new();
 
@@ -94,9 +94,15 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     /// <summary>
     /// The client's arguments: the switch that turns the game's crash reporter off (<see cref="NoCrashReports"/>: no hosts block sends its reports, with the player's id, to the original third-party service any more; the start patches the
     /// reporter's call to send them to the community server instead, a fix hr_core applies: docs/hr-core.md), the switches for the game's browser (<see cref="BrowserSwitches"/>; the game's own parser reads only the tokens that start with <c>/</c>, its browser
-    /// the ones that start with <c>--</c>), the server, a random number with bit 128 clear, and <c>/steam</c> when the game starts with Steam.
+    /// the ones that start with <c>--</c>), with a bigger page size the switches for it (<see cref="PageSizeSwitches"/>), the server, a random number with bit 128 clear, and <c>/steam</c> when the game starts with Steam.
     /// </summary>
-    public static string Arguments(string url, int param, bool steam) => $"{NoCrashReports} {BrowserSwitches} /connect:{url} /param:{param & int.MaxValue & ~128}{(steam ? " /steam" : "")}";
+    public static string Arguments(string url, int param, bool steam, int pageSize = 100) => $"{NoCrashReports} {BrowserSwitches}{PageSizeSwitches(pageSize)} /connect:{url} /param:{param & int.MaxValue & ~128}{(steam ? " /steam" : "")}";
+
+    /// <summary>The browser switches for in-game pages drawn at <paramref name="percent"/> (Game settings, #1972), with a leading space; "" at 100 and for any value the dialog does not offer, so that start is as without the setting.
+    /// It turns on the browser's handling of a page's viewport tag and sets its default size of fixed-width text to a number that stands for the size (14: 125, 15: 150), which the served <c>/client</c> reads back: a private signal between
+    /// launcher and page, the only one that reaches it (docs/server.md), so a server that does not know it serves the page as before. No spaces: the game reads the same command line.</summary>
+    static string PageSizeSwitches(int percent) => GameOptions.PageSizeOr100(percent) switch { 125 => 14, 150 => 15, _ => 0 } is var mark && mark == 0 ? ""
+        : $" --blink-settings=viewportEnabled=true,viewportMetaEnabled=true,defaultFixedFontSize={mark}";
 
     /// <summary>The command-line switch the game's crash reporter checks: with it the reporter never starts.</summary>
     public const string NoCrashReports = "-nosentry";
@@ -106,6 +112,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     public const string BrowserSwitches = "--disable-background-networking --disable-component-update --disable-sync --disable-client-side-phishing-detection --no-pings --disable-quic";
 
     public bool JoinsLodges => lodges;
+    public bool ContentNeedsSignIn => content?.NeedsSignIn == true;
     public bool HasContentFolder => HrCore.HasContent(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), LauncherProfile.Current);
     public bool AcceptsPayload => HrCore.AcceptsPayload();
     volatile bool lodges;
@@ -681,7 +688,12 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
 
     async Task SyncContent(ContentPackages packages, string exe, bool flocks, CancellationToken cancel)
     {
-        try { await packages.SyncAsync(() => isRunning(exe), (done, total) => { download = new(new(done, total)); StartStateChanged?.Invoke(); }, flocks, cancel, session?.Invoke()); }
+        try
+        {
+            // a sync that takes a while shows its line, with the button, also before there is a figure (the list, the block lists); the timer is gone, with its callback done, before the line is taken away
+            await using var slow = new Timer(_ => { if (Interlocked.CompareExchange(ref download, new(new(0, 0)), null) is null) StartStateChanged?.Invoke(); }, null, contentNoticeAfter ?? TimeSpan.FromSeconds(2), Timeout.InfiniteTimeSpan);
+            await packages.SyncAsync(() => isRunning(exe), (done, total) => { download = new(new(done, total)); StartStateChanged?.Invoke(); }, flocks, cancel, session?.Invoke());
+        }
         // the content step never fails a start, whatever it throws
         catch (Exception e) { log?.LogWarning(e, "The content packages were not updated, the game starts anyway"); }
         finally { if (Interlocked.Exchange(ref download, null) is not null) StartStateChanged?.Invoke(); }
@@ -1088,7 +1100,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     Started? Launch(GameInstall g, GameLaunch launch, int param, bool withSteam, string? host, string why, out string? refused, out bool tampered, out (int? Code, TimeSpan Ran) ended)
     {
         var (url, asked) = (launch.Url, DateTimeOffset.Now);
-        var info = new ProcessStartInfo(g.ClientExe, Arguments(url, param, withSteam)) { WorkingDirectory = Path.GetDirectoryName(g.ClientExe) };
+        var info = new ProcessStartInfo(g.ClientExe, Arguments(url, param, withSteam, prefs?.PageSize ?? 100)) { WorkingDirectory = Path.GetDirectoryName(g.ClientExe) };
         // with the app id set the client does not ask Steam to start it again (that would run Steam's launch option), in either mode
         if (steamAppId is not null) info.Environment["SteamAppId"] = info.Environment["SteamGameId"] = steamAppId;
         // DXVK writes its log and its state cache to the launcher's data folder, not into the game folder

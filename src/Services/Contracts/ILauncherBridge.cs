@@ -10,6 +10,9 @@ public interface ILauncherBridge
     bool JoinsLodges => false;
     /// <summary>The profile's content folder holds an archive the game would find (the rule of hr_core's content folder patch): the most the launcher knows before it starts the game that it will mount the content, so a join says so (<c>species_content</c>). Whether the fixes then apply on this exe is told by the start itself (<see cref="GameLaunch.SpeciesReport"/>).</summary>
     bool HasContentFolder => false;
+
+    /// <summary>The content step of the last start was refused for want of a sign-in (401): what is then missing comes by signing in, not by a restart.</summary>
+    bool ContentNeedsSignIn => false;
     /// <summary>The launcher's <c>hr_core.dll</c> accepts a signed payload (it was built with a payload key: it exports <c>payload_keyed</c>). When false a launch's payload is never fetched or handed over: the game starts with the seed and launch id only. The website's stub says false.</summary>
     bool AcceptsPayload => false;
     /// <summary>Opens a folder in Explorer; a failure is a <see cref="Result"/> whose Error is a text key (<c>Settings.NoFolder</c>).</summary>
@@ -83,7 +86,7 @@ public interface ILauncherBridge
     event Action? StartStateChanged;
     /// <summary>The text key of what the launcher is closing now: <c>Launch.ClosingPrevious</c> while a start waits for a game without a window to exit, <c>Launch.Closing</c> while <see cref="CloseGameAsync"/> works; null otherwise. Raises <see cref="StartStateChanged"/>.</summary>
     string? ClosingGame => null;
-    /// <summary>How far the content download of the start that runs now is (bytes done of bytes to download, <c>Launch.ContentDownload</c>); null when none runs. Raises <see cref="StartStateChanged"/> when it changes.</summary>
+    /// <summary>How far the content download of the start that runs now is (bytes done of bytes to download, <c>Launch.ContentDownload</c>); null when none runs; 0 of 0 while the content step takes a while and has nothing to count yet (<c>Launch.ContentCheck</c>). Raises <see cref="StartStateChanged"/> when it changes.</summary>
     ContentDownload? ContentDownload => null;
     /// <summary>Ends that download: the start goes on with the content that is there, and what was loaded stays for the next time.</summary>
     void SkipContentDownload() { }

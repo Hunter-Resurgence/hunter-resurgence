@@ -196,6 +196,8 @@ public class DirectHostTests : StateTestBase, IAsyncLifetime
             Assert.Equal(host, url.Host);
             var upload = await Fetch(host, "POST", url.PathAndQuery, client, Fixtures.PhotoJpeg());
             var photo = await Fetch(host, "GET", new Uri((string)JsonNode.Parse(upload.Body)!["mediaLink"]!).AbsolutePath);
+            // answered: the other host's heartbeat below is a second photo, not this one sent again (#2375)
+            await Fetch(host, "POST", ProtocolLiterals.WebRpcBase + "/heartbeat", client, Json("""{"events": []}"""));
             return [connect, beat, upload, photo];
         }
         var (canonicalHunt, directHunt) = (await Hunt(Canonical), await Hunt(Direct));
