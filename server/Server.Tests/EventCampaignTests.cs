@@ -98,7 +98,7 @@ public class EventCampaignTests : StateTestBase
 
         Updated();
         state.RefillDeferred(alerts.Add);
-        Assert.StartsWith("competition_entries: not filled again", Assert.Single(alerts));
+        Assert.Contains("\ntable: competition_entries\n", Assert.Single(alerts));
         Assert.Contains("broken", alerts[0]);
         Assert.Equal(1, Old());
         Assert.StartsWith("pending;", (string)Mark("competition_entries")!);

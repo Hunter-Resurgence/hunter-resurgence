@@ -283,6 +283,20 @@ public class CompetitionTests : StateTestBase
     }
 
     [Fact]
+    public void ACompetitionThatComesBackWhileTheRefillWaitsIsFilledBeforeTheNextStartListens()
+    {
+        var second = Def(1_000_002, """{"species": 18, "metric": "score"}""", "Second Cup");
+        BeforeTheUpdate();
+        Load(NoRifles, second);
+        state = New(deferRefills: true);
+        Load(NoRifles);  // the second one is gone: the refill waits, and the server stops first
+        Kill(C, 80, weapon: 51);  // written for no board of the one that is gone
+        state = New(deferRefills: true);
+        Load(NoRifles, second);
+        Assert.Equal("alpha:100 bravo:90 charlie:80", Board(1_000_002));  // no refill asked for
+    }
+
+    [Fact]
     public void ARollbackBeforeTheRefillFillsThePreviousServersBoardAgain()
     {
         BeforeTheUpdate();

@@ -1331,9 +1331,9 @@ public sealed partial class State
             try { StartPasses.Retry(() => Aggregates.Refill(Store, table), $"{table.Table} is filled again"); }
             catch (Exception e)
             {
-                var text = $"{table.Table}: not filled again after the start, its rows are those of the previous rule (new harvests count by the new one). The next start listens first and tries again. {e.GetType().Name}: {e.Message}";
-                Console.Error.WriteLine(text);
-                alert(text);
+                var why = $"{e.GetType().Name}: {e.Message}";
+                Console.Error.WriteLine($"{table.Table}: not filled again after the start, its rows are those of the previous rule (new harvests count by the new one). The next start listens first and tries again. {why}");
+                alert(Alerts.Text("\u26A0\uFE0F", "Table not filled again", null, ("table", table.Table), ("rows", "of the previous rule, new harvests count by the new one"), ("next start", "listens first and tries again"), ("why", why)));
                 Resurgence.ErrorReports.Capture(e, "refill after the start");
             }
     }

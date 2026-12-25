@@ -126,7 +126,7 @@ public static class Aggregates
     }
 
     /// <summary>In the caller's transaction, at a start that may fill after it listens (<paramref name="deferred"/>: `serve`): a table that was filled whole under another rule, whose rows stand in under this one
-    /// (<see cref="IAggregate.StandsIn"/>), is left as it is and added to <paramref name="deferred"/> for <see cref="Refill"/>. Its mark becomes <see cref="Pending"/> and the rule it was filled under, with this transaction: after a server stopped
+    /// (<see cref="IAggregate.StandsIn"/>), is left as it is and added to <paramref name="deferred"/> for <see cref="Refill"/>. Its mark becomes <see cref="Pending"/> and the rule of this start, with this transaction (the next start compares with that rule, not the older one: what this one dropped may have lost rows since): after a server stopped
     /// before the refill, or a refill that failed, the next start listens and tries again, and a rollback to the previous server finds no mark of its own and fills the table before it listens. Never across a change of who is counted (`;counted`): those rows would show others what is left out for them.</summary>
     internal static bool Defer(Db con, IAggregate aggregate, string fingerprint, List<IAggregate>? deferred)
     {
@@ -135,7 +135,7 @@ public static class Aggregates
         var filled = mark.StartsWith(Pending, StringComparison.Ordinal) ? mark[Pending.Length..] : mark;
         if (filled.EndsWith(counted, StringComparison.Ordinal) != fingerprint.EndsWith(counted, StringComparison.Ordinal)
             || !aggregate.StandsIn(filled.Replace(counted, ""), fingerprint.Replace(counted, ""))) return false;
-        con.Exec("UPDATE aggregate_marks SET fingerprint = ? WHERE name = ?", Pending + filled, aggregate.Table);
+        con.Exec("UPDATE aggregate_marks SET fingerprint = ? WHERE name = ?", Pending + fingerprint, aggregate.Table);
         deferred.Add(aggregate);
         Console.WriteLine($"{aggregate.Table}: its rule changed: the rows of the previous one are served until it is filled again after the start");
         return true;
