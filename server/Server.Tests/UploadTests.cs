@@ -1276,4 +1276,20 @@ public class UploadTests : StateTestBase, IAsyncLifetime
         Assert.Equal("review", (await Send(uploads, player, Own("ok.zip", "3.0"))).Kind);
         Assert.Empty(lines);
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ABackupThatEndsAfterTheAccountsDeleteLeavesNoFile(bool backup)
+    {
+        var uploads = new Uploads(state, tmp);
+        var bytes = backup ? File.ReadAllBytes(Zip(TestZip.Own(), "mine.zip")) : [1, 2, 3];  // kept for review, or kept as refused
+        var id = uploads.Start(player)!;
+        await uploads.Part(player, id, 0, new MemoryStream(bytes));
+        new Uploads(state, tmp).Delete(player);
+        var outcome = await uploads.Finish(player, id);
+        Assert.Equal((401, "signed_out"), (outcome.Status, outcome.Kind));
+        foreach (var folder in (string[])["restores", "refused"])
+            Assert.False(Directory.Exists(Path.Combine(tmp, folder, player.ToString())), folder);
+    }
 }

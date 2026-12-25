@@ -30,10 +30,10 @@ public sealed class MockMissionsService(string? mock = null) : IMissionsService
 
     readonly List<Mission> missions =
     [
-        Make(1, "Active Mission 01", "active", 0) with { Placed = [Reserves[0]], Objectives = [new("Harvest 3 different Test Deer", true), new("Spot a Test Deer", true),
+        Make(1, "Active Mission 01", "active", 0) with { Solo = true, Placed = [Reserves[0]], Objectives = [new("Harvest 3 different Test Deer", true), new("Spot a Test Deer", true),
             new("Harvest 5 different Test Deer", false, Progress: new(3, 5)), new("Harvest two Test Deer within 5 minutes of one another", false, Progress: new(0, 2)),
             new("Harvest a Test Deer with the Compound Bow \"Test Falcon\"", false, ["Compound Bow \"Test Ember\"", "Compound Bow \"Test Falcon\"", "Test Orion Rifle (Camo, Engraved, Wood)", "Test Vega Carbine", "Test Hollow Pistol (Plain, Dusk)", "Test Pump Shotgun (Carbon, Snow, Wood)", "Test Elk Rifle", "Test Elk Rifle II (Camo, Wood)", "Test Duck Gun (Plain, Royal)", "Test Recurve Bow"])] },
-        .. Enumerable.Range(1, 19).Select(n => Make(10 + n, $"Available Mission {n:00}", "available", n)),
+        .. Enumerable.Range(1, 19).Select(n => Make(10 + n, $"Available Mission {n:00}", "available", n) with { Solo = n == 2 }),
     ];
 
     readonly List<MissionPack> packs = Names.Species.Select(s => (Name: s.Name + " Missions", Species: (string?)s.Name)).Concat(Enumerable.Range(1, 20).Select(n => (Name: $"Special Pack {n:00}", Species: (string?)null))).OrderBy(n => n.Name)

@@ -660,11 +660,11 @@ public class PresentsTests : StateTestBase
         Assert.Equal(gm, Gm(ME));
         using (var con = state.Store.Open(ME))
             Assert.Equal(1L, con.Scalar("SELECT COUNT(*) FROM event_prizes WHERE account_id = $a"));  // its row stays: a second `admin event-prizes --apply` must not pay the em$ again
-        Assert.Equal(1L, Prizes());  // the tier paid in gm$ is still recorded
+        Assert.Equal((1, 2L), (Owned(ME, 901), Prizes()));  // the beanie got here stays (#1924), so both tiers stay recorded
         Hb(ME);
         Hb(ME);
-        Assert.Equal(gm, Gm(ME));  // and is not paid again
-        Assert.Equal(2L, Prizes());
+        Assert.Equal(gm, Gm(ME));  // and neither is paid or given again
+        Assert.Equal((1, 2L), (Owned(ME, 901), Prizes()));
 
         long Prizes() { using var con = state.Store.Open(ME); return (long)con.Scalar("SELECT COUNT(*) FROM present_prizes WHERE account_id = $a")!; }
     }

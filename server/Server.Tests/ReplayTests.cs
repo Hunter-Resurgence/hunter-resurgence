@@ -664,6 +664,25 @@ public class ReplayTests : IAsyncLifetime
         Same(("<html><body></body></html>"u8.ToArray(), "mirror"), await R("GET", "game_web.test", "/client"));
     }
 
+    // #1972: what the launcher's switches say (LauncherBridgeTests: 14 and 15) is read by a script that runs before anything else of the page
+    [Fact]
+    public async Task TheInGamePageReadsItsSizeFromTheGamesBrowserFirst()
+    {
+        var f = Path.Combine(mirror, "game_web.test", "client/index.html");
+        Directory.CreateDirectory(Path.GetDirectoryName(f)!);
+        File.WriteAllText(f, "<!doctype html><html><HEAD lang=\"en\"><link rel=\"stylesheet\" href=\"/a.css\"></HEAD><body></body></html>");
+        var page = Encoding.UTF8.GetString((await R("GET", "game_web.test", "/client")).Body);
+        Assert.StartsWith("<!doctype html><html><HEAD lang=\"en\"><script>(function(){try{", page);  // before the style sheet, so before the first paint
+        Assert.SkipUnless(HasNode(), "node is not installed");
+        var script = System.Text.RegularExpressions.Regex.Match(page, "<script>(.*?)</script>").Groups[1].Value;
+        // a stub page per run: the fixed-width size the browser answers, the window's width and height, a probe that throws; [viewport tag, elements left in the page]
+        var lines = await Node("var run=function(size,innerWidth,innerHeight,fails){var tag=null,left=0,document={documentElement:{appendChild:function(p){left++;return p},removeChild:function(){left--}},"
+            + "createElement:function(){return{style:{}}},head:{appendChild:function(m){tag=m.name+' '+m.content}}},getComputedStyle=function(){if(fails)throw 1;return{fontSize:size+'px'}};"
+            + script + ";return[tag,left]};console.log(JSON.stringify([run(13,1920,1080),run(16,1920,1080),run(14,1920,1080),run(15,1920,1080),run(15,1920,768),run(15,1280,1080),run(15,1920,300),run(15,1920,1080,true)]))");
+        static string Tag(string k) => $"[\"viewport initial-scale={k},minimum-scale={k},maximum-scale={k},user-scalable=no\",0]";
+        Assert.Equal($"[[null,0],[null,0],{Tag("1.25")},{Tag("1.5")},{Tag("1.0816901408450703")},{Tag("1.25")},{Tag("1")},[null,0]]", Assert.Single(lines).Trim());
+    }
+
     [Fact]
     public async Task TestTheInGamePageFinishesLoadingBeforeItsScriptsAndStyleSheets()
     {
