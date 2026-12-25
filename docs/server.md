@@ -535,6 +535,19 @@ The harvest, spot and clue events of a carcass also get a row in `harvest_flags`
 
 `admin carcasses [--apply]` corrects what was stored of the elk carcass before the server knew it (none of the doe is ever stored, provided the release goes in this order: the server first, then the launcher, then `min_launcher`, then the package with the doe; `admin carcasses` cannot repair a doe picked up before the server knew it): the kill, its harvest page and event, the sighting, the flag rows above and what the carcass itself added to the statistics of its hunt (the rest of the hunt is not counted again), with the achievement counters those statistics gave (a larger counter and every earned time stay) and the hunterscore points they gave. gm$, missions, boards and competitions never had one (a carcass has no score and no mission accepts it). One JSON line per row or value that changes, `from` and `to` for each statistics counter, achievement and hunterscore, printed account by account, and a total line with the number per kind; without `--apply` it only reads and holds no write lock. Each account with a carcass is written in its own short transaction, so players may hunt meanwhile; a second `--apply` changes nothing.
 
+## A heartbeat sent again
+
+The game keeps a heartbeat's events until it is answered. When the server has stored them and only the answer is lost (the connection breaks, the server ends between the two, or it answers after the game's 60 s), the next heartbeat brings the same events again, first and unchanged, before the newer ones. They are stored and counted once (#2375):
+
+- With each heartbeat the server keeps a mark of its event list: how many events and their SHA-256 (table `heartbeat_marks`, one row per account, replaced each time, in the heartbeat's own transaction). A heartbeat without events removes it: the game holds nothing back.
+- When the next heartbeat begins with exactly that list, those events are skipped: not stored, and no kill, harvest, payment, skill, statistic, mission or stack changes. The newer events behind them are handled as usual.
+- A skipped photo request is answered with its upload link again, so the picture still arrives. A pickup or shed antler is not skipped: it counts once anyway, and the game waits for its score.
+- A list is skipped only when it holds an event that names an animal or a shot. **A lone use of an item, a moved stack and the like can still count twice**: two real ones can look the same.
+- The other answers of the lost heartbeat (a balance, a discarded photo) are not sent again; toasts and scores queued for the next heartbeat still come.
+- Not caught: a heartbeat of the same account from another game in between (the mark is the account's).
+
+A restart keeps the marks. A deleted account's goes with it.
+
 ## Harvest checks
 
 The server took the numbers of a harvest as the game sent them (#1975). Each harvest the heartbeat stores, and each pickup, is now checked before it counts; a multiplayer harvest credited to the shooter (#1041) is checked on the shooter's account, against his hunt.
@@ -545,7 +558,7 @@ The server took the numbers of a harvest as the game sent them (#1975). Each har
 | `distance` | a hit's shot distance is beyond its ammunition's `ammo_max_range` plus `distance_margin_m` | a negative distance |
 | `hits` | a hit came before the hunt began, its weapon (or one of its family) or ammunition is not among the account's items now, or the harvest has more hits than `max_hits` | no |
 | `timing` | it arrives more than the heartbeat timeout after its hunt ended (not a credited harvest: the shooter's hunt may have been closed as stale while the credit window was open), it is harvest number `harvests_per_hunt` + 1 of the hunt, or `harvests_per_hour` + 1 of the hour | it belongs to no hunt |
-| `duplicates` | the same animal (individual and species, since its last sighting) was harvested before in the hunt; usually the game sending the same harvest again, not a forged one: under `flag` the copy is paid a second time, under `refuse` (the default) it pays nothing and counts nowhere | yes |
+| `duplicates` | the same animal (individual and species, since its last sighting) was harvested before in the hunt; usually the game sending the same harvest again, not a forged one (a whole [heartbeat sent again](#a-heartbeat-sent-again) is caught before this check): under `flag` the copy is paid a second time, under `refuse` (the default) it pays nothing and counts nowhere | yes |
 | `pickups` | its type is not among the connect reply's collectables (skipped when it lists none) | no |
 
 What the server already does in place of a check: the score is computed by the server from its own trophy event 22, not taken from the game; the loadout and the ammunition are judged by the ammunition rules (`AmmoCheck`); an event is stored only under the account of the token that sent it; a repeated pickup counts once (until update 7). Not checked: body parts; a pickup's count (`count_per_area` is per area, and a hunt crosses many); a pickup's id (the connect reply's gamezones are not reserve ids). The connect reply's collectables are the install's connect sample's (the server adds none), so every hunt is judged against that list; content that places another collectable needs it there.
