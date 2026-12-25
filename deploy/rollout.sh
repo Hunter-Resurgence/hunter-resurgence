@@ -1,6 +1,6 @@
 #!/bin/sh
 # Rolls the stack in the current folder (~/web: compose.yml, .env) out to the images of commit $1 (the punch-through image of commit $2, default $1: the last commit that changed server/natpt, so an unchanged natpt is not recreated) and checks it: every container running, the website and the server answering through Caddy
-# within $bound seconds of the start, then two real pages answering 200 within 1 s. Otherwise, when the server is what fails and the previous server image opens the database, puts the WEB_TAG, SERVER_TAG and NATPT_TAG that ran before
+# within $bound seconds of the start, then two real pages answering 200 within 1 s. Otherwise, when the server is what fails, the release's rollback level is not higher than the running one's and the previous server image opens the database, puts the WEB_TAG, SERVER_TAG and NATPT_TAG that ran before
 # back, starts those and exits 1; in every other case it keeps the new images and exits 1 saying what failed and whether the release is in place (docs/deploy.md, "Deploys").
 # After a healthy roll-out it removes the old images (docs/deploy.md, "Images on the VPS"). With ROLLOUT_ID it also records the downtime gap, the cut hunts and the time until /stats/online
 # answers under 1 s again (docs/deploy.md, "The roll-out's record"); `rollout.sh wait <ROLLOUT_ID>` prints that record.
@@ -177,6 +177,7 @@ start_server=$(printf '%s\n' "$start_tags" | sed -n 's/^SERVER_TAG=//p')
 start_level=$(sed -n 's/^SERVER_LEVEL=//p' .env)
 back=$start_tags back_server=$start_server back_level=$start_level noback=
 level_of() { awk -v s="$1" '$2 == s && $4 ~ /^[0-9]+$/ {l = $4} END {print l}' versions 2> /dev/null; }
+highest() { printf '%s\n' "$@" | awk '/^[0-9]+$/ && $1 + 0 >= m + 0 {m = $1} END {print m}'; }
 # the KEY=value lines on stdin and the level $1 (empty: none) into .env in one write, so that a script stopped on the way does not leave the tags of one version with the level of another
 set_env() {
 	script=
@@ -226,7 +227,7 @@ if [ "$mode" = rollback ]; then
 	EOF
 	[ -n "$natpt" ] || refuse "$sha ran directly before $back_server but never passed its checks. ${choose:-}"
 	# the higher of the two: .env may hold the level of an older version after its tags were edited by hand
-	running_level=$(printf '%s\n' "$back_level" "$(level_of "$back_server")" | awk '/^[0-9]+$/ && $1 + 0 >= m + 0 {m = $1} END {print m}')
+	running_level=$(highest "$back_level" "$(level_of "$back_server")")
 	case $level in ''|*[!0-9]*) refuse "the rollback level of $sha is not recorded, so nobody knows whether it may run on today's data (docs/deploy.md, \"Rollback\")";; esac
 	case $running_level in ''|*[!0-9]*) refuse "the rollback level of the running $back_server is not recorded (docs/deploy.md, \"Rollback\")";; esac
 	[ "$level" -ge "$running_level" ] || refuse "$sha (rollback level $level) must not run on the data of $back_server (level $running_level): see the notes of the releases in between and docs/deploy.md, \"Rollback\""
@@ -246,6 +247,15 @@ else
 			back_level=$r_level
 		else
 			noback="$r_from ran before it, but its rollback level (${r_level:--}) is not known to be at least the one of $sha (${start_level:--}), see docs/deploy.md, \"Rollback\""
+			not_back=$r_from
+		fi
+	else
+		# a release with a higher level may write what the running server must not run on, so it is not put back when the release fails. No level recorded for the running version: it is
+		# from before any was, so 1, the number deploy/rollback-level began with.
+		running_level=$(highest 1 "$start_level" "$(level_of "$start_server")")
+		if [ -n "$level" ] && [ "$level" -gt "$running_level" ]; then
+			noback="$start_server ran before it, but the rollback level of $sha ($level) is higher than the one it ran at ($running_level): it may have changed the stored data, see docs/deploy.md, \"Rollback\""
+			not_back=$start_server
 		fi
 	fi
 fi
@@ -447,7 +457,7 @@ if server_healthy; then # the new server runs (its pages may be slow) and may ha
 fi
 if [ -n "$noback" ]; then
 	echo "::error::the server of $sha fails and nothing is put back, .env stays on it: $noback. On the VPS, in ~/web:"
-	manual "do not start $r_from on this data, even when the schema number is the same: go back only with the database copy from before the deploy"
+	manual "do not start $not_back on this data, even when the schema number is the same: go back only with the database copy from before the deploy"
 	exit 1
 fi
 # how the messages call the two sides: in a rollback "previous" would mean the release being left

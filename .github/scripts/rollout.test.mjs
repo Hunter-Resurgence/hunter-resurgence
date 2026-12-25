@@ -345,11 +345,48 @@ test('by hand, the copied level file belongs to another commit: the level stays 
   assert.equal(read(dir, 'versions'), levelled(['b', 1], ['c', 1], ['d']));
 });
 
-test('a roll-out the server fails puts the previous level back with the previous tags', () => {
-  const dir = released('c', 1, [['c', 1]], { 'rollback-level': '2\n' });
-  assert.equal(rollout(dir, ['e'], { ROLLOUT_ID: '12-1', PACE: '10', PS: restarting }).status, 1);
+/** The first deploy of `e` at rollback level `level` onto `c` at level `running` (none: from before levels were recorded), its server failing, then the same run again. */
+function failedDeploys(running, level) {
+  const dir = released('c', running, [['b', running], ['c', running]], { 'rollback-level': `${level}\n` });
+  const deploy = () => {
+    writeFileSync(join(dir, 'log'), '');
+    const r = rollout(dir, ['e'], { ROLLOUT_ID: '12-1', PACE: '10', PS: restarting });
+    assert.equal(r.status, 1, r.out);
+    return { out: r.out, env: read(dir, '.env'), log: read(dir, 'log') };
+  };
+  return [deploy(), deploy()];
+}
+
+test('a failed release at the running rollback level is put back with that level, on every run', () => {
+  for (const [running, level] of [[1, 1], [2, 2], [undefined, 1]]) {
+    for (const { out, env, log } of failedDeploys(running, level)) {
+      assert.match(out, /::error::the previous server opens the database: back to the previous images/);
+      assert.match(env, /^SERVER_TAG=c$/m);
+      assert.equal(env.match(/^SERVER_LEVEL=(.*)$/m)?.[1], running?.toString());
+      assert.match(log, /compose stop/);
+    }
+  }
+});
+
+test('a failed release with a higher rollback level is left as it is, on every run, and says why', () => {
+  for (const [running, level, was] of [[1, 2, 1], [undefined, 2, '-']]) {
+    const [first, second] = failedDeploys(running, level);
+    assert.match(first.out, /nothing is put back[^\n]*rollback level of e \(2\) is higher than the one it ran at \(1\)/);
+    assert.match(second.out, new RegExp(`nothing is put back[^\\n]*rollback level \\(${was}\\)[^\\n]*the one of e \\(2\\)`));
+    for (const { out, env, log } of [first, second]) {
+      assert.match(out, /do not start c on this data, even when the schema number is the same: go back only with the database copy/);
+      assert.match(env, /^SERVER_TAG=e$/m);
+      assert.match(env, /^SERVER_LEVEL=2$/m);
+      assert.doesNotMatch(log, /compose (stop|run)/);
+    }
+  }
+});
+
+test('a release run by hand with no recorded level counts as no higher', () => {
+  const dir = released('c', 1, [['b', 1], ['c', 1]]);
+  const r = rollout(dir, ['e'], { PACE: '10', PS: restarting });
+  assert.match(r.out, /back to the previous images/);
   runs(dir, 'c', 1);
-  assert.doesNotMatch(read(dir, '.env'), /SERVER_LEVEL=2/);
 });
 
 test('rollback goes to the healthy version before, with its level, from the images on the host', () => {
@@ -590,7 +627,7 @@ const table = [
   ['job1', ['e'], 'server fails', 'c 1', '-'],
   ['job1', ['e'], 'pages slow', 'e 1', 'c'],
   ['job1', ['e'], 'stopped after up', 'e 1', 'c'],
-  ['job2', ['e'], 'server fails', 'c 1', '-'],
+  ['job2', ['e'], 'server fails', 'e 2', '-'], // c must not run on what e wrote
   ['job2', ['e'], 'pages slow', 'e 2', '-'],
   ['first', ['e'], 'pull fails', 'c', '-'],
   ['first', ['e'], 'server fails', 'c', '-'],
