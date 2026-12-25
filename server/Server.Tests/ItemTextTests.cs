@@ -228,7 +228,8 @@ public class ItemTextTests : StateTestBase
             {"species": [{"id": 1, "name": "Test Deer (Typical)", "define": "TEST_DEER"}, {"id": 2, "name": "Test Fox", "define": "TEST_FOX"}],
              "reserves": [{"id": 1, "name": "Test Valley"}], "locations": [{"id": 101, "name": "Old Mill", "reserve": 1, "description": "A lodge.<br/><b>Common Prey</b>"}], "items": []}
             """;
-        var texts = new ItemTexts(new(new() { ["de"] = new() { ["s1.name"] = "Testhirsch (Typical)", ["r1.name"] = "Testtal", ["l101.name"] = "Alte Mühle", ["l101.desc"] = "Eine Hütte.<br/><b>Häufige Beute</b>" } }, []));
+        var texts = new ItemTexts(new(MissionTexts.Languages.ToDictionary(l => l, l => new Dictionary<string, string>
+        { ["s1.name"] = $"{l} Hirsch (Typical)", ["r1.name"] = $"{l} Tal", ["l101.name"] = $"{l} Mühle", ["l101.desc"] = $"{l} Hütte.<br/><b>Beute</b>" }), []));
         state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false) { ItemTexts = texts };
         var recorded = Encoding.UTF8.GetBytes(Named);
 
