@@ -42,7 +42,7 @@ public static class Evidence
         table == "accounts" ? ["id"] : [.. columns.Where(c => AccountColumns.Contains(c) && !(table == "messages" && c == "sender"))];
 
     /// <summary>Write <c>evidence/&lt;account&gt;-&lt;UTC time&gt;.zip</c> under <paramref name="dataDir"/> (whole or not at all) and return its file name.
-    /// A picture or waiting shot that cannot be read (or is listed but gone) fails the whole archive: the caller refuses the delete.</summary>
+    /// A picture that cannot be read (or is listed but gone) fails the whole archive: the caller refuses the delete.</summary>
     public static string Write(Store store, IPhotoStore photos, string dataDir, long account, DateTimeOffset now)
     {
         var dir = Path.Combine(dataDir, Folder);
@@ -81,7 +81,7 @@ public static class Evidence
         return name;
     }
 
-    // the files the delete would remove with the account (State.DropShotFiles)
+    // the files the delete would remove with the account (State.DropShotFiles); one that cannot be read fails the archive, as a picture does
     static void AddShots(ZipArchive zip, Store store, string dataDir, long account)
     {
         List<(long Id, string Sha)> waiting;
