@@ -323,9 +323,9 @@ public static class GameApi
                .Body<UserForm>(Form).Produces(200, contentType: "application/json");
             // the season the original's pages read: the current one
             api.MapExactPost(game, APPLICATION, r => s.CatalogueFile is not { } catalogue ? null
-                    : s.Online ? new(200, Json(), State.WithGmPrices(s.WithSeason(s.Localized(catalogue, MissionTexts.RequestLanguage(r)))), "patch") : DataReply(catalogue))
+                    : s.Online ? new(200, Json(), State.WithGmPrices(s.WithSeason(s.Localized(s.VisibleCatalogue(catalogue), MissionTexts.RequestLanguage(r)))), "patch") : DataReply(catalogue))
                .WithName("Application").WithSummary("The application catalogue, with the current leaderboard season and the missions, items, bundles, species, reserves and places in the game's language")
-               .WithDescription("The `catalogue.json` file with `season` the current leaderboard season ([docs/server.md](server.md#leaderboards-and-seasons)) and, for the request's `lang` (`de_DE`), the titles, descriptions and objectives of the missions and mission groups ([docs/server.md](server.md#mission-texts)) and the names, variants and descriptions of the items and bundles and the names of the species, reserves and places ([docs/server.md](server.md#item-texts)) in that language; items without a gm$ price carry 17 × their em$ price as `silver_price` (docs/server.md#the-store-catalogue); a local server sends the file unchanged.")
+               .WithDescription("The `catalogue.json` file with `season` the current leaderboard season ([docs/server.md](server.md#leaderboards-and-seasons)) and, for the request's `lang` (`de_DE`), the titles, descriptions and objectives of the missions and mission groups ([docs/server.md](server.md#mission-texts)) and the names, variants and descriptions of the items and bundles and the names of the species, reserves and places ([docs/server.md](server.md#item-texts)) in that language; missions of events that are not running, and the packs then left empty, are left out (docs/server.md#hidden-event-missions); items without a gm$ price carry 17 × their em$ price as `silver_price` (docs/server.md#the-store-catalogue); a local server sends the file unchanged.")
                .Produces(200, contentType: "application/json");
             api.MapExactPost(game, AVATARS, r => !s.Online ? DataReply(s.AvatarsFile) : s.AvatarListReply(s.Authenticate(r.Tokens(), r.Ip)) is not { } list ? null : new(200, JsonAnyOrigin(), list, "state"))
                .WithName("Avatars").WithSummary("The game's avatars, the store's included")
@@ -610,7 +610,7 @@ public static class GameApi
                                   + "or a player he is in a multiplayer game with while both are in it; the lodges of another player are sent without his locked ones. Anyone else, an unknown or banned user id gets the empty reply. Also at `/v1/game/user/<id>/lodges` (the current build).")
                  .PathParams(("id", "user id")).Produces(200, contentType: "application/vnd.game.user.trophy_lodge.lodge+json; type=collection");
             apiv2.MapGet("/game/user/{id}/lodges/{lodge}", restored).WithName("Lodge").WithSummary("One lodge of a player")
-                 .WithDescription("As Lodges; 404 for a lodge the account has not, and for a locked lodge of another player. Also at `/v1/game/user/<id>/lodges/<lodge>` (the current build).")
+                 .WithDescription("As Lodges, but without the rack slots (`weapon_slots`) of weapons the owner has no item of; 404 for a lodge the account has not, and for a locked lodge of another player. Also at `/v1/game/user/<id>/lodges/<lodge>` (the current build).")
                  .PathParams(("id", "user id"), ("lodge", "lodge id")).Produces(200, contentType: "application/vnd.game.user.trophy_lodge.lodge+json");
             api.MapGet("/v1/game/user/{id}/lodges", restored).ExcludeFromDescription();  // the current build's paths of the same pages
             api.MapGet("/v1/game/user/{id}/lodges/{lodge}", restored).ExcludeFromDescription();

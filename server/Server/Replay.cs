@@ -385,6 +385,8 @@ public static class Replay
             RenameCooldownDays = (int?)cfg["rename_cooldown_days"] ?? State.DefaultRenameCooldownDays, ReadRefusePerDay = (int?)cfg["read_refuse_per_day"] ?? 0
         };
         Configure(state, cfg);
+        if (state.UnknownEventMissions.Length > 0) log?.WriteLine($"facts: WARNING the catalogue lacks, so ignored: {state.UnknownEventMissions}");
+        foreach (var line in state.EventMissionLines()) log?.WriteLine(line);
         if (state.JudgesPlaces && !File.Exists(missionAreas)) log?.WriteLine($"{State.MissionAreasFile}: WARNING not found in data_dir, a \"place\" condition is met only where the game says the player entered");
         if (state.UnusedMissionAreas is { Length: > 0 } unused) log?.WriteLine($"{State.MissionAreasFile}: WARNING no harvest, spot or clue objective asks for {string.Join(", ", unused)}: is the name right?");
         if (cfg["session_rules"] is JsonObject sessionRules) state.Guard.Modes = SessionRules.Of(sessionRules);
@@ -401,7 +403,7 @@ public static class Replay
         catch (InvalidDataException bad) { state.BountyRefusal = bad.Message; Console.WriteLine($"bug_bounty: not applied, nothing is paid: {bad.Message}"); }
         try { state.LoadDailyLinks(cfg["daily_links"]); }
         catch (InvalidDataException bad) { Console.WriteLine($"daily_links: not applied, none are in force: {bad.Message}"); }  // an item the catalogue lacks; the file's shape was checked with the settings
-        state.LoadCompetitions(cfg["competitions"], fill: migrate);  // a species, coat, reserve or weapon the server does not know stops the start (InvalidDataException); a changed definition refills competition_entries
+        state.LoadCompetitions(cfg["competitions"], fill: migrate, again: upkeep);  // a species, coat, reserve or weapon the server does not know stops the start (InvalidDataException); a changed definition refills competition_entries
         if (!upkeep)
             return state;
         state.MigratePhotoNames();  // every server: a photo stored under its old, guessable name gets its token name

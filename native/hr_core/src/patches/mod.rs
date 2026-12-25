@@ -8,6 +8,7 @@ use crate::game::Game;
 
 pub mod animation_list;
 pub mod antler_location;
+pub mod arrow_bone;
 pub mod body_remove;
 pub mod carcass_feeding;
 pub mod coat_table;
@@ -29,12 +30,14 @@ pub mod joint_guard;
 pub mod key_bindings;
 pub mod lodge_far;
 pub mod lodge_flag;
+pub mod lodge_floor;
 pub mod lodge_join;
 pub mod lodge_recount;
 pub mod lodge_visibility;
 pub mod log_lock;
 pub mod lost_track;
 pub mod migration_spot;
+pub mod mission_call;
 pub mod pellet_organs;
 pub mod predator_self;
 pub mod rabbit_sound;
@@ -45,6 +48,9 @@ pub mod shot_weapon_name;
 pub mod spawn_fuel;
 pub mod species_kin;
 pub mod species_slots;
+pub mod stuck_death;
+pub mod track_fade;
+pub mod trophy_drag;
 #[cfg(test)]
 mod vectors;
 pub mod wide_view;
@@ -170,6 +176,11 @@ pub fn apply_all(
     tell(report, "lodge_far", lodge_far::LodgeFar::KNOWN.apply(game));
     tell(
         report,
+        "lodge_floor",
+        lodge_floor::LodgeFloor::KNOWN.apply(game),
+    );
+    tell(
+        report,
         "lodge_visibility",
         lodge_visibility::LodgeVisibility::KNOWN.apply(game),
     );
@@ -182,6 +193,11 @@ pub fn apply_all(
         report,
         "remote_kill",
         remote_kill::RemoteKill::KNOWN.apply(game),
+    );
+    tell(
+        report,
+        "stuck_death",
+        stuck_death::StuckDeath::KNOWN.apply(game),
     );
     tell(
         report,
@@ -207,6 +223,26 @@ pub fn apply_all(
         report,
         "animation_list",
         animation_list::AnimationList::KNOWN.apply(game),
+    );
+    tell(
+        report,
+        "track_fade",
+        track_fade::TrackFade::KNOWN.apply(game),
+    );
+    tell(
+        report,
+        "trophy_drag",
+        trophy_drag::TrophyDrag::KNOWN.apply(game),
+    );
+    tell(
+        report,
+        "arrow_bone",
+        arrow_bone::ArrowBone::KNOWN.apply(game),
+    );
+    tell(
+        report,
+        "mission_call",
+        mission_call::MissionCall::KNOWN.apply(game),
     );
     if start.frameless {
         tell(
@@ -348,6 +384,7 @@ mod tests {
         }
         let mut fixes = with_checks!(
             animation_list::AnimationList,
+            arrow_bone::ArrowBone,
             body_remove::BodyRemove,
             carcass_feeding::CarcassFeeding,
             coat_table::CoatTable,
@@ -363,11 +400,13 @@ mod tests {
             joint_guard::JointGuard,
             lodge_far::LodgeFar,
             lodge_flag::LodgeFlag,
+            lodge_floor::LodgeFloor,
             lodge_join::LodgeJoin,
             lodge_recount::LodgeRecount,
             lodge_visibility::LodgeVisibility,
             lost_track::LostTrack,
             migration_spot::MigrationSpot,
+            mission_call::MissionCall,
             pellet_organs::PelletOrgans,
             predator_self::PredatorSelf,
             rabbit_sound::RabbitSound,
@@ -376,6 +415,9 @@ mod tests {
             shot_scale::ShotScale,
             shot_weapon_name::ShotWeaponName,
             spawn_fuel::SpawnFuel,
+            stuck_death::StuckDeath,
+            track_fade::TrackFade,
+            trophy_drag::TrophyDrag,
             wide_view::WideView,
         );
         fixes.push(fix(
@@ -399,7 +441,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 34);
+        assert_eq!(fixes.len(), 40);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes

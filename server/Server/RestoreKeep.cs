@@ -38,9 +38,8 @@ public sealed partial class State
         rows.Max(row => Held(key => row[key]).Count())
         + (rows.Any(row => Py.IsStr(row["name"]) && (string)row["name"]! != typeName) ? 1 : 0);
 
-    /// <summary>What is left for the lodges once the copies are put back (<see cref="KeepLodges"/>, after the restore's lodges and trophies): the rows of <see cref="BoughtHere.Lodges"/>, what became of each copy's old guid (its new guid,
-    /// or null when the copy was not kept), and for each lodge item how many copies were put back, with its type's name.</summary>
-    internal sealed record KeptLodges(List<(string Source, string Id, string Node)> Rows, Dictionary<long, long?> Guids, Dictionary<long, (int Copies, string Name)> Types);
+    /// <summary>What is left for the lodges once the copies are put back (<see cref="KeepLodges"/>, after the restore's lodges and trophies): the rows of <see cref="BoughtHere.Lodges"/> and for each lodge item how many copies were put back, with its type's name.</summary>
+    internal sealed record KeptLodges(List<(string Source, string Id, string Node)> Rows, Dictionary<long, (int Copies, string Name)> Types);
 
     /// <summary>The copies of <paramref name="held"/> (bought here, and for an archive claim won or given here) are put back next to the restored items, inside the restore's transaction, after the restored items and the wallet are written (<see cref="Restorer"/>). In their order, a copy is kept (slot 0, a
     /// stack's units as they were, a new guid) unless it would put the account over its item's limit (<see cref="OverOwnLimit"/>; never an ammunition, a license or a fuel: <see cref="Unlimited"/>), or is a lodge item of a type the restore brings
@@ -50,7 +49,7 @@ public sealed partial class State
     {
         var restored = restoredLodgeTypes.OfType<long>().ToHashSet();
         var (kept, dropped, rewards, em, gm) = (0, 0, 0, 0L, 0L);
-        var result = new KeptLodges(held.Lodges, [], []);
+        var result = new KeptLodges(held.Lodges, []);
         foreach (var g in held.Copies.GroupBy(c => c.ItemId).OrderBy(g => g.Key))
         {
             var (lodge, put) = (facts.LodgeOfItem(g.Key), 0);
@@ -59,7 +58,6 @@ public sealed partial class State
                 if (lodge is not null && restored.Contains(c.ItemId) || !Unlimited(c.ItemId) && OverOwnLimit(con, c.ItemId, 1))
                 {
                     if (c.Currency is not null) dropped++;
-                    result.Guids[c.Guid] = null;
                     if (refund && c is { Currency: { } money, Paid: > 0 } && AddCurrency(con, money, c.Paid, REFUNDED + ItemName(c.ItemId), [c.ItemId]) is not null)
                         (em, gm) = money == "em" ? (em + c.Paid, gm) : (em, gm + c.Paid);
                     continue;
@@ -75,7 +73,6 @@ public sealed partial class State
                     PlayerRows.MarkBought(con, guid, c.ItemId, currency, c.Paid, c.Ts);
                 }
                 else rewards++;
-                result.Guids[c.Guid] = guid;
                 put++;
             }
             if (lodge is { } type) result.Types[g.Key] = (put, type.Name);
@@ -85,9 +82,8 @@ public sealed partial class State
         return result;
     }
 
-    /// <summary>The server-made lodges come back, after the restore's own lodges, items and trophies are written. First every slot that no longer holds anything of the account is emptied. A rack slot (`weapon_id`) that
-    /// named the old guid of a kept copy names its new guid, one that named a dropped copy is empty, and one that names neither a guid of a copy kept here nor an item id the account owns is empty too (so it never points at a restored copy that
-    /// happens to share the old guid). An animal slot keeps its trophy only when the account still has it (a trophy row or a harvest) and no restored lodge mounts it.
+    /// <summary>The server-made lodges come back, after the restore's own lodges, items and trophies are written. First every slot that no longer holds anything of the account is emptied. A rack slot (`weapon_id`, an item type id)
+    /// whose type the account has no item of is empty. An animal slot keeps its trophy only when the account still has it (a trophy row or a harvest) and no restored lodge mounts it.
     /// Then, of each lodge item's type, as many lodges are written as copies of it were put back, both rows under the id they had: the most used by what stays in them (<see cref="LodgeUse"/>), then the newest. No lodge is tied to one copy:
     /// the lodges of a type are all alike but for what the player did with them. The others are dropped: their ids are retired (`restore_keep`) and the trophies mounted in them are the account's again, unmounted (a harvest made here is a
     /// trophy by its own row, the lodge's slots were all that held it). A restored lodge is never touched.</summary>
@@ -104,11 +100,8 @@ public sealed partial class State
         foreach (var (_, _, node) in lodges)
         {
             foreach (var slot in (node["weapon_slots"] as JsonArray ?? []).OfType<JsonObject>())
-                if (IdOf(slot["weapon_id"]) is { } w and not 0)
-                {
-                    if (kept.Guids.TryGetValue(w, out var now)) slot["weapon_id"] = now;
-                    else if (!items.Contains(w)) slot["weapon_id"] = null;
-                }
+                if (WireId(slot["weapon_id"], "weapon_id") is { } w and not 0 && !items.Contains(w))  // an item type id, never a copy's guid: the new guids of the copies change nothing here
+                    slot["weapon_id"] = null;
             foreach (var slot in (node["animal_slots"] as JsonArray ?? []).OfType<JsonObject>())
                 if (TrophyId(slot["trophy_id"]) is { } t && !(trophies.Contains(Py.Str(t)) && !mounted.Contains(Py.Str(t))))
                 {

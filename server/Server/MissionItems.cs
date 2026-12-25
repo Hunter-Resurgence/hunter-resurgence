@@ -194,7 +194,7 @@ public sealed partial class State
         }
         var eventMissions = new List<MissionDef>();
         // the running event's own missions, by its list: another event may name them too
-        var own = running is null ? [] : Ids(facts.EventOf(running.Name)?["missions"]).ToHashSet();
+        var own = running is null ? [] : MissionsOfEvent(running.Name).ToHashSet();
         foreach (var m in missions.Values.OrderBy(m => m.Id))
         {
             var ofEvent = EventOfMission(m.Id) is not null;

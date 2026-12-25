@@ -46,17 +46,40 @@ public sealed class ClientCopiesTests : IDisposable
     public void AnOrphanedHelperWithoutAWindowIsStuckAndNothingElseIs(string commandLine, bool window, bool stuck) =>
         Assert.Equal(stuck, (Copy(commandLine, window) with { Orphan = true }).Stuck);
 
+    /// <summary>Starts <paramref name="game"/> with <paramref name="child"/> as its child (<paramref name="arguments"/>: what the child gets behind its commands) and returns once the child runs: it prints a line first. Windows ends a child that is still loading when its parent is ended.</summary>
+    static async Task<Process> StartWithChild(ProbeProcess game, ProbeProcess child, string arguments = "", string? childSwitch = null)
+    {
+        var info = new ProcessStartInfo(game.Exe, $"/c \"\"{child.Exe}\" /c echo.^& set /p x= {arguments}\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true };
+        info.Environment["SW"] = childSwitch;
+        var parent = Process.Start(info)!;
+        // its own thread: ReadLineAsync on this pipe holds one of the pool, and the launcher's check needs one of those to answer in time
+        await Task.Factory.StartNew(parent.StandardOutput.ReadLine, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        return parent;
+    }
+
+    /// <summary>Ends <paramref name="game"/> alone (not the tree: its helper stays, as after a game that quit) and returns once Windows no longer lists it: on a loaded PC that comes up to some tenths of a second after its exit, and until then it is a copy of the game like any other.</summary>
+    static async Task Quit(Process game, string name)
+    {
+        game.Kill();
+        Assert.True(game.WaitForExit(10000));
+        bool Listed()
+        {
+            var all = Process.GetProcessesByName(name);
+            try { return all.Any(p => p.Id == game.Id); }
+            finally { foreach (var p in all) p.Dispose(); }
+        }
+        for (var tries = 0; tries < 1000 && Listed(); tries++) await Task.Delay(10);
+        Assert.False(Listed(), "the ended game is still listed");
+    }
+
     // a stand-in game (same exe name as the stand-in helper, in another folder) that starts a child with the given switch; the child outlives it when the test kills only the game
-    (Process Game, ProbeProcess Child) GameWithChild(string childSwitch)
+    async Task<(Process Game, ProbeProcess Child)> GameWithChild(string childSwitch)
     {
         var child = Probe();
         var game = new ProbeProcess(child.Name, Path.Combine(Path.GetDirectoryName(child.Exe)!, "game"));
         probes.Add(game);
         // the switch travels in the environment: the game's own command line must not hold it, or the game would read as a helper too
-        var info = new ProcessStartInfo(game.Exe, $"/c \"\"{child.Exe}\" /c set /p x= ^& rem %SW%\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true };
-        info.Environment["SW"] = childSwitch;
-        var parent = Process.Start(info)!;
-        return (parent, child);
+        return (await StartWithChild(game, child, "^& rem %SW%", childSwitch), child);
     }
 
     static async Task<ClientCopy> WaitForChild(string exe, int parent)
@@ -73,7 +96,7 @@ public sealed class ClientCopiesTests : IDisposable
     [Fact]
     public async Task ALeftOverHelperWhoseGameIsGoneIsEndedAndNeverBlocksButOneWithItsGameRunningDoes()
     {
-        var (parent, helper) = GameWithChild("--type=gpu-process");
+        var (parent, helper) = await GameWithChild("--type=gpu-process");
         using var _ = parent;
         var log = new LogLines();
         var copy = await WaitForChild(helper.Exe, parent.Id);
@@ -81,8 +104,7 @@ public sealed class ClientCopiesTests : IDisposable
         Assert.True(GameFiles.ClientBlocks(helper.Exe, log, own: []));
         Assert.DoesNotContain(log.Seen, l => l.StartsWith("Ending the leftover helper"));
 
-        parent.Kill(); // not the tree: the helper stays, as after a game that quit
-        Assert.True(parent.WaitForExit(10000));
+        await Quit(parent, helper.Name);
         copy = Assert.Single(ClientCopies.Read(helper.Exe));
         Assert.True(copy is { Orphan: true, Stuck: true }, copy.ToString());
         Assert.False(GameFiles.ClientBlocks(helper.Exe, log)); // no list of own games: a read-only question, not counted, not ended
@@ -99,11 +121,10 @@ public sealed class ClientCopiesTests : IDisposable
     [Fact]
     public async Task AGameProcessWhoseParentDiedIsNeverEndedAndStillBlocks()
     {
-        var (parent, child) = GameWithChild("-nosentry");
+        var (parent, child) = await GameWithChild("-nosentry");
         using var _ = parent;
         var copy = await WaitForChild(child.Exe, parent.Id);
-        parent.Kill();
-        Assert.True(parent.WaitForExit(10000));
+        await Quit(parent, child.Name);
         copy = Assert.Single(ClientCopies.Read(child.Exe));
         Assert.True(copy is { Type: null, Orphan: false, Stuck: false }, copy.ToString());
         var log = new LogLines();
@@ -323,7 +344,7 @@ public sealed class ClientCopiesTests : IDisposable
     {
         var parentProbe = Probe();
         var childProbe = Probe();
-        using var parent = Process.Start(new ProcessStartInfo(parentProbe.Exe, $"/c \"\"{childProbe.Exe}\" /c set /p x=\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true })!;
+        using var parent = await StartWithChild(parentProbe, childProbe);
         Process? child = null;
         try
         {
