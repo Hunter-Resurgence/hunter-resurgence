@@ -105,7 +105,8 @@ public sealed record BrowserId(string Family, string Version, string Os, bool Mo
 
 public sealed class SessionGuard(Store store, Func<long> now)
 {
-    /// <summary>More than this many accounts on one rule in <see cref="BreakerSeconds"/> trips its breaker.</summary>
+    /// <summary>More than this many accounts on one rule in <see cref="BreakerSeconds"/> trips its breaker: the rule is then wrong, not the players (after a Docker network change, say, `website_peers` no longer matches the website's
+    /// server and rule 1 fires on everyone).</summary>
     public const int BreakerAccounts = 5, BreakerSeconds = 3600;
 
     /// <summary>Rule A: this many refused reads (429) of one session in <see cref="RefusalSeconds"/> end it. The busiest real account made 83 reads in a minute against the cap of 120 and was refused none in 72 hours: the website and the launcher show "wait a minute" and stop.</summary>
@@ -156,7 +157,7 @@ public sealed class SessionGuard(Store store, Func<long> now)
     public sealed record Probe(string Cookie, string Method, string Path, IPAddress? Peer, string? Agent, WebClient? Web, string? Ip, string? Country, string? Asn,
         bool DataEndpoint = true, bool Navigation = false, string? Bound = null, bool Data = false);
 
-    /// <summary>The paths of the data routes (what a browser never asks the server for: its own routes are the exempt ones, see docs/server/sign-in.md#session-guard): `/hunters/*` but the organ pictures, `/leaderboards/*`, `/account/*`, `/catalog/*`,
+    /// <summary>The paths of the data routes (what a browser never asks the server for; its own routes are exempt): `/hunters/*` but the organ pictures, `/leaderboards/*`, `/account/*`, `/catalog/*`,
     /// `/stats/hunting`, `/auth/me`, `/auth/launch`, `/auth/lodge_join` and `/auth/species_content`. The three content routes are data routes too while `content_sign_in` is on (<see cref="ContentApi.SessionGuarded"/>).</summary>
     public static bool IsDataRoute(string path)
     {
@@ -326,7 +327,8 @@ public sealed class SessionGuard(Store store, Func<long> now)
             return runs.TryGetValue(account, out var launches) && launches.Any(kv => kv.Key != launch && at - kv.Value[^1] < seconds);
     }
 
-    /// <summary>The game used a token of <paramref name="launch"/> (null: a token without one, ignored): 🎮 once an hour when another launch of the account is in use at the same time (<see cref="RunSeconds"/>). Nothing is revoked.</summary>
+    /// <summary>The game used a token of <paramref name="launch"/> (null: a token without one, ignored): 🎮 once an hour when another launch of the account is in use at the same time (<see cref="RunSeconds"/>). Nothing is revoked.
+    /// Counted from each launch's requests, not from live refresh tokens: one stays live for 24 h after its last use, so a player who only restarted the game would look like two, and its `expires_ts - idle_s` is only its last refresh.</summary>
     public void GameUse(long account, string? launch)
     {
         if (launch is null) return;

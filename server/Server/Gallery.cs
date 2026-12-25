@@ -2,6 +2,7 @@
 // deleted by their owner, and the picture a kill links. Only a camera photo and a trophy shot (GalleryTypes), and a picture a restore unpacked (a saved gallery entry,
 // whatever its saved type), are gallery pictures; the game's other photos (its automatic screenshots, the avatar picture) are stored and never listed or linked, and every file name carries a token nobody can guess.
 // On the website's host a picture's link (its opaque display name) opens for anyone who has it, signed in or not (<see cref="WebPhoto"/>, #1573); the original file names are served to a signed-in player only.
+// The served `client.js` also holds `profile/gallery`, `profile/galleryDownload` and `profile/profileLayout` templates that no route renders: the game has no gallery screen.
 using System.Globalization;
 using System.IO.Compression;
 using System.Security.Cryptography;

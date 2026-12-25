@@ -2258,6 +2258,7 @@ public sealed class Store
     }
 
     // ---- web sessions (the cookie of the website and of the start page)
+    // A table of their own, not `tokens`, on purpose: a cookie is never a game token, and a game token (a launch URL carries some) never a cookie.
 
     /// <summary>Seconds a session's `last_ts` may lag: a session in use writes once in this time, and its expiry moves with it (<see cref="Lifetimes.Cookie"/> after the last write: a session slides).</summary>
     public const int SlideSeconds = 600;

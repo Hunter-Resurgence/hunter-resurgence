@@ -1,5 +1,6 @@
 // How far a host is from the player who looks at the list (docs/server/multiplayer.md#how-far-a-host-is): the approximate place of two addresses from an offline IP database, the great-circle
 // distance between them, and only one of three words leaves the server. No address, country, coordinate or place is written to disk or a log or sent; the places are in memory for at most an hour.
+// The viewer's place comes from the address that reads the list, so the player's own launcher must read it: a list read by a server-side call (the website's server) would be measured from that server.
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
