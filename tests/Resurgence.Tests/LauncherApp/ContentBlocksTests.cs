@@ -167,6 +167,10 @@ public sealed partial class ContentPackagesTests
         var next = Data(Enumerable.Range(0, 100).Select(i => i is >= 40 and < 50 or 90 ? 1000 + i : i));
         Delta(old, next);
         server.StallAfter[Arc] = 43 * Block + 100;
+        // the block list's first answer never comes: it is asked again, and the file is still not downloaded whole
+        var lists = 0;
+        server.Hang.Add("/content/files/pack_v2.blocks");
+        server.OnAsk = path => { if (path == "/content/files/pack_v2.blocks" && ++lists == 2) server.Hang.Clear(); };
 
         Assert.Contains("no data for", await Packages(TimeSpan.FromMilliseconds(500)).SyncAsync(() => false));
         Assert.Equal(["pack_v1.arc"], Names());  // the old file stays

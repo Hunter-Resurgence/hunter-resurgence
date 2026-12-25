@@ -110,14 +110,16 @@ public sealed partial class ContentPackages
         return fetch < size && ranges <= MaxRanges ? new(size, blocks, fetch) : null;
     }
 
-    /// <summary>The block list of <paramref name="f"/>, null when there is none to use: none published, no answer, or not exactly as long as the listed size says (at most 2 MiB at the largest file).</summary>
+    /// <summary>The block list of <paramref name="f"/>, null when there is none to use: none published, no answer after the attempts of a download, or not exactly as long as the listed size says (at most 16 MiB at the largest file).</summary>
     async Task<ulong[]?> BlockList(ListedFile f, CancellationToken ct)
     {
         var path = "/content/files/" + Path.GetFileNameWithoutExtension(f.Name) + ".blocks";
         var count = (int)((f.Size + Block - 1) / Block);
         try
         {
-            if (await Get(path, count * BlockHash, ct) is not { } bytes) return null;
+            byte[]? bytes = null;
+            await Retrying(async () => bytes = await Get(path, count * BlockHash, ct), () => 0, ct);  // without it a slow line would load the whole file
+            if (bytes is null) return null;
             if (bytes.Length != count * BlockHash) throw new InvalidDataException(path + " is too short");
             var list = new ulong[count];
             for (var i = 0; i < count; i++) list[i] = BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(i * BlockHash));
