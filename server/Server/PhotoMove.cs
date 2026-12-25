@@ -184,6 +184,13 @@ public static class PhotoMove
             if (local.Read(id, l.Name) is not { } bytes) { Interlocked.Increment(ref vanished); return; }  // taken away since the listing
             if (bucket.Write(id, l.Name, bytes, overwrite: false))
             {
+                // the file went while the upload ran (an account delete, an erased picture): the upload is taken back, or the bucket would keep it (#1863). Only the bytes this run sent are deleted: the server may have written the name anew
+                if (local.Stat(id, l.Name) is null && bucket.Read(id, l.Name) is { } sent && sent.AsSpan().SequenceEqual(bytes))
+                {
+                    bucket.Delete(id, l.Name);
+                    Interlocked.Increment(ref vanished);
+                    return;
+                }
                 Interlocked.Add(ref copiedBytes, bytes.Length);
                 if (Interlocked.Increment(ref copied) is var n && n % ProgressEvery == 0) Progress("copied", n);
                 return;

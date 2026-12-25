@@ -4,3 +4,5 @@ a:first-child { border-radius: 3px 0 0 3px; }
 a:last-child { border-right-width: 1px; border-radius: 0 3px 3px 0; }
 a:hover { background: #eee; color: var(--accent-hover); }
 a.active { background: #f5f5f5; color: #999; }
+
+@media (max-width: 899px) { .web a { min-width: 36px; height: 44px; line-height: 42px; } }

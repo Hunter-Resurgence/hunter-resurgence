@@ -11,7 +11,6 @@
   <data name="NotFound.Title" xml:space="preserve"><value>Sivua ei löytynyt</value></data>
   <data name="NotFound.Lead" xml:space="preserve"><value>Tätä sivua ei ole olemassa.</value></data>
   <data name="SignIn.Required" xml:space="preserve"><value>Kirjaudu sisään nähdäksesi tämän sivun</value></data>
-  <data name="SignIn.Required.Why" xml:space="preserve"><value>Pelaajien tiedot, kauppa, tehtävät ja kilpailut ovat vain sisäänkirjautuneille metsästäjille.</value></data>
   <data name="Menu.HuntNow" xml:space="preserve"><value>METSÄSTÄMÄÄN</value></data>
   <data name="Online.Player" xml:space="preserve"><value>{0} pelaaja</value></data>
   <data name="Online.Players" xml:space="preserve"><value>{0} pelaajaa</value></data>
@@ -102,7 +101,6 @@
   <data name="Settings.SeasonalEvents" xml:space="preserve"><value>Kausitapahtumat</value></data>
   <data name="Events.Info" xml:space="preserve"><value>Kun kausitapahtuma on käynnissä, yhteisöpalvelin lisää sen eläimet peliin ja launcher näyttää sen kuvat. Poista tämä käytöstä, jos haluat pelata ilman tapahtumaa. Muutos tulee voimaan, kun seuraavan kerran käynnistät pelin.</value></data>
   <data name="Events.Play" xml:space="preserve"><value>Pelaa kausitapahtumia</value></data>
-  <data name="Events.Off" xml:space="preserve"><value>Tapahtuma on sinulta pois päältä: metsästyksissäsi ei ole mitään sen sisällöstä. Laita päälle "Pelaa kausitapahtumia", niin pääset mukaan seuraavasta metsästyksestä alkaen.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Asetusta ei voitu tallentaa. Yritä uudelleen.</value></data>
   <data name="Addons.Title" xml:space="preserve"><value>Lisäosat</value></data>
   <data name="Addons.NextStart" xml:space="preserve"><value>Muutos tulee voimaan, kun peli käynnistetään seuraavan kerran.</value></data>
@@ -114,46 +112,13 @@
   <data name="Events.Locked" xml:space="preserve"><value>Tätä tapahtumaa ei voi poistaa käytöstä.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Avaa tapahtuma {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Avaa</value></data>
-  <data name="Events.Until" xml:space="preserve"><value>{0} asti</value></data>
-  <data name="Events.halloween.Rule" xml:space="preserve"><value>Metsästä Halloween Feral Hogs -sikoja millä tahansa metsästysalueella, yksin tai kavereiden kanssa. Jokainen sika lasketaan koko yhteisölle. Saavuta {0} sikaa päästäksesi yhteisön palkintojen piiriin; ne jaetaan tapahtuman päättyessä.</value></data>
-  <data name="Events.CommunityTitle" xml:space="preserve"><value>Yhteisön tavoite</value></data>
-  <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Yhteisö: {0} sikaa · {1} seuraavaan tasoon</value></data>
-  <data name="Events.AllReached" xml:space="preserve"><value>Kaikki palkinnot saavutettu! Ne jaetaan tapahtuman päättyessä.</value></data>
-  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Tason {0} palkinto: {1} sikaa, {2} em$, lyhty</value></data>
-  <data name="Events.TierReached" xml:space="preserve"><value>saavutettu</value></data>
-  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Tuloksesi: {0} sikaa · {1} kelpoisuuteen</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Pääsit yhteisön palkintojen piiriin!</value></data>
-  <data name="Events.Board" xml:space="preserve"><value>Tulostaulukko</value></data>
-  <data name="Events.YourRank" xml:space="preserve"><value>Sijoituksesi: {0}</value></data>
-  <data name="Events.NoRank" xml:space="preserve"><value>Et ole vielä sijoituksilla.</value></data>
   <data name="Events.Competitions" xml:space="preserve"><value>Kilpailut</value></data>
   <data name="Events.CompEnds" xml:space="preserve"><value>Päättyy {0}</value></data>
-  <data name="Events.CompStarts" xml:space="preserve"><value>Alkaa {0}</value></data>
-  <data name="Events.CompOwn" xml:space="preserve"><value>Sijoituksesi: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Tehtävät</value></data>
-  <data name="Events.halloween.Count" xml:space="preserve"><value>{0} sikaa</value></data>
-  <data name="Events.Rule" xml:space="preserve"><value>Metsästä tapahtuman eläimiä millä tahansa sen metsästysalueella, yksin tai kavereiden kanssa. Jokainen saalis lasketaan koko yhteisölle. Saavuta {0} saalista päästäksesi yhteisön palkintojen piiriin; ne jaetaan tapahtuman päättyessä.</value></data>
-  <data name="Events.CommunityLine" xml:space="preserve"><value>Yhteisö: {0} saalista · {1} seuraavaan tasoon</value></data>
-  <data name="Events.OwnScore" xml:space="preserve"><value>Tuloksesi: {0} saalista · {1} kelpoisuuteen</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Tason {0} palkinto: {1} saalista, {2} em$, pokaali</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>palkintoa ei anneta: korkeampi taso on saavutettu</value></data>
-  <data name="Events.Count" xml:space="preserve"><value>{0} saalista</value></data>
-  <data name="Events.PresentsTitle" xml:space="preserve"><value>Löydä lahjat!</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>Jokaisella kartalla on lahjoja. Poimi yksi, ja se maksaa heti värin mukaan.</value></data>
-  <data name="Events.PresentsLine" xml:space="preserve"><value>Yhteisö: {0} lahjaa löydetty · {1} seuraavaan lahjaan</value></data>
-  <data name="Events.PresentsAll" xml:space="preserve"><value>Kaikki lahjat on avattu!</value></data>
-  <data name="Events.PresentsOwn" xml:space="preserve"><value>Lahjasi: {0} / {1} · vielä {2}, jotta saat osuuden lahjoista</value></data>
-  <data name="Events.PresentsQualified" xml:space="preserve"><value>Lahjasi: {0} · saat jokaisen lahjan, jonka yhteisö avaa!</value></data>
-  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Avatut lahjat lisätään varastoosi metsästäessäsi; peli näyttää viestin, kun lahja saapuu.</value></data>
-  <data name="Events.GiftLocked" xml:space="preserve"><value>Lukittu</value></data>
-  <data name="Events.GiftNext" xml:space="preserve"><value>Seuraava</value></data>
-  <data name="Events.GiftUnlocked" xml:space="preserve"><value>Avattu</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>Tapahtuman alueilla yksikin osuma muulla kuin hopea-ammuksella tekee saaliista epäeettisen (hylätty), myös pienriistalla ja vaikka hopea lopettaisi sen. Kaikki riivatut eläimet, myös kojootti ja mustahäntäpeura, kuolevat vain hopeaan sydämessä tai päässä tai molempien keuhkojen läpi. Muu osuma voi jättää ne haavoittuneina henkiin pitkäksi aikaa, ja pahasti haavoittunut eläin pysähtyy paikalleen: lopeta se laukauksella sydämeen tai päähän.</value></data>
   <data name="Events.GiftReceived" xml:space="preserve"><value>Saatu</value></data>
-  <data name="Events.PresentsGifts" xml:space="preserve"><value>Jokainen metsästäjä, jolla on {0} omaa lahjaa, saa jokaisen lahjan, jonka yhteisö avaa.</value></data>
   <data name="Events.Left" xml:space="preserve"><value>{0} jäljellä</value></data>
-  <data name="Events.LastDay" xml:space="preserve"><value>Viimeinen päivä: päättyy {0}</value></data>
-  <data name="Events.Where" xml:space="preserve"><value>Missä: {0}</value></data>
-  <data name="Events.AnimalsTitle" xml:space="preserve"><value>Joulun eläimet</value></data>
   <data name="Events.Animal.reindeer" xml:space="preserve"><value>Joulupeura</value></data>
   <data name="Events.Animal.clarice" xml:space="preserve"><value>Clarice</value></data>
   <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Joulukettu: Takka</value></data>
@@ -164,13 +129,11 @@
   <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Jouluhirvi: Kuura</value></data>
   <data name="Events.Animal.roe" xml:space="preserve"><value>Joulukauris</value></data>
   <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Joulukauris: Lumikuusi</value></data>
-  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Noin {0} % naarasporoista</value></data>
-  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Noin {0} % punakettuista</value></data>
-  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Noin {0} % ilveksistä</value></data>
-  <data name="Events.Rarity.moose" xml:space="preserve"><value>Noin {0} % hirvistä</value></data>
-  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Noin {0} % kauriinpukeista</value></data>
-  <data name="Events.When" xml:space="preserve"><value>Metsästys voi alkaa kello {0}–{1} välillä.</value></data>
-  <data name="Events.WhenAt" xml:space="preserve"><value>Metsästykset alkavat kello {0}.</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>{0} % naarasporoista</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>{0} % punakettuista</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>{0} % ilveksistä</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>{0} % hirvistä</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>{0} % kauriinpukeista</value></data>
   <data name="Events.christmas.Dailies" xml:space="preserve"><value>Joka päivä uusi päivittäinen tehtävä. Joulun aikana jokainen päivittäinen tehtävä on jouluinen: Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Suorita päivittäinen tehtävä 10 päivänä tapahtuman aikana ja ansaitse pokaali ”Christmas 2026 Daily”.</value></data>
   <data name="Events.Colour.Red" xml:space="preserve"><value>Punainen</value></data>
   <data name="Events.Colour.Green" xml:space="preserve"><value>Vihreä</value></data>
@@ -178,13 +141,6 @@
   <data name="Events.Colour.Silver" xml:space="preserve"><value>Hopea</value></data>
   <data name="Events.Colour.Purple" xml:space="preserve"><value>Violetti</value></data>
   <data name="Events.Colour.Golden" xml:space="preserve"><value>Kulta</value></data>
-  <data name="Events.christmas.Rule" xml:space="preserve"><value>Metsästä Christmas Reindeer -poroja Hemmeldalissa, yksin tai kavereiden kanssa. Jokainen poro lasketaan koko yhteisölle. Saavuta {0} poroa päästäksesi yhteisön palkintojen piiriin; ne jaetaan tapahtuman päättyessä.</value></data>
-  <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Yhteisö: {0} poroa · {1} seuraavaan tasoon</value></data>
-  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Tuloksesi: {0} poroa · {1} kelpoisuuteen</value></data>
-  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Tason {0} palkinto: {1} poroa, {2} em$, pokaali</value></data>
-  <data name="Events.christmas.Count" xml:space="preserve"><value>{0} poroa</value></data>
-  <data name="Events.Items" xml:space="preserve"><value>Tapahtuman kauppatuotteet</value></data>
-  <data name="Events.AmmoOff" xml:space="preserve"><value>Poista ”Pelaa kausitapahtumia” käytöstä, niin metsästät tavallisia eläimiä seuraavasta metsästyksestäsi alkaen. Moninpelissä isännän asetus on voimassa.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Tapahtuma käynnissä: {0}. Alueet: {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>kaikki</value></data>
   <data name="Event.Mark" xml:space="preserve"><value>Kausitapahtuma</value></data>
@@ -283,6 +239,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Erämajat:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Teltat:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Sinulla ei ole telttoja tällä alueella. Alueelle pystyttämäsi teltat toimivat siirrettävinä aloituspisteinä ja varusteiden käyttöpisteinä. Hanki teltat {0}kaupasta{1}.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Eläimet:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Lähennä</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Loitonna</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Kartta: siirrä vetämällä, zoomaa hiiren rullalla tai + / −, nuolinäppäimet siirtävät karttaa</value></data>
@@ -334,6 +291,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Päivitä</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Näytä vain pelit, joihin saan liittyä</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Näytetään pelejä: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Piilotettuja pelejä: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Pelin nimi</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Alue</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Pelaajat</value></data>
@@ -403,6 +361,7 @@
   <data name="GameSettings.Windowed" xml:space="preserve"><value>Ikkunoitu</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Pystysynkronointi</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Näytön resoluutio</value></data>
+  <data name="GameSettings.PageSize" xml:space="preserve"><value>Pelin sivujen koko</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
   <data name="GameSettings.Scene" xml:space="preserve"><value>Maiseman monimutkaisuus</value></data>
   <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Määrää, kuinka kauas näet (Matala 220 m, Keskitaso 270 m, Korkea ja Erittäin korkea 320 m) ja kuinka tiheää kasvillisuus on.</value></data>
@@ -699,6 +658,7 @@
   <data name="Mis.Objectives" xml:space="preserve"><value>Tavoitteet</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Aseet, jotka kelpaavat:</value></data>
   <data name="Mis.Placed" xml:space="preserve"><value>Tämän tehtävän eläin on alueella {0}. Se ilmestyy, kun metsästys alkaa siellä tehtävän ollessa aktiivinen.</value></data>
+  <data name="Mis.Solo" xml:space="preserve"><value>Tämä tehtävä lasketaan vain yksinpelin metsästyksissä.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>Sinun on suoritettava seuraavat tehtävät avataksesi tehtävän {0}:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Alueet</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Palkinnot</value></data>
@@ -1000,6 +960,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>Olet estänyt tämän pelaajan: hänen lähettämiään viestejä ei toimiteta sinulle.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Ilmoita</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Ilmoitettu. Palvelimen ylläpitäjä lukee viestin.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Ilmoitetaanko tämä viesti?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Syy (valinnainen)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Ei määritetty</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Roskaposti tai mainonta</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Loukkaukset tai häirintä</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Uhkailu</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Muu</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Palvelimen ilmoituksiin ei voi vastata täällä.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Tilin asetukset</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Avatar</value></data>
@@ -1712,7 +1679,7 @@
   <data name="Data.Helpers.Text" xml:space="preserve"><value>Isännöinti-, verkko-, tallennus- ja virheenseurantapalveluidemme tarjoajat. Ne käsittelevät tietoja vain meitä varten.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Kuinka kauan tiedot säilytetään</value></data>
   <data name="Data.Keep.Text" xml:space="preserve"><value>Kunnes poistat ne. Verkkoyhteyden, turvallisuus- ja virhetiedot poistuvat automaattisesti muutaman viikon kuluttua, viimeistään kolmessa kuukaudessa, ellei niitä säilytetä turvallisuussyistä (esimerkiksi porttikielto).</value></data>
-  <data name="Data.Keep.Holds" xml:space="preserve"><value>Ylläpitäjä voi pitää Steam-tunnuksesta turvallisuustallennetta: esto tai seuranta (hold), jolla tiliä tarkkaillaan väärinkäytön varalta estämättä sitä. Seurantatallenne on Steam-tunnus, ajankohta ja ylläpitäjän syy; se säilyy, kunnes ylläpitäjä poistaa seurannan, ja säilyy myös tilin poistamisen jälkeen. Seurattavan tilin osalta ylläpitäjän yksityiseen hälytyskanavaan tulee rivi jokaisesta kirjautumisesta, pelin käynnistyksestä ja profiilihausta tilin, ajan ja IP-osoitteen kanssa; näitä viestejä ei tyhjennetä 14 tai 30 päivän jälkeen, vaan ne säilyvät, kunnes ylläpitäjä poistaa ne.</value></data>
+  <data name="Data.Keep.Holds" xml:space="preserve"><value>Ylläpitäjä voi pitää Steam-tunnuksesta turvallisuustallennetta: esto tai seuranta (hold), jolla tiliä tarkkaillaan väärinkäytön varalta estämättä sitä. Seurantatallenne on Steam-tunnus, ajankohta, ylläpitäjän syy ja hänen päivätyt muistiinpanonsa; se säilyy, kunnes ylläpitäjä poistaa seurannan, ja säilyy myös tilin poistamisen jälkeen. Seurattavan tilin osalta ylläpitäjän yksityiseen hälytyskanavaan tulee rivi, jossa ovat tili ja sen nimi, jokaisesta kirjautumisesta, pelin käynnistyksestä ja profiilihausta (ajan ja IP-osoitteen kanssa), jokaisesta nimenvaihtopyynnöstä (uuden nimen kanssa), arkistoidun profiilin pyynnöstä, joka odottaa ylläpitäjää (mukana kyseisen profiilin nimi, tunnus ja pisteet, linkki Steam-profiiliin, tieto siitä, onko varmuuskopio palautettu, sekä aiemman, sittemmin poistetun eston päivämäärät), ja jokaisen metsästyksen jälkeen, sekä uudelleen, jos kyseinen metsästys jatkuu rivinsä jälkeen (mukana metsästysalue, metsästyksen numero, päättymisaika ja kesto, tapetut eläimet, niistä saaliiksi kaadetut, maksetut gm$, paras trofee ja vihjeet epätavallisista luvuista, jotka saadaan vertaamalla metsästystä muiden pelaajien metsästyksiin sekä siitä, mistä ja milloin ammuttiin). Jos seurattava tai estetty tili poistetaan tai sen poistaminen epäonnistuu, ylläpitäjän yksityiseen hälytyskanavaan tulee rivi, jossa on tilin numero. Yhtäkään näistä viesteistä ei tyhjennetä 14 tai 30 päivän jälkeen: ne säilyvät, kunnes ylläpitäjä poistaa ne. Toisin kuin edellä sanotaan, ylläpitäjä säilyttää tällaisen tilin tiedoista, sen kuvat, varmuuskopio-zipit ja linkitetty Discord-tunnus mukaan lukien, arkiston todisteena, kunnes ylläpitäjä poistaa sen, myös seurannan poistamisen jälkeen.</value></data>
   <data name="Data.Keep.Bounty" xml:space="preserve"><value>Jos yksi virheilmoituksistasi palkittiin, säilytämme siitä sekoitetun merkin, jotta sitä ei voi palkita kahdesti. Merkki ei sisällä tiliä, nimeä eikä summaa, eikä sitä voi muuttaa takaisin ilmoitukseksi ilman palvelimen salaista avainta.</value></data>
   <data name="Data.Keep.Terms" xml:space="preserve"><value>Käyttöehtojen rikkomuksen käsittelyyn tarvittavia tietoja voidaan säilyttää poistamisen jälkeen, vain ylläpitäjän käyttöön.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Selaimesi on auki. Kirjaudu siellä Steamilla.</value></data>
@@ -1963,6 +1930,7 @@ Käyttää enemmän näyttömuistia kuin tavallinen renderöijä. Ota pois pää
 Kokonäyttö: näyttö on vain pelin käytössä. Pois vaihtaminen kestää pidempään.
 Ikkunoitu: peli on tavallisessa ikkunassa.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Kuinka monta pikseliä peli piirtää ja kuinka monta kertaa sekunnissa näyttö päivittyy. Pienempi resoluutio on nopeampi mutta vähemmän terävä.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Näyttää pelin omat sivut suurempina: varusteet, tehtävät, kartta, asetukset, trofeemaja, pistekortit ja latausnäkymä. Metsästysnäkymä ja ruudun näyttötiedot eivät muutu. Pienessä peli-ikkunassa sivut suurenevat vain sen verran, että ne mahtuvat kokonaan. Tulee voimaan, kun peli seuraavan kerran käynnistetään.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Säätää yhdessä maiseman monimutkaisuuden, tekstuurien laadun ja varjojen laadun. Matalampi on nopeampi, korkeampi näyttää paremmalta.
 Mukautettu: kolme on säädetty erikseen lisäasetuksissa.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Etäisyydet ja painot pelissä, käynnistimessä ja sivustolla: metrit ja kilogrammat tai jaardit ja paunat.</value></data>
@@ -1995,6 +1963,7 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>Tätä peliä pelataan ilman kausitapahtumaa.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>Moninpelissä peli seuraa isännän metsästystä riippumatta omasta asetuksestasi tai tapahtuman päivämääristä.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Isäntä on estänyt</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>Ei voi liittyä</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>Et voi liittyä tähän peliin: isäntä on estänyt sinut peleistään.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>Pelaajat, jotka estät pelin pelaajasivun Estä-painikkeella, eivät voi liittyä moninpelipeleihisi, ennen kuin poistat eston.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>Et ole estänyt yhtään pelaajaa.</value></data>
@@ -2053,6 +2022,7 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Hyväksytyt kaverit: {0} · seuraava palkintotaso: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Hyväksytyt kaverit: {0} · kaikki palkintotasot saavutettu</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Hyväksytyt kaverit: {0}</value></data>
+  <data name="Referral.LevelsCount" xml:space="preserve"><value>Laskettu mukaan tasoihin: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Onko sinulla kaverin koodi?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Kutsukoodi</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Syötä koodi</value></data>
@@ -2089,6 +2059,7 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Koodin syöttämisen aika on päättynyt.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Tätä koodia ei voi käyttää.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Palvelin ei vastannut. Yritä myöhemmin uudelleen.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Liian monta yritystä. Yritä myöhemmin uudelleen.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Trofeemaja</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Ruokintapaikat</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Trofeemajan valinta</value></data>
@@ -2402,6 +2373,9 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="MI.NeededAny" xml:space="preserve"><value>Tarvitaan näihin tehtäviin</value></data>
   <data name="MI.Live" xml:space="preserve"><value>Esineesi ja tehtäväedistymisesi päivittyvät, kun tämä sivu on auki.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>Paras seuraava ostos: {0} (tuottaa {1} gm$, maksaa {2} gm$)</value></data>
+  <data name="MI.CardScore" xml:space="preserve"><value>Pisteet: {0}–{1}</value></data>
+  <data name="MI.CardTaxidermy" xml:space="preserve"><value>Kannattaa täyttää alkaen {0}</value></data>
+  <data name="MI.CardHint" xml:space="preserve"><value>Vain ehdotus: 90 % matkasta alimmista pisteistä korkeimpiin, ei pelin sääntö.</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>Poista vanha yhteysasetus</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>Vanhan yhteysasetuksen poistaminen</value></data>
   <data name="LegacyNotice.Text" xml:space="preserve"><value>Käynnistin ei enää tarvitse vanhaa yhteysasetusta (rivejä Windowsin hosts-tiedostossa ja varmenne ”Hunter Resurgence local CA”). Se poistaa ne nyt. Jos Windows pyytää vahvistamaan, valitse Kyllä.</value></data>
@@ -2493,51 +2467,218 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="Card.Shadow" xml:space="preserve"><value>Tekstin varjo</value></data>
   <data name="Card.Drag" xml:space="preserve"><value>Vedä korttia kuvan päällä tai siirrä sitä nuolinäppäimillä.</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>Korttia ei voitu tallentaa tai ladata. Yritä uudelleen.</value></data>
-  <data name="Events.AllChances" xml:space="preserve"><value>Kaikki todennäköisyydet</value></data>
-  <data name="Events.AllComps" xml:space="preserve"><value>Kaikki {0} kilpailua</value></data>
   <data name="Events.AllMaps" xml:space="preserve"><value>Kaikki kartat</value></data>
-  <data name="Events.AllObjectives" xml:space="preserve"><value>Kaikki {0} tavoitetta</value></data>
-  <data name="Events.AnimalsLede" xml:space="preserve"><value>Erikoiseläimiä elää tapahtuman kartoilla. Todennäköisyys koskee kyseisen lajin eläimiä.</value></data>
-  <data name="Events.CompWhole" xml:space="preserve"><value>Koko tapahtuma</value></data>
-  <data name="Events.GiftAt" xml:space="preserve"><value>Myös yhteisön lahja {0} lahjalla</value></data>
-  <data name="Events.GiftsTitle" xml:space="preserve"><value>Yhteisön lahjat</value></data>
-  <data name="Events.HideDone" xml:space="preserve"><value>{0} tavoitetta tehty · piilota</value></data>
-  <data name="Events.ShowDone" xml:space="preserve"><value>{0} tavoitetta tehty · näytä</value></data>
-  <data name="Events.HighestOnly" xml:space="preserve"><value>Maksetaan vain korkein saavutettu taso, ei tasojen summaa.</value></data>
-  <data name="Events.LiveComps" xml:space="preserve"><value>Käynnissä olevat kilpailut</value></data>
-  <data name="Events.MissionNo" xml:space="preserve"><value>Tehtävä {0}</value></data>
-  <data name="Events.MyCampaign" xml:space="preserve"><value>Kampanja</value></data>
-  <data name="Events.MyEvent" xml:space="preserve"><value>Oma tapahtumani</value></data>
-  <data name="Events.MyNone" xml:space="preserve"><value>ei vielä</value></data>
-  <data name="Events.christmas.MyCount" xml:space="preserve"><value>Porot</value></data>
-  <data name="Events.halloween.MyCount" xml:space="preserve"><value>Siat</value></data>
-  <data name="Events.MyCount" xml:space="preserve"><value>Saaliit</value></data>
   <data name="Events.DailyDays" xml:space="preserve"><value>{0} / {1} päivää</value></data>
-  <data name="Events.MyQualified" xml:space="preserve"><value>pätevöitynyt</value></data>
   <data name="Events.CompEndsIn" xml:space="preserve"><value>Päättyy {0} kuluttua</value></data>
-  <data name="Events.CoatChance" xml:space="preserve"><value>Harvinaisin – {0}: {1} %</value></data>
-  <data name="Events.TopThree" xml:space="preserve"><value>Kolme parasta</value></data>
-  <data name="Events.MyPresents" xml:space="preserve"><value>Lahjat</value></data>
-  <data name="Events.MyReward" xml:space="preserve"><value>Palkinto nyt</value></data>
+  <data name="Events.NavPresents" xml:space="preserve"><value>Lahjat</value></data>
   <data name="Events.Of" xml:space="preserve"><value>{0} / {1}</value></data>
+  <data name="Events.HuntNow" xml:space="preserve"><value>Metsästä nyt</value></data>
+  <data name="Events.NavCampaign" xml:space="preserve"><value>Kampanja</value></data>
+  <data name="Events.BestPlace" xml:space="preserve"><value>paras sija {0}</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>Aloita jahti klo {0}–{1} peliaikaa</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>Aloita jahti klo {0} peliaikaa</value></data>
+  <data name="Events.Settings" xml:space="preserve"><value>Tapahtuman asetukset</value></data>
+  <data name="Events.OffHint" xml:space="preserve"><value>Poista se käytöstä, niin metsästät tavallisia eläimiä seuraavasta jahdista alkaen. Moninpelissä isännän asetus ratkaisee.</value></data>
+  <data name="Events.OffShort" xml:space="preserve"><value>Tapahtuma on sinulta pois päältä.</value></data>
+  <data name="Events.CampaignLede" xml:space="preserve"><value>Yksin tai kavereiden kanssa.</value></data>
+  <data name="Events.YourHunt" xml:space="preserve"><value>Sinun jahtisi</value></data>
+  <data name="Events.Won" xml:space="preserve"><value>Voitit {0}</value></data>
+  <data name="Events.Win" xml:space="preserve"><value>Voitat {0}</value></data>
+  <data name="Events.PaidAtEnd" xml:space="preserve"><value>Maksetaan tapahtuman päätyttyä</value></data>
+  <data name="Events.TopHunters" xml:space="preserve"><value>Parhaat metsästäjät</value></data>
+  <data name="Events.AllTiers" xml:space="preserve"><value>Kaikki tasot on saavutettu</value></data>
+  <data name="Events.SoFar" xml:space="preserve"><value>{0} tähän mennessä</value></data>
+  <data name="Events.Reached" xml:space="preserve"><value>Saavutettu</value></data>
+  <data name="Events.PickUp" xml:space="preserve"><value>Kerää lahjapaketteja millä tahansa kartalla</value></data>
+  <data name="Events.PickUpOn" xml:space="preserve"><value>Kerää lahjapaketteja alueella {0}</value></data>
+  <data name="Events.PaysAtOnce" xml:space="preserve"><value>Jokainen maksaa heti.</value></data>
+  <data name="Events.YourPresents" xml:space="preserve"><value>Sinun lahjasi</value></data>
+  <data name="Events.ColourPays" xml:space="preserve"><value>Näin paljon kukin väri maksaa</value></data>
+  <data name="Events.CommunityPresents" xml:space="preserve"><value>Yhteisön lahjat</value></data>
+  <data name="Events.GetEvery" xml:space="preserve"><value>Saat kaikki yhteisön lahjat</value></data>
+  <data name="Events.GotEvery" xml:space="preserve"><value>Sait kaikki yhteisön lahjat</value></data>
+  <data name="Events.GiftsArrive" xml:space="preserve"><value>Lahjat saapuvat varastoosi metsästäessäsi.</value></data>
+  <data name="Events.MissionsTitle" xml:space="preserve"><value>Suorita tehtävät</value></data>
+  <data name="Events.MissionsDone" xml:space="preserve"><value>Suoritit tehtävät</value></data>
+  <data name="Events.Next" xml:space="preserve"><value>Seuraava</value></data>
+  <data name="Events.AlsoGet" xml:space="preserve"><value>Saat myös</value></data>
+  <data name="Events.AlsoGot" xml:space="preserve"><value>Sait myös</value></data>
+  <data name="Events.MissionTrophy" xml:space="preserve"><value>Tehtäväpokaali</value></data>
+  <data name="Events.DaysLabel" xml:space="preserve"><value>Päivät, joina teit päivittäistehtävän</value></data>
+  <data name="Events.Today" xml:space="preserve"><value>Tänään: {0} alueella {1}, {2}</value></data>
+  <data name="Events.RewardPerDay" xml:space="preserve"><value>Päiväpalkkio, gm$</value></data>
+  <data name="Events.OpenDaily" xml:space="preserve"><value>Avaa päivittäistehtävät</value></data>
+  <data name="Events.CompTitle" xml:space="preserve"><value>Ohita kolmas sija ja voita palkinto</value></data>
+  <data name="Events.CompLede" xml:space="preserve"><value>Jokainen sopiva saalis lasketaan.</value></data>
+  <data name="Events.CompRunning" xml:space="preserve"><value>Käynnissä nyt</value></data>
+  <data name="Events.CompLater" xml:space="preserve"><value>Tulevat ja päättyneet</value></data>
+  <data name="Events.ColCompetition" xml:space="preserve"><value>Kilpailu</value></data>
+  <data name="Events.ColThird" xml:space="preserve"><value>Kolmas sija</value></data>
+  <data name="Events.ColPrizeEm" xml:space="preserve"><value>Palkinto sijoille 1 / 2 / 3, em$</value></data>
+  <data name="Events.ColPrize" xml:space="preserve"><value>Palkinto sijoille 1 / 2 / 3</value></data>
+  <data name="Events.ColEnds" xml:space="preserve"><value>Aikaa jäljellä</value></data>
+  <data name="Events.ColWhat" xml:space="preserve"><value>Mikä lasketaan</value></data>
+  <data name="Events.ColDate" xml:space="preserve"><value>Päivämäärä</value></data>
+  <data name="Events.ColResult" xml:space="preserve"><value>Palkinto tai tulos</value></data>
+  <data name="Events.EndsInAfter" xml:space="preserve"><value>aikaa jäljellä {0}</value></data>
+  <data name="Events.StartsOn" xml:space="preserve"><value>alkaa {0}</value></data>
+  <data name="Events.EndedOn" xml:space="preserve"><value>päättyi {0}</value></data>
+  <data name="Events.Pair" xml:space="preserve"><value>{0}, {1}</value></data>
+  <data name="Events.PlaceValue" xml:space="preserve"><value>{0}, {1}</value></data>
+  <data name="Events.YouCame" xml:space="preserve"><value>Sijasi oli {0}: {1}</value></data>
+  <data name="Events.YouCameOnly" xml:space="preserve"><value>Sijasi oli {0}</value></data>
+  <data name="Events.PickMap" xml:space="preserve"><value>Valitse kartta, niin näet sen eläimet</value></data>
+  <data name="Events.MapsLabel" xml:space="preserve"><value>Kartta</value></data>
+  <data name="Events.Chances" xml:space="preserve"><value>Todennäköisyydet</value></data>
+  <data name="Events.ChanceNote" xml:space="preserve"><value>Todennäköisyys on kyseisen eläimen osuus sen kartoilla.</value></data>
+  <data name="Events.Classic" xml:space="preserve"><value>Klassinen</value></data>
+  <data name="Events.Every.moose" xml:space="preserve"><value>jokainen hirvi</value></data>
+  <data name="Events.Every.roe" xml:space="preserve"><value>jokainen kauris</value></data>
+  <data name="Events.StoreNote" xml:space="preserve"><value>Myynnissä tapahtuman ajan.</value></data>
+  <data name="Events.AlsoMission" xml:space="preserve"><value>Myös tehtäväpalkinto</value></data>
+  <data name="Events.AndGift" xml:space="preserve"><value>ja yhteisön lahja</value></data>
+  <data name="Events.AlsoGift" xml:space="preserve"><value>Myös yhteisön lahja</value></data>
+  <data name="Events.Ordinal.One" xml:space="preserve"><value>{0}.</value></data>
+  <data name="Events.Ordinal.Two" xml:space="preserve"><value>{0}.</value></data>
+  <data name="Events.Ordinal.Few" xml:space="preserve"><value>{0}.</value></data>
+  <data name="Events.Ordinal.Other" xml:space="preserve"><value>{0}.</value></data>
+  <data name="Events.CampaignTitle" xml:space="preserve"><value>Metsästä tapahtuman eläimiä alueella {0}</value></data>
+  <data name="Events.CampaignTitleAnywhere" xml:space="preserve"><value>Metsästä tapahtuman eläimiä</value></data>
+  <data name="Events.christmas.CampaignTitle" xml:space="preserve"><value>Metsästä joulupeuroja alueella {0}</value></data>
+  <data name="Events.christmas.CampaignTitleAnywhere" xml:space="preserve"><value>Metsästä joulupeuroja</value></data>
+  <data name="Events.halloween.CampaignTitle" xml:space="preserve"><value>Metsästä Halloween Feral Hogs -sikoja alueella {0}</value></data>
+  <data name="Events.halloween.CampaignTitleAnywhere" xml:space="preserve"><value>Metsästä Halloween Feral Hogs -sikoja</value></data>
+  <data name="Events.CommunityLabel" xml:space="preserve"><value>Yhteisön eläimet</value></data>
+  <data name="Events.christmas.CommunityLabel" xml:space="preserve"><value>Yhteisön porot</value></data>
+  <data name="Events.YourLabel" xml:space="preserve"><value>Sinun eläimesi</value></data>
+  <data name="Events.christmas.YourLabel" xml:space="preserve"><value>Sinun porosi</value></data>
+  <data name="Events.StoreTitle" xml:space="preserve"><value>Osta tapahtuman esineet</value></data>
+  <data name="Events.christmas.StoreTitle" xml:space="preserve"><value>Osta jouluesineet</value></data>
+  <data name="Events.halloween.StoreTitle" xml:space="preserve"><value>Osta Halloween-esineet</value></data>
+  <data name="Events.TrophyWon" xml:space="preserve"><value>Voitit pokaalin</value></data>
+  <data name="Events.christmas.TrophyWon" xml:space="preserve"><value>Voitit kettupokaalin</value></data>
+  <data name="Events.Animals.One" xml:space="preserve"><value>{0} eläin</value></data>
+  <data name="Events.Animals.Two" xml:space="preserve"><value>{0} eläintä</value></data>
+  <data name="Events.Animals.Few" xml:space="preserve"><value>{0} eläintä</value></data>
+  <data name="Events.Animals.Many" xml:space="preserve"><value>{0} eläintä</value></data>
+  <data name="Events.Animals.Other" xml:space="preserve"><value>{0} eläintä</value></data>
+  <data name="Events.christmas.Animals.One" xml:space="preserve"><value>{0} poro</value></data>
+  <data name="Events.christmas.Animals.Two" xml:space="preserve"><value>{0} poroa</value></data>
+  <data name="Events.christmas.Animals.Few" xml:space="preserve"><value>{0} poroa</value></data>
+  <data name="Events.christmas.Animals.Many" xml:space="preserve"><value>{0} poroa</value></data>
+  <data name="Events.christmas.Animals.Other" xml:space="preserve"><value>{0} poroa</value></data>
+  <data name="Events.ToWin.One" xml:space="preserve"><value>Vielä {0} eläin, niin voitat {1}</value></data>
+  <data name="Events.ToWin.Two" xml:space="preserve"><value>Vielä {0} eläintä, niin voitat {1}</value></data>
+  <data name="Events.ToWin.Few" xml:space="preserve"><value>Vielä {0} eläintä, niin voitat {1}</value></data>
+  <data name="Events.ToWin.Many" xml:space="preserve"><value>Vielä {0} eläintä, niin voitat {1}</value></data>
+  <data name="Events.ToWin.Other" xml:space="preserve"><value>Vielä {0} eläintä, niin voitat {1}</value></data>
+  <data name="Events.christmas.ToWin.One" xml:space="preserve"><value>Vielä {0} poro, niin voitat {1}</value></data>
+  <data name="Events.christmas.ToWin.Two" xml:space="preserve"><value>Vielä {0} poroa, niin voitat {1}</value></data>
+  <data name="Events.christmas.ToWin.Few" xml:space="preserve"><value>Vielä {0} poroa, niin voitat {1}</value></data>
+  <data name="Events.christmas.ToWin.Many" xml:space="preserve"><value>Vielä {0} poroa, niin voitat {1}</value></data>
+  <data name="Events.christmas.ToWin.Other" xml:space="preserve"><value>Vielä {0} poroa, niin voitat {1}</value></data>
+  <data name="Events.ToQualify.One" xml:space="preserve"><value>Vielä {0} eläin kelpoisuuteen</value></data>
+  <data name="Events.ToQualify.Two" xml:space="preserve"><value>Vielä {0} eläintä kelpoisuuteen</value></data>
+  <data name="Events.ToQualify.Few" xml:space="preserve"><value>Vielä {0} eläintä kelpoisuuteen</value></data>
+  <data name="Events.ToQualify.Many" xml:space="preserve"><value>Vielä {0} eläintä kelpoisuuteen</value></data>
+  <data name="Events.ToQualify.Other" xml:space="preserve"><value>Vielä {0} eläintä kelpoisuuteen</value></data>
+  <data name="Events.christmas.ToQualify.One" xml:space="preserve"><value>Vielä {0} poro kelpoisuuteen</value></data>
+  <data name="Events.christmas.ToQualify.Two" xml:space="preserve"><value>Vielä {0} poroa kelpoisuuteen</value></data>
+  <data name="Events.christmas.ToQualify.Few" xml:space="preserve"><value>Vielä {0} poroa kelpoisuuteen</value></data>
+  <data name="Events.christmas.ToQualify.Many" xml:space="preserve"><value>Vielä {0} poroa kelpoisuuteen</value></data>
+  <data name="Events.christmas.ToQualify.Other" xml:space="preserve"><value>Vielä {0} poroa kelpoisuuteen</value></data>
+  <data name="Events.Raise.One" xml:space="preserve"><value>Vielä {0} eläin nostaa palkinnoksi {1}</value></data>
+  <data name="Events.Raise.Two" xml:space="preserve"><value>Vielä {0} eläintä nostaa palkinnoksi {1}</value></data>
+  <data name="Events.Raise.Few" xml:space="preserve"><value>Vielä {0} eläintä nostaa palkinnoksi {1}</value></data>
+  <data name="Events.Raise.Many" xml:space="preserve"><value>Vielä {0} eläintä nostaa palkinnoksi {1}</value></data>
+  <data name="Events.Raise.Other" xml:space="preserve"><value>Vielä {0} eläintä nostaa palkinnoksi {1}</value></data>
+  <data name="Events.christmas.Raise.One" xml:space="preserve"><value>Vielä {0} poro nostaa palkinnoksi {1}</value></data>
+  <data name="Events.christmas.Raise.Two" xml:space="preserve"><value>Vielä {0} poroa nostaa palkinnoksi {1}</value></data>
+  <data name="Events.christmas.Raise.Few" xml:space="preserve"><value>Vielä {0} poroa nostaa palkinnoksi {1}</value></data>
+  <data name="Events.christmas.Raise.Many" xml:space="preserve"><value>Vielä {0} poroa nostaa palkinnoksi {1}</value></data>
+  <data name="Events.christmas.Raise.Other" xml:space="preserve"><value>Vielä {0} poroa nostaa palkinnoksi {1}</value></data>
+  <data name="Events.OfCount.One" xml:space="preserve"><value>{0} / {1} eläin</value></data>
+  <data name="Events.OfCount.Two" xml:space="preserve"><value>{0} / {1} eläintä</value></data>
+  <data name="Events.OfCount.Few" xml:space="preserve"><value>{0} / {1} eläintä</value></data>
+  <data name="Events.OfCount.Many" xml:space="preserve"><value>{0} / {1} eläintä</value></data>
+  <data name="Events.OfCount.Other" xml:space="preserve"><value>{0} / {1} eläintä</value></data>
+  <data name="Events.christmas.OfCount.One" xml:space="preserve"><value>{0} / {1} poro</value></data>
+  <data name="Events.christmas.OfCount.Two" xml:space="preserve"><value>{0} / {1} poroa</value></data>
+  <data name="Events.christmas.OfCount.Few" xml:space="preserve"><value>{0} / {1} poroa</value></data>
+  <data name="Events.christmas.OfCount.Many" xml:space="preserve"><value>{0} / {1} poroa</value></data>
+  <data name="Events.christmas.OfCount.Other" xml:space="preserve"><value>{0} / {1} poroa</value></data>
+  <data name="Events.Needed.One" xml:space="preserve"><value>{0}, tarvittiin {1}</value></data>
+  <data name="Events.Needed.Two" xml:space="preserve"><value>{0}, tarvittiin {1}</value></data>
+  <data name="Events.Needed.Few" xml:space="preserve"><value>{0}, tarvittiin {1}</value></data>
+  <data name="Events.Needed.Many" xml:space="preserve"><value>{0}, tarvittiin {1}</value></data>
+  <data name="Events.Needed.Other" xml:space="preserve"><value>{0}, tarvittiin {1}</value></data>
+  <data name="Events.PresentsCount.One" xml:space="preserve"><value>{0} lahja</value></data>
+  <data name="Events.PresentsCount.Two" xml:space="preserve"><value>{0} lahjaa</value></data>
+  <data name="Events.PresentsCount.Few" xml:space="preserve"><value>{0} lahjaa</value></data>
+  <data name="Events.PresentsCount.Many" xml:space="preserve"><value>{0} lahjaa</value></data>
+  <data name="Events.PresentsCount.Other" xml:space="preserve"><value>{0} lahjaa</value></data>
+  <data name="Events.PresentsOf.One" xml:space="preserve"><value>{0} / {1} lahja</value></data>
+  <data name="Events.PresentsOf.Two" xml:space="preserve"><value>{0} / {1} lahjaa</value></data>
+  <data name="Events.PresentsOf.Few" xml:space="preserve"><value>{0} / {1} lahjaa</value></data>
+  <data name="Events.PresentsOf.Many" xml:space="preserve"><value>{0} / {1} lahjaa</value></data>
+  <data name="Events.PresentsOf.Other" xml:space="preserve"><value>{0} / {1} lahjaa</value></data>
+  <data name="Events.PresentsToGet.One" xml:space="preserve"><value>Vielä {0} lahja, niin saat kaikki yhteisön lahjat</value></data>
+  <data name="Events.PresentsToGet.Two" xml:space="preserve"><value>Vielä {0} lahjaa, niin saat kaikki yhteisön lahjat</value></data>
+  <data name="Events.PresentsToGet.Few" xml:space="preserve"><value>Vielä {0} lahjaa, niin saat kaikki yhteisön lahjat</value></data>
+  <data name="Events.PresentsToGet.Many" xml:space="preserve"><value>Vielä {0} lahjaa, niin saat kaikki yhteisön lahjat</value></data>
+  <data name="Events.PresentsToGet.Other" xml:space="preserve"><value>Vielä {0} lahjaa, niin saat kaikki yhteisön lahjat</value></data>
+  <data name="Events.PresentsUnlock.One" xml:space="preserve"><value>Vielä {0} lahja avaa: {1}</value></data>
+  <data name="Events.PresentsUnlock.Two" xml:space="preserve"><value>Vielä {0} lahjaa avaa: {1}</value></data>
+  <data name="Events.PresentsUnlock.Few" xml:space="preserve"><value>Vielä {0} lahjaa avaa: {1}</value></data>
+  <data name="Events.PresentsUnlock.Many" xml:space="preserve"><value>Vielä {0} lahjaa avaa: {1}</value></data>
+  <data name="Events.PresentsUnlock.Other" xml:space="preserve"><value>Vielä {0} lahjaa avaa: {1}</value></data>
+  <data name="Events.ObjectivesToWin.One" xml:space="preserve"><value>Vielä {0} tavoite, niin voitat {1}</value></data>
+  <data name="Events.ObjectivesToWin.Two" xml:space="preserve"><value>Vielä {0} tavoitetta, niin voitat {1}</value></data>
+  <data name="Events.ObjectivesToWin.Few" xml:space="preserve"><value>Vielä {0} tavoitetta, niin voitat {1}</value></data>
+  <data name="Events.ObjectivesToWin.Many" xml:space="preserve"><value>Vielä {0} tavoitetta, niin voitat {1}</value></data>
+  <data name="Events.ObjectivesToWin.Other" xml:space="preserve"><value>Vielä {0} tavoitetta, niin voitat {1}</value></data>
+  <data name="Events.ObjectivesToFinish.One" xml:space="preserve"><value>Vielä {0} tavoite tehtävän suorittamiseen</value></data>
+  <data name="Events.ObjectivesToFinish.Two" xml:space="preserve"><value>Vielä {0} tavoitetta tehtävän suorittamiseen</value></data>
+  <data name="Events.ObjectivesToFinish.Few" xml:space="preserve"><value>Vielä {0} tavoitetta tehtävän suorittamiseen</value></data>
+  <data name="Events.ObjectivesToFinish.Many" xml:space="preserve"><value>Vielä {0} tavoitetta tehtävän suorittamiseen</value></data>
+  <data name="Events.ObjectivesToFinish.Other" xml:space="preserve"><value>Vielä {0} tavoitetta tehtävän suorittamiseen</value></data>
+  <data name="Events.ObjectivesOf.One" xml:space="preserve"><value>{0} / {1} tavoite</value></data>
+  <data name="Events.ObjectivesOf.Two" xml:space="preserve"><value>{0} / {1} tavoitetta</value></data>
+  <data name="Events.ObjectivesOf.Few" xml:space="preserve"><value>{0} / {1} tavoitetta</value></data>
+  <data name="Events.ObjectivesOf.Many" xml:space="preserve"><value>{0} / {1} tavoitetta</value></data>
+  <data name="Events.ObjectivesOf.Other" xml:space="preserve"><value>{0} / {1} tavoitetta</value></data>
+  <data name="Events.AnimalsIn.One" xml:space="preserve"><value>{0} eläin alueella {1}</value></data>
+  <data name="Events.AnimalsIn.Two" xml:space="preserve"><value>{0} eläintä alueella {1}</value></data>
+  <data name="Events.AnimalsIn.Few" xml:space="preserve"><value>{0} eläintä alueella {1}</value></data>
+  <data name="Events.AnimalsIn.Many" xml:space="preserve"><value>{0} eläintä alueella {1}</value></data>
+  <data name="Events.AnimalsIn.Other" xml:space="preserve"><value>{0} eläintä alueella {1}</value></data>
+  <data name="Events.DaysToTrophy.One" xml:space="preserve"><value>Vielä {0} päivä pokaaliin</value></data>
+  <data name="Events.DaysToTrophy.Two" xml:space="preserve"><value>Vielä {0} päivää pokaaliin</value></data>
+  <data name="Events.DaysToTrophy.Few" xml:space="preserve"><value>Vielä {0} päivää pokaaliin</value></data>
+  <data name="Events.DaysToTrophy.Many" xml:space="preserve"><value>Vielä {0} päivää pokaaliin</value></data>
+  <data name="Events.DaysToTrophy.Other" xml:space="preserve"><value>Vielä {0} päivää pokaaliin</value></data>
+  <data name="Events.christmas.DaysToTrophy.One" xml:space="preserve"><value>Vielä {0} päivä kettupokaaliin</value></data>
+  <data name="Events.christmas.DaysToTrophy.Two" xml:space="preserve"><value>Vielä {0} päivää kettupokaaliin</value></data>
+  <data name="Events.christmas.DaysToTrophy.Few" xml:space="preserve"><value>Vielä {0} päivää kettupokaaliin</value></data>
+  <data name="Events.christmas.DaysToTrophy.Many" xml:space="preserve"><value>Vielä {0} päivää kettupokaaliin</value></data>
+  <data name="Events.christmas.DaysToTrophy.Other" xml:space="preserve"><value>Vielä {0} päivää kettupokaaliin</value></data>
+  <data name="Events.TrophyNeeds.One" xml:space="preserve"><value>Pokaaliin tarvitaan {0} päivä</value></data>
+  <data name="Events.TrophyNeeds.Two" xml:space="preserve"><value>Pokaaliin tarvitaan {0} päivää</value></data>
+  <data name="Events.TrophyNeeds.Few" xml:space="preserve"><value>Pokaaliin tarvitaan {0} päivää</value></data>
+  <data name="Events.TrophyNeeds.Many" xml:space="preserve"><value>Pokaaliin tarvitaan {0} päivää</value></data>
+  <data name="Events.TrophyNeeds.Other" xml:space="preserve"><value>Pokaaliin tarvitaan {0} päivää</value></data>
+  <data name="Events.christmas.TrophyNeeds.One" xml:space="preserve"><value>Kettupokaaliin tarvitaan {0} päivä</value></data>
+  <data name="Events.christmas.TrophyNeeds.Two" xml:space="preserve"><value>Kettupokaaliin tarvitaan {0} päivää</value></data>
+  <data name="Events.christmas.TrophyNeeds.Few" xml:space="preserve"><value>Kettupokaaliin tarvitaan {0} päivää</value></data>
+  <data name="Events.christmas.TrophyNeeds.Many" xml:space="preserve"><value>Kettupokaaliin tarvitaan {0} päivää</value></data>
+  <data name="Events.christmas.TrophyNeeds.Other" xml:space="preserve"><value>Kettupokaaliin tarvitaan {0} päivää</value></data>
   <data name="Events.OpenStore" xml:space="preserve"><value>Avaa kaupassa</value></data>
-  <data name="Events.RewardItems" xml:space="preserve"><value>esinettä</value></data>
-  <data name="Events.RewardNow" xml:space="preserve"><value>Palkinto nyt: {0} em$ · vain korkein taso</value></data>
-  <data name="Events.RewardNowShort" xml:space="preserve"><value>Palkinto nyt: {0} em$</value></data>
-  <data name="Events.Setting" xml:space="preserve"><value>Asetus</value></data>
-  <data name="Events.StoreLede" xml:space="preserve"><value>Tapahtuman esineet niin kauan kuin se kestää.</value></data>
   <data name="Events.TabAnimals" xml:space="preserve"><value>Eläimet</value></data>
-  <data name="Events.TabCampaign" xml:space="preserve"><value>Kampanja ja lahjat</value></data>
-  <data name="Events.TabOverview" xml:space="preserve"><value>Yleiskatsaus</value></data>
   <data name="Events.TabStore" xml:space="preserve"><value>Kauppa</value></data>
-  <data name="Events.ToNext" xml:space="preserve"><value>{0} seuraavaan tasoon</value></data>
-  <data name="Events.WhereTitle" xml:space="preserve"><value>Missä metsästää</value></data>
   <data name="Events.Coat.midnight" xml:space="preserve"><value>Keskiyö</value></data>
   <data name="Events.Coat.nordic" xml:space="preserve"><value>Pohjoinen</value></data>
   <data name="Events.Coat.frost" xml:space="preserve"><value>Halla</value></data>
   <data name="Events.Coat.royal" xml:space="preserve"><value>Kuninkaallinen</value></data>
   <data name="Events.Coat.common" xml:space="preserve"><value>Tavallinen</value></data>
   <data name="Events.Coat.clarice" xml:space="preserve"><value>Clarice-turkki</value></data>
-  <data name="Events.Replaces.moose" xml:space="preserve"><value>Korvaa kaikki hirvet kartoillaan</value></data>
-  <data name="Events.Replaces.roe" xml:space="preserve"><value>Korvaa kaikki metsäkauriit kartoillaan</value></data>
 </root>

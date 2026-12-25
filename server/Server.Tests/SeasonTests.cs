@@ -125,6 +125,62 @@ public abstract class SeasonTestBase : StateTestBase, IAsyncLifetime
 public class SeasonTests : SeasonTestBase
 {
     [Fact]
+    public async Task TestEveryHostnameIsTheCurrentHandleInLowerCaseWhateverTheStoredTextIs()
+    {
+        const long Stale = 30, Mixup = 31, Viewer = 32;
+        state.CreateAccount(Stale, "Stale");
+        state.CreateAccount(Mixup, "Mixup");
+        state.CreateAccount(Viewer, "Viewer");
+        // one restored account whose stored copies hold a text that is no handle; one (no restored profile) whose stored text is the other player's handle
+        using (var con = state.Store.Open(Stale))
+        {
+            con.Exec("UPDATE accounts SET account = json_set(account, '$.hostname', 'another-text') WHERE id = $a");
+            PlayerRows.SetProfile(con, O("""{"id": 30, "handle": "Stale", "hostname": "another-text", "hunterscore": 7, "avatar": "x"}"""));
+        }
+        using (var con = state.Store.Open(Mixup))
+            con.Exec("UPDATE accounts SET account = json_set(account, '$.hostname', 'stale') WHERE id = $a");
+        foreach (var friend in new[] { Stale, Mixup })
+        {
+            state.Store.AddFriend(friend, Viewer);
+            state.Store.AddFriend(Viewer, friend);  // accepts
+        }
+        Harvest(Stale, 1, Deer, "70", Second);
+
+        async Task<JsonNode> Api(long caller, string path, string body = "") =>
+            JsonNode.Parse((await Post(path, body + "&oauth_access_token=" + state.Store.CreateToken(caller))).Body)!;
+        // the reply names him by his handle in lower case, and following that text ends at him
+        async Task Links(JsonNode entry, long id, string handle)
+        {
+            Assert.Equal(handle.ToLowerInvariant(), (string?)entry["hostname"]);
+            var opened = await Api(Viewer, Replay.PUBLIC_USER, "hostname=" + (string)entry["hostname"]!);
+            Eq(T(id, handle), T(opened["id"], opened["handle"]));
+        }
+        async Task Check(string staleHandle)
+        {
+            foreach (var (id, handle) in new[] { (Stale, staleHandle), (Mixup, "Mixup") })
+            {
+                await Links(Reply(state.ConnectReply(id))["account"]!, id, handle);
+                await Links(await Api(id, Replay.ME), id, handle);
+                await Links(await Api(Viewer, Replay.PUBLIC_USER, "hostname=" + handle), id, handle);
+                foreach (var path in new[] { Replay.ME_FRIENDS, Replay.FRIENDS_LIST })
+                {
+                    var friends = await Api(Viewer, path, $"user_id={Viewer}");
+                    await Links(friends["friends"]!.AsArray().Single(f => (long)f!["id"]! == id)!, id, handle);
+                }
+            }
+            // a board entry has no `hostname`: the page links by the handle
+            var user = (await Api(Viewer, Replay.LEADERBOARD_DETAILS, "type=1&species=1"))["records"]![0]!["user"]!;
+            Eq(T(Stale, staleHandle), T(user["id"], user["handle"]));
+        }
+
+        await Check("Stale");
+        using (var con = state.Store.Open())  // reads rewrite no stored row
+            Assert.Equal("another-text", (string)con.Scalar("SELECT json_extract(account, '$.hostname') FROM accounts WHERE id = ?", Stale)!);
+        Assert.Null(state.Store.Rename(Stale, "Renamed", apply: true, self: false, Second, days: 30).Refusal);
+        await Check("Renamed");
+    }
+
+    [Fact]
     public void TestAHarvestIsInTheSeasonItsKillTimeFallsIn()
     {
         var seasons = state.Store.Seasons();

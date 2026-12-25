@@ -45,14 +45,68 @@ public sealed class MissionItemsPageTests : UiContext
     }
 
     [Fact]
+    public void AnAnimalNamedInAnObjectiveCanBeFocusedAndCarriesItsCardWithoutChangingTheText()
+    {
+        var cut = Render<MissionItems>();
+        cut.FindAll(".pack")[0].QuerySelectorAll("button.box")[1].Click();  // Test Deer 02 stays open
+
+        var name = cut.Find(".mtip li .animal");
+        Assert.Equal("0", name.GetAttribute("tabindex"));
+        var card = name.QuerySelector("[role=tooltip]")!;
+        Assert.Equal(card.Id, name.GetAttribute("aria-describedby"));
+        Assert.Equal("Test Deer", card.QuerySelector("b")!.TextContent);
+        Assert.Contains("Score: 25 to 215", card.TextContent);
+        Assert.Contains("Worth a taxidermy from 196", card.TextContent);
+        Assert.Contains($"Harvest a {name.TextContent} animal", cut.Find(".mtip li").TextContent);  // no space lost or added around the name
+    }
+
+    [Fact]
+    public void AnAnimalTheTitleDoesNotShowIsNamedAfterItWithTheSameCard()
+    {
+        // an inflected name: the server marks nothing in the title and lists the rule's animal
+        var mission = new NeedMission(1082, "Test Duck 02", 200, 0, [], [new(0, "Ejts el egy rókát", [new("weapon", [1])], Unnamed: [1])]);
+        Services.AddSingleton<IMissionsService>(new MockMissionsService("missionitems:many"));
+        Services.AddSingleton<IMissionItemsService>(new Fixed(new MissionNeeds([new(4, "Test Duck", [1082])], [mission], [new(1, "Test Rifle", "Blue", "weapon", 1200, 20400, true, false)], [new(1, "Róka", 4, 34, 31)])));
+        var cut = Render<MissionItems>();
+
+        Box(cut, "Test Duck 02").Click();
+
+        var chip = cut.Find(".mtip li .animal");
+        Assert.Equal("0", chip.GetAttribute("tabindex"));
+        var card = chip.QuerySelector("[role=tooltip]")!;
+        Assert.Equal(card.Id, chip.GetAttribute("aria-describedby"));
+        Assert.Contains("Score: 4 to 34", card.TextContent);
+        Assert.StartsWith("Ejts el egy rókát Róka", cut.Find(".mtip li").TextContent.Trim());  // the text whole, the name after it
+    }
+
+    [Fact]
+    public void AMarkedNameAndALabelForAnotherAnimalShareAnObjective()
+    {
+        var mission = new NeedMission(1082, "Test Duck 02", 200, 0, [], [new(0, "Erlege einen Hirsch oder Füchse", [new("weapon", [1])], Animals: [new(13, 6, 1)], Unnamed: [5])]);
+        Services.AddSingleton<IMissionsService>(new MockMissionsService("missionitems:many"));
+        Services.AddSingleton<IMissionItemsService>(new Fixed(new MissionNeeds([new(4, "Test Duck", [1082])], [mission], [new(1, "Test Rifle", "Blue", "weapon", 1200, 20400, true, false)],
+            [new(1, "Hirsch", 4, 34, 31), new(5, "Fuchs", 12, 24, 22.8)])));
+        var cut = Render<MissionItems>();
+        Box(cut, "Test Duck 02").Click();
+
+        var names = cut.FindAll(".mtip li .animal");
+        Assert.Equal(["Hirsch", "Fuchs"], names.Select(n => n.QuerySelector("[role=tooltip] b")!.TextContent));
+        Assert.Equal([false, true], names.Select(n => n.ClassList.Contains("chip")));
+        Assert.StartsWith("Erlege einen Hirsch", cut.Find(".mtip li").TextContent.Trim());
+    }
+
+    [Fact]
     public void HoveringAnItemMakesTheMissionsThatUseItFlash()
     {
         var cut = Render<MissionItems>();
         Assert.Empty(cut.FindAll("button.box.flash"));
 
-        Item(cut, "Test Longbow").MouseEnter();
+        Item(cut, "Test Shotgun").MouseEnter();
+        Assert.Contains("flash", Box(cut, "Test Boar 03").ClassList);
+        Assert.DoesNotContain("flash", Box(cut, "Test Boar 04").ClassList);  // needs no shotgun
 
-        Assert.Equal(2, cut.FindAll("button.box.flash").Count);  // Test Fox 02 and 03
+        Item(cut, "Test Longbow").MouseEnter();  // only Test Fox 02 and 03 need it, and the player completed them
+        Assert.Empty(cut.FindAll("button.box.flash"));
     }
 
     [Fact]
@@ -105,6 +159,7 @@ public sealed class MissionItemsPageTests : UiContext
         Assert.Contains("Active", tip.QuerySelector(".state")!.TextContent);
         Assert.Contains("1 of 2 objectives done", tip.TextContent);
         Assert.Single(tip.QuerySelectorAll("li.ok"));  // the first objective
+        Assert.Equal(["", "Progress: 3 of 5"], tip.QuerySelectorAll("li").Select(l => l.QuerySelector(".progress")?.TextContent ?? ""));
         Assert.Equal("Next objective: Reserve 01", tip.QuerySelector(".where")!.TextContent.Trim());
     }
 
@@ -114,6 +169,7 @@ public sealed class MissionItemsPageTests : UiContext
         var cut = Render<MissionItems>();
         cut.FindAll("button.btn").Single(b => b.GetAttribute("aria-expanded") is not null).Click();
         Assert.Equal(2, cut.FindAll(".agenda article").Count);  // Test Deer 02 and Test Boar 02
+        Assert.Equal(["Progress: 3 of 5", "Progress: 0 of 5"], cut.FindAll(".agenda .progress").Select(p => p.TextContent));
 
         cut.FindAll(".reserves input[type=radio]").Single(r => r.ParentElement!.TextContent.Contains("Reserve 03")).Change(true);
 

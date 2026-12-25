@@ -1,5 +1,5 @@
-.menu { position: relative; z-index: var(--z-menu); display: flex; align-items: flex-start; height: 51px; margin-top: 20px; border-radius: var(--r-3); background: var(--bg-menu); font-size: var(--fs-menu); }
-.menu-space { height: 71px; }
+.menu { position: relative; z-index: var(--z-menu); display: flex; align-items: flex-start; min-height: 51px; margin-top: 20px; border-radius: var(--r-3); background: var(--bg-menu); font-size: var(--fs-menu); }
+.away { visibility: hidden; }
 .hunt-now { position: relative; margin: 9px 0 0 15px; }
 .hunt-now > a, .menu ::deep .hunt { display: block; box-sizing: border-box; padding: 6px 17px; border-radius: var(--r-2); background-color: var(--primary-bg); box-shadow: 2px 2px rgba(0, 0, 0, .4); color: #fff; line-height: 20px; text-transform: uppercase; white-space: nowrap; }
 .menu ::deep .hunt { margin: 9px 0 0 15px; }
@@ -13,16 +13,20 @@
 .store:hover { background: linear-gradient(#333, #222); color: #fff; }
 .store ::deep .coin { position: absolute; left: -23px; top: -8px; border-radius: 50%; }
 .items { display: flex; margin: 0 0 0 15px; padding: 0; list-style: none; line-height: 51px; white-space: nowrap; }
+/* a narrow window: the items go under the buttons, and break again among themselves if a language needs it. Only there: in a wider one the row may run a few pixels past the column (the online counts change its width), and a line break would move the page */
+@media (max-width: 1274px) { .menu, .items { flex-wrap: wrap; } }
 .items li { margin-right: 10px; }
 .items a, .items ::deep a, .items ::deep span { color: #fff; letter-spacing: var(--ls-menu); text-transform: uppercase; text-shadow: 0 1px 2px #666; transition: color var(--t-fast) var(--ease); }
 .items a:hover, .items ::deep a:hover, .items a.active { color: var(--accent); }
 .hunt .icon, .hunt-now .icon, .hunt ::deep .icon { font-size: 17px; vertical-align: -3px; }
-.in-bar { height: 55px; margin-top: 0; border-radius: 0; background: #000; font-size: 18px; }
+.in-bar { min-height: 55px; margin-top: 0; border-radius: 0; background: #000; font-size: 18px; }
 .in-bar .hunt-now { margin-left: 10px; }
 .in-bar .hunt-now > a, .in-bar ::deep .hunt { padding: 8px 17px; font-size: 18px; }
 .in-bar .store { height: 34px; padding-top: 7px; font-size: 18px; }
 .in-bar .store { margin-left: 31px; padding: 7px 11px 5px 28px; }
 .in-bar .items { margin-left: 22px; line-height: 55px; }
+/* narrower than the content column: the menu's own text size, so the bar (fixed, over the page) stays at two lines */
+@media (max-width: 1235px) { .in-bar .items { font-size: var(--fs-menu); } }
 /* the translations with the longest words: the eight items do not fit the bar at full spacing, so the letters and gaps close up (Russian most, then the others; every other language fits as it is) */
 :lang(de) .items, :lang(es) .items, :lang(fr) .items, :lang(pt) .items, :lang(ro) .items, :lang(ru) .items { --ls-menu: 1px; }
 :lang(de) .items li, :lang(es) .items li, :lang(fr) .items li, :lang(pt) .items li, :lang(ro) .items li, :lang(ru) .items li { margin-right: 7px; }
@@ -32,3 +36,26 @@
 .items .locked .item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .items .locked .tip { visibility: hidden; opacity: 0; position: absolute; top: 100%; inset-inline-end: 0; z-index: var(--z-menu); padding: 5px 10px; border: 1px solid #444; border-radius: var(--r-2); background: #000; color: #fff; font-size: 16px; line-height: 20px; letter-spacing: normal; text-transform: none; text-shadow: none; white-space: nowrap; transition: opacity var(--t-base) var(--ease), visibility var(--t-base); }
 .items .locked:hover .tip, .items .locked:focus-within .tip { visibility: visible; opacity: 1; }
+.fold { display: none; }
+
+/* phones and small tablets (#1794; from 900 px up the entries fit in two lines, above): Hunt now, Store and a button that unfolds the entries as a list under them, in the page's flow, so nothing is covered while it is closed. Targets are 40 px or more; the online counts take a line of their own */
+@media (max-width: 899px) {
+    .web .menu { flex-wrap: wrap; align-items: center; margin-top: 10px; }
+    .web .menu ::deep .p4 { order: 1; justify-content: center; flex-basis: 100%; margin: 0 8px 8px; }
+    .web .hunt-now { margin: 8px 0 8px 6px; }
+    .web .hunt-now > a, .web .menu ::deep .hunt { padding: 10px; }
+    .web .menu ::deep .hunt { margin: 8px 0 8px 6px; }
+    .web .hunt-now ul { top: 40px; max-width: calc(100vw - 16px); }
+    .web .store { height: 40px; margin: 8px 0 8px 32px; padding-block: 10px; padding-inline-end: 14px; }
+    .web .fold { display: block; flex: none; margin-inline-start: auto; }
+    .web .toggle::-webkit-details-marker { display: none; }
+    .web .fold .opened, .web .fold[open] .shut { display: none; }
+    .web .fold[open] .opened { display: inline; }
+    .web .toggle { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-block: 6px; margin-inline-end: 4px; list-style: none; padding: 0; border: 1px solid var(--line-3); border-radius: var(--r-2); background: var(--surface-4); color: #fff; font-size: 20px; cursor: pointer; }
+    .web .items { display: none; order: 2; flex-direction: column; flex-basis: 100%; margin: 0; border-top: 1px solid var(--line-2); line-height: 44px; white-space: normal; }
+    .web .fold[open] ~ .items { display: flex; }
+    .web .menu .items li { margin: 0; }
+    .web .items a, .web .items ::deep a, .web .items .item { display: block; padding: 0 16px; }
+    .web .items a:focus-visible { outline-offset: -2px; }
+    .web .items .locked .tip { top: 0; inset-inline-end: 8px; max-width: 60%; white-space: normal; }
+}

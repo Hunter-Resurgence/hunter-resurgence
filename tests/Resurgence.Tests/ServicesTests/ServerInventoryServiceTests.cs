@@ -34,6 +34,20 @@ public class ServerInventoryServiceTests
         Assert.Equal([(11L, new SellOffer("gm", 800)), (12L, (SellOffer?)null)], items.Select(i => (i.Guid, i.Sell)));
     }
 
+    // #1581: an event item of a known kind is listed under its kind's sub-category; a row without the members (any other item, an older server) keeps the store's
+    [Fact]
+    public async Task AnItemWithAKindIsListedUnderItsKindElseUnderTheStoresSubCategory()
+    {
+        var fake = new Fake(_ => (HttpStatusCode.OK, """
+            {"items": [{"guid": 11, "id": 1212, "name": "Test Rifle", "variant": "Fiesta", "category": "116", "categoryName": "Summer Fiesta", "units": null, "slot": 0, "equipped": false, "expires": null, "sell": null, "kindCategory": "0", "kindCategoryName": "Rifles"},
+                       {"guid": 12, "id": 203, "name": "Test Trinket", "variant": "", "category": "112", "categoryName": "Halloween", "units": null, "slot": 0, "equipped": false, "expires": null, "sell": null}]}
+            """));
+
+        var items = await Make(fake).ItemsAsync();
+
+        Assert.Equal([("0", "Rifles"), ("112", "Halloween")], items.Select(i => (i.Category, i.CategoryName)));
+    }
+
     [Fact]
     public async Task TheServerSayingAHuntIsOpenIsKeptUntilTheNextRead()
     {

@@ -107,8 +107,9 @@ public sealed partial class State
         using (var con = Con(account))
             (missionRows, _) = ReadMissions(con);
         var wanted = new SortedSet<long>();
+        var hidden = HiddenMissions();
         foreach (var (id, (state, done)) in missionRows)
-            if (state == 2 && missions.TryGetValue(id, out var m))
+            if (state == 2 && !hidden.Contains(id) && missions.TryGetValue(id, out var m))
                 wanted.UnionWith(OpenNamedAnimals(m, done).Select(a => a.Population));
         List<JsonObject> entries = [];
         foreach (var (animal, population) in namedPopulations.Where(p => wanted.Contains(p.Value) && p.Key.Reserve == reserve).OrderBy(p => p.Value))

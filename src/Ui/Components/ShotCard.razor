@@ -11,11 +11,22 @@
 {
     <canvas @ref="canvas" class="card" aria-hidden="true" hidden="@(!Shown)"></canvas>
     @if (editing) { <div @ref="handle" class="handle" tabindex="0" role="application" aria-label="@L["Card.Drag"]" hidden></div> }
-    <div class="bar">
-        <button type="button" role="switch" class="btn btn-inverse switch @(on ? "on" : "")" aria-checked="@(on ? "true" : "false")" @onclick="() => on = !on">@L["Card.Info"]</button>
-        <button type="button" class="btn btn-inverse" disabled="@busy" @onclick="Download"><Icon Name="download" /> @L["Card.Download"]</button>
-        @if (signedIn) { <button @ref="customizeButton" type="button" class="btn btn-inverse" aria-expanded="@(editing ? "true" : "false")" aria-controls="card-editor" @onclick="ToggleEditor">@L["Card.Customize"]</button> }
+}
+@* the row comes whole, once the card is read: a button that moved under the pointer could take a click meant for Share; until then the same row is laid out unseen and inert, so it keeps its room in every language *@
+@if (loading || lines is not null || Share is not null)
+{
+    <div class="bar" inert="@loading">
+        @if (loading || lines is not null) { <button @key='"info"' type="button" role="switch" class="btn btn-inverse switch @(on ? "on" : "")" aria-checked="@(on ? "true" : "false")" @onclick="() => on = !on">@L["Card.Info"]</button> }
+        @if (Share is not null) { <button @key='"share"' type="button" class="btn btn-inverse" @onclick="Share">@L["Prof.Share"]</button> }
+        @if (loading || lines is not null)
+        {
+            <button type="button" class="btn btn-inverse" disabled="@busy" @onclick="Download"><Icon Name="download" /> @L["Card.Download"]</button>
+            if (signedIn) { <button @ref="customizeButton" type="button" class="btn btn-inverse" aria-expanded="@(editing ? "true" : "false")" aria-controls="card-editor" @onclick="ToggleEditor">@L["Card.Customize"]</button> }
+        }
     </div>
+}
+@if (lines is not null)
+{
     @* the card as text, for a screen reader (the canvas is only a picture) *@
     <ul class="sr" aria-live="polite">@if (Shown) { foreach (var line in lines) { <li>@(line.Key == "species" ? line.Value : line.Label + ": " + line.Value)</li> } }</ul>
     @if (failed) { <p class="failed" role="alert">@L["Card.Failed"]</p> }
@@ -106,7 +117,7 @@
     ScoreSheet? sheet;
     List<CardLine>? lines;
     HarvestCardSettings card = HarvestCardSettings.Default;
-    bool on, editing, busy, failed, signedIn, gone;
+    bool on, editing, busy, failed, signedIn, gone, loading;
     bool? postTrophies;  // null: not read yet or the server did not answer, the box is disabled
     (string Hunter, long Kill) loaded;
     bool imperial;
@@ -116,6 +127,8 @@
     [Parameter, EditorRequired] public long Kill { get; set; }
     /// <summary>The picture's own link, which the download reads at its full size.</summary>
     [Parameter, EditorRequired] public string Url { get; set; } = "";
+    /// <summary>The Share button of the picture, in the same row; null: no button.</summary>
+    [Parameter] public Func<Task>? Share { get; set; }
     /// <summary>The editor opened or closed: the viewer makes room beside the picture.</summary>
     [Parameter] public EventCallback<bool> OnEdit { get; set; }
 
@@ -134,15 +147,19 @@
         sheet = null;
         lines = null;
         if (editing) await ToggleEditor();  // the editor is for the picture it was opened on
+        loading = kill > 0;  // a picture with no kill has the row's Share button only
+        if (!loading) return;
         var session = await Sessions.CurrentAsync();
+        signedIn = session is not null;
+        StateHasChanged();  // the unseen row has its Customize button before the card is read
         var mine = session is null ? card : await Account.HarvestCardAsync();
         // a picture whose kill has no score sheet has no card, so no switch
         var found = await Profile.SheetAsync(hunter, "score", kill);
         if (loaded != key) return;  // the viewer moved on while this was loading: the latest picture's load is the one that shows
-        signedIn = session is not null;
         imperial = session?.Imperial == true;
         card = mine;
         sheet = found;
+        loading = false;
         Compose();
     }
 
@@ -227,6 +244,7 @@
 
     async Task Download()
     {
+        if (lines is null) return;  // a click sent before Next reached the browser: the next picture's card is not read yet
         // what was clicked, before the script loads: Next may move the viewer on while it does
         var (url, kill, shown, rows, surface) = (Url, Kill, card, lines, canvas);
         failed = false;

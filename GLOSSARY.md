@@ -326,7 +326,7 @@ The small UDP server that introduces a joiner to a host behind a home router, so
 A multiplayer host's own ban of a player from the host's games (the Ban button of the in-game players page); never a ban from the server, and only that host lifts it.
 
 **Hold** (held profile, held account):
-The operator's reversible mark that delays and watches without banning. A held archived profile sends every claim of it to the operator; a held account (kept by Steam id, like a ban) has its claims and renames wait and posts an alert for each sign-in, start and claim lookup. The player sees nothing different. `admin hold-profile`, `hold-account`, `unhold-…`, `hold --list`; listed by `review list`.
+The operator's reversible mark that delays and watches without banning. A held archived profile sends every claim of it to the operator; a held account (kept by Steam id, like a ban) has its claims and renames wait and posts an alert for each sign-in, start, claim lookup and hunt. The player sees nothing different. `admin hold-profile`, `hold-account`, `unhold-…`, `hold --list`, `hold-note`, `hold --report`; listed by `review list`.
 
 **Locked account** (lock):
 An account the operator froze, for a dispute, a legal request or a takeover: its owner cannot sign in, start the game or play (the website and the launcher say "This account is locked"), every other player finds it as a handle that does not exist, and none of its data changes; an unlock gives everything back (the player signs in again). Kept by Steam id, like a ban; not a ban, which ends the account's access for good (its reason is the operator's, never shown to the player). `admin lock-account`, `unlock-account`, `lock --list`; listed by `review list`.
@@ -341,7 +341,7 @@ A themed event the operator switches on for a window of time on some reserves, w
 A creature that lives only on the reserves of a seasonal event while it runs, such as the werewolf or the wendigo.
 
 **Possessed animal**:
-The seasonal event's version of an ordinary species on its reserves: the event's coat, much more health, and only the event's silver ammunition permitted on it. Players who turn the event off get the normal animals. The coyote and the blacktail deer are possessed in their event coat too (silver only), without the extra health.
+The seasonal event's version of an ordinary species on its reserves: the event's coat, much more health, and only the event's silver ammunition permitted on it. Players who turn the event off get the normal animals. The coyote and the blacktail deer in their event coat are possessed like the others.
 
 **Event animals**:
 The event creatures and the possessed animals together: the animals judged by the event's permitted ammunition (the store's second "Permitted for" table); a normal animal is judged by its species' own list.
@@ -413,7 +413,7 @@ The rule of one objective that the operator states in `mission_rules.json`, in t
 A place the game names that a mission asks the player to be in ("east of the lodge"). The game tells when the player enters most of them; for the others the operator's `mission_areas.json` gives the shape, and the player's position at the killing hit decides.
 
 **Named animal**:
-An animal a mission objective names ("Old Mossback" at a place), which the game does not mark. With `spawn_named_animals` the community server places it with the hunt's start and only that animal meets the objective; without the setting, any animal of its species near the place does.
+An animal a mission objective names ("Old Mossback" at a place), which the game does not mark. With `spawn_named_animals` the community server places it with the hunt's start, in solo hunts only, and only that animal meets the objective; without the setting, any animal of its species near the place does.
 
 **Clue**:
 What an animal leaves that the player identifies: footprints, droppings, a call, a blood trail, bedding, rooting or water bubbles. No title names the last two, so only an objective that follows one animal's trail counts them.
@@ -449,11 +449,11 @@ The 8-character code (letters A-Z and digits 2-9, no look-alikes) every account 
 _Avoid_: invite code, promo code
 
 **Recruit**:
-A player who entered another player's referral code. He gets the recruit reward at once; once he qualifies he counts toward the recruiter's reward levels.
+A player who entered another player's referral code. He gets the recruit reward at once; once he qualifies he is counted toward the recruiter's reward levels, unless the weekly cap or a hold keeps him uncounted for now, or he shared the recruiter's device when he qualified (then never).
 _Avoid_: referral (for the player), invitee
 
 **Recruiter**:
-The player whose referral code a recruit entered; rewarded step by step as his recruits qualify.
+The player whose referral code a recruit entered; rewarded step by step as his recruits are counted.
 _Avoid_: referrer, inviter
 
 **Qualification**:

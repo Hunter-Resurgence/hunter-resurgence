@@ -37,6 +37,58 @@ public sealed class Down : HttpMessageHandler
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) => throw new HttpRequestException("no route");
 }
 
+/// <summary>Two real HTTP servers: <see cref="Root"/> (127.0.0.1) answers every request with a redirect to another host name (localhost), which answers 200. Both keep the <c>Cookie</c> they got.</summary>
+public sealed class Redirecting : IDisposable
+{
+    readonly HttpListener from, to;
+
+    public List<string?> Asked { get; } = [];
+    public List<string?> Elsewhere { get; } = [];
+    public Uri Root { get; }
+
+    public Redirecting()
+    {
+        (to, var there) = Listen("localhost");
+        (from, Root) = Listen("127.0.0.1");
+        _ = Serve(to, Elsewhere, r => r.StatusCode = 200);
+        _ = Serve(from, Asked, r => { r.StatusCode = 302; r.RedirectLocation = new Uri(there, "/elsewhere").AbsoluteUri; });
+    }
+
+    static (HttpListener, Uri) Listen(string host)
+    {
+        // a port probed and freed first can be taken by a parallel test's server before this one binds it: try another
+        for (var attempt = 0; ; attempt++)
+        {
+            var probe = new TcpListener(IPAddress.Loopback, 0);
+            probe.Start();
+            var root = $"http://{host}:{((IPEndPoint)probe.LocalEndpoint).Port}/";
+            probe.Stop();
+            var listener = new HttpListener();
+            listener.Prefixes.Add(root);
+            try { listener.Start(); return (listener, new(root)); }
+            catch (HttpListenerException) when (attempt < 5) { }
+        }
+    }
+
+    static async Task Serve(HttpListener listener, List<string?> cookies, Action<HttpListenerResponse> answer)
+    {
+        while (listener.IsListening)
+        {
+            HttpListenerContext c;
+            try { c = await listener.GetContextAsync(); } catch { return; }
+            lock (cookies) cookies.Add(c.Request.Headers["Cookie"]);
+            answer(c.Response);
+            c.Response.Close();
+        }
+    }
+
+    public void Dispose()
+    {
+        from.Close();
+        to.Close();
+    }
+}
+
 /// <summary>A real HTTP server on 127.0.0.1 and a free port: <paramref name="answer"/> says the status and JSON body of each request, which is kept in <see cref="Requests"/>.</summary>
 public sealed class Loopback : IDisposable
 {
