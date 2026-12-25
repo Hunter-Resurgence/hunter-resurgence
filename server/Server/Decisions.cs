@@ -221,7 +221,7 @@ public static class Decisions
 
     static bool Stored(Db con) => con.Scalar("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'brought_harvests'") is not null;
 
-    /// <summary>`admin restore-brought`: none of the harvests the player's game brought is left out any more, as of <paramref name="now"/> (Unix milliseconds) or of the latest decision stored about him when
+    /// <summary>`admin restore-brought`, there because an honest shooter can lose a harvest when another player's game brought it to him: none of the harvests the player's game brought is left out any more, as of <paramref name="now"/> (Unix milliseconds) or of the latest decision stored about him when
     /// that lies ahead, so a decision made before does not leave them out again, also for a harvest that gets its row later. The rows as they were. Null, and nothing written, when there is nothing to
     /// restore: no brought row, no stored decision and no shadowed hunt of his.</summary>
     public static BroughtHarvest[]? Restore(Store store, string player, long now)

@@ -42,7 +42,7 @@ public sealed class SteamStartTests : UiContext
     }
 
     [Theory]
-    [InlineData("content:download", "Downloading game content… (12 / 85 MB)")]
+    [InlineData("content:download", "Downloading game content… (12\u00a0/\u00a085\u00a0MB)")]
     [InlineData("content:check", "Checking game content…")]  // nothing to count yet
     public async Task WhileTheContentDownloadsTheLineSaysHowMuchOfItIsDoneAndGoesWhenTheStartGoesOn(string state, string line)
     {

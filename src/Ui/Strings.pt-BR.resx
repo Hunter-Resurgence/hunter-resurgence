@@ -164,7 +164,15 @@
   <data name="Settings.CacheGameRunning" xml:space="preserve"><value>Feche o jogo primeiro e depois limpe o cache dele.</value></data>
   <data name="Settings.CacheFailed" xml:space="preserve"><value>Não foi possível excluir alguns arquivos. Tente novamente mais tarde.</value></data>
   <data name="Friends.Title" xml:space="preserve"><value>Amigos ({0})</value></data>
-  <data name="Friends.Search" xml:space="preserve"><value>Procurar outros caçadores…</value></data>
+  <data name="Friends.Requests" xml:space="preserve"><value>Pedidos de amizade ({0})</value></data>
+  <data name="Friends.Filter" xml:space="preserve"><value>Filtre amigos ou ache caçadores...</value></data>
+  <data name="Friends.Online" xml:space="preserve"><value>Online ({0})</value></data>
+  <data name="Friends.Offline" xml:space="preserve"><value>Offline ({0})</value></data>
+  <data name="Friends.Yours" xml:space="preserve"><value>Seus amigos ({0})</value></data>
+  <data name="Friends.Others" xml:space="preserve"><value>Outros caçadores ({0})</value></data>
+  <data name="Friends.SendMessageTo" xml:space="preserve"><value>Enviar mensagem para {0}</value></data>
+  <data name="Friends.More" xml:space="preserve"><value>Mais ações para {0}</value></data>
+  <data name="Friends.ViewProfile" xml:space="preserve"><value>Ver perfil</value></data>
   <data name="Friends.SendMessage" xml:space="preserve"><value>Enviar mensagem</value></data>
   <data name="Friends.Remove" xml:space="preserve"><value>Remover</value></data>
   <data name="Friends.RemoveConfirm" xml:space="preserve"><value>Tem certeza de que quer remover {0} da sua lista de amigos?</value></data>
@@ -174,12 +182,8 @@
   <data name="Friends.SearchLimit" xml:space="preserve"><value>Você pesquisou vezes demais. Tente novamente daqui a uma hora.</value></data>
   <data name="Friends.SendRequest" xml:space="preserve"><value>Enviar pedido de amizade</value></data>
   <data name="Friends.RequestSent" xml:space="preserve"><value>Pedido de amizade enviado</value></data>
-  <data name="Friends.Request" xml:space="preserve"><value>Pedido de amizade {0} de {1}</value></data>
-  <data name="Friends.WantsToBe" xml:space="preserve"><value>{0} quer ser seu amigo!</value></data>
   <data name="Friends.Accept" xml:space="preserve"><value>Aceitar</value></data>
   <data name="Friends.Decline" xml:space="preserve"><value>Recusar</value></data>
-  <data name="Friends.Previous" xml:space="preserve"><value>Pedido anterior</value></data>
-  <data name="Friends.Next" xml:space="preserve"><value>Próximo pedido</value></data>
   <data name="Language.Title" xml:space="preserve"><value>Selecione seu idioma</value></data>
   <data name="Language.English" xml:space="preserve"><value>Inglês</value></data>
   <data name="Language.French" xml:space="preserve"><value>Francês</value></data>
@@ -274,10 +278,12 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>O jogo está em execução com direitos de administrador. Feche-o pelo Gerenciador de Tarefas ou inicie o launcher como administrador.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Fechando o jogo…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Fechando o jogo anterior…</value></data>
-  <data name="Launch.ContentDownload" xml:space="preserve"><value>Baixando o conteúdo do jogo… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Baixando o conteúdo do jogo… ({0} / {1} MB)</value></data>
   <data name="Launch.ContentFirst" xml:space="preserve"><value>O conteúdo da comunidade ainda não foi baixado. Sem ele, você jogará sem os animais de evento e outras novidades e não poderá entrar em caçadas que os usem.</value></data>
   <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Jogar sem ele</value></data>
   <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Jogar agora, baixar depois</value></data>
+  <data name="Content.Title" xml:space="preserve"><value>Novo conteúdo do jogo</value></data>
+  <data name="Content.Paused" xml:space="preserve"><value>Pausado enquanto o jogo está aberto.</value></data>
   <data name="Launch.ContentCheck" xml:space="preserve"><value>Verificando o conteúdo do jogo…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Jogo não encontrado. Verifique a pasta dele nas configurações.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Não foi possível iniciar o jogo.</value></data>
@@ -1547,7 +1553,7 @@
   <data name="Footer.YourData" xml:space="preserve"><value>Seus dados</value></data>
   <data name="Restore.Title" xml:space="preserve"><value>Restaurar seu backup</value></data>
   <data name="Restore.Intro" xml:space="preserve"><value>Envie o zip criado pela ferramenta de backup. Um operador o confere manualmente e, se estiver tudo certo, restaura seu inventário, carteira, habilidades, estatísticas, conquistas, troféus, conjuntos de equipamentos salvos e missões neste servidor.</value></data>
-  <data name="Restore.Hint" xml:space="preserve"><value>Enviar um backup substitui o seu perfil neste servidor: itens, carteira, habilidades, estatísticas, conquistas, troféus, cabanas, conjuntos de equipamentos salvos e missões. As caçadas que você jogou aqui permanecem, assim como os itens que você comprou aqui na loja.</value></data>
+  <data name="Restore.Hint" xml:space="preserve"><value>Enviar um backup substitui o seu perfil neste servidor: itens, carteira, estatísticas, conquistas, troféus, cabanas, conjuntos de equipamentos salvos e missões. As caçadas que você jogou aqui permanecem, assim como os itens que você comprou, ganhou ou recebeu aqui e os troféus que você ganhou aqui. Nenhuma habilidade diminui: em cada uma fica o valor mais alto entre o seu aqui e o do backup.</value></data>
   <data name="Restore.Rule1" xml:space="preserve"><value>Use um backup feito no modo Minha conta. O operador vê se ele foi feito para a conta Steam com a qual você entrou; isso é uma pista, não uma prova.</value></data>
   <data name="Restore.Rule2" xml:space="preserve"><value>Um backup só pode ser restaurado uma vez. Se você ainda não jogou neste servidor, sua conta passa a ter o id de usuário e o nome do backup.</value></data>
   <data name="Restore.Rule3" xml:space="preserve"><value>Todo zip é guardado para um operador conferir manualmente. Nada é restaurado automaticamente, então pode demorar.</value></data>
@@ -1652,7 +1658,7 @@
   <data name="Claim.Yes" xml:space="preserve"><value>sim</value></data>
   <data name="Claim.No" xml:space="preserve"><value>não</value></data>
   <data name="Claim.UseName" xml:space="preserve"><value>Usar meu nome antigo</value></data>
-  <data name="Claim.Warning" xml:space="preserve"><value>Isto substitui seus itens, habilidades, conquistas, troféus, cabanas e conjuntos de equipamentos salvos neste servidor pelo perfil antigo. As missões que você fez aqui permanecem. O perfil antigo não tem conjuntos de equipamentos salvos nem missões: os antigos só vêm do seu próprio zip de backup. Os itens que você comprou aqui na loja, e os itens e troféus que você ganhou aqui, permanecem. Se você já restaurou seu próprio backup, nada dele é substituído: a reivindicação só acrescenta o que o backup não tem. Caçadas, abates e fotos feitos aqui permanecem. Você só pode reivindicar um perfil.</value></data>
+  <data name="Claim.Warning" xml:space="preserve"><value>Isto substitui seus itens, conquistas, troféus, cabanas e conjuntos de equipamentos salvos neste servidor pelo perfil antigo. Sua carteira e as missões que você fez aqui permanecem. O perfil antigo não tem conjuntos de equipamentos salvos nem missões: os antigos só vêm do seu próprio zip de backup. Os itens que você comprou, ganhou ou recebeu aqui, e os troféus que você ganhou aqui, permanecem. Nenhuma habilidade diminui: em cada uma fica o valor mais alto entre o seu aqui e o do perfil antigo. Se você já restaurou seu próprio backup, nada dele é substituído: a reivindicação só acrescenta o que o backup não tem. Caçadas, abates e fotos feitos aqui permanecem. Você só pode reivindicar um perfil.</value></data>
   <data name="Claim.Button" xml:space="preserve"><value>Reivindicar este perfil</value></data>
   <data name="Claim.State.waiting" xml:space="preserve"><value>Sua solicitação para {0} (feita em {1}) aguarda um operador.</value></data>
   <data name="Claim.State.restored" xml:space="preserve"><value>Seu perfil antigo {0} foi restaurado ({1}).</value></data>
@@ -1967,6 +1973,7 @@ Desligado: o launcher inicia o jogo diretamente.</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Ainda não acessível</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Você não pode entrar neste jogo: a conexão do anfitrião não é compatível (o jogo não consegue se conectar por IPv6). Peça ao anfitrião para atualizar o launcher e iniciar o jogo de novo.</value></data>
   <data name="Join.ContentMissing" xml:space="preserve"><value>Esta caçada usa conteúdo que o seu launcher ainda não baixou. Reinicie o launcher para obtê-lo.</value></data>
+  <data name="Launch.SignedOut" xml:space="preserve"><value>Seu acesso expirou. Entre novamente.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>O mapa e o equipamento do anfitrião só aparecem para jogadores que podem entrar nesta partida.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ na taxa normal, sem bônus.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Eventos de bônus no período:</value></data>

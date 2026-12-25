@@ -43,3 +43,11 @@
 .tip span { color: #fff; font-weight: 700; }
 .guide { max-width: 760px; margin: 28px 0; color: var(--text-3); font-size: 14px; }
 .guide li { margin: 0 0 8px; line-height: 20px; }
+
+/* phones (#1794): items a thumb can hit; a tooltip also opens to the left, so it stays on the screen */
+@media (max-width: 899px) {
+    .web .ammoitem, .web .clear { min-height: 44px; }
+    .web .modes { flex-wrap: wrap; }
+    .web .modes label { line-height: 44px; }
+    .web .tip, .web .ammo .tip { position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline; max-width: min(320px, 80vw); }
+}

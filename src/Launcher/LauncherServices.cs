@@ -134,6 +134,9 @@ static class LauncherServices
     /// <summary>The store's client: it waits as long as the boards' (see <see cref="ServerClient"/>).</summary>
     internal static HttpClient StoreClient(Uri server) => ServerClient(server, TimeSpan.FromSeconds(30));
 
+    /// <summary>The client of the content packages, whose requests carry the sign-in (<see cref="ContentPackages"/>).</summary>
+    internal static HttpClient ContentClient(Uri server) => ServerClient(server, TimeSpan.FromSeconds(30));
+
     /// <summary>The launcher's pause of the profile and hunt reads after a 429 (<see cref="ReadPauseHandler"/>): one for every client of the process, so every page waits together.</summary>
     static readonly ReadPause Pause = new();
 

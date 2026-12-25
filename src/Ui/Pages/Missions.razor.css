@@ -53,3 +53,19 @@ form .btn { padding: 6px 12px; font-size: 14px; line-height: 20px; }
 .name small { display: block; font-size: 14px; color: var(--text-3); }
 .star { margin-left: auto; border: 0; background: none; font-size: 16px; color: var(--text-2); cursor: pointer; }
 input[type=checkbox] { width: 18px; height: 18px; margin: 0 8px 0 0; vertical-align: -4px; }
+
+/* phones (#1794): rows, buttons and fields a thumb can hit */
+@media (max-width: 899px) {
+    .web .box { padding: 14px 8px 12px; }
+    .web .check, .web .hide { line-height: 24px; padding-block: 10px; margin-bottom: 0; }
+    .web .all, .web form .btn, .web .more .btn, .web select, .web .search input { min-height: 44px; }
+    .web .grid ::deep .multi > button { min-height: 44px; }
+    .web .row { min-height: 44px; line-height: 20px; padding-block: 6px; }
+    .web .packs .row.pack { padding-inline-end: 48px; }
+    .web .star { width: 44px; height: 44px; }
+    .web .packline .star { right: 2px; }
+    .web .more { padding-inline: 8px; }
+    .web .aside { line-height: 44px; }
+    .web .box h4 { margin-bottom: 4px; line-height: 44px; }
+    .web .goals .disclose { min-height: 44px; }
+}

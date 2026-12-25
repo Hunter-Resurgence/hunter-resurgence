@@ -198,6 +198,17 @@
 
 html { overflow-y: scroll; overflow-x: auto; }
 
+/* what a jump link, an address with #... and keyboard focus scroll to stays below the fixed bar (#2367). The height is the one after scrolling, also while the page is still at its top: the launcher's menu joins the bar then (two lines in a narrow window, in the longer languages) */
+html { scroll-padding-top: var(--h-covered, 0px); }
+html:has(header.bar.web, header.public) { --h-covered: var(--h-statusbar); }
+/* launcher: --h-scrolled is the bar with its menu, also for what sticks below it */
+html:has(header.bar:not(.web)) { --h-scrolled: calc(var(--h-statusbar) + 55px); --h-covered: var(--h-scrolled); }
+@media (max-width: 1099px) { html:has(header.bar:not(.web)) { --h-scrolled: calc(var(--h-statusbar) + 100px); } }
+/* website: DiscordPill hangs under the bar */
+@media (min-width: 900px) { html:has(header.bar.web):has(.discord-pill) { --h-covered: calc(var(--h-statusbar) + 19px); } }
+/* phones: the website's bar scrolls away with the page; only the signed-out visitor's stays */
+@media (max-width: 899px) { html:has(header.bar.web) { --h-covered: 0px; } }
+
 body {
     margin: 0;
     background: var(--bg-page);
@@ -482,4 +493,6 @@ html:has(.su) { overflow: hidden; }
     .web .tbl-scroll { overflow-x: auto; }
     /* :where: the website's class adds no weight, so a table's own style sheet can wrap its headers (the hunting board) */
     :where(.web) .tbl-scroll th, :where(.web) .tbl-scroll td { white-space: nowrap; }
+    .web .tabs.main li { padding-block: 0; }
+    .web .tabs.main a { line-height: 44px; }
 }

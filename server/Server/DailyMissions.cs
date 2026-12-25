@@ -63,13 +63,16 @@ public sealed partial class State
     string? EventDailies(DateOnly today) => Seasonal is { } e && EventDay(e.Name, today) ? e.Name : null;
 
     /// <summary>The account's pool of a difficulty on `today`: while an event runs, its templates alone (#2027); else, or when it has none of that difficulty for the account, the year-round ones. A template that `needs_content` is in only for an
-    /// account with a game that has the event's content and that plays events (without the switch the event's animals do not spawn, <see cref="PlaysEvent"/>).</summary>
+    /// account with a game that has the event's content and that plays events (without the switch the event's animals do not spawn, <see cref="PlaysEvent"/>). No template is in it whose coat the game's content version does not show (<see cref="Facts.NeededVersion"/>).</summary>
     List<Daily> DailyPool(Db con, DateOnly today, long difficulty)
     {
         var configured = Seasonal;
         var running = dailies.Any(d => d.Template.Event is not null) && configured is not null && EventDay(configured.Name, today) ? configured.Name : null;
         var content = running is not null && PlaysEvent(configured, con.Account!.Value) && AccountHasSpeciesContent(con.Account!.Value);
-        var inDifficulty = dailies.Where(d => d.Template.Difficulty == difficulty).ToList();
+        int? version = null;  // asked only when a template names a coat that needs one
+        bool Showable(Daily d) => d.Def.Objectives.All(o => o.Rule.Tests?.All(t => t.Check != Check.Coat
+            || t.Ids!.Any(c => facts.NeededVersion(o.Rule.Species!.Value, c) is var needed && (needed == 0 || (version ??= NewestContentVersion(con.Account!.Value)) == 0 || needed <= version))) != false);
+        var inDifficulty = dailies.Where(d => d.Template.Difficulty == difficulty && Showable(d)).ToList();
         var pool = running is null ? [] : inDifficulty.Where(d => d.Template.Event == running && (content || !d.Template.NeedsContent)).ToList();
         return pool.Count > 0 ? pool : [.. inDifficulty.Where(d => d.Template.Event is null)];
     }

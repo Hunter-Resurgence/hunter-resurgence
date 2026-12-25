@@ -66,6 +66,7 @@ public static class GameApi
                            + "balances, toasts); photo requests get their upload URL at once. Without player state: always "
                            + "`{\"updates\": [], \"err\": 0}`.")
           .Body<HeartbeatRequest>("application/json").Produces<HeartbeatReply>();
+        // a tutorial's only event is 26, sent here, besides GET ping: it sends no heartbeat and no disconnect, so it never looks online and no disconnect closes it
         gs.MapExactPost(game, HEARTBEAT_SCENARIO, _ => new(200, Json(), NoError, "state"))
           .WithName("HeartbeatScenario").WithSummary("A tutorial's event (the scenario finished or quit)")
           .WithDescription("Always `{\"err\": 0}`; nothing is stored.").Produces<ErrReply>();
@@ -882,7 +883,8 @@ public static class GameApi
         : new(outcome.Status, [("Content-Type", "application/json"), .. Cors(r.Header)], Py.DumpBytes(new JsonObject { ["error"] = outcome.Error }), "state");
 
     /// <summary>The old launcher's own calls to the game server, answered without any recording: nothing in them is
-    /// read but their success. The Steam ticket of `token` is not checked (checking it needs a Steam Web API key, which the server does not have).</summary>
+    /// read but their success. The Steam ticket of `token` is not checked, so it proves nothing about who calls. Checking one takes a Steam Web API key: Valve asks for the game publisher's, and one of its pages also allows
+    /// an ordinary key on the public host, rate limited.</summary>
     static Reply? LauncherCall(Req r)
     {
         if (r.Path.Length <= ProtocolLiterals.LauncherBase.Length + 1) return null;

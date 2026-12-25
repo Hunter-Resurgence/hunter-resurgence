@@ -212,6 +212,8 @@ public sealed partial class State
             };
             if (ofEvent)
                 entry["until"] = RewardEvents.Iso(running!.End.ToUnixTimeSeconds());  // a page left open drops the mission then
+            if (m.Solo)
+                entry["solo"] = true;  // the pages say it counts in solo hunts only
             list.Add((JsonNode)entry);
         }
         var shown = list.Select(m => (long)m!["id"]!).ToHashSet();

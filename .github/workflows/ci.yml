@@ -99,7 +99,6 @@ jobs:
   # the tests of tests/Resurgence.Tests (launcher, restore, backup, services, website), split over two runners by the test class's name (.github/scripts/test-shards.mjs).
   # Shard 1 builds the whole solution, shard 2 only the test project; the server's tests run in server-tests, because the server ships on Linux
   launcher-tests:
-
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     strategy:

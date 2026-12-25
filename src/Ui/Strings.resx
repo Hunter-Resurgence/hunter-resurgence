@@ -164,7 +164,15 @@
   <data name="Settings.CacheGameRunning" xml:space="preserve"><value>Close the game first, then clear its cache.</value></data>
   <data name="Settings.CacheFailed" xml:space="preserve"><value>Some files could not be deleted. Try again later.</value></data>
   <data name="Friends.Title" xml:space="preserve"><value>Friends ({0})</value></data>
-  <data name="Friends.Search" xml:space="preserve"><value>Find other hunters...</value></data>
+  <data name="Friends.Requests" xml:space="preserve"><value>Friend requests ({0})</value></data>
+  <data name="Friends.Filter" xml:space="preserve"><value>Filter friends or find hunters...</value></data>
+  <data name="Friends.Online" xml:space="preserve"><value>Online ({0})</value></data>
+  <data name="Friends.Offline" xml:space="preserve"><value>Offline ({0})</value></data>
+  <data name="Friends.Yours" xml:space="preserve"><value>Your friends ({0})</value></data>
+  <data name="Friends.Others" xml:space="preserve"><value>Other hunters ({0})</value></data>
+  <data name="Friends.SendMessageTo" xml:space="preserve"><value>Send message to {0}</value></data>
+  <data name="Friends.More" xml:space="preserve"><value>More actions for {0}</value></data>
+  <data name="Friends.ViewProfile" xml:space="preserve"><value>View profile</value></data>
   <data name="Friends.SendMessage" xml:space="preserve"><value>Send message</value></data>
   <data name="Friends.Remove" xml:space="preserve"><value>Remove</value></data>
   <data name="Friends.RemoveConfirm" xml:space="preserve"><value>Are you sure that you want to remove {0} from your friends list?</value></data>
@@ -174,12 +182,8 @@
   <data name="Friends.SearchLimit" xml:space="preserve"><value>You searched too often. Try again in an hour.</value></data>
   <data name="Friends.SendRequest" xml:space="preserve"><value>Send friend request</value></data>
   <data name="Friends.RequestSent" xml:space="preserve"><value>Friend request sent</value></data>
-  <data name="Friends.Request" xml:space="preserve"><value>Friend request {0} of {1}</value></data>
-  <data name="Friends.WantsToBe" xml:space="preserve"><value>{0} wants to be your friend!</value></data>
   <data name="Friends.Accept" xml:space="preserve"><value>Accept</value></data>
   <data name="Friends.Decline" xml:space="preserve"><value>Decline</value></data>
-  <data name="Friends.Previous" xml:space="preserve"><value>Previous request</value></data>
-  <data name="Friends.Next" xml:space="preserve"><value>Next request</value></data>
   <data name="Language.Title" xml:space="preserve"><value>Select your language</value></data>
   <data name="Language.English" xml:space="preserve"><value>English</value></data>
   <data name="Language.French" xml:space="preserve"><value>French</value></data>
@@ -274,10 +278,12 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>The game runs with administrator rights; close it from Task Manager or start the launcher as administrator.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Closing the game…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Closing the previous game…</value></data>
-  <data name="Launch.ContentDownload" xml:space="preserve"><value>Downloading game content… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Downloading game content… ({0} / {1} MB)</value></data>
   <data name="Launch.ContentFirst" xml:space="preserve"><value>The community content isn't downloaded yet. Without it, you'll play without event animals and other additions, and can't join hunts that use them.</value></data>
   <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Play without it</value></data>
   <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Play now, download later</value></data>
+  <data name="Content.Title" xml:space="preserve"><value>New game content</value></data>
+  <data name="Content.Paused" xml:space="preserve"><value>Paused while the game runs.</value></data>
   <data name="Launch.ContentCheck" xml:space="preserve"><value>Checking game content…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>The game was not found. Check its folder in the settings.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>The game could not be started.</value></data>
@@ -1547,7 +1553,7 @@
   <data name="Footer.YourData" xml:space="preserve"><value>Your data</value></data>
   <data name="Restore.Title" xml:space="preserve"><value>Restore your backup</value></data>
   <data name="Restore.Intro" xml:space="preserve"><value>Upload the zip the backup tool made. An operator checks it by hand and, if all is well, restores your inventory, wallet, skills, statistics, achievements, trophies, loadouts and missions on this server.</value></data>
-  <data name="Restore.Hint" xml:space="preserve"><value>Uploading a backup replaces your profile on this server: items, wallet, skills, statistics, achievements, trophies, lodges, loadouts and missions. Hunts you played here stay, and so do the items you bought in the store here.</value></data>
+  <data name="Restore.Hint" xml:space="preserve"><value>Uploading a backup replaces your profile on this server: items, wallet, statistics, achievements, trophies, lodges, loadouts and missions. Hunts you played here stay, and so do the items you bought, won or were given here and the trophies you won here. No skill is lowered: each keeps the higher of your value here and the backup's.</value></data>
   <data name="Restore.Rule1" xml:space="preserve"><value>Use a backup made in My account mode. The operator is shown whether it was made for the Steam account you signed in with; that is a hint, not proof.</value></data>
   <data name="Restore.Rule2" xml:space="preserve"><value>A backup can be restored once. If you have not played on this server yet, your account then takes the user id and name of the backup.</value></data>
   <data name="Restore.Rule3" xml:space="preserve"><value>Every zip is kept for an operator to check by hand. Nothing is restored automatically, so it can take a while.</value></data>
@@ -1652,7 +1658,7 @@
   <data name="Claim.Yes" xml:space="preserve"><value>yes</value></data>
   <data name="Claim.No" xml:space="preserve"><value>no</value></data>
   <data name="Claim.UseName" xml:space="preserve"><value>Use my old name</value></data>
-  <data name="Claim.Warning" xml:space="preserve"><value>This replaces your items, skills, achievements, trophies, lodges and loadouts on this server with the old profile. Missions you did here stay. The old profile has no loadouts or missions: old ones only come from your own backup zip. Items you bought in the store here, and items and trophies you won here, stay. If you already restored your own backup, nothing of it is replaced: the claim only adds what the backup lacks. Hunts, kills and photos you made here stay. You can claim only one profile.</value></data>
+  <data name="Claim.Warning" xml:space="preserve"><value>This replaces your items, achievements, trophies, lodges and loadouts on this server with the old profile. Your wallet and the missions you did here stay. The old profile has no loadouts or missions: old ones only come from your own backup zip. Items you bought, won or were given here, and trophies you won here, stay. No skill is lowered: each keeps the higher of your value here and the old profile's. If you already restored your own backup, nothing of it is replaced: the claim only adds what the backup lacks. Hunts, kills and photos you made here stay. You can claim only one profile.</value></data>
   <data name="Claim.Button" xml:space="preserve"><value>Claim this profile</value></data>
   <data name="Claim.State.waiting" xml:space="preserve"><value>Your claim for {0} (made {1}) is waiting for an operator.</value></data>
   <data name="Claim.State.restored" xml:space="preserve"><value>Your old profile {0} was restored ({1}).</value></data>
@@ -1967,6 +1973,7 @@ Off: the launcher starts it directly.</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Not reachable yet</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>You cannot join this game: the host's connection is not supported (the game cannot connect over IPv6). Ask the host to update the launcher and start the game again.</value></data>
   <data name="Join.ContentMissing" xml:space="preserve"><value>This hunt uses content your launcher hasn't downloaded yet. Restart the launcher to get it.</value></data>
+  <data name="Launch.SignedOut" xml:space="preserve"><value>Your sign-in has ended. Sign in again.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>The map and the host's setup are only shown to players who may join this game.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ at the normal rate, bonuses left out.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Bonus events in this period:</value></data>
