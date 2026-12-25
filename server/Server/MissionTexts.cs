@@ -32,7 +32,8 @@ public sealed class MissionTexts
         }
     }
 
-    /// <summary>The texts of the files in <paramref name="dir"/> (setting `mission_texts_dir`, which is not in the repository: it is game text): per language `&lt;code&gt;.original.json` and `&lt;code&gt;.mt.json`.
+    /// <summary>The texts of the files in <paramref name="dir"/> (setting `mission_texts_dir`, which is not in the repository: it is game text): per language `&lt;code&gt;.original.json` and `&lt;code&gt;.mt.json`,
+    /// and `&lt;code&gt;.fix.json`, ours for the texts the original left half in English, which win over its own.
     /// A missing folder, a missing file or a file that cannot be read as a flat JSON object of texts (broken JSON, a duplicate key, a text that is not a string) means no texts for it (English), never an error;
     /// <paramref name="log"/> (the server's start; none for the admin commands) gets one line for it and one for what was loaded; <paramref name="what"/> names the texts in them (`item`: <see cref="ItemTexts"/> loads its folder the same way).</summary>
     public static MissionTexts Load(string dir, TextWriter? log = null, string what = "mission")
@@ -59,6 +60,10 @@ public sealed class MissionTexts
             return read;
         }
         var original = Read("original");
+        // the listed exceptions to "the original's text wins": a text it translated only in part (#2286)
+        foreach (var (lang, fixes) in Read("fix"))
+            foreach (var (key, text) in fixes)
+                (original.TryGetValue(lang, out var texts) ? texts : original[lang] = [])[key] = text;
         var ours = Read("mt");
         log?.WriteLine($"{what} texts: {dir}: {string.Join(", ", original.Keys.Union(ours.Keys).Order())}");
         return new(original, ours);
