@@ -91,6 +91,19 @@ public sealed partial class State
         return isInt ? v : JsonValue.Create((long)d);
     }
 
+    /// <summary>The antler seed sent or stored instead of a suspect one (#1946).</summary>
+    const long FallbackAntlerSeed = 31375;
+
+    /// <summary>Whether to send the seed as it is. From the client's code a multiple of 2147483647 is suspected to stop its antler generator; not confirmed in the game (#1946).
+    /// A missing or unreadable seed counts as 0.</summary>
+    static bool UsableAntlerSeed(JsonNode? seed) => seed is not null && Readable(seed, Read.Signed, "antlers_seed") is { } v && Py.L(v) is not (0 or -2147483647);  // 2147483647 itself is out of Read.Signed's range
+
+    /// <summary>A trophy or harvest page on its way to the game: a suspect seed becomes <see cref="FallbackAntlerSeed"/>, any other is left as it is. The same for every species.</summary>
+    static void FixAntlerSeed(JsonObject trophy)
+    {
+        if (!UsableAntlerSeed(trophy["antlers_seed"])) trophy["antlers_seed"] = FallbackAntlerSeed;
+    }
+
     /// <summary>The whole id the reply sends for the field <paramref name="key"/> read as <see cref="Read.Unsigned"/> (an integer, or text holding one, 0..4294967295), else null: the one conversion the lookups of a coat's rules and the wire share.</summary>
     internal static long? WireId(JsonNode? n, string key) => n is null || Readable(n, Read.Unsigned, key) is not { } r ? null : Py.L(r);
 
@@ -128,6 +141,7 @@ public sealed partial class State
                         if (slot["trophy_details"] is JsonObject details)
                         {
                             Sendable(details, DetailReads, account, label, $"{list}[{i}].trophy_details.");
+                            if (list == "animal_slots") FixAntlerSeed(details);
                             if (details["additional_data"] is JsonObject extra) Sendable(extra, ExtraReads, account, label, $"{list}[{i}].trophy_details.additional_data.");
                         }
                     }
@@ -681,7 +695,8 @@ public sealed partial class State
     }
 
     /// <summary>Fill each mounted slot's `trophy_details` from the account's trophy row of that id (a hidden one too: the owner mounted it),
-    /// unless the slot came with some; last, every lodge goes through <see cref="Sendable(long, JsonObject, int, long?)"/> (`requested`: the id of a single-lodge reply). `content`: the viewer's launcher reported the content of the event (<see cref="Facts.ForViewer"/>).
+    /// unless the slot came with an object of them; then every lodge goes through <see cref="Sendable(long, JsonObject, int, long?)"/> (`requested`: the id of a single-lodge reply), and an
+    /// animal slot without a `trophy_details` object is left out of the reply, as is an `animal_slots` that is not an array (#1946). `content`: the viewer's launcher reported the content of the event (<see cref="Facts.ForViewer"/>).
     /// `contentVersion`: the content version it mounted; the slot of a mount that needs a newer one is left out of the reply, whoever owns the lodge (<see cref="UnbuildableMount"/>; the stored slot and trophy stay).</summary>
     List<JsonNode?> WithTrophies(long account, List<JsonNode?> lodges, long? requested = null, bool content = false, int contentVersion = 0)
     {
@@ -691,7 +706,7 @@ public sealed partial class State
         foreach (var slot in lodges.SelectMany(l => l?["animal_slots"] as JsonArray ?? []).OfType<JsonObject>())
         {
             long? kin = null;  // the client-side species a harvest's record names: only for details filled in from the account's own harvest
-            if (TrophyId(slot["trophy_id"]) is { } id && slot["trophy_details"] is null)
+            if (TrophyId(slot["trophy_id"]) is { } id && slot["trophy_details"] is not JsonObject)
             {
                 if (trophies is null)
                 {
@@ -715,7 +730,16 @@ public sealed partial class State
         }
         foreach (var slot in unbuilt) ((JsonArray)slot.Parent!).Remove(slot);
         for (var i = 0; i < lodges.Count; i++)
-            if (lodges[i] is JsonObject lodge) Sendable(account, lodge, i, requested);
+            if (lodges[i] is JsonObject lodge)
+            {
+                Sendable(account, lodge, i, requested);
+                if (lodge["animal_slots"] is JsonArray slots)
+                {
+                    for (var j = slots.Count - 1; j >= 0; j--)
+                        if ((slots[j] as JsonObject)?["trophy_details"] is not JsonObject) slots.RemoveAt(j);
+                }
+                else lodge.Remove("animal_slots");
+            }
         return lodges;
     }
 
@@ -792,7 +816,7 @@ public sealed partial class State
         {
             if (TrophyId(old["trophy_id"]) is not { } id
                 || saved.OfType<JsonObject>().Any(s => TrophyId(s["trophy_id"]) is { } other && (SameId(other, id) || SameId(s["slot_id"], old["slot_id"])))
-                || WireId((old["trophy_details"] ?? rows().GetValueOrDefault(Py.Str(id)))?["species"], "species") != species)
+                || WireId((old["trophy_details"] as JsonObject ?? rows().GetValueOrDefault(Py.Str(id)))?["species"], "species") != species)
                 continue;
             saved.RemoveAll(s => SameId(s?["slot_id"], old["slot_id"]));
             saved.Add(old.DeepClone());

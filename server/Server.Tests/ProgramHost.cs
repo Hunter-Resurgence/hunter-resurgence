@@ -72,13 +72,13 @@ sealed class ProgramHost : IDisposable
     public void Dispose() => Fixtures.DeleteDir(Root);
 
     /// <summary>The player state of this data folder, opened beside whatever runs (a command or a server): what a test uses to make an account the way the sign-in does, or to read what a command stored.</summary>
-    public State Open()
+    public State Open(Facts? facts = null)
     {
         File.WriteAllText(SettingsFile, Config.ToJsonString());
         var loaded = Resurgence.Server.Settings.Load(SettingsFile);
         Directory.CreateDirectory(loaded.DataDir);
         State? state = null;
-        Fixtures.ConsoleText(() => state = Replay.LoadState(loaded.Cfg, loaded.DataDir, upkeep: false), mayBeEmpty: true);  // its start-up lines are not the test's output
+        Fixtures.ConsoleText(() => state = Replay.LoadState(loaded.Cfg, loaded.DataDir, upkeep: false, facts: facts), mayBeEmpty: true);  // its start-up lines are not the test's output
         return state!;
     }
 
@@ -93,7 +93,7 @@ sealed class ProgramHost : IDisposable
         return (id, state.Store.CreateWebSession(id, TimeSpan.FromDays(1)), state.Store.CreateToken(id, TimeSpan.FromHours(1)));
     }
 
-    /// <summary>The events of one hunted rabbit (species 17, the invented shotgun), shot with this ammunition: the install's sample permits 14 and 15 on it. A weight of 1200 scores 1200.</summary>
+    /// <summary>The events of one hunted rabbit (species 17, the invented shotgun), shot with this ammunition: the shipped facts permit 14 and 86 on it, not 10. A weight of 1200 scores 1200.</summary>
     public static string[] RabbitKill(int individual, int ammo = 14) =>
     [
         $$"""{"event": 7, "individual": {{individual}}, "species": 17, "gender": 0, "weight_grams": 1200, "texture": 0, "feature": 1200000}""",

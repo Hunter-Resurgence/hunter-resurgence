@@ -45,7 +45,11 @@ public sealed class ServerMessagesService(HttpClient http, ServerCookie cookie, 
 
     public Task<Result> BlockAsync(string handle, bool on) => PostAsync(ServerAccountApi.MessagesBlock, ("handle", handle), ("on", on ? "1" : "0"));
 
-    public Task<Result> ReportAsync(long id) => PostAsync(ServerAccountApi.MessagesReport, ("id", id.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+    public Task<Result> ReportAsync(long id, string? reason)
+    {
+        var message = ("id", id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        return reason is null ? PostAsync(ServerAccountApi.MessagesReport, message) : PostAsync(ServerAccountApi.MessagesReport, message, ("reason", reason));
+    }
 
     /// <param name="form">Holds the player's input: sent, never logged.</param>
     async Task<Result> PostAsync(string path, params (string, string)[] form)

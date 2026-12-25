@@ -272,6 +272,21 @@ public static class Restorer
     /// <summary>The saved replies a merge adds: the hunt list and details, the gallery lists and the competition replies (by their names in `extras`). Every other reply (the profiles, friends, missions, ...) is the claim's or the account's own.</summary>
     static readonly string[] Merged = ["Expedition_list", "Public_user_expedition", "Gallery_list", "Page_content_"];
 
+    /// <summary>The report as the operator reads it: its lines quote the zip (keys, file names), so what would break a line or steer a terminal shows as `?`.</summary>
+    static Report Shown(Report report)
+    {
+        static IReadOnlyList<string> Lines(IReadOnlyList<string> lines) => [.. lines.Select(l => State.Printable(l, int.MaxValue, '?'))];
+        return report with
+        {
+            Restored = Lines(report.Restored),
+            Unsupported = Lines(report.Unsupported),
+            Missing = Lines(report.Missing),
+            Warnings = Lines(report.Warnings),
+            Failed = Lines(report.Failed),
+            Rejected = Lines(report.Rejected)
+        };
+    }
+
     /// <summary>What a save adds to an account that has its profile from an archive claim: the saved replies <see cref="Merged"/> (hunts and their details, gallery lists, competitions) and the lodge rows it lacks; one it has stays, and so do its
     /// items, wallet, skills, statistics, achievements, trophies, profile and the play since. The gallery pictures come from <see cref="State.PreparePictures"/> (no replace). Adds the audit row (mode `merge`, which the start em$ rule
     /// does not count as a restored wallet); returns the report.</summary>
@@ -312,7 +327,7 @@ public static class Restorer
             }
             if (same >= 0) held[same] = held[same] with { Taken = true };
         }
-        var text = new StringBuilder(layerA.ToText());
+        var text = new StringBuilder(Shown(layerA).ToText());
         text.AppendLine("account: archive claim kept, missing parts added");
         text.AppendLine($"added: saved replies {extras} of {wanted.Count}, lodge rows {lodges} of {m.Lodges.Count}");
         text.AppendLine(pictures);
@@ -594,7 +609,7 @@ public static class Restorer
         if (m.Identity.SteamId64 is not null) dropped.Add("the zip's Steam id: a claim, not proof; the account's Steam id is only the one the server verified");
         dropped.Add("the zip's claim hash: a per-PC key, not proof of the account");
 
-        var text = new StringBuilder(layerA.ToText());
+        var text = new StringBuilder(Shown(layerA).ToText());
         text.AppendLine($"account: {(filled is not null ? "profile kept, only what it had no row for was added" : replaced ? "profile replaced" : "created")}");
         if (backup is not null) text.AppendLine($"old database copied to {Path.GetFileName(backup)}");
         foreach (var line in lines) text.AppendLine(line);
