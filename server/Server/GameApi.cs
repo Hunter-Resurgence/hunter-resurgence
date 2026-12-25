@@ -432,7 +432,7 @@ public static class GameApi
             // missions (community server only; without a catalogue of missions the empty replies of EmptyReplies): the player's own, from the missions tables
             api.MapExactPost(game, MISSIONS, r => !s.Online ? null : Own(game, r, a => s.MissionsReply(a) is { } reply ? new(200, JsonAnyOrigin(), reply, "state") : null))
                .WithName("Missions").WithSummary("The player's missions")
-               .WithDescription("`{active, completed, available, states, auto_mission_activate, activate_only_favourite, hide_completed_favourite, favourites}` from the catalogue's missions and "
+               .WithDescription("`{active, completed, available, states, auto_mission_activate, activate_only_favourite, hide_completed_favourite, favourites, only_this_reserve, hunt_reserve}` from the catalogue's missions and "
                                 + "the account's states (`states` has an entry for every id listed: 1 available, 2 active with the ids of its finished `objectives`, 3 completed). `available` is derived: "
                                 + "every dependency completed, not active, not completed. A restored backup's mission page is copied into the account the first time it is read.")
                .Body<TokenForm>(Form).Produces(200, contentType: "application/json");

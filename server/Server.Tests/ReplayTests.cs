@@ -330,6 +330,58 @@ public class ReplayTests : IAsyncLifetime
         Assert.Equal(["975", "863", "0", "0", "0 0", "0", "0"], await Node(js));
     }
 
+    // #2221: an invented page script holding the places the reserve box edits, with stubs for what the added code calls. `run` renders the missions page on a reply, stars a favourite, ticks another
+    // "Filter in" block and unticks the box, and prints what each list holds. Mission 1 is of reserve 2, mission 2 of reserve 3, mission 3 of any.
+    const string BoxPage = """
+        var window={},handlers={},view,M=[{id:1,reserves:[2]},{id:2,reserves:[3]},{id:3,reserves:[]}];
+        function el(){var o={length:0};["append","css","text","prop","parent","multiselect","val"].forEach(function(k){o[k]=function(){return o}});o.find=function(){return o};o.on=function(e,f){handlers[e]=f;return o};return o}
+        function c(){return el()}
+        var v=function(k){return k},r={v1:function(){return{catch:function(){}}}},Ctl,p={execute:function(n,f){Ctl.filters=f,Ctl.block_id=f.block_id,Ctl.render(f)}},a={missionFilterRegion:{show:function(x){view=x,x.onDomRefresh()}}};
+        function lists(i,ms){return ms.filter(function(t){return!(0<i.reserve.length&&!i.reserve.some(function(e){return-1<t.reserves.indexOf(parseInt(e))}))}).map(function(t){return t.id}).join("")}
+        function packs(n,ms){return ms.filter(function(t){return!(0<n.reserve.length&&!n.reserve.some(function(e){return-1<t.reserves.indexOf(parseInt(e))}))}).map(function(t){return t.id}).join("")}
+        function D(o){this.options=o,this.filters={block_id:"all",reserve:[]},this.reserve_map={}}
+        D.prototype={updateFilterIn:function(){this.filters.reserve=[],p.execute("applyFilters",this.filters),this.onDomRefresh()},onDomRefresh:function(){c("#reserves-multiselect").multiselect({})}};
+        function run(reply){window={},handlers={};var o={},out={};
+        Ctl={missionsData:reply,filters:{reserve:[]},block_id:null,render:function(f){this.shown=lists(f,M),this.favourites=packs(f,M)},
+        start:function(){a.missionFilterRegion.show(new D({filter_data:o})),this.render(this.filters)},
+        star:function(){this.favourites=packs("favourite"==this.block_id||"all"==this.block_id?this.filters:{reserve:[]},M)}};
+        Ctl.start();out.open=Ctl.shown+"/"+Ctl.favourites;Ctl.star();out.star=Ctl.favourites;view.updateFilterIn();out.block=Ctl.shown;out.box=!!handlers.change;
+        if(handlers.change){handlers.change.call({checked:false});out.unticked=Ctl.shown||"123"}return out}
+        console.log(JSON.stringify([{only_this_reserve:true,hunt_reserve:2},{only_this_reserve:false,hunt_reserve:2},{only_this_reserve:true,hunt_reserve:null},{}].map(run)));
+        """;
+
+    async Task<Reply> BoxScript(string script)
+    {
+        var f = Path.Combine(mirror, "game_web.test", "static/app/9.9.8/client.js");
+        Directory.CreateDirectory(Path.GetDirectoryName(f)!);
+        File.WriteAllText(f, script);
+        return await R("GET", "game_web.test", "/static/app/9.9.8/client.js");
+    }
+
+    [Fact]
+    public async Task TestTheReserveBoxFiltersTheListsAndUntickedTheyAreAsBefore()  // #2221
+    {
+        Assert.SkipUnless(HasNode(), "node is not installed");
+        var served = Encoding.UTF8.GetString((await BoxScript(BoxPage)).Body);
+        var before = JsonNode.Parse(Assert.Single(await Node(BoxPage)))!.AsArray();
+        var after = JsonNode.Parse(Assert.Single(await Node(served)))!.AsArray();
+        // ticked in a hunt: the hunt's reserve and the mission of any, on opening, after a star and in another block; unticked on the page, everything
+        Assert.Equal("""{"open":"13/13","star":"13","block":"13","box":true,"unticked":"123"}""", after[0]!.ToJsonString());
+        foreach (var (at, box) in new[] { (1, true), (2, true), (3, false) })  // unticked, outside a hunt, a reply without the fields: the unedited page's lists
+        {
+            var (page, edited) = (before[at]!.AsObject(), after[at]!.AsObject());
+            Assert.Equal(((string)page["open"]!, (string)page["star"]!, (string)page["block"]!, box), ((string)edited["open"]!, (string)edited["star"]!, (string)edited["block"]!, (bool)edited["box"]!));
+        }
+    }
+
+    [Fact]
+    public async Task TestAPageScriptThatLacksOnePlaceOfTheReserveBoxIsServedWithNoneOfItsEdits()  // #2221
+    {
+        var script = BoxPage.Replace("this.filters.reserve=[],", "this.filters.reserve.length=0,", StringComparison.Ordinal);
+        var reply = await BoxScript(script);
+        Assert.Equal(("mirror", script), (reply.Source, Encoding.UTF8.GetString(reply.Body)));
+    }
+
     internal static bool HasNode()
     {
         try { using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("node", "-v") { RedirectStandardOutput = true })!; p.WaitForExit(); return p.ExitCode == 0; }
@@ -920,6 +972,9 @@ public class ReplayTests : IAsyncLifetime
             // the six languages whose game texts of the other two labels are English get the English too, so the bar is not mixed
             if (lang is "cs_cz" or "da_dk" or "nl_nl" or "ro_ro" or "sl_si" or "tr_tr") Assert.Equal("Players Lodges", label);
             else Assert.NotEqual("Players Lodges", label);
+            var box = System.Text.RegularExpressions.Regex.Match((await Get(lang)).Text, "\"hr_ui_only_this_reserve\": \"([^\"]+)\"").Groups[1].Value;
+            Assert.NotEqual("", box);
+            Assert.NotEqual("Only this reserve", box);
         }
     }
 

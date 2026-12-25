@@ -58,6 +58,18 @@ public class ReserveBoxTests : MissionTestBase
     }
 
     [Fact]
+    public void TestABackupRestoreThatReplacesTheProfileKeepsTheChoice()
+    {
+        state = New("box-restore.db", Missions);
+        var zip = TestZip.Own().Write(tmp, "own.zip");
+        var account = Restorer.Import(state, zip, null, tmp).Account;
+        Assert.False(Read(account).Ticked);
+        Assert.True(Tick("true", account));
+        Restorer.Import(state, zip, account, tmp);
+        Assert.True(Read(account).Ticked);
+    }
+
+    [Fact]
     public void TestDeletingTheAccountDropsTheChoice()
     {
         state = New("box-delete.db", Missions);
