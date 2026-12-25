@@ -2377,7 +2377,7 @@ public sealed partial class State
                 : mpSession is { Game.ContentPinned: true } hosted ? hosted.Game.Addons : HostAddons(owner, clientReserve, decidedAt);
             if (mpSession is { } hosting && hosting.Game.Host == account && session is not null)  // the host's first connect pins the game's mode, plain included: later connects are served the same
             {
-                var pinned = games.Pin(account, session, hasContent && SendsContent(sent, clientReserve, version), addons, Math.Max(VersionFor(addons), hasContent ? EventVersion(sent, clientReserve, version) : 0), version);
+                var pinned = games.Pin(account, session, hasContent && SendsContent(sent, clientReserve, version), addons, Math.Max(VersionFor(addons), hasContent ? EventVersion(sent, clientReserve, version) : 0), hasContent ? version : 0);
                 (hasContent, addons) = (pinned.Content, hidden ? [] : pinned.Addons);
             }
             if (sent is not null)

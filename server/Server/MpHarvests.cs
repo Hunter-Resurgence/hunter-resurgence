@@ -21,8 +21,12 @@ public sealed partial class State
 
     static double? Dbl(object o) => o is long l ? (double?)l : o is double d ? d : null;
 
-    /// <summary>Whether two spawn records are of one animal: both exist and every field of <see cref="SameAnimal"/> they both carry is equal.</summary>
-    static bool SameSpawn(JsonObject a, JsonObject b) => a.Count > 0 && b.Count > 0 && SameAnimal.All(k => !(a.ContainsKey(k) && b.ContainsKey(k)) || Py.Eq(a[k], b[k]));
+    /// <summary>Whether two spawn records are of one animal: both exist and every field of <see cref="SameAnimal"/> they both carry is equal. The coat is left out when one of the two is a coat of event content:
+    /// a game that lacks it draws another.</summary>
+    bool SameSpawn(JsonObject a, JsonObject b) => a.Count > 0 && b.Count > 0
+        && SameAnimal.All(k => !(a.ContainsKey(k) && b.ContainsKey(k)) || Py.Eq(a[k], b[k]) || k == "texture" && (IsContentCoat(a) || IsContentCoat(b)));
+
+    bool IsContentCoat(JsonObject spawn) => Py.IsInt(spawn["species"]) && Py.IsInt(spawn["texture"]) && facts.IsContentCoat(Py.L(spawn["species"]), Py.L(spawn["texture"]));
 
     /// <summary>Admin: move the stored harvests of multiplayer games to the player who shot the animal last. A harvest of an account is moved when another account's event 1 on the same `individual`
     /// (a hit names its animal's species as the catalogue's number plus one; a variant, 100 and up, counts as its typical species) came in the ten minutes before it, in a hunt of the same reserve that overlapped

@@ -71,6 +71,25 @@ public partial class MpHarvestTests : StateTestBase
         return spawn ? [Spawn(individual, weight), trophy, harvest] : [trophy, harvest];
     }
 
+    [Theory]
+    [InlineData(0, 104, 98120, 1)]  // the guest's game lacks the host's event coat
+    [InlineData(104, 0, 98120, 1)]
+    [InlineData(104, 104, 98120, 1)]
+    [InlineData(1, 1, 98120, 1)]
+    [InlineData(1, 2, 98120, 2)]  // two ordinary coats: two animals
+    [InlineData(0, 104, 7000, 2)]  // another weight: two animals, whatever the coats
+    public void OneAnimalStaysOneHarvestWhenTheTwoGamesDrawDifferentCoats(int guestCoat, int hostCoat, int hostWeight, long harvests)
+    {
+        Game(GUEST);
+        static JsonNode[] Fox(int coat, int weight, int seed) =>
+            [O($$"""{"event": 7, "individual": 460, "species": 14, "gender": 0, "weight_grams": {{weight}}, "texture": {{coat}}}"""),
+             O($$"""{"event": 3, "individual": 460, "extended_species": 14, "trophy_integrity": 100000, "antlers_seed": {{seed}}}""")];
+        Beat(GUEST, Hit(460, species: 15));
+        Beat(GUEST, Fox(guestCoat, 98120, 1));
+        Beat(HOST, Fox(hostCoat, hostWeight, 2));
+        Assert.Equal(harvests, Count(GUEST, "harvests") + Count(HOST, "harvests"));
+    }
+
     long Count(long account, string table, string where = "1")
     {
         using var con = state.Store.Open(account);

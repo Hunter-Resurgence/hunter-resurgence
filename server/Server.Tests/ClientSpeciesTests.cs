@@ -503,6 +503,18 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public void AGuestOfAHostWhoseGameLacksTheContentIsSentNoEventAnimalWhateverVersionTheHostReports()
+    {
+        state = Build(EventFacts(), Db, fresh: false);
+        var session = Session(L1);
+        state.SetSpeciesContent(ACC, session, false, new(16, ""));
+        state.HostGame(ACC, session, Encoding.UTF8.GetBytes($"{Whiterime}&name=Camp&max_players=3"));
+        var hosted = Animals(Reply(state.ConnectReply(ACC, session, "203.0.113.1")));
+        state.HeartbeatReply(ACC, Events(O("""{"event": 29, "port": 32303, "guid": "9007199254740993", "color": "c73378"}""")));
+        Assert.Equal(hosted, Animals(Reconnect(JoinedTo((long)Reply(state.NetworkListReply())[0]!["id"]!, true), MATE)));
+    }
+
+    [Fact]
     public void AGuestWhoLacksOnlyACoatJoinsAndIsSentTheHostsAnimals()
     {
         state = Build(EventFacts(), Db, fresh: false);
