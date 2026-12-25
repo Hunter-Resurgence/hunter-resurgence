@@ -41,6 +41,9 @@ public sealed class Prefs
     public string? GameLanguage { get; set; }
     /// <summary>The language the player chose last for the games it hosts, a launcher language code (<c>fr</c>, <c>pt-BR</c>; <see cref="Resurgence.Ui.Languages"/>); null until it has chosen one (the host form then preselects the launcher's language).</summary>
     public string? HostLanguage { get; set; }
+    int pageSize = 100;
+    /// <summary>The Game settings' size of the in-game pages in percent (#1972): one of <see cref="Resurgence.Services.GameOptions.PageSizes"/>, any other stored value reads as 100.</summary>
+    public int PageSize { get => Resurgence.Services.GameOptions.PageSizeOr100(pageSize); set => pageSize = value; }
     /// <summary>The reserve, start and start time of the last hunt started (#1658), shared by the single-player and the multiplayer launch map; null until one was started.</summary>
     public LastStart? LastStart { get; set; }
     /// <summary>The Game settings' display mode as stored (<c>borderless</c>, <c>fullscreen</c>, <c>windowed</c>): text, so a value this launcher does not know reads as no choice instead of damaging the whole file.</summary>

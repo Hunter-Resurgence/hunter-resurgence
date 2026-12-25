@@ -20,7 +20,7 @@ public class ServerServicesWithoutAnswerTests
         new(http, Cookie(), new MockSessionService(), new MockProfileService(), NullLogger<ServerProfileService>.Instance);
 
     static ServerServersService Servers(HttpClient http) =>
-        new(http, Cookie(), new ServerCache<ServerLaunchCatalogue>(), new MockLauncherBridge(NullLogger<MockLauncherBridge>.Instance), new MockGameSettingsService(NullLogger<MockGameSettingsService>.Instance), NullLogger<ServerServersService>.Instance);
+        new(http, Cookie(), new ServerCache<ServerLaunchCatalogue>(), new MockLauncherBridge(NullLogger<MockLauncherBridge>.Instance), new MockGameSettingsService(NullLogger<MockGameSettingsService>.Instance), new MockAddonsService(), NullLogger<ServerServersService>.Instance);
 
     [Fact]
     public async Task TheProfileOfADownServerHasNoPhotoToDeleteNoTaxidermyAndNoGalleryFile()
@@ -164,7 +164,7 @@ public class ServerServicesWithoutAnswerTests
 
         Assert.Equal(Result.Fail("Msg.Failed"), await messages.SendAsync("Ranger_Test", "hello"));
         Assert.Equal(Result.Fail("Msg.Failed"), await messages.BlockAsync("Ranger_Test", true));
-        Assert.Equal(Result.Fail("Msg.Failed"), await messages.ReportAsync(5));
+        Assert.Equal(Result.Fail("Msg.Failed"), await messages.ReportAsync(5, null));
     }
 
     [Fact]

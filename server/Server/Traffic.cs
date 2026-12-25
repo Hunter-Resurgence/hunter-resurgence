@@ -51,8 +51,8 @@ public static class Traffic
         return [.. by.Select(c => new Row(c.Key, c.Value[0], c.Value[1], c.Value[2], c.Value[3], c.Value[4], c.Value[5]))];
     }
 
-    /// <summary>Runs the command (the words after `admin traffic`) at <paramref name="now"/>; 0 when it did what was asked.</summary>
-    public static int Run(string[] a, Store store, long now, TextWriter output, TextWriter error)
+    /// <summary>Runs the command (the words after `admin traffic`) at <paramref name="now"/>; 0 when it did what was asked. <paramref name="open"/> is called only once the words are accepted, so a usage error never opens the database.</summary>
+    public static int Run(string[] a, Func<Store> open, long now, TextWriter output, TextWriter error)
     {
         string? country = null;
         var gap = DefaultGapSeconds;
@@ -65,6 +65,7 @@ public static class Traffic
                 case "--gap" when i + 1 < a.Length && int.TryParse(a[i + 1], NumberStyles.None, CultureInfo.InvariantCulture, out gap) && gap > 0: i++; break;
                 default: error.WriteLine(Usage); return 1;
             }
+        var store = open();
         output.WriteLine($"hunts since {DateTimeOffset.FromUnixTimeSeconds(since).ToString("u", CultureInfo.InvariantCulture)}" + (country is null ? "" : $", country {country}") + $", gap over {gap} s");
         output.WriteLine("country\thunts\tnever connected\tno heartbeat\tunder 60 s\tno disconnect\theartbeat gaps\tfailed %");
         var rows = Count(store, since, now, country, gap);

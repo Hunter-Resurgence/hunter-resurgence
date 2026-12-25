@@ -616,7 +616,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
             var o = claims!.Claim(account, old, useOldName: takesOld, confirmOverwrite: true, website: website);
             claimed = $"{Alerts.Handle(player.Handle)}, hunterscore {player.Hunterscore}";
             outcome = o.Kind == "restored" ? "claim restored" : o.Kind == "review" ? "claim waiting for review" : $"claim refused ({o.Kind})";
-            if (o.Kind == "refused")  // any refused claim (the cooldown after a delete, an empty archive, an unreadable profile): the player's inbox says why
+            if (o.Kind is "refused" or "busy")  // any refused claim (the cooldown after a delete, an empty archive, an unreadable profile): the player's inbox says why
             {
                 using var con = Store.Open(account);
                 Uploads.Notify(con, o.Inbox ?? (_ => o.Message), website);
@@ -776,7 +776,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     /// <summary>POST /auth/launch: a launch URL with fresh tokens for the signed-in player, for the start page. A form with `reserve` and `lodge` or `tent` (the guid of one of the
     /// player's placed tents in that reserve), and `time` in minutes and `loadout`, a number each, first opens the hunt there as start_single_player does; with `mp=host` it also
     /// opens a multiplayer session (<see cref="State.HostGame"/>: `name`, `description`, `language`, `public_game`, `free_players`, `hs_min`, `hs_max`, `password`, `max_players`); with `mp=join`
-    /// and `network_id` (no `reserve`, no `time`) it joins one (<see cref="State.JoinGame"/>, `password`), refused with 400 `{"error": "password" | "full" | "not_allowed" | "own_game" | "banned" | "host_not_ready" | "host_network" | "bad_start" | "gone" | "content_missing"}` (`bad_start`: `host_tent` 1 with a `tent` that is not a tent of the game's host on its reserve; `content_missing`: `species_content` is not 1 and the host's game got the content of an event, see <see cref="State.JoinGame"/>), and answers `{url, host_content}` (`host_content`: the host's game got that content); with `host_tent` 1 the `tent` is one of the host's;
+    /// and `network_id` (no `reserve`, no `time`) it joins one (<see cref="State.JoinGame"/>, `password`), refused with 400 `{"error": "password" | "full" | "not_allowed" | "own_game" | "banned" | "host_not_ready" | "host_network" | "bad_start" | "gone" | "content_missing"}` (`bad_start`: `host_tent` 1 with a `tent` that is not a tent of the game's host on its reserve; `content_missing`: `species_content` is not 1 and the host's game got the content of an event, or `content_version` is below what the host's add-ons need, see <see cref="State.JoinGame"/>; the join form's `content_version` and `addons` are read like the launcher's report of <see cref="SpeciesContent"/>, and a bad one is a 400), and answers `{url, host_content}` (`host_content`: the host's game got that content); with `host_tent` 1 the `tent` is one of the host's;
     /// a form with `tutorial` opens that tutorial's session instead; 400 for anything else, and for a tent that is not the player's or not in that reserve. Any of them may carry `lang`, one of
     /// <see cref="GameTokens.GameLanguages"/>, the language the game starts in (the launch URL's `lang` segment; en_US when missing or unknown).</summary>
     public async Task<Reply> LaunchAsync(Req r, GameTokens tokens)
@@ -851,6 +851,8 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         var join = mp == "join";  // a joiner's reserve is the session's
         if (mp is not ("" or "host" or "join") || !Whole(reserve, join) || !Whole(lodge, tent != "") || !Whole(tent, lodge != "") || (lodge != "" && tent != "") || !Whole(time, true) || !Whole(loadout, true))
             return Json(400, new JsonObject { ["error"] = "reserve and a lodge or a tent are needed, time and loadout are numbers, mp is host or join" });
+        if (join && !state.TryLaunchContent(F("content_version"), F("addons"), out _))
+            return Json(400, new JsonObject { ["error"] = BadLaunchContent });
         if (!join && tent != "" && !state.IsPlacedTent(account, long.Parse(tent), long.Parse(reserve)))
             return Json(400, new JsonObject { ["error"] = "that is not a tent of yours in this reserve" });
         List<(string, string)> fields = tent != "" ? [("start", tent), ("loctype", "TENT")] : [("lodge_id", lodge)];
@@ -864,7 +866,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
             fields.Add(("reserve", reserve));
             return Url(then: _ => state.NoteLaunch(account, Encoding.UTF8.GetBytes(string.Join("&", fields.Select(f => $"{f.Item1}={Uri.EscapeDataString(f.Item2)}"))), r), evening: evening);
         }
-        foreach (var key in join ? new[] { "network_id", "password", "host_tent", "species_content" } : ["reserve", "name", "description", "language", "public_game", "free_players", "hs_min", "hs_max", "password", "max_players"])
+        foreach (var key in join ? new[] { "network_id", "password", "host_tent", "species_content", "content_version", "addons" } : ["reserve", "name", "description", "language", "public_game", "free_players", "hs_min", "hs_max", "password", "max_players"])
             fields.Add((key, F(key)));
         var body = Encoding.UTF8.GetBytes(string.Join("&", fields.Select(f => $"{f.Item1}={Uri.EscapeDataString(f.Item2)}")));
         if (!join)
@@ -887,14 +889,18 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         return Json(200, new JsonObject { ["lodge_join"] = F("session") != "" && state.SetLodgeJoin(account, F("session"), F("ok") == "1") });
     }
 
-    /// <summary>POST /auth/species_content: the launcher says its game, started for the launch of `session` (a token of the launch URL), has the client-side species (<see cref="State.SetSpeciesContent"/>): a form with `session` and `ok` (1: the game has them, anything else: it has not). `{species_content}`: true when the report was taken (the session is the account's and has a launch); a launch's first answer stands: another answer for it is a 409 `{"error": "report_exists"}`.</summary>
+    /// <summary>The 400 of a launcher's report or join form with a bad `content_version` or `addons` (<see cref="State.TryLaunchContent"/>).</summary>
+    const string BadLaunchContent = "content_version is a whole number from 1, addons is add-on ids with commas";
+
+    /// <summary>POST /auth/species_content: the launcher says its game, started for the launch of `session` (a token of the launch URL), has the client-side species (<see cref="State.SetSpeciesContent"/>): a form with `session` and `ok` (1: the game has them, anything else: it has not), and optionally `content_version` (the version of the permanent content package the game mounted; absent: none) and `addons` (the ids of the add-ons it was started with, with commas). `{species_content}`: true when the report was taken (the session is the account's and has a launch); a launch's first answer stands: another answer for it is a 409 `{"error": "report_exists"}`, a bad `content_version` or `addons` a 400.</summary>
     public Reply SpeciesContent(Req r)
     {
         if (!OwnPost(r)) return Json(400, new JsonObject { ["error"] = "not from a page of this server" });
         if (Account(r) is not { } account) return Json(401, new JsonObject { ["error"] = "signed out" });
         var form = Py.ParseQs(Encoding.UTF8.GetString(r.Body));
         string F(string key) => form.TryGetValue(key, out var v) ? v[0] : "";
-        var report = F("session") == "" ? State.SpeciesReport.Unknown : state.SetSpeciesContent(account, F("session"), F("ok") == "1");
+        if (!state.TryLaunchContent(F("content_version"), F("addons"), out var game)) return Json(400, new JsonObject { ["error"] = BadLaunchContent });
+        var report = F("session") == "" ? State.SpeciesReport.Unknown : state.SetSpeciesContent(account, F("session"), F("ok") == "1", game);
         return report == State.SpeciesReport.Exists ? Json(409, new JsonObject { ["error"] = "report_exists" }) : Json(200, new JsonObject { ["species_content"] = report == State.SpeciesReport.Taken });
     }
 

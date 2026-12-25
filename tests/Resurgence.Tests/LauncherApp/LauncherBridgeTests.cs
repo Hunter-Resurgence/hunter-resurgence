@@ -18,6 +18,34 @@ public class LauncherBridgeTests
         Assert.Equal("-nosentry --disable-background-networking --disable-component-update --disable-sync --disable-client-side-phishing-detection --no-pings --disable-quic /connect:srv://x /param:1", LauncherBridge.Arguments("srv://x", 129, false));
     }
 
+    // #1972: the browser switches of a bigger page come only with a size the dialog offers; at 100 % the command line is the one above
+    [Theory]
+    [InlineData(100, "")]
+    [InlineData(125, " --blink-settings=viewportEnabled=true,viewportMetaEnabled=true,defaultFixedFontSize=14")]
+    [InlineData(150, " --blink-settings=viewportEnabled=true,viewportMetaEnabled=true,defaultFixedFontSize=15")]
+    [InlineData(175, "")]
+    [InlineData(0, "")]
+    public void ABiggerPageSizeAddsItsBrowserSwitches(int size, string switches)
+    {
+        Assert.Equal($"-nosentry {LauncherBridge.BrowserSwitches}{switches} /connect:u /param:1", LauncherBridge.Arguments("u", 1, false, size));
+    }
+
+    [Fact]
+    public void TheGameStartsWithTheSavedPageSize()
+    {
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        var exe = Path.Combine(dir, "client.exe");
+        File.WriteAllText(exe, "");
+        try
+        {
+            var started = new List<ProcessStartInfo>();
+            var b = new LauncherBridge(() => new(dir, exe), Rest, _ => false, i => { started.Add(i); return LauncherFakes.Alive(); }, LauncherFakes.Signed, "123", prefs: new Prefs { PageSize = 150 });
+            Assert.True(b.StartGame("srv://x").Ok);
+            Assert.Contains("defaultFixedFontSize=15 /connect:srv://x ", Assert.Single(started).Arguments);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
     // #1812: only the game this launcher started is watched; one that runs under the exe's name (another launcher's, Steam's) is never looked up
     [Fact]
     public async Task AGameThatThisLauncherDidNotStartIsNeverWatched()
@@ -50,12 +78,59 @@ public class LauncherBridgeTests
             var content = new ContentPackages(Path.Combine(dir, "content"), key, new HttpClient(new Throwing()) { BaseAddress = new Uri("https://server.test") });
             var b = new LauncherBridge(() => new(dir, exe), Rest, _ => false, i => { started.Add(i); return LauncherFakes.Alive(); }, LauncherFakes.Signed, "123", poll: TimeSpan.FromMilliseconds(1), log: lines, content: content);
 
-            b.PrepareStart();  // before the server's launch endpoint, as the start flow does
+            Assert.Null(b.PrepareStart([]));  // before the server's launch endpoint, as the start flow does
             Assert.True(b.StartGame("srv://x").Ok);
 
             Assert.Single(started);
             Assert.Null(b.ContentDownload);
             Assert.Contains(lines.Seen, l => l.StartsWith("The content packages were not updated, the game starts anyway"));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    sealed class Served(Dictionary<string, byte[]> bodies) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) => Task.FromResult(
+            bodies.TryGetValue(request.RequestUri!.AbsolutePath, out var body) ? new HttpResponseMessage { Content = new ByteArrayContent(body) } : new HttpResponseMessage(System.Net.HttpStatusCode.NotFound));
+    }
+
+    // an add-on is said to be on only when the folder the game mounts has everything it needs
+    [Fact]
+    public void TheContentStepSaysTheMountedVersionAndTheAddOnsWhoseContentIsMounted()
+    {
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        var exe = Path.Combine(dir, "client.exe");
+        File.WriteAllText(exe, "");
+        try
+        {
+            using var key = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+            var bodies = new Dictionary<string, byte[]>();
+            void Publish(params (string Name, int Version)[] packages)
+            {
+                var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData([1]));
+                var list = System.Text.Encoding.UTF8.GetBytes("{\"packages\":[" + string.Join(",", packages.Select(p =>
+                    $$"""{"name":"{{p.Name}}","version":{{p.Version}},"files":[{"name":"{{p.Name}}.arc","size":1,"sha256":"{{hash}}"}]}""")) + "]}");
+                bodies["/content/list"] = list;
+                bodies["/content/list.sig"] = key.SignData(list, System.Security.Cryptography.HashAlgorithmName.SHA256, System.Security.Cryptography.DSASignatureFormat.Rfc3279DerSequence);
+                foreach (var p in packages) bodies[$"/content/files/{p.Name}.arc"] = [1];
+            }
+            var content = new ContentPackages(Path.Combine(dir, "content"), key, new HttpClient(new Served(bodies)) { BaseAddress = new Uri("https://server.test") });
+            var b = new LauncherBridge(() => new(dir, exe), Rest, _ => false, i => LauncherFakes.Alive(), LauncherFakes.Signed, "123", poll: TimeSpan.FromMilliseconds(1), content: content);
+            void Says(int version, string[] on, string[] addons)
+            {
+                var mounted = b.PrepareStart(on);
+                Assert.Equal(version, mounted?.Version);
+                Assert.Equal(addons, mounted?.Addons);
+            }
+
+            Publish(("community", 16), ("mandarin_flocks", 1));
+            Says(16, ["wolverine", "mandarin_duck"], ["wolverine", "mandarin_duck"]);
+            Says(16, ["wolverine"], ["wolverine"]);
+            Says(16, [], []);
+            Publish(("community", 15));  // a list without the ducks' package
+            Says(15, ["wolverine", "mandarin_duck"], ["wolverine"]);
+            Publish(("other", 3));  // no permanent package: its version is not known
+            Assert.Null(b.PrepareStart(["wolverine"]));
         }
         finally { Directory.Delete(dir, true); }
     }
@@ -86,7 +161,7 @@ public class LauncherBridgeTests
             var content = new ContentPackages(Path.Combine(dir, "content"), key, new HttpClient(handler) { BaseAddress = new Uri("https://server.test") });
             var b = new LauncherBridge(() => new(dir, exe), Rest, _ => false, i => LauncherFakes.Alive(), LauncherFakes.Signed, "123", poll: TimeSpan.FromMilliseconds(1), content: content);
 
-            var prepare = Task.Run(b.PrepareStart);
+            var prepare = Task.Run(() => b.PrepareStart([]));
             await handler.Asked.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
             Assert.Equal("Launch.AlreadyStarting", b.RefuseStart()?.Error);

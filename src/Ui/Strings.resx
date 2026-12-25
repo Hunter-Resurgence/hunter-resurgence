@@ -11,7 +11,6 @@
   <data name="NotFound.Title" xml:space="preserve"><value>Page not found</value></data>
   <data name="NotFound.Lead" xml:space="preserve"><value>This page does not exist.</value></data>
   <data name="SignIn.Required" xml:space="preserve"><value>Sign in to see this page</value></data>
-  <data name="SignIn.Required.Why" xml:space="preserve"><value>Players' data, the store, the missions and the competitions are for signed-in hunters only.</value></data>
   <data name="Menu.HuntNow" xml:space="preserve"><value>HUNT NOW</value></data>
   <data name="Online.Player" xml:space="preserve"><value>{0} player</value></data>
   <data name="Online.Players" xml:space="preserve"><value>{0} players</value></data>
@@ -104,6 +103,13 @@
   <data name="Events.Play" xml:space="preserve"><value>Play seasonal events</value></data>
   <data name="Events.Off" xml:space="preserve"><value>The event is off for you: your hunts have none of its content. Turn on "Play seasonal events" to join it from your next hunt.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>The setting could not be saved. Try again.</value></data>
+  <data name="Addons.Title" xml:space="preserve"><value>Add-ons</value></data>
+  <data name="Addons.NextStart" xml:space="preserve"><value>A change counts from the next start of the game.</value></data>
+  <data name="Addons.Host" xml:space="preserve"><value>In multiplayer, the host's choice counts.</value></data>
+  <data name="Addon.wolverine.Name" xml:space="preserve"><value>Wolverine</value></data>
+  <data name="Addon.wolverine.Text" xml:space="preserve"><value>Adds wolverines to your hunts.</value></data>
+  <data name="Addon.mandarin_duck.Name" xml:space="preserve"><value>Mandarin Duck</value></data>
+  <data name="Addon.mandarin_duck.Text" xml:space="preserve"><value>Adds mandarin ducks to your hunts.</value></data>
   <data name="Events.Locked" xml:space="preserve"><value>This event can't be turned off.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Open the {0} event</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Open</value></data>
@@ -125,6 +131,7 @@
   <data name="Events.CompOwn" xml:space="preserve"><value>Your place: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Missions</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} hogs</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>On the event's reserves, one hit with anything but silver ammunition disqualifies the kill, small game too, even if silver finishes it. All possessed animals, coyote and blacktail deer included, die only from silver in the heart or head, or through both lungs. Any other hit may leave them wounded and alive for a long time, and a badly hit one stops and stands: finish it with a heart or head shot.</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Hunt the event's animals on any of its reserves, alone or with friends. Every kill counts for the whole community. Reach {0} kills to qualify for the community prizes, which are given out when the event ends.</value></data>
   <data name="Events.CommunityLine" xml:space="preserve"><value>Community: {0} kills · {1} until next level</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Your score: {0} kills · {1} to qualify</value></data>
@@ -276,6 +283,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Lodges:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Tents:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>You don't have any tents in this reserve. Tents that you place in a reserve act as portable spawn points and inventory access points. Get your tents at the {0}store{1}.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Animals:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Zoom in</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Zoom out</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Map: drag to move, mouse wheel or + / − to zoom, arrow keys to move</value></data>
@@ -327,6 +335,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Refresh</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Show only games I'm allowed to join</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Games shown: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Games hidden: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Game name</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Reserve</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Players</value></data>
@@ -396,6 +405,7 @@
   <data name="GameSettings.Windowed" xml:space="preserve"><value>Windowed</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Vertical Sync</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Screen Resolution</value></data>
+  <data name="GameSettings.PageSize" xml:space="preserve"><value>In-game page size</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
   <data name="GameSettings.Scene" xml:space="preserve"><value>Scene Complexity</value></data>
   <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Sets how far you can see (Low 220 m, Medium 270 m, High and Very High 320 m) and how dense the plants are.</value></data>
@@ -692,6 +702,7 @@
   <data name="Mis.Objectives" xml:space="preserve"><value>Objectives</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Weapons that count:</value></data>
   <data name="Mis.Placed" xml:space="preserve"><value>The animal for this mission is in {0}. It appears when a hunt starts there while the mission is active.</value></data>
+  <data name="Mis.Solo" xml:space="preserve"><value>This mission counts in solo hunts only.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>You need to complete the following missions to unlock {0}:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Reserves</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Rewards</value></data>
@@ -993,6 +1004,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>You blocked this player: the messages they send you are not delivered.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Report</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Reported. The operator of this server will read the message.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Report this message?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Reason (optional)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Not specified</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Spam or advertising</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Insults or harassment</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Threats</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Other</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Notices from the server cannot be answered here.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Account settings</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Avatar</value></data>
@@ -1335,6 +1353,8 @@
   <data name="Term.species.10" xml:space="preserve"><value>Wild Boar</value></data>
   <data name="Term.species.33" xml:space="preserve"><value>Willow Ptarmigan</value></data>
   <data name="Term.species.57" xml:space="preserve"><value>Wood Grouse</value></data>
+  <data name="Term.species.59" xml:space="preserve"><value>Wolverine</value></data>
+  <data name="Term.species.60" xml:space="preserve"><value>Mandarin Duck</value></data>
   <data name="Term.collectable.0" xml:space="preserve"><value>Fly Amanita</value></data>
   <data name="Term.collectable.1" xml:space="preserve"><value>King Bolete</value></data>
   <data name="Term.collectable.2" xml:space="preserve"><value>Golden Chanterelle</value></data>
@@ -1703,7 +1723,7 @@
   <data name="Data.Helpers.Text" xml:space="preserve"><value>Our hosting, network, storage and error-tracking providers. They handle the data only for us.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>How long it is kept</value></data>
   <data name="Data.Keep.Text" xml:space="preserve"><value>Until you delete it. Connection, security and error data go automatically after a few weeks, at most three months, unless kept for security (for example a ban).</value></data>
-  <data name="Data.Keep.Holds" xml:space="preserve"><value>The operator can keep a security record on a Steam id: a ban, or a hold used to watch an account for abuse without banning it. A hold record is the Steam id, the time and the operator's reason; it is kept until the operator lifts it and stays when the account is deleted. For an account on hold, the operator's private alert channel receives a line for each sign-in, game start and profile lookup with the account, the time and the IP address; those messages are not cleared after 14 or 30 days: they stay until the operator deletes them.</value></data>
+  <data name="Data.Keep.Holds" xml:space="preserve"><value>The operator can keep a security record on a Steam id: a ban, or a hold used to watch an account for abuse without banning it. A hold record is the Steam id, the time, the operator's reason and his dated notes; it is kept until the operator lifts it and stays when the account is deleted. For an account on hold, the operator's private alert channel receives a line with the account and its name for each sign-in, game start and profile lookup (with the time and the IP address), for each rename request (with the new name), for a claim of an archived profile that waits for the operator (with that profile's name, id and score, a link to the Steam profile, whether a backup was restored, and the dates of an earlier ban that was lifted), and after each hunt, again if that hunt goes on after its line (with the reserve, the hunt's number, end time and duration, the animals killed and harvested, the gm$ paid, the best trophy and hints about unusual figures, made by comparing the hunt with other players' hunts and from where and when shots were fired). If an account on hold or a banned account is deleted, or its deletion fails, the operator's private alert channel receives a line with the account's number. None of these messages is cleared after 14 or 30 days: they stay until the operator deletes them. Unlike what is said above, the operator keeps an archive of such an account's data, including its pictures, backup zips and linked Discord id, as evidence until the operator deletes it, also after a hold is lifted.</value></data>
   <data name="Data.Keep.Bounty" xml:space="preserve"><value>If one of your bug reports was rewarded, we keep a scrambled mark of that report, so it cannot be rewarded twice. The mark holds no account, name or amount, and cannot be turned back into the report without the server's secret key.</value></data>
   <data name="Data.Keep.Terms" xml:space="preserve"><value>Data needed to handle a breach of the Terms of use may be kept after a deletion, for the operator only.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Your browser is open. Sign in with Steam there.</value></data>
@@ -1954,6 +1974,7 @@ It uses more video memory than the normal renderer. Turn it off if the picture l
 Fullscreen: the game has the screen to itself. Switching away takes longer.
 Windowed: the game runs in a normal window.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>How many pixels the game draws, and how often the screen refreshes each second. A lower resolution runs faster but looks less sharp.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Makes the game's own pages bigger: inventory, missions, map, options, trophy lodge, score sheets and the loading page. The hunting view and the on-screen display stay as they are. On a small game window the pages grow only as far as they stay whole. Applies from the next game start.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Sets scene complexity, texture quality and shadow quality together. Lower runs faster, higher looks better.
 Custom: the three are set one by one in Advanced settings.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Distances and weights in the game, the launcher and the website: meters and kilograms, or yards and pounds.</value></data>
@@ -1986,6 +2007,7 @@ Off: the launcher starts it directly.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>This game is played without the seasonal event.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>In multiplayer, the game follows its host's hunt, whatever your own setting or the event's dates.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Banned by the host</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>Can't join</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>You cannot join this game: the host banned you from their games.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>Players you ban with the Ban button of the in-game players page cannot join your multiplayer games until you unban them.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>You have not banned any player.</value></data>
@@ -2080,6 +2102,7 @@ Off: the launcher starts it directly.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>The time to enter a code is over.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>This code can not be used.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>The server did not answer. Try again later.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Too many attempts. Wait a while, then try again.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Trophy Lodge</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Bait Sites</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Trophy Lodge Selection</value></data>
@@ -2393,6 +2416,9 @@ Off: the launcher starts it directly.</value></data>
   <data name="MI.NeededAny" xml:space="preserve"><value>Needed for these missions</value></data>
   <data name="MI.Live" xml:space="preserve"><value>Your items and mission progress update while this page is open.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>Best next purchase: {0} (earns {1} gm$, costs {2} gm$)</value></data>
+  <data name="MI.CardScore" xml:space="preserve"><value>Score: {0} to {1}</value></data>
+  <data name="MI.CardTaxidermy" xml:space="preserve"><value>Worth a taxidermy from {0}</value></data>
+  <data name="MI.CardHint" xml:space="preserve"><value>A suggestion: 90 % of the way from the lowest to the highest score, not a rule of the game.</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>Remove the old connection setup</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>Removing the old connection setup</value></data>
   <data name="LegacyNotice.Text" xml:space="preserve"><value>The launcher no longer needs the old connection setup (lines in the Windows hosts file and the "Hunter Resurgence local CA" certificate). It removes them now. If Windows asks you to confirm, press Yes.</value></data>

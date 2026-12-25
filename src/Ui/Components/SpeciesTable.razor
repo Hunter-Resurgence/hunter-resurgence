@@ -1,7 +1,7 @@
-<table class="tbl tbl-c">
+<div class="tbl-scroll"><table class="tbl tbl-c">
     <thead><tr><th>@L["Stat.Species"]</th><th>@L["Stat.Spotted"]</th><th>@L["Stat.Tracked"]</th><th>@L["Stat.Harvested"]</th></tr></thead>
     <tbody>@foreach (var s in Rows.Alphabetical(x => L.Term(x.Name))) { <tr><td>@L.Term(s.Name)</td><td>@s.Spotted</td><td>@s.Tracked</td><td>@s.Harvested</td></tr> }</tbody>
-</table>
+</table></div>
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<SpeciesStat> Rows { get; set; } = [];

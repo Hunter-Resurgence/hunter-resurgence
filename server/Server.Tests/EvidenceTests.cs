@@ -77,6 +77,41 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public void TestAPictureThatCameAfterTheArchiveGetsIntoASecondOne()
+    {
+        var (id, steam, _) = Player();
+        state.Store.HoldAccount(steam, "watched");
+        var uploads = Make();
+        var kept = uploads.KeepEvidence(id);  // as the web delete does before Discord's unlink
+        File.WriteAllText(Path.Combine(tmp, "photos", id.ToString(), "late.jpg"), "late");
+        uploads.Delete(id, kept);
+        var archives = Directory.GetFiles(EvidenceDir).Select(f => Open(Path.GetFileName(f)).Entries).ToList();
+        Assert.Equal(2, archives.Count);
+        Assert.Single(archives, entries => entries.Contains("photos/late.jpg"));
+    }
+
+    [Fact]
+    public void TestAPictureWriterWaitsForTheWholeDelete()
+    {
+        var (id, steam, _) = Player();
+        state.Store.HoldAccount(steam, "watched");
+        var writer = new Thread(() =>
+        {
+            lock (state.PhotoLock(id))  // as every writer of a picture
+                if (state.Store.AccountExists(id)) state.Photos.Write(id, "late.jpg", [1]);
+        });
+        void OnLine(string line)
+        {
+            if (!line.StartsWith("evidence kept", StringComparison.Ordinal)) return;
+            writer.Start();  // the archive is written, the delete not done yet
+            Assert.False(writer.Join(TimeSpan.FromMilliseconds(300)));
+        }
+        new Uploads(state, tmp) { Alert = alerts.Add, Log = OnLine }.Delete(id);
+        Assert.True(writer.Join(TimeSpan.FromSeconds(30)));
+        Assert.Empty(state.Photos.List(id));
+    }
+
+    [Fact]
     public void TestABannedAccountsDeleteKeepsItsRowsAndTheRowsABanMoved()
     {
         var (id, steam, _) = Player();
@@ -250,7 +285,7 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
     // The archive reads the tables from the schema; it finds an account by the column names of Evidence.AccountColumns and `steam_id64`. A new table that names an account in another way
     // fails here: add its column name there. A table with no account at all joins this list, and so do the anti-cheat decision tables without an account id: they hold only keyed hashes, kept for a bounded time after a delete (docs/server.md#anti-cheat-service).
     static readonly string[] NoAccount =
-        ["aggregate_marks", "banned_ips", "brought_decisions", "bug_bounty_paid", "bundle_shares", "decision_deletions", "events_log", "held_profiles", "id_counter", "ip_ban_meta", "maintenance", "news", "news_texts", "own_limit_pass",
+        ["aggregate_marks", "banned_ips", "brought_decisions", "bug_bounty_paid", "bundle_shares", "content_days", "decision_deletions", "events_log", "held_profiles", "id_counter", "ip_ban_meta", "maintenance", "news", "news_texts", "own_limit_pass",
          "photo_counter", "referral_release", "restore_keep", "schema_marks", "seasons", "solo_players", "store_sale_picks", "taxidermy_grace"];
 
     [Fact]
@@ -275,5 +310,25 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
                 if (table != "tokens" && !read.Contains(key)) unreadKeys.Add($"{table}.{key}");
         }
         Assert.Empty(unreadKeys);
+    }
+
+    [Fact]
+    public async Task TestDeletesOfAHeldAccountAtTheSameTimeWriteOneArchive()
+    {
+        var (id, steam, cookie) = Player();
+        state.Store.HoldAccount(steam, null);
+        async Task<int> Delete()
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "http://web.test/account/delete") { Content = new FormUrlEncodedContent([new("confirm", "delete")]) };
+            request.Headers.Add("X-Requested-With", "x");
+            request.Headers.Add("Cookie", "hr_session=" + cookie);
+            using var response = await server.Http.SendAsync(request, TestContext.Current.CancellationToken);
+            return (int)response.StatusCode;
+        }
+        var statuses = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => Delete()));
+        Assert.Single(statuses, s => s == 200);
+        Assert.All(statuses, s => Assert.Contains(s, (int[])[200, 401, 429]));  // one too late finds itself signed out
+        Only();
+        Assert.False(state.Store.AccountExists(id));
     }
 }
