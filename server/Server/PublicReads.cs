@@ -446,10 +446,6 @@ public sealed partial class State
         [.. con.Rows($"SELECT node FROM {table} WHERE account_id = $a AND source = ?{(id is null ? "" : " AND id = ?")} ORDER BY n",
                      id is null ? [source] : [source, id]).Select(r => JsonNode.Parse((string)r[0]))];
 
-    /// <summary>One restored record as the reply it was read from; null when the account has none with this id.</summary>
-    public byte[]? RowReply(long account, string table, string source, string id) =>
-        Restored(account, table, source, id).FirstOrDefault() is { } node ? Py.DumpBytes(node) : null;
-
     static readonly string[] TrophyFields = ["species", "species_define", "score", "score_type", "is_skull", "gender", "weight", "scale", "reserve_id", "timestamp",
                                              "texture_id", "base_texture", "fur_texture", "antlers_seed", "antlers_score_percentage", "holed"];
 
@@ -557,6 +553,7 @@ public sealed partial class State
         foreach (var row in rows.OfType<JsonObject>())
         {
             row.Remove(Facts.RawSpeciesKey);  // the placing list shows the species itself
+            FixAntlerSeed(row);
             facts.ForViewer(row, content, mount: false);
         }
         return Py.DumpBytes(new JsonArray(rows.ToArray()));
