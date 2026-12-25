@@ -70,6 +70,7 @@
                         {
                             <section class="ethics">
                                 <h4>@title</h4>
+                                <div class="tbl-scroll">
                                 <table class="tbl tbl-c">
                                     <thead><tr><th></th>@foreach (var c in ethics.Columns.Alphabetical(y => y.Name).ThenAlphabetical(y => y.Variant)) { <th><AssetSlot Name="@Mode.ItemSlot(c.Id)" Width="46" Height="34" Class="thumb" /><span class="nm">@c.Name@if (c.Variant.Length > 0) { <text> (@c.Variant)</text> }</span></th> }</tr></thead>
                                     <tbody>
@@ -85,6 +86,7 @@
                                         }
                                     </tbody>
                                 </table>
+                                </div>
                             </section>
                         }
                     </div>

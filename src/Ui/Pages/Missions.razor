@@ -1,5 +1,6 @@
 @page "/missions"
 @page "/missions/group/{Group:int}"
+@implements IDisposable
 @inject IMissionsService Service
 @inject HostMode Mode
 @inject ModalService Modal
@@ -94,6 +95,7 @@ else { <div class="skeleton skeleton-page"></div> }
 
     protected override async Task OnInitializedAsync()
     {
+        Modal.GameChanged += GameChanged;  // before the read: a page left while it loads takes it off again
         tabs = MissionTabs.Of(L);
         data = await Service.RegularAsync();
         Options();
@@ -130,10 +132,33 @@ else { <div class="skeleton skeleton-page"></div> }
 
     bool Found(Mission m) => applied.Length == 0 || Has(m.Name, applied) || Has(m.Description, applied) || m.Objectives.Any(o => Has(o.Title, applied));
 
+    // #1411: a game the launcher started ended: the ticks and counts may have changed. What the player has open and filtered stays; a server that does not answer (no packs) changes nothing
+    void GameChanged()
+    {
+        if (Modal.GameRunning) return;
+        _ = InvokeAsync(async () =>
+        {
+            var next = await Service.RegularAsync();
+            if (next.Packs.Count == 0) return;
+            data = next;
+            Options();
+            Narrow();
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose() => Modal.GameChanged -= GameChanged;
+
     // client-side, as in the old page: the Filter button narrows the lists; both the missions and the packs (and their favourites) answer to reserve, species, weapon, hide completed and search
     void Apply()
     {
         (appliedIn, applied, appliedHide) = (filterIn, search.Trim(), hideCompleted);
+        Narrow();
+    }
+
+    // the lists by the filter's applied values
+    void Narrow()
+    {
         var ms = data!.Missions.Where(m => Chosen(m) && Found(m) && !(appliedHide && m.State == "completed")).OrderBy(m => m.Name, StringComparer.Ordinal).ToList();
         active = ms.Where(m => m.State == "active").ToList();
         available = ms.Where(m => m.State == "available").ToList();
@@ -150,12 +175,12 @@ else { <div class="skeleton skeleton-page"></div> }
         Apply();
     }
 
-    // the game's mission row: a caret and the title; only a locked one (greyed) has an icon, the small closed padlock
+    // the game's mission row: a caret and the title; a locked one (greyed) has the small closed padlock, an active or available single-player one the one-person mark
     RenderFragment Rows(IReadOnlyList<Mission> list, string scope) => @<ul class="rows">
         @foreach (var m in list)
         {
             <li class="@(open.Contains(m.Name) ? "open" : "") @(m.State == "locked" ? "locked" : "")">
-                <button type="button" class="row hover-tint" aria-expanded="@(open.Contains(m.Name) ? "true" : "false")" @onclick="() => Toggle(m.Name)"><span class="tri"></span>@m.Name@if (m.State == "locked") { <Icon Name="lock" /> }</button>
+                <button type="button" class="row hover-tint" aria-expanded="@(open.Contains(m.Name) ? "true" : "false")" @onclick="() => Toggle(m.Name)"><span class="tri"></span>@m.Name@if (m.State == "locked") { <Icon Name="lock" /> } else if (m.Solo && m.State != "completed") { <span class="solo-mark" title="@L["Mis.Solo"]"><Icon Name="user" /><span class="sr">@($" {L["Mis.Solo"]}")</span></span> }</button>
                 @if (open.Contains(m.Name))
                 {
                     <div class="more">
@@ -166,8 +191,9 @@ else { <div class="skeleton skeleton-page"></div> }
                         else
                         {
                             <h5>@L["Mis.Description"]</h5><p>@m.Description</p>
-                            <h5>@L["Mis.Objectives"]</h5><ol class="goals">@foreach (var (o, n) in m.Objectives.Select((o, n) => (o, n))) { <li>@if (o.Done) { <span class="done" aria-hidden="true">✔</span> } else { <span class="done empty" aria-hidden="true"></span> } @o.Title@if (o.Weapons is { Count: > 0 }) { var key = $"weapons:{m.Name}:{n}"; var listId = $"weapons-{scope}-{m.Id}-{n}"; <div class="weapons"><button type="button" class="disclose" aria-expanded="@(open.Contains(key) ? "true" : "false")" aria-controls="@(open.Contains(key) ? listId : null)" @onclick="() => Toggle(key)"><span class="tri"></span>@L["Mis.WeaponsCount"]</button>@if (open.Contains(key)) { <ul id="@listId">@foreach (var w in o.Weapons.Alphabetical(x => x)) { <li>@w</li> }</ul> }</div> }</li> }</ol>
+                            <h5>@L["Mis.Objectives"]</h5><ol class="goals">@foreach (var (o, n) in m.Objectives.Select((o, n) => (o, n))) { <li>@if (o.Done) { <span class="done" aria-hidden="true">✔</span> } else { <span class="done empty" aria-hidden="true"></span> } @o.Title<ObjectiveProgress Value="o.Progress" />@if (o.Weapons is { Count: > 0 }) { var key = $"weapons:{m.Name}:{n}"; var listId = $"weapons-{scope}-{m.Id}-{n}"; <div class="weapons"><button type="button" class="disclose" aria-expanded="@(open.Contains(key) ? "true" : "false")" aria-controls="@(open.Contains(key) ? listId : null)" @onclick="() => Toggle(key)"><span class="tri"></span>@L["Mis.WeaponsCount"]</button>@if (open.Contains(key)) { <ul id="@listId">@foreach (var w in o.Weapons.Alphabetical(x => x)) { <li>@w</li> }</ul> }</div> }</li> }</ol>
                             @if (m.Placed is { Count: > 0 }) { <p class="placed">@L["Mis.Placed", string.Join(", ", m.Placed)]</p> }
+                            @if (m.Solo) { <p class="solo">@L["Mis.Solo"]</p> }
                             @if (m.Reward.Length > 0) { <h5>@L["Mis.Rewards"]</h5><ul class="reward"><li><Icon Name="circle" /> @m.Reward</li></ul> }
                         }
                         @if (m.State == "available") { <button type="button" class="btn btn-primary" @onclick="() => Activate(m.Id)">@L["Mis.Activate"]</button> }

@@ -140,6 +140,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         "tripod" => new MapMarker(-(int)i.Id, MarkerKind.Tripod, i.Name, i.X, i.Y),
         "deployabletower" => new MapMarker(-(int)i.Id, MarkerKind.DeployableTower, i.Name, i.X, i.Y),
         "climbing" => new MapMarker(-(int)i.Id, MarkerKind.Climbing, i.Name, i.X, i.Y),
+        "decoy" => new MapMarker(-(int)i.Id, MarkerKind.Decoy, i.Name, i.X, i.Y),
         "bait" => new MapMarker(-(int)i.Id, MarkerKind.Bait, i.Name, i.X, i.Y),
         "feeder" => new MapMarker(-(int)i.Id, MarkerKind.Feeder, i.Name, i.X, i.Y),
         _ => null,

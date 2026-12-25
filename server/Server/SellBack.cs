@@ -21,7 +21,7 @@ public sealed partial class State
     {
         if (hunting) return (null, "hunting");
         if (slot != 0) return (null, "equipped");
-        if (metadata.Contains(POSITION, StringComparison.Ordinal) || metadata.Contains(CLONE, StringComparison.Ordinal) || reads.OnRack(guid, itemId)) return (null, "placed");
+        if (metadata.Contains(POSITION, StringComparison.Ordinal) || metadata.Contains(CLONE, StringComparison.Ordinal) || reads.OnRack(itemId)) return (null, "placed");
         if (items.GetValueOrDefault(itemId) is not { } item) return (null, "not_sold");
         if (IsAmmo(itemId)) return (null, "ammunition");
         if (units is long || Box(itemId) is not null) return (null, "consumable");
@@ -46,9 +46,9 @@ public sealed partial class State
     }
 
     /// <summary>What <see cref="SellCheck"/> asks the database for each copy. <paramref name="all"/> (the inventory: a copy per row, thousands for a collector) reads the account's rack weapons, purchases and wallet currencies once for every row;
-    /// without it (one sale) each fact is asked for the one copy. A rack that names either the copy's guid or its item id keeps the copy: the repo cannot tell which number a slot's `weapon_id` is (the game writes it, and the tests only use
-    /// small numbers), so a mounted weapon is never sold, and a refusal by the wrong reading costs the player a sale, not an item. The rack of a lodge whose gun rack is known not to be owned keeps nothing (#2198): the game hides its weapons,
-    /// so the player cannot take them down. An id that is not a whole number that fits (decimal, text, 1e20) names no copy, as SQL compares it.</summary>
+    /// without it (one sale) each fact is asked for the one copy. A rack slot's `weapon_id` is an item type id, never a copy's guid,
+    /// so a racked type keeps every copy of it. The rack of a lodge whose gun rack is known not to be owned keeps nothing (#2198): the game hides its weapons,
+    /// so the player cannot take them down. An id that is not a whole number that fits (decimal, text, 1e20) names no item, as SQL compares it.</summary>
     sealed class SellReads(State state, Db con, bool all)
     {
         const string RackIds = "SELECT json_extract(w.value, '$.weapon_id'), CAST(l.id AS INTEGER) FROM lodges l, json_each(CASE WHEN json_valid(l.node) THEN l.node ELSE '{}' END, '$.weapon_slots') w WHERE l.account_id = $a";
@@ -74,11 +74,11 @@ public sealed partial class State
             return shows[id] = state.RackOwned(con, layout) != false;
         }
 
-        public bool OnRack(long guid, long itemId)
+        public bool OnRack(long itemId)
         {
-            if (!all) return con.Rows(RackIds + " AND json_extract(w.value, '$.weapon_id') IN (?1, ?2)", guid, itemId).Any(r => Shows(r[1]));
+            if (!all) return con.Rows(RackIds + " AND json_extract(w.value, '$.weapon_id') = ?", itemId).Any(r => Shows(r[1]));
             racked ??= [.. con.Rows(RackIds).Where(r => Shows(r[1])).Select(r => Whole(r[0])).OfType<long>()];
-            return racked.Contains(guid) || racked.Contains(itemId);
+            return racked.Contains(itemId);
         }
 
         public (string Currency, long Paid, long Restored)? Purchase(long guid, long itemId)
@@ -94,15 +94,13 @@ public sealed partial class State
             : con.Scalar("SELECT 1 FROM wallet WHERE account_id = $a AND currency = ?", currency) is not null;
     }
 
-    /// <summary>Empty the slots that name a sold copy (by its guid or its item id, as <see cref="SellReads"/> reads them). <see cref="SellCheck"/> let the sale pass, so only lodges without their gun rack have such a slot.
-    /// A number that is also the item id of something the account holds names that item, not the copy's guid.</summary>
-    static void TakeDown(Db con, long guid, long itemId)
+    /// <summary>Empty the slots that name a sold copy's item type (as <see cref="SellReads"/> reads them). <see cref="SellCheck"/> let the sale pass, so only lodges without their gun rack have such a slot.</summary>
+    static void TakeDown(Db con, long itemId)
     {
-        var byGuid = con.Scalar("SELECT 1 FROM items WHERE account_id = $a AND item_id = ? LIMIT 1", guid) is null;
         foreach (var r in con.Rows("SELECT n, node FROM lodges WHERE account_id = $a AND source IN (?, ?)", LodgeList, LodgeOne))
         {
             if (JsonNode.Parse((string)r[1]) is not JsonObject node || node["weapon_slots"] is not JsonArray slots) continue;
-            var sold = slots.OfType<JsonObject>().Where(s => WireId(s["weapon_id"], "weapon_id") is { } id && (id == itemId || byGuid && id == guid)).ToList();
+            var sold = slots.OfType<JsonObject>().Where(s => WireId(s["weapon_id"], "weapon_id") == itemId).ToList();
             if (sold.Count == 0) continue;
             foreach (var slot in sold) slots.Remove(slot);
             con.Exec("UPDATE lodges SET node = ? WHERE account_id = $a AND n = ?", Py.Dumps(node), r[0]);
@@ -143,7 +141,7 @@ public sealed partial class State
             return (null, null, why);
         con.Exec("DELETE FROM items WHERE account_id = $a AND guid = ?", guid);
         con.Exec("DELETE FROM purchases WHERE account_id = $a AND guid = ?", guid);
-        TakeDown(con, guid, (long)r[0]);
+        TakeDown(con, (long)r[0]);
         var balance = AddCurrency(con, offer.Currency, offer.Refund, SOLD + Py.Str(items[offer.ItemId]["name"]), [offer.ItemId]);
         if (balance is null)
             return (null, null, "no_wallet");

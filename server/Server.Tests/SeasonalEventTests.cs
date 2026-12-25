@@ -10,7 +10,7 @@ public class SeasonalEventTests : StateTestBase
 {
     // CONNECT starts at lodge 100: the game's reserve 1. The event adds a deer population and silver-like ammo there, and ammo only on reserve 3
     static readonly Facts EventFacts = Facts.Parse("""
-        {"format": 1,
+        {"format": 1, "species_rules": {"17": {"ammo": [241, 14]}},
          "events": {"season": {"reserves": {
            "1": {"ammo": [962, 963], "populations": [
              {"index": 150, "animal": "deer", "density": "mule_deer", "endangered": false, "license": 1,
@@ -220,15 +220,15 @@ public class SeasonalEventTests : StateTestBase
         ["werewolf"] = [0, 1, 2, 8, 10], ["feral_hog"] = [0, 1, 2, 6, 8, 9, 11], ["snowshoe_hare"] = [9],
     };
 
-    /// <summary>A hunt on the game's <paramref name="reserve"/> with the shipped facts and the shipped event; the recorded connect it starts from already carries
+    /// <summary>A hunt on the game's <paramref name="reserve"/> with the shipped facts (their permitted ammunition that of the recorded connect) and the shipped event; the recorded connect it starts from already carries
     /// an event creature of that reserve (and a row that is no object), as a connect recorded during an event does. Its `ethical` permits 241 and 14 on the rabbit 17
-    /// (an event species), on the roe deer 11 (on no reserve of the event) and on the whitetail 0, the coyote 4, the feral hog 5, the blacktail deer 6, the European rabbit 20, the snowshoe hare 25, the
+    /// (an event species), on the roe deer 11 (on no reserve of the event) and on the whitetail 0, the coyote 4, the feral hog 5, the blacktail deer 6, the European rabbit 20, the arctic fox 23, the snowshoe hare 25, the
     /// sasquatch 31 (a species that scores nothing) and the axis deer 54. With <paramref name="db"/> the server starts again on that database and launches nothing.</summary>
     State Hunt(int reserve, bool playsEvents = true, string? db = null, SeasonalEvent? season = null)
     {
         var connect = CONNECT;
         var lists = (JsonArray)connect["ethical"]!;
-        foreach (var sp in new[] { 0, 4, 5, 6, 11, 20, 25, 31, 54 })
+        foreach (var sp in new[] { 0, 4, 5, 6, 11, 20, 23, 25, 31, 54 })
         {
             while (lists.Count <= sp) lists.Add(new JsonArray());
             lists[sp] = new JsonArray(241, 14);
@@ -243,7 +243,7 @@ public class SeasonalEventTests : StateTestBase
         app["locations"] = new JsonArray([.. new[] { 0, 100, 200, 500, 800, 900 }.Select(l => (JsonNode?)O(
             $$"""{"id": {{l}}, "pos": {"y": 150, "x": -6420, "z": 3310}, "type": "LODGE", "reserve": {{l / 100 + 1}}}"""))]);
         var s = new State(db ?? Path.Combine(tmp, Guid.NewGuid().ToString("N") + ".db"), Py.DumpBytes(connect), BASE, ICON, app, LOCALE, TEXTURES,
-                          offline: false, facts: Facts.Default, seasonal: season ?? Halloween);
+                          offline: false, facts: FactsWithLists(connect), seasonal: season ?? Halloween);
         s.Clock = () => Start.ToUnixTimeSeconds() + 3600;
         if (db is not null)
             return s;
@@ -662,6 +662,22 @@ public class SeasonalEventTests : StateTestBase
         var s = Hunt(1, plays);
         Connect(s);
         Assert.Equal(disqualified, Disqualified(Kill(s, 25, coat, 401, ammo)));
+    }
+
+    [Theory]
+    [InlineData(false, 72, 14, false)]  // the arctic fox's coat 72 proves nothing (the game draws normal foxes in it): the hunt decides
+    [InlineData(false, 72, 962, true)]
+    [InlineData(true, 72, 14, true)]
+    [InlineData(true, 72, 962, false)]
+    [InlineData(true, 0, 962, true)]  // coats 0 and 23: a normal fox in any hunt
+    [InlineData(true, 23, 14, false)]
+    [InlineData(false, 0, 14, false)]
+    [InlineData(false, 23, 962, true)]
+    public void TestAnArcticFoxIsJudgedByItsNormalCoatsElseByTheHunt(bool plays, int coat, int ammo, bool disqualified)
+    {
+        var s = Hunt(1, plays);
+        Connect(s);
+        Assert.Equal(disqualified, Disqualified(Kill(s, 23, coat, 401, ammo)));
     }
 
     [Theory]

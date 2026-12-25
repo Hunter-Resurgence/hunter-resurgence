@@ -693,7 +693,7 @@ public class AccountLockCommandTests : IDisposable
     {
         var (code, output, err) = host.Run(words);
         Assert.True(code == 0, $"exit {code}: {err}{output}");
-        return [.. output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r')).Where(l => !l.StartsWith("bests: ") && !l.StartsWith("event_counts: ") && !l.StartsWith("daily missions: "))];
+        return [.. output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r')).Where(l => !l.StartsWith("read ahead: ") && !l.StartsWith("bests: ") && !l.StartsWith("event_counts: ") && !l.StartsWith("daily missions: "))];
     }
 
     string Fails(params string[] words)

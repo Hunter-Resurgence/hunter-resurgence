@@ -24,3 +24,12 @@ h4 { margin: 0 0 8px; font-size: 16px; line-height: 22px; font-weight: 400; colo
 .weapon .finishes:is(:hover, :focus) .tip { display: block; }
 .weapon .pic { grid-column: 1; grid-row: 3; align-self: start; width: 230px; height: 50px; margin-top: 30px; }
 .weapon ::deep .asset-slot { display: block; }
+
+/* phones (#1794): a card is never wider than the column, a weapon's picture takes what its ring leaves */
+@media (max-width: 899px) {
+    .web .cards { grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); }
+    .web .weapons { grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); }
+    .web .weapon { grid-template-columns: minmax(0, 1fr) auto; }
+    .web .weapon .pic { width: 100%; }
+    .web .weapon .pic ::deep .asset-slot { max-width: 100%; object-fit: contain; }
+}

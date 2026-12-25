@@ -214,23 +214,26 @@ public class DirectStartTests
     [InlineData(3221225775, null, "runtime", null)]
     [InlineData(3236495362, "steam_api.dll", "blocked", "steam_api.dll")] // app control with a changed game DLL: its verify comes first
     [InlineData(3221225477, null, null, null)]              // any other code: the refusal's own text
+    [InlineData(3221225781, "-minimal.dll", "runtime", null)] // #2266: an absent DLL the game does not use is not blamed
     public async Task ARefusalWhoseGameEndedNamesItsCause(long code, string? changed, string? cause, string? file)
     {
         const string why = "the game ended while hr_core ran";
         var (exit, ran) = (unchecked((int)code), TimeSpan.FromSeconds(2));
         using var pc = new Pc { Direct = () => new(null, why, ExitCode: exit, Ran: ran) };
         InstallChecksTests.Exe(new(pc.Folder, pc.Exe), CleanDlls.ExeStamp);
-        // the folder's clean set is one DLL: present, replaced, or (a leading "-") removed
+        // the folder's clean set is one DLL: present, replaced, or (a leading "-") removed; "-name" of another one adds it to the set, absent
         var dll = Path.Combine(pc.Folder, "steam_api.dll");
         File.WriteAllText(dll, "clean");
-        pc.CleanFiles = new Dictionary<string, (long, string)> { ["steam_api.dll"] = (5, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(dll)))) };
-        if (changed?.StartsWith('-') == true) File.Delete(dll);
+        var clean = (5L, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(dll))));
+        pc.CleanFiles = new Dictionary<string, (long, string)> { ["steam_api.dll"] = clean };
+        if (changed == "-minimal.dll") pc.CleanFiles = new Dictionary<string, (long, string)> { ["steam_api.dll"] = clean, ["minimal.dll"] = clean };
+        else if (changed?.StartsWith('-') == true) File.Delete(dll);
         else if (changed is not null) File.WriteAllText(dll, "not the game's");
 
         var result = pc.Bridge(pc.Reports()).StartGame("srv://x");
 
         Assert.Equal("Launch.Unsupported", result.Error);
-        Assert.Equal(cause is null ? null : new GameExit(exit, 2, "nosteam", true, cause, File: file, Refused: true, FileKind: changed?.StartsWith('-') == true ? RefusedFileKind.Missing : default), result.Exit);
+        Assert.Equal(cause is null ? null : new GameExit(exit, 2, "nosteam", true, cause, File: file, Refused: true, FileKind: changed == "-steam_api.dll" ? RefusedFileKind.Missing : default), result.Exit);
         var run = Assert.Single(pc.History.Load());
         Assert.Equal((exit, ran, "refused: " + why), (run.ExitCode, run.Ran, run.HostPatch));
         Assert.Contains("\"trigger\": \"patch\"", await pc.SentReport());
@@ -1125,10 +1128,13 @@ public class DirectStartTests
         var running = new GameConnectTests.Fake(16170, 0);
         var games = new Queue<GameProcess>([running.Game(() => false), new GameConnectTests.Fake(0, 12029).Game()]);
         pc.Direct = () => new(games.Dequeue());
-        var b = pc.Bridge();
+        var log = new LogLines();
+        var b = pc.Bridge(log: log);
+        async Task Until(Func<bool> reached) { for (var i = 0; !reached() && i < 1000; i++) await Task.Delay(10); Assert.True(reached()); }
         Assert.True(b.StartGame("srv://x").Ok);
+        await Until(() => running.Reads > 0); // the read runs beside the start: under load the next start could come first
         Assert.True(b.StartGame("srv://x").Ok);
-        await Task.Delay(200);
+        await Until(() => log.Seen.ToArray().Any(l => l.StartsWith("The game's connect result was not read", StringComparison.Ordinal))); // the first game's read says it ended: the second one has a result
         var reads = running.Reads;
         Assert.True(reads > 0);
         await Task.Delay(200);
@@ -1236,9 +1242,9 @@ public class DirectStartTests
     {
         var probed = new TaskCompletionSource();
         var beside = false;
-        using var pc = new Pc { PreflightWithin = TimeSpan.FromMilliseconds(50) };
+        using var pc = new Pc { PreflightWithin = TimeSpan.Zero }; // over at once: the start takes the pre-flight's result only when it is there as the read ends, and a time-out in the read's time needs a thread a loaded PC may give too late
         pc.Probe = _ => { probed.TrySetResult(); return new TaskCompletionSource<Preflight>().Task; }; // never answers
-        pc.Read = async () => { beside = await Task.WhenAny(probed.Task, Task.Delay(TimeSpan.FromSeconds(5))) == probed.Task; await Task.Delay(300); return true; }; // the pre-flight has timed out when the read ends
+        pc.Read = async () => { beside = await Task.WhenAny(probed.Task, Task.Delay(TimeSpan.FromSeconds(5))) == probed.Task; return true; };
         var b = pc.Bridge();
         Assert.True((await Task.Run(() => b.StartGame("srv://x")).WaitAsync(TimeSpan.FromSeconds(10))).Ok);
         Assert.True(beside);

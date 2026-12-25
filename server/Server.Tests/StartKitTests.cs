@@ -124,6 +124,22 @@ public class StartKitTests : StateTestBase
         Assert.Equal(2L, all.Scalar("SELECT start_kit FROM accounts WHERE id = ?", B));
     }
 
+    // after a restore that keeps what was got here, the kit item a later version adds is not one got here: a backup's copy replaces it
+    [Fact]
+    public void AKitItemALaterVersionAddsAfterARestoreIsReplacedByTheNextBackupsCopy()
+    {
+        state = Open();
+        state.CreateAccount(A, "alpha");
+        Restorer.Import(state, TestZip.Public().Write(tmp), A, tmp);
+        var connect = (JsonObject)JsonNode.Parse(Neutral())!;
+        connect["inventory"]!["items"]!.AsArray().Add(JsonNode.Parse("""{"item_id": 91, "slot": 0, "guid": "4", "metadata": {}, "units": null}"""));
+        state = new(Db, Py.DumpBytes(connect), BASE, ICON, Catalogue(), LOCALE, TEXTURES, offline: false, facts: Facts.Parse(FactsJson.Replace("\"start\": {", "\"start\": {\"version\": 2, ")));
+
+        Restorer.Import(state, TestZip.Public().Replace("Inventory_dict.json", """{"91":[{"id":9201,"slot":0,"units":0,"metadata":{},"location":null}]}""").Write(tmp, "second.zip"), A, tmp);
+
+        Assert.Single(state.Inventory(A), i => (long)i!["item_id"]! == 91);
+    }
+
     [Fact]
     public void AHuntFillsTheFreeAmmunitionToThreeBoxesAndNeverLowersAStock()
     {

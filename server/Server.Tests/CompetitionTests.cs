@@ -441,6 +441,116 @@ public class CompetitionTests : StateTestBase
         Assert.Equal(0L, con.Scalar("SELECT COUNT(*) FROM competition_entries"));
     }
 
+    /// <summary>From now on another process takes every refill of competition_entries over, and leaves the table marked <paramref name="mark"/>.</summary>
+    void TakeOverRefills(string mark)
+    {
+        using var con = state.Store.Open();
+        con.Script($"CREATE TRIGGER taken AFTER INSERT ON aggregate_touched WHEN NEW.account_id = 0 BEGIN UPDATE aggregate_touched SET fill = 0 WHERE account_id = 0; INSERT OR REPLACE INTO aggregate_marks (name, fingerprint) VALUES ('competition_entries', '{mark.Replace("'", "''")}'); END");
+    }
+
+    void EndTakeOvers()
+    {
+        using var con = state.Store.Open();
+        con.Script("DROP TRIGGER taken");
+    }
+
+    string? EntriesMark()
+    {
+        using var con = state.Store.Open();
+        return con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = 'competition_entries'") as string;
+    }
+
+    [Theory]
+    [InlineData(false)]  // the next look applies the edit
+    [InlineData(true)]  // the edit is taken back meanwhile
+    public void TestARefillTakenOverWithOtherDefinitionsIsTriedAgainAtTheNextLook(bool takenBack)
+    {
+        state = New();
+        Kill(A, 100);
+        var file = Path.Combine(tmp, "settings.json");
+        var edits = 0;
+        var log = new List<string>();
+        var watch = new GmBonusWatch(state, file, null) { Log = log.Add };
+        void Look(string? def)
+        {
+            if (def is not null)
+            {
+                File.WriteAllText(file, SettingsJson($$"""{"competitions": [{{def}}]}"""));
+                File.SetLastWriteTimeUtc(file, new DateTime(2031, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(++edits));
+            }
+            watch.Check();
+        }
+        var before = Def(1_000_001, """{"species": 18, "metric": "score"}""");
+        Look(before);
+        var mark = EntriesMark();
+        TakeOverRefills("other definitions");
+
+        Look(Def(1_000_002, """{"species": 18, "metric": "score"}"""));
+
+        Assert.Equal([1_000_001L], state.Competitions.Select(c => c.Id));
+        Assert.Contains(log, l => l.Contains("tried again at the next look") && l.Contains("another refill took over"));
+        EndTakeOvers();
+        Look(takenBack ? before : null);
+        Assert.Equal(takenBack ? 1_000_001 : 1_000_002, state.Competitions.Single().Id);
+        Assert.Equal("alpha:100", Board(state.Competitions.Single().Id));
+        Assert.Equal(takenBack, EntriesMark() == mark);
+        Assert.NotNull(EntriesMark());
+    }
+
+    [Fact]
+    public void TestAfterARefillThatFailedTheNextReadFillsAgainEvenWhenTheMarkIsThere()
+    {
+        state = New();
+        Kill(A, 100);
+        var before = Def(1_000_001, """{"species": 18, "metric": "score"}""");
+        Load(before);
+        var mark = EntriesMark()!;
+        TakeOverRefills("other definitions");
+        Assert.ThrowsAny<InvalidOperationException>(() => Load(Def(1_000_002, """{"species": 18, "metric": "score"}""")));
+        EndTakeOvers();
+        using (var con = state.Store.Open())  // the other process writes the previous list's mark after all, without the harvests made meanwhile
+        {
+            con.Exec("DELETE FROM competition_entries");
+            con.Exec("INSERT OR REPLACE INTO aggregate_marks (name, fingerprint) VALUES ('competition_entries', ?)", mark);
+        }
+
+        Load(before);
+
+        Assert.Equal("alpha:100", Board(1_000_001));
+    }
+
+    [Fact]
+    public void TestTheStartTriesARefillThatWasTakenOverOnceMore()
+    {
+        state = New();
+        Kill(A, 100);
+        using (var con = state.Store.Open())  // takes over the first refill only
+            con.Script("CREATE TRIGGER taken AFTER INSERT ON aggregate_touched WHEN NEW.account_id = 0 AND NOT EXISTS (SELECT 1 FROM aggregate_marks WHERE name = 'taken once') BEGIN UPDATE aggregate_touched SET fill = 0 WHERE account_id = 0; INSERT INTO aggregate_marks (name, fingerprint) VALUES ('taken once', ''); END");
+
+        state.LoadCompetitions(JsonNode.Parse($"[{Def(1_000_001, """{"species": 18, "metric": "score"}""")}]"), again: true);
+
+        Assert.Equal("alpha:100", Board(1_000_001));
+    }
+
+    [Fact]
+    public void TestARefillTakenOverByOneOfTheSameDefinitionsIsASuccessAndNothingToDoRefillsNothing()
+    {
+        state = New();
+        var def = Def(1_000_001, """{"species": 18, "metric": "score"}""");
+        Load(def);
+        var mark = EntriesMark()!;
+        Load();
+        TakeOverRefills(mark);
+
+        Load(def);  // taken over, by the same definitions
+
+        Assert.Equal([1_000_001L], state.Competitions.Select(c => c.Id));
+        EndTakeOvers();
+        using (var con = state.Store.Open())
+            con.Script("CREATE TRIGGER refilled BEFORE INSERT ON aggregate_touched BEGIN SELECT RAISE(ABORT, 'refilled'); END");
+        Assert.Null(state.FillCompetitions(false));
+    }
+
     [Fact]
     public void TestAnEditOfSettingsJsonIsAppliedByTheWatchAndAWrongDefinitionKeepsThePreviousListAndSaysWhy()
     {
