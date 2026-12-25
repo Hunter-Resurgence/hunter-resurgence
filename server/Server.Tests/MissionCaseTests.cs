@@ -33,13 +33,13 @@ public sealed class CaseSource
         State Build(string at, bool place)
         {
             Directory.CreateDirectory(at);
-            return new State(Path.Combine(at, "state.db"), Py.DumpBytes(connect), BASE, ICON, App, LOCALE, TEXTURES, offline: false, missionRules: overrides, spawnNamedAnimals: place);
+            return new State(Path.Combine(at, "state.db"), Py.DumpBytes(connect), BASE, ICON, App, LOCALE, TEXTURES, offline: false, facts: FactsWithLists(connect), missionRules: overrides, spawnNamedAnimals: place);
         }
         Engine = Build(dir, false);
         rebuild = (at, rules) =>
         {
             Directory.CreateDirectory(at);
-            return new State(Path.Combine(at, "state.db"), Py.DumpBytes(connect), BASE, ICON, App, LOCALE, TEXTURES, offline: false, missionRules: rules);
+            return new State(Path.Combine(at, "state.db"), Py.DumpBytes(connect), BASE, ICON, App, LOCALE, TEXTURES, offline: false, facts: FactsWithLists(connect), missionRules: rules);
         };
         placed = new(() => Build(Path.Combine(dir, "placed"), true));
         var lines = Engine.RuleLines().Select(l => (Match: Regex.Match(l, @"\Amission (\d+) objective (\d+)"), Line: l)).ToDictionary(x => (long.Parse(x.Match.Groups[1].Value), long.Parse(x.Match.Groups[2].Value)), x => x.Line);

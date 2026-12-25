@@ -11,6 +11,8 @@ public class JudgingContextTests : StateTestBase
     static readonly DateTimeOffset Start = new(2031, 3, 10, 0, 0, 0, TimeSpan.Zero);
     static readonly SeasonalEvent Halloween = new("halloween_2026", "HALLOWEEN_2026", [0, 1, 2, 8, 9], Start, Start.AddDays(10));
 
+    Facts judgedBy = Facts.Default;
+
     /// <summary>A hunt on the game's <paramref name="reserve"/> with the shipped facts and event (reserve 1 has its content, reserve 5 none): rabbits (17) are permitted 241 and 14 outside the event.</summary>
     State Hunt(int reserve)
     {
@@ -28,7 +30,7 @@ public class JudgingContextTests : StateTestBase
         app["locations"] = new JsonArray([.. new[] { 0, 100, 200, 500 }.Select(l => (JsonNode?)O(
             $$"""{"id": {{l}}, "pos": {"y": 150, "x": -6420, "z": 3310}, "type": "LODGE", "reserve": {{l / 100 + 1}} }"""))]);
         var s = new State(Path.Combine(tmp, Guid.NewGuid().ToString("N") + ".db"), Py.DumpBytes(connect), BASE, ICON, app, LOCALE, TEXTURES,
-                          offline: false, facts: Facts.Default, seasonal: Halloween);
+                          offline: false, facts: judgedBy = FactsWithLists(connect), seasonal: Halloween);
         s.Clock = () => Start.ToUnixTimeSeconds() + 3600;
         s.Store.SetPlaysEvents(ME, true);
         s.NoteLaunch(ME, Encoding.ASCII.GetBytes($"start={reserve * 100}&reserve={reserve + 1}&launcher=1.2.3"));
@@ -76,7 +78,7 @@ public class JudgingContextTests : StateTestBase
         var kill = KillContext(s, 402)!;
         var server = (string)kill["versions"]!["server"]!;
         Assert.NotEmpty(server);
-        Assert.Equal(Facts.Default.Version, (string)kill["versions"]!["facts"]!);
+        Assert.Equal(judgedBy.Version, (string)kill["versions"]!["facts"]!);
         kill["versions"]!.AsObject().Remove("server");
         kill["versions"]!.AsObject().Remove("facts");
         Eq($$"""

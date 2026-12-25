@@ -449,9 +449,9 @@ public static class AccountApi
         group.MapGet("/placed", (HttpContext ctx) => Account(ctx) is { } account
                 ? Json(200, state.PlacedItems(account))
                 : Refuse(401, "signed_out", "Sign in first."))
-            .WithName("AccountPlaced").WithSummary("The player's own placed tents, callers, blinds, stands, tripods, towers, climbing ropes and bait sites, for the launcher's map")
+            .WithName("AccountPlaced").WithSummary("The player's own placed tents, callers, blinds, stands, tripods, towers, climbing ropes, bait sites and decoys, for the launcher's map")
             .WithDescription("`{items: [{id, reserve, kind, name, x, y}]}`: `id` is the item's guid (the number `POST /auth/launch` takes as `tent` for a tent), `reserve` the web's reserve number, `kind` one of "
-                             + "`tent`, `caller`, `waterfowlblind`, `groundblind`, `treestand`, `tripod`, `deployabletower`, `climbing`, `bait` (a bait barrel), `feeder` (another bait site: a catalogue row with `bait_item`), `name` the catalogue's, `x` and `y` percent of the reserve's map picture, as the starts of `GET /catalog/reserves`. "
+                             + "`tent`, `caller`, `waterfowlblind`, `groundblind`, `treestand`, `tripod`, `deployabletower`, `climbing`, `decoy`, `bait` (a bait barrel), `feeder` (another bait site: a catalogue row with `bait_item`), `name` the catalogue's, `x` and `y` percent of the reserve's map picture, as the starts of `GET /catalog/reserves`. "
                              + "Only items in slot 23 with a position and a reserve.")
             .Produces(200, contentType: "application/json");
 
@@ -978,12 +978,13 @@ public static class AccountApi
                 if (!OwnPost(ctx)) return Refuse(400, "invalid", "This request is not from a page of this server.");
                 if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
                 var form = Py.ParseQs(await new StreamReader(ctx.Request.Body, Encoding.UTF8).ReadToEndAsync());
-                return form.TryGetValue("id", out var id) && long.TryParse(id[0], NumberStyles.None, CultureInfo.InvariantCulture, out var message) && state.ReportMessage(account, message)
+                return form.TryGetValue("id", out var id) && long.TryParse(id[0], NumberStyles.None, CultureInfo.InvariantCulture, out var message)
+                        && state.ReportMessage(account, message, form.TryGetValue("reason", out var reason) ? reason[0] : null)
                     ? Json(200, new JsonObject { ["status"] = "ok" })
                     : Refuse(404, "invalid", "This is none of the messages you received.");
             })
-            .WithName("AccountMessagesReport").WithSummary("Report a message the player received (form `id`: the `id` of the message in `GET /account/messages/thread`)")
-            .WithDescription("The text is kept for the operator (`review messages`), once per message. `{status: ok}`; 404 `invalid` for an id that is not a message the player received.")
+            .WithName("AccountMessagesReport").WithSummary("Report a message the player received (form `id`: the `id` of the message in `GET /account/messages/thread`; optional `reason`)")
+            .WithDescription("The text is kept for the operator (`review messages`), once per message, with `reason`: `spam`, `abuse`, `threat` or `other` (absent or any other value: none). `{status: ok}`; 404 `invalid` for an id that is not a message the player received.")
             .Produces(200, contentType: "application/json");
 
         foreach (var (path, name, add) in new[] { ("/friends/add", "AccountFriendAdd", true), ("/friends/remove", "AccountFriendRemove", false) })

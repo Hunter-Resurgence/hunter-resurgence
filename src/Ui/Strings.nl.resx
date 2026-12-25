@@ -283,6 +283,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Jachthutten:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Tenten:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Je hebt geen tenten in dit reservaat. Tenten die je in een reservaat plaatst, fungeren als draagbare spawnpunten en toegangspunten tot je inventaris. Koop je tenten in de {0}winkel{1}.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Dieren:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Inzoomen</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Uitzoomen</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Kaart: sleep om te verplaatsen, zoom met het muiswiel of + / −, de pijltoetsen verplaatsen de kaart</value></data>
@@ -1001,6 +1002,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>Je hebt deze speler geblokkeerd: berichten die hij je stuurt, worden niet bezorgd.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Melden</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Gemeld. De beheerder van deze server leest het bericht.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Dit bericht melden?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Reden (optioneel)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Niet opgegeven</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Spam of reclame</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Beledigingen of intimidatie</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Bedreigingen</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Anders</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Meldingen van de server kunnen hier niet worden beantwoord.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Accountinstellingen</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Avatar</value></data>

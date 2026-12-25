@@ -283,6 +283,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Stugor:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Tält:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Du har inga tält i det här jaktområdet. Tält som du placerar ut i ett jaktområde fungerar som bärbara startpunkter och åtkomstpunkter till ditt förråd. Skaffa tält i {0}butiken{1}.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Djur:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Zooma in</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Zooma ut</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Karta: dra för att flytta, använd mushjulet eller + / − för att zooma, piltangenterna flyttar kartan</value></data>
@@ -1001,6 +1002,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>Du har blockerat den här spelaren: meddelanden som hen skickar till dig levereras inte.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Rapportera</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Rapporterat. Serverns operatör läser meddelandet.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Rapportera det här meddelandet?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Anledning (valfritt)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Ingen angiven</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Skräppost eller reklam</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Förolämpningar eller trakasserier</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Hot</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Annat</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Meddelanden från servern kan inte besvaras här.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Kontoinställningar</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Avatar</value></data>
