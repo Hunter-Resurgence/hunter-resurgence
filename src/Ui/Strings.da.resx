@@ -1538,7 +1538,7 @@
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Når du har købt den, kan du bruge tjenesten direkte på DM-siden:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Sådan spiller du på Hunter Resurgence</value></data>
   <data name="Download.Need.Title" xml:space="preserve"><value>Det skal du bruge</value></data>
-  <data name="Download.Need.Text" xml:space="preserve"><value>En pc med Windows 10 eller 11, Steam og din egen kopi af spillet, installeret fra dit Steam-bibliotek. Hunter Resurgence indeholder ingen spilfiler: dens launcher forbinder din kopi med fællesskabsserveren.</value></data>
+  <data name="Download.Need.Text" xml:space="preserve"><value>En pc med Windows 10 eller 11, Steam og din egen kopi af spillet, installeret fra dit Steam-bibliotek. Hunter Resurgence-launcheren forbinder din kopi med fællesskabsserveren.</value></data>
   <data name="Download.Installed" xml:space="preserve"><value>Allerede installeret? Start Hunter Resurgence fra Start-menuen.</value></data>
   <data name="Download.Step1.Text" xml:space="preserve"><value>Download Hunter Resurgence-launcheren og kør den. Den installeres kun for din bruger (ingen administratorforespørgsel), tilføjer en genvej og opdaterer sig selv.</value></data>
   <data name="Download.Restore.Title" xml:space="preserve"><value>Har du spillet før? Få din profil tilbage</value></data>

@@ -1538,7 +1538,7 @@
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Ko jo kupiš, jo lahko uporabiš neposredno na strani DM:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Kako igrati na Hunter Resurgence</value></data>
   <data name="Download.Need.Title" xml:space="preserve"><value>Kaj potrebuješ</value></data>
-  <data name="Download.Need.Text" xml:space="preserve"><value>Računalnik z Windows 10 ali 11, Steam in lastno kopijo igre, nameščeno iz knjižnice Steam. Hunter Resurgence ne vsebuje datotek igre: njegov launcher poveže tvojo kopijo s skupnostnim strežnikom.</value></data>
+  <data name="Download.Need.Text" xml:space="preserve"><value>Računalnik z Windows 10 ali 11, Steam in lastno kopijo igre, nameščeno iz knjižnice Steam. Launcher Hunter Resurgence poveže tvojo kopijo s skupnostnim strežnikom.</value></data>
   <data name="Download.Installed" xml:space="preserve"><value>Že nameščeno? Zaženi Hunter Resurgence iz menija Start.</value></data>
   <data name="Download.Step1.Text" xml:space="preserve"><value>Prenesi zaganjalnik Hunter Resurgence in ga zaženi. Namesti se samo za tvojega uporabnika (brez vprašanja za skrbnika), doda bližnjico in se sam posodablja.</value></data>
   <data name="Download.Restore.Title" xml:space="preserve"><value>Si že igral? Povrni svoj profil</value></data>

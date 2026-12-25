@@ -1538,7 +1538,7 @@
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Une fois acheté, vous pourrez utiliser ce service directement sur la page des MQ :</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Comment jouer sur Hunter Resurgence</value></data>
   <data name="Download.Need.Title" xml:space="preserve"><value>Ce qu’il vous faut</value></data>
-  <data name="Download.Need.Text" xml:space="preserve"><value>Un PC sous Windows 10 ou 11, Steam et votre propre copie du jeu, installée depuis votre bibliothèque Steam. Hunter Resurgence ne contient aucun fichier du jeu : son launcher relie votre copie au serveur communautaire.</value></data>
+  <data name="Download.Need.Text" xml:space="preserve"><value>Un PC sous Windows 10 ou 11, Steam et votre propre copie du jeu, installée depuis votre bibliothèque Steam. Le launcher de Hunter Resurgence relie votre copie au serveur communautaire.</value></data>
   <data name="Download.Installed" xml:space="preserve"><value>Déjà installé ? Lancez Hunter Resurgence depuis le menu Démarrer.</value></data>
   <data name="Download.Step1.Text" xml:space="preserve"><value>Téléchargez le launcher Hunter Resurgence et lancez-le. Il s’installe pour votre utilisateur seulement (sans demande d’administrateur), ajoute un raccourci et se met à jour tout seul.</value></data>
   <data name="Download.Restore.Title" xml:space="preserve"><value>Vous jouiez déjà ? Récupérez votre profil</value></data>
