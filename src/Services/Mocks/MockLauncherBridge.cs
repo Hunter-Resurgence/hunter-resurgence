@@ -10,12 +10,13 @@ namespace Resurgence.Services.Mocks;
 /// "launch:nodirect", "launch:unknown" and "launch:refused": the starts the direct connection refuses (no name announced, a copy of the game the launcher does not know, the host patch refused).
 /// States of a game that is closing (docs/website.md#the-game-check): "leftover:wait" (a start waits 10 seconds for the previous game, "Closing the previous game…", then goes on, without Steam as "steam:none"; Close the game works as slowly), and with the game running "close:slow" (Close the game
 /// works 10 seconds, then the game is closed), "close:denied" (then it says the game runs with administrator rights), and "close:stuck" (then it says Windows could not end it).
-/// "content:download": a start's content step (<see cref="PrepareStart"/>, before the launch) shows "Downloading game content… (12 / 85 MB)" for 10 seconds (<see cref="Pause"/>), then goes on, without Steam as "steam:none".</param>
+/// "content:download": a start's content step (<see cref="PrepareStart"/>, before the launch) shows "Downloading game content… (12 / 85 MB)" for 10 seconds (<see cref="Pause"/>), then goes on, without Steam as "steam:none".
+/// "content:background": the popup of a download while the launcher is open (<see cref="BackgroundContent"/>); a start takes it over and shows the window of "content:download". "content:paused": the popup of one that waits for the game.</param>
 public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? mock = null) : ILauncherBridge
 {
     const string Steam = @"C:\Program Files (x86)\Steam\steamapps\common\Hunter", Chosen = @"D:\Games\Hunter";
 
-    string? check = mock switch { { } m when m.StartsWith("check:") => m[6..], "close:slow" or "close:denied" or "close:stuck" => "running", "leftover:wait" or "content:download" => "steam-none", "steam:wait" => "steam", "steam:none" => "steam-none", _ => null };
+    string? check = mock switch { { } m when m.StartsWith("check:") => m[6..], "close:slow" or "close:denied" or "close:stuck" => "running", "leftover:wait" or "content:download" or "content:background" => "steam-none", "steam:wait" => "steam", "steam:none" => "steam-none", _ => null };
     readonly ManualResetEventSlim skipWait = new();
     readonly ManualResetEventSlim downloadDone = new();
     TaskCompletionSource closingDone = new();
@@ -91,7 +92,8 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
     /// <summary>The content packages step of a start, before the launch (as the launcher's): "content:download" shows the download notice for <see cref="Pause"/>.</summary>
     public MountedContent? PrepareStart(IReadOnlyList<string> addons)
     {
-        if (mock is not ("content:download" or "content:check")) return null;
+        if (mock is not ("content:download" or "content:check" or "content:background")) return null;
+        if (mock == "content:background") BackgroundContent = null; // the start has it now
         ContentDownload = mock == "content:check" ? new(0, 0) : new(12 << 20, 85 << 20);
         StartStateChanged?.Invoke();
         downloadDone.Wait(Pause); // ends early with FinishDownload
@@ -135,6 +137,13 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
     }
     public string? ClosingGame { get; private set; }
     public ContentDownload? ContentDownload { get; private set; }
+    public ContentDownload? BackgroundContent { get; private set; } = mock is "content:background" or "content:paused" ? new(12 << 20, 85 << 20) : null;
+    public bool BackgroundContentPaused => mock == "content:paused";
+    public void CloseBackgroundContent()
+    {
+        BackgroundContent = null;
+        StartStateChanged?.Invoke();
+    }
     /// <summary>The game "closes" for <see cref="Pause"/> or until <see cref="FinishClosing"/>, then the state is gone again.</summary>
     async Task Closing(string text)
     {

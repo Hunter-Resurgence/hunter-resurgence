@@ -58,6 +58,9 @@ public sealed class LauncherUpdater(UpdateManager manager, Func<bool> gameRunnin
     /// <summary>The update is found, downloaded and waiting for the restart.</summary>
     public bool Pending => downloaded is not null;
 
+    /// <summary>A check, with its download, is running.</summary>
+    public bool Checking => running is { IsCompleted: false };
+
     public Task<PatchStatus> StatusAsync() => Pending ? Task.Run(() => (statusRunning ?? gameRunning)() ? PatchStatus.Idle : status) : Task.FromResult(status); // off the page's thread: the probe queries WMI while a game runs
 
     /// <summary>

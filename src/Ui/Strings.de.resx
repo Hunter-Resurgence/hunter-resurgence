@@ -274,10 +274,12 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Das Spiel läuft mit Administratorrechten. Schließen Sie es im Task-Manager oder starten Sie den Launcher als Administrator.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Das Spiel wird geschlossen…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Das vorherige Spiel wird geschlossen…</value></data>
-  <data name="Launch.ContentDownload" xml:space="preserve"><value>Spielinhalte werden heruntergeladen… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Spielinhalte werden heruntergeladen… ({0} / {1} MB)</value></data>
   <data name="Launch.ContentFirst" xml:space="preserve"><value>Die Community-Inhalte sind noch nicht heruntergeladen. Ohne sie spielen Sie ohne Event-Tiere und andere Ergänzungen und können Jagden, die diese verwenden, nicht beitreten.</value></data>
   <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Ohne sie spielen</value></data>
   <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Jetzt spielen, später herunterladen</value></data>
+  <data name="Content.Title" xml:space="preserve"><value>Neue Spielinhalte</value></data>
+  <data name="Content.Paused" xml:space="preserve"><value>Pausiert, solange das Spiel läuft.</value></data>
   <data name="Launch.ContentCheck" xml:space="preserve"><value>Spielinhalte werden geprüft…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Das Spiel wurde nicht gefunden. Prüfen Sie seinen Ordner in den Einstellungen.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Das Spiel konnte nicht gestartet werden.</value></data>
