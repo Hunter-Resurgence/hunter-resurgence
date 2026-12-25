@@ -177,7 +177,7 @@ One document per part:
 - [docs/backup.md](docs/backup.md): the backup tool.
 - [docs/launcher.md](docs/launcher.md): the launcher.
 - [docs/website.md](docs/website.md): the website and the shared UI library.
-- [docs/restore.md](docs/restore.md): the restore library.
+- [docs/restore.md](docs/restore.md): what restoring a backup does, keeps and drops.
 - [docs/server.md](docs/server.md): the server (local and community), an index of the topic pages in `docs/server/` (multiplayer: [docs/server/multiplayer.md](docs/server/multiplayer.md)).
 - [docs/mission-cases.md](docs/mission-cases.md): the cases that test how the server reads mission objectives.
 - [docs/deploy.md](docs/deploy.md): the community server and the website in containers, the punch-through server, and deploys.

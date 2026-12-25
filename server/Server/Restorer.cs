@@ -76,8 +76,8 @@ public static class Restorer
     }
 
     /// <summary>Restore only the pictures of the zip onto an existing account (<see cref="State.PreparePictures"/>) and its avatar; nothing else of the account changes, and no picture of it is removed:
-    /// only what the account lacks is added. The pictures of the gallery links the zip lacks come from the zip of fetched pictures kept with it (<see cref="PicturesZip"/>); when none was kept and `links` is
-    /// given, they are fetched now. Returns the pictures report and the avatar link.</summary>
+    /// only what the account lacks is added, because a zip that holds only links could otherwise wipe a gallery restored from files. The pictures of the gallery links the zip lacks come from the zip of
+    /// fetched pictures kept with it (<see cref="PicturesZip"/>); with `links`, what that zip still lacks is fetched now. Returns the pictures report and the avatar link.</summary>
     /// <exception cref="RestoreException">The zip is refused or the account does not exist.</exception>
     public static (string Report, string Avatar) ImportPictures(State state, string zipPath, long id, string dataDir, PictureLinks? links = null)
     {

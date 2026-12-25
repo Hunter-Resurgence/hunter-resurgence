@@ -6,7 +6,8 @@ namespace Resurgence.Server;
 /// <summary>A feeder's metadata keeps what the model needs (`bait_amount_org`, `start_bait_ts`, `delay_start_ts`, `shot_ts`, times in Unix seconds)
 /// and the fields the game and the Bait Sites page read (`bait_amount`, `feeder_status`, `bait_attractiveness`, `penalty_remaining`);
 /// <see cref="Refresh"/> derives the second kind from the first at the time of every reply. One bait unit goes every 8,640 s (10 a day);
-/// a feeder is `Inactive` until 4 h after `delay_start_ts`, then `Active` (attractiveness 100), and `Penalty` for 30 min after `shot_ts`.</summary>
+/// a feeder is `Inactive` until 4 h after `delay_start_ts`, then `Active` (attractiveness 100), and `Penalty` for 30 min after `shot_ts`.
+/// `reserve` is the web's map number minus 1 (a location's `reserve` counts from 1): the game uses it to tell whether the feeder belongs to the bait map, so never "correct" it.</summary>
 public static class Feeders
 {
     public const long UnitSeconds = 8640, WarmupSeconds = 14400, PenaltySeconds = 1800, MaxAmount = 50;
