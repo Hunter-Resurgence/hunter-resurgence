@@ -2,7 +2,7 @@ using Resurgence.Server;
 
 namespace Resurgence.Server.Tests;
 
-/// <summary>Which changed rules let `serve` listen before it fills a table again (docs/server.md#per-player-aggregates): only those whose old rows are a complete board for everything the new rule shows.</summary>
+/// <summary>Which changed rules let `serve` listen before it fills a table again (docs/server.md#per-player-aggregates): only those whose old rows are the same board by the previous rule.</summary>
 public class RefillAfterStartTests
 {
     const string Season = "campaign-1;season;100;200;5;45,79;[1];[1]";
@@ -14,13 +14,8 @@ public class RefillAfterStartTests
     [InlineData(Season, "campaign-1;season;100;200;6;45,79;[1];[1]", false)]  // another animal
     [InlineData(Season, "campaign-2;season;100;200;5;45,79;[1];[1]", false)]  // other counting code
     [InlineData("no campaign", Season, false)]
+    [InlineData("campaign-1;season;100;200;5;45;[1];[1]", Season, true)]  // a wider rule: the old rows lack what it adds until the swap
     public void EventCounts(string was, string now, bool stands) => Assert.Equal(stands, EventCountsTable.Instance.StandsIn(was, now));
-
-    [Theory]
-    [InlineData("candidates-1;18:1:2;49:3:4", "candidates-1;18:1.5:2;49:3:4", true)]
-    [InlineData("candidates-1;18:1:2", "candidates-1;18:1:2;49:3:4", false)]  // a new non-typical board would be empty
-    [InlineData("candidates-1;18:1:2", "candidates-2;18:1:2", false)]
-    public void Bests(string was, string now, bool stands) => Assert.Equal(stands, BestsTable.Instance.StandsIn(was, now));
 
     const string Two = "competitions-1;1;0;9;{\"species\":18};50;|2;0;9;{\"species\":8};any;";
 

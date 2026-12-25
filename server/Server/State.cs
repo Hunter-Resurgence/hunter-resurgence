@@ -1324,14 +1324,16 @@ public sealed partial class State
     }
 
     /// <summary>After the start (`serve`, the ports open): the aggregate tables the start left with the previous rule's rows (`deferRefills`) are filled again, each outside the write lock and swapped in at once. A table whose fill fails
-    /// keeps those rows and has no mark: the next change of its setting, or the next start before it listens, fills it.</summary>
-    public void RefillDeferred()
+    /// keeps those rows and its pending mark (<see cref="Aggregates.Pending"/>): the next start listens first and tries again. Said in the log and to <paramref name="alert"/>.</summary>
+    public void RefillDeferred(Action<string> alert)
     {
         foreach (var table in Store.TakeDeferred())
-            try { StartPasses.Retry(() => Aggregates.Refill(Store, table)); }
+            try { StartPasses.Retry(() => Aggregates.Refill(Store, table), $"{table.Table} is filled again"); }
             catch (Exception e)
             {
-                Console.Error.WriteLine($"{table.Table}: not filled again, the rows of the previous rule stay: {e.Message}");
+                var text = $"{table.Table}: not filled again after the start, its rows are those of the previous rule (new harvests count by the new one). The next start listens first and tries again. {e.GetType().Name}: {e.Message}";
+                Console.Error.WriteLine(text);
+                alert(text);
                 Resurgence.ErrorReports.Capture(e, "refill after the start");
             }
     }

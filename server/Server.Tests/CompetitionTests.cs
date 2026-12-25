@@ -265,19 +265,21 @@ public class CompetitionTests : StateTestBase
         Assert.Equal("alpha:100 bravo:90", Board(1_000_001));  // not empty, not half made
         Kill(C, 80, weapon: Longbow);  // a harvest between the listen and the refill
         Assert.Equal("alpha:100 bravo:90 charlie:80", Board(1_000_001));
-        state.RefillDeferred();
+        state.RefillDeferred(Assert.Fail);
         Assert.Equal("alpha:100 charlie:80", Board(1_000_001));
         Updated();  // the next start finds it filled under this rule
         Assert.Equal("alpha:100 charlie:80", Board(1_000_001));
     }
 
     [Fact]
-    public void AServerStoppedBeforeTheRefillIsFilledBeforeTheNextOneListens()
+    public void AServerStoppedBeforeTheRefillLetsTheNextOneListenFirstAgain()
     {
         BeforeTheUpdate();
         Updated();  // and stopped here
         Updated();
-        Assert.Equal("alpha:100", Board(1_000_001));  // no refill asked for
+        Assert.Equal("alpha:100 bravo:90", Board(1_000_001));
+        state.RefillDeferred(Assert.Fail);
+        Assert.Equal("alpha:100", Board(1_000_001));
     }
 
     [Fact]
@@ -299,7 +301,7 @@ public class CompetitionTests : StateTestBase
         var weight = Def(1_000_001, """{"species": 18, "weapons": {"exclude": ["rifle"]}, "metric": "weight"}""");
         Load(weight);
         Assert.Equal("alpha:100", Board(1_000_001));  // kg of the one kill the rule keeps
-        state.RefillDeferred();
+        state.RefillDeferred(Assert.Fail);
         Assert.Equal("alpha:100", Board(1_000_001));
         using var con = state.Store.Open();
         Assert.Equal(CompetitionEntriesTable.Instance.Fingerprint(con), con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = 'competition_entries'"));

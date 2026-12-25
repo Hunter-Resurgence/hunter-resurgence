@@ -51,13 +51,13 @@ public static class StartPasses
     }
 
     /// <summary>Runs one account's step again when another writer held the lock past the busy timeout (`database is locked`, #2055), so a pass does not stop for good on it; what the step committed before stays.</summary>
-    public static void Retry(Action step)
+    public static void Retry(Action step, string again = "the account is done again")
     {
         for (var attempt = 1; ; attempt++)
             try { step(); return; }
             catch (Microsoft.Data.Sqlite.SqliteException e) when (e.SqliteErrorCode == 5 && attempt < 20)
             {
-                Console.Error.WriteLine($"database is locked, the account is done again ({attempt})");  // stderr: `admin carcasses` prints JSON lines on stdout
+                Console.Error.WriteLine($"database is locked, {again} ({attempt})");  // stderr: `admin carcasses` prints JSON lines on stdout
                 Thread.Sleep(1000);
             }
     }

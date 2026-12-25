@@ -131,25 +131,47 @@ public class ProgramServeTests : IDisposable
 
     [Fact]
     [Trait("Category", "Integration")]
-    public async Task ATableWhoseRuleChangedIsFilledAgainAfterThePortsOpen()
+    public async Task ATableWhoseRuleChangedServesItsOldRowsUntilItIsFilledAfterThePortsOpen()
     {
+        static string Iso(TimeSpan fromNow) => DateTime.UtcNow.Add(fromNow).ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+        host.Config["competitions"] = new JsonArray(JsonNode.Parse($$$"""{"id": 1000001, "name": "Cup", "from": "{{{Iso(TimeSpan.FromDays(-1))}}}", "until": "{{{Iso(TimeSpan.FromDays(1))}}}", "rule": {"species": 17, "metric": "weight"}, "prizes": []}"""));
+        var (_, cookie, token) = host.SignedIn("hunter1", ProgramHost.Steam);
+        static async Task<string> Value(ProgramHost.Serving server, string cookie) =>
+            Json((await server.SendAsync("GET", "web.test", "/account/competitions/1000001", [Cookie(cookie), ("X-Requested-With", "XMLHttpRequest")])).Body)["rows"]![0]!["value"]!.ToJsonString();
+        string value;
         await using (var first = await host.ServeAsync())
+        {
+            await Hunt(first, token, 1);
+            value = await Value(first, cookie);
             await first.StopAsync();
+        }
         var store = new Store(Path.Combine(host.Data, "state.db"), null, upkeep: false, migrate: false);
         using (var con = store.Open())
-            con.Exec("UPDATE aggregate_marks SET fingerprint = fingerprint || ':0' WHERE name = 'bests'");  // the same boards under other bands
-
-        await using var second = await host.ServeAsync();
-        var waited = System.Diagnostics.Stopwatch.StartNew();
-        while (!second.Out.Contains("bests: filled", StringComparison.Ordinal))
         {
-            Assert.True(waited.Elapsed < TimeSpan.FromSeconds(60), second.Out);
-            await Task.Delay(20);
+            con.Exec("UPDATE aggregate_marks SET fingerprint = fingerprint || '1' WHERE name = 'competition_entries'");  // the same competition with other weapons
+            con.Exec("UPDATE competition_entries SET value = value * 1000");  // what only the previous rows hold
         }
-        Assert.True(second.Out.IndexOf("bests: its rule changed", StringComparison.Ordinal) < second.Out.IndexOf("start: listening", StringComparison.Ordinal));
-        Assert.True(second.Out.IndexOf("start: listening", StringComparison.Ordinal) < second.Out.IndexOf("bests: filled", StringComparison.Ordinal));
-        using var after = store.Open();
-        Assert.False(((string)after.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = 'bests'")!).EndsWith(":0", StringComparison.Ordinal));
+
+        using var gate = new ManualResetEventSlim();
+        bool? watchedAfterTheRefills = null;
+        var (beforeRefill, beforeWatch) = (CliHooks.BeforeRefill, CliHooks.BeforeSettingsWatch);
+        CliHooks.BeforeRefill = () => gate.Wait();
+        CliHooks.BeforeSettingsWatch = () => watchedAfterTheRefills = gate.IsSet;
+        try
+        {
+            await using var second = await host.ServeAsync();
+            Assert.NotEqual(value, await Value(second, cookie));  // answered, and by the old rows
+            gate.Set();
+            await Until(() => second.Out.Contains("competition_entries: filled", StringComparison.Ordinal) && watchedAfterTheRefills is not null);
+            Assert.Equal(value, await Value(second, cookie));
+            Assert.True(watchedAfterTheRefills);  // a settings edit is read only when no refill of the start is under way
+            Assert.True(second.Out.IndexOf("competition_entries: its rule changed", StringComparison.Ordinal) < second.Out.IndexOf("start: listening", StringComparison.Ordinal));
+        }
+        finally
+        {
+            gate.Set();
+            (CliHooks.BeforeRefill, CliHooks.BeforeSettingsWatch) = (beforeRefill, beforeWatch);
+        }
     }
 
     [Fact]

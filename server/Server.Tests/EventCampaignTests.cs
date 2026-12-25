@@ -74,6 +74,50 @@ public class EventCampaignTests : StateTestBase
 
     static readonly Facts OneCoatFacts = Facts.Parse(CampaignFactsJson.Replace("\"possessed\": [45, 79]", "\"possessed\": [45]"));
 
+    [Fact]
+    public void ARefillThatFailsKeepsTheOldRowsAndTheNextStartListensAndTriesAgain()
+    {
+        static string Cup(long id) => $$$"""{"id": {{{id}}}, "name": "Cup {{{id}}}", "from": "2026-01-01T00:00:00Z", "until": "2027-01-01T00:00:00Z", "rule": {"species": 18, "metric": "score"}, "prizes": []}""";
+        state = New();
+        Hogs(A, 2, coat: 79);
+        state.LoadCompetitions(JsonNode.Parse($"[{Cup(1000001)},{Cup(1000002)}]"));
+        using (var con = state.Store.Open())
+        {
+            con.Exec("INSERT INTO competition_entries (account_id, competition, kill, value, ts) VALUES (?, 1000002, 1, 1, 1)", A);  // gone once the table is filled without that competition
+            con.Exec("CREATE TRIGGER broken BEFORE DELETE ON competition_entries BEGIN SELECT RAISE(ABORT, 'broken'); END");  // every fill of the table fails, in any start
+        }
+        var db = Path.Combine(tmp, "state.db");
+        List<string> alerts = [];
+        long Old() { using var con = state.Store.Open(); return (long)con.Scalar("SELECT COUNT(*) FROM competition_entries WHERE competition = 1000002")!; }
+        object? Mark(string table) { using var con = state.Store.Open(); return con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = ?", table); }
+        void Updated()  // as `serve` starts
+        {
+            state = New(facts: OneCoatFacts, db: db, deferRefills: true);
+            state.LoadCompetitions(JsonNode.Parse($"[{Cup(1000001)}]"));
+        }
+
+        Updated();
+        state.RefillDeferred(alerts.Add);
+        Assert.StartsWith("competition_entries: not filled again", Assert.Single(alerts));
+        Assert.Contains("broken", alerts[0]);
+        Assert.Equal(1, Old());
+        Assert.StartsWith("pending;", (string)Mark("competition_entries")!);
+        Assert.DoesNotContain("pending;", (string)Mark("event_counts")!);  // the other table was filled
+
+        Updated();  // the cause is still there: this start does not fill before it listens, so it does not fail
+        state.RefillDeferred(alerts.Add);
+        Assert.Equal(2, alerts.Count);
+        Assert.Equal(1, Old());
+
+        using (var con = state.Store.Open())
+            con.Exec("DROP TRIGGER broken");
+        Updated();
+        state.RefillDeferred(alerts.Add);
+        Assert.Equal(2, alerts.Count);
+        Assert.Equal(0, Old());
+        Assert.DoesNotContain("pending;", (string)Mark("competition_entries")!);
+    }
+
     /// <summary>A first server's standing, then a start of a server whose facts count one coat less, as `serve` makes it.</summary>
     List<string> UpdatedToOneCoat()
     {
@@ -91,7 +135,7 @@ public class EventCampaignTests : StateTestBase
         var before = UpdatedToOneCoat();
         Assert.Equal(before, state.CampaignLines(recount: false));
         Hogs(C, 1);  // a harvest between the listen and the refill
-        state.RefillDeferred();
+        state.RefillDeferred(Assert.Fail);
         var after = state.CampaignLines(recount: false)!;
         Assert.Equal(state.CampaignLines(recount: true), after);
         Assert.DoesNotContain(after, l => l.StartsWith($"count {A} "));  // the coat that no longer counts
@@ -104,7 +148,7 @@ public class EventCampaignTests : StateTestBase
         UpdatedToOneCoat();
         state.SetSeasonal(new("season", "SEASON", [], Start, Start.AddDays(20)));
         Assert.Equal(state.CampaignLines(recount: true), state.CampaignLines(recount: false));
-        state.RefillDeferred();
+        state.RefillDeferred(Assert.Fail);
         Assert.Equal(state.CampaignLines(recount: true), state.CampaignLines(recount: false));
     }
 

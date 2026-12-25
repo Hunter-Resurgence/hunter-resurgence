@@ -8,4 +8,10 @@ static class CliHooks
 
     /// <summary>Cancelled: `serve` shuts the server down and returns (default: never, the process ends it).</summary>
     internal static CancellationToken Stop;
+
+    /// <summary>Called by `serve` after the ports are open, before the refills the start left for later; a test holds them back with it.</summary>
+    internal static Action BeforeRefill = () => { };
+
+    /// <summary>Called by `serve` when it starts to watch the settings file, which is after those refills.</summary>
+    internal static Action BeforeSettingsWatch = () => { };
 }

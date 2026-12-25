@@ -1734,6 +1734,7 @@ async Task Serve()
             app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
             {
                 await refilled.Task;
+                CliHooks.BeforeSettingsWatch();
                 await bonuses.Run(app.Lifetime.ApplicationStopping);
             }));
         }
@@ -1745,7 +1746,8 @@ async Task Serve()
         if (state is not null)  // the server answers while the stamp is decided and the passes run: each account in transactions of its own (docs/server.md, "The start passes")
             _ = Task.Run(() =>
             {
-                state.RefillDeferred();  // before the passes, not beside them: they read the boards, and share the CPU
+                CliHooks.BeforeRefill();
+                state.RefillDeferred(text => Alerts.Review(game.Cfg, text));  // before the passes, not beside them: they read the boards, and share the CPU
                 refilled.SetResult();
                 try { StartPasses.RunIfChanged(state, settings.DataDir, settings.Cfg); }
                 catch (Exception e)

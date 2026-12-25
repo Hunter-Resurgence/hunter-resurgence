@@ -15,13 +15,6 @@ sealed class BestsTable : IAggregate
 
     public const long Score = 0, Range = 1;
 
-    /// <summary>Old rows stand in while only the bands of the species with non-typical racks moved: the same code version and the same species, so the same boards.</summary>
-    public bool StandsIn(string filledUnder, string fingerprint)
-    {
-        static string Boards(string rule) => string.Join(';', rule.Split(';').Select(part => part.Split(':')[0]));
-        return Boards(filledUnder) == Boards(fingerprint);
-    }
-
     public string Table => "bests";
 
     public string Own => "bests_own";

@@ -124,7 +124,7 @@ public sealed partial class State : ICampaignCount
             try  // and so does the next start, when the database lets the mark go
             {
                 using var con = Store.Open();
-                con.Exec("DELETE FROM aggregate_marks WHERE name = ?", EventCountsTable.Instance.Table);
+                con.Exec("DELETE FROM aggregate_marks WHERE name = ? AND fingerprint NOT LIKE ?", EventCountsTable.Instance.Table, Aggregates.Pending + "%");  // a pending mark says the same, and lets that start listen first
             }
             catch (Microsoft.Data.Sqlite.SqliteException) { }
             throw;

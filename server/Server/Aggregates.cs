@@ -22,7 +22,7 @@ public interface IAggregate
     string? Fingerprint(Db con);
 
     /// <summary>Whether the rows filled under <paramref name="filledUnder"/> may be served until they are filled under <paramref name="fingerprint"/> (both without the `;counted` mark), so that the start can listen first
-    /// (<see cref="Aggregates.Defer"/>): they must be a complete board for everything the new rule shows. False (the default): filled before the server listens.</summary>
+    /// (<see cref="Aggregates.Defer"/>): they must be the same board by the previous rule, not another one (a wider rule misses the harvests it adds until the swap). False (the default): filled before the server listens.</summary>
     bool StandsIn(string filledUnder, string fingerprint) => false;
 
     /// <summary>A harvest was stored as <paramref name="kill"/> of the account of <paramref name="con"/>, in the harvest's transaction: update the rows it changes. Cheaper than <see cref="Rebuild"/>, and equal to it.</summary>
@@ -69,6 +69,9 @@ public interface ICampaignCount
 /// <summary>The aggregates, and the entry every hook point calls (never an aggregate directly), in the caller's transaction.</summary>
 public static class Aggregates
 {
+    /// <summary>In front of a mark: the table was left for after the start (<see cref="Defer"/>) and not filled since. No fingerprint starts with it, so every other read of the mark finds the table out of date.</summary>
+    internal const string Pending = "pending;";
+
     public static readonly IReadOnlyList<IAggregate> All = [BestsTable.Instance, EventCountsTable.Instance, CompetitionEntriesTable.Instance];
 
     /// <summary>A harvest was stored: <see cref="State.StoreHarvest"/>, for the account that holds it (a harvest credited to the member who shot the animal is stored for him). A banned account has no rows
@@ -104,7 +107,7 @@ public static class Aggregates
             """);
         foreach (var aggregate in All)
         {
-            if (deferred?.Contains(aggregate) == true) continue;  // filled after the start: it has no mark meanwhile
+            if (deferred?.Contains(aggregate) == true) continue;  // filled after the start: its mark says so meanwhile
             var made = (long)con.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?", aggregate.Table)! > 0;
             var fingerprint = aggregate.Fingerprint(con);
             if (made) con.Script(aggregate.Schema);  // a table added to an aggregate that is there already
@@ -123,15 +126,16 @@ public static class Aggregates
     }
 
     /// <summary>In the caller's transaction, at a start that may fill after it listens (<paramref name="deferred"/>: `serve`): a table that was filled whole under another rule, whose rows stand in under this one
-    /// (<see cref="IAggregate.StandsIn"/>), is left as it is and added to <paramref name="deferred"/> for <see cref="Refill"/>. Its mark goes with this transaction, so a server stopped before the refill, or a rollback to the previous one,
-    /// finds no mark and fills the table before it listens. Never across a change of who is counted (`;counted`): those rows would show others what is left out for them.</summary>
+    /// (<see cref="IAggregate.StandsIn"/>), is left as it is and added to <paramref name="deferred"/> for <see cref="Refill"/>. Its mark becomes <see cref="Pending"/> and the rule it was filled under, with this transaction: after a server stopped
+    /// before the refill, or a refill that failed, the next start listens and tries again, and a rollback to the previous server finds no mark of its own and fills the table before it listens. Never across a change of who is counted (`;counted`): those rows would show others what is left out for them.</summary>
     internal static bool Defer(Db con, IAggregate aggregate, string fingerprint, List<IAggregate>? deferred)
     {
         const string counted = ";counted";
-        if (deferred is null || con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = ?", aggregate.Table) is not string mark || mark == fingerprint
-            || mark.EndsWith(counted, StringComparison.Ordinal) != fingerprint.EndsWith(counted, StringComparison.Ordinal)
-            || !aggregate.StandsIn(mark.Replace(counted, ""), fingerprint.Replace(counted, ""))) return false;
-        con.Exec("DELETE FROM aggregate_marks WHERE name = ?", aggregate.Table);
+        if (deferred is null || con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = ?", aggregate.Table) is not string mark || mark == fingerprint) return false;
+        var filled = mark.StartsWith(Pending, StringComparison.Ordinal) ? mark[Pending.Length..] : mark;
+        if (filled.EndsWith(counted, StringComparison.Ordinal) != fingerprint.EndsWith(counted, StringComparison.Ordinal)
+            || !aggregate.StandsIn(filled.Replace(counted, ""), fingerprint.Replace(counted, ""))) return false;
+        con.Exec("UPDATE aggregate_marks SET fingerprint = ? WHERE name = ?", Pending + filled, aggregate.Table);
         deferred.Add(aggregate);
         Console.WriteLine($"{aggregate.Table}: its rule changed: the rows of the previous one are served until it is filled again after the start");
         return true;
@@ -174,7 +178,7 @@ public static class Aggregates
 
     static readonly object FillLock = new();
 
-    /// <summary><see cref="Fill"/> without the long write lock (#2055): the table's mark goes first (a fill that fails anywhere leaves none, so the next read or start fills again), the rows are built in a temporary table of the same name (SQLite reads an
+    /// <summary><see cref="Fill"/> without the long write lock (#2055): the table's mark goes first (a fill that fails anywhere leaves none, so the next read or start fills again; a <see cref="Pending"/> mark stays, and says the same), the rows are built in a temporary table of the same name (SQLite reads an
     /// unqualified name from `temp` first, so the aggregate's own SQL builds there, in a read snapshot that takes no lock), the accounts a harvest or a rebuild of any process changed meanwhile (`aggregate_touched`) are built again there in a few
     /// rounds, and one write transaction replaces the table's rows, builds the last few of those accounts in the table itself and writes the new mark. A harvest that commits mid-build raises its notices against the old rows; the swap makes
     /// the table right. A newer fill of the same table (another process) takes over: this one then writes nothing, logs that and returns null. Own connection; else returns the milliseconds the write lock was held by the swap.</summary>
@@ -189,7 +193,7 @@ public static class Aggregates
             try
             {
                 con.Begin();
-                con.Exec("DELETE FROM aggregate_marks WHERE name = ?", table);
+                con.Exec("DELETE FROM aggregate_marks WHERE name = ? AND fingerprint NOT LIKE ?", table, Pending + "%");
                 con.Exec("DELETE FROM aggregate_touched WHERE aggregate = ?", table);
                 con.Exec("INSERT INTO aggregate_touched (aggregate, account_id, fill) VALUES (?, 0, ?)", table, fill);
                 con.Commit();
