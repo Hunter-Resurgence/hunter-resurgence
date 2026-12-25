@@ -1973,7 +1973,7 @@ Több videomemóriát használ, mint a szokásos megjelenítő. Kapcsolja ki, ha
 Teljes képernyő: a képernyő csak a játéké. Az átváltás tovább tart.
 Ablakos: a játék egy szokásos ablakban fut.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Hány képpontot rajzol a játék, és másodpercenként hányszor frissül a képernyő. A kisebb felbontás gyorsabb, de kevésbé éles.</value></data>
-  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Nagyobban jeleníti meg a játék saját oldalait: felszerelés, küldetések, térkép, beállítások, trófeacsarnok, pontozólapok és a betöltőképernyő. A vadászat nézete és a képernyőn lévő kijelzés nem változik. Nagyobb méretnél a hosszú oldalak görgethetők. Kis játékablakban az oldalak csak addig nagyobbak, amíg egészben elférnek. A játék következő indításától érvényes.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Nagyobban jeleníti meg a játék saját oldalait: felszerelés, küldetések, térkép, beállítások, trófeacsarnok, pontozólapok és a betöltőképernyő. A vadászat nézete és a képernyőn lévő kijelzés nem változik. Kis játékablakban az oldalak csak addig nagyobbak, amíg egészben elférnek. A játék következő indításától érvényes.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Együtt állítja a táj összetettségét, a textúrák és az árnyékok minőségét. Alacsonyabban gyorsabb, magasabban szebb.
 Egyéni: a három külön van beállítva a speciális beállításokban.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Távolságok és súlyok a játékban, az indítóban és a weboldalon: méter és kilogramm, vagy yard és font.</value></data>

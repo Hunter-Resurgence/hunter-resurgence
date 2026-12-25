@@ -1973,7 +1973,7 @@ Bruker mer videominne enn den vanlige rendereren. Slå av hvis bildet ser feil u
 Fullskjerm: spillet har skjermen for seg selv. Det tar lengre tid å bytte bort.
 I vindu: spillet kjører i et vanlig vindu.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Hvor mange piksler spillet tegner, og hvor ofte i sekundet skjermen oppdateres. En lavere oppløsning går raskere, men er mindre skarp.</value></data>
-  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Gjør spillets egne sider større: inventar, oppdrag, kart, alternativer, trofehytte, poengark og lastesiden. Jaktvisningen og skjermvisningen endres ikke. Med en større størrelse kan lange sider rulles. I et lite spillvindu blir sidene bare så store at de fortsatt vises i sin helhet. Gjelder fra neste gang spillet startes.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Gjør spillets egne sider større: inventar, oppdrag, kart, alternativer, trofehytte, poengark og lastesiden. Jaktvisningen og skjermvisningen endres ikke. I et lite spillvindu blir sidene bare så store at de fortsatt vises i sin helhet. Gjelder fra neste gang spillet startes.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Stiller inn landskapskompleksitet, teksturkvalitet og skyggekvalitet samlet. Lavere går raskere, høyere ser bedre ut.
 Tilpasset: de tre er stilt inn hver for seg i de avanserte innstillingene.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Avstander og vekter i spillet, starteren og på nettstedet: meter og kilo, eller yard og pund.</value></data>

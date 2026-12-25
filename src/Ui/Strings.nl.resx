@@ -1973,7 +1973,7 @@ Gebruikt meer videogeheugen dan de normale renderer. Zet het uit als het beeld e
 Volledig scherm: het spel heeft het scherm voor zich alleen. Wisselen duurt langer.
 Venster: het spel draait in een gewoon venster.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Hoeveel pixels het spel tekent en hoe vaak per seconde het scherm ververst. Een lagere resolutie loopt sneller, maar is minder scherp.</value></data>
-  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Toont de pagina's van het spel zelf groter: inventaris, missies, kaart, opties, trofeehut, scorebladen en de laadpagina. Het jachtbeeld en de informatie op het scherm veranderen niet. Bij een groter formaat kun je door lange pagina's scrollen. In een klein spelvenster worden de pagina's alleen zo groot dat ze heel blijven. Geldt vanaf de volgende keer dat het spel start.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Toont de pagina's van het spel zelf groter: inventaris, missies, kaart, opties, trofeehut, scorebladen en de laadpagina. Het jachtbeeld en de informatie op het scherm veranderen niet. In een klein spelvenster worden de pagina's alleen zo groot dat ze heel blijven. Geldt vanaf de volgende keer dat het spel start.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Stelt omgevingscomplexiteit, textures en schaduwen samen in. Lager loopt sneller, hoger ziet er beter uit.
 Aangepast: de drie zijn apart ingesteld bij de geavanceerde instellingen.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Afstanden en gewichten in het spel, de launcher en op de website: meters en kilo's, of yards en ponden.</value></data>

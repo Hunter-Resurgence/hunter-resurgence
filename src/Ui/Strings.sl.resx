@@ -1973,7 +1973,7 @@ Porabi več grafičnega pomnilnika kot običajni izrisovalnik. Izklopite, če je
 Celozaslonski način: igra ima zaslon samo zase. Preklop drugam traja dlje.
 V oknu: igra teče v običajnem oknu.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Koliko pik riše igra in kolikokrat na sekundo se zaslon osveži. Nižja ločljivost teče hitreje, a je slika manj ostra.</value></data>
-  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Poveča strani same igre: inventar, naloge, zemljevid, možnosti, trofejno kočo, točkovne liste in nalagalno stran. Pogled med lovom in prikaz na zaslonu se ne spremenita. Pri večji velikosti se dolge strani drsijo. V majhnem oknu igre se strani povečajo le toliko, da ostanejo cele. Velja od naslednjega zagona igre.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Poveča strani same igre: inventar, naloge, zemljevid, možnosti, trofejno kočo, točkovne liste in nalagalno stran. Pogled med lovom in prikaz na zaslonu se ne spremenita. V majhnem oknu igre se strani povečajo le toliko, da ostanejo cele. Velja od naslednjega zagona igre.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Skupaj nastavi kompleksnost scene, kakovost tekstur in kakovost senc. Nižje teče hitreje, višje je videti bolje.
 Po meri: vse tri so nastavljene posebej v naprednih nastavitvah.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Razdalje in teže v igri, zaganjalniku in na spletnem mestu: metri in kilogrami ali jardi in funti.</value></data>

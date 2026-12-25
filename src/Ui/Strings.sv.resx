@@ -1973,7 +1973,7 @@ Använder mer grafikminne än den vanliga renderaren. Stäng av om bilden ser fe
 Helskärm: spelet har skärmen för sig själv. Att växla bort tar längre tid.
 I fönster: spelet körs i ett vanligt fönster.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Hur många pixlar spelet ritar och hur ofta per sekund skärmen uppdateras. En lägre upplösning går snabbare men är mindre skarp.</value></data>
-  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Gör spelets egna sidor större: inventarie, uppdrag, karta, alternativ, Trophy Lodge, poängblad och laddningssidan. Jaktvyn och skärmvisningen ändras inte. Med en större storlek kan långa sidor rullas. I ett litet spelfönster förstoras sidorna bara så mycket att de förblir hela. Gäller från nästa gång spelet startas.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Gör spelets egna sidor större: inventarie, uppdrag, karta, alternativ, Trophy Lodge, poängblad och laddningssidan. Jaktvyn och skärmvisningen ändras inte. I ett litet spelfönster förstoras sidorna bara så mycket att de förblir hela. Gäller från nästa gång spelet startas.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Ställer in scenkomplexitet, texturkvalitet och skuggkvalitet tillsammans. Lägre går snabbare, högre ser bättre ut.
 Anpassad: de tre är inställda var för sig i de avancerade inställningarna.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Avstånd och vikter i spelet, startprogrammet och på webbplatsen: meter och kilogram, eller yard och pund.</value></data>

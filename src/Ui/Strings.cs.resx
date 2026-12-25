@@ -1973,7 +1973,7 @@ Používá víc grafické paměti než běžný renderer. Vypněte, pokud obraz 
 Celá obrazovka: hra má obrazovku jen pro sebe. Přepnutí jinam trvá déle.
 V okně: hra běží v běžném okně.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Kolik pixelů hra kreslí a kolikrát za sekundu se obrazovka obnoví. Nižší rozlišení běží rychleji, ale obraz je méně ostrý.</value></data>
-  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Zvětší vlastní stránky hry: inventář, mise, mapu, možnosti, trofejní myslivnu, hodnocení úlovků a načítací obrazovku. Pohled při lovu a zobrazení na obrazovce se nemění. Při větší velikosti se dlouhé stránky posouvají. V malém okně hry se stránky zvětší jen tak, aby zůstaly celé. Platí od příštího spuštění hry.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Zvětší vlastní stránky hry: inventář, mise, mapu, možnosti, trofejní myslivnu, hodnocení úlovků a načítací obrazovku. Pohled při lovu a zobrazení na obrazovce se nemění. V malém okně hry se stránky zvětší jen tak, aby zůstaly celé. Platí od příštího spuštění hry.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Nastaví najednou složitost scény, kvalitu textur a kvalitu stínů. Nižší běží rychleji, vyšší vypadá lépe.
 Vlastní: všechny tři jsou nastavené zvlášť v pokročilých nastaveních.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Vzdálenosti a váhy ve hře, launcheru a na webu: metry a kilogramy, nebo yardy a libry.</value></data>
