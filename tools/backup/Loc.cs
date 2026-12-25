@@ -6,8 +6,7 @@ namespace Backup;
 /// <summary>The app's UI language: Strings.resx (English, the fallback) plus one Strings.&lt;lang&gt;.resx per language. Logs and manifest.json stay English and do not come through here.</summary>
 static class Loc
 {
-    /// <summary>Code (also the file content), the culture of its resx, the name in its own language. A new language also goes into `SatelliteResourceLanguages` of Properties/PublishProfiles/win-x64.pubxml:
-    /// without it the published exe lacks the language, and no test catches that.</summary>
+    /// <summary>Code (also the file content), the culture of its resx, the name in its own language.</summary>
     public static readonly (string Code, string Culture, string Name)[] Languages =
     [
         ("en", "en", "English"), ("fr", "fr", "Français"), ("es", "es", "Español"), ("pt", "pt-BR", "Português"), ("de", "de", "Deutsch"), ("ru", "ru", "Русский"),
