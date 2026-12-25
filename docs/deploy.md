@@ -328,7 +328,33 @@ The daily copies in `/backups` made while the newer server ran still hold addres
 
 **Rolling back to an image from before the stored content reports (#2138):** the older server ignores the table `species_reports` and the row 2138 of `schema_marks` (the schema number is unchanged) and keeps the reports in memory again: after its start, running games get the plain looks until they are started again. Rows it leaves behind are dropped by the next newer server's purge. Back on the newer server, a launch whose report the older one took has none in the database, so it gets the plain looks, and no event on the event's reserves in a new hunt, until the game is started again.
 
-**Rolling back to an image from before the special rewards (#1518):** the older server keeps `hard` and `hard_paid` in the daily missions' rows and pays no special reward. The Hard days done on it are not counted into a running streak, and the next start of the newer server does not mark them again (the mark is made once), so the next Hard day pays the next step as before. In a row the newer server never read, those days are counted when it does, and the steps they pass are not paid. A restore made on the older server drops `hard_paid`: that account is paid its steps again, from 1.
+**Rolling back to an image from before the special rewards (#1518):** the older server keeps `hard` and `hard_paid` in the daily missions' rows and pays no special reward. The Hard days done on it are not counted into a running streak, and the next start of the newer server does not mark them again (the mark is made once). After the next deploy, read the payments still due again ([Hard days from before the special rewards](#hard-days-backpay)). A restore made on the older server drops `hard_paid`: the newer server pays that account its steps again, from 1.
+
+<a id="hard-days-backpay"></a>**Hard days from before the special rewards (#1518):** the server's first start with them sets `hard_paid` to the Hard days an account had completed and pays none of those; the operator pays them, after that deploy, with the server running. Nothing has to be saved before it: what is due is the em$ of the steps up to `hard_paid` (the item and trophy steps left out) less the `Daily mission special reward` payments and the operator's `admin em` payments made since that first start, so a second reading lists only what is still unpaid. Give a listed account no other em$ adjustment before it is paid: it would count as this payment. Steps a server passed over after a rollback are listed once it has paid a step above them. In a private folder, save the script below as `due.py`, define `P() { docker run --rm -i --user 1654 -v web_serverdata:/data python:3.12-alpine python "$@"; }`, look with `P - < due.py` (it only reads; `account em$` per line) and pay (safe to repeat, also after it broke off):
+
+```sh
+P - < due.py | while read -r id em; do
+  (cd ~/web && docker compose exec -T server dotnet server.dll admin em "$em" --account "$id" </dev/null)
+done
+```
+
+```python
+import sqlite3, sys
+c = sqlite3.connect('file:/data/state.db?mode=ro', uri=True)
+mark = c.execute('SELECT ts FROM schema_marks WHERE version = 1518').fetchone()
+if mark is None:
+    sys.exit('the server with the special rewards has not started on this database')
+other = (5, 6, 10, 11, 12, 15, 20, 21, 23, 29, 30)  # the item and trophy steps
+rows = c.execute("""SELECT d.account_id, json_extract(d.body, '$.hard_paid'),
+    (SELECT COALESCE(SUM(w.amount), 0) FROM wallet_log w WHERE w.account_id = d.account_id AND w.currency = 'em' AND (w.summary = 'Daily mission special reward'
+        OR (w.summary = 'Adjustment by the operator.' AND w.amount > 0 AND w.ts >= ?)))
+    FROM daily_missions d WHERE json_extract(d.body, '$.hard_paid') > 0 ORDER BY d.account_id""", mark)
+due = [(account, 50 * sum(n not in other for n in range(1, min(step, 30) + 1)) - int(paid)) for account, step, paid in rows]
+due = [(account, em) for account, em in due if em > 0]
+for account, em in due:
+    print(account, em)
+print(f'{len(due)} accounts, {sum(em for _, em in due)} em$ still due', file=sys.stderr)
+```
 
 **Rolling back to an image from before the IP bans (#1758):** the older server ignores the tables `account_ips` and `banned_ips` (the schema number is unchanged), but it never purges `account_ips`, deletes an account's rows, enforces a ban or removes a Cloudflare rule. While it runs, the addresses of every account pile up past 14 days, and the bans are not enforced in the server; the Cloudflare rules stay live. A deploy that rolls itself back ([Deploys](#deploys)) does the same: after it, run the clean-up below (the older server is running; stop it first). Before a rollback that is meant to last, clear the addresses (`docker compose stop server server-backup`, then `DELETE FROM account_ips` in `/data/state.db` with the one-line `docker run` above, `account_ips` in place of the `expeditions` update; the bans in `banned_ips` stay for the roll forward) and decide about the rules: `admin ban-ip --list` (run on the newer image) says which bans have one, the Cloudflare dashboard's IP Access Rules (notes `server ban`) lists them, and an unwanted rule is deleted there or by `admin unban-ip` while the newer server still runs (it removes the rule within seconds; `admin ban-ip --list` shows when it is gone) before the rollback. After rolling forward again, `admin ban-ip --sync` makes the running server reconcile the rules with the bans at its next pass (the first pass after a start does it anyway): it makes a rule again that was deleted by hand (the row's stored id is not trusted, the rules are read from Cloudflare by their range) and deletes the rules of ours that no ban names. A backup copy or a restored database holds the rows it had when it was made, the addresses of every deleted account kept for a ban among them: the first purge of the newer server clears what is over 14 days. **Before a server starts on a restored database, do the check of [Restore for real](#restore-ip-bans)**: read the restored bans, compare them with the dashboard's IP Access Rules, ban again the ones made since the copy and lift again the ones lifted since, with the server stopped, or start with the Cloudflare settings taken out; the first pass after a start and every `admin ban-ip --sync` delete the rules the database does not name.
 

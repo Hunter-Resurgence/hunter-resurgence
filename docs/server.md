@@ -1055,7 +1055,7 @@ To add translations, put `"key": "text"` entries in `<lang>.mt.json` (any order)
 
 ## Daily missions
 
-On a community server `Daily_Mission/*` answer from the facts file's `daily_missions` table and the account's row of `daily_missions` (schema 15: one JSON row with `frozen`, `day`, `date`, `done`, the finished `objectives`, the broken streak (`has_broken`, `larger`), `hard` (the Hard days of the streak, [special rewards](#special-rewards)), `days` (the days completed here by difficulty id) and `events` (the days completed while each event ran, by event name)). Without templates in the facts file, and on a local server, the calls keep the empty replies of [the table above](#per-player-endpoints). Every call needs the player's own token.
+On a community server `Daily_Mission/*` answer from the facts file's `daily_missions` table and the account's row of `daily_missions` (schema 15: one JSON row with `frozen`, `day`, `date`, `done`, the finished `objectives`, the broken streak (`has_broken`, `larger`), `hard_paid`, `hard` (the Hard days of the streak, [special rewards](#special-rewards)), `days` (the days completed here by difficulty id) and `events` (the days completed while each event ran, by event name)). Without templates in the facts file, and on a local server, the calls keep the empty replies of [the table above](#per-player-endpoints). Every call needs the player's own token.
 
 | Call (form `oauth_access_token` only) | Answer |
 |---|---|

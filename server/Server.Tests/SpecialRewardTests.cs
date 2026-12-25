@@ -271,6 +271,15 @@ public class SpecialRewardTests : StateTestBase
     }
 
     [Fact]
+    public void TestAnAccountWithoutAnEmWalletStillGetsTheStepItIsMarkedFor()
+    {
+        HardDay(1, D0);
+        Sql("DELETE FROM wallet WHERE account_id = $a AND currency = 'em'");
+        Spot();
+        Assert.Equal(50, Em());
+    }
+
+    [Fact]
     public void TestResumeStreakKeepsTheCountForTheNextHardDay()
     {
         for (var n = 1; n <= 4; n++)

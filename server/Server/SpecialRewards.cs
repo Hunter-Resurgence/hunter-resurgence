@@ -82,6 +82,7 @@ public sealed partial class State
         }
         else if (step <= special.Steps.Keys.Max())
         {
+            con.Exec("INSERT OR IGNORE INTO wallet (account_id, currency, amount) VALUES ($a, 'em', 0)");  // an account without the wallet row would be marked paid and get nothing
             if (AddCurrency(con, "em", special.Em, SpecialRewardSummary) is { } balance)
                 now(new JsonObject { ["amount"] = balance, ["type"] = "em", ["update"] = 15 });
             name = _ => $"{special.Em} em$";
@@ -96,6 +97,7 @@ public sealed partial class State
     internal void GiveSpecialItem(Db con, long itemId)
     {
         Give(con, [itemId]);
+        con.Exec("INSERT OR IGNORE INTO wallet (account_id, currency, amount) VALUES ($a, 'gm', 0)");  // without it there is no row to keep the copy by
         AddCurrency(con, "gm", 0, SpecialRewardSummary, [itemId]);
     }
 
