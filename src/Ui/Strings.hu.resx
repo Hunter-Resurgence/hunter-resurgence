@@ -283,6 +283,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Vadászházak:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Sátrak:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Nincs sátrad ezen a vadászterületen. A vadászterületen felállított sátrak hordozható kezdőpontként és készlethozzáférési pontként szolgálnak. Sátrakat az {0}áruházban{1} szerezhetsz.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Állatok:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Nagyítás</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Kicsinyítés</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Térkép: húzással mozgathatod, az egérgörgővel vagy a + / − gombokkal nagyíthatsz, a nyílbillentyűk mozgatják</value></data>

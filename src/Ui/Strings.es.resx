@@ -283,6 +283,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Refugios:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Tiendas:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>No tienes ninguna tienda de campaña en esta reserva. Las tiendas de campaña que colocas en una reserva funcionan como puntos de aparición portátiles y como puntos de acceso al inventario. Consigue tus tiendas de campaña en la {0}tienda{1}.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Animales:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Acercar</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Alejar</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Mapa: arrastra para moverlo, usa la rueda del ratón o + / − para acercar o alejar, las flechas lo desplazan</value></data>

@@ -283,6 +283,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Myslivny:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Stany:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>V této oboře nemáte žádné stany. Stany, které v oboře postavíte, slouží jako přenosná startovní místa (spawn pointy) s přístupem k inventáři. Stany pořídíte v {0}obchodě{1}.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Zvířata:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Přiblížit</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Oddálit</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Mapa: tažením ji posunete, kolečkem myši nebo + / − přibližujete, šipkami posouváte</value></data>

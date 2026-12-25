@@ -283,6 +283,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Охотничьи домики:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Палатки:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>У вас нет палаток на этом охотугодье. Палатки, которые вы ставите на охотугодье, служат переносными точками возрождения и доступа к инвентарю. Палатки можно приобрести в {0}магазине{1}.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Животные:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Приблизить</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Отдалить</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Карта: перетаскивайте, чтобы сдвинуть; колесо мыши или + / − меняют масштаб; стрелки сдвигают карту</value></data>
