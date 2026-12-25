@@ -279,11 +279,13 @@ domain=$(sed -n 's/^SITE_DOMAIN=//p' .env)
 # one roll-out at a time (#2110): a rollback by hand and a deploy, or two of either, would write .env and recreate containers under each other
 exec 9>> rollout.lock
 flock -n 9 || { echo "::error::another roll-out is running in this folder: nothing changed"; exit 1; }
-prev=$(grep -E '^(WEB|SERVER|NATPT)_TAG=' .env)
-prev_server=$(printf '%s\n' "$prev" | sed -n 's/^SERVER_TAG=//p')
+# start_*: what .env holds now, and all that is written back when nothing was replaced. back*: the way back when the new server fails; it differs only when a release is run again (below).
+start_tags=$(grep -E '^(WEB|SERVER|NATPT)_TAG=' .env)
+start_server=$(printf '%s\n' "$start_tags" | sed -n 's/^SERVER_TAG=//p')
 # The rollback level (#2110): deploy/rollback-level of a version's commit, raised when an older server must not run on the data a newer one wrote. .env holds the running version's
 # (SERVER_LEVEL, also when that version failed its checks), `versions` in its fourth column the healthy ones'. Empty: unknown.
-prev_level=$(sed -n 's/^SERVER_LEVEL=//p' .env)
+start_level=$(sed -n 's/^SERVER_LEVEL=//p' .env)
+back=$start_tags back_server=$start_server back_level=$start_level noback=
 level_of() { awk -v s="$1" '$2 == s && $4 ~ /^[0-9]+$/ {l = $4} END {print l}' versions 2> /dev/null; }
 # the KEY=value lines on stdin and the level $1 (empty: none) into .env in one write, so that a script stopped on the way does not leave the tags of one version with the level of another
 set_env() {
@@ -303,50 +305,58 @@ was=$(cat replaced 2> /dev/null)
 read -r r_to r_from r_natpt r_level r_state <<-EOF
 	$was
 EOF
+[ -n "${r_level:-}" ] || r_to= # an incomplete note records nothing
+# written beside and moved: a full disk keeps the old one
+note() { cat > replaced.new && mv replaced.new replaced; }
 listed() { awk -v s="$1" 'NF >= 3 && $2 == s {f = 1} END {exit !f}' versions 2> /dev/null; }
 if [ "$mode" = rollback ]; then
 	refuse() { echo "::error::no rollback, nothing changed: $1"; exit 1; }
 	# a rollback that was cut off, or left its target failing, goes on: the way back is still the version it started from
 	unfinished=
-	if [ "$r_state" = rollback ] && { [ "$r_to" = "$prev_server" ] || [ "$r_from" = "$prev_server" ]; }; then
-		prev_server=$r_from
-		prev=$(printf '%s\n' "WEB_TAG=$r_from" "SERVER_TAG=$r_from" "NATPT_TAG=$r_natpt")
-		prev_level=${r_level#-}
+	if [ "$r_state" = rollback ] && { [ "$r_to" = "$start_server" ] || [ "$r_from" = "$start_server" ]; }; then
+		back_server=$r_from
+		back=$(printf '%s\n' "WEB_TAG=$r_from" "SERVER_TAG=$r_from" "NATPT_TAG=$r_natpt")
+		back_level=${r_level#-}
 		sha=$r_to
 		unfinished=1
 	else
 		choose="Healthy versions, oldest first: $(awk 'NF >= 3 {printf "%s ", $2}' versions 2> /dev/null); to go to one of them, deploy it by tag (docs/deploy.md, \"Rollback\")"
-		[ "${r_to:-}" = "$prev_server" ] || refuse "it is not recorded what ran directly before $prev_server (the last roll-out did not stay, or is older than this command). $choose"
-		[ "$r_from" != - ] || refuse "what ran before the running $prev_server is not noted: it is an earlier version rolled out again. $choose"
+		[ "${r_to:-}" = "$back_server" ] || refuse "it is not recorded what ran directly before $back_server (the last roll-out did not stay, or is older than this command). $choose"
+		[ "$r_from" != - ] || refuse "what ran before the running $back_server is not noted: it is an earlier version rolled out again. $choose"
 		sha=$r_from
 	fi
-	case $prev_server in
+	case $back_server in
 		"$from"*) ;;
 		*)
-			[ -z "$unfinished" ] || refuse "the rollback from $prev_server to $sha is not finished (SERVER_TAG in .env is what was last started): finish it with sh rollout.sh rollback $prev_server"
-			refuse "the server runs $prev_server, not $from";;
+			[ -z "$unfinished" ] || refuse "the rollback from $back_server to $sha is not finished (SERVER_TAG in .env is what was last started): finish it with sh rollout.sh rollback $back_server"
+			refuse "the server runs $back_server, not $from";;
 	esac
 	read -r natpt level <<-EOF
 		$(awk -v s="$sha" 'NF >= 3 && $2 == s {n = $3; l = $4} END {print n, l}' versions 2> /dev/null)
 	EOF
-	[ -n "$natpt" ] || refuse "$sha ran directly before $prev_server but never passed its checks. ${choose:-}"
+	[ -n "$natpt" ] || refuse "$sha ran directly before $back_server but never passed its checks. ${choose:-}"
 	# the higher of the two: .env may hold the level of an older version after its tags were edited by hand
-	running_level=$(printf '%s\n' "$prev_level" "$(level_of "$prev_server")" | awk '/^[0-9]+$/ && $1 + 0 >= m + 0 {m = $1} END {print m}')
+	running_level=$(printf '%s\n' "$back_level" "$(level_of "$back_server")" | awk '/^[0-9]+$/ && $1 + 0 >= m + 0 {m = $1} END {print m}')
 	case $level in ''|*[!0-9]*) refuse "the rollback level of $sha is not recorded, so nobody knows whether it may run on today's data (docs/deploy.md, \"Rollback\")";; esac
-	case $running_level in ''|*[!0-9]*) refuse "the rollback level of the running $prev_server is not recorded (docs/deploy.md, \"Rollback\")";; esac
-	[ "$level" -ge "$running_level" ] || refuse "$sha (rollback level $level) must not run on the data of $prev_server (level $running_level): see the notes of the releases in between and docs/deploy.md, \"Rollback\""
-	echo "rolling back from $prev_server to $sha"
+	case $running_level in ''|*[!0-9]*) refuse "the rollback level of the running $back_server is not recorded (docs/deploy.md, \"Rollback\")";; esac
+	[ "$level" -ge "$running_level" ] || refuse "$sha (rollback level $level) must not run on the data of $back_server (level $running_level): see the notes of the releases in between and docs/deploy.md, \"Rollback\""
+	echo "rolling back from $back_server to $sha"
 else
 	# the file deploy.yml copied belongs to this commit only in its own run (ROLLOUT_ID); by hand, what is recorded for it
 	level=$(level_of "$sha")
-	[ -n "$level" ] || [ "$sha" != "$prev_server" ] || level=$prev_level
+	[ -n "$level" ] || [ "$sha" != "$start_server" ] || level=$start_level
 	[ -n "$level" ] || [ -z "${ROLLOUT_ID:-}" ] || level=$(cat rollback-level 2> /dev/null)
 	case $level in *[!0-9]*) level=;; esac
-	# .env already names $sha, which never passed its checks: a roll-out of it was cut off or left in place, and the way back is what ran before it, not itself
-	if [ "$sha" = "$prev_server" ] && [ "${r_to:-}" = "$sha" ] && [ -z "$r_state" ] && [ "$r_from" != - ] && ! listed "$sha"; then
-		prev_server=$r_from
-		prev=$(printf '%s\n' "WEB_TAG=$r_from" "SERVER_TAG=$r_from" "NATPT_TAG=$r_natpt")
-		prev_level=${r_level#-}
+	# .env already names $sha, which never passed its checks: a roll-out of it was cut off or left in place, and the way back is what ran before it, not itself. It may have served players
+	# for days, so only to a version whose rollback level is not lower.
+	if [ "$sha" = "$start_server" ] && [ "${r_to:-}" = "$sha" ] && [ -z "$r_state" ] && [ "$r_from" != - ] && ! listed "$sha"; then
+		if [ "$r_level" -ge "$start_level" ] 2> /dev/null; then
+			back_server=$r_from
+			back=$(printf '%s\n' "WEB_TAG=$r_from" "SERVER_TAG=$r_from" "NATPT_TAG=$r_natpt")
+			back_level=$r_level
+		else
+			noback="$r_from ran before it, but its rollback level (${r_level:--}) is not known to be at least the one of $sha (${start_level:--}), see docs/deploy.md, \"Rollback\""
+		fi
 	fi
 fi
 new=$(printf '%s\n' "WEB_TAG=$sha" "SERVER_TAG=$sha" "NATPT_TAG=$natpt")
@@ -354,7 +364,7 @@ new=$(printf '%s\n' "WEB_TAG=$sha" "SERVER_TAG=$sha" "NATPT_TAG=$natpt")
 stopped=
 # set from the first write of the new state until the first `up -d`: whatever ends the script then puts .env and `replaced` back, since nothing runs the new version yet
 unstarted=
-restore() { printf '%s\n' "$prev" | set_env "$prev_level"; printf '%s\n' "$was" > replaced; }
+restore() { printf '%s\n' "$start_tags" | set_env "$start_level"; printf '%s\n' "$was" | note; }
 # the folder of this roll-out's record (empty: none), and how the roll-out ended, for it
 record=
 verdict='failed (see the log of the deploy job)'
@@ -454,7 +464,7 @@ retain() {
 		# the three while `versions` is short; u: what the containers use. A tag of a used image goes only when a kept tag names the same image, so the image stays.
 		old=$({
 			sed -n "s/^${part}_TAG=/o /p" .env
-			printf '%s\n' "$prev" | sed -n "s/^${part}_TAG=/o /p"
+			printf '%s\n' "$back" | sed -n "s/^${part}_TAG=/o /p"
 			printf '%s\n' "$history" | awk -v c="$column" 'NF >= 3 {v[++n] = $c} END {while (n) print "o", v[n--]}'
 			printf '%s\n' "$listing" | sed 's/^/t /'
 			printf '%s\n' "$used" | sed 's/^/u /'
@@ -518,14 +528,14 @@ if [ "$mode" = rollback ]; then
 		while [ ! -f "${measured}summary.md" ] && [ "$n" -lt 30 ]; do sleep 2; n=$((n + 1)); done
 	done
 fi
-prev_natpt=$(printf '%s\n' "$prev" | sed -n 's/^NATPT_TAG=//p')
+back_natpt=$(printf '%s\n' "$back" | sed -n 's/^NATPT_TAG=//p')
 unwritten() { echo "::error::cannot write .env or replaced in ~/web (a full disk?): nothing was recreated"; exit 1; }
 unstarted=1
 if [ "$mode" = rollback ]; then
-	echo "$sha $prev_server $prev_natpt ${prev_level:--} rollback" > replaced || unwritten
-elif [ "$sha" != "$prev_server" ]; then
+	echo "$sha $back_server $back_natpt ${back_level:--} rollback" | note || unwritten
+elif [ "$sha" != "$back_server" ]; then
 	# an earlier healthy version rolled out again is going back, so nothing is "before" it
-	if listed "$sha"; then echo "$sha - - -"; else echo "$sha $prev_server $prev_natpt ${prev_level:--}"; fi > replaced || unwritten
+	if listed "$sha"; then echo "$sha - - -"; else echo "$sha $back_server $back_natpt ${back_level:--}"; fi | note || unwritten
 fi
 printf '%s\n' "$new" | set_env "$level"
 # a failed write must not be taken for a roll-out: compose would run what .env still names, pass the checks and report success
@@ -539,10 +549,10 @@ record_start
 unstarted=
 if start; then
 	verdict=healthy
-	case $(cat replaced 2> /dev/null) in "$sha "*" rollback") echo "$sha - - -" > replaced;; esac
+	case $(cat replaced 2> /dev/null) in "$sha "*" rollback") echo "$sha - - -" | note;; esac
 	docker image prune -f
 	retain
-	[ "$mode" != rollback ] || echo "::notice::rolled back from $prev_server to $sha (the compose.yml and Caddyfile stay those of the newer release)"
+	[ "$mode" != rollback ] || echo "::notice::rolled back from $back_server to $sha (the compose.yml and Caddyfile stay those of the newer release)"
 	exit 0
 fi
 logs
@@ -555,33 +565,41 @@ if server_healthy; then # the new server runs (its pages may be slow) and may ha
 	left
 	exit 1
 fi
+if [ -n "$noback" ]; then
+	echo "::error::the server of $sha fails and nothing is put back, .env stays on it: $noback. On the VPS, in ~/web:"
+	manual
+	exit 1
+fi
+# how the messages call the two sides: in a rollback "previous" would mean the release being left
+older="the previous server" older_images="the previous images" newer="the new server"
+[ "$mode" != rollback ] || older="the server of $back_server" older_images="$back_server" newer="the server of $sha"
 # The server is what fails. The previous server image opens the database once, alone (the new server stopped, so it waits for no one), with its tag in the probe's environment only: .env keeps
 # the new tags until a rollback is certain. The command only reads (an image from before #2201 also runs its start-up passes, which change nothing its own next start would not). Exit 0: the
 # database is not migrated; "the database is from a newer server" (the schema check in Store, pinned by AdminMigrateTests): migrated; anything else (a timeout, a container that cannot start,
 # a locked database, a settings error): unknown, so no rollback either.
 stopped=1
 timeout 60 docker compose stop server
-probe=$(SERVER_TAG=$prev_server timeout 120 docker compose run --rm --no-deps -T --name rollout-probe --entrypoint dotnet server-backup server.dll admin news list 2>&1); status=$?
+probe=$(SERVER_TAG=$back_server timeout 120 docker compose run --rm --no-deps -T --name rollout-probe --entrypoint dotnet server-backup server.dll admin news list 2>&1); status=$?
 docker rm -f rollout-probe > /dev/null 2>&1 # timeout stops the compose client, not always its container
 if [ "$status" = 0 ]; then
-	echo "::error::the previous server opens the database: back to the previous images"
-	printf '%s\n' "$prev" | set_env "$prev_level"
+	echo "::error::$older opens the database: back to $older_images"
+	printf '%s\n' "$back" | set_env "$back_level"
 	# shellcheck disable=SC2086 # KEY=value words without spaces
-	for line in $prev; do
-		grep -qxF "$line" .env || { echo "::error::cannot write .env (a full disk?): the previous images start with their tags given to compose; put these into ~/web/.env before the next docker compose command:" $prev; break; }
+	for line in $back; do
+		grep -qxF "$line" .env || { echo "::error::cannot write .env (a full disk?): $older_images start with their tags given to compose; put these into ~/web/.env before the next docker compose command:" $back; break; }
 	done
 	# the environment wins over .env
 	# shellcheck disable=SC2086,SC2163 # each word is KEY=value
-	export $prev
-	[ "$mode" != rollback ] || printf '%s\n' "$was" > replaced
+	export $back
+	[ "$mode" != rollback ] || printf '%s\n' "$was" | note
 	up; stopped=
 	verdict='rolled back to the previous images'
 	exit 1
 fi
 if printf '%s\n' "$probe" | grep -q 'the database is from a newer server'; then
-	echo "::error::no rollback: the new server migrated the database and the previous one refuses it; starting the new images again"
+	echo "::error::no rollback: $newer migrated the database and $older refuses it; starting $sha again"
 else
-	echo "::error::no rollback: the previous server could not be checked on the database (exit $status), so the new one may have migrated it; starting the new images again. The check printed:"
+	echo "::error::no rollback: $older could not be checked on the database (exit $status), so $newer may have migrated it; starting $sha again. The check printed:"
 	printf '%s\n' "$probe" | tail -20
 fi
 if start; then
@@ -591,9 +609,9 @@ if start; then
 fi
 logs
 if server_healthy; then
-	echo "::error::the release $sha runs, and the previous images were not put back, but $what still fails $bound s after the second start. On the VPS, in ~/web:"
+	echo "::error::the release $sha runs, and $older_images were not put back, but $what still fails $bound s after the second start. On the VPS, in ~/web:"
 else
-	echo "::error::the release $sha is NOT in place and the previous images were not put back: $what still fails $bound s after the second start. On the VPS, in ~/web:"
+	echo "::error::the release $sha is NOT in place and $older_images were not put back: $what still fails $bound s after the second start. On the VPS, in ~/web:"
 fi
 if server_healthy; then left; else manual; fi
 exit 1
