@@ -397,6 +397,7 @@ public static class HrCore
         ["device_lost"] = ("The game's lost device patch is applied", "The game's lost device patch is not applied, the game starts without it: {Why}"),
         ["wide_view"] = ("The game's wide view patch is applied", "The game's wide view patch is not applied, the game starts without it: {Why}"),
         ["host_answer"] = ("The game's host answer patch is applied", "The game's host answer patch is not applied, the game starts without it: {Why}"),
+        ["flock_landing"] = ("The game's flock landing patch is applied", "The game's flock landing patch is not applied, the game starts without it: {Why}"),
         ["log_lock"] = ("The game's log lock is applied", "The game's log lock is not applied, the game starts without it: {Why}"),
         ["payload"] = ("The game's payload is started", "The game's payload is not started, the game starts without it: {Why}"),
     };
