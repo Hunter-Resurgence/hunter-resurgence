@@ -10,33 +10,49 @@ pub mod animation_list;
 pub mod antler_location;
 pub mod arrow_bone;
 pub mod body_remove;
+pub mod box_announce;
+pub mod built_in_sight;
+pub mod caller_sender;
 pub mod carcass_feeding;
 pub mod coat_table;
 pub mod confirm_score;
 pub mod content_folder;
 pub mod crash_redirect;
+pub mod cupid_arrow;
 pub mod day_end;
 pub mod decompression;
+pub mod decoy_message;
 pub mod device_lost;
 pub mod dog_answer;
+pub mod dog_bird;
+pub mod dog_in_blind;
+pub mod empty_ammo;
 pub mod empty_fetch;
+pub mod flock_landing;
 pub mod frameless_start;
 pub mod goose_call;
 pub mod guest_calls;
 pub mod guest_clock;
 pub mod help_hint;
+pub mod hit_part;
+pub mod host_answer;
 pub mod host_patch;
+pub mod item_position;
 pub mod joint_guard;
 pub mod key_bindings;
+pub mod late_pong;
 pub mod lodge_far;
 pub mod lodge_flag;
+pub mod lodge_floor;
 pub mod lodge_join;
 pub mod lodge_recount;
 pub mod lodge_visibility;
 pub mod log_lock;
+pub mod lost_page;
 pub mod lost_track;
 pub mod migration_spot;
 pub mod mission_call;
+pub mod own_texts;
 pub mod pellet_organs;
 pub mod predator_self;
 pub mod rabbit_sound;
@@ -44,10 +60,12 @@ pub mod rack_draw;
 pub mod remote_kill;
 pub mod shot_scale;
 pub mod shot_weapon_name;
+pub mod sound_device;
 pub mod spawn_fuel;
 pub mod species_kin;
 pub mod species_slots;
 pub mod stand_pickup;
+pub mod stuck_death;
 pub mod track_fade;
 pub mod trophy_drag;
 #[cfg(test)]
@@ -122,6 +140,16 @@ pub fn apply_all(
     );
     tell(
         report,
+        "cupid_arrow",
+        cupid_arrow::CupidArrow::KNOWN.apply(game),
+    );
+    tell(
+        report,
+        "built_in_sight",
+        built_in_sight::BuiltInSight::KNOWN.apply(game),
+    );
+    tell(
+        report,
         "joint_guard",
         joint_guard::JointGuard::KNOWN.apply(game),
     );
@@ -135,10 +163,26 @@ pub fn apply_all(
         "body_remove",
         body_remove::BodyRemove::KNOWN.apply(game),
     );
+    tell(report, "dog_bird", dog_bird::DogBird::KNOWN.apply(game));
+    tell(
+        report,
+        "dog_in_blind",
+        dog_in_blind::DogInBlind::KNOWN.apply(game),
+    );
     tell(
         report,
         "shot_weapon_name",
         shot_weapon_name::ShotWeaponName::KNOWN.apply(game),
+    );
+    tell(
+        report,
+        "box_announce",
+        box_announce::BoxAnnounce::KNOWN.apply(game),
+    );
+    tell(
+        report,
+        "item_position",
+        item_position::ItemPosition::KNOWN.apply(game),
     );
     tell(report, "help_hint", help_hint::HelpHint::KNOWN.apply(game));
     tell(
@@ -162,6 +206,7 @@ pub fn apply_all(
         "pellet_organs",
         pellet_organs::PelletOrgans::KNOWN.apply(game),
     );
+    tell(report, "hit_part", hit_part::HitPart::KNOWN.apply(game));
     tell(
         report,
         "lodge_join",
@@ -173,6 +218,11 @@ pub fn apply_all(
         lodge_flag::LodgeFlag::KNOWN.apply(game),
     );
     tell(report, "lodge_far", lodge_far::LodgeFar::KNOWN.apply(game));
+    tell(
+        report,
+        "lodge_floor",
+        lodge_floor::LodgeFloor::KNOWN.apply(game),
+    );
     tell(
         report,
         "lodge_visibility",
@@ -187,6 +237,11 @@ pub fn apply_all(
         report,
         "remote_kill",
         remote_kill::RemoteKill::KNOWN.apply(game),
+    );
+    tell(
+        report,
+        "stuck_death",
+        stuck_death::StuckDeath::KNOWN.apply(game),
     );
     tell(
         report,
@@ -232,6 +287,11 @@ pub fn apply_all(
         report,
         "mission_call",
         mission_call::MissionCall::KNOWN.apply(game),
+    );
+    tell(
+        report,
+        "decoy_message",
+        decoy_message::DecoyMessage::KNOWN.apply(game),
     );
     tell(
         report,
@@ -293,17 +353,18 @@ pub fn apply_all(
             tell(report, "species_slots", slots);
             tell(report, "species_kin", kin);
             tell(report, "antler_location", location);
-            match missing {
-                None => tell(
-                    report,
-                    "content_folder",
-                    content_folder::ContentFolder::KNOWN.apply(game, folder),
-                ),
-                Some(why) => report(
-                    "content_folder",
-                    Line::NotApplied(&format!("the species fixes are not all applied: {why}")),
-                ),
-            }
+            let mounted = match missing {
+                None => content_folder::ContentFolder::KNOWN.apply(game, folder),
+                Some(why) => Err(format!("the species fixes are not all applied: {why}")),
+            };
+            // our text file is in an archive of the folder: without the folder the game could not find it
+            let texts = if mounted.is_ok() {
+                own_texts::OwnTexts::KNOWN.apply(game)
+            } else {
+                Err("the content folder is not mounted".into())
+            };
+            tell(report, "content_folder", mounted);
+            tell(report, "own_texts", texts);
         }
         other => {
             for id in ["species_slots", "species_kin", "antler_location"] {
@@ -313,6 +374,7 @@ pub fn apply_all(
                 Err(why) => report("content_folder", Line::NotApplied(why)),
                 _ => report("content_folder", Line::Off),
             }
+            report("own_texts", Line::Off);
         }
     }
     tell(
@@ -327,10 +389,37 @@ pub fn apply_all(
     );
     tell(
         report,
+        "caller_sender",
+        caller_sender::CallerSender::KNOWN.apply(game),
+    );
+    tell(report, "late_pong", late_pong::LatePong::KNOWN.apply(game));
+    tell(report, "lost_page", lost_page::LostPage::KNOWN.apply(game));
+    tell(
+        report,
         "device_lost",
         device_lost::DeviceLost::KNOWN.apply(game),
     );
+    tell(
+        report,
+        "sound_device",
+        sound_device::SoundDevice::KNOWN.apply(game),
+    );
     tell(report, "wide_view", wide_view::WideView::KNOWN.apply(game));
+    tell(
+        report,
+        "host_answer",
+        host_answer::HostAnswer::KNOWN.apply(game),
+    );
+    tell(
+        report,
+        "flock_landing",
+        flock_landing::FlockLanding::KNOWN.apply(game),
+    );
+    tell(
+        report,
+        "empty_ammo",
+        empty_ammo::EmptyAmmo::KNOWN.apply(game),
+    );
     tell(report, "log_lock", log_lock::LogLock::KNOWN.apply(game));
     true
 }
@@ -380,26 +469,42 @@ mod tests {
             animation_list::AnimationList,
             arrow_bone::ArrowBone,
             body_remove::BodyRemove,
+            box_announce::BoxAnnounce,
+            built_in_sight::BuiltInSight,
+            caller_sender::CallerSender,
             carcass_feeding::CarcassFeeding,
             coat_table::CoatTable,
             confirm_score::ConfirmScore,
+            cupid_arrow::CupidArrow,
             day_end::DayEnd,
+            decoy_message::DecoyMessage,
             device_lost::DeviceLost,
             dog_answer::DogAnswer,
+            dog_bird::DogBird,
+            dog_in_blind::DogInBlind,
+            empty_ammo::EmptyAmmo,
             empty_fetch::EmptyFetch,
+            flock_landing::FlockLanding,
             frameless_start::FramelessStart,
             guest_calls::GuestCalls,
             guest_clock::GuestClock,
             help_hint::HelpHint,
+            hit_part::HitPart,
+            host_answer::HostAnswer,
+            item_position::ItemPosition,
             joint_guard::JointGuard,
+            late_pong::LatePong,
             lodge_far::LodgeFar,
             lodge_flag::LodgeFlag,
+            lodge_floor::LodgeFloor,
             lodge_join::LodgeJoin,
             lodge_recount::LodgeRecount,
             lodge_visibility::LodgeVisibility,
+            lost_page::LostPage,
             lost_track::LostTrack,
             migration_spot::MigrationSpot,
             mission_call::MissionCall,
+            own_texts::OwnTexts,
             pellet_organs::PelletOrgans,
             predator_self::PredatorSelf,
             rabbit_sound::RabbitSound,
@@ -407,8 +512,10 @@ mod tests {
             remote_kill::RemoteKill,
             shot_scale::ShotScale,
             shot_weapon_name::ShotWeaponName,
+            sound_device::SoundDevice,
             spawn_fuel::SpawnFuel,
             stand_pickup::StandPickup,
+            stuck_death::StuckDeath,
             track_fade::TrackFade,
             trophy_drag::TrophyDrag,
             wide_view::WideView,
@@ -434,7 +541,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 39);
+        assert_eq!(fixes.len(), 57);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
@@ -545,6 +652,7 @@ mod tests {
             .checks
             .iter()
             .chain(content_folder::ContentFolder::KNOWN.checks)
+            .chain(own_texts::OwnTexts::KNOWN.checks)
         {
             places.push((*at, expect(spec, IMAGE)));
         }
@@ -577,7 +685,9 @@ mod tests {
                 Line::NotApplied(why) => ('n', why.to_string()),
                 Line::Off => ('o', String::new()),
             };
-            if id.starts_with("species_") || id == "antler_location" || id == "content_folder" {
+            if id.starts_with("species_")
+                || ["antler_location", "content_folder", "own_texts"].contains(&id)
+            {
                 lines.push((id.to_string(), kind, why));
             }
         }));
@@ -598,9 +708,17 @@ mod tests {
                 ("species_slots", 'a'),
                 ("species_kin", 'a'),
                 ("antler_location", 'a'),
-                ("content_folder", 'a')
+                ("content_folder", 'a'),
+                ("own_texts", 'a')
             ],
             ids
+        );
+        // our file is put on the game's list only once the folder that holds it is mounted
+        let list = IMAGE + own_texts::OwnTexts::KNOWN.site;
+        let mount = IMAGE + content_folder::ContentFolder::KNOWN.site;
+        assert!(
+            g.writes.iter().position(|(a, _)| *a == mount).unwrap()
+                < g.writes.iter().position(|(a, _)| *a == list).unwrap()
         );
         // the folder's site is the last of the four fixes' writes
         let site = IMAGE + content_folder::ContentFolder::KNOWN.site;
@@ -634,6 +752,16 @@ mod tests {
                 why.starts_with("the species fixes are not all applied: "),
                 "{why}"
             );
+            assert_eq!(
+                (
+                    "own_texts".to_string(),
+                    'n',
+                    "the content folder is not mounted".to_string()
+                ),
+                report[4]
+            );
+            let list = IMAGE + own_texts::OwnTexts::KNOWN.site;
+            assert!(g.writes.iter().all(|(a, _)| *a != list));
             // the game's folder site is untouched: the game starts without the content
             let site = IMAGE + content_folder::ContentFolder::KNOWN.site;
             assert!(g.writes.iter().all(|(a, _)| *a != site));
@@ -676,13 +804,14 @@ mod tests {
             let mut g = content_game();
             let report = species_report(&mut g, content, true);
             let kinds: Vec<char> = report.iter().map(|r| r.1).collect();
-            assert_eq!(vec!['o', 'o', 'o', folder.0], kinds);
+            assert_eq!(vec!['o', 'o', 'o', folder.0, 'o'], kinds);
             assert_eq!(folder.1, report[3].2);
             let sites = [
                 species_slots::SpeciesSlots::KNOWN.fight,
                 species_kin::SpeciesKin::KNOWN.records[0].sites[0].at,
                 antler_location::AntlerLocation::KNOWN.bound,
                 content_folder::ContentFolder::KNOWN.site,
+                own_texts::OwnTexts::KNOWN.site,
             ];
             assert!(g.writes.iter().all(|(a, _)| !sites.contains(&(*a - IMAGE))));
             assert_eq!(0, g.allocated);

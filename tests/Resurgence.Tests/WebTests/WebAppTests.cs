@@ -152,6 +152,25 @@ public class WebAppTests(WebSite site) : IClassFixture<WebSite>
         Assert.False(((Resurgence.Ui.HostMode)Resolve(site, typeof(Resurgence.Ui.HostMode))).Live);
     }
 
+    [Theory]
+    [InlineData("server")]
+    [InlineData("server-boards")]
+    [InlineData("server-upload")]
+    public async Task ARedirectToAnotherHostGetsNoCookie(string name)
+    {
+        using var server = new ServicesTests.Redirecting();
+        using var withServer = site.WithWebHostBuilder(b => b.UseSetting("SERVER_URL", server.Root.AbsoluteUri));
+        var client = withServer.Services.GetRequiredService<IHttpClientFactory>().CreateClient(name);
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/me");
+        request.Headers.Add("Cookie", $"{ServerSessionApi.Cookie}=abc");
+
+        using var answer = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Empty(server.Elsewhere);
+        Assert.Equal(HttpStatusCode.Found, answer.StatusCode);
+        Assert.Equal([$"{ServerSessionApi.Cookie}=abc"], server.Asked);
+    }
+
     /// <summary>Answers every request with <paramref name="body"/>; with <paramref name="path"/> a signed-in player's server: <c>/auth/me</c> names the player, that path answers
     /// <paramref name="body"/> and any other 404. <paramref name="seen"/> collects the paths asked.</summary>
     sealed class ServerStub(string body, HttpStatusCode status = HttpStatusCode.OK, string? path = null, List<string>? seen = null, bool late = false) : HttpMessageHandler

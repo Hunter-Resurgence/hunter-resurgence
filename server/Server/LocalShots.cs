@@ -367,7 +367,8 @@ public sealed partial class State
         if (ParseShotName(name) is not { } shot) return new(400, "invalid", "The file name is not a trophy shot's: `date time - reserve - animal (score).jpg`.");
         if (ShotJpeg.Refuse(data) is { } why) return new(400, "invalid", why);
         var sha = Convert.ToHexStringLower(SHA256.HashData(data));  // its segments are the game's encoder's: it is stored as it is
-        lock (ShotLock(account))
+        using var shots = PlayerHold(account, ShotLock(account));
+        if (shots is null) return AccountBusy;
         {
             using var con = Con(account);
             // the same picture twice is one; a picture whose photo is gone (deleted, or replaced by a restore) is sent again like a new one, but not one the operator removed
@@ -381,6 +382,7 @@ public sealed partial class State
         }
     }
 
+    static readonly UploadOutcome AccountBusy = new(429, "busy", AccountBusyException.Text);
     internal static readonly UploadOutcome ShotPaused = new(503, "paused", "The server takes no trophy shots for now, try again later.");
 
     /// <summary>After a restore or a claim (the account has kills now it had not): the proposal of each file kept for the operator is made again. Nothing is attached and no file is read: only an operator approves a picture.
@@ -548,8 +550,15 @@ public sealed partial class State
         }
     }
 
-    /// <summary>Keep an accepted file for the operator: `shots/&lt;sha&gt;.jpg` and a `review` row with the proposed kill, if any. The same picture of two accounts is one file.</summary>
+    /// <summary>Keep an accepted file for the operator: `shots/&lt;sha&gt;.jpg` and a `review` row with the proposed kill, if any. The same picture of two accounts is one file.
+    /// Under the account's picture lock: a delete of the account takes the file and its row, or comes first (#1863).</summary>
     UploadOutcome Keep(Db con, long account, byte[] clean, string sha, string name, ShotKill? proposal, string why)
+    {
+        using var pictures = PlayerHold(account, PhotoLock(account));
+        return pictures is null ? AccountBusy : KeepLocked(con, account, clean, sha, name, proposal, why);
+    }
+
+    UploadOutcome KeepLocked(Db con, long account, byte[] clean, string sha, string name, ShotKill? proposal, string why)
     {
         if ((long)con.Scalar("SELECT COUNT(*) FROM local_shots WHERE account_id = ? AND state = 'review'", account)! >= ShotReviewMax)
             return new(429, "full", $"{ShotReviewMax} of your files wait for the operator already. Send more once he has looked at them.");
@@ -574,6 +583,7 @@ public sealed partial class State
         catch
         {
             con.Rollback();  // a file that cannot be written takes its record with it
+            DropShotFile(sha);  // and a record that does not commit takes the file, unless another record names it
             throw;
         }
         if (!Store.AccountExists(account))  // deleted after the check: its record and file go (Uploads.Delete had passed this file already)
@@ -718,7 +728,7 @@ public sealed partial class State
         var refused = 0;
         foreach (var id in ids)
         {
-            var why = approve ? AttachShot(id, killId, gallery) : RemoveShot(id);
+            var why = OperatorCommand.StopHere() ? $"the server is stopping: {id} is not done, run it again" : approve ? AttachShot(id, killId, gallery) : RemoveShot(id);
             if (why is not null) refused++;
             report(id, why);
         }
@@ -733,7 +743,7 @@ public sealed partial class State
     internal Action<string> ShotLog { get; set; } = Console.Error.WriteLine;
 
     /// <summary>After an approval or a reject has committed: the kept file of a picture no review row names any more is deleted. The check and the delete are one write transaction (`BEGIN IMMEDIATE`, the database's own lock, which every
-    /// process sharing `state.db` honours: the web server and the review command are separate processes), so an upload of the same file, whose `review` row is inserted before its file is written, either commits first (the check sees it,
+    /// process sharing `state.db` honours: the database is the lock every writer of it shares), so an upload of the same file, whose `review` row is inserted before its file is written, either commits first (the check sees it,
     /// nothing is deleted) or waits until the delete is done (and then writes the file again). An in-process lock could not promise that. The decision is committed already, so a cleanup that fails (the file is open elsewhere on Windows, a permission,
     /// the write lock not got in time) is logged and goes on: a batch of `review shots` must not stop on it; the file stays behind, named by no row.</summary>
     void DropShotFile(string sha)
@@ -769,11 +779,11 @@ public sealed partial class State
     }
 
     /// <summary>With the account (<see cref="Uploads.Delete"/>, before its rows go): the kept files only it had are deleted. A file that cannot be deleted throws and the account stays, with its records, so the erasure can be tried again:
-    /// a private picture is not left behind with nothing naming it: each file goes in one transaction with the account's `review` rows that name it.</summary>
+    /// a private picture is not left behind with nothing naming it: each file goes in one transaction with the account's `review` rows that name it. The files of its decided shots go too (one whose removal failed is still there).</summary>
     internal void DropShotFiles(long account)
     {
         using var con = Store.Open();
-        var mine = con.Rows("SELECT sha256 FROM local_shots WHERE account_id = ? AND state = 'review'", account).Select(r => (string)r[0]).ToList();
+        var mine = con.Rows("SELECT DISTINCT sha256 FROM local_shots WHERE account_id = ?", account).Select(r => (string)r[0]).ToList();
         foreach (var sha in mine)
         {
             con.Begin();  // check and delete under the write lock, as in DropShotFile

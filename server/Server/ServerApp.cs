@@ -145,7 +145,11 @@ public static class ServerApp
         {
             var content = new ContentFolder(Path.Combine(o.WorkDir, "content"));
             builder.Services.AddSingleton(content);  // the content packages the launcher downloads (docs/server.md#content-packages)
-            if (o.Game.State is { } recording) recording.Content = content;  // a harvest of a client-side species records the list it was made under
+            if (o.Game.State is { } recording)
+            {
+                recording.Content = content;  // a harvest of a client-side species records the list it was made under
+                builder.Services.AddSingleton(new ContentCounts(recording));  // how the packages are read, per day
+            }
         }
         // the account's own pages (/account/) keep and delete files in the work folder; offline or without one they are off
         if (o.Game.State is { Online: true } state && o.WorkDir is not null)
@@ -307,7 +311,7 @@ public static class ServerApp
                       || headers["Sec-Fetch-Mode"].Count == 0 && headers.Accept.ToString().Contains("text/html", StringComparison.OrdinalIgnoreCase) : false;
                 var outcome = signedIn.Ips.WebRequest(cookie, ip) ? SessionGuard.Outcome.Revoked
                     : signedIn.Guard.Before(new(cookie, ctx.Request.Method, ctx.Request.Path.Value ?? "", ctx.Connection.RemoteIpAddress, ctx.Request.Headers.UserAgent.ToString(), WebClient.From(ctx.Request.Headers), ip, from, network, dataEndpoint, navigation,
-                        SignIn.CookieOf(ctx.Request.Headers.Cookie.ToString(), DeviceKeys.Cookie), Data: serviceData));
+                        SignIn.CookieOf(ctx.Request.Headers.Cookie.ToString(), DeviceKeys.Cookie), Data: serviceData || ContentApi.SessionGuarded(o.Game, ctx.Request)));
                 if (outcome is SessionGuard.Outcome.Refused or SessionGuard.Outcome.Rejected)
                 {
                     // the website-session rule: the guard answers itself, the route never runs (a route that serves without a session, like the catalogue, would otherwise answer a copied cookie)
