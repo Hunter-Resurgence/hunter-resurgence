@@ -360,6 +360,7 @@ public static class HrCore
         ["joint_guard"] = ("The game's joint guard is applied", "The game's joint guard is not applied, the game starts without it: {Why}"),
         ["empty_fetch"] = ("The game's empty fetch patch is applied", "The game's empty fetch patch is not applied, the game starts without it: {Why}"),
         ["body_remove"] = ("The game's body remove guard is applied", "The game's body remove guard is not applied, the game starts without it: {Why}"),
+        ["dog_bird"] = ("The game's dog bird patch is applied", "The game's dog bird patch is not applied, the game starts without it: {Why}"),
         ["dog_in_blind"] = ("The game's dog in blind patch is applied", "The game's dog in blind patch is not applied, the game starts without it: {Why}"),
         ["shot_weapon_name"] = ("The game's shot weapon name patch is applied", "The game's shot weapon name patch is not applied, the game starts without it: {Why}"),
         ["box_announce"] = ("The game's added items patch is applied", "The game's added items patch is not applied, the game starts without it: {Why}"),
