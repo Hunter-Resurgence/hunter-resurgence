@@ -1,11 +1,12 @@
 // node --test tools/checks/own-texts.test.mjs: made-up rows only, never the game's text.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { drawn, plain } from './toast-letters.mjs';
 
 const script = fileURLToPath(new URL('own-texts.mjs', import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), 'own-texts-'));
@@ -38,7 +39,43 @@ test('changed and added texts that keep the values, names and line breaks are ac
   assert.equal(run.status, 0);
 });
 
+test('letters without another spelling warn and are accepted; Georgian letters pass in Georgian', () => {
+  const run = check(row('[made_up_new]', { 0: 'New', 14: '\u011bNew', 18: '\u0130\u0131\u011f', 20: '\u10d0\u10d1' }, 'x'));
+  assert.equal(run.status, 0);
+  assert.match(run.stderr, /warning: line 1: \[made_up_new\] cs_CZ: the game may not draw U\+011B/);
+  assert.match(run.stderr, /tr_TR: the game may not draw U\+0130/);
+  assert.equal(run.stderr.trim().split('\n').length, 4);
+});
+
+test("the characters the game draws are the server's list for the notices", () => {
+  const source = readFileSync(new URL('../../server/Server/MissionTexts.cs', import.meta.url), 'utf8');
+  const char = (s) => (s.startsWith('\\u') ? String.fromCharCode(parseInt(s.slice(2), 16)) : s.at(-1));
+  const literal = String.raw`'(\\u[0-9A-Fa-f]{4}|\\.|[^'])'`;
+  const span = new RegExp(`>= ${literal} and <= ${literal}`, 'g');
+  const can = source.match(/bool ToastCanDraw\(string text\) =>([^;]*);/)[1];
+  assert.deepEqual([...can.matchAll(span)].map(([, a, b]) => [char(a).charCodeAt(0), char(b).charCodeAt(0)]), drawn);
+
+  const letters = source.slice(source.indexOf('string ToastLetters('), source.indexOf('default: sb.Append(c)'));
+  const theirs = new Map();
+  for (const [, cases, body] of letters.matchAll(/^\s*case (.*?):(.*)break;\s*$/gm)) {
+    const other = body.match(/Append\((?:'((?:\\u[0-9A-Fa-f]{4}|\\.|[^'])+)'|"([^"]*)")\)/);
+    const text = !other ? '' : other[1] === undefined ? other[2] : char(other[1]);
+    for (const [, from, a, b, one] of cases.matchAll(new RegExp(`(>= ${literal} and <= ${literal})|${literal}`, 'g'))) {
+      const [low, high] = from ? [char(a), char(b)] : [char(one), char(one)];
+      for (let n = low.charCodeAt(0); n <= high.charCodeAt(0); n++) theirs.set(String.fromCharCode(n), text);
+    }
+  }
+  assert.deepEqual([...theirs].sort(), [...plain].sort());
+});
+
 const refused = {
+  'a typographic apostrophe': [row('[made_up_menu]', { 4: 'l\u2019app' }), /fr_FR: the game cannot draw U\+2019 .*write ' instead/],
+  'an ellipsis': [row('[made_up_menu]', { 4: 'a\u2026' }), /write \.\.\. instead/],
+  'a euro sign': [row('[made_up_menu]', { 4: '5 \u20ac' }), /write EUR instead/],
+  'a zero-width space alone': [row('[made_up_menu]', { 4: '\u200b' }), /U\+200B .*leave it out/],
+  'a comma-below s': [row('[made_up_menu]', { 21: '\u0219i' }), /ro_RO: .*write \u015f instead/],
+  'a Turkish letter in another language': [row('[made_up_menu]', { 4: '\u011f' }), /fr_FR: the game cannot draw U\+011F/],
+  'an emoji': [row('[made_up_menu]', { 4: '\ud83d\ude00' }), /cannot draw U\+1F600/],
   'a changed key': [row('[made_up_menus]', { 4: 'Boîte' }), /not a key of the game's table/],
   'a new key without every language': [row('[made_up_new]', { 0: 'New' }), /a new key needs every language/],
   'a changed English cell': [row('[made_up_menu]', { 0: 'Open the box' }), /English text of the game's key is not changed/],

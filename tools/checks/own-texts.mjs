@@ -2,6 +2,7 @@
 // A file the game would read wrong, one that changes what must not change, or one that repeats the game's text is refused: one line per problem, exit 1.
 import { readFileSync } from 'node:fs';
 import { done } from './lib.mjs';
+import { drawn, plain } from './toast-letters.mjs';
 
 // the game's column order: a row is the key, these 22 cells and the end column, each between #D#, separated by commas
 const languages = ['en_US', 'de_DE', 'es_ES', 'et_EE', 'fr_FR', 'hr_HR', 'hu_HU', 'nl_NL', 'pl_PL', 'pt_BR', 'pt_PT', 'ru_RU', 'se_SV', 'da_DK', 'cs_CZ', 'no_NO', 'it_IT', 'fi_FI', 'tr_TR', 'si_SI', 'ka_KA', 'ro_RO'];
@@ -21,6 +22,17 @@ const floor = 32;
 const longest = 200;
 const seconds = '[hun_unit_sec]';
 const kinds = ['[hun_species_', '[hun_texture_', '[hun_reserve_'];
+
+// more that people and translation tools put in, with what to write instead
+const more = new Map([['\u20ac', 'EUR'], ['\u00ad', ''], ['\u200c', ''], ['\u200d', ''], ['\u2060', ''], ['\ufeff', '']]);
+// letters of a language that has no other spelling for them: the game's own texts use them, so they only warn
+const lacking = { cs_CZ: '\u011a\u011b', tr_TR: '\u011e\u011f\u0130\u0131' };
+const warnings = [];
+// the game's own Georgian texts are in Georgian letters
+const draws = (c, language) => {
+  const n = c.codePointAt(0);
+  return drawn.some(([a, b]) => n >= a && n <= b) || (language === 'ka_KA' && n >= 0x10d0 && n <= 0x10ff);
+};
 
 const [ours, theirs, ...rest] = process.argv.slice(2);
 if (!ours || !theirs || rest.length) {
@@ -113,6 +125,15 @@ for (const [i, line] of lines.entries()) {
     if (cell.endsWith('\\') && !theirCells?.[j].endsWith('\\')) bad(`${at}: a backslash at the end of the cell`);
     if (!cell.trim()) bad(`${at}: only spaces; leave the cell empty for the game's own text`);
     if (values(cell) !== values(english) || stray(cell)) bad(`${at}: every % must belong to one of the English text's values (%d, %.1f, %%), all of them, in the same order`);
+    for (const c of new Set(cell)) {
+      if (/[\x00-\x1f\x7f-\x9f]/.test(c)) continue;
+      const other = more.get(c) ?? plain.get(c);
+      if (other === undefined && draws(c, languages[j])) continue;
+      const name = `U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}`;
+      if (other !== undefined) bad(`${at}: the game cannot draw ${name} ${c}: ${other ? `write ${other === ' ' ? 'a plain space' : other} instead` : 'leave it out'}`);
+      else if (lacking[languages[j]]?.includes(c)) warnings.push(`warning: line ${i + 1}: ${at}: the game may not draw ${name} ${c}`);
+      else bad(`${at}: the game cannot draw ${name} ${c}`);
+    }
     const limit = room(key);
     if (size(cell) > limit) bad(`${at}: ${size(cell)} bytes, at most ${limit}`);
     if (names(cell) !== names(english)) bad(`${at}: the names in { } are not the English ones`);
@@ -120,4 +141,5 @@ for (const [i, line] of lines.entries()) {
     if (breaks(cell) !== breaks(english)) bad(`${at}: not as many line breaks (\\n) as the English text`);
   }
 }
+for (const w of warnings) console.error(`own-texts: ${w}`);
 done('own-texts', problems);
