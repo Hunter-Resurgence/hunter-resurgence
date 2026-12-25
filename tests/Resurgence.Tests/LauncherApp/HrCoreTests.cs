@@ -741,7 +741,7 @@ public class HrCoreTests
         }
         Assert.Contains("The game's log lock is not applied (skipped by the player's setting)", log.Seen);
         Assert.Contains("The game's goose call patch is not applied (skipped by the player's setting)", log.Seen);
-        // every patch this start would look at is skipped: none failed, none unknown (the content folder's four say off without a folder)
+        // every patch this start would look at is skipped: none failed, none unknown (the content folder's five say off without a folder)
         Assert.DoesNotContain(log.Seen, l => l.Contains("is not applied,", StringComparison.Ordinal) || l.Contains("does not know", StringComparison.Ordinal));
         string[] notThisStart = ["host_patch", "key_bindings", "decompression", "crash_redirect", "species_slots", "species_kin", "antler_location", "content_folder", "own_texts"];
         Assert.All(HrCore.PatchNames.Where(p => !notThisStart.Contains(p.Key)), p => Assert.Contains($"The game's {p.Value} is not applied (skipped by the player's setting)", log.Seen));
