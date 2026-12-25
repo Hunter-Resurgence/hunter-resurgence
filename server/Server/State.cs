@@ -640,9 +640,11 @@ public sealed partial class State
     }
 
     /// <summary>SQL of one of the individual `?1`'s rows of kind `?3` before its harvest (the event 3 whose body is `?2`), picked by <paramref name="filter"/> and <paramref name="order"/>. CROSS JOIN fixes the join
-    /// order: the harvest is found once and the rows are read before it. Turned round (the planner does, for a filter on the row id), the harvest is searched again for every later row of the animal number.</summary>
+    /// order: the harvest is found once and the rows are read before it. Turned round (the planner does, for a filter on the row id), the harvest is searched again for every later row of the animal number.
+    /// The harvest is looked for under its own number only, taken from `?2` by the expression of the column `individual`, so the index narrows the search and it finds the same row: not `?1`, which
+    /// is a stored kill's number with the column's INTEGER affinity (a body's "5" is 5 there).</summary>
     internal static string KillRowSql(string filter, string order) =>
-        "WITH k AS (SELECT MAX(id) AS id FROM events WHERE account_id = $a AND event = 3 AND body = ?2)"
+        "WITH k AS (SELECT MAX(id) AS id FROM events WHERE account_id = $a AND event = 3 AND individual IS json_extract(?2, '$.individual') AND body = ?2)"
         + " SELECT events.id, body FROM k CROSS JOIN events WHERE account_id = $a AND event = ?3 AND individual = ?1 AND events.id < k.id"
         + filter + $" ORDER BY {order} LIMIT 1";
 
