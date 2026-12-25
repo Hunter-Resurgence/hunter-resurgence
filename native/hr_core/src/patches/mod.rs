@@ -42,6 +42,7 @@ pub mod predator_self;
 pub mod rabbit_sound;
 pub mod rack_draw;
 pub mod remote_kill;
+pub mod screen_ratio;
 pub mod shot_scale;
 pub mod shot_weapon_name;
 pub mod spawn_fuel;
@@ -331,6 +332,11 @@ pub fn apply_all(
         device_lost::DeviceLost::KNOWN.apply(game),
     );
     tell(report, "wide_view", wide_view::WideView::KNOWN.apply(game));
+    tell(
+        report,
+        "screen_ratio",
+        screen_ratio::ScreenRatio::KNOWN.apply(game),
+    );
     tell(report, "log_lock", log_lock::LogLock::KNOWN.apply(game));
     true
 }
@@ -418,6 +424,16 @@ mod tests {
             content_folder::ContentFolder::KNOWN.checks,
             |g| content_folder::ContentFolder::KNOWN.apply(g, b"C:\\content"),
         ));
+        // the screen ratio applies only where the wide view fix already points the game's call away
+        fixes.push(fix(
+            "screen_ratio",
+            screen_ratio::ScreenRatio::KNOWN.checks,
+            |g| {
+                let wide = wide_view::WideView::KNOWN.site as usize;
+                g.memory[wide..wide + 5].copy_from_slice(&[0xE8, 0, 0, 0, 0]);
+                screen_ratio::ScreenRatio::KNOWN.apply(g)
+            },
+        ));
         // the species fixes read more than their table of checks (the name tables and the names), which `places` gives
         fixes.push(Fix {
             name: "species_slots",
@@ -434,7 +450,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 39);
+        assert_eq!(fixes.len(), 40);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
