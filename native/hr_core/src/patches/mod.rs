@@ -36,6 +36,7 @@ pub mod goose_call;
 pub mod guest_calls;
 pub mod guest_clock;
 pub mod help_hint;
+pub mod hint_places;
 pub mod hit_part;
 pub mod host_answer;
 pub mod host_patch;
@@ -72,6 +73,7 @@ pub mod stand_pickup;
 pub mod stuck_death;
 pub mod track_fade;
 pub mod track_jam;
+pub mod track_pick;
 pub mod trophy_drag;
 #[cfg(test)]
 mod vectors;
@@ -200,6 +202,8 @@ pub fn apply_all(
     fix!("spawn_fuel", spawn_fuel::SpawnFuel::KNOWN.apply(game),);
     fix!("lost_track", lost_track::LostTrack::KNOWN.apply(game),);
     fix!("track_jam", track_jam::TrackJam::KNOWN.apply(game),);
+    fix!("track_pick", track_pick::TrackPick::KNOWN.apply(game),);
+    fix!("hint_places", hint_places::HintPlaces::KNOWN.apply(game),);
     fix!(
         "migration_spot",
         migration_spot::MigrationSpot::KNOWN.apply(game),
@@ -395,6 +399,7 @@ mod tests {
             guest_calls::GuestCalls,
             guest_clock::GuestClock,
             help_hint::HelpHint,
+            hint_places::HintPlaces,
             hit_part::HitPart,
             host_answer::HostAnswer,
             item_position::ItemPosition,
@@ -425,6 +430,7 @@ mod tests {
             stuck_death::StuckDeath,
             track_fade::TrackFade,
             track_jam::TrackJam,
+            track_pick::TrackPick,
             trophy_drag::TrophyDrag,
             wide_view::WideView,
         );
@@ -459,7 +465,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 62);
+        assert_eq!(fixes.len(), 64);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
