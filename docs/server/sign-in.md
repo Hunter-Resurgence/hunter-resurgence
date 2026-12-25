@@ -50,7 +50,7 @@ A session is made by the website, by an app's loopback sign-in or by the old sta
 | D, launcher session without the launcher | the launcher's session is used by something that does not call itself the launcher |
 | E, with and without its key | a session bound to a [device key](#device-key) is used both with and without it within a few minutes |
 
-Each rule can end the session (the default), only alert, or be off; the first can also refuse the request and keep the session. Without `website_peers` the first rule is off. Rules D and E only catch a careless copy. The settings (`web_cookie_outside` and `session_rule_*`) apply as soon as the file is saved ([Settings reload](../server.md#settings-reload)).
+Each rule can end the session (the default), only alert, or be off; the first can also refuse the request and keep the session. Without `website_peers` the first rule, rule C and the alert for pages fetched by a script are off. Rules D and E only catch a careless copy. The settings (`web_cookie_outside` and `session_rule_*`) apply as soon as the file is saved ([Settings reload](../server.md#settings-reload)).
 
 ### What the operator watches
 
@@ -72,9 +72,9 @@ admin signout <account | handle | Steam id>
 
 For each session the server keeps what the rules need: what kind it is, a short label of the browser or launcher (such as `Firefox 133 · Windows`), the browser's family, operating system and whether it is a phone, its first language, when it was made and last used, and the device key's thumbprint and kind. No full User-Agent and nothing a script collects is kept with the session. For each account it keeps counts of the reads of the last 14 days and the thumbprints of the device keys it used.
 
-A session's data goes with the session (a sign-out, or an hourly cleanup after 30 days without use) or with the account. Read counts go after 14 days and a device key 90 days after its last use, both at the latest with the account.
+A session's data goes with the session (a sign-out, or an hourly cleanup after 30 days without use) or with the account. Read counts go after 14 days and a device key 90 days after its last use, both at the latest with the account. While an account is [locked](../server.md#account-locks), its read counts and device keys stay.
 
-A request to delete data reaches less than that: a session alert keeps the handle, the IP address with its country and network, and the browser in the operator's review channel, and backups keep the session data until they are replaced or deleted ([backups](../deploy.md#backups)). Neither goes when the player ends the session or deletes the account.
+A request to delete data reaches less than that: a session alert keeps the handle, the IP address with its country and network, and the browser in the operator's review channel, and backups keep the session data until they are replaced or deleted ([backups](../deploy.md#backups)). So do the alert channel's lines about an account on hold ([Operator holds](../server.md#operator-holds)). When a banned account, or one the operator holds to watch for abuse, is deleted, the operator also keeps an evidence archive with what is left of these rows, without the session cookie's hash, for the operator only ([What a delete keeps](restore.md#what-a-delete-keeps)). None of these goes when the player ends the session or deletes the account.
 
 ### Device key
 

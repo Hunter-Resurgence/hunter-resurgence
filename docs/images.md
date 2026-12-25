@@ -96,12 +96,12 @@ Which picture of the original fills which slot. **original** means the original'
 | `membership-special`, `membership-basic` | none: the original had several special cards and one basic card per length, and the sample site cannot tell them apart |
 | `reserve-<NN>` | the coloured row of the original's permit sprite, its cells in the order of the reserve ids |
 | `reserve-<NN>-<event>` | not recorded. For `halloween_2026` the reserves are `01`, `02`, `03`, `09` and `10` (file `reserve-01-halloween-2026`); a reserve without a file keeps the normal badge |
-| `event-<event>-banner`, `-background`, `-scene` | not recorded. The Christmas event's key has no year (`event-christmas-banner`), so a later year shows the same files until you replace them. Without a `-scene` file the background is used |
+| `event-<event>-banner`, `-background`, `-scene` | not recorded. The Christmas event's key has no year (`event-christmas-banner`), so a later year shows the same files until you replace them. Without a `-scene` file the background is used. Sizes: banner 1220×220, background 1000×701, scene 1920×1080 |
 | `event-<event>-animal-<key>` | not recorded; the keys are in [launcher.md](launcher.md#seasonal-events) |
 | `event-christmas-present-<colour>` | not recorded; colours `red`, `green`, `blue`, `silver`, `purple`, `golden` |
-| `trophy-halloween-2026-campaign-<turquoise, hematite, bronze, silver, gold>`, `trophy-halloween-2026-mission` | not recorded |
+| `trophy-halloween-2026-campaign-<turquoise, hematite, bronze, silver, gold>`, `trophy-halloween-2026-mission` | not recorded. The window lays them out at 188×188 (campaign), 116×116 (mission) and enlarges them on large screens, so use square pictures at least that large |
 | `trophy-halloween-2026-comp-bronze`, `-comp-silver` | none: not in the operator's files |
-| `trophy-christmas-2026-campaign-<turquoise, hematite, bronze, silver, gold>`, `trophy-christmas-2026-mission`, `trophy-christmas-2026-daily`, `trophy-christmas-2026-comp-<gold, silver, bronze>` | not recorded. Keep a `trophy-christmas-mission` file too: older trophies of players still point at it |
+| `trophy-christmas-2026-campaign-<turquoise, hematite, bronze, silver, gold>`, `trophy-christmas-2026-mission`, `trophy-christmas-2026-daily`, `trophy-christmas-2026-comp-<gold, silver, bronze>` | not recorded. Keep a `trophy-christmas-mission` file too: older trophies of players still point at it. The window lays them out at 188×188 (campaign), 116×116 (mission), 104×104 (daily) and 80×80 (competition) and enlarges them on large screens, so use square pictures at least that large |
 | `map-<NN>` | cut from the original's one world map (zoom 5 tiles stitched to the square from -16384 to 16384): the reserve's border plus a 6 % margin, as a square, slid inward at the world's edge. Scale to at most 1500 px a side by hand. It must be the same box the server uses for marker positions ([server.md](server.md#the-launch-map)) |
 | `map-world` | the same world map as a whole, scaled by hand to at most 1500 px a side |
 | `marker-<kind>` | the original's map marker sprite, one 32x32 cell a kind: `lodge`, `tent`, `campsite`, `tower`, `interest`, `bait` (the barrel), `feeder` (the broadcast feeder, on purpose also for the goat mineral feeder), `treestand`, `tripod`, `deployabletower` (the deployable hunting tower), `groundblind`, `waterfowlblind`, `climbing` (the climbing gear), `caller` (the electronic caller). `decoy` has no picture yet and is drawn as an icon |
@@ -120,7 +120,7 @@ Which picture of the original fills which slot. **original** means the original'
 | `trophy-<name>` | sample site only. `Competition Trophy` slots are stand-ins (a real competition trophy each); the plain `Trophy <n>` slots stay empty, because nothing says which trophy they are |
 | `trophy-<image>` | the trophy picture with the file name `<image>` |
 | `dog-skill-<skill>-<level>` | `dogskills/<define>_<value>.png`: `<skill>` is the define without `DOG_SKILL_`, `<level>` the value |
-| `dog-trophy-ribbon-<n>` | not recorded |
+| `dog-trophy-ribbon-<n>` | none: the original's ribbon picture is not in the operator's files |
 | `weapon-<name>`, `ammo-<name>` | sample site only: stand-ins of the same kind of weapon, and the ammunition the game's item table lists as fitting it |
 | `collectable-<name>` | a 30 px window of the original's collectable sprite, placed by its `.collectable_<define>` rules; the slot uses the display name. The three old aboriginal knives share one picture. The common mushroom is `ranks/collectibles/common_mush.png`. The gold nugget has none |
 | `sheet-logo`, `sheet-logo-bc` | the original's two score-sheet logos; `-bc` is the one for its record-book species |
