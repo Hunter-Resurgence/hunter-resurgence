@@ -117,12 +117,24 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
     /// <summary>The last sync or look met a 401: the server gives its content to a signed-in player only, and this one was not. The background download then waits for another sign-in.</summary>
     public bool NeedsSignIn { get; private set; }
 
+    /// <summary>The last sync met a file that was not what the list says (a wrong one published, or one changed or removed here): trying again soon would load it whole again.</summary>
+    public bool Corrupt { get; private set; }
+
+    /// <summary>The most a background sync reads, in bytes per second: it goes on for hours beside everything else, so it takes a modest part of the line and of the server's.</summary>
+    internal long BackgroundRate { get; set; } = 2 << 20;
+
+    /// <summary>The list the last good sync finished with: with a <c>content.list</c> that cannot be written, or no folder to hold anything, it still says that nothing is new.</summary>
+    byte[]? done;
+    long rate, paced, pacedFrom;
+
     /// <summary>Brings the folder to the signed list. Null: it is in step (or the server publishes no list: the folder is left alone); else why it was left as it was. <paramref name="progress"/> gets the bytes done and the bytes to download when a download starts and then about once per MiB.
     /// <paramref name="gameRunning"/> is asked at the start and again at the commit boundary, after the last hash. <paramref name="cancel"/> ends the download: the folder stays as it was, what was loaded stays for the next sync. Nothing else limits how long a sync may take. <paramref name="session"/>: the player's sign-in as it is at each request, sent with every request over https; null when signed out. With <paramref name="flocks"/> the add-on <see cref="FlocksAddon"/> is on for the start that follows, so the game is to mount <see cref="FlocksPackage"/> too; else that package is moved out of the folder; when it cannot be (a file of it is held open) it stays mounted and a warning is logged.</summary>
     public async Task<string?> SyncAsync(Func<bool> gameRunning, Action<long, long>? progress = null, bool flocks = false, CancellationToken cancel = default, Func<string?>? session = null, Func<IDisposable?>? background = null)
     {
         Mounted = default;
         NeedsSignIn = false;
+        Corrupt = false;
+        (rate, paced, pacedFrom) = (background is null ? 0 : BackgroundRate, 0, Environment.TickCount64);
         seen.Clear();
         // the game keeps its archives open for the whole session
         if (gameRunning()) { log?.LogInformation("The content packages are not checked: a game runs"); return "a game runs"; }
@@ -144,12 +156,9 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
             }
             catch (InvalidDataException e) { log?.LogWarning("The content packages are not checked: {Why}, nothing in it is touched", e.Message); return "the content folder is a link"; }
             // before the server is asked anything: whatever happens next, the add-on's package is mounted only when this start puts it back
-            using (Turn(background))
-            {
-                Park(ct);
-                Sweep(live, ct);
-                Sweep(Parked, ct);
-            }
+            using (Turn(background)) Park(ct);
+            Sweep(live, ct);  // only retired folders nothing uses: not worth the start lock
+            Sweep(Parked, ct);
             if (signedIn?.Invoke() is { } now && now == bannedSession) throw new HttpRequestException("the server refused this account");
             ReadWholeOnly();
             if (await Get("/content/list", MaxList, ListWithin, ct) is not { } list)
@@ -178,6 +187,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
             var version = packages.Find(p => p.Name == CommunityPackage)?.Version ?? 0;
             Mounted = (version, false);
             Mounted = (version, await Place(flocks && version > 0, add, gameRunning, ct));
+            done = list;
             return null;
         }
         catch (Exception e) when (e is HttpRequestException or IOException or UnauthorizedAccessException or CryptographicException or JsonException or InvalidDataException or OperationCanceledException)
@@ -207,11 +217,13 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
         running = limit;
         signedIn = session;
         NeedsSignIn = false;
+        rate = 0;
         try
         {
             if (signedIn?.Invoke() is { } now && now == bannedSession) throw new HttpRequestException("the server refused this account");
             if (await Get("/content/list", MaxList, ListWithin, limit.Token) is not { } list) return null;
-            if (Directory.Exists(live) && File.Exists(Installed) && FileSwap.ReadAll(Installed).AsSpan().SequenceEqual(list)) return null;
+            if (done is not null && done.AsSpan().SequenceEqual(list)) return null;
+            if (Directory.Exists(live) && File.Exists(Installed) && FileSwap.ReadAll(Installed).AsSpan().SequenceEqual(list) && HasAddon(list)) return null;
             var signature = await Get("/content/list.sig", MaxSignature, ListWithin, limit.Token) ?? throw new InvalidDataException("the list has no signature");
             if (!key.VerifyData(list, signature, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence)) throw new CryptographicException("the list's signature is not valid");
             return list;
@@ -219,8 +231,23 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
         finally { running = null; }
     }
 
+    /// <summary>The add-on's package is loaded after the list is recorded, so a sync that stopped in it left the recorded list without it: by names and sizes, without a hash.</summary>
+    bool HasAddon(byte[] list)
+    {
+        try
+        {
+            var files = FilesOf(Parse(list).Where(p => p.Name == FlocksPackage));
+            var folder = Directory.Exists(Added) ? Added : Parked;
+            return files.Count == 0 || files.All(f => new FileInfo(Path.Combine(folder, f.Name!)) is { Exists: true } i && i.Length == f.Size);
+        }
+        catch (InvalidDataException) { return true; }  // the sync that recorded it took it
+    }
+
     /// <summary>The file whose holder downloads (<see cref="ContentBackground"/>): one download at a time across every launcher of this profile.</summary>
     public string LockPath => live + ".lock";
+
+    /// <summary>What the background download keeps over a restart.</summary>
+    public string StatePath => live + ".background";
 
     /// <summary>For a background sync: the game-start lock around what changes the folder, so that no start runs meanwhile; a start of this launcher (<paramref name="background"/> null) already holds it.</summary>
     static IDisposable? Turn(Func<IDisposable?>? background) =>
@@ -382,10 +409,10 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
             // the commit boundary: every staged file is held (no writer, no delete) while it is hashed and until the renames, then the membership, the folders' identities and the game are looked at once more, after the last hash
             foreach (var f in files)
             {
-                if (new FileInfo(Path.Combine(staging, f.Name!)) is not { LinkTarget: null, Exists: true } info || info.Length != f.Size) throw new InvalidDataException($"{f.Name} changed in the staging folder");
+                if (new FileInfo(Path.Combine(staging, f.Name!)) is not { LinkTarget: null, Exists: true } info || info.Length != f.Size) throw Bad($"{f.Name} changed in the staging folder");
                 var stream = new FileStream(info.FullName, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
                 held.Add(stream);
-                if (!(await Hash(stream, ct)).Equals(f.Sha256, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException($"{f.Name} changed in the staging folder");
+                if (!(await Hash(stream, ct)).Equals(f.Sha256, StringComparison.OrdinalIgnoreCase)) throw Bad($"{f.Name} changed in the staging folder");
             }
             // in this order, with nothing between them and the renames: the game (a process list is the slow one), then what the renames would act on: the staging folder's exact members, its identity, and the content folder itself, held open (nobody can rename it) until just before our own rename
             turn = Turn(background);  // released on the same thread: no await from here to the end of the swap
@@ -402,7 +429,10 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
             stagingDir.Dispose();
             liveDir?.Dispose();
             Reached?.Invoke("release", running!);
-            Swap(target, staging, liveId, ct);
+            var retired = Swap(target, staging, liveId, ct);
+            turn?.Dispose();  // the renames are done: a start need not wait for the cleanup
+            turn = null;
+            if (retired is not null) Remove(new DirectoryInfo(retired), ct, defer: true);
             foreach (var f in files) seen[new FileInfo(Path.Combine(target, f.Name!)).FullName] = f.Sha256!;
             log?.LogInformation("The content packages are up to date in {Folder}: {Count} file(s) downloaded, {Total} in it", Path.GetFileName(target), download.Count, files.Count);
         }
@@ -435,12 +465,13 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
     /// With one, <c>content</c> is renamed to a retired name of its own and the folder that was retired must be the checked one (its identity, on a handle): any other is put back, or kept under a name the sweep does not touch, and never deleted. Then <c>content.new</c> becomes <c>content</c>; when that fails the retired folder is put
     /// back once. A file that a game (or anything) holds open without delete sharing makes the first rename fail with nothing changed. The exception says what the state is. The retired folder is then deleted as far as it can be; what stays is deleted at a later start.
     /// </summary>
-    void Swap(string target, string staging, DirId? checkedLive, CancellationToken ct)
+    /// <returns>The retired folder the caller deletes; null when there was none.</returns>
+    string? Swap(string target, string staging, DirId? checkedLive, CancellationToken ct)
     {
         if (checkedLive is null)
         {
             Directory.Move(staging, target);
-            return;
+            return null;
         }
         var retired = target + ".old-" + Guid.NewGuid().ToString("N")[..8];
         Directory.Move(target, retired);
@@ -461,7 +492,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
                 ? $"the new content folder could not be put in place and the old one was put back: {e.Message}"
                 : $"the new content folder could not be put in place and the old one could not be put back, so the content folder is missing until the next start: {e.Message}", e);
         }
-        Remove(new DirectoryInfo(retired), ct, defer: true);
+        return retired;
     }
 
     static bool PutBack(string from, string to)
@@ -563,11 +594,23 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
     Func<string?>? signedIn;
     string? bannedSession;
 
-    /// <summary>One read of an answer's body, within the stall limit.</summary>
+    InvalidDataException Bad(string why)
+    {
+        Corrupt = true;
+        return new(why);
+    }
+
+    /// <summary>One read of an answer's body, within the stall limit; a background sync's reads are spaced to <see cref="rate"/>.</summary>
     async Task<int> Read(string path, Stream body, byte[] buffer, CancellationTokenSource quiet, CancellationToken ct)
     {
+        if (rate > 0 && paced * 1000 / rate - (Environment.TickCount64 - pacedFrom) is > 0 and var early) await Task.Delay(TimeSpan.FromMilliseconds(early), ct);
         quiet.CancelAfter(stall);
-        try { return await body.ReadAsync(buffer, quiet.Token); }
+        try
+        {
+            var n = await body.ReadAsync(buffer, quiet.Token);
+            paced += n;
+            return n;
+        }
         catch (Exception e) when (e is HttpRequestException or IOException || (e is OperationCanceledException && !ct.IsCancellationRequested)) { throw Break(path, e); }
     }
 
@@ -826,14 +869,14 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
                 for (int n; (n = await Read(f.Name!, body, buffer, quiet, ct)) > 0;)
                 {
                     total += n;
-                    if (total > f.Size) throw new InvalidDataException($"{f.Name} is longer than the list says");
+                    if (total > f.Size) throw Bad($"{f.Name} is longer than the list says");
                     hash.AppendData(buffer, 0, n);
                     await fs.WriteAsync(buffer.AsMemory(0, n), ct);
                     Report(total);
                 }
                 // an answer with a length that ends early fails in the read; one without says nothing, so it is taken for a cut connection
                 if (total < f.Size && answer.Content.Headers.ContentLength is null) throw new Broken($"{f.Name}: the answer ended early");
-                if (total != f.Size || !Convert.ToHexString(hash.GetHashAndReset()).Equals(f.Sha256, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException($"{f.Name} does not match the list (size or SHA-256)");
+                if (total != f.Size || !Convert.ToHexString(hash.GetHashAndReset()).Equals(f.Sha256, StringComparison.OrdinalIgnoreCase)) throw Bad($"{f.Name} does not match the list (size or SHA-256)");
                 log?.LogInformation("Downloaded {File}, {Size} bytes{Resumed}", f.Name, total, resumed ? $" (resumed at {have})" : "");
                 return;
             }

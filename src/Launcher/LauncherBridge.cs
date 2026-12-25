@@ -74,7 +74,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         gamma: (run, pid, running, step, windowed) => Gamma.KeepAsync(Borderless.Win32, env.Gamma, () => Gamma.Read(env.Settings.OptionsFile is { } f ? Path.Combine(GameFiles.AppData, f) : null), pid, running, step, run: run, windowed: windowed), gammaRun: env.Gamma.Begin,
         missionsChanged: running is null ? null : running.NoteMissions, session: () => cookie?.Value) =>
         // a launcher update goes first
-        StartBackgroundContent(updater is null ? null : () => updater.Pending || updater.Checking);
+        StartBackgroundContent(updater is null ? null : () => updater.Pending || updater.Checking, metered: MeteredNetwork.Now);
 
     static ProblemReporter Reporter(LauncherEnv env, ServerCookie? cookie)
     {
@@ -232,7 +232,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     // #1812: the game folder is written by one launcher at a time: a move of its files waits for no start, it is refused while another launcher is starting its game
     FileMove Locked(Func<FileMove> move)
     {
-        using var held = startLock?.Invoke();
+        using var held = TakeStartLock();
         if (startLock is not null && held is null)
         {
             log?.LogWarning("The files were not moved: another launcher is starting the game");
@@ -396,7 +396,8 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         if (startLock is not null)
         {
             using var probe = startLock();
-            if (probe is null)
+            // this launcher's own download swapping the folder is no other launcher: the content step waits for it
+            if (probe is null && background?.Swapping != true)
             {
                 log?.LogWarning("The game is not started: another launcher is starting it");
                 return Result.Fail("Launch.OtherGame");
@@ -405,13 +406,22 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         return isRunning(g.ClientExe) ? WaitForPrevious(g.ClientExe, peek: true) : null;
     }
 
+    /// <summary>The game-start lock, after the moment this launcher's own content download holds it for a swap.</summary>
+    IDisposable? TakeStartLock()
+    {
+        var held = startLock?.Invoke();
+        for (var since = Environment.TickCount64; startLock is not null && held is null && background?.Swapping == true && Environment.TickCount64 - since < 10_000; held = startLock())
+            Thread.Sleep(50);
+        return held;
+    }
+
     Result StartOne(GameLaunch launch)
     {
         var url = launch.Url;
         if (install() is not { } g || !File.Exists(g.ClientExe)) return Result.Fail("Launch.NoGame");
         if (url.Any(c => char.IsWhiteSpace(c) || c == '"')) return Result.Fail("Launch.Failed");
         // #1812: one start at a time on this PC, whichever launcher it is: held from the check of the running game to the end of the start (the Steam retry included), so two launchers never both pass that check
-        using var starting = startLock?.Invoke();
+        using var starting = TakeStartLock();
         if (startLock is not null && starting is null)
         {
             log?.LogWarning("The game is not started: another launcher is starting it");
@@ -668,10 +678,10 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
 
     /// <summary>Lets the content download itself while the launcher is open (<see cref="ContentBackground"/>); nothing without content packages.</summary>
     /// <param name="holdBack">True while something goes first: a launcher update.</param>
-    internal void StartBackgroundContent(Func<bool>? holdBack = null, TimeSpan? every = null, TimeSpan? tick = null)
+    internal void StartBackgroundContent(Func<bool>? holdBack = null, TimeSpan? every = null, TimeSpan? tick = null, Func<bool>? metered = null, TimeSpan? spread = null)
     {
         if (content is null || background is not null) return;
-        background = new(content, () => install() is { } g && isRunning(g.ClientExe), startLock ?? (() => Stream.Null), () => session?.Invoke(), () => StartStateChanged?.Invoke(), holdBack, log, every, tick);
+        background = new(content, () => install() is { } g && isRunning(g.ClientExe), startLock ?? (() => Stream.Null), () => session?.Invoke(), () => StartStateChanged?.Invoke(), holdBack, log, every, tick, metered) { Spread = spread ?? TimeSpan.FromHours(1) };
         _ = background.RunAsync();
     }
 
@@ -684,37 +694,35 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         if (content is null || install() is not { } g || !File.Exists(g.ClientExe)) return null;
         // this launcher is starting while it downloads: a second Play says "already starting" (RefuseStart, StartGame)
         if (Interlocked.Exchange(ref starting, 1) == 1) return null;
+        // a sync that takes a while shows its line, with the button, also before there is a figure (the list, the block lists, the wait for the background download)
+        var slow = new Timer(_ => { if (Interlocked.CompareExchange(ref download, new(new(0, 0)), null) is null) StartStateChanged?.Invoke(); }, null, contentNoticeAfter ?? TimeSpan.FromSeconds(2), Timeout.InfiniteTimeSpan);
         try
         {
+            var cancel = skip = new();  // never disposed: a press that comes late then does nothing
+            // the background download ends first, its swap included: this start shows the window and goes on with what was loaded
+            using var turn = background is null ? null : Task.Run(() => background.YieldAsync(cancel.Token)).GetAwaiter().GetResult();
+            // taken and released on this thread (a mutex), after the background download let it go
             using var held = startLock?.Invoke();
             if (startLock is not null && held is null) { log?.LogInformation("The content packages are not checked: another launcher is starting the game"); return null; }
-            var cancel = skip = new();  // never disposed: a press that comes late then does nothing
-            Task.Run(() => SyncContent(content, g.ClientExe, addons.Contains(ContentPackages.FlocksAddon), cancel.Token)).GetAwaiter().GetResult();
+            var why = Task.Run(() => content.SyncAsync(() => isRunning(g.ClientExe), (done, total) => { download = new(new(done, total)); StartStateChanged?.Invoke(); }, addons.Contains(ContentPackages.FlocksAddon), cancel.Token, session)).GetAwaiter().GetResult();
+            if (turn is not null) turn.Done = why is null;
             var (version, flocks) = content.Mounted;
             // every add-on is in the permanent package; the ducks also need their flocks' package
             return version > 0 ? new(version, [.. addons.Where(a => flocks || a != ContentPackages.FlocksAddon)]) : null;
         }
+        // the content step never fails a start, whatever it throws
+        catch (Exception e)
+        {
+            log?.LogWarning(e, "The content packages were not updated, the game starts anyway");
+            return null;
+        }
         finally
         {
+            slow.DisposeAsync().AsTask().GetAwaiter().GetResult();  // gone, with its callback done, before the line is taken away
+            if (Interlocked.Exchange(ref download, null) is not null) StartStateChanged?.Invoke();
             skip = null;
             Volatile.Write(ref starting, 0);
         }
-    }
-
-    async Task SyncContent(ContentPackages packages, string exe, bool flocks, CancellationToken cancel)
-    {
-        try
-        {
-            // a sync that takes a while shows its line, with the button, also before there is a figure (the list, the block lists); the timer is gone, with its callback done, before the line is taken away
-            await using var slow = new Timer(_ => { if (Interlocked.CompareExchange(ref download, new(new(0, 0)), null) is null) StartStateChanged?.Invoke(); }, null, contentNoticeAfter ?? TimeSpan.FromSeconds(2), Timeout.InfiniteTimeSpan);
-            // the background download ends first: this start shows the window and goes on with what was loaded
-            using var turn = background is null ? null : await background.YieldAsync(cancel);
-            var why = await packages.SyncAsync(() => isRunning(exe), (done, total) => { download = new(new(done, total)); StartStateChanged?.Invoke(); }, flocks, cancel, session);
-            if (turn is not null) turn.Done = why is null;
-        }
-        // the content step never fails a start, whatever it throws
-        catch (Exception e) { log?.LogWarning(e, "The content packages were not updated, the game starts anyway"); }
-        finally { if (Interlocked.Exchange(ref download, null) is not null) StartStateChanged?.Invoke(); }
     }
 
     /// <summary>A text key while a start waits for the previous game or "Close the game" works; null otherwise.</summary>
