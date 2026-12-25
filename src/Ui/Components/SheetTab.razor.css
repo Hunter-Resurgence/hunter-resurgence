@@ -64,6 +64,9 @@ dd { margin: 0; padding: 4px 8px; border: 1px solid #efe6d6; text-align: right; 
 /* phones (#1794): the side column stands under the rows; a table still too wide scrolls inside the sheet */
 @media (max-width: 899px) {
     .sheet { overflow-x: auto; }
+    /* no room beside the antler diagram: the abnormal points tables go below it */
+    .guide:has(.abns) { height: auto; padding-top: calc(300 * var(--u)); }
+    .abns { position: static; width: auto; min-width: 0; padding: 0 4px 4px; }
     .info { flex-direction: column; }
     .aside { width: auto; }
 }
