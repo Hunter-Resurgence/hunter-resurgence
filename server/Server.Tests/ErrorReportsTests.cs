@@ -410,6 +410,9 @@ public class ErrorTrackingTests : StateTestBase
             using var refused = await server.Http.GetAsync(link, TestContext.Current.CancellationToken);
             Assert.Equal((HttpStatusCode.InternalServerError, HttpStatusCode.InternalServerError), (failed.StatusCode, refused.StatusCode));
             Assert.True(refused.Headers.CacheControl?.NoStore);
+            // the website's own picture route refuses the same way
+            using var web = await server.Http.GetAsync("http://web.test/photos/8/avatar.jpg", TestContext.Current.CancellationToken);
+            Assert.Equal((HttpStatusCode.InternalServerError, true), (web.StatusCode, web.Headers.CacheControl?.NoStore));
             await sent.WaitAsync(1);
             await SentrySdk.FlushAsync(TimeSpan.FromSeconds(1));
         }
