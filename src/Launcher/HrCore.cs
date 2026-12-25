@@ -359,6 +359,8 @@ public static class HrCore
         ["empty_fetch"] = ("The game's empty fetch patch is applied", "The game's empty fetch patch is not applied, the game starts without it: {Why}"),
         ["body_remove"] = ("The game's body remove guard is applied", "The game's body remove guard is not applied, the game starts without it: {Why}"),
         ["shot_weapon_name"] = ("The game's shot weapon name patch is applied", "The game's shot weapon name patch is not applied, the game starts without it: {Why}"),
+        ["box_announce"] = ("The game's added items patch is applied", "The game's added items patch is not applied, the game starts without it: {Why}"),
+        ["item_position"] = ("The game's item position guard is applied", "The game's item position guard is not applied, the game starts without it: {Why}"),
         ["help_hint"] = ("The game's help hint patch is applied", "The game's help hint patch is not applied, the game starts without it: {Why}"),
         ["confirm_score"] = ("The game's confirm kill score patch is applied", "The game's confirm kill score patch is not applied, the game starts without it: {Why}"),
         ["predator_self"] = ("The game's own-predator patch is applied", "The game's own-predator patch is not applied, the game starts without it: {Why}"),

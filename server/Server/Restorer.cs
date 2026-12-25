@@ -15,6 +15,9 @@ public static class Restorer
     /// <summary>The account's own-backup restore changed between the caller's check and the write transaction (<see cref="Apply"/>, `checkFill`): nothing was written.</summary>
     internal sealed class FillChangedException : Exception;
 
+    /// <summary>The restore is committed and not all its pictures are stored; the message says what to run.</summary>
+    internal sealed class PicturesNotStoredException(string message, Exception cause) : IOException(message, cause);
+
     /// <summary>The gm$ an account a restore creates has when the zip holds no wallet: a new account starts with the same (`start.wallet` of the facts file). An existing account's wallet is never raised to it (#1473).</summary>
     public const double StartGm = 15000;
 
@@ -44,6 +47,7 @@ public static class Restorer
         var uid = long.Parse(model.Identity.Uid);  // layer A: digits only and a 64-bit id
         var id = target ?? uid;
         var store = state.Store;
+        using var one = state.RestoreLock(id).Enter();  // one restore or delete of the account at a time
         var exists = store.AccountExists(id);
         if (!exists && id != uid)
             throw new RestoreException($"account {id} does not exist (a new account takes the zip's user id)");
@@ -79,6 +83,7 @@ public static class Restorer
     {
         var read = Importer.Read(zipPath, state.Catalogue);
         var store = state.Store;
+        using var one = state.RestoreLock(id).Enter();  // one restore or delete of the account at a time
         if (!store.AccountExists(id)) throw new RestoreException($"account {id} does not exist");
         var kept = Path.Combine(dataDir, "restores", id.ToString(), Sha256(zipPath) + ".zip");
         var copied = !File.Exists(kept);
@@ -140,7 +145,7 @@ public static class Restorer
     static void FetchMissing(State state, Restored read, PictureLinks? links, string linked)
     {
         if (links is not null && state.MissingPictures(read) is { Count: > 0 } missing)
-            links.Fetch(missing, linked, Timeout.InfiniteTimeSpan).GetAwaiter().GetResult();
+            links.Fetch(missing, linked, Timeout.InfiniteTimeSpan).WaitAsync(OperatorCommand.Stop).GetAwaiter().GetResult();
     }
 
     /// <summary>Write the model into the account `current` (created when it does not exist) and keep the zip. finalId: the id
@@ -177,15 +182,20 @@ public static class Restorer
         }
         // the pictures fetched at upload time sit beside the kept zip: under the account's id here, or under the one it had before it adopted the zip's; an archive claim has no zip: the caller's own (`linksZip`)
         var linked = zipPath is null ? linksZip : new[] { kept, Path.Combine(dataDir, "restores", current.ToString(), sha + ".zip") }.Select(PicturesZip).FirstOrDefault(File.Exists);
-        if (zipPath is not null)  // a zip kept with some of its links not fetched (the upload's time budget, or a zip kept before): the rest are fetched now, into the pictures zip beside the kept zip
-        {
-            var target = linked ?? PicturesZip(kept);
-            FetchMissing(state, read, pictureLinks, target);
-            if (File.Exists(target)) linked = target;
-        }
         State.PictureHashes hashes;
         try
         {
+            if (zipPath is not null)  // a zip kept with some of its links not fetched (the upload's time budget, or a zip kept before): the rest are fetched now, into the pictures zip beside the kept zip
+            {
+                var target = linked ?? PicturesZip(kept);
+                FetchMissing(state, read, pictureLinks, target);
+                if (File.Exists(target)) linked = target;
+            }
+            // a user id the restore takes, or a new account of one, holds no pictures of its own: what an earlier account of that id left behind is not inherited. The evidence archives (`evidence/`) are not touched
+            if (state.Online && !store.AccountExists(finalId))
+                lock (state.PhotoLock(finalId))
+                    state.DeleteAllPictures(finalId);
+            OperatorCommand.Stop.ThrowIfCancellationRequested();  // the last point at which a stopping server leaves nothing of the restore behind
             state.FoldRestored(model);  // nothing stored holds a client-side species
             hashes = state.HashPictures(read, current, zipPath, linked, replace: fill is null && !merge);  // before the transaction: it holds the database for writing; it calls the picture store, which can fail
         }
@@ -272,8 +282,17 @@ public static class Restorer
                 File.Move(file, Path.Combine(target, Path.GetFileName(file).Replace($"p{current}-", $"p{finalId}-")), overwrite: true);
             Directory.Delete(reports);
         }
-        var cardNote = finalId != current ? state.MovePhotos(current, finalId) : null;  // the photos taken here follow the account (a name clash keeps the account's own photo); after the local moves: it calls the picture store, and its failure must not leave the reports under the old id
-        var cleanup = state.Unpack(finalId, zipPath is null ? null : kept, zipPath is null ? linksZip : PicturesZip(kept), pictures!);  // last: the files follow the committed rows, and a failure here (the disk) leaves the account restored, its hunterscore updated and its zips under its id; a restore again replaces them
+        string? cardNote, cleanup;
+        try
+        {
+            cardNote = finalId != current ? state.MovePhotos(current, finalId) : null;  // the photos taken here follow the account (a name clash keeps the account's own photo); after the local moves: it calls the picture store, and its failure must not leave the reports under the old id
+            cleanup = state.Unpack(finalId, zipPath is null ? null : kept, zipPath is null ? linksZip : PicturesZip(kept), pictures!);  // last: the files follow the committed rows, and a failure here (the disk) leaves the account restored, its hunterscore updated and its zips under its id; a restore again replaces them
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            var again = zipPath is null ? "" : $". Once the picture store works, run `import pictures {kept} --account {finalId}`";
+            throw new PicturesNotStoredException($"account {finalId} is restored, but not all its pictures are stored: {e.Message}{again}", e);
+        }
         state.RematchShots(finalId);  // the trophy shots kept for the operator may fit the kills the restore brought
         return new(finalId, !exists, sha, string.Join("\n", new[] { report, cardNote, cleanup }.Where(n => !string.IsNullOrEmpty(n))));
     }

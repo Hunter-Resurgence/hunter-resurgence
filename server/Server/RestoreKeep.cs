@@ -109,6 +109,9 @@ public sealed partial class State
         return swapped;
     }
 
+    /// <summary>The summaries of the wallet rows that record a gift of items (their `item_ids`), as a JSON list: the one list for every reader of what was given. A summary may go on with " (in gm$ instead of ...)".</summary>
+    static readonly string GiftSummaries = new JsonArray(ReferralSummary, BugBountySummary, DailyLinkSummary, GrantSummary, SpecialRewardSummary).ToJsonString();
+
     /// <summary>How many copies of each item with an ownership limit, and of each lodge item, the account has from here: its gifts, rewards and purchases (+) and its sales and refunds (-) since a revoke, taken in time order with the count held between 0 and the limit, so a gift
     /// recorded but not handed over (the account had it) adds nothing to a later sale, and the sale of a backup's copy takes nothing from a later gift. Of one second what adds comes first.</summary>
     Dictionary<long, long> OwnedHere(Db con)
@@ -119,8 +122,8 @@ public sealed partial class State
                 ? owed.Lines.Where(l => l.ItemId is not null).Select(l => (Ts: (long)r[1], Item: l.ItemId!.Value, Change: (long)l.Count)) : [])
             .Concat(con.Rows("SELECT ts, item FROM present_prizes WHERE account_id = $a AND gm = 0 AND ts > ?", revoked).Select(r => (Ts: (long)r[0], Item: (long)r[1], Change: 1L)))
             .Concat(con.Rows("SELECT w.ts, j.value, CASE WHEN w.summary LIKE ?3 OR w.summary LIKE ?4 THEN -1 ELSE 1 END FROM wallet_log w, json_each(w.item_ids) j WHERE w.account_id = $a AND w.ts > ?1 AND ((w.summary = ?2 AND w.amount < 0)"
-                             + " OR w.summary LIKE ?3 OR w.summary LIKE ?4 OR substr(w.summary, 1, instr(w.summary || ' (', ' (') - 1) IN (?5, ?6, ?7, ?8))",
-                    revoked, PAYMENT, SOLD + "%", REFUNDED + "%", ReferralSummary, BugBountySummary, DailyLinkSummary, GrantSummary)
+                             + " OR w.summary LIKE ?3 OR w.summary LIKE ?4 OR substr(w.summary, 1, instr(w.summary || ' (', ' (') - 1) IN (SELECT value FROM json_each(?5)))",
+                    revoked, PAYMENT, SOLD + "%", REFUNDED + "%", GiftSummaries)
                 .Select(r => (Ts: (long)r[0], Item: (long)r[1], Change: (long)r[2])));
         var owned = new Dictionary<long, long>();
         foreach (var (_, item, change) in events.OrderBy(e => e.Ts).ThenByDescending(e => e.Change))
@@ -189,9 +192,8 @@ public sealed partial class State
     Dictionary<long, long> GivenUntil(Db con, long until) =>
         RecordedRewards(con, until).Where(l => l.ItemId is not null).Select(l => (Item: l.ItemId!.Value, Count: (long)l.Count))
             .Concat(con.Rows("SELECT item, COUNT(*) FROM present_prizes WHERE account_id = $a AND gm = 0 AND ts <= ? GROUP BY item", until)
-                // a summary may go on with " (in gm$ instead of ...)"
-                .Concat(con.Rows("SELECT j.value, COUNT(*) FROM wallet_log w, json_each(w.item_ids) j WHERE w.account_id = $a AND substr(w.summary, 1, instr(w.summary || ' (', ' (') - 1) IN (?, ?, ?, ?) AND w.ts <= ? GROUP BY j.value",
-                    ReferralSummary, BugBountySummary, DailyLinkSummary, GrantSummary, until))
+                .Concat(con.Rows("SELECT j.value, COUNT(*) FROM wallet_log w, json_each(w.item_ids) j WHERE w.account_id = $a AND substr(w.summary, 1, instr(w.summary || ' (', ' (') - 1) IN (SELECT value FROM json_each(?)) AND w.ts <= ? GROUP BY j.value",
+                    GiftSummaries, until))
                 .Select(r => (Item: (long)r[0]!, Count: (long)r[1]!)))
             .GroupBy(l => l.Item).ToDictionary(g => g.Key, g => g.Sum(l => l.Count));
 

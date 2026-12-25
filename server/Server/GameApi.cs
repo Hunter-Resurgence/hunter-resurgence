@@ -98,8 +98,8 @@ public static class GameApi
             gs.MapExactPost(game, State.UPLOAD_PATH, r => Own(game, r, a =>
                 {
                     var (status, body) = s.UploadReply(a, r.Query, r.Body);
-                    return new(status, [("Content-Type", "application/json; charset=UTF-8")], body, "state");
-                }), (State.PhotoMaxBytes, "{\"error\": {\"code\": 413, \"message\": \"Payload too large\"}}"u8.ToArray()))
+                    return new(status, [("Content-Type", "application/json; charset=UTF-8")], body, "state") { HeldFor = status == 429 ? a : null };
+                }), (State.PhotoMaxBytes, "{\"error\": {\"code\": 413, \"message\": \"Payload too large\"}}"u8.ToArray()), waitsWhileBusy: true)
               .WithName("UploadPhoto").WithSummary("Upload a requested photo (GCS resumable-upload shape)")
               .WithDescription("Target of the `update: 11` URL a heartbeat photo request (event 4) gets. Stores the JPEG in "
                                + "the photos folder, each part once; replies like GCS `storage#object`, 404 for an unknown upload id, a part already stored, a body that is not a JPEG "
@@ -414,7 +414,7 @@ public static class GameApi
                                 + "a player he may see is listed too (his friends, whoever a board shows him); the empty reply for anyone else and an unknown or banned one.")
                .Body<UserForm>(Form).Produces(200, contentType: "application/json");
             api.MapExactPost(game, GALLERY_DELETE, r => !s.Online ? null : Own(game, r, a => new(200, JsonAnyOrigin(),
-                    long.TryParse(FormValue(r, "photo_id"), out var id) && s.DeletePhoto(a, id) ? "true"u8.ToArray() : "false"u8.ToArray(), "state")))
+                    long.TryParse(FormValue(r, "photo_id"), out var id) && TryDeletePhoto(s, a, id) ? "true"u8.ToArray() : "false"u8.ToArray(), "state")))
                .WithName("GalleryDelete").WithSummary("Delete a photo of the player's own gallery")
                .WithDescription("Form `oauth_access_token`, `photo_id`: `true`, or `false` for an id that is not one of the player's own photos.")
                .Body<TokenForm>(Form).Produces(200, contentType: "application/json");
@@ -771,11 +771,34 @@ public static class GameApi
         return new(200, headers, Py.DumpBytes(new JsonObject { ["session_id"] = session, ["network_id"] = network }), "state");
     }
 
+    /// <summary>A reply with <see cref="Reply.HeldFor"/> (a `429` of the photo upload) is not sent at once: the request is held and handled again about every 100 ms (on no thread in between; each try may wait 20 ms for the picture lock) until the handler takes it or <see cref="State.UploadWait"/> is over.</summary>
+    static Func<HttpContext, Task<Reply>> WhileBusy(Game game, Func<HttpContext, Task<Reply>> handle) => async ctx =>
+    {
+        var reply = await handle(ctx);
+        if (reply.HeldFor is not { } account || game.State is not { } state || !state.HoldUpload(account)) return reply;
+        try
+        {
+            var stopping = ctx.RequestServices.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping;
+            var until = Environment.TickCount64 + (long)state.UploadWait.TotalMilliseconds;
+            while (reply.HeldFor is not null && Environment.TickCount64 < until && !stopping.IsCancellationRequested && !ctx.RequestAborted.IsCancellationRequested)
+            {
+                await Task.Delay(100);
+                reply = await handle(ctx);
+            }
+            return reply;
+        }
+        finally
+        {
+            state.ReleaseUpload(account);
+        }
+    };
+
     /// <summary>A POST endpoint that answers only exactly this raw path: routing alone also matches other cases, a
     /// trailing slash, percent-encodings and dot segments. `cap`: a body over its `Max` gets 413 with the JSON `TooLarge`, unread (the request is logged without it); otherwise the limit is set, so a chunked one stops there too.</summary>
-    static RouteHandlerBuilder MapExactPost(this RouteGroupBuilder group, Game game, string path, Func<Req, Reply?> handle, (long Max, byte[] TooLarge)? cap = null)
+    static RouteHandlerBuilder MapExactPost(this RouteGroupBuilder group, Game game, string path, Func<Req, Reply?> handle, (long Max, byte[] TooLarge)? cap = null, bool waitsWhileBusy = false)
     {
         var exact = Handle(game, r => r.Method == "POST" && r.Path == path ? handle(r) : null);
+        if (waitsWhileBusy) exact = WhileBusy(game, exact);
         if (cap is not { } c) return group.MapPost(path, exact);
         // typed, not a bare lambda: a lambda that returns a Task would bind to the RequestDelegate overload, which drops the reply
         Func<HttpContext, Task<Reply>> capped = ctx =>
@@ -788,6 +811,13 @@ public static class GameApi
     }
 
     /// <summary>Counts one call of a write route (<see cref="State.WriteRetryAfter"/>): null, or past the account's cap the 429 `rate_limited` with its `Retry-After`.</summary>
+    // "false" like a photo that is not the player's, at once, while a restore or delete of the account is at work
+    static bool TryDeletePhoto(State state, long account, long photo)
+    {
+        try { return state.DeletePhoto(account, photo, request: true); }
+        catch (AccountBusyException) { return false; }
+    }
+
     static Reply? WriteLimited(State s, long account, State.Write route) => s.WriteRetryAfter(account, route) is var wait and > 0
         ? new(429, [("Content-Type", "application/json"), ("Cache-Control", "no-store"), ("Retry-After", wait.ToString(System.Globalization.CultureInfo.InvariantCulture))],
               Py.DumpBytes(new JsonObject { ["status"] = "rate_limited", ["message"] = wait > 60 ? "Too many requests today: wait until 00:00 UTC." : "Too many requests: wait a minute." }), "state")

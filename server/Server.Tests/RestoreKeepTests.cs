@@ -1043,6 +1043,20 @@ public partial class RestoreKeepTests : StateTestBase
         Assert.Equal((long)lodges, LodgesOfType(780));
     }
 
+    // ---- the special rewards of Hard daily missions (#1518)
+
+    [Fact]
+    public void TestASpecialRewardHeldOnceSurvivesABackupWithItFollowedByOneWithout()
+    {
+        using (var con = state.Store.Open(ME))
+            state.GiveSpecialItem(con, 6101);
+
+        RestoreWith(Copy(6101, 9201));
+        RestoreWith(Other);
+
+        Assert.Single(Owned(6101));
+    }
+
     // ---- the real catalogue's limits
 
     [Theory]

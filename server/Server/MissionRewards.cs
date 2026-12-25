@@ -104,7 +104,8 @@ public sealed partial class State
     /// places in `competition_prizes`. A restore puts them back (<see cref="PutBackTrophies"/>), as it keeps what they stand for.</summary>
     internal List<JsonObject> WonTrophies(Db con)
     {
-        var names = RecordedRewards(con).Where(l => l.Kind == "trophy").Select(l => l.Name).Concat(facts.DailyTrophies.Values.Select(t => t.Name)).ToHashSet();
+        var names = RecordedRewards(con).Where(l => l.Kind == "trophy").Select(l => l.Name).Concat(facts.DailyTrophies.Values.Select(t => t.Name))
+            .Concat(facts.Special?.Steps.Values.Select(s => s.Trophy?.Name).OfType<string>() ?? []).ToHashSet();
         var events = con.Rows("SELECT event FROM event_prizes WHERE account_id = $a").Select(r => (string)r[0]).ToHashSet();
         var places = con.Rows("SELECT competition, place FROM competition_prizes WHERE account_id = $a").Select(r => (Id: (long)r[0], Place: (int)(long)r[1])).ToList();
         bool Won(JsonObject t) => names.Contains(Py.Str(t["name"]))

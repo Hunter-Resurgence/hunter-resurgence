@@ -2216,7 +2216,20 @@
    {"id":2133,"difficulty":3,"title":"Spruce Buck","giver":{"id":6,"alias":"HARLEY_LOVEGROVE","image":"harley_lovegrove.jpg"},"objectives":["Spot a Snowy Spruce Roe Deer in Val-des-Bois", "Then harvest a male Roe Deer in Val-des-Bois"],"event":"christmas","needs_content":true},
    {"id":2134,"difficulty":3,"title":"Solstice Night","giver":{"id":12,"alias":"TAXIDERMIST_MAX","image":"taxidermist_max.jpg"},"objectives":["Spot a Solstice Red Fox in Hirschfelden", "Then harvest a Red Fox in Hirschfelden"],"event":"christmas","needs_content":true}
   ],
-  "event_trophies": {"christmas": {"count":10,"name":"Christmas 2026 Daily","image":"christmas_2026_daily"}}
+  "event_trophies": {"christmas": {"count":10,"name":"Christmas 2026 Daily","image":"christmas_2026_daily"}},
+  "special_rewards": {"difficulty":3,"em":50,"steps":{
+      "5": {"item":1100},
+      "6": {"trophy":{"id":1342,"name":"3 Months of Daily Missions - Trophy","image":"dm_special_trophy_3months"}},
+      "10": {"trophy":{"id":1339,"name":"10 Hard Daily Missions Completed - Trophy","image":"daily_missions_special_reward_hard_10"}},
+      "11": {"item":1101},
+      "12": {"trophy":{"id":1343,"name":"6 Months of Daily Missions - Trophy","image":"dm_special_trophy_6months"}},
+      "15": {"item":1103},
+      "20": {"trophy":{"id":1340,"name":"20 Hard Daily Missions Completed - Trophy","image":"daily_missions_special_reward_hard_20"}},
+      "21": {"item":1102},
+      "23": {"trophy":{"id":1344,"name":"12 Months of Daily Missions - Trophy","image":"dm_special_trophy_12months"}},
+      "29": {"item":1104},
+      "30": {"trophy":{"id":1341,"name":"30 Hard Daily Missions Completed - Trophy","image":"daily_missions_special_reward_hard_30"}}
+  }}
  },
  "store_avatars": [{"item":224,"id":1000024,"name":"Laura Francese","gender":"f"}],
  "trophy_lodge": {
