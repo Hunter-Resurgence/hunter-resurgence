@@ -2809,7 +2809,7 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="Hs.SumCol" xml:space="preserve"><value>Summa</value></data>
   <data name="Hs.RareNote" xml:space="preserve"><value>Viikot ensimmäisen päivän mukaan. Katkoviiva: ei vielä päättynyt, ei mukana summassa.</value></data>
   <data name="Hs.Newcomers" xml:space="preserve"><value>Uudet ja palaavat metsästäjät päivittäin</value></data>
-  <data name="Hs.NewFind" xml:space="preserve"><value>Nyt päivän metsästäjistä {0}/100 on uusia. Ensimmäisten 7 päivän aikana luku oli {1}/100.</value></data>
+  <data name="Hs.NewFind" xml:space="preserve"><value>Nyt päivän metsästäjistä {0}/100 on uusia. Näiden 30 päivän alussa luku oli {1}/100.</value></data>
   <data name="Hs.NewRead" xml:space="preserve"><value>7 viime täyttä päivää: {0} uutta ja {1} palaavaa päivässä.</value></data>
   <data name="Hs.New" xml:space="preserve"><value>Uudet</value></data>
   <data name="Hs.Returning" xml:space="preserve"><value>Palaavat</value></data>

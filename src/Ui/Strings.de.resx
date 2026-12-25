@@ -2809,7 +2809,7 @@ Aus: der Launcher startet es direkt.</value></data>
   <data name="Hs.SumCol" xml:space="preserve"><value>Summe</value></data>
   <data name="Hs.RareNote" xml:space="preserve"><value>Wochen nach ihrem ersten Tag. Gestrichelt: noch nicht vorbei, nicht in der Summe.</value></data>
   <data name="Hs.Newcomers" xml:space="preserve"><value>Neue und wiederkehrende Jäger, Tag für Tag</value></data>
-  <data name="Hs.NewFind" xml:space="preserve"><value>Zurzeit sind {0} von 100 Jägern eines Tages neu. In den ersten 7 Tagen waren es {1} von 100.</value></data>
+  <data name="Hs.NewFind" xml:space="preserve"><value>Zurzeit sind {0} von 100 Jägern eines Tages neu. Zu Beginn dieser 30 Tage waren es {1} von 100.</value></data>
   <data name="Hs.NewRead" xml:space="preserve"><value>Letzte 7 volle Tage: {0} neue und {1} wiederkehrende pro Tag.</value></data>
   <data name="Hs.New" xml:space="preserve"><value>Neu</value></data>
   <data name="Hs.Returning" xml:space="preserve"><value>Wiederkehrend</value></data>

@@ -2809,7 +2809,7 @@ Av: startprogrammet startar det direkt.</value></data>
   <data name="Hs.SumCol" xml:space="preserve"><value>Summa</value></data>
   <data name="Hs.RareNote" xml:space="preserve"><value>Veckor efter första dagen. Streckad: inte slut ännu, ingår inte i summan.</value></data>
   <data name="Hs.Newcomers" xml:space="preserve"><value>Nya och återvändande jägare, dag för dag</value></data>
-  <data name="Hs.NewFind" xml:space="preserve"><value>Nu är {0} av 100 jägare en dag nya. De första 7 dagarna var det {1} av 100.</value></data>
+  <data name="Hs.NewFind" xml:space="preserve"><value>Nu är {0} av 100 jägare en dag nya. I början av de här 30 dagarna var det {1} av 100.</value></data>
   <data name="Hs.NewRead" xml:space="preserve"><value>Senaste 7 hela dagarna: {0} nya och {1} återvändande om dagen.</value></data>
   <data name="Hs.New" xml:space="preserve"><value>Nya</value></data>
   <data name="Hs.Returning" xml:space="preserve"><value>Återvändande</value></data>

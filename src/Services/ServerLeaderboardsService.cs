@@ -10,8 +10,8 @@ namespace Resurgence.Services;
 public sealed class ServerLeaderboardsService(HttpClient http, ServerCookie cookie, ILogger<ServerLeaderboardsService> log) : ILeaderboardsService
 {
     const string Hunterscore = "hunterscore";
-    /// <summary>The boards the server has, in the order of the tabs; the live site offers these only. <c>hunting</c> is the hunting statistics, a page of the boards' strip.</summary>
-    public static readonly string[] Kinds = ["score", "range", Hunterscore, "halloffame", "lanebandit", "bustthrough", "hunting"];
+    /// <summary>The boards the server has, in the order of the tabs; the live site offers these only.</summary>
+    public static readonly string[] Kinds = ["score", "range", Hunterscore, "halloffame", "lanebandit", "bustthrough"];
 
     static bool Species(string kind) => kind is "score" or "range";
 

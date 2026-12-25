@@ -2809,7 +2809,7 @@ Desactivado: el launcher lo inicia directamente.</value></data>
   <data name="Hs.SumCol" xml:space="preserve"><value>Suma</value></data>
   <data name="Hs.RareNote" xml:space="preserve"><value>Semanas por su primer día. Discontinuo: aún no ha terminado, no está en la suma.</value></data>
   <data name="Hs.Newcomers" xml:space="preserve"><value>Cazadores nuevos y que vuelven, día a día</value></data>
-  <data name="Hs.NewFind" xml:space="preserve"><value>Ahora {0} de cada 100 cazadores de un día son nuevos. En los primeros 7 días eran {1} de cada 100.</value></data>
+  <data name="Hs.NewFind" xml:space="preserve"><value>Ahora {0} de cada 100 cazadores de un día son nuevos. Al principio de estos 30 días eran {1} de cada 100.</value></data>
   <data name="Hs.NewRead" xml:space="preserve"><value>Últimos 7 días completos: {0} nuevos y {1} que vuelven al día.</value></data>
   <data name="Hs.New" xml:space="preserve"><value>Nuevos</value></data>
   <data name="Hs.Returning" xml:space="preserve"><value>Vuelven</value></data>

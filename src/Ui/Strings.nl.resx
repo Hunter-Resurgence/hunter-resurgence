@@ -2809,7 +2809,7 @@ Uit: de launcher start het rechtstreeks.</value></data>
   <data name="Hs.SumCol" xml:space="preserve"><value>Som</value></data>
   <data name="Hs.RareNote" xml:space="preserve"><value>Weken naar hun eerste dag. Gestippeld: nog niet voorbij, niet in de som.</value></data>
   <data name="Hs.Newcomers" xml:space="preserve"><value>Nieuwe en terugkerende jagers, dag voor dag</value></data>
-  <data name="Hs.NewFind" xml:space="preserve"><value>Nu zijn {0} van de 100 jagers op een dag nieuw. In de eerste 7 dagen waren dat er {1} van de 100.</value></data>
+  <data name="Hs.NewFind" xml:space="preserve"><value>Nu zijn {0} van de 100 jagers op een dag nieuw. Aan het begin van deze 30 dagen waren dat er {1} van de 100.</value></data>
   <data name="Hs.NewRead" xml:space="preserve"><value>Laatste 7 volle dagen: {0} nieuwe en {1} terugkerende per dag.</value></data>
   <data name="Hs.New" xml:space="preserve"><value>Nieuw</value></data>
   <data name="Hs.Returning" xml:space="preserve"><value>Terugkerend</value></data>

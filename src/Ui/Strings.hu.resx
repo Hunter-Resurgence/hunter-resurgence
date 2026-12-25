@@ -2809,7 +2809,7 @@ Ki: az indító közvetlenül indítja.</value></data>
   <data name="Hs.SumCol" xml:space="preserve"><value>Összeg</value></data>
   <data name="Hs.RareNote" xml:space="preserve"><value>A hetek az első napjuk szerint. Szaggatott: még nem ért véget, nincs az összegben.</value></data>
   <data name="Hs.Newcomers" xml:space="preserve"><value>Új és visszatérő vadászok napról napra</value></data>
-  <data name="Hs.NewFind" xml:space="preserve"><value>Most egy nap 100 vadászából {0} új. Az első 7 napban 100-ból {1} volt.</value></data>
+  <data name="Hs.NewFind" xml:space="preserve"><value>Most egy nap 100 vadászából {0} új. E 30 nap elején 100-ból {1} volt.</value></data>
   <data name="Hs.NewRead" xml:space="preserve"><value>Utolsó 7 teljes nap: naponta {0} új és {1} visszatérő.</value></data>
   <data name="Hs.New" xml:space="preserve"><value>Új</value></data>
   <data name="Hs.Returning" xml:space="preserve"><value>Visszatérő</value></data>

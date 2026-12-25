@@ -2809,7 +2809,7 @@ Av: starteren starter det direkte.</value></data>
   <data name="Hs.SumCol" xml:space="preserve"><value>Sum</value></data>
   <data name="Hs.RareNote" xml:space="preserve"><value>Uker etter første dag. Stiplet: ikke over ennå, ikke med i summen.</value></data>
   <data name="Hs.Newcomers" xml:space="preserve"><value>Nye og tilbakevendende jegere, dag for dag</value></data>
-  <data name="Hs.NewFind" xml:space="preserve"><value>Nå er {0} av 100 jegere en dag nye. De første 7 dagene var det {1} av 100.</value></data>
+  <data name="Hs.NewFind" xml:space="preserve"><value>Nå er {0} av 100 jegere en dag nye. I begynnelsen av disse 30 dagene var det {1} av 100.</value></data>
   <data name="Hs.NewRead" xml:space="preserve"><value>Siste 7 hele dager: {0} nye og {1} tilbakevendende per dag.</value></data>
   <data name="Hs.New" xml:space="preserve"><value>Nye</value></data>
   <data name="Hs.Returning" xml:space="preserve"><value>Tilbakevendende</value></data>

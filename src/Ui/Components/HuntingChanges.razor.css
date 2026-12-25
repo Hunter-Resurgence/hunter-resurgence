@@ -1,0 +1,31 @@
+.changes { container: det / inline-size; margin-top: 22px; }
+.changes h3 { margin: 0 0 4px; font-size: 16px; line-height: 1.2; font-weight: 400; }
+.caveat { margin: 0; font-size: var(--hs-small); }
+table { border-collapse: collapse; width: 100%; margin-top: 6px; }
+th { font-weight: 400; font-size: var(--hs-small); text-align: start; color: var(--fg-body); vertical-align: bottom; padding: 6px 8px; border-bottom: 1px solid var(--surface-6); }
+td { padding: 9px 8px; border-bottom: 1px solid var(--surface-4); vertical-align: top; color: var(--fg-heading); font-size: 16px; }
+tbody tr:last-child td { border-bottom: 0; }
+th.n, td.n { text-align: right; font-variant-numeric: tabular-nums; }
+th.n { width: 99px; }
+th.n.last { width: 138px; }
+td ::deep .up, td ::deep .down { white-space: nowrap; }
+tr.on { background: var(--surface-6); outline: 1px solid var(--fg-body); outline-offset: -1px; }
+tr.on ::deep .flat { color: var(--fg-body); }
+.cbtn { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; min-height: var(--hs-touch); color: var(--fg-heading); overflow-wrap: anywhere; }
+.cbtn:hover .t { text-decoration: underline; }
+.cbtn:focus-visible { outline: 2px solid var(--link-blue); outline-offset: 2px; }
+.cbtn small { display: block; color: var(--fg-body); font-size: var(--hs-small); }
+.cn { display: grid; place-items: center; width: 24px; height: 24px; box-sizing: border-box; border-radius: 50%; border: 1px solid var(--accent); background: var(--bg-column); color: #fff; font-size: var(--hs-small); line-height: 1; font-variant-numeric: tabular-nums; }
+tr.on .cn { background: var(--field-bd); border: 2px solid var(--fg-heading); }
+.wait { font-size: var(--hs-small); line-height: 1.8; color: var(--fg-body); }
+
+@container det (max-width: 560px) {
+    thead { display: none; }
+    tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.5fr); gap: 6px 12px; padding: 12px 8px; border-bottom: 1px solid var(--surface-6); }
+    tbody tr:last-child { border-bottom: 0; }
+    td { border: 0; padding: 0; text-align: start; display: flex; flex-direction: column; min-width: 0; }
+    td.n { text-align: start; }
+    td:first-child { grid-column: 1 / -1; }
+    td[data-l]::before { content: attr(data-l); display: block; font-size: var(--hs-small); color: var(--fg-body); line-height: 1.25; margin-bottom: 2px; }
+    td ::deep .up, td ::deep .down { white-space: normal; }
+}

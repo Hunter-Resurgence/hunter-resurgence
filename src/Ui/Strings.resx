@@ -2809,7 +2809,7 @@ Off: the launcher starts it directly.</value></data>
   <data name="Hs.SumCol" xml:space="preserve"><value>Sum</value></data>
   <data name="Hs.RareNote" xml:space="preserve"><value>Weeks by their first day. Dashed: not over yet, not in the sum.</value></data>
   <data name="Hs.Newcomers" xml:space="preserve"><value>New and returning hunters, day by day</value></data>
-  <data name="Hs.NewFind" xml:space="preserve"><value>Now {0} of 100 hunters on a day are new. In the first 7 days it was {1} of 100.</value></data>
+  <data name="Hs.NewFind" xml:space="preserve"><value>Now {0} of 100 hunters on a day are new. At the start of these 30 days it was {1} of 100.</value></data>
   <data name="Hs.NewRead" xml:space="preserve"><value>Last 7 full days: {0} new and {1} returning a day.</value></data>
   <data name="Hs.New" xml:space="preserve"><value>New</value></data>
   <data name="Hs.Returning" xml:space="preserve"><value>Returning</value></data>

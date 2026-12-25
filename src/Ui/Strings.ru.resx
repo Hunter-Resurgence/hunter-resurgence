@@ -2809,7 +2809,7 @@
   <data name="Hs.SumCol" xml:space="preserve"><value>Сумма</value></data>
   <data name="Hs.RareNote" xml:space="preserve"><value>Недели по первому дню. Пунктир: ещё не закончилась, в сумму не входит.</value></data>
   <data name="Hs.Newcomers" xml:space="preserve"><value>Новые и вернувшиеся охотники по дням</value></data>
-  <data name="Hs.NewFind" xml:space="preserve"><value>Сейчас новичков {0} из 100 охотников за день. В первые 7 дней их было {1} из 100.</value></data>
+  <data name="Hs.NewFind" xml:space="preserve"><value>Сейчас новичков {0} из 100 охотников за день. В начале этих 30 дней их было {1} из 100.</value></data>
   <data name="Hs.NewRead" xml:space="preserve"><value>Последние 7 полных дней: в день новых — {0}, вернувшихся — {1}.</value></data>
   <data name="Hs.New" xml:space="preserve"><value>Новые</value></data>
   <data name="Hs.Returning" xml:space="preserve"><value>Вернувшиеся</value></data>

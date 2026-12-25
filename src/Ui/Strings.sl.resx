@@ -2809,7 +2809,7 @@ Izklopljeno: zaganjalnik jo zažene neposredno.</value></data>
   <data name="Hs.SumCol" xml:space="preserve"><value>Vsota</value></data>
   <data name="Hs.RareNote" xml:space="preserve"><value>Tedni po prvem dnevu. Črtkano: še ni končan, ni v vsoti.</value></data>
   <data name="Hs.Newcomers" xml:space="preserve"><value>Novi in vračajoči se lovci po dnevih</value></data>
-  <data name="Hs.NewFind" xml:space="preserve"><value>Zdaj je od 100 lovcev v enem dnevu {0} novih. V prvih 7 dneh jih je bilo {1} od 100.</value></data>
+  <data name="Hs.NewFind" xml:space="preserve"><value>Zdaj je od 100 lovcev v enem dnevu {0} novih. Na začetku teh 30 dni jih je bilo {1} od 100.</value></data>
   <data name="Hs.NewRead" xml:space="preserve"><value>Zadnjih 7 polnih dni: na dan {0} novih in {1} vračajočih se.</value></data>
   <data name="Hs.New" xml:space="preserve"><value>Novi</value></data>
   <data name="Hs.Returning" xml:space="preserve"><value>Vračajoči se</value></data>

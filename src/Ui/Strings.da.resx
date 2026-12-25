@@ -2809,7 +2809,7 @@ Fra: launcheren starter det direkte.</value></data>
   <data name="Hs.SumCol" xml:space="preserve"><value>Sum</value></data>
   <data name="Hs.RareNote" xml:space="preserve"><value>Uger efter deres første dag. Stiplet: ikke slut endnu, ikke med i summen.</value></data>
   <data name="Hs.Newcomers" xml:space="preserve"><value>Nye og tilbagevendende jægere, dag for dag</value></data>
-  <data name="Hs.NewFind" xml:space="preserve"><value>Nu er {0} ud af 100 jægere på en dag nye. De første 7 dage var det {1} ud af 100.</value></data>
+  <data name="Hs.NewFind" xml:space="preserve"><value>Nu er {0} ud af 100 jægere på en dag nye. I begyndelsen af disse 30 dage var det {1} ud af 100.</value></data>
   <data name="Hs.NewRead" xml:space="preserve"><value>De seneste 7 hele dage: {0} nye og {1} tilbagevendende om dagen.</value></data>
   <data name="Hs.New" xml:space="preserve"><value>Nye</value></data>
   <data name="Hs.Returning" xml:space="preserve"><value>Tilbagevendende</value></data>

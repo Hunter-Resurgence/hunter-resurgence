@@ -2809,7 +2809,7 @@ Vypnuto: launcher ji spustí přímo.</value></data>
   <data name="Hs.SumCol" xml:space="preserve"><value>Součet</value></data>
   <data name="Hs.RareNote" xml:space="preserve"><value>Týdny podle prvního dne. Čárkovaně: ještě neskončil, v součtu není.</value></data>
   <data name="Hs.Newcomers" xml:space="preserve"><value>Noví a vracející se lovci po dnech</value></data>
-  <data name="Hs.NewFind" xml:space="preserve"><value>Teď je ze 100 lovců za den {0} nových. V prvních 7 dnech to bylo {1} ze 100.</value></data>
+  <data name="Hs.NewFind" xml:space="preserve"><value>Teď je ze 100 lovců za den {0} nových. Na začátku těchto 30 dnů to bylo {1} ze 100.</value></data>
   <data name="Hs.NewRead" xml:space="preserve"><value>Posledních 7 celých dnů: za den {0} nových a {1} vracejících se.</value></data>
   <data name="Hs.New" xml:space="preserve"><value>Noví</value></data>
   <data name="Hs.Returning" xml:space="preserve"><value>Vracející se</value></data>

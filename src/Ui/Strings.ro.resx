@@ -2809,7 +2809,7 @@ Dezactivat: launcherul îl pornește direct.</value></data>
   <data name="Hs.SumCol" xml:space="preserve"><value>Total</value></data>
   <data name="Hs.RareNote" xml:space="preserve"><value>Săptămânile după prima zi. Punctat: neîncheiată, nu intră în total.</value></data>
   <data name="Hs.Newcomers" xml:space="preserve"><value>Vânători noi și care revin, zi de zi</value></data>
-  <data name="Hs.NewFind" xml:space="preserve"><value>Acum {0} din 100 de vânători dintr-o zi sunt noi. În primele 7 zile erau {1} din 100.</value></data>
+  <data name="Hs.NewFind" xml:space="preserve"><value>Acum {0} din 100 de vânători dintr-o zi sunt noi. La începutul acestor 30 de zile erau {1} din 100.</value></data>
   <data name="Hs.NewRead" xml:space="preserve"><value>Ultimele 7 zile complete: {0} noi și {1} care revin pe zi.</value></data>
   <data name="Hs.New" xml:space="preserve"><value>Noi</value></data>
   <data name="Hs.Returning" xml:space="preserve"><value>Revin</value></data>

@@ -2809,7 +2809,7 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="Hs.SumCol" xml:space="preserve"><value>Toplam</value></data>
   <data name="Hs.RareNote" xml:space="preserve"><value>Haftalar ilk günlerine göre. Kesik çizgili: henüz bitmedi, toplamda yok.</value></data>
   <data name="Hs.Newcomers" xml:space="preserve"><value>Yeni ve geri dönen avcılar, gün gün</value></data>
-  <data name="Hs.NewFind" xml:space="preserve"><value>Şu an bir gündeki her 100 avcıdan {0} tanesi yeni. İlk 7 günde 100’de {1} idi.</value></data>
+  <data name="Hs.NewFind" xml:space="preserve"><value>Şu an bir gündeki her 100 avcıdan {0} tanesi yeni. Bu 30 günün başında 100’de {1} idi.</value></data>
   <data name="Hs.NewRead" xml:space="preserve"><value>Son 7 tam gün: günde {0} yeni ve {1} geri dönen.</value></data>
   <data name="Hs.New" xml:space="preserve"><value>Yeni</value></data>
   <data name="Hs.Returning" xml:space="preserve"><value>Geri dönen</value></data>

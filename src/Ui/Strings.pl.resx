@@ -2809,7 +2809,7 @@ Wyłączone: launcher uruchamia ją bezpośrednio.</value></data>
   <data name="Hs.SumCol" xml:space="preserve"><value>Suma</value></data>
   <data name="Hs.RareNote" xml:space="preserve"><value>Tygodnie według pierwszego dnia. Linia przerywana: jeszcze trwa, nie wliczony do sumy.</value></data>
   <data name="Hs.Newcomers" xml:space="preserve"><value>Nowi i powracający myśliwi, dzień po dniu</value></data>
-  <data name="Hs.NewFind" xml:space="preserve"><value>Teraz {0} na 100 myśliwych w ciągu dnia to nowi. W pierwszych 7 dniach było to {1} na 100.</value></data>
+  <data name="Hs.NewFind" xml:space="preserve"><value>Teraz {0} na 100 myśliwych w ciągu dnia to nowi. Na początku tych 30 dni było to {1} na 100.</value></data>
   <data name="Hs.NewRead" xml:space="preserve"><value>Ostatnie 7 pełnych dni: dziennie {0} nowych i {1} powracających.</value></data>
   <data name="Hs.New" xml:space="preserve"><value>Nowi</value></data>
   <data name="Hs.Returning" xml:space="preserve"><value>Powracający</value></data>
