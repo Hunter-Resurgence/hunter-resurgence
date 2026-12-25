@@ -549,7 +549,7 @@ public class AccountRequestTests : StateTestBase, IAsyncLifetime
             await Task.Delay(500, TestContext.Current.CancellationToken);
             Assert.False(waiting.IsCompleted);
             state.UploadWait = TimeSpan.FromMilliseconds(200);
-            Assert.Equal(429, (await Upload(urls[1]).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)).Status);  // past the wait: the game tries again
+            Assert.Equal(429, (await Upload(urls[1]).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)).Status);  // past the wait
             release.Set();
             Assert.Equal(200, (await waiting.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)).Status);
         }

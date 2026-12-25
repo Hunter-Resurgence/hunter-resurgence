@@ -855,7 +855,7 @@ public sealed partial class State
     // ponytail: one lock object per account ever seen, never pruned; a few thousand objects
     internal object PhotoLock(long account) => photoLocks.GetOrAdd(account, _ => new());
 
-    /// <summary>How long a game's photo upload is held open while the account's pictures are locked, before the `429` the game tries again a few times.</summary>
+    /// <summary>How long a game's photo upload is held open while the account's pictures are locked, before it is answered `429`.</summary>
     public TimeSpan UploadWait { get; set; } = TimeSpan.FromSeconds(20);
 
     /// <summary>Uploads held open for that now: each holds its body in memory, so there are only so many.</summary>
@@ -3957,7 +3957,7 @@ public sealed partial class State
                 taken = con.Rows("SELECT account_id FROM photos WHERE id = ? AND taker = $a", id).FirstOrDefault();
             if (taken is not null)
                 owner = (long)taken[0];
-            // a restore writing the account's pictures, or a delete, holds the lock: this never waits for it on a thread. The route asks again (GameApi): a 429 sent to the game at once would cost the photo, as it tries only a few times.
+            // a restore writing the account's pictures, or a delete, holds the lock: this never waits for it on a thread. The route asks again (GameApi): a 429 sent to the game at once could cost a picture taken in a hunt.
             // another upload's short hold is waited out
             var pictures = PhotoLock(owner);
             while (!Monitor.TryEnter(pictures, 20))
