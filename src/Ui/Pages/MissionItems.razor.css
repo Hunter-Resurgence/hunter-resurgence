@@ -127,3 +127,27 @@ li.ok { color: #8a8; }
     .guide li { break-inside: avoid; }
 }
 @media (min-width: 1800px) { .tool { grid-template-columns: minmax(340px, 420px) minmax(0, 1fr) minmax(320px, 400px); } }
+
+/* phones (#1794): each pack's boxes take the whole width under its name, the mission's box opens across the pack, and names wrap */
+@media (max-width: 899px) {
+    .web .head, .web .item { grid-template-columns: minmax(0, 1fr) 56px 52px 66px; gap: 0 4px; }
+    .web .item { min-height: 44px; line-height: 20px; }
+    .web .unlocks { grid-template-columns: auto auto minmax(0, 1fr); gap: 4px 8px; }
+    .web .name, .web .fold .ti { white-space: normal; overflow-wrap: anywhere; }
+    .web .pack { grid-template-columns: minmax(0, 1fr); margin-bottom: 10px; }
+    .web .packname { display: flex; align-items: center; justify-content: flex-start; min-height: 44px; text-align: left; }
+    .web .packname .tip { right: auto; left: 0; min-height: 44px; }
+    .web .hide { min-width: 44px; min-height: 44px; }
+    .web .packhead { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+    .web .packhead b:first-child { text-align: left; }
+    .web .packhead label, .web .reserves label { display: flex; align-items: center; min-height: 44px; gap: 6px; }
+    .web .boxes { position: static; gap: 4px; }
+    .web .box { height: 44px; }
+    .web .mtip { right: 0; min-width: 0; max-width: none; }
+    .web .btn, .web .step button { min-height: 44px; }
+    .web .step button { min-width: 44px; }
+    .web .fold { flex-wrap: wrap; align-content: center; min-height: 44px; }
+    .web .fold .ti { flex-basis: 9em; }
+    .web .agenda { padding-inline: 8px; }
+    .web .agendabtns a.btn, .web .fullside > a.btn { display: inline-flex; align-items: center; justify-content: center; }
+}
