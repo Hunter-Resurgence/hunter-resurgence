@@ -52,7 +52,7 @@ public sealed class GameSettingsModalTests : UiContext
     sealed class RendererSpy(bool on = false) : IGameSettingsService
     {
         public int Asked { get; private set; }
-        public Task<GameSettings> ReadAsync() => Task.FromResult(new GameSettings(new(DisplayMode.Borderless, false, new(1920, 1080, 60), 2, 0, 0, 0, 0, false, false, true, true, on), [new(1920, 1080, 60)], 8192));
+        public Task<GameSettings> ReadAsync() => Task.FromResult(new GameSettings(new(DisplayMode.Borderless, false, new(1920, 1080, 60), 2, 0, 0, 0, 0, false, false, true, true, on, 100), [new(1920, 1080, 60)], 8192));
         public Task<RendererProblem?> RendererAsync() { Asked++; return Task.FromResult<RendererProblem?>(new("no Vulkan 1.4 GPU (found: Old 1.3.215)", true)); }
         public Task<Result> SaveAsync(GameOptions options) => Task.FromResult(Result.Success);
         public Task<bool> FirstStartAsync() => Task.FromResult(false);
@@ -211,7 +211,7 @@ public sealed class GameSettingsModalTests : UiContext
 
     sealed class Unreadable(int? memory = null, Task<string>? language = null) : IGameSettingsService
     {
-        public Task<GameSettings> ReadAsync() => Task.FromResult(new GameSettings(new(DisplayMode.Borderless, false, new(1920, 1080, 60), 0, 0, 0, 0, 0, false, false, true, true, false), [new(1920, 1080, 60)], memory ?? 0, memory is null ? "GameSettings.BadFormat" : null));
+        public Task<GameSettings> ReadAsync() => Task.FromResult(new GameSettings(new(DisplayMode.Borderless, false, new(1920, 1080, 60), 0, 0, 0, 0, 0, false, false, true, true, false, 100), [new(1920, 1080, 60)], memory ?? 0, memory is null ? "GameSettings.BadFormat" : null));
         public Task<Result> SaveAsync(GameOptions options) => Task.FromResult(Result.Success);
         public Task<bool> FirstStartAsync() => Task.FromResult(false);
         public Task<string> LanguageAsync() => language ?? Task.FromResult("en_US");
@@ -235,7 +235,7 @@ public sealed class GameSettingsModalTests : UiContext
     sealed class MsaaSpy(int msaa, bool dxvk) : IGameSettingsService
     {
         public GameOptions? Saved { get; private set; }
-        public Task<GameSettings> ReadAsync() => Task.FromResult(new GameSettings(new(DisplayMode.Borderless, false, new(1920, 1080, 60), 2, 0, 0, msaa, 0, false, false, true, true, dxvk), [new(1920, 1080, 60)], 8192));
+        public Task<GameSettings> ReadAsync() => Task.FromResult(new GameSettings(new(DisplayMode.Borderless, false, new(1920, 1080, 60), 2, 0, 0, msaa, 0, false, false, true, true, dxvk, 100), [new(1920, 1080, 60)], 8192));
         public Task<Result> SaveAsync(GameOptions options) { Saved = options; return Task.FromResult(Result.Success); }
         public Task<bool> FirstStartAsync() => Task.FromResult(false);
         public Task<string> LanguageAsync() => Task.FromResult("en_US");
@@ -286,6 +286,20 @@ public sealed class GameSettingsModalTests : UiContext
         cut.Find("#minimize_launcher").Change(false);
         cut.Find(".btn-primary").Click();
         Assert.False((await Services.GetRequiredService<IGameSettingsService>().ReadAsync()).Options.MinimizeLauncher);
+    }
+
+    // #1972: the size of the game's own pages is in the basic part, offers 100, 125 and 150 % and is saved with the other settings
+    [Fact]
+    public async Task ThePageSizeOffersThreeSizesAndIsSaved()
+    {
+        var cut = Render<GameSettingsModal>();
+        var list = cut.Find("#page_size");
+        Assert.Null(list.Closest("details"));
+        Assert.Equal(["100", "125", "150"], list.QuerySelectorAll("option").Select(o => o.GetAttribute("value")));
+        Assert.Equal("100", list.GetAttribute("value"));
+        list.Change("125");
+        cut.Find(".btn-primary").Click();
+        Assert.Equal(125, (await Services.GetRequiredService<IGameSettingsService>().ReadAsync()).Options.PageSize);
     }
 
     // #1637: the Vulkan renderer's box is checked by default, explains itself and is saved with the other settings

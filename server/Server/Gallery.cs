@@ -246,9 +246,11 @@ public sealed partial class State
 
     /// <summary>Delete the account's photo (its row and files): true, false for an id that is not one of the account's photos. Under <see cref="PhotoLock"/>, so an upload of its parts is not in flight: one that comes after finds no row and writes nothing,
     /// and its name is never served other bytes.</summary>
-    public bool DeletePhoto(long account, long photoId)
+    public bool DeletePhoto(long account, long photoId, bool request = false)
     {
-        lock (PhotoLock(account))
+        var gate = PhotoLock(account);
+        if (!request) Monitor.Enter(gate);
+        using var pictures = !request ? new Hold(gate) : PlayerHold(account, gate) ?? throw new AccountBusyException();
         {
             using var con = Con(account);
             var row = con.Rows($"SELECT file, photo_type, COALESCE(file IS NOT NULL AND (photo_type IN ({GalleryTypes}) OR saved IS NOT NULL), 0) FROM photos WHERE account_id = $a AND id = ?", photoId).FirstOrDefault();

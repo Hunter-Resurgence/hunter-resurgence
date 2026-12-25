@@ -36,3 +36,26 @@
 .items .locked .item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .items .locked .tip { visibility: hidden; opacity: 0; position: absolute; top: 100%; inset-inline-end: 0; z-index: var(--z-menu); padding: 5px 10px; border: 1px solid #444; border-radius: var(--r-2); background: #000; color: #fff; font-size: 16px; line-height: 20px; letter-spacing: normal; text-transform: none; text-shadow: none; white-space: nowrap; transition: opacity var(--t-base) var(--ease), visibility var(--t-base); }
 .items .locked:hover .tip, .items .locked:focus-within .tip { visibility: visible; opacity: 1; }
+.fold { display: none; }
+
+/* phones and small tablets (#1794; from 900 px up the entries fit in two lines, above): Hunt now, Store and a button that unfolds the entries as a list under them, in the page's flow, so nothing is covered while it is closed. Targets are 40 px or more; the online counts take a line of their own */
+@media (max-width: 899px) {
+    .web .menu { flex-wrap: wrap; align-items: center; margin-top: 10px; }
+    .web .menu ::deep .p4 { order: 1; justify-content: center; flex-basis: 100%; margin: 0 8px 8px; }
+    .web .hunt-now { margin: 8px 0 8px 6px; }
+    .web .hunt-now > a, .web .menu ::deep .hunt { padding: 10px; }
+    .web .menu ::deep .hunt { margin: 8px 0 8px 6px; }
+    .web .hunt-now ul { top: 40px; max-width: calc(100vw - 16px); }
+    .web .store { height: 40px; margin: 8px 0 8px 32px; padding-block: 10px; padding-inline-end: 14px; }
+    .web .fold { display: block; flex: none; margin-inline-start: auto; }
+    .web .toggle::-webkit-details-marker { display: none; }
+    .web .fold .opened, .web .fold[open] .shut { display: none; }
+    .web .fold[open] .opened { display: inline; }
+    .web .toggle { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-block: 6px; margin-inline-end: 4px; list-style: none; padding: 0; border: 1px solid var(--line-3); border-radius: var(--r-2); background: var(--surface-4); color: #fff; font-size: 20px; cursor: pointer; }
+    .web .items { display: none; order: 2; flex-direction: column; flex-basis: 100%; margin: 0; border-top: 1px solid var(--line-2); line-height: 44px; white-space: normal; }
+    .web .fold[open] ~ .items { display: flex; }
+    .web .menu .items li { margin: 0; }
+    .web .items a, .web .items ::deep a, .web .items .item { display: block; padding: 0 16px; }
+    .web .items a:focus-visible { outline-offset: -2px; }
+    .web .items .locked .tip { top: 0; inset-inline-end: 8px; max-width: 60%; white-space: normal; }
+}
