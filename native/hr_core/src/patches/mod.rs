@@ -17,10 +17,12 @@ pub mod coat_table;
 pub mod confirm_score;
 pub mod content_folder;
 pub mod crash_redirect;
+pub mod cupid_arrow;
 pub mod day_end;
 pub mod decompression;
 pub mod device_lost;
 pub mod dog_answer;
+pub mod dog_in_blind;
 pub mod empty_ammo;
 pub mod empty_fetch;
 pub mod flock_landing;
@@ -131,6 +133,11 @@ pub fn apply_all(
     );
     tell(
         report,
+        "cupid_arrow",
+        cupid_arrow::CupidArrow::KNOWN.apply(game),
+    );
+    tell(
+        report,
         "joint_guard",
         joint_guard::JointGuard::KNOWN.apply(game),
     );
@@ -143,6 +150,11 @@ pub fn apply_all(
         report,
         "body_remove",
         body_remove::BodyRemove::KNOWN.apply(game),
+    );
+    tell(
+        report,
+        "dog_in_blind",
+        dog_in_blind::DogInBlind::KNOWN.apply(game),
     );
     tell(
         report,
@@ -431,9 +443,11 @@ mod tests {
             carcass_feeding::CarcassFeeding,
             coat_table::CoatTable,
             confirm_score::ConfirmScore,
+            cupid_arrow::CupidArrow,
             day_end::DayEnd,
             device_lost::DeviceLost,
             dog_answer::DogAnswer,
+            dog_in_blind::DogInBlind,
             empty_ammo::EmptyAmmo,
             empty_fetch::EmptyFetch,
             flock_landing::FlockLanding,
@@ -489,7 +503,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 48);
+        assert_eq!(fixes.len(), 50);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes

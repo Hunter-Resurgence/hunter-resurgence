@@ -101,7 +101,6 @@
   <data name="Settings.SeasonalEvents" xml:space="preserve"><value>Säsongshändelser</value></data>
   <data name="Events.Info" xml:space="preserve"><value>Medan en säsongshändelse pågår lägger gemenskapsservern till dess djur i spelet och launchern visar dess bilder. Stäng av detta för att spela utan händelsen. Ändringen gäller nästa gång du startar spelet.</value></data>
   <data name="Events.Play" xml:space="preserve"><value>Spela säsongshändelser</value></data>
-  <data name="Events.Off" xml:space="preserve"><value>Händelsen är avstängd för dig: dina jakter har inget av dess innehåll. Slå på "Spela säsongshändelser" för att delta från din nästa jakt.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Inställningen kunde inte sparas. Försök igen.</value></data>
   <data name="Addons.Title" xml:space="preserve"><value>Tillägg</value></data>
   <data name="Addons.NextStart" xml:space="preserve"><value>En ändring gäller från nästa gång spelet startas.</value></data>
@@ -113,47 +112,13 @@
   <data name="Events.Locked" xml:space="preserve"><value>Den här händelsen kan inte stängas av.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Öppna eventet {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Öppna</value></data>
-  <data name="Events.Until" xml:space="preserve"><value>till {0}</value></data>
-  <data name="Events.halloween.Rule" xml:space="preserve"><value>Fäll Halloween Feral Hogs i vilket reservat som helst, själv eller med vänner. Varje svin räknas för hela communityn. Nå {0} svin för att kvalificera dig för communityns priser, som delas ut när eventet slutar.</value></data>
-  <data name="Events.CommunityTitle" xml:space="preserve"><value>Communitymål</value></data>
-  <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Community: {0} svin · {1} kvar till nästa nivå</value></data>
-  <data name="Events.AllReached" xml:space="preserve"><value>Alla priser är nådda! De delas ut när eventet slutar.</value></data>
-  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Belöning för nivå {0}: {1} svin, {2} em$, lykta</value></data>
-  <data name="Events.TierReached" xml:space="preserve"><value>nådd</value></data>
-  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Ditt resultat: {0} svin · {1} kvar för att kvalificera dig</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Kvalificerad för communityns priser!</value></data>
-  <data name="Events.Board" xml:space="preserve"><value>Topplista</value></data>
-  <data name="Events.YourRank" xml:space="preserve"><value>Din placering: {0}</value></data>
-  <data name="Events.NoRank" xml:space="preserve"><value>Du har ingen placering än.</value></data>
   <data name="Events.Competitions" xml:space="preserve"><value>Tävlingar</value></data>
   <data name="Events.CompEnds" xml:space="preserve"><value>Slutar {0}</value></data>
-  <data name="Events.CompStarts" xml:space="preserve"><value>Startar {0}</value></data>
-  <data name="Events.CompOwn" xml:space="preserve"><value>Din placering: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Uppdrag</value></data>
-  <data name="Events.halloween.Count" xml:space="preserve"><value>{0} svin</value></data>
   <data name="Events.halloween.Ammo" xml:space="preserve"><value>I händelsens reservat gör en enda träff med annan ammunition än silver fällningen oetisk (diskvalificerad), även på småvilt och även om silvret avslutar den. Alla besatta djur, även prärievargen och svartsvanshjorten, dör bara av silver i hjärtat eller huvudet, eller genom båda lungorna. Efter andra träffar kan de leva skadade länge, och ett svårt träffat djur stannar och blir stående: avliva det med ett skott i hjärtat eller huvudet.</value></data>
-  <data name="Events.Rule" xml:space="preserve"><value>Fäll eventets djur i vilket av dess reservat som helst, själv eller med vänner. Varje fällning räknas för hela communityn. Nå {0} fällningar för att kvalificera dig för communityns priser, som delas ut när eventet slutar.</value></data>
-  <data name="Events.CommunityLine" xml:space="preserve"><value>Community: {0} fällningar · {1} till nästa nivå</value></data>
-  <data name="Events.OwnScore" xml:space="preserve"><value>Ditt resultat: {0} fällningar · {1} kvar för att kvalificera dig</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Belöning för nivå {0}: {1} fällningar, {2} em$, trofé</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>priset delas inte ut: en högre nivå är nådd</value></data>
-  <data name="Events.Count" xml:space="preserve"><value>{0} fällningar</value></data>
-  <data name="Events.PresentsTitle" xml:space="preserve"><value>Hitta presenterna!</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>Presenter ligger utspridda på alla kartor. Plocka upp ett så betalar det direkt, efter färg.</value></data>
-  <data name="Events.PresentsLine" xml:space="preserve"><value>Community: {0} presenter hittade · {1} kvar till nästa present</value></data>
-  <data name="Events.PresentsAll" xml:space="preserve"><value>Alla presenter är upplåsta!</value></data>
-  <data name="Events.PresentsOwn" xml:space="preserve"><value>Dina presenter: {0} av {1} · {2} till för att få del av presenterna</value></data>
-  <data name="Events.PresentsQualified" xml:space="preserve"><value>Dina presenter: {0} · du får del av varje present som communityn låser upp!</value></data>
-  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Upplåsta presenter läggs i ditt förråd medan du jagar; spelet visar ett meddelande när en kommer.</value></data>
-  <data name="Events.GiftLocked" xml:space="preserve"><value>Låst</value></data>
-  <data name="Events.GiftNext" xml:space="preserve"><value>Nästa</value></data>
-  <data name="Events.GiftUnlocked" xml:space="preserve"><value>Upplåst</value></data>
   <data name="Events.GiftReceived" xml:space="preserve"><value>Mottagen</value></data>
-  <data name="Events.PresentsGifts" xml:space="preserve"><value>Varje jägare med {0} egna presenter får varje present som communityn låser upp.</value></data>
   <data name="Events.Left" xml:space="preserve"><value>{0} kvar</value></data>
-  <data name="Events.LastDay" xml:space="preserve"><value>Sista dagen: slutar {0}</value></data>
-  <data name="Events.Where" xml:space="preserve"><value>Var: {0}</value></data>
-  <data name="Events.AnimalsTitle" xml:space="preserve"><value>Julens djur</value></data>
   <data name="Events.Animal.reindeer" xml:space="preserve"><value>Julren</value></data>
   <data name="Events.Animal.clarice" xml:space="preserve"><value>Clarice</value></data>
   <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Julräv: Eldstad</value></data>
@@ -164,13 +129,11 @@
   <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Julälg: Rimfrost</value></data>
   <data name="Events.Animal.roe" xml:space="preserve"><value>Julrådjur</value></data>
   <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Julrådjur: Snöig gran</value></data>
-  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Ungefär {0} % av renkor</value></data>
-  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Ungefär {0} % av rödrävar</value></data>
-  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Ungefär {0} % av lodjur</value></data>
-  <data name="Events.Rarity.moose" xml:space="preserve"><value>Ungefär {0} % av älgar</value></data>
-  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Ungefär {0} % av rådjursbockar</value></data>
-  <data name="Events.When" xml:space="preserve"><value>Jakten kan starta mellan {0} och {1}.</value></data>
-  <data name="Events.WhenAt" xml:space="preserve"><value>Jakter startar kl. {0}.</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>{0} % av renkor</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>{0} % av rödrävar</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>{0} % av lodjur</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>{0} % av älgar</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>{0} % av bockar</value></data>
   <data name="Events.christmas.Dailies" xml:space="preserve"><value>Ett nytt dagligt uppdrag varje dag. Medan julen pågår är varje dagligt uppdrag ett julärende, i Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Slutför det dagliga uppdraget under 10 dagar av evenemanget för att få trofén ”Christmas 2026 Daily”.</value></data>
   <data name="Events.Colour.Red" xml:space="preserve"><value>Röd</value></data>
   <data name="Events.Colour.Green" xml:space="preserve"><value>Grön</value></data>
@@ -178,13 +141,6 @@
   <data name="Events.Colour.Silver" xml:space="preserve"><value>Silver</value></data>
   <data name="Events.Colour.Purple" xml:space="preserve"><value>Lila</value></data>
   <data name="Events.Colour.Golden" xml:space="preserve"><value>Guld</value></data>
-  <data name="Events.christmas.Rule" xml:space="preserve"><value>Fäll Christmas Reindeer i Hemmeldal, själv eller med vänner. Varje ren räknas för hela communityn. Nå {0} renar för att kvalificera dig för communityns priser, som delas ut när eventet slutar.</value></data>
-  <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Community: {0} renar · {1} till nästa nivå</value></data>
-  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Ditt resultat: {0} renar · {1} kvar för att kvalificera dig</value></data>
-  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Belöning för nivå {0}: {1} renar, {2} em$, trofé</value></data>
-  <data name="Events.christmas.Count" xml:space="preserve"><value>{0} renar</value></data>
-  <data name="Events.Items" xml:space="preserve"><value>Eventets butiksartiklar</value></data>
-  <data name="Events.AmmoOff" xml:space="preserve"><value>Stäng av ”Spela säsongshändelser” för att jaga de vanliga djuren från din nästa jakt. I flerspelarläge gäller värdens inställning.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Händelse pågår: {0}, i {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>alla reservat</value></data>
   <data name="Event.Mark" xml:space="preserve"><value>Säsongshändelse</value></data>
@@ -2510,51 +2466,218 @@ Av: startprogrammet startar det direkt.</value></data>
   <data name="Card.Shadow" xml:space="preserve"><value>Textskugga</value></data>
   <data name="Card.Drag" xml:space="preserve"><value>Dra kortet på bilden eller flytta det med piltangenterna.</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>Kortet kunde inte sparas eller laddas ned. Försök igen.</value></data>
-  <data name="Events.AllChances" xml:space="preserve"><value>Alla chanser</value></data>
-  <data name="Events.AllComps" xml:space="preserve"><value>Alla {0} tävlingar</value></data>
   <data name="Events.AllMaps" xml:space="preserve"><value>Alla kartor</value></data>
-  <data name="Events.AllObjectives" xml:space="preserve"><value>Alla {0} mål</value></data>
-  <data name="Events.AnimalsLede" xml:space="preserve"><value>Särskilda djur lever på händelsens kartor. En chans gäller djuren av den arten.</value></data>
-  <data name="Events.CompWhole" xml:space="preserve"><value>Hela händelsen</value></data>
-  <data name="Events.GiftAt" xml:space="preserve"><value>Också en gemenskapspresent vid {0} presenter</value></data>
-  <data name="Events.GiftsTitle" xml:space="preserve"><value>Gemenskapens presenter</value></data>
-  <data name="Events.HideDone" xml:space="preserve"><value>{0} mål klara · dölj</value></data>
-  <data name="Events.ShowDone" xml:space="preserve"><value>{0} mål klara · visa</value></data>
-  <data name="Events.HighestOnly" xml:space="preserve"><value>Endast den högsta uppnådda nivån betalas ut, inte summan av nivåerna.</value></data>
-  <data name="Events.LiveComps" xml:space="preserve"><value>Pågående tävlingar</value></data>
-  <data name="Events.MissionNo" xml:space="preserve"><value>Uppdrag {0}</value></data>
-  <data name="Events.MyCampaign" xml:space="preserve"><value>Kampanj</value></data>
-  <data name="Events.MyEvent" xml:space="preserve"><value>Min händelse</value></data>
-  <data name="Events.MyNone" xml:space="preserve"><value>ännu ingen</value></data>
-  <data name="Events.christmas.MyCount" xml:space="preserve"><value>Renar</value></data>
-  <data name="Events.halloween.MyCount" xml:space="preserve"><value>Svin</value></data>
-  <data name="Events.MyCount" xml:space="preserve"><value>Fällningar</value></data>
   <data name="Events.DailyDays" xml:space="preserve"><value>{0} av {1} dagar</value></data>
-  <data name="Events.MyQualified" xml:space="preserve"><value>kvalificerad</value></data>
   <data name="Events.CompEndsIn" xml:space="preserve"><value>Slutar om {0}</value></data>
-  <data name="Events.CoatChance" xml:space="preserve"><value>Sällsyntast – {0}: {1} %</value></data>
-  <data name="Events.TopThree" xml:space="preserve"><value>Topp 3</value></data>
-  <data name="Events.MyPresents" xml:space="preserve"><value>Presenter</value></data>
-  <data name="Events.MyReward" xml:space="preserve"><value>Belöning nu</value></data>
+  <data name="Events.NavPresents" xml:space="preserve"><value>Presenter</value></data>
   <data name="Events.Of" xml:space="preserve"><value>{0} av {1}</value></data>
+  <data name="Events.HuntNow" xml:space="preserve"><value>Jaga nu</value></data>
+  <data name="Events.NavCampaign" xml:space="preserve"><value>Kampanj</value></data>
+  <data name="Events.BestPlace" xml:space="preserve"><value>bästa plats {0}</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>Börja jakten mellan {0} och {1}, speltid</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>Börja jakten {0} speltid</value></data>
+  <data name="Events.Settings" xml:space="preserve"><value>Händelseinställningar</value></data>
+  <data name="Events.OffHint" xml:space="preserve"><value>Stäng av för att jaga de vanliga djuren från nästa jakt. I flerspelarläge gäller värdens inställning.</value></data>
+  <data name="Events.OffShort" xml:space="preserve"><value>Händelsen är avstängd för dig.</value></data>
+  <data name="Events.CampaignLede" xml:space="preserve"><value>Ensam eller med vänner.</value></data>
+  <data name="Events.YourHunt" xml:space="preserve"><value>Din jakt</value></data>
+  <data name="Events.Won" xml:space="preserve"><value>Du vann {0}</value></data>
+  <data name="Events.Win" xml:space="preserve"><value>Du vinner {0}</value></data>
+  <data name="Events.PaidAtEnd" xml:space="preserve"><value>Betalas ut när händelsen slutar</value></data>
+  <data name="Events.TopHunters" xml:space="preserve"><value>Toppjägare</value></data>
+  <data name="Events.AllTiers" xml:space="preserve"><value>Alla nivåer är nådda</value></data>
+  <data name="Events.SoFar" xml:space="preserve"><value>{0} hittills</value></data>
+  <data name="Events.Reached" xml:space="preserve"><value>Nådd</value></data>
+  <data name="Events.PickUp" xml:space="preserve"><value>Plocka upp presenter på alla kartor</value></data>
+  <data name="Events.PickUpOn" xml:space="preserve"><value>Plocka upp presenter i {0}</value></data>
+  <data name="Events.PaysAtOnce" xml:space="preserve"><value>Varje present betalar direkt.</value></data>
+  <data name="Events.YourPresents" xml:space="preserve"><value>Dina presenter</value></data>
+  <data name="Events.ColourPays" xml:space="preserve"><value>Vad varje färg betalar</value></data>
+  <data name="Events.CommunityPresents" xml:space="preserve"><value>Communityns presenter</value></data>
+  <data name="Events.GetEvery" xml:space="preserve"><value>Du får alla gemenskapspresenter</value></data>
+  <data name="Events.GotEvery" xml:space="preserve"><value>Du fick alla gemenskapspresenter</value></data>
+  <data name="Events.GiftsArrive" xml:space="preserve"><value>Gåvorna kommer till ditt inventarie medan du jagar.</value></data>
+  <data name="Events.MissionsTitle" xml:space="preserve"><value>Klara uppdragen</value></data>
+  <data name="Events.MissionsDone" xml:space="preserve"><value>Du har klarat uppdragen</value></data>
+  <data name="Events.Next" xml:space="preserve"><value>Nästa</value></data>
+  <data name="Events.AlsoGet" xml:space="preserve"><value>Du får också</value></data>
+  <data name="Events.AlsoGot" xml:space="preserve"><value>Du fick också</value></data>
+  <data name="Events.MissionTrophy" xml:space="preserve"><value>Uppdragstrofé</value></data>
+  <data name="Events.DaysLabel" xml:space="preserve"><value>Dagar med dagligt uppdrag</value></data>
+  <data name="Events.Today" xml:space="preserve"><value>I dag: {0} i {1}, {2}</value></data>
+  <data name="Events.RewardPerDay" xml:space="preserve"><value>Belöning per dag, i gm$</value></data>
+  <data name="Events.OpenDaily" xml:space="preserve"><value>Öppna dagliga uppdrag</value></data>
+  <data name="Events.CompTitle" xml:space="preserve"><value>Slå tredjeplatsen och vinn ett pris</value></data>
+  <data name="Events.CompLede" xml:space="preserve"><value>Varje fällt djur som passar räknas.</value></data>
+  <data name="Events.CompRunning" xml:space="preserve"><value>Pågår nu</value></data>
+  <data name="Events.CompLater" xml:space="preserve"><value>Kommande och avslutade</value></data>
+  <data name="Events.ColCompetition" xml:space="preserve"><value>Tävling</value></data>
+  <data name="Events.ColThird" xml:space="preserve"><value>Tredje plats</value></data>
+  <data name="Events.ColPrizeEm" xml:space="preserve"><value>Pris för 1 / 2 / 3, i em$</value></data>
+  <data name="Events.ColPrize" xml:space="preserve"><value>Pris för 1 / 2 / 3</value></data>
+  <data name="Events.ColEnds" xml:space="preserve"><value>Slutar om</value></data>
+  <data name="Events.ColWhat" xml:space="preserve"><value>Vad som räknas</value></data>
+  <data name="Events.ColDate" xml:space="preserve"><value>Datum</value></data>
+  <data name="Events.ColResult" xml:space="preserve"><value>Pris eller resultat</value></data>
+  <data name="Events.EndsInAfter" xml:space="preserve"><value>slutar om {0}</value></data>
+  <data name="Events.StartsOn" xml:space="preserve"><value>startar {0}</value></data>
+  <data name="Events.EndedOn" xml:space="preserve"><value>slutade {0}</value></data>
+  <data name="Events.Pair" xml:space="preserve"><value>{0}, {1}</value></data>
+  <data name="Events.PlaceValue" xml:space="preserve"><value>{0}, {1}</value></data>
+  <data name="Events.YouCame" xml:space="preserve"><value>Du kom {0}: {1}</value></data>
+  <data name="Events.YouCameOnly" xml:space="preserve"><value>Du kom {0}</value></data>
+  <data name="Events.PickMap" xml:space="preserve"><value>Välj en karta och se dess djur</value></data>
+  <data name="Events.MapsLabel" xml:space="preserve"><value>Karta</value></data>
+  <data name="Events.Chances" xml:space="preserve"><value>Chanser</value></data>
+  <data name="Events.ChanceNote" xml:space="preserve"><value>Chansen är den andel djuret har på sina kartor.</value></data>
+  <data name="Events.Classic" xml:space="preserve"><value>Klassisk</value></data>
+  <data name="Events.Every.moose" xml:space="preserve"><value>varje älg</value></data>
+  <data name="Events.Every.roe" xml:space="preserve"><value>varje rådjur</value></data>
+  <data name="Events.StoreNote" xml:space="preserve"><value>Till salu så länge händelsen pågår.</value></data>
+  <data name="Events.AlsoMission" xml:space="preserve"><value>Också uppdragsbelöning</value></data>
+  <data name="Events.AndGift" xml:space="preserve"><value>och gemenskapspresent</value></data>
+  <data name="Events.AlsoGift" xml:space="preserve"><value>Också en gemenskapspresent</value></data>
+  <data name="Events.Ordinal.One" xml:space="preserve"><value>{0}:a</value></data>
+  <data name="Events.Ordinal.Two" xml:space="preserve"><value>{0}:e</value></data>
+  <data name="Events.Ordinal.Few" xml:space="preserve"><value>{0}:e</value></data>
+  <data name="Events.Ordinal.Other" xml:space="preserve"><value>{0}:e</value></data>
+  <data name="Events.CampaignTitle" xml:space="preserve"><value>Jaga händelsens djur i {0}</value></data>
+  <data name="Events.CampaignTitleAnywhere" xml:space="preserve"><value>Jaga händelsens djur</value></data>
+  <data name="Events.christmas.CampaignTitle" xml:space="preserve"><value>Jaga julrenar i {0}</value></data>
+  <data name="Events.christmas.CampaignTitleAnywhere" xml:space="preserve"><value>Jaga julrenar</value></data>
+  <data name="Events.halloween.CampaignTitle" xml:space="preserve"><value>Jaga Halloween Feral Hogs i {0}</value></data>
+  <data name="Events.halloween.CampaignTitleAnywhere" xml:space="preserve"><value>Jaga Halloween Feral Hogs</value></data>
+  <data name="Events.CommunityLabel" xml:space="preserve"><value>Communityns djur</value></data>
+  <data name="Events.christmas.CommunityLabel" xml:space="preserve"><value>Communityns renar</value></data>
+  <data name="Events.YourLabel" xml:space="preserve"><value>Dina djur</value></data>
+  <data name="Events.christmas.YourLabel" xml:space="preserve"><value>Dina renar</value></data>
+  <data name="Events.StoreTitle" xml:space="preserve"><value>Köp händelsens föremål</value></data>
+  <data name="Events.christmas.StoreTitle" xml:space="preserve"><value>Köp julföremålen</value></data>
+  <data name="Events.halloween.StoreTitle" xml:space="preserve"><value>Köp Halloween-föremålen</value></data>
+  <data name="Events.TrophyWon" xml:space="preserve"><value>Du vann trofén</value></data>
+  <data name="Events.christmas.TrophyWon" xml:space="preserve"><value>Du vann rävtrofén</value></data>
+  <data name="Events.Animals.One" xml:space="preserve"><value>{0} djur</value></data>
+  <data name="Events.Animals.Two" xml:space="preserve"><value>{0} djur</value></data>
+  <data name="Events.Animals.Few" xml:space="preserve"><value>{0} djur</value></data>
+  <data name="Events.Animals.Many" xml:space="preserve"><value>{0} djur</value></data>
+  <data name="Events.Animals.Other" xml:space="preserve"><value>{0} djur</value></data>
+  <data name="Events.christmas.Animals.One" xml:space="preserve"><value>{0} ren</value></data>
+  <data name="Events.christmas.Animals.Two" xml:space="preserve"><value>{0} renar</value></data>
+  <data name="Events.christmas.Animals.Few" xml:space="preserve"><value>{0} renar</value></data>
+  <data name="Events.christmas.Animals.Many" xml:space="preserve"><value>{0} renar</value></data>
+  <data name="Events.christmas.Animals.Other" xml:space="preserve"><value>{0} renar</value></data>
+  <data name="Events.ToWin.One" xml:space="preserve"><value>{0} djur till för att vinna {1}</value></data>
+  <data name="Events.ToWin.Two" xml:space="preserve"><value>{0} djur till för att vinna {1}</value></data>
+  <data name="Events.ToWin.Few" xml:space="preserve"><value>{0} djur till för att vinna {1}</value></data>
+  <data name="Events.ToWin.Many" xml:space="preserve"><value>{0} djur till för att vinna {1}</value></data>
+  <data name="Events.ToWin.Other" xml:space="preserve"><value>{0} djur till för att vinna {1}</value></data>
+  <data name="Events.christmas.ToWin.One" xml:space="preserve"><value>{0} ren till för att vinna {1}</value></data>
+  <data name="Events.christmas.ToWin.Two" xml:space="preserve"><value>{0} renar till för att vinna {1}</value></data>
+  <data name="Events.christmas.ToWin.Few" xml:space="preserve"><value>{0} renar till för att vinna {1}</value></data>
+  <data name="Events.christmas.ToWin.Many" xml:space="preserve"><value>{0} renar till för att vinna {1}</value></data>
+  <data name="Events.christmas.ToWin.Other" xml:space="preserve"><value>{0} renar till för att vinna {1}</value></data>
+  <data name="Events.ToQualify.One" xml:space="preserve"><value>{0} djur till för att kvalificera dig</value></data>
+  <data name="Events.ToQualify.Two" xml:space="preserve"><value>{0} djur till för att kvalificera dig</value></data>
+  <data name="Events.ToQualify.Few" xml:space="preserve"><value>{0} djur till för att kvalificera dig</value></data>
+  <data name="Events.ToQualify.Many" xml:space="preserve"><value>{0} djur till för att kvalificera dig</value></data>
+  <data name="Events.ToQualify.Other" xml:space="preserve"><value>{0} djur till för att kvalificera dig</value></data>
+  <data name="Events.christmas.ToQualify.One" xml:space="preserve"><value>{0} ren till för att kvalificera dig</value></data>
+  <data name="Events.christmas.ToQualify.Two" xml:space="preserve"><value>{0} renar till för att kvalificera dig</value></data>
+  <data name="Events.christmas.ToQualify.Few" xml:space="preserve"><value>{0} renar till för att kvalificera dig</value></data>
+  <data name="Events.christmas.ToQualify.Many" xml:space="preserve"><value>{0} renar till för att kvalificera dig</value></data>
+  <data name="Events.christmas.ToQualify.Other" xml:space="preserve"><value>{0} renar till för att kvalificera dig</value></data>
+  <data name="Events.Raise.One" xml:space="preserve"><value>{0} djur till höjer priset till {1}</value></data>
+  <data name="Events.Raise.Two" xml:space="preserve"><value>{0} djur till höjer priset till {1}</value></data>
+  <data name="Events.Raise.Few" xml:space="preserve"><value>{0} djur till höjer priset till {1}</value></data>
+  <data name="Events.Raise.Many" xml:space="preserve"><value>{0} djur till höjer priset till {1}</value></data>
+  <data name="Events.Raise.Other" xml:space="preserve"><value>{0} djur till höjer priset till {1}</value></data>
+  <data name="Events.christmas.Raise.One" xml:space="preserve"><value>{0} ren till höjer priset till {1}</value></data>
+  <data name="Events.christmas.Raise.Two" xml:space="preserve"><value>{0} renar till höjer priset till {1}</value></data>
+  <data name="Events.christmas.Raise.Few" xml:space="preserve"><value>{0} renar till höjer priset till {1}</value></data>
+  <data name="Events.christmas.Raise.Many" xml:space="preserve"><value>{0} renar till höjer priset till {1}</value></data>
+  <data name="Events.christmas.Raise.Other" xml:space="preserve"><value>{0} renar till höjer priset till {1}</value></data>
+  <data name="Events.OfCount.One" xml:space="preserve"><value>{0} av {1} djur</value></data>
+  <data name="Events.OfCount.Two" xml:space="preserve"><value>{0} av {1} djur</value></data>
+  <data name="Events.OfCount.Few" xml:space="preserve"><value>{0} av {1} djur</value></data>
+  <data name="Events.OfCount.Many" xml:space="preserve"><value>{0} av {1} djur</value></data>
+  <data name="Events.OfCount.Other" xml:space="preserve"><value>{0} av {1} djur</value></data>
+  <data name="Events.christmas.OfCount.One" xml:space="preserve"><value>{0} av {1} ren</value></data>
+  <data name="Events.christmas.OfCount.Two" xml:space="preserve"><value>{0} av {1} renar</value></data>
+  <data name="Events.christmas.OfCount.Few" xml:space="preserve"><value>{0} av {1} renar</value></data>
+  <data name="Events.christmas.OfCount.Many" xml:space="preserve"><value>{0} av {1} renar</value></data>
+  <data name="Events.christmas.OfCount.Other" xml:space="preserve"><value>{0} av {1} renar</value></data>
+  <data name="Events.Needed.One" xml:space="preserve"><value>{0}, {1} krävdes</value></data>
+  <data name="Events.Needed.Two" xml:space="preserve"><value>{0}, {1} krävdes</value></data>
+  <data name="Events.Needed.Few" xml:space="preserve"><value>{0}, {1} krävdes</value></data>
+  <data name="Events.Needed.Many" xml:space="preserve"><value>{0}, {1} krävdes</value></data>
+  <data name="Events.Needed.Other" xml:space="preserve"><value>{0}, {1} krävdes</value></data>
+  <data name="Events.PresentsCount.One" xml:space="preserve"><value>{0} present</value></data>
+  <data name="Events.PresentsCount.Two" xml:space="preserve"><value>{0} presenter</value></data>
+  <data name="Events.PresentsCount.Few" xml:space="preserve"><value>{0} presenter</value></data>
+  <data name="Events.PresentsCount.Many" xml:space="preserve"><value>{0} presenter</value></data>
+  <data name="Events.PresentsCount.Other" xml:space="preserve"><value>{0} presenter</value></data>
+  <data name="Events.PresentsOf.One" xml:space="preserve"><value>{0} av {1} present</value></data>
+  <data name="Events.PresentsOf.Two" xml:space="preserve"><value>{0} av {1} presenter</value></data>
+  <data name="Events.PresentsOf.Few" xml:space="preserve"><value>{0} av {1} presenter</value></data>
+  <data name="Events.PresentsOf.Many" xml:space="preserve"><value>{0} av {1} presenter</value></data>
+  <data name="Events.PresentsOf.Other" xml:space="preserve"><value>{0} av {1} presenter</value></data>
+  <data name="Events.PresentsToGet.One" xml:space="preserve"><value>{0} present till för alla gemenskapspresenter</value></data>
+  <data name="Events.PresentsToGet.Two" xml:space="preserve"><value>{0} presenter till för alla gemenskapspresenter</value></data>
+  <data name="Events.PresentsToGet.Few" xml:space="preserve"><value>{0} presenter till för alla gemenskapspresenter</value></data>
+  <data name="Events.PresentsToGet.Many" xml:space="preserve"><value>{0} presenter till för alla gemenskapspresenter</value></data>
+  <data name="Events.PresentsToGet.Other" xml:space="preserve"><value>{0} presenter till för alla gemenskapspresenter</value></data>
+  <data name="Events.PresentsUnlock.One" xml:space="preserve"><value>{0} present till låser upp {1}</value></data>
+  <data name="Events.PresentsUnlock.Two" xml:space="preserve"><value>{0} presenter till låser upp {1}</value></data>
+  <data name="Events.PresentsUnlock.Few" xml:space="preserve"><value>{0} presenter till låser upp {1}</value></data>
+  <data name="Events.PresentsUnlock.Many" xml:space="preserve"><value>{0} presenter till låser upp {1}</value></data>
+  <data name="Events.PresentsUnlock.Other" xml:space="preserve"><value>{0} presenter till låser upp {1}</value></data>
+  <data name="Events.ObjectivesToWin.One" xml:space="preserve"><value>{0} mål till för att vinna {1}</value></data>
+  <data name="Events.ObjectivesToWin.Two" xml:space="preserve"><value>{0} mål till för att vinna {1}</value></data>
+  <data name="Events.ObjectivesToWin.Few" xml:space="preserve"><value>{0} mål till för att vinna {1}</value></data>
+  <data name="Events.ObjectivesToWin.Many" xml:space="preserve"><value>{0} mål till för att vinna {1}</value></data>
+  <data name="Events.ObjectivesToWin.Other" xml:space="preserve"><value>{0} mål till för att vinna {1}</value></data>
+  <data name="Events.ObjectivesToFinish.One" xml:space="preserve"><value>{0} mål kvar för att klara uppdraget</value></data>
+  <data name="Events.ObjectivesToFinish.Two" xml:space="preserve"><value>{0} mål kvar för att klara uppdraget</value></data>
+  <data name="Events.ObjectivesToFinish.Few" xml:space="preserve"><value>{0} mål kvar för att klara uppdraget</value></data>
+  <data name="Events.ObjectivesToFinish.Many" xml:space="preserve"><value>{0} mål kvar för att klara uppdraget</value></data>
+  <data name="Events.ObjectivesToFinish.Other" xml:space="preserve"><value>{0} mål kvar för att klara uppdraget</value></data>
+  <data name="Events.ObjectivesOf.One" xml:space="preserve"><value>{0} av {1} mål</value></data>
+  <data name="Events.ObjectivesOf.Two" xml:space="preserve"><value>{0} av {1} mål</value></data>
+  <data name="Events.ObjectivesOf.Few" xml:space="preserve"><value>{0} av {1} mål</value></data>
+  <data name="Events.ObjectivesOf.Many" xml:space="preserve"><value>{0} av {1} mål</value></data>
+  <data name="Events.ObjectivesOf.Other" xml:space="preserve"><value>{0} av {1} mål</value></data>
+  <data name="Events.AnimalsIn.One" xml:space="preserve"><value>{0} djur i {1}</value></data>
+  <data name="Events.AnimalsIn.Two" xml:space="preserve"><value>{0} djur i {1}</value></data>
+  <data name="Events.AnimalsIn.Few" xml:space="preserve"><value>{0} djur i {1}</value></data>
+  <data name="Events.AnimalsIn.Many" xml:space="preserve"><value>{0} djur i {1}</value></data>
+  <data name="Events.AnimalsIn.Other" xml:space="preserve"><value>{0} djur i {1}</value></data>
+  <data name="Events.DaysToTrophy.One" xml:space="preserve"><value>{0} dag till för att vinna trofén</value></data>
+  <data name="Events.DaysToTrophy.Two" xml:space="preserve"><value>{0} dagar till för att vinna trofén</value></data>
+  <data name="Events.DaysToTrophy.Few" xml:space="preserve"><value>{0} dagar till för att vinna trofén</value></data>
+  <data name="Events.DaysToTrophy.Many" xml:space="preserve"><value>{0} dagar till för att vinna trofén</value></data>
+  <data name="Events.DaysToTrophy.Other" xml:space="preserve"><value>{0} dagar till för att vinna trofén</value></data>
+  <data name="Events.christmas.DaysToTrophy.One" xml:space="preserve"><value>{0} dag till för att vinna rävtrofén</value></data>
+  <data name="Events.christmas.DaysToTrophy.Two" xml:space="preserve"><value>{0} dagar till för att vinna rävtrofén</value></data>
+  <data name="Events.christmas.DaysToTrophy.Few" xml:space="preserve"><value>{0} dagar till för att vinna rävtrofén</value></data>
+  <data name="Events.christmas.DaysToTrophy.Many" xml:space="preserve"><value>{0} dagar till för att vinna rävtrofén</value></data>
+  <data name="Events.christmas.DaysToTrophy.Other" xml:space="preserve"><value>{0} dagar till för att vinna rävtrofén</value></data>
+  <data name="Events.TrophyNeeds.One" xml:space="preserve"><value>Trofén kräver {0} dag</value></data>
+  <data name="Events.TrophyNeeds.Two" xml:space="preserve"><value>Trofén kräver {0} dagar</value></data>
+  <data name="Events.TrophyNeeds.Few" xml:space="preserve"><value>Trofén kräver {0} dagar</value></data>
+  <data name="Events.TrophyNeeds.Many" xml:space="preserve"><value>Trofén kräver {0} dagar</value></data>
+  <data name="Events.TrophyNeeds.Other" xml:space="preserve"><value>Trofén kräver {0} dagar</value></data>
+  <data name="Events.christmas.TrophyNeeds.One" xml:space="preserve"><value>Rävtrofén kräver {0} dag</value></data>
+  <data name="Events.christmas.TrophyNeeds.Two" xml:space="preserve"><value>Rävtrofén kräver {0} dagar</value></data>
+  <data name="Events.christmas.TrophyNeeds.Few" xml:space="preserve"><value>Rävtrofén kräver {0} dagar</value></data>
+  <data name="Events.christmas.TrophyNeeds.Many" xml:space="preserve"><value>Rävtrofén kräver {0} dagar</value></data>
+  <data name="Events.christmas.TrophyNeeds.Other" xml:space="preserve"><value>Rävtrofén kräver {0} dagar</value></data>
   <data name="Events.OpenStore" xml:space="preserve"><value>Öppna i butiken</value></data>
-  <data name="Events.RewardItems" xml:space="preserve"><value>föremål</value></data>
-  <data name="Events.RewardNow" xml:space="preserve"><value>Belöning nu: {0} em$ · bara högsta nivån</value></data>
-  <data name="Events.RewardNowShort" xml:space="preserve"><value>Belöning nu: {0} em$</value></data>
-  <data name="Events.Setting" xml:space="preserve"><value>Inställning</value></data>
-  <data name="Events.StoreLede" xml:space="preserve"><value>Händelsens föremål, så länge den pågår.</value></data>
   <data name="Events.TabAnimals" xml:space="preserve"><value>Djur</value></data>
-  <data name="Events.TabCampaign" xml:space="preserve"><value>Kampanj och presenter</value></data>
-  <data name="Events.TabOverview" xml:space="preserve"><value>Översikt</value></data>
   <data name="Events.TabStore" xml:space="preserve"><value>Butik</value></data>
-  <data name="Events.ToNext" xml:space="preserve"><value>{0} till nästa nivå</value></data>
-  <data name="Events.WhereTitle" xml:space="preserve"><value>Var man jagar</value></data>
   <data name="Events.Coat.midnight" xml:space="preserve"><value>Midnatt</value></data>
   <data name="Events.Coat.nordic" xml:space="preserve"><value>Nordisk</value></data>
   <data name="Events.Coat.frost" xml:space="preserve"><value>Frost</value></data>
   <data name="Events.Coat.royal" xml:space="preserve"><value>Kunglig</value></data>
   <data name="Events.Coat.common" xml:space="preserve"><value>Vanlig</value></data>
   <data name="Events.Coat.clarice" xml:space="preserve"><value>Clarice-päls</value></data>
-  <data name="Events.Replaces.moose" xml:space="preserve"><value>Ersätter alla älgar på sina kartor</value></data>
-  <data name="Events.Replaces.roe" xml:space="preserve"><value>Ersätter alla rådjur på sina kartor</value></data>
 </root>
