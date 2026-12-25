@@ -13,11 +13,13 @@ These apply to every file and every commit message:
 
 ## Docs
 
+These rules are for the pages of `docs/`, except the decision records (`docs/adr/`) and the agents' working rules (`docs/agents/`), which may name code.
+
 - Docs are for people: players, the operator, new contributors. A page says at its top who it is for.
 - A page holds what something is for, how to do a task (install, run, deploy, back up, recover), a promise to players, or an outside limit. It changes rarely.
 - A page has no code excerpts, class or function names, line references, or copied lists of settings, fields or endpoints: link to the source file or folder instead. Commands a person types stay.
 - The code says how it works. A comment says why, where the code cannot show it: an odd value or order, what the game client needs, a trap that broke before.
-- A choice between real alternatives gets a decision record in `docs/adr/`. An accepted record is replaced by a new one, not rewritten.
+- A choice between real alternatives gets a decision record in `docs/adr/`. A later change of mind gets a new record, and the old one only gains a note that names it.
 - A pull request changes a page only when a person must do or know something different. When a change makes a sentence there wrong and nobody needs it, delete the sentence.
 
 The large component pages (`docs/server.md`, `docs/launcher.md` and others) are older than these rules and are being cut down to them. Before deleting text there, move a reason found nowhere else into a comment beside the code.

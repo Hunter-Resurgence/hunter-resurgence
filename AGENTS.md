@@ -7,8 +7,8 @@ This is a public repo. The rules in [CONTRIBUTING.md](CONTRIBUTING.md#rules) app
 - The project's words are defined in `GLOSSARY.md`. Use them in code, docs, issues and commits.
 - How to build, test and release, and what CI does: `CONTRIBUTING.md`.
 - Learn how something works from its code, comments and tests: `server/` (the community server), `src/Launcher`, `src/Web` (the website), `src/Ui` (the pages both share), `src/Services`, `src/Restore`, `native/` (the game fixes), `tools/`, `deploy/`.
-- `docs/` is for people and does not describe the code for you. Read a page there only to run its steps (a deploy, a recovery), or to change that page. Decision records in `docs/adr/` do bind you.
-- The large pages are still being cut down, and some hold a reason the code lacks. Before you remove or change something that looks odd, search `docs/` for its name; if the reason is there, move it into a comment beside the code.
+- The pages in `docs/` are for people and do not describe the code for you. Read one to run its steps (a deploy, a recovery), to change it, or where a comment or rule sends you to it. The decision records in `docs/adr/` and the working rules in `docs/agents/` are for you too.
+- The large pages are still being cut down, and some hold a reason the code lacks. Before you remove or change something that looks odd, search `docs/` for its name; if the reason is there, copy it into a comment beside the code and leave the page as it is.
 - Write docs by the rules in [CONTRIBUTING.md](CONTRIBUTING.md#docs). Most changes need none; put the reason for an odd choice in a comment.
 
 ## Working
