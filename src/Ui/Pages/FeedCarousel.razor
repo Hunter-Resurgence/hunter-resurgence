@@ -1,6 +1,11 @@
 @implements IDisposable
+@inject NavigationManager Nav
 
-@{ var cur = Posts[index]; }
+@{
+    var cur = Posts[index];
+    // the link names the page it is on (/ or /feed): with the base address "/", a bare #... leads to the front page
+    var here = Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0];
+}
 
 <div class="carousel">
     <div class="slide">
@@ -10,7 +15,7 @@
             <h2>@cur.Title</h2>
             <p>
                 @NewsMarkdown.Lead(cur.Body) @(" ")
-                <a href="#@cur.Anchor">@L["News.ReadIt"]</a>
+                <a href="@(here)#@cur.Anchor">@L["News.ReadIt"]</a>
                 <Icon Name="chevron-right" />
             </p>
         </div>
