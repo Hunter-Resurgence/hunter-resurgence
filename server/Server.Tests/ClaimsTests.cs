@@ -190,6 +190,24 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public void TestAClaimWritesTheAccountsNameIntoTheProfilesOtherNameField()
+    {
+        using (var archive = new SqliteConnection($"Data Source={ArchivePath};Pooling=False"))
+        {
+            archive.Open();
+            using var cmd = archive.CreateCommand();
+            cmd.CommandText = "UPDATE reply SET body = CAST($b AS BLOB) WHERE uid = 3001 AND path LIKE 'Public_user_getByHostname%'";
+            cmd.Parameters.AddWithValue("$b", """{"id":3001,"handle":"Alpha","hostname":"something-else","hunterscore":500}""");
+            Assert.Equal(1, cmd.ExecuteNonQuery());
+        }
+        var (player, _) = SignedIn("player");
+        Assert.Equal("restored", Make().Claim(player, "alpha", useOldName: true, confirmOverwrite: false).Kind);
+        Assert.Equal("alpha", (string)state.Store.AccountJson(player)["hostname"]!);
+        using var con = state.Store.Open(player);
+        Assert.Equal("alpha", (string)JsonNode.Parse((string)con.Scalar("SELECT body FROM profile WHERE account_id = $a")!)!["hostname"]!);
+    }
+
+    [Fact]
     public void TestAClaimMakesTheAccountsBoardRowsAgain()
     {
         var (player, _) = SignedIn("player");

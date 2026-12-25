@@ -137,7 +137,7 @@ public static class AccountApi
         // one line per upload outcome: a refused upload keeps nothing, so the log is its only record (the request line has no account or kind)
         Reply Logged(long account, UploadOutcome o)
         {
-            if (o.Kind != "received") Console.WriteLine($"upload of account {account}: {o.Kind}: {o.Message.ReplaceLineEndings(" ")}"); // a reader's message can quote the zip
+            if (o.Kind != "received") Console.WriteLine($"upload of account {account}: {o.Kind}: {State.Printable(o.Message.ReplaceLineEndings(" "), int.MaxValue, '?')}"); // a reader's message can quote the zip
             return Outcome(o);
         }
 

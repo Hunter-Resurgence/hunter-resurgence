@@ -1,4 +1,4 @@
-// Entry point: serve (default), admin, import, review, claim, coverage, backup, mission-texts. Every command but mission-texts reads settings.json: --settings <file>, else the
+// Entry point: serve (default), admin, import, review, claim, coverage, backup, check-in, mission-texts. Every command but mission-texts reads settings.json: --settings <file>, else the
 // SERVER_SETTINGS environment variable, else settings.json in the current folder (docs/server.md).
 using System.Globalization;
 using System.Security.Cryptography.X509Certificates;
@@ -209,7 +209,8 @@ catch (Exception e) when (e is InvalidDataException or IOException)
 {
     // `backup --offsite` (compose's loop) exits 3, never 1: the loop takes exit 1 for an image from before --offsite and makes a plain copy, without the upload (#1871)
     Console.Error.WriteLine(e.Message);
-    CliHooks.Exit(words is ["backup", ..] && words.Contains("--offsite") ? 3 : 1);
+    // check-in's 1 is a wrong command line: unreadable settings are a check-in that was not sent
+    CliHooks.Exit(words is ["backup", ..] && words.Contains("--offsite") ? 3 : words is ["check-in", ..] ? 2 : 1);
 }
 Scoring.Load(settings.Cfg);
 
@@ -235,7 +236,10 @@ switch (cmd)
         return CheckHosts.Run(new Replay.Game(settings.Cfg, null, settings.MirrorDir), File.Exists(db) ? db : null, allow, Console.Out);  // read-only: safe beside a running server
     }
     case "check-facts": return FactsCheck.Run((string)settings.Cfg["install_dir"]!, Console.Out);  // docs/server.md#the-facts-file
-    default: Die($"unknown command {cmd}: serve | admin | import | review | claim | coverage | backup | check-hosts | check-facts | mission-texts"); break;
+    case "check-in":  // the host's audit script reports its jobs with it (docs/deploy.md#monitoring)
+        if (CheckIn.Command([.. words.Skip(1)], settings.Cfg, Console.Out, Console.Error) is var checkInCode and not 0) CliHooks.Exit(checkInCode);
+        break;
+    default: Die($"unknown command {cmd}: serve | admin | import | review | claim | coverage | backup | check-hosts | check-facts | check-in | mission-texts"); break;
 }
 return 0;
 
