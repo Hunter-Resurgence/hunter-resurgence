@@ -57,7 +57,12 @@ public sealed class MockMissionsService(string? mock = null) : IMissionsService
         if (dayEnd <= DateTime.UtcNow) dayEnd = dayEnd.AddDays(1);
         var (first, today) = mock == "missions:streak" ? (8, 9) : (1, 1);  // the block of 7 streak days that holds today
         return Task.FromResult(new DailyCalendar(today, Enumerable.Range(first, 7).Select(d => new DailyDay(d, d % 4 == 0 ? 2 : 1, d % 4 == 0 ? 500 : 100, mock == "missions:streak" && d == 8)).ToList(),
-            Enumerable.Range(first, 7).Select(d => d == today ? Today with { Frozen = frozen, Done = mock == "missions:done", ObjectivesDone = [mock == "missions:done"] } : None).ToList(), (int)(dayEnd - DateTime.UtcNow).TotalSeconds, new(1051, "Resume Streak", resumeOwned), broken,
+            Enumerable.Range(first, 7).Select(d => d == today ? Today with
+            {
+                Frozen = frozen,
+                Done = mock == "missions:done",
+                ObjectivesDone = [true, mock == "missions:done", mock == "missions:done"]
+            } : None).ToList(), (int)(dayEnd - DateTime.UtcNow).TotalSeconds, new(1051, "Resume Streak", resumeOwned), broken,
             ProtectionFrom: mock == "missions:streak" ? DateOnly.FromDateTime(DateTime.UtcNow).AddDays(13) : null));
     }
 
