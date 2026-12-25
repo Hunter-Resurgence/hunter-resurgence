@@ -1339,6 +1339,8 @@ public sealed partial class State
         }
         if (upkeep)  // accounts older than an add-on have no skill row for its species
             AddMissingAddonSkills();
+        if (upkeep)
+            MarkHardDaysPaidByHand();
         // `recount` false (the serving start, which runs it after it listens, or not at all while nothing it reads changed: <see cref="StartPasses"/>): the hunterscores are left as stored
         if (upkeep && recount)
             RecountHunterscores();
