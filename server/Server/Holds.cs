@@ -108,7 +108,7 @@ public static class Holds
         static string At(long ts) => DateTimeOffset.FromUnixTimeSeconds(ts).ToString("u", CultureInfo.InvariantCulture);
         using var con = store.Open();
         var lines = con.Rows("SELECT archived_uid, handle, ts, reason FROM held_profiles ORDER BY ts, archived_uid")
-            .Select(r => $"held profile\tarchived {r[0]}\thandle {r[1]}\t{At((long)r[2])}\t{r[3]}").ToList();
+            .Select(r => $"held profile\tarchived {r[0]}\thandle {State.Printable((string)r[1], int.MaxValue, '?')}\t{At((long)r[2])}\t{r[3]}").ToList();
         lines.AddRange(con.Rows("SELECT h.steam_id64, (SELECT a.id FROM accounts a WHERE a.steam_id64 = h.steam_id64), h.ts, h.reason FROM held_accounts h ORDER BY h.ts, h.steam_id64")
             .Select(r => $"held account\tsteam id {r[0]}\taccount {(r[1] is long a ? a.ToString(CultureInfo.InvariantCulture) : "none")}\t{At((long)r[2])}\t{r[3]}"));
         return lines;

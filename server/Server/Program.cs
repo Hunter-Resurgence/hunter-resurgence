@@ -238,6 +238,9 @@ switch (cmd)
 }
 return 0;
 
+// text that comes from a player, his backup zip or an archive, as one console line shows it
+static string Shown(string? text) => State.Printable(text, int.MaxValue, '?');
+
 static void Die(string message)
 {
     Console.Error.WriteLine(message);
@@ -595,7 +598,7 @@ void Admin(string[] a)
         long? only = null;
         if (a.Length == 3 && (only = AdminApi.ResolveAccount(loaded, a[2])) is null) Die($"no account {a[2]}");
         try { foreach (var line in loaded.SweepGalleryDetails(settings.DataDir, only)) Console.WriteLine(line); }
-        catch (RestoreException e) { Die($"refused: {e.Message}"); }
+        catch (RestoreException e) { Die($"refused: {Shown(e.Message)}"); }
         return;
     }
     if (a.Length > 0 && a[0] == "avatars" && a.Contains("--from-game"))
@@ -1270,7 +1273,7 @@ void Admin(string[] a)
         var loaded = CommandState();
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         if (OpenClaims(loaded).HoldProfile(holdProfile, string.Join(' ', holdProfileWhy)) is not { } held) { Die($"no archived player {holdProfile}"); return; }
-        Console.WriteLine($"held the archived profile {held.Handle} (user id {held.Uid}): every claim of it waits for the operator");
+        Console.WriteLine($"held the archived profile {Shown(held.Handle)} (user id {held.Uid}): every claim of it waits for the operator");
         return;
     }
     if (a is ["unhold-profile", var unholdProfile])
@@ -1482,7 +1485,7 @@ void Import(string[] a)
             Console.WriteLine(report);
             Console.WriteLine($"avatar: {avatar}");
         }
-        catch (RestoreException e) { Die($"refused: {e.Message}"); }
+        catch (RestoreException e) { Die($"refused: {Shown(e.Message)}"); }
         catch (IOException e) { Die($"cannot read: {e.Message}"); }
         return;
     }
@@ -1498,7 +1501,7 @@ void Import(string[] a)
     {
         Console.Write(Restorer.Import(state, a[1], account, settings.DataDir, PictureLinks.FromCfg(settings.Cfg)).Report);
     }
-    catch (RestoreException e) { Die($"refused: {e.Message}"); }
+    catch (RestoreException e) { Die($"refused: {Shown(e.Message)}"); }
     catch (IOException e) { Die($"cannot read: {e.Message}"); }
 }
 
@@ -1556,13 +1559,13 @@ void Review(string[] a)
         case "list":
             var kept = uploads.List();
             foreach (var p in kept)
-                Console.WriteLine($"{p.Id}\taccount {p.Account}\tuser id {p.UserId}\thandle {p.Handle ?? "(unreadable)"}\t{DateTimeOffset.FromUnixTimeSeconds(p.Ts):u}\t{(p.SteamMatch ? "steam id matches" : "steam id does not match")}\t{p.Note}");
+                Console.WriteLine($"{p.Id}\taccount {p.Account}\tuser id {p.UserId}\thandle {Shown(p.Handle ?? "(unreadable)")}\t{DateTimeOffset.FromUnixTimeSeconds(p.Ts):u}\t{(p.SteamMatch ? "steam id matches" : "steam id does not match")}\t{p.Note}");
             var waiting = claims.Waiting();
             var refusedZips = uploads.ListRefused();
             foreach (var z in refusedZips)
-                Console.WriteLine($"{z.Id}\trefused\taccount {z.Account}\thandle {z.Handle ?? "(deleted)"}\t{DateTimeOffset.FromUnixTimeSeconds(z.Ts):u}\t{z.Size} bytes\t{z.Reason}");
+                Console.WriteLine($"{z.Id}\trefused\taccount {z.Account}\thandle {Shown(z.Handle ?? "(deleted)")}\t{DateTimeOffset.FromUnixTimeSeconds(z.Ts):u}\t{z.Size} bytes\t{Shown(z.Reason)}");
             foreach (var c in waiting)
-                Console.WriteLine($"c{c.Id}\tclaim\taccount {c.Account}\tarchived {c.Uid}\thandle {c.Handle}\thunterscore {c.Hunterscore}\t{DateTimeOffset.FromUnixTimeSeconds(c.Ts):u}\t{(c.BackupRestored ? "backup restored\t" : "")}{c.Note}"
+                Console.WriteLine($"c{c.Id}\tclaim\taccount {c.Account}\tarchived {c.Uid}\thandle {Shown(c.Handle)}\thunterscore {c.Hunterscore}\t{DateTimeOffset.FromUnixTimeSeconds(c.Ts):u}\t{(c.BackupRestored ? "backup restored\t" : "")}{c.Note}"
                                   + (c.EarlierBan is { } earlier ? $"\tsteam id banned before: {earlier}" : ""));
             var banTries = state.Store.BanAttempts();
             foreach (var (steam, attempts, last) in banTries)
@@ -1819,7 +1822,7 @@ void ReviewShots(string[] a)
             return;
         }
         foreach (var r in rows)
-            Console.WriteLine($"{r.Id}\taccount {r.Account}\thandle {r.Handle}\t{Time(r.Ts)}\t{r.State}{(r.Imported ? " imported" : "")}\t{r.Size} bytes\t{r.Name}\t{r.Path ?? "-"}\t"
+            Console.WriteLine($"{r.Id}\taccount {r.Account}\thandle {r.Handle}\t{Time(r.Ts)}\t{r.State}{(r.Imported ? " imported" : "")}\t{r.Size} bytes\t{Shown(r.Name)}\t{r.Path ?? "-"}\t"
                               + (r.Proposed is { } p ? $"proposed kill {p.Kill}: {p.Animal}, {p.Reserve}, {Time(p.Time)}, score {p.Score}{(p.HasPicture ? ", has a picture" : "")}" : "no proposed kill")
                               + (r.Candidates.Count > 0 ? "\tfits: " + string.Join("; ", r.Candidates.Select(c => $"kill {c.Kill} ({c.Animal}, {c.Reserve}, {Time(c.Time)}{(c.HasPicture ? ", has a picture" : "")})")) : ""));
         if (rows.Count == 0) Console.WriteLine("no trophy shots wait for review");

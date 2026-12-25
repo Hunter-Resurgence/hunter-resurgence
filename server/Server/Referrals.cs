@@ -2,6 +2,7 @@
 // (hours played here and hunterscore gained since the code was entered) and by a Discord milestone as they link Discord. Every reward is a setting, empty until the operator fills it in.
 using System.Globalization;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json.Nodes;
 
 namespace Resurgence.Server;
@@ -276,12 +277,22 @@ public sealed partial class State
     }
 
     /// <summary>Text from a player or a client as a log or console line shows it: control, format (right-to-left marks) and line-break characters are dropped, or each becomes <paramref name="instead"/>;
-    /// at most <paramref name="max"/> characters.</summary>
+    /// at most <paramref name="max"/> characters. Where they are marked, the joiners of emoji and of Persian words (U+200C, U+200D) stay.</summary>
     internal static string Printable(string? raw, int max = 32, char? instead = null)
     {
-        static bool Hidden(char c) => char.IsControl(c) || char.GetUnicodeCategory(c) is UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator;
-        var text = raw ?? "";
-        return new((instead is { } mark ? text.Select(c => Hidden(c) ? mark : c) : text.Where(c => !Hidden(c))).Take(max).ToArray());
+        var shown = new StringBuilder();
+        Span<char> units = stackalloc char[2];
+        // runes, not UTF-16 units: the invisible tag characters lie above U+FFFF
+        foreach (var rune in (raw ?? "").EnumerateRunes())
+        {
+            var hidden = Rune.GetUnicodeCategory(rune) is UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator
+                && !(instead is not null && rune.Value is '\u200C' or '\u200D');
+            if (hidden && instead is null) continue;
+            var length = hidden ? 1 : rune.EncodeToUtf16(units);
+            if (shown.Length + length > max) break;
+            if (hidden) shown.Append(instead!.Value); else shown.Append(units[..length]);
+        }
+        return shown.ToString();
     }
 
     (string Status, string? Recruiter, Reward? Reward) Enter(long account, string? raw, string? website)

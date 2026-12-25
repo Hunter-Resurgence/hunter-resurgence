@@ -437,7 +437,7 @@ public sealed class Claims(State state, Archive archive, string dataDir)
             var cleanup = state.Unpack(account, null, null, pictures);  // a card sweep that fails is a warning below: the revoke is committed and its files are gone
             if (state.Online) state.BackfillLodges(account);
             return new(200, true, (cleanup is null ? "" : $"WARNING: {cleanup} ") + $"Revoked: account {account} is back to the starting profile"
-                                  + (restoredClaim ? $" and the archived profile {claim!.Handle} is free" : "") + (ids.Count > 0 ? $", user id {string.Join(", ", ids.Select(i => i.Uid))} is free" : "") + ".", counts);
+                                  + (restoredClaim ? $" and the archived profile {State.Printable(claim!.Handle, int.MaxValue, '?')} is free" : "") + (ids.Count > 0 ? $", user id {string.Join(", ", ids.Select(i => i.Uid))} is free" : "") + ".", counts);
         }
     }
 

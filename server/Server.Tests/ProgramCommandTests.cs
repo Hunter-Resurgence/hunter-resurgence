@@ -643,6 +643,26 @@ public class ProgramCommandTests : IDisposable
     }
 
     [Fact]
+    public void TextFromAPlayerOrAnArchiveCannotBreakALineOrSteerTheTerminal()
+    {
+        var state = Seed();
+        Assert.Equal(200, state.AddLocalShot(Alice, "2026-11-29 1801 - Test Reserve - Test Dog (1\r\n\u001b\u009b).jpg", LocalShotTests.Jpeg()).Status);
+        using (var con = state.Store.Open())
+        {
+            con.Exec("INSERT INTO claims (account_id, archived_uid, handle, hunterscore, state, ts, note, keep_handle) VALUES (?, 5, 'old' || char(10) || 'name', 1, 'waiting', 1, '', 1)", Bob);
+            con.Exec("INSERT INTO held_profiles (archived_uid, handle, ts, reason) VALUES (6, 'he' || char(27) || 'ld', 1, 'why')");
+        }
+        using (var con = state.Store.Open(Alice))
+            con.Exec("INSERT INTO messages (account_id, sender, content, ts) VALUES ($a, ?, ?, 1)", Alice, "hi\u001b[2J\u200f\U000E0041 \U0001F468\u200D\U0001F469");
+
+        Assert.Contains("(1????).jpg", Assert.Single(Ok("review", "shots")));
+        var list = Ok("review", "list");
+        Assert.Contains("\thandle old?name\t", Assert.Single(list, l => l.StartsWith('c')));
+        Assert.Contains("\thandle he?ld\t", Assert.Single(list, l => l.StartsWith("held profile")));
+        Assert.EndsWith("\thi?[2J?? \U0001F468\u200D\U0001F469", Assert.Single(Ok("admin", "messages")));  // the joiner of an emoji stays
+    }
+
+    [Fact]
     [Trait("Category", "Integration")]
     public void ReviewSaysNothingWaitsAndRefusesWhatIsNotThere()
     {
