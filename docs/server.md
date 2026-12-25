@@ -549,6 +549,8 @@ The gallery holds camera photos, trophy shots and restored pictures; other pictu
 - No Cloudflare rate rule protects the picture routes (the free plan's one rule covers the site), so keep the account-wide billing alert on.
 - **After you ban a player for a picture, purge its URL in Cloudflare's cache.** The server answers 404 at once, but a cached copy can stay reachable for up to 4 hours.
 
+<a id="picture-read-limits"></a>**Picture read limits.** With `photo_store`, a slow or failing bucket must not hold up the rest of the server. Pictures a player waits for get a short wait and few tries, and after several failures in a row the server stops asking the bucket for a while. The player then gets a server error for the picture, never "no such picture", and nothing is deleted or changed. The log has a `picture store:` line when this starts, when it ends, and with the count of refused requests. Uploads, restores, backups and admin commands are not limited this way. The limits are the optional `photo_reads` setting ([`PictureReads.cs`](../server/Server/PictureReads.cs) has the keys and defaults); a change needs a restart.
+
 <a id="photo-upload-limits"></a>**Upload limits.** JPEG up to 7680 x 4320 and 6 MiB, stored once and never replaced; 2,000 uploads or 1 GiB an account a day.
 
 <a id="gallery-share-card"></a>**Share link with the harvest card.** A trophy shot with a kill here has a public link with the owner's card drawn on it (SkiaSharp). `admin card-copies [--account <id or handle>]` drops the cached copies ([deploy.md](deploy.md#rollback)).

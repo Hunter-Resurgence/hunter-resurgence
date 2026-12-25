@@ -1236,6 +1236,7 @@
   <data name="Prof.DownloadGallery" xml:space="preserve"><value>Galeriyi İndir</value></data>
   <data name="Prof.GalleryGenerating" xml:space="preserve"><value>İndirilecek galeri oluşturuluyor</value></data>
   <data name="Prof.GalleryReady" xml:space="preserve"><value>Galeriniz indirmeye hazır!</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Galeri indirmeniz hâlâ hazırlanıyor veya sunucu meşgul. Bir dakika sonra tekrar deneyin.</value></data>
   <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Lütfen pencereyi kapatmayın</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Bu görseli silmek istediğinizden emin misiniz? Bu işlem geri alınamaz!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Avlayan: {0}</value></data>

@@ -149,7 +149,7 @@ public interface IProfileService
     /// <summary>Deletes a picture of the player's own gallery.</summary>
     Task<Result> DeleteGalleryImageAsync(long id);
     /// <summary>The whole gallery as one zip file.</summary>
-    Task<byte[]> GalleryZipAsync(string handle);
+    Task<Result<byte[]>> GalleryZipAsync(string handle);
     /// <summary>The trophies, 24 a page.</summary>
     Task<Page<Trophy>> TrophiesAsync(string handle, int page);
     Task<IReadOnlyList<Dog>> DogsAsync(string handle);

@@ -19,6 +19,7 @@
     { "address": "127.0.0.1", "port": 443, "cert": "data/leaf.pem", "key": "data/leaf.key", "admin": true },
     { "address": "127.0.0.1", "port": 80, "admin": true }
   ],
+  "photo_reads": { "timeout_seconds": 5, "tries": 2, "breaker_failures": 5, "pause_seconds": 30, "at_once": 32 },
   "geoip_file": null,
   "natpt_clients_file": null,
   "trusted_proxies": [],

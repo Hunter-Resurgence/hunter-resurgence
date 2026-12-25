@@ -118,7 +118,7 @@ public static class GameApi
                 {
                     return await photo(ctx);
                 }
-                catch (Exception e) when (e is not BadHttpRequestException)  // that one is the client's fault and keeps its 4xx
+                catch (Exception e) when (e is not BadHttpRequestException and not PictureReadRefused)  // the client's fault keeps its 4xx; a refused read is answered, unreported, in ServerApp, which a sent response would skip
                 {
                     await SendFailedReadAsync(ctx.Response);
                     throw;

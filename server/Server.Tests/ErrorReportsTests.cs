@@ -387,6 +387,44 @@ public class ErrorTrackingTests : StateTestBase
     }
 
     [Fact]
+    public async Task APictureReadThatIsRefusedIsNotReportedAndNotKeptByAnyCache()
+    {
+        var cfg = (JsonObject)Cfg.DeepClone();
+        cfg["sentry_dsn"] = Dsn;
+        cfg["photo_store"] = JsonValue.Create(FakeR2.Config);
+        var bucket = new FakeR2 { Fault = _ => FakeR2.Error(HttpStatusCode.ServiceUnavailable, "ServiceUnavailable") };
+        var r2 = new R2PhotoStore(FakeR2.Config, new HttpClient(bucket), PhotoReadLimits.Default with { BreakerFailures = 1 }, log: _ => { }) { Backoff = TimeSpan.Zero };
+        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false) { Photos = r2 };
+        var sent = new Captured();
+        try
+        {
+            await using var server = await Loopback.StartAsync(new Replay.Game(cfg, state, tmp), tmp, sentryTransport: sent);
+            state.CreateAccount(8, "second");
+            using var con = state.Store.Open(8);
+            var id = con.Insert("INSERT INTO photos (account_id, hash, photo_type, ts) VALUES ($a, 1, 2, 1)");
+            var file = state.PhotoName(8, id, "2");
+            con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ?", file, id);
+            var link = $"http://gameserver.test/photos/8/{file}";
+
+            using var failed = await server.Http.GetAsync(link, TestContext.Current.CancellationToken);  // asked the bucket, and opened the breaker
+            using var refused = await server.Http.GetAsync(link, TestContext.Current.CancellationToken);
+            Assert.Equal((HttpStatusCode.InternalServerError, HttpStatusCode.InternalServerError), (failed.StatusCode, refused.StatusCode));
+            Assert.True(refused.Headers.CacheControl?.NoStore);
+            // the website's own picture route refuses the same way
+            using var web = await server.Http.GetAsync("http://web.test/photos/8/avatar.jpg", TestContext.Current.CancellationToken);
+            Assert.Equal((HttpStatusCode.InternalServerError, true), (web.StatusCode, web.Headers.CacheControl?.NoStore));
+            await sent.WaitAsync(1);
+            await SentrySdk.FlushAsync(TimeSpan.FromSeconds(1));
+        }
+        finally
+        {
+            SentrySdk.Close();
+        }
+
+        Assert.Single(sent.Events, e => e["exception"] is not null && e["request"]?["url"] is not null);  // the failed read's alone
+    }
+
+    [Fact]
     public async Task WithoutADsnTheSdkIsNeverStarted()
     {
         state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false);

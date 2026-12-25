@@ -1236,6 +1236,7 @@
   <data name="Prof.DownloadGallery" xml:space="preserve"><value>Prenesi galerijo</value></data>
   <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Galerija za prenos se ustvarja</value></data>
   <data name="Prof.GalleryReady" xml:space="preserve"><value>Tvoja galerija je pripravljena za prenos!</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Tvoja galerija se še pripravlja za prenos ali pa je strežnik zaseden. Poskusi znova čez minuto.</value></data>
   <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Ne zapiraj okna</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Ali res želiš izbrisati to sliko? Tega dejanja ni mogoče razveljaviti!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Uplenil {0}</value></data>
