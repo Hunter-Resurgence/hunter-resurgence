@@ -112,7 +112,10 @@ public sealed partial class State
     /// <summary>Rows in the connect reply's inventory.items shape (guid as a string). A placed item keeps its
     /// `position` and `direction` in the metadata under <see cref="POSITION"/> and <see cref="DIRECTION"/>; they leave it
     /// here as the row's own members. The row has no reserve: <see cref="RESERVE"/> is dropped. A hidden lodge stack (<see cref="HIDDEN"/>) is left out unless <paramref name="all"/>.
-    /// A feeder's shown fields are those of the time <paramref name="now"/> (<see cref="Feeders.Refresh"/>).</summary>
+    /// A feeder's shown fields are those of the time <paramref name="now"/> (<see cref="Feeders.Refresh"/>).
+    /// The game reads a `guid` sent as a number, and an integer field or metadata value sent as a float or string, as 0, so keep the JSON types. Rows of all maps are sent: the game skips those outside the loaded one.
+    /// Metadata it needs on a placed item, all integers (other classes have none), so a restore or an edit must keep it: tree stand `tree_shape_key`, `tree_shape_position_x/y/z`; rifle rest `erect_stance`;
+    /// tower `deployable_timestamp`, `is_constructing`; feeder `bait_amount`, `bait_attractiveness`, `penalty_remaining`, `reserve`.</summary>
     public static JsonArray Items(Db con, double now, bool all = false) => new(con.Rows($"SELECT guid, item_id, slot, metadata, units FROM items WHERE account_id = $a AND {(all ? "1" : Shown)} ORDER BY guid").Select(r =>
     {
         var metadata = JsonNode.Parse((string)r[3])!.AsObject();
@@ -640,9 +643,11 @@ public sealed partial class State
     }
 
     /// <summary>SQL of one of the individual `?1`'s rows of kind `?3` before its harvest (the event 3 whose body is `?2`), picked by <paramref name="filter"/> and <paramref name="order"/>. CROSS JOIN fixes the join
-    /// order: the harvest is found once and the rows are read before it. Turned round (the planner does, for a filter on the row id), the harvest is searched again for every later row of the animal number.</summary>
+    /// order: the harvest is found once and the rows are read before it. Turned round (the planner does, for a filter on the row id), the harvest is searched again for every later row of the animal number.
+    /// The harvest is looked for under its own number only, taken from `?2` by the expression of the column `individual`, so the index narrows the search and it finds the same row: not `?1`, which
+    /// is a stored kill's number with the column's INTEGER affinity (a body's "5" is 5 there).</summary>
     internal static string KillRowSql(string filter, string order) =>
-        "WITH k AS (SELECT MAX(id) AS id FROM events WHERE account_id = $a AND event = 3 AND body = ?2)"
+        "WITH k AS (SELECT MAX(id) AS id FROM events WHERE account_id = $a AND event = 3 AND individual IS json_extract(?2, '$.individual') AND body = ?2)"
         + " SELECT events.id, body FROM k CROSS JOIN events WHERE account_id = $a AND event = ?3 AND individual = ?1 AND events.id < k.id"
         + filter + $" ORDER BY {order} LIMIT 1";
 
