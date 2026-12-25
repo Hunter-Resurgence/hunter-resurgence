@@ -24,7 +24,18 @@ public sealed class Facts
             foreach (var id in ids!.AsArray())
                 Families[(int)Py.L(id)] = family;
         foreach (var (id, rule) in Obj("species_rules"))
-            SpeciesAmmo[int.Parse(id, CultureInfo.InvariantCulture)] = [.. (rule!["ammo"] as JsonArray ?? []).Select(Py.L)];
+        {
+            var at = $"facts: species_rules.{id}";
+            // an empty list is refused: no list means no rule, which only `no_rule` may say
+            if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var species) || species > 99 || rule is not JsonObject o
+                || (o["ammo"] is null ? !Py.IsStr(o["no_rule"]) : o["no_rule"] is not null || o["ammo"] is not JsonArray { Count: > 0 } list || !list.All(WholeId)))
+                throw new InvalidDataException($"{at}: a species id below 100 with either `ammo` (a non-empty list of item ids) or `no_rule` (why it has none)");
+            SpeciesAmmo[species] = [.. (o["ammo"] as JsonArray ?? []).Select(Py.L)];
+            if (WholeId(o["like"])) SpeciesLike[species] = (int)Py.L(o["like"]);
+        }
+        for (var i = 0; i < Animals.Length; i++)
+            if (!SpeciesAmmo.ContainsKey(i))
+                throw new InvalidDataException($"facts: species_rules: no row for species {i} ({Animals[i]})");
         foreach (var (id, v) in Obj("variants"))
             Variants[int.Parse(id, CultureInfo.InvariantCulture)] = (Py.D(v!["min_score"]), Py.D(v["max_score"]), Py.D(v["css_multiplier"]));
         foreach (var (id, def) in Section("collectables"))
@@ -61,6 +72,9 @@ public sealed class Facts
             Py.L(t["giver"]!["id"]), (string)t["giver"]!["alias"]!, (string?)t["giver"]!["name"], (string?)t["giver"]!["image"] ?? ((string)t["giver"]!["alias"]!).ToLowerInvariant() + ".jpg", [.. t["objectives"]!.AsArray().Select(o => (string)o!)], (string?)t["event"], t["needs_content"] is JsonValue nc && nc.GetValue<bool>()))];
         foreach (var (name, t) in daily["event_trophies"] as JsonObject ?? [])
             DailyTrophies[name] = new DailyTrophy(Py.L(t!["count"]), (string)t["name"]!, (string)t["image"]!);
+        if (daily["special_rewards"] is JsonObject special)
+            Special = new(Py.L(special["difficulty"]), Py.L(special["em"]), special["steps"]!.AsObject().ToDictionary(s => long.Parse(s.Key, CultureInfo.InvariantCulture),
+                s => s.Value!["trophy"] is { } t ? new SpecialStep(null, new(Py.L(t["id"]), (string)t["name"]!, (string)t["image"]!)) : new SpecialStep(Py.L(s.Value["item"]), null)));
         StoreAvatars = [.. Arr("store_avatars").Select(a => new StoreAvatar(Py.L(a!["item"]), Py.L(a["id"]), (string)a["name"]!, (string)a["gender"]!))];
         foreach (var (type, rule) in Obj("own_limits")["client_types"] as JsonObject ?? [])
             OwnByType[long.Parse(type, CultureInfo.InvariantCulture)] = Py.IsStr(rule) ? null : Py.L(rule);
@@ -106,6 +120,36 @@ public sealed class Facts
             ClientSpecies[species] = new(species, Py.L(d["base"]), Py.Str(d["type"]), Py.Str(d["event"]), reserves);
             ContentEvents.Add(Py.Str(d["event"]));
         }
+        var addons = new Dictionary<string, Addon>(StringComparer.Ordinal);
+        foreach (var (id, def) in Obj("addons"))
+        {
+            var at = $"facts: addons.{id}";
+            if (def is not JsonObject d || !WholeId(d["species"]) || !WholeId(d["min_content_version"]) || Py.L(d["min_content_version"]) is < 1 or > int.MaxValue)
+                throw new InvalidDataException($"{at}: {{species: a species of `animals`, min_content_version: a whole number from 1}}");
+            var species = Py.L(d["species"]);
+            if (species >= Animals.Length || addons.Values.Any(a => a.Species == species))
+                throw new InvalidDataException($"{at}.species: {species} is no species of `animals` of its own");
+            int[] rows = [.. Arr("reserves").SelectMany(r => r!["populations"] as JsonArray ?? []).Where(p => Py.Str(p?["animal"]) == Animals[species]).Select(p => (int)Py.L(p!["index"]))];
+            if (rows.Length == 0) throw new InvalidDataException($"{at}: no population row names {Animals[species]}");
+            int[] on = [.. Arr("reserves").Where(r => (r!["populations"] as JsonArray ?? []).Any(p => Py.Str(p?["animal"]) == Animals[species])).Select(r => (int)Py.L(r!["id"]) - 1)];
+            addons[id] = new(id, (int)species, (int)Py.L(d["min_content_version"]), rows, on);
+        }
+        Addons = addons;
+    }
+
+    /// <summary>An animal a player can switch off for his hunts (`addons`): its species, the first version of the permanent content package that holds it, and the population rows that name it, and the game reserve numbers those rows are on.</summary>
+    public sealed record Addon(string Id, int Species, int MinContentVersion, IReadOnlyList<int> Rows, IReadOnlyList<int> Reserves);
+
+    /// <summary>`addons` by id, in the file's order.</summary>
+    public IReadOnlyDictionary<string, Addon> Addons { get; }
+
+    /// <summary>The one filter of the add-ons: whether a list that has the add-ons <paramref name="ids"/> (those on offer, or a hunt's) shows the species. True for every species that is no add-on's.</summary>
+    public bool HasSpecies(long species, IReadOnlyCollection<string> ids)
+    {
+        foreach (var addon in Addons.Values)
+            if (addon.Species == species)
+                return ids.Contains(addon.Id);
+        return true;
     }
 
     /// <summary>A species only a patched client knows: <paramref name="Id"/> is recorded as its base species <paramref name="Base"/> (<see cref="Facts.Folded"/>), its animal_types name is <paramref name="Type"/> (the population rows of the base species
@@ -262,6 +306,9 @@ public sealed class Facts
                 throw new InvalidDataException($"{at}.{where}: {unknown} is no species of `animals`");
             return [.. a.Select(Py.L)];
         }
+        foreach (var key in (string[])["missions", "mission_packs"])
+            if (ev[key] is { } listed)
+                Ids(listed, key, false);
         // written into the trophy row when the mission completes, for good: a name the picture route does not answer is refused here
         if (ev["mission_trophy_image"] is { } image && !(Py.IsStr(image) && Competition.TrophyName.IsMatch(Py.Str(image))))
             throw new InvalidDataException($"{at}.mission_trophy_image: a picture name of lower-case letters, digits and _");
@@ -347,8 +394,16 @@ public sealed class Facts
     /// <summary>Species id → score family (Scoring).</summary>
     public readonly Dictionary<int, string> Families = [];
 
-    /// <summary>The permitted ammo of a species whose connect lists none (`species_rules`, by species id): today the event creatures.</summary>
+    /// <summary>The permitted ammunition of each species (`species_rules`, by species id), which kills are judged by and the store shows; empty for a species that has no rule by design
+    /// (`no_rule`: the dogs, ...). A species without an entry is one the file does not know.</summary>
     public readonly Dictionary<int, long[]> SpeciesAmmo = [];
+
+    /// <summary><see cref="SpeciesAmmo"/> as a list per species id, empty where the species has no rule or no row: what the server judges by, and, without the add-ons' rows, the connect reply's `ethical`.</summary>
+    public JsonArray AmmoTable() => new([.. Enumerable.Range(0, SpeciesAmmo.Count == 0 ? 0 : SpeciesAmmo.Keys.Max() + 1)
+        .Select(id => (JsonNode?)new JsonArray([.. SpeciesAmmo.GetValueOrDefault(id, []).Select(a => (JsonNode?)a)]))]);
+
+    /// <summary>`species_rules.<id>.like`: the species whose connect `species` row (behaviour and scale) a species the connect sample does not list takes.</summary>
+    public readonly Dictionary<int, int> SpeciesLike = [];
 
     /// <summary>Per variant id (the species id, or 100 and up for a non-typical one): the min and max score of its trophies and the css multiplier of its gm$ (`variants`). A species with no row is not scored (the dogs, the sasquatch).</summary>
     public readonly Dictionary<int, (double Lo, double Hi, double Mult)> Variants = [];
@@ -429,6 +484,13 @@ public sealed class Facts
     /// <summary>An event's daily trophy (`daily_missions.event_trophies.<event>`): the `count` of daily missions completed while the event runs, the trophy's `name` and picture slot `image`.</summary>
     public sealed record DailyTrophy(long Count, string Name, string Image);
     public readonly Dictionary<string, DailyTrophy> DailyTrophies = [];
+    /// <summary>The special rewards of a streak's Hard missions (`daily_missions.special_rewards`): the difficulty id that counts, and by the count in the streak (`steps`) an `item` or a `trophy` (the original's id, its name
+    /// and picture slot); every other count up to the last step pays `em` em$.</summary>
+    public sealed record SpecialRewards(long Difficulty, long Em, Dictionary<long, SpecialStep> Steps);
+    public sealed record SpecialStep(long? Item, SpecialTrophy? Trophy);
+    public sealed record SpecialTrophy(long Id, string Name, string Image);
+    /// <summary>Null when the file has none.</summary>
+    public readonly SpecialRewards? Special;
 
     /// <summary>An avatar the store sells (`store_avatars`): the catalogue item that unlocks it, the id of its picture (`256/<id>.png`), its name and its `gender` (`m` or `f`).</summary>
     public sealed record StoreAvatar(long Item, long Id, string Name, string Gender);

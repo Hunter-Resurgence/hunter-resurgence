@@ -2,7 +2,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Resurgence.Services.Mocks;
 
-/// <param name="mock">Development states: "servers:none" (no games), "servers:nodots" (the games without a distance: an older server's list), "loadouts" (three saved loadouts; the player has none otherwise, as in the capture), "tents" (the player has tents). The games always include the three event cases: Ranger_Test's game runs the seasonal event and differs from the player's own, Hunter15's runs it and does not differ, Hunter14's runs none and differs.</param>
+/// <param name="mock">Development states: "servers:none" (no games), "servers:nodots" (the games without a distance: an older server's list), "loadouts" (three saved loadouts; the player has none otherwise, as in the capture), "loadouts:many" (30 of them), "tents" (the player has tents). The games always include the three event cases: Ranger_Test's game runs the seasonal event and differs from the player's own, Hunter15's runs it and does not differ, Hunter14's runs none and differs.</param>
 public sealed class MockServersService(ILogger<MockServersService> log, ILauncherBridge bridge, string? mock = null) : IServersService
 {
     static readonly (string Host, Distance? Distance, int Reserve, int Players, int Max, bool Password)[] Rows =
@@ -50,7 +50,7 @@ public sealed class MockServersService(ILogger<MockServersService> log, ILaunche
             new(201, MarkerKind.Lodge, "Homestead Lodge", 26, 30, Description: "The mock's second lodge.<br/><br/><b>Common Prey</b><br/>Feral Hog, Bobcat"),
         ];
 
-    /// <summary>Two lodges (<see cref="Lodges"/>), a tent-capable campsite, towers, feeders, one of each placed kind (stand, blinds, tripod, tower, rope, caller) and points of interest at fixed spots; with mock "tents" two tents of the player.</summary>
+    /// <summary>Two lodges (<see cref="Lodges"/>), a tent-capable campsite, towers, feeders, one of each placed kind (stand, blinds, tripod, tower, rope, caller), a spread of four decoys and one decoy apart, and points of interest at fixed spots; with mock "tents" two tents of the player.</summary>
     public Task<IReadOnlyList<MapMarker>> MarkersAsync(int reserve) =>
         Task.FromResult<IReadOnlyList<MapMarker>>(
         [
@@ -61,6 +61,8 @@ public sealed class MockServersService(ILogger<MockServersService> log, ILaunche
             new(12, MarkerKind.Feeder, "Feeder", 40, 74), new(13, MarkerKind.Feeder, "Feeder", 74, 52), new(14, MarkerKind.TreeStand, "Tree stand", 30, 46), new(15, MarkerKind.GroundBlind, "Ground blind", 58, 28),
             new(17, MarkerKind.Tripod, "Tripod stand", 22, 38), new(18, MarkerKind.DeployableTower, "Deployable hunting tower", 62, 48), new(19, MarkerKind.Climbing, "Climbing rope", 34, 70),
             new(20, MarkerKind.Caller, "Electronic caller", 56, 60), new(21, MarkerKind.WaterfowlBlind, "Waterfowl blind", 46, 34),
+            new(22, MarkerKind.Decoy, "Canada Goose Decoy", 60, 40), new(23, MarkerKind.Decoy, "Canada Goose Decoy", 60.08, 40.05), new(24, MarkerKind.Decoy, "Canada Goose Decoy", 59.93, 40.06), new(25, MarkerKind.Decoy, "Canada Goose Decoy", 60.02, 39.92),
+            new(26, MarkerKind.Decoy, "Mallard Decoy", 68, 63),
             .. mock == "tents" ? (MapMarker[])[new(11, MarkerKind.Tent, "Tent One", 48, 66), new(16, MarkerKind.Tent, "Tent Two", 80, 44)] : [],
         ]);
 
@@ -78,7 +80,7 @@ public sealed class MockServersService(ILogger<MockServersService> log, ILaunche
     public Task<IReadOnlyList<Tutorial>> TutorialsAsync() => Task.FromResult<IReadOnlyList<Tutorial>>(Tutorials);
 
     public Task<IReadOnlyList<Loadout>> LoadoutsAsync() =>
-        Task.FromResult<IReadOnlyList<Loadout>>(mock == "loadouts" ? [new(1, "Loadout 1"), new(2, "Loadout 2"), new(3, "Loadout 3")] : []);
+        Task.FromResult<IReadOnlyList<Loadout>>([.. Enumerable.Range(1, mock switch { "loadouts" => 3, "loadouts:many" => 30, _ => 0 }).Select(i => new Loadout(i, $"Loadout {i}"))]);
 
     public Task<Result> StartSingleAsync(int reserve, int marker, int minutes, int loadout) => Launch($"single reserve {reserve} marker {marker} at {minutes} min, loadout {loadout}");
     public Task<Result> CreateAsync(NewGame game, int reserve, int marker, int minutes, int loadout) => Launch($"multiplayer \"{game.Name}\" reserve {reserve} marker {marker} at {minutes} min, max {game.MaxPlayers}, language {game.Language}, loadout {loadout}");
@@ -100,7 +102,7 @@ public sealed class MockServersService(ILogger<MockServersService> log, ILaunche
     {
         log.LogInformation("start {What}", what);
         await Task.Delay(Delay);
-        await Task.Run(bridge.PrepareStart); // as the real start flow: the content packages before the launch
+        await Task.Run(() => bridge.PrepareStart([])); // as the real start flow: the content packages before the launch
         return await Task.Run(() => bridge.StartGame("hunt://mock/" + Uri.EscapeDataString(what))); // off the UI thread: the real bridge may wait for Steam
     }
 }

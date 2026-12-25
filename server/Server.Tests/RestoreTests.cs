@@ -24,6 +24,57 @@ public class RestoreTests : StateTestBase
         state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false);
     }
 
+    [Theory]
+    [InlineData("Doc")]     // the server's own name
+    [InlineData("no/good")] // characters no name has
+    public void AnImportDoesNotStoreANameAnApprovedUploadWouldNot(string name)
+    {
+        var created = Restorer.Import(state, Zip(TestZip.Own(handle: name)), null, tmp);
+        Assert.Equal("user-1001", (string)state.Store.AccountJson(1001)["handle"]!);
+        Assert.Contains($"name: the zip's name {name} is not allowed or is taken: the account is named user-1001", created.Report);
+
+        state.CreateAccount(4242, "mine");
+        var into = Restorer.Import(state, Zip(TestZip.Own(handle: name), "into.zip"), 4242, tmp);
+        Assert.Equal("mine", (string)state.Store.AccountJson(4242)["handle"]!);
+        Assert.Contains("the account keeps the name mine", into.Report);
+    }
+
+    [Fact]
+    public void AnImportWritesTheAccountsNameIntoTheProfilesOtherNameField()
+    {
+        Restorer.Import(state, Zip(TestZip.Own(handle: "Newname")), null, tmp);  // the zip's other name field says "sample"
+        Assert.Equal(("newname", "newname"), OtherNames(1001));
+    }
+
+    [Fact]
+    public void ANewAccountsMadeNameTakesANumberWhenItIsTaken()
+    {
+        state.CreateAccount(4242, "user-1001");
+        var created = Restorer.Import(state, Zip(TestZip.Own(handle: "Doc")), null, tmp);
+        Assert.Equal("user-1001-2", (string)state.Store.AccountJson(1001)["handle"]!);
+        using var con = state.Store.Open(1001);
+        Assert.Contains("the account is named user-1001-2", (string)con.Scalar("SELECT report FROM restore_audit WHERE account_id = $a")!);
+    }
+
+    (string, string) OtherNames(long account)
+    {
+        using var con = state.Store.Open(account);
+        var profile = JsonNode.Parse((string)con.Scalar("SELECT body FROM profile WHERE account_id = $a")!)!;
+        return ((string)state.Store.AccountJson(account)["hostname"]!, (string)profile["hostname"]!);
+    }
+
+    [Fact]
+    public void AnImportStoresAnAllowedNameAsItIs()
+    {
+        var created = Restorer.Import(state, Zip(TestZip.Own()), null, tmp);
+        Assert.Equal("sample", (string)state.Store.AccountJson(1001)["handle"]!);
+        Assert.DoesNotContain("name: the zip's name", created.Report);
+
+        state.CreateAccount(4242, "mine");
+        Restorer.Import(state, Zip(TestZip.Own(handle: "other"), "into.zip"), 4242, tmp);
+        Assert.Equal("other", (string)state.Store.AccountJson(4242)["handle"]!);
+    }
+
     [Fact]
     public void TestAnAccountGivenAnotherUserIdKeepsItsMultiplayerBansBothWays()
     {
@@ -259,11 +310,11 @@ public class RestoreTests : StateTestBase
     {
         Restorer.Import(state, Zip(TestZip.Own()), null, tmp);
         Restorer.Import(state, Zip(TestZip.Public(), "public.zip"), 1001, tmp);
-        // the public zip has no wallet: the account's own stays; no skills: new-player values, and nothing else of the first zip is left
+        // the public zip has no wallet and no skills: the account's own stay (#1924), and nothing else of the first zip is left
         Eq("""{"em": 12.5, "gm": 20000.25}""", state.Wallet(1001));
         using var con = state.Store.Open(1001);
         Assert.DoesNotContain(con.Rows("SELECT path FROM extras WHERE account_id = $a"), r => (string)r[0] is "loadout.json" or "Me_me.json");
-        Assert.Equal(118L, Count(1001, "skills"));
+        Assert.Equal(124L, Count(1001, "skills"));  // tracking and spotting of 59 species and the two add-ons, and the two weapon rows of the first zip
         Assert.Equal(2L, Count(1001, "restore_audit"));
     }
 

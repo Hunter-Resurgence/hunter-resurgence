@@ -49,6 +49,10 @@ public static class CleanDlls
     // ponytail: remembered by path, size and write time (the 214 MB libcef.dll is hashed once, not at every page that shows the game check); a file that changes without either is not noticed until the launcher restarts
     static readonly ConcurrentDictionary<string, string> Hashes = new();
 
+    /// <summary>A missing one of the four sample modules of the game's embedded browser, which the game ships and does not use (#2266): no fault, so neither the install check nor a failed start names it. The problem report still lists it.</summary>
+    public static bool Harmless((FileInfo File, State State) found) =>
+        found.State == State.Missing && found.File.Name.ToLowerInvariant() is "message_router.dll" or "minimal.dll" or "resource_manager.dll" or "scheme_handler.dll";
+
     /// <summary>The <c>.dll</c> and <c>.asi</c> files directly in <paramref name="folder"/> that are not in <paramref name="clean"/> or differ from it in size or SHA-256, by name; a file that vanishes or cannot be read meanwhile is <see cref="State.Unreadable"/>, a folder that cannot be read throws.
     /// The one exception is the Vulkan renderer's own <c>d3d9.dll</c>, exactly the official DXVK file (<see cref="Dxvk.IsDll"/>; <paramref name="dxvk"/>: the one that counts, default <see cref="Dxvk.Official"/>): the launcher put it there (#1637), so it is not listed. Any other <c>d3d9.dll</c> still is.</summary>
     public static List<(FileInfo File, State State)> Foreign(string folder, IReadOnlyDictionary<string, (long Size, string Sha256)> clean, DxvkPin? dxvk = null)

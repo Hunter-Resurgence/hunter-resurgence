@@ -55,6 +55,60 @@ public class HuntingStatsTests : StateTestBase
     static string Names(JsonNode rows, string key) => string.Join(",", rows.AsArray().Select(r => (string)r![key]!));
 
     [Fact]
+    public void CollectablesAreListedByTypeIdOnTheProfileAndOnAHuntsPage()
+    {
+        state = Online();
+        Players(1);
+        // the order a restored backup keeps, with a key that is no number in the middle
+        var rows = string.Join(", ", new[] { "1019", "1034", "1022", "2038", "note", "2055", "3", "1", "0", "1038" }.Select(type => $"\"{type}\": {{\"collected\": 1}}"));
+        var stats = $$$"""{"collectables": {{{{rows}}}}}""";
+        using (var con = state.Store.Open(First))
+            PlayerRows.SetStatistics(con, O(stats), 0, 0, null, null);
+        Assert.Equal("#0,#1,#3,#1019,#1022,#1034,#1038,#2038,#2055,note", Names(state.StatisticsPage(First, true)["collectables"]!, "name"));
+        state.ConnectReply(First);  // and a hunt's page, its pickups in another order
+        state.HeartbeatReply(First, Events([.. new[] { 1019, 3, 1022, 1 }.Select(type => O($$"""{"event": 24, "collectable_id": {{type}}, "type": {{type}}, "x": 1, "y": 2, "z": 3, "scale": 100}"""))]));
+        Assert.Equal("#1,#3,#1019,#1022", Names(state.PublicHunt(First, null)!["collectableTypes"]!, "name"));
+    }
+
+    [Fact]
+    public void ARowWhoseAmmunitionTheWeaponCannotLoadIsLeftOutOfTheReplyOnly()
+    {
+        var app = APP;
+        app["items"] = JsonNode.Parse("""
+            [{"id": 1, "name": "Gun", "fit": {"3": [{"id": 10}]}}, {"id": 2, "name": "Bare"},
+             {"id": 10, "name": "Slug", "cat": 3}, {"id": 11, "name": "Bullet", "cat": 3}]
+            """);
+        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false);
+        Players(1);
+        // 9 and 99: a weapon and an ammunition the catalogue does not know
+        const string Shot = """{"hits": 0, "misses": 4, "kills": 0}""";
+        var stats = O($$$$"""{"weapon": {"1": {"10": {{{{Shot}}}}, "11": {{{{Shot}}}}, "99": {{{{Shot}}}}}, "2": {"11": {{{{Shot}}}}}, "9": {"11": {{{{Shot}}}}}}}""");
+        using (var con = state.Store.Open(First))
+            PlayerRows.SetStatistics(con, stats, 0, 0, null, null);
+        var rows = state.StatisticsPage(First)["weapons"]!.AsArray().Select(r => $"{r!["weapon"]}/{r["ammo"]} {r["shots"]}");
+        Assert.Equal(["9/Bullet 4", "Bare/Bullet 4", "Gun/99 4", "Gun/Slug 4"], rows.Order(StringComparer.Ordinal));
+        using var after = state.Store.Open(First);
+        Assert.Equal(Py.Dumps(stats), (string)after.Scalar("SELECT user_stats FROM statistics WHERE account_id = $a")!);
+    }
+
+    [Fact]
+    public void ARiflesReplacedAmmunitionKeepsItsRow()
+    {
+        var app = APP;
+        app["items"] = JsonNode.Parse("""
+            [{"id": 129, "fit": {"3": [{"id": 975}]}}, {"id": 638, "fit": {"3": [{"id": 975}]}}, {"id": 637, "fit": {"3": [{"id": 975}]}},
+             {"id": 67, "fit": {"3": [{"id": 607}]}}, {"id": 1143, "fit": {"3": [{"id": 113}]}},
+             {"id": 68, "cat": 3}, {"id": 113, "cat": 3}, {"id": 131, "cat": 3}, {"id": 607, "cat": 3}, {"id": 975, "cat": 3}]
+            """);
+        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false);
+        Players(1);
+        using (var con = state.Store.Open(First))
+            PlayerRows.SetStatistics(con, O("""{"weapon": {"129": {"131": {}}, "67": {"68": {}}, "638": {"131": {}}, "637": {"131": {}}, "1143": {"113": {}, "975": {}}}}"""), 0, 0, null, null);
+        var rows = state.StatisticsPage(First)["weapons"]!.AsArray().Select(r => $"{r!["weaponId"]}/{r["ammoId"]}");
+        Assert.Equal(["1143/113", "129/131", "637/131", "638/131", "67/68"], rows.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void ThreeHoursHereAndNineHundredRestoredAreNineHundredThreeInTotalAndThreeHere()
     {
         state = Online();

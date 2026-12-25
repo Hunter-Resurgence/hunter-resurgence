@@ -35,7 +35,7 @@ public class SmallEdgeTests : IDisposable
     public void AListenerNeedsAnAddressAndAPort(string address, int port, string message) =>
         Assert.Contains(message, Assert.Throws<InvalidDataException>(() => Load(o => o["listeners"] = new JsonArray(new JsonObject { ["address"] = address, ["port"] = port }))).Message);
 
-    const string Rule = """{"format": 1, "animals": ["a", "b", "c"], "events": {"ev": EVENT}}""";
+    const string Rule = """{"format": 1, "animals": ["a", "b", "c"], "species_rules": {"0": {"no_rule": "n"}, "1": {"no_rule": "n"}, "2": {"no_rule": "n"}}, "events": {"ev": EVENT}}""";
 
     [Theory]
     [InlineData("""{"creatures": [0]}""", "events.ev.ethical: missing")]

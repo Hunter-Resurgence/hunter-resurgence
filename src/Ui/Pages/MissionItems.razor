@@ -76,6 +76,7 @@ else
                     <label><input type="radio" name="order" checked="@alpha" @onchange="() => alpha = true" /> @L["MI.OrderAlpha"]</label>
                 </div>
             </div>
+            @{ var flashing = hovered is null ? null : ev.Rows.FirstOrDefault(r => r.Group == hovered)?.Missions; }
             @foreach (var pack in Shown())
             {
                 var lit = reserve is not null && Lit(pack);
@@ -89,7 +90,7 @@ else
                         {
                             var state = ev.States[m.Id];
                             var live = Live(m.Id);
-                            <button type="button" class="box @state.ToString().ToLowerInvariant() @(m.Gms >= 10000 ? "long" : "") @(live is { State: "active" } ? "act" : live is { State: "available" } ? "avail" : "") @(Next(pack) == m.Id ? "next" : "") @(hovered is { } h && data.Uses(m, h) ? "flash" : "") @(reserve is not null && m.Reserves.Contains(reserve) ? "outline" : "")"
+                            <button type="button" class="box @state.ToString().ToLowerInvariant() @(m.Gms >= 10000 ? "long" : "") @(live is { State: "active" } ? "act" : live is { State: "available" } ? "avail" : "") @(Next(pack) == m.Id ? "next" : "") @(flashing?.Contains(m.Id) == true ? "flash" : "") @(reserve is not null && m.Reserves.Contains(reserve) ? "outline" : "")"
                                     aria-label="@m.Title, @m.Gms gm$, @KeyText(state)" aria-pressed="@(pinned == m.Id ? "true" : "false")" style="--p:@Percent(live)%"
                                     @onmouseenter="() => tip = m.Id" @onmouseleave="() => tip = null" @onclick="() => pinned = pinned == m.Id ? null : m.Id">@m.Gms</button>
                         }
@@ -104,7 +105,7 @@ else
                                     @foreach (var (o, i) in tm.Objectives.Select((o, i) => (o, i)))
                                     {
                                         var ok = ObjDone(tm.Id, i);
-                                        <li class="@(ok ? "ok" : "")">@if (ok) { <span class="tick"><Icon Name="check" /><span class="sr">@L["MI.KeyDone"]</span></span> }@o.Title
+                                        <li class="@(ok ? "ok" : "")">@if (ok) { <span class="tick"><Icon Name="check" /><span class="sr">@L["MI.KeyDone"]</span></span> }<ObjectiveText Objective="o" Data="data" /><ObjectiveProgress Value="Progress(tm.Id, i)" />
                                             @foreach (var n in o.Needs)
                                             {
                                                 <div class="need">@L["MI.Needs"] @NeedText(n)</div>
@@ -306,6 +307,8 @@ else
 
     bool ObjDone(int id, int i) => Live(id) is { } m && (m.State == "completed" || i < m.Objectives.Count && m.Objectives[i].Done);
 
+    ObjectiveCount? Progress(int id, int i) => Live(id) is { } m && i < m.Objectives.Count ? m.Objectives[i].Progress : null;
+
     static int Percent(Mission? m) => m is { State: "active", Objectives.Count: > 0 } ? 100 * m.Objectives.Count(o => o.Done) / m.Objectives.Count : 0;
 
     // the first objective of an active or not yet done mission that is not done
@@ -480,7 +483,7 @@ else
                             @foreach (var (o, i) in m.Objectives.Select((o, i) => (o, i)))
                             {
                                 var ok = ObjDone(m.Id, i);
-                                <li class="@(ok ? "ok" : "")">@o.Title @foreach (var n in o.Needs) { <span class="need">@L["MI.Needs"] @NeedText(n)</span> }
+                                <li class="@(ok ? "ok" : "")"><ObjectiveText Objective="o" Data="data" /><ObjectiveProgress Value="Progress(m.Id, i)" /> @foreach (var n in o.Needs) { <span class="need">@L["MI.Needs"] @NeedText(n)</span> }
                                     @if (!ok && NextObjective(m) == i) { <span class="where">@L["MI.NextIn", Where(m, o)]</span> }</li>
                             }
                         </ol>

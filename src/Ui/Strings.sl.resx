@@ -11,7 +11,6 @@
   <data name="NotFound.Title" xml:space="preserve"><value>Strani ni mogoče najti</value></data>
   <data name="NotFound.Lead" xml:space="preserve"><value>Ta stran ne obstaja.</value></data>
   <data name="SignIn.Required" xml:space="preserve"><value>Za ogled te strani se prijavi</value></data>
-  <data name="SignIn.Required.Why" xml:space="preserve"><value>Podatki igralcev, trgovina, misije in tekmovanja so samo za prijavljene lovce.</value></data>
   <data name="Menu.HuntNow" xml:space="preserve"><value>NA LOV</value></data>
   <data name="Online.Player" xml:space="preserve"><value>Igralci: {0}</value></data>
   <data name="Online.Players" xml:space="preserve"><value>Igralci: {0}</value></data>
@@ -104,6 +103,13 @@
   <data name="Events.Play" xml:space="preserve"><value>Igraj sezonske dogodke</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Dogodek je zate izklopljen: v tvojih lovih ni ničesar iz njegove vsebine. Vklopi "Igraj sezonske dogodke", da sodeluješ od naslednjega lova.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Nastavitve ni bilo mogoče shraniti. Poskusi znova.</value></data>
+  <data name="Addons.Title" xml:space="preserve"><value>Dodatki</value></data>
+  <data name="Addons.NextStart" xml:space="preserve"><value>Sprememba velja od naslednjega zagona igre.</value></data>
+  <data name="Addons.Host" xml:space="preserve"><value>V večigralskem načinu šteje izbira gostitelja.</value></data>
+  <data name="Addon.wolverine.Name" xml:space="preserve"><value>Rosomah</value></data>
+  <data name="Addon.wolverine.Text" xml:space="preserve"><value>V tvoje love doda rosomahe.</value></data>
+  <data name="Addon.mandarin_duck.Name" xml:space="preserve"><value>Mandarinka</value></data>
+  <data name="Addon.mandarin_duck.Text" xml:space="preserve"><value>V tvoje love doda mandarinke.</value></data>
   <data name="Events.Locked" xml:space="preserve"><value>Tega dogodka ni mogoče izklopiti.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Odpri dogodek {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Odpri</value></data>
@@ -125,6 +131,7 @@
   <data name="Events.CompOwn" xml:space="preserve"><value>Tvoje mesto: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Misije</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} svinj</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>V revirjih dogodka že en sam zadetek s strelivom, ki ni srebrno, naredi uplenitev neetično (diskvalificirano), tudi pri mali divjadi in tudi če jo srebro dokonča. Vse obsedene živali, tudi kojot in črnorepa jelenjad, umrejo le od srebra v srce ali glavo oziroma skozi obe pljučni krili. Po drugih zadetkih lahko še dolgo živijo ranjene, hudo zadeta pa obstane na mestu: dokončaj jo s strelom v srce ali glavo.</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Lovi živali dogodka v katerem koli njegovem revirju, sam ali s prijatelji. Vsak ulov šteje za vso skupnost. Doseži {0} ulovov, da se kvalificiraš za nagrade skupnosti, ki se podelijo ob koncu dogodka.</value></data>
   <data name="Events.CommunityLine" xml:space="preserve"><value>Skupnost: {0} ulovov · še {1} do naslednje ravni</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Tvoj rezultat: {0} ulovov · še {1} do kvalifikacije</value></data>
@@ -276,6 +283,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Koče:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Šotori:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>V tem rezervatu nimaš šotorov. Šotori, ki jih postaviš v rezervatu, služijo kot prenosne začetne točke in dostop do inventarja. Šotore dobiš v {0}trgovini{1}.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Živali:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Približaj</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Oddalji</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Zemljevid: povleci za premik, kolesce miške ali + / − za povečavo, puščice premikajo zemljevid</value></data>
@@ -327,6 +335,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Osveži</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Prikaži samo igre, ki se jim lahko pridružim</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Prikazane igre: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Skrite igre: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Ime igre</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Rezervat</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Igralci</value></data>
@@ -396,6 +405,7 @@
   <data name="GameSettings.Windowed" xml:space="preserve"><value>V oknu</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Vertikalna sinhronizacija</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Ločljivost zaslona</value></data>
+  <data name="GameSettings.PageSize" xml:space="preserve"><value>Velikost strani v igri</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
   <data name="GameSettings.Scene" xml:space="preserve"><value>Kompleksnost scene</value></data>
   <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Določa, kako daleč vidiš (nizka 220 m, srednja 270 m, visoka in zelo visoka 320 m) in kako gosto je rastlinje.</value></data>
@@ -692,6 +702,7 @@
   <data name="Mis.Objectives" xml:space="preserve"><value>Naloge</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Orožje, ki šteje:</value></data>
   <data name="Mis.Placed" xml:space="preserve"><value>Žival za to misijo je v rezervatu {0}. Pojavi se, ko se tam začne lov, medtem ko je misija aktivna.</value></data>
+  <data name="Mis.Solo" xml:space="preserve"><value>Ta misija šteje samo na samostojnem lovu.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>Za odklenitev misije {0} moraš dokončati naslednje misije:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Rezervati</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Nagrade</value></data>
@@ -993,6 +1004,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>Tega igralca si blokiral: sporočila, ki ti jih pošlje, se ne dostavijo.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Prijavi</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Prijavljeno. Upravljavec tega strežnika bo sporočilo prebral.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Želiš prijaviti to sporočilo?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Razlog (neobvezno)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Ni navedeno</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Neželena sporočila ali oglaševanje</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Žalitve ali nadlegovanje</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Grožnje</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Drugo</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Na obvestila strežnika tukaj ni mogoče odgovoriti.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Nastavitve računa</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Avatar</value></data>
@@ -1335,6 +1353,8 @@
   <data name="Term.species.10" xml:space="preserve"><value>Divji prašič</value></data>
   <data name="Term.species.33" xml:space="preserve"><value>Barjanski jereb</value></data>
   <data name="Term.species.57" xml:space="preserve"><value>Divji petelin</value></data>
+  <data name="Term.species.59" xml:space="preserve"><value>Rosomah</value></data>
+  <data name="Term.species.60" xml:space="preserve"><value>Mandarinka</value></data>
   <data name="Term.collectable.0" xml:space="preserve"><value>Mušnica</value></data>
   <data name="Term.collectable.1" xml:space="preserve"><value>Jesenski goban</value></data>
   <data name="Term.collectable.2" xml:space="preserve"><value>Lisička</value></data>
@@ -1703,7 +1723,7 @@
   <data name="Data.Helpers.Text" xml:space="preserve"><value>Naši ponudniki gostovanja, omrežja, shranjevanja in sledenja napakam. Podatke obdelujejo le za nas.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Kako dolgo se hranijo</value></data>
   <data name="Data.Keep.Text" xml:space="preserve"><value>Dokler jih ne izbrišeš. Podatki o povezavi, varnosti in napakah se samodejno izbrišejo po nekaj tednih, najkasneje po treh mesecih, razen če se hranijo zaradi varnosti (na primer prepoved).</value></data>
-  <data name="Data.Keep.Holds" xml:space="preserve"><value>Upravljavec lahko vodi varnostni zapis o Steam id: blokado ali nadzor (hold), s katerim spremlja račun zaradi zlorabe, ne da bi ga blokiral. Zapis o nadzoru so Steam id, čas in razlog upravljavca; ostane, dokler ga upravljavec ne odpravi, in ostane tudi po izbrisu računa. Za nadzorovani račun zasebni kanal opozoril upravljavca prejme vrstico ob vsaki prijavi, zagonu igre in iskanju profila z računom, časom in naslovom IP; ta sporočila se ne čistijo po 14 ali 30 dneh, ostanejo, dokler jih upravljavec ne izbriše.</value></data>
+  <data name="Data.Keep.Holds" xml:space="preserve"><value>Upravljavec lahko vodi varnostni zapis o Steam id: blokado ali nadzor (hold), s katerim spremlja račun zaradi zlorabe, ne da bi ga blokiral. Zapis o nadzoru so Steam id, čas, razlog upravljavca in njegove datirane opombe; ostane, dokler ga upravljavec ne odpravi, in ostane tudi po izbrisu računa. Za nadzorovani račun zasebni kanal opozoril upravljavca prejme vrstico z računom in njegovim imenom ob vsaki prijavi, zagonu igre in iskanju profila (s časom in naslovom IP), ob vsaki prošnji za preimenovanje (z novim imenom), ob zahtevi za arhivirani profil, ki čaka na upravljavca (z imenom, id in točkami tega profila, povezavo do profila Steam, podatkom, ali je bila obnovljena varnostna kopija, in datumi prejšnje, že odpravljene blokade) in po vsakem lovu, ter znova, če se ta lov po svoji vrstici nadaljuje (z rezervatom, številko lova, časom konca in trajanjem lova, ubitimi živalmi in zabeleženim ulovom, izplačanimi gm$, najboljšo trofejo in namigi o neobičajnih vrednostih, ki nastanejo s primerjavo lova z lovi drugih igralcev in iz tega, od kod in kdaj se je streljalo). Nobeno od teh sporočil se ne počisti po 14 ali 30 dneh: ostanejo, dokler jih upravljavec ne izbriše.</value></data>
   <data name="Data.Keep.Bounty" xml:space="preserve"><value>Če je bilo eno od tvojih poročil o napaki nagrajeno, hranimo nečitljiv znak tega poročila, da ga ni mogoče nagraditi dvakrat. Znak ne vsebuje računa, imena ali zneska in brez skrivnega ključa strežnika ga ni mogoče spremeniti nazaj v poročilo.</value></data>
   <data name="Data.Keep.Terms" xml:space="preserve"><value>Podatki, potrebni za obravnavo kršitve Pogojev uporabe, se lahko po izbrisu hranijo, samo za upravljavca.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Brskalnik je odprt. Tam se prijavi s Steamom.</value></data>
@@ -1954,6 +1974,7 @@ Porabi več grafičnega pomnilnika kot običajni izrisovalnik. Izklopite, če je
 Celozaslonski način: igra ima zaslon samo zase. Preklop drugam traja dlje.
 V oknu: igra teče v običajnem oknu.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Koliko pik riše igra in kolikokrat na sekundo se zaslon osveži. Nižja ločljivost teče hitreje, a je slika manj ostra.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Poveča strani same igre: inventar, naloge, zemljevid, možnosti, trofejno kočo, točkovne liste in nalagalno stran. Pogled med lovom in prikaz na zaslonu se ne spremenita. V majhnem oknu igre se strani povečajo le toliko, da ostanejo cele. Velja od naslednjega zagona igre.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Skupaj nastavi kompleksnost scene, kakovost tekstur in kakovost senc. Nižje teče hitreje, višje je videti bolje.
 Po meri: vse tri so nastavljene posebej v naprednih nastavitvah.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Razdalje in teže v igri, zaganjalniku in na spletnem mestu: metri in kilogrami ali jardi in funti.</value></data>
@@ -1986,6 +2007,7 @@ Izklopljeno: zaganjalnik jo zažene neposredno.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>Ta igra poteka brez sezonskega dogodka.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>V skupinskem lovu igra sledi lovu gostitelja, ne glede na tvojo nastavitev ali datume dogodka.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Prepovedano s strani gostitelja</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>Vstop ni možen</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>Tej igri se ne moreš pridružiti: gostitelj ti je prepovedal dostop do svojih iger.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>Igralci, ki jim prepoveš dostop z gumbom Prepoved na strani igralcev v igri, se ne morejo pridružiti tvojim večigralskim igram, dokler prepovedi ne odpraviš.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>Nobenemu igralcu nisi prepovedal dostopa.</value></data>
@@ -2080,6 +2102,7 @@ Izklopljeno: zaganjalnik jo zažene neposredno.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Čas za vnos kode je potekel.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Te kode ni mogoče uporabiti.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Strežnik ni odgovoril. Poskusi znova pozneje.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Preveč poskusov. Počakaj nekaj časa in poskusi znova.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Lovska koča s trofejami</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Mesta za vabo</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Izbira lovske koče s trofejami</value></data>
@@ -2393,6 +2416,9 @@ Izklopljeno: zaganjalnik jo zažene neposredno.</value></data>
   <data name="MI.NeededAny" xml:space="preserve"><value>Potrebno za te misije</value></data>
   <data name="MI.Live" xml:space="preserve"><value>Tvoji predmeti in napredek misij se posodabljajo, dokler je stran odprta.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>Najboljši naslednji nakup: {0} (zasluži {1} gm$, stane {2} gm$)</value></data>
+  <data name="MI.CardScore" xml:space="preserve"><value>Točke: od {0} do {1}</value></data>
+  <data name="MI.CardTaxidermy" xml:space="preserve"><value>Vredno nagačiti od {0}</value></data>
+  <data name="MI.CardHint" xml:space="preserve"><value>Le predlog: 90 % poti od najnižjega do najvišjega števila točk, ne pravilo igre.</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>Odstrani staro nastavitev povezave</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>Odstranjevanje stare nastavitve povezave</value></data>
   <data name="LegacyNotice.Text" xml:space="preserve"><value>Launcher stare nastavitve povezave ne potrebuje več (vrstic v datoteki hosts sistema Windows in potrdila »Hunter Resurgence local CA«). Zdaj jih odstrani. Če te Windows prosi za potrditev, izberi Da.</value></data>

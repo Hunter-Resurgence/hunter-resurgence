@@ -15,6 +15,9 @@ public static class Restorer
     /// <summary>The account's own-backup restore changed between the caller's check and the write transaction (<see cref="Apply"/>, `checkFill`): nothing was written.</summary>
     internal sealed class FillChangedException : Exception;
 
+    /// <summary>The restore is committed and not all its pictures are stored; the message says what to run.</summary>
+    internal sealed class PicturesNotStoredException(string message, Exception cause) : IOException(message, cause);
+
     /// <summary>The gm$ an account a restore creates has when the zip holds no wallet: a new account starts with the same (`start.wallet` of the facts file). An existing account's wallet is never raised to it (#1473).</summary>
     public const double StartGm = 15000;
 
@@ -32,9 +35,10 @@ public static class Restorer
 
     /// <summary>Restore the zip into an account: any zip is accepted and replaces the account's profile rows (no merge;
     /// hunt history stays). target null: the account of the zip's user id. A missing target account is created only from
-    /// that user id and the zip's handle. An existing account is copied aside first (<see cref="Store.Backup"/>) and keeps
-    /// its handle when the zip's is another account's. The zip is kept as `restores/&lt;account&gt;/&lt;sha256&gt;.zip` in dataDir.</summary>
-    /// <exception cref="RestoreException">The zip is refused, the target does not exist, or the new account's handle is taken.</exception>
+    /// that user id. An existing account is copied aside first (<see cref="Store.Backup"/>). The account takes the zip's handle only
+    /// when <see cref="Uploads.MayAdopt"/> allows it; otherwise it keeps its own, a new one is named `user-&lt;uid&gt;` (`-2`, `-3` when taken),
+    /// and a warning of the report says so. The zip is kept as `restores/&lt;account&gt;/&lt;sha256&gt;.zip` in dataDir.</summary>
+    /// <exception cref="RestoreException">The zip is refused, the target does not exist, or the zip's handle is another account's and the account would be new.</exception>
     public static Result Import(State state, string zipPath, long? target, string dataDir, PictureLinks? links = null)
     {
         var sha = Sha256(zipPath);
@@ -43,23 +47,32 @@ public static class Restorer
         var uid = long.Parse(model.Identity.Uid);  // layer A: digits only and a 64-bit id
         var id = target ?? uid;
         var store = state.Store;
+        using var one = state.RestoreLock(id).Enter();  // one restore or delete of the account at a time
         var exists = store.AccountExists(id);
         if (!exists && id != uid)
             throw new RestoreException($"account {id} does not exist (a new account takes the zip's user id)");
         var zipHandle = model.Profile.Handle ?? model.Identity.Handle;
-        string handle;
-        if (!exists)
-        {
-            handle = zipHandle ?? $"user-{uid}";
-            if (store.AccountByHandle(handle) is not null)
-                throw new RestoreException("the zip's handle belongs to another account: restore it into that account, or settle the handle first");
-        }
-        else
-        {
-            var owner = zipHandle is null ? null : store.AccountByHandle(zipHandle);
-            handle = zipHandle is not null && (owner is null || owner == id) ? zipHandle : (string)store.AccountJson(id)["handle"]!;
-        }
+        // a new account never takes another's name: the operator most likely means that player's account
+        if (!exists && zipHandle is not null && store.AccountByHandle(zipHandle) is not null)
+            throw new RestoreException("the zip's handle belongs to another account: restore it into that account, or settle the handle first");
+        // otherwise the name checks of `review approve` (Uploads.Approve): a name the zip may not give leaves the account its own, and a new account gets a made one
+        var adopt = zipHandle is not null && Uploads.MayAdopt(state, zipHandle, id);
+        var handle = adopt ? zipHandle! : exists ? (string)store.AccountJson(id)["handle"]! : FreeName(state, uid);
+        var note = adopt || zipHandle == handle ? null
+            : zipHandle is not null ? $"name: the zip's name {State.Printable(zipHandle, 64, '?')} is not allowed or is taken: the account {(exists ? "keeps the name" : "is named")} {handle}"
+            : !exists && handle != $"user-{uid}" ? $"name: the zip has none and user-{uid} is not free: the account is named {handle}"
+            : null;
+        if (note is not null)  // a warning of the report, so the stored audit row has it too
+            read = read with { Report = read.Report with { Warnings = [.. read.Report.Warnings, note] } };
         return Apply(state, zipPath, sha, read, id, id, handle, exists, backupDatabase: true, dataDir, null, pictureLinks: links);
+    }
+
+    static string FreeName(State state, long uid)
+    {
+        var name = $"user-{uid}";
+        for (var n = 2; !Uploads.MayAdopt(state, name, uid); n++)
+            name = $"user-{uid}-{n}";
+        return name;
     }
 
     /// <summary>Restore only the pictures of the zip onto an existing account (<see cref="State.PreparePictures"/>) and its avatar; nothing else of the account changes, and no picture of it is removed:
@@ -70,6 +83,7 @@ public static class Restorer
     {
         var read = Importer.Read(zipPath, state.Catalogue);
         var store = state.Store;
+        using var one = state.RestoreLock(id).Enter();  // one restore or delete of the account at a time
         if (!store.AccountExists(id)) throw new RestoreException($"account {id} does not exist");
         var kept = Path.Combine(dataDir, "restores", id.ToString(), Sha256(zipPath) + ".zip");
         var copied = !File.Exists(kept);
@@ -131,7 +145,7 @@ public static class Restorer
     static void FetchMissing(State state, Restored read, PictureLinks? links, string linked)
     {
         if (links is not null && state.MissingPictures(read) is { Count: > 0 } missing)
-            links.Fetch(missing, linked, Timeout.InfiniteTimeSpan).GetAwaiter().GetResult();
+            links.Fetch(missing, linked, Timeout.InfiniteTimeSpan).WaitAsync(OperatorCommand.Stop).GetAwaiter().GetResult();
     }
 
     /// <summary>Write the model into the account `current` (created when it does not exist) and keep the zip. finalId: the id
@@ -168,15 +182,20 @@ public static class Restorer
         }
         // the pictures fetched at upload time sit beside the kept zip: under the account's id here, or under the one it had before it adopted the zip's; an archive claim has no zip: the caller's own (`linksZip`)
         var linked = zipPath is null ? linksZip : new[] { kept, Path.Combine(dataDir, "restores", current.ToString(), sha + ".zip") }.Select(PicturesZip).FirstOrDefault(File.Exists);
-        if (zipPath is not null)  // a zip kept with some of its links not fetched (the upload's time budget, or a zip kept before): the rest are fetched now, into the pictures zip beside the kept zip
-        {
-            var target = linked ?? PicturesZip(kept);
-            FetchMissing(state, read, pictureLinks, target);
-            if (File.Exists(target)) linked = target;
-        }
         State.PictureHashes hashes;
         try
         {
+            if (zipPath is not null)  // a zip kept with some of its links not fetched (the upload's time budget, or a zip kept before): the rest are fetched now, into the pictures zip beside the kept zip
+            {
+                var target = linked ?? PicturesZip(kept);
+                FetchMissing(state, read, pictureLinks, target);
+                if (File.Exists(target)) linked = target;
+            }
+            // a user id the restore takes, or a new account of one, holds no pictures of its own: what an earlier account of that id left behind is not inherited. The evidence archives (`evidence/`) are not touched
+            if (state.Online && !store.AccountExists(finalId))
+                lock (state.PhotoLock(finalId))
+                    state.DeleteAllPictures(finalId);
+            OperatorCommand.Stop.ThrowIfCancellationRequested();  // the last point at which a stopping server leaves nothing of the restore behind
             state.FoldRestored(model);  // nothing stored holds a client-side species
             hashes = state.HashPictures(read, current, zipPath, linked, replace: fill is null && !merge);  // before the transaction: it holds the database for writing; it calls the picture store, which can fail
         }
@@ -263,14 +282,38 @@ public static class Restorer
                 File.Move(file, Path.Combine(target, Path.GetFileName(file).Replace($"p{current}-", $"p{finalId}-")), overwrite: true);
             Directory.Delete(reports);
         }
-        var cardNote = finalId != current ? state.MovePhotos(current, finalId) : null;  // the photos taken here follow the account (a name clash keeps the account's own photo); after the local moves: it calls the picture store, and its failure must not leave the reports under the old id
-        var cleanup = state.Unpack(finalId, zipPath is null ? null : kept, zipPath is null ? linksZip : PicturesZip(kept), pictures!);  // last: the files follow the committed rows, and a failure here (the disk) leaves the account restored, its hunterscore updated and its zips under its id; a restore again replaces them
+        string? cardNote, cleanup;
+        try
+        {
+            cardNote = finalId != current ? state.MovePhotos(current, finalId) : null;  // the photos taken here follow the account (a name clash keeps the account's own photo); after the local moves: it calls the picture store, and its failure must not leave the reports under the old id
+            cleanup = state.Unpack(finalId, zipPath is null ? null : kept, zipPath is null ? linksZip : PicturesZip(kept), pictures!);  // last: the files follow the committed rows, and a failure here (the disk) leaves the account restored, its hunterscore updated and its zips under its id; a restore again replaces them
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            var again = zipPath is null ? "" : $". Once the picture store works, run `import pictures {kept} --account {finalId}`";
+            throw new PicturesNotStoredException($"account {finalId} is restored, but not all its pictures are stored: {e.Message}{again}", e);
+        }
         state.RematchShots(finalId);  // the trophy shots kept for the operator may fit the kills the restore brought
         return new(finalId, !exists, sha, string.Join("\n", new[] { report, cardNote, cleanup }.Where(n => !string.IsNullOrEmpty(n))));
     }
 
     /// <summary>The saved replies a merge adds: the hunt list and details, the gallery lists and the competition replies (by their names in `extras`). Every other reply (the profiles, friends, missions, ...) is the claim's or the account's own.</summary>
     static readonly string[] Merged = ["Expedition_list", "Public_user_expedition", "Gallery_list", "Page_content_"];
+
+    /// <summary>The report as the operator reads it: its lines quote the zip (keys, file names), so what would break a line or steer a terminal shows as `?`.</summary>
+    static Report Shown(Report report)
+    {
+        static IReadOnlyList<string> Lines(IReadOnlyList<string> lines) => [.. lines.Select(l => State.Printable(l, int.MaxValue, '?'))];
+        return report with
+        {
+            Restored = Lines(report.Restored),
+            Unsupported = Lines(report.Unsupported),
+            Missing = Lines(report.Missing),
+            Warnings = Lines(report.Warnings),
+            Failed = Lines(report.Failed),
+            Rejected = Lines(report.Rejected)
+        };
+    }
 
     /// <summary>What a save adds to an account that has its profile from an archive claim: the saved replies <see cref="Merged"/> (hunts and their details, gallery lists, competitions) and the lodge rows it lacks; one it has stays, and so do its
     /// items, wallet, skills, statistics, achievements, trophies, profile and the play since. The gallery pictures come from <see cref="State.PreparePictures"/> (no replace). Adds the audit row (mode `merge`, which the start em$ rule
@@ -312,7 +355,7 @@ public static class Restorer
             }
             if (same >= 0) held[same] = held[same] with { Taken = true };
         }
-        var text = new StringBuilder(layerA.ToText());
+        var text = new StringBuilder(Shown(layerA).ToText());
         text.AppendLine("account: archive claim kept, missing parts added");
         text.AppendLine($"added: saved replies {extras} of {wanted.Count}, lodge rows {lodges} of {m.Lodges.Count}");
         text.AppendLine(pictures);
@@ -331,7 +374,7 @@ public static class Restorer
         // the other side of a multiplayer harvest (#1041): the kills of this account a harvester's trophy shot links, and the trophy shots of others' kills this account's game took
         con.Exec("UPDATE harvest_links SET owner = ? WHERE owner = $a", to);
         con.Exec("UPDATE photos SET taker = ? WHERE taker = $a", to);
-        foreach (var table in new[] { "tokens", "web_sessions", "restored_ids", "claims", "claim_lookups", "community_progress", "event_prizes", "competition_voids", "competition_prizes", "harvest_flags", "brought_harvests", "mission_rewards", "present_hunts", "present_pickups", "present_prizes", "restore_repairs", "bundle_share_payments", "crash_reports", "admin_messages", "discord_links", "discord_rewards", "bug_bounty", "handle_history", "held_renames", "local_shots", "hit_context", "trophy_posts", "species_reports" })
+        foreach (var table in new[] { "tokens", "web_sessions", "restored_ids", "claims", "claim_lookups", "community_progress", "event_prizes", "competition_voids", "competition_prizes", "harvest_flags", "brought_harvests", "mission_rewards", "present_hunts", "present_pickups", "present_prizes", "restore_repairs", "bundle_share_payments", "crash_reports", "admin_messages", "discord_links", "discord_rewards", "bug_bounty", "handle_history", "held_renames", "local_shots", "hit_context", "trophy_posts", "species_reports", "addon_reports", "heartbeat_marks" })
             con.Exec($"UPDATE {table} SET account_id = ? WHERE account_id = ?", to, from);
         con.Exec("UPDATE accounts SET id = ? WHERE id = ?", to, from);
         con.Exec("UPDATE OR IGNORE account_ips SET account_id = ? WHERE account_id = ?", to, from);  // the addresses (#1758, no foreign key); one the new id has already stays
@@ -380,13 +423,13 @@ public static class Restorer
         a["handle"] = handle;
         a["user_id"] = id;
         a["account_id"] = id;
+        a["hostname"] = handle.ToLowerInvariant();  // the handle's other form, never the zip's own
         a["membership"] = p.MembershipInt;
         a["gender"] = p.Gender;
         a["hunterscore"] = p.Hunterscore;
         SetAvatar(a, m.Account.Face, picture, avatarUrl);
         a["facebook_enabled"] = m.Account.FacebookEnabled;
         a["share_on_facebook"] = m.Account.ShareOnFacebook != 0;
-        Put(a, "hostname", p.Hostname);
         return a;
     }
 
@@ -440,15 +483,16 @@ public static class Restorer
         // a fill (an archive claim over a restore of the account's own backup) replaces nothing: only a table with no row of the account is written, and an extra only under a path it lacks
         var empty = new[] { "profile", "wallet", "items", "skills", "statistics", "achievements", "trophies", "lodges", "loadouts" }
             .Where(t => filled is null || con.Scalar($"SELECT 1 FROM {t} WHERE account_id = $a") is null).ToHashSet();
-        // the account's wallet, and what it bought here (for an archive claim what it won or was given here too), are read before the rows are replaced: a restore without a wallet leaves the wallet, and those copies are put back (#1473)
+        // the account's wallet, what it bought or got here, the trophies it won here and its skills are read before the rows are replaced: a restore without a wallet leaves the wallet, those copies and trophies are put back and no skill is lowered (#1473, #1924)
         double? Own(string currency) => con.Scalar("SELECT amount FROM wallet WHERE account_id = $a AND currency = ?", currency) is { } v ? Convert.ToDouble(v, System.Globalization.CultureInfo.InvariantCulture) : null;
         var (ownEm, ownGm) = (Own("em"), Own("gm"));
         var archived = sha.StartsWith("archive:", StringComparison.Ordinal);
         var claim = archived && filled is null;  // a plain archive claim keeps the account's missions (#2199), and the items and trophies won or given here (#2206)
-        var bought = filled is null ? state.BoughtBefore(con, rewards: claim) : null;
-        var wonTrophies = claim ? state.WonTrophies(con) : [];
+        var bought = filled is null ? state.BoughtBefore(con) : null;
+        var wonTrophies = filled is null ? state.WonTrophies(con) : [];
+        var ownSkills = filled is null ? State.SkillRows(con) : [];
         State.KeptLodges? keptLodges = null;
-        if (filled is null) PlayerRows.ClearModel(con, keepPrizes: archived || m.Wallet is null, claim: claim);  // a claim, or a backup without a wallet, keeps the account's wallet, so what paid into it stays recorded
+        if (filled is null) PlayerRows.ClearModel(con, keepPrizes: archived || m.Wallet is null, claim: claim, restore: true);  // a claim, or a backup without a wallet, keeps the account's wallet, so what paid into it stays recorded
         var lines = new List<string>();
         var dropped = new List<string>();
         var personal = 0;
@@ -460,7 +504,7 @@ public static class Restorer
         var p = m.Profile;
         me["id"] = id;
         me["handle"] = handle;
-        Put(me, "hostname", p.Hostname);
+        me["hostname"] = handle.ToLowerInvariant();  // as in the account object
         me["gender"] = p.Gender;
         me["hunterscore"] = p.Hunterscore;
         me["avatar"] = avatarUrl;
@@ -503,13 +547,19 @@ public static class Restorer
                 PlayerRows.MarkRestored(con, i.Guid, i.ItemId);
             }
 
-            // the copies of items the account bought here (for an archive claim won or was given here too) come back next to the restored ones (State.KeepBought); the restored loadouts and equipped slots win
+            // the copies of items the account bought or got here come back next to the restored ones (State.KeepBought); the restored loadouts and equipped slots win
             // a refund of a dropped copy only when the restore keeps the account's wallet: a zip's wallet replaces it, money and all
-            if (bought is not null) keptLodges = state.KeepBought(con, bought, m.Lodges.Select(l => State.LodgeTypeOf(l.Node)), refund: m.Wallet is null, lines);
+            if (bought is not null) keptLodges = state.KeepBought(con, bought, m.Lodges.GroupBy(l => l.Id).Select(g => g.Select(l => State.LodgeTypeOf(l.Node)).FirstOrDefault(t => t is not null)), refund: m.Wallet is null, lines);
+            if (filled is null) lines.Add(State.GotHerePutBack + (keptLodges?.GotHere ?? 0));  // also 0: `admin restore-repair` takes a restore with this line to have dropped nothing got here
 
             // every restore leaves at least the starting kit: each start item id the account lacks is added as a new account gets it (its slot unless taken, else the backpack)
-            var added = PlayerRows.AddMissingStart(con, kit, con.Rows("SELECT item_id, slot FROM items WHERE account_id = $a").Select(r => ((long)r[0], (long)r[1])), (long)con.Scalar("SELECT COALESCE(MAX(guid), 0) FROM items WHERE account_id = $a")!);
+            var last = (long)con.Scalar("SELECT COALESCE(MAX(guid), 0) FROM items WHERE account_id = $a")!;
+            var added = PlayerRows.AddMissingStart(con, kit, con.Rows("SELECT item_id, slot FROM items WHERE account_id = $a").Select(r => ((long)r[0], (long)r[1])), last);
             if (added > 0) lines.Add($"start items added: {added}");
+            // the kit a restore adds is marked as brought by it: the next restore replaces it and does not take it for a copy got here (State.KitCopies)
+            if (added > 0 && filled is null)
+                foreach (var r in con.Rows("SELECT guid, item_id FROM items WHERE account_id = $a AND guid > ?", last))
+                    PlayerRows.MarkRestored(con, (long)r[0], (long)r[1]);
 
             // one weapon to a weapon slot and one fitting ammunition to its ammunition slot (the zip's two inventory replies can each hold one): the others go to the lodge (#1009)
             var lodged = state.SettleEquipped(con);
@@ -523,7 +573,7 @@ public static class Restorer
             PlayerRows.SetSkill(con, kind, key, xp);
             skills++;
         }
-        void Skill(string kind, long key, double number) => SkillXp(kind, key, Skills.Xp(number));
+        void Skill(string kind, long key, double number) => SkillXp(kind, key, Skills.Xp(Math.Min(number, Skills.MAX_LEVEL)));  // a backup's value is at most the top level
         if (m.Skills is { } s)
         {
             // one weapon skill per weapon type: the variants a zip holds at different levels end with the highest, under the family's representative
@@ -536,7 +586,7 @@ public static class Restorer
             // no Skill/list: tracking and spotting follow the statistics' counts where there are any (Skills.Estimate), a new player's level elsewhere; the weapon skills are a new player's
             var animal = m.Stats?.UserStats["animal"] as JsonObject;
             var estimated = 0;
-            for (var k = 0; k < 59; k++)
+            for (var k = 0; k < state.SpeciesCount; k++)
             {
                 var (tracking, spotting) = Skills.Estimate(animal?[k.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
                 SkillXp("tracking", k, tracking ?? Skills.Xp(1));
@@ -545,6 +595,11 @@ public static class Restorer
             }
             dropped.Add(estimated == 0 ? SkillsNotInTheZip : SkillsNotInTheZipEstimated);
         }
+        if (empty.Contains("skills"))
+            state.AddAddonSkills(con);  // a Skill/list of an older game ends before the add-ons
+
+        if (filled is null && state.KeepSkills(con, ownSkills) is > 0 and var higher)
+            lines.Add($"{State.SkillsKept}{higher} higher rows of the account");
 
         if (m.Stats is { } st && empty.Contains("statistics"))
             PlayerRows.SetStatistics(con, st.UserStats, st.Distance, st.Duration, st.BustThroughScore, st.LaneBanditScore);
@@ -582,7 +637,7 @@ public static class Restorer
         if (m.Identity.SteamId64 is not null) dropped.Add("the zip's Steam id: a claim, not proof; the account's Steam id is only the one the server verified");
         dropped.Add("the zip's claim hash: a per-PC key, not proof of the account");
 
-        var text = new StringBuilder(layerA.ToText());
+        var text = new StringBuilder(Shown(layerA).ToText());
         text.AppendLine($"account: {(filled is not null ? "profile kept, only what it had no row for was added" : replaced ? "profile replaced" : "created")}");
         if (backup is not null) text.AppendLine($"old database copied to {Path.GetFileName(backup)}");
         foreach (var line in lines) text.AppendLine(line);

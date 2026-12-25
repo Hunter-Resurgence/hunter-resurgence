@@ -61,8 +61,8 @@ public static class Maintenance
         Without options the command says what is announced. A running server shows the change at its next heartbeat; no restart.
         """;
 
-    /// <summary>Runs the command (the words after `admin maintenance`) at <paramref name="now"/>; 0 when it did what was asked.</summary>
-    public static int Run(string[] a, Store store, long now, TextWriter output, TextWriter error)
+    /// <summary>Runs the command (the words after `admin maintenance`) at <paramref name="now"/>; 0 when it did what was asked. <paramref name="open"/> is called only once the words are accepted, so a usage error never opens the database.</summary>
+    public static int Run(string[] a, Func<Store> open, long now, TextWriter output, TextWriter error)
     {
         string? at = null, minutes = null, note = null;
         var cancel = false;
@@ -76,7 +76,26 @@ public static class Maintenance
                 default: return Fail(error, Usage);
             }
         if (cancel && (at, minutes, note) != (null, null, null)) return Fail(error, Usage);
-        using var con = store.Open();
+        if (at is null && (minutes is not null || note is not null)) return Fail(error, Usage);
+        long time = 0;
+        long? length = null;
+        if (at is not null)
+        {
+            if (TimeOnly.TryParseExact(at, "H:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var clock))
+                time = new DateTimeOffset(DateTimeOffset.FromUnixTimeSeconds(now).UtcDateTime.Date + clock.ToTimeSpan(), TimeSpan.Zero).ToUnixTimeSeconds();
+            else if (DateTimeOffset.TryParse(at, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed))
+                time = parsed.ToUnixTimeSeconds();
+            else
+                return Fail(error, "--at: an ISO time such as 2026-12-10T11:05:00Z, or HH:mm for today (UTC)");
+            if (time <= now) return Fail(error, $"--at {At(time)} UTC is in the past (it is {At(now)} UTC now): nothing changed");
+            if (minutes is not null)
+            {
+                if (!long.TryParse(minutes, NumberStyles.None, CultureInfo.InvariantCulture, out var m) || m is < 1 or > MaxMinutes) return Fail(error, $"--minutes: a whole number from 1 to {MaxMinutes}");
+                length = m;
+            }
+            if (note is { Length: > MaxNote }) return Fail(error, $"--note is over {MaxNote} characters");
+        }
+        using var con = open().Open();
         if (cancel)
         {
             output.WriteLine(con.Exec("DELETE FROM maintenance") > 0 ? "maintenance cancelled: no more notices" : "no maintenance was announced");
@@ -84,25 +103,9 @@ public static class Maintenance
         }
         if (at is null)
         {
-            if (minutes is not null || note is not null) return Fail(error, Usage);
             output.WriteLine(Planned(con, now) is { } p ? Describe(p, now) : "no maintenance announced");
             return 0;
         }
-        long time;
-        if (TimeOnly.TryParseExact(at, "H:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var clock))
-            time = new DateTimeOffset(DateTimeOffset.FromUnixTimeSeconds(now).UtcDateTime.Date + clock.ToTimeSpan(), TimeSpan.Zero).ToUnixTimeSeconds();
-        else if (DateTimeOffset.TryParse(at, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed))
-            time = parsed.ToUnixTimeSeconds();
-        else
-            return Fail(error, "--at: an ISO time such as 2026-12-10T11:05:00Z, or HH:mm for today (UTC)");
-        if (time <= now) return Fail(error, $"--at {At(time)} UTC is in the past (it is {At(now)} UTC now): nothing changed");
-        long? length = null;
-        if (minutes is not null)
-        {
-            if (!long.TryParse(minutes, NumberStyles.None, CultureInfo.InvariantCulture, out var m) || m is < 1 or > MaxMinutes) return Fail(error, $"--minutes: a whole number from 1 to {MaxMinutes}");
-            length = m;
-        }
-        if (note is { Length: > MaxNote }) return Fail(error, $"--note is over {MaxNote} characters");
         con.Begin();
         con.Exec("DELETE FROM maintenance");
         con.Exec("INSERT INTO maintenance (at, minutes, note) VALUES (?, ?, ?)", time, length, note is { Length: > 0 } ? note : null);

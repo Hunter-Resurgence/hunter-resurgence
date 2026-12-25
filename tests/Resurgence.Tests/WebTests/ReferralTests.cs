@@ -151,6 +151,7 @@ public sealed class ReferralTests : UiContext
     [InlineData("already")]
     [InlineData("expired")]
     [InlineData("banned")]
+    [InlineData("rate_limited")]
     [InlineData("failed")]
     public void EachRefusalHasItsOwnText(string reason)
     {
