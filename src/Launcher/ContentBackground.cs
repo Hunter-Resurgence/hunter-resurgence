@@ -88,7 +88,11 @@ public sealed class ContentBackground(ContentPackages packages, Func<bool> gameR
             if ((signInNeeded || failures > 0) && session() != asked) (signInNeeded, failures, due) = (false, 0, Environment.TickCount64);
             if (signInNeeded || Environment.TickCount64 < due) return;
         }
-        if (Held()) return;
+        if (Held())
+        {
+            lock (gate) due = Environment.TickCount64 + (long)(tick * 10).TotalMilliseconds;  // nor is Windows asked about the line every tick
+            return;
+        }
         if (gameRunning())
         {
             lock (gate) due = Environment.TickCount64 + (long)(tick * 10).TotalMilliseconds;  // the process list is not read every tick for a whole hunt
@@ -147,8 +151,8 @@ public sealed class ContentBackground(ContentPackages packages, Func<bool> gameR
             var now = DateTime.UtcNow;
             lock (gate)
             {
-                if (state.Bad == hash && now < state.Until) { done = true; wait = state.Until - now; return; }
-                if (state.Seen != hash) Keep(state with { Seen = hash, From = now + Spread * Random.Shared.NextDouble() });
+                if (state.Bad == hash && now < state.Until && state.Until - now <= BadFileWaits[^1]) { done = true; wait = state.Until - now; return; }  // a longer wait left: the PC's clock was ahead
+                if (state.Seen != hash || state.From - now > Spread) Keep(state with { Seen = hash, From = now + Spread * Random.Shared.NextDouble() });
                 if (now < state.From) { done = true; wait = state.From - now; return; }
                 (list, active, inGame) = (hash, true, false);
             }
@@ -191,9 +195,11 @@ public sealed class ContentBackground(ContentPackages packages, Func<bool> gameR
 
     IDisposable? TakeLock()
     {
-        if (startLock() is not { } taken) return null;
+        // raised first: a start that finds the lock taken must see whose it is
         Interlocked.Increment(ref swapping);
-        return new Release(this, taken);
+        if (startLock() is { } taken) return new Release(this, taken);
+        Interlocked.Decrement(ref swapping);
+        return null;
     }
 
     sealed class Release(ContentBackground owner, IDisposable taken) : IDisposable

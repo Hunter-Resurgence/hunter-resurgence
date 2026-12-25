@@ -183,11 +183,11 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
                     using (Turn(background)) Remove(new DirectoryInfo(Parked), ct, defer: true);
             }
             KeepWholeOnly(packages.SelectMany(p => p.Files!).Select(f => f!.Sha256!));
+            done = list;
             if (background is not null) return null;  // nothing is mounted for a start
             var version = packages.Find(p => p.Name == CommunityPackage)?.Version ?? 0;
             Mounted = (version, false);
             Mounted = (version, await Place(flocks && version > 0, add, gameRunning, ct));
-            done = list;
             return null;
         }
         catch (Exception e) when (e is HttpRequestException or IOException or UnauthorizedAccessException or CryptographicException or JsonException or InvalidDataException or OperationCanceledException)

@@ -24,8 +24,8 @@ public sealed partial class ContentPackagesTests
         return archive;
     }
 
-    ContentBackground Background(ContentPackages packages, Func<bool>? game = null, Func<string?>? session = null, Func<bool>? holdBack = null, Func<bool>? metered = null, TimeSpan spread = default, Func<IDisposable?>? startLock = null) =>
-        new(packages, game ?? (() => false), startLock ?? (() => Stream.Null), session ?? (() => null), () => { }, holdBack, log, TimeSpan.FromHours(1), TimeSpan.FromMilliseconds(20), metered) { AfterStart = TimeSpan.Zero, Spread = spread };
+    ContentBackground Background(ContentPackages packages, Func<bool>? game = null, Func<string?>? session = null, Func<bool>? holdBack = null, Func<bool>? metered = null, TimeSpan spread = default, Func<IDisposable?>? startLock = null, TimeSpan? every = null) =>
+        new(packages, game ?? (() => false), startLock ?? (() => Stream.Null), session ?? (() => null), () => { }, holdBack, log, every ?? TimeSpan.FromHours(1), TimeSpan.FromMilliseconds(20), metered) { AfterStart = TimeSpan.Zero, Spread = spread };
 
     /// <summary>The loop of <paramref name="background"/> until the returned value is disposed.</summary>
     static IAsyncDisposable Run(ContentBackground background)
@@ -223,7 +223,7 @@ public sealed partial class ContentPackagesTests
         var archive = PublishSlow();
         server.Status["/content/list"] = HttpStatusCode.Unauthorized;
         string? session = null;
-        await using var loop = Run(Background(Packages(), session: () => Volatile.Read(ref session)));
+        await using var loop = Run(Background(Packages(), session: () => Volatile.Read(ref session), every: TimeSpan.FromMilliseconds(50)));  // without the wait for a sign-in it would ask again and again
         await Until(() => server.Asked.Count > 0, "the look");
         await Ticks();
         Assert.Single(server.Asked);
@@ -303,6 +303,35 @@ public sealed partial class ContentPackagesTests
         server.Drip["/content/files/pack_v2.arc"] = (1024, TimeSpan.FromMilliseconds(40));
         using (await again.YieldAsync(TestContext.Current.CancellationToken)) Publish(new() { ["pack_v2.arc"] = RandomNumberGenerator.GetBytes(64 * 1024) });
         await Until(() => again.Shown is not null, "the popup for other content");
+    }
+
+    [Fact]
+    public async Task AFinishedListIsNotSyncedAgainWhenItCannotBeRecorded()
+    {
+        var archive = PublishSlow();
+        server.Drip.Clear();
+        Directory.CreateDirectory(Path.Combine(dir, "content.list"));  // the record cannot be written
+        await using var loop = Run(Background(Packages(), every: TimeSpan.FromMilliseconds(50)));
+        await Until(() => InFolder(archive), "the content in the folder");
+        await Ticks();
+        var synced = log.Seen.Count(l => l.Contains("are up to date", StringComparison.Ordinal));
+        server.Asked.Clear();
+        await Ticks();  // several more looks
+        Assert.NotEmpty(server.Asked);
+        Assert.All(server.Asked, p => Assert.StartsWith("/content/list", p));
+        Assert.Equal(synced, log.Seen.Count(l => l.Contains("are up to date", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task AnEarlierListPublishedAgainAfterABackgroundDownloadIsNew()
+    {
+        var packages = Packages();
+        Publish(new() { ["pack_v1.arc"] = [1] });
+        Assert.Null(await packages.SyncAsync(() => false, cancel: TestContext.Current.CancellationToken));
+        Publish(new() { ["pack_v1.arc"] = [2] });
+        Assert.Null(await packages.SyncAsync(() => false, cancel: TestContext.Current.CancellationToken, background: () => Stream.Null));
+        Publish(new() { ["pack_v1.arc"] = [1] });
+        Assert.NotNull(await packages.PublishedIsNewAsync(null, TestContext.Current.CancellationToken));
     }
 
     [Fact]
