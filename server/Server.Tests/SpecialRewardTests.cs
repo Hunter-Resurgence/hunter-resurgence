@@ -186,6 +186,89 @@ public class SpecialRewardTests : StateTestBase
         Assert.Empty(Toasts());
     }
 
+    /// <summary>The account's row as a server without the special rewards left it, with `days` Hard days completed, then this server's first start on that database.</summary>
+    void FirstStartOnARowWith(int days)
+    {
+        Sql("""UPDATE daily_missions SET body = json_set(json_remove(body, '$.hard', '$.hard_paid'), '$.days."3"', ?) WHERE account_id = $a""", days);
+        Sql("DELETE FROM schema_marks WHERE version = 1518");
+        state = New();
+    }
+
+    long? Paid() => Rows<object>("SELECT json_extract(body, '$.hard_paid') FROM daily_missions WHERE account_id = $a")[0] as long?;
+
+    [Fact]
+    public void TestAStreakRunningAtTheFirstStartPaysItsNextStepAsBefore()
+    {
+        HardDay(1, D0);
+        Spot();
+        FirstStartOnARowWith(1);
+        On(D0.AddDays(1));
+        state.DailyCalendarReply(ME);  // read while the streak runs
+        var em = Em();
+        HardDay(2, D0.AddDays(2));
+        Spot();
+        Assert.Equal(em + 50, Em());
+    }
+
+    [Fact]
+    public void TestANewStreakDoesNotPayTheStepPaidByHandAgain()
+    {
+        HardDay(1, D0);
+        Spot();
+        Toasts();
+        FirstStartOnARowWith(1);
+        var em = Em();
+        HardDay(1, D0.AddDays(17));  // the streak broke: a new one
+        Spot();
+        Assert.Equal(em, Em());
+        Assert.Empty(Toasts());
+        HardDay(2, D0.AddDays(18));
+        Spot();
+        Assert.Equal(em + 50, Em());
+    }
+
+    [Fact]
+    public void TestALaterStartMarksNothingMore()
+    {
+        HardDay(1, D0);
+        FirstStartOnARowWith(1);
+        Sql("""UPDATE daily_missions SET body = json_set(body, '$.days."3"', 3) WHERE account_id = $a""");  // Hard days done since, on an older server
+        state = New();
+        Assert.Equal(1, Paid());
+        Sql("UPDATE daily_missions SET body = json_remove(body, '$.hard_paid') WHERE account_id = $a");
+        state = New();
+        Assert.Null(Paid());
+    }
+
+    [Theory]
+    [InlineData(false)]  // a backup zip, an import, their undo
+    [InlineData(true)]   // an archive claim
+    public void TestARestoreBeforeTheFirstReadKeepsTheDaysPaidByHand(bool claim)
+    {
+        HardDay(1, D0);
+        FirstStartOnARowWith(1);
+        using (var con = state.Store.Open(ME))
+            PlayerRows.ClearModel(con, claim: claim);
+        Toasts();
+        HardDay(1, D0.AddDays(1));
+        Spot();
+        Assert.Empty(Toasts());  // the step is not rewarded again
+        Assert.Equal(1, Paid());
+    }
+
+    [Fact]
+    public void TestAnAccountDeletedAndMadeAgainStartsFromStepOne()
+    {
+        HardDay(1, D0);
+        FirstStartOnARowWith(1);
+        state.Store.DeleteAccount(ME);
+        state = New();
+        var em = Em();
+        HardDay(1, D0.AddDays(1));
+        Spot();
+        Assert.Equal(em + 50, Em());
+    }
+
     [Fact]
     public void TestResumeStreakKeepsTheCountForTheNextHardDay()
     {

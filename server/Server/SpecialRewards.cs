@@ -10,6 +10,26 @@ public sealed partial class State
     /// <summary>The wallet rows of the special rewards: the em$, and 0 gm$ listing a given item, which is the record a restore keeps the copy by (<see cref="RewardCopies"/>).</summary>
     public const string SpecialRewardSummary = "Daily mission special reward";
 
+    /// <summary>Once per database (`schema_marks` 1518, the issue number; the server's start, before it answers): the Hard days completed before the special rewards are paid by the operator, so every account that has some and no
+    /// `hard_paid` gets their number as `hard_paid`, and the server pays only the steps above it. Written now, not at the row's first read: a restore before that read drops what the count starts from, and `days` grows with
+    /// every later Hard day.</summary>
+    void MarkHardDaysPaidByHand()
+    {
+        if (facts.Special is not { } special)
+            return;
+        using var con = Store.Open();
+        con.Begin();
+        if (con.Scalar("SELECT 1 FROM schema_marks WHERE version = 1518") is null)
+        {
+            var days = $"""json_extract(body, '$.days."{special.Difficulty.ToString(CultureInfo.InvariantCulture)}"')""";
+            var marked = con.Unchecked($"UPDATE daily_missions SET body = json_set(body, '$.hard_paid', {days}) WHERE {days} > 0 AND json_extract(body, '$.hard_paid') IS NULL");
+            con.Exec("INSERT INTO schema_marks VALUES (1518, ?, 0)", (long)Clock());
+            if (marked > 0)
+                Console.WriteLine($"special rewards: the Hard days of {marked} accounts from before are marked as paid by hand");
+        }
+        con.Commit();
+    }
+
     /// <summary>The days of a streak before its day `day` (0 first) that have the special rewards' difficulty.</summary>
     long HardBefore(long day, long difficulty) =>
         day / facts.DailyCycle.Length * facts.DailyCycle.Count(d => d == difficulty) + facts.DailyCycle.Take((int)(day % facts.DailyCycle.Length)).Count(d => d == difficulty);
