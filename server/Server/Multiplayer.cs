@@ -229,7 +229,8 @@ public sealed class Games
         Id = (long)j["id"]!, Host = (long)j["host"]!, Reserve = (long)j["reserve"]!, Name = (string)j["name"]!, Description = (string)j["description"]!, Password = (string)j["password"]!,
         Time = (string)j["time"]!, Language = (string)j["language"]!, Public = (bool)j["public"]!, Free = (bool)j["free"]!, HsMin = (long?)j["hs_min"], HsMax = (long?)j["hs_max"],
         Max = (int)j["max"]!, Start = (double)j["start"]!, Content = (bool?)j["content"] ?? false, ContentPinned = (bool?)j["content_pinned"] ?? false,
-        Addons = [.. (j["addons"] as JsonArray ?? []).Select(a => (string)a!)], NeededVersion = (int?)j["addon_version"] ?? 0,
+        Addons = [.. (j["addons"] as JsonArray ?? []).Select(a => (string)a!)], // content and no number: saved by a server without event content numbers, so the host's game counts as an unreported one does
+        NeededVersion = (int?)j["addon_version"] is > 0 and { } needed ? needed : (bool?)j["content"] == true ? State.UnreportedContentVersion : 0,
         Members = [.. j["members"]!.AsArray().Select(m => new Member((long)m!["account"]!, (string)m["session"]!, (double)m["joined"]!)
             { Seen = now, Ip = (string?)m["ip"], Port = (int)m["port"]!, Guid = (string)m["guid"]!, Color = (string)m["color"]!, HostTent = (long?)m["host_tent"], LodgeJoin = (bool?)m["lodge_join"] ?? false, ContentDeclared = (bool?)m["declared"] ?? false })],
     };

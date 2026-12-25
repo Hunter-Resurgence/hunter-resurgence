@@ -987,6 +987,25 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public void ASessionSavedWithoutANumberCountsAsTodaysContentForNewAndReconnectingGuests()
+    {
+        var file = Path.Combine(tmp, "games.json");
+        state.KeepGames(file);
+        var game = Host(Camp, reported: true);
+        var before = JoinedTo(game, true);
+        var saved = JsonNode.Parse(File.ReadAllText(file))!;
+        saved[0]!["addon_version"] = 0;  // as a server without the event content numbers wrote it
+        File.WriteAllText(file, saved.ToJsonString());
+        state = Build(EventFacts(), Db, fresh: false);
+        state.KeepGames(file);
+        Assert.Equal("content_missing", Join(game, Camp, "&species_content=1&content_version=3"));
+        Assert.False(state.RefuseUnreportedJoin(MATE, before));
+        Assert.Contains("community_63", Animals(Reconnect(before, MATE)));
+        Disconnect(MATE);
+        Assert.Contains("community_63", Animals(Reconnect(JoinedTo(game, true), MATE)));
+    }
+
+    [Fact]
     public void AReportOfOneLaunchNeverChangesAnother()
     {
         var (a, b) = (Session(L1), Session(L2));
