@@ -41,14 +41,16 @@ public sealed class SteamStartTests : UiContext
         Assert.NotEmpty(cut.FindAll("#router-hint")); // under the Steam line
     }
 
-    [Fact]
-    public async Task WhileTheContentDownloadsTheLineSaysHowMuchOfItIsDoneAndGoesWhenTheStartGoesOn()
+    [Theory]
+    [InlineData("content:download", "Downloading game content… (12 / 85 MB)")]
+    [InlineData("content:check", "Checking game content…")]  // nothing to count yet
+    public async Task WhileTheContentDownloadsTheLineSaysHowMuchOfItIsDoneAndGoesWhenTheStartGoesOn(string state, string line)
     {
-        var bridge = Use("content:download");
+        var bridge = Use(state);
         bridge.Pause = Timeout.InfiniteTimeSpan;
         var cut = Render<SteamStart>();
         var start = await RunUntil(bridge, () => { bridge.PrepareStart([]); return true; }, () => bridge.ContentDownload is not null);  // the content step of a start, before the launch
-        await cut.InvokeAsync(() => Assert.Equal("Downloading game content… (12 / 85 MB)", cut.Find("#content-download .text").TextContent));
+        await cut.InvokeAsync(() => Assert.Equal(line, cut.Find("#content-download .text").TextContent));
         await cut.InvokeAsync(() => cut.Find("#skip-content-download").Click()); // the notice stays until now, however late the page renders on a loaded runner
         await start;
         Assert.True(bridge.StartGame("x").Ok);

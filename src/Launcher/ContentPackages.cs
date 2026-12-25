@@ -321,11 +321,11 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
                 var had = estimates[n];  // the bytes of this file the progress counts
                 Task Load() => Retrying(() => Download(file, staging, recipes, had, ct, (more, longer) => { had += more; Count(more, longer); }), () => had, ct);
                 try { await Load(); }
-                catch (Broken e) when (had <= estimates[n] && recipes.ContainsKey(file.Name!))
+                // the attempts are used up: ranges that the server answers with an error, or that never brought anything, are given up for the whole file; a resume likewise on an error answer
+                catch (Broken e) when (!refused.Contains(file.Sha256!) && (recipes.ContainsKey(file.Name!) ? e.Answered || had <= estimates[n] : e.Answered && had > 0))
                 {
-                    log?.LogInformation("{File}: no range arrived, the whole file is downloaded: {Why}", file.Name, e.Message);
-                    Count(0, file.Size - recipes[file.Name!].Fetch);
-                    recipes.Remove(file.Name!);
+                    log?.LogInformation("{File}: the ranges do not come, the whole file is downloaded: {Why}", file.Name, e.Message);
+                    if (recipes.Remove(file.Name!, out var recipe)) Count(0, file.Size - recipe.Fetch);
                     refused.Add(file.Sha256!);
                     await Load();
                 }
@@ -728,12 +728,13 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
                 recipe = null;
                 have = fs.Length;
                 Report(have);
-                if (built == Built.WrongList)
+                if (built == Built.Refused) refused.Add(f.Sha256!);
+                else
                 {
-                    TakeWhole(f.Sha256!);
+                    // what was built may hold wrong blocks (a wrong list; a file on this PC that changed under the build): it goes
+                    if (built == Built.WrongList) TakeWhole(f.Sha256!);
                     Empty();
                 }
-                else if (built == Built.Refused) refused.Add(f.Sha256!);
             }
 
             while (true)
@@ -743,11 +744,8 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
                 using var request = new HttpRequestMessage(HttpMethod.Get, "/content/files/" + f.Name);
                 if (ranged) request.Headers.Range = new RangeHeaderValue(have, null);
                 using var quiet = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                HttpResponseMessage reply;
-                try { reply = await Send(request, quiet, ct); }
-                catch (Broken e) when (ranged && e.Answered) { refused.Add(f.Sha256!); continue; }
-                using var answer = reply;
-                // any status but the asked range or the whole file (416: the part is not a start of this file any more)
+                using var answer = await Send(request, quiet, ct);  // 408, 429 and 5xx are tried again like a broken connection
+                // a lasting refusal: any other status but the asked range or the whole file (416: the part is not a start of this file any more)
                 if (ranged && (!answer.IsSuccessStatusCode || (answer.StatusCode == HttpStatusCode.PartialContent && answer.Content.Headers.ContentRange?.From != have))) { refused.Add(f.Sha256!); continue; }
                 answer.EnsureSuccessStatusCode();
                 if (refused.Contains(f.Sha256!)) TakeWhole(f.Sha256!);  // the server gives the file but not its ranges: also at the next start

@@ -68,8 +68,8 @@ public sealed partial class ContentPackagesTests : IDisposable
         {
             var path = request.RequestUri!.AbsolutePath;
             Asked.Add(path);
-            OnAsk?.Invoke(path);
-            Ranges.Add(request.Headers.Range?.ToString());
+            try { OnAsk?.Invoke(path); }
+            finally { Ranges.Add(request.Headers.Range?.ToString()); }  // also when it throws: the two lists stay in step
             if (Hang.Contains(path)) await Task.Delay(Timeout.Infinite, ct);
             if (Status.TryGetValue(path, out var status)) return new HttpResponseMessage(status);
             if (!Bodies.TryGetValue(path, out var body)) return new HttpResponseMessage(HttpStatusCode.NotFound);

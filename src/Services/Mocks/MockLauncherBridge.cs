@@ -90,8 +90,8 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
     /// <summary>The content packages step of a start, before the launch (as the launcher's): "content:download" shows the download notice for <see cref="Pause"/>.</summary>
     public MountedContent? PrepareStart(IReadOnlyList<string> addons)
     {
-        if (mock != "content:download") return null;
-        ContentDownload = new(12 << 20, 85 << 20);
+        if (mock is not ("content:download" or "content:check")) return null;
+        ContentDownload = mock == "content:check" ? new(0, 0) : new(12 << 20, 85 << 20);
         StartStateChanged?.Invoke();
         downloadDone.Wait(Pause); // ends early with FinishDownload
         ContentDownload = null;

@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -154,14 +155,20 @@ public sealed partial class ContentPackages
         return fetch < size && ranges <= MaxRanges ? new(size, blocks, fetch) : null;
     }
 
-    /// <summary>The block list of <paramref name="f"/>, null when there is none to use: none published, not there in time (20 s and a second for every 64 KiB; it is only a help, so it is asked once), or not exactly as long as the listed size says (at most 16 MiB at the largest file).</summary>
+    /// <summary>The block list of <paramref name="f"/>, null when there is none to use: none published, not there in time (20 s and a second for every 8 KiB; it is only a help: at most one second try inside that time), or not exactly as long as the listed size says (at most 16 MiB at the largest file).</summary>
     async Task<ulong[]?> BlockList(ListedFile f, CancellationToken ct)
     {
         var path = "/content/files/" + Path.GetFileNameWithoutExtension(f.Name) + ".blocks";
         var count = (int)((f.Size + Block - 1) / Block);
         try
         {
-            if (await Get(path, count * BlockHash, stall * 2 / 3 + TimeSpan.FromSeconds(count * BlockHash / 65536.0), ct) is not { } bytes) return null;
+            var limit = stall * 2 / 3 + TimeSpan.FromSeconds(count * BlockHash / 8192.0);
+            var asked = Stopwatch.GetTimestamp();
+            byte[]? got;
+            try { got = await Get(path, count * BlockHash, limit, ct); }
+            // a dropped connection or a passing error early in the limit gets a second try, inside the same limit
+            catch (Broken) when (Stopwatch.GetElapsedTime(asked) < limit / 2) { got = await Get(path, count * BlockHash, limit - Stopwatch.GetElapsedTime(asked), ct); }
+            if (got is not { } bytes) return null;
             if (bytes.Length != count * BlockHash) throw new InvalidDataException(path + " is too short");
             var list = new ulong[count];
             for (var i = 0; i < count; i++) list[i] = BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(i * BlockHash));
@@ -174,7 +181,7 @@ public sealed partial class ContentPackages
         }
     }
 
-    /// <summary>How a build ended: the listed file; a range that was not answered as asked (another status, the whole file, another part, the file changed); a file on this PC that cannot be read or is shorter; a result with another SHA-256.</summary>
+    /// <summary>How a build ended: the listed file; a range that was lastingly not answered as asked (another status, the whole file, another part, the file changed); a file on this PC that cannot be read or is shorter; a result with another SHA-256.</summary>
     enum Built { Done, Refused, NoSource, WrongList }
 
     /// <summary>
@@ -223,10 +230,7 @@ public sealed partial class ContentPackages
             request.Headers.Range = new RangeHeaderValue(at, end - 1);
             request.Headers.IfRange = unchanged;
             using var quiet = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            HttpResponseMessage reply;
-            try { reply = await Send(request, quiet, ct); }
-            catch (Broken e) when (e.Answered) { return Built.Refused; }
-            using var answer = reply;
+            using var answer = await Send(request, quiet, ct);  // 408, 429 and 5xx may pass: tried again by the caller
             var range = answer.Content.Headers.ContentRange;
             if (answer.StatusCode != HttpStatusCode.PartialContent || range?.From != at || range.To != end - 1 || range.Length != f.Size) return Built.Refused;
             unchanged ??= answer.Headers.ETag is { IsWeak: false } tag ? new RangeConditionHeaderValue(tag)

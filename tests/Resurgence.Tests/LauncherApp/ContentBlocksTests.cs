@@ -255,18 +255,85 @@ public sealed partial class ContentPackagesTests
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.Forbidden)]
-    [InlineData(HttpStatusCode.RequestedRangeNotSatisfiable)]
-    [InlineData(HttpStatusCode.ServiceUnavailable)]
-    public async Task ARefusedRangeEndsInTheWholeFile(HttpStatusCode status)
+    [InlineData(HttpStatusCode.Forbidden, 1)]
+    [InlineData(HttpStatusCode.RequestedRangeNotSatisfiable, 1)]
+    [InlineData(HttpStatusCode.ServiceUnavailable, 4)]  // may pass: only after the attempts
+    public async Task ARefusedRangeEndsInTheWholeFile(HttpStatusCode status, int asked)
     {
         var next = Data(1, 2, 3, 4);
         Delta(Data(1, 2, 3, 9), next);
         server.RangeStatus = status;
 
+        Assert.Null(await Packages(TimeSpan.FromMilliseconds(500)).SyncAsync(() => false));
+
+        Assert.Equal([.. Enumerable.Repeat(Range(3, 4), asked), null], ArcRanges());
+        Assert.Equal(next, File.ReadAllBytes(Path.Combine(Folder, "pack_v2.arc")));
+    }
+
+    [Fact]
+    public async Task AnOldFileThatChangesDuringTheBuildEndsInTheWholeFile()
+    {
+        var next = Data(4, 1, 2);
+        OldBytes("pack_v0.arc", Data(1));
+        Delta(Data(2), next);
+        // while the first range is asked for, one old file gets other bytes and the other is cut off
+        server.OnAsk = path =>
+        {
+            if (path != Arc || ArcRanges().Count != 0) return;
+            File.WriteAllBytes(Path.Combine(Folder, "pack_v0.arc"), Data(9));
+            File.WriteAllBytes(Path.Combine(Folder, "pack_v1.arc"), []);
+        };
+
         await Built(next);
 
-        Assert.Equal([Range(3, 4), null], ArcRanges());
+        Assert.Equal([Range(0, 1), null], ArcRanges());
+    }
+
+    [Fact]
+    public async Task ADroppedConnectionOnTheBlockListIsAskedOnceMore()
+    {
+        var next = Data(1, 2, 3, 4);
+        Delta(Data(1, 2, 3, 9), next);
+        var asked = 0;
+        server.OnAsk = path => { if (path == Blocks && ++asked == 1) throw new HttpRequestException("reset"); };
+
+        await Built(next);
+
+        Assert.Equal([Range(3, 4)], ArcRanges());
+    }
+
+    [Fact]
+    public async Task OnePassingErrorOnABuildsRangeCostsNothing()
+    {
+        var next = Data(1, 2, 3, 4);
+        Delta(Data(1, 2, 3, 9), next);
+        server.OnAsk = path => server.RangeStatus = path == Arc && ArcRanges().Count == 0 ? HttpStatusCode.ServiceUnavailable : null;
+
+        Assert.Null(await Packages(TimeSpan.FromMilliseconds(500)).SyncAsync(() => false));
+
+        Assert.Equal([Range(3, 4), Range(3, 4)], ArcRanges());
+        Assert.False(File.Exists(Folder + ".whole"));
+    }
+
+    [Fact]
+    public async Task OnePassingErrorOnAResumeKeepsWhatIsLoaded()
+    {
+        var body = Data(Enumerable.Range(0, 100));
+        Publish(new() { ["pack_v2.arc"] = body });
+        server.StallAfter[Arc] = 40 * Block;
+        // the first answer stops after 40 blocks, the resume gets one 503
+        server.OnAsk = path =>
+        {
+            if (path != Arc) return;
+            var before = server.Asked.Count(p => p == Arc) - 1;
+            if (before > 0) server.StallAfter.Clear();
+            server.RangeStatus = before == 1 ? HttpStatusCode.ServiceUnavailable : null;
+        };
+
+        Assert.Null(await Packages(TimeSpan.FromMilliseconds(500)).SyncAsync(() => false));
+
+        Assert.Equal([null, $"bytes={40 * Block}-", $"bytes={40 * Block}-"], ArcRanges());
+        Assert.Equal(body, File.ReadAllBytes(Path.Combine(Folder, "pack_v2.arc")));
     }
 
     [Theory]
