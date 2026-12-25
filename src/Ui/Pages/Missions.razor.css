@@ -65,5 +65,6 @@ input[type=checkbox] { width: 18px; height: 18px; margin: 0 8px 0 0; vertical-al
     .web .star { width: 44px; height: 44px; }
     .web .packline .star { right: 2px; }
     .web .more { padding-inline: 8px; }
+    .web .aside { line-height: 44px; }
     .web .goals .disclose { min-height: 44px; }
 }
