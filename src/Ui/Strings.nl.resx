@@ -274,7 +274,7 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Het spel draait met beheerdersrechten. Sluit het af via Taakbeheer of start de launcher als beheerder.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Het spel wordt gesloten…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Het vorige spel wordt gesloten…</value></data>
-  <data name="Launch.ContentDownload" xml:space="preserve"><value>Spelinhoud downloaden… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Spelinhoud downloaden… ({0} / {1} MB)</value></data>
   <data name="Launch.ContentFirst" xml:space="preserve"><value>De community-inhoud is nog niet gedownload. Zonder die inhoud speel je zonder evenementdieren en andere toevoegingen en kun je niet meedoen aan jachten die ze gebruiken.</value></data>
   <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Spelen zonder</value></data>
   <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Nu spelen, later downloaden</value></data>

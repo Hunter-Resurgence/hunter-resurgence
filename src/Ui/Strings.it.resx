@@ -274,7 +274,7 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Il gioco è in esecuzione con i diritti di amministratore. Chiudilo da Gestione attività o avvia il launcher come amministratore.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Chiusura del gioco…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Chiusura del gioco precedente…</value></data>
-  <data name="Launch.ContentDownload" xml:space="preserve"><value>Download dei contenuti di gioco… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Download dei contenuti di gioco… ({0} / {1} MB)</value></data>
   <data name="Launch.ContentFirst" xml:space="preserve"><value>I contenuti della community non sono ancora stati scaricati. Senza, giocherai senza gli animali degli eventi e le altre aggiunte e non potrai unirti alle cacce che li usano.</value></data>
   <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Gioca senza</value></data>
   <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Gioca ora, scarica dopo</value></data>

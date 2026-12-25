@@ -274,7 +274,7 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>The game runs with administrator rights; close it from Task Manager or start the launcher as administrator.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Closing the game…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Closing the previous game…</value></data>
-  <data name="Launch.ContentDownload" xml:space="preserve"><value>Downloading game content… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Downloading game content… ({0} / {1} MB)</value></data>
   <data name="Launch.ContentFirst" xml:space="preserve"><value>The community content isn't downloaded yet. Without it, you'll play without event animals and other additions, and can't join hunts that use them.</value></data>
   <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Play without it</value></data>
   <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Play now, download later</value></data>

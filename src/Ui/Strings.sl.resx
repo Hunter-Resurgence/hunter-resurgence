@@ -274,7 +274,7 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Igra teče s skrbniškimi pravicami. Zapri jo v upravitelju opravil ali zaženi zaganjalnik kot skrbnik.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Zapiranje igre …</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Zapiranje prejšnje igre …</value></data>
-  <data name="Launch.ContentDownload" xml:space="preserve"><value>Prenašanje vsebine igre… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Prenašanje vsebine igre… ({0} / {1} MB)</value></data>
   <data name="Launch.ContentFirst" xml:space="preserve"><value>Vsebina skupnosti še ni prenesena. Brez nje boš igral brez živali iz dogodkov in drugih dodatkov ter se ne boš mogel pridružiti lovom, ki jih uporabljajo.</value></data>
   <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Igraj brez nje</value></data>
   <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Igraj zdaj, prenesi pozneje</value></data>

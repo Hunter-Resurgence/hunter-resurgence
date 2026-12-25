@@ -274,7 +274,7 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>El juego se ejecuta con derechos de administrador. Ciérralo desde el Administrador de tareas o inicia el launcher como administrador.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Cerrando el juego…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Cerrando el juego anterior…</value></data>
-  <data name="Launch.ContentDownload" xml:space="preserve"><value>Descargando el contenido del juego… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Descargando el contenido del juego… ({0} / {1} MB)</value></data>
   <data name="Launch.ContentFirst" xml:space="preserve"><value>El contenido de la comunidad aún no se ha descargado. Sin él, jugarás sin animales de evento ni otras novedades, y no podrás unirte a las cacerías que los usen.</value></data>
   <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Jugar sin él</value></data>
   <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Jugar ahora, descargar después</value></data>

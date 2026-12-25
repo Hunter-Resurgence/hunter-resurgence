@@ -274,7 +274,7 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>A játék rendszergazdai jogokkal fut. Zárd be a Feladatkezelőből, vagy indítsd a launchert rendszergazdaként.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>A játék bezárása…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Az előző játék bezárása…</value></data>
-  <data name="Launch.ContentDownload" xml:space="preserve"><value>Játéktartalom letöltése… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Játéktartalom letöltése… ({0} / {1} MB)</value></data>
   <data name="Launch.ContentFirst" xml:space="preserve"><value>A közösségi tartalom még nincs letöltve. Nélküle eseményállatok és más kiegészítések nélkül játszol, és nem csatlakozhatsz az ezeket használó vadászatokhoz.</value></data>
   <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Játék nélküle</value></data>
   <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Játék most, letöltés később</value></data>

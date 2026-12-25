@@ -274,7 +274,7 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Hra běží s právy správce. Zavřete ji ve Správci úloh nebo spusťte launcher jako správce.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Zavírá se hra…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Zavírá se předchozí hra…</value></data>
-  <data name="Launch.ContentDownload" xml:space="preserve"><value>Stahuje se obsah hry… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Stahuje se obsah hry… ({0} / {1} MB)</value></data>
   <data name="Launch.ContentFirst" xml:space="preserve"><value>Komunitní obsah ještě není stažený. Bez něj budete hrát bez zvířat z událostí a dalších doplňků a nemůžete se připojit k lovům, které je používají.</value></data>
   <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Hrát bez něj</value></data>
   <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Hrát hned, stáhnout později</value></data>
