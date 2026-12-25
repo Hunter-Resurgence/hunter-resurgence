@@ -32,10 +32,10 @@ public class EventMissionHidingTests : MissionTestBase
         return app;
     }
 
-    State New(double at, string file = "hiding.db")
+    State New(double at, string file = "hiding.db", string facts = FactsJson, string name = "season", bool offline = false, JsonObject? app = null)
     {
-        var made = new State(Path.Combine(tmp, file), Py.DumpBytes(CONNECT), BASE, ICON, App(), LOCALE, TEXTURES, offline: false, facts: Facts.Parse(FactsJson),
-            seasonal: new SeasonalEvent("season", "SEASON", [], Start, Start.AddDays(10)));
+        var made = new State(Path.Combine(tmp, file), Py.DumpBytes(CONNECT), BASE, ICON, app ?? App(), LOCALE, TEXTURES, offline: offline, facts: Facts.Parse(facts),
+            seasonal: new SeasonalEvent(name, "SEASON", [], Start, Start.AddDays(10)));
         made.Clock = () => at;
         return state = made;
     }
@@ -131,8 +131,10 @@ public class EventMissionHidingTests : MissionTestBase
         Assert.True(state.Wallet(ME)["gm"]!.GetValue<double>() >= gm + 100);
         Assert.Equal([1201], Numbers(Page()["completed"]));  // the number of completed missions stays
         var web = state.WebMissions(ME)!;
-        Assert.Equal(1, (int)web["completed"]!);
+        Assert.Equal(0, (int)web["completed"]!);  // the page reads it out of the listed missions
         Assert.DoesNotContain(web["missions"]!.AsArray(), m => (long)m!["id"]! == 1201);
+        At(During);
+        Assert.Equal(1, (int)state.WebMissions(ME)!["completed"]!);
     }
 
     [Fact]
@@ -160,6 +162,49 @@ public class EventMissionHidingTests : MissionTestBase
         At(After);
         Assert.Equal(closed, state.CatalogueVersion());
         Assert.Equal(open, New(During, "other.db").CatalogueVersion());  // another server, or a restart
+    }
+
+    [Fact]
+    public void TestALocalServerHidesNothing()
+    {
+        New(After, offline: true);
+        var file = Py.DumpBytes(App());
+        Assert.Same(file, state.VisibleCatalogue(file));
+        Assert.Equal([11, 12, 1201, 1202, 1203], Catalogue(state.ClientApplicationReply()).Item1);
+        Assert.Empty(state.EventMissionLines());
+    }
+
+    [Fact]
+    public void TestAMissionOfTwoEventsIsThereWhileEitherRuns()
+    {
+        var facts = """{"format": 1, "events": {"season": {"title": "Season", "missions": [1201], "items": [], "community": []}, "later": {"title": "Later", "missions": [1201, 1202], "items": [], "community": []}}}""";
+        New(During, facts: facts);
+        Assert.Equal([11, 12, 1201], Numbers(Page()["available"]));
+        state.SetSeasonal(new("later", "LATER", [], Start, Start.AddDays(10)));
+        Assert.Equal([11, 12, 1201, 1202], Numbers(Page()["available"]));
+        At(After);
+        Assert.Equal([11, 12], Numbers(Page()["available"]));
+    }
+
+    [Fact]
+    public void TestARunningEventTheFactsFileLacksHidesEveryEventsMissionsAndNoOther()
+    {
+        New(During, name: "unlisted");
+        Assert.Equal([11, 12], Numbers(Page()["available"]));
+        Assert.Equal([11, 12], Catalogue(state.ClientApplicationReply()).Item1);
+        Assert.Contains("event missions: WARNING the facts file has no event unlisted: the missions of every event are hidden", state.EventMissionLines());
+    }
+
+    [Fact]
+    public void TestTheOperatorReadsWhatEachEventHidesAndWhichMissionOfNoEventNeedsOneOfThem()
+    {
+        var app = App();
+        app["missions"]!.AsArray().Add(O("""{"id": 13, "title": "Follower", "dependencies": [1202], "rewards": [], "objectives": [{"id": 0, "title": "Spot a Test Deer"}]}"""));
+        New(After, app: app);
+        const string warning = "events.season: WARNING mission 13, which no event names, needs mission 1202 of the event: it is locked while that one is hidden";
+        Assert.Equal(["events.season: hides 3 missions now, packs left out: 5", warning, "events.later: hides 0 missions now, packs left out: none"], state.EventMissionLines());
+        At(During);
+        Assert.Equal(["events.season: hides 0 missions now, packs left out: none", warning, "events.later: hides 0 missions now, packs left out: none"], state.EventMissionLines());
     }
 
     [Fact]

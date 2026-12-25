@@ -388,6 +388,28 @@ public sealed partial class State
             UnknownEventMissions = string.Join(", ", unknown);
     }
 
+    /// <summary>For the operator, at the start and after a change of the `event` setting: per event of the facts file that lists missions, what it hides now, and a warning for each mission of no event that needs one of them
+    /// (it stays locked while that one is hidden); first a warning when the setting's event is none of the facts file's. Empty for a catalogue without missions.</summary>
+    public IEnumerable<string> EventMissionLines()
+    {
+        if (missions.Count == 0)
+            yield break;
+        if (Seasonal is { } set && !eventMissions.ContainsKey(set.Name))
+            yield return $"event missions: WARNING the facts file has no event {set.Name}: the missions of every event are hidden";
+        var hidden = HiddenMissions();
+        foreach (var (name, own) in eventMissions)
+        {
+            if (own.Length == 0)
+                continue;
+            var count = own.Count(id => missions.ContainsKey(id) && hidden.Contains(id));
+            var packs = missionGroups.Where(g => g.Value.Any(own.Contains) && g.Value.All(hidden.Contains)).Select(g => g.Key).Order().ToList();
+            yield return $"events.{name}: hides {count} missions now, packs left out: {(packs.Count == 0 ? "none" : string.Join(", ", packs))}";
+            foreach (var m in missions.Values.Where(m => !hiddenWithoutEvent.Contains(m.Id)).OrderBy(m => m.Id))
+                foreach (var needed in m.Dependencies.Where(own.Contains))
+                    yield return $"events.{name}: WARNING mission {m.Id}, which no event names, needs mission {needed} of the event: it is locked while that one is hidden";
+        }
+    }
+
     long[] MissionsOfEvent(string name) => eventMissions.GetValueOrDefault(name, []);
 
     /// <summary>The missions that are hidden now: those of every event but the one that is running (<see cref="SeasonalEvent.Running"/>). Their rows stay and are still judged (a harvest made before the
@@ -747,7 +769,7 @@ public sealed partial class State
             ["id"] = Py.L(g["id"]), ["title"] = T($"g{Py.L(g["id"])}.title", Py.Str(G(g, "title", ""))), ["desc"] = Unmarked(T($"g{Py.L(g["id"])}.desc", Py.Str(G(g, "desc", "")))),
             ["favourite"] = favourites.Contains(Py.L(g["id"])), ["missions"] = List(Ids(g["missions"]).Where(i => !hidden.Contains(i))),
         })]);
-        var reply = new JsonObject { ["missions"] = list, ["groups"] = groups, ["completed"] = rows.Count(r => r.Value.State == 3 && missions.ContainsKey(r.Key)) };
+        var reply = new JsonObject { ["missions"] = list, ["groups"] = groups, ["completed"] = rows.Count(r => r.Value.State == 3 && missions.ContainsKey(r.Key) && !hidden.Contains(r.Key)) };  // of the listed ones: the page shows it out of their number
         foreach (var key in Switches)
             reply[key] = Py.Truthy(prefs[key]);
         return reply;
