@@ -598,8 +598,14 @@ public class ReplayTests : IAsyncLifetime
         File.WriteAllText(f, "<!doctype html><html><HEAD lang=\"en\"><link rel=\"stylesheet\" href=\"/a.css\"></HEAD><body></body></html>");
         var page = Encoding.UTF8.GetString((await R("GET", "game_web.test", "/client")).Body);
         Assert.StartsWith("<!doctype html><html><HEAD lang=\"en\"><script>(function(){try{", page);  // before the style sheet, so before the first paint
-        Assert.Contains("{\"14px\":1.25,\"15px\":1.5}", page);  // the launcher's two numbers and nothing else
-        Assert.Contains("innerWidth/1024", page);  // never a layout narrower than the pages' own boxes
+        Assert.SkipUnless(HasNode(), "node is not installed");
+        var script = System.Text.RegularExpressions.Regex.Match(page, "<script>(.*?)</script>").Groups[1].Value;
+        // a stub page per run: the fixed-width size the browser answers, the window's width, a probe that throws; [viewport tag, elements left in the page]
+        var lines = await Node("var run=function(size,innerWidth,fails){var tag=null,left=0,document={documentElement:{appendChild:function(p){left++;return p},removeChild:function(){left--}},"
+            + "createElement:function(){return{style:{}}},head:{appendChild:function(m){tag=m.name+' '+m.content}}},getComputedStyle=function(){if(fails)throw 1;return{fontSize:size+'px'}};"
+            + script + ";return[tag,left]};console.log(JSON.stringify([run(13,1920),run(16,1920),run(14,1920),run(15,1920),run(15,1366),run(15,800),run(15,1920,true)]))");
+        static string Tag(string k) => $"[\"viewport initial-scale={k},minimum-scale={k},maximum-scale={k},user-scalable=no\",0]";
+        Assert.Equal($"[[null,0],[null,0],{Tag("1.25")},{Tag("1.5")},{Tag("1.333984375")},{Tag("1")},[null,0]]", Assert.Single(lines).Trim());
     }
 
     [Fact]

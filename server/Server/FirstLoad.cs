@@ -43,7 +43,7 @@ public static class FirstLoad
     // window divided by the size and drawn at that size. It is the browser's own page scale, so positions in scripts stay those of the page. The pages' own boxes are 1024 wide, and a scaled page cannot be scrolled sideways by the game's wheel,
     // so the size is at most the window's width over 1024. Any other number, or a probe that fails, leaves the page at 100 %. It must stay the first thing in the head: before any style sheet or script, so before the first paint.
     const string SizeScript = "<script>(function(){try{var d=document,e=d.documentElement,p=e.appendChild(d.createElement(\"i\"));p.style.font=\"medium monospace\";"
-        + "var k={\"14px\":1.25,\"15px\":1.5}[getComputedStyle(p).fontSize];e.removeChild(p);if(k){k=Math.max(1,Math.min(k,innerWidth/1024));var m=d.createElement(\"meta\");m.name=\"viewport\";"
+        + "try{var k={\"14px\":1.25,\"15px\":1.5}[getComputedStyle(p).fontSize]}finally{e.removeChild(p)}if(k){k=Math.max(1,Math.min(k,innerWidth/1024));var m=d.createElement(\"meta\");m.name=\"viewport\";"
         + "m.content=\"initial-scale=\"+k+\",minimum-scale=\"+k+\",maximum-scale=\"+k+\",user-scalable=no\";d.head.appendChild(m)}}catch(x){}})()</script>";
     static readonly Regex Head = new(@"<head\b[^>]*>", RegexOptions.ECMAScript | RegexOptions.IgnoreCase);
 
