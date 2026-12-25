@@ -104,7 +104,8 @@ public static class Install
         c["spawn"] = new JsonArray();
         c["competitions"] = new JsonArray();
 
-        // inventory, wallet and skills of a new account: the facts file's start kit (each item equipped: the client crashes on an empty one), a wallet, every skill at level 1
+        // inventory, wallet and skills of a new account: the facts file's start kit (each item equipped: the client crashes on an empty one), a wallet, every skill at level 1.
+        // No lodge, on purpose (an empty lodge list is no fault): the original's free start had none either
         var (kit, wallet) = facts.Start();
         var byId = itemDefinitions.OfType<JsonObject>().Where(d => d["id"] is not null).ToDictionary(d => Py.L(d["id"]), d => d);
         var items = new JsonArray();

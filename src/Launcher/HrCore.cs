@@ -399,6 +399,8 @@ public static class HrCore
         ["mission_call"] = ("The game's mission call guard is applied", "The game's mission call guard is not fully applied: {Why}"),
         ["decoy_message"] = ("The game's decoy message patch is applied", "The game's decoy message patch is not fully applied: {Why}"),
         ["stand_pickup"] = ("The game's stand pick-up patch is applied", "The game's stand pick-up patch is not applied, the game starts without it: {Why}"),
+        ["left_player"] = ("The game's left player patch is applied", "The game's left player patch is not applied, the game starts without it: {Why}"),
+        ["dead_birds"] = ("The game's dead bird patch is applied", "The game's dead bird patch is not applied, the game starts without it: {Why}"),
         ["frameless_start"] = ("The game's frameless start patch is applied", "The game's frameless start patch is not applied, the window is made borderless after it opens: {Why}"),
         ["day_end"] = ("The game's end of day patch is applied", "The game's end of day patch is not applied: {Why}"),
         ["key_bindings"] = ("The game's key binding patch is applied", "The game's key binding patch is not applied, the game starts anyway (each template keeps its length, a template written calls the pages' callback object, one not written does nothing as before): {Why}"),
@@ -419,6 +421,7 @@ public static class HrCore
         ["host_answer"] = ("The game's host answer patch is applied", "The game's host answer patch is not applied, the game starts without it: {Why}"),
         ["flock_landing"] = ("The game's flock landing patch is applied", "The game's flock landing patch is not applied, the game starts without it: {Why}"),
         ["empty_ammo"] = ("The game's empty ammo patch is applied", "The game's empty ammo patch is not applied, the game starts without it: {Why}"),
+        ["screen_ratio"] = ("The game's screen ratio patch is applied", "The game's screen ratio patch is not applied, the game starts without it: {Why}"),
         ["log_lock"] = ("The game's log lock is applied", "The game's log lock is not applied, the game starts without it: {Why}"),
         ["payload"] = ("The game's payload is started", "The game's payload is not started, the game starts without it: {Why}"),
     };

@@ -211,7 +211,8 @@ public sealed partial class State
                 con.Exec("UPDATE lodges SET node = ? WHERE account_id = $a AND n = ?", Py.Dumps(r.Node!), r.N);
     }
 
-    /// <summary>A lodge with this many mounted trophies or more gets its owner the inbox message of <see cref="NoticeBigLodge"/> (#974).</summary>
+    /// <summary>A lodge with this many mounted trophies or more gets its owner the inbox message of <see cref="NoticeBigLodge"/> (#974): about 100 trophies add roughly 180 MB of textures to a 32-bit process that a hunt
+    /// already fills to 2.5-2.9 GB of its 4 GB.</summary>
     internal const int BigLodge = 75;
     /// <summary>The notice in every language as a LIKE pattern, the once-only marker (<see cref="NoticeBigLodge"/> looks for one in the notice sender's messages): an account that has it, in whatever language it was
     /// sent, gets no second. Rewording a text of `big_lodge` in `inbox-texts.json` sends every qualifying owner of that language the message again.</summary>
@@ -220,8 +221,8 @@ public sealed partial class State
 
     /// <summary>
     /// The account owns a lodge with <see cref="BigLodge"/> mounted trophies or more: one inbox message from the notice sender, naming its largest such lodge (the lowest id on a tie). The game keeps a lodge's trophies in memory after the player
-    /// leaves it, and with about 100 or more a hunt can run out of the 32-bit game's memory (docs/server.md, "Lodges and trophy visibility"). Once per account, ever: the message is its own marker (a restore keeps messages), so a later start, restore or save finds it and sends none.
-    /// A mounted trophy is an animal slot with a `trophy_id`, counted once per id over the lodge's two rows. Nothing is limited or hidden: the lodge is sent whole. Inside the caller's transaction (start, restore, a lodge save).
+    /// leaves it, and with about 100 or more a hunt can run out of the 32-bit game's memory (<see cref="BigLodge"/>). Once per account, ever: the message is its own marker (a restore keeps messages), so a later start, restore or save finds it and sends none.
+    /// A mounted trophy is an animal slot with a `trophy_id`, counted once per id over the lodge's two rows. Nothing is limited or hidden, and a lodge is never shortened for its size: the editor's `PUT` replaces the slot list, so a trophy left out of the reply would be taken down by its next save (only a mount the game cannot build is left out, and <see cref="KeepUnbuilt"/> keeps that one). Inside the caller's transaction (start, restore, a lodge save).
     /// </summary>
     static void NoticeBigLodge(Db con)
     {
@@ -509,6 +510,7 @@ public sealed partial class State
     }
 
     /// <summary>A reply of `/gameengine/trophylodge/<key>`; null for a key the facts file lacks. An add-on that is not on offer is in none: neither its animal or skull entry nor its name among the animals a slot takes.</summary>
+    // the lodge selection page asks the layout of every lodge of the player, and one missing layout breaks the whole page: all his lodges vanish, not one
     public byte[]? LodgeCatalogueReply(string key)
     {
         if (facts.LodgeCatalogue(key) is not { } node) return null;

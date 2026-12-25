@@ -877,7 +877,9 @@ public sealed partial class State
     /// says (Kill, Take, Shoot or Harvest), but those of a single-player mission (<see cref="Hand.Harvester"/>, #2000); the shooter's missions get none (`picked` of <see cref="MissionEvent"/>). They are judged on the shooter's hits and the animal's score as the shooter's are. The animal is the shooter's spawn of it, else, when the
     /// shooter's events have none, the harvester's `e7` (the shooter's own missions then know no gender, coat or weight; the harvester's do). Not on an objective with a sequence (within a time, one
     /// after another, the same shot, different animals): it counts the harvester's own harvests, which this is not. The objectives it finishes are `kept` (<see cref="Mark"/>): the harvester's stored
-    /// events have no harvest that meets them. update 15 goes into `updates`, the toasts into `pending`.</summary>
+    /// events have no harvest that meets them. update 15 goes into `updates`, the toasts into `pending`.
+    /// The harvester gets them because the community uses this for mentoring: one player shoots, another harvests and gets the objective (#1041, #2000). Picks made before #2000 can't be credited later:
+    /// no lasting record says who picked up an animal (the trophy shot deletes its `harvest_links` row).</summary>
     void HarvesterEvent(Db con, Db theirs, JsonObject e3, JsonObject e7, long shot, long eventId, JsonArray updates)
     {
         if (missions.Count == 0 || Flagged(theirs, shot))
