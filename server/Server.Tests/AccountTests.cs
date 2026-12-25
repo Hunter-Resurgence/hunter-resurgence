@@ -67,7 +67,7 @@ public class StoreTests : IDisposable
         Assert.Equal(1L, store.AccountBySteam("steam-1"));
         Assert.Equal(1L, store.AccountByHandle("hunter"));  // handles compare without case
         Assert.Null(store.AccountBySteam("steam-2"));
-        Eq("""{"user_id": 1, "handle": "Hunter"}""", store.AccountJson(1));
+        Eq("""{"user_id": 1, "handle": "Hunter", "hostname": "hunter"}""", store.AccountJson(1));
         Assert.Throws<SqliteException>(() => store.CreateAccount(1, "other", Account(1, "other")));
         Assert.Throws<SqliteException>(() => store.CreateAccount(2, "HUNTER", Account(2, "HUNTER")));
         Assert.Throws<SqliteException>(() => store.CreateAccount(3, "third", Account(3, "third"), "steam-1"));
