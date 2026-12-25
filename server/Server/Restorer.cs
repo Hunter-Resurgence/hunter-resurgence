@@ -47,19 +47,24 @@ public static class Restorer
         if (!exists && id != uid)
             throw new RestoreException($"account {id} does not exist (a new account takes the zip's user id)");
         var zipHandle = model.Profile.Handle ?? model.Identity.Handle;
-        string handle;
-        if (!exists)
-        {
-            handle = zipHandle ?? $"user-{uid}";
-            if (store.AccountByHandle(handle) is not null)
-                throw new RestoreException("the zip's handle belongs to another account: restore it into that account, or settle the handle first");
-        }
-        else
-        {
-            var owner = zipHandle is null ? null : store.AccountByHandle(zipHandle);
-            handle = zipHandle is not null && (owner is null || owner == id) ? zipHandle : (string)store.AccountJson(id)["handle"]!;
-        }
-        return Apply(state, zipPath, sha, read, id, id, handle, exists, backupDatabase: true, dataDir, null, pictureLinks: links);
+        // a new account never takes another's name: the operator most likely means that player's account
+        if (!exists && zipHandle is not null && store.AccountByHandle(zipHandle) is not null)
+            throw new RestoreException("the zip's handle belongs to another account: restore it into that account, or settle the handle first");
+        // otherwise the name checks of `review approve` (Uploads.Approve): a name the zip may not give leaves the account its own, and a new account gets a made one
+        var adopt = zipHandle is not null && Uploads.MayAdopt(state, zipHandle, id);
+        var handle = adopt ? zipHandle! : exists ? (string)store.AccountJson(id)["handle"]! : FreeName(state, uid);
+        var result = Apply(state, zipPath, sha, read, id, id, handle, exists, backupDatabase: true, dataDir, null, pictureLinks: links);
+        if (adopt || zipHandle is null || zipHandle == handle)
+            return result;
+        return result with { Report = $"{result.Report}\nname: the zip's name {State.Printable(zipHandle, 64, '?')} is not allowed or is taken: the account {(exists ? "keeps the name" : "is named")} {handle}\n" };
+    }
+
+    static string FreeName(State state, long uid)
+    {
+        var name = $"user-{uid}";
+        for (var n = 2; !Uploads.MayAdopt(state, name, uid); n++)
+            name = $"user-{uid}-{n}";
+        return name;
     }
 
     /// <summary>Restore only the pictures of the zip onto an existing account (<see cref="State.PreparePictures"/>) and its avatar; nothing else of the account changes, and no picture of it is removed:
