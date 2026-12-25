@@ -34,7 +34,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         (await LoadAsync()).Reserves.Where(r => r.Id == reserve).SelectMany(r => r.Starts).Select(s => Marker(s)).OfType<MapMarker>();
 
     /// <summary>The starts of the game's reserve and the host's placed items there (<see cref="ServerCatalogApi.GamePlaced"/>): the host's tents can be picked as the start (<see cref="JoinAsync"/>), its other items are shown only (<see cref="MapMarker.Only"/>). Without markers when the server does not give them, with the message key of
-    /// the reason: the 403's <c>why</c> (<see cref="ServerPlacedRefusal"/>; a password it has was not given or is wrong, <see cref="ServerCatalogApi.GamePassword"/>, percent-encoded), else the generic <c>Launch.Failed</c> (the game is gone, the server does not answer), or <c>Launch.SignedOut</c> for an ended sign-in (401).</summary>
+    /// the reason: the 403's <c>why</c> (<see cref="ServerPlacedRefusal"/>; a password it has was not given or is wrong, <see cref="ServerCatalogApi.GamePassword"/>, percent-encoded), else <c>Signin.LinkFailed</c> (no answer), <c>Launch.SignedOut</c> for an ended sign-in (401) or the generic <c>Launch.Failed</c> (a broken reply, a game that is gone, any other status).</summary>
     public async Task<JoinMap> JoinMarkersAsync(long server, int reserve, string? password)
     {
         if (cookie.Value is null) return new(null, Failed);

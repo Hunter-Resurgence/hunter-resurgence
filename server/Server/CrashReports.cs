@@ -57,7 +57,7 @@ public static class CrashReports
         : DateTimeOffset.TryParse(T(n), CultureInfo.InvariantCulture, DateTimeStyles.None, out var t) ? t.ToUnixTimeSeconds() : null;
 
     /// <summary>The items of an envelope (header line, then per item a header line and its payload, `length` bytes or the rest of the line):
-    /// the fatal and error events and the abnormal sessions with an account id; everything else is noise.</summary>
+    /// the fatal and error events and the abnormal sessions with an account id; everything else is noise. A redirected report holds the player's id and also the session segment of the launch URL.</summary>
     static List<Entry> Parse(byte[] body)
     {
         var found = new List<Entry>();

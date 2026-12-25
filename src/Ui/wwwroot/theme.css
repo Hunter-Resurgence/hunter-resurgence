@@ -323,7 +323,7 @@ a { transition: color var(--t-fast) var(--ease); }
     .dialog-card { animation-name: dialog-fade; }
 }
 
-/* #1171: while a game the launcher started runs (shell.js gameRunning), nothing animates: the page is drawn on the GPU the game uses, and an endless animation (the online dot,
+/* #1171: while a game the launcher started runs (shell.js gameRunning), no animation runs (transitions stay): the page is drawn on the GPU the game uses, and an endless animation (the online dot,
    a spinner) has it draw and copy a frame 60 times a second. Elements show their end state at once */
 .game-running *, .game-running ::before, .game-running ::after { animation: none !important; }
 

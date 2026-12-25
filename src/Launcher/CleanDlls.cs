@@ -4,7 +4,7 @@ using System.Security.Cryptography;
 namespace Resurgence.Launcher;
 
 /// <summary>The DLLs next to the game's exe in a clean install of the build the community server supports (<see cref="Build"/>, the server's <c>game_build</c>): name, size and SHA-256 (in groups of eight hexadecimal digits: the repository's push check takes a longer run for a credential). A DLL in the folder that is not here, or differs
-/// (docs/launcher.md#the-install-check, check 10), is foreign: a graphics wrapper, a mod, a replaced or an old file. Data: a new supported build is a new table, with <c>game_build</c> changed together.</summary>
+/// (docs/launcher.md#the-install-check, the dlls check), is foreign: a graphics wrapper, a mod, a replaced or an old file. Data: a new supported build is a new table, with <c>game_build</c> changed together.</summary>
 public static class CleanDlls
 {
     /// <summary>How a DLL next to the exe differs from a clean install: it is not in the list, it is in it with another size or SHA-256, or it could not be read to tell (gone or locked since it was listed). <see cref="State.Original"/> is an extra one that is byte for byte the clean file of a <see cref="State.Changed"/> one, or of an <see cref="State.Unreadable"/> one that may be changed: what was renamed aside, which the changed DLL may load (#2130).</summary>

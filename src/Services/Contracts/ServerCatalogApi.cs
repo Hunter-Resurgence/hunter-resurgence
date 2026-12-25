@@ -43,7 +43,7 @@ public static class ServerLaunchApi
 public sealed record ServerLaunch(string Url, string? Seed = null, string? LaunchId = null, ServerPayload? Payload = null, [property: System.Text.Json.Serialization.JsonPropertyName("host_content")] bool? HostContent = null,
     [property: System.Text.Json.Serialization.JsonPropertyName("day_end")] bool? DayEnd = null);
 
-/// <summary>The payload of a launch: its version and the SHA-256 of its blob (lowercase hex), which <see cref="ServerLaunchApi.Payload"/> serves.</summary>
+/// <summary>The payload of a launch: its version and the SHA-256 of its blob (lowercase hex), which <see cref="ServerLaunchApi.Payload"/> serves. Neither launcher nor DLL checks <c>Version</c>: the DLL compares the version inside the signed blob with its built-in minimum.</summary>
 public sealed record ServerPayload(int Version, string Sha256);
 
 public sealed record ServerRefusal(string? Error);
