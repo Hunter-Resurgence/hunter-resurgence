@@ -492,6 +492,7 @@ public static class Restorer
         var wonTrophies = filled is null ? state.WonTrophies(con) : [];
         var ownSkills = filled is null ? State.SkillRows(con) : [];
         State.KeptLodges? keptLodges = null;
+        var onlyReserve = filled is null && State.OnlyReserveTicked(con);  // the missions page's box (#2221): no backup holds it, so it stays the account's own
         if (filled is null) PlayerRows.ClearModel(con, keepPrizes: archived || m.Wallet is null, claim: claim, restore: true);  // a claim, or a backup without a wallet, keeps the account's wallet, so what paid into it stays recorded
         var lines = new List<string>();
         var dropped = new List<string>();
@@ -625,6 +626,7 @@ public static class Restorer
             else if (PlayerRows.AddExtra(con, path, body)) filled.Add(path);
         }
         State.EnsureMissions(con);  // the saved mission states become the account's rows (the account's own, when it has them)
+        if (onlyReserve) State.TickOnlyReserve(con);
         con.Exec(Store.RestoredChallenges);  // the saved completed challenges too (a challenge the account has stays)
         var loadouts = filled is null || (filled.Contains("game_user_loadout.json") && empty.Contains("loadouts")) ? con.Exec(Store.RestoredLoadouts) : 0;  // the saved loadouts, now under this server's ids
         var loadoutsAdded = State.AddMissingLoadouts(con);  // a zip with fewer loadouts than units of the loadout item, a public restore or an archive claim (no loadouts at all) still gets one empty loadout per unit
