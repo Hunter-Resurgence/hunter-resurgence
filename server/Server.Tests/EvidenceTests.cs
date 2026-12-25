@@ -129,6 +129,37 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public void TestTheEvidenceAlertsComeOnceAnHourForEachKind()
+    {
+        var now = 1_000_000.0;
+        state.Clock = () => now;
+        var (id, steam, _) = Player();
+        var gone = WaitingShot(id);
+        state.Store.HoldAccount(steam, null);
+        File.Delete(gone);
+        var photo = Path.Combine(tmp, "photos", id.ToString(), "a.jpg");
+        void Refused()
+        {
+            using (new FileStream(photo, FileMode.Open, FileAccess.Read, FileShare.None))
+                Assert.Throws<EvidenceException>(() => Make().Delete(id));
+        }
+        var refused = $"\u26A0 Evidence of account {id} not written, the account is not deleted";
+        var lost = $"\u26A0 Evidence of account {id}: waiting shots with no file: 1";
+
+        Refused();
+        Refused();
+        Assert.Equal([refused], alerts);
+        Make().KeepEvidence(id);  // the other kind is counted on its own
+        now++;  // an archive is named by its second
+        Make().KeepEvidence(id);
+        Assert.Equal([refused, lost], alerts);
+        Assert.Equal(2, logs.Count(l => l.Contains("not written, delete refused")));  // the console line stays for every try
+        now += 3600;
+        Refused();
+        Assert.Equal([refused, lost, refused], alerts);
+    }
+
+    [Fact]
     public void TestAWaitingShotWithNoFileIsListedAndAlertedAndTheDeleteGoesOn()
     {
         var (id, steam, _) = Player();

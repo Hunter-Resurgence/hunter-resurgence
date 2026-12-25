@@ -36,7 +36,7 @@ public sealed partial class State
     // ponytail: in memory, so a restart forgets the counts; one queue of times per account and cap, pruned as it is read
     enum Cap { Read, Picture, Search, Rename, Shot, Message, Heartbeat, Store, Mission, Reward }  // the last four: the write routes (WriteLimit.cs), in the order of State.Write
     readonly Dictionary<(long Account, Cap Cap), Queue<double>> readTimes = [];
-    readonly Dictionary<long, double> readAlerted = [];
+    readonly Dictionary<(long Account, string Kind), double> readAlerted = [];  // the last alert of each account and kind (AlertDue)
     // today's reads and busiest minute per account (UTC day `readDay`), under readTimes' lock; written to read_days at the day's end. Born: the account's created_ts (Store.BornOf), so the counts of an account
     // deleted meanwhile (here or by the command line) never pass to another account that takes its id again the same day
     Dictionary<long, (int Reads, int Peak, long Born)> readDays = [];
@@ -260,12 +260,18 @@ public sealed partial class State
 
     void Alert(long account, string limit)
     {
+        if (AlertDue(account, "read")) ReadAlert?.Invoke(account, limit);
+    }
+
+    /// <summary>True at most once an hour for the account and kind of alert.</summary>
+    internal bool AlertDue(long account, string kind)
+    {
         lock (readTimes)
         {
             var now = Clock();
-            if (readAlerted.TryGetValue(account, out var at) && now - at < 3600) return;
-            readAlerted[account] = now;
+            if (readAlerted.TryGetValue((account, kind), out var at) && now - at < 3600) return false;
+            readAlerted[(account, kind)] = now;
+            return true;
         }
-        ReadAlert?.Invoke(account, limit);
     }
 }

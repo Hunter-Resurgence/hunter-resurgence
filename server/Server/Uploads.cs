@@ -658,13 +658,13 @@ public sealed class Uploads(State state, string dataDir)
             if (lost.Count > 0)
             {
                 Log($"evidence archive of account {account}: no file for the waiting shots {string.Join(", ", lost)}");
-                Alert($"\u26A0 Evidence of account {account}: waiting shots with no file: {lost.Count}");
+                if (state.AlertDue(account, "evidence lost")) Alert($"\u26A0 Evidence of account {account}: waiting shots with no file: {lost.Count}");
             }
         }
         catch (Exception e)
         {
             Log($"evidence archive of account {account} not written, delete refused: {e.GetType().Name}: {e.Message}");
-            Alert($"\u26A0 Evidence of account {account} not written, the account is not deleted");
+            if (state.AlertDue(account, "evidence refused")) Alert($"\u26A0 Evidence of account {account} not written, the account is not deleted");
             throw new EvidenceException($"the evidence archive of account {account} could not be written, so the account is not deleted: {e.Message}", e);
         }
         return new(kind);
