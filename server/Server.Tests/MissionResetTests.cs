@@ -28,7 +28,8 @@ public class MissionResetTests : StateTestBase
         var app = APP;
         foreach (var (key, value) in O(Definitions))
             app[key] = value!.DeepClone();
-        state = new State(Path.Combine(tmp, "state.db"), Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: EventFacts);
+        state = new State(Path.Combine(tmp, "state.db"), Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: EventFacts,
+            seasonal: new SeasonalEvent("season", "SEASON", [], DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddYears(200)));  // the event mission 13 is there only while its event runs
     }
 
     const string Buy = "item_id=221&amount=1&wallet=GOLD";

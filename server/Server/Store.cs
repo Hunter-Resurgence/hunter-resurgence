@@ -534,6 +534,10 @@ public sealed class Store
     // keeps what a running game is told. Shared, not in PlayerTables; every start and guarded by IF NOT EXISTS (`Version` unchanged). NO foreign key, like `present_hunts`; `DeleteAccount` drops the account's, `Restorer.Adopt` moves them.
     const string SpeciesReports = "CREATE TABLE IF NOT EXISTS species_reports (account_id INTEGER NOT NULL, launch TEXT NOT NULL, ok INTEGER NOT NULL, PRIMARY KEY (account_id, launch)) WITHOUT ROWID";
 
+    // #2375, the mark of each account's last heartbeat with events (State.MarkEvents): how many it had and their SHA-256, nothing of their content. Shared, not in PlayerTables; every start and
+    // guarded by IF NOT EXISTS (`Version` unchanged). NO foreign key, like `present_hunts`; `DeleteAccount` drops the account's (a start drops those an older server's delete left), `Restorer.Adopt` moves it.
+    const string HeartbeatMarks = "CREATE TABLE IF NOT EXISTS heartbeat_marks (account_id INTEGER PRIMARY KEY, n INTEGER NOT NULL, digest BLOB NOT NULL) WITHOUT ROWID";
+
     // #2284, what a launch's report says of its game for the add-ons (State.LaunchContent): the version of the permanent content package it mounted (0: none) and the add-ons it was started with, comma-separated. Beside `species_reports`
     // and written with its row, as a table of its own: an older server writes that one without naming its columns. Kept and moved as that table is.
     const string AddonReports = "CREATE TABLE IF NOT EXISTS addon_reports (account_id INTEGER NOT NULL, launch TEXT NOT NULL, content_version INTEGER NOT NULL, addons TEXT NOT NULL, PRIMARY KEY (account_id, launch)) WITHOUT ROWID";
@@ -1240,6 +1244,8 @@ public sealed class Store
             if (rows > 0) Console.WriteLine($"loadouts: {rows} empty loadouts added for {accounts} accounts that own more loadout slots than loadouts");
         }
         con.Script(SpeciesReports);  // #2138, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
+        con.Script(HeartbeatMarks);  // #2375, the same
+        con.Exec("DELETE FROM heartbeat_marks WHERE account_id NOT IN (SELECT id FROM accounts)");
         con.Exec("INSERT OR IGNORE INTO schema_marks VALUES (2138, ?, 0)", Now());  // once: since when this database keeps the reports, a launch from before has none (State.LaunchPredatesReports)
         // #1458, every start and guarded by the column and by its own `ts IS NULL` (not by the version), like the steps above: `photos.ts`, the time the gallery is ordered by, is added and every picture without one gets it (State.FillPhotoTimes); a second start sets none
         if (State.FillPhotoTimes(con) is var (photoTimes, photoTimesImported) && photoTimes > 0)
@@ -1670,6 +1676,7 @@ public sealed class Store
         con.Exec("DELETE FROM daily_link_claims WHERE account_id = ?", id);
         con.Exec("DELETE FROM addon_reports WHERE account_id = ?", id);
         con.Exec("DELETE FROM species_reports WHERE account_id = ?", id);  // no foreign key (the table's comment)
+        con.Exec("DELETE FROM heartbeat_marks WHERE account_id = ?", id);  // no foreign key (the table's comment)
         Decisions.Delete(con, this, id, at ?? Now());  // no foreign key (the tables' comment); solo_players names no account and stays
         DropTrophyRowsOfGoneAccounts(con, id);  // no foreign key (the table's comment); the account is deleted below, its Discord posts by the feed's loop
         con.Exec("DELETE FROM accounts WHERE id = ?", id);

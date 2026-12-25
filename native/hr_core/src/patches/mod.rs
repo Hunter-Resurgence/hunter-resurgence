@@ -10,6 +10,7 @@ pub mod animation_list;
 pub mod antler_location;
 pub mod arrow_bone;
 pub mod body_remove;
+pub mod box_announce;
 pub mod carcass_feeding;
 pub mod coat_table;
 pub mod confirm_score;
@@ -26,10 +27,12 @@ pub mod guest_calls;
 pub mod guest_clock;
 pub mod help_hint;
 pub mod host_patch;
+pub mod item_position;
 pub mod joint_guard;
 pub mod key_bindings;
 pub mod lodge_far;
 pub mod lodge_flag;
+pub mod lodge_floor;
 pub mod lodge_join;
 pub mod lodge_recount;
 pub mod lodge_visibility;
@@ -141,6 +144,16 @@ pub fn apply_all(
         "shot_weapon_name",
         shot_weapon_name::ShotWeaponName::KNOWN.apply(game),
     );
+    tell(
+        report,
+        "box_announce",
+        box_announce::BoxAnnounce::KNOWN.apply(game),
+    );
+    tell(
+        report,
+        "item_position",
+        item_position::ItemPosition::KNOWN.apply(game),
+    );
     tell(report, "help_hint", help_hint::HelpHint::KNOWN.apply(game));
     tell(
         report,
@@ -174,6 +187,11 @@ pub fn apply_all(
         lodge_flag::LodgeFlag::KNOWN.apply(game),
     );
     tell(report, "lodge_far", lodge_far::LodgeFar::KNOWN.apply(game));
+    tell(
+        report,
+        "lodge_floor",
+        lodge_floor::LodgeFloor::KNOWN.apply(game),
+    );
     tell(
         report,
         "lodge_visibility",
@@ -382,6 +400,7 @@ mod tests {
             animation_list::AnimationList,
             arrow_bone::ArrowBone,
             body_remove::BodyRemove,
+            box_announce::BoxAnnounce,
             carcass_feeding::CarcassFeeding,
             coat_table::CoatTable,
             confirm_score::ConfirmScore,
@@ -393,9 +412,11 @@ mod tests {
             guest_calls::GuestCalls,
             guest_clock::GuestClock,
             help_hint::HelpHint,
+            item_position::ItemPosition,
             joint_guard::JointGuard,
             lodge_far::LodgeFar,
             lodge_flag::LodgeFlag,
+            lodge_floor::LodgeFloor,
             lodge_join::LodgeJoin,
             lodge_recount::LodgeRecount,
             lodge_visibility::LodgeVisibility,
@@ -437,7 +458,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 40);
+        assert_eq!(fixes.len(), 43);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes

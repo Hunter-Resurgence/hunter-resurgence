@@ -653,6 +653,14 @@ public class ProgramCommandTests : IDisposable
         File.WriteAllText(notZip, "not a zip");
         Assert.StartsWith("refused: ", Fails("import", "backup", notZip, "--account", Alice.ToString()));
         Assert.StartsWith("refused: ", Fails("import", "pictures", notZip, "--account", Alice.ToString()));
+
+        // a zip whose directory is damaged is told apart from one that is none, and is no crash either
+        var damaged = TestZip.Own().Write(host.Root, "damaged.zip");
+        var bytes = File.ReadAllBytes(damaged);
+        bytes[bytes.AsSpan().LastIndexOf("PK\u0001\u0002"u8)] = 0;
+        File.WriteAllBytes(damaged, bytes);
+        Assert.StartsWith("cannot read: ", Fails("import", "backup", damaged, "--account", Alice.ToString()));
+        Assert.StartsWith("cannot read: ", Fails("import", "pictures", damaged, "--account", Alice.ToString()));
     }
 
     [Fact]

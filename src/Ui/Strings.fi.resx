@@ -405,6 +405,7 @@
   <data name="GameSettings.Windowed" xml:space="preserve"><value>Ikkunoitu</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Pystysynkronointi</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Näytön resoluutio</value></data>
+  <data name="GameSettings.PageSize" xml:space="preserve"><value>Pelin sivujen koko</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
   <data name="GameSettings.Scene" xml:space="preserve"><value>Maiseman monimutkaisuus</value></data>
   <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Määrää, kuinka kauas näet (Matala 220 m, Keskitaso 270 m, Korkea ja Erittäin korkea 320 m) ja kuinka tiheää kasvillisuus on.</value></data>
@@ -1972,6 +1973,7 @@ Käyttää enemmän näyttömuistia kuin tavallinen renderöijä. Ota pois pää
 Kokonäyttö: näyttö on vain pelin käytössä. Pois vaihtaminen kestää pidempään.
 Ikkunoitu: peli on tavallisessa ikkunassa.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Kuinka monta pikseliä peli piirtää ja kuinka monta kertaa sekunnissa näyttö päivittyy. Pienempi resoluutio on nopeampi mutta vähemmän terävä.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Näyttää pelin omat sivut suurempina: varusteet, tehtävät, kartta, asetukset, trofeemaja, pistekortit ja latausnäkymä. Metsästysnäkymä ja ruudun näyttötiedot eivät muutu. Pienessä peli-ikkunassa sivut suurenevat vain sen verran, että ne mahtuvat kokonaan. Tulee voimaan, kun peli seuraavan kerran käynnistetään.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Säätää yhdessä maiseman monimutkaisuuden, tekstuurien laadun ja varjojen laadun. Matalampi on nopeampi, korkeampi näyttää paremmalta.
 Mukautettu: kolme on säädetty erikseen lisäasetuksissa.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Etäisyydet ja painot pelissä, käynnistimessä ja sivustolla: metrit ja kilogrammat tai jaardit ja paunat.</value></data>

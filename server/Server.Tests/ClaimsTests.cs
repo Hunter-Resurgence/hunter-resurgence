@@ -21,6 +21,10 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
     {
         var app = APP;
         RestoreKeepTests.AddStoreItems(app);
+        app["items"]!.AsArray().Add(O("""
+            {"id": 6110, "name": "Claim Ammo", "description": "", "define": "TEST_CLAIM_AMMO", "type": 3, "group": 13, "cat": 3, "client_type": 3, "image": "x", "variationname": null,
+             "units": {"count": 10}, "fit": {}, "inventory": {"slots": [0, 8], "capacity": 0, "weight": 1}, "price": 5, "silver_price": 100, "notbuyable": 0, "subcat": {"id": 0}, "hidden": 0}
+            """));
         state = new State(Db, Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false);
         MakeArchive();
         server = await Loopback.StartAsync(new Game(Cfg, state, tmp), tmp);  // the server looks for archive.db in the work folder
@@ -325,7 +329,7 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
                "campaign": {"species": 18, "qualify": 1, "tiers": [{"level": 1, "min": 1, "em": 150, "trophy_id": null, "name": "Season Lantern", "image": "season_lantern"}]},
                "presents": {"label": "Test present", "qualify": 1, "types": {"1032": {"colour": "Green", "count": 100, "gm": 10}}, "tiers": [{"level": 1, "min": 1, "items": [9005]}]}}},
              "daily_missions": {"event_trophies": {"halloween_2026": {"count": 3, "name": "Halloween Days", "image": "halloween_days"}}}}
-            """), seasonal: season);
+            """), seasonal: season ?? new("halloween_2026", "HALLOWEEN", [], DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddYears(200)));  // 1201 is there only while its event runs
     }
 
     void Activate(long player, long mission) => Assert.True(state.MissionCall(player, "activate", Encoding.ASCII.GetBytes($"mission_id={mission}")));
@@ -496,6 +500,29 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
         Assert.Equal(wallet, state.Wallet(player).ToJsonString());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]  // the archive brings the item too, and the account may own one: the claim makes no second copy
+    public void TestAClaimKeepsADailyMissionsSpecialItemOnce(bool archived)
+    {
+        if (archived)
+        {
+            using var con = new SqliteConnection($"Data Source={ArchivePath};Pooling=False");
+            con.Open();
+            using var cmd = con.CreateCommand();
+            cmd.CommandText = """UPDATE reply SET body = CAST('{"9002":[{"id":9201,"slot":1,"units":null,"metadata":{}}]}' AS BLOB) WHERE uid = 3001 AND path LIKE 'Inventory_dict%'""";
+            cmd.ExecuteNonQuery();
+        }
+        WithMissions(kitLimit: 1);
+        var (player, _) = SignedIn("player");
+        using (var con = state.Store.Open(player))
+            state.GiveSpecialItem(con, 9002);
+
+        ClaimPlayed(player);
+
+        Assert.Equal(["9002"], Rewarded(player));
+    }
+
     [Fact]
     public void TestAClaimLeavesOutAGivenItemOverTheLimitTheArchivesCopyFills()
     {
@@ -577,14 +604,12 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
             con.Exec("DELETE FROM wallet_log WHERE account_id = $a AND summary = ?", State.GrantSummary);
         Assert.True(state.GrantItems(player, 780));  // lodge 10,000,001, recorded
         Assert.True(state.GrantItems(player, 6101));
-        long bow;
         using (var con = state.Store.Open(player))
         {
-            bow = (long)con.Scalar("SELECT guid FROM items WHERE account_id = $a AND item_id = 6101")!;
             con.Exec("INSERT INTO harvests (account_id, kill_id, body) VALUES ($a, 30, ?)", """{"species": 2, "score": 5, "taxidermized": true}""");
         }
         Assert.Equal(200, state.SaveLodge(player, 10000001, Encoding.UTF8.GetBytes(
-            $$"""{"name": "newer", "animal_slots": [{"slot_id": 1, "trophy_id": 30, "pose_id": 0}], "weapon_slots": [{"slot_id": 500, "weapon_id": {{bow}}, "rotation": 0}]}""")));
+            $$"""{"name": "newer", "animal_slots": [{"slot_id": 1, "trophy_id": 30, "pose_id": 0}], "weapon_slots": [{"slot_id": 500, "weapon_id": 6101, "rotation": 0}]}""")));
 
         ClaimPlayed(player);
         Assert.Equal("restored", Make().Claim(player, "alpha", useOldName: true, confirmOverwrite: true, byOperator: true).Kind);  // run again: the same lodge is kept
@@ -595,7 +620,7 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
             var node = JsonNode.Parse((string)con.Scalar("SELECT node FROM lodges WHERE account_id = $a AND id = '10000001' AND source = ?", State.LodgeOne)!)!;
             Assert.Equal("newer", (string)node["name"]!);
             Assert.Equal(30L, node["animal_slots"]![0]!["trophy_id"]!.GetValue<long>());
-            Assert.Equal((long)con.Scalar("SELECT guid FROM items WHERE account_id = $a AND item_id = 6101")!, node["weapon_slots"]![0]!["weapon_id"]!.GetValue<long>());
+            Assert.Equal(6101L, node["weapon_slots"]![0]!["weapon_id"]!.GetValue<long>());
         }
     }
 
@@ -1665,5 +1690,81 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
         Assert.Null(AdminApi.ParseRevokeArgs(["12", "--apply", "--apply"]));
         Assert.Null(AdminApi.ParseRevokeArgs(["12", "--nope"]));
         Assert.Null(AdminApi.ParseRevokeArgs(["12", new string('x', AdminApi.MaxReason + 1)]));
+    }
+
+    [Fact]
+    public async Task TestNoRequestOfAPlayerWaitsForARestoreOfTheAccount()
+    {
+        var (player, cookie) = SignedIn("player");
+        var (_, other) = SignedIn("other");
+        using var held = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var restore = new Thread(() =>
+        {
+            using var one = state.RestoreLock(player).Enter();
+            held.Set();
+            release.Wait();
+        });
+        restore.Start();
+        held.Wait(TestContext.Current.CancellationToken);
+        try
+        {
+            var asked = Enumerable.Range(0, 100).Select(_ => Call("POST", "/account/archive/claim", cookie, "name=nobody"))
+                .Append(Call("POST", "/account/delete", cookie, "confirm=delete"))
+                .Append(Call("POST", "/account/avatar", cookie, "id=imported"))
+                .Append(Call("POST", "/account/gallery/delete", cookie, "id=1"))
+                .ToList();
+            var answers = await Task.WhenAll(asked).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            Assert.All(answers, a => Assert.Equal((429, "busy"), (a.Reply.Status, (string?)a.Body["status"])));
+            var (reply, _) = await Call("GET", "/account/archive", other).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            Assert.Equal(200, reply.Status);
+            Assert.True(state.Store.AccountExists(player));
+        }
+        finally
+        {
+            release.Set();
+            restore.Join();
+        }
+    }
+
+    [Fact]
+    public async Task TestAClaimWaitingForTheStoreHoldsNoOtherPlayersClaim()
+    {
+        var store = new PhotoStoreRestoreTests.Hooked(new MemoryPhotoStore());
+        state = new State(Db, Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false) { Photos = store };
+        var (first, _) = SignedIn("first");
+        var (second, _) = SignedIn("second");
+        var (third, _) = SignedIn("third");
+        var claims = Make();
+        using var reached = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        store.BeforeList = account =>
+        {
+            if (account != first || reached.IsSet) return;
+            reached.Set();
+            release.Wait(TimeSpan.FromSeconds(60));
+        };
+        var slow = Task.Run(() => claims.Claim(first, "alpha", true, true).Kind, TestContext.Current.CancellationToken);
+        Assert.True(reached.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
+        var limit = TimeSpan.FromSeconds(20);
+        Assert.Equal("restored", await Task.Run(() => claims.Claim(second, "charlie", true, true).Kind).WaitAsync(limit, TestContext.Current.CancellationToken));
+        Assert.Equal("busy", await Task.Run(() => claims.Claim(first, "charlie", true, true).Kind).WaitAsync(limit, TestContext.Current.CancellationToken));
+        Assert.Equal("busy", await Task.Run(() => claims.Claim(third, "alpha", true, true).Kind).WaitAsync(limit, TestContext.Current.CancellationToken));  // the same profile
+        release.Set();
+        Assert.Equal("restored", await slow);
+    }
+
+    [Fact]
+    public void TestAClaimKeepsTheBoughtBoxThatStayedWhenTheEmptyOnesWent()  // #1746
+    {
+        var (player, _) = SignedIn("player");
+        using (var con = state.Store.Open(player))
+        {
+            con.Exec("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, 800, 6110, 0, '{}', 0), ($a, 801, 6110, 0, '{}', 0)");
+            con.Exec("INSERT INTO purchases (account_id, guid, item_id, currency, paid, ts, restored) VALUES ($a, 801, 6110, 'gm', 100, 1, 0)");
+        }
+        state.DeleteEmptyAmmo(apply: true, only: player, undo: TextWriter.Null);
+        Assert.Equal("restored", Make().Claim(player, "alpha", useOldName: true, confirmOverwrite: true).Kind);
+        Assert.Equal(1L, Count(player, "items", "item_id = 6110"));
     }
 }
