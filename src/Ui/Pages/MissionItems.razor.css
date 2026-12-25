@@ -115,9 +115,9 @@ li.ok { color: #8a8; }
 .where { display: block; font-size: 13px; color: #ffb74d; }
 @media (min-width: 1500px) {
     .tool { grid-template-columns: minmax(300px, 340px) minmax(0, 1fr) minmax(280px, 320px); gap: 0 32px; }
-    .panel { grid-column: 3; position: sticky; top: calc(var(--h-statusbar) + 8px); max-height: calc(100vh - var(--h-statusbar) - 16px); overflow-y: auto; }
-    .list { max-height: calc(100vh - 360px); }
-    .items { position: sticky; top: calc(var(--h-statusbar) + 8px); }
+    .panel { grid-column: 3; position: sticky; top: calc(var(--h-scrolled, var(--h-statusbar)) + 8px); max-height: calc(100vh - var(--h-scrolled, var(--h-statusbar)) - 16px); overflow-y: auto; }
+    .list { max-height: calc(100vh - 290px - var(--h-scrolled, var(--h-statusbar))); }
+    .items { position: sticky; top: calc(var(--h-scrolled, var(--h-statusbar)) + 8px); }
     .box { width: auto; height: 32px; font-size: 13px; line-height: 30px; }
     .pack { grid-template-columns: 140px minmax(0, 1fr); min-height: 34px; margin-bottom: 4px; }
     .packhead { grid-template-columns: 140px 1fr auto; }
