@@ -261,6 +261,7 @@ public sealed partial class State
     {
         lock (PhotoLock(account))
             write();
+        if (UploadHeld(account)) Thread.Sleep(150);  // a held upload tries about every 120 ms and waits on no thread in between: this lets it in
     }
 
     /// <summary>A restore that adopted another user id: move the pictures of `from` to `to`, replacing one of the same name there. Each name is read, written under the new id and only then deleted from the old:

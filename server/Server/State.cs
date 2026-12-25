@@ -873,6 +873,12 @@ public sealed partial class State
         }
     }
 
+    bool UploadHeld(long account)
+    {
+        lock (heldUploads)
+            return heldUploads.ContainsKey(account);
+    }
+
     internal void ReleaseUpload(long account)
     {
         lock (heldUploads)
@@ -3975,10 +3981,10 @@ public sealed partial class State
                 taken = con.Rows("SELECT account_id FROM photos WHERE id = ? AND taker = $a", id).FirstOrDefault();
             if (taken is not null)
                 owner = (long)taken[0];
-            // a restore writing the account's pictures, or a delete, holds the lock: this never waits for it on a thread. The route asks again (GameApi): a 429 sent to the game at once could cost a picture taken in a hunt.
+            // a restore writing the account's pictures, or a delete, holds the lock: this does not wait it out on a thread. The route asks again (GameApi): a 429 sent to the game at once could cost a picture taken in a hunt.
             // another upload's short hold is waited out
             var pictures = PhotoLock(owner);
-            while (!Monitor.TryEnter(pictures, 500))  // longer than one picture's write: a restore takes the lock anew for each
+            while (!Monitor.TryEnter(pictures, 20))  // short: this is a server thread. A restore leaves a gap for a held upload (OfPictures)
                 if (Restoring(owner))
                     return (429, "{\"error\": {\"code\": 429, \"message\": \"Try again\"}}"u8.ToArray());
             try

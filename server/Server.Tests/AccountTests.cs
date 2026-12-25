@@ -565,6 +565,49 @@ public class AccountRequestTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public async Task TestABurstOfUploadsDuringARestoreDoesNotHoldUpAnotherPlayer()
+    {
+        state.UploadWait = TimeSpan.FromMinutes(1);
+        using var held = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var writer = new Thread(() =>  // a restore or delete at work on the account's pictures
+        {
+            using var one = state.RestoreLock(8).Enter();
+            lock (state.PhotoLock(8))
+            {
+                held.Set();
+                release.Wait();
+            }
+        });
+        writer.Start();
+        held.Wait(TestContext.Current.CancellationToken);
+        try
+        {
+            var burst = Enumerable.Range(1, 200)
+                .Select(i => server.SendAsync("POST", "gameserver.test", $"{State.UPLOAD_PATH}?uploadType=resumable&upload_id={i}", [("X-Hun-Session", tokenB)], PhotoJpeg()))
+                .ToList();
+            var other = await Send("POST", "gameserver.test", Replay.HEARTBEAT, tokenA).WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+            Assert.Equal(200, other.Status);
+            var pending = burst.ToList();
+            while (pending.Count > 3)  // all but the few that are held are refused
+            {
+                var done = await Task.WhenAny(pending).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+                Assert.Equal(429, (await done).Status);
+                pending.Remove(done);
+            }
+            await Task.Delay(500, TestContext.Current.CancellationToken);
+            Assert.DoesNotContain(pending, p => p.IsCompleted);
+            release.Set();
+            Assert.All(await Task.WhenAll(pending).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken), r => Assert.Equal(404, r.Status));  // made-up ids
+        }
+        finally
+        {
+            release.Set();
+            writer.Join();
+        }
+    }
+
+    [Fact]
     public async Task TestTheGameServerReadsTheSessionHeader()
     {
         Assert.Single(Updates(await Send("POST", "gameserver.test", Replay.HEARTBEAT, tokenB, """{"events": [{"event": 4, "hash": 77, "photo_type": 2}]}""")));

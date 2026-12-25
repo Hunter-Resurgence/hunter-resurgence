@@ -771,7 +771,7 @@ public static class GameApi
         return new(200, headers, Py.DumpBytes(new JsonObject { ["session_id"] = session, ["network_id"] = network }), "state");
     }
 
-    /// <summary>A reply with <see cref="Reply.HeldFor"/> (a `429` of the photo upload) is not sent at once: the request is held, with no thread of its own, and handled again until the handler takes it or <see cref="State.UploadWait"/> is over.</summary>
+    /// <summary>A reply with <see cref="Reply.HeldFor"/> (a `429` of the photo upload) is not sent at once: the request is held and handled again about every 100 ms (on no thread in between; each try may wait 20 ms for the picture lock) until the handler takes it or <see cref="State.UploadWait"/> is over.</summary>
     static Func<HttpContext, Task<Reply>> WhileBusy(Game game, Func<HttpContext, Task<Reply>> handle) => async ctx =>
     {
         var reply = await handle(ctx);
