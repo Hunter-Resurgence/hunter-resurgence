@@ -222,13 +222,13 @@ public class SeasonalEventTests : StateTestBase
 
     /// <summary>A hunt on the game's <paramref name="reserve"/> with the shipped facts (their permitted ammunition that of the recorded connect) and the shipped event; the recorded connect it starts from already carries
     /// an event creature of that reserve (and a row that is no object), as a connect recorded during an event does. Its `ethical` permits 241 and 14 on the rabbit 17
-    /// (an event species), on the roe deer 11 (on no reserve of the event) and on the whitetail 0, the coyote 4, the feral hog 5, the blacktail deer 6, the European rabbit 20, the snowshoe hare 25, the
+    /// (an event species), on the roe deer 11 (on no reserve of the event) and on the whitetail 0, the coyote 4, the feral hog 5, the blacktail deer 6, the European rabbit 20, the arctic fox 23, the snowshoe hare 25, the
     /// sasquatch 31 (a species that scores nothing) and the axis deer 54. With <paramref name="db"/> the server starts again on that database and launches nothing.</summary>
     State Hunt(int reserve, bool playsEvents = true, string? db = null, SeasonalEvent? season = null)
     {
         var connect = CONNECT;
         var lists = (JsonArray)connect["ethical"]!;
-        foreach (var sp in new[] { 0, 4, 5, 6, 11, 20, 25, 31, 54 })
+        foreach (var sp in new[] { 0, 4, 5, 6, 11, 20, 23, 25, 31, 54 })
         {
             while (lists.Count <= sp) lists.Add(new JsonArray());
             lists[sp] = new JsonArray(241, 14);
@@ -662,6 +662,22 @@ public class SeasonalEventTests : StateTestBase
         var s = Hunt(1, plays);
         Connect(s);
         Assert.Equal(disqualified, Disqualified(Kill(s, 25, coat, 401, ammo)));
+    }
+
+    [Theory]
+    [InlineData(false, 72, 14, false)]  // the arctic fox's coat 72 proves nothing (the game draws normal foxes in it): the hunt decides
+    [InlineData(false, 72, 962, true)]
+    [InlineData(true, 72, 14, true)]
+    [InlineData(true, 72, 962, false)]
+    [InlineData(true, 0, 962, true)]  // coats 0 and 23: a normal fox in any hunt
+    [InlineData(true, 23, 14, false)]
+    [InlineData(false, 0, 14, false)]
+    [InlineData(false, 23, 962, true)]
+    public void TestAnArcticFoxIsJudgedByItsNormalCoatsElseByTheHunt(bool plays, int coat, int ammo, bool disqualified)
+    {
+        var s = Hunt(1, plays);
+        Connect(s);
+        Assert.Equal(disqualified, Disqualified(Kill(s, 23, coat, 401, ammo)));
     }
 
     [Theory]
