@@ -261,6 +261,7 @@ State? CommandState(bool readOnly = false, bool migrate = false, bool olderCopy 
     if (migrate) RequireDatabase();
     else if (!olderCopy) CommandStore();  // refused before anything is loaded: loading can write the missing bonus-period row
     try { return Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: readOnly, upkeep: false, migrate: migrate); }
+    catch (RefillTakenOverException e) { Die($"{e.Message}: the command can simply be run again"); return null; }
     catch (InvalidOperationException e) { Die(e.Message); return null; }
 }
 
@@ -290,7 +291,9 @@ async Task RunPictures(string[] words, PictureCommand command)
         }
     }
     using var held = alone;
-    var state = command.Loading == PictureCommand.Load.Import ? Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false) : CommandState(readOnly: command.Loading == PictureCommand.Load.ReadOnly);
+    State? state;
+    try { state = command.Loading == PictureCommand.Load.Import ? Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false) : CommandState(readOnly: command.Loading == PictureCommand.Load.ReadOnly); }
+    catch (RefillTakenOverException e) { Die($"{e.Message}: the command can simply be run again"); return; }
     if (state == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
     var code = await command.RunAsync(new(state, () => new Uploads(state, settings.DataDir) { Pictures = PictureLinks.FromCfg(settings.Cfg) }, () => OpenClaims(state), settings.Cfg, settings.DataDir, Console.Out, Console.Error));
     if (code != 0) CliHooks.Exit(code);
