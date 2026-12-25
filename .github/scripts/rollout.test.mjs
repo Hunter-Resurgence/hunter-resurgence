@@ -538,7 +538,14 @@ const states = {
   d1: () => released('d', 1, [['b', 1], ['c', 1]]),
   d2: () => released('d', 2, [['b', 1], ['c', 1]], { replaced: note('d c c 1') }),
   left: () => released('b', 1, [['b', 1], ['c', 1]], { replaced: note('b c c 1 rollback') }),
-  cut: () => released('c', 1, [['b', 1], ['c', 1]], { replaced: note('c') }), // an incomplete note
+  cut: () => released('d', 1, [['b', 1], ['c', 1]], { replaced: note('d c c') }), // an incomplete note: its level is missing
+  'level of d unknown': () => released('d', undefined, [['b', 1], ['c', 1]], { replaced: note('d c c -') }),
+  'level of c unknown': () => released('d', 2, [['b', 1], ['c', 1]], { replaced: note('d c c -') }),
+  // as deploy.yml runs it (below: ROLLOUT_ID set), the release's level in the copied file
+  job1: () => released('c', 1, [['b', 1], ['c', 1]], { 'rollback-level': '1\n' }),
+  job2: () => released('c', 1, [['b', 1], ['c', 1]], { 'rollback-level': '2\n' }),
+  // the first real deploy of this scheme: no level, no note, three fields in `versions`
+  first: () => host({ files: { ...images(['e', 'c', 'b']), versions: history('b', 'c'), 'rollback-level': '1\n' } }),
 };
 const breaks = {
   'pull fails': { PULLFAIL: '1', GONE: '1' },
@@ -546,6 +553,8 @@ const breaks = {
   'disk full': { FULL: 'always' },
   'server fails': { PS: restarting },
   'pages slow': {},
+  'probe refuses': { PS: restarting, PROBE: 'refuse' },
+  'stopped after up': { KILL: 'TERM' },
 };
 // state, the command, where it breaks; then what must hold: the version .env names with its level (also the one compose last got), and what a bare `rollback` picks next ('-': refused)
 const table = [
@@ -574,7 +583,25 @@ const table = [
   ['d2', ['e'], 'pull fails', 'd 2', '-'],
   ['left', ['rollback'], 'pull fails', 'b 1', 'b'],
   ['left', ['rollback'], 'pull cut off', 'b 1', 'b'],
-  ['cut', ['c'], 'server fails', 'c 1', '-'],
+  ['cut', ['d'], 'server fails', 'd 1', '-'],
+  ['level of d unknown', ['d'], 'server fails', 'd', '-'],
+  ['level of c unknown', ['d'], 'server fails', 'd 2', '-'],
+  ['job1', ['e'], 'pull fails', 'c 1', 'b'],
+  ['job1', ['e'], 'server fails', 'c 1', '-'],
+  ['job1', ['e'], 'pages slow', 'e 1', 'c'],
+  ['job1', ['e'], 'stopped after up', 'e 1', 'c'],
+  ['job2', ['e'], 'server fails', 'c 1', '-'],
+  ['job2', ['e'], 'pages slow', 'e 2', '-'],
+  ['first', ['e'], 'pull fails', 'c', '-'],
+  ['first', ['e'], 'server fails', 'c', '-'],
+  ['first', ['e'], 'pages slow', 'e 1', '-'],
+  ['left', ['b'], 'server fails', 'b 1', 'b'], // finished by hand
+  ['left', ['rollback'], 'server fails', 'c 1', 'b'],
+  ['left', ['e'], 'pull fails', 'b 1', 'b'],
+  ['left', ['e'], 'server fails', 'b 1', '-'],
+  ['proven', ['rollback'], 'probe refuses', 'b 1', 'b'],
+  ['proven', ['rollback'], 'stopped after up', 'b 1', 'b'],
+  ['d1', ['d'], 'probe refuses', 'd 1', 'c'],
 ];
 test('each state a roll-out starts from, broken at each point, leaves .env on what runs and a way back that is right', () => {
   const wrong = [];
@@ -582,7 +609,8 @@ test('each state a roll-out starts from, broken at each point, leaves .env on wh
     const row = `${state}, ${args[0]}, ${where}`;
     const dir = states[state]();
     if (where === 'pages slow') writeFileSync(join(dir, 'answers-news'), slow);
-    const r = rollout(dir, args, { PACE: '10', ...breaks[where] });
+    const job = state.startsWith('job') || state === 'first' ? { ROLLOUT_ID: '1-1' } : {};
+    const r = rollout(dir, args, { PACE: '10', ...job, ...breaks[where] });
     const env = read(dir, '.env');
     const named = ['SERVER_TAG', 'SERVER_LEVEL'].map(k => env.match(new RegExp(`^${k}=(.*)$`, 'm'))?.[1]).filter(Boolean).join(' ');
     const last = read(dir, 'upenv').trim().split('\n').at(-1) || ups(dir).at(-1)?.split(' ')[1];
@@ -595,6 +623,32 @@ test('each state a roll-out starts from, broken at each point, leaves .env on wh
     if (picked !== pick) wrong.push(`${row}: then rollback picks ${picked}, want ${pick}\n${back.out}`);
   }
   assert.deepEqual(wrong, []);
+});
+
+test('a release run again that may not go back is left alone, and the operator is told what not to start', () => {
+  const dir = states.d2();
+  const r = rollout(dir, ['d'], { PS: restarting });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /nothing is put back[^\n]*rollback level \(1\)[^\n]*the one of d \(2\)/);
+  assert.match(r.out, /do not start c on this data, even when the schema number is the same/);
+  assert.match(r.out, /docker compose restart server/);
+  assert.doesNotMatch(read(dir, 'log'), /compose (stop|run)/);
+});
+
+test('the messages of a way back name what comes back', () => {
+  const again = rollout(states.proven(), ['c'], { PS: restarting });
+  assert.match(again.out, /::error::c opens the database: starting it again/);
+  assert.doesNotMatch(again.out, /back to the previous images/);
+  assert.match(rollout(states.proven(), ['rollback'], { PS: restarting }).out, /back to the images of c/);
+  assert.match(rollout(states.proven(), ['rollback'], { PS: restarting, PROBE: 'refuse' }).out, /and the images of c were not put back/);
+});
+
+test('an unfinished rollback finished by hand is finished', () => {
+  const dir = states.left();
+  assert.equal(rollout(dir, ['b']).status, 0);
+  assert.equal(read(dir, 'replaced'), 'b - - -\n');
+  writeFileSync(join(dir, 'log'), '');
+  refused(dir, /not noted/);
 });
 
 // ---- the roll-out's record ----
