@@ -44,7 +44,7 @@ services:
     healthcheck:
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"] # the image has no curl
       interval: 30s
-      start_period: 300s # it loads the data files and the state first (the recount and the missions check run after it listens): about 10 s on the live data, more after a schema change; rollout.sh waits as long
+      start_period: 300s # it loads the data files and the state first (the recount and the missions check run after it listens): about 20 s on the live data, longer after a schema change or when the personal bests are filled again (88 s seen); rollout.sh waits as long
       start_interval: 5s # the checks during start_period: a fast start is healthy within 5 s; needs Docker Engine 25+
   # a container of the server's image, not a cron line on the host: nothing needed there, deployed and rolled back with the server, and the same SQLite build that wrote the file makes the copy
   server-backup: # a consistent copy of every database once a day, seven kept, sent to the backup bucket when settings.json has backup_store (docs/deploy.md, "Backups")

@@ -5,7 +5,7 @@
 # After a healthy roll-out it removes the old images (docs/deploy.md, "Images on the VPS"). With ROLLOUT_ID it also records the downtime gap, the cut hunts and the time until /stats/online
 # answers under 1 s again (docs/deploy.md, "The roll-out's record"); `rollout.sh wait <ROLLOUT_ID>` prints that record.
 set -u
-bound=300 # seconds the server may take from its start to answering, start_period in compose.yml (ci checks they match): about 20 s on the live data, more on the first start after a schema change
+bound=300 # seconds the server may take from its start to answering, start_period in compose.yml (ci checks they match): about 20 s on the live data, longer on the first start after a schema change or when the personal bests are filled again (88 s seen)
 py_image=python:3.12-alpine # the staging scripts use it too
 # The record's two reads of the server's data, in $py_image: `snapshot <state.db> <now>` prints the ids of the hunts running, `report <state.db> <record folder> ...` the summary. The database is
 # opened read-only and no account is read or printed.

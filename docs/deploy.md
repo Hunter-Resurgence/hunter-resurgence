@@ -2,10 +2,13 @@
 
 For the operator of a community server: how to set it up, deploy it, roll it back, back it up, recover it and release. What the server does is in [server.md](server.md), what the website shows in [website.md](website.md), what the launcher does in [launcher.md](launcher.md). How the scripts work is in [`deploy/`](../deploy) and [`.github/workflows/`](../.github/workflows).
 
-Commands run on the VPS in `~/web` as the user `deploy`, unless the text says otherwise. `<domain>` is the site's domain, `<vps>` the VPS's address, `<owner>/<repo>` the GitHub repository in lower case, `<account>` a player's user id or handle, `SERVER_DIR` the folder of the server's own files (`~/server`).
+**Every command that stops or restarts `server` drops the players and cuts running hunts: [warn them](#warn-the-players) first** and pick a quiet hour (or let the next deploy do the restart), unless the game is down already.
+
+Commands run on the VPS in `~/web` as the user `deploy`, unless the text says otherwise; lines with `sudo` run as your own administrator user (`deploy` has no `sudo`). `<domain>` is the site's domain, `<vps>` the VPS's address, `<owner>/<repo>` the GitHub repository in lower case, `<account>` a player's user id or handle, `SERVER_DIR` the folder of the server's own files (`~/server`).
 
 **When something is wrong:**
 
+- The site or the game does not answer (502, 526): `docker compose ps` and `docker compose logs --tail 100 server`, then the matching entry below.
 - A deploy failed: [When a deploy fails](#when-a-deploy-fails).
 - A release must be taken back: [Rollback](#rollback).
 - Data is damaged or gone: [Restore for real](#restore-for-real). The whole VPS is lost: [Disaster recovery](#disaster-recovery-on-a-new-vps-from-r2).
@@ -38,12 +41,22 @@ One Ubuntu 24.04 VPS behind Cloudflare runs the Docker Compose project `web` of 
 
 ## First start
 
-In this order: prepare the VPS, set up [Cloudflare](#cloudflare) and the [Firewall](#firewall), write the files, set up GitHub, deploy.
+In this order: prepare the VPS, set up [Cloudflare](#cloudflare) and the [Firewall](#firewall), write the files (with `SERVER_DIR`), set up GitHub, [start the stack](#start-the-stack). Optional: the [picture bucket](#picture-storage-r2) is set up before the first start; [Backups in R2](#backups-in-r2) and [Error tracking](#error-tracking) at any time. For multiplayer also [open UDP 10000](#punch-through-server) at the provider.
 
 ### VPS prerequisites
 
 1. Ubuntu 24.04, Docker Engine 25 or newer and the Compose plugin from [Docker's apt repository](https://docs.docker.com/engine/install/ubuntu/). The data volume must support hard links, as a Docker volume does: without them no picture can be saved.
-2. A user `deploy`, never root, in the `docker` group, with the public half of the deploy key in its `~/.ssh/authorized_keys`: `sudo adduser --disabled-password deploy`, `sudo usermod -aG docker deploy`. It worked when `deploy` can sign in with the key and `docker ps` runs without `sudo`.
+2. A user `deploy`, never root, in the `docker` group. Make the deploy key on your PC (`ssh-keygen -t ed25519 -N '' -f deploy_key`; the private file goes into [GitHub](#github)) and give the VPS the public half:
+
+```
+sudo adduser --disabled-password deploy
+sudo usermod -aG docker deploy
+sudo install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
+echo '<contents of deploy_key.pub>' | sudo tee -a /home/deploy/.ssh/authorized_keys
+sudo chown deploy: /home/deploy/.ssh/authorized_keys && sudo chmod 600 /home/deploy/.ssh/authorized_keys
+```
+
+It worked when `ssh -i deploy_key deploy@<vps> docker ps` runs from your PC without `sudo`.
 3. Let that user read the [Logs](#logs): `sudo usermod -aG systemd-journal deploy` (from its next login).
 4. The network shared with other sites, once: `docker network create edge`. Without it `docker compose up -d` stops.
 5. Limit the journal to 30 days and 5 GB (its lines hold players' addresses and names; the size limit normally ends a line first, after about two weeks). As root, once:
@@ -57,12 +70,12 @@ sudo systemctl restart systemd-journald
 ### The files in ~/web
 
 ```
-mkdir -p ~/web/certs ~/web/sites ~/server/images
+mkdir -p ~/web/certs ~/web/sites ~/server/images ~/server/data-files
 ```
 
 Create them as `deploy`: a folder that Compose has to create belongs to root (repair: `sudo chown deploy: ~/server/images`). Then put into `~/web/`:
 
-- `compose.yml` and `Caddyfile` from `deploy/`;
+- `compose.yml` and `Caddyfile` from `deploy/` (from your PC: `scp deploy/compose.yml deploy/Caddyfile deploy@<vps>:web/`);
 - `certs/origin.pem` and `certs/origin.key`, the [origin certificate](#cloudflare) (`chmod 600 ~/web/certs/origin.key`);
 - `sites/`, which may stay empty ([Adding another site](#adding-another-site));
 - `.env`, from [`deploy/.env.example`](../deploy/.env.example):
@@ -89,7 +102,7 @@ services:
     volumes: ["./settings.json:/app/settings.json:ro"]
 ```
 
-Then fill `SERVER_DIR` ([The community server](#the-community-server)) and add the [Admin listener](#admin-listener) to its `settings.json`.
+Then fill `SERVER_DIR` ([The community server](#the-community-server)): `settings.json` with the [settings this stack needs](#settingsjson-on-the-vps) and the [Admin listener](#admin-listener), `install/`, and your [data files](#data-files-of-the-community-server) in `data-files/`. The server's user must be able to read them (mode 644).
 
 ### GitHub
 
@@ -116,13 +129,15 @@ In a new repository or fork also turn **off** GitHub's default code scanning (Se
 
 ### Start the stack
 
-1. Push a first server tag ([Deploys](#deploys)): `latest` exists only after a deploy has built the images.
-2. Make the three packages public: GitHub, the owner's packages `<repo>-web`, `<repo>-server` and `<repo>-natpt`, Package settings, Change visibility, Public. They hold no secrets. (To keep them private, `docker login ghcr.io` on the VPS with a token that has `read:packages` only.) Until then a pull says `denied` or `unauthorized`.
+1. Make the three packages public (they exist after the first `ci` run on `main`): GitHub, the owner's packages `<repo>-web`, `<repo>-server` and `<repo>-natpt`, Package settings, Change visibility, Public. They hold no secrets. (To keep them private, `docker login ghcr.io` on the VPS with a token that has `read:packages` only.) Otherwise a pull says `denied` or `unauthorized`.
+2. Push a first server tag ([Deploys](#deploys)): it builds the images, copies the files and starts the stack. `latest` exists only after a deploy.
 3. `cd ~/web && docker compose up -d`, then `docker compose ps`: `web` and `server` healthy, `caddy`, `natpt`, `server-backup` and `server-warm` running.
-4. Open `https://<domain>/` through Cloudflare. On a 502: `docker compose logs --tail 100 server`.
-5. Do [Check that players' addresses arrive](#check-that-players-addresses-arrive) and the [Firewall](#firewall) test.
-6. Submit `https://<domain>/sitemap.xml` in the search engines' consoles (`robots.txt` cannot name it).
-7. Install the script of [Missions audit](#missions-audit) and, if you use them, the [monitors](#monitoring).
+4. Copy the [data files](#data-files-of-the-community-server) into the volume (the command there, then the restart). Do it after the first start, which creates the volume for the server's user.
+5. Open `https://<domain>/` through Cloudflare. On a 502: `docker compose logs --tail 100 server`. `curl -s https://<domain>/stats/game` answers JSON; a 404 means `offline_mode` is not `false`, or the connect sample is missing in `install/`.
+6. Do [Check that players' addresses arrive](#check-that-players-addresses-arrive) and the [Firewall](#firewall) test.
+7. Keep `~/server/settings.json` and the key file off the VPS ([what to keep](#disaster-recovery-on-a-new-vps-from-r2)).
+8. Submit `https://<domain>/sitemap.xml` in the search engines' consoles (`robots.txt` cannot name it).
+9. Install the script of [Missions audit](#missions-audit) and, if you use them, the [monitors](#monitoring).
 
 ### Adding another site
 
@@ -139,7 +154,7 @@ Another Compose project on the same VPS joins the external network `edge` with i
 }
 ```
 
-Then `docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile`. Keep the three `header_up` lines for an app that reads those headers: our `Caddyfile` trusts Cloudflare for every site, so without them a visitor can set the left part of `X-Forwarded-For` and his own `X-Forwarded-Host`. Keep copies of site files outside `sites/` or under another ending: Caddy loads every `sites/*.caddy`.
+Then `docker compose exec caddy caddy validate --config /etc/caddy/Caddyfile && docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile` (a wrong file left in `sites/` also fails the next deploy). Keep the three `header_up` lines for an app that reads those headers: our `Caddyfile` trusts Cloudflare for every site, so without them a visitor can set the left part of `X-Forwarded-For` and his own `X-Forwarded-Host`. Keep copies of site files outside `sites/` or under another ending: Caddy loads every `sites/*.caddy`.
 
 
 ## Deploys
@@ -201,7 +216,7 @@ It prints `announced: <time> UTC (in <n> min)`. Players in a hunt get an in-game
 
 The `deploy` run checks the tag, that its commit is on `main` and that `ci` of that commit passed (it waits up to 30 minutes for a running one); then it builds the images, copies `compose.yml`, `Caddyfile` and `rollout.sh` to `~/web/` and rolls out ([`rollout.sh`](../deploy/rollout.sh)). `is not on main`: merge first. `ci of <sha> on main is ..., not a success`: nothing was deployed; run the failed `ci` again (`gh run rerun <run id> --failed`) or fix it, then run the deploy again or tag the new commit.
 
-While the server is replaced, the game and the website are unanswered. A start **normally takes about 20 s**; the last one took 88 s without a schema change, because personal bests were filled again after a change of who is counted. Caddy holds requests for up to 50 s, so players see a slow reply; after that they get a 502. The roll-out waits **300 s** for a healthy server. A release whose first start needs longer (a long database change: measure it on a copy of the live data) must raise `bound` in `rollout.sh` and `start_period` of `server` in `compose.yml` to the same number before the tag, and `timeout-minutes` of `Roll out` in `deploy.yml` when both starts and the download can pass 25 minutes.
+While the server is replaced, the game and the website are unanswered. A start **normally takes about 20 s**, longer when it fills tables again. Caddy holds requests for up to 50 s, so players see a slow reply; after that they get a 502. The roll-out waits **300 s** for a healthy server. A release whose first start needs longer (a long database change: measure it on a copy of the live data) must raise `bound` in `rollout.sh` and `start_period` of `server` in `compose.yml` to the same number before the tag, and `timeout-minutes` of `Roll out` in `deploy.yml` when both starts and the download can pass 25 minutes.
 
 ### Check after
 
@@ -233,7 +248,7 @@ After a healthy roll-out the VPS keeps, for each image, the running version and 
 
 ## Rollback
 
-A rollback cannot go back before server-1.76.0: an older server refuses today's database. Images are kept back to about server-1.90.1; for an older one the commit must be tagged again, which rebuilds it. If the release **changed the database**, the old images alone are not enough: [Going back over a schema change](#going-back-over-a-schema-change). Before any rollback read the table below. A rollback cuts running hunts: [warn the players](#warn-the-players).
+**Don't go back before server-1.90.1: fix forward.** Its images are the oldest kept. An older server shows no picture of the bucket (before server-1.86.0), enforces no address ban or hold and never deletes stored addresses (before server-1.82.0), and before server-1.76.0 refuses today's database. If the release **changed the database**, the old images alone are not enough: [Going back over a schema change](#going-back-over-a-schema-change). Before any rollback read the table below. A rollback cuts running hunts: [warn the players](#warn-the-players).
 
 ### Going back below a version, do this
 
@@ -276,7 +291,7 @@ It worked when `server` is healthy and the site answers. A server that restarts 
 
 ### Going back over a schema change
 
-**Everything played since the deploy is lost** (keep it in a copy, step 4). It needs [the copy before the deploy](#pre-deploy-copies); without it only an older daily copy is left. The order matters: **tags first**, or the new server starts on the restored copy and migrates it again.
+**The players are cut off until step 5 is done, and everything played since the deploy is lost** (keep it in a copy, step 4). It needs [the copy before the deploy](#pre-deploy-copies); without it only an older daily copy is left. The order matters: **tags first**, or the new server starts on the restored copy and migrates it again.
 
 1. Note `SERVER_TAG` in `~/web/.env`: that is `<new sha>`.
 2. Run the `sed` command of [By hand](#by-hand), **without** `&& docker compose up -d`.
@@ -284,17 +299,19 @@ It worked when `server` is healthy and the site answers. A server that restarts 
 4. Keep what was played on the new version (the folder also holds the key file). If this fails, don't go on:
 
 ```
-docker compose run --rm --no-deps --entrypoint sh server-backup -c 'mkdir -p /backups/post-<new sha> && cp /data/state.db* /backups/post-<new sha>/'
+docker compose run --rm --no-deps --entrypoint sh server-backup -c 'mkdir /backups/post-<new sha> && cp /data/state.db* /backups/post-<new sha>/'
 ```
+
+`File exists`: an earlier rollback used this name, take another one (`post-<new sha>-2`). After a copy that broke off, remove its folder before the next try.
 
 5. Do [Restore for real](#restore-for-real) from its step 2 with `/backups/pre-<sha>/state-<yyyymmdd>.db` as the copy, the [check of the IP bans](#restore-ip-bans) included. Its `docker compose up -d` starts the old server on the old database.
 
 **Forward again to the data of `post-<new sha>`:** put the new tags into `.env` (step 2), stop the two services, keep the present database in a folder of its own (step 4, another name), then put back the database **with its `-wal` file** when there is one (it holds the last changes):
 
 ```
-docker compose run --rm --no-deps --entrypoint sh server-backup -c 'rm -f /data/state.db-wal /data/passes.stamp && cp /backups/post-<new sha>/state.db* /data/ && rm -f /data/state.db-shm'
-docker compose run --rm --no-deps server admin migrate
-docker compose run --rm --no-deps server admin ban-ip --list
+docker compose run --rm --no-deps --entrypoint sh server-backup -c 'rm -f /data/state.db-wal /data/passes.stamp && cp /backups/post-<new sha>/state.db* /data/ && rm -f /data/state.db-shm' &&
+docker compose run --rm --no-deps server admin migrate &&
+docker compose run --rm --no-deps server admin ban-ip --list &&
 docker compose run --rm --no-deps server admin card-copies
 ```
 
@@ -335,6 +352,8 @@ The server reads avatars at each request; the website reads the folder at its st
 Start from [`server/Server/settings.example.json`](../server/Server/settings.example.json); every key is described in [server.md](server.md#run-it). Relative paths are relative to the file. What this stack needs:
 
 ```
+"offline_mode": false,
+"geoip_file": "geoip.mmdb",                  (only with the distance-dot file below)
 "web_host": "<domain>",
 "game_web_host": "<the game's web host>",    (and the other host keys of the game)
 "install_dir": "install",
@@ -352,11 +371,13 @@ Start from [`server/Server/settings.example.json`](../server/Server/settings.exa
 "natpt_clients_file": "/natpt/clients"
 ```
 
+`offline_mode` must be `false`: the example's `true` gives every visitor without a sign-in the same local account. Then go through the [settings](server.md#run-it), `review_webhook` (your alerts) first.
+
 The two addresses are Caddy's and the website's, fixed in `compose.yml`, which also gives them to the website (`FORWARDED_TRUSTED`): change all together. Without them in `trusted_proxies` every player has Caddy's address. Never add Docker's gateway or subnet there. A `recordings_dir` left from an old file can be deleted.
 
 ### Change a setting
 
-1. Keep a copy, and test a risky edit beside the live file first: `cp ~/server/settings.json ~/server/settings.new.json`, edit, then `docker compose exec -T server dotnet server.dll --settings /srv/settings.new.json check-hosts` (it stops at once on a wrong value), then `mv ~/server/settings.new.json ~/server/settings.json`.
+1. Keep a copy, and test a risky edit beside the live file first: `cp ~/server/settings.json ~/server/settings.new.json`, edit, then `docker compose exec -T server dotnet server.dll --settings /srv/settings.new.json check-hosts` (it stops at once on a wrong value; only a message that names a setting counts here, not the list of hosts), then `mv ~/server/settings.new.json ~/server/settings.json`.
 2. `docker compose logs --tail 20 server`: within 5 s the server says what it took, or `<key>: changed, needs a restart` for the keys that are read at the start only ([which](server.md#settings-reload)).
 3. Only for those: `docker compose restart server`. `docker compose up -d` does **not** restart it when only the file changed.
 
@@ -378,14 +399,16 @@ It lists each competition and `0` differing lines. Seasons do not start by thems
 
 ### Data files of the community server
 
-The server reads five files from `/data`: `catalogue.json`, `avatars.json`, `challenges.json`, `mission_rules.json` and `mission_areas.json` ([server.md](server.md#data-files)). Its start log says where each came from and warns for a missing one. Keep your copy in `~/server/data-files/` (the volume is not in the backup). To change one, edit it there, then:
+The server reads five files from `/data`: `catalogue.json`, `avatars.json`, `challenges.json`, `mission_rules.json` and `mission_areas.json` ([server.md](server.md#data-files)). Its start log says where each came from and warns for a missing one. Keep your copy in `~/server/data-files/` (the volume is not in the backup). **Never copy an old `spawn.json` or `named_animals.json` over the live ones**: the running server writes them (the command below leaves them out). **Installing or changing `mission_areas.json` makes the next start finish and pay open objectives:** list them first on a copy of the database with the file in place (`admin migrate`, then `admin missions-recheck`), and put it into `/data` before the first server that reads it.
+
+To change a file, edit it in `data-files/`, then:
 
 ```
 docker run --rm --user 1654 -v web_serverdata:/data -v ~/server/data-files:/in:ro alpine sh -c 'set -e; for f in catalogue avatars challenges mission_rules mission_areas; do [ -e "/in/$f.json" ] || continue; cp "/in/$f.json" /data/; done'
 docker compose restart server
 ```
 
-**Never copy an old `spawn.json` or `named_animals.json` over the live ones**: the running server writes them (the command above leaves them out). Installing or changing `mission_areas.json` makes the next start finish and pay open objectives: list them first on a copy of the database with the file in place (`admin migrate`, then `admin missions-recheck`); afterwards the log has `missions: <n> shapes from mission_areas.json` and no `mission_areas.json: WARNING`. Put it into `/data` before the first server that reads it.
+After a `mission_areas.json` change the log has `missions: <n> shapes from mission_areas.json` and no `mission_areas.json: WARNING`.
 
 A store price or item: make a new `catalogue.json` ([store catalogue](server.md#the-store-catalogue)) and copy it as above; a sale needs only `store_sales` in `settings.json`.
 
@@ -553,7 +576,7 @@ The "addresses of the account" must hold **both**, each with a `last` time after
 
 ## Firewall
 
-`ufw` default deny incoming, SSH from your own range only (check a second session before closing the first):
+`ufw` default deny incoming, SSH from your own range only (check a second session before closing the first). The `deploy` workflow also signs in over SSH, from a GitHub-hosted runner that is not in your range: with these rules alone its copy step times out, so port 22 must be open to it too (the runners' addresses change; `sudo ufw allow 22/tcp` with key sign-in only):
 
 ```
 sudo ufw default deny incoming
@@ -565,7 +588,7 @@ sudo ufw enable
 
 ```
 scp deploy/firewall.sh deploy@<vps>:               # from your PC
-sudo install -m 755 firewall.sh /usr/local/sbin/cloudflare-only
+sudo install -m 755 /home/deploy/firewall.sh /usr/local/sbin/cloudflare-only
 sudo cloudflare-only eth0
 ```
 
@@ -645,7 +668,7 @@ If it does not come up: `mv ~/server/settings.old.json ~/server/settings.json &&
 
 Notable trophy shots posted to Discord ([server.md](server.md#trophy-feed)). Create a webhook "Trophy feed" in the trophies channel and put it in `settings.json` as `"trophy_feed": {"webhook": "<url>"}` (no restart); announce that players can opt out in the harvest card settings. **The URL is a secret** (never in a log, an issue or the repository). A 401, 403 or 404 from Discord stops the feed with one alert: make a new webhook and set it.
 
-To give up the posts of an older webhook that was deleted in Discord by hand (`<webhook id>`: the number after `webhooks/` in the URL of the webhook in force), with the server stopped:
+Alert `Trophy feed: posts to delete by hand`: the server cannot delete posts of an older webhook. **First delete them in Discord** (the server's log lists the channel and message ids), then clear their rows with the server stopped (`<webhook id>`: the number after `webhooks/` in the URL of the webhook in force):
 
 ```
 docker compose stop server server-backup
@@ -708,7 +731,7 @@ On a new server, before the first start.
 
 1. **Bucket** (R2 object storage → Create bucket): `<bucket>` (lower-case letters, digits, `-`), jurisdiction **European Union** (never changeable later), no public access, no `r2.dev` address, no custom domain. Its endpoint is only `https://<cloudflare account id>.eu.r2.cloudflarestorage.com`.
 2. **Token** (R2 overview → Account Details → API Tokens → Manage → **Create Account API token**; a user token stops when its owner leaves): **Object Read & Write** (never Admin) on this bucket only, **Client IP Address Filtering** to the VPS's address (`curl -4 -s https://cloudflare.com/cdn-cgi/trace`, line `ip=`; add the IPv6 one when the VPS uses it), **no end date**. Copy both keys at once: the secret is shown once.
-3. **Block** in `~/server/settings.json` (copy the file first: `cp settings.json settings.json.bak-pre-r2`):
+3. **Block** in `~/server/settings.json` (copy the file first: `cp ~/server/settings.json ~/server/settings.json.bak-pre-r2`):
 
 ```
 "photo_store": {
@@ -741,7 +764,7 @@ Make a new token (step 2), edit the block (copy the file first), `admin photos-c
 
 ### Rolling back the picture store
 
-Back to the disk, with the newer image (the only one that has `--pull`). **Everything the bucket holds must fit on the disk**: `admin photos-move --pull` prints `would pull: ... bytes`; the disk needs that much free **plus** 10 GiB (`upload_min_free_bytes`). If it does not fit, pull account by account (`--account <id>`) or enlarge the disk. **Do not remove the block before:** every picture that is not on the disk then answers 404.
+**The players are cut off while the server is stopped for the second pull.** Back to the disk, with the newer image (the only one that has `--pull`). **Everything the bucket holds must fit on the disk**: `admin photos-move --pull` prints `would pull: ... bytes`; the disk needs that much free **plus** 10 GiB (`upload_min_free_bytes`). If it does not fit, pull account by account (`--account <id>`) or enlarge the disk. **Do not remove the block before:** every picture that is not on the disk then answers 404.
 
 ```
 docker compose exec -T server dotnet server.dll admin photos-move --pull --apply
@@ -756,7 +779,7 @@ The log must show `photo store: disk /data/photos`. `--pull` never overwrites a 
 
 ### When a deletion leaves pictures behind
 
-`pictures of account <id> not deleted, delete refused`: the account stays; repair the bucket, then the player (or `admin revoke <account> --delete --apply`) deletes again.
+`pictures of account <id> not deleted, delete refused`: the account stays; repair the bucket, then ask the player to delete again. You can do it only for an account with a restored backup or claim: `docker compose exec -T server dotnet server.dll admin revoke <account> --delete` (read what it lists), then with `--apply`, and `--force` when the account has played since.
 
 `account <id> deleted but its pictures remain` (also a review alert): the account is gone and its pictures are personal data. **Remove them the same day**, before that account number can be used by a restore again. Find the id and **prove it is a deleted account** (a mistyped id destroys a live player's pictures, and there is no second copy):
 
@@ -766,7 +789,7 @@ docker compose exec -T server dotnet server.dll admin photos-check
 docker run --rm --user 1654 -e ID=<id> -v web_serverdata:/data python:3.12-alpine python -c "import os, sqlite3; print(sqlite3.connect('file:/data/state.db?mode=ro', uri=True).execute('SELECT count(*) FROM accounts WHERE id = ?', (int(os.environ['ID']),)).fetchone()[0])"
 ```
 
-The query must print `0`; anything else means stop. Then delete the folders `photos/<id>/` and `photos/-<id>/` (share cards) in Cloudflare's dashboard (the key works only from the VPS); `docker compose exec -T server dotnet server.dll admin photos-move --account <id>` then counts nothing. Only if `/data/photos` still exists on the VPS:
+The query must print `0`; anything else means stop. Then delete the folders `photos/<id>/` and `photos/-<id>/` (share cards) in Cloudflare's dashboard (the key works only from the VPS); `docker compose exec -T server dotnet server.dll admin photos-move --account <id>` then counts nothing (it does not see `photos/-<id>/`: look in the dashboard). Only if `/data/photos` still exists on the VPS:
 
 ```
 docker compose exec -T -e ID=<id> server sh -c 'case "$ID" in ""|*[!0-9]*) echo "bad id"; exit 1;; esac; rm -rf -- "/data/photos/$ID" "/data/photos/-$ID"'
@@ -831,13 +854,15 @@ It prints `backup: ...`. An error means that copy is bad: try the one before it 
 
 ### Restore for real
 
-**Data lost or corrupt. Everything played since the copy is gone.** `server` and `server-backup` must be stopped (they open the database; `server-warm` only reads it).
+**Data lost or corrupt. The players are cut off until step 3, and everything played since the copy is gone, as are later account deletions: accounts deleted since are back with all their data.** `server` and `server-backup` must be stopped (they open the database; `server-warm` only reads it).
 
-1. **Keep the damaged database first** (a wrong copy or a repairable database would be lost otherwise). The folder holds the key file:
+1. **Stop, and keep the damaged database first** (a wrong copy or a repairable database would be lost otherwise). The folder holds the key file. Name it by date and time:
 
 ```
-docker compose stop server server-backup && docker compose run --rm --no-deps --entrypoint sh server-backup -c 'mkdir -p /backups/post-damaged && cp /data/state.db* /backups/post-damaged/'
+docker compose stop server server-backup && docker compose run --rm --no-deps --entrypoint sh server-backup -c 'mkdir /backups/post-damaged-<yyyymmdd-hhmm> && cp /data/state.db* /backups/post-damaged-<yyyymmdd-hhmm>/'
 ```
+
+`File exists`: take another name. `No space left`: remove the new folder, free [older copies](#pre-deploy-copies) and try again. Then **choose the copy**: `docker compose run --rm --no-deps --entrypoint sh server-backup -c 'ls -laR /backups'`, the newest one from before the damage (today's may hold it already). For one in the bucket only, pull it with the commands of [step 3 of the recovery](#disaster-recovery-on-a-new-vps-from-r2). Test it with the [drill](#restore-drill) when there is time.
 
 2. Put the copy in place. Each line runs only when the one before it worked; no server starts:
 
@@ -848,18 +873,18 @@ docker compose run --rm --no-deps server admin ban-ip --list &&
 docker compose run --rm --no-deps server admin card-copies
 ```
 
-`admin migrate` says `migrated to this server's schema`. An image from before that command needs none: leave the line out. `card-copies` draws the share cards again, because the picture bucket is not rolled back with the database. A copy from the bucket is restored the same way, with its name (`state-<yyyymmdd>-<HHmmss>.db`) in the `cp`; `the database is from a newer server`: the tags in `.env` are older than the copy.
+`admin migrate` says `migrated to this server's schema`. An image from before that command needs none: leave the line out. `card-copies` draws the share cards again, because the picture bucket is not rolled back with the database. A copy from the bucket is restored the same way, with its name (`state-<yyyymmdd>-<HHmmss>.db`) in the `cp`; `the database is from a newer server`: the tags in `.env` are older than the copy; write the version that made it into `.env` ([By hand](#by-hand), without `up -d`).
 
-3. [Check the IP bans](#restore-ip-bans), then **start**: `docker compose up -d`. Sign in, open a profile and a picture. The backup job then writes today's `state-<today>.db` anew: if the copy restored was today's, that file is replaced.
-
-Repeat the copy for any other database of `/data` that was lost (`ls /backups` shows the names).
-
-The pictures' and accounts' id counters go back with the database, the pictures do not: a new picture can get the name of a picture made after the copy and be refused, and pictures of accounts created after the copy stay in the bucket with no account. After a restore, compare the ids of the bucket with the database and remove what has no account ([above](#when-a-deletion-leaves-pictures-behind)):
+**With the picture bucket, before the start:** the accounts' id counter went back with the database, so a new player would get the number, and the pictures, of an account made after the copy. List what the bucket and the database hold:
 
 ```
-docker compose exec -T server dotnet server.dll admin photos-move
+docker compose run --rm --no-deps server admin photos-move
 docker run --rm --user 1654 -v web_serverdata:/data python:3.12-alpine python -c "import sqlite3; print(*sorted(r[0] for r in sqlite3.connect('file:/data/state.db?mode=ro', uri=True).execute('SELECT id FROM accounts')))"
 ```
+
+For every id that the first lists and the second does not, delete `photos/<id>/` and `photos/-<id>/` in Cloudflare's dashboard. A new picture can also get the name of one made after the copy and be refused.
+
+3. [Check the IP bans](#restore-ip-bans), then **start**: `docker compose up -d`. Sign in, open a profile and a picture. The backup job then writes today's `state-<today>.db` anew: if the copy restored was today's, that file is replaced.
 
 ### Restore IP bans
 
@@ -876,7 +901,7 @@ Optional but recommended: the daily copies also go to a second private bucket wi
 1. **Bucket:** `<backup bucket>` (not the picture bucket), jurisdiction **European Union**, no public access, no `r2.dev`, no custom domain.
 2. **Settings** tab of the bucket: Bucket lock rules → Add rule, **no prefix**, 7 days; Object lifecycle rules → Add rule, no prefix, delete uploaded objects after **8 days**. The lifecycle must be longer than the lock; both count from the upload. Without the lifecycle the bucket grows for ever, without the lock a stolen key can erase the history. A bucket with a lock rule cannot be emptied until the rule is removed.
 3. **A second token:** Object Read & Write on this bucket only, filtered to the VPS's address, no end date. It cannot change the lock rules. Keep both keys **off the VPS too** (password manager): without them a lost VPS cannot read the bucket.
-4. **Block** (copy the file first: `cp settings.json settings.json.bak-pre-backup-r2`), then check from the job's container:
+4. **Block** (copy the file first: `cp ~/server/settings.json ~/server/settings.json.bak-pre-backup-r2`), then check from the job's container:
 
 ```
 "backup_store": {
@@ -948,12 +973,12 @@ Same rates as [the pictures' bucket](#cost-of-the-bucket). With about 8 days of 
 
 ### Disaster recovery on a new VPS from R2
 
-A backup holds `state.db` and nothing else: up to a day of progress is lost, more when uploads had failed. **Keep these off the VPS, now and after each change:** `~/server/settings.json` (the one thing the bucket cannot give back), `state.db.jwtkey` (`docker compose cp server:/data/state.db.jwtkey ./state.db.jwtkey`, into the password manager, then delete the file), both bucket keys, `~/server/data-files/`, `mirror/`, `geoip.mmdb`, `avatar-uploads/`, `~/web/.env`, `compose.override.yml`, `sites/`, `missions-audit.sh` and its crontab line. Of `/data`: `spawn.json` and `named_animals.json` (the server writes them), `content/` (republish otherwise), `news/`, `mission-texts/`, `item-texts/`, `page-texts/`, `archive/archive.db`, `evidence/`, `restores/`. Without `state.db.jwtkey` every player signs in again, links Discord again, a reward can be paid twice and stored picture links and anti-cheat decisions no longer match; without `named_animals.json` a stored harvest can count for another animal.
+A backup holds `state.db` and nothing else: up to a day of progress is lost, more when uploads had failed. **Keep these off the VPS, now and after each change:** `~/server/settings.json` (the one thing the bucket cannot give back), `state.db.jwtkey` (`docker compose cp server:/data/state.db.jwtkey ./state.db.jwtkey`, into the password manager, then delete the file), both bucket keys, `~/server/data-files/`, `images/`, `mirror/`, `geoip.mmdb`, `avatar-uploads/`, `~/web/.env`, `compose.override.yml`, `sites/`, `missions-audit.sh` and its crontab line. Of `/data`: `spawn.json` and `named_animals.json` (the server writes them), `content/` (republish otherwise), `news/`, `mission-texts/`, `item-texts/`, `page-texts/`, `archive/archive.db`, `evidence/`, `restores/`. Without `state.db.jwtkey` every player signs in again, links Discord again, a reward can be paid twice and stored picture links and anti-cheat decisions no longer match; without `named_animals.json` a stored harvest can count for another animal.
 
 **Start no service before step 7.** A server on an empty database deletes our Cloudflare rules, hands out account ids the restore reuses, and its backup job sends an empty copy to the bucket, which is then the newest.
 
 1. Set up the VPS ([First start](#first-start) as far as the files and the firewall, `install/` and `settings.json` in `~/server/`): **no `docker compose up`**. Point the DNS records at it. Add its new address to the IP filter of **both** bucket tokens (or make new ones): until then every request answers `403 AccessDenied`.
-2. Put the key and data files back, **before any server starts**. Copy them into `~/server/`, then:
+2. Put the key and data files back, **before any server starts**. Copy them into `~/server/` (`spawn.json` and `named_animals.json` into `data-files/` too), then:
 
 ```
 chmod 644 ~/server/state.db.jwtkey ~/server/data-files/*.json
@@ -1115,7 +1140,7 @@ scp deploy/staging-reset.sh deploy/staging-wipe.sh deploy@<vps>:staging/
 
    and `~/staging/.env`, with `SERVER_DIR=<absolute path of production's server folder>` and `SITE_DOMAIN=<domain>`. The image lines are written by every roll-out, which also copies `compose.yml`, **not the two scripts: copy them again after every change to them** (an old reset leaves newer tables unscrubbed).
 
-6. **`~/staging/config/settings.json`** from production's, kept private until the keys are out: `umask 077; cp ~/server/settings.json ~/staging/config/settings.json`, edit, then `chmod 644` it (the server's user reads it). The server refuses a staging file that holds a key reaching the real world.
+6. **`~/staging/config/settings.json`** from production's, kept private until the keys are out: `(umask 077; cp ~/server/settings.json ~/staging/config/settings.json)`, edit, then `chmod 644` it (the server's user reads it). The server refuses a staging file that holds a key reaching the real world.
    - Remove every refused key (Cloudflare, Discord, GitHub, Sentry, Steam, `trophy_feed`; the server names it) and the `bug_bounty`, `photo_store`, `backup_store` blocks, `min_launcher` and `game_direct_min_launcher`.
    - `"staging": true`, `"offline_mode": false`, `web_host` `staging.<domain>`, `game_direct_host` `play-staging.<domain>`, `"game_direct": true` (without it every start of the staging launcher fails with `Launch.NoDirect`).
    - `trusted_proxies` `["172.30.20.2", "172.30.20.3"]`, `website_peers` `["172.30.20.3"]`, `natpt_clients_file` `/natpt/clients`.
@@ -1238,8 +1263,6 @@ In the browser's network tab a WebSocket to `/_blazor` (101) stays open while yo
 
 - **Dependabot SDK or NuGet pull request red with `NU1004`:** wait for the job `dependabot-locks` to push `build: regenerate lock files`; for an SDK update check that `global.json`, the `dotnet/sdk` tag of both Dockerfiles and the `dotnet/aspnet` tag belong together. Then approve the held run (`gh run list --commit <sha> --workflow ci.yml`, `gh api -X POST repos/{owner}/{repo}/actions/runs/<id>/approve`) and merge with `gh pr merge <n> --squash --delete-branch` once green. Locks still wrong: run the workflow `dependabot-locks` on the branch, or `dotnet restore hunter-resurgence.slnx --force-evaluate` with exactly `global.json`'s SDK. A new version is out: comment `@dependabot recreate`.
 - **Changing the SDK or a package yourself:** set the SDK in `global.json` and both Dockerfiles, run that `dotnet restore ... --force-evaluate` and commit every changed `packages.lock.json` in the same pull request.
-- **Old images** are deleted by the workflow `ghcr-retention` every Monday (it keeps the newest 20 tagged versions of each package). List without deleting: `gh workflow run ghcr-retention.yml -f dry_run=true`.
-- **A new repository or fork:** turn CodeQL's default setup off (Settings → Advanced Security), or GitHub refuses the workflow's results.
 
 ## Discord threads at release
 
@@ -1302,18 +1325,18 @@ for f in *.arc; do python3 -c 'import hashlib, sys; d = open(sys.argv[1], "rb").
 openssl dgst -sha256 -verify content-key.pub -signature list.sig list.json
 ```
 
-3. Copy the folder to `~/content` on the VPS, empty before: `scp *.arc *.tab *.blocks list.json list.sig deploy@<vps>:content/` (never `scp *`: it would send the private key).
-4. On the VPS:
+3. Copy the folder to `~/content` on the VPS, empty before (`ssh deploy@<vps> "rm -rf ~/content && mkdir ~/content"`), then `scp *.arc *.tab *.blocks list.json list.sig deploy@<vps>:content/` (never `scp *`: it would send the private key).
+4. On the VPS. **For staging, use `staging_serverdata` instead of `web_serverdata`** in every command, or the test goes to all players (a staging reset empties it):
 
 ```
 chmod -R u=rwX,go=rX ~/content
 docker run --rm --user 1654 -v web_serverdata:/data -v ~/content:/in:ro alpine sh -c 'set -e; mkdir -p /data/content; for f in /in/*.arc /in/*.tab /in/*.blocks; do [ -e "$f" ] || continue; cp "$f" /data/content/; done; cp /in/list.json /data/content/list.json; cp /in/list.sig /data/content/list.sig'
 ```
 
-No restart. A package not in the list is removed from every PC at its next start. **For staging, use `staging_serverdata` instead of `web_serverdata`** in every command, or the test goes to all players; a staging reset empties it. **Check** (bash, on your PC): `curl -s https://<site-domain>/content/list | openssl dgst -sha256 -verify content-key.pub -signature <(curl -s https://<site-domain>/content/list.sig)` prints `Verified OK` (staging: `https://staging.<domain>`). Keep your source folder: no backup has `content/`. Undo: copy the old `list.json` and `list.sig` again.
+No restart. A package not in the list is removed from every PC at its next start. **Check** (bash, on your PC): `curl -s https://<site-domain>/content/list | openssl dgst -sha256 -verify content-key.pub -signature <(curl -s https://<site-domain>/content/list.sig)` prints `Verified OK` (staging: `https://staging.<domain>`). Keep your source folder: no backup has `content/`. Undo: copy the old `list.json` and `list.sig` again.
 
 - `can't open '/in/...': Permission denied`: run the `chmod`. `can't create '/data/content/...'`: `docker run --rm --user 0 -v web_serverdata:/data alpine chown -R 1654:1654 /data/content`, then copy again.
-- **Old files** stay on the server until removed, once the new list has been out a while: `docker run --rm -v web_serverdata:/data alpine rm /data/content/<old file> ...`. **A file the list still names must not go** (launchers keep their old content), and keep one old version as the way back.
+- **Old files** stay on the server until removed, once the new list has been out a while. **A file the list still names must not go** (launchers keep their old content), and keep one old version as the way back. Then: `docker run --rm -v web_serverdata:/data alpine rm /data/content/<old file> ...`.
 - **Stop all content changes:** remove `list.json` (launchers then leave their folders as they are). A signed empty list empties every player's folder.
 
 ### New or changed event animals and coats
@@ -1324,6 +1347,8 @@ Before publishing (else the server sends a game an animal it does not know, or h
 2. For a new **animal** only: move [the pinned Setup](#the-pinned-setup) to it, then set `min_launcher` to its version.
 3. In `server/facts/facts.json` give each new or changed entry the coming `community` version as `min_content_version` ([later content](server.md#later-content)); merge and deploy. New event animals and coats go into a new version of `community`; a number above the published one hides them.
 4. Publish that `community` version.
+
+A later version of a package may drop a file that only the event's hunts need, never one that a mount needs.
 
 ### Sign-in for the content
 
@@ -1358,9 +1383,9 @@ No output, or only `own-texts: warning:` lines, accepts it; any other line is a 
 
 ## The pinned Setup
 
-The download page's button links the Setup of one **pinned** release, so that players share one file and SmartScreen can learn it. The repository variable `SETUP_RELEASE` holds its tag (unset or empty: the latest release); every deploy writes it, a value that is no tag stops the deploy. Launchers update themselves anyway, so a player never runs a second Setup. It is set to `v0.64.1` since 2026-12-11.
+The download page's button links the Setup of one **pinned** release, so that players share one file and SmartScreen can learn it. The repository variable `SETUP_RELEASE` holds its tag (unset or empty: the latest release); every deploy writes it, a value that is no tag stops the deploy. Launchers update themselves anyway, so a player never runs a second Setup.
 
-To go back to the latest release, delete the variable and deploy. **Set or move it** (after a signed release: `Get-AuthenticodeSignature` says `Valid`, its notes say signed): set the variable, then deploy (to move only the pin, tag the commit that already runs; it may restart the server, so treat it as a normal deploy). Move it when the certificate is renewed, or the pinned launcher can no longer update. Every other Setup link points at the Download page; `grep -rn "releases/latest" README.md docs server src` should show only README's release badge. Never delete the pinned release or its Setup (404, and the deploy does not check). A rollback to a commit from before the pin drops it until the next deploy.
+To go back to the latest release, delete the variable and deploy. **Set or move it** (after a signed release: `Get-AuthenticodeSignature` says `Valid`, its notes say signed): set the variable, then deploy (to move only the pin, tag the commit that already runs; it may restart the server, so treat it as a normal deploy). Move it when the certificate is renewed, or the pinned launcher can no longer update. Every other Setup link points at the Download page; `grep -rn "releases/latest" README.md docs server src` should show only README's release badge and this line. Never delete the pinned release or its Setup (404, and the deploy does not check). A rollback to a commit from before the pin drops it until the next deploy.
 
 **Before raising `min_launcher` or `game_direct_min_launcher`**, post a news item that names the version and links the Download page. **When the new minimum is above the pinned launcher,** first move the pin to a release at or above it, deploy, check, **then** edit `settings.json` (it takes effect within 5 s). In the other order every new install is refused at Play (`Launch.TooOld` or `Launch.NoDirect`).
 
@@ -1394,5 +1419,3 @@ A workflow after `release` uploads the Setup, the launcher exe, its update stub 
 What the live site does not do is in [website.md](website.md#state). For the operator:
 
 - The store is the catalogue file `catalogue.json`, frozen on the day it was made: a new price or item means a new file ([the store catalogue](server.md#the-store-catalogue)); a sale needs only `store_sales`. The website shows a price up to 5 minutes old; without the file the server uses the install's items, without categories or bundles. Store pictures are your files in `SERVER_DIR/images` ([images.md](images.md)).
-- **A red `ci` on `main` blocks a deploy tag of that commit.** Run it again (`gh run rerun <run id> --failed`) or fix the test and tag the new commit.
-- **Merged is not live:** `main` reaches players only with the next `server-X.Y.Z` tag ([Deploys](#deploys)).

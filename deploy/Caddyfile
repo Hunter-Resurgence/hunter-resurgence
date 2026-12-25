@@ -17,7 +17,7 @@
 
 # every proxied request: the client's address (above), the scheme and host this Caddy saw (a trusted peer's X-Forwarded-Proto and X-Forwarded-Host would otherwise pass
 # through, and Cloudflare forwards a visitor's own; Caddy's "Unnecessary header_up" warnings for the two are expected, the lines must stay), and a wait while a deploy
-# recreates the container (the server takes about 10 s, the website a few seconds, up to 50 s): Caddy dials again until the new one answers, instead of a 502. 50 s stays under the game's 60 s receive timeout; longer would end the request in the game. Also a GET that failed after connecting (the old server stopping under it) is retried within it. Only a failed dial is retried for a
+# recreates the container (the server takes about 20 s, longer after a schema change or when the personal bests are filled again, 88 s seen; the website a few seconds): Caddy dials again for up to 50 s until the new one answers, instead of a 502. 50 s stays under the game's 60 s receive timeout; longer would end the request in the game. Also a GET that failed after connecting (the old server stopping under it) is retried within it. Only a failed dial is retried for a
 # POST, so a heartbeat or a purchase that reached the old container is never sent twice
 # A visitor's own X-Client-ASN passes through and the server believes it: only the Cloudflare rule overwrites it, so that rule matches every request and exists before the server is reachable.
 (upstream) {
