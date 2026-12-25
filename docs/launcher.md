@@ -142,11 +142,7 @@ Whatever the content step throws, it never fails a start: it is logged (`The con
 
 A missing or empty folder is not an error: the game starts as it always did, with nothing added and no message. The launcher does not tell the game to read the folder; that is the in-game fixes' job ([hr-core.md](hr-core.md)).
 
-<a id="content-background"></a>**While the launcher is open** (`ContentBackground`). New content is also downloaded before the player starts. The launcher looks at once and then every 10 minutes, asking only for the list and its signature; after a failure the time doubles, up to 80 minutes, and after a 401 it waits for another sign-in. It does nothing while a launcher update is checked or waits, and while a game runs.
-
-- **Popup.** A small popup at the bottom left shows the bytes done while something is downloading. Closing it hides it until other content is published; the download goes on. While a game runs, the popup says that the download is paused.
-- **A start takes over.** A start stops the background download, shows the start's own download window and goes on with the bytes already loaded. A game that starts by other means stops it too.
-- **Locks.** The folder is changed only under the game-start lock, taken for the moment of the swap. One launcher window downloads at a time (`content.lock` beside the folder); a start in another window asks the downloading one to stop (`content.lock.wanted`).
+<a id="content-background"></a>**While the launcher is open.** New content is also downloaded before the player starts: the launcher looks when it opens and then from time to time, and after a launcher update if one waits. A small popup at the bottom left shows how far the download is; closing it hides it until other content is published, and the download goes on. Nothing is downloaded while a game runs. A hunt started during a download takes it over: the start's own window shows it and it goes on where it was.
 
 ## What is real and what is mock
 
