@@ -851,7 +851,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         if (cause == "denied") { var (file, kind) = RefusedFile(g); return (cause, file, kind); }
         var broken = Broken(g);
         // an absent DLL blocks nothing for app control: it is the cause of the others
-        var absent = cause == "blocked" ? [] : broken.Where(f => f.State == CleanDlls.State.Missing).Select(f => f.File.Name).ToList();
+        var absent = cause == "blocked" ? [] : broken.Where(f => f.State == CleanDlls.State.Missing && !CleanDlls.Harmless(f)).Select(f => f.File.Name).ToList();
         if (absent.Count > 0) return ("dll", string.Join(", ", absent), RefusedFileKind.Missing);
         var changed = broken.Where(f => f.State == CleanDlls.State.Changed).Select(f => f.File.Name).ToList();
         return changed.Count > 0 ? (cause == "blocked" ? cause : "dll", string.Join(", ", changed), default) : (cause, null, default);
