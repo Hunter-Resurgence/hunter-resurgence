@@ -270,6 +270,19 @@ public sealed partial class State
     /// <summary>The account's gallery as a zip of its pictures. ponytail: built in memory; stream it if galleries grow past a few hundred MiB.</summary>
     public byte[] GalleryZip(long account)
     {
+        PictureReads.TurnWait.Value = TimeSpan.FromSeconds(30);  // one refused picture fails the whole zip: it rather waits for a busy moment to pass
+        try
+        {
+            return Zipped(account);
+        }
+        finally
+        {
+            PictureReads.TurnWait.Value = null;
+        }
+    }
+
+    byte[] Zipped(long account)
+    {
         using var ms = new MemoryStream();
         using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, true))
             foreach (var (owner, row, ts) in GalleryRows(account))

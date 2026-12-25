@@ -286,7 +286,8 @@ public static class ServerApp
         if (o.Game.Cfg["photo_store"] is not null)  // with the pictures in a bucket (PictureReads.cs, docs/server.md#picture-read-limits)
             PictureReads.RaiseThreadMinimum(PhotoReadLimits.Parse(o.Game.Cfg["photo_reads"]).AtOnce);
         // a request a player waits for that only shows pictures reads the bucket with the limits of `photo_reads`; an upload, a delete and the admin listener keep the store's own
-        var refusals = new RefusalLog(() => Environment.TickCount64, Console.WriteLine);
+        var refusals = new RefusalLog(Console.WriteLine);
+        app.Lifetime.ApplicationStopping.Register(refusals.End);
         app.Use(async (ctx, next) =>
         {
             // the two POSTs of the game that only read: the gallery's list, and a saved hunt's, which lists the account's pictures

@@ -17,6 +17,9 @@ sealed class HeldBucket(FakeR2 bucket) : DelegatingHandler(bucket)
     public SemaphoreSlim Held { get; } = new(0);
     public ManualResetEventSlim Release { get; } = new();
 
+    /// <summary>Answer with the headers and one byte of a body that then says nothing more.</summary>
+    public bool Stalls { get; set; }
+
     protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref asked);
@@ -25,7 +28,27 @@ sealed class HeldBucket(FakeR2 bucket) : DelegatingHandler(bucket)
             Held.Release();
             Release.Wait(cancellationToken);
         }
-        return base.Send(request, cancellationToken);
+        if (!Stalls) return base.Send(request, cancellationToken);
+        var half = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new StalledBody()) };
+        half.Content.Headers.ContentLength = 100;
+        return half;
+    }
+
+    sealed class StalledBody : MemoryStream
+    {
+        bool sent;
+
+        public StalledBody() : base([1]) { }
+
+        public override bool CanSeek => false;
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (sent) await Task.Delay(System.Threading.Timeout.Infinite, cancellationToken);
+            sent = true;
+            buffer.Span[0] = 1;
+            return 1;
+        }
     }
 
     public async Task WaitForAsync(int requests)
@@ -158,6 +181,63 @@ public class PictureReadLimitsTests
         Assert.Throws<InvalidOperationException>(() => Picture(store));
         held.Holds = _ => false;
         Assert.NotNull(Picture(store));
+    }
+
+    [Fact]
+    public void ABodyThatStopsArrivingFailsItsReadAndNeverOpensTheBreaker()
+    {
+        var store = Store(Limits with { BreakerFailures = 5, Timeout = TimeSpan.FromMilliseconds(100) });
+        held.Stalls = true;
+        for (var i = 0; i < 6; i++)
+            Assert.Equal(2, Asks(() => Assert.ThrowsAny<R2Exception>(() => Picture(store))));
+        held.Stalls = false;
+        Assert.NotNull(Picture(store));
+        Assert.Empty(log);
+    }
+
+    [Fact]
+    public void FiveReadsThatGetNoHeadersOpenTheBreaker()
+    {
+        var store = Store(Limits with { BreakerFailures = 5, Timeout = TimeSpan.FromMilliseconds(100) });
+        held.Holds = _ => true;
+        for (var i = 0; i < 5; i++)
+            Assert.Equal(2, Asks(() => Assert.ThrowsAny<R2Exception>(() => Picture(store))));
+        Assert.Equal(0, Asks(() => Assert.ThrowsAny<R2Exception>(() => Picture(store))));
+        Assert.Single(log);
+    }
+
+    [Fact]
+    public async Task AListingThatProbesClosesTheBreakerAtItsFirstPage()
+    {
+        bucket.Seed($"photos/{Account}/2.jpg", [4]);
+        bucket.PageSize = 1;
+        var store = Store(Limits with { BreakerFailures = 1 });
+        down = true;
+        Assert.ThrowsAny<R2Exception>(() => Picture(store));
+        down = false;
+        now = 30_000;
+        held.Holds = r => r.RequestUri!.Query.Contains("continuation-token");
+        var listing = Task.Run(() => Waited(() => store.List(Account)), TestContext.Current.CancellationToken);
+        await held.WaitForAsync(1);
+
+        Assert.NotNull(Picture(store));  // while the listing's second page is still to come
+        held.Release.Set();
+        Assert.Equal(2, (await listing).Count);
+    }
+
+    [Fact]
+    public void TheRestOfABurstOfRefusalsIsLoggedWhenItsWindowEnds()
+    {
+        var refusals = new RefusalLog(log.Add, TimeSpan.FromHours(1));
+        refusals.Add("why");
+        refusals.Add("why");
+        refusals.Add("why");
+        Assert.Single(log);
+        refusals.End();
+        refusals.End();  // a window with no refusal writes nothing
+        Assert.Equal(["picture store: 1 requests refused since the last such line (why)", "picture store: 2 requests refused since the last such line (why)"], log);
+        refusals.Add("later");
+        Assert.Equal(3, log.Count);
     }
 
     [Fact]

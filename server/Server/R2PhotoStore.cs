@@ -46,6 +46,9 @@ sealed class R2ConfigRedacted : JsonConverter<R2Config>
 public class R2Exception(string message, Exception? inner = null, int status = 0) : IOException(message, inner)
 {
     public int Status => status;
+
+    /// <summary>The store answered, and the time ran out while the body was still arriving (seen only where the body is read apart from the headers, the limited reads).</summary>
+    public bool Stalled { get; init; }
 }
 
 /// <summary>Size, modification time and ETag come from HeadObject; the ETag of a single PUT is the object's MD5, so `Md5` is set when the ETag is 32 hex digits (a multipart upload's is not).
@@ -66,7 +69,7 @@ public sealed class R2PhotoStore : IPhotoStore
         gate = new PictureReadGate(limits, ticks ?? (() => Environment.TickCount64), log ?? Console.WriteLine);
     }
 
-    T Read<T>(Func<R2Client, T> read) => PictureReads.PlayerWaits.Value ? gate.Read(() => read(limited)) : read(client);
+    T Read<T>(Func<R2Client, T> read) => PictureReads.PlayerWaits.Value ? gate.Read(_ => read(limited)) : read(client);
 
     /// <summary>Tests set the clock and a zero backoff.</summary>
     internal Func<DateTime> Clock { get => client.Clock; init => client.Clock = limited.Clock = value; }
@@ -132,11 +135,12 @@ public sealed class R2PhotoStore : IPhotoStore
     public IReadOnlyList<PhotoInfo> List(long account, string prefix = "")
     {
         var head = Prefix(account);
-        return Read<IReadOnlyList<PhotoInfo>>(client => [.. client.Objects(head + prefix)
-            .Select(o => (Name: o.Key[head.Length..], o.Length, o.ModifiedUtc, o.Md5))
+        IReadOnlyList<PhotoInfo> Listed(R2Client from, Action answered) => [.. from.Objects(head + prefix)
+            .Select(o => { answered(); return (Name: o.Key[head.Length..], o.Length, o.ModifiedUtc, o.Md5); })  // the first page is the answer a probe waits for, however many follow
             .Where(o => PhotoStores.ValidName(o.Name))  // a key under another folder or a temporary name is no picture of the account
             .Select(o => new PhotoInfo(o.Name, o.Length, o.ModifiedUtc, o.Md5))
-            .OrderBy(p => p.Name, StringComparer.Ordinal)]);
+            .OrderBy(p => p.Name, StringComparer.Ordinal)];
+        return PictureReads.PlayerWaits.Value ? gate.Read(answered => Listed(limited, answered)) : Listed(client, () => { });
     }
 
     /// <summary>Lists the prefix, then deletes in batches of 1000. A batch that fails, or reports one key it could not delete, throws: the account is not deleted.</summary>

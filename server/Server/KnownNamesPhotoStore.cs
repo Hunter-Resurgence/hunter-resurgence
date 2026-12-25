@@ -62,7 +62,7 @@ public sealed class KnownNamesPhotoStore(IPhotoStore inner, Func<long>? ticks = 
         if (Kept(entry, account, answer, final, out var kept)) return kept;
         long failures;
         lock (entry) failures = entry.Failures;
-        if (!Monitor.TryEnter(entry.Fill, PictureReads.PlayerWaits.Value ? FillWait : Timeout.InfiniteTimeSpan))
+        if (!Monitor.TryEnter(entry.Fill, PictureReads.PlayerWaits.Value ? PictureReads.TurnWait.Value ?? FillWait : Timeout.InfiniteTimeSpan))
             throw new PictureReadRefused("the account's pictures are being listed");
         try
         {

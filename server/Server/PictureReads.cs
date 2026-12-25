@@ -38,6 +38,9 @@ public static class PictureReads
     /// <summary>Set for the length of a request a player waits for and that only shows pictures (ServerApp): its reads of the bucket are limited. Everything else leaves it false.</summary>
     public static readonly AsyncLocal<bool> PlayerWaits = new();
 
+    /// <summary>How long this request's reads wait for their turn, when not the usual second: the gallery's zip reads a picture at a time, and one refused read fails it whole.</summary>
+    public static readonly AsyncLocal<TimeSpan?> TurnWait = new();
+
     /// <summary>A read blocks its thread while the store answers, and up to a second while it waits for its turn: the pool is given that many threads at once, so the requests that need no picture are not queued behind them.</summary>
     public static void RaiseThreadMinimum(int atOnce)
     {
@@ -49,23 +52,52 @@ public static class PictureReads
 /// <summary>A read that was not sent to the store: the breaker is open, or too many reads or requests are ahead of it. It is a failed read of the store to every caller; the server answers it without an error report (ServerApp).</summary>
 public sealed class PictureReadRefused(string why) : R2Exception("R2 read: not asked, " + why);
 
-/// <summary>One line for the refused requests: the first at once, then at most one a minute with the number since the line before.</summary>
-sealed class RefusalLog(Func<long> ticks, Action<string> log)
+/// <summary>One line for the refused requests: the first at once, the rest of a burst counted and written when its `window` (a minute) ends.</summary>
+sealed class RefusalLog
 {
     readonly object sync = new();
+    readonly Action<string> log;
+    readonly TimeSpan window;
+    readonly Timer timer;
+    bool counting;
     int count;
-    long next = long.MinValue;
+    string last = "";
+
+    public RefusalLog(Action<string> log, TimeSpan? window = null)
+    {
+        (this.log, this.window) = (log, window ?? TimeSpan.FromMinutes(1));
+        timer = new Timer(_ => End());
+    }
 
     public void Add(string why)
     {
         lock (sync)
         {
-            count++;
-            var now = ticks();
-            if (now < next) return;
-            log($"picture store: {count} requests refused since the last such line ({why})");
-            (count, next) = (0, now + 60_000);
+            (last, count) = (why, count + 1);
+            if (counting) return;
+            Write();
+            counting = true;
+            timer.Change(window, Timeout.InfiniteTimeSpan);
         }
+    }
+
+    /// <summary>The window's end, and the server's stop.</summary>
+    public void End()
+    {
+        lock (sync)
+        {
+            counting = count > 0;
+            if (!counting) return;
+            Write();
+            timer.Change(window, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    /// <summary>Under `sync`.</summary>
+    void Write()
+    {
+        log($"picture store: {count} requests refused since the last such line ({last})");
+        count = 0;
     }
 }
 
@@ -80,11 +112,12 @@ sealed class PictureReadGate(PhotoReadLimits limits, Func<long> ticks, Action<st
     int failures, refused;
     long openedAt, pausedUntil;
 
-    public T Read<T>(Func<T> read)
+    /// <summary>`read` may call its argument as soon as the store has answered a part of it: a probe then closes the breaker without waiting for the rest.</summary>
+    public T Read<T>(Func<Action, T> read)
     {
         lock (sync)
             if (open && (probing || ticks() < pausedUntil)) throw Refusal();  // at once, without waiting for a turn
-        if (!slots.Wait(limits.SlotWait)) throw new PictureReadRefused($"{limits.AtOnce} picture reads are running");
+        if (!slots.Wait(PictureReads.TurnWait.Value ?? limits.SlotWait)) throw new PictureReadRefused($"{limits.AtOnce} picture reads are running");
         try
         {
             var probe = false;
@@ -96,13 +129,21 @@ sealed class PictureReadGate(PhotoReadLimits limits, Func<long> ticks, Action<st
                 }
             try
             {
-                var result = read();
+                var result = read(() =>
+                {
+                    if (!probe) return;
+                    Answered(true);
+                    lock (sync)
+                        probing = false;
+                    probe = false;  // the rest of this read counts as any read's
+                });
                 Answered(probe);
                 return result;
             }
             catch (R2Exception e)
             {
-                if (e.Status is 0 or 408 or 429 or >= 500) Failed(probe, e);
+                if (e.Stalled) { }  // a large picture or a full line, not a silent store: it neither adds to the run of failures nor ends it
+                else if (e.Status is 0 or 408 or 429 or >= 500) Failed(probe, e);
                 else Answered(probe);
                 throw;
             }

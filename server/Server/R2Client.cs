@@ -26,7 +26,8 @@ sealed class R2Client(R2Config config, HttpClient? http = null, bool knownCodesO
     const int Attempts = 3;
     static readonly HttpClient Shared = Make(TimeSpan.FromSeconds(30)), SharedBody = Make(TimeSpan.FromMinutes(60));  // the connections are renewed so a changed DNS answer is picked up; a redirect is an error, never followed with the signed request
 
-    static HttpClient Make(TimeSpan timeout) => new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5), AllowAutoRedirect = false }) { Timeout = timeout };
+    // no drain: a try that is given up closes its connection at once, instead of up to 2 s later, past its limit
+    static HttpClient Make(TimeSpan timeout) => new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5), AllowAutoRedirect = false, MaxResponseDrainSize = 0 }) { Timeout = timeout };
 
     readonly HttpClient small = http ?? Shared, big = http ?? SharedBody;
     volatile bool bucketKnown;
@@ -140,19 +141,23 @@ sealed class R2Client(R2Config config, HttpClient? http = null, bool knownCodesO
     }
 
     /// <summary>The body into one array of the announced length (a HEAD answer has none: its Content-Length is the object's).</summary>
-    static byte[] ReadBody(HttpMethod method, HttpResponseMessage response)
+    static byte[] ReadBody(HttpMethod method, HttpResponseMessage response, CancellationToken token = default)
     {
         if (method == HttpMethod.Head) return [];
         using var stream = response.Content.ReadAsStream();
-        if (response.Content.Headers.ContentLength is { } length and <= int.MaxValue)
+        try
         {
-            var bytes = new byte[length];
-            stream.ReadExactly(bytes);
-            return bytes;
+            if (response.Content.Headers.ContentLength is { } length and <= int.MaxValue)
+            {
+                var bytes = new byte[length];
+                stream.ReadExactlyAsync(bytes, token).AsTask().GetAwaiter().GetResult();
+                return bytes;
+            }
+            using var buffer = new MemoryStream();
+            stream.CopyToAsync(buffer, token).GetAwaiter().GetResult();
+            return buffer.ToArray();
         }
-        using var buffer = new MemoryStream();
-        stream.CopyTo(buffer);
-        return buffer.ToArray();
+        catch (IOException e) when (e is not EndOfStreamException) { throw new HttpRequestException("the answer broke off", e); }  // a try that is made again
     }
 
     static R2Reply Reply(HttpResponseMessage response, byte[] body) =>
@@ -163,9 +168,9 @@ sealed class R2Client(R2Config config, HttpClient? http = null, bool knownCodesO
 
     /// <summary>One signed request with a body in memory (or none), tried up to <see cref="Tries"/> times; the last answer is returned either way, a connection error throws.</summary>
     public R2Reply Call(string operation, HttpMethod method, string path, (string Name, string Value)[] query, byte[]? body = null, string? contentType = null, bool md5 = false, bool ifNoneMatch = false) =>
-        Exchange(small, HttpCompletionOption.ResponseContentRead, operation, method, path, query,
+        Exchange(small, TryLimit is null ? HttpCompletionOption.ResponseContentRead : HttpCompletionOption.ResponseHeadersRead, operation, method, path, query,  // a limited try reads the body itself, to know whether the headers came
             body is null ? null : new Payload(SigV4.Sha256Hex(body), contentType!, md5 ? MD5.HashData(body) : null, () => new ByteArrayContent(body)),
-            ifNoneMatch, (response, _) => Reply(response, ReadBody(method, response)), TryLimit);
+            ifNoneMatch, (response, token) => Reply(response, ReadBody(method, response, token)), TryLimit);
 
     /// <summary>A PUT whose body is the file, opened again for each try and sent as it is read (Content-Length, Content-MD5 from <paramref name="md5Hex"/>, an unsigned payload: https only, which the endpoint always is). Memory use does not depend on the file's size.</summary>
     public R2Reply PutFile(string operation, string path, string file, string md5Hex, string contentType, bool ifNoneMatch) =>
@@ -216,6 +221,7 @@ sealed class R2Client(R2Config config, HttpClient? http = null, bool knownCodesO
     {
         for (var attempt = 1; ; attempt++)
         {
+            var status = 0;  // of this try's answer, once its headers are here
             try
             {
                 using var timeout = limit is { } span ? new CancellationTokenSource(span) : null;
@@ -246,6 +252,7 @@ sealed class R2Client(R2Config config, HttpClient? http = null, bool knownCodesO
                 request.Headers.TryAddWithoutValidation("x-amz-date", stamp);
                 request.Headers.TryAddWithoutValidation("Authorization", SigV4.Authorization(config.AccessKeyId, config.SecretAccessKey, Region, Service, method.Method, path, query, signed, sha, now));
                 using var response = client.Send(request, completion, token);
+                status = (int)response.StatusCode;
                 var reply = receive(response, token);
                 if (attempt < Tries && (reply.Status >= 500 || reply.Status == 429))
                 {
@@ -256,7 +263,8 @@ sealed class R2Client(R2Config config, HttpClient? http = null, bool knownCodesO
             }
             catch (Exception e) when (e is HttpRequestException or OperationCanceledException or TimeoutException or EndOfStreamException)
             {
-                if (attempt == Tries) throw new R2Exception($"R2 {operation}: no answer ({e.GetType().Name})");  // the transport exception is not kept: its text and inner exceptions can hold the request
+                if (attempt == Tries)  // the transport exception is not kept: its text and inner exceptions can hold the request
+                    throw new R2Exception($"R2 {operation}: no answer ({e.GetType().Name})") { Stalled = e is OperationCanceledException or TimeoutException && status is > 0 and < 500 and not 408 and not 429 };
                 Thread.Sleep(Backoff * attempt);
             }
         }
