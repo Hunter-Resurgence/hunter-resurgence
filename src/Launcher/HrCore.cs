@@ -405,6 +405,7 @@ public static class HrCore
         ["late_pong"] = ("The game's late answer patch is applied", "The game's late answer patch is not applied, the game starts without it: {Why}"),
         ["lost_page"] = ("The game's missed reconnect patch is applied", "The game's missed reconnect patch is not applied, the game starts without it: {Why}"),
         ["device_lost"] = ("The game's lost device patch is applied", "The game's lost device patch is not applied, the game starts without it: {Why}"),
+        ["sound_device"] = ("The game's sound device patch is applied", "The game's sound device patch is not applied, the game starts without it: {Why}"),
         ["wide_view"] = ("The game's wide view patch is applied", "The game's wide view patch is not applied, the game starts without it: {Why}"),
         ["host_answer"] = ("The game's host answer patch is applied", "The game's host answer patch is not applied, the game starts without it: {Why}"),
         ["flock_landing"] = ("The game's flock landing patch is applied", "The game's flock landing patch is not applied, the game starts without it: {Why}"),
