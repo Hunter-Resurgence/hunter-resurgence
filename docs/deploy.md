@@ -1631,7 +1631,7 @@ openssl ec -in content-key.pem -pubout -outform DER | base64 -w0     # the value
 openssl ec -in content-key.pem -pubout -out content-key.pub          # for the check below
 ```
 
-**Each update.** A content package holds only content the community made itself: never the game's own files or assets, nor anything extracted from them. Put the package files (`<name>_v<N>.arc` and `.tab`, a new `v` for a changed package) in a folder with a `list.json` and sign it (`list.json` is plain UTF-8, a byte order mark in front is accepted):
+**Each update.** Put the package files (`<name>_v<N>.arc` and `.tab`, a new `v` for a changed package) in a folder with a `list.json` and sign it (`list.json` is plain UTF-8, a byte order mark in front is accepted):
 
 ```
 {"packages": [{"name": "pack", "version": 1, "files": [
