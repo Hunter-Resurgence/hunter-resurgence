@@ -41,6 +41,8 @@ public partial class RestoreKeepTests
         Dictionary<long, (long Item, From From)> repaired = [];
         bool claimed, ownRestore, prize;
         long guid = 50_000;
+        // how the account got the item it can hold once: it keeps it through any backup's copy that takes its place, until it sells it
+        readonly HashSet<From> own = [];
         public string? Failure;
         public readonly List<string> Trace = [];
 
@@ -103,6 +105,7 @@ public partial class RestoreKeepTests
                 con.Commit();
             }
             held.Clear();
+            own.Clear();
             foreach (var row in Rows().Where(r => r.Item == Kit)) held[row.Guid] = (Kit, From.Starter);
             foreach (var counts in (Dictionary<long, int>[])[lostBought, lostGrant, lostPresent, undecided]) counts.Clear();
             repaired = [];
@@ -119,6 +122,7 @@ public partial class RestoreKeepTests
             var after = Rows();
             foreach (var row in before.Except(after)) held.Remove(row.Guid);
             var added = after.Except(before).Where(r => Tracked.Contains(r.Item)).ToList();
+            if (added.Any(r => r.Item == Limited)) own.Add(from);
             foreach (var row in added) held[row.Guid] = (row.Item, from);
             return [.. added.Select(r => r.Guid)];
         }
@@ -161,9 +165,10 @@ public partial class RestoreKeepTests
                     }
                     break;
                 case 4:
-                    if (sell && Pick(c => c.From == From.Bought) is { } sold && t.state.WebSell(ME, sold).Balance is not null)
+                    if (sell && Pick(c => c.From == From.Bought || c.Item == Limited && c.From == From.Backup) is { } sold && t.state.WebSell(ME, sold).Balance is not null)
                     {
-                        Trace.Add("sell");
+                        Trace.Add($"sell {held[sold].Item}");
+                        if (held[sold].Item == Limited) own.Clear();
                         held.Remove(sold);
                     }
                     break;
@@ -251,6 +256,7 @@ public partial class RestoreKeepTests
                     con.Exec("DELETE FROM mission_rewards WHERE account_id = $a");
                     con.Exec("DELETE FROM present_prizes WHERE account_id = $a");  // a backup drops these records, so what they stood for cannot be given back
                     lostPresent.Clear();
+                    own.Remove(From.Present);
                 }
                 con.Commit();
             }
@@ -277,9 +283,12 @@ public partial class RestoreKeepTests
             Trace.Add($"restore{(wallet ? " own" : " public")} [{string.Join(",", zip)}]");
             var before = Tracked.ToDictionary(i => i, i => (Bought: Count(i, From.Bought), Given: Count(i, From.Grant, From.Present), Doubt: Count(i, From.BoughtUnrecorded, From.GrantMarkedRestored, From.PresentMarkedRestored)));
             var trophies = Prizes();
+            var mine = own.Count > 0 && held.Values.Any(c => c.Item == Limited && c.From != From.BoughtUnrecorded);  // that one is among the losses below
             guid = Math.Max(guid, (long)t.One("SELECT COALESCE(MAX(guid), 0) FROM items WHERE account_id = $a")!) + 1;
             var inventory = string.Join(",", zip.Select(i => Copy(i, guid++)).Append(Copy(6107, guid++)));
             File.Delete(Path.Combine(t.tmp, "backup.zip"));
+            // a bought copy the backup's takes the place of is refunded when the wallet stays
+            if (!wallet && zip.Contains(Limited) && held.Values.Any(c => c.Item == Limited && c.From == From.Bought)) (mine, _) = (false, own.Remove(From.Bought));
             Restorer.Import(t.state, t.Zip(inventory, wallet: wallet), ME, t.tmp);
             ownRestore = true;
             if (Prizes() != trophies) Fail($"the community prize: {trophies} became {Prizes()}");
@@ -293,7 +302,7 @@ public partial class RestoreKeepTests
                 var z = zip.Count(i => i == item);
                 var due = z + b + g;
                 if (item == Kit && due == 0) due = 1;
-                if (item == Limited) (due, doubt) = (Math.Min(due, 1), due + doubt > 0 && due == 0 ? 1 : 0);
+                if (item == Limited) (due, doubt) = (mine ? 1 : Math.Min(due, 1), due + doubt > 0 && due == 0 && !mine ? 1 : 0);
                 if (rows.Count > due + doubt) Fail($"item {item}: {rows.Count} copies, at most {due + doubt} (backup {z}, bought {b}, given {g}, in doubt {doubt})");
                 if (rows.Count < due) Fail($"item {item}: {rows.Count} copies, at least {due} (backup {z}, bought {b}, given {g}, in doubt {doubt})");
             }

@@ -14,11 +14,15 @@ public sealed partial class State
 
     /// <summary>One copy of an item the account bought in the store here (a `purchases` row that is not `restored`) and still holds, as it was stored. Currency null (and nothing paid): not a purchase but a copy got here
     /// (<see cref="GotHere"/>), which gets no `purchases` row.</summary>
-    internal sealed record Bought(long Guid, long ItemId, string Metadata, object Units, string? Currency, long Paid, long Ts);
+    internal sealed record Bought(long Guid, long ItemId, string Metadata, object Units, string? Currency, long Paid, long Ts, bool Swapped = false);
 
     /// <summary>What a restore is about to wipe and puts back: the copies bought here, oldest first, then those got here (<see cref="GotHere"/>), and the rows of the lodges the server made
     /// (ids from <see cref="ServerLodgeBase"/>) when one of the copies is a lodge item.</summary>
-    internal sealed record BoughtHere(List<Bought> Copies, List<(string Source, string Id, string Node)> Lodges);
+    internal sealed record BoughtHere(List<Bought> Copies, List<(string Source, string Id, string Node)> Lodges)
+    {
+        /// <summary>The items of the copies without a row that are not put back, one entry per copy, for the report.</summary>
+        public List<long> Left { get; init; } = [];
+    }
 
     /// <summary>The copies the account bought or got here, or null when it has none. Read before <see cref="PlayerRows.ClearModel"/>, inside the restore's transaction.</summary>
     internal BoughtHere? BoughtBefore(Db con)
@@ -26,27 +30,70 @@ public sealed partial class State
         List<Bought> copies = [.. con.Rows("SELECT i.guid, i.item_id, i.metadata, i.units, p.currency, p.paid, p.ts FROM items i JOIN purchases p ON p.guid = i.guid AND p.item_id = i.item_id"
                                            + " WHERE i.account_id = $a AND p.account_id = $a AND p.restored = 0 ORDER BY i.guid")
             .Select(r => new Bought((long)r[0], (long)r[1], (string)r[2], r[3], (string)r[4], (long)r[5], (long)r[6]))];
-        copies.AddRange(GotHere(con));  // after the bought ones: over an item's limit a purchase is kept first
-        if (copies.Count == 0) return null;
+        List<long> left = [];
+        copies.AddRange(GotHere(con, left));  // after the bought ones: over an item's limit a purchase is kept first
+        copies.AddRange(Swapped(con, copies));
+        if (copies.Count == 0 && left.Count == 0) return null;
         return new(copies, copies.Any(c => facts.LodgeOfItem(c.ItemId) is not null)
-            ? [.. LodgeRows(con).Where(r => ExactId(r.Id) >= ServerLodgeBase).Select(r => (r.Source, r.Id, r.Node))] : []);
+            ? [.. LodgeRows(con).Where(r => ExactId(r.Id) >= ServerLodgeBase).Select(r => (r.Source, r.Id, r.Node))] : [])
+        { Left = left };
     }
 
     /// <summary>The copies the account holds that it got here without buying them (rewards of missions, presents, referrals, the bug bounty and daily links, admin grants): those no `purchases` row names (a bought copy and one a restore brought have one).
     /// Of an item the server makes copies of by itself or that is used up (<see cref="Counted"/>) at most as many as its records say it gave (<see cref="GivenHere"/>), the fullest first and then the newest, never a hunt's copy (<see cref="CLONE"/>);
     /// so too of an item whose copies of an old restore may have no row (<see cref="Unmarked"/>), counted by the records since that restore. Of every other item all of them, but the start kit's (<see cref="KitCopies"/>).
     /// Only the records a held copy can come from count (<see cref="RecordsFrom"/>).</summary>
-    IEnumerable<Bought> GotHere(Db con)
+    IEnumerable<Bought> GotHere(Db con, List<long> left)
     {
         var from = RecordsFrom(con);
         var given = GivenHere(con, from);
         var old = Unmarked(con);
-        var since = old is { } o ? GivenHere(con, Math.Max(o.At, from)) : [];
+        var since = old is { } o ? Bundled(con, Math.Max(o.At, from), GivenHere(con, Math.Max(o.At, from))) : [];
         var kit = KitCopies(con, given);
-        return Rowless(con).SelectMany(g => old is { } u && u.Items.Contains(g.Key) ? NoClones(g).Take((int)since.GetValueOrDefault(g.Key))
-            : Counted(g.Key) ? NoClones(g).Take((int)given.GetValueOrDefault(g.Key))
-            : g.SkipLast(kit(g.Key, g.Count())));
-        static IEnumerable<Bought> NoClones(IEnumerable<Bought> copies) => copies.Where(c => !c.Metadata.Contains(CLONE, StringComparison.Ordinal));
+        var recorded = Bundled(con, from, new(given));  // a copy of a bundle bought before each copy had a row is owned as a given one is
+        foreach (var g in Rowless(con))
+        {
+            var doubt = old is { } u && u.Items.Contains(g.Key);
+            List<Bought> mine = doubt || Counted(g.Key) ? [.. g.Where(c => !c.Metadata.Contains(CLONE, StringComparison.Ordinal))] : [.. g.SkipLast(kit(g.Key, g.Count()))];
+            var keep = doubt || Counted(g.Key) ? (int)Math.Min(mine.Count, (doubt ? since : recorded).GetValueOrDefault(g.Key)) : mine.Count;
+            left.AddRange(Enumerable.Repeat(g.Key, mine.Count - keep));
+            foreach (var c in mine.Take(keep)) yield return c;
+        }
+    }
+
+    /// <summary><paramref name="counts"/> with, per item, the copies of the bundles paid for after `after` that no `purchases` row of a bought copy stands for (bought before each copy of a bundle had one, #1729).</summary>
+    Dictionary<long, long> Bundled(Db con, long after, Dictionary<long, long> counts)
+    {
+        var paid = new Dictionary<long, long>();
+        foreach (var r in con.Rows("SELECT currency, amount, item_ids FROM wallet_log WHERE account_id = $a AND summary = ? AND amount < 0 AND ts > ?", PAYMENT, after))
+        {
+            List<long> ids = JsonNode.Parse((string)r[2]) is JsonArray a ? [.. a.Select(Py.L)] : [];
+            if (ids.Count > 0 && (ids.Distinct().Count() > 1 || LooksLikeBundle(ids[0], (string)r[0], -Convert.ToDouble(r[1]), ids.Count)))
+                foreach (var id in ids)
+                    paid[id] = paid.GetValueOrDefault(id) + 1;
+        }
+        foreach (var (item, count) in paid)
+        {
+            var rows = (long)con.Scalar("SELECT COUNT(*) FROM items i JOIN purchases p ON p.guid = i.guid AND p.item_id = i.item_id WHERE i.account_id = $a AND p.account_id = $a AND p.restored = 0 AND i.item_id = ?", item)!;
+            if (count > rows) counts[item] = counts.GetValueOrDefault(item) + count - rows;
+        }
+        return counts;
+    }
+
+    /// <summary>The copies a restore brought that stand for one the account got here: of an item with an ownership limit a backup's copy takes the place of the given or bought one, and the next backup may lack it. As many as the records and payments
+    /// since a revoke say the account has, less the sales and refunds of the item and the copies <paramref name="kept"/> already; never a lodge item (its lodge was kept or retired with the copy) nor what is counted or used up.</summary>
+    IEnumerable<Bought> Swapped(Db con, List<Bought> kept)
+    {
+        var brought = con.Rows("SELECT i.guid, i.item_id, i.metadata, i.units FROM items i JOIN purchases p ON p.guid = i.guid AND p.item_id = i.item_id WHERE i.account_id = $a AND p.account_id = $a AND p.restored = 1 ORDER BY i.item_id, i.guid DESC")
+            .Select(r => new Bought((long)r[0], (long)r[1], (string)r[2], r[3], null, 0, 0, Swapped: true))
+            .GroupBy(c => c.ItemId).Where(g => !Counted(g.Key) && facts.LodgeOfItem(g.Key) is null && OwnLimit(g.Key) is not null).ToList();
+        if (brought.Count == 0) return [];
+        var revoked = RevokedAt(con);
+        var owned = GivenHere(con, revoked);
+        foreach (var r in con.Rows("SELECT j.value, SUM(CASE WHEN w.summary = ?1 THEN 1 ELSE -1 END) FROM wallet_log w, json_each(w.item_ids) j WHERE w.account_id = $a AND w.ts > ?2 AND ((w.summary = ?1 AND w.amount < 0) OR w.summary LIKE ?3 OR w.summary LIKE ?4) GROUP BY j.value",
+                     PAYMENT, revoked, SOLD + "%", REFUNDED + "%"))
+            owned[(long)r[0]] = owned.GetValueOrDefault((long)r[0]) + (long)r[1];
+        return [.. brought.SelectMany(g => g.Take((int)Math.Max(0, owned.GetValueOrDefault(g.Key) - kept.Count(c => c.ItemId == g.Key))))];
     }
 
     /// <summary>The copies no `purchases` row names, per item, the fullest first and then the newest.</summary>
@@ -60,7 +107,9 @@ public sealed partial class State
     /// restored, so later ones have none to take. None when the account holds a copy a restore brought; never more than the kit holds, nor than the copies the records do not explain (<paramref name="given"/>).</summary>
     Func<long, int, int> KitCopies(Db con, Dictionary<long, long> given)
     {
-        if (con.Scalar("SELECT 1 FROM restore_audit WHERE account_id = $a AND report LIKE ?", $"%{GotHerePutBack}%") is not null) return (_, _) => 0;
+        // the latest restore that replaced the items: after a rollback the older server's kit copy has no mark, and is taken off again
+        if (con.Scalar("SELECT report FROM restore_audit WHERE account_id = $a AND (report LIKE ? OR report LIKE ?) ORDER BY id DESC LIMIT 1", "%account: profile replaced%", "%account: created%") is string last
+            && last.Contains(GotHerePutBack, StringComparison.Ordinal)) return (_, _) => 0;
         var kit = StartItems().GroupBy(k => Py.L(k!["item_id"])).ToDictionary(g => g.Key, g => g.Count());
         var brought = con.Rows("SELECT DISTINCT i.item_id FROM items i JOIN purchases p ON p.guid = i.guid AND p.item_id = i.item_id WHERE i.account_id = $a AND p.account_id = $a AND p.restored = 1")
             .Select(r => (long)r[0]).ToHashSet();
@@ -144,6 +193,7 @@ public sealed partial class State
                 if (lodge is not null && restored.Contains(c.ItemId) || !Unlimited(c.ItemId) && OverOwnLimit(con, c.ItemId, 1))
                 {
                     if (c.Currency is not null) dropped++;
+                    if (!c.Swapped) held.Left.Add(c.ItemId);
                     result.Guids[c.Guid] = null;
                     if (refund && c is { Currency: { } money, Paid: > 0 } && AddCurrency(con, money, c.Paid, REFUNDED + ItemName(c.ItemId), [c.ItemId]) is not null)
                         (em, gm) = money == "em" ? (em + c.Paid, gm) : (em, gm + c.Paid);
@@ -166,6 +216,8 @@ public sealed partial class State
             if (lodge is { } type) result.Types[g.Key] = (put, type.Name);
         }
         lines.Add($"bought here, put back: {kept} kept, {dropped} {(refund ? $"refunded ({em} em, {gm} gm)" : "dropped, not refunded (the zip's wallet replaced the account's)")}");
+        if (held.Left.Count > 0)
+            lines.Add("left out: " + string.Join(", ", held.Left.GroupBy(i => i).OrderBy(g => g.Key).Select(g => $"{ItemName(g.Key)} x{g.Count()}")));
         return result with { GotHere = got };
     }
 
@@ -290,7 +342,7 @@ public sealed partial class State
     const string GotHereRepairedMark = "got here: repaired (admin restore-repair)";
 
     /// <summary>What the repair does for the items got here of one account: the restore that dropped them (its `restore_audit` row and kind, as <see cref="Plan.Restore"/>), per item what it gives back, what it leaves and what it cannot decide, and the copies it cannot judge.</summary>
-    sealed record GotPlan(long Audit, string Restore, List<(long Item, int Given, int OverLimit, int Undecided)> Items, int Consumables, int Services);
+    sealed record GotPlan(long Audit, string Restore, List<(long Item, int Given, int OverLimit, int Undecided, long Restored)> Items, int Consumables, int Services);
 
     /// <summary>The kind of the restore of a `restore_audit` row: `archive claim`, or the row's mode.</summary>
     static string RestoreKind(object sha, object mode) => ((string)sha).StartsWith("archive:", StringComparison.Ordinal) ? "archive claim" : (string)mode;
@@ -309,10 +361,11 @@ public sealed partial class State
         var old = Unmarked(con);
         var kit = KitCopies(con, GivenHere(con, RecordsFrom(con)));
         var held = Rowless(con).ToDictionary(g => g.Key, g => g.Count() - kit(g.Key, g.Count()));
-        var (items, consumables, services) = (new List<(long, int, int, int)>(), 0, 0);
+        var (items, consumables, services) = (new List<(long, int, int, int, long)>(), 0, 0);
+        var bundled = Bundled(con, Math.Max(restoredAt, revoked), []);  // a bundle's copy without a row is not the owed item
         foreach (var (item, count) in given.OrderBy(g => g.Key))
         {
-            var have = held.GetValueOrDefault(item);
+            var have = (int)Math.Max(0, held.GetValueOrDefault(item) - bundled.GetValueOrDefault(item));
             var doubt = old is { } o && o.Items.Contains(item);
             var owed = doubt ? 0 : (int)Math.Max(0, count - have);
             // at most what would be owed if every copy held that a later record explains came from that record
@@ -326,7 +379,8 @@ public sealed partial class State
                 var lodge = facts.LodgeOfItem(item) is not null && LodgeTypeCounts(con).ContainsKey(item);
                 var n = 0;
                 while (n < owed && !lodge && !OverOwnLimit(con, item, before + n + 1)) n++;
-                items.Add((item, n, owed - n, possible - owed));
+                var restored = (long)con.Scalar("SELECT COUNT(*) FROM items i JOIN purchases p ON p.guid = i.guid AND p.item_id = i.item_id WHERE i.account_id = $a AND p.account_id = $a AND p.restored = 1 AND i.item_id = ?", item)!;
+                items.Add((item, n, owed - n, possible - owed, restored));
             }
         }
         return new((long)last[0], RestoreKind(last[2], last[3]), items, consumables, services);
@@ -352,7 +406,7 @@ public sealed partial class State
             if (plan is null && got is null) continue;
             long[] Counts(string restore) => counts.TryGetValue(restore, out var known) ? known : counts[restore] = new long[7];
             var listed = false;
-            void Line(string restore, long item, int given, int overLimit, int? undecided, bool recorded = false)
+            void Line(string restore, long item, int given, int overLimit, int? undecided, bool recorded = false, long restored = 0)
             {
                 var line = new JsonObject
                 {
@@ -360,6 +414,7 @@ public sealed partial class State
                 };
                 if (undecided is { } u) (line["undecided"], line["from"]) = (u, "got here");
                 if (recorded) line["recorded"] = "in the undo file";
+                if (restored > 0 && given > 0) line["restored"] = restored;  // copies marked as restored, which may be the item returned by hand
                 lines.Add(line.ToJsonString(LineJson));
                 var c = Counts(restore);
                 (c[1], c[2], c[6]) = (c[1] + given, c[2] + overLimit, c[6] + (undecided ?? 0));
@@ -399,9 +454,9 @@ public sealed partial class State
                 (c[3], c[4]) = (c[3] + got.Consumables, c[4] + got.Services);
                 // the mark ends the listing of this restore, so what stays undecided goes into the undo file
                 var mark = apply && got.Items.Any(i => i.Given + i.OverLimit > 0);
-                foreach (var (item, given, overLimit, undecided) in got.Items)
+                foreach (var (item, given, overLimit, undecided, restored) in got.Items)
                 {
-                    Line(got.Restore, item, given, overLimit, undecided, mark && undecided > 0);
+                    Line(got.Restore, item, given, overLimit, undecided, mark && undecided > 0, restored);
                     if (apply && given > 0) Give(con, Enumerable.Repeat(item, given));
                     if (mark && undecided > 0) open.Add(new JsonArray(item, undecided));
                 }

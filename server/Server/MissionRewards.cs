@@ -111,7 +111,16 @@ public sealed partial class State
             || t["prize"] is { } prize && events.Contains(Py.Str(prize))
             || t["competition_id"] is JsonValue c && c.TryGetValue<long>(out var id)
                && places.Any(p => p.Id == id && Py.Str(t["name"]) == $"{Py.Str(t["competition_name"])}: {Ordinal(p.Place)} place");
-        return [.. con.Rows("SELECT node FROM trophies WHERE account_id = $a AND source = '/v1/Trophy/list'").Select(r => JsonNode.Parse((string)r[0])!.AsObject()).Where(Won)];
+        bool Readable(JsonNode? node)
+        {
+            try { return node is JsonObject t && Won(t); }
+            catch (Exception e) when (e is InvalidOperationException or FormatException or InvalidCastException or ArgumentException)
+            {
+                Console.Error.WriteLine($"restore: a trophy row is not read and not kept: {e.Message}");
+                return false;
+            }
+        }
+        return [.. con.Rows("SELECT node FROM trophies WHERE account_id = $a AND source = '/v1/Trophy/list'").Select(r => JsonNode.Parse((string)r[0])).Where(Readable).Select(n => n!.AsObject())];
     }
 
     /// <summary>The rows of <see cref="WonTrophies"/> back on the trophies tab, under new ids. One the account holds by now stays out: of the same name, and for a community prize with the same event's mark, for a

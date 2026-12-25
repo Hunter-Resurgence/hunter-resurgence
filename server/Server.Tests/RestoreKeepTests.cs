@@ -793,6 +793,129 @@ public partial class RestoreKeepTests : StateTestBase
         Assert.Single(Owned(512));
     }
 
+    // ---- second review of #2342
+
+    void RestoreWith(string copies, bool wallet = true)
+    {
+        File.Delete(Path.Combine(tmp, "backup.zip"));
+        Restorer.Import(state, Zip(copies, wallet: wallet), ME, tmp);
+    }
+
+    static string Other => Copy(6107, 9299);
+
+    [Theory]
+    [InlineData(true, true)]  // given here; own backups
+    [InlineData(true, false)]  // given here; public zips
+    [InlineData(false, true)]  // bought, and the zip's wallet replaces the account's: no refund
+    public void TestAnItemHeldOnceSurvivesABackupWithItFollowedByOneWithout(bool given, bool wallet)
+    {
+        if (given) Assert.True(state.GrantItems(ME, 6101));
+        else Buy(6101);
+
+        RestoreWith(Copy(6101, 9201), wallet);
+        Assert.Single(Owned(6101));
+        RestoreWith(Other, wallet);
+
+        Assert.Single(Owned(6101));
+    }
+
+    [Fact]
+    public void TestAGiftDoesNotComeBackAfterItsPlaceTakerWasSold()
+    {
+        Assert.True(state.GrantItems(ME, 6101));
+        RestoreWith(Copy(6101, 9201));
+        Sql("UPDATE wallet_log SET ts = ts - 10 WHERE account_id = $a");
+        Assert.NotNull(state.WebSell(ME, Owned(6101).Single()).Balance);
+        RestoreWith(Copy(6101, 9202));
+
+        RestoreWith(Other);
+
+        Assert.Empty(Owned(6101));
+    }
+
+    [Fact]
+    public void TestAnItemTheRepairLeftOverItsLimitSurvivesABackupWithoutIt()
+    {
+        Assert.True(state.GrantItems(ME, 6101));
+        DroppedByAnOlderRestore(6101);
+        Sql("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, 950, 6101, 0, '{}', 0)");  // the old restore's backup copy
+        Sql("INSERT INTO purchases (account_id, guid, item_id, currency, paid, ts, restored) VALUES ($a, 950, 6101, 'gm', 0, 1, 1)");
+        Assert.Equal(1, (int)Assert.Single(Parts(state.RepairRestores(apply: true, undo: TextWriter.Null)).Items)["overLimit"]!);
+
+        RestoreWith(Other);
+
+        Assert.Single(Owned(6101));
+    }
+
+    [Fact]
+    public void TestTheStackOfABundleWithoutARowIsKeptAndDoesNotHideAGift()
+    {
+        Sql("INSERT INTO wallet_log (account_id, ts, currency, amount, after, summary, item_ids) VALUES ($a, ?, 'em', -60, 0, ?, '[6103,6106]')", Store.Now(), State.PAYMENT);
+        Sql("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, 960, 6103, 0, '{}', 7)");
+
+        RestoreWith(Other);
+
+        Assert.Equal([7L], Held().Where(i => i.Item == 6103).Select(i => Convert.ToInt64(i.Units)));
+    }
+
+    [Fact]
+    public void TestTheRestoreReportNamesWhatIsLeftOut()
+    {
+        Sql("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, 961, 6103, 0, '{}', 7)");  // a stack no record names
+        File.Delete(Path.Combine(tmp, "backup.zip"));
+
+        var result = Restorer.Import(state, Zip(), ME, tmp);
+
+        Assert.Matches("left out: .*Test Refill x1", result.Report);
+    }
+
+    [Fact]
+    public void TestTheRepairsDryRunShowsRestoredCopiesThatMayBeTheReturnedItem()
+    {
+        Assert.True(state.GrantItems(ME, 6106));
+        DroppedByAnOlderRestore(6106);
+        Sql("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, 962, 6106, 0, '{}', 0)");
+        Sql("INSERT INTO purchases (account_id, guid, item_id, currency, paid, ts, restored) VALUES ($a, 962, 6106, 'gm', 0, 1, 1)");
+
+        Assert.Equal(1, (int)Assert.Single(Parts(state.RepairRestores(apply: false)).Items)["restored"]!);
+    }
+
+    [Fact]
+    public void TestAMissionCompletedBeforeARestoreGivesNothingAgainAfterIt()
+    {
+        Sql("INSERT INTO missions (account_id, mission_id, state, objectives, since, seen, kept) VALUES ($a, 1201, 3, '[]', 0, 0, '[]')");
+        state.MissionRewardsCatchUp(apply: true);
+        Assert.Single(Owned(6102));
+
+        RestoreWith(Other);
+        state.MissionRewardsCatchUp(apply: true);
+
+        Assert.Single(Owned(6102));
+    }
+
+    [Fact]
+    public void TestARestoreByAnOlderServerInBetweenDoesNotDoubleAStartItem()
+    {
+        RestoreWith(Other);
+        // the older server's restore: its kit copy has no mark
+        Sql("DELETE FROM purchases WHERE account_id = $a");
+        using (var con = state.Store.Open(ME))
+            PlayerRows.AddAudit(con, "abc", "my-account", "account: profile replaced\n");
+
+        RestoreWith(Copy(512, 9201));
+
+        Assert.Single(Owned(512));
+    }
+
+    [Fact]
+    public void TestATrophyRowThatCannotBeReadDoesNotStopARestore()
+    {
+        using (var con = state.Store.Open(ME))
+            PlayerRows.AddTrophy(con, "/v1/Trophy/list", "78", O("""{"id": 78, "name": {"a": 1}}"""));
+
+        RestoreWith(Other);
+    }
+
     // ---- review round 3 of #2342
 
     /// <summary>A fill stores items only for an account that holds none, so it moves no time: the gift given before it is still counted.</summary>
