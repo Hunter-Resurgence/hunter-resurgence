@@ -214,7 +214,7 @@ public sealed class Store
 
     // once, when the table is made: the copies an account that restored a backup or claimed an archive holds then are marked restored, except those of an item the account also bought here before the table
     // existed (its wallet_log lists the item id): which copy is which cannot be told, so none of them is. Copies given after the table exists (purchases, grants) are not marked
-    const string RestoredBackfill = """
+    internal const string RestoredBackfill = """
         INSERT OR IGNORE INTO purchases (account_id, guid, item_id, currency, paid, ts, restored)
             SELECT i.account_id, i.guid, i.item_id, 'gm', 0, CAST(strftime('%s', 'now') AS INTEGER), 1 FROM items i
             WHERE EXISTS (SELECT 1 FROM restore_audit r WHERE r.account_id = i.account_id)
