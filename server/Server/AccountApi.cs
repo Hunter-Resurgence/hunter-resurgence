@@ -372,17 +372,22 @@ public static class AccountApi
             {
                 if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
                 if (!state.EnterZip(account)) return Refuse(429, "busy", ZipBusy);
+                ctx.Response.OnCompleted(() =>  // runs once the reply is sent, or the client is gone
+                {
+                    state.LeaveZip(account);
+                    return Task.CompletedTask;
+                });
                 try
                 {
                     return new Reply(200, [("Content-Type", "application/zip"), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff")], state.GalleryZip(account, ctx.RequestAborted), "account");
                 }
                 finally
                 {
-                    state.LeaveZip(account);
+                    state.ZipMade();
                 }
             })
             .WithName("AccountGalleryZip").WithSummary("The player's own gallery as a zip of its pictures")
-            .WithDescription("The pictures of `Gallery/list` (full size, one JPEG each, named by their link). At most 8 zips at once, one per account: a further request is refused, 429 `busy`.")
+            .WithDescription("The pictures of `Gallery/list` (full size, one JPEG each, named by their link). At most 8 zips at once, one per account, until it has been sent: a further request is refused, 429 `busy`.")
             .Produces(200, contentType: "application/zip");
 
         // one line per trophy shot not accepted (the reason only: never the file's name, which is the player's); an accepted one writes nothing, the request line has no account or kind

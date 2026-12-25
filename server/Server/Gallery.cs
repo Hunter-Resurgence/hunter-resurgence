@@ -267,16 +267,27 @@ public sealed partial class State
         }
     }
 
-    /// <summary>The account's gallery as a zip of its pictures. ponytail: built in memory; stream it if galleries grow past a few hundred MiB.</summary>
     public const int ZipsAtOnce = 8;
 
-    readonly HashSet<long> zipping = [];
+    readonly HashSet<long> zipping = [];  // the accounts with a zip that is not sent yet
+    int zipsBeingMade;
 
-    /// <summary>A zip of the account's gallery is being made: false while one of this account is, or <see cref="ZipsAtOnce"/> are. <see cref="LeaveZip"/> ends it.</summary>
+    /// <summary>A zip of the account's gallery is to be made: false while one of this account is being made or sent, or <see cref="ZipsAtOnce"/> are being made.
+    /// <see cref="ZipMade"/> frees the place among those, <see cref="LeaveZip"/> the account's once its file has been sent or the client is gone.</summary>
     public bool EnterZip(long account)
     {
         lock (zipping)
-            return zipping.Count < ZipsAtOnce && zipping.Add(account);
+        {
+            if (zipsBeingMade >= ZipsAtOnce || !zipping.Add(account)) return false;
+            zipsBeingMade++;
+            return true;
+        }
+    }
+
+    public void ZipMade()
+    {
+        lock (zipping)
+            zipsBeingMade--;
     }
 
     public void LeaveZip(long account)
@@ -285,7 +296,8 @@ public sealed partial class State
             zipping.Remove(account);
     }
 
-    /// <summary>`cancel`: the request is gone, the rest of the pictures is not read (what is returned then goes to nobody).</summary>
+    /// <summary>The account's gallery as a zip of its pictures. ponytail: built in memory; stream it if galleries grow past a few hundred MiB.
+    /// `cancel`: the request is gone, the rest of the pictures is not read (what is returned then goes to nobody).</summary>
     public byte[] GalleryZip(long account, CancellationToken cancel = default)
     {
         PictureReads.TurnWait.Value = TimeSpan.FromSeconds(30);  // one refused picture fails the whole zip: it rather waits for a busy moment to pass

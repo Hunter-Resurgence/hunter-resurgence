@@ -520,6 +520,56 @@ public class PictureReadLimitsServerTests : StateTestBase, IAsyncLifetime
         return await server!.Http.SendAsync(request, cancel).WaitAsync(HeldBucket.Patience, cancel);
     }
 
+    /// <summary>Waits for the server to be done with the account's last zip.</summary>
+    async Task ZipPlaceFree(long account)
+    {
+        using var patience = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        patience.CancelAfter(HeldBucket.Patience);
+        while (!state.EnterZip(account))
+            await Task.Delay(10, patience.Token);
+        state.ZipMade();
+        state.LeaveZip(account);
+    }
+
+    [Fact]
+    public async Task AZipsAccountPlaceIsHeldUntilTheFileIsSentOrTheClientLeaves()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows takes a whole send into its buffers, so a reply nobody reads is sent all the same");
+        var ct = TestContext.Current.CancellationToken;
+        await Start(PhotoReadLimits.Default with { Timeout = TimeSpan.FromMinutes(2) });
+        var file = Photo().Split('/')[^1];
+        bucket.Seed($"photos/{Owner}/{file}", new byte[32 << 20]);  // more than the sockets' buffers take while nobody reads
+        state.CreateAccount(9, "third");
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, "http://web.test/account/gallery/zip");
+        request.Headers.Add("Cookie", "hr_session=" + state.Store.CreateWebSession(Owner, TimeSpan.FromDays(1)));
+        var unread = await server!.Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).WaitAsync(HeldBucket.Patience, ct);
+        using (var second = await Zip(Owner, ct))
+            Assert.Equal(HttpStatusCode.TooManyRequests, second.StatusCode);
+        using (var another = await Zip(9, ct))
+            Assert.Equal(HttpStatusCode.OK, another.StatusCode);
+        unread.Dispose();
+
+        await ZipPlaceFree(Owner);
+    }
+
+    [Fact]
+    public async Task AGivenUpZipReadsNoMorePictures()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await Start(PhotoReadLimits.Default);
+        for (var i = 0; i < 3; i++) Photo();
+        held.Holds = _ => true;
+        using var gone = new CancellationTokenSource();
+        var zip = Task.Factory.StartNew(() => state.GalleryZip(Owner, gone.Token), ct, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        await held.WaitForAsync(1);
+        await gone.CancelAsync();
+        held.Release.Set();
+        await zip.WaitAsync(HeldBucket.Patience, ct);
+
+        Assert.Equal(1, held.Asked);
+    }
+
     [Fact]
     public async Task ASecondZipOfAnAccountAndANinthOfAllAreRefusedAndAFailedOrGivenUpOneGivesItsPlaceBack()
     {
@@ -539,22 +589,22 @@ public class PictureReadLimitsServerTests : StateTestBase, IAsyncLifetime
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
         held.Holds = _ => false;
         held.Release.Set();
-        while (!state.EnterZip(Owner))  // the given-up request ends on its own
-            await Task.Delay(10, ct);
-        state.LeaveZip(Owner);
+        await ZipPlaceFree(Owner);
 
         bucket.Fault = _ => FakeR2.Error(HttpStatusCode.ServiceUnavailable, "ServiceUnavailable");
         using (var failed = await Zip(Owner, ct))
             Assert.Equal(HttpStatusCode.InternalServerError, failed.StatusCode);
         bucket.Fault = null;
+        await ZipPlaceFree(Owner);  // a reply can reach the client a moment before the server is done with it
         using (var after = await Zip(Owner, ct))
             Assert.Equal(HttpStatusCode.OK, after.StatusCode);
 
+        await ZipPlaceFree(Owner);
         for (var other = 1; other <= State.ZipsAtOnce; other++)
             Assert.True(state.EnterZip(1000 + other));
         using (var ninth = await Zip(Owner, ct))
             Assert.Equal(HttpStatusCode.TooManyRequests, ninth.StatusCode);
-        state.LeaveZip(1001);
+        state.ZipMade();  // one of the eight is made and not sent yet: its place among them is free
         using var room = await Zip(Owner, ct);
         Assert.Equal(HttpStatusCode.OK, room.StatusCode);
     }
