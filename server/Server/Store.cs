@@ -1246,6 +1246,11 @@ public sealed class Store
             con.Script("ALTER TABLE kills ADD COLUMN context TEXT");
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'client_version'")! == 0)
             con.Script("ALTER TABLE expeditions ADD COLUMN client_version TEXT");
+        // additive column (#1411), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: how far the open counted objectives of an active mission are
+        // (JSON; State.Tally, NULL: none counted). Made from the stored events, which the start passes count again (State.ConfirmMissions)
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('missions') WHERE name = 'counts'")! == 0)
+            con.Script("ALTER TABLE missions ADD COLUMN counts TEXT");
+
         // #2284, the add-ons (docs/server.md#add-on-animals), every start and guarded by its own IF NOT EXISTS and column checks (not by the version, so an older server still opens the database): a launch's report (AddonReports),
         // the add-ons a player switched off (`accounts.addons_off`, ids with commas) and those a hunt's first connect decided (`expeditions.addons`, ids with commas; NULL: none, the hunts before it too)
         con.Script(AddonReports);
