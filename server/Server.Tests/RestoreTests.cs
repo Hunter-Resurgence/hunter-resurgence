@@ -32,11 +32,13 @@ public class RestoreTests : StateTestBase
         var created = Restorer.Import(state, Zip(TestZip.Own(handle: name)), null, tmp);
         Assert.Equal("user-1001", (string)state.Store.AccountJson(1001)["handle"]!);
         Assert.Contains($"name: the zip's name {name} is not allowed or is taken: the account is named user-1001", created.Report);
+        Assert.Equal(("user-1001", "user-1001"), OtherNames(1001));
 
         state.CreateAccount(4242, "mine");
         var into = Restorer.Import(state, Zip(TestZip.Own(handle: name), "into.zip"), 4242, tmp);
         Assert.Equal("mine", (string)state.Store.AccountJson(4242)["handle"]!);
         Assert.Contains("the account keeps the name mine", into.Report);
+        Assert.Equal(("mine", "mine"), OtherNames(4242));
     }
 
     [Fact]
