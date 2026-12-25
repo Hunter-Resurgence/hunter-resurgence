@@ -52,6 +52,7 @@ pub mod lost_page;
 pub mod lost_track;
 pub mod migration_spot;
 pub mod mission_call;
+pub mod own_texts;
 pub mod pellet_organs;
 pub mod predator_self;
 pub mod rabbit_sound;
@@ -345,17 +346,18 @@ pub fn apply_all(
             tell(report, "species_slots", slots);
             tell(report, "species_kin", kin);
             tell(report, "antler_location", location);
-            match missing {
-                None => tell(
-                    report,
-                    "content_folder",
-                    content_folder::ContentFolder::KNOWN.apply(game, folder),
-                ),
-                Some(why) => report(
-                    "content_folder",
-                    Line::NotApplied(&format!("the species fixes are not all applied: {why}")),
-                ),
-            }
+            let mounted = match missing {
+                None => content_folder::ContentFolder::KNOWN.apply(game, folder),
+                Some(why) => Err(format!("the species fixes are not all applied: {why}")),
+            };
+            // our text file is in an archive of the folder: without the folder the game could not find it
+            let texts = if mounted.is_ok() {
+                own_texts::OwnTexts::KNOWN.apply(game)
+            } else {
+                Err("the content folder is not mounted".into())
+            };
+            tell(report, "content_folder", mounted);
+            tell(report, "own_texts", texts);
         }
         other => {
             for id in ["species_slots", "species_kin", "antler_location"] {
@@ -365,6 +367,7 @@ pub fn apply_all(
                 Err(why) => report("content_folder", Line::NotApplied(why)),
                 _ => report("content_folder", Line::Off),
             }
+            report("own_texts", Line::Off);
         }
     }
     tell(
@@ -489,6 +492,7 @@ mod tests {
             lost_track::LostTrack,
             migration_spot::MigrationSpot,
             mission_call::MissionCall,
+            own_texts::OwnTexts,
             pellet_organs::PelletOrgans,
             predator_self::PredatorSelf,
             rabbit_sound::RabbitSound,
@@ -523,7 +527,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 54);
+        assert_eq!(fixes.len(), 55);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
@@ -634,6 +638,7 @@ mod tests {
             .checks
             .iter()
             .chain(content_folder::ContentFolder::KNOWN.checks)
+            .chain(own_texts::OwnTexts::KNOWN.checks)
         {
             places.push((*at, expect(spec, IMAGE)));
         }
@@ -666,7 +671,9 @@ mod tests {
                 Line::NotApplied(why) => ('n', why.to_string()),
                 Line::Off => ('o', String::new()),
             };
-            if id.starts_with("species_") || id == "antler_location" || id == "content_folder" {
+            if id.starts_with("species_")
+                || ["antler_location", "content_folder", "own_texts"].contains(&id)
+            {
                 lines.push((id.to_string(), kind, why));
             }
         }));
@@ -687,9 +694,17 @@ mod tests {
                 ("species_slots", 'a'),
                 ("species_kin", 'a'),
                 ("antler_location", 'a'),
-                ("content_folder", 'a')
+                ("content_folder", 'a'),
+                ("own_texts", 'a')
             ],
             ids
+        );
+        // our file is put on the game's list only once the folder that holds it is mounted
+        let list = IMAGE + own_texts::OwnTexts::KNOWN.site;
+        let mount = IMAGE + content_folder::ContentFolder::KNOWN.site;
+        assert!(
+            g.writes.iter().position(|(a, _)| *a == mount).unwrap()
+                < g.writes.iter().position(|(a, _)| *a == list).unwrap()
         );
         // the folder's site is the last of the four fixes' writes
         let site = IMAGE + content_folder::ContentFolder::KNOWN.site;
@@ -723,6 +738,16 @@ mod tests {
                 why.starts_with("the species fixes are not all applied: "),
                 "{why}"
             );
+            assert_eq!(
+                (
+                    "own_texts".to_string(),
+                    'n',
+                    "the content folder is not mounted".to_string()
+                ),
+                report[4]
+            );
+            let list = IMAGE + own_texts::OwnTexts::KNOWN.site;
+            assert!(g.writes.iter().all(|(a, _)| *a != list));
             // the game's folder site is untouched: the game starts without the content
             let site = IMAGE + content_folder::ContentFolder::KNOWN.site;
             assert!(g.writes.iter().all(|(a, _)| *a != site));
@@ -765,13 +790,14 @@ mod tests {
             let mut g = content_game();
             let report = species_report(&mut g, content, true);
             let kinds: Vec<char> = report.iter().map(|r| r.1).collect();
-            assert_eq!(vec!['o', 'o', 'o', folder.0], kinds);
+            assert_eq!(vec!['o', 'o', 'o', folder.0, 'o'], kinds);
             assert_eq!(folder.1, report[3].2);
             let sites = [
                 species_slots::SpeciesSlots::KNOWN.fight,
                 species_kin::SpeciesKin::KNOWN.records[0].sites[0].at,
                 antler_location::AntlerLocation::KNOWN.bound,
                 content_folder::ContentFolder::KNOWN.site,
+                own_texts::OwnTexts::KNOWN.site,
             ];
             assert!(g.writes.iter().all(|(a, _)| !sites.contains(&(*a - IMAGE))));
             assert_eq!(0, g.allocated);

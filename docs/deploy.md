@@ -1694,6 +1694,28 @@ While it is on, the `curl` check above gets 401. Do not give `curl` a player's s
 
 In this order: (1) set `end` in the `event` of `settings.json` to the time now; (2) wait for the log line `event: changed, read from <file>` (no restart); (3) let the running hunts end: a hunt that began before the edit keeps the event, and so does a guest who joins it; (4) publish the list without the seasonal package, never an empty one.
 
+### The texts package
+
+The package `texts` holds one file, `Text/hr_texts.csv`: the game's menu, HUD and hint texts we add or change, which the game reads before its own table ([the own texts patch](launcher.md#own-texts-patch)). It is its own package, so a new text needs only a small download. A launcher without the patch downloads it like any package and its game never asks for the file.
+
+The file is UTF-8 without a byte order mark, with LF line ends and no blank line. One row per text, in the form of the game's own table: the key, then 22 language cells in this order, then `XXXX`, each between `#D#` and separated by commas:
+
+```
+en_US de_DE es_ES et_EE fr_FR hr_HR hu_HU nl_NL pl_PL pt_BR pt_PT ru_RU se_SV da_DK cs_CZ no_NO it_IT fi_FI tr_TR si_SI ka_KA ro_RO
+```
+
+A cell left empty shows the game's own text. A key of the game's table keeps its English cell empty; a key of our own fills all 22. `[hun_toggle_help]` and the body part texts (`[hun_gui_body_part_…]`, `[hun_gui_hair]`) stay the game's own. The texts are operator data: neither our file nor the game's table goes into this repository.
+
+Check the file against the table the game reads before you build the package: the `Text/client.csv` of your own install, or the one in a listed package if that package brings one. Our texts are read before either.
+
+```
+node tools/checks/own-texts.mjs hr_texts.csv client.csv
+```
+
+It names every row the game would read wrong, every changed English text, every `%` or `<tag>` that is not the English one's in the same order, `{…}` names other than the English ones, a different number of `\n`, a text too long for the game, every cell that only repeats the game's text, and every character the game cannot draw, naming what to write instead where there is one (`'` for `’`, `...` for `…`). A text of the game's key may have as many bytes as the longest the game has for that key in any language (at least 32; the unit of seconds no more than that longest, 10 bytes today), and a key of our own 200 (a species, texture or reserve name: as the longest of its kind). An accepted file prints nothing. A line starting `own-texts: warning:` (a Czech `ě`, a Turkish `ğ`, `ı` or `İ`, which the game may not draw) still accepts it. Anything else is one line per problem and a refusal: correct those rows and run it again. Build the package only from a file it accepts, and run it before **every** publish and when the table changes: a damaged row hides the game's own text for its key.
+
+List `texts` only **beside** `community` (and, during an event, beside the event's package), never alone: any package in the folder makes a game report content to the server ([Ending an event](#the-content-packages)). To go back to the game's texts, publish the list without `texts`.
+
 ## The pinned Setup
 
 The download page's button links `HunterResurgence-win-Setup.exe` of one release, the **pinned** one, so every player downloads the same file for weeks instead of a new file after every release. Windows SmartScreen builds a file's reputation from its downloads, and each Setup of the latest release got only a few dozen before the next one replaced it ([#1609](https://github.com/hunter-resurgence/hunter-resurgence/issues/1609)). Whether the publisher's reputation from [code signing](#code-signing) is enough alone is not known; the pin is the second step. It is set to `v0.64.1`, the first signed release (2026-12-11).

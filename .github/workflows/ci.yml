@@ -354,7 +354,7 @@ jobs:
             if [ -f "$f" ]; then shellcheck "$f"; sh "$f" --selftest; fi
           done
       - name: Workflow scripts
-        run: node --test .github/scripts/*.test.mjs
+        run: node --test .github/scripts/*.test.mjs tools/checks/*.test.mjs
       # iptables and curl are stubs that log their calls: no ranges from Cloudflare must change nothing
       - name: Firewall script with stubbed iptables
         run: |

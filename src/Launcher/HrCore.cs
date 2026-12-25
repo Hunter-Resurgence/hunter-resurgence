@@ -339,7 +339,7 @@ public static class HrCore
             case ("decompression", 'o'): log?.LogInformation("The game's decompression patch is off (server)"); return;
             case ("content_folder", 'o'): log?.LogInformation("The game's content folder patch is off (no content folder)"); return;
             // off with the content folder: said by its own line
-            case ("species_slots" or "species_kin" or "antler_location", 'o'): return;
+            case ("species_slots" or "species_kin" or "antler_location" or "own_texts", 'o'): return;
         }
         if (Templates.TryGetValue(id, out var t) && kind is 'a' or 'n')
         {
@@ -398,6 +398,7 @@ public static class HrCore
         ["species_kin"] = ("The game's species kin patch is applied", "The game's species kin patch is not applied, the game starts without the content folder: {Why}"),
         ["antler_location"] = ("The game's antler location patch is applied", "The game's antler location patch is not applied, the game starts without the content folder: {Why}"),
         ["content_folder"] = ("The game's content folder patch is applied", "The game's content folder patch is not applied, the game starts without it: {Why}"),
+        ["own_texts"] = ("The game's own texts patch is applied", "The game's own texts patch is not applied, the game starts without it: {Why}"),
         ["guest_clock"] = ("The game's guest clock patch is applied", "The game's guest clock patch is not applied, the game starts without it: {Why}"),
         ["guest_calls"] = ("The game's guest calls patch is applied", "The game's guest calls patch is not applied, the game starts without it: {Why}"),
         ["caller_sender"] = ("The game's unknown caller patch is applied", "The game's unknown caller patch is not applied, the game starts without it: {Why}"),
