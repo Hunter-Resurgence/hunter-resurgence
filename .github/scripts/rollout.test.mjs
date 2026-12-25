@@ -608,6 +608,14 @@ test('a roll-out with ROLLOUT_ID notes the running hunts, starts the measurement
   assert.ok(started >= 0 && started < log.findIndex(l => l.startsWith('docker compose up -d')), 'the measurement starts before the old server stops');
 });
 
+test('a host without the python image gets it before the old server stops, for the hunts of this roll-out', () => {
+  const dir = host({ files: images(['e', 'c']) });
+  assert.equal(rollout(dir, ['e'], { ROLLOUT_ID: '12-1', GONE: '1' }).status, 0);
+  const log = read(dir, 'log').split('\n');
+  const pulled = log.findIndex(l => l.startsWith('docker pull -q python:'));
+  assert.ok(pulled >= 0 && pulled < log.findIndex(l => l.startsWith('docker compose up -d')), read(dir, 'log'));
+});
+
 test('a measurement that fails neither fails the roll-out nor stops its rollback', () => {
   // no server container found, no python image, no database
   const ok = host({ files: images(['e', 'c']) });
