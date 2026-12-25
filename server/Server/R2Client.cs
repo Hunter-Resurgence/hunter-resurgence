@@ -264,7 +264,10 @@ sealed class R2Client(R2Config config, HttpClient? http = null, bool knownCodesO
             catch (Exception e) when (e is HttpRequestException or OperationCanceledException or TimeoutException or EndOfStreamException)
             {
                 if (attempt == Tries)  // the transport exception is not kept: its text and inner exceptions can hold the request
-                    throw new R2Exception($"R2 {operation}: no answer ({e.GetType().Name})") { Stalled = e is OperationCanceledException or TimeoutException && status is > 0 and < 500 and not 408 and not 429 };
+                {
+                    var stalled = e is OperationCanceledException or TimeoutException && status is > 0 and < 500 and not 408 and not 429;
+                    throw new R2Exception($"R2 {operation}: {(stalled ? "the answer stopped arriving" : "no answer")} ({e.GetType().Name})") { Stalled = stalled };
+                }
                 Thread.Sleep(Backoff * attempt);
             }
         }

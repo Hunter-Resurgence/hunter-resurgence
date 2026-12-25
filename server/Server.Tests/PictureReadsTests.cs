@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -189,7 +190,7 @@ public class PictureReadLimitsTests
         var store = Store(Limits with { BreakerFailures = 5, Timeout = TimeSpan.FromMilliseconds(100) });
         held.Stalls = true;
         for (var i = 0; i < 6; i++)
-            Assert.Equal(2, Asks(() => Assert.ThrowsAny<R2Exception>(() => Picture(store))));
+            Assert.Equal(2, Asks(() => Assert.Contains("the answer stopped arriving", Assert.ThrowsAny<R2Exception>(() => Picture(store)).Message)));
         held.Stalls = false;
         Assert.NotNull(Picture(store));
         Assert.Empty(log);
@@ -238,6 +239,33 @@ public class PictureReadLimitsTests
         Assert.Equal(["picture store: 1 requests refused since the last such line (why)", "picture store: 2 requests refused since the last such line (why)"], log);
         refusals.Add("later");
         Assert.Equal(3, log.Count);
+    }
+
+    [Fact]
+    public async Task ReadsBeyondTheWaitingOnesAreRefusedAtOnceAndOpenNothing()
+    {
+        var store = Store(Limits with { AtOnce = 2, BreakerFailures = 1, SlotWait = 2 * HeldBucket.Patience });
+        held.Holds = _ => true;
+        Task<byte[]?> Start(TimeSpan? turnWait = null) => Task.Factory.StartNew(() =>
+        {
+            PictureReads.TurnWait.Value = turnWait;
+            return Picture(store);
+        }, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
+        var reads = Enumerable.Range(0, 10).Select(_ => Start()).ToList();
+        await held.WaitForAsync(2);
+        while (reads.Count(r => r.IsCompleted) < 4)  // two run, four wait, four are refused long before a wait could end
+            await Task.WhenAny(reads.Where(r => !r.IsCompleted)).WaitAsync(HeldBucket.Patience, TestContext.Current.CancellationToken);
+        var zip = Start(2 * HeldBucket.Patience);
+        Assert.NotSame(zip, await Task.WhenAny(zip, Task.Delay(200, TestContext.Current.CancellationToken)));  // it waits, however many others do
+        Assert.Equal(4, reads.Count(r => r.Exception is not null));  // read, so none is an unobserved failure of the process
+        held.Release.Set();
+
+        Assert.NotNull(await zip);
+        foreach (var read in reads.Where(r => !r.IsFaulted))
+            Assert.NotNull(await read);
+        Assert.Equal(6, reads.Count(r => r.IsCompletedSuccessfully));
+        Assert.Empty(log);
     }
 
     [Fact]
@@ -458,6 +486,30 @@ public class PictureReadLimitsServerTests : StateTestBase, IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.InternalServerError, (await Post(path, Encoding.ASCII.GetBytes(form), "api.test")).Status);
         Assert.Equal(asked, held.Asked);
+    }
+
+    [Fact]
+    public async Task TheGalleryZipWaitsForATurnThatAPageWouldNotWaitFor()
+    {
+        await Start(PhotoReadLimits.Default with { AtOnce = 1, SlotWait = TimeSpan.Zero, Timeout = TimeSpan.FromMinutes(2) });
+        var link = Photo();
+        held.Holds = _ => true;
+        var first = Get(link);
+        await held.WaitForAsync(1);
+        held.Holds = _ => false;
+        Assert.Equal(HttpStatusCode.InternalServerError, await Get(link));
+
+        var zip = Task.Factory.StartNew(() =>
+        {
+            PictureReads.PlayerWaits.Value = true;
+            return state.GalleryZip(Owner);
+        }, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        Assert.NotSame(zip, await Task.WhenAny(zip, Task.Delay(200, TestContext.Current.CancellationToken)));
+        held.Release.Set();
+
+        using var archive = new ZipArchive(new MemoryStream(await zip));
+        Assert.Single(archive.Entries);
+        Assert.Equal(HttpStatusCode.OK, await first);
     }
 
     [Fact]

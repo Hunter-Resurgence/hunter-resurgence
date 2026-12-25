@@ -38,7 +38,7 @@ public static class PictureReads
     /// <summary>Set for the length of a request a player waits for and that only shows pictures (ServerApp): its reads of the bucket are limited. Everything else leaves it false.</summary>
     public static readonly AsyncLocal<bool> PlayerWaits = new();
 
-    /// <summary>How long this request's reads wait for their turn, when not the usual second: the gallery's zip reads a picture at a time, and one refused read fails it whole.</summary>
+    /// <summary>How long this request's reads wait for their turn, however many others wait, when not the usual second: the gallery's zip reads a picture at a time, and one refused read fails it whole.</summary>
     public static readonly AsyncLocal<TimeSpan?> TurnWait = new();
 
     /// <summary>A read blocks its thread while the store answers, and up to a second while it waits for its turn: the pool is given that many threads at once, so the requests that need no picture are not queued behind them.</summary>
@@ -109,7 +109,7 @@ sealed class PictureReadGate(PhotoReadLimits limits, Func<long> ticks, Action<st
     readonly SemaphoreSlim slots = new(limits.AtOnce);
     readonly object sync = new();
     bool open, probing;
-    int failures, refused;
+    int failures, refused, waiting;
     long openedAt, pausedUntil;
 
     /// <summary>`read` may call its argument as soon as the store has answered a part of it: a probe then closes the breaker without waiting for the rest.</summary>
@@ -117,7 +117,7 @@ sealed class PictureReadGate(PhotoReadLimits limits, Func<long> ticks, Action<st
     {
         lock (sync)
             if (open && (probing || ticks() < pausedUntil)) throw Refusal();  // at once, without waiting for a turn
-        if (!slots.Wait(PictureReads.TurnWait.Value ?? limits.SlotWait)) throw new PictureReadRefused($"{limits.AtOnce} picture reads are running");
+        if (!Turn()) throw new PictureReadRefused($"{limits.AtOnce} picture reads are running");
         try
         {
             var probe = false;
@@ -157,6 +157,23 @@ sealed class PictureReadGate(PhotoReadLimits limits, Func<long> ticks, Action<st
         finally
         {
             slots.Release();
+        }
+    }
+
+    /// <summary>A waiting read blocks a pool thread, and the running ones need free threads as their bodies arrive: at most twice <see cref="PhotoReadLimits.AtOnce"/> wait, and a read beyond that is refused at once.
+    /// The gallery's zip (<see cref="PictureReads.TurnWait"/>) is not held to that and not counted: it is one thread a download, and a single refusal fails it whole.</summary>
+    bool Turn()
+    {
+        if (slots.Wait(0)) return true;
+        if (PictureReads.TurnWait.Value is { } longer) return slots.Wait(longer);
+        try
+        {
+            if (Interlocked.Increment(ref waiting) > 2 * limits.AtOnce) throw new PictureReadRefused($"{2 * limits.AtOnce} picture reads are waiting already");
+            return slots.Wait(limits.SlotWait);
+        }
+        finally
+        {
+            Interlocked.Decrement(ref waiting);
         }
     }
 

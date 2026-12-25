@@ -418,7 +418,7 @@ public class ErrorTrackingTests : StateTestBase
             SentrySdk.Close();
         }
 
-        Assert.Single(sent.Events, e => e["exception"] is not null);  // the failed read's alone
+        Assert.Single(sent.Events, e => e["exception"] is not null && e["request"]?["url"] is not null);  // the failed read's alone
     }
 
     [Fact]
