@@ -18,7 +18,7 @@ function page() {
   const outside = { closest: () => null };
   const logo = { closest: s => s === 'a[href]' ? logo : null };
   const add = (type, f) => { listeners[type] = f; };
-  vm.runInNewContext(code, { document: { addEventListener: add, querySelector: nav.querySelector }, addEventListener: add });
+  vm.runInNewContext(code, { document: { addEventListener: add, querySelector: nav.querySelector, querySelectorAll: () => [] }, addEventListener: add });
   const from = { link, button, outside, logo };
   return { details, state, fire: (type, target, key) => listeners[type]({ target: from[target], key }) };
 }
@@ -31,7 +31,7 @@ test('a menu opened before the circuit connects stays open when the first render
     observe() { watching = true; }
     disconnect() { watching = false; }
   }
-  vm.runInNewContext(code, { document: { body: {}, addEventListener: () => {}, querySelector: () => shown }, addEventListener: () => {}, MutationObserver });
+  vm.runInNewContext(code, { document: { body: {}, addEventListener: () => {}, querySelectorAll: () => [shown] }, addEventListener: () => {}, MutationObserver });
   prerendered.open = true;
   changed(); // another part of the page changed
   shown = interactive;
