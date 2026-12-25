@@ -2365,7 +2365,7 @@ Every alert to `review_webhook` and `signup_webhook` is plain text (no embeds) i
 | `⛔ Upload refused` | review | `handle`, `account`, `steam`, `reason`, `kept` (`r<account id>-<8 hex>`) |
 | `⚠️ Evidence archive incomplete` | review | `account`, `files` (the waiting trophy shots whose file is missing or damaged, [What a delete keeps](server/restore.md#what-a-delete-keeps)) |
 | `⚠️ Evidence archive not written` | review | `account` (the account is not deleted) |
-| `⚠️ Evidence kept but the account not deleted` | review | `account` (the archive is written, a picture or trophy shot file could not be deleted) |
+| `⚠️ Evidence kept but the account not deleted` | review | `account` (the archive is written and the delete then failed) |
 | `🩺 Problem report` | review | `handle`, `account`, `reference`, `trigger` (`manual`, `short`, `exitcode`, `nowindow`, `patch`), `size` |
 | `💾 Backup upload failed` | review | `file` (the copy's name), `why` (the exception type and message, at most 200 characters, never a key), `run: docker compose logs --tail 50 server-backup`; one message a run holds every problem of it |
 | `📝 Settings file refused` | review | `why` (the key and the reason, as the log line `settings: not applied, every setting in force stays: <why>`), `file`; one message per refused edit ([Settings reload](#settings-reload)) |

@@ -255,6 +255,39 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public void TestRowsThatCannotBeDeletedAfterTheArchiveAlert()
+    {
+        var (id, steam, _) = Player();
+        state.Store.HoldAccount(steam, null);
+        using (var con = state.Store.Open())
+            con.Exec("CREATE TRIGGER keep_accounts BEFORE DELETE ON accounts BEGIN SELECT RAISE(ABORT, 'kept'); END");
+        Assert.ThrowsAny<Exception>(() => Make().Delete(id));
+        Assert.True(state.Store.AccountExists(id));
+        Assert.Equal([$"\u26A0\uFE0F **Evidence kept but the account not deleted**\naccount: {id}"], alerts);
+    }
+
+    [Fact]
+    public void TestAFolderThatCannotBeDeletedIsLoggedAndTheEvidenceLineStillGoes()
+    {
+        var (id, steam, _) = Player();
+        state.Store.HoldAccount(steam, null);
+        var folder = Path.Combine(tmp, "restores", id.ToString());
+        Directory.CreateDirectory(folder);
+        var zip = Path.Combine(folder, "a.zip");
+        File.WriteAllText(zip, "kept");
+        // Windows refuses the delete of an open file, Linux that of a file in a folder without write permission
+        using (var open = OperatingSystem.IsWindows() ? new FileStream(zip, FileMode.Open, FileAccess.Read, FileShare.Read) : null)
+        {
+            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+            try { Assert.ThrowsAny<Exception>(() => Make().Delete(id)); }
+            finally { if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute); }
+        }
+        Assert.False(state.Store.AccountExists(id));
+        Assert.Equal([$"\U0001F5C2 Evidence kept: account {id} deleted while held"], alerts);
+        Assert.Contains(logs, l => l.Contains($"folder restores/{id} remains", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void TestAShotFileDatedBefore1980IsKept()
     {
         var (id, steam, _) = Player();
