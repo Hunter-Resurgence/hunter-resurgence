@@ -459,18 +459,39 @@ public class LoadoutTests : StateTestBase, IAsyncLifetime
     [InlineData(0, 3, 10, 903)]
     public void TestALaunchPassesOverAnEmptyBoxOfFreeAmmunition(long second, long third, long fourth, long taken)
     {
-        var app = Catalogue();
-        app["items"]!.AsArray().Add(O("""
-            {"id": 10, "name": "Test Free Ammo", "description": "", "define": "TEST_ITEM_10", "type": 2, "group": 1, "cat": 3, "client_type": 1, "image": "x",
-             "variationname": null, "units": {"count": 10}, "fit": {}, "inventory": {"slots": [0, 1, 8], "capacity": 0, "weight": 1}}
-            """));
-        state = new(Db, Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false);
-        state.GrantItems(OWNER, 811, 1);
+        WithFreeAmmo();
         var id = SetLoadout([(901, 0), (902, second), (903, third), (904, fourth)], 10, """{"slot_id": 8, "item_id": 10}""");
         state.NoteLaunch(OWNER, Encoding.ASCII.GetBytes($"start=100&reserve=2&loadout_id={id}"));
         using var con = state.Store.Open(OWNER);
         var row = con.Rows("SELECT guid, units FROM items WHERE account_id = $a AND slot = 8").Single();
         Assert.Equal((taken, 10L), ((long)row[0], (long)row[1]));
+    }
+
+    const string SlotEntry = """{"slot_id": 8, "item_id": 15}""", BackpackEntry = """{"slot_id": 1, "item_id": 15}""";
+
+    [Theory]  // the backpack entry must not keep the full box from the weapon, whichever comes first
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TestTheAmmunitionSlotGetsTheBoxWithRoundsBeforeTheBackpack(bool backpackFirst)
+    {
+        var entries = backpackFirst ? $"{BackpackEntry}, {SlotEntry}" : $"{SlotEntry}, {BackpackEntry}";
+        Assert.Equal([901L, 902], LaunchWithBoxes(false, [(901, 0), (902, 20)], entries));
+        using var con = state.Store.Open(OWNER);
+        Assert.Equal(8L, (long)con.Scalar("SELECT slot FROM items WHERE account_id = $a AND guid = 902")!);
+        Assert.Equal(1L, (long)con.Scalar("SELECT slot FROM items WHERE account_id = $a AND guid = 901")!);
+    }
+
+    [Theory]  // free ammunition: the refill fills the ammunition slot, then the rest the hunter carries, then the lodge
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TestTheRefillFillsTheCarriedBoxesBeforeTheLodge(bool backpackFirst)
+    {
+        WithFreeAmmo();
+        const string slot = """{"slot_id": 8, "item_id": 10, "item_guid": 903}""", backpack = """{"slot_id": 1, "item_id": 10, "item_guid": 902}""";
+        var id = SetLoadout([(901, 0), (902, 3), (903, 2), (904, 10)], 10, backpackFirst ? $"{backpack}, {slot}" : $"{slot}, {backpack}");
+        state.NoteLaunch(OWNER, Encoding.ASCII.GetBytes($"start=100&reserve=2&loadout_id={id}"));
+        using var con = state.Store.Open(OWNER);
+        Assert.Equal([(901L, 0L), (902, 10), (903, 10), (904, 10)], con.Rows("SELECT guid, units FROM items WHERE account_id = $a AND item_id = 10 ORDER BY guid").Select(r => ((long)r[0], (long)r[1])));
     }
 
     [Fact]
@@ -498,6 +519,18 @@ public class LoadoutTests : StateTestBase, IAsyncLifetime
     public void TestAnEntryThatNamesAnEmptyBoxLeavesTheFullBoxAnotherEntryNames() =>
         Assert.Equal([901L, 902], LaunchWithBoxes(false, [(901, 0), (902, 20)],
             """{"slot_id": 29, "item_id": 15, "item_guid": 901}, {"slot_id": 30, "item_id": 15, "item_guid": 902}"""));
+
+    /// <summary>A State whose catalogue has the free ammunition item 10 (boxes of 10), and a loadout for the owner.</summary>
+    void WithFreeAmmo()
+    {
+        var app = Catalogue();
+        app["items"]!.AsArray().Add(O("""
+            {"id": 10, "name": "Test Free Ammo", "description": "", "define": "TEST_ITEM_10", "type": 2, "group": 1, "cat": 3, "client_type": 1, "image": "x",
+             "variationname": null, "units": {"count": 10}, "fit": {}, "inventory": {"slots": [0, 1, 8], "capacity": 0, "weight": 1}}
+            """));
+        state = new(Db, Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false);
+        state.GrantItems(OWNER, 811, 1);
+    }
 
     /// <summary>The owner's only boxes of the item become these, and his first loadout these entries; the loadout's id.</summary>
     long SetLoadout((long Guid, long Units)[] boxes, long item, string entries)

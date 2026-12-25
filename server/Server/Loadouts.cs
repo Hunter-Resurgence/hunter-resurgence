@@ -169,6 +169,15 @@ public sealed partial class State
                 con.Exec("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, ?, ?, ?, '{}', ?)",
                          NextId(con, "items", "guid"), itemId, slot, Box(itemId));
         }
+        // a box with rounds never stays in the backpack while an ammunition slot holds an empty one of its item, whatever order the entries are in: the two change places
+        foreach (var empty in con.Rows("SELECT guid, item_id, slot FROM items WHERE account_id = $a AND slot IN (8, 9, 10, 40, 41, 42) AND units <= 0"))
+            if (Matters((long)empty[1])
+                && con.Rows("SELECT guid, slot FROM items WHERE account_id = $a AND item_id = ? AND slot NOT IN (0, ?, 8, 9, 10, 40, 41, 42) AND (units IS NULL OR units > 0) ORDER BY guid LIMIT 1", empty[1], PLACED_SLOT)
+                       .FirstOrDefault() is { } full)
+            {
+                con.Exec("UPDATE items SET slot = ? WHERE account_id = $a AND guid = ?", empty[2], full[0]);
+                con.Exec("UPDATE items SET slot = ? WHERE account_id = $a AND guid = ?", full[1], empty[0]);
+            }
         return id;
     }
 }
