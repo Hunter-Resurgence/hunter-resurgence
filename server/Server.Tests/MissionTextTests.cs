@@ -49,14 +49,14 @@ public class MissionTextTests : StateTestBase, IAsyncLifetime
 
     protected override ValueTask StopServersAsync() => server.DisposeAsync();
 
-    State New(string db, MissionTexts texts, Facts? facts = null, bool season = false, byte[]? file = null)
+    State New(string db, MissionTexts texts, Facts? facts = null, byte[]? file = null)
     {
         var app = APP;
         foreach (var (key, value) in O(Definitions))
             app[key] = value!.DeepClone();
         app["locations"]![0]!["name"] = "Test Lodge";
         var s = new State(Path.Combine(tmp, db), Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: facts ?? EventFacts,
-                          seasonal: season ? new("season", "SEASON", [], Start, Start.AddDays(10)) : null)
+                          seasonal: new("season", "SEASON", [], Start, Start.AddDays(10)))  // the event mission 11 is there only while its event runs
         { Texts = texts, CatalogueFile = file };
         s.Clock = () => Start.ToUnixTimeSeconds() + 3600;
         return s;
@@ -132,7 +132,7 @@ public class MissionTextTests : StateTestBase, IAsyncLifetime
     [Fact]
     public void TestTheEventPanelShowsTheEventMissionsAndTheCommunityMissionsInTheLanguage()
     {
-        state = New("event.db", German, season: true);
+        state = New("event.db", German);
         var german = state.EventPanel(ME, "de_DE")!;
         var english = state.EventPanel(ME)!;
         Assert.Equal(("Erlege einen Testhirsch", "Erlege einen Testhirsch", "Entdecke einen Testhirsch"),
