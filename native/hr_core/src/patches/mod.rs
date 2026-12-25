@@ -45,6 +45,7 @@ pub mod shot_weapon_name;
 pub mod spawn_fuel;
 pub mod species_kin;
 pub mod species_slots;
+pub mod stuck_death;
 #[cfg(test)]
 mod vectors;
 pub mod wide_view;
@@ -182,6 +183,11 @@ pub fn apply_all(
         report,
         "remote_kill",
         remote_kill::RemoteKill::KNOWN.apply(game),
+    );
+    tell(
+        report,
+        "stuck_death",
+        stuck_death::StuckDeath::KNOWN.apply(game),
     );
     tell(
         report,
@@ -376,6 +382,7 @@ mod tests {
             shot_scale::ShotScale,
             shot_weapon_name::ShotWeaponName,
             spawn_fuel::SpawnFuel,
+            stuck_death::StuckDeath,
             wide_view::WideView,
         );
         fixes.push(fix(
@@ -399,7 +406,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 34);
+        assert_eq!(fixes.len(), 35);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
