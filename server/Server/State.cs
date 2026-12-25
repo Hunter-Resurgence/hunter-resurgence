@@ -251,12 +251,25 @@ public sealed partial class State
         var huntEvent = HuntEvent(con);  // the heartbeat's events are the latest hunt's
         long? asked = null;  // the hunt's photo requests so far: counted once, then on through the batch (each event is stored as it comes)
         var equippedMoved = false;  // an item moved in or out of an equipped slot: one line for the heartbeat (#932)
+        var bodies = new string[events.Count];  // as stored
+        for (var i = 0; i < bodies.Length; i++)
+            bodies[i] = Py.Dumps(events[i]);
+        var repeated = MarkEvents(con, events, bodies);  // the first events, stored by the heartbeat before: its answer was lost (#2375)
+        var index = -1;
         foreach (var node in events)
         {
+            index++;
             if (node is not JsonObject e) continue;
+            // a pickup is counted once anyway, and the game waits for its update 7
+            if (index < repeated && !Is(e["event"], 24) && !Is(e["event"], 36))
+            {
+                if (Is(e["event"], 4))
+                    updates.Add(PhotoAgain(con, e, uploadUrl));
+                continue;
+            }
             JsonNode? species = null;
             long? killed = null;  // the kill this event made: its missions are recorded in its context (CountedBy)
-            var eventId = con.Insert("INSERT INTO events (account_id, event, body, ts) VALUES ($a, ?, ?, ?)", e["event"], Py.Dumps(e), now);
+            var eventId = con.Insert("INSERT INTO events (account_id, event, body, ts) VALUES ($a, ?, ?, ?)", e["event"], bodies[index], now);
             // a picked-up carcass, or a spot or clue of one seen in this hunt: on the hunt page, and counted nowhere
             // a spot or a clue is a carcass's only when no living animal with its number was sighted before it in the hunt
             var carcass = Is(e["event"], 3) ? Facts.IsCarcass(e)
@@ -389,14 +402,7 @@ public sealed partial class State
                                  e["hash"], e["photo_type"], e["shot_id"], e["individual"], e["individual"], now)
                     : con.Sharing((long)link[1]).Insert($"INSERT INTO photos (id, account_id, hash, photo_type, shot_id, individual, kill_id, taker, ts) VALUES ({newId}, $a, ?, ?, ?, ?, ?, ?, ?)",
                                                          e["hash"], e["photo_type"], e["shot_id"], e["individual"], link[2], con.Account, now);
-                var update = new JsonObject
-                {
-                    ["url"] = uploadUrl(photoId, ""), ["photo_type"] = C(e["photo_type"]), ["hash"] = C(e["hash"]), ["update"] = 11,
-                };
-                if (!Is(e["photo_type"], SHOT_EVIDENCE))
-                    // ponytail: trophy-photo update 11 shape is a guess; thumb_url is a guess too
-                    update["thumb_url"] = uploadUrl(photoId, "thumb");
-                updates.Add(update);
+                updates.Add(PhotoLink(e, photoId, uploadUrl));
             }
             else if (Is(e["event"], 24) || Is(e["event"], 36))  // a pickup or shed antler: the game asks every second until update 7 answers it
             {

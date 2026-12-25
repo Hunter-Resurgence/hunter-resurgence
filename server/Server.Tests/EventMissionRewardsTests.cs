@@ -139,6 +139,7 @@ public class EventMissionRewardsTests : StateTestBase
         }
         Assert.Empty(Owned());
         Assert.Empty(Trophies());
+        Hb();  // the kill before was answered: an equal one now is no resend
         Complete();
         Assert.Equal(6, Owned()[9002]);
         Assert.Single(Trophies());
