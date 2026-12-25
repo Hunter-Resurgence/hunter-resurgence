@@ -2,6 +2,7 @@
 // deleted by their owner, and the picture a kill links. Only a camera photo and a trophy shot (GalleryTypes), and a picture a restore unpacked (a saved gallery entry,
 // whatever its saved type), are gallery pictures; the game's other photos (its automatic screenshots, the avatar picture) are stored and never listed or linked, and every file name carries a token nobody can guess.
 // On the website's host a picture's link (its opaque display name) opens for anyone who has it, signed in or not (<see cref="WebPhoto"/>, #1573); the original file names are served to a signed-in player only.
+// The served `client.js` also holds `profile/gallery`, `profile/galleryDownload` and `profile/profileLayout` templates that no route renders: the game has no gallery screen.
 using System.Globalization;
 using System.IO.Compression;
 using System.Security.Cryptography;
@@ -246,9 +247,11 @@ public sealed partial class State
 
     /// <summary>Delete the account's photo (its row and files): true, false for an id that is not one of the account's photos. Under <see cref="PhotoLock"/>, so an upload of its parts is not in flight: one that comes after finds no row and writes nothing,
     /// and its name is never served other bytes.</summary>
-    public bool DeletePhoto(long account, long photoId)
+    public bool DeletePhoto(long account, long photoId, bool request = false)
     {
-        lock (PhotoLock(account))
+        var gate = PhotoLock(account);
+        if (!request) Monitor.Enter(gate);
+        using var pictures = !request ? new Hold(gate) : PlayerHold(account, gate) ?? throw new AccountBusyException();
         {
             using var con = Con(account);
             var row = con.Rows($"SELECT file, photo_type, COALESCE(file IS NOT NULL AND (photo_type IN ({GalleryTypes}) OR saved IS NOT NULL), 0) FROM photos WHERE account_id = $a AND id = ?", photoId).FirstOrDefault();
@@ -267,13 +270,57 @@ public sealed partial class State
         }
     }
 
-    /// <summary>The account's gallery as a zip of its pictures. ponytail: built in memory; stream it if galleries grow past a few hundred MiB.</summary>
-    public byte[] GalleryZip(long account)
+    public const int ZipsAtOnce = 8;
+
+    readonly HashSet<long> zipping = [];  // the accounts with a zip that is not sent yet
+    int zipsBeingMade;
+
+    /// <summary>A zip of the account's gallery is to be made: false while one of this account is being made or sent, or <see cref="ZipsAtOnce"/> are being made.
+    /// <see cref="ZipMade"/> frees the place among those, <see cref="LeaveZip"/> the account's once its file has been sent or the client is gone.</summary>
+    public bool EnterZip(long account)
+    {
+        lock (zipping)
+        {
+            if (zipsBeingMade >= ZipsAtOnce || !zipping.Add(account)) return false;
+            zipsBeingMade++;
+            return true;
+        }
+    }
+
+    public void ZipMade()
+    {
+        lock (zipping)
+            zipsBeingMade--;
+    }
+
+    public void LeaveZip(long account)
+    {
+        lock (zipping)
+            zipping.Remove(account);
+    }
+
+    /// <summary>The account's gallery as a zip of its pictures. ponytail: built in memory; stream it if galleries grow past a few hundred MiB.
+    /// `cancel`: the request is gone, the rest of the pictures is not read (what is returned then goes to nobody).</summary>
+    public byte[] GalleryZip(long account, CancellationToken cancel = default)
+    {
+        PictureReads.TurnWait.Value = TimeSpan.FromSeconds(30);  // one refused picture fails the whole zip: it rather waits for a busy moment to pass
+        try
+        {
+            return Zipped(account, cancel);
+        }
+        finally
+        {
+            PictureReads.TurnWait.Value = null;
+        }
+    }
+
+    byte[] Zipped(long account, CancellationToken cancel)
     {
         using var ms = new MemoryStream();
         using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, true))
             foreach (var (owner, row, ts) in GalleryRows(account))
             {
+                if (cancel.IsCancellationRequested) break;
                 var name = Path.GetFileName((string)row["url"]!);
                 if (PhotoBytes($"{PHOTO_PREFIX}{owner}/{name}") is { } bytes)
                 {

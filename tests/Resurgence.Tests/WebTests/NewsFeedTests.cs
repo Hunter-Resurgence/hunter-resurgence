@@ -86,6 +86,11 @@ public sealed class NewsFeedTests : UiContext
         cut.FindAll(".thumb")[1].Click();
 
         Assert.Equal("#news-1", cut.Find(".caption a").GetAttribute("href"));
+
+        // on /feed a bare "#..." would lead to the front page (#2367)
+        Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().NavigateTo("feed");
+        cut.Render();
+        Assert.Equal("feed#news-1", cut.Find(".caption a").GetAttribute("href"));
     }
 
     [Fact]

@@ -1,3 +1,5 @@
 .pills { display: flex; gap: 14px; margin: 0 0 24px; padding: 0; list-style: none; }
 .pills a { display: block; padding: 6px 12px; border-radius: var(--r-pill); font-size: 14px; line-height: 20px; color: var(--primary); }
 .pills li.on a { background: var(--primary-bg); color: #fff; }
+
+@media (max-width: 899px) { .web .pills { flex-wrap: wrap; gap: 8px; } .web .pills a { line-height: 28px; } }

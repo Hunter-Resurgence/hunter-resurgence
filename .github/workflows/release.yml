@@ -48,6 +48,9 @@ jobs:
       # always: ci builds hr_core without the key, so only this run tests the keyed DLL that ships
       - working-directory: native
         run: cargo test --workspace --locked
+      # the DLL that ships is 32-bit
+      - working-directory: native
+        run: cargo test --workspace --target i686-pc-windows-msvc --locked
       # One repository secret per launcher settings.json key. Values are never printed; every key but the links is required, so a missing secret fails the release.
       - name: Write settings.json
         shell: pwsh

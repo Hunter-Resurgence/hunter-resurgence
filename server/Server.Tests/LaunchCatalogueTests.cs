@@ -33,7 +33,8 @@ public class LaunchCatalogueTests : StateTestBase
             """));
         foreach (var gear in new[] { Gear(901, "TENT02", "Test Tent"), Gear(902, "TREE_STAND01", "Test Stand"), Gear(903, "ELECTRONIC_CALLER", ""), Gear(904, "GROUND_BLIND01", "Test Blind"), Gear(912, "WATERFOWL_BLIND01", "Test Waterfowl Blind"),
                                      Gear(905, "CLIMBING_GEAR_01", "Test Climbing Gear"), Gear(908, "TRIPOD_STAND01", "Test Tripod"), Gear(909, "DEPLOYABLE_HUNTING_TOWER_01", "Test Tower"),
-                                     Gear(910, "BEAR_BAIT_BARREL", "Test Barrel", "BEAR_BAIT"), Gear(911, "BROADCAST_FEEDER_01", "Test Feeder", "HOG_BAIT_01") })
+                                     Gear(910, "BEAR_BAIT_BARREL", "Test Barrel", "BEAR_BAIT"), Gear(911, "BROADCAST_FEEDER_01", "Test Feeder", "HOG_BAIT_01"),
+                                     Gear(913, "CANADA_GOOSE_DECOY_01", "Canada Goose Decoy"), Gear(914, "TEST_GROUND_BLIND_DECOY", "Test Decoy Blind"), Gear(915, "TARGET_01", "Test Target") })
             app["items"]!.AsArray().Add(gear);
         return app;
     }
@@ -564,6 +565,27 @@ public class LaunchCatalogueTests : StateTestBase
         state.NoteLaunch(ME, Encoding.ASCII.GetBytes($"reserve={reserve}"));
         state.HeartbeatReply(ME, Events(O($$"""{"event": 25, "item": "{{guid}}", "position_x": {{mmX}}, "position_y": 1000, "position_z": {{mmZ}}{{direction}}}"""),
                                         O($$"""{"event": 8, "item": "{{guid}}", "slot": 23}""")));
+    }
+
+    // #1925: a decoy is listed like the other placed items; a define an earlier kind matches keeps that kind, and no other item becomes a decoy
+    [Fact]
+    public async Task APlacedDecoyIsListedInItsReserveAndAnEarlierKindKeepsItsItems()
+    {
+        await using var server = await Start(facts: MapFacts);
+        Place(601, 913, 1, 500_000, 500_000);
+        Place(602, 913, 2, -6_420_000, 3_310_000);   // another reserve's
+        Place(603, 914, 1, 0, 0);                    // a blind, whatever else its define says
+        Place(604, 915, 1, 0, 0);                    // a target stays off the map
+        using (var con = state.Store.Open(ME))
+        {
+            con.Begin();
+            PlayerRows.AddItem(con, 605, 913, 23, null, O("""{"__reserve": 1}"""));  // a decoy with no position
+            con.Commit();
+        }
+
+        var listed = state.PlacedItems(ME, onlyReserve: 1)["items"]!.AsArray().Select(i => $"{i!["id"]} {i["kind"]} {i["name"]}");
+
+        Assert.Equal(["601 decoy Canada Goose Decoy", "603 groundblind Test Decoy Blind"], listed);
     }
 
     [Fact]

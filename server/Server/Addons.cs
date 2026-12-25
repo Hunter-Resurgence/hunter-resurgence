@@ -55,6 +55,17 @@ public sealed partial class State
             ? new((int)(long)r[0]!, (string)r[1]!) : null;
     }
 
+    /// <summary>The `community` version published when the content versions came in: a game that has the content and whose launcher reports no version (every released one, and a later one that does not know it) counts as this one.
+    /// So it keeps what it was sent before, and nothing with a later number is sent to it. It stays when later packages are published: such a launcher cannot show it has them.</summary>
+    internal const int UnreportedContentVersion = 14;
+
+    /// <summary>The content version a game counts as: what it reported, else <see cref="UnreportedContentVersion"/> when it has the content; 0 for a game without it, which no content version keeps anything from
+    /// (it is judged by the yes or no alone).</summary>
+    static int VersionShown(int reported, bool content) => reported > 0 ? reported : content ? UnreportedContentVersion : 0;
+
+    /// <summary><see cref="VersionShown"/> of the account's newest launch.</summary>
+    int NewestContentVersion(long account) => VersionShown(NewestLaunchReport(account)?.Version ?? 0, AccountHasSpeciesContent(account));
+
     bool CanLoad(string addon, int version) => facts.Addons.TryGetValue(addon, out var a) && version >= a.MinContentVersion;
 
     /// <summary>The lowest content version that loads every add-on of the set; 0 for an empty one.</summary>
@@ -106,5 +117,5 @@ public sealed partial class State
     long? UnbuildableMount(int version) => facts.Addons.TryGetValue(MountNeedingContent, out var a) && version < a.MinContentVersion ? a.Species : null;
 
     /// <summary>The content version of the game of the request's <paramref name="launch"/> (<see cref="Store.LaunchOf(Store.Credential?)"/>): what its lodge replies and saves go by.</summary>
-    public int ContentVersionOf(long account, string? launch) => LaunchReport(account, launch).Version;
+    public int ContentVersionOf(long account, string? launch) => VersionShown(LaunchReport(account, launch).Version, HasSpeciesContent(account, launch));
 }

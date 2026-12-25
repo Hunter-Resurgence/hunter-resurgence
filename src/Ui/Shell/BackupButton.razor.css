@@ -9,3 +9,6 @@
 @media (min-width: 1880px) {
     .web { top: 4px; left: auto; transform: none; width: 280px; height: auto; padding: 4px 12px; font-size: 14px; line-height: 20px; white-space: normal; right: calc(50% + var(--w-container) / 2 + 36px); }
 }
+
+/* phones (#1794): the top bar scrolls away with the page there, so the button is a line of its own above it */
+@media (max-width: 899px) { .web .backup-btn { position: static; display: block; transform: none; width: fit-content; height: 40px; margin: 4px auto; line-height: 40px; } }

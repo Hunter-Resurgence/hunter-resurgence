@@ -18,6 +18,8 @@ pub struct FakeGame {
     pub can_allocate: bool,
     /// How many writes succeed; every later one fails.
     pub writes_allowed: usize,
+    /// One write that fails, by its number; the later ones succeed again.
+    pub fails_once: Option<usize>,
     /// The sum of the sizes asked for.
     pub allocated: usize,
     /// Whether the last allocation asked for a writable page.
@@ -27,6 +29,8 @@ pub struct FakeGame {
     pub page_at: u32,
     /// The index of a write that reports success but does not land, so that reading it back differs.
     pub lost: Option<usize>,
+    /// The index of a write that fails while later ones land, so that a write after a failure is seen.
+    pub refused: Option<usize>,
 }
 
 impl FakeGame {
@@ -38,11 +42,13 @@ impl FakeGame {
             reads: Vec::new(),
             can_allocate: true,
             writes_allowed: usize::MAX,
+            fails_once: None,
             allocated: 0,
             last_writable: false,
             page_memory: vec![0; 4096],
             page_at: PAGE,
             lost: None,
+            refused: None,
         }
     }
 
@@ -84,7 +90,14 @@ impl Game for FakeGame {
         if self.writes.len() >= self.writes_allowed {
             return false;
         }
+        if self.fails_once == Some(self.writes.len()) {
+            self.fails_once = None;
+            return false;
+        }
         self.writes.push((address, bytes.to_vec()));
+        if Some(self.writes.len() - 1) == self.refused {
+            return false;
+        }
         if Some(self.writes.len() - 1) == self.lost {
             return true;
         }
