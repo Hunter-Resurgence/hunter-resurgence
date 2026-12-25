@@ -46,19 +46,19 @@ if (config["SENTRY_DSN"] is { Length: > 0 } sentryDsn)
 }
 if (builder.Configuration["SERVER_URL"] is { Length: > 0 } serverUrl)
 {
-    // SERVER_URL (docs/website.md#sign-in): the session is the community server's, reached by its internal address; the player's cookie is sent by hand
+    // SERVER_URL (docs/website.md#sign-in): the session is the community server's, reached by its internal address; the player's cookie is sent by hand, so no client here follows a redirect
     builder.Services.AddSingleton<ReadPause>();  // a read the server refused (429) is not asked again for the time it names, by any tab of the same session (docs/website.md)
     builder.Services.AddHttpClient("server", c => { c.BaseAddress = new Uri(serverUrl); c.Timeout = TimeSpan.FromSeconds(5); })
         .AddHttpMessageHandler(sp => new ReadPauseHandler(sp.GetRequiredService<ReadPause>()))
-        .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { UseCookies = false });
+        .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false });
     builder.Services.AddScoped<ISessionService>(sp => new ServerSessionService(sp.GetRequiredService<IHttpClientFactory>().CreateClient("server"), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerSessionService>>()));
     // the player's backup and data: one part of an upload (up to 90 MiB, streamed from the browser) takes longer than the sign-in's 5 s
     // the boards: the server may still be computing one (it does at its start), so they wait longer than the 5 s of the others
     builder.Services.AddHttpClient("server-boards", c => { c.BaseAddress = new Uri(serverUrl); c.Timeout = TimeSpan.FromSeconds(30); })
         .AddHttpMessageHandler(sp => new ReadPauseHandler(sp.GetRequiredService<ReadPause>()))  // the hunterscore board reads /hunters: the same pause as the profiles
-        .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { UseCookies = false });
+        .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false });
     builder.Services.AddHttpClient("server-upload", c => { c.BaseAddress = new Uri(serverUrl); c.Timeout = TimeSpan.FromMinutes(10); })
-        .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { UseCookies = false });
+        .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false });
     builder.Services.AddScoped<IRestoreService>(sp => new ServerRestoreService(sp.GetRequiredService<IHttpClientFactory>().CreateClient("server-upload"), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerRestoreService>>()));
 }
 else
@@ -98,6 +98,7 @@ builder.Services.Replace(ServiceDescriptor.Scoped<ILegacyCleanupService>(sp => n
 builder.Services.AddScoped<ICompetitionsService>(sp => new MockCompetitionsService(sp.GetRequiredService<HostMode>().Mock));
 builder.Services.AddScoped<IAccountService>(sp => new MockAccountService());
 builder.Services.AddScoped<ISeasonalEventsService>(sp => new MockSeasonalEventsService(sp.GetRequiredService<HostMode>().Mock));
+builder.Services.AddScoped<IAddonsService, MockAddonsService>();
 builder.Services.AddScoped<IDiscordInviteService, MockDiscordInviteService>();
 builder.Services.AddScoped<IDonateService>(sp => new MockDonateService(sp.GetRequiredService<ISessionService>(), sp.GetRequiredService<HostMode>().Mock));
 builder.Services.AddScoped<IReferralService>(sp => new MockReferralService(sp.GetRequiredService<HostMode>().Mock));
@@ -143,6 +144,7 @@ if (builder.Configuration["SERVER_URL"] is { Length: > 0 })
     builder.Services.Replace(ServiceDescriptor.Scoped<IRestoreOfferService>(sp => new ServerRestoreOfferService(sp.GetRequiredService<IHttpClientFactory>().CreateClient("server"), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerRestoreOfferService>>())));
     // the running event's banner on the feed and its window (docs/website.md#seasonal-events)
     builder.Services.Replace(ServiceDescriptor.Scoped<ISeasonalEventsService>(sp => new ServerSeasonalEventsService(sp.GetRequiredService<IHttpClientFactory>().CreateClient("server"), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerSeasonalEventsService>>())));
+    builder.Services.Replace(ServiceDescriptor.Scoped<IAddonsService>(sp => new ServerAddonsService(sp.GetRequiredService<IHttpClientFactory>().CreateClient("server"), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerAddonsService>>())));
     // the Donate page's settings and the player's time played (docs/website.md#donate)
     builder.Services.Replace(ServiceDescriptor.Scoped<IDonateService>(sp => new ServerDonateService(sp.GetRequiredService<IHttpClientFactory>().CreateClient("server"), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerDonateService>>())));
     // the player's avatar and the choices of the settings and the sign-up page are the server's (docs/website.md#avatars); the name, the header picture, the bans and the units, time zone and date and time formats too; only the recruit page is the mock's, and the live site does not offer it

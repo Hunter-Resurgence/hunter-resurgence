@@ -1,11 +1,12 @@
 <div class="select" style="width:@(Width)px">
-    <button type="button" id="@Id" class="field" popovertarget="@uid" aria-haspopup="listbox">
+    <button type="button" id="@Id" class="field" popovertarget="@uid" aria-haspopup="listbox" style="anchor-name:--@uid">
         <span class="text" title="@Value">@FlagOf(Value)@Value</span><span class="arrow"><Icon Name="chevron-down" /></span>
     </button>
-    <ul id="@uid" class="pop @(Flag is null ? "" : "flagged")" popover role="listbox">
+    <ul id="@uid" class="pop @(Flag is null ? "" : "flagged")" popover role="listbox" style="position-anchor:--@uid">
         @foreach (var option in Options)
         {
-            <li role="option"><button type="button" popovertarget="@uid" popovertargetaction="hide" title="@option" @onclick="() => ValueChanged.InvokeAsync(option)">@FlagOf(option)@option</button></li>
+            @* autofocus: the browser focuses the chosen entry when the list opens, which scrolls it into view (#2366) *@
+            <li role="option"><button type="button" popovertarget="@uid" popovertargetaction="hide" title="@option" autofocus="@(option == Value)" @onclick="() => ValueChanged.InvokeAsync(option)">@FlagOf(option)@option</button></li>
         }
     </ul>
 </div>

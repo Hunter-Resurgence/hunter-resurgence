@@ -45,7 +45,7 @@ public class ServerServicesLoopbackTests
     {
         using var server = new Loopback(r => r.Path == "/auth/launch" ? (200, """{"url": "https://game.test/launch/session"}""") : (404, "{}"));
         var bridge = new BareBridge();
-        var servers = new ServerServersService(server.Client(), Cookie(), new ServerCache<ServerLaunchCatalogue>(), bridge, new MockGameSettingsService(NullLogger<MockGameSettingsService>.Instance), NullLogger<ServerServersService>.Instance);
+        var servers = new ServerServersService(server.Client(), Cookie(), new ServerCache<ServerLaunchCatalogue>(), bridge, new MockGameSettingsService(NullLogger<MockGameSettingsService>.Instance), new MockAddonsService(), NullLogger<ServerServersService>.Instance);
 
         Assert.True((await servers.StartSingleAsync(2, -77, 30, 1)).Ok);
 
@@ -64,7 +64,7 @@ public class ServerServicesLoopbackTests
     {
         using var server = new Loopback(_ => (400, $$"""{"error": "{{reason}}"}"""));
         var bridge = new BareBridge();
-        var servers = new ServerServersService(server.Client(), Cookie(), new ServerCache<ServerLaunchCatalogue>(), bridge, new MockGameSettingsService(NullLogger<MockGameSettingsService>.Instance), NullLogger<ServerServersService>.Instance);
+        var servers = new ServerServersService(server.Client(), Cookie(), new ServerCache<ServerLaunchCatalogue>(), bridge, new MockGameSettingsService(NullLogger<MockGameSettingsService>.Instance), new MockAddonsService(), NullLogger<ServerServersService>.Instance);
 
         Assert.Equal(Result.Fail(key), await servers.JoinAsync(7, 101, "guess", 1));
 

@@ -71,6 +71,50 @@ public class AccountInventoryTests : StateTestBase
         Assert.Equal(["Movember", "Whiterime Coming", "item_subCategory_118"], s.StoreCatalogue()["categories"]!.AsArray().Single()!["children"]!.AsArray().Select(c => (string)c!["name"]!));
     }
 
+    // #1581: an event item of a known kind also carries its kind's sub-category, so the page can list an event rifle with the rifles; the game's replies carry neither member
+    [Fact]
+    public void AnEventItemCarriesTheSubCategoryOfItsKindInThePagesReplyOnly()
+    {
+        static string Item(long id, string name, int cat, int type, int sub, string fit = "{}") =>
+            $$"""{"id": {{id}}, "name": "{{name}}", "cat": {{cat}}, "type": {{type}}, "subcat": {"id": {{sub}}}, "price": 5, "inventory": {}, "fit": {{fit}}}""";
+        var catalogue = (JsonObject)JsonNode.Parse($$"""
+            {"species": [], "reserves": [], "locations": [], "bundles": [],
+             "items": [
+               {{Item(100, "Test Rifle", 1, 1, 0)}}, {{Item(101, "Test Shotgun", 1, 1, 2)}}, {{Item(102, "Test Crossbow", 1, 22, 3)}},
+               {{Item(103, "Test Pistol A", 1, 22, 1)}}, {{Item(104, "Test Pistol B", 1, 22, 1)}}, {{Item(105, "Test Pistol C", 1, 22, 1)}},
+               {{Item(106, "Test Rifle Rounds", 3, 3, 10)}}, {{Item(107, "Test Pistol Rounds", 3, 3, 11)}},
+               {{Item(108, "Test Hat", 11, 10, 20)}}, {{Item(109, "Test Call", 4, 4, 16)}},
+               {{Item(1212, "Test Rifle", 1, 1, 116)}}, {{Item(967, "Test Crossbow", 1, 22, 112)}},
+               {{Item(960, "Test Silver Pistol", 1, 22, 112, """{"3": [{"id": 107}, {"id": 962}]}""")}},
+               {{Item(962, "Test Silver Rounds", 3, 3, 112)}},
+               {{Item(200, "Test Santa Hat", 11, 10, 113)}}, {{Item(201, "Test Fiesta Call", 4, 4, 116)}},
+               {{Item(202, "Test Nameless Gun", 1, 1, 116)}}, {{Item(203, "Test Trinket", 11, 99, 112)}}],
+             "categories": [
+               {"id": 0, "title": "Weapons", "default": 0, "subcategories": [{"id": 0, "title": "Rifles"}, {"id": 1, "title": "Handguns"}, {"id": 2, "title": "Shotguns"}, {"id": 3, "title": "Bows & Crossbows"}]},
+               {"id": 10, "title": "Ammo", "default": 10, "subcategories": [{"id": 10, "title": "Rifle Ammo"}, {"id": 11, "title": "Handgun Ammo"}]},
+               {"id": 15, "title": "Lures", "default": 15, "subcategories": [{"id": 16, "title": "Callers"}]},
+               {"id": 18, "title": "Clothing", "default": 18, "subcategories": [{"id": 20, "title": "Hats"}]},
+               {"id": 11, "title": "Event Items", "default": 57, "subcategories": [{"id": 112, "title": "Halloween"}, {"id": 113, "title": "Holidays"}, {"id": 116, "title": "Summer Fiesta"}]}]}
+            """)!;
+        var s = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, catalogue, LOCALE, TEXTURES, offline: false);
+        long[] ids = [100, 1212, 967, 960, 962, 200, 201, 202, 203];
+        foreach (var id in ids)
+            Assert.True(s.GrantItems(ME, id));
+
+        var rows = s.WebInventory(ME)["items"]!.AsArray().Select(i => i!.AsObject()).Where(i => ids.Contains((long)i["id"]!)).ToDictionary(i => (long)i["id"]!);
+
+        // by the standard finish (the crossbow's type says Handguns: the name wins), by type, by the ammunition the same weapon takes
+        Assert.Equal(new() { [1212] = "0 Rifles", [967] = "3 Bows & Crossbows", [960] = "1 Handguns", [962] = "11 Handgun Ammo", [200] = "20 Hats", [201] = "16 Callers" },
+            rows.Where(r => r.Value.ContainsKey("kindCategory")).ToDictionary(r => r.Key, r => $"{r.Value["kindCategory"]} {r.Value["kindCategoryName"]}"));
+        // no kind: a standard item, a type spread over two groups, a type no standard item has; neither member at all
+        foreach (var id in new long[] { 100, 202, 203 })
+            Assert.False(rows[id].ContainsKey("kindCategory") || rows[id].ContainsKey("kindCategoryName"));
+        Assert.Equal("116 Summer Fiesta", $"{rows[1212]["category"]} {rows[1212]["categoryName"]}");  // the store's sub-category stays
+        foreach (var game in new[] { s.InventoryListReply(ME), s.InventoryDictReply(ME) })
+            Assert.DoesNotContain("kindCategory", System.Text.Encoding.UTF8.GetString(game));
+        Assert.DoesNotContain("kindCategory", s.Inventory(ME).ToJsonString());
+    }
+
     // #1362: a restore brings the lodges and no lodge items; the store counts the inventory's rows of an item, so each lodge is a row (guid 0, no sale) of its item
     [Fact]
     public async Task ARestoredLodgeWithNoItemIsOneOwnedCopyOfItsItem()

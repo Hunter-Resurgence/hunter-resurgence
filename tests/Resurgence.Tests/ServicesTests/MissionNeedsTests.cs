@@ -87,6 +87,16 @@ public class MissionNeedsTests
     }
 
     [Fact]
+    public void ACompletedMissionIsNotAUseOfAnItemThePlayerLacksAndItsEarningsStay()
+    {
+        var data = Make();
+        var done = data.Evaluate(Set(), Set(), Set(11, 12));
+        Assert.Equal([13], Row(done, "Test Rifle").Missions.Order());
+        Assert.Equal(400, Row(done, "Test Rifle").Earns);
+        Assert.Equal([11, 12, 13], Row(data.Evaluate(Set(), Set(1), Set(11)), "Test Rifle").Missions.Order());  // an owned item lists all it serves
+    }
+
+    [Fact]
     public void TheFinishesOfAnItemAreOneWhateverTheirNamesAreInTheLanguage()
     {
         // the server names the finishes in the language, each on its own, and says which English name they share

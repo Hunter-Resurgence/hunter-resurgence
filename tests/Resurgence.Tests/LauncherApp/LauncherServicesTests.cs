@@ -54,6 +54,8 @@ public class LauncherServicesTests
         Assert.IsType<Resurgence.Services.Mocks.MockCompetitionsService>(mock.GetRequiredService<Resurgence.Services.ICompetitionsService>());
         Assert.IsType<Resurgence.Services.Mocks.MockDonateService>(mock.GetRequiredService<Resurgence.Services.IDonateService>());
         Assert.IsType<Resurgence.Services.Mocks.MockSeasonalEventsService>(mock.GetRequiredService<Resurgence.Services.ISeasonalEventsService>());
+        Assert.IsType<Resurgence.Services.ServerAddonsService>(live.GetRequiredService<Resurgence.Services.IAddonsService>());
+        Assert.IsType<Resurgence.Services.Mocks.MockAddonsService>(mock.GetRequiredService<Resurgence.Services.IAddonsService>());
         Assert.IsType<Resurgence.Services.ServerAccountService>(live.GetRequiredService<Resurgence.Services.IAccountService>());
         Assert.IsType<Resurgence.Services.ServerSignupService>(live.GetRequiredService<Resurgence.Services.ISignupService>());
         Assert.IsType<Resurgence.Services.Mocks.MockAccountService>(mock.GetRequiredService<Resurgence.Services.IAccountService>());
@@ -61,6 +63,22 @@ public class LauncherServicesTests
         Assert.Equal(Resurgence.Services.PatchState.Ready, live.GetRequiredService<Resurgence.Services.IPatchService>().StatusAsync().Result.State);
         Assert.Same(live.GetRequiredService<Resurgence.Services.ServerCookie>(), live.GetRequiredService<Resurgence.Services.ServerCookie>());
         Assert.IsType<Resurgence.Launcher.LauncherSessionService>(live.GetRequiredService<Resurgence.Services.ISessionService>()); // the profile service reads this one
+    }
+
+    // the session cookie is set by hand, so a followed redirect would carry it (with the key's proof) to whatever host the answer names
+    [Fact]
+    public async Task ARedirectToAnotherHostGetsNoCookie()
+    {
+        using var server = new ServicesTests.Redirecting();
+        using var client = Resurgence.Launcher.LauncherServices.ServerClient(server.Root, TimeSpan.FromSeconds(30));
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/me");
+        request.Headers.Add("Cookie", $"{Resurgence.Services.ServerSessionApi.Cookie}=abc");
+
+        using var answer = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Empty(server.Elsewhere);
+        Assert.Equal(System.Net.HttpStatusCode.Found, answer.StatusCode);
+        lock (server.Asked) Assert.Contains(server.Asked, c => c is not null && c.Contains("=abc") && c.Contains(Resurgence.Launcher.DeviceProof.Cookie + "="));
     }
 
     [Theory]

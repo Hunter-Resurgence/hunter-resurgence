@@ -3,68 +3,67 @@
 @inject NavigationManager Nav
 @inject IDonateService Donations
 
-@if (Quick?.Past == true && Mode.Launcher && !InBar)
-{
-    <div class="menu-space"></div>
-}
-else
-{
-    <nav class="menu @(InBar ? "in-bar" : "")" aria-label="@L["Menu.Label"]">
-        @if (!InBar) { <OnlineNow Place="4" /> }
-        @if (Mode.Launcher && SignedIn)
+@* the launcher, scrolled past the threshold: the entries live in the status bar (quick-nav) and this menu keeps its place unseen, at whatever height its lines take, so the page below does not move *@
+<nav class="menu @(InBar ? "in-bar" : Away ? "away" : "")" inert="@Away" aria-label="@L["Menu.Label"]">
+    @if (!InBar) { <OnlineNow Place="4" /> }
+    @if (Mode.Launcher && SignedIn)
+    {
+        <div class="hunt-now">
+            <a href="/dashboard">@L["Menu.HuntNow"] <Icon Name="chevron-down" /></a>
+            <ul>
+                <li><a href="/dashboard">@L["Menu.Dashboard"]</a></li>
+                <li><a href="/launch-map/1">@L["Menu.Single"]</a></li>
+                <li><a href="/launch-map/0">@L["Menu.Multi"]</a></li>
+                <li><a href="/servers">@L["Menu.Find"]</a></li>
+                <li><a href="/tutorials">@L["Menu.Tutorials"]</a></li>
+            </ul>
+        </div>
+    }
+    else
+    {
+        @* signed out, in the launcher too: no dropdown, only the website's link that opens the launcher; without it (or without JavaScript) the download page, see shell.js launch *@
+        <a href="/download" class="hunt" data-launch="hunter-resurgence://open">@L["Menu.HuntNow"] <Icon Name="chevron-right" /></a>
+    }
+    @if (SignedIn) { <a class="store" href="/store"><AssetSlot Name="icon-store" Width="46" Height="46" Eager Class="coin" /><span>@L["Menu.Store"]</span></a> }
+    @* the website in a narrow window (phones) folds the entries behind this button; wider, the style sheet hides it and the entries always show. A plain details element: it opens without the circuit (before it connects, while it reconnects); Escape and a chosen entry close it by App.razor's script *@
+    @if (!InBar && !Mode.Launcher)
+    {
+        <details class="fold"><summary class="toggle" aria-label="@L["Menu.Label"]" aria-controls="menu-items"><span class="shut"><Icon Name="bars" /></span><span class="opened"><Icon Name="xmark" /></span></summary></details>
+    }
+    <ul class="items" id="@(InBar ? null : "menu-items")">
+        @if (Mode.Launcher)
         {
-            <div class="hunt-now">
-                <a href="/dashboard">@L["Menu.HuntNow"] <Icon Name="chevron-down" /></a>
-                <ul>
-                    <li><a href="/dashboard">@L["Menu.Dashboard"]</a></li>
-                    <li><a href="/launch-map/1">@L["Menu.Single"]</a></li>
-                    <li><a href="/launch-map/0">@L["Menu.Multi"]</a></li>
-                    <li><a href="/servers">@L["Menu.Find"]</a></li>
-                    <li><a href="/tutorials">@L["Menu.Tutorials"]</a></li>
-                </ul>
-            </div>
+            <li><a href="/feed" class="@Active("feed")">@L["Menu.News"]</a></li>
         }
-        else
+        @if (SignedIn) { <li><a href="/competitions" class="@Active("competitions")">@L["Menu.Competitions"]</a></li> }
+        @if (SignedIn)
         {
-            @* signed out, in the launcher too: no dropdown, only the website's link that opens the launcher; without it (or without JavaScript) the download page, see shell.js launch *@
-            <a href="/download" class="hunt" data-launch="hunter-resurgence://open">@L["Menu.HuntNow"] <Icon Name="chevron-right" /></a>
+            <li><a href="/leaderboards" class="@Active("leaderboards")">@L["Menu.Leaderboards"]</a></li>
+            <li><a href="/missions/daily" class="@Active("missions")">@L["Menu.Missions"]</a></li>
         }
-        @if (SignedIn) { <a class="store" href="/store"><AssetSlot Name="icon-store" Width="46" Height="46" Eager Class="coin" /><span>@L["Menu.Store"]</span></a> }
-        <ul class="items">
-            @if (Mode.Launcher)
+        @if (!Mode.Launcher)
+        {
+            <li><a href="/download" class="@Active("download")">@L["Menu.Downloads"]</a></li>
+        }
+        <li><a href="/help" class="@Active("help")">@L["Menu.Help"]</a></li>
+        @if (SignedIn) { <li><a href="/rewards" class="@Active("rewards", "referral", "join/")">@L["Menu.Rewards"]</a></li> }
+        @if (donation is { Offered: true } offer)
+        {
+            if (offer.Open) { <li><a href="/donate" class="@Active("donate")">@L["Menu.Donate"]</a></li> }
+            else
             {
-                <li><a href="/feed" class="@Active("feed")">@L["Menu.News"]</a></li>
+                @* below the threshold: greyed out and no link; hover or keyboard focus shows how many hours are left *@
+                <li class="locked">
+                    <span class="item" tabindex="0" aria-disabled="true" aria-describedby="donate-locked@(InBar ? "-bar" : "")">@L["Menu.Donate"]</span>
+                    <span class="tip" id="donate-locked@(InBar ? "-bar" : "")" role="tooltip">@L.PlayMore(offer.HoursLeft)</span>
+                </li>
             }
-            @if (SignedIn) { <li><a href="/competitions" class="@Active("competitions")">@L["Menu.Competitions"]</a></li> }
-            @if (SignedIn)
-            {
-                <li><a href="/leaderboards" class="@Active("leaderboards")">@L["Menu.Leaderboards"]</a></li>
-                <li><a href="/missions/daily" class="@Active("missions")">@L["Menu.Missions"]</a></li>
-            }
-            @if (!Mode.Launcher)
-            {
-                <li><a href="/download" class="@Active("download")">@L["Menu.Downloads"]</a></li>
-            }
-            <li><a href="/help" class="@Active("help")">@L["Menu.Help"]</a></li>
-            @if (SignedIn) { <li><a href="/rewards" class="@Active("rewards", "referral", "join/")">@L["Menu.Rewards"]</a></li> }
-            @if (donation is { Offered: true } offer)
-            {
-                if (offer.Open) { <li><a href="/donate" class="@Active("donate")">@L["Menu.Donate"]</a></li> }
-                else
-                {
-                    @* below the threshold: greyed out and no link; hover or keyboard focus shows how many hours are left *@
-                    <li class="locked">
-                        <span class="item" tabindex="0" aria-disabled="true" aria-describedby="donate-locked@(InBar ? "-bar" : "")">@L["Menu.Donate"]</span>
-                        <span class="tip" id="donate-locked@(InBar ? "-bar" : "")" role="tooltip">@L.PlayMore(offer.HoursLeft)</span>
-                    </li>
-                }
-            }
-        </ul>
-    </nav>
-}
+        }
+    </ul>
+</nav>
 
 @code {
-    /// <summary>Scrolled past the threshold, the launcher's own menu bar leaves an empty space while the items live in the status bar (quick-nav).</summary>
+    /// <summary>Scrolled past the threshold, the launcher's own menu bar is hidden in place while the items live in the status bar (quick-nav).</summary>
     [Parameter] public QuickNav? Quick { get; set; }
     /// <summary>Rendered inside the status bar after scrolling.</summary>
     [Parameter] public bool InBar { get; set; }
@@ -72,6 +71,8 @@ else
     [Parameter] public bool SignedIn { get; set; }
 
     Donation? donation;
+
+    bool Away => !InBar && Mode.Launcher && Quick?.Past == true;
 
     // right of Help: Rewards for a signed-in player; then Donate, for a signed-in player while the page is on: a link once the player has played the server's threshold, else greyed out; asked again on each page (the service keeps the answer a minute)
     protected override async Task OnParametersSetAsync() => await ReadDonate();

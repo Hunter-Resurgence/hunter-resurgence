@@ -18,7 +18,7 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
         "discord_veteran_at", "steam_web_api_key", "steam_app_id", "cloudflare_api_token", "cloudflare_zone_id", "attestation", "attestation_service", "attestation_service_secret_file"];
 
     /// <summary>The keys read at each use from the settings in force (the state's, <see cref="Replay.Configure"/>, or <see cref="Replay.Game.Cfg"/>) that log no line of their own: a change is logged by name only (some hold a secret).</summary>
-    static readonly string[] Reread = ["event", "event_community_divisor", "all_licenses", "unlimited_ammo", "unlimited_fuel", "default_inventory_capacity", "playtime_since", "avatar_uploads", "avatar_uploads_dir", "images_dir",
+    static readonly string[] Reread = ["addons", "content_sign_in", "event", "event_community_divisor", "all_licenses", "unlimited_ammo", "unlimited_fuel", "default_inventory_capacity", "playtime_since", "avatar_uploads", "avatar_uploads_dir", "images_dir",
         "game_build", "link_discord", "review_webhook", "signup_webhook", "trophy_feed", "news_webhook", "upload_account_files", "upload_account_bytes", "upload_total_bytes", "upload_min_free_bytes", "picture_link_hosts",
         "geoip_file", "natpt_clients_file", "mission_texts_dir", "item_texts_dir", "page_texts_dir", "backup_store"];
 
@@ -34,8 +34,9 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
         appliedMinLauncher = state.GameDirectMinLauncher is { } min ? JsonValue.Create(min.ToString(3)).ToJsonString() : null,
         appliedMinHunt = state.MinLauncher is { } minHunt ? JsonValue.Create(minHunt.ToString(3)).ToJsonString() : null, appliedCompression = state.GameCompression ? "true" : "false", appliedDonation = state.Donation.ToJsonString(),
         appliedRename = state.RenameCooldownDays.ToString(System.Globalization.CultureInfo.InvariantCulture), appliedGuard = GuardJson(state.Guard.Config).ToJsonString(), appliedReadRefuse = state.ReadRefusePerDay.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    string? appliedEvent = loaded?.Raw?["event"]?.ToJsonString();
     string? appliedLinks = state.DailyLinksJson, appliedCompetitions = state.CompetitionsJson, appliedChecks = (ReferenceEquals(state.HarvestRules, HarvestRules.Off) ? HarvestRules.Normalize(null, null) : state.HarvestRules.Json).ToJsonString()  /* a State not given the settings: a file without them changes nothing */, appliedWriteLimits = state.WriteLimits.ToJsonString();
-    string? lastError;
+    (string Line, (DateTime, long)? File)? lastError;
 
     /// <summary>The session guard's settings as one value: the rules and the website's addresses are read, compared and published together (a request never sees the new peers with the old rules).</summary>
     static JsonObject GuardJson(GuardConfig c) => new() { ["rules"] = c.Modes.ToJson(), ["peers"] = new JsonArray([.. c.Peers.Select(n => (JsonNode?)JsonValue.Create(n.ToString()))]) };
@@ -48,9 +49,10 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
     /// in force stays (it is not read again until the file changes); a setting the catalogue refuses (an item, a species it lacks) is refused alone, as at the start; any other failure is logged and the file is read again at the next look.</summary>
     public void Check()
     {
+        (DateTime, long)? stamp = null;
         try
         {
-            if (Stamp(file) is not { } stamp || stamp == seen) return;  // gone for a moment (an editor replacing it), or unchanged
+            if ((stamp = Stamp(file)) is null || stamp == seen) return;  // gone for a moment (an editor replacing it), or unchanged
             seen = stamp;
             var next = Settings.Load(file, (long)state.Clock());  // the file as written passes the start's check, restart keys too, or nothing changes
             var (root, cfg) = (next.Raw!, next.Cfg);
@@ -69,8 +71,13 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
                 }
             }
             var directHost = (string?)start.Cfg["game_direct_host"];
-            if (!Same(inForce?.Raw?["event"], root["event"]))
+            if (root["event"]?.ToJsonString() is var eventText && eventText != appliedEvent)
+            {
+                appliedEvent = "failed";  // stays when the refill throws: the next look sets the file's event again, also when the edit is taken back
                 state.SetSeasonal(SeasonalEvent.Parse(cfg["event"]));  // before the sales, which name it; new hunts only; refills event_counts when the campaign's rule changed
+                appliedEvent = eventText;
+                foreach (var line in state.EventMissionLines()) Log(line);
+            }
             Apply("harvest_gm_bonus", "bonuses", cfg, state.LoadHarvestGmBonuses, ref applied);
             Apply("mission_reward_bonus", "mission bonuses", cfg, state.LoadMissionBonuses, ref appliedMissions);
             Apply("store_sales", "sales", cfg, n => { foreach (var line in state.LoadStoreSales(n)) Log(line); }, ref appliedSales);
@@ -117,8 +124,8 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
         {
             seen = null;  // not the file's fault (a read that failed, the database): the next look tries again
             var line = $"settings: not applied, every setting in force stays, tried again at the next look: {e.GetType().Name}: {e.Message}";
-            if (line != lastError) Log(line);  // a failure that persists is said once, not at every look
-            lastError = line;
+            if ((line, stamp) != lastError) Log(line);  // a failure that persists is said once for each edit of the file, not at every look
+            lastError = (line, stamp);
         }
     }
 

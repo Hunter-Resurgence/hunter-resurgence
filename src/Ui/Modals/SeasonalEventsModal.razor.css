@@ -1,4 +1,4 @@
-.events { position: absolute; top: 83px; left: calc(50% - 310px); box-sizing: border-box; width: var(--w-gamesettings); max-height: min(600px, calc(100vh - 103px)); padding: 20px; overflow-y: auto; }
+.events { position: absolute; top: 83px; left: max(1rem, 50% - 310px); box-sizing: border-box; width: min(var(--w-gamesettings), 100% - 2rem); max-height: min(600px, calc(100vh - 103px)); padding: 20px; overflow-y: auto; overflow-wrap: anywhere; }
 h1 { margin: 0 0 16px; font-size: 24px; line-height: 30px; font-weight: 400; color: #fff; }
 p { margin: 0 0 20px; font-size: 16px; line-height: 22px; color: var(--text-2); }
 .play { display: flex; align-items: center; gap: 8px; margin: 0 0 20px; font-size: 16px; line-height: 22px; color: var(--text-2); cursor: pointer; }
