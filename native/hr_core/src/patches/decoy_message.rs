@@ -3,7 +3,7 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 /// The "too close" message for a motion predator decoy next to an electronic caller said 400 m while the game refuses only inside the decoy's own distance (10 m): the message's script looks the number up
 /// as the electronic caller's, and the game cannot tell the two apart in that lookup. Only the number changes, never which placement is allowed.
 /// Three places are pointed at routines in one writable page. The start of the game's distance check keeps, in the page, which item's list of distances that check uses (the held item's). The number lookup of
-/// the message, asked for the electronic caller's distance after a check that used the decoys' list, asks for the decoys' distance instead. A number that would be cut to 0 (a distance below one metre)
+/// the message, asked for the electronic caller's distance after a check that used the decoys' list, asks for the decoys' distance instead. A number that would be cut to 0 (a distance below half a metre)
 /// reads 1. Every place is checked before anything is written; on any other exe or any other value nothing is written.
 #[derive(Debug, Clone, Copy)]
 pub struct DecoyMessage {
@@ -84,7 +84,7 @@ impl DecoyMessage {
         c.extend(d(u32::from(DECOY)));
         c.push(0xE9);
         c.extend(rel(page + Self::ASK + 30, 5, image + self.ask_site + 8));
-        // the game's float to whole number; 0 (a distance below one metre) becomes 1
+        // the game's float to whole number; 0 (a distance below half a metre) becomes 1
         c.push(0xE8);
         c.extend(rel(page + Self::ROUND, 5, image + self.to_whole));
         c.extend(h("85C0 7505 B801000000 C3"));
@@ -106,17 +106,35 @@ impl DecoyMessage {
             return Err("the routine could not be written".into());
         }
         // the record of the check first: alone it changes nothing the player sees
-        for (site, opcode, to, length) in [
-            (self.check_site, 0xE9, Self::CHECK, 7),
-            (self.ask_site, 0xE9, Self::ASK, 8),
-            (self.round_site, 0xE8, Self::ROUND, 5),
+        for (site, opcode, to, length, failed) in [
+            (
+                self.check_site,
+                0xE9,
+                Self::CHECK,
+                7,
+                "the jump from the distance check could not be written",
+            ),
+            (
+                self.ask_site,
+                0xE9,
+                Self::ASK,
+                8,
+                "the jump from the number lookup could not be written; only the record of the check is in place, the message is as before",
+            ),
+            (
+                self.round_site,
+                0xE8,
+                Self::ROUND,
+                5,
+                "the call for the rounding could not be written; the decoy's number is corrected, a distance below half a metre still reads 0",
+            ),
         ] {
             let site = image.wrapping_add(site);
             let mut jump = vec![opcode];
             jump.extend(rel(site, 5, page + to));
             jump.resize(length, 0x90);
             if !game.write(site, &jump) {
-                return Err("the jump to the routine could not be written".into());
+                return Err(failed.into());
             }
         }
         Ok(())
@@ -256,7 +274,15 @@ mod tests {
         // (writes that land, the words): the page first, then the three sites
         for (allowed, why) in [
             (0, "the routine could not be written"),
-            (2, "the jump to the routine could not be written"),
+            (1, "the jump from the distance check could not be written"),
+            (
+                2,
+                "the jump from the number lookup could not be written; only the record of the check is in place, the message is as before",
+            ),
+            (
+                3,
+                "the call for the rounding could not be written; the decoy's number is corrected, a distance below half a metre still reads 0",
+            ),
         ] {
             let mut game = game(IMAGE);
             game.writes_allowed = allowed;
