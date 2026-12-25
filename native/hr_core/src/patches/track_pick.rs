@@ -3,7 +3,7 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 /// The HunterMate takes the track the clue update chose, and the game chose it by `cos(angle) / distance` on the ground: a track at the feet, often out of the picture, won over the one the player looked at, and the click then
 /// took another track or nothing (#2401). This fix replaces the game's loop over the drawn tracks by a routine with another rule. A candidate is a drawn track within 3 m of the camera on the ground (the reach of the HunterMate)
 /// that the game's own view test puts in the picture. The lowest number wins: the angle from the middle of the picture to the nearest of its marks (none: the track's place on the ground), 10 degrees off for a track of the
-/// animal the player follows or of a wounded one as long as it is not collected, 2 degrees off for the choice of the frame before (so that two equal tracks do not take turns). No candidate: no choice.
+/// animal the player follows or of a wounded one as long as it is not collected, 2 degrees off for the choice of the frame before (so that two equal tracks do not take turns). While a heard animal call waits in the player's HunterMate, only tracks within 15 degrees of the middle are candidates, so that a click elsewhere answers the call. The 2 degrees of the last choice count here too, so it leaves only past 17 degrees and the choice does not blink at the limit. No candidate: no choice.
 /// Angles are compared as chords of the unit circle, which the routine has without a trigonometric function. A second write lets a track without a red hint go on to the game's outline and blink, which it left out before; and
 /// the old choice's blink mark is cleared on a change, or the game would leave that track outlined.
 /// The routine runs in the clue update only (one thread), writes the manager's choice and that mark, keeps its values on the stack and in a page it only reads.
@@ -71,17 +71,24 @@ impl TrackPick {
             ),
             // a player's followed animal (offset 6628)
             (2682270, "8B 89 E4 19 00 00 85 C9"),
+            // the player's HunterMate: at offset 64 behind the offsets 5620 and 1092
+            (763670, "8B 91 F4 15 00 00 39 BA 44 04 00 00"),
+            (4174544, "83 C1 40 8B C6"),
+            // its flag of a heard call that waits (offset 1820): set, read and cleared
+            (757864, "C6 85 1C 07 00 00 01"),
+            (758499, "80 BE 1C 07 00 00 00"),
+            (758590, "C6 86 1C 07 00 00 00"),
         ],
     };
 
     /// The size of the page: the numbers and the routine.
-    pub const SIZE: usize = CODE as usize + 538;
+    pub const SIZE: usize = CODE as usize + 627;
 
     /// The page at `page` for an image loaded at `image`: the numbers, then the routine.
     pub fn page(&self, image: u32, page: u32) -> Vec<u8> {
         let mut bytes = vec![0; CODE as usize];
-        // the reach squared, the chords of 10 and of 2 degrees, two, a record's place to metres (times, minus), one and minus one
-        let numbers: [f32; 8] = [
+        // the reach squared, the chords of 10 and of 2 degrees, two, a record's place to metres (times, minus), one and minus one, the chord of 15 degrees
+        let numbers: [f32; 9] = [
             9.0,
             0.174_311_49,
             0.034_904_81,
@@ -90,6 +97,7 @@ impl TrackPick {
             16384.0,
             1.0,
             -1.0,
+            0.261_052_37,
         ];
         for (at, value) in numbers.iter().enumerate() {
             bytes[at * 4..at * 4 + 4].copy_from_slice(&value.to_le_bytes());
@@ -107,12 +115,11 @@ impl TrackPick {
         let to =
             |from: u32, target: u32| rel(page.wrapping_add(from), 5, image.wrapping_add(target));
         [
-
             &h("51 52 83 EC 20 89 D5 8B BD 08 01 00 00 A1")[..],
             &of(16311804),
-            &h("8B 58 10 C7 04 24 00 00 00 00 C7 44 24 04 FF FF 7F 7F 31 C0 8B 0D"),
+            &h("8B 58 10 C7 04 24 00 00 00 00 C7 44 24 04 FF FF 7F 7F C7 44 24 18 00 00 00 00 31 C0 8B 0D"),
             &of(16311816),
-            &h("85 C9 74 14 8B 51 58 3B 51 5C 74 0C 8B 12 85 D2 74 06 8B 82 E4 19 00 00 89 44 24 08 3B BD 0C 01 00 00 0F 84 25 01 00 00 8B 37 83 C7 04 F3 0F 10 46 10 F3 0F 59 05"),
+            &h("85 C9 74 40 8B 51 58 3B 51 5C 74 38 8B 12 85 D2 74 32 8B 82 E4 19 00 00 8B 92 F4 15 00 00 85 D2 74 22 8B 92 44 04 00 00 85 D2 74 18 8B 52 40 85 D2 74 11 80 BA 1C 07 00 00 00 74 08 C7 44 24 18 01 00 00 00 89 44 24 08 3B BD 0C 01 00 00 0F 84 4A 01 00 00 8B 37 83 C7 04 F3 0F 10 46 10 F3 0F 59 05"),
             &at(16),
             &h("F3 0F 5C 05"),
             &at(20),
@@ -125,25 +132,29 @@ impl TrackPick {
             &h("F3 0F 11 4C 24 14 F3 0F 5C 83 58 02 00 00 F3 0F 5C 8B 60 02 00 00 F3 0F 59 C0 F3 0F 59 C9 F3 0F 58 C1 0F 2F 05"),
             &at(0),
             &h("73 8C 89 F0 E8"),
-            &to(254, 2513120),
+            &to(306, 2513120),
             &h("84 C0 74 81 F3 0F 10 3D"),
             &at(28),
             &h("8B 4E 58 8B 56 5C 39 D1 75 28 FF 35"),
             &of(16311876),
             &h("8D 44 24 10 E8"),
-            &to(291, 5355808),
+            &to(343, 5355808),
             &h("F3 0F 11 44 24 10 F3 0F 10 3D"),
             &at(28),
-            &h("8D 44 24 0C E8 A4 00 00 00 EB 12 8B 01 85 C0 74 05 E8 97 00 00 00 83 C1 08 39 D1 75 EE F3 0F 10 05"),
+            &h("8D 44 24 0C E8 C9 00 00 00 EB 12 8B 01 85 C0 74 05 E8 BC 00 00 00 83 C1 08 39 D1 75 EE F3 0F 10 05"),
             &at(12),
-            &h("F3 0F 58 FF F3 0F 5C C7 0F 57 C9 F3 0F 5F C1 F3 0F 51 C0 8B 46 38 85 C0 74 1D 83 7E 28 00 75 17 3B 44 24 08 74 09 83 B8 34 12 00 00 00 74 08 F3 0F 5C 05"),
+            &h("F3 0F 58 FF F3 0F 5C C7 0F 57 C9 F3 0F 5F C1 F3 0F 51 C0 83 7C 24 18 00 74 1E 0F 28 C8 3B 74 24 24 75 08 F3 0F 5C 0D"),
+            &at(8),
+            &h("0F 2F 0D"),
+            &at(32),
+            &h("0F 87 F5 FE FF FF 8B 46 38 85 C0 74 1D 83 7E 28 00 75 17 3B 44 24 08 74 09 83 B8 34 12 00 00 00 74 08 F3 0F 5C 05"),
             &at(4),
             &h("3B 74 24 24 75 08 F3 0F 5C 05"),
             &at(8),
-            &h("0F 2F 44 24 04 0F 83 DD FE FF FF F3 0F 11 44 24 04 89 34 24 E9 CF FE FF FF 8B 04 24 83 C4 20 5A 59 89 82 20 01 00 00 39 C8 74 0B 85 C9 74 07 81 61 08 FF EF FF FF F3 0F 10 05"),
+            &h("0F 2F 44 24 04 0F 83 B8 FE FF FF F3 0F 11 44 24 04 89 34 24 E9 AA FE FF FF 8B 04 24 83 C4 20 5A 59 89 82 20 01 00 00 39 C8 74 0B 85 C9 74 07 81 61 08 FF EF FF FF F3 0F 10 05"),
             &at(24),
             &h("E9"),
-            &to(478, 2679504),
+            &to(567, 2679504),
             &h("F3 0F 10 00 F3 0F 10 48 04 F3 0F 10 50 08 F3 0F 5C 83 58 02 00 00 F3 0F 5C 8B 5C 02 00 00 F3 0F 5C 93 60 02 00 00 0F 28 D8 F3 0F 59 9B 48 02 00 00 0F 28 E1 F3 0F 59 A3 4C 02 00 00 F3 0F 58 DC 0F 28 E2 F3 0F 59 A3 50 02 00 00 F3 0F 58 DC F3 0F 59 C0 F3 0F 59 C9 F3 0F 59 D2 F3 0F 58 C1 F3 0F 58 C2 F3 0F 51 C0 0F 57 E4 F3 0F 5C E3 F3 0F 5E E0 F3 0F 5F FC C3"),
         ]
         .concat()
@@ -381,6 +392,10 @@ mod tests {
             let mut players = vec![0u32; 1];
             let mut characters = vec![0u32; 0x60 / 4];
             let mut player = vec![0u32; PLAYER_WORDS];
+            // the player's way to his HunterMate, any step of which may be missing
+            let mut holder = vec![0u32; 0x448 / 4];
+            let mut slot = vec![0u32; 0x44 / 4];
+            let mut mate = vec![0u32; 0x720 / 4];
             let animals = [
                 vec![0u32; ANIMAL_WORDS],
                 vec![0u32; ANIMAL_WORDS],
@@ -397,7 +412,7 @@ mod tests {
             characters[0x58 / 4] = address(&players);
 
             let mut dice = Dice(2401);
-            let (mut none, mut cleared) = (0, 0);
+            let (mut none, mut cleared, mut gated) = (0, 0, 0);
             for view in 0..3000 {
                 let eye = [
                     dice.between(5991.0, 6009.0),
@@ -419,6 +434,13 @@ mod tests {
                 let has_player = dice.below(20) != 0;
                 characters[0x5C / 4] = address(&players) + if has_player { 4 } else { 0 };
 
+                let broken = dice.below(12);
+                let calls = dice.below(2) == 1;
+                player[0x15F4 / 4] = if broken == 0 { 0 } else { address(&holder) };
+                holder[0x444 / 4] = if broken == 1 { 0 } else { address(&slot) };
+                slot[0x40 / 4] = if broken == 2 { 0 } else { address(&mate) };
+                mate[0x71C / 4] = u32::from(calls);
+                let waiting = calls && broken > 2 && has_player;
                 let count = [0, 1, 2, 5, 40, 100][dice.below(6) as usize];
                 let mut records = vec![[0u32; 41]; count];
                 let mut points = vec![[[0u32; 3]; 6]; count];
@@ -493,9 +515,13 @@ mod tests {
                     });
                     let mine = !collected && (*owner == 2 || *owner == 1 && follows && has_player);
                     let off = |degrees: f32| 2.0 * (degrees.to_radians() / 2.0).sin();
-                    let rank = (2.0 - 2.0 * cos).max(0.0).sqrt()
-                        - if mine { off(10.0) } else { 0.0 }
+                    let angle = (2.0 - 2.0 * cos).max(0.0).sqrt()
                         - if list[i] == old { off(2.0) } else { 0.0 };
+                    if waiting && angle > off(15.0) {
+                        gated += 1;
+                        continue;
+                    }
+                    let rank = angle - if mine { off(10.0) } else { 0.0 };
                     ranks.push((rank, list[i]));
                 }
                 ranks.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -519,7 +545,10 @@ mod tests {
                 }
                 none += u32::from(want == 0);
             }
-            assert!(none > 300 && cleared > 300, "{none} {cleared}");
+            assert!(
+                none > 300 && cleared > 300 && gated > 300,
+                "{none} {cleared} {gated}"
+            );
         }
     }
 }

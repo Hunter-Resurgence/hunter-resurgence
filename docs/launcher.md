@@ -245,7 +245,7 @@ Real today:
 
   <a id="track-jam-patch"></a>**The track jam patch** (`track_jam`, [hr-core.md](hr-core.md), issue #2401), applied at every start of the known exe (no setting). Where many tracks lie close together, the game no longer lets them take their ground marks from each other: tracks of other animals are drawn only as far as the marks allow, so near ones and those of a wounded or followed animal stay.
 
-  <a id="track-choice-patch"></a>**The track choice patch** (`track_pick`, [hr-core.md](hr-core.md), issue #2401), applied at every start of the known exe (no setting). The HunterMate takes the track within reach nearest to the middle of the screen, and that track blinks. In a crowd a click can more often take a track while an animal call is waiting.
+  <a id="track-choice-patch"></a>**The track choice patch** (`track_pick`, [hr-core.md](hr-core.md), issue #2401), applied at every start of the known exe (no setting). The HunterMate takes the track within reach nearest to the middle of the screen, and that track blinks. While a heard animal call waits, only a track near the middle of the screen is taken, so a click elsewhere answers the call.
 
   <a id="hint-places-patch"></a>**The hint places patch** (`hint_places`, [hr-core.md](hr-core.md), issue #2401), applied at every start of the known exe (no setting). Up to 127 red hints show at a time instead of 64. Where many clues without ground marks lie, some tracks can still have none.
 
