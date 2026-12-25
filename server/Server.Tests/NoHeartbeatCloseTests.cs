@@ -291,7 +291,7 @@ public class NoHeartbeatCloseTests : StateTestBase
             if (tick)
                 state.CloseStaleHunts();
             state.ConnectReply(B);  // the slow start's connect
-            Kill(81);
+            Kill(tick ? 83 : 81);  // an animal of its own each round: an equal heartbeat would be the one before sent again (#2375)
             using var con = state.Store.Open(B);
             var rows = con.Rows("SELECT id, reserve, location_id, end_ts FROM expeditions WHERE account_id = $a AND id > ? ORDER BY id", id);
             Assert.Single(rows);  // no second hunt with the sample's lodge
