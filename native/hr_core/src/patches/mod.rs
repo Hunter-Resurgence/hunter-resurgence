@@ -20,6 +20,7 @@ pub mod content_folder;
 pub mod crash_redirect;
 pub mod cupid_arrow;
 pub mod day_end;
+pub mod dead_birds;
 pub mod decompression;
 pub mod decoy_message;
 pub mod device_lost;
@@ -215,6 +216,7 @@ pub fn apply_all(
     );
     fix!("stand_pickup", stand_pickup::StandPickup::KNOWN.apply(game),);
     fix!("left_player", left_player::LeftPlayer::KNOWN.apply(game),);
+    fix!("dead_birds", dead_birds::DeadBirds::KNOWN.apply(game),);
     if start.frameless {
         fix!(
             "frameless_start",
@@ -375,6 +377,7 @@ mod tests {
             confirm_score::ConfirmScore,
             cupid_arrow::CupidArrow,
             day_end::DayEnd,
+            dead_birds::DeadBirds,
             decoy_message::DecoyMessage,
             device_lost::DeviceLost,
             dog_answer::DogAnswer,
@@ -450,7 +453,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 59);
+        assert_eq!(fixes.len(), 60);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
