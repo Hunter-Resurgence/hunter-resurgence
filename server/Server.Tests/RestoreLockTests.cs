@@ -61,6 +61,10 @@ public class RestoreLockTests : StateTestBase, IAsyncLifetime
         await Keep(other, otherCookie, "theirs.zip").WaitAsync(TimeSpan.FromSeconds(20));
         await Task.Run(() => Uploads.Delete(other)).WaitAsync(TimeSpan.FromSeconds(20));
         Assert.True(Uploads.Busy(player));  // the player's own delete is told to wait
+        (string, string)[] headers = [("Content-Type", "application/zip"), ("X-Requested-With", "XMLHttpRequest"), ("Cookie", "hr_session=" + cookie)];
+        var upload = await server.SendAsync("POST", "web.test", "/account/restore", headers, File.ReadAllBytes(TestZip.Own().Reply("more.json", "/v1/More", "{}").Write(tmp, "more.zip")))
+            .WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.Equal(429, upload.Status);  // the player's own upload is told to wait too, at once
         var again = Task.Run(() => Uploads.Approve(id));
         await Task.Delay(300);
         Assert.False(again.IsCompleted);  // one approval of the zip at a time
@@ -79,5 +83,32 @@ public class RestoreLockTests : StateTestBase, IAsyncLifetime
         Assert.Equal("restored", Uploads.Approve(id).Kind);
         Assert.True(state.Store.AccountExists(1001));
         Assert.Null(pictures.Stat(1001, "left.jpg"));
+    }
+
+    [Fact]
+    public async Task TestASecondZipApprovedDuringTheFirstReadsWhatTheFirstLeft()
+    {
+        var (player, cookie) = SignedIn("player", "76561190000000000");
+        var first = await Keep(player, cookie, "mine.zip");
+        (string, string)[] headers = [("Content-Type", "application/zip"), ("X-Requested-With", "XMLHttpRequest"), ("Cookie", "hr_session=" + cookie)];
+        await server.SendAsync("POST", "web.test", "/account/restore", headers, File.ReadAllBytes(TestZip.Own().Reply("more.json", "/v1/More", "{}").Write(tmp, "more.zip")));
+        long second;
+        using (var con = state.Store.Open(player)) second = (long)con.Scalar("SELECT MAX(id) FROM uploads WHERE account_id = $a")!;
+        Assert.NotEqual(first, second);
+        using var reached = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        store.BeforeList = account =>
+        {
+            if (account != player || reached.IsSet) return;
+            reached.Set();
+            release.Wait(TimeSpan.FromSeconds(60));
+        };
+        var one = Task.Run(() => Uploads.Approve(first));
+        Assert.True(reached.Wait(TimeSpan.FromSeconds(30)));
+        var two = Task.Run(() => Uploads.Approve(second));
+        await Task.Delay(300);
+        release.Set();
+        Assert.Equal("restored", (await one).Kind);
+        Assert.NotEqual("invalid", (await two).Kind);  // not "the kept zip cannot be read": its files moved with the account
     }
 }

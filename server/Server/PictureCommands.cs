@@ -18,6 +18,8 @@ public sealed class PictureCommand(bool writes, PictureCommand.Load load, Func<P
 
     public Load Loading => load;
 
+    static string Shown(string? text) => State.Printable(text, int.MaxValue, '?');  // client text on the operator's terminal
+
     /// <summary>The exit code. A refusal is one line on the error stream and code 1.</summary>
     public async Task<int> RunAsync(Context context)
     {
@@ -57,7 +59,7 @@ public sealed class PictureCommand(bool writes, PictureCommand.Load load, Func<P
             {
                 var done = c.Claims().Revoke(Account(c, target), delete, force, apply, reason, c.Uploads());
                 foreach (var (kind, n) in done.Counts) c.Out.WriteLine($"{kind}: {n}");
-                if (done.Status != 200) throw new Refused($"refused: {done.Message}");
+                if (done.Status != 200) throw new Refused($"refused: {Shown(done.Message)}");
                 c.Out.WriteLine(done.Message);
             });
         }
@@ -99,7 +101,7 @@ public sealed class PictureCommand(bool writes, PictureCommand.Load load, Func<P
         return Of(true, c =>
         {
             var done = c.Claims().Claim(Account(c, a[0]), a[1], useOldName: !keep, confirmOverwrite: true, byOperator: true);
-            if (done.Kind != "restored") throw new Refused($"refused: {done.Message}");
+            if (done.Kind != "restored") throw new Refused($"refused: {Shown(done.Message)}");
             c.Out.WriteLine(done.Message);
         });
     }
@@ -127,8 +129,8 @@ public sealed class PictureCommand(bool writes, PictureCommand.Load load, Func<P
     static void Restored(Action import)
     {
         try { import(); }
-        catch (RestoreException e) { throw new Refused($"refused: {e.Message}"); }
-        catch (IOException e) { throw new Refused($"cannot read: {e.Message}"); }
+        catch (RestoreException e) { throw new Refused($"refused: {Shown(e.Message)}"); }
+        catch (IOException e) { throw new Refused($"cannot read: {Shown(e.Message)}"); }
     }
 
     // `review list | approve <id> | reject <id>`: 12 is a kept zip, c12 a claim, n2000000001 a rename, r2000000001-1a2b3c4d a refused zip
@@ -156,7 +158,7 @@ public sealed class PictureCommand(bool writes, PictureCommand.Load load, Func<P
         if (a is ["reject", var r, .. var why] && Id(r)) reason = string.Join(' ', why);
         else if (!(a is ["list"] || (a is ["approve", var n, .. var opt] && opt is [] or ["--keep-handle"] && Id(n)))) return null;
         // only an approval of a kept zip or a claim writes pictures
-        return Of(a[0] == "approve" && renameOf is null && refusedId is null, c =>
+        return Of(a[0] == "approve" && renameOf is null && refusedId is null || a[0] == "reject" && renameOf is null, c =>
         {
             var state = c.State;
             var (uploads, claims) = (c.Uploads(), c.Claims());
@@ -172,13 +174,13 @@ public sealed class PictureCommand(bool writes, PictureCommand.Load load, Func<P
                 case "list":
                     var kept = uploads.List();
                     foreach (var p in kept)
-                        c.Out.WriteLine($"{p.Id}\taccount {p.Account}\tuser id {p.UserId}\thandle {p.Handle ?? "(unreadable)"}\t{DateTimeOffset.FromUnixTimeSeconds(p.Ts):u}\t{(p.SteamMatch ? "steam id matches" : "steam id does not match")}\t{p.Note}");
+                        c.Out.WriteLine($"{p.Id}\taccount {p.Account}\tuser id {p.UserId}\thandle {Shown(p.Handle ?? "(unreadable)")}\t{DateTimeOffset.FromUnixTimeSeconds(p.Ts):u}\t{(p.SteamMatch ? "steam id matches" : "steam id does not match")}\t{Shown(p.Note)}");
                     var waiting = claims.Waiting();
                     var refusedZips = uploads.ListRefused();
                     foreach (var z in refusedZips)
-                        c.Out.WriteLine($"{z.Id}\trefused\taccount {z.Account}\thandle {z.Handle ?? "(deleted)"}\t{DateTimeOffset.FromUnixTimeSeconds(z.Ts):u}\t{z.Size} bytes\t{z.Reason}");
+                        c.Out.WriteLine($"{z.Id}\trefused\taccount {z.Account}\thandle {Shown(z.Handle ?? "(deleted)")}\t{DateTimeOffset.FromUnixTimeSeconds(z.Ts):u}\t{z.Size} bytes\t{Shown(z.Reason)}");
                     foreach (var w in waiting)
-                        c.Out.WriteLine($"c{w.Id}\tclaim\taccount {w.Account}\tarchived {w.Uid}\thandle {w.Handle}\thunterscore {w.Hunterscore}\t{DateTimeOffset.FromUnixTimeSeconds(w.Ts):u}\t{(w.BackupRestored ? "backup restored\t" : "")}{w.Note}"
+                        c.Out.WriteLine($"c{w.Id}\tclaim\taccount {w.Account}\tarchived {w.Uid}\thandle {Shown(w.Handle)}\thunterscore {w.Hunterscore}\t{DateTimeOffset.FromUnixTimeSeconds(w.Ts):u}\t{(w.BackupRestored ? "backup restored\t" : "")}{Shown(w.Note)}"
                                         + (w.EarlierBan is { } earlier ? $"\tsteam id banned before: {earlier}" : ""));
                     var banTries = state.Store.BanAttempts();
                     foreach (var (steam, attempts, last) in banTries)
@@ -206,12 +208,12 @@ public sealed class PictureCommand(bool writes, PictureCommand.Load load, Func<P
                     if (isClaim)
                     {
                         var claimed = claims.Approve(id, keep);
-                        if (claimed.Kind != "restored") throw new Refused($"refused: {claimed.Message}");
+                        if (claimed.Kind != "restored") throw new Refused($"refused: {Shown(claimed.Message)}");
                         c.Out.WriteLine(claimed.Message);
                         break;
                     }
                     var done = uploads.Approve(id, keepHandle: keep);
-                    if (done.Kind != "restored") throw new Refused($"refused: {done.Message}");
+                    if (done.Kind != "restored") throw new Refused($"refused: {Shown(done.Message)}");
                     c.Out.WriteLine($"approved {id}, account {zipAccount}");
                     c.Out.WriteLine(done.Message);
                     c.Out.Write(done.Report);
@@ -266,7 +268,7 @@ public sealed class PictureCommand(bool writes, PictureCommand.Load load, Func<P
                     return Task.FromResult(0);
                 }
                 foreach (var r in rows)
-                    c.Out.WriteLine($"{r.Id}\taccount {r.Account}\thandle {r.Handle}\t{Time(r.Ts)}\t{r.State}{(r.Imported ? " imported" : "")}\t{r.Size} bytes\t{r.Name}\t{r.Path ?? "-"}\t"
+                    c.Out.WriteLine($"{r.Id}\taccount {r.Account}\thandle {r.Handle}\t{Time(r.Ts)}\t{r.State}{(r.Imported ? " imported" : "")}\t{r.Size} bytes\t{Shown(r.Name)}\t{r.Path ?? "-"}\t"
                                     + (r.Proposed is { } p ? $"proposed kill {p.Kill}: {p.Animal}, {p.Reserve}, {Time(p.Time)}, score {p.Score}{(p.HasPicture ? ", has a picture" : "")}" : "no proposed kill")
                                     + (r.Candidates.Count > 0 ? "\tfits: " + string.Join("; ", r.Candidates.Select(k => $"kill {k.Kill} ({k.Animal}, {k.Reserve}, {Time(k.Time)}{(k.HasPicture ? ", has a picture" : "")})")) : ""));
                 if (rows.Count == 0) c.Out.WriteLine("no trophy shots wait for review");

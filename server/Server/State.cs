@@ -239,7 +239,8 @@ public sealed partial class State
         con.Begin();
         // a late heartbeat reopens the hunt a stale close ended at its last heartbeat, or at its start when it had none (every other close ends elsewhere);
         // its statistics are counted again when it closes, and its distance is the walk measured up to then, which goes on
-        con.Exec("UPDATE expeditions SET end_ts = NULL, stats = NULL, distance = NULL WHERE account_id = $a AND (end_ts = last_seen OR last_seen IS NULL AND end_ts = start_ts)"
+        // held_reported: a hunt an older server stored (NULL) goes on under this one, so it may get its hunt line (HoldReport.cs)
+        con.Exec("UPDATE expeditions SET end_ts = NULL, stats = NULL, distance = NULL, held_reported = COALESCE(held_reported, 0) WHERE account_id = $a AND (end_ts = last_seen OR last_seen IS NULL AND end_ts = start_ts)"
                  + " AND id = (SELECT MAX(id) FROM expeditions WHERE account_id = $a)");
         if (standingAt is { } at)
             Walk(con, now, at);
@@ -854,11 +855,31 @@ public sealed partial class State
     // ponytail: one lock object per account ever seen, never pruned; a few thousand objects
     internal object PhotoLock(long account) => photoLocks.GetOrAdd(account, _ => new());
 
-    readonly System.Collections.Concurrent.ConcurrentDictionary<long, Lock> restoreLocks = new();
+    readonly System.Collections.Concurrent.ConcurrentDictionary<long, AccountGate> restoreLocks = new();
 
     /// <summary>Held, for the whole of it, by whatever restores, revokes or deletes an account (#1863): one of them at a time for one account, while other accounts go on. A restore takes it for the account and for the user id it restores,
-    /// the lower number first. Taken before <see cref="PhotoLock"/> and before the decision locks of <see cref="Uploads"/> and <see cref="Claims"/>, which are never held over a call of the picture store or of a picture link.</summary>
-    internal Lock RestoreLock(long account) => restoreLocks.GetOrAdd(account, _ => new());
+    /// the lower number first. Taken before <see cref="PhotoLock"/> and before the decision locks of <see cref="Uploads"/> and <see cref="Claims"/>, which are never held over a call of the picture store or of a picture link.
+    /// Only the operator's commands wait for it: a request of a player never does (<see cref="PlayerHold"/>).</summary>
+    internal AccountGate RestoreLock(long account) => restoreLocks.GetOrAdd(account, _ => new());
+
+    /// <summary>A restore, revoke or delete of the account is at work (on another thread).</summary>
+    internal bool Restoring(long account) => RestoreLock(account).Held;
+
+    /// <summary>A lock of the account that a restore or delete can hold (the picture lock, the shot lock), for a request of a player: null, at once, while one is at work, so that no request waits for it.
+    /// Another writer's short hold is waited out, looking again for a restore meanwhile.</summary>
+    internal Hold? PlayerHold(long account, object gate)
+    {
+        do
+            if (Restoring(account))
+                return null;
+        while (!Monitor.TryEnter(gate, 20));
+        return new Hold(gate);
+    }
+
+    internal readonly struct Hold(object gate) : IDisposable
+    {
+        public void Dispose() => Monitor.Exit(gate);
+    }
 
     /// <summary>Store an upload in <see cref="Photos"/> as <see cref="PhotoName"/>, once; return the file name, null if the id is unknown, the part (the picture or its thumbnail) is stored already with other bytes, or `admit` says no.
     /// All under <see cref="PhotoLock"/> of the photo's owner: the row is read, a part stored already with these very bytes (the game's retry of an upload whose reply it lost, or the upload of the same part that got there first) returns its name,
@@ -871,7 +892,7 @@ public sealed partial class State
     public string? SavePhoto(Db con, long photoId, byte[] data, Func<bool, Action?> admit, string part = "")
     {
         var account = con.Account!.Value;
-        lock (PhotoLock(account))
+        using var pictures = PlayerHold(account, PhotoLock(account)) ?? throw new AccountBusyException();
         {
             var row = con.Rows("SELECT photo_type, file FROM photos WHERE account_id = $a AND id = ?", photoId).FirstOrDefault();
             if (row is null || row[0] is string)  // photo_type comes from the heartbeat: a string could carry a path
@@ -1030,7 +1051,8 @@ public sealed partial class State
     readonly Dictionary<int, JsonObject> reserveData = new();
     /// <summary>Admin spawner entries (spawn.json), added to the connect reply.</summary>
     public readonly Spawner Spawns;
-    readonly JsonArray ethicalAmmo;
+    readonly JsonArray ethicalAmmo;  // the facts file's permitted ammo by species id (Facts.AmmoTable), the connect's `ethical`
+    readonly System.Collections.Concurrent.ConcurrentDictionary<long, bool> unruled = new();  // species without a `species_rules` row that were logged
     /// <summary>The seasonal event the operator set (settings.json `event`); null: none. <see cref="SetSeasonal"/> changes it.</summary>
     public SeasonalEvent? Seasonal => eventInForce.Event;
     /// <summary>settings.json `all_licenses`: every species is licensed on connect and every license item of the catalogue is owned without end
@@ -1238,15 +1260,17 @@ public sealed partial class State
             if (info["fitItems"] is JsonArray listed && (items.GetValueOrDefault(id) ?? installItems.GetValueOrDefault(id))?["fit"] is JsonObject catalogued)
                 foreach (var weapon in catalogued.SelectMany(g => Arr(g.Value)).Select(w => w!["id"]).Where(w => !listed.Any(l => Py.Eq(l, w))).ToList())
                     listed.Add(C(weapon));
-        // permitted ammo per species id, all species (species_ammo is the reserve's subset)
-        ethicalAmmo = G(connect, "ethical", null) as JsonArray ?? new JsonArray();
-        // a species the connect lists with no ammo (the event creatures, in a sample from before the event) is permitted what the facts file says, not every ammo
-        foreach (var (id, ammo) in this.facts.SpeciesAmmo)
-        {
-            if (!this.facts.HasSpecies(id, [])) continue;  // an add-on's species: only the connect of a hunt that has it lists it (AddAddonSpecies)
-            while (ethicalAmmo.Count <= id) ethicalAmmo.Add(new JsonArray());
-            if (!Py.Truthy(ethicalAmmo[id])) ethicalAmmo[id] = new JsonArray([.. ammo.Select(a => (JsonNode?)a)]);
-        }
+        // permitted ammo per species id, all species (species_ammo is the reserve's subset): the facts file's, whatever the sample lists or lacks
+        ethicalAmmo = this.facts.AmmoTable();
+        // an add-on's species: only the connect of a hunt that has it lists it (AddAddonSpecies), wherever its id stands
+        var told = (JsonArray)ethicalAmmo.DeepClone();
+        foreach (var addon in this.facts.Addons.Values.Where(a => a.Species < told.Count))
+            told[addon.Species] = new JsonArray();
+        while (told.Count > 0 && !this.facts.HasSpecies(told.Count - 1, [])) told.RemoveAt(told.Count - 1);
+        connect["ethical"] = told;
+        // a species of the catalogue the facts file has no row for is named now, not at its first kill
+        foreach (var id in species.Keys.Order())
+            HasAmmoRow(this.facts.Folded(id) % 100);
         var avatarUrl = Py.Str(G(AccountTemplate(), "avatar_url", ""));
         var (scheme, netloc) = SchemeNetloc(avatarUrl);
         // the sample account's picture is `<base>/256/<id>.png`: where an uploaded avatar is fetched from when `avatar_uploads` is unset (AvatarFetchUrl); every picture this server hands out is on its own host (MediaUrl)
@@ -1443,12 +1467,24 @@ public sealed partial class State
         : (null, "hunt");
 
     /// <summary>The permitted ammo of a species by its id (a non-typical id uses the typical one's list): the event's list for an animal that event possesses (<paramref name="possessedBy"/>, <see cref="KindOf"/>,
-    /// <see cref="Facts.EventEthical"/>), else its connect `ethical` list (an add-on species past that list: its `species_rules`); null if it has none (the dogs): no rule.</summary>
-    JsonArray? Allowed(JsonNode? sp, string? possessedBy) =>
-        sp is null ? null
-        : possessedBy is not null && facts.EventEthical(possessedBy) is { } ev ? ev.Ammo
-        : Mod100(sp) < ethicalAmmo.Count && ethicalAmmo[(int)Mod100(sp)] is JsonArray { Count: > 0 } a ? a
-        : !facts.HasSpecies(Mod100(sp), []) && facts.SpeciesAmmo.GetValueOrDefault((int)Mod100(sp)) is { } own ? new JsonArray([.. own.Select(x => (JsonNode?)x)]) : null;
+    /// <see cref="Facts.EventEthical"/>), else the facts file's list of the species. Null if the species has none by design (`no_rule`: the dogs, ...): the ammunition is not judged. Empty if the file has no row for it (<see cref="HasAmmoRow"/>): nothing is permitted.</summary>
+    JsonArray? Allowed(JsonNode? sp, string? possessedBy)
+    {
+        if (sp is null) return null;
+        if (possessedBy is not null && facts.EventEthical(possessedBy) is { } ev) return ev.Ammo;
+        var id = Mod100(sp);
+        if (!HasAmmoRow(id)) return [];  // a gap in the file refuses, it never permits everything
+        return ethicalAmmo[(int)id] is JsonArray { Count: > 0 } a ? a : null;
+    }
+
+    /// <summary>Whether the facts file has a `species_rules` row for the species; one it lacks is logged, once, to stderr (a command's stdout is its JSON). No ammunition is permitted on it (<see cref="Allowed"/>).</summary>
+    bool HasAmmoRow(long id)
+    {
+        if (facts.SpeciesAmmo.ContainsKey((int)id)) return true;
+        if (unruled.TryAdd(id, true))
+            Console.Error.WriteLine($"harvest rule: species {id} {SpeciesName(JsonValue.Create(id))} has no row in the facts file (species_rules): no ammunition is permitted on it");
+        return false;
+    }
 
     /// <summary>Whether <paramref name="ammo"/> is in <paramref name="allowed"/>. The one rule the kills are judged by and the store shows.</summary>
     static bool Permits(JsonArray allowed, JsonNode? ammo) => allowed.Any(a => Py.Eq(a, ammo));
@@ -1479,7 +1515,7 @@ public sealed partial class State
         };
         // ponytail: one message template for every species
         var names = string.Join(", ", allowed.Select(i => Lookup(items, i) is JsonObject permitted ? Py.Str(ItemTexts.Name(lang, permitted) ?? "") : ""));
-        var message = InboxTexts.Say(lang, "ammo", SpeciesName(sp) is { } species ? ItemTexts.Species(lang, Py.L(sp), species).Split(" (")[0] : name, names);
+        var message = InboxTexts.Say(lang, "ammo", SpeciesName(sp) is { } species ? ItemTexts.Species(lang, Py.L(sp), species).Split(" (")[0] : name, names.Length > 0 ? names : "-");  // "-": a species nothing is permitted on
         return (toast, message, new(reason, Py.IsInt(hit["ammunition_id"]) ? Py.L(hit["ammunition_id"]) : null, basis));
     }
 
@@ -2083,7 +2119,7 @@ public sealed partial class State
             // the hunt the launch selected, closed at its start because the game's connect came more than NoHeartbeatTimeout after it (a slow start; the timer may have done it): this connect is its own, so it is taken
             // back as the open hunt it was before #1861, with its reserve and start. One that had connected before (`connection` set) was a game that died while loading: the connect is a new start
             if (tutorial is null)  // a tutorial opens no hunt: the timed-out one stays closed at its start
-                con.Exec("UPDATE expeditions SET end_ts = NULL, stats = NULL, distance = NULL WHERE account_id = $a AND last_seen IS NULL AND end_ts = start_ts AND connection IS NULL"
+                con.Exec("UPDATE expeditions SET end_ts = NULL, stats = NULL, distance = NULL, held_reported = COALESCE(held_reported, 0) WHERE account_id = $a AND last_seen IS NULL AND end_ts = start_ts AND connection IS NULL"
                          + " AND id = (SELECT MAX(id) FROM expeditions WHERE account_id = $a)");
             // bought or granted between hunts: this reply carries the items; the balance (update 15) still comes
             // with the first heartbeat
@@ -2097,7 +2133,7 @@ public sealed partial class State
             else
             {
                 var lodge = connect["expedition"]!["lodge"];
-                expeditionId = con.Insert("INSERT INTO expeditions (account_id, location_id, start_ts, first_event) VALUES ($a, ?, ?, ?)",
+                expeditionId = con.Insert("INSERT INTO expeditions (account_id, location_id, start_ts, first_event, held_reported) VALUES ($a, ?, ?, ?, 0)",
                                           lodge, Clock(), LastEvent(con));
                 (locationId, reserve) = (C(lodge), null);
             }
@@ -2207,7 +2243,7 @@ public sealed partial class State
         // connect of a joiner takes his host's decision (HostDecision), whatever the joiner's own setting is; any other first connect decides by the player's own.
         // The decision's `Event` is the hunt's event, the fallback of its kills whose coat proves nothing (KindOf, HuntEvent): this reply's `ethical` carries that event's list (silver) for the species it names, its possessed
         // versions and its creatures, until a tutorial ends the hunt's judging by it; a species the event does not name (a roe deer) keeps its normal list, and without the event no species but the creatures
-        // (`species_rules`) gets silver. So the game's hints agree with the fallback of its animals for the whole hunt
+        // gets silver. So the game's hints agree with the fallback of its animals for the whole hunt
         SeasonalEvent? sent = null;  // the event the hunt sent
         var thisLaunch = session is null ? null : Store.LaunchOf(session);
         var hasContent = HasSpeciesContent(account, thisLaunch);  // the launcher reported the game: it has the event's content (ClientSpecies.cs)
@@ -2485,7 +2521,7 @@ public sealed partial class State
             facts.Proves(sp!["id"], null, out var creature);
             if (eventName is null ? creature : facts.Possessing(sp["id"], eventName) is null) continue;
             if (!facts.HasSpecies(Py.L(sp["id"]) % 100, OfferedAddons)) continue;  // an add-on that is not on offer is on no page
-            if (Allowed(sp["id"], KindOf(sp["id"], null, new HuntRule(eventName)).Event) is { } allowed)
+            if (Allowed(sp["id"], KindOf(sp["id"], null, new HuntRule(eventName)).Event) is { Count: > 0 } allowed)
                 yield return (sp, allowed);
         }
     }
@@ -3048,7 +3084,7 @@ public sealed partial class State
     [
         ("tent", "Tent", TentDefine), ("caller", "Caller", new("ELECTRONIC_CALLER")), ("waterfowlblind", "Blind", new("WATERFOWL_BLIND")), ("groundblind", "Blind", new("GROUND_BLIND")),
         ("treestand", "Stand", new("TREE_STAND")), ("tripod", "Tripod", new("TRIPOD_STAND")), ("deployabletower", "Tower", new("DEPLOYABLE_HUNTING_TOWER")),
-        ("climbing", "Rope", new("CLIMBING_GEAR")),
+        ("climbing", "Rope", new("CLIMBING_GEAR")), ("decoy", "Decoy", new("_DECOY")),
     ];
 
     /// <summary>The map kind of a catalogue item (or an install definition), or null for an item the map does not show.</summary>
@@ -3064,7 +3100,7 @@ public sealed partial class State
         return null;
     }
 
-    /// <summary>`GET /account/placed`: the player's own placed tents, callers, blinds, stands, tripods, towers, climbing ropes and bait sites (barrels and feeders) that have a position and a reserve, `{items: [{id, reserve, kind, name, x, y}]}`: `id` the
+    /// <summary>`GET /account/placed`: the player's own placed tents, callers, blinds, stands, tripods, towers, climbing ropes, bait sites (barrels and feeders) and decoys that have a position and a reserve, `{items: [{id, reserve, kind, name, x, y}]}`: `id` the
     /// item's guid, `reserve` the web's number, `kind` one of <see cref="PlacedKinds"/>, `bait` (a bait barrel) or `feeder` (another bait site), `name` the catalogue's (else the kind's word), `x` and `y` percent of the reserve's
     /// map picture as in <see cref="LaunchCatalogue"/>. With `onlyReserve` (the web's number) the items of that reserve only.</summary>
     public JsonObject PlacedItems(long account, long? onlyReserve = null)
@@ -3265,7 +3301,8 @@ public sealed partial class State
             // lodges) crashes the game while it places them (#1706), so the hunt starts at the reserve's first location, as a tent's does
             location = Py.IsDigit(reserve) && long.TryParse(reserve, out var inReserve) && inReserve > 0 && lodge / 100 != inReserve - 1 ? (inReserve - 1) * 100 : lodge;
         var inSession = games.SnapshotOf(account) is not null;  // a hunt that opens a session or joins one (#2000: no `Start at` objective of a single-player mission)
-        con.Exec("INSERT INTO expeditions (account_id, reserve, location_id, start_ts, first_event, start_time, tent, host_tent, launcher, connection_why, country, ip, asn, hand) VALUES ($a, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        // held_reported = 0: a hunt of this server may get a hunt line of a held account (HoldReport.cs); a row without it (an older server) never does
+        con.Exec("INSERT INTO expeditions (account_id, reserve, location_id, start_ts, first_event, start_time, tent, host_tent, launcher, connection_why, country, ip, asn, hand, held_reported) VALUES ($a, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
                  Py.IsDigit(reserve) ? long.Parse(reserve) : null, location, now, LastEvent(con),
                  Py.IsDigit(time) && long.TryParse(time, out var minutes) && minutes < 24 * 60 ? minutes : null, tent, hostTent ? 1 : null, launcher, why, from?.Country, from?.Ip, from?.Asn, inSession ? 1 : 0);  // out of one day: the recorded time stays; the request's country and address (#1613: the launcher's or the game's, the connect's replaces them)
         MissionLaunch(con, tent is null && !hostTent ? location : null, inSession);  // a tent is no lodge: no `Start at` objective
@@ -3914,8 +3951,15 @@ public sealed partial class State
                 taken = con.Rows("SELECT account_id FROM photos WHERE id = ? AND taker = $a", id).FirstOrDefault();
             if (taken is not null)
                 owner = (long)taken[0];
-            using (var con = Con(owner))
+            try
+            {
+                using var con = Con(owner);
                 name = SavePhoto(con, id, data, Admit, part);
+            }
+            catch (AccountBusyException)
+            {
+                return (429, "{\"error\": {\"code\": 429, \"message\": \"Try again in a few minutes\"}}"u8.ToArray());
+            }
             if (part == "" && !string.IsNullOrEmpty(name) && TrophyFeed is { } feed) QueueTrophySafely(owner, id, feed);  // #2053
         }
         if (part == "thumb" && !string.IsNullOrEmpty(name))

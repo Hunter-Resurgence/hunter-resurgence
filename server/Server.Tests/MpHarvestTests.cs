@@ -374,12 +374,15 @@ public partial class MpHarvestTests : StateTestBase
     // ---- the cleanup of the harvests stored before the rule
 
     /// <summary>A database as the live server had it: two players in one reserve, each in a hunt of his own (no game kept), the host skinning what the guest shot.</summary>
-    (State State, Func<long, long> Hs) Past(bool campaign = false)
+    (State State, Func<long, long> Hs) Past(bool campaign = false, string? missions = null)
     {
-        var facts = Facts.Parse("""
+        var facts = Fixtures.FactsNotJudgingAmmo("""
             {"format": 1, "ranks": {"cap": 1000, "rows": [{"id": 1, "title": "One", "category": "animal", "species": 1}, {"id": 3, "title": "Five", "category": "weapon", "items": [5]}]}}
             """);
-        var past = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false, facts: campaign ? CampaignFacts : facts,
+        var app = APP;
+        if (missions is not null)
+            app["missions"] = JsonNode.Parse(missions);
+        var past = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: campaign ? CampaignFacts : facts,
                              seasonal: campaign ? new("season", "SEASON", [], DateTimeOffset.FromUnixTimeSeconds(0), DateTimeOffset.FromUnixTimeSeconds(2_000_000_000)) : null);
         state = past;
         past.NoteLaunch(HOST, Encoding.UTF8.GetBytes(Start));
@@ -389,8 +392,22 @@ public partial class MpHarvestTests : StateTestBase
         return (past, account => past.Store.AccountJson(account)["hunterscore"] is { } h ? Py.L(h) : 0);
     }
 
+    [Fact]
+    public void TestAMovedHarvestTakesItsCountOfAnUnfinishedObjectiveWithIt()
+    {
+        var (past, _) = Past(missions: """[{"id": 1, "title": "Counted", "dependencies": [], "rewards": [], "objectives": [{"id": 0, "title": "Harvest three Test Deer within 30 minutes."}]}]""");
+        foreach (var who in new[] { HOST, GUEST })
+            past.MissionCall(who, "activate_all_available", []);
+        long Far(long who) => (long)past.WebMissions(who)!["missions"]![0]!["objective_counts"]![0]!["count"]!;
+        Beat(GUEST, Shot(460));
+        Beat(HOST, Skinned(460));  // the host was paid for the guest's animal: it counts for him
+        Assert.Equal((1L, 0L), (Far(HOST), Far(GUEST)));
+        Assert.StartsWith("moved kill 1", past.MoveMpHarvests(apply: true).First());
+        Assert.Equal((0L, 1L), (Far(HOST), Far(GUEST)));
+    }
+
     /// <summary>The mule deer (species 1) with the coat 1 is the possessed animal of an event whose campaign counts it, the hits of ammunition 10 and 962 are permitted on it.</summary>
-    static readonly Facts CampaignFacts = Facts.Parse("""
+    static readonly Facts CampaignFacts = Fixtures.FactsNotJudgingAmmo("""
         {"format": 1, "ranks": {"cap": 1000, "rows": [{"id": 1, "title": "One", "category": "animal", "species": 1}, {"id": 3, "title": "Five", "category": "weapon", "items": [5]}]},
          "events": {"season": {"title": "Season", "missions": [], "items": [], "community": [], "ethical": {"ammo": [10, 962], "species": [1]}, "coats": {"1": {"possessed": [1, 77], "normal": []}},
            "campaign": {"species": 1, "qualify": 1, "tiers": [{"level": 1, "min": 20, "em": 1, "trophy_id": null, "name": "Season Campaign Turquoise", "image": "season_campaign_turquoise"}]}}}}

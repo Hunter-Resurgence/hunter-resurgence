@@ -23,10 +23,16 @@ public static class CommandRelay
     /// <summary>How long the reply of a command stays open once the server is stopping: the command gets to its next safe point and says what it did. The reply then ends, so that the stop, and the last sync before it, do not wait.</summary>
     static readonly TimeSpan StopGrace = TimeSpan.FromSeconds(3);
 
-    static readonly ConcurrentDictionary<Task, bool> Running = new();
+    static readonly ConcurrentDictionary<Task, string> Running = new();
 
     /// <summary>After the server has stopped: the commands still writing (a restore is never cut between its rows and its pictures) get this long before the process ends.</summary>
-    public static Task FinishAsync(TimeSpan limit) => Task.WhenAny(Task.WhenAll(Running.Keys), Task.Delay(limit));
+    public static async Task FinishAsync(TimeSpan limit)
+    {
+        await Task.WhenAny(Task.WhenAll(Running.Keys), Task.Delay(limit));
+        foreach (var (task, words) in Running)
+            if (!task.IsCompleted)
+                Console.Error.WriteLine($"admin command {words}: not finished, cut by the stop of the server");
+    }
 
     public static IResult Serve(Request request, PictureCommand.Context? context, CancellationToken stopping)
     {
@@ -60,11 +66,12 @@ public static class CommandRelay
             }
             finally
             {
+                if (stopping.IsCancellationRequested) Console.WriteLine($"admin command {string.Join(' ', request.Words)}: finished while the server was stopping, exit {code}");
                 frames.Writer.TryWrite(new JsonObject { ["x"] = code }.ToJsonString());
                 frames.Writer.Complete();
             }
         });
-        Running[task] = true;
+        Running[task] = string.Join(' ', request.Words);
         _ = task.ContinueWith(done => Running.TryRemove(done, out _), TaskScheduler.Default);
         return TypedResults.Stream(async body =>
         {

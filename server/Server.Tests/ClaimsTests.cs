@@ -1648,4 +1648,66 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
         Assert.Null(AdminApi.ParseRevokeArgs(["12", "--nope"]));
         Assert.Null(AdminApi.ParseRevokeArgs(["12", new string('x', AdminApi.MaxReason + 1)]));
     }
+
+    [Fact]
+    public async Task TestNoRequestOfAPlayerWaitsForARestoreOfTheAccount()
+    {
+        var (player, cookie) = SignedIn("player");
+        var (_, other) = SignedIn("other");
+        using var held = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var restore = new Thread(() =>
+        {
+            using var one = state.RestoreLock(player).Enter();
+            held.Set();
+            release.Wait();
+        });
+        restore.Start();
+        held.Wait(TestContext.Current.CancellationToken);
+        try
+        {
+            var asked = Enumerable.Range(0, 100).Select(_ => Call("POST", "/account/archive/claim", cookie, "name=nobody"))
+                .Append(Call("POST", "/account/delete", cookie, "confirm=delete"))
+                .Append(Call("POST", "/account/avatar", cookie, "id=imported"))
+                .Append(Call("POST", "/account/gallery/delete", cookie, "id=1"))
+                .ToList();
+            var answers = await Task.WhenAll(asked).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            Assert.All(answers, a => Assert.Equal((429, "busy"), (a.Reply.Status, (string?)a.Body["status"])));
+            var (reply, _) = await Call("GET", "/account/archive", other).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            Assert.Equal(200, reply.Status);
+            Assert.True(state.Store.AccountExists(player));
+        }
+        finally
+        {
+            release.Set();
+            restore.Join();
+        }
+    }
+
+    [Fact]
+    public async Task TestAClaimWaitingForTheStoreHoldsNoOtherPlayersClaim()
+    {
+        var store = new PhotoStoreRestoreTests.Hooked(new MemoryPhotoStore());
+        state = new State(Db, Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false) { Photos = store };
+        var (first, _) = SignedIn("first");
+        var (second, _) = SignedIn("second");
+        var (third, _) = SignedIn("third");
+        var claims = Make();
+        using var reached = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        store.BeforeList = account =>
+        {
+            if (account != first || reached.IsSet) return;
+            reached.Set();
+            release.Wait(TimeSpan.FromSeconds(60));
+        };
+        var slow = Task.Run(() => claims.Claim(first, "alpha", true, true).Kind, TestContext.Current.CancellationToken);
+        Assert.True(reached.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
+        var limit = TimeSpan.FromSeconds(20);
+        Assert.Equal("restored", await Task.Run(() => claims.Claim(second, "charlie", true, true).Kind).WaitAsync(limit, TestContext.Current.CancellationToken));
+        Assert.Equal("busy", await Task.Run(() => claims.Claim(first, "charlie", true, true).Kind).WaitAsync(limit, TestContext.Current.CancellationToken));
+        Assert.Equal("busy", await Task.Run(() => claims.Claim(third, "alpha", true, true).Kind).WaitAsync(limit, TestContext.Current.CancellationToken));  // the same profile
+        release.Set();
+        Assert.Equal("restored", await slow);
+    }
 }

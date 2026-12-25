@@ -417,7 +417,7 @@ public sealed partial class State
 
     /// <summary>The account's rows and switches for a reply that writes nothing, read in one snapshot that waits for no writer (#1159: they began `BEGIN IMMEDIATE`, so each queued behind a heartbeat's or a harvest's transaction, and a player's missions page
     /// or hunt reply was the next one it held up). Only an account without its rows yet (<see cref="EnsureMissions"/> writes them the first time) takes the write lock, once.</summary>
-    static (Dictionary<long, (long State, List<long> Done)> Rows, JsonObject Prefs) ReadMissions(Db con)
+    static (Dictionary<long, (long State, List<long> Done)> Rows, JsonObject Prefs) ReadMissions(Db con, Action? alsoRead = null)
     {
         con.BeginRead();
         if (con.Scalar("SELECT 1 FROM mission_prefs WHERE account_id = $a") is null)
@@ -427,6 +427,7 @@ public sealed partial class State
             EnsureMissions(con);
         }
         var read = (MissionRows(con), PrefsOf(con));
+        alsoRead?.Invoke();  // in the same snapshot
         con.Commit();
         return read;
     }
@@ -439,7 +440,7 @@ public sealed partial class State
     /// `Seen`, the last event the mission's progress is not owed from (the harvests after it are the ones to check); `Kept`, the finished objectives a restore brought, or a harvest of an animal
     /// another member shot (<see cref="HarvesterEvent"/>) finished (a JSON list), or `*` for a mission completed before the restore: those are never checked or reopened, no event of the account's
     /// stands behind them; `Earlier`, the objectives finished before `Seen` (a JSON list): no harvest after it finished them.</summary>
-    sealed record Mark(long? Since, long Seen, string Kept, string Earlier)
+    sealed record Mark(long? Since, long Seen, string Kept, string Earlier, string? Counts = null)
     {
         public bool Restored => Kept == RestoredMark;
         public long[] KeptIds => Restored ? [] : Ids(JsonNode.Parse(Kept));
@@ -449,8 +450,8 @@ public sealed partial class State
     const string RestoredMark = "*";
 
     static Dictionary<long, Mark> Marks(Db con) =>
-        con.Rows("SELECT mission_id, since, seen, kept, earlier FROM missions WHERE account_id = $a")
-            .ToDictionary(r => (long)r[0], r => new Mark(r[1] as long?, (long)r[2], (string)r[3], (string)r[4]));
+        con.Rows("SELECT mission_id, since, seen, kept, earlier, counts FROM missions WHERE account_id = $a")
+            .ToDictionary(r => (long)r[0], r => new Mark(r[1] as long?, (long)r[2], (string)r[3], (string)r[4], r[5] as string));
 
     /// <summary>The store item "Reset All Missions" (#1317): buying it resets the account's missions (<see cref="ResetMissions"/>) and delivers nothing.</summary>
     internal const long MissionResetItem = 221;
@@ -545,16 +546,84 @@ public sealed partial class State
 
     static string Unmarked(string html) => WebUtility.HtmlDecode(Spaces.Replace(Tag.Replace(html, " "), " ").Trim());
 
+    // ---- the counts: how far an open objective is whose rule counts (`Within`, `Each`, `SameShot`, `Different`, several clues of an animal). `missions.counts` and the daily mission's `counts`
+    // hold an entry per objective id: `n` the count, or `u` the second each counted event or animal stops counting at (a rule with a time window); `h` the first event of the hunt, for a count
+    // that a new hunt ends. A count is never added up here: it is what the judge counts for the latest event that meets the rest of the rule.
+
+    /// <summary>A count that only grows while its hunt lasts (the clues of one animal, the harvests of one shot): the furthest of the hunt is kept, not the latest.</summary>
+    static bool KeepsBest(Test counted) => counted.Check is Check.Clue or Check.SameShot;
+
+    /// <summary>Takes the reading of one event into the entry of the counted objective `o`; true when that changed `counts`.</summary>
+    static bool Tally(JsonObject counts, Objective o, Reading read, long hunt)
+    {
+        var (counted, key) = (CountOf(o.Rule)!, o.Id.ToString(CultureInfo.InvariantCulture));
+        var old = counts[key] as JsonObject;
+        if (KeepsBest(counted) && (read.Count == 0 || old?["n"] is { } n && old["h"] is { } h && Py.L(h) == hunt && Py.L(n) >= read.Count))
+            return false;
+        if (read.Count == 0)
+            return counts.Remove(key);
+        var entry = new JsonObject();
+        if (read.Until is { } until)
+            entry["u"] = new JsonArray([.. until.Select(u => (JsonNode?)u)]);
+        else
+            entry["n"] = read.Count;
+        if (!counted.Across)
+            entry["h"] = hunt;
+        if (old is not null && Py.Dumps(old) == Py.Dumps(entry))
+            return false;
+        counts[key] = entry;
+        return true;
+    }
+
+    /// <summary>The counts of `m` after the event `read`: every open counted objective it counts for takes its reading, whether or not the event went to an earlier objective; a finished one (`done`) drops
+    /// its entry. `after` is the last event the progress is not owed from, `hunt` gives the first event of the account's latest hunt. True when `counts` changed.</summary>
+    static bool CountInto(JsonObject counts, MissionDef m, List<long> done, Recorded read, long after, Func<long> hunt)
+    {
+        var changed = false;
+        foreach (var o in m.Objectives)
+            if (done.Contains(o.Id))
+                changed |= counts.Remove(o.Id.ToString(CultureInfo.InvariantCulture));
+            else if (o.Rule.Kind == read.Kind && Counts(o.Rule, read.Hand) && read.Read(o.Rule, after) is { } reading)
+                changed |= Tally(counts, o, reading, hunt());
+        return changed;
+    }
+
+    /// <summary>The stored counts of the account's mission rows that have any.</summary>
+    static Dictionary<long, JsonObject> CountsOf(Db con) =>
+        con.Rows("SELECT mission_id, counts FROM missions WHERE account_id = $a AND counts IS NOT NULL").ToDictionary(r => (long)r[0], r => Parse(r[1]));
+
+    /// <summary>The reply member `objective_counts`: per objective of the mission `{count, target}`, null for one that counts nothing or is finished; null (the member is left out) when the mission has no open
+    /// counted objective. `count` is 0 up to one short of `target` (an unfinished objective never shows its target): nothing from an earlier hunt for a count of one hunt, and no event whose window is over.</summary>
+    static JsonArray? CountsOnPage(MissionDef m, List<long> done, JsonObject? counts, long hunt, double now)
+    {
+        JsonArray? list = null;
+        for (var i = 0; i < m.Objectives.Length; i++)
+        {
+            var o = m.Objectives[i];
+            if (done.Contains(o.Id) || CountOf(o.Rule) is not { } counted)
+                continue;
+            var target = (long)counted.Min;
+            var entry = counts?[o.Id.ToString(CultureInfo.InvariantCulture)] as JsonObject;
+            var count = entry is null || entry["h"] is { } h && Py.L(h) < hunt ? 0 : entry["u"] is JsonArray until ? until.Count(u => Py.D(u) >= now) : entry["n"] is { } n ? Py.L(n) : 0;
+            list ??= new JsonArray(new JsonNode?[m.Objectives.Length]);
+            list[i] = new JsonObject { ["count"] = Math.Min(count, target - 1), ["target"] = target };
+        }
+        return list;
+    }
+
     /// <summary>The website's missions page (GET /account/missions): `missions` (every definition: id, title, desc without its tags, state `active`, `available`, `completed` or `locked`,
     /// objective titles and `objectives_done` (one flag per objective: the account holds it, all for a completed one), `objective_weapons` (one list per objective of the weapons it accepts, one name per weapon, empty for an objective that names none: <see cref="WeaponsOnPage"/>), `needs` (the titles of the missions it depends on that are not completed yet, `#<id>` for one with no definition: why a `locked` one is locked; a restored active or completed mission may carry some too), `placed` (the reserves where the server places an animal for an open objective of an active mission when a hunt starts, <see cref="OpenNamedAnimals"/>; for a single-hunt mission the objectives open once that start has forgotten its progress, <see cref="MissionLaunch"/>; empty for any other mission), reward text, and the first reserve, species and weapon name its filter lists name, "" for none), `groups` (id, title, desc, favourite, mission ids in order),
-    /// `completed`, and the three switches. The titles, descriptions and objectives are in the language `lang` names (<see cref="MissionTexts"/>; English for none or one without texts); the rules never read them. Null when the catalogue has no missions.</summary>
+    /// `completed`, and the three switches. An active mission with an open counted objective also has `objective_counts` (<see cref="CountsOnPage"/>). The titles, descriptions and objectives are in the language `lang` names (<see cref="MissionTexts"/>; English for none or one without texts); the rules never read them. Null when the catalogue has no missions.</summary>
     public JsonObject? WebMissions(long account, string? lang = null)
     {
         if (missions.Count == 0)
             return null;
         lang = MissionTexts.Code(lang);  // the request's language, read once: each text asks for it again
         using var con = Con(account);
-        var (rows, prefs) = ReadMissions(con);
+        Dictionary<long, JsonObject> counts = [];
+        var hunt = 0L;
+        var (rows, prefs) = ReadMissions(con, () => (counts, hunt) = (CountsOf(con), LatestHunt(con)));
+        var now = Clock();
         var available = Available(rows).Select(m => m.Id).ToHashSet();
         string T(string key, string english) => Texts.Text(lang, key, english);
         string First(JsonNode? ids, Func<long, string?> name) => Ids(ids).Select(name).FirstOrDefault(n => !string.IsNullOrEmpty(n)) ?? "";
@@ -563,7 +632,7 @@ public sealed partial class State
         var list = new JsonArray([.. Arr(G(application, "missions", null)).OfType<JsonObject>().Where(d => TryKey(d["id"], out _) && missions.ContainsKey(Py.L(d["id"]))).Select(d =>
         {
             var id = Py.L(d["id"]);
-            return (JsonNode?)new JsonObject
+            var mission = new JsonObject
             {
                 ["id"] = id, ["title"] = T($"m{id}.title", Py.Str(G(d, "title", ""))), ["desc"] = Unmarked(T($"m{id}.desc", Py.Str(G(d, "desc", "")))),
                 ["state"] = rows.TryGetValue(id, out var r) ? r.State == 3 ? "completed" : "active" : available.Contains(id) ? "available" : "locked",
@@ -578,6 +647,9 @@ public sealed partial class State
                 ["reserve"] = First(d["reserves"], i => reserves.GetValueOrDefault(i)), ["species"] = First(d["species"], i => Named(species, i)),
                 ["weapon"] = First(d["weapons"], i => Named(items, i)),
             };
+            if (r.State == 2 && CountsOnPage(missions[id], r.Done, counts.GetValueOrDefault(id), hunt, now) is { } far)
+                mission["objective_counts"] = far;
+            return (JsonNode?)mission;
         })]);
         var groups = new JsonArray([.. Arr(G(application, "mission_groups", null)).OfType<JsonObject>().Where(g => TryKey(g["id"], out _)).Select(g => (JsonNode?)new JsonObject
         {
@@ -625,6 +697,7 @@ public sealed partial class State
         }
         var row = con.Rows("SELECT picked, hand FROM events WHERE account_id = $a AND id = ?", eventId).First();
         var hand = HandOf(row[0], row[1]);
+        var read = kill is null || cleared is not null ? null : new Recorded(eventId, kind, kill, animalSpecies, gender, null, Hand: hand);  // for the counts; a cleared harvest is no new event
         var arrival = ArrivalOf(con, eventId, e);
         if (arrival is not null && lodgeWords.Contains(arrival.Place))  // a lodge entered meets a `Start at ...` objective as the hunt's start does (#1380), before the arrivals: an objective ordered after it counts from here
             Advance(con, Kind.Start, (rule, _) => StartedBy(rule, arrival), Into(updates), eventId, hand, missionsOnly: true);
@@ -632,7 +705,7 @@ public sealed partial class State
             kind == Kind.Arrive ? arrival is not null && ArrivesAt(rule, arrival)
             : kind == Kind.Pickup ? PickupMeets(con, rule, pickup!.Value, eventId, after)
             : (rule.Species is null || rule.Species == animalSpecies) && (rule.Gender is null || rule.Gender == gender) && (kill is null || Meets(rule, kill, after)),
-            Into(updates), eventId, hand, cleared: cleared is not null);
+            Into(updates), eventId, hand, cleared: cleared is not null, read: read);
     }
 
     /// <summary>Whose mission objectives an event (a harvest, a spot, a clue, a place entered, a hunt's start) finishes (#2000, docs/server.md, Multiplayer › Harvests): `Own`, one made in no multiplayer session, or stored by a server
@@ -739,15 +812,24 @@ public sealed partial class State
     /// <summary>For each active mission that was activated before the event `eventId`, finish its first unfinished objective of this kind that `meets` accepts (and the ones it finishes together with it); then the same
     /// for today's daily mission, and the community missions count it. `hand`: whose a harvest's mission objectives are (<see cref="Counts"/>); `Harvester`, a harvest of an animal another member shot (<see cref="HarvesterEvent"/>):
     /// only the missions, each objective kept (<see cref="Mark"/>). `missionsOnly`: the missions only, not the daily mission and the community missions (a lodge entered: <see cref="StartedBy"/>).</summary>
-    void Advance(Db con, Kind kind, Func<Rule, long, bool> meets, Action<JsonObject> now, long eventId, Hand hand = Hand.Own, bool missionsOnly = false, bool cleared = false)
+    void Advance(Db con, Kind kind, Func<Rule, long, bool> meets, Action<JsonObject> now, long eventId, Hand hand = Hand.Own, bool missionsOnly = false, bool cleared = false, Recorded? read = null)
     {
         var credited = hand == Hand.Harvester;
         var marks = Marks(con);
+        long? latest = null;
+        long Hunt() => latest ??= LatestHunt(con);
         foreach (var (id, (state, done)) in MissionRows(con).Where(_ => !cleared))
         {
             if (state != 2 || !missions.TryGetValue(id, out var m) || marks[id].Seen >= eventId)
                 continue;
-            if (Meet(m, done, kind, meets, marks[id].Seen, hand, m.FinishAll) is not { Count: > 0 } finished)
+            var finished = Meet(m, done, kind, meets, marks[id].Seen, hand, m.FinishAll);
+            if (read is not null)
+            {
+                var counts = marks[id].Counts is { } stored ? Parse(stored) : new JsonObject();
+                if (CountInto(counts, m, done, read, marks[id].Seen, Hunt))  // written only when a count changed
+                    con.Exec("UPDATE missions SET counts = ? WHERE account_id = $a AND mission_id = ?", counts.Count == 0 ? null : Py.Dumps(counts), m.Id);
+            }
+            if (finished.Count == 0)
                 continue;
             Stamp(con, m, finished);
             con.Counted?.Add(new JsonObject
@@ -769,7 +851,7 @@ public sealed partial class State
         if (credited || missionsOnly)  // a start entered is no hunt start: the daily mission and the community missions count the hunt's starts only
             return;
         if (kind != Kind.Pickup && (!cleared || con.Scalar("SELECT ts FROM events WHERE account_id = $a AND id = ?", eventId) is double at && DayOf(at) == DayOf(Clock())))  // a present is no hunt event of the daily mission; a cleared harvest of an earlier day is not today's
-            DailyAdvance(con, kind, meets, now, eventId);
+            DailyAdvance(con, kind, meets, now, eventId, read);
         CommunityCount(con, kind, rule => meets(rule, 0), eventId);
     }
 
@@ -786,7 +868,7 @@ public sealed partial class State
     /// (<see cref="GiveMissionRewards"/>), the toast follows, and the missions it unlocks are activated when the account's switches say so (counting the events after `at`, default the last one).</summary>
     void Complete(Db con, MissionDef m, Action<JsonObject> now, long? at = null)
     {
-        con.Exec("UPDATE missions SET state = 3, objectives = '[]' WHERE account_id = $a AND mission_id = ?", m.Id);
+        con.Exec("UPDATE missions SET state = 3, objectives = '[]', counts = NULL WHERE account_id = $a AND mission_id = ?", m.Id);
         var paidAt = at is { } finished ? EventTime(con, finished) : Clock();  // a mission the server finishes after the fact is paid by the time of the event that finished it (the mission reward bonus)
         foreach (var (currency, amount) in new[] { ("gm", m.Gm), ("em", m.Em) })
             if (amount > 0 && PayMission(con, currency, amount, $"{currency}$ reward", paidAt) is { } balance)

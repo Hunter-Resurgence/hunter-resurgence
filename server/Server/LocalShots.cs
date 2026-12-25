@@ -367,7 +367,8 @@ public sealed partial class State
         if (ParseShotName(name) is not { } shot) return new(400, "invalid", "The file name is not a trophy shot's: `date time - reserve - animal (score).jpg`.");
         if (ShotJpeg.Refuse(data) is { } why) return new(400, "invalid", why);
         var sha = Convert.ToHexStringLower(SHA256.HashData(data));  // its segments are the game's encoder's: it is stored as it is
-        lock (ShotLock(account))
+        using var shots = PlayerHold(account, ShotLock(account));
+        if (shots is null) return AccountBusy;
         {
             using var con = Con(account);
             // the same picture twice is one; a picture whose photo is gone (deleted, or replaced by a restore) is sent again like a new one, but not one the operator removed
@@ -381,6 +382,7 @@ public sealed partial class State
         }
     }
 
+    static readonly UploadOutcome AccountBusy = new(429, "busy", AccountBusyException.Text);
     internal static readonly UploadOutcome ShotPaused = new(503, "paused", "The server takes no trophy shots for now, try again later.");
 
     /// <summary>After a restore or a claim (the account has kills now it had not): the proposal of each file kept for the operator is made again. Nothing is attached and no file is read: only an operator approves a picture.
@@ -552,8 +554,8 @@ public sealed partial class State
     /// Under the account's picture lock: a delete of the account takes the file and its row, or comes first (#1863).</summary>
     UploadOutcome Keep(Db con, long account, byte[] clean, string sha, string name, ShotKill? proposal, string why)
     {
-        lock (PhotoLock(account))
-            return KeepLocked(con, account, clean, sha, name, proposal, why);
+        using var pictures = PlayerHold(account, PhotoLock(account));
+        return pictures is null ? AccountBusy : KeepLocked(con, account, clean, sha, name, proposal, why);
     }
 
     UploadOutcome KeepLocked(Db con, long account, byte[] clean, string sha, string name, ShotKill? proposal, string why)

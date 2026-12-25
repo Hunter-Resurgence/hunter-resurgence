@@ -183,8 +183,8 @@ public sealed partial class State
     /// It writes what a restore does: `avatar_url`, `face` (always a 3D face), `avatar` and `avatar_id` (the head's picture for a picture) where the account has them. Under <see cref="PhotoLock"/>: the picture it names is not deleted while it is made the avatar.</summary>
     public bool SetAvatar(long account, long? id, bool game = false)
     {
-        lock (PhotoLock(account))
-            return SetAvatarTo(account, id, game ? GameAvatar(account)?.Name : HasImportedAvatar(account) ? ImportedAvatar : null);
+        using var pictures = PlayerHold(account, PhotoLock(account)) ?? throw new AccountBusyException();
+        return SetAvatarTo(account, id, game ? GameAvatar(account)?.Name : HasImportedAvatar(account) ? ImportedAvatar : null);
     }
 
     /// <summary>The avatar of <see cref="SetAvatar"/> with the account's own picture `own` already known (null: it has none), which a caller that wrote or found it names without asking the store again.</summary>
@@ -204,12 +204,14 @@ public sealed partial class State
     bool AdoptGamePicture(long account, long photo, byte[] thumbnail)
     {
         if (ShotJpeg.Size(thumbnail) is not (242, 242)) return false;
-        lock (PhotoLock(account))
+        using var pictures = PlayerHold(account, PhotoLock(account));  // busy: the restore at work sets the avatar itself
+        if (pictures is not null)
         {
             if (!IsLookAtSelf(account, photo)) return false;
             if (GameAvatar(account) is { } last && (photo <= last.Photo || DateTime.UtcNow - last.At < GameAvatarEvery)) return false;
             return WriteGameAvatar(account, photo, thumbnail);
         }
+        return false;
     }
 
     /// <summary>Is `photo` a look-at-self picture of the account (its row is there)?</summary>
@@ -424,6 +426,13 @@ public sealed partial class State
     /// <summary>`admin avatars`: for each account (or `only`) whose avatar is the default or a dead upload link, find the uploaded avatar its restored data names (the default avatar, which a restore writes, is no choice and never names one; with no other avatar in it, the archived
     /// user id of its claim), download it (<see cref="PictureLinks"/>) and set it as after a restore. A stored picture, a stock avatar other than the default and an account `admin avatar reset` was run for are never touched.
     /// One line per account: id, handle, result. `dry`: nothing is fetched or changed; the line says what would be tried.</summary>
+    // a stop ends the wait and keeps the report of what was done
+    static async Task<ReadOnlyMemory<byte>?> Fetched(PictureLinks links, string url)
+    {
+        try { return await links.Download(url).WaitAsync(OperatorCommand.Stop); }
+        catch (OperationCanceledException) when (OperatorCommand.Stop.IsCancellationRequested) { return null; }
+    }
+
     public async Task<List<string>> SweepAvatars(PictureLinks links, long? only, bool dry)
     {
         var lines = new List<string>();
@@ -447,7 +456,7 @@ public sealed partial class State
             string result;
             if (uid is null) result = "no uploaded avatar";
             else if (dry) result = $"would fetch the avatar of user {uid}";
-            else if (await links.Download(AvatarFetchUrl(uid)).WaitAsync(OperatorCommand.Stop) is not { } bytes) result = "fetch failed";
+            else if (await Fetched(links, AvatarFetchUrl(uid)) is not { } bytes) result = OperatorCommand.StopHere() ? "not fetched: the server is stopping, run it again" : "fetch failed";
             else
                 lock (PhotoLock(account))  // after the download: no await under the lock
                 {

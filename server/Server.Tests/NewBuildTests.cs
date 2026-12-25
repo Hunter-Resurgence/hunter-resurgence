@@ -24,7 +24,7 @@ public class NewBuildTests : StateTestBase, IAsyncLifetime
     async Task StartAsync(bool offline)
     {
         if (server is not null) await server.DisposeAsync();
-        state = new State(Db, Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: offline);
+        state = new State(Db, Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: offline, facts: Fixtures.FactsWithLists(Fixtures.CONNECT));
         if (!offline) state.CreateAccount(Account, "tester");
         game = new Game(Cfg, state, tmp);
         server = await Loopback.StartAsync(game, tmp, steamHttp: new HttpClient(fake));
@@ -551,7 +551,7 @@ public class NewBuildTests : StateTestBase, IAsyncLifetime
         var connect = Fixtures.CONNECT;
         connect["ingame_event"] = new JsonObject { ["name"] = "season", ["define"] = "SEASON", ["reserves"] = new JsonArray(2) };
         connect["species_ammo"] = new JsonArray(new JsonObject { ["species_id"] = "17", ["ammo"] = new JsonArray(999) });  // a silver-only row
-        var own = new State(Path.Combine(tmp, "event.db"), Py.DumpBytes(connect), BASE, ICON, APP, LOCALE, TEXTURES);
+        var own = new State(Path.Combine(tmp, "event.db"), Py.DumpBytes(connect), BASE, ICON, APP, LOCALE, TEXTURES, facts: Fixtures.FactsWithLists(connect));
         var reply = JsonNode.Parse(own.ConnectReply(own.LocalAccount))!;
         Assert.Null(reply["ingame_event"]);
         Assert.Equal("[241,14]", reply["species_ammo"]![0]!["ammo"]!.ToJsonString());

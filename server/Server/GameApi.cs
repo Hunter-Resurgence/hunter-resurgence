@@ -89,7 +89,7 @@ public static class GameApi
               .WithName("Connect").WithSummary("Start a hunt session")
               .WithDescription("The connect template (the install's sample) with the saved inventory, wallet, skills and the open expedition "
                                + "(opened here after a direct launch); `populations` and `species_ammo` of the last launched "
-                               + "reserve (from the `ethical` list), and `ingame_event` null, except for a player who plays the seasonal event "
+                               + "reserve (from the `ethical` list, which is the facts file's permitted ammunition, `species_rules`), and `ingame_event` null, except for a player who plays the seasonal event "
                                + "that runs now (settings `event`), whose reply carries it with its content on its reserves; the `ethical` of a hunt whose first connect had that content "
                                + "carries the event's permitted ammunition (facts `events.<name>.ethical`) to the hunt's end, also after the event ends, and its kills are judged by it. "
                                + "A player who joined a multiplayer game gets the event of the game's host instead (his own setting does not count): the event content of his reply and his hunt's event follow the host's hunt. Queues the server notice toast. "
@@ -414,7 +414,7 @@ public static class GameApi
                                 + "a player he may see is listed too (his friends, whoever a board shows him); the empty reply for anyone else and an unknown or banned one.")
                .Body<UserForm>(Form).Produces(200, contentType: "application/json");
             api.MapExactPost(game, GALLERY_DELETE, r => !s.Online ? null : Own(game, r, a => new(200, JsonAnyOrigin(),
-                    long.TryParse(FormValue(r, "photo_id"), out var id) && s.DeletePhoto(a, id) ? "true"u8.ToArray() : "false"u8.ToArray(), "state")))
+                    long.TryParse(FormValue(r, "photo_id"), out var id) && TryDeletePhoto(s, a, id) ? "true"u8.ToArray() : "false"u8.ToArray(), "state")))
                .WithName("GalleryDelete").WithSummary("Delete a photo of the player's own gallery")
                .WithDescription("Form `oauth_access_token`, `photo_id`: `true`, or `false` for an id that is not one of the player's own photos.")
                .Body<TokenForm>(Form).Produces(200, contentType: "application/json");
@@ -788,6 +788,13 @@ public static class GameApi
     }
 
     /// <summary>Counts one call of a write route (<see cref="State.WriteRetryAfter"/>): null, or past the account's cap the 429 `rate_limited` with its `Retry-After`.</summary>
+    // "false" like a photo that is not the player's, at once, while a restore or delete of the account is at work
+    static bool TryDeletePhoto(State state, long account, long photo)
+    {
+        try { return state.DeletePhoto(account, photo, request: true); }
+        catch (AccountBusyException) { return false; }
+    }
+
     static Reply? WriteLimited(State s, long account, State.Write route) => s.WriteRetryAfter(account, route) is var wait and > 0
         ? new(429, [("Content-Type", "application/json"), ("Cache-Control", "no-store"), ("Retry-After", wait.ToString(System.Globalization.CultureInfo.InvariantCulture))],
               Py.DumpBytes(new JsonObject { ["status"] = "rate_limited", ["message"] = wait > 60 ? "Too many requests today: wait until 00:00 UTC." : "Too many requests: wait a minute." }), "state")

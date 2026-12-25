@@ -106,21 +106,22 @@ public sealed class Uploads(State state, string dataDir)
     {
         string? kept = null;
         var quota = false;
-        lock (state.PhotoLock(account))  // as the keeping of a waiting zip: a delete of the account takes the file, or comes first
-            lock (decide)
+        using var pictures = state.PlayerHold(account, state.PhotoLock(account));  // as the keeping of a waiting zip: a delete of the account takes the file, or comes first
+        if (pictures is null) return AccountBusy;
+        lock (decide)
+        {
+            var file = Path.Combine(RefusedDir(account), sha + ".zip");
+            if (File.Exists(file)) kept = file;
+            else if (Full(account, new FileInfo(path).Length) is null)
             {
-                var file = Path.Combine(RefusedDir(account), sha + ".zip");
-                if (File.Exists(file)) kept = file;
-                else if (Full(account, new FileInfo(path).Length) is null)
-                {
-                    Directory.CreateDirectory(RefusedDir(account));
-                    File.Move(path, file, overwrite: true);
-                    File.SetLastWriteTimeUtc(file, DateTime.UtcNow);
-                    kept = file;
-                }
-                else quota = true;
-                if (kept is not null) File.WriteAllText(Path.ChangeExtension(kept, ".reason"), message);
+                Directory.CreateDirectory(RefusedDir(account));
+                File.Move(path, file, overwrite: true);
+                File.SetLastWriteTimeUtc(file, DateTime.UtcNow);
+                kept = file;
             }
+            else quota = true;
+            if (kept is not null) File.WriteAllText(Path.ChangeExtension(kept, ".reason"), message);
+        }
         using (var con = Store.Open(account))
             con.Exec("INSERT INTO upload_results (account_id, ts, kind, user_id, handle, handle_kept, reason) VALUES ($a, ?, 'refused', NULL, NULL, 0, ?)", Store.Now(), message);
         if (!quota)
@@ -217,11 +218,7 @@ public sealed class Uploads(State state, string dataDir)
     public bool Busy(long account)
     {
         Sweep(account);
-        if (inFlight.ContainsKey(account)) return true;
-        var restore = state.RestoreLock(account);  // a restore of the account at work: a delete would wait for it
-        if (!restore.TryEnter()) return true;
-        restore.Exit();
-        return false;
+        return inFlight.ContainsKey(account) || state.Restoring(account);
     }
 
     /// <summary>Open an upload for the account: its id, or null when a part of the account's upload is being received or the server is busy.
@@ -242,6 +239,7 @@ public sealed class Uploads(State state, string dataDir)
     }
 
     static readonly UploadOutcome Gone = new(404, "invalid", "This upload is not open: it finished, or got no part for too long. Send the zip again.");
+    static readonly UploadOutcome AccountBusy = new(429, "busy", AccountBusyException.Text);
     static readonly UploadOutcome Receiving = new(429, "busy", "A part of this upload is still being received.");
     static readonly UploadOutcome TooLarge = new(413, "too_large", "This file is too large: a backup zip is at most 1 GiB.");
 
@@ -354,7 +352,7 @@ public sealed class Uploads(State state, string dataDir)
         // a name is the sender's: no control character may break the line, and a long one is cut
         static string Clean(string n)
         {
-            var s = new string(n.Select(c => char.IsControl(c) ? '?' : c).ToArray());
+            var s = State.Printable(n, int.MaxValue, '?');
             return s.Length > 80 ? s[..80] + "..." : s;
         }
         return $"refused zip of account {account}: {new FileInfo(path).Length} bytes, " + (count is 0 ? "no entries read" : $"{count} entries, first: {string.Join(", ", first.Select(Clean))}");
@@ -407,9 +405,10 @@ public sealed class Uploads(State state, string dataDir)
         try
         {
             if (known || Pictures is null || state.MissingPictures(read) is not { Count: > 0 } missing || await Pictures.Fetch(missing, links) == 0) links = null;
-            lock (state.PhotoLock(account))  // a delete of the account holds it: the zip is kept before (and goes with it) or finds no account
-                lock (decide)
-                    return Refused() ?? Review(account, sha, path, uid, "waiting for the operator", read.Model.Profile.Handle ?? read.Model.Identity.Handle, links);
+            using var pictures = state.PlayerHold(account, state.PhotoLock(account));  // a delete of the account holds it: the zip is kept before (and goes with it) or finds no account
+            if (pictures is null) return AccountBusy;
+            lock (decide)
+                return Refused() ?? Review(account, sha, path, uid, "waiting for the operator", read.Model.Profile.Handle ?? read.Model.Identity.Handle, links);
         }
         finally
         {
@@ -514,16 +513,25 @@ public sealed class Uploads(State state, string dataDir)
     /// `keepHandle`: the account keeps the name it has, the operator's choice. A refusal is kept as the zip's note, and the player gets a notice of it once. Status 404: no such id.</summary>
     public UploadOutcome Approve(long id, bool keepHandle = false)
     {
-        if (Rows(id).SingleOrDefault() is not { } seen) return new(404, "unknown", $"No kept zip {id}.");
-        Restored? read = null;
-        var unreadable = "";
-        try { read = Importer.Read(Kept(seen), state.Catalogue); }
-        catch (Exception e) when (e is RestoreException or InvalidDataException or IOException) { unreadable = e.Message; }
-        var user = read is null ? seen.Account : long.Parse(read.Model.Identity.Uid);
-        // one restore or delete of the account (and of the user id it takes) at a time, for as long as it runs; `decide`, which other players' deletes and uploads need, only for the decision
-        lock (state.RestoreLock(Math.Min(seen.Account, user)))
-            lock (state.RestoreLock(Math.Max(seen.Account, user)))
-                return Approve(id, keepHandle, read, unreadable);
+        while (true)
+        {
+            if (Rows(id).SingleOrDefault() is not { } seen) return new(404, "unknown", $"No kept zip {id}.");
+            var (read, unreadable) = ReadKept(seen);
+            var user = read is null ? seen.Account : long.Parse(read.Model.Identity.Uid);
+            // one restore or delete of the account (and of the user id it takes) at a time, for as long as it runs; `decide`, which other players' deletes and uploads need, only for the decision
+            using var lower = state.RestoreLock(Math.Min(seen.Account, user)).Enter();
+            using var higher = state.RestoreLock(Math.Max(seen.Account, user)).Enter();
+            // another approval of this account may have run since: it moves the account to another id, and the kept zips with it
+            if (Rows(id).SingleOrDefault() is { } now && (now.Account != seen.Account || Kept(now) != Kept(seen) || read is null && ReadKept(now).Read is not null))
+                continue;
+            return Approve(id, keepHandle, read, unreadable);
+        }
+    }
+
+    (Restored? Read, string Unreadable) ReadKept(Row row)
+    {
+        try { return (Importer.Read(Kept(row), state.Catalogue), ""); }
+        catch (Exception e) when (e is RestoreException or InvalidDataException or IOException) { return (null, e.Message); }
     }
 
     UploadOutcome Approve(long id, bool keepHandle, Restored? read, string unreadable)
@@ -603,24 +611,24 @@ public sealed class Uploads(State state, string dataDir)
     public bool Reject(long id, string? reason = null)
     {
         if (Rows(id).SingleOrDefault() is not { } seen) return false;
-        lock (state.RestoreLock(seen.Account))  // not while an approval restores from the zip
-            lock (decide)
+        using var one = state.RestoreLock(seen.Account).Enter();  // not while an approval restores from the zip
+        lock (decide)
+        {
+            if (Rows(id).SingleOrDefault() is not { } row) return false;
+            reason = reason?.Trim() ?? "";
+            using (var con = Store.Open(row.Account))
             {
-                if (Rows(id).SingleOrDefault() is not { } row) return false;
-                reason = reason?.Trim() ?? "";
-                using (var con = Store.Open(row.Account))
-                {
-                    con.Begin();
-                    con.Exec("DELETE FROM uploads WHERE account_id = $a AND id = ?", id);
-                    con.Exec("INSERT INTO upload_results (account_id, ts, kind, user_id, handle, handle_kept, reason) VALUES ($a, ?, 'rejected', ?, NULL, 0, ?)",
-                             Store.Now(), row.UserId, reason);
-                    Notify(con, lang => reason == "" ? InboxTexts.Say(lang, "backup_rejected") : InboxTexts.Say(lang, "backup_rejected_reason", reason));
-                    con.Commit();
-                }
-                File.Delete(Kept(row));
-                File.Delete(Restorer.PicturesZip(Kept(row)));
-                return true;
+                con.Begin();
+                con.Exec("DELETE FROM uploads WHERE account_id = $a AND id = ?", id);
+                con.Exec("INSERT INTO upload_results (account_id, ts, kind, user_id, handle, handle_kept, reason) VALUES ($a, ?, 'rejected', ?, NULL, 0, ?)",
+                         Store.Now(), row.UserId, reason);
+                Notify(con, lang => reason == "" ? InboxTexts.Say(lang, "backup_rejected") : InboxTexts.Say(lang, "backup_rejected_reason", reason));
+                con.Commit();
             }
+            File.Delete(Kept(row));
+            File.Delete(Restorer.PicturesZip(Kept(row)));
+            return true;
+        }
     }
 
     static string Summary(string? lang, PlayerModel m, bool handleChanged, bool handleKept, bool keptByOperator)
@@ -709,49 +717,51 @@ public sealed class Uploads(State state, string dataDir)
     /// The pictures go once more after the rows, for a writer of another process (one that did not run through the server). A failure of that last delete is logged and alerted, not thrown:
     /// the account is gone (the caller answers "deleted") and its pictures are not, which the operator must remove. Returns false then, true when no picture is left. The account's local folders go after that last delete,
     /// so a failure of theirs (thrown, as before) cannot skip it.</summary>
-    public bool Delete(long account, EvidenceKept? decided = null)
+    public bool Delete(long account, EvidenceKept? decided = null, bool request = false)
     {
         var gone = true;
-        lock (state.RestoreLock(account))
-            lock (state.PhotoLock(account))
+        // the player's own request never waits for a restore, and is not answered "deleted" for an id that a restore has just moved the account from
+        using var one = request ? state.RestoreLock(account).TryEnter() ?? throw new AccountBusyException() : state.RestoreLock(account).Enter();
+        if (request && !Store.AccountExists(account)) throw new AccountBusyException();
+        lock (state.PhotoLock(account))
+        {
+            if (decided is { Kind: { } earlier, Pictures: { } archived })
             {
-                if (decided is { Kind: { } earlier, Pictures: { } archived })
-                {
-                    var newer = false;
-                    KeepingEvidence(account, () => newer = state.Photos.List(account).Any(p => !archived.Contains(p)));
-                    if (newer) Archive(account, earlier);
-                }
-                decided ??= KeepEvidence(account);
-                try
-                {
-                    state.DeleteAllPictures(account);
-                }
-                catch (Exception e)
-                {
-                    Log($"pictures of account {account} not deleted, delete refused: {e.GetType().Name}: {e.Message}");
-                    throw new DeleteRefusedException($"the pictures of account {account} could not be deleted, so the account is not deleted: {e.Message}", e);
-                }
-                lock (decide)
-                {
-                    state.DropShotFiles(account);
-                    Store.DeleteAccount(account, (long)state.Clock());
-                }
-                try
-                {
-                    state.DeleteAllPictures(account);
-                }
-                catch (Exception e)
-                {
-                    gone = false;
-                    Log($"account {account} deleted but its pictures remain: {e.GetType().Name}: {e.Message}");
-                    Alert($"\u26A0 Account {account} was deleted but its pictures could not be: remove its objects under photos/{account}/ and photos/-{account}/ once the store is back");
-                }
-                foreach (var dir in new[] { "restores", "refused", "reports" })
-                {
-                    var path = Path.Combine(dataDir, dir, account.ToString());
-                    if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
-                }
+                var newer = false;
+                KeepingEvidence(account, () => newer = state.Photos.List(account).Any(p => !archived.Contains(p)));
+                if (newer) Archive(account, earlier);
             }
+            decided ??= KeepEvidence(account);
+            try
+            {
+                state.DeleteAllPictures(account);
+            }
+            catch (Exception e)
+            {
+                Log($"pictures of account {account} not deleted, delete refused: {e.GetType().Name}: {e.Message}");
+                throw new DeleteRefusedException($"the pictures of account {account} could not be deleted, so the account is not deleted: {e.Message}", e);
+            }
+            lock (decide)
+            {
+                state.DropShotFiles(account);
+                Store.DeleteAccount(account, (long)state.Clock());
+            }
+            try
+            {
+                state.DeleteAllPictures(account);
+            }
+            catch (Exception e)
+            {
+                gone = false;
+                Log($"account {account} deleted but its pictures remain: {e.GetType().Name}: {e.Message}");
+                Alert($"\u26A0 Account {account} was deleted but its pictures could not be: remove its objects under photos/{account}/ and photos/-{account}/ once the store is back");
+            }
+            foreach (var dir in new[] { "restores", "refused", "reports" })
+            {
+                var path = Path.Combine(dataDir, dir, account.ToString());
+                if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
+            }
+        }
         if (decided.Value.Kind is { } kept) Alert($"\U0001F5C2 Evidence kept: account {account} deleted while {kept}");
         return gone;
     }
