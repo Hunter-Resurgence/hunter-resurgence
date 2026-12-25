@@ -30,6 +30,7 @@ pub mod joint_guard;
 pub mod key_bindings;
 pub mod lodge_far;
 pub mod lodge_flag;
+pub mod lodge_floor;
 pub mod lodge_join;
 pub mod lodge_recount;
 pub mod lodge_visibility;
@@ -173,6 +174,11 @@ pub fn apply_all(
         lodge_flag::LodgeFlag::KNOWN.apply(game),
     );
     tell(report, "lodge_far", lodge_far::LodgeFar::KNOWN.apply(game));
+    tell(
+        report,
+        "lodge_floor",
+        lodge_floor::LodgeFloor::KNOWN.apply(game),
+    );
     tell(
         report,
         "lodge_visibility",
@@ -394,6 +400,7 @@ mod tests {
             joint_guard::JointGuard,
             lodge_far::LodgeFar,
             lodge_flag::LodgeFlag,
+            lodge_floor::LodgeFloor,
             lodge_join::LodgeJoin,
             lodge_recount::LodgeRecount,
             lodge_visibility::LodgeVisibility,
@@ -434,7 +441,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 39);
+        assert_eq!(fixes.len(), 40);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
