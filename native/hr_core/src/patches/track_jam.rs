@@ -325,6 +325,8 @@ mod tests {
             let before = game.memory.clone();
             assert_eq!(Ok(()), KNOWN.apply(&mut game));
             assert_eq!(TrackJam::SIZE, game.allocated);
+            // the routine writes its counts into its own page
+            assert!(game.last_writable);
             let jump = [
                 &[233][..],
                 &(PAGE.wrapping_add(1024).wrapping_sub(image + 2674894 + 5)).to_le_bytes(),
