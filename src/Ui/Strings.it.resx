@@ -406,6 +406,7 @@
   <data name="GameSettings.Windowed" xml:space="preserve"><value>In finestra</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Sync verticale</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Risoluzione schermo</value></data>
+  <data name="GameSettings.PageSize" xml:space="preserve"><value>Dimensione pagine di gioco</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
   <data name="GameSettings.Scene" xml:space="preserve"><value>Complessità della scena</value></data>
   <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Determina fin dove si vede (Bassa 220 m, Media 270 m, Alta e Molto alta 320 m) e quanto è fitta la vegetazione.</value></data>
@@ -1973,6 +1974,7 @@ Usa più memoria video del renderer normale. Disattivalo se l'immagine sembra sb
 Schermo intero: il gioco ha lo schermo tutto per sé. Passare a un'altra finestra richiede più tempo.
 In finestra: il gioco gira in una finestra normale.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Quanti pixel disegna il gioco e quante volte al secondo si aggiorna lo schermo. Una risoluzione più bassa è più fluida ma meno nitida.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Ingrandisce le pagine del gioco stesso: inventario, missioni, mappa, opzioni, Trophy Lodge, schede punteggio e schermata di caricamento. La visuale di caccia e le informazioni a schermo non cambiano. In una finestra di gioco piccola le pagine si ingrandiscono solo finché restano intere. Vale dal prossimo avvio del gioco.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Regola insieme la complessità della scena, la qualità delle texture e quella delle ombre. Più basso è più fluido, più alto è più bello.
 Personalizzata: le tre si regolano una per una nelle impostazioni avanzate.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Distanze e pesi nel gioco, nel launcher e sul sito: metri e chilogrammi, oppure iarde e libbre.</value></data>
