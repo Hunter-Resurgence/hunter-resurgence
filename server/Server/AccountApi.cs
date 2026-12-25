@@ -137,7 +137,7 @@ public static class AccountApi
         // one line per upload outcome: a refused upload keeps nothing, so the log is its only record (the request line has no account or kind)
         Reply Logged(long account, UploadOutcome o)
         {
-            if (o.Kind != "received") Console.WriteLine($"upload of account {account}: {o.Kind}: {o.Message.ReplaceLineEndings(" ")}"); // a reader's message can quote the zip
+            if (o.Kind != "received") Console.WriteLine($"upload of account {account}: {o.Kind}: {State.Printable(o.Message.ReplaceLineEndings(" "), int.MaxValue, '?')}"); // a reader's message can quote the zip
             return Outcome(o);
         }
 
@@ -1006,7 +1006,7 @@ public static class AccountApi
                 : state.WebMissions(account, Lang(ctx)) is { } missions ? Json(200, missions) : Refuse(404, "invalid", "This server has no missions."))
             .WithName("AccountMissions").WithSummary("The player's own missions page")
             .WithDescription("`{missions: [{id, title, desc, state: active|available|completed|locked, objectives, objectives_done, reward, reserve, species, weapon}], groups: [{id, title, desc, favourite, missions}], completed, "
-                             + "auto_mission_activate, activate_only_favourite, hide_completed_favourite}`; 404 `invalid` when the catalogue has no missions. Optional query `lang` (`fr`, `pt-BR`): the titles, descriptions and objectives in that language, English where it has none (docs/server.md, Mission texts).")
+                             + "auto_mission_activate, activate_only_favourite, hide_completed_favourite}`; an active mission with an open counted objective also has `objective_counts` (per objective `{count, target}` or null); 404 `invalid` when the catalogue has no missions. Optional query `lang` (`fr`, `pt-BR`): the titles, descriptions and objectives in that language, English where it has none (docs/server.md, Mission texts).")
             .Produces(200, contentType: "application/json");
 
         group.MapPost("/missions/{call}", async (HttpContext ctx, string call) =>
@@ -1033,7 +1033,7 @@ public static class AccountApi
                 : state.WebDaily(account, Lang(ctx)) is { } daily ? Json(200, daily) : Refuse(404, "invalid", "This server has no daily missions."))
             .WithName("AccountDailyMissions").WithSummary("The player's own daily missions page")
             .WithDescription("`{today, ends_in, frozen, broken, days: [{number, stars, gms}], missions: [{title, desc, objectives, objectives_done, reserve, rewards, done}]}`: the 7 days of the streak's block and the mission of each (empty for a day "
-                             + "without one); 404 `invalid` when the server has no daily missions. Optional query `lang`: the texts in that language (`fr`, `pt-BR`), English where it has none.")
+                             + "without one), today's with `objective_counts` (per objective `{count, target}` or null) while a counted objective is open; 404 `invalid` when the server has no daily missions. Optional query `lang`: the texts in that language (`fr`, `pt-BR`), English where it has none.")
             .Produces(200, contentType: "application/json");
 
         group.MapPost("/missions/daily/activate", (HttpContext ctx) => !OwnPost(ctx) ? Refuse(400, "invalid", "This request is not from a page of this server.")
