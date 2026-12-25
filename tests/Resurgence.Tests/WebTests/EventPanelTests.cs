@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Components;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Resurgence.Services;
@@ -430,6 +431,12 @@ public sealed class EventPanelTests : UiContext
     // ---- the window itself
 
     // a text as it reads, without the markup's line breaks
+    /// <summary>The element the last focus call went to.</summary>
+    string Focused() => ((ElementReference)JSInterop.Invocations["Blazor._internal.domWrapper.focus"].Last().Arguments[0]!).Id;
+
+    // bUnit's markup carries no reference ids here, so what an element's reference is comes from the window's own field
+    static T Referenced<T>(IRenderedComponent<EventModal> cut, string field) => (T)typeof(EventModal).GetField(field, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(cut.Instance)!;
+
     static string Read(AngleSharp.Dom.IElement element) => string.Join(" ", element.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     static string Read(IRenderedComponent<EventModal> cut, string selector) => Read(cut.Find(selector));
@@ -650,18 +657,22 @@ public sealed class EventPanelTests : UiContext
         Assert.Equal("18 more objectives to win 20,000 gm$ + 375 em$", Read(cut, ".mission h2"));
         Assert.Equal(["1–10", "11–20", "21–30"], ReadAll(cut, ".tabs.tens [role=tab] > span:first-child"));
         Assert.Equal(["1–5", "6–10", "11–15", "16–20", "21–25", "26–30"], ReadAll(cut, ".tabs.fives [role=tab] > span:first-child"));
-        Assert.Equal(30, cut.FindAll(".goals li").Count);
-        Assert.Equal(Enumerable.Range(11, 10).Select(n => n.ToString()), ReadAll(cut, ".group.sel .n"));  // the next one is 13
-        Assert.Equal("13", Read(cut, ".goals.sel .next .n"));
-        Assert.Equal("Next", Read(cut, ".goals .next b"));
+        foreach (var groups in new[] { ".groups.tens", ".groups.fives", ".groups.all" }) Assert.Equal(30, cut.FindAll($"{groups} .goals li").Count);
+        Assert.Equal(Enumerable.Range(11, 10).Select(n => n.ToString()), ReadAll(cut, ".groups.tens .group.sel .n"));  // the next one is 13
+        Assert.Equal("13", Read(cut, ".groups.fives .group.sel .next .n"));
+        Assert.Equal("Next", Read(cut, ".groups.tens .next b"));
+        // a tab's panel is labelled by it, on a phone too; the groups side by side are no tab panels
+        foreach (var tab in cut.FindAll("[role=tab]")) Assert.Equal(tab.Id, cut.Find("#" + tab.GetAttribute("aria-controls")).GetAttribute("aria-labelledby"));
+        Assert.All(cut.FindAll("[role=tabpanel]"), panel => Assert.NotNull(panel.Closest(".groups.tens, .groups.fives")));
+        Assert.Equal(["1–10", "11–20", "21–30"], cut.FindAll(".groups.all [role=group]").Select(g => g.GetAttribute("aria-label")));
         foreach (var tab in cut.FindAll("[role=tab]")) Assert.NotNull(cut.Find("#" + tab.GetAttribute("aria-controls")));
         Assert.Equal(["true", "false", "false"], cut.FindAll(".tabs.tens [role=tab]").Select(t => t.QuerySelector(".check") is null ? "false" : "true"));
         Assert.Equal(["true", "true", "false", "false", "false", "false"], cut.FindAll(".tabs.fives [role=tab]").Select(t => t.QuerySelector(".check") is null ? "false" : "true"));
 
         cut.FindAll(".tabs.tens [role=tab]")[2].Click();
 
-        Assert.Equal("21", ReadAll(cut, ".group.sel .n")[0]);
-        Assert.Equal("21", ReadAll(cut, ".goals.sel .n")[0]);
+        Assert.Equal("21", ReadAll(cut, ".groups.tens .group.sel .n")[0]);
+        Assert.Equal("21", ReadAll(cut, ".groups.fives .group.sel .n")[0]);
     }
 
     [Theory]
@@ -680,6 +691,7 @@ public sealed class EventPanelTests : UiContext
         Assert.Equal(selected, tabs.ToList().FindIndex(t => t.GetAttribute("aria-selected") == "true"));
         Assert.Equal(["-1", "-1", "-1"], tabs.Where((_, i) => i != selected).Select(t => t.GetAttribute("tabindex")).Append("-1"));
         Assert.Equal("0", tabs[selected].GetAttribute("tabindex"));
+        Assert.Equal(Referenced<Dictionary<string, ElementReference>>(cut, "tabButtons")[tabs[selected].Id!].Id, Focused());
     }
 
     [Theory]
@@ -696,10 +708,12 @@ public sealed class EventPanelTests : UiContext
         var cut = Window(new Fake(data with { Missions = [mission with { Mission = mission.Mission with { Objectives = objectives }, Done = 0 }] }));
         Open(cut, "Missions");
 
-        Assert.Equal(count, cut.FindAll(".goals li").Count);
+        var shown = labels.Length == 0 ? ".groups.one" : ".groups.tens";
+        Assert.Equal(count, cut.FindAll($"{shown} .goals li").Count);
         Assert.Equal(labels, ReadAll(cut, ".tabs.tens [role=tab] > span:first-child"));
-        Assert.Equal(labels.Length, cut.FindAll("[role=tabpanel]").Count);
-        Assert.Equal("1", Read(cut, ".group.sel .next .n"));
+        Assert.Equal(labels.Length, cut.FindAll(".groups.tens [role=tabpanel]").Count);
+        if (labels.Length == 0) Assert.Empty(cut.FindAll("[role=tabpanel], [role=tab]"));
+        Assert.Equal("1", Read(cut, $"{shown} .group.sel .next .n"));
     }
 
     [Fact]
@@ -713,7 +727,7 @@ public sealed class EventPanelTests : UiContext
         Assert.Equal("You finished the missions", Read(cut, ".phead h1"));
         Assert.Equal("You won 20,000 gm$ + 375 em$", Read(cut, ".mission h2"));
         Assert.Equal("3 of 3 objectives", Read(cut, ".mission .ok"));
-        Assert.Equal(3, cut.FindAll(".goals li.done").Count);
+        Assert.Equal(3, cut.FindAll(".groups.one .goals li.done").Count);
         Assert.Equal("You also got", Read(cut, ".mission .also h3"));
         Assert.Equal("Mission trophy", ReadAll(cut, ".rewards li > span:last-child")[^1]);
     }
@@ -944,6 +958,54 @@ public sealed class EventPanelTests : UiContext
     }
 
     [Fact]
+    public async Task TurningTheEventOffAndOnLeavesTheFocusInTheWindow()
+    {
+        var events = await Service("events:running", true);
+        var cut = Window(events);
+        cut.WaitForAssertion(() => cut.Find(".settings > button"));
+        cut.Find(".settings > button").Click();
+        var before = JSInterop.Invocations["Blazor._internal.domWrapper.focus"].Count;
+
+        cut.Find(".setup input").Change(false);
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".offcard")));
+        Assert.Equal(before + 1, JSInterop.Invocations["Blazor._internal.domWrapper.focus"].Count);
+        Assert.Equal(Referenced<ElementReference>(cut, "box").Id, Focused());
+
+        cut.Find(".offcard input").Change(true);
+
+        cut.WaitForAssertion(() => Assert.Equal(before + 2, JSInterop.Invocations["Blazor._internal.domWrapper.focus"].Count));
+        Assert.Equal(Referenced<ElementReference>(cut, "box").Id, Focused());
+    }
+
+    [Fact]
+    public async Task AnEventWithoutLevelsPromisesNoneAndCallsNoneReached()
+    {
+        using var _ = new Culture("en-US").Set();
+        var data = await Data("events:christmas:full");
+
+        var cut = Window(new Fake(data with { Campaign = data.Campaign! with { Tiers = [] }, Presents = data.Presents! with { Tiers = [] } }));
+
+        Assert.Empty(cut.FindAll(".community"));
+        Open(cut, "Presents");
+        Assert.Empty(cut.FindAll(".community, .you h2"));
+        Assert.Equal("4 of 10", Read(cut, ".you .bar b"));
+    }
+
+    [Fact]
+    public async Task ACardSharedWithAnAnimalOfEveryReserveNamesEveryReserve()
+    {
+        using var _ = new Culture("en-US").Set();
+        var data = await Data("events:christmas:full");
+        var moose = data.Animals!.First(a => a.Key == "moose");
+
+        var cut = Window(new Fake(data with { Animals = [moose with { Reserves = null }, moose with { Key = "moose-rime", Reserves = [4] }] }));
+        Open(cut, "Animals");
+
+        Assert.Equal("every reserve", Read(cut, ".animals .about p"));
+    }
+
+    [Fact]
     public async Task TheSettingsTurnTheEventOffAndEscapeClosesThemBeforeTheWindow()
     {
         Services.AddSingleton<ISeasonalEventsService>(await Service("events:running", true));
@@ -959,6 +1021,8 @@ public sealed class EventPanelTests : UiContext
         Assert.Contains("Turn it off to hunt the normal animals", Read(cut, ".setup"));
         cut.Find(".event").KeyDown(escape);
         Assert.Empty(cut.FindAll(".setup"));
+        // the focus stays in the window, so the next Escape reaches it
+        Assert.Equal(Referenced<ElementReference>(cut, "settingsButton").Id, Focused());
         Assert.Equal(typeof(EventModal), modal.Type);
 
         cut.Find(".settings > button").Click();
@@ -1033,7 +1097,7 @@ public sealed class EventPanelTests : UiContext
         Assert.Equal(("weight", "lowest"), (comp.Metric, comp.Order));
         Assert.Equal([new EventPrize(1, 600, 0, "trophy-gold"), new EventPrize(2, 300, 10, null)], comp.Prizes);
         Assert.Equal([false, true], data.Competitions.Select(c => c.Ended));
-        Assert.Equal([5], data.Presents!.Reserves);
+        Assert.Equal([5], data.Presents!.Reserves!);
     }
 
     [Theory]

@@ -92,7 +92,7 @@
                 @if (status is not null)
                 {
                     <div class="settings" @onclick:stopPropagation="true">
-                        <button type="button" class="link" aria-expanded="@(settings ? "true" : "false")" aria-controls="event-settings" @onclick="() => settings = !settings">@L["Events.Settings"]</button>
+                        <button type="button" class="link" @ref="settingsButton" aria-expanded="@(settings ? "true" : "false")" aria-controls="event-settings" @onclick="() => settings = !settings">@L["Events.Settings"]</button>
                         @if (settings)
                         {
                             <div class="setup" id="event-settings">
@@ -130,7 +130,7 @@
     DailyCalendar? daily;
 
     bool disposed;
-    ElementReference box, heading;
+    ElementReference box, heading, settingsButton;
     int started, applied;  // the reads asked in this window, and the newest one whose answer is shown
 
     public void Dispose() => disposed = true;
@@ -383,28 +383,31 @@
                 </section>
             }
         </div>
-        <section class="card community" aria-labelledby="event-community">
-            <div class="chead">
-                <h2 id="event-community">@(coming is null ? new MarkupString(Plain(L["Events.AllTiers"])) : Mark(Count("Raise", coming.Min - c.Community), Plain(N(coming.Min - c.Community)), Gold(Em(coming.Em))))</h2>
-                @if (coming is not null) { <p>@L["Events.SoFar", N(c.Community)]</p> }
-            </div>
-            <div class="tiers campaign" style="--n:@c.Tiers.Length">
-                @Segments(T("CommunityLabel"), c.Community, max, Count("OfCount", max, N(c.Community), N(max)), EventWindow.Fill(c.Tiers.Select(t => (t.Min, t.Reached)), c.Community), c.Tiers.Length)
-                <ol>
-                    @foreach (var t in c.Tiers)
-                    {
-                        <li class="@(t.Reached ? "reached" : t == coming ? "next" : "locked")">
-                            <span class="pics"><span class="fit"><AssetSlot Name="@t.Trophy" Width="188" Height="188" Alt="" /></span></span>
-                            <span class="lab">
-                                <b class="min">@N(t.Min)</b>
-                                <span class="em gold">@Em(t.Em)</span>
-                                @if (t.Reached) { <span class="st">@Check("") <span>@L["Events.Reached"]</span></span> }
-                            </span>
-                        </li>
-                    }
-                </ol>
-            </div>
-        </section>
+        @if (c.Tiers.Length > 0)
+        {
+            <section class="card community" aria-labelledby="event-community">
+                <div class="chead">
+                    <h2 id="event-community">@(coming is null ? new MarkupString(Plain(L["Events.AllTiers"])) : Mark(Count("Raise", coming.Min - c.Community), Plain(N(coming.Min - c.Community)), Gold(Em(coming.Em))))</h2>
+                    @if (coming is not null) { <p>@L["Events.SoFar", N(c.Community)]</p> }
+                </div>
+                <div class="tiers campaign" style="--n:@c.Tiers.Length">
+                    @Segments(T("CommunityLabel"), c.Community, max, Count("OfCount", max, N(c.Community), N(max)), EventWindow.Fill(c.Tiers.Select(t => (t.Min, t.Reached)), c.Community), c.Tiers.Length)
+                    <ol>
+                        @foreach (var t in c.Tiers)
+                        {
+                            <li class="@(t.Reached ? "reached" : t == coming ? "next" : "locked")">
+                                <span class="pics"><span class="fit"><AssetSlot Name="@t.Trophy" Width="188" Height="188" Alt="" /></span></span>
+                                <span class="lab">
+                                    <b class="min">@N(t.Min)</b>
+                                    <span class="em gold">@Em(t.Em)</span>
+                                    @if (t.Reached) { <span class="st">@Check("") <span>@L["Events.Reached"]</span></span> }
+                                </span>
+                            </li>
+                        }
+                    </ol>
+                </div>
+            </section>
+        }
     </text>;
 
     // ---- the presents
@@ -421,18 +424,18 @@
             <div>
                 @if (p.Qualified)
                 {
-                    <h2 class="big">@L[coming is null ? "Events.GotEvery" : "Events.GetEvery"]</h2>
+                    if (p.Tiers.Length > 0) { <h2 class="big">@L[coming is null ? "Events.GotEvery" : "Events.GetEvery"]</h2> }
                     <p class="ok">@Check("") <span>@(p.Own == p.Qualify ? Count("PresentsOf", p.Qualify, N(p.Own), N(p.Qualify)) : Count("Needed", p.Qualify, Count("PresentsCount", p.Own, N(p.Own)), N(p.Qualify)))</span></p>
                 }
                 else
                 {
-                    <h2 class="big">@Count("PresentsToGet", missing, N(missing))</h2>
+                    if (p.Tiers.Length > 0) { <h2 class="big">@Count("PresentsToGet", missing, N(missing))</h2> }
                     @Bar(L["Events.YourPresents"], p.Own, p.Qualify, Count("PresentsOf", p.Qualify, N(p.Own), N(p.Qualify)), true)
                 }
             </div>
         </section>
         <section class="card pays" aria-label="@L["Events.ColourPays"]">
-            <ul class="colours" style="--n:@p.Types.Length">
+            <ul class="colours">
                 @foreach (var t in p.Types)
                 {
                     <li>
@@ -488,9 +491,7 @@
             var em = m.Rewards.Where(r => r.Kind == "em").Sum(r => (long)(r.Amount ?? 0));
             var togo = Math.Max(objectives.Count - m.Done, 0);
             var of = Count("ObjectivesOf", objectives.Count, N(m.Done), N(objectives.Count));
-            var next = Next(m.Mission);
             var gifts = m.Rewards.Where(r => r.Kind is "item" or "trophy").ToList();
-            var fives = EventWindow.Groups(objectives.Count, 5);
             var tens = EventWindow.Groups(objectives.Count, 10);
             var tabbed = tens > 1;
             var five = Five(m.Mission);
@@ -534,29 +535,50 @@
                 @Tabs(m.Mission, 5, five)
             }
         </div>
-        <div class="groups @(tabbed ? "tabbed" : "") @(tens > 3 ? "many" : "")" style="--tens:@tens">
-            @for (var t = 0; t < tens; t++)
-            {
-                <div class="group @(!tabbed || t == five / 2 ? "sel" : "")" id="goals-@m.Mission.Id-10-@t" role="@(tabbed ? "tabpanel" : null)" aria-labelledby="@(tabbed ? $"tab-{m.Mission.Id}-10-{t}" : null)">
-                    @for (var f = t * 2; f < Math.Min(t * 2 + 2, fives); f++)
-                    {
-                        <ol class="goals @(f == five ? "sel" : "")" id="goals-@m.Mission.Id-5-@f" start="@(f * 5 + 1)">
-                            @for (var i = f * 5; i < Math.Min(f * 5 + 5, objectives.Count); i++)
-                            {
-                                var o = objectives[i];
-                                <li class="@(o.Done ? "done" : i == next ? "next" : "")">
-                                    <span class="n">@(i + 1)</span>
-                                    <span class="t">@o.Title</span>
-                                    @if (o.Done) { @Check("") <span class="visually-hidden">@L["Mis.Completed"]</span> }
-                                    else if (i == next) { <b>@L["Events.Next"]</b> }
-                                </li>
-                            }
-                        </ol>
-                    }
-                </div>
-            }
-        </div>
+        @if (!tabbed) { @Objectives(m.Mission, 10, "one", null) }
+        else
+        {
+            @* the roles differ with the layout, so each has its own groups and the style sheet shows one: tens behind tabs, fives on a phone, all side by side where they fit (up to three tens) *@
+            @Objectives(m.Mission, 10, "tens", five / 2)
+            @Objectives(m.Mission, 5, "fives", five)
+            if (tens <= 3) { @Objectives(m.Mission, 10, "all", null) }
+        }
     </section>;
+
+    /// <summary>The objectives in groups of <paramref name="size"/>, each in columns of five. With <paramref name="selected"/> they are the panels of the tabs; without, plain groups that all show
+    /// (<paramref name="kind"/> "all") or the only one ("one").</summary>
+    RenderFragment Objectives(Mission mission, int size, string kind, int? selected) => @<div class="groups @kind @(mission.Objectives.Count > 30 ? "many" : "")" style="--tens:@EventWindow.Groups(mission.Objectives.Count, 10)">
+        @{ var next = Next(mission); }
+        @for (var g = 0; g < EventWindow.Groups(mission.Objectives.Count, size); g++)
+        {
+            <div class="group @(selected is null || g == selected ? "sel" : "")" id="@(selected is null ? null : $"goals-{mission.Id}-{size}-{g}")" role="@(selected is not null ? "tabpanel" : kind == "all" ? "group" : null)"
+                 aria-labelledby="@(selected is null ? null : $"tab-{mission.Id}-{size}-{g}")" aria-label="@(kind == "all" ? Span(mission, size, g) : null)">
+                @for (var f = g * size; f < Math.Min((g + 1) * size, mission.Objectives.Count); f += 5)
+                {
+                    var first = f;
+                    <ol class="goals" start="@(first + 1)">
+                        @for (var i = first; i < Math.Min(first + 5, mission.Objectives.Count); i++)
+                        {
+                            var o = mission.Objectives[i];
+                            <li class="@(o.Done ? "done" : i == next ? "next" : "")">
+                                <span class="n">@(i + 1)</span>
+                                <span class="t">@o.Title</span>
+                                @if (o.Done) { @Check("") <span class="visually-hidden">@L["Mis.Completed"]</span> }
+                                else if (i == next) { <b>@L["Events.Next"]</b> }
+                            </li>
+                        }
+                    </ol>
+                }
+            </div>
+        }
+    </div>;
+
+    /// <summary>"11–20": the numbers of the objectives in a group.</summary>
+    static string Span(Mission mission, int size, int group)
+    {
+        var (from, to) = (group * size + 1, Math.Min((group + 1) * size, mission.Objectives.Count));
+        return from == to ? from.ToString() : $"{from}–{to}";
+    }
 
     /// <summary>The tabs over the objectives, one for each group of <paramref name="size"/>: "11–20", a check mark when the group is done.</summary>
     RenderFragment Tabs(Mission mission, int size, int selected) => @<div class="tabs @(size == 10 ? "tens" : "fives")" role="tablist" aria-labelledby="event-mission-@mission.Id">
@@ -564,11 +586,10 @@
         {
             var tab = g;
             var id = $"tab-{mission.Id}-{size}-{tab}";
-            var (from, to) = (tab * size + 1, Math.Min((tab + 1) * size, mission.Objectives.Count));
             <button type="button" role="tab" id="@id" aria-selected="@(tab == selected ? "true" : "false")" aria-controls="goals-@mission.Id-@size-@tab" tabindex="@(tab == selected ? 0 : -1)"
                     @ref="tabButtons[id]" @onclick="() => Pick(mission, size, tab)" @onkeydown="e => TabKey(e, mission, size, tab)">
-                <span>@(from == to ? from.ToString() : $"{from}–{to}")</span>
-                @if (mission.State == "completed" || mission.Objectives.Skip(from - 1).Take(size).All(o => o.Done)) { @Check("") <span class="visually-hidden">@L["Mis.Completed"]</span> }
+                <span>@Span(mission, size, tab)</span>
+                @if (mission.State == "completed" || mission.Objectives.Skip(tab * size).Take(size).All(o => o.Done)) { @Check("") <span class="visually-hidden">@L["Mis.Completed"]</span> }
             </button>
         }
     </div>;
@@ -803,7 +824,8 @@
                     </div>
                     <div class="about">
                         <h2>@name</h2>
-                        @if (Places(card.SelectMany(a => a.Reserves ?? []).Distinct().Order().ToArray()) is { Length: > 0 } where) { <p>@where</p> }
+                        @* an animal without a list lives on every reserve, and so does its card *@
+                        @if (Places(card.Any(a => a.Reserves is not { Length: > 0 }) ? [] : card.SelectMany(a => a.Reserves!).Distinct().Order().ToArray()) is { Length: > 0 } where) { <p>@where</p> }
                         @Chances(card)
                     </div>
                 </li>
@@ -878,14 +900,16 @@
     async Task Switched(SeasonalEvents changed)
     {
         (status, off) = (changed, null);
+        await box.FocusAsync();  // the checkbox goes with the view it was in: with the focus gone, Escape would not reach the window
         await Show(Events.PanelAsync(fresh: true));
     }
 
     // the player turned the setting off in the window: it says so and offers the way back
-    void Changed(SeasonalEvents changed)
+    async Task Changed(SeasonalEvents changed)
     {
         (status, settings) = (changed, false);
         if (!changed.Play) off = changed;
+        await box.FocusAsync();
     }
 
     // the window takes the focus, so Escape reaches it; a new view's heading takes it from the menu entry, so a screen reader starts there and the window shows the view's top
@@ -906,6 +930,7 @@
     {
         await Missions.ActivateAsync(id);
         await Show(Events.PanelAsync(fresh: true));
+        if (!disposed) await box.FocusAsync();  // the button is gone
     }
 
     /// <summary>The answer of a read fills the window. An older read answering after a newer one is ignored. No answer means the event ended or the player opted out (the server's panel is for players who play events
@@ -929,10 +954,14 @@
     }
 
     // Escape does nothing in the dialog (shell.js), so the window takes the key itself: it closes the settings first
-    void Key(KeyboardEventArgs e)
+    async Task Key(KeyboardEventArgs e)
     {
         if (e.Key != "Escape") return;
-        if (settings) settings = false;
+        if (settings)
+        {
+            settings = false;
+            await settingsButton.FocusAsync();
+        }
         else Modal.Close();
     }
 }

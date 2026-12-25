@@ -162,6 +162,37 @@ public sealed class LaunchMapTests : UiContext
         Assert.Contains("Far lodge 1", cut.Find(".start-label").TextContent);
     }
 
+    // "Hunt now" on the page its link already opened: the address stays, the link's reserve comes back
+    [Fact]
+    public async Task TheSameLinkOpenedAgainTakesItsReserveBack()
+    {
+        Services.AddSingleton<IServersService>(TwoReserves());
+        var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1));
+        var nav = Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>();
+        await cut.InvokeAsync(() => nav.NavigateTo("/launch-map/1?map=4"));
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("button[data-reserve='4']").GetAttribute("aria-pressed")));
+        cut.Find("button[data-reserve='2']").Click();
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("button[data-reserve='2']").GetAttribute("aria-pressed")));
+
+        await cut.InvokeAsync(() => nav.NavigateTo("/launch-map/1?map=4"));
+
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("button[data-reserve='4']").GetAttribute("aria-pressed")));
+    }
+
+    [Theory]
+    [InlineData("abc")]
+    [InlineData("99999999999")]
+    public async Task ALinkWithAMapThatIsNoNumberOpensOnTheLastStart(string map)
+    {
+        Services.AddSingleton<IServersService>(TwoReserves());
+        await Services.GetRequiredService<IGameSettingsService>().SetLastStartAsync(new(4, -501, 18));
+        Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().NavigateTo($"/launch-map/1?map={map}");
+
+        var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1));
+
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("button[data-reserve='4']").GetAttribute("aria-pressed")));
+    }
+
     [Theory]
     [InlineData("christmas", new[] { 5 }, 6)]
     [InlineData("halloween_2026", new[] { 0, 1 }, null)]

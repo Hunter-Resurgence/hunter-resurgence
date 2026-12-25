@@ -176,6 +176,8 @@
 .groups { flex: 1 0 auto; display: grid; }
 .group { grid-area: 1 / 1; min-inline-size: 0; visibility: hidden; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(5, auto); column-gap: var(--e); }
 .group.sel { visibility: visible; }
+.groups.fives, .groups.all { display: none; }  /* tens behind tabs; a phone takes the fives, a window with room for all takes them side by side */
+.groups.all .group { visibility: visible; }
 .goals { grid-row: span 5; display: grid; grid-template-rows: subgrid; }
 .goals li { display: flex; align-items: center; gap: var(--h); padding-block: var(--r); border-block-end: 1px solid var(--line); }
 .goals .n { flex: none; min-inline-size: calc(24 * var(--u)); }
@@ -271,11 +273,11 @@
 
 /* room for every group of objectives: no tabs, side by side (up to three groups; more keep the tabs) */
 @container win (min-width: 1560px) and (min-height: 850px) {
-    .groups.tabbed:not(.many) { grid-template-columns: repeat(var(--tens), minmax(0, 1fr)); column-gap: var(--p); }
-    .groups.tabbed:not(.many) .group { grid-area: auto; visibility: visible; display: flex; flex-direction: column; }
-    .groups.tabbed:not(.many) .goals { flex: 1; grid-row: auto; grid-template-rows: none; }
+    .groups.tens:not(.many), .mission:not(:has(.many)) .tabs { display: none; }
+    .groups.all { display: grid; grid-template-columns: repeat(var(--tens), minmax(0, 1fr)); column-gap: var(--p); }
+    .groups.all .group { grid-area: auto; display: flex; flex-direction: column; }
+    .groups.all .goals { flex: 1; grid-row: auto; grid-template-rows: none; }
     .groups:not(.many) .goals li { padding-block: calc(2 * var(--u)); }
-    .mission:not(:has(.many)) .tabs { display: none; }
     .mission, .daily { padding-block: var(--g); }
     .rewards .fit { inline-size: calc(76 * var(--u)); block-size: calc(76 * var(--u)); }
     .daily .fit { inline-size: calc(88 * var(--u)); block-size: calc(88 * var(--u)); }
@@ -284,13 +286,15 @@
 
 /* a tall window stacks the groups instead */
 @container win (min-width: 1100px) and (max-width: 1559px) and (min-height: 1500px) {
-    .groups.tabbed:not(.many) .group { grid-area: auto; visibility: visible; }
-    .mission:not(:has(.many)) .tabs { display: none; }
+    .groups.tens:not(.many), .mission:not(:has(.many)) .tabs { display: none; }
+    .groups.all { display: grid; }
+    .groups.all .group { grid-area: auto; }
 }
 
 @container win (min-width: 760px) and (max-width: 1099px) and (min-height: 1800px) {
-    .groups.tabbed:not(.many) .group { grid-area: auto; visibility: visible; }
-    .mission:not(:has(.many)) .tabs { display: none; }
+    .groups.tens:not(.many), .mission:not(:has(.many)) .tabs { display: none; }
+    .groups.all { display: grid; }
+    .groups.all .group { grid-area: auto; }
 }
 
 /* a tablet or half a screen: the menu stays, the panels are one column */
@@ -423,8 +427,8 @@
     .tabs button { flex-direction: column; gap: 0; min-inline-size: 0; min-block-size: 2.75rem; padding: 0; }
     .group { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; align-content: start; }
     .goals { grid-row: auto; grid-template-rows: none; align-content: start; }
-    .groups.tabbed .goals { grid-area: 1 / 1; }
-    .groups.tabbed .goals:not(.sel) { visibility: hidden; }  /* only ever hidden here: "visible" would show through a hidden group */
+    .groups.tens, .groups.all { display: none; }
+    .groups.fives { display: grid; }
     .goals li { padding-block: .5rem; }
 
     .daily { grid-template-columns: minmax(0, 1fr) auto; gap: 1rem; }
