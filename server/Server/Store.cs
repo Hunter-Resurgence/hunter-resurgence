@@ -289,6 +289,10 @@ public sealed class Store
         CREATE INDEX IF NOT EXISTS devices_key ON devices (key_jkt);
         """;
 
+    /// <summary>The one SQL test of "same device" (#1954): do the accounts `recruit` and `recruiter` (columns or parameters) share a device key, each used after `since` (the callers pass now less <see cref="DeviceKeys.DeviceDays"/> days, the two-accounts alert's window)?</summary>
+    internal static string SharedDevice(string recruit, string recruiter, string since) =>
+        $"EXISTS (SELECT 1 FROM devices a JOIN devices b ON b.key_jkt = a.key_jkt WHERE a.account_id = {recruit} AND b.account_id = {recruiter} AND a.last_ts > {since} AND b.last_ts > {since})";
+
     /// <summary>The accounts under an operator's lock (by the lock row, not the flag: a ban on top of a lock sets the flag to 1 and the lock stays): a lock freezes their rows, so the purges that age rows out leave theirs (<see cref="Locks"/>).</summary>
     const string LockedAccounts = "SELECT a.id FROM accounts a JOIN locked_accounts l ON l.steam_id64 = a.steam_id64";
 
@@ -1179,6 +1183,13 @@ public sealed class Store
         // additive column (#1558), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: when the recruit's welcome reward was paid (NULL: not paid, `admin referral pay-welcome` pays it)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('referrals') WHERE name = 'welcome_ts'")! == 0)
             con.Script("ALTER TABLE referrals ADD COLUMN welcome_ts INTEGER");
+        // additive column (#1954), as `welcome_ts`: whether the recruit shared a device with the recruiter when he qualified (1: he never counts; 0: not; NULL: not judged yet)
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('referrals') WHERE name = 'same_device'")! == 0)
+        {
+            con.Script("ALTER TABLE referrals ADD COLUMN same_device INTEGER");
+            // those who qualified before the column and are not counted yet: judged now, from the keys there are before the start's purge (only here, with the column; the next check judges a row an older image left NULL after a rollback)
+            con.Exec($"UPDATE referrals SET same_device = {SharedDevice("referrals.recruit_id", "referrals.recruiter_id", "?1")} WHERE qualified_ts IS NOT NULL AND paid_ts IS NULL", Now() - DeviceKeys.DeviceDays * 86400L);
+        }
         con.Script(DailyLinkTables);  // #1563, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         con.Exec("DELETE FROM daily_link_claims WHERE day < ?", DateTime.UnixEpoch.AddSeconds(Now() - 30 * 86400).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
         con.Script(EventPrizes);  // #962, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
@@ -1203,6 +1214,9 @@ public sealed class Store
         con.Script("CREATE INDEX IF NOT EXISTS events_ts ON events (account_id, event, ts)");
         Aggregates.Migrate(con);  // schema 54 (#747), every start and guarded by its tables (not by the version), like the steps above: the per-player aggregates (`bests`, ...) are made and filled once
         con.Script(PrivateMessageTables);  // schema 55 (#1545), every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
+        // additive column (#1677), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: the reason code the player picked with a report (NULL: none, and every report before this column)
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('message_reports') WHERE name = 'reason'")! == 0)
+            con.Script("ALTER TABLE message_reports ADD COLUMN reason TEXT");
         Holds.Migrate(con);  // #1760, every start and guarded by its own IF NOT EXISTS and by the placeholder rows themselves (not by the version): the operator's holds, and the hand-written `held` claim rows turned into profile holds
         Locks.Migrate(con);  // the same, guarded by its own IF NOT EXISTS: the operator's account locks
         // #1402, once (the mark in `schema_marks` is keyed by the issue number, not a schema number; every start, guarded by it and not by the version): the loadout rows of the accounts that own more units of the loadout item
@@ -1232,6 +1246,11 @@ public sealed class Store
             con.Script("ALTER TABLE kills ADD COLUMN context TEXT");
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'client_version'")! == 0)
             con.Script("ALTER TABLE expeditions ADD COLUMN client_version TEXT");
+        // additive column (#1411), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: how far the open counted objectives of an active mission are
+        // (JSON; State.Tally, NULL: none counted). Made from the stored events, which the start passes count again (State.ConfirmMissions)
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('missions') WHERE name = 'counts'")! == 0)
+            con.Script("ALTER TABLE missions ADD COLUMN counts TEXT");
+
         // #2284, the add-ons (docs/server.md#add-on-animals), every start and guarded by its own IF NOT EXISTS and column checks (not by the version, so an older server still opens the database): a launch's report (AddonReports),
         // the add-ons a player switched off (`accounts.addons_off`, ids with commas) and those a hunt's first connect decided (`expeditions.addons`, ids with commas; NULL: none, the hunts before it too)
         con.Script(AddonReports);

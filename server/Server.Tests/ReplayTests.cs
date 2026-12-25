@@ -30,6 +30,13 @@ public class ReplayTests : IAsyncLifetime
     /// <summary>The bytes of a PNG file's start and a text: what an archived picture begins with.</summary>
     static byte[] Pic(string text) => [0x89, 0x50, 0x4E, 0x47, .. Encoding.ASCII.GetBytes(text)];
 
+    /// <summary>A mirror file's content: the first bytes its picture's name asks for (#1498), then the text; the text alone for any other name.</summary>
+    static byte[] Content(string path, string text)
+    {
+        byte[] start = Path.GetExtension(path) switch { ".png" => Png, ".jpg" => [0xFF, 0xD8, 0xFF], ".gif" => [.. "GIF8"u8], _ => [] };
+        return [.. start, .. Encoding.UTF8.GetBytes(text)];
+    }
+
     static void Same((byte[] Body, string Source) expected, Reply actual)
     {
         Assert.Equal(expected.Body, actual.Body);
@@ -70,8 +77,8 @@ public class ReplayTests : IAsyncLifetime
     {
         var f = Path.Combine(mirror, "static.test", "img", "c.png");
         Directory.CreateDirectory(Path.GetDirectoryName(f)!);
-        File.WriteAllBytes(f, "img"u8.ToArray());
-        Same(("img"u8.ToArray(), "mirror"), await R("GET", "static.test", "/img/c.png"));
+        File.WriteAllBytes(f, Pic("img"));
+        Same((Pic("img"), "mirror"), await R("GET", "static.test", "/img/c.png"));
         File.WriteAllText(Path.Combine(tmp, "secret.txt"), "x");
         Assert.Equal("miss", (await R("GET", "static.test", "/../../secret.txt")).Source);
     }
@@ -153,12 +160,71 @@ public class ReplayTests : IAsyncLifetime
         Assert.Contains("data-hr-src=\"/static/app/9.9.9/client.js", page);
     }
 
-    async Task<string> ServedInGamePage()
+    async Task<string> ServedInGamePage(Loopback? from = null)
     {
         var f = Path.Combine(mirror, "game_web.test", "client/index.html");
         Directory.CreateDirectory(Path.GetDirectoryName(f)!);
         File.WriteAllText(f, "<html><head><title>x</title></head><body><script src=\"/static/app/9.9.9/client.js?t=v1\"></script></body></html>");
-        return Encoding.UTF8.GetString((await R("GET", "game_web.test", "/client")).Body);
+        return Encoding.UTF8.GetString((await (from ?? server).SendAsync("GET", "game_web.test", "/client")).Body);
+    }
+
+    /// <summary>Runs the served `/client` head (its scripts that hold or add the page's files) in node on a page with the hash, the local storage and a game that answers <paramref name="getLocale"/>, and returns the storage
+    /// as it is when the page's first script is put back (null: nothing stored).</summary>
+    async Task<System.Text.Json.Nodes.JsonObject?> AtThePagesFirstScript(string? stored, string hash = "#loading/2", string getLocale = "en_US", ItemTexts? texts = null, bool storageThrows = false)
+    {
+        var state = new State(Path.Combine(tmp, $"{Guid.NewGuid():N}.db"), Py.DumpBytes(Fixtures.CONNECT), Fixtures.BASE, Fixtures.ICON, Fixtures.APP, Fixtures.LOCALE, Fixtures.TEXTURES);
+        if (texts is not null) state.ItemTexts = texts;
+        await using var withState = await Loopback.StartAsync(new Game(Cfg, state, mirror));
+        var page = await ServedInGamePage(withState);
+        var scripts = System.Text.RegularExpressions.Regex.Matches(page, "<script>(.*?)</script>", System.Text.RegularExpressions.RegexOptions.Singleline)
+            .Select(m => m.Groups[1].Value).Where(s => s.Contains("hrReady"));
+        var js = "var window=globalThis,hooks={},store={};" + (stored is null ? "" : "store.jStorage=" + System.Text.Json.JsonSerializer.Serialize(stored) + ";")
+            + "var localStorage={getItem:function(k){return store[k]===undefined?null:store[k]},setItem:function(k,v){if(" + (storageThrows ? "true" : "false") + ")throw new Error('full');store[k]=v}};"
+            + "var location={hash:" + System.Text.Json.JsonSerializer.Serialize(hash) + "};window.hunter={getLocale:function(){return " + System.Text.Json.JsonSerializer.Serialize(getLocale) + "}};"
+            + "var addEventListener=function(n,f){hooks[n]=f};var src={tagName:'SCRIPT',getAttribute:function(){return 'client.js'},parentNode:{replaceChild:function(){console.log(store.jStorage===undefined?'null':store.jStorage)}}};"
+            + "var document={querySelectorAll:function(){return[src]},createElement:function(){return{}},addEventListener:addEventListener};"
+            + string.Join(";", scripts) + ";(hooks.load||hooks.DOMContentLoaded)();";
+        return System.Text.Json.Nodes.JsonNode.Parse(Assert.Single(await Node(js)))?.AsObject();
+    }
+
+    // #2265: the loading page takes the reserve's name, and with it its picture, from the stored list, which only a later page wrote: an empty profile showed a black "LOADING"
+    [Theory]
+    [InlineData("de_de", "Tal \"</script>\" Ö")]  // the language the page is stored in, and a name that must neither end the script nor lose a letter
+    [InlineData("fr_fr", "Test Reserve")]         // no text for the language
+    public async Task TestAnEmptyProfilesLoadingPageHasTheReservesBeforeItsScriptsRun(string getLocale, string name)
+    {
+        Assert.SkipUnless(HasNode(), "node is not installed");
+        var texts = new ItemTexts(new(new() { ["de"] = new() { ["r2.name"] = "Tal \"</script>\" Ö" } }, []));
+        var stored = await AtThePagesFirstScript(null, getLocale: getLocale, texts: texts);
+        var reserve = Assert.Single(stored!["reserves"]!.AsArray())!;
+        Assert.Equal((2, name), ((int)reserve["id"]!, (string)reserve["name"]!));
+        Assert.Null(stored["globalApplicationToken"]);  // without the data's mark a later page loads the whole data over this list
+    }
+
+    [Theory]
+    [InlineData("""{"reserves":[{"id":2,"name":"Stored","species":[1]}],"globalApplicationToken":"g","locale":"en_US"}""", "#loading/2")]  // the whole data
+    [InlineData("""{"globalApplicationToken":"g","locale":"en_US"}""", "#loading/2")]                                                     // a marked storage gets no partial list
+    [InlineData("""{"locale":"en_US"}""", "#inventory")]                                                                                  // a menu page loads the data itself
+    public async Task TestTheReserveListNeverReplacesWhatThePageStored(string stored, string hash)
+    {
+        Assert.SkipUnless(HasNode(), "node is not installed");
+        Assert.Equal(stored, (await AtThePagesFirstScript(stored, hash))!.ToJsonString());
+    }
+
+    [Fact]
+    public async Task TestAReserveListWithoutTheDatasMarkIsRefreshed()  // the script's own, from before the server had this reserve
+    {
+        Assert.SkipUnless(HasNode(), "node is not installed");
+        var stored = await AtThePagesFirstScript("""{"reserves":[{"id":1,"name":"Stored"}],"locale":"en_US"}""");
+        Assert.Equal("""[{"id":2,"name":"Test Reserve"}]""", stored!["reserves"]!.ToJsonString());
+        Assert.Equal("en_US", (string)stored["locale"]!);  // the rest of the storage stays
+    }
+
+    [Fact]
+    public async Task TestAStorageThatRefusesTheReserveListStillGetsThePagesScripts()
+    {
+        Assert.SkipUnless(HasNode(), "node is not installed");
+        Assert.Null(await AtThePagesFirstScript(null, storageThrows: true));
     }
 
     /// <summary>Runs the served head script in node with a stub `window`, `localStorage` and the game's `getLocale` (<paramref name="getLocale"/>: JS source of its body, null: no `window.hunter`), and returns what it left: `{stored, ready, ms}`.</summary>
@@ -656,7 +722,7 @@ public class ReplayTests : IAsyncLifetime
     {
         var f = Path.Combine(mirror, host, path);
         Directory.CreateDirectory(Path.GetDirectoryName(f)!);
-        File.WriteAllText(f, text);
+        File.WriteAllBytes(f, Content(path, text));
     }
 
     [Fact]
@@ -687,9 +753,14 @@ public class ReplayTests : IAsyncLifetime
         Assert.Equal<byte>([0x89, (byte)'P', (byte)'N', (byte)'G'], GameAssets.Paw[..4]);
         Assert.Equal((30, 15), (GameAssets.Paw[19], GameAssets.Paw[23]));  // the sheet's sprite: two 15 px paws
         Assert.Equal(404, (await own.SendAsync("GET", "static.test", paths[0])).Status);
+        var page = Path.Combine(mirror, "game_web.test", "static/img/missions/paw_icon.png");
+        Directory.CreateDirectory(Path.GetDirectoryName(page)!);
+        File.WriteAllText(page, "<!DOCTYPE html><html></html>");  // a page saved under the picture's name leaves our drawing (#1498)
+        foreach (var path in paths)
+            Assert.Equal(GameAssets.Paw, (await own.SendAsync("GET", "game_web.test", path)).Body);
         PutMirror("game_web.test", "static/img/missions/paw_icon.png", "original");  // the operator's copy comes first
         foreach (var path in paths)
-            Same(("original"u8.ToArray(), "mirror"), await own.SendAsync("GET", "game_web.test", path));
+            Same((Pic("original"), "mirror"), await own.SendAsync("GET", "game_web.test", path));
     }
 
     [Fact]
@@ -729,7 +800,7 @@ public class ReplayTests : IAsyncLifetime
                                                    ("/content/img/ui/gun.gif", "gun", "image/gif"), ("/content/img/cube.jpg", "cube", "image/jpeg") })
         {
             var picture = await own.SendAsync("GET", "game_web.test", path);
-            Same((Encoding.UTF8.GetBytes(body), "mirror"), picture);
+            Same((Content(path, body), "mirror"), picture);
             Assert.Contains(("Content-Type", type), picture.Headers);
         }
         var none = (await own.SendAsync("GET", "game_web.test", "/content/img/slots/unknown.png"));
@@ -746,7 +817,7 @@ public class ReplayTests : IAsyncLifetime
         foreach (var path in new[] { "/content/img/..%2Fslots/rifle_sil.png", "/content/img/slots%5Crifle_sil.png", "/content/img/slots%2Frifle_sil.png", "/content/img/.hidden.png", "/content/img/slots/.x.png",
                                      "/content/img/" + new string('a', 79) + ".png", "/content/img/" + new string('c', 80) + "/x.png" })
             Assert.Equal("miss", (await own.SendAsync("GET", "game_web.test", path)).Source);
-        Same(("fits"u8.ToArray(), "mirror"), await own.SendAsync("GET", "game_web.test", "/content/img/" + new string('b', 75) + ".png"));  // 79 characters with the extension: the longest name
+        Same((Pic("fits"), "mirror"), await own.SendAsync("GET", "game_web.test", "/content/img/" + new string('b', 75) + ".png"));  // 79 characters with the extension: the longest name
     }
 
     [Fact]
@@ -758,7 +829,7 @@ public class ReplayTests : IAsyncLifetime
         Assert.Equal(404, (await own.SendAsync("GET", "game_web.test", "/content/ajax-loader2.gif")).Status);  // a mirror without the file
         PutMirror("static.test", "static/img/ajax-loader2.gif", "loader");
         var loader = await own.SendAsync("GET", "game_web.test", "/content/ajax-loader2.gif");
-        Same(("loader"u8.ToArray(), "mirror"), loader);
+        Same((Content(".gif", "loader"), "mirror"), loader);
         Assert.Contains(("Content-Type", "image/gif"), loader.Headers);
         Assert.Equal("miss", (await own.SendAsync("GET", "static.test", "/content/ajax-loader2.gif")).Source);  // only the game web host's route
         Assert.Equal("miss", (await own.SendAsync("GET", "game_web.test", "/content/ajax-loader3.gif")).Source);  // only that file
@@ -934,14 +1005,14 @@ public class ReplayTests : IAsyncLifetime
     [Fact]
     public async Task TestGameWebMapTilesFallBackToTheMapHostFolder()
     {
-        foreach (var (host, path, bytes) in new[] { ("map.test", "v7/tiles/2/3/3.jpg", "map"u8.ToArray()), ("map.test", "v7/tiles/2/4/0.jpg", "out"u8.ToArray()), ("map.test", "v7/tiles/2/0/4.jpg", "out"u8.ToArray()), ("map.test", "v7/tiles/6/0/0.jpg", "out"u8.ToArray()), ("game_web.test", "content/map/v7/tiles/1/0/0.jpg", "own"u8.ToArray()), ("map.test", "v7/tiles/1/0/0.jpg", "map"u8.ToArray()) })
+        foreach (var (host, path, bytes) in new[] { ("map.test", "v7/tiles/2/3/3.jpg", Content(".jpg", "map")), ("map.test", "v7/tiles/2/4/0.jpg", Content(".jpg", "out")), ("map.test", "v7/tiles/2/0/4.jpg", Content(".jpg", "out")), ("map.test", "v7/tiles/6/0/0.jpg", Content(".jpg", "out")), ("game_web.test", "content/map/v7/tiles/1/0/0.jpg", Content(".jpg", "own")), ("map.test", "v7/tiles/1/0/0.jpg", Content(".jpg", "map")) })
         {
             var f = Path.Combine(mirror, host, path);
             Directory.CreateDirectory(Path.GetDirectoryName(f)!);
             File.WriteAllBytes(f, bytes);
         }
-        Same(("map"u8.ToArray(), "mirror"), await R("GET", "game_web.test", "/content/map/v7/tiles/2/3/3.jpg"));
-        Same(("own"u8.ToArray(), "mirror"), await R("GET", "game_web.test", "/content/map/v7/tiles/1/0/0.jpg"));
+        Same((Content(".jpg", "map"), "mirror"), await R("GET", "game_web.test", "/content/map/v7/tiles/2/3/3.jpg"));
+        Same((Content(".jpg", "own"), "mirror"), await R("GET", "game_web.test", "/content/map/v7/tiles/1/0/0.jpg"));
         Assert.Equal("miss", (await R("GET", "game_web.test", "/content/map/v7/tiles/2/4/0.jpg")).Source);
         Assert.Equal("miss", (await R("GET", "game_web.test", "/content/map/v7/tiles/2/0/4.jpg")).Source);
         Assert.Equal("miss", (await R("GET", "game_web.test", "/content/map/v7/tiles/6/0/0.jpg")).Source);
@@ -1033,29 +1104,29 @@ public class ReplayTests : IAsyncLifetime
         {
             var f = Path.Combine(mirror, host, path.TrimStart('/'));
             Directory.CreateDirectory(Path.GetDirectoryName(f)!);
-            File.WriteAllBytes(f, "mirror"u8.ToArray());
+            File.WriteAllBytes(f, Content(path, "mirror"));
         }
         var cfg = (JsonObject)Cfg.DeepClone();
         cfg["install_dir"] = tmp;
         await using var withArchives = await Loopback.StartAsync(new Game(cfg, null, mirror));
         Task<Reply> Get(string host, string path) => withArchives.SendAsync("GET", host, path);
         Same((Pic("tile"), "archive"), await Get("map.test", "/v7/tiles/1/0/0.jpg"));
-        Same(("mirror"u8.ToArray(), "mirror"), await Get("static.test", "/static/img/items/256/x.png"));
+        Same((Content(".png", "mirror"), "mirror"), await Get("static.test", "/static/img/items/256/x.png"));
         Same((Pic("item"), "archive"), await Get("static.test", "/static/img/items/1024/x.png"));
-        Same(("mirror"u8.ToArray(), "mirror"), await Get("map.test", "/v7/tiles/2/0/0.jpg"));
+        Same((Content(".jpg", "mirror"), "mirror"), await Get("map.test", "/v7/tiles/2/0/0.jpg"));
         Assert.Equal("miss", (await Get("map.test", "/v7/tiles/3/0/0.jpg")).Source);
         Same((Pic("organ"), "archive"), await Get("game_web.test", "/content/animal_organs/24/5.png"));
-        Same(("mirror"u8.ToArray(), "mirror"), await Get("game_web.test", "/content/animal_organs/26/female.png"));
+        Same((Content(".png", "mirror"), "mirror"), await Get("game_web.test", "/content/animal_organs/26/female.png"));
         Assert.Equal("miss", (await Get("game_web.test", "/content/animal_organs/25/5.png")).Source);  // another species' overlay of that name is never served
         Assert.Equal("miss", (await Get("game_web.test", "/content/animal_organs/24/0.png")).Source);  // an unrelated archived 0.png is never the overlay
         Same((Pic("lodge"), "archive"), await Get("game_web.test", "/content/lodge/lodges/classy.png"));
         Same(("<svg>layout"u8.ToArray(), "archive"), await Get("game_web.test", "/content/lodge/layouts/only.svg"));
-        Same(("mirror"u8.ToArray(), "mirror"), await Get("game_web.test", "/content/lodge/lodges/rustic.png"));
+        Same((Content(".png", "mirror"), "mirror"), await Get("game_web.test", "/content/lodge/lodges/rustic.png"));
         Assert.Equal("miss", (await Get("game_web.test", "/content/lodge/lodges/unknown.png")).Source);
         Assert.Equal("miss", (await Get("game_web.test", "/content/lodge/lodges/..%2Fx.png")).Source);  // a name outside the pattern
-        Same(("mirror"u8.ToArray(), "mirror"), await Get("game_web.test", "/content/lodge/skulls/skull_x.png"));  // the editor's own pictures: the static host's folder
-        Same(("mirror"u8.ToArray(), "mirror"), await Get("game_web.test", "/content/trophies/halloween_2022_mission.png"));  // an award's picture, the address of the award list: the static host's folder
-        Same(("mirror"u8.ToArray(), "mirror"), await Get("game_web.test", "/content/trophies/Bow_Event_Gold.png"));  // the original's file names have capitals
+        Same((Content(".png", "mirror"), "mirror"), await Get("game_web.test", "/content/lodge/skulls/skull_x.png"));  // the editor's own pictures: the static host's folder
+        Same((Content(".png", "mirror"), "mirror"), await Get("game_web.test", "/content/trophies/halloween_2022_mission.png"));  // an award's picture, the address of the award list: the static host's folder
+        Same((Content(".png", "mirror"), "mirror"), await Get("game_web.test", "/content/trophies/Bow_Event_Gold.png"));  // the original's file names have capitals
         Assert.Equal("miss", (await Get("game_web.test", "/content/trophies/halloween_2022_x.png")).Source);  // an unknown name
         Assert.Equal("miss", (await Get("game_web.test", "/content/trophies/..%2Fx.png")).Source);  // a name outside the pattern
         Assert.Equal("miss", (await Get("static.test", "/content/trophies/halloween_2022_mission.png")).Source);  // only the game web host's route
@@ -1067,7 +1138,7 @@ public class ReplayTests : IAsyncLifetime
         Same((Pic("outline"), "archive"), await Get("game_web.test", "/content/img/slots/outline_sil.png"));  // a moved style-sheet picture the mirror lacks: the archive's `static/img` picture of that name
         Same((Pic("shared"), "archive"), await Get("game_web.test", "/content/img/character/shared.png"));  // a name in several folders: the one of that folder
         Same((Pic("item"), "archive"), await Get("game_web.test", "/content/img/items/1024/x.png"));
-        Same(("mirror"u8.ToArray(), "mirror"), await Get("game_web.test", "/content/img/items/256/x.png"));  // the mirror's copy first
+        Same((Content(".png", "mirror"), "mirror"), await Get("game_web.test", "/content/img/items/256/x.png"));  // the mirror's copy first
         Same((Pic("loader gif"), "archive"), await Get("game_web.test", "/content/ajax-loader2.gif"));
         Assert.Equal("miss", (await Get("game_web.test", "/content/img/slots/other.png")).Source);  // in neither
         Assert.Equal("miss", (await Get("static.test", "/content/img/slots/outline_sil.png")).Source);  // only the game web host's route
@@ -1132,9 +1203,9 @@ public class ReplayTests : IAsyncLifetime
     {
         var f = Path.Combine(mirror, "static.test", "img", "h.png");
         Directory.CreateDirectory(Path.GetDirectoryName(f)!);
-        File.WriteAllBytes(f, "image bytes"u8.ToArray());
+        File.WriteAllBytes(f, Pic("image bytes"));
         using var head = await server.Http.SendAsync(new HttpRequestMessage(HttpMethod.Head, "http://static.test/img/h.png"), TestContext.Current.CancellationToken);
-        Assert.Equal((HttpStatusCode.OK, 11L, 0), (head.StatusCode, head.Content.Headers.ContentLength, (await head.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken)).Length));
+        Assert.Equal((HttpStatusCode.OK, 15L, 0), (head.StatusCode, head.Content.Headers.ContentLength, (await head.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken)).Length));
         using var sink = await server.Http.PostAsync("http://telemetry.test/collect", new ByteArrayContent([]), TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.NoContent, sink.StatusCode);
         Assert.False(sink.Content.Headers.Contains("Content-Length"));

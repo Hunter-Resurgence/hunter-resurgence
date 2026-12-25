@@ -200,6 +200,276 @@ public class ReferralTests : StateTestBase
     }
 
     [Fact]
+    public async Task TheSixthRefusedCodeInAnHourIs429AndStoresNothingAndTheRightCodeWorksAfterTheHour()
+    {
+        await using var server = await Loopback.StartAsync(new Replay.Game(Cfg, state, tmp), tmp);
+        List<string> alerts = [];
+        state.Guard.Post = alerts.Add;
+        var (a, b, c) = (Account("alice"), Account("bob"), Account("carol"));
+        var code = Code(a);
+        Task<Reply> Enter(long who, string typed) => server.SendAsync("POST", "web.test", "/account/referral/code",
+            [("Cookie", $"{SignIn.SessionCookie}={state.Store.CreateWebSession(who, TimeSpan.FromHours(1))}"), ("X-Requested-With", "XMLHttpRequest"), ("Content-Type", "application/json")],
+            Encoding.UTF8.GetBytes($$"""{"code": "{{typed}}"}"""));
+
+        for (var i = 0; i < State.CodeRefusalsPerHour; i++) Assert.Equal(409, (await Enter(b, "ZZZZ2222")).Status);
+        var sixth = await Enter(b, code);
+        Assert.Equal((429, "rate_limited"), (sixth.Status, (string)JsonNode.Parse(sixth.Body)!["status"]!));
+        Assert.Equal("3600", sixth.Headers.Single(h => h.Item1 == "Retry-After").Item2);
+        Assert.Null(Status(b)["enteredCode"]);
+        Assert.Single(alerts);
+        at += 600;
+        Assert.Equal("3000", (await Enter(b, code)).Headers.Single(h => h.Item1 == "Retry-After").Item2);
+        Assert.Single(alerts);  // once an hour
+        Assert.Equal(409, (await Enter(c, "ZZZZ2222")).Status);  // the same address, another account: its own count
+        Assert.Equal(200, (await Enter(c, code)).Status);
+
+        at += Hour - 600;
+        Assert.Equal(200, (await Enter(b, code)).Status);
+        Assert.Equal("alice", (string)Status(b)["recruiter"]!);
+    }
+
+    [Fact]
+    public void AnAcceptedCodeIsNotCountedAgainstItsAddress()
+    {
+        var code = Code(Account("alice"));
+        for (var i = 0; i <= State.AddressCodeRefusalsPerHour; i++) Assert.Equal("ok", state.EnterReferralCode(Account($"p{i}"), code, address: "203.0.113.9").Status);
+    }
+
+    [Fact]
+    public void AnAccountIsLimitedFromAnyAddress()
+    {
+        var (b, c) = (Account("bob"), Account("carol"));
+        for (var i = 0; i < State.CodeRefusalsPerHour; i++) Assert.Equal("unknown", state.EnterReferralCode(b, "ZZZZ2222", address: $"203.0.113.{i}").Status);
+        Assert.Equal("wait", state.EnterReferralCode(b, "ZZZZ2222", address: "198.51.100.1").Status);
+        Assert.Equal("unknown", state.EnterReferralCode(c, "ZZZZ2222", address: "198.51.100.2").Status);
+    }
+
+    [Fact]
+    public void TheTwentiethRefusalOfAnAddressStopsEveryAccountThereForTheRestOfTheHour()
+    {
+        List<string> alerts = [], lines = [];
+        (state.Guard.Post, state.Guard.Log) = (alerts.Add, lines.Add);
+        var code = Code(Account("alice"));
+        var first = Account("p0");
+        for (var i = 0; i < State.AddressCodeRefusalsPerHour; i++)  // one IPv6 /64, an account each
+            Assert.Equal("unknown", state.EnterReferralCode(i == 0 ? first : Account($"p{i}"), "ZZZZ2222", address: $"2001:db8:1:2::{i + 1}").Status);
+        var last = Account("late");
+        at += 600;
+        Assert.Equal("wait", state.EnterReferralCode(last, code, address: "2001:db8:1:2:ffff::1").Status);
+        Assert.Equal(3000, state.ReferralCodeRetryAfter(last, "2001:db8:1:2:ffff::1"));
+        Assert.Contains("limit: address: 20 refused codes an hour", Assert.Single(alerts));
+        Assert.Equal($"referral code limit: account {last}: limited by address: 20 refused codes an hour", Assert.Single(lines));
+        Assert.Equal("wait", state.EnterReferralCode(first, code, address: "2001:db8:1:2::1").Status);
+        Assert.Equal("unknown", state.EnterReferralCode(last, "ZZZZ2222", address: "2001:db8:1:3::1").Status);
+
+        at += Hour - 600;
+        Assert.Equal("ok", state.EnterReferralCode(first, code, address: "2001:db8:1:2::1").Status);
+    }
+
+    [Fact]
+    public void SeveralTiersReachedWhileHeldAreEachPaidOnceAfterTheUnhold()
+    {
+        Referral("""{"tiers": [{"recruits": 1, "reward": {"gm": 100}}, {"recruits": 2, "reward": {"gm": 200}}, {"recruits": 3, "reward": {"gm": 400}}]}""");
+        var a = Account("alice");
+        state.Store.HoldAccount("steam-alice", "review");
+        var gm = Gm(a);
+        foreach (var name in new[] { "bob", "carol", "dave" })
+        {
+            var recruit = Account(name);
+            Recruit(recruit, a);
+            Qualify(recruit);
+        }
+        Status(a);
+        Assert.Equal(gm, Gm(a));
+
+        state.Store.UnholdAccount("steam-alice");
+        Status(a);
+        Assert.Equal("paid 3", state.PayReferralMilestones(true)[^1]);
+        Assert.Equal(gm + 700, Gm(a));
+        Assert.Equal(["paid 0"], state.PayReferralMilestones(true));
+        Assert.Equal(gm + 700, Gm(a));
+    }
+
+    void Device(long account, string key, double? lastUse = null) =>
+        Sql("INSERT INTO devices (account_id, key_jkt, key_kind, first_ts, last_ts) VALUES (?, ?, 'tpm', ?, ?)", account, key, (long)(lastUse ?? at), (long)(lastUse ?? at));
+
+    const string PayingTier = """{"tiers": [{"recruits": 1, "reward": {"gm": 100}}]}""";
+
+    [Fact]
+    public void ARecruitOnTheRecruitersDeviceQualifiesButIsNotCountedAndOneOnAnotherDeviceIs()
+    {
+        Referral(PayingTier);
+        var (a, b, c, d) = (Account("alice"), Account("bob"), Account("carol"), Account("dave"));
+        Device(a, "pc-1");
+        Device(b, "pc-1");
+        Device(c, "pc-2");
+        Device(d, "pc-1", at - (DeviceKeys.DeviceDays + 1) * Day);  // last used before the window: counts
+        var gm = Gm(a);
+        Recruit(b, a);
+        Qualify(b);
+        Status(a);
+        Assert.Equal(gm, Gm(a));
+        Assert.Contains(state.ReferralReport(a), l => l.Contains("bob") && l.Contains("qualified (same device)"));
+
+        Recruit(c, a);
+        Qualify(c);
+        Status(a);
+        Assert.Equal(gm + 100, Gm(a));
+        Recruit(d, a);
+        Qualify(d);
+        Assert.Equal(2, (int)Status(a)["countedCount"]!);
+    }
+
+    [Fact]
+    public void TwoAccountsOnOneDeviceThatEnteredEachOthersCodeCountNeitherForTheOther()
+    {
+        Referral(PayingTier);
+        var (a, b) = (Account("alice"), Account("bob"));
+        Device(a, "pc-1");
+        Device(b, "pc-1");
+        Recruit(b, a);
+        Recruit(a, b);
+        var (gmA, gmB) = (Gm(a), Gm(b));
+        Qualify(a);
+        Qualify(b);
+        Assert.Equal((0, 0), ((int)Status(a)["countedCount"]!, (int)Status(b)["countedCount"]!));
+        Assert.Equal((gmA, gmB), (Gm(a), Gm(b)));
+        Assert.Equal("dry run: 0 to pay; add --apply to pay", state.PayReferralMilestones(false)[^1]);
+    }
+
+    [Fact]
+    public void ARecruitOnTheSameDeviceAtQualificationNeverCountsAlsoAfterTheDeviceRecordsAreGone()
+    {
+        Referral(PayingTier);
+        var (a, b) = (Account("alice"), Account("bob"));
+        Device(a, "pc-1");
+        Device(b, "pc-1");
+        Recruit(b, a);
+        Recruit(a, b);
+        var (gmA, gmB) = (Gm(a), Gm(b));
+        Qualify(a);
+        Qualify(b);
+        Sql("DELETE FROM devices");
+        state.Store.HoldAccount("steam-bob", "review");
+        Status(a);
+        state.Store.UnholdAccount("steam-bob");
+        Assert.Equal((0, 0), ((int)Status(a)["countedCount"]!, (int)Status(b)["countedCount"]!));
+        Assert.Equal(["paid 0"], state.PayReferralMilestones(true));
+        Assert.Equal((gmA, gmB), (Gm(a), Gm(b)));
+        Assert.Contains(state.ReferralReport(a), l => l.Contains("bob") && l.EndsWith("qualified (same device); welcome reward not paid"));
+    }
+
+    [Fact]
+    public void ARecruitWhoQualifiedBeforeTheDecisionWasStoredIsDecidedOnce()
+    {
+        Referral(PayingTier);
+        var (a, b, c) = (Account("alice"), Account("bob"), Account("carol"));
+        Recruit(b, a);
+        Recruit(c, a);
+        state.Store.HoldAccount("steam-bob", "review");  // both stay qualified and uncounted
+        state.Store.HoldAccount("steam-carol", "review");
+        Qualify(b);
+        Qualify(c);
+        Sql("UPDATE referrals SET same_device = NULL");  // as an older image leaves them after a rollback
+        Device(a, "pc-1");
+        Device(b, "pc-1");
+        Status(a);
+        Sql("DELETE FROM devices");
+        Device(a, "pc-1");
+        Device(c, "pc-1");  // a key shared only after carol's decision changes nothing
+        state.Store.UnholdAccount("steam-bob");
+        state.Store.UnholdAccount("steam-carol");
+        Assert.Equal(1, (int)Status(a)["countedCount"]!);
+        var report = state.ReferralReport(a);
+        Assert.Contains(report, l => l.Contains("bob") && l.Contains("qualified (same device)"));
+        Assert.Contains(report, l => l.Contains("carol") && l.Contains(": paid;"));
+    }
+
+    [Fact]
+    public void TheStartThatAddsTheColumnJudgesWhoQualifiedBeforeItOnceAndBeforeThePurge()
+    {
+        Referral(PayingTier);
+        var (a, b, c, d) = (Account("alice"), Account("bob"), Account("carol"), Account("dave"));
+        Recruit(d, a);
+        Qualify(d);  // counted before the column
+        state.Store.HoldAccount("steam-bob", "review");  // bob and carol stay qualified and uncounted
+        state.Store.HoldAccount("steam-carol", "review");
+        Recruit(b, a);
+        Recruit(c, a);
+        Qualify(b);
+        Qualify(c);
+        Sql("ALTER TABLE referrals DROP COLUMN same_device");
+        Device(a, "pc-1", at - (DeviceKeys.DeviceDays - 1) * Day);
+        Device(b, "pc-1", at - (DeviceKeys.DeviceDays - 1) * Day);
+        state = Open();
+        state.Store.PurgeDevices((long)at + 2 * Day);
+        Device(a, "pc-2");
+        Device(c, "pc-2");  // shared only after the start: carol qualified without it
+        state = Open();
+        state.Store.UnholdAccount("steam-bob");
+        state.Store.UnholdAccount("steam-carol");
+        Status(a);
+        using var con = state.Store.Open();
+        Assert.Equal([$"{b}:1:False", $"{c}:0:True", $"{d}::True"],
+            con.Rows("SELECT recruit_id, same_device, paid_ts FROM referrals ORDER BY recruit_id").Select(r => $"{r[0]}:{r[1]}:{r[2] is not DBNull}"));
+    }
+
+    [Fact]
+    public void TheSameDeviceColumnIsAddedToADatabaseWithoutItAndOnlyOnce()
+    {
+        var (a, b) = (Account("alice"), Account("bob"));
+        Recruit(b, a);
+        Sql("ALTER TABLE referrals DROP COLUMN same_device");
+        state = Open();
+        state = Open();
+        using var con = state.Store.Open();
+        Assert.Equal([$"{b}:{a}:"], con.Rows("SELECT recruit_id, recruiter_id, same_device FROM referrals").Select(r => $"{r[0]}:{r[1]}:{r[2]}"));
+    }
+
+    [Fact]
+    public void AHeldRecruiterIsPaidNothingAndPayQualifiedPaysTheStepOnceAfterTheUnhold()
+    {
+        Referral(PayingTier);
+        var (a, b) = (Account("alice"), Account("bob"));
+        Recruit(b, a);
+        state.Store.HoldAccount("steam-alice", "review");
+        var gm = Gm(a);
+        Qualify(b);
+        Status(a);
+        Assert.Equal(["paid 0"], state.PayReferralMilestones(true));
+        Assert.Equal(gm, Gm(a));
+        Assert.Contains(state.ReferralReport(a), l => l.Contains("alice") && l.Contains("held: paid nothing"));
+
+        state.Store.UnholdAccount("steam-alice");
+        Status(a);  // a later check does not pay it by itself
+        Assert.Equal(gm, Gm(a));
+        Assert.Equal("paid 1", state.PayReferralMilestones(true)[^1]);
+        Assert.Equal(gm + 100, Gm(a));
+        Assert.Equal(["paid 0"], state.PayReferralMilestones(true));
+        Status(a);
+        Assert.Equal(gm + 100, Gm(a));
+    }
+
+    [Fact]
+    public void AHeldRecruitIsNotCountedUntilTheCheckAfterTheUnhold()
+    {
+        Referral(PayingTier);
+        var (a, b) = (Account("alice"), Account("bob"));
+        Recruit(b, a);
+        state.Store.HoldAccount("steam-bob", "review");
+        var gm = Gm(a);
+        Qualify(b);
+        Assert.Equal(0, (int)Status(a)["countedCount"]!);
+        Assert.Equal(gm, Gm(a));
+        Assert.Contains(state.ReferralReport(a), l => l.Contains("bob") && l.Contains("qualified (held)"));
+
+        state.Store.UnholdAccount("steam-bob");
+        Assert.Contains(state.ReferralReport(a), l => l.Contains("bob") && l.Contains("qualified (not counted yet)"));
+        Assert.Equal(1, (int)Status(a)["countedCount"]!);
+        Assert.Equal(gm + 100, Gm(a));
+    }
+
+    [Fact]
     public void AWeaponGivenAsAReferralRewardComesWithItsAmmunition()
     {
         var catalogue = (JsonObject)JsonNode.Parse(Catalogue)!;

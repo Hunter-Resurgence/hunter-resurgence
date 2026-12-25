@@ -354,6 +354,10 @@ public sealed partial class State
     double DistanceHere(Db con, bool others) =>
         Convert.ToDouble(con.Scalar("SELECT COALESCE(SUM(COALESCE(distance, 0)), 0) FROM expeditions WHERE account_id = $a AND end_ts IS NOT NULL AND start_ts >= ?" + (others && con.Filtering ? " AND shadowed IS NOT 1" : ""), PlaytimeSince));
 
+    /// <summary>(weapon, ammunition) pairs <see cref="AmmoFor"/> refuses that are true history: these rifles' ammunition was replaced, and restored statistics hold their old shots under the old id (#2098).
+    /// Only the statistics view reads this; equipping and judging go by today's list.</summary>
+    static readonly HashSet<(long Weapon, long Ammo)> ReplacedAmmo = [(129, 131), (67, 68), (638, 131), (637, 131)];
+
     /// <summary>The tab's rows of a Statistics/total shaped node (<c>data</c> an object): a hunt's stats are one too. <paramref name="withCollectables"/>: the lifetime rows of the collectables (a hunt lists its own pickups).</summary>
     JsonObject StatisticsView(JsonNode stats, bool withCollectables)
     {
@@ -364,8 +368,13 @@ public sealed partial class State
         string Weapon(string id) => Py.Str(Lookup(items, Key(id))?["name"] ?? id);
         var weapons = new List<JsonNode?>();
         foreach (var (w, ammo) in total["data"]!["weapon"] as JsonObject ?? [])
+        {
+            // the ammunition the weapon loads, as the catalogue's fit list says; empty (an unknown weapon, or no ammunition listed): every row stays
+            var fit = long.TryParse(w, out var weapon) ? AmmoFor(weapon).Where(IsAmmo).ToArray() : [];
             foreach (var (a, c) in ammo as JsonObject ?? [])
             {
+                if (fit.Length > 0 && long.TryParse(a, out var round) && IsAmmo(round) && !fit.Contains(round) && !ReplacedAmmo.Contains((weapon, round)))
+                    continue;  // ammunition the weapon does not load (#2098); the stored statistics and the totals keep the row
                 double hits = N(c, "hits"), shots = hits + N(c, "misses"), mm = N(c, "distance");
                 weapons.Add(new JsonObject
                 {
@@ -373,8 +382,10 @@ public sealed partial class State
                     ["kills"] = Count(N(c, "kills")), ["killsPerHit"] = hits > 0 ? Math.Round(N(c, "kills") / hits * 100, 1) : 0, ["longest"] = mm > 0 ? mm / 1000 : null,
                 });
             }
+        }
         var collectables = new List<JsonNode?>();
-        foreach (var (type, c) in withCollectables ? total["data"]!["collectables"] as JsonObject ?? [] : [])
+        // ascending by type id, the original's order, not the stored one (#1757); a key that is no number goes last, in its stored order
+        foreach (var (type, c) in (withCollectables ? total["data"]!["collectables"] as JsonObject ?? [] : []).OrderBy(c => long.TryParse(c.Key, out var order) ? order : long.MaxValue))
             collectables.Add(new JsonObject
             {
                 ["name"] = long.TryParse(type, out var id) ? CollectableName(id) : type, ["category"] = long.TryParse(type, out var typeId) ? CollectableCategory(typeId) : "", ["collected"] = Count(N(c, "collected")),
@@ -434,10 +445,6 @@ public sealed partial class State
     static List<JsonNode?> Restored(Db con, string table, string source, string? id = null) =>
         [.. con.Rows($"SELECT node FROM {table} WHERE account_id = $a AND source = ?{(id is null ? "" : " AND id = ?")} ORDER BY n",
                      id is null ? [source] : [source, id]).Select(r => JsonNode.Parse((string)r[0]))];
-
-    /// <summary>One restored record as the reply it was read from; null when the account has none with this id.</summary>
-    public byte[]? RowReply(long account, string table, string source, string id) =>
-        Restored(account, table, source, id).FirstOrDefault() is { } node ? Py.DumpBytes(node) : null;
 
     static readonly string[] TrophyFields = ["species", "species_define", "score", "score_type", "is_skull", "gender", "weight", "scale", "reserve_id", "timestamp",
                                              "texture_id", "base_texture", "fur_texture", "antlers_seed", "antlers_score_percentage", "holed"];
@@ -546,6 +553,7 @@ public sealed partial class State
         foreach (var row in rows.OfType<JsonObject>())
         {
             row.Remove(Facts.RawSpeciesKey);  // the placing list shows the species itself
+            FixAntlerSeed(row);
             facts.ForViewer(row, content, mount: false);
         }
         return Py.DumpBytes(new JsonArray(rows.ToArray()));
@@ -658,15 +666,12 @@ public sealed partial class State
         foreach (var key in (string[])["items", "locale", "locations", "mission_groups", "missions", "reserves", "season", "species"])
             reply[key] = C(application[key]) ?? key switch { "locale" => JsonValue.Create("en_us"), "season" => JsonValue.Create(0), _ => new JsonArray() };
         if (Online) reply["season"] = Store.Seasons().Last().No;  // the current leaderboard season, not the recorded one
-        foreach (var sp in reply["species"]!.AsArray().OfType<JsonObject>())
-            if (sp["ethicalAmmo"] is null && Py.L(sp["id"]) is >= 0 and var id)
-                if (facts.Addons.Values.FirstOrDefault(a => a.Species == id) is { } addon)  // past the connect sample's lists: the facts' own, while the add-on is on offer
-                {
-                    if (OfferedAddons.Contains(addon.Id) && facts.SpeciesAmmo.TryGetValue(addon.Species, out var own))
-                        sp["ethicalAmmo"] = new JsonArray([.. own.Select(x => (JsonNode?)x)]);
-                }
-                else if (id < ethicalAmmo.Count)
-                    sp["ethicalAmmo"] = C(ethicalAmmo[(int)id]);
+        foreach (var sp in reply["species"]!.AsArray().OfType<JsonObject>())  // the facts file's list, never the recorded catalogue's (#2247); empty for a species the harvest rule has none for
+        {
+            var id = Py.L(sp["id"]) % 100;  // a non-typical id takes its typical species' list
+            if (!facts.HasSpecies(id, OfferedAddons)) sp.Remove("ethicalAmmo");  // an add-on that is not on offer
+            else sp["ethicalAmmo"] = id >= 0 && id < ethicalAmmo.Count ? C(ethicalAmmo[(int)id]) : new JsonArray();
+        }
         foreach (var dependencies in (reply["missions"] as JsonArray ?? []).OfType<JsonObject>().Select(m => m["dependencies"]).OfType<JsonArray>())  // the in-game page lists a locked mission's prerequisites from these: the ones the server ignores must not show (#1012)
             for (var i = dependencies.Count - 1; i >= 0; i--)
                 if (TryKey(dependencies[i], out _) && Beginner.Contains(Py.L(dependencies[i])))

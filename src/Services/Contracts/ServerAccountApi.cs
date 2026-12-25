@@ -106,7 +106,7 @@ public static class ServerAccountApi
     public const string Feeders = "/account/feeders";
     /// <summary>GET with the cookie: 200 <see cref="ServerBundleOffers"/>, what each bundle the store lists costs the player now (the list price less the share of the items already owned up to their limit).</summary>
     public const string Bundles = "/account/bundles";
-    /// <summary>GET with the cookie: 200 <see cref="ServerPlaced"/>, the player's own placed tents, callers, blinds, stands, tripods, towers and climbing ropes.</summary>
+    /// <summary>GET with the cookie: 200 <see cref="ServerPlaced"/>, the player's own placed tents, callers, blinds, stands, tripods, towers, climbing ropes, bait sites and decoys.</summary>
     public const string Placed = "/account/placed";
     public const long MaxZipBytes = 1L << 30;
     /// <summary>POST with <c>X-Requested-With</c> and <c>?name=</c> (the file's name): the body is one trophy shot the game saved on the player's PC, at most <see cref="ShotMaxBytes"/>; <c>{status, message}</c>, status
@@ -199,8 +199,9 @@ public sealed record ServerEventPanel(string? Name, string? Title, long Start, l
     EventPresents? Presents = null, ServerEventCompetition[]? Competitions = null, EventAnimal[]? Animals = null, EventDaily? Daily = null,
     [property: System.Text.Json.Serialization.JsonPropertyName("ended_competitions")] ServerEventCompetition[]? EndedCompetitions = null);
 /// <summary>An item of <see cref="ServerAccountApi.Inventory"/>: <c>Guid</c> names the copy; <c>Units</c> is null for an item that is not counted; <c>Category</c> and <c>CategoryName</c> are the store's sub-category, "" for none; <c>Slot</c> is above 0 when <c>Equipped</c>; <c>Expires</c> is unix seconds, 0 for an unlimited license, null for none;
-/// <c>Sell</c> is what selling the copy back pays now, null when it cannot be sold.</summary>
-public sealed record ServerInventoryItem(int Id, string Name, string Variant, string Category, string CategoryName, int? Units, int Slot, bool Equipped, long? Expires = null, long Guid = 0, ServerSellOffer? Sell = null);
+/// <c>Sell</c> is what selling the copy back pays now, null when it cannot be sold. <c>KindCategory</c> and <c>KindCategoryName</c> are the sub-category of an event item's kind; absent for any other item, and from an older server.</summary>
+public sealed record ServerInventoryItem(int Id, string Name, string Variant, string Category, string CategoryName, int? Units, int Slot, bool Equipped, long? Expires = null, long Guid = 0, ServerSellOffer? Sell = null,
+    string? KindCategory = null, string? KindCategoryName = null);
 
 /// <summary>What selling a copy back pays: <c>Currency</c> is <c>em</c> or <c>gm</c>.</summary>
 public sealed record ServerSellOffer(string Currency, long Refund);

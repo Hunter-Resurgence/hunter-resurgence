@@ -137,8 +137,9 @@ public class ServerServersServiceTests
                    {"id": 509, "reserve": 2, "kind": "climbing", "name": "Test Rope", "x": 23, "y": 33},
                    {"id": 510, "reserve": 2, "kind": "bait", "name": "Test Barrel", "x": 24, "y": 34},
                    {"id": 511, "reserve": 2, "kind": "feeder", "name": "Test Feeder", "x": 25, "y": 35},
+                   {"id": 513, "reserve": 2, "kind": "decoy", "name": "Test Decoy", "x": 26, "y": 36},
                    {"id": 505, "reserve": 1, "kind": "tent", "name": "Tent of another reserve", "x": 1, "y": 2},
-                   {"id": 506, "reserve": 2, "kind": "decoy", "name": "Not on the map", "x": 1, "y": 1}]}
+                   {"id": 506, "reserve": 2, "kind": "target", "name": "Not on the map", "x": 1, "y": 1}]}
         """;
 
     static HttpResponseMessage AnswerWithPlaced(HttpRequestMessage r) => r.RequestUri!.AbsolutePath == ServerAccountApi.Placed ? Json(HttpStatusCode.OK, PlacedItems) : Answer(r);
@@ -149,7 +150,7 @@ public class ServerServersServiceTests
         var fake = new Fake(AnswerWithPlaced);
         Assert.Equal(["101 Lodge Lodge 1 10.25,79.5", "102 Tower Tower 1 50,20", "103 Campsite Campsite 1 60,60", "104 Interest Old Mill 90,20",
                       "-501 Tent Test Tent 50,60.5", "-502 TreeStand Test Stand 20,30", "-503 Caller Caller 70,80", "-504 GroundBlind Test Blind 5,6", "-512 WaterfowlBlind Test Waterfowl Blind 7,8",
-                      "-507 Tripod Test Tripod 21,31", "-508 DeployableTower Test Tower 22,32", "-509 Climbing Test Rope 23,33", "-510 Bait Test Barrel 24,34", "-511 Feeder Test Feeder 25,35"],
+                      "-507 Tripod Test Tripod 21,31", "-508 DeployableTower Test Tower 22,32", "-509 Climbing Test Rope 23,33", "-510 Bait Test Barrel 24,34", "-511 Feeder Test Feeder 25,35", "-513 Decoy Test Decoy 26,36"],
             (await Make(fake, new Bridge()).MarkersAsync(2)).Select(m => FormattableString.Invariant($"{m.Id} {m.Kind} {m.Name} {m.X},{m.Y}")));
         Assert.Equal("hr_session=secret", fake.Seen.Single(s => s.Path == ServerAccountApi.Placed).Cookie);
         Assert.Equal(["-505"], (await Make(new Fake(AnswerWithPlaced), new Bridge()).MarkersAsync(1)).Select(m => m.Id.ToString()));
@@ -193,7 +194,7 @@ public class ServerServersServiceTests
         Assert.Equal("Join.WrongPassword", (await service.JoinMarkersAsync(game, 2, "wrong")).Error);
         var map = (await service.JoinMarkersAsync(game, 2, "pä ss")).Markers;
         Assert.Equal("p%C3%A4%20ss", sent);
-        Assert.Equal(["101:False", "102:False", "103:False", "104:False", "-501:False", "-502:True", "-503:True", "-504:True", "-512:True", "-507:True", "-508:True", "-509:True", "-510:True", "-511:True"],
+        Assert.Equal(["101:False", "102:False", "103:False", "104:False", "-501:False", "-502:True", "-503:True", "-504:True", "-512:True", "-507:True", "-508:True", "-509:True", "-510:True", "-511:True", "-513:True"],
             map!.Select(m => $"{m.Id}:{m.Only}"));  // the starts can be picked, the host's tent can be picked, its other items only show; the other reserve's tent is not there
         Assert.DoesNotContain(fake.Seen, s => s.Path == ServerAccountApi.Placed);  // the player's own items are not the join map's
         Assert.All(fake.Seen.Where(s => s.Path == ServerCatalogApi.GamePlaced(game)), s => Assert.Equal("hr_session=secret", s.Cookie));
@@ -664,7 +665,7 @@ public class ServerServersServiceTests
         Assert.Equal(int.MaxValue, games[2].Roster.Single().HunterScore);
         Assert.Equal([true, false, false], games.Select(g => g.Limited));
         Assert.Equal([null, null, "hunterscore"], games.Select(g => g.Why));  // the server's reason, none from a server that does not send one
-        Assert.Equal([true, false, false], games.Select(g => g.Joinable));  // a game with a password is not one the filter lists
+        Assert.Equal([true, false, false], games.Select(g => g.Joinable));  // a game with a password is not joinable right away
         Assert.Equal([false, false, true], games.Select(g => g.Refused));  // and its Join stays on: it asks for the password
         Assert.All(games, g => Assert.Null(g.Distance));  // an older server does not say how far a host is: no field, no dot
         Assert.Equal(["pt-BR", "", ""], games.Select(g => g.Language));  // the host's language, none for a game without one (null, or a server that does not send it)

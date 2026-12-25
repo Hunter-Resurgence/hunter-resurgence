@@ -11,7 +11,6 @@
   <data name="NotFound.Title" xml:space="preserve"><value>Страница не найдена</value></data>
   <data name="NotFound.Lead" xml:space="preserve"><value>Такой страницы не существует.</value></data>
   <data name="SignIn.Required" xml:space="preserve"><value>Войдите, чтобы увидеть эту страницу</value></data>
-  <data name="SignIn.Required.Why" xml:space="preserve"><value>Данные игроков, магазин, задания и соревнования доступны только охотникам, вошедшим в систему.</value></data>
   <data name="Menu.HuntNow" xml:space="preserve"><value>ОХОТА</value></data>
   <data name="Online.Player" xml:space="preserve"><value>Игроки: {0}</value></data>
   <data name="Online.Players" xml:space="preserve"><value>Игроки: {0}</value></data>
@@ -132,6 +131,7 @@
   <data name="Events.CompOwn" xml:space="preserve"><value>Ваше место: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Миссии</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} свиней</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>В угодьях события одно попадание не серебряными боеприпасами делает добычу неэтичной (дисквалифицированной), в том числе мелкую дичь и даже если её добивает серебро. Все одержимые животные, включая койота и колумбийского оленя, умирают только от серебра в сердце или голову либо сквозь оба лёгких. После других попаданий они могут долго оставаться живыми и ранеными, а тяжело раненное животное останавливается и стоит: добейте его выстрелом в сердце или голову.</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Охотьтесь на животных события в любых его угодьях, в одиночку или с друзьями. Каждый зверь идёт в зачёт всему сообществу. Добудьте {0} зверей, чтобы претендовать на призы сообщества, которые вручаются по окончании события.</value></data>
   <data name="Events.CommunityLine" xml:space="preserve"><value>Сообщество: {0} зверей · ещё {1} до следующего уровня</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Ваш счёт: {0} зверей · ещё {1} до квалификации</value></data>
@@ -283,6 +283,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Охотничьи домики:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Палатки:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>У вас нет палаток на этом охотугодье. Палатки, которые вы ставите на охотугодье, служат переносными точками возрождения и доступа к инвентарю. Палатки можно приобрести в {0}магазине{1}.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Животные:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Приблизить</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Отдалить</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Карта: перетаскивайте, чтобы сдвинуть; колесо мыши или + / − меняют масштаб; стрелки сдвигают карту</value></data>
@@ -334,6 +335,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Обновить</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Показывать только игры, к которым я могу присоединиться</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Показано игр: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Скрыто игр: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Имя игры</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Охотугодье</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Игроков</value></data>
@@ -1000,6 +1002,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>Вы заблокировали этого игрока: его сообщения вам не доставляются.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Пожаловаться</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Жалоба отправлена. Оператор этого сервера прочитает сообщение.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Пожаловаться на это сообщение?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Причина (необязательно)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Не указана</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Спам или реклама</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Оскорбления или травля</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Угрозы</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Другое</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>На уведомления сервера здесь нельзя отвечать.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Настройки аккаунта</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Аватар</value></data>
@@ -1712,7 +1721,7 @@
   <data name="Data.Helpers.Text" xml:space="preserve"><value>Наши провайдеры хостинга, сети, хранения и отслеживания ошибок. Они обрабатывают данные только для нас.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Как долго это хранится</value></data>
   <data name="Data.Keep.Text" xml:space="preserve"><value>Пока вы их не удалите. Данные о подключении, безопасности и ошибках удаляются автоматически через несколько недель, самое позднее через три месяца, если они не хранятся в целях безопасности (например, из-за бана).</value></data>
-  <data name="Data.Keep.Holds" xml:space="preserve"><value>Оператор может вести защитную запись о Steam ID: блокировку или наблюдение (hold), которым за аккаунтом следят из-за возможных злоупотреблений, не блокируя его. Запись о наблюдении — это Steam ID, время и причина оператора; она хранится, пока оператор её не снимет, и остаётся после удаления аккаунта. Для аккаунта под наблюдением в закрытый канал оповещений оператора приходит строка при каждом входе, запуске игры и поиске профиля с аккаунтом, временем и IP-адресом; эти сообщения не стираются через 14 или 30 дней, они остаются, пока оператор их не удалит.</value></data>
+  <data name="Data.Keep.Holds" xml:space="preserve"><value>Оператор может вести защитную запись о Steam ID: блокировку или наблюдение (hold), которым за аккаунтом следят из-за возможных злоупотреблений, не блокируя его. Запись о наблюдении — это Steam ID, время, причина оператора и его заметки с датами; она хранится, пока оператор её не снимет, и остаётся после удаления аккаунта. Для аккаунта под наблюдением в закрытый канал оповещений оператора приходит строка с аккаунтом и его именем при каждом входе, запуске игры и поиске профиля (с временем и IP-адресом), при каждом запросе на смену имени (с новым именем), при заявке на архивный профиль, ожидающей оператора (с именем, ID и очками этого профиля, ссылкой на профиль Steam, сведениями о том, восстанавливалась ли резервная копия, и датами прежней, уже снятой блокировки) и после каждой охоты, и ещё раз, если эта охота продолжается после своей строки (с охотугодьем, номером охоты, временем её окончания и длительностью, убитыми и добытыми животными, выплаченными gm$, лучшим трофеем и признаками необычных показателей, полученными из сравнения этой охоты с охотами других игроков и из того, откуда и когда стреляли). Ни одно из этих сообщений не стирается через 14 или 30 дней: они остаются, пока оператор их не удалит.</value></data>
   <data name="Data.Keep.Bounty" xml:space="preserve"><value>Если за один из ваших отчётов об ошибке была выплачена награда, мы храним нечитаемую метку этого отчёта, чтобы награду за него нельзя было получить дважды. В метке нет ни аккаунта, ни имени, ни суммы, и без секретного ключа сервера по ней нельзя восстановить отчёт.</value></data>
   <data name="Data.Keep.Terms" xml:space="preserve"><value>Данные, необходимые для рассмотрения нарушения Условий использования, могут храниться после удаления, только для оператора.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Браузер открыт. Войдите там через Steam.</value></data>
@@ -1995,6 +2004,7 @@
   <data name="Join.EventWithout" xml:space="preserve"><value>В эту игру играют без сезонного события.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>В мультиплеере игра следует охоте хозяина, независимо от вашей настройки и сроков события.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Заблокирован хостом</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>Нельзя присоединиться</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>Вы не можете присоединиться к этой игре: хост заблокировал вас в своих играх.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>Игроки, которых вы блокируете кнопкой «Заблокировать» на странице игроков в игре, не смогут присоединяться к вашим многопользовательским играм, пока вы не снимете блокировку.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>Вы никого не заблокировали.</value></data>
@@ -2089,6 +2099,7 @@
   <data name="Referral.Error.expired" xml:space="preserve"><value>Время для ввода кода истекло.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Этот код нельзя использовать.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>Сервер не ответил. Повторите попытку позже.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Слишком много попыток. Подождите немного и повторите попытку.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Охотничий домик</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Места прикормки</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Выбор охотничьего домика</value></data>
@@ -2402,6 +2413,9 @@
   <data name="MI.NeededAny" xml:space="preserve"><value>Нужно для этих миссий</value></data>
   <data name="MI.Live" xml:space="preserve"><value>Ваши предметы и ход миссий обновляются, пока эта страница открыта.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>Лучшая следующая покупка: {0} (прибыль {1} gm$, цена {2} gm$)</value></data>
+  <data name="MI.CardScore" xml:space="preserve"><value>Очки: от {0} до {1}</value></data>
+  <data name="MI.CardTaxidermy" xml:space="preserve"><value>Чучело стоит делать от {0}</value></data>
+  <data name="MI.CardHint" xml:space="preserve"><value>Это лишь совет: 90 % пути от минимальных очков к максимальным, а не правило игры.</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>Удалить старую настройку подключения</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>Удаление старой настройки подключения</value></data>
   <data name="LegacyNotice.Text" xml:space="preserve"><value>Лаунчеру больше не нужна старая настройка подключения (строки в файле hosts Windows и сертификат «Hunter Resurgence local CA»). Сейчас он их удалит. Если Windows попросит подтверждение, нажмите «Да».</value></data>

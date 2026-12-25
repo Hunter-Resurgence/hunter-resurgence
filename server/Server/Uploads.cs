@@ -349,7 +349,7 @@ public sealed class Uploads(State state, string dataDir)
         // a name is the sender's: no control character may break the line, and a long one is cut
         static string Clean(string n)
         {
-            var s = new string(n.Select(c => char.IsControl(c) ? '?' : c).ToArray());
+            var s = State.Printable(n, int.MaxValue, '?');
             return s.Length > 80 ? s[..80] + "..." : s;
         }
         return $"refused zip of account {account}: {new FileInfo(path).Length} bytes, " + (count is 0 ? "no entries read" : $"{count} entries, first: {string.Join(", ", first.Select(Clean))}");

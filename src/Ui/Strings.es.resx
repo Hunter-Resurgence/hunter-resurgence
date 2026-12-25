@@ -11,7 +11,6 @@
   <data name="NotFound.Title" xml:space="preserve"><value>Página no encontrada</value></data>
   <data name="NotFound.Lead" xml:space="preserve"><value>Esta página no existe.</value></data>
   <data name="SignIn.Required" xml:space="preserve"><value>Inicia sesión para ver esta página</value></data>
-  <data name="SignIn.Required.Why" xml:space="preserve"><value>Los datos de los jugadores, la tienda, las misiones y las competiciones son solo para cazadores con sesión iniciada.</value></data>
   <data name="Menu.HuntNow" xml:space="preserve"><value>CAZAR AHORA</value></data>
   <data name="Online.Player" xml:space="preserve"><value>{0} jugador</value></data>
   <data name="Online.Players" xml:space="preserve"><value>{0} jugadores</value></data>
@@ -132,6 +131,7 @@
   <data name="Events.CompOwn" xml:space="preserve"><value>Tu puesto: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Misiones</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} cerdos</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>En las reservas del evento, un solo impacto con una munición que no sea de plata hace que la pieza no sea ética (descalificada), también en la caza menor y aunque la plata la remate. Todos los animales poseídos, incluidos el coyote y el ciervo de cola negra, solo mueren con plata en el corazón o la cabeza, o atravesando los dos pulmones. Con cualquier otro impacto pueden seguir vivos y heridos mucho tiempo, y uno malherido se queda parado: remátalo con un tiro al corazón o a la cabeza.</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Caza los animales del evento en cualquiera de sus reservas, solo o con amigos. Cada pieza cuenta para toda la comunidad. Consigue {0} piezas para optar a los premios de la comunidad, que se entregan al terminar el evento.</value></data>
   <data name="Events.CommunityLine" xml:space="preserve"><value>Comunidad: {0} piezas · faltan {1} para el siguiente nivel</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Tu puntuación: {0} piezas · faltan {1} para clasificarte</value></data>
@@ -283,6 +283,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Refugios:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Tiendas:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>No tienes ninguna tienda de campaña en esta reserva. Las tiendas de campaña que colocas en una reserva funcionan como puntos de aparición portátiles y como puntos de acceso al inventario. Consigue tus tiendas de campaña en la {0}tienda{1}.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Animales:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Acercar</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Alejar</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Mapa: arrastra para moverlo, usa la rueda del ratón o + / − para acercar o alejar, las flechas lo desplazan</value></data>
@@ -334,6 +335,7 @@
   <data name="Servers.Refresh" xml:space="preserve"><value>Actualizar</value></data>
   <data name="Servers.OnlyAllowed" xml:space="preserve"><value>Mostrar solo partidas a las que puedo unirme</value></data>
   <data name="Servers.Showing" xml:space="preserve"><value>Partidas mostradas: {0}</value></data>
+  <data name="Servers.Hidden" xml:space="preserve"><value>Partidas ocultas: {0}</value></data>
   <data name="Servers.GameName" xml:space="preserve"><value>Partida</value></data>
   <data name="Servers.Reserve" xml:space="preserve"><value>Reserva</value></data>
   <data name="Servers.Players" xml:space="preserve"><value>Jugadores</value></data>
@@ -1000,6 +1002,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>Has bloqueado a este jugador: los mensajes que te envíe no se entregan.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Denunciar</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Denunciado. El operador de este servidor leerá el mensaje.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>¿Denunciar este mensaje?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Motivo (opcional)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Sin especificar</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Spam o publicidad</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Insultos o acoso</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Amenazas</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Otro</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Los avisos del servidor no se pueden responder aquí.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Configuración de la cuenta</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Avatar</value></data>
@@ -1712,7 +1721,7 @@
   <data name="Data.Helpers.Text" xml:space="preserve"><value>Nuestros proveedores de alojamiento, red, almacenamiento y seguimiento de errores. Tratan los datos solo por cuenta nuestra.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Cuánto tiempo se conservan</value></data>
   <data name="Data.Keep.Text" xml:space="preserve"><value>Hasta que los borres. Los datos de conexión, seguridad y errores se eliminan solos tras unas semanas, como máximo tres meses, salvo que se conserven por seguridad (por ejemplo, un veto).</value></data>
-  <data name="Data.Keep.Holds" xml:space="preserve"><value>El operador puede mantener un registro de seguridad sobre una id de Steam: un baneo, o una vigilancia (hold) con la que se observa una cuenta por posible abuso sin banearla. Un registro de vigilancia es la id de Steam, la hora y el motivo del operador; se conserva hasta que el operador lo levanta y permanece al eliminar la cuenta. Para una cuenta vigilada, el canal privado de alertas del operador recibe una línea por cada inicio de sesión, inicio de juego y búsqueda de perfil, con la cuenta, la hora y la dirección IP; esos mensajes no se borran a los 14 ni a los 30 días: permanecen hasta que el operador los elimina.</value></data>
+  <data name="Data.Keep.Holds" xml:space="preserve"><value>El operador puede mantener un registro de seguridad sobre una id de Steam: un baneo, o una vigilancia (hold) con la que se observa una cuenta por posible abuso sin banearla. Un registro de vigilancia es la id de Steam, la hora, el motivo del operador y sus notas fechadas; se conserva hasta que el operador lo levanta y permanece al eliminar la cuenta. Para una cuenta vigilada, el canal privado de alertas del operador recibe una línea con la cuenta y su nombre por cada inicio de sesión, inicio de juego y búsqueda de perfil (con la hora y la dirección IP), por cada solicitud de cambio de nombre (con el nombre nuevo), por una solicitud de un perfil archivado que espera al operador (con el nombre, la id y la puntuación de ese perfil, un enlace al perfil de Steam, si se ha restaurado una copia de seguridad y las fechas de un baneo anterior que se levantó) y después de cada cacería, y otra vez si esa cacería continúa después de su línea (con la reserva, el número, la hora de fin y la duración de la cacería, los animales abatidos y capturados, los gm$ pagados, el mejor trofeo e indicios sobre cifras inusuales, obtenidos al comparar la cacería con las cacerías de otros jugadores y a partir de dónde y cuándo se disparó). Ninguno de estos mensajes se borra a los 14 ni a los 30 días: permanecen hasta que el operador los elimina.</value></data>
   <data name="Data.Keep.Bounty" xml:space="preserve"><value>Si uno de tus informes de fallo fue recompensado, guardamos una marca ilegible de ese informe, para que no se pueda recompensar dos veces. La marca no contiene cuenta, nombre ni importe, y sin la clave secreta del servidor no se puede recuperar el informe a partir de ella.</value></data>
   <data name="Data.Keep.Terms" xml:space="preserve"><value>Los datos necesarios para tratar una infracción de los Términos de uso pueden conservarse tras una eliminación, solo para el operador.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Tu navegador está abierto. Inicia sesión allí con Steam.</value></data>
@@ -1995,6 +2004,7 @@ Desactivado: el launcher lo inicia directamente.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>Esta partida se juega sin el evento de temporada.</value></data>
   <data name="Join.EventHost" xml:space="preserve"><value>En multijugador, la partida sigue la cacería del anfitrión, sea cual sea tu configuración o las fechas del evento.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Expulsado por el anfitrión</value></data>
+  <data name="Servers.WhyOther" xml:space="preserve"><value>No puedes unirte</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>No puedes unirte a esta partida: el anfitrión te ha expulsado de sus partidas.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>Los jugadores que expulses con el botón Expulsar de la página de jugadores del juego no podrán unirse a tus partidas multijugador hasta que levantes la expulsión.</value></data>
   <data name="Set.BansEmpty" xml:space="preserve"><value>No has expulsado a ningún jugador.</value></data>
@@ -2089,6 +2099,7 @@ Desactivado: el launcher lo inicia directamente.</value></data>
   <data name="Referral.Error.expired" xml:space="preserve"><value>Se acabó el plazo para introducir un código.</value></data>
   <data name="Referral.Error.banned" xml:space="preserve"><value>Este código no se puede usar.</value></data>
   <data name="Referral.Error.failed" xml:space="preserve"><value>El servidor no ha respondido. Inténtalo más tarde.</value></data>
+  <data name="Referral.Error.rate_limited" xml:space="preserve"><value>Demasiados intentos. Espera un rato y vuelve a intentarlo.</value></data>
   <data name="GM.TabLodge" xml:space="preserve"><value>Refugio de trofeos</value></data>
   <data name="GM.TabBait" xml:space="preserve"><value>Cebaderos</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Selección de refugio de trofeos</value></data>
@@ -2402,6 +2413,9 @@ Desactivado: el launcher lo inicia directamente.</value></data>
   <data name="MI.NeededAny" xml:space="preserve"><value>Necesario para estas misiones</value></data>
   <data name="MI.Live" xml:space="preserve"><value>Tus objetos y el progreso de tus misiones se actualizan mientras esta página está abierta.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>Mejor próxima compra: {0} (gana {1} gm$, cuesta {2} gm$)</value></data>
+  <data name="MI.CardScore" xml:space="preserve"><value>Puntuación: de {0} a {1}</value></data>
+  <data name="MI.CardTaxidermy" xml:space="preserve"><value>Merece disecarse a partir de {0}</value></data>
+  <data name="MI.CardHint" xml:space="preserve"><value>Una sugerencia: el 90 % del camino entre la puntuación más baja y la más alta, no una regla del juego.</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>Quitar la configuración de conexión antigua</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>Quitando la configuración de conexión antigua</value></data>
   <data name="LegacyNotice.Text" xml:space="preserve"><value>El launcher ya no necesita la configuración de conexión antigua (líneas en el archivo hosts de Windows y el certificado «Hunter Resurgence local CA»). Ahora las quita. Si Windows te pide que confirmes, pulsa Sí.</value></data>

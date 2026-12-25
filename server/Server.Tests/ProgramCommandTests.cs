@@ -16,9 +16,9 @@ public class ProgramCommandTests : IDisposable
     public void Dispose() => host.Dispose();
 
     /// <summary>Two accounts on the data folder, made the way the sign-in makes them.</summary>
-    State Seed()
+    State Seed(Facts? facts = null)
     {
-        var state = host.Open();
+        var state = host.Open(facts);
         state.CreateAccount(Alice, "alice", AliceSteam);
         state.CreateAccount(Bob, "bob", "76561190000000012");
         return state;
@@ -386,19 +386,16 @@ public class ProgramCommandTests : IDisposable
     [Trait("Category", "Integration")]
     public void EthicsListsTheKillAChangedRuleNowPermitsAndApplyScoresAndPaysItOnce()
     {
-        var state = Seed();
+        // the kill is harvested under an older rule (a rabbit permits 14 and 15 only); the commands judge by the shipped facts, which permit 86
+        var state = Seed(Fixtures.FactsWithLists(JsonNode.Parse(File.ReadAllText(host.SampleFile))!.AsObject()));
         state.NoteLaunch(Alice, "start=0&reserve=1"u8.ToArray());
-        state.HeartbeatReply(Alice, ProgramHost.Events(ProgramHost.RabbitKill(81, ammo: 10)));  // ammunition 10 is not permitted on a rabbit
-        Assert.Equal(["{\"changes\":{},\"flags\":{},\"reasons\":{},\"lostScore\":0,\"boards\":0,\"boardRows\":0,\"top10\":0,\"unscored\":0,\"gmsKept\":0,\"gmsPaid\":0,\"recountHunts\":0,\"recountAccounts\":0,\"huntStored\":0,\"applied\":false}",
-                      "dry run: nothing written; add --apply to write"], Ok("admin", "ethics"));
-
-        File.WriteAllText(host.SampleFile, File.ReadAllText(host.SampleFile).Replace("[14, 15]]", "[14, 15, 10]]"));
+        state.HeartbeatReply(Alice, ProgramHost.Events(ProgramHost.RabbitKill(81, ammo: 86)));
         var dry = Ok("admin", "ethics");
         Assert.Equal(3, dry.Count);
         Assert.StartsWith($"{{\"account\":{Alice},\"kill\":1,\"species\":17,\"change\":\"requalify\"", dry[0]);
         Assert.Contains("\"score\":1200,", dry[0]);
         Assert.Contains("\"context\":{", dry[0]);
-        Assert.Contains("\"verdict\":{\"disqualified\":true,\"reason\":\"not_permitted\",\"ammo\":10", dry[0]);  // what the kill stored at its harvest, beside today's "requalify"
+        Assert.Contains("\"verdict\":{\"disqualified\":true,\"reason\":\"not_permitted\",\"ammo\":86", dry[0]);  // what the kill stored at its harvest, beside today's "requalify"
         Assert.Contains("\"changes\":{\"requalify\":1}", dry[1]);
         Assert.Equal("dry run: nothing written; add --apply to write", dry[2]);
         using (var con = state.Store.Open(Alice))
@@ -419,6 +416,22 @@ public class ProgramCommandTests : IDisposable
         Eq("15024.0", Wallet(Alice)["gm"]);
         Assert.Equal(["{\"total\":0,\"kinds\":{},\"reasons\":{}}"], Ok("admin", "ethics", "list"));
         Assert.StartsWith("Server-side admin:", Fails("admin", "ethics", "list", "--species", "x"));
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public void ACatalogueSpeciesWithoutARowIsLoggedOutsideACommandsJson()
+    {
+        Directory.CreateDirectory(host.Data);
+        File.WriteAllText(Path.Combine(host.Data, "catalogue.json"), """{"species": [{"id": 17, "name": "Test Rabbit"}, {"id": 99, "name": "Test Beast"}]}""");
+        var state = Seed();
+        state.NoteLaunch(Alice, "start=0&reserve=1"u8.ToArray());
+        state.HeartbeatReply(Alice, ProgramHost.Events(ProgramHost.RabbitKill(81)));
+        var (code, output, err) = host.Run(["admin", "kill", "alice", "1"]);
+        Assert.True(code == 0, err);
+        Assert.NotNull(JsonNode.Parse(Assert.Single(Lines(output))));
+        Assert.Contains("species 99 Test Beast has no row", err);
+        Assert.All(Ok("admin", "ethics")[..^1], line => Assert.NotNull(JsonNode.Parse(line)));  // the last line is the dry run's note
     }
 
     [Fact]
@@ -643,6 +656,49 @@ public class ProgramCommandTests : IDisposable
     }
 
     [Fact]
+    public void TextFromAPlayerOrAnArchiveCannotBreakALineOrSteerTheTerminal()
+    {
+        var state = Seed();
+        Assert.Equal(200, state.AddLocalShot(Alice, "2026-11-29 1801 - Test Reserve - Test Dog (1\r\n\u001b\u009b).jpg", LocalShotTests.Jpeg()).Status);
+        using (var con = state.Store.Open())
+        {
+            con.Exec("INSERT INTO claims (account_id, archived_uid, handle, hunterscore, state, ts, note, keep_handle) VALUES (?, 5, 'old' || char(10) || 'name', 1, 'waiting', 1, '', 1)", Bob);
+            con.Exec("INSERT INTO held_profiles (archived_uid, handle, ts, reason) VALUES (6, 'he' || char(27) || 'ld', 1, 'why')");
+        }
+        using (var con = state.Store.Open(Alice))
+            con.Exec("INSERT INTO messages (account_id, sender, content, ts) VALUES ($a, ?, ?, 1)", Alice, "hi\u001b[2J\u200f\U000E0041 \U0001F468\u200D\U0001F469");
+
+        Assert.Contains("(1????).jpg", Assert.Single(Ok("review", "shots")));
+        var list = Ok("review", "list");
+        Assert.Contains("\thandle old?name\t", Assert.Single(list, l => l.StartsWith('c')));
+        Assert.Contains("\thandle he?ld\t", Assert.Single(list, l => l.StartsWith("held profile")));
+        Assert.EndsWith("\thi?[2J?? \U0001F468\u200D\U0001F469", Assert.Single(Ok("admin", "messages")));  // the joiner of an emoji stays
+    }
+
+    [Fact]
+    public void WhatAZipSaysCannotBreakALineOfItsReportOrOfTheReviewList()
+    {
+        var state = Seed();
+        var marked = TestZip.Own().Replace("Skill_list.json", """{"weapon":{"a\n\u001bb":1},"tracking":[],"spotting":[]}""").Write(host.Root, "marked.zip");
+        Assert.Contains(Ok("import", "backup", marked, "--account", Alice.ToString()), l => l.Contains("skill weapon entry \"a??b\""));
+
+        // one zip that waits for the operator and one that was refused, as the upload leaves them
+        var data = host.Data;
+        var kept = Directory.CreateDirectory(Path.Combine(data, "restores", Bob.ToString())).FullName;
+        File.Copy(TestZip.Own(uid: "1002", handle: "zip\\nname").Write(host.Root), Path.Combine(kept, "abc.zip"));
+        using (var con = state.Store.Open(Bob))
+            con.Exec("INSERT INTO uploads (account_id, ts, zip_sha256, user_id, note) VALUES ($a, 1, 'abc', 1002, 'lodge ' || char(10) || 'refused')");
+        var refused = Directory.CreateDirectory(Path.Combine(data, "refused", Bob.ToString())).FullName;
+        File.WriteAllText(Path.Combine(refused, new string('d', 64) + ".zip"), "x");
+        File.WriteAllText(Path.Combine(refused, new string('d', 64) + ".reason"), "bad\r\u001bzip");
+
+        var list = Ok("review", "list");
+        var waiting = Assert.Single(list, l => l.Contains("\thandle zip?name\t"));
+        Assert.EndsWith("\tlodge ?refused", waiting);
+        Assert.EndsWith("\tbad??zip", Assert.Single(list, l => l.Contains("\trefused\t")));
+    }
+
+    [Fact]
     [Trait("Category", "Integration")]
     public void ReviewSaysNothingWaitsAndRefusesWhatIsNotThere()
     {
@@ -727,7 +783,7 @@ public class ProgramCommandTests : IDisposable
         Assert.Equal(["maintenance cancelled: no more notices"], Ok("admin", "maintenance", "--cancel"));
     }
 
-    /// <summary>`review messages` lists what players reported of the messages between friends, and `dismiss` closes one (#1545).</summary>
+    /// <summary>`review messages` lists what players reported of the messages between friends with the reason (#1677), and `dismiss` closes one (#1545).</summary>
     [Fact]
     public void ReviewMessagesListsTheReportedMessagesAndDismissesOne()
     {
@@ -736,12 +792,20 @@ public class ProgramCommandTests : IDisposable
         long sent = 1_800_000_000;
         using (var con = state.Store.Open())
         {
+            con.Exec("ALTER TABLE message_reports DROP COLUMN reason");  // a database of the server before reasons, with a stored report
             con.Exec("INSERT INTO private_messages (sender, recipient, content, ts) VALUES (?, ?, 'rude' || char(10) || 'words', ?)", Bob, Alice, sent);
             con.Exec("INSERT INTO message_reports (ts, reporter, sender, message_id, content, sent_ts) VALUES (?, ?, ?, 1, 'rude' || char(10) || 'words', ?)", sent + 60, Alice, Bob, sent);
         }
 
+        Assert.Contains("no message_reports.reason", Fails("review", "messages"));  // a command never migrates (#2201)
+        Ok("admin", "migrate");  // what the server's start does: the column is added, the report stays
         var line = Assert.Single(Ok("review", "messages")).Split('\t');
-        Assert.Equal(["1", $"reported by account {Alice} alice", $"sent by account {Bob} bob", $"sent {DateTimeOffset.FromUnixTimeSeconds(sent):u}", $"reported {DateTimeOffset.FromUnixTimeSeconds(sent + 60):u}", "rude\\nwords"], line);
+        Assert.Equal(["1", $"reported by account {Alice} alice", $"sent by account {Bob} bob", $"sent {DateTimeOffset.FromUnixTimeSeconds(sent):u}", $"reported {DateTimeOffset.FromUnixTimeSeconds(sent + 60):u}", "no reason", "rude\\nwords"], line);
+        using (var con = state.Store.Open())
+            con.Exec("INSERT INTO message_reports (ts, reporter, sender, message_id, content, sent_ts, reason) VALUES (?, ?, ?, 2, 'x', ?, NULL), (?, ?, ?, 3, 'y', ?, 'threat')", sent, Alice, Bob, sent, sent, Alice, Bob, sent);
+        Assert.Equal(["reason threat", "no reason", "no reason"], Ok("review", "messages").Select(l => l.Split('\t')[^2]));  // newest first
+        Assert.Equal(["3 dismissed"], Ok("review", "messages", "3", "dismiss"));
+        Assert.Equal(["2 dismissed"], Ok("review", "messages", "2", "dismiss"));
         using (var con = state.Store.Open())  // a text with an escape sequence, a bell and a tab must not reach the operator's terminal as such
             con.Exec("UPDATE message_reports SET content = 'a' || char(27) || '[31mred' || char(7) || char(9) || 'tab' WHERE id = 1");
         Assert.Equal("a[31mredtab", Assert.Single(Ok("review", "messages")).Split('\t')[^1]);
