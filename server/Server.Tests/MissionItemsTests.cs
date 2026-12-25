@@ -45,6 +45,20 @@ public class MissionItemsTests : MissionTestBase
         [.. page["missions"]!.AsArray().Where(m => (long)m!["id"]! == mission).SelectMany(m => m!["objectives"]!.AsArray()).SelectMany(o => o!["needs"]!.AsArray())
             .Select(n => $"{n!["kind"]}:{string.Join(",", n["ids"]!.AsArray().Select(i => (long)i!))}")];
 
+    /// <summary>A single-player mission carries `solo`; the others have no such member.</summary>
+    [Fact]
+    public void TestASinglePlayerMissionIsMarkedSolo()
+    {
+        var catalogue = JsonNode.Parse(WithPacks(Catalogue(Titles, ", \"reserves\": [2]")))!;
+        catalogue["missions"]!.AsArray().Single(m => (long)m!["id"]! == 2)!["singleplayer"] = true;
+        state = New("items-solo.db", catalogue.ToJsonString(), items: Extra);
+
+        var missions = state.WebMissionItems()!["missions"]!.AsArray();
+
+        Assert.Equal([2L], missions.Where(m => (bool?)m!["solo"] == true).Select(m => (long)m!["id"]!));
+        Assert.All(missions.Where(m => (long)m!["id"]! != 2), m => Assert.False(m!.AsObject().ContainsKey("solo")));
+    }
+
     [Fact]
     public void TestEachObjectiveListsTheItemsItsRuleNames()
     {

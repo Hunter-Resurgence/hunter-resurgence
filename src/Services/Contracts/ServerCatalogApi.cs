@@ -137,7 +137,7 @@ public sealed record ServerAnimalMention(int At, int Length, int Species);
 
 public sealed record ServerNeedPack(int Id, string Title, int[] Missions);
 
-public sealed record ServerNeedMission(int Id, string Title, long Gms, long Ems, string[] Reserves, ServerNeedObjective[] Objectives, DateTimeOffset? Until = null);
+public sealed record ServerNeedMission(int Id, string Title, long Gms, long Ems, string[] Reserves, ServerNeedObjective[] Objectives, DateTimeOffset? Until = null, bool Solo = false);
 
 public sealed record ServerNeedObjective(int Id, string Title, ServerNeed[] Needs, string[]? Reserves = null, string? Species = null, ServerAnimalMention[]? Animals = null, int[]? Unnamed = null);
 
