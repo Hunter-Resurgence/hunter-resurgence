@@ -331,6 +331,27 @@ public class MissionItemsTests : MissionTestBase
         Assert.Equal(["", "", "", "[5]", "", "", "", ""], Enumerable.Range(1, titles.Length).Select(m => Unnamed(page, m)));
     }
 
+    /// <summary>A name the text writes as it stands is marked in it, also where the language's file ends it with a space; the objective's other animal gets its label; a rule of more than three animals gets none.</summary>
+    [Fact]
+    public void TestMarkedNamesAndLabelsShareAnObjectiveUpToThreeAnimals()
+    {
+        static Dictionary<string, Dictionary<string, string>> German(Dictionary<string, string> texts) => new() { ["de"] = texts };
+        state = New("labels.db",
+            Catalogue(["Harvest a Test Deer or a Test Fox", "Harvest a Test Deer or a Test Fox or a Test Mallard", "Harvest a Test Deer or a Test Fox or a Test Mallard or a Plains Elk"]),
+            facts: Facts.Parse("""{"format": 1, "variants": {"1": {"min_score": 10, "max_score": 110, "css_multiplier": 1}, "3": {"min_score": 10, "max_score": 110, "css_multiplier": 1}, "5": {"min_score": 10, "max_score": 110, "css_multiplier": 1}, "7": {"min_score": 10, "max_score": 110, "css_multiplier": 1}}}"""),
+            texts: new MissionTexts(German(new() { ["m1.o0"] = "Erlege einen Hirsch oder Füchse", ["m2.o0"] = "Erlege etwas", ["m3.o0"] = "Erlege etwas" }), []),
+            itemTexts: new ItemTexts(new MissionTexts(German(new() { ["s1.name"] = "Hirsch ", ["s5.name"] = "Fuchs" }), [])));
+
+        var page = state.WebMissionItems("de")!;
+        JsonNode Objective(int mission) => page["missions"]![mission]!["objectives"]![0]!;
+
+        Assert.Equal("""[{"at":13,"length":6,"species":1}]""", Objective(0)["animals"]!.ToJsonString());
+        Assert.Equal("[5]", Objective(0)["unnamed"]!.ToJsonString());
+        Assert.Equal("[1,5,7]", Objective(1)["unnamed"]!.ToJsonString());
+        Assert.Null(Objective(2)["unnamed"]);
+        Assert.Equal("Hirsch", (string)page["species"]!.AsArray().Single(s => (long)s!["id"]! == 1)!["name"]!);
+    }
+
     /// <summary>A rule that asks for nearly every animal names none: no chips and no cards.</summary>
     [Fact]
     public void TestARuleForAnyAnimalButOneNamesNoAnimalAfterTheTitle()

@@ -79,9 +79,12 @@ public sealed partial class State
         (r.Tests ?? []).Where(t => t.Check == Check.Reserve).SelectMany(t => t.Ids!).Concat(r.Zone?.Reserves ?? []).Distinct()
             .Select(i => reserves.GetValueOrDefault(i)).Where(n => !string.IsNullOrEmpty(n)).Select(n => n!).Order(StringComparer.Ordinal);
 
+    /// <summary>A species' name in the language (English for a null one), without `(Typical)` and the like, and without the space some of the original's names end in.</summary>
+    string AnimalName(string? lang, long id) => ItemTexts.Species(lang, id, SpeciesName(id)).Split(" (")[0].Trim();
+
     /// <summary>Every species name in the language (English for a null one, without `(Typical)` and the like) with the ids that carry it, the longest first, so a name that lies in a longer one is read as the longer.</summary>
     (string Name, long[] Ids)[] AnimalNames(string? lang) =>
-        [.. species.Keys.GroupBy(id => (lang is null ? SpeciesName(id) : ItemTexts.Species(lang, id, SpeciesName(id)).Split(" (")[0]), StringComparer.OrdinalIgnoreCase)
+        [.. species.Keys.GroupBy(id => AnimalName(lang, id), StringComparer.OrdinalIgnoreCase)
             .Where(g => g.Key.Length > 0).Select(g => (g.Key, g.Order().ToArray())).OrderByDescending(n => n.Key.Length).ThenBy(n => n.Key, StringComparer.Ordinal)];
 
     // a letter, a digit or a hyphen beside a name makes it a part of another word: an inflected or compound word stays plain text
@@ -138,7 +141,7 @@ public sealed partial class State
         var span = hi - lo;
         return new JsonObject
         {
-            ["id"] = id, ["name"] = ItemTexts.Species(lang, id, SpeciesName(id)).Split(" (")[0], ["min"] = lo, ["max"] = hi,
+            ["id"] = id, ["name"] = AnimalName(lang, id), ["min"] = lo, ["max"] = hi,
             ["taxidermy"] = Math.Round(lo + 0.9 * span, span < 20 ? 1 : 0, MidpointRounding.AwayFromZero),
         };
     }
