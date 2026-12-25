@@ -93,6 +93,18 @@ public class NamedAnimalTests : MissionTestBase
         Assert.Equal("1", Completed());
     }
 
+    /// <summary>The missions that place an animal are single-player ones, so a multiplayer hunt cannot finish them, whatever it places (#2000, #2402).</summary>
+    [Fact]
+    public void TestAPlacedAnimalsSinglePlayerMissionStaysOpenWhenItsAnimalIsHarvestedInAMultiplayerHunt()
+    {
+        state = Make("solo-mp.db", Catalogue([Lake], OnTest + ", \"singleplayer\": true"));
+        state.MissionCall(ME, "activate", "mission_id=1"u8.ToArray());
+        state.HostGame(ME, "host-session", "start=101&loctype=LODGE&reserve=2&time=540&loadout_id=0&name=Camp"u8.ToArray());
+        state.ConnectReply(ME, "host-session", "203.0.113.1");
+        Hb(KillOf(1, population: 160));
+        Assert.Equal("", Completed());
+    }
+
     [Fact]
     public void TestAPlacedGroupHasTheOperatorsCountAndOnlyItsAnimalsMeetTheObjectiveWhereverTheyAreShot()
     {

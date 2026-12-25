@@ -959,6 +959,23 @@ public class MpHarvesterObjectiveTests : MissionTestBase
     }
 
     [Fact]
+    public void TestThePageMarksEveryMissionTheJudgingTreatsAsSinglePlayerInEveryState()
+    {
+        // 1: the catalogue's mark; 2: its group's title; 3: neither; 4: the mark, locked behind 3
+        const string objectives = "\"objectives\": [{\"id\": 0, \"title\": \"Harvest a Test Deer\"}]";
+        Setup("{\"missions\": [{\"id\": 1, \"title\": \"One\", \"singleplayer\": true, \"dependencies\": [], \"rewards\": [], " + objectives + "}, "
+            + "{\"id\": 2, \"title\": \"Two\", \"dependencies\": [], \"rewards\": [], " + objectives + "}, "
+            + "{\"id\": 3, \"title\": \"Three\", \"dependencies\": [], \"rewards\": [], " + objectives + "}, "
+            + "{\"id\": 4, \"title\": \"Four\", \"singleplayer\": true, \"dependencies\": [3], \"rewards\": [], " + objectives + "}], "
+            + "\"mission_groups\": [{\"id\": 34, \"title\": \"Test Travel Missions (Single Player)\", \"missions\": [2]}]}", "solo-page.db");
+        string Page(long account) => string.Join(" ", state.WebMissions(account)!["missions"]!.AsArray().Select(m => $"{m!["id"]}:{m["state"]}:{m["solo"]?.ToJsonString()}"));
+        Assert.Equal("1:active:true 2:active:true 3:active: 4:locked:true", Page(THIRD));
+        state.NoteLaunch(THIRD, Encoding.UTF8.GetBytes(Start));
+        Beat(THIRD, Shot(1));
+        Assert.Equal("1:completed:true 2:completed:true 3:completed: 4:available:true", Page(THIRD));
+    }
+
+    [Fact]
     public void TestAShooterWhoSkinsHisOwnAnimalFinishesHisHarvestAndKillObjectives()
     {
         Beat(GUEST, Shot(1));
