@@ -29,6 +29,8 @@ pub struct FakeGame {
     pub page_at: u32,
     /// The index of a write that reports success but does not land, so that reading it back differs.
     pub lost: Option<usize>,
+    /// The index of a write that fails while later ones land, so that a write after a failure is seen.
+    pub refused: Option<usize>,
 }
 
 impl FakeGame {
@@ -46,6 +48,7 @@ impl FakeGame {
             page_memory: vec![0; 4096],
             page_at: PAGE,
             lost: None,
+            refused: None,
         }
     }
 
@@ -92,6 +95,9 @@ impl Game for FakeGame {
             return false;
         }
         self.writes.push((address, bytes.to_vec()));
+        if Some(self.writes.len() - 1) == self.refused {
+            return false;
+        }
         if Some(self.writes.len() - 1) == self.lost {
             return true;
         }

@@ -17,6 +17,7 @@ pub mod coat_table;
 pub mod confirm_score;
 pub mod content_folder;
 pub mod crash_redirect;
+pub mod cupid_arrow;
 pub mod day_end;
 pub mod decompression;
 pub mod device_lost;
@@ -129,6 +130,11 @@ pub fn apply_all(
         report,
         "dog_answer",
         dog_answer::DogAnswer::KNOWN.apply(game),
+    );
+    tell(
+        report,
+        "cupid_arrow",
+        cupid_arrow::CupidArrow::KNOWN.apply(game),
     );
     tell(
         report,
@@ -437,6 +443,7 @@ mod tests {
             carcass_feeding::CarcassFeeding,
             coat_table::CoatTable,
             confirm_score::ConfirmScore,
+            cupid_arrow::CupidArrow,
             day_end::DayEnd,
             device_lost::DeviceLost,
             dog_answer::DogAnswer,
@@ -496,7 +503,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 49);
+        assert_eq!(fixes.len(), 50);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
