@@ -154,7 +154,7 @@ public class MissionNeedsTests
     {
         var answer = new Answer("""
             {"packs": [{"id": 7, "title": "Test Pack", "missions": [3]}],
-             "missions": [{"id": 3, "title": "Test", "gms": 100, "ems": 2, "reserves": ["Test Reserve"], "objectives": [{"id": 0, "title": "Harvest", "needs": [{"kind": "weapon", "ids": [1, 2]}]}]}],
+             "missions": [{"id": 3, "title": "Test", "gms": 100, "ems": 2, "reserves": ["Test Reserve"], "objectives": [{"id": 0, "title": "Harvest", "needs": [{"kind": "weapon", "ids": [1, 2]}]}], "solo": true}],
              "items": [{"id": 1, "name": "Test Rifle", "variant": "Wood", "kind": "weapon", "ems": 20, "gms": 340, "buyable": true, "unlimited": false}]}
             """);
         using var culture = new CultureScope("de");
@@ -163,6 +163,7 @@ public class MissionNeedsTests
         var mission = Assert.Single(data!.Missions);
         Assert.Equal((3, "Test", 100L, 2L), (mission.Id, mission.Title, mission.Gms, mission.Ems));
         Assert.Equal(["Test Reserve"], mission.Reserves);
+        Assert.True(mission.Solo);
         Assert.Equal("Test Pack", data.Packs.Single().Title);
         Assert.Equal([3], data.Packs.Single().Missions);
         Assert.Equal([1, 2], mission.Objectives.Single().Needs.Single().Ids);
