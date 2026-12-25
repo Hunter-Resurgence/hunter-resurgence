@@ -2022,6 +2022,7 @@ Izklopljeno: zaganjalnik jo zažene neposredno.</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Kvalificirani povabljenci: {0} · naslednja stopnja nagrade: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Kvalificirani povabljenci: {0} · vse stopnje nagrad so dosežene</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Kvalificirani povabljenci: {0}</value></data>
+  <data name="Referral.LevelsCount" xml:space="preserve"><value>Šteto za stopnje: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Imaš kodo prijatelja?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Koda za priporočilo</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Vnesi kodo</value></data>

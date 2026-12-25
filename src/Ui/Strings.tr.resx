@@ -2022,6 +2022,7 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Koşulu sağlayan davetliler: {0} · sonraki ödül seviyesi: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Koşulu sağlayan davetliler: {0} · tüm ödül seviyelerine ulaşıldı</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Koşulu sağlayan davetliler: {0}</value></data>
+  <data name="Referral.LevelsCount" xml:space="preserve"><value>Seviyeler için sayılan: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Bir arkadaşınızın kodu var mı?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Davet kodu</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Kodu gir</value></data>

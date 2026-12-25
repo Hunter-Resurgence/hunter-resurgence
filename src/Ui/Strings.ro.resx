@@ -2022,6 +2022,7 @@ Dezactivat: launcherul îl pornește direct.</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Recruți calificați: {0} · următorul nivel de recompensă: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Recruți calificați: {0} · toate nivelurile de recompensă atinse</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Recruți calificați: {0}</value></data>
+  <data name="Referral.LevelsCount" xml:space="preserve"><value>Luați în calcul pentru niveluri: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Aveți codul unui prieten?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Cod de recomandare</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Introduceți codul</value></data>

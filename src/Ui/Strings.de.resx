@@ -2022,6 +2022,7 @@ Aus: der Launcher startet es direkt.</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Qualifizierte Empfehlungen: {0} · nächste Belohnungsstufe: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Qualifizierte Empfehlungen: {0} · alle Belohnungsstufen erreicht</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Qualifizierte Empfehlungen: {0}</value></data>
+  <data name="Referral.LevelsCount" xml:space="preserve"><value>Für die Stufen gezählt: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Sie haben den Code eines Freundes?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Empfehlungscode</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Code eingeben</value></data>

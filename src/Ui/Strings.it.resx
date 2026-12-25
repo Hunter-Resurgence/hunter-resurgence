@@ -2022,6 +2022,7 @@ Disattivo: il launcher lo avvia direttamente.</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Reclute qualificate: {0} · prossimo livello di ricompensa: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Reclute qualificate: {0} · tutti i livelli di ricompensa raggiunti</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Reclute qualificate: {0}</value></data>
+  <data name="Referral.LevelsCount" xml:space="preserve"><value>Contate per i livelli: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Hai il codice di un amico?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Codice di invito</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Inserisci il codice</value></data>

@@ -2022,6 +2022,7 @@ Off: the launcher starts it directly.</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Qualified recruits: {0} · next reward level: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Qualified recruits: {0} · every reward level reached</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Qualified recruits: {0}</value></data>
+  <data name="Referral.LevelsCount" xml:space="preserve"><value>Counted for the levels: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Got a friend's code?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Referral code</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Enter code</value></data>
