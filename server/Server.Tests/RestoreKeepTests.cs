@@ -110,11 +110,14 @@ public partial class RestoreKeepTests : StateTestBase
     }
 
     /// <summary>The state again, with no limit on the lodge item 780.</summary>
-    void AllowManyLodges()
+    void AllowManyLodges() => ChangeCatalogue(app => app["items"]!.AsArray().First(i => (long)i!["id"]! == 780)!["ownMultiple"] = true);
+
+    /// <summary>The state again, on the same database, with the store items changed.</summary>
+    void ChangeCatalogue(Action<JsonObject> change)
     {
         var app = APP;
         AddStoreItems(app);
-        app["items"]!.AsArray().First(i => (long)i!["id"]! == 780)!["ownMultiple"] = true;
+        change(app);
         state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false);
     }
 
@@ -1033,6 +1036,49 @@ public partial class RestoreKeepTests : StateTestBase
         RestoreWithLodge(lacking ? null : ZipLodge);
 
         Assert.Equal((long)lodges, LodgesOfType(780));
+    }
+
+    // ---- the real catalogue's limits
+
+    [Theory]
+    [InlineData(true)]  // own backups
+    [InlineData(false)]  // public zips
+    public void TestAStartKitHatWithALimitOfOneStaysExactlyOne(bool wallet)
+    {
+        var hat = Item(512, "Test Hat", "\"ownMultiple\": false");
+        hat["client_type"] = 10;
+        ChangeCatalogue(app => app["items"]!.AsArray().Add(hat));
+        foreach (var copies in (string[])[Copy(512, 9401), Other, Other, Copy(512, 9402), Other])
+        {
+            RestoreWith(copies, wallet);
+            Assert.Single(Owned(512));
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]  // own backups without them: both stay
+    [InlineData(false)]  // a public zip with both: the bought ones are refunded and do not come back
+    public void TestALodgeAndAWeaponBoughtInABundle(bool own)
+    {
+        ChangeCatalogue(app => app["bundles"] = JsonNode.Parse("""[{"id": 23, "name": "Test Lodge Pack", "price": 60.0, "items": [780, 6101]}]"""));
+        Assert.NotNull(state.WebBuy(ME, 23, true, 1, false));
+        var em = (double)state.Wallet(ME)!["em"]!;
+        if (own)
+        {
+            RestoreWith(Other);
+            RestoreWith(Other);
+            Assert.Equal((1, 1L), (Owned(6101).Length, LodgesOfType(780)));
+            return;
+        }
+
+        File.Delete(Path.Combine(tmp, "backup.zip"));
+        Restorer.Import(state, Zip(Copy(6101, 9201), ZipLodge, wallet: false), ME, tmp);
+        Assert.Equal([9201L], Owned(6101));
+        Assert.Empty(Owned(780));
+        Assert.Equal(em + 60, (double)state.Wallet(ME)!["em"]!);
+        RestoreWithLodge(null, wallet: false);
+
+        Assert.Equal((0, 0, 0L), (Owned(6101).Length, Owned(780).Length, LodgesOfType(780)));
     }
 
     // ---- review round 3 of #2342
