@@ -177,15 +177,22 @@ answers() { # host path
 healthy() { [ -z "$(bad)" ] && answers "$domain" / && answers "$domain" /stats/game && answers "play.$domain" /; } # the website, the server's own path, the game's direct host
 failing() { bad; for u in "$domain/" "$domain/stats/game" "play.$domain/"; do answers "${u%%/*}" "/${u#*/}" || echo "https://$u"; done; } # what healthy finds wrong
 # The server first, alone (#2101): one `up -d` stops the old server, recreates every other changed container and only then starts the new one. The second command decides (it waits for the
-# server's health check), so a failed first one changes nothing.
-up() { timeout 90 docker compose up -d --no-deps server; timeout $((bound + 60)) docker compose up -d; }
+# server's health check), so a failed first one does not, but the server may stay stopped until the second one starts it. -k: the server is down here, a client that ignores SIGTERM must not hold it.
+up() {
+	timeout -k 5 90 docker compose up -d --no-deps server || echo "::warning::recreating the server alone failed or took over 90 s (exit $?): the up -d of the whole stack decides"
+	timeout -k 5 $((bound + 60)) docker compose up -d
+}
 # the new tags: up -d, the Caddy reload even when up -d failed (new images that answer late run with the new Caddyfile), then the checks every 5 s until $bound s after the start
 start() {
 	end=$(($(date +%s) + bound))
 	up; ok=$?
 	stopped=
 	timeout 60 docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile || ok=1
-	[ "$ok" = 0 ] || return 1
+	if [ "$ok" != 0 ]; then
+		# a server that is still loading is not judged yet: it may be in its schema step, and only its health says whether it is what fails
+		while docker compose ps -a --format '{{.Service}} {{.State}} {{.Health}}' | grep -qx 'server running starting' && [ "$(date +%s)" -lt "$end" ]; do sleep 5; done
+		return 1
+	fi
 	until healthy; do [ "$(date +%s)" -lt "$end" ] || return 1; sleep 5; done
 }
 logs() { # what failed and the logs of the failed containers, before an up -d recreates them

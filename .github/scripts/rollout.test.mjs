@@ -34,7 +34,9 @@ case "$*" in
     code=$2; mode=$3; shift 4
     [ "$mode" != report ] || set -- "$folder"
     exec "$PYTHON" -c "$code" "$mode" state.db "$@";;
-  "compose ps -a"*) printf '%b' "\${PS:-web running healthy\\\\nserver running healthy\\\\ncaddy running\\\\n}";;
+  "compose up -d") [ -z "\${UPFAIL:-}" ] || exit 1;;
+  "compose ps -a"*)
+    [ -z "\${LOADING:-}" ] || [ "$(cat now)" -ge "$LOADING" ] || { echo 'server running starting'; exit; } printf '%b' "\${PS:-web running healthy\\\\nserver running healthy\\\\ncaddy running\\\\n}";;
   "ps -aq") [ -z "\${PSFAIL:-}" ] || exit 1; awk '{print $1}' containers;;
   "inspect "*) awk '{print $2, $3}' containers;;
   "images "*) for a; do last=$a; done; cat "images-\${last##*-}";;
@@ -174,6 +176,15 @@ test('a rollback to the previous images recreates the server first too', () => {
   const r = rollout(dir, ['e'], { PS: restarting });
   assert.equal(r.status, 1, r.out);
   assert.deepEqual(ups(dir), ['server e', 'all e', 'server c', 'all c']);
+});
+
+test('a failed up -d does not judge a server that is still loading', () => {
+  const dir = host({ files: images(['e', 'c']) });
+  const r = rollout(dir, ['e'], { UPFAIL: '1', LOADING: String(T + 30) });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /nothing rolled back/);
+  assert.ok(!read(dir, 'log').includes('compose stop'), read(dir, 'log'));
+  assert.match(read(dir, '.env'), /^SERVER_TAG=e$/m);
 });
 
 test('a failed server-only step changes nothing: the full up decides', () => {
