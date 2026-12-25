@@ -214,7 +214,7 @@ public sealed class Store
 
     // once, when the table is made: the copies an account that restored a backup or claimed an archive holds then are marked restored, except those of an item the account also bought here before the table
     // existed (its wallet_log lists the item id): which copy is which cannot be told, so none of them is. Copies given after the table exists (purchases, grants) are not marked
-    const string RestoredBackfill = """
+    internal const string RestoredBackfill = """
         INSERT OR IGNORE INTO purchases (account_id, guid, item_id, currency, paid, ts, restored)
             SELECT i.account_id, i.guid, i.item_id, 'gm', 0, CAST(strftime('%s', 'now') AS INTEGER), 1 FROM items i
             WHERE EXISTS (SELECT 1 FROM restore_audit r WHERE r.account_id = i.account_id)
@@ -1427,13 +1427,12 @@ public sealed class Store
         return con.Scalar("SELECT MAX(COALESCE(asked_ts, ts)) FROM handle_history WHERE account_id = ? AND kind = 'self'", id) as long?;
     }
 
-    /// <summary>Make a stored copy of an account's Me/me or `account` object name <paramref name="handle"/>; its `hostname` follows when it was the old handle in lower case (a restored one that is another text stays).</summary>
+    /// <summary>Make a stored copy of an account's Me/me or `account` object name <paramref name="handle"/>: its `handle`, and its `hostname` as that handle in lower case, whatever text the copy held (the pages
+    /// build a player's profile link from `hostname`, which is looked up as a handle).</summary>
     public static void Retitle(JsonObject copy, string handle)
     {
-        if (copy["handle"] is JsonValue old && old.TryGetValue(out string? was) && copy["hostname"] is JsonValue host && host.TryGetValue(out string? hostname)
-            && string.Equals(hostname, was, StringComparison.OrdinalIgnoreCase))
-            copy["hostname"] = handle.ToLowerInvariant();
         copy["handle"] = handle;
+        copy["hostname"] = handle.ToLowerInvariant();
     }
 
     /// <summary>Has the account played: a hunt was opened (`expeditions`) or an event came in (`events`). Only its starting rows otherwise.</summary>
