@@ -1001,6 +1001,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>Du har blokeret denne spiller: de beskeder, vedkommende sender dig, bliver ikke leveret.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Anmeld</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Anmeldt. Serverens operatør læser beskeden.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Vil du anmelde denne besked?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Årsag (valgfri)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Ikke angivet</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Spam eller reklame</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Fornærmelser eller chikane</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Trusler</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Andet</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Meddelelser fra serveren kan ikke besvares her.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Kontoindstillinger</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Avatar</value></data>

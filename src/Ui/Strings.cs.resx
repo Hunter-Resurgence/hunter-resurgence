@@ -1001,6 +1001,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>Tohoto hráče jste zablokovali: zprávy, které vám pošle, se nedoručí.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Nahlásit</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Nahlášeno. Provozovatel tohoto serveru zprávu přečte.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Nahlásit tuto zprávu?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Důvod (nepovinný)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Neuvedeno</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Spam nebo reklama</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Urážky nebo obtěžování</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Vyhrožování</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Jiný</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Na oznámení od serveru nelze odpovídat.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Nastavení účtu</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Avatar</value></data>

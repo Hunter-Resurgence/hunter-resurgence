@@ -172,7 +172,7 @@ const string ReviewUsage = """
     <ids> is one id, a comma list and/or ranges (226-275, 226,230,240-245; up to 10000 ids) for approve and reject: one process does them in turn, each with its own line (`<id> approved: …`, `<id> rejected`, `<id> refused: <reason>`); a refusal does not stop the others, and the exit code is 1 when any id was refused. A kill id goes with one id only.
     review shots <ids> reject deletes a kept picture, or a picture approved before (from the gallery too); the same picture is not accepted again, except an imported (--gallery) one, which the player can send again.
 
-    review messages lists the private messages players reported, newest report first: id, the reporter (account and handle), the sender, when it was sent and reported, and the text (line breaks shown as \n). A report keeps its own copy of the text.
+    review messages lists the private messages players reported, newest report first: id, the reporter (account and handle), the sender, when it was sent and reported, the reason the reporter picked (spam, abuse, threat, other, or no reason) and the text (line breaks shown as \n). A report keeps its own copy of the text.
     review messages <id> dismiss deletes a report once you have dealt with it (ban the sender with `admin ban`). The reports that name an account go with it when it is deleted.
     """;
 
@@ -1787,7 +1787,7 @@ void ReviewMessages(string[] a)
     }
     var all = MessageReports.List(state.Store);
     foreach (var r in all)
-        Console.WriteLine($"{r.Id}\treported by account {r.Reporter} {r.ReporterHandle ?? "(deleted)"}\tsent by account {r.Sender} {r.SenderHandle ?? "(deleted)"}\tsent {DateTimeOffset.FromUnixTimeSeconds(r.SentTs):u}\treported {DateTimeOffset.FromUnixTimeSeconds(r.Ts):u}\t{State.Printable(r.Content.ReplaceLineEndings("\\n"), State.MessageMax * 2)}");
+        Console.WriteLine($"{r.Id}\treported by account {r.Reporter} {r.ReporterHandle ?? "(deleted)"}\tsent by account {r.Sender} {r.SenderHandle ?? "(deleted)"}\tsent {DateTimeOffset.FromUnixTimeSeconds(r.SentTs):u}\treported {DateTimeOffset.FromUnixTimeSeconds(r.Ts):u}\t{(r.Reason is { } why ? $"reason {why}" : "no reason")}\t{State.Printable(r.Content.ReplaceLineEndings("\\n"), State.MessageMax * 2)}");
     if (all.Count == 0) Console.WriteLine("no reported messages");
 }
 
