@@ -27,7 +27,7 @@ public partial class RestoreKeepTests
     }
 
     /// <summary>Where a copy the account holds came from.</summary>
-    enum From { Bought, BoughtUnrecorded, Grant, Present, Backup, Starter, GiftMarkedRestored }
+    enum From { Bought, BoughtUnrecorded, Grant, Present, Backup, Starter, GrantMarkedRestored, PresentMarkedRestored }
 
     sealed class History(RestoreKeepTests t, int seed)
     {
@@ -155,7 +155,7 @@ public partial class RestoreKeepTests
             using var mine = t.state.Store.Open(ME);
             foreach (var r in mine.Rows("SELECT guid FROM purchases WHERE account_id = $a AND restored = 1").ToList())
                 if (held.TryGetValue((long)r[0], out var c) && c.From is From.Grant or From.Present)
-                    held[(long)r[0]] = (c.Item, From.GiftMarkedRestored);
+                    held[(long)r[0]] = (c.Item, c.From == From.Grant ? From.GrantMarkedRestored : From.PresentMarkedRestored);
         }
 
         /// <summary>A restore of a release before this change: of a backup, or the account's one archive claim, which adds only what is missing after a restore of an own backup.</summary>
@@ -192,10 +192,12 @@ public partial class RestoreKeepTests
                     if (held.Remove(id, out var c))
                         switch (c.From)
                         {
-                            case From.Bought or From.BoughtUnrecorded: Add(lostBought, item); break;
+                            case From.Bought: case From.BoughtUnrecorded when !keeps: Add(lostBought, item); break;
+                            // #1473's releases kept the copies with a `purchases` row only, and its repair reads the payments of older restores only
                             case From.Grant: Add(lostGrant, item); break;
                             case From.Present: Add(lostPresent, item); break;
-                            case From.GiftMarkedRestored: Add(lostGrant, item); break;  // the records cannot tell it from the backup's
+                            case From.GrantMarkedRestored: Add(lostGrant, item); break;
+                            case From.PresentMarkedRestored: Add(lostPresent, item); break;
                         }
                     con.Exec("DELETE FROM items WHERE account_id = $a AND guid = ?", id);
                     con.Exec("DELETE FROM purchases WHERE account_id = $a AND guid = ?", id);
@@ -239,7 +241,7 @@ public partial class RestoreKeepTests
             var zip = Backup();
             var wallet = random.Next(2) == 0;
             Trace.Add($"restore{(wallet ? " own" : " public")} [{string.Join(",", zip)}]");
-            var before = Tracked.ToDictionary(i => i, i => (Bought: Count(i, From.Bought), Given: Count(i, From.Grant, From.Present), Doubt: Count(i, From.BoughtUnrecorded, From.GiftMarkedRestored)));
+            var before = Tracked.ToDictionary(i => i, i => (Bought: Count(i, From.Bought), Given: Count(i, From.Grant, From.Present), Doubt: Count(i, From.BoughtUnrecorded, From.GrantMarkedRestored, From.PresentMarkedRestored)));
             var trophies = Prizes();
             guid = Math.Max(guid, (long)t.One("SELECT COALESCE(MAX(guid), 0) FROM items WHERE account_id = $a")!) + 1;
             var inventory = string.Join(",", zip.Select(i => Copy(i, guid++)).Append(Copy(6107, guid++)));
@@ -272,7 +274,7 @@ public partial class RestoreKeepTests
             var listed = new Dictionary<long, int>(undecided);
             foreach (var line in Parts(t.state.RepairRestores(apply: false)).Items)
                 Add(listed, (long)line["item"]!, (int)line["count"]! + (line["recorded"] is null ? (int?)line["undecided"] ?? 0 : 0));
-            foreach (var item in Tracked)
+            foreach (var item in Tracked.Where(i => i != Stack))  // a stack is never given back, only counted in the repair's total line
             {
                 var lost = lostBought.GetValueOrDefault(item) + lostGrant.GetValueOrDefault(item) + lostPresent.GetValueOrDefault(item);
                 if (lost > listed.GetValueOrDefault(item)) Fail($"item {item}: {lost} dropped, the repair lists {listed.GetValueOrDefault(item)}");

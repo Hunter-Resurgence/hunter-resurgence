@@ -68,13 +68,15 @@ public sealed partial class State
     }
 
     /// <summary>The items whose copies without a row may be an old restore's. When `purchases` was made, the copies restores had brought were marked, except of the items the account had also paid for (<see cref="Store.RestoredBackfill"/>).
-    /// So while the account got its whole set of items from a backup no later than the keeping rules (`restore_keep.since`), a copy of such an item without a row may be that backup's. A backup's items came into an account by a restore that created it (`account: created`),
-    /// replaced its profile (`account: profile replaced`) or filled what a claim's account lacked (`account: profile kept, ...`); a merge brings no items. `At` is the time of the latest such restore before the rules; null when there is no such doubt:
-    /// none was made before them, or one since replaced or created the items.</summary>
+    /// So while the account got its whole set of items from a backup no later than the keeping rules (`restore_keep.since`), a copy of such an item without a row may be that backup's. A backup's items came into an account by a restore that created it (`account: created`)
+    /// or replaced its profile (`account: profile replaced`). A claim filling what the account lacked stores items only when it holds none and a merge brings none, so neither counts. `At` is the time of the latest create or replace before the rules; null when there is no such doubt:
+    /// none was made before them, one since replaced or created the items, or the latest one is a claim that put won or given items back (made since `purchases` exists, so its copies are marked).</summary>
     static (long At, HashSet<long> Items)? Unmarked(Db con)
     {
-        if (con.Rows("SELECT MAX(ts), (SELECT MAX(ts) FROM restore_audit WHERE account_id = $a AND (report LIKE ?1 OR report LIKE ?2)) FROM restore_audit WHERE account_id = $a AND mode <> 'merge' AND ts < (SELECT since FROM restore_keep)",
-                     "%account: profile replaced%", "%account: created%") is not [var r] || r[0] is not long at || r[1] is long whole && whole >= (long)con.Scalar("SELECT since FROM restore_keep")!) return null;
+        if (con.Rows("SELECT ts, report FROM restore_audit WHERE account_id = $a AND mode <> 'merge' AND report NOT LIKE ? AND ts < (SELECT since FROM restore_keep) ORDER BY ts DESC, id DESC LIMIT 1", "%account: profile kept%") is not [var r]
+            || ((string)r[1]).Contains("items won or given here, put back: ", StringComparison.Ordinal)
+            || con.Scalar("SELECT 1 FROM restore_audit WHERE account_id = $a AND (report LIKE ? OR report LIKE ?) AND ts >= (SELECT since FROM restore_keep)", "%account: profile replaced%", "%account: created%") is not null) return null;
+        var at = (long)r[0];
         return (at, [.. con.Rows("SELECT DISTINCT j.value FROM wallet_log w, json_each(w.item_ids) j WHERE w.account_id = $a AND w.amount < 0 AND w.ts < (SELECT since FROM restore_keep)").Select(r => (long)r[0])]);
     }
 

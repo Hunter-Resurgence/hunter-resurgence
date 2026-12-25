@@ -789,6 +789,40 @@ public partial class RestoreKeepTests : StateTestBase
         Assert.Single(Owned(512));
     }
 
+    // ---- review round 3 of #2342
+
+    /// <summary>A fill stores items only for an account that holds none, so it moves no time: the gift given before it is still counted.</summary>
+    [Fact]
+    public void TestAGiftOfABoughtItemGivenBeforeAFillIsKept()
+    {
+        Buy(6106);
+        OldRestore();
+        Buy(6106);
+        Assert.True(state.GrantItems(ME, 6106));
+        using (var con = state.Store.Open(ME))
+            PlayerRows.AddAudit(con, "archive:1", "public by handle", "account: profile kept, only what it had no row for was added\n");
+        Sql("UPDATE restore_audit SET ts = ts - 100 WHERE account_id = $a AND report LIKE '%profile kept%'");
+
+        Restorer.Import(state, Zip(), ME, tmp);
+
+        Assert.Equal(2, Owned(6106).Length);
+    }
+
+    [Fact]
+    public void TestAGiftOfABoughtItemAnOlderClaimPutBackIsKept()
+    {
+        Buy(6106);
+        Assert.True(state.GrantItems(ME, 6106));
+        Sql("UPDATE wallet_log SET ts = ts - 1000 WHERE account_id = $a");
+        using (var con = state.Store.Open(ME))
+            PlayerRows.AddAudit(con, "archive:1", "public by handle", "account: profile replaced\nitems won or given here, put back: 1\n");
+        Sql("UPDATE restore_audit SET ts = ts - 500 WHERE account_id = $a");
+
+        Restorer.Import(state, Zip(), ME, tmp);
+
+        Assert.Equal(2, Owned(6106).Length);
+    }
+
     [Fact]
     public void TestWhatStaysUndecidedAfterAnApplyIsInTheUndoFile()
     {
