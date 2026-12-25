@@ -45,6 +45,10 @@ public partial class RestoreKeepTests : StateTestBase
             {"id": 500, "name": "Test Ammo", "description": "", "define": "TEST_AMMO", "type": 2, "group": 1, "cat": 1, "client_type": 1, "image": "ammo", "variationname": null, "units": {"count": 50}, "fit": {},
              "inventory": {"slots": [0, 1], "capacity": 0, "weight": 10}}
             """));
+        var missions = app["missions"] as JsonArray ?? [];
+        app["missions"] = missions;
+        foreach (var (mission, reward) in ((int, string)[])[(1201, "Test Sight"), (1301, "Test Refill")])  // event missions, for the generated histories
+            missions.Add(O($$"""{"id": {{mission}}, "title": "Test {{mission}}", "dependencies": [], "rewards": [{"text": "{{reward}}"}], "objectives": [{"id": 0, "title": "Harvest a Test Deer"}]}"""));
         state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false);
         state.Give(ME, "em", 1000);
         state.Give(ME, "gm", 5000);

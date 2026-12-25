@@ -8,8 +8,11 @@ namespace Resurgence.Server.Tests;
 public partial class RestoreKeepTests
 {
     // bought and given / given, never bought / a start item / a stack that is used up
-    const long Both = 6106, Gift = 6102, Kit = 512, Stack = 6103;
-    static readonly long[] Tracked = [Both, Gift, Kit, Stack];
+    // and one an account can hold once
+    const long Both = 6106, Gift = 6102, Kit = 512, Stack = 6103, Limited = 6101;
+    static readonly long[] Tracked = [Both, Gift, Kit, Stack, Limited];
+    // the mission that rewards each item (the fixtures' catalogue)
+    static readonly Dictionary<long, long> Rewarding = new() { [Gift] = 1201, [Stack] = 1301 };
     const int Histories = 400;
 
     [Fact]
@@ -59,7 +62,7 @@ public partial class RestoreKeepTests
             for (var i = 0; i < ops && Failure is null; i++)
             {
                 op();
-                foreach (var table in (string[])["wallet_log", "restore_audit", "purchases", "present_prizes", "restore_repairs", "event_prizes"])
+                foreach (var table in (string[])["wallet_log", "restore_audit", "purchases", "present_prizes", "mission_rewards", "restore_repairs", "event_prizes"])
                     t.Sql($"UPDATE {table} SET ts = ts - 10 WHERE account_id = $a");
                 t.Sql("UPDATE restore_keep SET since = since - 10");
             }
@@ -82,8 +85,28 @@ public partial class RestoreKeepTests
                 case 0 or 1 or 2: NewRestore(); break;
                 case 3: Repair(); break;
                 case 4: Undo(); break;
+                case 5 when random.Next(4) == 0: Revoke(); break;
                 default: Deed(sell: true); break;
             }
+        }
+
+        /// <summary>The operator takes the account's restores back: a new player's profile, and nothing got before counts again.</summary>
+        void Revoke()
+        {
+            if (t.One("SELECT 1 FROM restore_audit WHERE account_id = $a") is null) return;
+            Trace.Add("revoke");
+            using (var con = t.state.Store.Open(ME))
+            {
+                con.Begin();
+                t.state.ResetToStart(con, ME, "Me", keepWallet: true);
+                con.Exec("DELETE FROM restore_audit WHERE account_id = $a");
+                con.Commit();
+            }
+            held.Clear();
+            foreach (var row in Rows().Where(r => r.Item == Kit)) held[row.Guid] = (Kit, From.Starter);
+            foreach (var counts in (Dictionary<long, int>[])[lostBought, lostGrant, lostPresent, undecided]) counts.Clear();
+            repaired = [];
+            (undo, ownRestore) = (null, false);
         }
 
         List<(long Guid, long Item)> Rows() => [.. t.Held().Select(i => (i.Guid, i.Item))];
@@ -105,10 +128,18 @@ public partial class RestoreKeepTests
         void Deed(bool sell)
         {
             var item = Tracked[random.Next(Tracked.Length)];
-            switch (random.Next(7))
+            if (item == Limited && held.Values.Any(c => c.Item == Limited)) item = Both;
+            switch (random.Next(8))
             {
                 case 0:
-                    if (Changes(From.Bought, () => t.state.WebBuy(ME, Both, false, 1, false)).Count > 0) Trace.Add("buy");
+                    var wanted = item is Gift or Kit ? Both : item;
+                    if (Changes(From.Bought, () => t.state.WebBuy(ME, wanted, false, 1, false)).Count > 0) Trace.Add($"buy {wanted}");
+                    break;
+                case 7 when Rewarding.TryGetValue(item, out var mission) && t.One("SELECT 1 FROM mission_rewards WHERE account_id = $a AND mission_id = ?", mission) is null:
+                    Trace.Add($"mission {item}");
+                    Changes(From.Present, () => t.state.GrantItems(ME, item));  // a record a restore of a backup dropped, as a present's
+                    t.Sql("UPDATE wallet_log SET summary = 'mission', item_ids = '[]' WHERE account_id = $a AND n = (SELECT MAX(n) FROM wallet_log WHERE account_id = $a)");
+                    t.Sql("INSERT INTO mission_rewards (account_id, mission_id, ts) VALUES ($a, ?, ?)", mission, Store.Now());
                     break;
                 case 1:
                     Trace.Add($"grant {item}");
@@ -121,10 +152,11 @@ public partial class RestoreKeepTests
                     t.Sql("INSERT INTO present_prizes (event, account_id, level, item, gm, ts) VALUES (?, $a, 1, ?, 0, ?)", $"e{guid++}", item, Store.Now());
                     break;
                 case 3:
-                    if (Pick(c => c.Item == Stack && c.From is From.Grant or From.Present) is { } used)
+                    if (Pick(c => c.Item == Stack && c.From is From.Grant or From.Present or From.Bought) is { } used)
                     {
                         Trace.Add("use up");
                         t.Sql("DELETE FROM items WHERE account_id = $a AND guid = ?", used);
+                        t.Sql("DELETE FROM purchases WHERE account_id = $a AND guid = ?", used);
                         held.Remove(used);
                     }
                     break;
@@ -209,13 +241,14 @@ public partial class RestoreKeepTests
                     if (mark) con.Exec("INSERT INTO purchases (account_id, guid, item_id, currency, paid, ts, restored) VALUES ($a, ?, ?, 'gm', 0, ?, 1)", id, item, Store.Now());
                     held[id] = (item, from);
                 }
-                foreach (var item in zip) Insert(item, From.Backup, marks);
+                foreach (var item in zip.Where(i => i != Limited || !held.Values.Any(c => c.Item == Limited))) Insert(item, From.Backup, marks);
                 if (!held.Values.Any(c => c.Item == Kit)) Insert(Kit, From.Starter, false);
                 if (bought > 0) report += $"bought here, put back: {bought} kept, 0 dropped\n";
                 if (carried > 0) report += $"items won or given here, put back: {carried}\n";
                 PlayerRows.AddAudit(con, claim ? "archive:1" : "abc", "my-account", "account: profile replaced\n" + report);
                 if (!claim)
                 {
+                    con.Exec("DELETE FROM mission_rewards WHERE account_id = $a");
                     con.Exec("DELETE FROM present_prizes WHERE account_id = $a");  // a backup drops these records, so what they stood for cannot be given back
                     lostPresent.Clear();
                 }
@@ -229,10 +262,11 @@ public partial class RestoreKeepTests
         int Records(long item)
         {
             using var con = t.state.Store.Open(ME);
-            return (int)(long)con.Scalar("SELECT (SELECT COUNT(*) FROM present_prizes WHERE account_id = $a AND item = ?1) + (SELECT COUNT(*) FROM wallet_log w, json_each(w.item_ids) j WHERE w.account_id = $a AND w.amount >= 0 AND j.value = ?1)", item)!;
+            return (int)(long)con.Scalar("SELECT (SELECT COUNT(*) FROM present_prizes WHERE account_id = $a AND item = ?1) + (SELECT COUNT(*) FROM wallet_log w, json_each(w.item_ids) j WHERE w.account_id = $a AND w.amount >= 0 AND j.value = ?1)", item)!
+                + (Rewarding.TryGetValue(item, out var mission) ? (int)(long)con.Scalar("SELECT COUNT(*) FROM mission_rewards WHERE account_id = $a AND mission_id = ?", mission)! : 0);
         }
 
-        List<long> Backup() => [.. new[] { Both, Gift, Kit }.Where(_ => random.Next(3) == 0)];
+        List<long> Backup() => [.. new[] { Both, Gift, Kit, Limited }.Where(_ => random.Next(3) == 0)];
 
         int Count(long item, params From[] from) => held.Values.Count(c => c.Item == item && from.Contains(c.From));
 
@@ -259,6 +293,7 @@ public partial class RestoreKeepTests
                 var z = zip.Count(i => i == item);
                 var due = z + b + g;
                 if (item == Kit && due == 0) due = 1;
+                if (item == Limited) (due, doubt) = (Math.Min(due, 1), due + doubt > 0 && due == 0 ? 1 : 0);
                 if (rows.Count > due + doubt) Fail($"item {item}: {rows.Count} copies, at most {due + doubt} (backup {z}, bought {b}, given {g}, in doubt {doubt})");
                 if (rows.Count < due) Fail($"item {item}: {rows.Count} copies, at least {due} (backup {z}, bought {b}, given {g}, in doubt {doubt})");
             }
@@ -274,7 +309,8 @@ public partial class RestoreKeepTests
             var listed = new Dictionary<long, int>(undecided);
             foreach (var line in Parts(t.state.RepairRestores(apply: false)).Items)
                 Add(listed, (long)line["item"]!, (int)line["count"]! + (line["recorded"] is null ? (int?)line["undecided"] ?? 0 : 0));
-            foreach (var item in Tracked.Where(i => i != Stack))  // a stack is never given back, only counted in the repair's total line
+            // a stack is never given back, only counted in the repair's total line; an item held once that the account holds again cannot be given back over its limit
+            foreach (var item in Tracked.Where(i => i != Stack && !(i == Limited && held.Values.Any(c => c.Item == i))))
             {
                 var lost = lostBought.GetValueOrDefault(item) + lostGrant.GetValueOrDefault(item) + lostPresent.GetValueOrDefault(item);
                 if (lost > listed.GetValueOrDefault(item)) Fail($"item {item}: {lost} dropped, the repair lists {listed.GetValueOrDefault(item)}");
@@ -285,7 +321,11 @@ public partial class RestoreKeepTests
         {
             Trace.Add("repair");
             var record = new StringWriter();
-            var added = Changes(From.Grant, () => t.state.RepairRestores(apply: true, undo: record));
+            List<string> lines = [];
+            var added = Changes(From.Grant, () => lines = t.state.RepairRestores(apply: true, undo: record));
+            // a copy over its item's limit is left for good, as a bought one is: the run says so
+            foreach (var line in Parts(lines).Items)
+                Add(undecided, (long)line["item"]!, (int?)line["overLimit"] ?? 0);
             repaired = [];
             using var con = t.state.Store.Open(ME);
             foreach (var group in added.GroupBy(id => held[id].Item))
@@ -304,9 +344,7 @@ public partial class RestoreKeepTests
                     repaired[id] = held[id];
                 }
             }
-            foreach (var line in record.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries))
-                foreach (var open in JsonNode.Parse(line)!["undecided"]?.AsArray() ?? [])
-                    Add(undecided, (long)open![0]!, (int)open[1]!);
+            foreach (var (_, item, copies) in Undecided(record.ToString())) Add(undecided, item, copies);
             undo = record.ToString();
             Covered();
         }
@@ -319,6 +357,10 @@ public partial class RestoreKeepTests
             Trace.Add("undo");
             var before = Rows();
             t.state.UndoRepair(undo.Split('\n', StringSplitOptions.RemoveEmptyEntries), apply: true);
+            // the undo keeps a restore's mark when it leaves a copy: what stayed undecided of it is then still only in that file
+            foreach (var (audit, item, copies) in Undecided(undo))
+                if (t.One("SELECT 1 FROM restore_audit WHERE account_id = $a AND id = ? AND report LIKE '%got here: repaired%'", audit) is null)
+                    Add(undecided, item, -copies);
             undo = null;
             foreach (var row in before.Except(Rows()))
             {
@@ -326,9 +368,12 @@ public partial class RestoreKeepTests
                 held.Remove(row.Guid);
                 Add(c.From == From.Bought ? lostBought : lostGrant, row.Item);
             }
-            undecided.Clear();
             Covered();
         }
+
+        static IEnumerable<(long Audit, long Item, int Copies)> Undecided(string record) =>
+            record.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => JsonNode.Parse(l)!)
+                .SelectMany(l => (l["undecided"]?.AsArray() ?? []).Select(o => ((long)l["audit"]!, (long)o![0]!, (int)o[1]!)));
 
         void Fail(string what) => Failure ??= what;
     }
