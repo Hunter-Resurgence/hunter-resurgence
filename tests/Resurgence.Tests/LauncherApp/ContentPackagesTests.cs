@@ -1046,7 +1046,19 @@ public sealed partial class ContentPackagesTests : IDisposable
     }
 
     [Fact]
-    public async Task ASignedOutRefusalKeepsTheContentThatIsThereAndIsRemembered()
+    public async Task ANewSignInDuringASyncIsSentFromTheNextRequestOn()
+    {
+        Publish(new() { ["pack_v1.arc"] = [1] });
+        var session = "one";
+        server.OnAsk = path => { if (path == "/content/list.sig") session = "two"; };
+
+        Assert.Null(await Packages().SyncAsync(() => false, session: () => session, cancel: TestContext.Current.CancellationToken));
+
+        Assert.Equal(["hr_session=one", "hr_session=one", "hr_session=two"], server.Cookies);
+    }
+
+    [Fact]
+    public async Task ASignedOutRefusalKeepsTheContentThatIsThere()
     {
         Publish(new() { ["pack_v1.arc"] = [1] });
         var packages = Packages();
@@ -1056,11 +1068,9 @@ public sealed partial class ContentPackagesTests : IDisposable
 
         Assert.NotNull(await packages.SyncAsync(() => false, session: () => "one"));
 
-        Assert.True(packages.NeedsSignIn);
         Assert.Equal(["pack_v1.arc"], Names());  // a start goes on with what is there
         server.Status.Clear();
         Assert.Null(await packages.SyncAsync(() => false, session: () => "two"));
-        Assert.False(packages.NeedsSignIn);
     }
 
     [Theory]
