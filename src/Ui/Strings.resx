@@ -1001,6 +1001,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>You blocked this player: the messages they send you are not delivered.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Report</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Reported. The operator of this server will read the message.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Report this message?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Reason (optional)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Not specified</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Spam or advertising</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Insults or harassment</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Threats</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Other</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Notices from the server cannot be answered here.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Account settings</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Avatar</value></data>

@@ -1001,6 +1001,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>Bu oyuncuyu engellediniz: size gönderdiği mesajlar iletilmez.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Bildir</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Bildirildi. Bu sunucunun operatörü mesajı okuyacak.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Bu mesaj bildirilsin mi?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Neden (isteğe bağlı)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Belirtilmedi</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Spam veya reklam</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Hakaret veya taciz</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Tehdit</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Diğer</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Sunucudan gelen bildirimlere buradan yanıt verilemez.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Hesap ayarları</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Avatar</value></data>

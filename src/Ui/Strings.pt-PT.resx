@@ -1001,6 +1001,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>Bloqueou este jogador: as mensagens que ele lhe enviar não são entregues.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Denunciar</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Denunciada. O operador deste servidor vai ler a mensagem.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Denunciar esta mensagem?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Motivo (opcional)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Não indicado</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Spam ou publicidade</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Insultos ou assédio</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Ameaças</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Outro</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Os avisos do servidor não podem ser respondidos aqui.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Definições da conta</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Avatar</value></data>
