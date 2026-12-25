@@ -59,6 +59,7 @@ pub mod predator_self;
 pub mod rabbit_sound;
 pub mod rack_draw;
 pub mod remote_kill;
+pub mod screen_ratio;
 pub mod shot_scale;
 pub mod shot_weapon_name;
 pub mod sound_device;
@@ -316,6 +317,7 @@ pub fn apply_all(
         flock_landing::FlockLanding::KNOWN.apply(game),
     );
     fix!("empty_ammo", empty_ammo::EmptyAmmo::KNOWN.apply(game),);
+    fix!("screen_ratio", screen_ratio::ScreenRatio::KNOWN.apply(game),);
     fix!("log_lock", log_lock::LogLock::KNOWN.apply(game),);
     true
 }
@@ -422,6 +424,16 @@ mod tests {
             content_folder::ContentFolder::KNOWN.checks,
             |g| content_folder::ContentFolder::KNOWN.apply(g, b"C:\\content"),
         ));
+        // the screen ratio applies only where the wide view fix already points the game's call away
+        fixes.push(fix(
+            "screen_ratio",
+            screen_ratio::ScreenRatio::KNOWN.checks,
+            |g| {
+                let wide = wide_view::WideView::KNOWN.site as usize;
+                g.memory[wide..wide + 5].copy_from_slice(&[0xE8, 0, 0, 0, 0]);
+                screen_ratio::ScreenRatio::KNOWN.apply(g)
+            },
+        ));
         // the species fixes read more than their table of checks (the name tables and the names), which `places` gives
         fixes.push(Fix {
             name: "species_slots",
@@ -438,7 +450,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 58);
+        assert_eq!(fixes.len(), 59);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
@@ -734,6 +746,65 @@ mod tests {
                 .at;
         assert!(with.writes.iter().any(|(a, _)| *a == colour));
         assert!(without.writes.iter().all(|(a, _)| *a != colour));
+    }
+
+    #[test]
+    fn the_screen_ratio_is_applied_after_the_wide_view_and_only_with_it() {
+        let (wide, ratio) = (wide_view::WideView::KNOWN, screen_ratio::ScreenRatio::KNOWN);
+        for (broken, skip) in [(false, ""), (true, ""), (false, "wide_view")] {
+            let mut memory = vec![0u8; species_slots::IMAGE_SIZE];
+            for (at, spec) in wide.checks.iter().chain(ratio.checks) {
+                let bytes = expect(spec, IMAGE);
+                memory[*at as usize..][..bytes.len()].copy_from_slice(&bytes);
+            }
+            if broken {
+                memory[wide.checks[0].0 as usize] ^= 1;
+            }
+            let start = Start {
+                direct: None,
+                frameless: false,
+                compression: true,
+                reporter_off: false,
+                dlls_clean: false,
+                content: Ok(None),
+                antler_colour: true,
+                no_day_end: false,
+                skip,
+            };
+            let mut lines = Vec::new();
+            assert!(apply_all(
+                &mut FakeGame::new(IMAGE, memory),
+                &start,
+                &mut |id, line| {
+                    if id == "wide_view" || id == "screen_ratio" {
+                        let why = match line {
+                            Line::Applied => String::new(),
+                            Line::NotApplied(why) => why.to_string(),
+                            Line::Skipped => "skipped".to_string(),
+                            _ => "off".to_string(),
+                        };
+                        lines.push((id, why));
+                    }
+                }
+            ));
+            let expected = if skip == "wide_view" {
+                [
+                    ("wide_view", "skipped"),
+                    ("screen_ratio", "the wide view patch is not applied"),
+                ]
+            } else if broken {
+                [
+                    ("wide_view", "check 1 holds other values"),
+                    ("screen_ratio", "the wide view patch is not applied"),
+                ]
+            } else {
+                [("wide_view", ""), ("screen_ratio", "")]
+            };
+            assert_eq!(
+                expected.map(|(id, why)| (id, why.to_string())).to_vec(),
+                lines
+            );
+        }
     }
 
     #[test]
