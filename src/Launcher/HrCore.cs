@@ -390,6 +390,7 @@ public static class HrCore
         ["stuck_death"] = ("The game's stuck death patch is applied", "The game's stuck death patch is not applied, the game starts without it: {Why}"),
         ["spawn_fuel"] = ("The game's spawn fuel patch is applied", "The game's spawn fuel patch is not applied, the game starts without it: {Why}"),
         ["lost_track"] = ("The game's lost track patch is applied", "The game's lost track patch is not applied, the game starts without it: {Why}"),
+        ["track_jam"] = ("The game's track jam patch is applied", "The game's track jam patch is not applied, the game starts without it: {Why}"),
         ["migration_spot"] = ("The game's migration spot patch is applied", "The game's migration spot patch is not applied, the game starts without it: {Why}"),
         ["shot_scale"] = ("The game's screenshot size patch is applied", "The game's screenshot size patch is not applied, the game starts without it: {Why}"),
         ["animation_list"] = ("The game's animation list patch is applied", "The game's animation list patch is not fully applied: {Why}"),

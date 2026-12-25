@@ -5,7 +5,7 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 /// one of the last [`ANIMALS`] animals any player has taken a track of, and on every animal that has left blood. Nothing is excluded that is not excluded without the patch, and the number of tracks stays the same.
 /// Three jumps to three routines in one writable page. The search: in the game's loop over all tracks, the compare of two ages becomes a compare of ranks, a rank being the age in seconds, less [`KEPT`] for an animal they work on; the best
 /// rank so far lives in a local of the game's function that nothing reads after the player loop before this search. The setter of the followed animal (the player's own and, on a host, each guest's) puts the animal in front of the list
-/// (of [`ANIMALS`], no animal twice). Making the index of the tracks, which a hunt does when it loads and when its animals and tracks are reset, empties the list: the animals of an earlier hunt are gone.
+/// (of [`ANIMALS`], no animal twice). Making the index of the tracks, which the game does when a hunt loads and when a scenario resets the tracks, empties the list. The reset of the animals' populations at the end of a game day does not make it: the list and the blood marks stay, which only changes which track goes first.
 /// Only the PC that keeps the tracks for everybody (a hunter alone, a host) searches; on a guest the list fills and is never read. The routines only compare the animals' addresses, never follow one.
 /// Every value is checked before anything is written. Each jump is one write and harmless without the others: with an empty list and no search the game is unchanged, and a list that is never emptied only changes which track goes first.
 #[derive(Debug, Clone, Copy)]
@@ -63,7 +63,7 @@ impl KeepTracks {
                 2428208,
                 "89 B5 A4 14 00 00 89 B5 A8 14 00 00 88 9D AC 14 00 00 89 9D B0 14 00 00 88 9D B4 14 00 00 89 9D B8 14 00 00",
             ),
-            // making the tracks' index, and its two callers: a reset of the tracks and the loading of a hunt
+            // making the tracks' index, and its two callers: a scenario's reset of the tracks and the loading of a hunt
             (
                 2681648,
                 "83 EC 20 F3 0F 10 2D @10666076 F3 0F 10 25 @11103136 A1 @16311872 57 F3 0F 11 6C 24 08",
@@ -709,7 +709,7 @@ mod tests {
     }
 
     #[test]
-    fn the_list_holds_the_last_sixteen_animals_and_a_second_hunt_starts_empty() {
+    fn the_list_holds_the_last_sixteen_animals_and_a_new_index_empties_it() {
         let mut random = Random(16);
         let mut cpu = cpu();
         let mut model = Vec::new();
