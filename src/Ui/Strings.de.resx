@@ -701,6 +701,7 @@
   <data name="Mis.Objectives" xml:space="preserve"><value>Ziele</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Waffen, die zählen:</value></data>
   <data name="Mis.Placed" xml:space="preserve"><value>Das Tier für diese Mission ist im Revier {0}. Es erscheint, wenn dort eine Jagd beginnt, während die Mission aktiv ist.</value></data>
+  <data name="Mis.Solo" xml:space="preserve"><value>Diese Mission zählt nur in Einzelspieler-Jagden.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>Sie müssen die folgenden Missionen abschließen, um {0} freizuschalten:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Reviere</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Belohnungen</value></data>

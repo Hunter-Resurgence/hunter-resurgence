@@ -701,6 +701,7 @@
   <data name="Mis.Objectives" xml:space="preserve"><value>Feladatok</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Elfogadott fegyverek:</value></data>
   <data name="Mis.Placed" xml:space="preserve"><value>A küldetés állata itt található: {0}. Akkor jelenik meg, amikor ott vadászat kezdődik, miközben a küldetés aktív.</value></data>
+  <data name="Mis.Solo" xml:space="preserve"><value>Ez a küldetés csak egyjátékos vadászatokban számít.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>A(z) {0} feloldásához teljesítened kell a következő küldetéseket:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Vadászterületek</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Jutalmak</value></data>

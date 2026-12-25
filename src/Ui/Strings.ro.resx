@@ -701,6 +701,7 @@
   <data name="Mis.Objectives" xml:space="preserve"><value>Obiective</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Armele care contează:</value></data>
   <data name="Mis.Placed" xml:space="preserve"><value>Animalul pentru această misiune este în rezervația {0}. Apare când o vânătoare începe acolo în timp ce misiunea este activă.</value></data>
+  <data name="Mis.Solo" xml:space="preserve"><value>Această misiune contează doar în vânătorile single-player.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>Trebuie să finalizați următoarele misiuni pentru a debloca {0}:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Rezervații</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Recompense</value></data>
