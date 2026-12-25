@@ -78,7 +78,7 @@ public class LauncherServicesTests
 
         Assert.Empty(server.Elsewhere);
         Assert.Equal(System.Net.HttpStatusCode.Found, answer.StatusCode);
-        Assert.Contains(server.Asked, c => c is not null && c.Contains("=abc") && c.Contains(Resurgence.Launcher.DeviceProof.Cookie + "="));
+        lock (server.Asked) Assert.Contains(server.Asked, c => c is not null && c.Contains("=abc") && c.Contains(Resurgence.Launcher.DeviceProof.Cookie + "="));
     }
 
     [Theory]
