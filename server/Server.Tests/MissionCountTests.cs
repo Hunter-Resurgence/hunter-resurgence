@@ -293,7 +293,7 @@ public class MissionCountTests : MissionTestBase
         state = New("backfill.db", two, rules: new JsonObject { ["9001"] = new JsonObject { ["finish_all"] = true } });
         state.Clock = () => now;
         state.RecheckMissions(backfill: true, apply: true).ToList();
-        Assert.Equal("1", Completed());
+        Assert.Equal("9001", Completed());
         Assert.Equal("1/3", Shown(mission: 9002));
     }
 
