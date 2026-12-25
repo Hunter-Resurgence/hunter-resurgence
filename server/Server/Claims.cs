@@ -46,8 +46,7 @@ public sealed class Claims(State state, Archive archive, string dataDir)
     /// <summary>Is there an archive: without one every lookup is "not found" and the website hides the claim box.</summary>
     public bool Enabled => archive.Enabled;
 
-    bool NameFree(long account, string handle) =>
-        Uploads.AdoptableHandle.IsMatch(handle) && !Handles.Reserved(handle) && (Store.AccountByHandle(handle) is not { } holder || holder == account) && !Store.Reserved(handle, account, (long)state.Clock(), state.RenameCooldownDays);
+    bool NameFree(long account, string handle) => Uploads.MayAdopt(state, handle, account);
 
     /// <summary>Count one lookup of the account today; false when the day's lookups are used (the count is a row, so a restart keeps it).</summary>
     bool Spend(long account)
