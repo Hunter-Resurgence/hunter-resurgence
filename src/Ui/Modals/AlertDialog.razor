@@ -13,7 +13,7 @@
         else
         {
             <button class="btn btn-primary" autofocus="@(wait == 0 && !Safe)" disabled="@(wait > 0)" @onclick="() => Done(true)">@(YesLabel ?? L["Alert.Yes"].Value)@(wait > 0 ? $" ({wait})" : "")</button>
-            <button class="btn btn-inverse" autofocus="@(wait > 0 || Safe)" @onclick="() => Done(false)">@(NoLabel ?? L["Alert.No"].Value)</button>
+            <button class="btn btn-inverse" autofocus="@(wait > 0 || Safe)" data-ring="@Safe" @onclick="() => Done(false)">@(NoLabel ?? L["Alert.No"].Value)</button>
         }
     </div>
 </div>

@@ -18,7 +18,7 @@
                         <a href="/profile/@r.Handle" class="handle" id="@name">@r.Handle</a>
                         <span class="answer">
                             <button type="button" class="btn btn-primary" aria-describedby="@name" @ref="accepts[r.Handle]" @onclick="() => Answer(r.Handle, true)">@L["Friends.Accept"]</button>
-                            <button type="button" class="btn btn-inverse" aria-describedby="@name" @onclick="() => Answer(r.Handle, false)">@L["Friends.Decline"]</button>
+                            <button type="button" class="btn btn-inverse" aria-describedby="@name" @ref="declines[r.Handle]" @onclick="() => Answer(r.Handle, false)">@L["Friends.Decline"]</button>
                         </span>
                     </li>
                 }
@@ -51,8 +51,8 @@
                 if (limited) { <p class="notice">@L["Friends.SearchLimit"]</p> }
                 else if (others.Count > 0)
                 {
-                    <h4 class="group">@L["Friends.Others", others.Count]</h4>
-                    <ul class="others">
+                    <h4 class="group" id="fr-Others">@L["Friends.Others", others.Count]</h4>
+                    <ul class="others" aria-labelledby="fr-Others">
                         @foreach (var f in others)
                         {
                             <li @key="f.Handle">
@@ -79,12 +79,13 @@
 @code {
     readonly HashSet<string> sentNow = [];
     readonly CancellationTokenSource stop = new();
-    readonly Dictionary<string, ElementReference> menus = [], accepts = [];  // by handle: where the focus goes after a row is gone
+    readonly Dictionary<string, ElementReference> menus = [], accepts = [], declines = [];  // by handle: where the focus goes after a row is gone
     CancellationTokenSource? typing;
     ElementReference search;
     ElementReference? focus;
     IReadOnlyList<Friend> friends = [];
     IReadOnlyList<Friend>? found;
+    bool removing;
     int rows;  // numbers the row menus' ids
     bool limited;  // the last search was refused: the hourly limit of searches
     IReadOnlyList<Friend> requests = [];
@@ -116,8 +117,9 @@
     {
         var list = group.ToList();
         if (list.Count == 0 && !always) return;
-        <h4 class="group">@if (dot is not null) { <span class="@($"mark {dot}")" aria-hidden="true"></span> }@L[title, list.Count]</h4>
-        <ul class="list">
+        var heading = $"fr-{title[(title.IndexOf('.') + 1)..]}";
+        <h4 class="group" id="@heading">@if (dot is not null) { <span class="@($"mark {dot}")" aria-hidden="true"></span> }@L[title, list.Count]</h4>
+        <ul class="list" aria-labelledby="@heading">
             @foreach (var f in list)
             {
                 var menu = $"friend-menu-{rows++}";
@@ -131,7 +133,7 @@
                     <a class="btn btn-inverse act message" href="/new-message/@f.Handle" title="@L["Friends.SendMessage"]" aria-label="@L["Friends.SendMessageTo", f.Handle]" @onclick="Close"><Icon Name="envelope" /></a>
                     <button type="button" class="btn btn-inverse act more" popovertarget="@menu" style="anchor-name:--@menu" title="@L["Friends.More", f.Handle]" aria-label="@L["Friends.More", f.Handle]" @ref="menus[f.Handle]"><Icon Name="ellipsis" /></button>
                     @* a popover inside an open popover gets no focus back from the browser: Escape would leave it on the page *@
-                    <ul class="pop menu" id="@menu" popover style="position-anchor:--@menu" @onkeydown="e => MenuKey(e, f.Handle)">
+                    <ul class="pop menu" id="@menu" popover data-at-button style="position-anchor:--@menu" @onkeydown="e => MenuKey(e, f.Handle)">
                         <li><a href="/profile/@f.Handle" autofocus @onclick="Close">@L["Friends.ViewProfile"]</a></li>
                         <li><button type="button" class="remove" popovertarget="@menu" popovertargetaction="hide" @onclick="() => Remove(f)">@L["Friends.Remove"]</button></li>
                     </ul>
@@ -145,7 +147,8 @@
         var next = Neighbour(requests.Select(r => r.Handle), handle);
         if (!Done(await (accept ? Friends.AcceptAsync(handle) : Friends.DeclineAsync(handle)))) return;
         (friends, requests) = (await Friends.FriendsAsync(), await Friends.RequestsAsync());
-        focus = next is not null && accepts.TryGetValue(next, out var button) ? button : search;
+        // the same button of the next request: after Decline a second Enter must not accept someone else
+        focus = next is not null && (accept ? accepts : declines).TryGetValue(next, out var button) ? button : search;
         await Changed.InvokeAsync();
     }
 
@@ -153,7 +156,7 @@
     async Task Search(ChangeEventArgs e)
     {
         typing?.Cancel();
-        text = e.Value?.ToString() ?? "";
+        text = e.Value?.ToString()?.Trim() ?? "";  // as the server does
         (found, error) = (null, null);
         if (text.Length < 3) return;
         var mine = typing = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
@@ -171,7 +174,16 @@
         focus = search;  // the button is disabled now and would drop the focus
     }
 
+    /// <summary>One question at a time: the menu fades and can still be clicked while its first click is on the way, and a second question would answer the first one No and open the list over itself.</summary>
     async Task Remove(Friend f)
+    {
+        if (removing) return;
+        removing = true;
+        try { await AskAndRemove(f); }
+        finally { removing = false; }
+    }
+
+    async Task AskAndRemove(Friend f)
     {
         var next = Neighbour(Shown().Select(x => x.Handle), f.Handle);
         var yes = await Modal.Confirm(L["Friends.RemoveConfirm", f.Handle], safe: true);

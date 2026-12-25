@@ -59,6 +59,7 @@ public sealed class AlertDialogTests : UiContext
 
         Assert.False(cut.Find("button.btn-primary").HasAttribute("autofocus"));
         Assert.True(cut.Find("button.btn-inverse").HasAttribute("autofocus"));
+        Assert.True(cut.Find("button.btn-inverse").HasAttribute("data-ring"));  // keyboard users see where Enter goes
         cut.Find("[role=alertdialog]").KeyDown("Enter");  // Enter is the focused button's, not the dialog's
         Assert.False(answer.Task.IsCompleted);
         cut.Find("[role=alertdialog]").KeyDown("Escape");

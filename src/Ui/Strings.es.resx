@@ -210,7 +210,7 @@
   <data name="Friends.Title" xml:space="preserve"><value>Amigos ({0})</value></data>
   <data name="Friends.Requests" xml:space="preserve"><value>Solicitudes de amistad ({0})</value></data>
   <data name="Friends.Filter" xml:space="preserve"><value>Filtra amigos o busca cazadores...</value></data>
-  <data name="Friends.Online" xml:space="preserve"><value>Conectados ({0})</value></data>
+  <data name="Friends.Online" xml:space="preserve"><value>En línea ({0})</value></data>
   <data name="Friends.Offline" xml:space="preserve"><value>Desconectados ({0})</value></data>
   <data name="Friends.Yours" xml:space="preserve"><value>Tus amigos ({0})</value></data>
   <data name="Friends.Others" xml:space="preserve"><value>Otros cazadores ({0})</value></data>

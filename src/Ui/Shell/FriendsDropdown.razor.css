@@ -6,7 +6,8 @@
 .search { position: relative; }
 .search ::deep .icon { position: absolute; left: 9px; top: 8px; color: var(--text-2); }
 .search input { width: 100%; height: 30px; padding: 0 8px 0 28px; }
-ul { margin: 0; padding: 0; list-style: none; }
+/* the popup's own lists only: the row menu keeps .pop's spacing, and the margin that centres it in an old browser */
+.requests ul, .list, .others { margin: 0; padding: 0; list-style: none; }
 /* every request is visible at once; from the fourth they scroll, so that the friends keep their room */
 .requests { padding: 10px 10px 4px; background: var(--surface-2); border-bottom: 1px solid var(--line-3); }
 .requests ul { max-height: 136px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
@@ -28,6 +29,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .others .handle { flex-basis: 90px; }
 .others .btn { margin-left: auto; }
 /* opens leftwards from its button, which is at the popup's right edge */
+.menu { border: 1px solid var(--line-3); box-shadow: var(--shadow-dropdown); }
 @supports (top: anchor(bottom)) { .menu { left: auto; right: anchor(right); } }
 .menu a { display: block; padding: 3px 20px; color: var(--fg-muted); line-height: 20px; }
 .menu a:hover, .menu a:focus-visible { background: var(--accent); color: #fff; outline: 0; text-decoration: none; }

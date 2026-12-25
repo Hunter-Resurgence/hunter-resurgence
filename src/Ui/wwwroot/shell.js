@@ -151,7 +151,23 @@ export function dialog(el, want, modal, ref, closeOnBackdrop) {
     if (!want) { delete el.dataset.want; if (el.open) el.close(); return; }
     el.dataset.want = '1';
     if (!el.open) show();
-    if (!el.contains(document.activeElement) || document.activeElement === el) el.querySelector('[autofocus]:not([popover] *)')?.focus({ focusVisible: false });  // a closed list's chosen entry can't take it
+    if (!el.contains(document.activeElement) || document.activeElement === el) {  // a closed list's chosen entry can't take it
+        const to = el.querySelector('[autofocus]:not([popover] *)');
+        to?.focus(to.hasAttribute('data-ring') ? {} : { focusVisible: false });  // data-ring: the browser decides, a ring after keys
+    }
+}
+
+// Without CSS anchor positioning (Chromium before 125, an old WebView2) the browser centres a popover: one marked data-at-button
+// opens under its button's right edge instead, or above it when there is no room below.
+if (!CSS.supports('top: anchor(bottom)')) {
+    document.addEventListener('toggle', (e) => {
+        const list = e.target;
+        if (e.newState !== 'open' || !list.matches('[data-at-button]')) return;
+        const at = document.querySelector(`[popovertarget="${list.id}"]`).getBoundingClientRect();
+        const height = list.offsetHeight;
+        const top = at.bottom + 4 + height > innerHeight ? at.top - 4 - height : at.bottom + 4;
+        Object.assign(list.style, { inset: 'auto', margin: '0', left: `${at.right - list.offsetWidth}px`, top: `${top}px` });
+    }, true);
 }
 
 // Scrolls the pack of the missions page (data-pack) into view, once it is open.

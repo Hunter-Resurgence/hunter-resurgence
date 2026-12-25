@@ -212,7 +212,7 @@
   <data name="Friends.Filter" xml:space="preserve"><value>Filtriraj prijatelje, najdi lovce...</value></data>
   <data name="Friends.Online" xml:space="preserve"><value>Na spletu ({0})</value></data>
   <data name="Friends.Offline" xml:space="preserve"><value>Brez povezave ({0})</value></data>
-  <data name="Friends.Yours" xml:space="preserve"><value>Vaši prijatelji ({0})</value></data>
+  <data name="Friends.Yours" xml:space="preserve"><value>Tvoji prijatelji ({0})</value></data>
   <data name="Friends.Others" xml:space="preserve"><value>Drugi lovci ({0})</value></data>
   <data name="Friends.SendMessageTo" xml:space="preserve"><value>Pošlji sporočilo: {0}</value></data>
   <data name="Friends.More" xml:space="preserve"><value>Več dejanj: {0}</value></data>

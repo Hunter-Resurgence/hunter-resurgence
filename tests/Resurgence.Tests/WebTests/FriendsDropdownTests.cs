@@ -162,6 +162,73 @@ public sealed class FriendsDropdownTests : UiPageContext
         Assert.Single(spy.Calls, c => c.StartsWith("FriendsAsync"));  // a server that does not answer would give an empty list
     }
 
+    // the server trims the text, so the own friend it finds must not drop out here
+    [Theory]
+    [InlineData("Moss_Walker ")]
+    [InlineData(" Moss_Walker")]
+    public void ASpaceAroundTheSearchTextStillShowsMyFriend(string typed)
+    {
+        Friends();
+        var cut = Render<FriendsDropdown>();
+
+        Input(cut, "input.field", typed);
+
+        cut.WaitForAssertion(() => Assert.Contains("SearchAsync(Moss_Walker)", spy!.Calls), Wait);
+        Assert.Equal(["Moss_Walker"], Handles(cut, "ul.list"));
+        Assert.Empty(cut.FindAll(".notice"));
+    }
+
+    [Fact]
+    public void ASecondClickOnRemoveNeitherAsksAgainNorOpensTheListOverTheQuestion()
+    {
+        Friends();
+        var shell = JSInterop.SetupModule("./_content/Resurgence.Ui/shell.js");
+        shell.SetupVoid("showPopover", "friends").SetVoidResult();
+        var cut = Render<FriendsDropdown>();
+
+        cut.Find("button.remove").Click();
+        var first = Modal.Parameters!.Values.OfType<TaskCompletionSource<bool>>().Single();
+        cut.Find("button.remove").Click();
+
+        Assert.False(first.Task.IsCompleted);
+        Assert.Same(first, Modal.Parameters!.Values.OfType<TaskCompletionSource<bool>>().Single());
+        shell.VerifyNotInvoke("showPopover");
+
+        // once answered, the next Remove asks again
+        first.SetResult(false);
+        cut.WaitForAssertion(() => shell.VerifyInvoke("showPopover"), Wait);
+        cut.Find("button.remove").Click();
+        Assert.NotSame(first, Modal.Parameters!.Values.OfType<TaskCompletionSource<bool>>().Single());
+    }
+
+    [Theory]
+    [InlineData(".answer .btn-primary", nameof(IFriendsService.AcceptAsync))]
+    [InlineData(".answer .btn-inverse", nameof(IFriendsService.DeclineAsync))]
+    public void ARefusedAnswerKeepsTheRequestAndSaysSo(string button, string call)
+    {
+        Friends("friends:requests");
+        spy!.Replace[call] = _ => Task.FromResult(Result.Fail("Store.Oops"));
+        var changed = 0;
+        var cut = Render<FriendsDropdown>(p => p.Add(c => c.Changed, () => changed++));
+
+        cut.Find(button).Click();
+
+        cut.WaitForAssertion(() => Assert.Equal(T("Store.Oops"), cut.Find("[role=alert]").TextContent), Wait);
+        Assert.Equal(["Quiet_Buck", "Grey_Falcon", "North_Oak"], Handles(cut, ".requests ul"));
+        Assert.Equal(T("Friends.Title", 3), cut.Find(".top .title").TextContent);
+        Assert.Equal(0, changed);
+    }
+
+    [Fact]
+    public void EveryFriendListIsNamedByItsHeading()
+    {
+        Friends();
+        var cut = Render<FriendsDropdown>();
+
+        Assert.Equal([T("Friends.Online", 1), T("Friends.Offline", 2)],
+            cut.FindAll("ul.list").Select(l => cut.Find($"#{l.GetAttribute("aria-labelledby")}").TextContent.Trim()));
+    }
+
     [Fact]
     public void EveryRequestShowsAtOnceAndAnsweringMovesToTheNextThenTheField()
     {
@@ -170,7 +237,7 @@ public sealed class FriendsDropdownTests : UiPageContext
         var cut = Render<FriendsDropdown>(p => p.Add(c => c.Changed, () => changed++));
         Assert.Equal(T("Friends.Requests", 3), cut.Find(".requests .title").TextContent);
         Assert.Equal(["Quiet_Buck", "Grey_Falcon", "North_Oak"], Handles(cut, ".requests ul"));
-        var (second, field) = (Ref(cut, ".requests li:nth-child(2) .btn-primary"), Ref(cut, "input.field"));
+        var (second, third, field) = (Ref(cut, ".requests li:nth-child(2) .btn-primary"), Ref(cut, ".requests li:nth-child(3) .btn-inverse"), Ref(cut, "input.field"));
 
         cut.Find(".answer .btn-primary").Click();
         cut.WaitForAssertion(() => Assert.Equal(1, changed), Wait);
@@ -183,6 +250,7 @@ public sealed class FriendsDropdownTests : UiPageContext
         cut.WaitForAssertion(() => Assert.Equal(2, changed), Wait);
         Assert.Contains("DeclineAsync(Grey_Falcon)", spy.Calls);
         Assert.DoesNotContain("Grey_Falcon", Handles(cut, "ul.list"));
+        FocusIsOn(cut, third);  // the next Decline, never its Accept
 
         cut.Find(".answer .btn-inverse").Click();
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".requests")), Wait);
