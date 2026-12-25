@@ -11,7 +11,8 @@
         <div class="steps">
             <div class="step"><h5><b>1</b>@L["Invite.Step1"]</h5><p>@L["Invite.Step1Text"]</p></div>
             <div class="step"><h5><b>2</b>@L["Invite.Step2"]</h5><p>@L.Html("Invite.Step2Text", "<em>", "</em>")</p></div>
-            <div class="step"><h5><b>3</b>@L["Invite.Step3"]</h5><p>@L["Invite.Step3Text"]<br /><a href="#rewards">@L["Invite.SeeRewards"]</a></p></div>
+            @* the link names the page: with the base address "/", a bare #... leads to the front page *@
+            <div class="step"><h5><b>3</b>@L["Invite.Step3"]</h5><p>@L["Invite.Step3Text"]<br /><a href="invite-friends#rewards">@L["Invite.SeeRewards"]</a></p></div>
         </div>
         <button type="button" id="invite" class="btn btn-primary" @onclick="() => link = !link">@L["Invite.Button"] <Icon Name="chevron-right" /></button>
         @if (link && data is not null) { <p class="link"><span>@L["Invite.LinkText"]</span> <input class="field-light" type="text" readonly value="@data.Link" /></p> }

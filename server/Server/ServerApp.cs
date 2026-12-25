@@ -290,6 +290,28 @@ public static class ServerApp
             await next();
         });
         app.UseRouting();  // after the middleware above: routing matches the host it may have rewritten
+        if (o.Game.Cfg["photo_store"] is not null)  // with the pictures in a bucket (PictureReads.cs, docs/server.md#picture-read-limits)
+            PictureReads.RaiseThreadMinimum(PhotoReadLimits.Parse(o.Game.Cfg["photo_reads"]).AtOnce);
+        // a request a player waits for that only shows pictures reads the bucket with the limits of `photo_reads`; an upload, a delete and the admin listener keep the store's own
+        var refusals = new RefusalLog(Console.WriteLine);
+        app.Lifetime.ApplicationStopping.Register(refusals.End);
+        app.Use(async (ctx, next) =>
+        {
+            // the two POSTs of the game that only read: the gallery's list, and a saved hunt's, which lists the account's pictures
+            PictureReads.PlayerWaits.Value = !IsLocal(ctx) && (HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsHead(ctx.Request.Method) || ctx.Request.Path.Value is Replay.GALLERY_LIST or Replay.PUBLIC_EXPEDITION);
+            try
+            {
+                await next(ctx);
+            }
+            catch (PictureReadRefused refused) when (!ctx.Response.HasStarted)
+            {
+                // a failing store's answer, without its error report and stack trace: a refusal costs no time, so an outage would send one for every picture of every page
+                ctx.Response.Clear();
+                ctx.Response.StatusCode = StatusCodes.Status500InternalServerError;
+                ctx.Response.Headers.CacheControl = "no-store";
+                refusals.Add(refused.Message);
+            }
+        });
         // the session guard: after routing, which says whether the request is for a real data endpoint
         app.Use(async (ctx, next) =>
         {

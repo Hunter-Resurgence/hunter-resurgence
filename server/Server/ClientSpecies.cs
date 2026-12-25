@@ -127,35 +127,41 @@ public sealed partial class State
     /// <summary>Whether the connect of <paramref name="session"/> is refused: its player joined a game whose host's game got the event's content and declared at join that its own game has it (`species_content` 1), but its launcher's
     /// report of that launch is `ok` 0 or has not come (<see cref="HasSpeciesContent"/>). The game would be handed species and coats it cannot load, so the connect is refused as an expired token, the player leaves the game and the session token ends (the launch's other tokens stay: its connect with that session is
     /// refused again). The launcher answers its report before its game runs, so a report is there by the connect. The report is read outside the games' lock, and only the declared member of this account and session is removed (a player who
-    /// has joined another game since keeps it). A member whose launch reported a content version below what the game's add-ons need (<see cref="Games.Game.AddonVersion"/>) is refused the same way: he declared another at join, or the host's first connect
+    /// has joined another game since keeps it). A member whose launch reported a content version below what the game needs (<see cref="Games.Game.NeededVersion"/>) is refused the same way: he declared another at join, or the host's first connect
     /// decided the set after he joined.</summary>
     public bool RefuseUnreportedJoin(long account, string? session)
     {
-        if (!Online || session is null || games.Joiner(Clock(), account, session) is not var (declared, addonVersion))
+        if (!Online || session is null || games.Joiner(Clock(), account, session) is not var (declared, neededVersion))
             return false;
         var launch = Store.LaunchOf(session);
-        if ((!declared || HasSpeciesContent(account, launch)) && LaunchReport(account, launch).Version >= addonVersion || !games.DropJoiner(Clock(), account, session))
+        if ((!declared || HasSpeciesContent(account, launch)) && ContentVersionOf(account, launch) >= neededVersion || !games.DropJoiner(Clock(), account, session))
             return false;
         Store.DeleteToken(session);
         return true;
     }
 
-    /// <summary>Whether a connect on the reserve number <paramref name="reserve"/> that sends the event <paramref name="sent"/> (the hunt's, <see cref="EventOf"/>) hands the game the event's content: the event has content and covers the reserve or draws one of its client species there.</summary>
-    bool SendsContent(SeasonalEvent? sent, int reserve) => sent is not null && facts.NeedsContent(sent.Name) && EventReserve(sent, reserve);
+    /// <summary>Whether a connect on the reserve number <paramref name="reserve"/> that sends the event <paramref name="sent"/> (the hunt's, <see cref="EventOf"/>) hands a game of content version <paramref name="version"/> the event's content: the event has content and covers the reserve or draws one of its client species there.</summary>
+    bool SendsContent(SeasonalEvent? sent, int reserve, int version) => sent is not null && facts.NeedsContent(sent.Name) && EventReserve(sent, reserve, version);
+
+    /// <summary>The content version a guest's game needs for the event animals of a hunt that sends <paramref name="sent"/> on <paramref name="reserve"/> to a host's game of content version <paramref name="version"/>: the newest of the client species
+    /// drawn there, 0 for none. Coats are left out: a game that lacks one draws another and plays on.</summary>
+    int EventVersion(SeasonalEvent? sent, int reserve, int version) => !SendsContent(sent, reserve, version) ? 0
+        : Drawn(sent!, reserve, version).Select(v => v.MinContentVersion).DefaultIfEmpty().Max();
 
     /// <summary>The one rule for "an event reserve" where a player is told where the event is or whether a game differs (#2019): the event covers the game's reserve number <paramref name="reserve"/>, or one of its client-side species is drawn there.
     /// What the connect adds (populations, start hours, the content rule) stays on <see cref="SeasonalEvent.Covers"/>.</summary>
-    bool EventReserve(SeasonalEvent e, int reserve) => e.Covers(reserve) || facts.ClientSpecies.Values.Any(v => v.Event == e.Name && Shows(e, v, reserve));
+    bool EventReserve(SeasonalEvent e, int reserve, int version) => e.Covers(reserve) || Drawn(e, reserve, version).Any();
 
-    /// <summary>Whether the client species <paramref name="v"/> of the event <paramref name="e"/> is drawn on the game's reserve number <paramref name="reserve"/>: its own list (`reserves`), else the event's reserves.</summary>
-    static bool Shows(SeasonalEvent e, Facts.Variant v, int reserve) => v.Reserves is { } own ? own.Contains(reserve) : e.Covers(reserve);
+    /// <summary>The client species of the event <paramref name="e"/> drawn on the game's reserve number <paramref name="reserve"/> (their own list `reserves`, else the event's reserves) in a game of content version <paramref name="version"/>.</summary>
+    IEnumerable<Facts.Variant> Drawn(SeasonalEvent e, int reserve, int version) =>
+        facts.ClientSpecies.Values.Where(v => v.Event == e.Name && v.MinContentVersion <= version && (v.Reserves is { } own ? own.Contains(reserve) : e.Covers(reserve)));
 
     /// <summary>What the connect of a game that has the species of the event <paramref name="sent"/> (the event the hunt sent, `EventDecision.Sent`) on the game's reserve number <paramref name="reserve"/> adds: per species of
-    /// <see cref="Facts.ClientSpecies"/> of that event drawn on that reserve (<see cref="Shows"/>), the entries of its base species in every per-species list (licences, senses, skills, permitted ammunition, the species row), and the base species' populations as its own type's.
+    /// <see cref="Facts.ClientSpecies"/> of that event drawn on that reserve that its content version <paramref name="version"/> shows (<see cref="Drawn"/>), the entries of its base species in every per-species list (licences, senses, skills, permitted ammunition, the species row), and the base species' populations as its own type's.
     /// The lists up to its id are filled with the base's entry (the ids between are species the game does not spawn).</summary>
-    void AddClientSpecies(JsonObject reply, SeasonalEvent sent, int reserve)
+    void AddClientSpecies(JsonObject reply, SeasonalEvent sent, int reserve, int version)
     {
-        foreach (var v in facts.ClientSpecies.Values.Where(v => v.Event == sent.Name && Shows(sent, v, reserve)))
+        foreach (var v in Drawn(sent, reserve, version))
         {
             var (slot, source) = ((int)v.Id, (int)v.Base);
             foreach (var list in new[] { reply["ethical"], reply["global"]?["hearing"], reply["global"]?["smell"], reply["global"]?["vision"], reply["skills"]?["spotting"], reply["skills"]?["tracking"] })

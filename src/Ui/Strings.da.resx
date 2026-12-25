@@ -164,7 +164,15 @@
   <data name="Settings.CacheGameRunning" xml:space="preserve"><value>Luk spillet først, og ryd derefter dets cache.</value></data>
   <data name="Settings.CacheFailed" xml:space="preserve"><value>Nogle filer kunne ikke slettes. Prøv igen senere.</value></data>
   <data name="Friends.Title" xml:space="preserve"><value>Venner ({0})</value></data>
-  <data name="Friends.Search" xml:space="preserve"><value>Find andre jægere...</value></data>
+  <data name="Friends.Requests" xml:space="preserve"><value>Venneanmodninger ({0})</value></data>
+  <data name="Friends.Filter" xml:space="preserve"><value>Filtrer venner, find jægere...</value></data>
+  <data name="Friends.Online" xml:space="preserve"><value>Online ({0})</value></data>
+  <data name="Friends.Offline" xml:space="preserve"><value>Offline ({0})</value></data>
+  <data name="Friends.Yours" xml:space="preserve"><value>Dine venner ({0})</value></data>
+  <data name="Friends.Others" xml:space="preserve"><value>Andre jægere ({0})</value></data>
+  <data name="Friends.SendMessageTo" xml:space="preserve"><value>Send besked til {0}</value></data>
+  <data name="Friends.More" xml:space="preserve"><value>Flere handlinger for {0}</value></data>
+  <data name="Friends.ViewProfile" xml:space="preserve"><value>Vis profil</value></data>
   <data name="Friends.SendMessage" xml:space="preserve"><value>Send besked</value></data>
   <data name="Friends.Remove" xml:space="preserve"><value>Fjern</value></data>
   <data name="Friends.RemoveConfirm" xml:space="preserve"><value>Er du sikker på, at du vil fjerne {0} fra din venneliste?</value></data>
@@ -174,12 +182,8 @@
   <data name="Friends.SearchLimit" xml:space="preserve"><value>Du har søgt for ofte. Prøv igen om en time.</value></data>
   <data name="Friends.SendRequest" xml:space="preserve"><value>Send venneanmodning</value></data>
   <data name="Friends.RequestSent" xml:space="preserve"><value>Venneanmodning sendt</value></data>
-  <data name="Friends.Request" xml:space="preserve"><value>Venneanmodning {0} af {1}</value></data>
-  <data name="Friends.WantsToBe" xml:space="preserve"><value>{0} vil være din ven!</value></data>
   <data name="Friends.Accept" xml:space="preserve"><value>Accepter</value></data>
   <data name="Friends.Decline" xml:space="preserve"><value>Afvis</value></data>
-  <data name="Friends.Previous" xml:space="preserve"><value>Forrige anmodning</value></data>
-  <data name="Friends.Next" xml:space="preserve"><value>Næste anmodning</value></data>
   <data name="Language.Title" xml:space="preserve"><value>Vælg dit sprog</value></data>
   <data name="Language.English" xml:space="preserve"><value>Engelsk</value></data>
   <data name="Language.French" xml:space="preserve"><value>Fransk</value></data>
@@ -274,10 +278,12 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Spillet kører med administratorrettigheder. Luk det fra Jobliste, eller start launcheren som administrator.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Lukker spillet…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Lukker det forrige spil…</value></data>
-  <data name="Launch.ContentDownload" xml:space="preserve"><value>Henter spilindhold… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Henter spilindhold… ({0} / {1} MB)</value></data>
   <data name="Launch.ContentFirst" xml:space="preserve"><value>Fællesskabets indhold er ikke hentet endnu. Uden det spiller du uden begivenhedsdyr og andre tilføjelser, og du kan ikke deltage i jagter, der bruger dem.</value></data>
   <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Spil uden det</value></data>
   <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Spil nu, hent senere</value></data>
+  <data name="Content.Title" xml:space="preserve"><value>Nyt spilindhold</value></data>
+  <data name="Content.Paused" xml:space="preserve"><value>Sat på pause, mens spillet kører.</value></data>
   <data name="Launch.ContentCheck" xml:space="preserve"><value>Tjekker spilindholdet…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Spillet blev ikke fundet. Tjek dets mappe i indstillingerne.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Spillet kunne ikke startes.</value></data>
@@ -1230,6 +1236,7 @@
   <data name="Prof.DownloadGallery" xml:space="preserve"><value>Download galleri</value></data>
   <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Galleriet klargøres til download</value></data>
   <data name="Prof.GalleryReady" xml:space="preserve"><value>Dit galleri er klar til download!</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Din galleri-download er stadig ved at blive lavet, eller serveren har travlt. Prøv igen om et minut.</value></data>
   <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Luk ikke vinduet</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Er du sikker på, at du vil slette dette billede? Handlingen kan ikke fortrydes!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Nedlagt af {0}</value></data>
@@ -1532,7 +1539,7 @@
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Når du har købt den, kan du bruge tjenesten direkte på DM-siden:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Sådan spiller du på Hunter Resurgence</value></data>
   <data name="Download.Need.Title" xml:space="preserve"><value>Det skal du bruge</value></data>
-  <data name="Download.Need.Text" xml:space="preserve"><value>En pc med Windows 10 eller 11, Steam og din egen kopi af spillet, installeret fra dit Steam-bibliotek. Hunter Resurgence indeholder ingen spilfiler: dens launcher forbinder din kopi med fællesskabsserveren.</value></data>
+  <data name="Download.Need.Text" xml:space="preserve"><value>En pc med Windows 10 eller 11, Steam og din egen kopi af spillet, installeret fra dit Steam-bibliotek. Hunter Resurgence-launcheren forbinder din kopi med fællesskabsserveren.</value></data>
   <data name="Download.Installed" xml:space="preserve"><value>Allerede installeret? Start Hunter Resurgence fra Start-menuen.</value></data>
   <data name="Download.Step1.Text" xml:space="preserve"><value>Download Hunter Resurgence-launcheren og kør den. Den installeres kun for din bruger (ingen administratorforespørgsel), tilføjer en genvej og opdaterer sig selv.</value></data>
   <data name="Download.Restore.Title" xml:space="preserve"><value>Har du spillet før? Få din profil tilbage</value></data>
@@ -1547,7 +1554,7 @@
   <data name="Footer.YourData" xml:space="preserve"><value>Dine data</value></data>
   <data name="Restore.Title" xml:space="preserve"><value>Gendan din backup</value></data>
   <data name="Restore.Intro" xml:space="preserve"><value>Upload den zip, som backupværktøjet har lavet. En operatør tjekker den manuelt og gendanner, hvis alt er i orden, dit inventar, din tegnebog, dine færdigheder, din statistik, dine milepæle, dine trofæer, dine gemte udstyrssæt og dine missioner på denne server.</value></data>
-  <data name="Restore.Hint" xml:space="preserve"><value>Når du uploader en backup, erstatter den din profil på denne server: inventar, tegnebog, færdigheder, statistik, milepæle, trofæer, jagthytter, gemte udstyrssæt og missioner. Jagter, du har spillet her, bliver, og det samme gør genstande, du har købt i butikken her.</value></data>
+  <data name="Restore.Hint" xml:space="preserve"><value>Når du uploader en backup, erstatter den din profil på denne server: inventar, tegnebog, statistik, milepæle, trofæer, jagthytter, gemte udstyrssæt og missioner. Jagter, du har spillet her, bliver, og det samme gør genstande, du har købt, vundet eller fået her, og trofæer, du har vundet her. Ingen færdighed bliver lavere: hver beholder den højeste af din værdi her og backuppens.</value></data>
   <data name="Restore.Rule1" xml:space="preserve"><value>Brug en backup lavet i tilstanden »My account«. Operatøren kan se, om den er lavet til den Steam-konto, du loggede ind med; det er et fingerpeg, ikke et bevis.</value></data>
   <data name="Restore.Rule2" xml:space="preserve"><value>En backup kan kun gendannes én gang. Hvis du endnu ikke har spillet på denne server, overtager din konto så backuppens bruger-id og navn.</value></data>
   <data name="Restore.Rule3" xml:space="preserve"><value>Hver zip gemmes, så en operatør kan tjekke den manuelt. Intet gendannes automatisk, så det kan tage et stykke tid.</value></data>
@@ -1652,7 +1659,7 @@
   <data name="Claim.Yes" xml:space="preserve"><value>ja</value></data>
   <data name="Claim.No" xml:space="preserve"><value>nej</value></data>
   <data name="Claim.UseName" xml:space="preserve"><value>Brug mit gamle navn</value></data>
-  <data name="Claim.Warning" xml:space="preserve"><value>Dette erstatter dine genstande, færdigheder, præstationer, trofæer, hytter og gemte udstyrssæt på denne server med den gamle profil. Missioner, du har klaret her, bliver. Den gamle profil har hverken gemte udstyrssæt eller missioner: gamle kommer kun fra din egen backup-zip. Genstande, du har købt i butikken her, og genstande og trofæer, du har vundet her, bliver. Hvis du allerede har gendannet din egen sikkerhedskopi, erstattes intet af den: kravet tilføjer kun det, som sikkerhedskopien mangler. Jagter, nedlagte dyr og fotos du har lavet her bliver. Du kan kun gøre krav på én profil.</value></data>
+  <data name="Claim.Warning" xml:space="preserve"><value>Dette erstatter dine genstande, præstationer, trofæer, hytter og gemte udstyrssæt på denne server med den gamle profil. Din tegnebog og de missioner, du har klaret her, bliver. Den gamle profil har hverken gemte udstyrssæt eller missioner: gamle kommer kun fra din egen backup-zip. Genstande, du har købt, vundet eller fået her, og trofæer, du har vundet her, bliver. Ingen færdighed bliver lavere: hver beholder den højeste af din værdi her og den gamle profils. Hvis du allerede har gendannet din egen sikkerhedskopi, erstattes intet af den: kravet tilføjer kun det, som sikkerhedskopien mangler. Jagter, nedlagte dyr og fotos du har lavet her bliver. Du kan kun gøre krav på én profil.</value></data>
   <data name="Claim.Button" xml:space="preserve"><value>Gør krav på denne profil</value></data>
   <data name="Claim.State.waiting" xml:space="preserve"><value>Din anmodning om {0} (indgivet {1}) venter på en operatør.</value></data>
   <data name="Claim.State.restored" xml:space="preserve"><value>Din gamle profil {0} blev gendannet ({1}).</value></data>

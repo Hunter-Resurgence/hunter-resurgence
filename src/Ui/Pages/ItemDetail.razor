@@ -120,6 +120,7 @@
     }
 
     // "10 cartridges" in the player's language by the catalogue's unit word; a word with no text stays as the catalogue gives it
+    // cs, fi, pl, ro, ru and sl write "{0} × noun": their nouns change with the number, and after the × the noun needs no ending
     string Units(StoreContents c) => L["Store.Unit." + c.Unit, c.Count] is { ResourceNotFound: false } s ? s.Value : $"{c.Count} {c.Unit}";
 
     [Parameter] public int Id { get; set; }

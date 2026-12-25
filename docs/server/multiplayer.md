@@ -46,7 +46,7 @@ Any player in a game can harvest any dead animal, but **a harvest counts for the
 
 - **Missions.** The harvest also counts for the harvester's own mission objectives, so one player can shoot and another pick up as a mentor's help; the shooter's missions get nothing from it. Objectives that need several harvests in a row are not credited this way. A mission for single player gets no progress from anything done in a multiplayer game.
 - **Trophy shot.** The harvester's game takes it. It becomes the picture of the shooter's kill, and the harvester's gallery links to it.
-- An animal that nobody in the game hit, or that the harvester hit last, is the harvester's. A second harvest of the same animal counts for nobody.
+- An animal that nobody in the game hit, or that the harvester hit last, is the harvester's. A second harvest of the same animal counts for nobody. One animal stays one harvest when the two games draw different coats.
 
 The server only knows the hits the games reported. Harvests from before this rule can be moved to the shooter with a one-time command. Without `--apply` it only lists; run it with the server stopped, after a [backup](../deploy.md#backups), with your `mission_areas.json` in place. It moves no gm$. A moved trophy is taken off the harvester's lodge wall, mission objectives that only that harvest had finished for him open again, and the shooter's missions and challenges are checked again and may pay their rewards. The command matches by events and times, so check its list.
 

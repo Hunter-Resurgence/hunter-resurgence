@@ -1,0 +1,24 @@
+@implements IDisposable
+@inject ILauncherBridge Bridge
+
+@* New content that the launcher downloads while it is open (docs/launcher.md#content-packages). Only the title is announced: the figures change with every megabyte. *@
+@if (Bridge.BackgroundContent is { } download)
+{
+    <section class="content-popup @(AboveBar ? "above-bar" : "")" aria-labelledby="content-popup-title">
+        <p id="content-popup-title" class="title" role="status">@L["Content.Title"]</p>
+        <button type="button" class="close" aria-label="@L["Alert.Close"]" title="@L["Alert.Close"]" @onclick="Bridge.CloseBackgroundContent"><span aria-hidden="true">×</span></button>
+        <p class="line">@(Bridge.BackgroundContentPaused ? L["Content.Paused"] : L["Launch.ContentDownload", download.Done >> 20, (download.Total + (1 << 20) - 1) >> 20])</p>
+        <progress max="@Math.Max(download.Total, 1)" value="@download.Done" aria-labelledby="content-popup-title"></progress>
+    </section>
+}
+
+@code {
+    /// <summary>The patch bar is at the bottom: the popup sits above it.</summary>
+    [Parameter] public bool AboveBar { get; set; }
+
+    protected override void OnInitialized() => Bridge.StartStateChanged += Changed;
+
+    void Changed() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Bridge.StartStateChanged -= Changed;
+}

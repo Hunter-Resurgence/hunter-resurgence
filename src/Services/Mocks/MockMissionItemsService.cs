@@ -38,7 +38,7 @@ public sealed class MockMissionItemsService(string? mock = null) : IMissionItems
 
     static readonly NeedMission[] Missions =
     [
-        M(1, 1, "Test Deer 01", 100, "Reserve 01"), M(1, 2, "Test Deer 02", 200, "Reserve 01", W(0, 1)), M(1, 3, "Test Deer 03", 300, "Reserve 01", W(0, 1), A(20)), M(1, 4, "Test Deer 04", 400, "Reserve 02", W(7, 0, 1)),
+        M(1, 1, "Test Deer 01", 100, "Reserve 01") with { Solo = true }, M(1, 2, "Test Deer 02", 200, "Reserve 01", W(0, 1)) with { Solo = true }, M(1, 3, "Test Deer 03", 300, "Reserve 01", W(0, 1), A(20)), M(1, 4, "Test Deer 04", 400, "Reserve 02", W(7, 0, 1)),
         M(1, 5, "Test Deer 05", 600, "Reserve 02", W(0, 1), A(20), S(30)), M(1, 6, "Test Deer 06", 800, "Reserve 02", W(7)), M(1, 7, "Test Deer 07", 1000, "Reserve 02", W(10)),
         M(2, 1, "Test Boar 01", 100, "Reserve 03"), M(2, 2, "Test Boar 02", 200, "Reserve 03", W(10), A(21)), M(2, 3, "Test Boar 03", 300, "Reserve 03", W(10)), M(2, 4, "Test Boar 04", 400, "Reserve 03", W(12)),
         M(2, 5, "Test Boar 05", 600, "Reserve 04", W(12), A(23)),

@@ -164,7 +164,15 @@
   <data name="Settings.CacheGameRunning" xml:space="preserve"><value>Сначала закройте игру, затем очистите её кэш.</value></data>
   <data name="Settings.CacheFailed" xml:space="preserve"><value>Некоторые файлы удалить не удалось. Повторите попытку позже.</value></data>
   <data name="Friends.Title" xml:space="preserve"><value>Друзья ({0})</value></data>
-  <data name="Friends.Search" xml:space="preserve"><value>Найти других охотников...</value></data>
+  <data name="Friends.Requests" xml:space="preserve"><value>Запросы в друзья ({0})</value></data>
+  <data name="Friends.Filter" xml:space="preserve"><value>Фильтр друзей и поиск охотников...</value></data>
+  <data name="Friends.Online" xml:space="preserve"><value>В сети ({0})</value></data>
+  <data name="Friends.Offline" xml:space="preserve"><value>Не в сети ({0})</value></data>
+  <data name="Friends.Yours" xml:space="preserve"><value>Ваши друзья ({0})</value></data>
+  <data name="Friends.Others" xml:space="preserve"><value>Другие охотники ({0})</value></data>
+  <data name="Friends.SendMessageTo" xml:space="preserve"><value>Отправить сообщение: {0}</value></data>
+  <data name="Friends.More" xml:space="preserve"><value>Другие действия: {0}</value></data>
+  <data name="Friends.ViewProfile" xml:space="preserve"><value>Открыть профиль</value></data>
   <data name="Friends.SendMessage" xml:space="preserve"><value>Отправить сообщение</value></data>
   <data name="Friends.Remove" xml:space="preserve"><value>Удалить</value></data>
   <data name="Friends.RemoveConfirm" xml:space="preserve"><value>Вы действительно хотите удалить {0} из списка друзей?</value></data>
@@ -174,12 +182,8 @@
   <data name="Friends.SearchLimit" xml:space="preserve"><value>Вы искали слишком часто. Попробуйте снова через час.</value></data>
   <data name="Friends.SendRequest" xml:space="preserve"><value>Отправить запрос в друзья</value></data>
   <data name="Friends.RequestSent" xml:space="preserve"><value>Запрос отправлен</value></data>
-  <data name="Friends.Request" xml:space="preserve"><value>Запрос в друзья {0} из {1}</value></data>
-  <data name="Friends.WantsToBe" xml:space="preserve"><value>{0} хочет стать вашим другом!</value></data>
   <data name="Friends.Accept" xml:space="preserve"><value>Принять</value></data>
   <data name="Friends.Decline" xml:space="preserve"><value>Отклонить</value></data>
-  <data name="Friends.Previous" xml:space="preserve"><value>Предыдущий запрос</value></data>
-  <data name="Friends.Next" xml:space="preserve"><value>Следующий запрос</value></data>
   <data name="Language.Title" xml:space="preserve"><value>Выберите язык</value></data>
   <data name="Language.English" xml:space="preserve"><value>Английский</value></data>
   <data name="Language.French" xml:space="preserve"><value>Французский</value></data>
@@ -274,10 +278,12 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Игра запущена с правами администратора. Закройте её в диспетчере задач или запустите лаунчер от имени администратора.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Закрывается игра…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Закрывается предыдущая игра…</value></data>
-  <data name="Launch.ContentDownload" xml:space="preserve"><value>Загрузка содержимого игры… ({0} / {1} МБ)</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Загрузка содержимого игры… ({0} / {1} МБ)</value></data>
   <data name="Launch.ContentFirst" xml:space="preserve"><value>Контент сообщества ещё не скачан. Без него вы будете играть без событийных животных и других дополнений и не сможете присоединяться к охотам, где они есть.</value></data>
   <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Играть без него</value></data>
   <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Играть сейчас, скачать позже</value></data>
+  <data name="Content.Title" xml:space="preserve"><value>Новое содержимое игры</value></data>
+  <data name="Content.Paused" xml:space="preserve"><value>Приостановлено, пока игра запущена.</value></data>
   <data name="Launch.ContentCheck" xml:space="preserve"><value>Проверка содержимого игры…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Игра не найдена. Проверьте её папку в настройках.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Не удалось запустить игру.</value></data>
@@ -1230,6 +1236,7 @@
   <data name="Prof.DownloadGallery" xml:space="preserve"><value>Скачать галерею</value></data>
   <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Готовим галерею к загрузке</value></data>
   <data name="Prof.GalleryReady" xml:space="preserve"><value>Галерея готова к скачиванию!</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Ваша галерея ещё готовится к скачиванию, или сервер занят. Повторите попытку через минуту.</value></data>
   <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Пожалуйста, не закрывайте окно</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Удалить это изображение? Это действие необратимо!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Добыча охотника {0}</value></data>
@@ -1532,7 +1539,7 @@
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>После покупки услугу можно будет использовать прямо на странице ЕМ:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Как играть на Hunter Resurgence</value></data>
   <data name="Download.Need.Title" xml:space="preserve"><value>Что нужно</value></data>
-  <data name="Download.Need.Text" xml:space="preserve"><value>ПК с Windows 10 или 11, Steam и своя копия игры, установленная из библиотеки Steam. Hunter Resurgence не содержит файлов игры: его лаунчер подключает вашу копию к серверу сообщества.</value></data>
+  <data name="Download.Need.Text" xml:space="preserve"><value>ПК с Windows 10 или 11, Steam и своя копия игры, установленная из библиотеки Steam. Лаунчер Hunter Resurgence подключает вашу копию к серверу сообщества.</value></data>
   <data name="Download.Installed" xml:space="preserve"><value>Уже установлено? Запустите Hunter Resurgence из меню «Пуск».</value></data>
   <data name="Download.Step1.Text" xml:space="preserve"><value>Скачайте лаунчер Hunter Resurgence и запустите его. Он устанавливается только для вашего пользователя (без запроса прав администратора), создаёт ярлык и обновляется сам.</value></data>
   <data name="Download.Restore.Title" xml:space="preserve"><value>Играли раньше? Верните свой профиль</value></data>
@@ -1547,7 +1554,7 @@
   <data name="Footer.YourData" xml:space="preserve"><value>Ваши данные</value></data>
   <data name="Restore.Title" xml:space="preserve"><value>Восстановить резервную копию</value></data>
   <data name="Restore.Intro" xml:space="preserve"><value>Загрузите zip-архив, созданный инструментом резервного копирования. Оператор проверит его вручную и, если всё в порядке, восстановит на этом сервере ваш инвентарь, кошелёк, навыки, статистику, достижения, трофеи, сохранённые комплекты снаряжения и миссии.</value></data>
-  <data name="Restore.Hint" xml:space="preserve"><value>Загрузка резервной копии заменяет ваш профиль на этом сервере: предметы, кошелёк, навыки, статистику, достижения, трофеи, залы трофеев, сохранённые комплекты снаряжения и миссии. Охоты, сыгранные здесь, остаются, как и предметы, купленные здесь в магазине.</value></data>
+  <data name="Restore.Hint" xml:space="preserve"><value>Загрузка резервной копии заменяет ваш профиль на этом сервере: предметы, кошелёк, статистику, достижения, трофеи, залы трофеев, сохранённые комплекты снаряжения и миссии. Охоты, сыгранные здесь, остаются, как и купленные, выигранные или полученные здесь предметы и выигранные здесь трофеи. Ни один навык не понижается: в каждом остаётся большее из вашего здешнего значения и значения из копии.</value></data>
   <data name="Restore.Rule1" xml:space="preserve"><value>Используйте резервную копию, созданную в режиме «Мой аккаунт». Оператор видит, создана ли она для аккаунта Steam, с которым вы вошли; это подсказка, а не доказательство.</value></data>
   <data name="Restore.Rule2" xml:space="preserve"><value>Резервную копию можно восстановить один раз. Если вы ещё не играли на этом сервере, ваш аккаунт получит ID пользователя и имя из резервной копии.</value></data>
   <data name="Restore.Rule3" xml:space="preserve"><value>Каждый zip-архив сохраняется, чтобы оператор проверил его вручную. Ничего не восстанавливается автоматически, поэтому это может занять некоторое время.</value></data>
@@ -1652,7 +1659,7 @@
   <data name="Claim.Yes" xml:space="preserve"><value>да</value></data>
   <data name="Claim.No" xml:space="preserve"><value>нет</value></data>
   <data name="Claim.UseName" xml:space="preserve"><value>Использовать моё старое имя</value></data>
-  <data name="Claim.Warning" xml:space="preserve"><value>Это заменит ваши предметы, навыки, достижения, трофеи, залы трофеев и сохранённые комплекты снаряжения на этом сервере старым профилем. Миссии, выполненные здесь, остаются. В старом профиле нет сохранённых комплектов снаряжения и миссий: старые берутся только из zip с вашей собственной резервной копией. Предметы, купленные здесь в магазине, а также выигранные здесь предметы и трофеи остаются. Если вы уже восстановили собственную резервную копию, ничего из неё не заменяется: заявка лишь добавляет то, чего в копии нет. Охоты, добытые животные и фото, сделанные здесь, останутся. Вернуть можно только один профиль.</value></data>
+  <data name="Claim.Warning" xml:space="preserve"><value>Это заменит ваши предметы, достижения, трофеи, залы трофеев и сохранённые комплекты снаряжения на этом сервере старым профилем. Ваш кошелёк и миссии, выполненные здесь, остаются. В старом профиле нет сохранённых комплектов снаряжения и миссий: старые берутся только из zip с вашей собственной резервной копией. Купленные, выигранные или полученные здесь предметы, а также выигранные здесь трофеи остаются. Ни один навык не понижается: в каждом остаётся большее из вашего здешнего значения и значения из старого профиля. Если вы уже восстановили собственную резервную копию, ничего из неё не заменяется: заявка лишь добавляет то, чего в копии нет. Охоты, добытые животные и фото, сделанные здесь, останутся. Вернуть можно только один профиль.</value></data>
   <data name="Claim.Button" xml:space="preserve"><value>Вернуть этот профиль</value></data>
   <data name="Claim.State.waiting" xml:space="preserve"><value>Ваша заявка на {0} (подана {1}) ждёт оператора.</value></data>
   <data name="Claim.State.restored" xml:space="preserve"><value>Ваш старый профиль {0} восстановлен ({1}).</value></data>

@@ -60,6 +60,24 @@ public sealed class MissionItemsPageTests : UiContext
         Assert.Contains($"Harvest a {name.TextContent} animal", cut.Find(".mtip li").TextContent);  // no space lost or added around the name
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]  // also an earlier server
+    public void ASinglePlayerMissionSaysInItsBoxAndInTheAgendaThatItCountsInSoloHuntsOnly(bool solo)
+    {
+        var mission = new NeedMission(1082, "Test Duck 02", 200, 0, [], [new(0, "Harvest a Duck animal", [new("weapon", [1])])], Solo: solo);
+        Services.AddSingleton<IMissionsService>(new MockMissionsService("missionitems:many"));
+        Services.AddSingleton<IMissionItemsService>(new Fixed(new MissionNeeds([new(4, "Test Duck", [1082])], [mission], [new(1, "Test Rifle", "Blue", "weapon", 1200, 20400, true, false)])));
+        var cut = Render<MissionItems>();
+        string[] said = solo ? ["This mission counts in solo hunts only."] : [];
+
+        Box(cut, "Test Duck 02").Click();
+        OpenAgenda(cut);
+
+        Assert.Equal(said, cut.FindAll(".mtip .solo").Select(e => e.TextContent));
+        Assert.Equal(said, cut.FindAll(".agenda article.open .solo").Select(e => e.TextContent));
+    }
+
     [Fact]
     public void AnAnimalTheTitleDoesNotShowIsNamedAfterItWithTheSameCard()
     {

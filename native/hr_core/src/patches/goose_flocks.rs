@@ -3,6 +3,8 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 /// Canada goose flocks on Hirschfelden came rarely: one every 40 to 70 seconds, each heading for a player with a chance of 0.125 for every player, holding 2 to 13 birds.
 /// With the fix a new flock comes every 20 to 40 seconds, the chance is 0.375 and the smallest flock has 6 birds (the largest stays 13).
 /// The game reads these numbers from its own data when a hunt loads. The call that reads them is pointed at a routine in a page of the game's memory, which reads them as the game does and then changes them only when the reserve is Hirschfelden, the one kind of flock is the Canada goose and all of the game's numbers are the ones above. Any other reserve, kind or number is left as the game read it.
+/// Only the game that hosts (or a single player's) makes flocks, so on a guest the numbers are not used. For the chance, players standing close together count as one.
+/// A flock takes its birds from the free geese, males and females apart: once one sex runs short a flock is smaller than the smallest set here, and late in a long hunt with many geese shot there can be fewer than without the fix.
 /// Every place is checked before anything is written; on any other exe or any other value nothing is written.
 pub struct GooseFlocks {
     /// The game's call that reads the reserve's waterfowl settings.

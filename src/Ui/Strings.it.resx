@@ -164,7 +164,15 @@
   <data name="Settings.CacheGameRunning" xml:space="preserve"><value>Chiudi prima il gioco, poi svuota la sua cache.</value></data>
   <data name="Settings.CacheFailed" xml:space="preserve"><value>Alcuni file non sono stati eliminati. Riprova più tardi.</value></data>
   <data name="Friends.Title" xml:space="preserve"><value>Amici ({0})</value></data>
-  <data name="Friends.Search" xml:space="preserve"><value>Cerca altri cacciatori...</value></data>
+  <data name="Friends.Requests" xml:space="preserve"><value>Richieste d’amicizia ({0})</value></data>
+  <data name="Friends.Filter" xml:space="preserve"><value>Filtra gli amici o trova cacciatori...</value></data>
+  <data name="Friends.Online" xml:space="preserve"><value>Online ({0})</value></data>
+  <data name="Friends.Offline" xml:space="preserve"><value>Offline ({0})</value></data>
+  <data name="Friends.Yours" xml:space="preserve"><value>I tuoi amici ({0})</value></data>
+  <data name="Friends.Others" xml:space="preserve"><value>Altri cacciatori ({0})</value></data>
+  <data name="Friends.SendMessageTo" xml:space="preserve"><value>Invia un messaggio a {0}</value></data>
+  <data name="Friends.More" xml:space="preserve"><value>Altre azioni per {0}</value></data>
+  <data name="Friends.ViewProfile" xml:space="preserve"><value>Vedi profilo</value></data>
   <data name="Friends.SendMessage" xml:space="preserve"><value>Invia messaggio</value></data>
   <data name="Friends.Remove" xml:space="preserve"><value>Rimuovi</value></data>
   <data name="Friends.RemoveConfirm" xml:space="preserve"><value>Vuoi davvero rimuovere {0} dalla tua lista amici?</value></data>
@@ -174,12 +182,8 @@
   <data name="Friends.SearchLimit" xml:space="preserve"><value>Hai cercato troppe volte. Riprova tra un'ora.</value></data>
   <data name="Friends.SendRequest" xml:space="preserve"><value>Invia richiesta d’amicizia</value></data>
   <data name="Friends.RequestSent" xml:space="preserve"><value>Richiesta d’amicizia inviata</value></data>
-  <data name="Friends.Request" xml:space="preserve"><value>Richiesta d’amicizia {0} di {1}</value></data>
-  <data name="Friends.WantsToBe" xml:space="preserve"><value>{0} vuole essere tuo amico!</value></data>
   <data name="Friends.Accept" xml:space="preserve"><value>Accetta</value></data>
   <data name="Friends.Decline" xml:space="preserve"><value>Rifiuta</value></data>
-  <data name="Friends.Previous" xml:space="preserve"><value>Richiesta precedente</value></data>
-  <data name="Friends.Next" xml:space="preserve"><value>Richiesta successiva</value></data>
   <data name="Language.Title" xml:space="preserve"><value>Seleziona la tua lingua</value></data>
   <data name="Language.English" xml:space="preserve"><value>Inglese</value></data>
   <data name="Language.French" xml:space="preserve"><value>Francese</value></data>
@@ -274,10 +278,12 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Il gioco è in esecuzione con i diritti di amministratore. Chiudilo da Gestione attività o avvia il launcher come amministratore.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Chiusura del gioco…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Chiusura del gioco precedente…</value></data>
-  <data name="Launch.ContentDownload" xml:space="preserve"><value>Download dei contenuti di gioco… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Download dei contenuti di gioco… ({0} / {1} MB)</value></data>
   <data name="Launch.ContentFirst" xml:space="preserve"><value>I contenuti della community non sono ancora stati scaricati. Senza, giocherai senza gli animali degli eventi e le altre aggiunte e non potrai unirti alle cacce che li usano.</value></data>
   <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Gioca senza</value></data>
   <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Gioca ora, scarica dopo</value></data>
+  <data name="Content.Title" xml:space="preserve"><value>Nuovi contenuti di gioco</value></data>
+  <data name="Content.Paused" xml:space="preserve"><value>In pausa mentre il gioco è in esecuzione.</value></data>
   <data name="Launch.ContentCheck" xml:space="preserve"><value>Controllo dei contenuti di gioco…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Gioco non trovato. Controlla la sua cartella nelle impostazioni.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Impossibile avviare il gioco.</value></data>
@@ -1230,6 +1236,7 @@
   <data name="Prof.DownloadGallery" xml:space="preserve"><value>Scarica la galleria</value></data>
   <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Generazione della galleria da scaricare in corso</value></data>
   <data name="Prof.GalleryReady" xml:space="preserve"><value>La tua galleria è pronta per essere scaricata!</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Il download della tua galleria è ancora in preparazione, o il server è occupato. Riprova tra un minuto.</value></data>
   <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Non chiudere la finestra</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Vuoi davvero eliminare questa immagine? Questa azione non può essere annullata!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Abbattuto da {0}</value></data>
@@ -1532,7 +1539,7 @@
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Una volta acquistato, potrai usare questo servizio direttamente nella pagina delle MG:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Come giocare su Hunter Resurgence</value></data>
   <data name="Download.Need.Title" xml:space="preserve"><value>Cosa ti serve</value></data>
-  <data name="Download.Need.Text" xml:space="preserve"><value>Un PC con Windows 10 o 11, Steam e la tua copia del gioco, installata dalla tua libreria di Steam. Hunter Resurgence non contiene file del gioco: il suo launcher collega la tua copia al server della community.</value></data>
+  <data name="Download.Need.Text" xml:space="preserve"><value>Un PC con Windows 10 o 11, Steam e la tua copia del gioco, installata dalla tua libreria di Steam. Il launcher di Hunter Resurgence collega la tua copia al server della community.</value></data>
   <data name="Download.Installed" xml:space="preserve"><value>Già installato? Avvia Hunter Resurgence dal menu Start.</value></data>
   <data name="Download.Step1.Text" xml:space="preserve"><value>Scarica il launcher di Hunter Resurgence ed eseguilo. Si installa solo per il tuo utente (senza richiesta di amministratore), aggiunge un collegamento e si aggiorna da solo.</value></data>
   <data name="Download.Restore.Title" xml:space="preserve"><value>Giocavi già? Recupera il tuo profilo</value></data>
@@ -1547,7 +1554,7 @@
   <data name="Footer.YourData" xml:space="preserve"><value>I tuoi dati</value></data>
   <data name="Restore.Title" xml:space="preserve"><value>Ripristina il tuo backup</value></data>
   <data name="Restore.Intro" xml:space="preserve"><value>Carica lo zip creato dallo strumento di backup. Un operatore lo controlla a mano e, se tutto è a posto, ripristina su questo server il tuo inventario, il portafoglio, le abilità, le statistiche, i risultati, i trofei, i set di equipaggiamento salvati e le missioni.</value></data>
-  <data name="Restore.Hint" xml:space="preserve"><value>Caricare un backup sostituisce il tuo profilo su questo server: oggetti, portafoglio, abilità, statistiche, risultati, trofei, capanne, set di equipaggiamento salvati e missioni. Le cacce giocate qui restano, così come gli oggetti acquistati qui nel negozio.</value></data>
+  <data name="Restore.Hint" xml:space="preserve"><value>Caricare un backup sostituisce il tuo profilo su questo server: oggetti, portafoglio, statistiche, risultati, trofei, capanne, set di equipaggiamento salvati e missioni. Le cacce giocate qui restano, così come gli oggetti acquistati, vinti o ricevuti qui e i trofei vinti qui. Nessuna abilità diminuisce: per ognuna resta il valore più alto tra il tuo qui e quello del backup.</value></data>
   <data name="Restore.Rule1" xml:space="preserve"><value>Usa un backup creato in modalità «My account». All’operatore viene mostrato se è stato creato per l’account Steam con cui hai effettuato l’accesso; è un indizio, non una prova.</value></data>
   <data name="Restore.Rule2" xml:space="preserve"><value>Un backup può essere ripristinato una sola volta. Se non hai ancora giocato su questo server, il tuo account assume poi l’id utente e il nome del backup.</value></data>
   <data name="Restore.Rule3" xml:space="preserve"><value>Ogni zip viene conservato perché un operatore lo controlli a mano. Nulla viene ripristinato automaticamente, quindi può volerci un po’ di tempo.</value></data>
@@ -1652,7 +1659,7 @@
   <data name="Claim.Yes" xml:space="preserve"><value>sì</value></data>
   <data name="Claim.No" xml:space="preserve"><value>no</value></data>
   <data name="Claim.UseName" xml:space="preserve"><value>Usa il mio vecchio nome</value></data>
-  <data name="Claim.Warning" xml:space="preserve"><value>Questo sostituisce oggetti, abilità, obiettivi, trofei, riserve e set di equipaggiamento salvati su questo server con il vecchio profilo. Le missioni fatte qui restano. Il vecchio profilo non ha set di equipaggiamento salvati né missioni: quelli vecchi arrivano solo dal tuo zip di backup. Gli oggetti acquistati qui nel negozio, e gli oggetti e i trofei vinti qui, restano. Se hai già ripristinato il tuo backup, nulla di esso viene sostituito: la rivendicazione aggiunge solo ciò che al backup manca. Le cacce, gli abbattimenti e le foto fatti qui restano. Puoi rivendicare un solo profilo.</value></data>
+  <data name="Claim.Warning" xml:space="preserve"><value>Questo sostituisce oggetti, obiettivi, trofei, riserve e set di equipaggiamento salvati su questo server con il vecchio profilo. Il tuo portafoglio e le missioni fatte qui restano. Il vecchio profilo non ha set di equipaggiamento salvati né missioni: quelli vecchi arrivano solo dal tuo zip di backup. Gli oggetti acquistati, vinti o ricevuti qui, e i trofei vinti qui, restano. Nessuna abilità diminuisce: per ognuna resta il valore più alto tra il tuo qui e quello del vecchio profilo. Se hai già ripristinato il tuo backup, nulla di esso viene sostituito: la rivendicazione aggiunge solo ciò che al backup manca. Le cacce, gli abbattimenti e le foto fatti qui restano. Puoi rivendicare un solo profilo.</value></data>
   <data name="Claim.Button" xml:space="preserve"><value>Rivendica questo profilo</value></data>
   <data name="Claim.State.waiting" xml:space="preserve"><value>La tua richiesta per {0} (fatta il {1}) attende un operatore.</value></data>
   <data name="Claim.State.restored" xml:space="preserve"><value>Il tuo vecchio profilo {0} è stato ripristinato ({1}).</value></data>

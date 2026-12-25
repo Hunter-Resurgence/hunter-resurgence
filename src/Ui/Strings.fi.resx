@@ -164,7 +164,15 @@
   <data name="Settings.CacheGameRunning" xml:space="preserve"><value>Sulje ensin peli ja tyhjennä sitten sen välimuisti.</value></data>
   <data name="Settings.CacheFailed" xml:space="preserve"><value>Joitakin tiedostoja ei voitu poistaa. Yritä myöhemmin uudelleen.</value></data>
   <data name="Friends.Title" xml:space="preserve"><value>Kaverit ({0})</value></data>
-  <data name="Friends.Search" xml:space="preserve"><value>Etsi muita metsästäjiä...</value></data>
+  <data name="Friends.Requests" xml:space="preserve"><value>Kaveripyynnöt ({0})</value></data>
+  <data name="Friends.Filter" xml:space="preserve"><value>Suodata kavereita, etsi metsästäjiä...</value></data>
+  <data name="Friends.Online" xml:space="preserve"><value>Paikalla ({0})</value></data>
+  <data name="Friends.Offline" xml:space="preserve"><value>Poissa ({0})</value></data>
+  <data name="Friends.Yours" xml:space="preserve"><value>Kaverisi ({0})</value></data>
+  <data name="Friends.Others" xml:space="preserve"><value>Muut metsästäjät ({0})</value></data>
+  <data name="Friends.SendMessageTo" xml:space="preserve"><value>Lähetä viesti: {0}</value></data>
+  <data name="Friends.More" xml:space="preserve"><value>Lisää toimintoja: {0}</value></data>
+  <data name="Friends.ViewProfile" xml:space="preserve"><value>Näytä profiili</value></data>
   <data name="Friends.SendMessage" xml:space="preserve"><value>Lähetä viesti</value></data>
   <data name="Friends.Remove" xml:space="preserve"><value>Poista</value></data>
   <data name="Friends.RemoveConfirm" xml:space="preserve"><value>Haluatko varmasti poistaa käyttäjän {0} kaverilistaltasi?</value></data>
@@ -174,12 +182,8 @@
   <data name="Friends.SearchLimit" xml:space="preserve"><value>Olet hakenut liian usein. Yritä uudelleen tunnin kuluttua.</value></data>
   <data name="Friends.SendRequest" xml:space="preserve"><value>Lähetä kaveripyyntö</value></data>
   <data name="Friends.RequestSent" xml:space="preserve"><value>Kaveripyyntö lähetetty</value></data>
-  <data name="Friends.Request" xml:space="preserve"><value>Kaveripyyntö {0}/{1}</value></data>
-  <data name="Friends.WantsToBe" xml:space="preserve"><value>{0} haluaa olla kaverisi!</value></data>
   <data name="Friends.Accept" xml:space="preserve"><value>Hyväksy</value></data>
   <data name="Friends.Decline" xml:space="preserve"><value>Hylkää</value></data>
-  <data name="Friends.Previous" xml:space="preserve"><value>Edellinen pyyntö</value></data>
-  <data name="Friends.Next" xml:space="preserve"><value>Seuraava pyyntö</value></data>
   <data name="Language.Title" xml:space="preserve"><value>Valitse kielesi</value></data>
   <data name="Language.English" xml:space="preserve"><value>englanti</value></data>
   <data name="Language.French" xml:space="preserve"><value>ranska</value></data>
@@ -274,10 +278,12 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Peli toimii järjestelmänvalvojan oikeuksilla. Sulje se Tehtävienhallinnasta tai käynnistä launcher järjestelmänvalvojana.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Suljetaan peliä…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Suljetaan edellistä peliä…</value></data>
-  <data name="Launch.ContentDownload" xml:space="preserve"><value>Ladataan pelin sisältöä… ({0} / {1} Mt)</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Ladataan pelin sisältöä… ({0} / {1} Mt)</value></data>
   <data name="Launch.ContentFirst" xml:space="preserve"><value>Yhteisön sisältöä ei ole vielä ladattu. Ilman sitä pelaat ilman tapahtumaeläimiä ja muita lisäyksiä etkä voi liittyä metsästyksiin, jotka käyttävät niitä.</value></data>
   <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Pelaa ilman sitä</value></data>
   <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Pelaa nyt, lataa myöhemmin</value></data>
+  <data name="Content.Title" xml:space="preserve"><value>Uutta pelisisältöä</value></data>
+  <data name="Content.Paused" xml:space="preserve"><value>Keskeytetty, kun peli on käynnissä.</value></data>
   <data name="Launch.ContentCheck" xml:space="preserve"><value>Tarkistetaan pelin sisältöä…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Peliä ei löytynyt. Tarkista sen kansio asetuksista.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Peliä ei voitu käynnistää.</value></data>
@@ -1230,6 +1236,7 @@
   <data name="Prof.DownloadGallery" xml:space="preserve"><value>Lataa galleria</value></data>
   <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Luodaan galleriaa ladattavaksi</value></data>
   <data name="Prof.GalleryReady" xml:space="preserve"><value>Galleriasi on valmis ladattavaksi!</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Galleriasi latausta valmistellaan vielä, tai palvelin on kiireinen. Yritä uudelleen minuutin kuluttua.</value></data>
   <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Älä sulje ikkunaa</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Haluatko varmasti poistaa tämän kuvan? Toimintoa ei voi kumota!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Kaatoi {0}</value></data>
@@ -1532,7 +1539,7 @@
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Oston jälkeen voit käyttää palvelua suoraan päivittäistehtäväsivulla:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Näin pelaat Hunter Resurgencessa</value></data>
   <data name="Download.Need.Title" xml:space="preserve"><value>Mitä tarvitset</value></data>
-  <data name="Download.Need.Text" xml:space="preserve"><value>PC, jossa on Windows 10 tai 11, Steam ja oma kopiosi pelistä Steam-kirjastostasi asennettuna. Hunter Resurgence ei sisällä pelitiedostoja: sen launcher yhdistää kopiosi yhteisöpalvelimeen.</value></data>
+  <data name="Download.Need.Text" xml:space="preserve"><value>PC, jossa on Windows 10 tai 11, Steam ja oma kopiosi pelistä Steam-kirjastostasi asennettuna. Hunter Resurgencen launcher yhdistää kopiosi yhteisöpalvelimeen.</value></data>
   <data name="Download.Installed" xml:space="preserve"><value>Onko se jo asennettu? Käynnistä Hunter Resurgence Käynnistä-valikosta.</value></data>
   <data name="Download.Step1.Text" xml:space="preserve"><value>Lataa Hunter Resurgencen käynnistin ja suorita se. Se asentuu vain käyttäjällesi (ilman järjestelmänvalvojan kyselyä), lisää pikakuvakkeen ja päivittyy itse.</value></data>
   <data name="Download.Restore.Title" xml:space="preserve"><value>Pelasitko ennen? Palauta profiilisi</value></data>
@@ -1546,8 +1553,8 @@
   <data name="Settings.Restore" xml:space="preserve"><value>Palauta varmuuskopiosi</value></data>
   <data name="Footer.YourData" xml:space="preserve"><value>Tietosi</value></data>
   <data name="Restore.Title" xml:space="preserve"><value>Palauta varmuuskopiosi</value></data>
-  <data name="Restore.Intro" xml:space="preserve"><value>Lähetä varmuuskopiotyökalun tekemä zip. Operaattori tarkistaa sen käsin ja, jos kaikki on kunnossa, palauttaa varusteesi, lompakkosi, taitosi, tilastosi, saavutuksesi, palkintosi, tallennetut varustesarjasi ja tehtäväsi tälle palvelimelle.</value></data>
-  <data name="Restore.Hint" xml:space="preserve"><value>Varmuuskopion lähettäminen korvaa profiilisi tällä palvelimella: esineet, lompakon, taidot, tilastot, saavutukset, palkinnot, majat, tallennetut varustesarjat ja tehtävät. Täällä pelaamasi metsästykset säilyvät, samoin täällä kaupasta ostamasi esineet.</value></data>
+  <data name="Restore.Intro" xml:space="preserve"><value>Lähetä varmuuskopiotyökalun tekemä zip. Operaattori tarkistaa sen käsin ja, jos kaikki on kunnossa, palauttaa varusteesi, lompakkosi, taitosi, tilastosi, saavutuksesi, trofeesi, tallennetut varustesarjasi ja tehtäväsi tälle palvelimelle.</value></data>
+  <data name="Restore.Hint" xml:space="preserve"><value>Varmuuskopion lähettäminen korvaa profiilisi tällä palvelimella: esineet, lompakon, tilastot, saavutukset, trofeet, majat, tallennetut varustesarjat ja tehtävät. Täällä pelaamasi metsästykset säilyvät, samoin täällä ostamasi, voittamasi tai saamasi esineet sekä täällä voittamasi trofeet. Yksikään taito ei laske: jokaisessa säilyy suurempi arvo, joko sinun täällä tai varmuuskopion.</value></data>
   <data name="Restore.Rule1" xml:space="preserve"><value>Käytä varmuuskopiota, joka on tehty tilassa ”My account”. Operaattori näkee, onko se tehty Steam-tilille, jolla kirjauduit sisään; se on vihje, ei todiste.</value></data>
   <data name="Restore.Rule2" xml:space="preserve"><value>Varmuuskopion voi palauttaa vain kerran. Jos et ole vielä pelannut tällä palvelimella, tilisi saa silloin varmuuskopion käyttäjätunnuksen ja nimen.</value></data>
   <data name="Restore.Rule3" xml:space="preserve"><value>Jokainen zip säilytetään, jotta operaattori voi tarkistaa sen käsin. Mitään ei palauteta automaattisesti, joten se voi viedä hetken.</value></data>
@@ -1652,7 +1659,7 @@
   <data name="Claim.Yes" xml:space="preserve"><value>kyllä</value></data>
   <data name="Claim.No" xml:space="preserve"><value>ei</value></data>
   <data name="Claim.UseName" xml:space="preserve"><value>Käytä vanhaa nimeäni</value></data>
-  <data name="Claim.Warning" xml:space="preserve"><value>Tämä korvaa esineesi, taitosi, saavutuksesi, trofeesi, majasi ja tallennetut varustesarjasi tällä palvelimella vanhalla profiililla. Täällä tekemäsi tehtävät säilyvät. Vanhassa profiilissa ei ole tallennettuja varustesarjoja eikä tehtäviä: vanhat palautuvat vain omasta varmuuskopio-zipistäsi. Täällä kaupasta ostamasi esineet sekä täällä voittamasi esineet ja trofeet säilyvät. Jos olet jo palauttanut oman varmuuskopiosi, mitään siitä ei korvata: lunastus vain lisää sen, mikä varmuuskopiosta puuttuu. Täällä tekemäsi metsästykset, kaadot ja kuvat säilyvät. Voit lunastaa vain yhden profiilin.</value></data>
+  <data name="Claim.Warning" xml:space="preserve"><value>Tämä korvaa esineesi, saavutuksesi, trofeesi, majasi ja tallennetut varustesarjasi tällä palvelimella vanhalla profiililla. Lompakkosi ja täällä tekemäsi tehtävät säilyvät. Vanhassa profiilissa ei ole tallennettuja varustesarjoja eikä tehtäviä: vanhat palautuvat vain omasta varmuuskopio-zipistäsi. Täällä ostamasi, voittamasi tai saamasi esineet sekä täällä voittamasi trofeet säilyvät. Yksikään taito ei laske: jokaisessa säilyy suurempi arvo, joko sinun täällä tai vanhan profiilin. Jos olet jo palauttanut oman varmuuskopiosi, mitään siitä ei korvata: lunastus vain lisää sen, mikä varmuuskopiosta puuttuu. Täällä tekemäsi metsästykset, kaadot ja kuvat säilyvät. Voit lunastaa vain yhden profiilin.</value></data>
   <data name="Claim.Button" xml:space="preserve"><value>Lunasta tämä profiili</value></data>
   <data name="Claim.State.waiting" xml:space="preserve"><value>Pyyntösi ({0}, tehty {1}) odottaa operaattoria.</value></data>
   <data name="Claim.State.restored" xml:space="preserve"><value>Vanha profiilisi {0} palautettiin ({1}).</value></data>

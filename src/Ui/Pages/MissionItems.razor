@@ -1,5 +1,6 @@
 @page "/missions/items"
 @page "/missions/items/agenda"
+@* Mission Items and Permitted Ammo rebuild two tools the community made for the original game, with this server's live data; the columns and the two pages follow them. *@
 @inject IMissionItemsService Service
 @inject IJSRuntime JS
 @inject NavigationManager Nav
@@ -100,6 +101,7 @@ else
                                 <b>@(pack.Missions.ToList().IndexOf(shown) + 1) - @tm.Title</b>
                                 <span>@tm.Gms gm$@(tm.Ems > 0 ? $" + {tm.Ems} em$" : "")@(tm.Reserves.Count > 0 ? " · " + string.Join(", ", tm.Reserves) : "")</span>
                                 @if (StateText(tm) is { Length: > 0 } st) { <span class="state">@st</span> }
+                                @if (tm.Solo) { <span class="solo">@L["Mis.Solo"]</span> }
                                 @if (Live(tm.Id) is { } lv && lv.Objectives.Count > 0 && lv.State is "active" or "completed") { <span>@L["MI.Progress", lv.Objectives.Count(o => o.Done), lv.Objectives.Count]</span> }
                                 <ol>
                                     @foreach (var (o, i) in tm.Objectives.Select((o, i) => (o, i)))
@@ -487,6 +489,7 @@ else
                                     @if (!ok && NextObjective(m) == i) { <span class="where">@L["MI.NextIn", Where(m, o)]</span> }</li>
                             }
                         </ol>
+                        @if (m.Solo) { <p class="solo">@L["Mis.Solo"]</p> }
                     }
                 </article>
             }

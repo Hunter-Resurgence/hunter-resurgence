@@ -4,6 +4,7 @@ namespace Resurgence.Ui;
 /// (the sign-in prompt in their place while signed out, in the launcher too).</summary>
 public static class LauncherGuard
 {
+    // the multiplayer pages exist only in the launcher because a game is played from the player's own PC
     static readonly string[] LauncherOnly = ["dashboard", "launch-map", "servers", "tutorials"];
     // signed-in players only: the old "V" routes (the inventory lists missions, wallet, messages, settings, dashboard, welcome and more), the inventory, players' data, the store, the
     // open games (the launcher's servers page) and the competitions (the server refuses their reads signed out: docs/website.md#signed-in-players-only)

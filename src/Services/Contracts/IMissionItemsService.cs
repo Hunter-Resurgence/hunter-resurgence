@@ -23,8 +23,8 @@ public sealed record AnimalStats(int Id, string Name, double Min, double Max, do
 /// <param name="Unnamed">The animals its rule asks for that <paramref name="Animals"/> does not mark in the title (the language changes the name's ending, or the title does not name it), for cards after the title; null when there are none.</param>
 public sealed record NeedObjective(int Id, string Title, IReadOnlyList<Need> Needs, IReadOnlyList<string>? Reserves = null, string? Species = null, IReadOnlyList<AnimalMention>? Animals = null, IReadOnlyList<int>? Unnamed = null);
 
-/// <summary>A regular mission, or a running event's own, then with <paramref name="Until"/>, the event's end; <paramref name="Gms"/> and <paramref name="Ems"/> are what it pays, <paramref name="Reserves"/> the names of the reserves it lists, <paramref name="Objectives"/> all its objectives (the needs empty for one that names no item).</summary>
-public sealed record NeedMission(int Id, string Title, long Gms, long Ems, IReadOnlyList<string> Reserves, IReadOnlyList<NeedObjective> Objectives, DateTimeOffset? Until = null);
+/// <summary>A regular mission, or a running event's own, then with <paramref name="Until"/>, the event's end; <paramref name="Gms"/> and <paramref name="Ems"/> are what it pays, <paramref name="Reserves"/> the names of the reserves it lists, <paramref name="Objectives"/> all its objectives (the needs empty for one that names no item); <paramref name="Solo"/>: it counts in solo hunts only.</summary>
+public sealed record NeedMission(int Id, string Title, long Gms, long Ems, IReadOnlyList<string> Reserves, IReadOnlyList<NeedObjective> Objectives, DateTimeOffset? Until = null, bool Solo = false);
 
 /// <summary>A mission pack: its missions' ids in the pack's order.</summary>
 public sealed record NeedPack(int Id, string Title, IReadOnlyList<int> Missions);

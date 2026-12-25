@@ -112,7 +112,10 @@ public sealed partial class State
     /// <summary>Rows in the connect reply's inventory.items shape (guid as a string). A placed item keeps its
     /// `position` and `direction` in the metadata under <see cref="POSITION"/> and <see cref="DIRECTION"/>; they leave it
     /// here as the row's own members. The row has no reserve: <see cref="RESERVE"/> is dropped. A hidden lodge stack (<see cref="HIDDEN"/>) is left out unless <paramref name="all"/>.
-    /// A feeder's shown fields are those of the time <paramref name="now"/> (<see cref="Feeders.Refresh"/>).</summary>
+    /// A feeder's shown fields are those of the time <paramref name="now"/> (<see cref="Feeders.Refresh"/>).
+    /// The game reads a `guid` sent as a number, and an integer field or metadata value sent as a float or string, as 0, so keep the JSON types. Rows of all maps are sent: the game skips those outside the loaded one.
+    /// Metadata it needs on a placed item, all integers (other classes have none), so a restore or an edit must keep it: tree stand `tree_shape_key`, `tree_shape_position_x/y/z`; rifle rest `erect_stance`;
+    /// tower `deployable_timestamp`, `is_constructing`; feeder `bait_amount`, `bait_attractiveness`, `penalty_remaining`, `reserve`.</summary>
     public static JsonArray Items(Db con, double now, bool all = false) => new(con.Rows($"SELECT guid, item_id, slot, metadata, units FROM items WHERE account_id = $a AND {(all ? "1" : Shown)} ORDER BY guid").Select(r =>
     {
         var metadata = JsonNode.Parse((string)r[3])!.AsObject();
@@ -640,9 +643,11 @@ public sealed partial class State
     }
 
     /// <summary>SQL of one of the individual `?1`'s rows of kind `?3` before its harvest (the event 3 whose body is `?2`), picked by <paramref name="filter"/> and <paramref name="order"/>. CROSS JOIN fixes the join
-    /// order: the harvest is found once and the rows are read before it. Turned round (the planner does, for a filter on the row id), the harvest is searched again for every later row of the animal number.</summary>
+    /// order: the harvest is found once and the rows are read before it. Turned round (the planner does, for a filter on the row id), the harvest is searched again for every later row of the animal number.
+    /// The harvest is looked for under its own number only, taken from `?2` by the expression of the column `individual`, so the index narrows the search and it finds the same row: not `?1`, which
+    /// is a stored kill's number with the column's INTEGER affinity (a body's "5" is 5 there).</summary>
     internal static string KillRowSql(string filter, string order) =>
-        "WITH k AS (SELECT MAX(id) AS id FROM events WHERE account_id = $a AND event = 3 AND body = ?2)"
+        "WITH k AS (SELECT MAX(id) AS id FROM events WHERE account_id = $a AND event = 3 AND individual IS json_extract(?2, '$.individual') AND body = ?2)"
         + " SELECT events.id, body FROM k CROSS JOIN events WHERE account_id = $a AND event = ?3 AND individual = ?1 AND events.id < k.id"
         + filter + $" ORDER BY {order} LIMIT 1";
 
@@ -2349,6 +2354,7 @@ public sealed partial class State
         var thisLaunch = session is null ? null : Store.LaunchOf(session);
         var hasContent = HasSpeciesContent(account, thisLaunch);  // the launcher reported the game: it has the event's content (ClientSpecies.cs)
         var gameContent = LaunchReport(account, thisLaunch);  // and what it reported for the add-ons (Addons.cs)
+        var version = VersionShown(gameContent.Version, hasContent);  // its content version: what of the event's content it shows (facts `min_content_version`)
         string[] addons = [];  // the hunt's add-ons; a tutorial has none
         var guestHunt = false;  // its set is its host's, whatever the guest's game was started with
         if (tutorial is null)
@@ -2362,6 +2368,8 @@ public sealed partial class State
             var hostRecorded = recorded is null && host is { } h ? HostRecorded(h) : null;
             var configured = Seasonal;  // read once: whether the player plays it and what is decided are about the same event
             var plays = recorded is null && hostRecorded is null && PlaysEvent(configured, host ?? account);
+            if (host is { } capping)  // a guest is sent no newer event content than its host's game has: the hunt's, pinned at his first connect
+                version = Math.Min(version, mpSession is { Game.ContentPinned: true } pinnedGame ? pinnedGame.Game.HostVersion : NewestContentVersion(capping));
             var decidedAt = Clock();
             var decision = recorded ?? hostRecorded ?? Decide(configured, plays, host is { } h2 ? AccountHasSpeciesContent(h2) : hasContent || LaunchPredatesReports(account, session), clientReserve, decidedAt);
             sent = EventOf(decision);  // the event as it was when the hunt decided: an edit of settings.json since reaches new hunts only
@@ -2374,7 +2382,7 @@ public sealed partial class State
                 : mpSession is { Game.ContentPinned: true } hosted ? hosted.Game.Addons : HostAddons(owner, clientReserve, decidedAt);
             if (mpSession is { } hosting && hosting.Game.Host == account && session is not null)  // the host's first connect pins the game's mode, plain included: later connects are served the same
             {
-                var pinned = games.Pin(account, session, hasContent && SendsContent(sent, clientReserve), addons, VersionFor(addons));
+                var pinned = games.Pin(account, session, hasContent && SendsContent(sent, clientReserve, version), addons, Math.Max(VersionFor(addons), hasContent ? EventVersion(sent, clientReserve, version) : 0), hasContent ? version : 0);
                 (hasContent, addons) = (pinned.Content, hidden ? [] : pinned.Addons);
             }
             if (sent is not null)
@@ -2402,11 +2410,11 @@ public sealed partial class State
                 if (Py.L(licensed[i]) != 2)
                     licensed[i] = 1;
         if (tutorial is null)
-            AddNamedAnimals(account, clientReserve + 1L, reply);
+            AddNamedAnimals(account, clientReserve + 1L, reply, version);
         Spawns.Apply(account, reply, TryKey(reserve, out var launched) && reserve is not null ? launched : null,
                      animal => facts.Addons.Values.All(a => facts.Animals[a.Species] != animal || addons.Contains(a.Id)));
         if (sent is not null && hasContent)  // only a game whose launcher reported the content (the connect of any other is the one without it)
-            AddClientSpecies(reply, sent, clientReserve);
+            AddClientSpecies(reply, sent, clientReserve, version);
         return Py.DumpBytes(reply, utf8: true);  // the game draws item, lodge and location names from it, and reads a \uXXXX escape as nothing (#1395); the original sent UTF-8
     }
 
@@ -2463,7 +2471,7 @@ public sealed partial class State
     JsonObject WithDrawn(JsonObject status, SeasonalEvent e)
     {
         var animals = Arr(facts.EventOf(e.Name)?["animals"]).Select(a => Arr(a!["reserves"])).ToArray();
-        var drawn = facts.Reserves.Select(id => id - 1).Where(r => !e.Covers(r) && (EventReserve(e, r) || animals.Any(on => on.Count == 0 || on.Any(x => Py.L(x) == r)))).Order().ToArray();
+        var drawn = facts.Reserves.Select(id => id - 1).Where(r => !e.Covers(r) && (EventReserve(e, r, int.MaxValue) || animals.Any(on => on.Count == 0 || on.Any(x => Py.L(x) == r)))).Order().ToArray();
         if (drawn.Length > 0) status["drawn_reserves"] = new JsonArray([.. drawn.Select(r => (JsonNode?)r)]);
         return status;
     }

@@ -9,7 +9,8 @@ namespace Resurgence.Restore;
 /// <summary>The caps of a backup zip read for restore, all in one place. A zip over any of them is refused.
 /// MaxRatio applies to entries of at least RatioMinBytes (uncompressed bytes per compressed byte). JsonTotalBytes (manifest.json included) and JsonEntryBytes cap the
 /// .json entries that are parsed (a long-played profile's hunt details alone can be 36.6 MB, and grow with every hunt; pictures are bounded by EntryBytes and TotalBytes only).
-/// A JSON entry is read whole and its parsed form stays in memory until the restore is mapped, so the JSON caps are what the server's memory has to carry.</summary>
+/// A JSON entry is read whole and its parsed form stays in memory until the restore is mapped, so the JSON caps are what the server's memory has to carry:
+/// an 82 MB zip of a long-played profile peaked near 300 MB of working set, about 8 times its JSON, so weigh that before raising a JSON cap.</summary>
 public sealed record Limits(int Entries = 100_000, long TotalBytes = 1L << 30, int EntryBytes = 64 << 20, int ManifestBytes = 32 << 20, int JsonDepth = 64,
     int MaxRatio = 100, int RatioMinBytes = 1 << 20, long JsonTotalBytes = 128L << 20, int JsonEntryBytes = 64 << 20)
 {

@@ -164,7 +164,15 @@
   <data name="Settings.CacheGameRunning" xml:space="preserve"><value>Önce oyunu kapatın, ardından önbelleğini temizleyin.</value></data>
   <data name="Settings.CacheFailed" xml:space="preserve"><value>Bazı dosyalar silinemedi. Daha sonra tekrar deneyin.</value></data>
   <data name="Friends.Title" xml:space="preserve"><value>Arkadaşlar ({0})</value></data>
-  <data name="Friends.Search" xml:space="preserve"><value>Diğer avcıları bulun...</value></data>
+  <data name="Friends.Requests" xml:space="preserve"><value>Arkadaşlık istekleri ({0})</value></data>
+  <data name="Friends.Filter" xml:space="preserve"><value>Arkadaşları süz, avcı bul...</value></data>
+  <data name="Friends.Online" xml:space="preserve"><value>Çevrimiçi ({0})</value></data>
+  <data name="Friends.Offline" xml:space="preserve"><value>Çevrimdışı ({0})</value></data>
+  <data name="Friends.Yours" xml:space="preserve"><value>Arkadaşlarınız ({0})</value></data>
+  <data name="Friends.Others" xml:space="preserve"><value>Diğer avcılar ({0})</value></data>
+  <data name="Friends.SendMessageTo" xml:space="preserve"><value>Mesaj gönder: {0}</value></data>
+  <data name="Friends.More" xml:space="preserve"><value>Diğer işlemler: {0}</value></data>
+  <data name="Friends.ViewProfile" xml:space="preserve"><value>Profili görüntüle</value></data>
   <data name="Friends.SendMessage" xml:space="preserve"><value>Mesaj gönder</value></data>
   <data name="Friends.Remove" xml:space="preserve"><value>Kaldır</value></data>
   <data name="Friends.RemoveConfirm" xml:space="preserve"><value>{0} adlı kişiyi arkadaş listenizden kaldırmak istediğinizden emin misiniz?</value></data>
@@ -174,12 +182,8 @@
   <data name="Friends.SearchLimit" xml:space="preserve"><value>Çok sık arama yaptınız. Bir saat sonra tekrar deneyin.</value></data>
   <data name="Friends.SendRequest" xml:space="preserve"><value>Arkadaşlık isteği gönder</value></data>
   <data name="Friends.RequestSent" xml:space="preserve"><value>Arkadaşlık isteği gönderildi</value></data>
-  <data name="Friends.Request" xml:space="preserve"><value>Arkadaşlık isteği {0} / {1}</value></data>
-  <data name="Friends.WantsToBe" xml:space="preserve"><value>{0} sizinle arkadaş olmak istiyor!</value></data>
   <data name="Friends.Accept" xml:space="preserve"><value>Kabul et</value></data>
   <data name="Friends.Decline" xml:space="preserve"><value>Reddet</value></data>
-  <data name="Friends.Previous" xml:space="preserve"><value>Önceki istek</value></data>
-  <data name="Friends.Next" xml:space="preserve"><value>Sonraki istek</value></data>
   <data name="Language.Title" xml:space="preserve"><value>Dilinizi seçin</value></data>
   <data name="Language.English" xml:space="preserve"><value>İngilizce</value></data>
   <data name="Language.French" xml:space="preserve"><value>Fransızca</value></data>
@@ -274,10 +278,12 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Oyun yönetici haklarıyla çalışıyor. Görev Yöneticisi'nden kapatın veya başlatıcıyı yönetici olarak çalıştırın.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Oyun kapatılıyor…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Önceki oyun kapatılıyor…</value></data>
-  <data name="Launch.ContentDownload" xml:space="preserve"><value>Oyun içeriği indiriliyor… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Oyun içeriği indiriliyor… ({0} / {1} MB)</value></data>
   <data name="Launch.ContentFirst" xml:space="preserve"><value>Topluluk içeriği henüz indirilmedi. Bu içerik olmadan etkinlik hayvanları ve diğer eklemeler olmadan oynarsınız ve bunları kullanan avlara katılamazsınız.</value></data>
   <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Onsuz oyna</value></data>
   <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Şimdi oyna, sonra indir</value></data>
+  <data name="Content.Title" xml:space="preserve"><value>Yeni oyun içeriği</value></data>
+  <data name="Content.Paused" xml:space="preserve"><value>Oyun çalışırken duraklatıldı.</value></data>
   <data name="Launch.ContentCheck" xml:space="preserve"><value>Oyun içeriği denetleniyor…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Oyun bulunamadı. Klasörünü ayarlardan kontrol edin.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Oyun başlatılamadı.</value></data>
@@ -1230,6 +1236,7 @@
   <data name="Prof.DownloadGallery" xml:space="preserve"><value>Galeriyi İndir</value></data>
   <data name="Prof.GalleryGenerating" xml:space="preserve"><value>İndirilecek galeri oluşturuluyor</value></data>
   <data name="Prof.GalleryReady" xml:space="preserve"><value>Galeriniz indirmeye hazır!</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Galeri indirmeniz hâlâ hazırlanıyor veya sunucu meşgul. Bir dakika sonra tekrar deneyin.</value></data>
   <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Lütfen pencereyi kapatmayın</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Bu görseli silmek istediğinizden emin misiniz? Bu işlem geri alınamaz!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Avlayan: {0}</value></data>
@@ -1532,7 +1539,7 @@
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Satın aldıktan sonra bu hizmeti doğrudan Günlük Görev sayfasında kullanabilirsiniz:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Hunter Resurgence ile nasıl oynanır</value></data>
   <data name="Download.Need.Title" xml:space="preserve"><value>Neye ihtiyacınız var</value></data>
-  <data name="Download.Need.Text" xml:space="preserve"><value>Windows 10 veya 11 yüklü bir PC, Steam ve Steam kütüphanenizden kurulmuş kendi oyun kopyanız. Hunter Resurgence oyun dosyası içermez: launcher'ı kopyanızı topluluk sunucusuna bağlar.</value></data>
+  <data name="Download.Need.Text" xml:space="preserve"><value>Windows 10 veya 11 yüklü bir PC, Steam ve Steam kütüphanenizden kurulmuş kendi oyun kopyanız. Hunter Resurgence launcher'ı kopyanızı topluluk sunucusuna bağlar.</value></data>
   <data name="Download.Installed" xml:space="preserve"><value>Zaten yüklü mü? Hunter Resurgence'ı Başlat menüsünden açın.</value></data>
   <data name="Download.Step1.Text" xml:space="preserve"><value>Hunter Resurgence başlatıcısını indirin ve çalıştırın. Yalnızca sizin kullanıcınız için kurulur (yönetici sorusu yok), bir kısayol ekler ve kendini günceller.</value></data>
   <data name="Download.Restore.Title" xml:space="preserve"><value>Daha önce oynadınız mı? Profilinizi geri alın</value></data>
@@ -1546,8 +1553,8 @@
   <data name="Settings.Restore" xml:space="preserve"><value>Yedeği geri yükle</value></data>
   <data name="Footer.YourData" xml:space="preserve"><value>Verileriniz</value></data>
   <data name="Restore.Title" xml:space="preserve"><value>Yedeği geri yükle</value></data>
-  <data name="Restore.Intro" xml:space="preserve"><value>Yedekleme aracının oluşturduğu zip dosyasını yükleyin. Bir operatör dosyayı elle kontrol eder ve her şey yolundaysa envanterinizi, cüzdanınızı, becerilerinizi, istatistiklerinizi, başarılarınızı, ödüllerinizi, kayıtlı ekipman setlerinizi ve görevlerinizi bu sunucuda geri yükler.</value></data>
-  <data name="Restore.Hint" xml:space="preserve"><value>Bir yedek yüklemek bu sunucudaki profilinizi değiştirir: eşyalar, cüzdan, beceriler, istatistikler, başarılar, ödüller, kulübeler, kayıtlı ekipman setleri ve görevler. Burada oynadığınız avlar kalır, burada mağazadan satın aldığınız eşyalar da.</value></data>
+  <data name="Restore.Intro" xml:space="preserve"><value>Yedekleme aracının oluşturduğu zip dosyasını yükleyin. Bir operatör dosyayı elle kontrol eder ve her şey yolundaysa envanterinizi, cüzdanınızı, becerilerinizi, istatistiklerinizi, başarılarınızı, kupalarınızı, kayıtlı ekipman setlerinizi ve görevlerinizi bu sunucuda geri yükler.</value></data>
+  <data name="Restore.Hint" xml:space="preserve"><value>Bir yedek yüklemek bu sunucudaki profilinizi değiştirir: eşyalar, cüzdan, istatistikler, başarılar, kupalar, kulübeler, kayıtlı ekipman setleri ve görevler. Burada oynadığınız avlar kalır; burada satın aldığınız, kazandığınız veya size verilen eşyalar ile burada kazandığınız kupalar da kalır. Hiçbir beceri düşmez: her birinde buradaki değerinizle yedekteki değerden yüksek olanı kalır.</value></data>
   <data name="Restore.Rule1" xml:space="preserve"><value>“My account” modunda alınmış bir yedek kullanın. Operatöre, yedeğin oturum açtığınız Steam hesabı için alınıp alınmadığı gösterilir; bu bir ipucudur, kanıt değildir.</value></data>
   <data name="Restore.Rule2" xml:space="preserve"><value>Bir yedek yalnızca bir kez geri yüklenebilir. Bu sunucuda henüz oynamadıysanız hesabınız yedeğin kullanıcı id'sini ve adını alır.</value></data>
   <data name="Restore.Rule3" xml:space="preserve"><value>Her zip dosyası, bir operatörün elle kontrol etmesi için saklanır. Hiçbir şey otomatik geri yüklenmez, bu yüzden biraz zaman alabilir.</value></data>
@@ -1652,7 +1659,7 @@
   <data name="Claim.Yes" xml:space="preserve"><value>evet</value></data>
   <data name="Claim.No" xml:space="preserve"><value>hayır</value></data>
   <data name="Claim.UseName" xml:space="preserve"><value>Eski adımı kullan</value></data>
-  <data name="Claim.Warning" xml:space="preserve"><value>Bu, bu sunucudaki eşyalarınızı, becerilerinizi, başarımlarınızı, kupalarınızı, kulübelerinizi ve kayıtlı ekipman setlerinizi eski profille değiştirir. Burada yaptığınız görevler kalır. Eski profilde kayıtlı ekipman seti ve görev yoktur: eskileri yalnızca kendi yedek zip'inizden gelir. Burada mağazadan satın aldığınız eşyalar ile burada kazandığınız eşyalar ve kupalar kalır. Kendi yedeğinizi zaten geri yüklediyseniz, ondan hiçbir şey değiştirilmez: talep yalnızca yedekte eksik olanı ekler. Burada yaptığınız avlar, vurduklarınız ve fotoğraflar kalır. Yalnızca bir profil geri alabilirsiniz.</value></data>
+  <data name="Claim.Warning" xml:space="preserve"><value>Bu, bu sunucudaki eşyalarınızı, başarımlarınızı, kupalarınızı, kulübelerinizi ve kayıtlı ekipman setlerinizi eski profille değiştirir. Cüzdanınız ve burada yaptığınız görevler kalır. Eski profilde kayıtlı ekipman seti ve görev yoktur: eskileri yalnızca kendi yedek zip'inizden gelir. Burada satın aldığınız, kazandığınız veya size verilen eşyalar ile burada kazandığınız kupalar kalır. Hiçbir beceri düşmez: her birinde buradaki değerinizle eski profildeki değerden yüksek olanı kalır. Kendi yedeğinizi zaten geri yüklediyseniz, ondan hiçbir şey değiştirilmez: talep yalnızca yedekte eksik olanı ekler. Burada yaptığınız avlar, vurduklarınız ve fotoğraflar kalır. Yalnızca bir profil geri alabilirsiniz.</value></data>
   <data name="Claim.Button" xml:space="preserve"><value>Bu profili geri al</value></data>
   <data name="Claim.State.waiting" xml:space="preserve"><value>{0} için talebiniz ({1} tarihli) bir operatörü bekliyor.</value></data>
   <data name="Claim.State.restored" xml:space="preserve"><value>Eski profiliniz {0} geri yüklendi ({1}).</value></data>

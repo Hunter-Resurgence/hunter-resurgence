@@ -121,7 +121,8 @@ public sealed class CaseSource
 
 /// <summary>The two sources of cases, each loaded on first use. `sample`: the invented catalogue of server/Server.Tests/mission-cases (`catalogue.json`, an application fragment over the test
 /// fixture's, its `mission_rules.json` and its `cases/`), committed so CI proves the runner. `real`: the operator's catalogue and the real cases, never committed here: MISSION_CASES is the folder of
-/// case files, MISSION_CATALOGUE the catalogue's application JSON, MISSION_RULES the operator's mission_rules.json (optional: without it the reader's rules alone).</summary>
+/// case files, MISSION_CATALOGUE the catalogue's application JSON, MISSION_RULES the operator's mission_rules.json (optional: without it the reader's rules alone).
+/// Never name a sample ammunition `Test` plus a generic word (`Test Arrows`): the reader drops the word, so every title that says "test" would name it.</summary>
 public sealed class MissionCaseSources : IDisposable
 {
     public static readonly string SampleDir = Path.Combine(AppContext.BaseDirectory, "mission-cases");
@@ -163,7 +164,8 @@ public sealed class MissionCaseSources : IDisposable
 }
 
 /// <summary>Every mission objective's cases (docs/mission-cases.md), authored from its wording: a scenario that must finish it, others that must too and near misses that must not, each played on a
-/// fresh account through the real engine against the catalogue's rules. A known disagreement is reported, not failed; one that agrees again fails until its mark is removed.</summary>
+/// fresh account through the real engine against the catalogue's rules. A known disagreement is reported, not failed; one that agrees again fails until its mark is removed.
+/// Gap: a harvest skinned by another member of the session cannot be a case, because it needs a second account in the same game with both sending heartbeats.</summary>
 public abstract class MissionCaseBase : MissionTestBase, IClassFixture<MissionCaseSources>
 {
     protected readonly MissionCaseSources sources;
@@ -547,7 +549,9 @@ public abstract class MissionCaseBase : MissionTestBase, IClassFixture<MissionCa
             e7["population"] = c.Population(species, at, mission, objectiveNow);
         var family = Scoring.FAMILY.GetValueOrDefault((int)scored);
         var weighed = family is "weight_lb" or "weight_kg" or "weight_g" or "weight_mg" or "turkey" or "tusks";
-        var measured = step["score"] is not null && family is not null && !weighed && family != "skull";  // antlers, horns, a tail: a trophy measured to the score
+        // antlers, horns, a tail: a trophy measured to the score. A doe, cow or hen is measured too though the game gives her none, so a gender near miss leaves `score` out
+        // (unless the title's gender word already refuses her).
+        var measured = step["score"] is not null && family is not null && !weighed && family != "skull";
         if (measured && (step["beard"] ?? step["spurs"] ?? step["tusks"]) is not null)
             throw new InvalidDataException("a measured trophy's `score` with a beard, spurs or tusks is not expressible");
         var rack = measured || step["points"] is not null || step["abnormal"] is not null;

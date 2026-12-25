@@ -1,32 +1,47 @@
-/* never below the window, and not the whole page in a tall one: a request, the title and the search field stay, the names scroll under them (#2364). The popup itself scrolls only in a window too short for those and two names */
+/* never below the window, and not the whole page in a tall one: the requests, the title and the search field stay, the names scroll under them (#2364). The popup itself scrolls only in a window too short for those and two names */
 .friends-dropdown { display: flex; flex-direction: column; width: 400px; max-width: calc(100% - 2px); min-height: min(350px, 100dvh - var(--h-statusbar) - 9px); max-height: min(600px, 100dvh - var(--h-statusbar) - 9px); overflow-y: auto; overscroll-behavior: contain; background: var(--bg-dropdown); box-shadow: var(--shadow-dropdown); border: 1px solid var(--line); border-top: 0; text-align: left; font-size: 14px; }
 .requests, .top { flex: none; }
-.results { display: contents; }
 .top { padding: 12px 10px 10px; background: var(--surface-2); }
-.title { margin-bottom: 8px; color: var(--text-2); line-height: 20px; }
+.title { margin: 0 0 8px; color: var(--text-2); font: inherit; line-height: 20px; }
 .search { position: relative; }
 .search ::deep .icon { position: absolute; left: 9px; top: 8px; color: var(--text-2); }
 .search input { width: 100%; height: 30px; padding: 0 8px 0 28px; }
+/* the popup's own lists only: the row menu keeps .pop's spacing, and the margin that centres it in an old browser */
+.requests ul, .list, .others { margin: 0; padding: 0; list-style: none; }
+/* every request is visible at once; from the fourth they scroll, so that the friends keep their room */
+.requests { padding: 10px 10px 4px; background: var(--surface-2); border-bottom: 1px solid var(--line-3); }
+.requests ul { max-height: 136px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
 /* the scroll padding keeps the focus ring of the row the Tab key brings in clear of the edge */
-.list { min-height: 96px; margin: 0; padding: 0 10px; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 8px; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; list-style: none; background: var(--bg-dropdown); }
-/* on a narrow screen the buttons take a line of their own instead of running out of the popup */
-.list li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid #2c2c2c; }
-.handle { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; color: var(--accent); }
-.online { width: 7px; height: 7px; margin-left: -4px; border-radius: 50%; background: var(--online-2); }
-.buttons { margin-left: auto; white-space: nowrap; }
-.btn { padding: 2px 5px; font-size: var(--fs-btn-sm); line-height: 16px; font-weight: 500; }
-.empty { color: var(--fg-muted); }
-.results .title { margin: 5px 10px 15px; }
-.notice { margin: 0 10px; padding: 10px; background: #d9edf7; color: #3a87ad; text-align: center; border-radius: var(--radius); }
-.cycle-bar { display: flex; align-items: center; justify-content: space-between; }
-.cycle-bar .title { margin: 0; }
-.cycle { padding: 0 10px; border: 0; background: none; color: #ccc; font: inherit; cursor: pointer; }
-.cycle:hover { color: #fff; }
-.cycle.left ::deep .icon { transform: scaleX(-1); }
-.request { padding: 10px; overflow: hidden; }
-.request ::deep .asset-slot { float: left; margin-right: 10px; }
-.request .handle { display: block; line-height: 40px; }
-.request .content { clear: both; padding: 10px 0; }
-.request .content a { color: var(--accent); }
+.scroll { flex: 1 1 auto; min-height: 96px; padding: 0 10px; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 8px; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
+.group { display: flex; align-items: center; gap: 6px; margin: 0; padding: 8px 0 3px; color: var(--text-2); font-size: 12px; font-weight: 500; line-height: 16px; }
+.mark { box-sizing: border-box; width: 7px; height: 7px; border-radius: 50%; }
+.mark.on { background: var(--online-2); }
+.mark.off { border: 1px solid currentColor; }
+.requests li, .list > li, .others li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #2c2c2c; }
+.pic { position: relative; display: flex; }
+.online { position: absolute; right: -3px; bottom: -3px; width: 9px; height: 9px; border: 2px solid var(--bg-dropdown); border-radius: 50%; background: var(--online-2); }
+.handle { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; color: var(--accent); }
+.btn { flex: none; padding: 2px 5px; font-size: var(--fs-btn-sm); line-height: 16px; font-weight: 500; }
+.act { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 30px; height: 28px; font-size: 14px; }
 .answer { display: flex; gap: 6px; }
-.answer .btn { padding: 2px 5px; font-size: var(--fs-btn-sm); line-height: 16px; font-weight: 500; }
+/* a long request button (German) takes a line of its own instead of squeezing the name away */
+.others li { flex-wrap: wrap; }
+.others .handle { flex-basis: 90px; }
+.others .btn { margin-left: auto; }
+/* opens leftwards from its button, which is at the popup's right edge */
+.menu { border: 1px solid var(--line-3); box-shadow: var(--shadow-dropdown); }
+@supports (top: anchor(bottom)) { .menu { left: auto; right: anchor(right); } }
+.menu a { display: block; padding: 3px 20px; color: var(--fg-muted); line-height: 20px; }
+.menu button:disabled { opacity: .65; cursor: default; }
+.menu a:hover, .menu a:focus-visible { background: var(--accent); color: #fff; outline: 0; text-decoration: none; }
+.empty { margin: 0; padding: 10px 0; color: var(--fg-muted); }
+.notice { margin: 8px 0; padding: 10px; background: #d9edf7; color: #3a87ad; text-align: center; border-radius: var(--radius); }
+.failed { flex: none; margin: 8px 10px 0; }
+.sr { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* phones and small tablets on the website (#1794): 44 px touch targets, and three requests of that height still show whole */
+@media (max-width: 899px) {
+    .web .btn { min-height: 44px; }
+    .web .act { width: 44px; height: 44px; }
+    .web .menu a, .web .menu button { padding-block: 12px; }
+    .web .requests ul { max-height: 171px; }
+}

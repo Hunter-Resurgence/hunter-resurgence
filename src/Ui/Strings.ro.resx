@@ -164,7 +164,15 @@
   <data name="Settings.CacheGameRunning" xml:space="preserve"><value>Închideți mai întâi jocul, apoi goliți memoria cache a acestuia.</value></data>
   <data name="Settings.CacheFailed" xml:space="preserve"><value>Unele fișiere nu au putut fi șterse. Încercați din nou mai târziu.</value></data>
   <data name="Friends.Title" xml:space="preserve"><value>Prieteni ({0})</value></data>
-  <data name="Friends.Search" xml:space="preserve"><value>Găsiți alți vânători...</value></data>
+  <data name="Friends.Requests" xml:space="preserve"><value>Cereri de prietenie ({0})</value></data>
+  <data name="Friends.Filter" xml:space="preserve"><value>Filtrați prietenii, găsiți vânători...</value></data>
+  <data name="Friends.Online" xml:space="preserve"><value>Online ({0})</value></data>
+  <data name="Friends.Offline" xml:space="preserve"><value>Offline ({0})</value></data>
+  <data name="Friends.Yours" xml:space="preserve"><value>Prietenii dvs. ({0})</value></data>
+  <data name="Friends.Others" xml:space="preserve"><value>Alți vânători ({0})</value></data>
+  <data name="Friends.SendMessageTo" xml:space="preserve"><value>Trimiteți mesaj lui {0}</value></data>
+  <data name="Friends.More" xml:space="preserve"><value>Mai multe acțiuni pentru {0}</value></data>
+  <data name="Friends.ViewProfile" xml:space="preserve"><value>Vedeți profilul</value></data>
   <data name="Friends.SendMessage" xml:space="preserve"><value>Trimiteți mesaj</value></data>
   <data name="Friends.Remove" xml:space="preserve"><value>Eliminați</value></data>
   <data name="Friends.RemoveConfirm" xml:space="preserve"><value>Sigur doriți să eliminați utilizatorul {0} din lista de prieteni?</value></data>
@@ -174,12 +182,8 @@
   <data name="Friends.SearchLimit" xml:space="preserve"><value>Ați căutat prea des. Încercați din nou peste o oră.</value></data>
   <data name="Friends.SendRequest" xml:space="preserve"><value>Trimiteți o cerere de prietenie</value></data>
   <data name="Friends.RequestSent" xml:space="preserve"><value>Cerere de prietenie trimisă</value></data>
-  <data name="Friends.Request" xml:space="preserve"><value>Cererea de prietenie {0} din {1}</value></data>
-  <data name="Friends.WantsToBe" xml:space="preserve"><value>{0} vrea să fie prietenul dvs.!</value></data>
   <data name="Friends.Accept" xml:space="preserve"><value>Acceptați</value></data>
   <data name="Friends.Decline" xml:space="preserve"><value>Refuzați</value></data>
-  <data name="Friends.Previous" xml:space="preserve"><value>Cererea anterioară</value></data>
-  <data name="Friends.Next" xml:space="preserve"><value>Cererea următoare</value></data>
   <data name="Language.Title" xml:space="preserve"><value>Selectați limba</value></data>
   <data name="Language.English" xml:space="preserve"><value>Engleză</value></data>
   <data name="Language.French" xml:space="preserve"><value>Franceză</value></data>
@@ -274,10 +278,12 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Jocul rulează cu drepturi de administrator. Închideți-l din Task Manager sau porniți launcherul ca administrator.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Se închide jocul…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Se închide jocul anterior…</value></data>
-  <data name="Launch.ContentDownload" xml:space="preserve"><value>Se descarcă conținutul jocului… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Se descarcă conținutul jocului… ({0} / {1} MB)</value></data>
   <data name="Launch.ContentFirst" xml:space="preserve"><value>Conținutul comunității nu este încă descărcat. Fără el, veți juca fără animalele de eveniment și alte adăugiri și nu vă puteți alătura vânătorilor care le folosesc.</value></data>
   <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Jucați fără el</value></data>
   <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Jucați acum, descărcați mai târziu</value></data>
+  <data name="Content.Title" xml:space="preserve"><value>Conținut nou pentru joc</value></data>
+  <data name="Content.Paused" xml:space="preserve"><value>În pauză cât timp rulează jocul.</value></data>
   <data name="Launch.ContentCheck" xml:space="preserve"><value>Se verifică conținutul jocului…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Jocul nu a fost găsit. Verificați folderul lui în setări.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Jocul nu a putut fi pornit.</value></data>
@@ -1230,6 +1236,7 @@
   <data name="Prof.DownloadGallery" xml:space="preserve"><value>Descărcați galeria</value></data>
   <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Se generează galeria pentru descărcare</value></data>
   <data name="Prof.GalleryReady" xml:space="preserve"><value>Galeria dvs. este gata de descărcat!</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Descărcarea galeriei dvs. este încă în pregătire sau serverul este ocupat. Încercați din nou peste un minut.</value></data>
   <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Nu închideți fereastra</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Sigur doriți să ștergeți această imagine? Acțiunea nu poate fi anulată!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Doborât de {0}</value></data>
@@ -1532,7 +1539,7 @@
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>După achiziție, veți putea folosi acest serviciu direct din pagina MZ:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Cum jucați pe Hunter Resurgence</value></data>
   <data name="Download.Need.Title" xml:space="preserve"><value>De ce aveți nevoie</value></data>
-  <data name="Download.Need.Text" xml:space="preserve"><value>Un PC cu Windows 10 sau 11, Steam și propria copie a jocului, instalată din biblioteca Steam. Hunter Resurgence nu conține fișiere ale jocului: launcherul său conectează copia dvs. la serverul comunității.</value></data>
+  <data name="Download.Need.Text" xml:space="preserve"><value>Un PC cu Windows 10 sau 11, Steam și propria copie a jocului, instalată din biblioteca Steam. Launcherul Hunter Resurgence conectează copia dvs. la serverul comunității.</value></data>
   <data name="Download.Installed" xml:space="preserve"><value>L-ați instalat deja? Porniți Hunter Resurgence din meniul Start.</value></data>
   <data name="Download.Step1.Text" xml:space="preserve"><value>Descărcați launcherul Hunter Resurgence și rulați-l. Se instalează doar pentru utilizatorul dvs. (fără cerere de administrator), adaugă o scurtătură și se actualizează singur.</value></data>
   <data name="Download.Restore.Title" xml:space="preserve"><value>Ați mai jucat? Recuperați-vă profilul</value></data>
@@ -1547,7 +1554,7 @@
   <data name="Footer.YourData" xml:space="preserve"><value>Datele dvs.</value></data>
   <data name="Restore.Title" xml:space="preserve"><value>Restaurați backup-ul</value></data>
   <data name="Restore.Intro" xml:space="preserve"><value>Încărcați zip-ul creat de instrumentul de backup. Un operator îl verifică manual și, dacă totul este în regulă, vă restaurează pe acest server inventarul, portofelul, abilitățile, statisticile, realizările, trofeele, seturile de echipament salvate și misiunile.</value></data>
-  <data name="Restore.Hint" xml:space="preserve"><value>Încărcarea unui backup vă înlocuiește profilul de pe acest server: obiectele, portofelul, abilitățile, statisticile, realizările, trofeele, cabanele, seturile de echipament salvate și misiunile. Vânătorile jucate aici rămân, la fel și obiectele cumpărate aici din magazin.</value></data>
+  <data name="Restore.Hint" xml:space="preserve"><value>Încărcarea unui backup vă înlocuiește profilul de pe acest server: obiectele, portofelul, statisticile, realizările, trofeele, cabanele, seturile de echipament salvate și misiunile. Vânătorile jucate aici rămân, la fel și obiectele cumpărate, câștigate sau primite aici și trofeele câștigate aici. Nicio abilitate nu scade: la fiecare rămâne valoarea mai mare dintre a dvs. de aici și cea din backup.</value></data>
   <data name="Restore.Rule1" xml:space="preserve"><value>Folosiți un backup creat în modul „My account”. Operatorului i se arată dacă a fost creat pentru contul Steam cu care v-ați conectat; este un indiciu, nu o dovadă.</value></data>
   <data name="Restore.Rule2" xml:space="preserve"><value>Un backup poate fi restaurat o singură dată. Dacă nu ați jucat încă pe acest server, contul dvs. preia apoi ID-ul de utilizator și numele din backup.</value></data>
   <data name="Restore.Rule3" xml:space="preserve"><value>Fiecare zip este păstrat pentru ca un operator să îl verifice manual. Nimic nu este restaurat automat, așa că poate dura ceva timp.</value></data>
@@ -1652,7 +1659,7 @@
   <data name="Claim.Yes" xml:space="preserve"><value>da</value></data>
   <data name="Claim.No" xml:space="preserve"><value>nu</value></data>
   <data name="Claim.UseName" xml:space="preserve"><value>Folosiți vechiul meu nume</value></data>
-  <data name="Claim.Warning" xml:space="preserve"><value>Aceasta înlocuiește obiectele, abilitățile, realizările, trofeele, cabanele și seturile de echipament salvate de pe acest server cu vechiul profil. Misiunile făcute aici rămân. Vechiul profil nu are seturi de echipament salvate sau misiuni: cele vechi revin doar din propriul zip de backup. Obiectele cumpărate aici din magazin, precum și obiectele și trofeele câștigate aici, rămân. Dacă ați restaurat deja propria copie de rezervă, nimic din ea nu este înlocuit: revendicarea adaugă doar ce lipsește din copie. Vânătorile, doborârile și pozele făcute aici rămân. Puteți revendica un singur profil.</value></data>
+  <data name="Claim.Warning" xml:space="preserve"><value>Aceasta înlocuiește obiectele, realizările, trofeele, cabanele și seturile de echipament salvate de pe acest server cu vechiul profil. Portofelul dvs. și misiunile făcute aici rămân. Vechiul profil nu are seturi de echipament salvate sau misiuni: cele vechi revin doar din propriul zip de backup. Obiectele cumpărate, câștigate sau primite aici, precum și trofeele câștigate aici, rămân. Nicio abilitate nu scade: la fiecare rămâne valoarea mai mare dintre a dvs. de aici și cea din vechiul profil. Dacă ați restaurat deja propria copie de rezervă, nimic din ea nu este înlocuit: revendicarea adaugă doar ce lipsește din copie. Vânătorile, doborârile și pozele făcute aici rămân. Puteți revendica un singur profil.</value></data>
   <data name="Claim.Button" xml:space="preserve"><value>Revendicați acest profil</value></data>
   <data name="Claim.State.waiting" xml:space="preserve"><value>Cererea dvs. pentru {0} (făcută {1}) așteaptă un operator.</value></data>
   <data name="Claim.State.restored" xml:space="preserve"><value>Vechiul profil {0} a fost restaurat ({1}).</value></data>

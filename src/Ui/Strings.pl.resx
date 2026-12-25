@@ -164,7 +164,15 @@
   <data name="Settings.CacheGameRunning" xml:space="preserve"><value>Najpierw zamknij grę, a potem wyczyść jej pamięć podręczną.</value></data>
   <data name="Settings.CacheFailed" xml:space="preserve"><value>Nie udało się usunąć niektórych plików. Spróbuj ponownie później.</value></data>
   <data name="Friends.Title" xml:space="preserve"><value>Znajomi ({0})</value></data>
-  <data name="Friends.Search" xml:space="preserve"><value>Znajdź innych myśliwych...</value></data>
+  <data name="Friends.Requests" xml:space="preserve"><value>Zaproszenia do znajomych ({0})</value></data>
+  <data name="Friends.Filter" xml:space="preserve"><value>Filtruj znajomych, szukaj myśliwych...</value></data>
+  <data name="Friends.Online" xml:space="preserve"><value>Online ({0})</value></data>
+  <data name="Friends.Offline" xml:space="preserve"><value>Offline ({0})</value></data>
+  <data name="Friends.Yours" xml:space="preserve"><value>Twoi znajomi ({0})</value></data>
+  <data name="Friends.Others" xml:space="preserve"><value>Inni myśliwi ({0})</value></data>
+  <data name="Friends.SendMessageTo" xml:space="preserve"><value>Wyślij wiadomość: {0}</value></data>
+  <data name="Friends.More" xml:space="preserve"><value>Więcej działań: {0}</value></data>
+  <data name="Friends.ViewProfile" xml:space="preserve"><value>Zobacz profil</value></data>
   <data name="Friends.SendMessage" xml:space="preserve"><value>Wyślij wiadomość</value></data>
   <data name="Friends.Remove" xml:space="preserve"><value>Usuń</value></data>
   <data name="Friends.RemoveConfirm" xml:space="preserve"><value>Czy na pewno chcesz usunąć z listy znajomych użytkownika: {0}?</value></data>
@@ -174,12 +182,8 @@
   <data name="Friends.SearchLimit" xml:space="preserve"><value>Wyszukiwano zbyt często. Spróbuj ponownie za godzinę.</value></data>
   <data name="Friends.SendRequest" xml:space="preserve"><value>Wyślij zaproszenie</value></data>
   <data name="Friends.RequestSent" xml:space="preserve"><value>Zaproszenie wysłane</value></data>
-  <data name="Friends.Request" xml:space="preserve"><value>Zaproszenie do znajomych {0} z {1}</value></data>
-  <data name="Friends.WantsToBe" xml:space="preserve"><value>{0} chce być Twoim znajomym!</value></data>
   <data name="Friends.Accept" xml:space="preserve"><value>Akceptuj</value></data>
   <data name="Friends.Decline" xml:space="preserve"><value>Odrzuć</value></data>
-  <data name="Friends.Previous" xml:space="preserve"><value>Poprzednie zaproszenie</value></data>
-  <data name="Friends.Next" xml:space="preserve"><value>Następne zaproszenie</value></data>
   <data name="Language.Title" xml:space="preserve"><value>Wybierz język</value></data>
   <data name="Language.English" xml:space="preserve"><value>Angielski</value></data>
   <data name="Language.French" xml:space="preserve"><value>Francuski</value></data>
@@ -274,10 +278,12 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Gra działa z uprawnieniami administratora. Zamknij ją w Menedżerze zadań lub uruchom launcher jako administrator.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Zamykanie gry…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Zamykanie poprzedniej gry…</value></data>
-  <data name="Launch.ContentDownload" xml:space="preserve"><value>Pobieranie zawartości gry… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Pobieranie zawartości gry… ({0} / {1} MB)</value></data>
   <data name="Launch.ContentFirst" xml:space="preserve"><value>Zawartość społeczności nie została jeszcze pobrana. Bez niej zagrasz bez zwierząt z wydarzeń i innych dodatków i nie dołączysz do polowań, które z nich korzystają.</value></data>
   <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Graj bez niej</value></data>
   <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Graj teraz, pobierz później</value></data>
+  <data name="Content.Title" xml:space="preserve"><value>Nowa zawartość gry</value></data>
+  <data name="Content.Paused" xml:space="preserve"><value>Wstrzymane, dopóki gra jest uruchomiona.</value></data>
   <data name="Launch.ContentCheck" xml:space="preserve"><value>Sprawdzanie zawartości gry…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Nie znaleziono gry. Sprawdź jej folder w ustawieniach.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Nie udało się uruchomić gry.</value></data>
@@ -1230,6 +1236,7 @@
   <data name="Prof.DownloadGallery" xml:space="preserve"><value>Pobierz galerię</value></data>
   <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Przygotowywanie galerii do pobrania</value></data>
   <data name="Prof.GalleryReady" xml:space="preserve"><value>Twoja galeria jest gotowa do pobrania!</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Twoja galeria jest jeszcze przygotowywana do pobrania lub serwer jest zajęty. Spróbuj ponownie za minutę.</value></data>
   <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Nie zamykaj tego okna</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Czy na pewno chcesz usunąć to zdjęcie? Tej czynności nie można cofnąć!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Upolowane przez {0}</value></data>
@@ -1532,7 +1539,7 @@
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Po zakupie usługę możesz wykorzystać bezpośrednio na stronie MD:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Jak grać na Hunter Resurgence</value></data>
   <data name="Download.Need.Title" xml:space="preserve"><value>Czego potrzebujesz</value></data>
-  <data name="Download.Need.Text" xml:space="preserve"><value>Komputera z Windows 10 lub 11, Steama i własnej kopii gry, zainstalowanej z biblioteki Steam. Hunter Resurgence nie zawiera plików gry: jego launcher łączy twoją kopię z serwerem społeczności.</value></data>
+  <data name="Download.Need.Text" xml:space="preserve"><value>Komputera z Windows 10 lub 11, Steama i własnej kopii gry, zainstalowanej z biblioteki Steam. Launcher Hunter Resurgence łączy twoją kopię z serwerem społeczności.</value></data>
   <data name="Download.Installed" xml:space="preserve"><value>Już zainstalowane? Uruchom Hunter Resurgence z menu Start.</value></data>
   <data name="Download.Step1.Text" xml:space="preserve"><value>Pobierz launcher Hunter Resurgence i uruchom go. Instaluje się tylko dla twojego użytkownika (bez pytania o uprawnienia administratora), dodaje skrót i sam się aktualizuje.</value></data>
   <data name="Download.Restore.Title" xml:space="preserve"><value>Grałeś wcześniej? Odzyskaj swój profil</value></data>
@@ -1547,7 +1554,7 @@
   <data name="Footer.YourData" xml:space="preserve"><value>Twoje dane</value></data>
   <data name="Restore.Title" xml:space="preserve"><value>Przywróć kopię zapasową</value></data>
   <data name="Restore.Intro" xml:space="preserve"><value>Prześlij plik zip utworzony przez narzędzie do kopii zapasowej. Operator sprawdza go ręcznie i, jeśli wszystko jest w porządku, przywraca na tym serwerze Twój ekwipunek, portfel, umiejętności, statystyki, osiągnięcia, trofea, zapisane zestawy wyposażenia i misje.</value></data>
-  <data name="Restore.Hint" xml:space="preserve"><value>Przesłanie kopii zapasowej zastępuje Twój profil na tym serwerze: przedmioty, portfel, umiejętności, statystyki, osiągnięcia, trofea, chaty, zapisane zestawy wyposażenia i misje. Polowania rozegrane tutaj zostają, tak samo jak przedmioty kupione tutaj w sklepie.</value></data>
+  <data name="Restore.Hint" xml:space="preserve"><value>Przesłanie kopii zapasowej zastępuje Twój profil na tym serwerze: przedmioty, portfel, statystyki, osiągnięcia, trofea, chaty, zapisane zestawy wyposażenia i misje. Polowania rozegrane tutaj zostają, tak samo jak przedmioty kupione, zdobyte lub otrzymane tutaj oraz trofea zdobyte tutaj. Żadna umiejętność nie spada: w każdej zostaje wyższa z wartości Twojej tutaj i tej z kopii.</value></data>
   <data name="Restore.Rule1" xml:space="preserve"><value>Użyj kopii utworzonej w trybie „My account”. Operator widzi, czy powstała dla konta Steam, na które się zalogowano; to wskazówka, nie dowód.</value></data>
   <data name="Restore.Rule2" xml:space="preserve"><value>Kopię można przywrócić raz. Jeśli nie grano jeszcze na tym serwerze, konto otrzyma wtedy id użytkownika i nazwę z kopii.</value></data>
   <data name="Restore.Rule3" xml:space="preserve"><value>Każdy plik zip jest przechowywany do ręcznego sprawdzenia przez operatora. Nic nie jest przywracane automatycznie, więc może to chwilę potrwać.</value></data>
@@ -1652,7 +1659,7 @@
   <data name="Claim.Yes" xml:space="preserve"><value>tak</value></data>
   <data name="Claim.No" xml:space="preserve"><value>nie</value></data>
   <data name="Claim.UseName" xml:space="preserve"><value>Użyj mojej starej nazwy</value></data>
-  <data name="Claim.Warning" xml:space="preserve"><value>Zastąpi to Twoje przedmioty, umiejętności, osiągnięcia, trofea, chaty i zapisane zestawy wyposażenia na tym serwerze starym profilem. Misje wykonane tutaj zostają. Stary profil nie ma zapisanych zestawów wyposażenia ani misji: stare wracają tylko z Twojego własnego zipa z kopią zapasową. Przedmioty kupione tutaj w sklepie oraz przedmioty i trofea zdobyte tutaj zostają. Jeśli Twoja własna kopia zapasowa została już przywrócona, nic z niej nie zostanie zastąpione: odzyskanie dodaje tylko to, czego w kopii brakuje. Polowania, upolowane zwierzęta i zdjęcia wykonane tutaj zostają. Możesz odzyskać tylko jeden profil.</value></data>
+  <data name="Claim.Warning" xml:space="preserve"><value>Zastąpi to Twoje przedmioty, osiągnięcia, trofea, chaty i zapisane zestawy wyposażenia na tym serwerze starym profilem. Twój portfel i misje wykonane tutaj zostają. Stary profil nie ma zapisanych zestawów wyposażenia ani misji: stare wracają tylko z Twojego własnego zipa z kopią zapasową. Przedmioty kupione, zdobyte lub otrzymane tutaj oraz trofea zdobyte tutaj zostają. Żadna umiejętność nie spada: w każdej zostaje wyższa z wartości Twojej tutaj i tej ze starego profilu. Jeśli Twoja własna kopia zapasowa została już przywrócona, nic z niej nie zostanie zastąpione: odzyskanie dodaje tylko to, czego w kopii brakuje. Polowania, upolowane zwierzęta i zdjęcia wykonane tutaj zostają. Możesz odzyskać tylko jeden profil.</value></data>
   <data name="Claim.Button" xml:space="preserve"><value>Odzyskaj ten profil</value></data>
   <data name="Claim.State.waiting" xml:space="preserve"><value>Twój wniosek dla {0} (złożony {1}) czeka na operatora.</value></data>
   <data name="Claim.State.restored" xml:space="preserve"><value>Twój stary profil {0} został przywrócony ({1}).</value></data>

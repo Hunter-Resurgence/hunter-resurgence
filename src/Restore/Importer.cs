@@ -159,7 +159,8 @@ public static class Importer
                 ("friends", "/v1/User/friendslist", false), ("hunts", "/v1/Expedition/list", false),
             })
                 if (!All(endpoint).Any()) Missing(part, ownOnly);
-            // format 2: listed hunts whose reply was not saved. v0.4.0 also wrote "total" (a window count of the list, not the player's hunts) and could flag saved == listed: not a gap
+            // format 2: listed hunts whose reply was not saved. v0.4.0 also wrote "total" (a window count of the list, not the player's hunts) and could flag saved == listed: not a gap.
+            // v0.5.0 wrote no `checks` when a list page failed but every hunt of the other pages was saved: then only the failed requests show that hunts are missing.
             if (Obj(m["checks"], "the manifest's checks")?["hunts"] is JsonObject h && Int(h["saved"]) is { } hs && Int(h["listed"]) is { } hl)
                 if (h["list_failed"] is JsonValue lf && lf.TryGetValue<bool>(out var cut) && cut) missing.Add($"hunts: the hunt list did not load completely ({hs} of the {hl} listed were saved)");
                 else if (hs < hl) missing.Add($"hunts: {hs} of the {hl} in the hunt list were saved");
