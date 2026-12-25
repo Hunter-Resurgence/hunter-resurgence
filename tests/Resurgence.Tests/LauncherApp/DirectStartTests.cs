@@ -882,6 +882,74 @@ public class DirectStartTests
         Assert.Equal((early, router), (exit.Early, exit.Router));
     }
 
+    /// <summary>A hunt's heartbeats as the netlog has them: an answer's status, after a 0 the error the game logs (t: time-out, s: 12175, c: refused, n: name not found), F: the game gave up.</summary>
+    static string Heartbeats(string beats) => string.Concat(beats.Split(' ').Select(b => b == "F" ? "12:14:00.000\tSTATUS_HEARTBEAT_FAILED\n"
+        : $"12:13:00.000\tV1 -> POST https://{Host}/v1/json/client/heartbeat\n12:14:00.000\tV1 <- {b.TrimEnd('t', 's', 'c', 'n')}: https://{Host}/v1/json/client/heartbeat | body: \n" + b[^1] switch
+        {
+            't' => "12:14:00.000\tERROR_WINHTTP_TIMEOUT\n",
+            's' => "12:14:00.000\tERROR_WINHTTP: 12175\n",
+            'c' => "12:14:00.000\tERROR_WINHTTP_CANNOT_CONNECT\n",
+            'n' => "12:14:00.000\tERROR_WINHTTP: 12007\n",
+            _ => "",
+        }));
+
+    // #1662: a hunt that connected and then lost its heartbeats gets the network advice only for time-outs and broken secure connections
+    [Theory]
+    [InlineData("200 0t 0t 0t F", 0, "timeout")]
+    [InlineData("200 0s 0s 0s F", 0, "timeout")]
+    [InlineData("200 0t 0s 0t F 0t F", 0, "timeout")]
+    [InlineData("200 0c 0c 0c F", 0, null)] // a router, Wi-Fi or wake-up drop
+    [InlineData("200 0n 0n 0n F", 0, null)]
+    [InlineData("200 0t 0t 0t F 0c", 0, null)]
+    [InlineData("200 200", 0, null)] // a normal end
+    [InlineData("200 0t 200 0t 200", 0, null)] // failures the game got over
+    [InlineData("200 0t 0t 0t F 200", 0, null)] // it gave up, then got an answer and carried on
+    [InlineData("200 502 502 502 F", 0, null)] // the server restarts
+    [InlineData("200 502 502 0t F", 0, null)]
+    [InlineData("200 0t 0t 0t F 503", 0, null)]
+    [InlineData("200 403 403 403 F", 0, null)] // the server ends the session
+    [InlineData("200 0t 0t 0t F", -1073741819, null)] // a crash has its own advice
+    public async Task AHuntEndedByUnansweredHeartbeatsGetsTheNetworkAdvice(string beats, int code, string? direct)
+    {
+        using var pc = new Pc();
+        pc.Direct = () => pc.Session(200, code, Heartbeats(beats));
+        var b = pc.Bridge(earlyWithin: TimeSpan.Zero);
+        Assert.True(b.StartGame("srv://x").Ok);
+        Assert.Equal(direct, (await b.WhenGameExitsAsync())!.Direct);
+        var run = pc.History.Load()[^1];
+        Assert.Equal("true", run.Connected);
+        Assert.Equal(direct is not null, run.ConnectEvidence!.Contains("STATUS_HEARTBEAT_FAILED"));
+    }
+
+    // a server that hangs ends every hunt with time-outs: no VPN advice while it does not answer the launcher either
+    [Fact]
+    public async Task AHeartbeatEndWithAServerThatDoesNotAnswerSaysSo()
+    {
+        var answers = true;
+        using var pc = new Pc { Read = () => Task.FromResult(answers) };
+        pc.Direct = () => pc.Session(200, 0, Heartbeats("200 0t 0t 0t F"));
+        var b = pc.Bridge(earlyWithin: TimeSpan.Zero);
+        Assert.True(b.StartGame("srv://x").Ok);
+        answers = false;
+        Assert.Equal("offline", (await b.WhenGameExitsAsync())!.Direct);
+    }
+
+    // the connect's answer line lost, the game's memory says it connected: the same advice
+    [Fact]
+    public async Task AHeartbeatEndAfterAConnectKnownFromTheMemoryGetsTheAdvice()
+    {
+        using var pc = new Pc();
+        pc.Direct = () =>
+        {
+            pc.Session(null, 0, Heartbeats("0t 0t 0t F"));
+            return new(new GameConnectTests.Fake(200).Game());
+        };
+        var b = pc.Bridge(earlyWithin: TimeSpan.Zero);
+        Assert.True(b.StartGame("srv://x").Ok);
+        Assert.Equal("timeout", (await b.WhenGameExitsAsync())!.Direct);
+        Assert.StartsWith("game memory status 200, then STATUS_HEARTBEAT_FAILED", pc.History.Load()[^1].ConnectEvidence);
+    }
+
     [Fact]
     public async Task ARunOfAMinuteOrMoreIsNotARouterClose()
     {
@@ -1057,10 +1125,13 @@ public class DirectStartTests
         var running = new GameConnectTests.Fake(16170, 0);
         var games = new Queue<GameProcess>([running.Game(() => false), new GameConnectTests.Fake(0, 12029).Game()]);
         pc.Direct = () => new(games.Dequeue());
-        var b = pc.Bridge();
+        var log = new LogLines();
+        var b = pc.Bridge(log: log);
+        async Task Until(Func<bool> reached) { for (var i = 0; !reached() && i < 1000; i++) await Task.Delay(10); Assert.True(reached()); }
         Assert.True(b.StartGame("srv://x").Ok);
+        await Until(() => running.Reads > 0); // the read runs beside the start: under load the next start could come first
         Assert.True(b.StartGame("srv://x").Ok);
-        await Task.Delay(200);
+        await Until(() => log.Seen.ToArray().Any(l => l.StartsWith("The game's connect result was not read", StringComparison.Ordinal))); // the first game's read says it ended: the second one has a result
         var reads = running.Reads;
         Assert.True(reads > 0);
         await Task.Delay(200);
@@ -1168,9 +1239,9 @@ public class DirectStartTests
     {
         var probed = new TaskCompletionSource();
         var beside = false;
-        using var pc = new Pc { PreflightWithin = TimeSpan.FromMilliseconds(50) };
+        using var pc = new Pc { PreflightWithin = TimeSpan.Zero }; // over at once: the start takes the pre-flight's result only when it is there as the read ends, and a time-out in the read's time needs a thread a loaded PC may give too late
         pc.Probe = _ => { probed.TrySetResult(); return new TaskCompletionSource<Preflight>().Task; }; // never answers
-        pc.Read = async () => { beside = await Task.WhenAny(probed.Task, Task.Delay(TimeSpan.FromSeconds(5))) == probed.Task; await Task.Delay(300); return true; }; // the pre-flight has timed out when the read ends
+        pc.Read = async () => { beside = await Task.WhenAny(probed.Task, Task.Delay(TimeSpan.FromSeconds(5))) == probed.Task; return true; };
         var b = pc.Bridge();
         Assert.True((await Task.Run(() => b.StartGame("srv://x")).WaitAsync(TimeSpan.FromSeconds(10))).Ok);
         Assert.True(beside);

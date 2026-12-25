@@ -14,7 +14,7 @@ public static class Scoring
 
     public static readonly Dictionary<int, string> FAMILY = Facts.Default.Families;  // species id → score family
     public static readonly HashSet<int> NON_TYPICAL = [100, 101, 106];  // pages carry these as killData.variant (species = the typical id)
-    public static readonly HashSet<int> BIRDS_AG = [7, 15, 16, 27, 28, 29, 33, 34, 35, 47, 51];
+    public static readonly HashSet<int> BIRDS_AG = [7, 15, 16, 27, 28, 29, 33, 34, 35, 47, 51, 60];
     public static readonly HashSet<int> FLYING = [6, 11];  // animal_state flying, flying (not spooked)
 
     /// <summary>Config-dependent globals: game_web_host (the score sheets' images) and the variant table (min/max score and css multiplier per variant) of the facts file.</summary>

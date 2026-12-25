@@ -185,8 +185,15 @@ public sealed class DirectMode(Prefs prefs, Action save, string? canonical, Func
     /// With 0 the game's memory read must be missing, 200 or 12002 (timed out): a connect-phase error (12029, 12007, 12175) keeps its own verdict below.
     /// A connect that is not connected, is no cut and whose game memory read is status 0 with 12002, at whatever time, is <see cref="DirectVerdict.TimedOut"/>: nothing says the server answered.
     /// So is one with no read and the netlog's answer 0 after the whole 60 s (<paramref name="netlogTimedOut"/>, <see cref="GameLog.ConnectTimedOut(string)"/>).
+    /// A connected session, by the netlog or the memory read, that exited with code 0 after its heartbeats timed out or lost their secure connection (<paramref name="heartbeatLost"/>, <see cref="GameLog.HeartbeatLost(string)"/>) is <see cref="DirectVerdict.Lost"/>.
     /// </summary>
-    public static DirectVerdict Verdict((bool Asked, int? Status)? netlog, int? code, TimeSpan ran, ConnectResult? read = null, bool replyCut = false, bool netlogTimedOut = false) =>
+    public static DirectVerdict Verdict((bool Asked, int? Status)? netlog, int? code, TimeSpan ran, ConnectResult? read = null, bool replyCut = false, bool netlogTimedOut = false, bool heartbeatLost = false)
+    {
+        var verdict = Connection(netlog, code, ran, read, replyCut, netlogTimedOut);
+        return heartbeatLost && code == 0 && verdict.Connected == true ? verdict with { Evidence = verdict.Evidence + ", then STATUS_HEARTBEAT_FAILED after heartbeats without an answer", Lost = true } : verdict;
+    }
+
+    static DirectVerdict Connection((bool Asked, int? Status)? netlog, int? code, TimeSpan ran, ConnectResult? read, bool replyCut, bool netlogTimedOut) =>
         code is { } c && StartUp(c) ? new(null, $"exit code {(uint)c}, the game did not start")
         : replyCut && netlog is (true, 0 or 200) && (netlog?.Status == 200 || read is null or { Status: 200 } or { Error: 12002 })
             ? new(false, $"reply cut (netlog status {netlog!.Value.Status}): the connect waited the game's 60 s receive time-out and nothing followed it", true)
@@ -234,8 +241,8 @@ public sealed record Preflight(bool Reachable, string Detail, bool TimedOut = fa
     public string Text => (Reachable ? "reachable: " : "unreachable: ") + Detail;
 }
 
-/// <summary>Whether a direct session connected (<see cref="DirectMode.Verdict"/>): true, false or null (unknown, counted as connected), and the <paramref name="Evidence"/> used; <paramref name="Cut"/> the reply was cut on its way to the game, <paramref name="TimedOut"/> the connect ended with the network time-out (#1118).</summary>
-public sealed record DirectVerdict(bool? Connected, string Evidence, bool Cut = false, bool TimedOut = false)
+/// <summary>Whether a direct session connected (<see cref="DirectMode.Verdict"/>): true, false or null (unknown, counted as connected), and the <paramref name="Evidence"/> used; <paramref name="Cut"/> the reply was cut on its way to the game, <paramref name="TimedOut"/> the connect ended with the network time-out (#1118), <paramref name="Lost"/> it connected and the hunt then ended because no heartbeat got an answer (#1662).</summary>
+public sealed record DirectVerdict(bool? Connected, string Evidence, bool Cut = false, bool TimedOut = false, bool Lost = false)
 {
     /// <summary>As runs.json records it: true, false or unknown.</summary>
     public string Text => Connected switch { true => "true", false => "false", null => "unknown" };

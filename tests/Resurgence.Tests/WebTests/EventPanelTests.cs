@@ -972,6 +972,18 @@ public sealed class EventPanelTests : UiContext
         Assert.Equal("event-christmas-present-golden", cut.FindAll(".presents .colours .asset-slot")[5].TextContent);
     }
 
+    [Theory]
+    [InlineData("events:running", true)]
+    [InlineData("events:christmas", false)]
+    public async Task TheOverviewSaysSilverOnlyAtHalloween(string mock, bool note)
+    {
+        var cut = Window(await Service(mock, true));
+
+        var notes = cut.FindAll(".page .ammo");
+        if (note) Assert.Contains("silver ammunition disqualifies the kill", Assert.Single(notes).TextContent);
+        else Assert.Empty(notes);
+    }
+
     [Fact]
     public async Task ThePresentsShowTheCommunityBarAndGiftsFirstAndTheOwnShareAfterThem()
     {
