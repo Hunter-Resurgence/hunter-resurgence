@@ -239,7 +239,8 @@ public sealed partial class State
         con.Begin();
         // a late heartbeat reopens the hunt a stale close ended at its last heartbeat, or at its start when it had none (every other close ends elsewhere);
         // its statistics are counted again when it closes, and its distance is the walk measured up to then, which goes on
-        con.Exec("UPDATE expeditions SET end_ts = NULL, stats = NULL, distance = NULL WHERE account_id = $a AND (end_ts = last_seen OR last_seen IS NULL AND end_ts = start_ts)"
+        // held_reported: a hunt an older server stored (NULL) goes on under this one, so it may get its hunt line (HoldReport.cs)
+        con.Exec("UPDATE expeditions SET end_ts = NULL, stats = NULL, distance = NULL, held_reported = COALESCE(held_reported, 0) WHERE account_id = $a AND (end_ts = last_seen OR last_seen IS NULL AND end_ts = start_ts)"
                  + " AND id = (SELECT MAX(id) FROM expeditions WHERE account_id = $a)");
         if (standingAt is { } at)
             Walk(con, now, at);
@@ -2092,7 +2093,7 @@ public sealed partial class State
             // the hunt the launch selected, closed at its start because the game's connect came more than NoHeartbeatTimeout after it (a slow start; the timer may have done it): this connect is its own, so it is taken
             // back as the open hunt it was before #1861, with its reserve and start. One that had connected before (`connection` set) was a game that died while loading: the connect is a new start
             if (tutorial is null)  // a tutorial opens no hunt: the timed-out one stays closed at its start
-                con.Exec("UPDATE expeditions SET end_ts = NULL, stats = NULL, distance = NULL WHERE account_id = $a AND last_seen IS NULL AND end_ts = start_ts AND connection IS NULL"
+                con.Exec("UPDATE expeditions SET end_ts = NULL, stats = NULL, distance = NULL, held_reported = COALESCE(held_reported, 0) WHERE account_id = $a AND last_seen IS NULL AND end_ts = start_ts AND connection IS NULL"
                          + " AND id = (SELECT MAX(id) FROM expeditions WHERE account_id = $a)");
             // bought or granted between hunts: this reply carries the items; the balance (update 15) still comes
             // with the first heartbeat
@@ -2106,7 +2107,7 @@ public sealed partial class State
             else
             {
                 var lodge = connect["expedition"]!["lodge"];
-                expeditionId = con.Insert("INSERT INTO expeditions (account_id, location_id, start_ts, first_event) VALUES ($a, ?, ?, ?)",
+                expeditionId = con.Insert("INSERT INTO expeditions (account_id, location_id, start_ts, first_event, held_reported) VALUES ($a, ?, ?, ?, 0)",
                                           lodge, Clock(), LastEvent(con));
                 (locationId, reserve) = (C(lodge), null);
             }
@@ -3274,7 +3275,8 @@ public sealed partial class State
             // lodges) crashes the game while it places them (#1706), so the hunt starts at the reserve's first location, as a tent's does
             location = Py.IsDigit(reserve) && long.TryParse(reserve, out var inReserve) && inReserve > 0 && lodge / 100 != inReserve - 1 ? (inReserve - 1) * 100 : lodge;
         var inSession = games.SnapshotOf(account) is not null;  // a hunt that opens a session or joins one (#2000: no `Start at` objective of a single-player mission)
-        con.Exec("INSERT INTO expeditions (account_id, reserve, location_id, start_ts, first_event, start_time, tent, host_tent, launcher, connection_why, country, ip, asn, hand) VALUES ($a, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        // held_reported = 0: a hunt of this server may get a hunt line of a held account (HoldReport.cs); a row without it (an older server) never does
+        con.Exec("INSERT INTO expeditions (account_id, reserve, location_id, start_ts, first_event, start_time, tent, host_tent, launcher, connection_why, country, ip, asn, hand, held_reported) VALUES ($a, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
                  Py.IsDigit(reserve) ? long.Parse(reserve) : null, location, now, LastEvent(con),
                  Py.IsDigit(time) && long.TryParse(time, out var minutes) && minutes < 24 * 60 ? minutes : null, tent, hostTent ? 1 : null, launcher, why, from?.Country, from?.Ip, from?.Asn, inSession ? 1 : 0);  // out of one day: the recorded time stays; the request's country and address (#1613: the launcher's or the game's, the connect's replaces them)
         MissionLaunch(con, tent is null && !hostTent ? location : null, inSession);  // a tent is no lodge: no `Start at` objective

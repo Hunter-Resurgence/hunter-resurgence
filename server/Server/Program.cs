@@ -70,7 +70,8 @@ const string AdminUsage = """
     admin boards-check <db file> [--local <account id>] MIGRATES AND WRITES the copy of a state.db it is given (a schema before 54 gets its `bests` table filled): never give it the live file. It makes every leaderboard twice, from the players' data as before schema 54 and from `bests`, and prints both times, the time of the best 100 of every species (score and range) of the current season and of the Hall of Fame of the season before, the time of rebuilding every account's rows (the slowest, and its place by harvests; each rolled back) and the rows on which the two differ; exit 1 when any (docs/server.md#leaderboards-and-seasons). --local is the recorded player's account, on no board; without it, the settings' recorded player (the install's connect sample), as the server takes it.
     admin campaign-check <db file> [runs] works on a scratch copy of a state.db it makes and deletes (give it a copy of the live file, never the live file): the state starts on it (migrates, and fills `event_counts` when the rule of the event changed), then the standing of the event of settings.json that has a campaign is made twice, recounted from every account's harvests as the panel did before the table, and read from `event_counts`, and the whole panel answer of the first hunter of the board is timed three ways: the old way with the standing kept, the old way right after it expired (a recount) and from the table. It prints the times (median of `runs`, 5 by default), the time of the fill alone, the whole panel answer of every account that gets one, in parts (median, p90 and slowest, alone and while a writer holds the write lock), and the lines on which the two standings differ (each account's count, the total, the board, the tiers); exit 1 when any (docs/server.md#per-player-aggregates).
     admin hold-profile <archived name | user id> [reason] makes every claim of that archived profile wait for the operator (whatever its hunterscore and account; a `claim` of yours still works); the player sees the same note as for any waiting claim. admin unhold-profile <archived name | user id> lifts it.
-    admin hold-account <account: user id or handle | Steam id (17 digits)> [reason] watches an account without banning it: its claims, renames and uploads wait for the operator, and each of its sign-ins, starts and claim lookups posts a line (account, action, time, address) to the review channel; hunts, the store and multiplayer are unchanged. It is kept by Steam id, so a new account of it is held too. admin unhold-account <same> lifts it. admin hold --list lists the holds (docs/server.md#operator-holds).
+    admin hold-account <account: user id or handle | Steam id (17 digits)> [reason] watches an account without banning it: its claims, renames and uploads wait for the operator, and each of its sign-ins, starts and claim lookups posts a line (account, action, time, address) to the review channel, and each of its hunts a line with its figures; hunting, the store and multiplayer work as usual. It is kept by Steam id, so a new account of it is held too. admin unhold-account <same> lifts it. admin hold --list lists the holds (docs/server.md#operator-holds).
+    admin hold --report <account> [--days N] prints them for every hunt of the last N days (30) with the server's medians; admin hold-note <account> "<text>" adds a dated note to the hold (at most 500 characters), and the lists show the newest one.
     admin lock-account <account: user id or handle | Steam id (17 digits)> [reason] freezes an account (a dispute, a legal request, a taken-over account): its owner cannot sign in, start the game or play (its web sessions and game tokens end at once), and every other player finds it as a name that does not exist (profile pages, boards, the games list, friends, messages, photos); nothing of it is deleted. It is kept by Steam id, so a new account of it is locked too. A locked contributor is out of the event community total and gets no event prize: unlock before admin event-prizes only an account locked for a dispute or a request, not a taken-over one (the unlock hands it back). Nothing is paid to a locked account (referral rewards, bug bounty), and nothing skipped is paid by itself at the unlock: run `admin referral pay-qualified --apply` and `admin referral pay-welcome --apply` for its referral steps and welcome reward, and `admin bounty pay` for a bug bounty (the log has `bug bounty: issue #<n>: account <id> is banned or locked`). admin unlock-account <same> lifts it and gives everything back (the player signs in again). admin lock --list lists the locks (docs/server.md#account-locks).
     admin avatars [--account <id or handle>] [--dry-run] sets the uploaded avatar of every account (or one) whose avatar is the default or a dead upload link, from the avatar host (it must be in picture_link_hosts);
     it prints one line per account: id, handle, set / no uploaded avatar / fetch failed. --dry-run fetches nothing.
@@ -146,7 +147,7 @@ const string ReviewUsage = """
     --account <account id> (zips only): refuse, and change nothing, when the waiting zip belongs to another account: copy it from the alert or from list.
     list shows each kept zip: id, account, the zip's user id and handle, time and note; "steam id matches" is information, not proof.
     A claim line: c<id>, claim, account, archived user id, archived handle, hunterscore, time, "backup restored" when the account restored its own backup, note; then, when the claiming Steam id was banned before and the ban lifted, "steam id banned before: <ban date>, lifted <date>".
-    A hold line: `held profile` (archived user id, handle) or `held account` (Steam id, account), then the time and the reason. A rename line: n<request>, rename, account, old -> new name, time: a held account's rename waits; `approve n<request>` renames it as the player's own rename (his cooldown starts at his request; the rules are checked again, and it applies only the name that was listed) and `reject n<request>` keeps the name and tells the player.
+    A hold line: `held profile` (archived user id, handle) or `held account` (Steam id, account), then the time, the reason and, for an account with a `hold-note`, the newest one. A rename line: n<request>, rename, account, old -> new name, time: a held account's rename waits; `approve n<request>` renames it as the player's own rename (his cooldown starts at his request; the rules are checked again, and it applies only the name that was listed) and `reject n<request>` keeps the name and tells the player.
     A banned line: banned, Steam id, account (none: it has no account), the number of sign-in attempts and the time of the last, for a Steam id banned now that tried to sign in (nothing to approve: `admin unban` lifts the ban).
     A lock line: `locked account`, Steam id, account (none: it has no account), handle, time and reason (nothing to approve: `admin unlock-account` lifts it).
     A refused line: r<account>-<8 hex>, refused, account, handle, time, size, reason. Those are zips the reader could not read; they stay until you reject them.
@@ -1294,7 +1295,7 @@ void Admin(string[] a)
         if (a[0] == "hold-account")
         {
             loaded.Store.HoldAccount(steam, string.Join(' ', holdAccountWhy));
-            Console.WriteLine($"held Steam id {steam}{holder}: its claims, renames and uploads wait for the operator, and its sign-ins, starts and claim lookups are alerted");
+            Console.WriteLine($"held Steam id {steam}{holder}: its claims, renames and uploads wait for the operator, and its sign-ins, starts, claim lookups and hunts are alerted");
         }
         else if (loaded.Store.UnholdAccount(steam))
         {
@@ -1323,6 +1324,29 @@ void Admin(string[] a)
             foreach (var (day, reads, peak) in loaded.Store.ReadDaysOf(owner))
                 Console.WriteLine($"reads {DateTimeOffset.FromUnixTimeSeconds(day * 86400):yyyy-MM-dd}\t{reads} reads\tbusiest minute {peak}");
         }
+        return;
+    }
+    if (a is ["hold-note", var noted, _, ..])
+    {
+        var loaded = CommandState();
+        if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
+        var note = string.Join(' ', a[2..]);
+        if (string.IsNullOrWhiteSpace(note)) { Die(AdminUsage); return; }
+        var (steam, _, error) = Holds.Target(loaded, noted);
+        if (steam is null) { Die(error!); return; }
+        if (!loaded.Store.AddHoldNote(steam, note)) { Die($"Steam id {steam} is not held"); return; }
+        Console.WriteLine($"noted on the hold of Steam id {steam}");
+        return;
+    }
+    if (a is ["hold", "--report", var reported, .. var period])
+    {
+        var days = 30;
+        if (period.Length > 0 && (period is not ["--days", var given] || !int.TryParse(given, NumberStyles.None, CultureInfo.InvariantCulture, out days) || days == 0)) { Die(AdminUsage); return; }
+        var loaded = CommandState(readOnly: true);
+        if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
+        if (AdminApi.ResolveAccountOrSteam(loaded, reported) is not { } owner) { Die($"no account {reported}"); return; }
+        if (loaded.HeldHuntReport(owner, days) is not { } report) { Die($"account {owner} is not held"); return; }
+        foreach (var line in report) Console.WriteLine(line);
         return;
     }
     if (a is ["hold", "--list"])

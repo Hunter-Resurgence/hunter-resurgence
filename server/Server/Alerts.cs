@@ -18,6 +18,14 @@ public static class Alerts
         if (SentrySdk.IsEnabled) SentrySdk.CaptureEvent(Event(text));
     }
 
+    /// <summary><see cref="Review"/> that waits for the channel's answer: null when it took the text, or when no webhook is set (nothing to post); else why not, for a caller that tries again. The error tracking's event is made once, with that null.</summary>
+    public static async Task<string?> ReviewAccepted(JsonObject cfg, string text)
+    {
+        var why = (string?)cfg["review_webhook"] is { Length: > 0 } ? await Post(cfg, "review_webhook", new { content = text }) : null;
+        if (why is null && SentrySdk.IsEnabled) SentrySdk.CaptureEvent(Event(text));
+        return why;
+    }
+
     /// <summary>The same for the sign-up webhook (setting signup_webhook): new accounts and claims restored at once.</summary>
     public static void Signup(JsonObject cfg, string text, HttpClient? http = null) => Send(cfg, "signup_webhook", text, http);
 
