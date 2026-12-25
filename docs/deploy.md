@@ -1594,13 +1594,13 @@ en_US de_DE es_ES et_EE fr_FR hr_HR hu_HU nl_NL pl_PL pt_BR pt_PT ru_RU se_SV da
 
 A cell left empty shows the game's own text. A key of the game's table keeps its English cell empty; a key of our own fills all 22. `[hun_toggle_help]` and the body part texts (`[hun_gui_body_part_…]`, `[hun_gui_hair]`) stay the game's own. The texts are operator data: neither our file nor the game's table goes into this repository.
 
-Check the file against the table your players' games read before you build the package. A package of yours that holds a `Text/client.csv` (ours: `community`, with rows added for its animals and coats) replaces the game's own, so take the table from the `.arc` of the version you list; only without one is it the `Text/client.csv` of your own install. Our texts are read before either.
+Check the file against the table the game reads before you build the package: the `Text/client.csv` of your own install, or the one in a listed package if that package brings one. Our texts are read before either.
 
 ```
 node tools/checks/own-texts.mjs hr_texts.csv client.csv
 ```
 
-It names every row the game would read wrong, every changed English text, every `%`, `{…}` or `<tag>` that is not the English one's in the same order, a different number of `\n`, a text too long for the game, and every cell that only repeats the game's text. A text of the game's key may have as many bytes as the longest the game has for that key in any language (at least 32; the unit of seconds at most 40), and a key of our own 200 (a species, texture or reserve name: as the longest of its kind). Build the package only from a file it accepts, and run it before **every** publish and when the table changes: a damaged row hides the game's own text for its key.
+It names every row the game would read wrong, every changed English text, every `%` or `<tag>` that is not the English one's in the same order, `{…}` names other than the English ones, a different number of `\n`, a text too long for the game, and every cell that only repeats the game's text. A text of the game's key may have as many bytes as the longest the game has for that key in any language (at least 32; the unit of seconds at most 40), and a key of our own 200 (a species, texture or reserve name: as the longest of its kind). Build the package only from a file it accepts, and run it before **every** publish and when the table changes: a damaged row hides the game's own text for its key.
 
 List `texts` only **beside** `community` (and, during an event, beside the event's package), never alone: any package in the folder makes a game report content to the server ([Ending an event](#the-content-packages)). To go back to the game's texts, publish the list without `texts`.
 

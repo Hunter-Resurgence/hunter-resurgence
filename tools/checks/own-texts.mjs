@@ -7,7 +7,7 @@ import { done } from './lib.mjs';
 const languages = ['en_US', 'de_DE', 'es_ES', 'et_EE', 'fr_FR', 'hr_HR', 'hu_HU', 'nl_NL', 'pl_PL', 'pt_BR', 'pt_PT', 'ru_RU', 'se_SV', 'da_DK', 'cs_CZ', 'no_NO', 'it_IT', 'fi_FI', 'tr_TR', 'si_SI', 'ka_KA', 'ro_RO'];
 
 // the launcher's help hint patch knows the language by the first text's first letter; the game finds the body part a shot hit by comparing these texts with English names
-// (the launcher's hit_part patch points at exactly these keys, one of them not named body_part)
+// (one of those is not named body_part)
 const own = new Set([
   '[hun_toggle_help]',
   '[hun_gui_hair]',
@@ -59,14 +59,15 @@ if (text.includes('\r')) problems.push('the file has CR line ends: the game ends
 if (/[\x00-\x09\x0b\x0c\x0e-\x1f\x7f-\x9f]/.test(text)) problems.push('the file holds a control byte (NUL, a tab, ...)');
 if (!text.endsWith('\n')) problems.push('the last line has no line end');
 
-// what a translation has to keep from the English text: the values the game puts in, in their order; the names in braces; the line breaks
+// what a translation has to keep from the English text: the values the game puts in, in their order; the names in braces; the tags; the line breaks
 const value = /%(?:%|[-+#0]*\d*(?:\.\d+)?[diouxXeEfFgGcs])/g;
 const values = (s) => (s.match(value) ?? []).join(' ');
 const stray = (s) => s.replace(value, '').includes('%');
 // the bytes the game holds: an escape becomes one
 const size = (s) => Buffer.byteLength(s.replace(/\\[n"\\]/g, ' '), 'utf8');
-// the names in braces, lone braces and tags
-const marks = (s) => (s.match(/\{[^{}]*\}|[{}]|<\/?[A-Za-z][^<>]*>?/g) ?? []).join(' ');
+// the game finds a name in braces by the name, so these (and lone braces) may stand in any order; tags keep theirs
+const names = (s) => (s.match(/\{[^{}]*\}|[{}]/g) ?? []).sort().join(' ');
+const tags = (s) => (s.match(/<\/?[A-Za-z][^<>]*>?/g) ?? []).join(' ');
 // escapes are read from the left: in \\n the n is a letter after a backslash
 const breaks = (s) => (s.match(/\\./g) ?? []).filter((e) => e === '\\n').length;
 const widest = (cells) => Math.max(...cells.map(size));
@@ -114,7 +115,8 @@ for (const [i, line] of lines.entries()) {
     if (values(cell) !== values(english) || stray(cell)) bad(`${at}: every % must belong to one of the English text's values (%d, %.1f, %%), all of them, in the same order`);
     const limit = room(key);
     if (size(cell) > limit) bad(`${at}: ${size(cell)} bytes, at most ${limit}`);
-    if (marks(cell) !== marks(english)) bad(`${at}: the { } names and <tags> are not the English ones in the same order`);
+    if (names(cell) !== names(english)) bad(`${at}: the names in { } are not the English ones`);
+    if (tags(cell) !== tags(english)) bad(`${at}: the <tags> are not the English ones in the same order`);
     if (breaks(cell) !== breaks(english)) bad(`${at}: not as many line breaks (\\n) as the English text`);
   }
 }

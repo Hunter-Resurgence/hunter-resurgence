@@ -31,7 +31,8 @@ function check(ours) {
 test('changed and added texts that keep the values, names and line breaks are accepted', () => {
   // a literal %%; as long as the game's own longest of the key in any language; 32 bytes where that is very short; a backslash before an n beside the line break
   const good = row('[Made_Up_Menu]', { 4: 'Ouvrir la boîte', 7: 'é'.repeat(16) }) + row('[made_up_score]', { 7: '{name}: %d op %.1f m\\n\\\\n' }) + row('[made_up_new]', {}, 'é'.repeat(100))
-    + row('[made_up_share]', { 4: '%d%% en tout' }) + row('[made_up_long]', { 7: 'x'.repeat(260) }) + row('[hun_species_made_up_2]', {}, 'x'.repeat(40));
+    + row('[made_up_share]', { 4: '%d%% en tout' }) + row('[made_up_long]', { 7: 'x'.repeat(260) }) + row('[hun_species_made_up_2]', {}, 'x'.repeat(40))
+    + row('[made_up_tags]', { 4: '<b>Va</b> {b} {a}' });
   const run = check(good);
   assert.equal(run.stderr, '');
   assert.equal(run.status, 0);
@@ -53,12 +54,13 @@ const refused = {
   'a cell of spaces': [row('[made_up_menu]', { 4: '  ' }), /only spaces/],
   'a tab': [row('[made_up_menu]', { 4: 'a\tb' }), /control byte/],
   'the hair key': [row('[hun_gui_hair]', {}, 'x'), /must stay the game's own/],
-  'a changed name in braces': [row('[made_up_score]', { 4: '%d %.1f\\n{nom}' }), /fr_FR: the \{ \} names/],
-  'names in another order': [row('[made_up_tags]', { 4: '<b>Va</b> {b} {a}' }), /fr_FR: the \{ \} names/],
-  'a lost tag': [row('[made_up_tags]', { 4: '<b>Va {a} {b}' }), /fr_FR: the \{ \} names/],
-  'an added tag': [row('[made_up_menu]', { 4: '<i>Va' }), /fr_FR: the \{ \} names/],
-  'an unfinished tag': [row('[made_up_menu]', { 4: 'a <b' }), /fr_FR: the \{ \} names/],
-  'a lone brace': [row('[made_up_menu]', { 4: 'a { b' }), /fr_FR: the \{ \} names/],
+  'a changed name in braces': [row('[made_up_score]', { 4: '%d %.1f\\n{nom}' }), /fr_FR: the names in/],
+  'tags in another order': [row('[made_up_tags]', { 4: '</b>Va<b> {a} {b}' }), /fr_FR: the <tags>/],
+  'a name twice': [row('[made_up_tags]', { 4: '<b>Va</b> {a} {a}' }), /fr_FR: the names in/],
+  'a lost tag': [row('[made_up_tags]', { 4: '<b>Va {a} {b}' }), /fr_FR: the <tags>/],
+  'an added tag': [row('[made_up_menu]', { 4: '<i>Va' }), /fr_FR: the <tags>/],
+  'an unfinished tag': [row('[made_up_menu]', { 4: 'a <b' }), /fr_FR: the <tags>/],
+  'a lone brace': [row('[made_up_menu]', { 4: 'a { b' }), /fr_FR: the names in/],
   'UTF-16': [Buffer.from('\uFEFF' + row('[made_up_menu]', { 4: 'A' }), 'utf16le'), /not UTF-8/],
   'a NUL byte': [row('[made_up_menu]', { 4: 'a\0b' }), /control byte/],
   'a control byte in a key': [row('[made_up\x01menu]', {}, 'x'), /control byte/],
