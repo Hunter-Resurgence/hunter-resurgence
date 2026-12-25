@@ -41,6 +41,7 @@ pub mod item_position;
 pub mod joint_guard;
 pub mod key_bindings;
 pub mod late_pong;
+pub mod left_player;
 pub mod lodge_far;
 pub mod lodge_flag;
 pub mod lodge_floor;
@@ -212,6 +213,7 @@ pub fn apply_all(
         decoy_message::DecoyMessage::KNOWN.apply(game),
     );
     fix!("stand_pickup", stand_pickup::StandPickup::KNOWN.apply(game),);
+    fix!("left_player", left_player::LeftPlayer::KNOWN.apply(game),);
     if start.frameless {
         fix!(
             "frameless_start",
@@ -388,6 +390,7 @@ mod tests {
             item_position::ItemPosition,
             joint_guard::JointGuard,
             late_pong::LatePong,
+            left_player::LeftPlayer,
             lodge_far::LodgeFar,
             lodge_flag::LodgeFlag,
             lodge_floor::LodgeFloor,
@@ -435,7 +438,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 57);
+        assert_eq!(fixes.len(), 58);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
