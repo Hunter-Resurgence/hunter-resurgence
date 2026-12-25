@@ -19,6 +19,13 @@ public static partial class ContentApi
     [GeneratedRegex(@"\A[A-Za-z0-9_-]{1,64}\.(arc|tab|blocks)\z")]
     public static partial Regex PackageFile();
 
+    /// <summary>Is `content_sign_in` on (read at each request).</summary>
+    public static bool SignInRequired(Game game) => (bool?)game.Cfg["content_sign_in"] == true;
+
+    /// <summary>Is the request for one of the three routes while the setting is on: the session guard also covers these routes then.</summary>
+    public static bool SessionGuarded(Game game, HttpRequest r) => SignInRequired(game) && string.Equals(r.Host.Host, game.Web, StringComparison.OrdinalIgnoreCase)
+        && (r.Path.StartsWithSegments("/content/list") || r.Path.StartsWithSegments("/content/list.sig") || r.Path.StartsWithSegments("/content/files"));
+
     public static void MapContent(this WebApplication app, Game game)
     {
         if (!game.State!.Online || app.Services.GetService<ContentFolder>() is not { } folder) return;
@@ -33,7 +40,7 @@ public static partial class ContentApi
             var cookie = SignIn.CookieOf(ctx.Request.Headers.Cookie.ToString(), SignIn.SessionCookie);
             var banned = false;
             var signedIn = cookie is not null && state.Store.FindWebSession(cookie, out banned) is not null;
-            var required = (bool?)game.Cfg["content_sign_in"] == true;  // read at each request
+            var required = SignInRequired(game);
             if (required) ctx.Response.Headers.CacheControl = "private, no-store";
             var path = name is null ? null : System.IO.Path.Combine(folder.Path, name);
             var exists = path is not null && File.Exists(path);
@@ -43,7 +50,7 @@ public static partial class ContentApi
             if (required && !signedIn)  // an account on hold is signed in like every other: nothing here looks at holds
                 return TypedResults.Json(new JsonObject { ["error"] = banned ? "banned" : "signed_out" }, statusCode: banned ? StatusCodes.Status403Forbidden : StatusCodes.Status401Unauthorized);
             if (!exists) return TypedResults.NotFound();
-            // a replaced file must show at once: the answer is revalidated against its ETag, never kept
+            // a replaced file must show at once: the answer is revalidated against its Last-Modified, never kept
             if (!required) ctx.Response.Headers.CacheControl = "no-cache";
             ctx.Response.Headers.XContentTypeOptions = "nosniff";
             return TypedResults.PhysicalFile(path!, type, enableRangeProcessing: true);

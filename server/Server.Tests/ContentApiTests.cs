@@ -185,6 +185,70 @@ public class ContentApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ALaunchersSessionGetsTheFilesAndHeadGetsNone()
+    {
+        Publish();
+        var id = state.Store.NextServerId();
+        state.CreateAccount(id, "launched", Steam(6));
+        string Launched() => state.Store.CreateWebSession(id, TimeSpan.FromDays(1), "app", launcher: true);
+        var (launcher, other) = (Launched(), Launched());
+        async Task<HttpResponseMessage> Send(HttpMethod method, string path, string? session, bool agent = true)
+        {
+            using var request = new HttpRequestMessage(method, $"http://web.test{path}");
+            if (agent) request.Headers.Add("User-Agent", "HunterResurgence-Launcher/0.68.0");
+            if (session is not null) request.Headers.Add("Cookie", $"{SignIn.SessionCookie}={session}");
+            return await server.Http.SendAsync(request);
+        }
+
+        foreach (var on in new[] { false, true })
+        {
+            SignInRequired(on);
+            foreach (var path in new[] { "/content/list", "/content/list.sig", "/content/files/pack_v1.arc" })
+            {
+                using var get = await Send(HttpMethod.Get, path, launcher);
+                Assert.Equal(HttpStatusCode.OK, get.StatusCode);
+                foreach (var session in new[] { null, launcher })
+                {
+                    using var head = await Send(HttpMethod.Head, path, session);
+                    Assert.Equal(HttpStatusCode.NotFound, head.StatusCode);
+                    Assert.Null(head.Content.Headers.LastModified);
+                }
+            }
+        }
+
+        // without the launcher's User-Agent the guard ends the session, and the request is one without a cookie
+        using var ended = await Send(HttpMethod.Get, "/content/list", other, agent: false);
+        Assert.Equal(HttpStatusCode.Unauthorized, ended.StatusCode);
+        Assert.Equal("no-store, private", ended.Headers.CacheControl?.ToString());
+        Assert.Contains(ended.Headers.GetValues("Set-Cookie"), c => c.StartsWith(SignIn.SessionCookie + "=;"));
+        Assert.Null(state.Store.FindWebSession(other));
+    }
+
+    [Fact]
+    public async Task TheSessionGuardAlsoCoversTheRoutesWhileTheSettingIsOn()
+    {
+        Publish();
+        state.Guard.Config = new(state.Guard.Config.Modes, [System.Net.IPNetwork.Parse("10.0.0.0/8")]);
+        string[] paths = ["/content/list", "/content/list.sig", "/content/files/pack_v1.arc"];
+        for (var i = 0; i < paths.Length; i++)
+        {
+            var session = Session(10 + i);
+            SignInRequired(false);
+            using (var off = await Get(paths[i], session: session))
+            {
+                Assert.Equal(HttpStatusCode.OK, off.StatusCode);
+                Assert.False(off.Headers.Contains("Set-Cookie"));
+            }
+            Assert.NotNull(state.Store.FindWebSession(session));
+            SignInRequired(true);
+            using var on = await Get(paths[i], session: session);
+            Assert.Equal(HttpStatusCode.Unauthorized, on.StatusCode);
+            Assert.True(on.Headers.CacheControl?.NoStore);
+            Assert.Null(state.Store.FindWebSession(session));
+        }
+    }
+
+    [Fact]
     public async Task TheSettingIsReadAgainWhileTheServerRuns()
     {
         Publish();
