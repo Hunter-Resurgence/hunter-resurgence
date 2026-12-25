@@ -40,6 +40,30 @@ public class RestoreTests : StateTestBase
     }
 
     [Fact]
+    public void AnImportWritesTheAccountsNameIntoTheProfilesOtherNameField()
+    {
+        Restorer.Import(state, Zip(TestZip.Own(handle: "Newname")), null, tmp);  // the zip's other name field says "sample"
+        Assert.Equal(("newname", "newname"), OtherNames(1001));
+    }
+
+    [Fact]
+    public void ANewAccountsMadeNameTakesANumberWhenItIsTaken()
+    {
+        state.CreateAccount(4242, "user-1001");
+        var created = Restorer.Import(state, Zip(TestZip.Own(handle: "Doc")), null, tmp);
+        Assert.Equal("user-1001-2", (string)state.Store.AccountJson(1001)["handle"]!);
+        using var con = state.Store.Open(1001);
+        Assert.Contains("the account is named user-1001-2", (string)con.Scalar("SELECT report FROM restore_audit WHERE account_id = $a")!);
+    }
+
+    (string, string) OtherNames(long account)
+    {
+        using var con = state.Store.Open(account);
+        var profile = JsonNode.Parse((string)con.Scalar("SELECT body FROM profile WHERE account_id = $a")!)!;
+        return ((string)state.Store.AccountJson(account)["hostname"]!, (string)profile["hostname"]!);
+    }
+
+    [Fact]
     public void AnImportStoresAnAllowedNameAsItIs()
     {
         var created = Restorer.Import(state, Zip(TestZip.Own()), null, tmp);
