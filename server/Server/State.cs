@@ -4004,7 +4004,7 @@ public sealed partial class State
                 ["distance"] = Times10(G(h, "distance_cms", 0)), ["pose"] = C(h["pose"]), ["handle"] = handle,
                 ["weapon_id"] = C(h["weapon_id"]), ["organ"] = C(G(h, "organ2", 0)),
                 ["animal_effects"] = C(G(h, "animal_effects", new JsonArray())), ["player_z"] = C(h["player_z"]),
-                ["hostname"] = handle, ["ammo_id"] = C(h["ammunition_id"]), ["bodypart"] = C(G(h, "organ1", 0)), ["platform"] = 0,
+                ["hostname"] = handle.ToLowerInvariant(), ["ammo_id"] = C(h["ammunition_id"]), ["bodypart"] = C(G(h, "organ1", 0)), ["platform"] = 0,
                 ["player_y"] = C(h["player_y"]), ["scope_id"] = C(h["scope_id"]), ["animal_state"] = C(G(h, "animal_state", 0)),
                 ["shot_id"] = C(h["shot_id"]), ["animal_y"] = C(h["y"]), ["animal_x"] = C(h["x"]),
                 ["player_x"] = C(h["player_x"]), ["animal_z"] = C(h["z"]),
