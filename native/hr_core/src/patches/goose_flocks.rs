@@ -61,7 +61,7 @@ impl GooseFlocks {
             5,
             image.wrapping_add(self.settings),
         ));
-        // only reserve 4 (Hirschfelden), else to the end
+        // only reserve 4 (Hirschfelden), else to the end. The game counts reserves one lower than the website: its 5 is the game's 4
         c.extend(h("837C240804 0F85BE000000"));
         // only the game's own numbers: interval 40 and 70 s, chance 0.125, flock 2 and 14
         c.extend(h("81BE001D000000002042 0F85AE000000"));
@@ -241,6 +241,11 @@ mod tests {
         assert_eq!(0xE8, bytes[at]);
         let to = u32::from_le_bytes(bytes[at + 1..at + 5].try_into().unwrap());
         assert_eq!(KNOWN.settings, (KNOWN.site + 5).wrapping_add(to));
+    }
+
+    #[test]
+    fn the_name_function_the_routine_calls_is_the_checked_one() {
+        assert_eq!(KNOWN.name, KNOWN.checks[KNOWN.checks.len() - 1].0);
     }
 
     #[test]
