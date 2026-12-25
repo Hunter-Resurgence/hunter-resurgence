@@ -10,11 +10,12 @@ public class HunterscoreTests : StateTestBase
     const long B = 8;
 
     // animal species 1, animal species 17, weapon item 5
-    static readonly Facts Ranks = Facts.Parse("""
+    static readonly Facts Ranks = Fixtures.FactsNotJudgingAmmo("""
         {"format": 1, "ranks": {"cap": 1000, "rows": [
           {"id": 1, "title": "One", "category": "animal", "species": 1},
           {"id": 2, "title": "Rabbit", "category": "animal", "species": 17},
-          {"id": 3, "title": "Five", "category": "weapon", "items": [5]}]}}
+          {"id": 3, "title": "Five", "category": "weapon", "items": [5]}]},
+         "species_rules": {"17": {"ammo": [241, 14]}}}
         """);
 
     State Online() => new(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false, facts: Ranks);
