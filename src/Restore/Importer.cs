@@ -212,7 +212,7 @@ public static class Importer
             }
             if (src is null && v2 is null) Missing("profile");
             else restored.Add($"profile (from {(own ? "Me/me" : src is not null ? "Public_user/getByHostname" : "the apiv2 profile")})");
-            return new(long.Parse(c.Uid, CultureInfo.InvariantCulture), Str(src?["handle"]) ?? id.Handle, Str(src?["hostname"]), Int(src?["gender"]) ?? 0,
+            return new(long.Parse(c.Uid, CultureInfo.InvariantCulture), Str(src?["handle"]) ?? id.Handle, Int(src?["gender"]) ?? 0,
                 Int(src?["hunterscore"]) ?? Int(v2?["hunterscore"]) ?? 0, Str(src?["avatar"]), type, membership, Str(src?["uuid"]), Str(src?["locale"]),
                 Str(src?["timezone"]), Str(src?["country"]), Long(src?["memberSince"]), UserGroup: 1, Int(src?["rank"]));
         }

@@ -152,12 +152,12 @@ public sealed class SessionGuard(Store store, Func<long> now)
 
     /// <summary>What a request carrying a session cookie shows the guard: its method and path, the TCP peer, its own User-Agent, what the website says about the browser (believed from <see cref="WebsitePeers"/> only), the address
     /// the server worked out for it and the country and network a trusted proxy named (evidence for the alert). <c>DataEndpoint</c>: routing matched a data endpoint (not a catch-all, with this method); <c>Navigation</c>: a browser's document navigation (`Sec-Fetch-Mode: navigate` or `Sec-Fetch-Dest: document`);
-    /// <c>Bound</c>: the device key's proof the request carried (<see cref="DeviceKeys.Cookie"/>); <c>Data</c>: the route itself says the request is for data, whatever its path (the anti-cheat service's routes).</summary>
+    /// <c>Bound</c>: the device key's proof the request carried (<see cref="DeviceKeys.Cookie"/>); <c>Data</c>: the route itself says the request is for data, whatever its path (the anti-cheat service's routes, and the three content routes while `content_sign_in` is on).</summary>
     public sealed record Probe(string Cookie, string Method, string Path, IPAddress? Peer, string? Agent, WebClient? Web, string? Ip, string? Country, string? Asn,
         bool DataEndpoint = true, bool Navigation = false, string? Bound = null, bool Data = false);
 
     /// <summary>The paths of the data routes (what a browser never asks the server for: its own routes are the exempt ones, see docs/server/sign-in.md#session-guard): `/hunters/*` but the organ pictures, `/leaderboards/*`, `/account/*`, `/catalog/*`,
-    /// `/stats/hunting`, `/auth/me`, `/auth/launch`, `/auth/lodge_join` and `/auth/species_content`.</summary>
+    /// `/stats/hunting`, `/auth/me`, `/auth/launch`, `/auth/lodge_join` and `/auth/species_content`. The three content routes are data routes too while `content_sign_in` is on (<see cref="ContentApi.SessionGuarded"/>).</summary>
     public static bool IsDataRoute(string path)
     {
         path = path.TrimEnd('/');  // routing takes `/auth/me/` for `/auth/me`

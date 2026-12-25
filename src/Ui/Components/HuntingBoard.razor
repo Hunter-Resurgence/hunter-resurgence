@@ -14,7 +14,7 @@
 
     <section>
         <h4 class="part">@L["Board.HuntingReserves"]</h4>
-        <table>
+        <div class="tbl-scroll"><table>
             <thead><tr><th scope="col"><span>@L["Stat.Reserve"]</span></th><th scope="col" class="rate"><span>@L["Board.HuntingGmHour"]</span></th><th scope="col"><span>@L["Board.HuntingGmHarvest"]</span></th><th scope="col"><span>@L["Board.HuntingHarvestsHour"]</span></th><th scope="col"><span>@L["Board.HuntingHours"]</span></th><th scope="col"><span>@L["Board.HuntingPlayers"]</span></th></tr></thead>
             <tbody>
                 @{ var topReserve = Stats.Reserves.Count == 0 ? 0 : Stats.Reserves.Max(r => r.ComparableGmPerHour); }
@@ -27,12 +27,12 @@
                     </tr>
                 }
             </tbody>
-        </table>
+        </table></div>
     </section>
 
     <section>
         <h4 class="part">@L["Board.HuntingSpecies"]</h4>
-        <table>
+        <div class="tbl-scroll"><table>
             <thead><tr><th scope="col"><span>@L["Stat.Species"]</span></th><th scope="col" class="rate"><span>@L["Board.HuntingGmHour"]</span></th><th scope="col"><span>@L["Board.HuntingGmHarvest"]</span></th><th scope="col"><span>@L["Board.HuntingHarvestsHour"]</span></th><th scope="col"><span>@L["Board.HuntingHours"]</span></th><th scope="col"><span>@L["Board.HuntingPlayers"]</span></th><th scope="col" class="text"><span>@L["Board.HuntingBest"]</span></th></tr></thead>
             <tbody>
                 @{ var topSpecies = Stats.Species.Count == 0 ? 0 : Stats.Species.Max(s => s.ComparableGmPerHour); }
@@ -45,7 +45,7 @@
                     </tr>
                 }
             </tbody>
-        </table>
+        </table></div>
     </section>
 </div>
 

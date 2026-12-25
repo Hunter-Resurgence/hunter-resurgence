@@ -12,3 +12,14 @@ h2 { margin: 0; font-size: clamp(22px, 3.67cqw, 48px); line-height: 1.22; color:
 .thumbs { display: flex; flex-direction: column; min-width: 0; overflow: hidden; contain: size; }
 .thumb { display: block; flex: 0 1 auto; min-height: 0; overflow: hidden; width: 100%; aspect-ratio: 175 / 95; padding: 0; border: 0; background: none; cursor: pointer; }
 .thumb ::deep .asset-slot { display: flex; width: 100% !important; height: 100% !important; object-fit: cover; }
+
+/* phones (#1794): the title and lead stand under the picture, not on it, and the previews are a row below */
+@media (max-width: 899px) {
+    .web .carousel { grid-template-columns: minmax(0, 1fr); }
+    .web .slide { aspect-ratio: auto; }
+    .web .slide ::deep .image { height: auto !important; aspect-ratio: 805 / 380; }
+    .web .date { line-height: 28px; }
+    .web .caption { position: static; min-height: 120px; padding: 10px 20px; }
+    .web .thumbs { flex-direction: row; contain: none; }
+    .web .thumb { flex: 1 1 0; min-width: 0; }
+}

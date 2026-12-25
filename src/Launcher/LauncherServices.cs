@@ -147,10 +147,11 @@ static class LauncherServices
     static readonly DeviceProof Proof = new(Keys, KeyLog);
 
     /// <summary>A client for the community server. It names the launcher: the site's bot protection (Cloudflare) challenges a request without a User-Agent,
-    /// and the launcher cannot answer a challenge, so on a flagged home connection sign-in and every page failed. Every request with the session cookie carries the device key's proof (<see cref="DeviceProofHandler"/>).</summary>
+    /// and the launcher cannot answer a challenge, so on a flagged home connection sign-in and every page failed. Every request with the session cookie carries the device key's proof (<see cref="DeviceProofHandler"/>).
+    /// It follows no redirect: the cookie is a header set by hand, which would go to whatever host the answer names, so a 3xx is a failed call.</summary>
     internal static HttpClient ServerClient(Uri? server, TimeSpan timeout)
     {
-        var http = new HttpClient(new ReadPauseHandler(Pause) { InnerHandler = new DeviceProofHandler(Proof) { InnerHandler = new SocketsHttpHandler { UseCookies = false, AutomaticDecompression = DecompressionMethods.All } } }) { BaseAddress = server, Timeout = timeout };
+        var http = new HttpClient(new ReadPauseHandler(Pause) { InnerHandler = new DeviceProofHandler(Proof) { InnerHandler = new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.All } } }) { BaseAddress = server, Timeout = timeout };
         http.DefaultRequestHeaders.UserAgent.ParseAdd($"HunterResurgence-Launcher/{LauncherEnv.AppVersion}");
         return http;
     }

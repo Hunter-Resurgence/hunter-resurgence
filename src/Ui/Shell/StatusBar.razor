@@ -51,7 +51,8 @@
             {
                 @* the menu opens when the pointer enters the section and closes on a click on it or 0.3 s after the pointer left *@
                 <div class="section settings @(shut ? "shut" : "")" @onmouseenter="() => shut = false">
-                    <a href="@(Mode.Live ? "/restore" : "/settings")">@L["Statusbar.Settings"] <Icon Name="chevron-down" /></a>
+                    @* on a phone the gear stands for the word, which screen readers keep *@
+                    <a href="@(Mode.Live ? "/restore" : "/settings")"><span class="gear"><Icon Name="gear" /></span><span class="word">@L["Statusbar.Settings"]</span> <Icon Name="chevron-down" /></a>
                     <div class="menu" @onclick="() => shut = true"><SettingsMenu Session="Session" /></div>
                 </div>
                 <a class="section score" href="/leaderboards/hunterscore" data-tip="@L["Tip.HunterScore"]"><Icon Name="paw" /> @session?.HunterScore</a>
