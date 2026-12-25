@@ -331,6 +331,18 @@ public class MissionItemsTests : MissionTestBase
         Assert.Equal(["", "", "", "[5]", "", "", "", ""], Enumerable.Range(1, titles.Length).Select(m => Unnamed(page, m)));
     }
 
+    /// <summary>A rule that asks for nearly every animal names none: no chips and no cards.</summary>
+    [Fact]
+    public void TestARuleForAnyAnimalButOneNamesNoAnimalAfterTheTitle()
+    {
+        state = New("many.db", Catalogue(["Harvest any animal except a Test Fox"]), facts: Facts.Parse("""{"format": 1, "variants": {"1": {"min_score": 10, "max_score": 110, "css_multiplier": 1}, "3": {"min_score": 10, "max_score": 110, "css_multiplier": 1}, "4": {"min_score": 10, "max_score": 110, "css_multiplier": 1}, "6": {"min_score": 10, "max_score": 110, "css_multiplier": 1}, "7": {"min_score": 10, "max_score": 110, "css_multiplier": 1}}}"""));
+
+        var page = state.WebMissionItems()!;
+
+        Assert.Null(page["missions"]![0]!["objectives"]![0]!["unnamed"]);
+        Assert.Empty(page["species"]!.AsArray());
+    }
+
     /// <summary>A name whose ending the language changed, or that lies in another animal's name, is not marked (no word stems): the card comes from the rule's own animal, after the title.</summary>
     [Theory]
     [InlineData("de", "Rothirsch", "Erlege die Spur eines Rothirsches")]

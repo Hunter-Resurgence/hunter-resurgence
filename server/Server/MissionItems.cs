@@ -98,6 +98,9 @@ public sealed partial class State
         return [.. asked.Where(id => species.ContainsKey(id) && facts.Variants.ContainsKey((int)id))];
     }
 
+    /// <summary>The most animals a rule may ask for and still have them named after its title: the species of one kind (three ptarmigans), not every animal.</summary>
+    const int MostUnnamed = 3;
+
     /// <summary>Where an objective's text names an animal of <paramref name="asked"/> (<see cref="CardAnimals"/>), as `(at, length, species)` in the text: whole words only, any letter case, the longest name first, each animal once (where it is named first).
     /// A name of an animal the rule does not ask for is left as text, as is a form of a name that the language has changed: no word stems, which could show another animal's card.</summary>
     static IEnumerable<(int At, int Length, long Species)> Mentions(string text, SortedSet<long> asked, (string Name, long[] Ids)[] names)
@@ -142,7 +145,7 @@ public sealed partial class State
 
     /// <summary>The regular missions, and a running event's own, with what each asks for (GET /catalog/mission-items): `packs` (`[{id, title, missions: [ids]}]`, the mission packs in the catalogue's order, their missions in the pack's order), `missions` (`[{id, title, gms, ems, reserves: [names],
     /// objectives: [{id, title, reserves: [names], species, needs: [{kind, ids}], animals: [{at, length, species}]}]}]`, every catalogue mission with its objectives (an event's own only while that event runs, in a pack of its own when the catalogue puts it in none, and with `until`, the event's end); `needs` is empty for an objective that names no item,
-    /// `animals` is there when the title names an animal the rule asks for, <see cref="Mentions"/>, and `unnamed` (ids) when the rule asks for one the title's names do not show), `species` (`[{id, name, min, max, taxidermy}]`, the card of every animal `animals` or `unnamed` lists, <see cref="AnimalCard"/>) and `items` (`[{id, name, variant, kind, ems, gms,
+    /// `animals` is there when the title names an animal the rule asks for, <see cref="Mentions"/>, and `unnamed` (ids) when the rule asks for one the title's names do not show and for no more than <see cref="MostUnnamed"/>), `species` (`[{id, name, min, max, taxidermy}]`, the card of every animal `animals` or `unnamed` lists, <see cref="AnimalCard"/>) and `items` (`[{id, name, variant, kind, ems, gms,
     /// buyable, unlimited}]`, every item a need lists, with today's prices as the store's list shows them). `gms` and `ems` of a mission are what it pays; `reserves` the names of the reserves it lists; `unlimited` is an ammunition
     /// `unlimited_ammo` makes every player's. Titles are in the language `lang` names (<see cref="MissionTexts"/>), the rules never read them. Null when the catalogue has no missions.</summary>
     public JsonObject? WebMissionItems(string? lang = null)
@@ -177,11 +180,11 @@ public sealed partial class State
                     return (JsonNode?)new JsonObject { ["kind"] = n.Kind, ["ids"] = new JsonArray([.. n.Ids.Select(i => (JsonNode?)i)]) };
                 })]),
             };
-            mentioned.UnionWith(asked);
             if (mentions.Count > 0)
                 entry["animals"] = new JsonArray([.. mentions.Select(n => (JsonNode?)new JsonObject { ["at"] = n.At, ["length"] = n.Length, ["species"] = n.Species })]);
-            // asked by the rule and not found in the title: the page names them after it
-            var unnamed = asked.Except(mentions.Select(n => n.Species)).ToList();
+            // asked by the rule and not found in the title: the page names them after it, unless the rule asks for so many (`any animal except`) that they are no animal the objective names
+            var unnamed = asked.Count > MostUnnamed ? [] : asked.Except(mentions.Select(n => n.Species)).ToList();
+            mentioned.UnionWith(unnamed.Concat(mentions.Select(n => n.Species)));
             if (unnamed.Count > 0)
                 entry["unnamed"] = new JsonArray([.. unnamed.Select(id => (JsonNode?)id)]);
             return entry;
