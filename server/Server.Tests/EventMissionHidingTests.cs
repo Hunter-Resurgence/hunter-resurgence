@@ -202,9 +202,10 @@ public class EventMissionHidingTests : MissionTestBase
         app["missions"]!.AsArray().Add(O("""{"id": 13, "title": "Follower", "dependencies": [1202], "rewards": [], "objectives": [{"id": 0, "title": "Spot a Test Deer"}]}"""));
         New(After, app: app);
         const string warning = "events.season: WARNING mission 13, which no event names, needs mission 1202 of the event: it is locked while that one is hidden";
-        Assert.Equal(["events.season: hides 3 missions now, packs left out: 5", warning, "events.later: hides 0 missions now, packs left out: none"], state.EventMissionLines());
+        const string season = "events.season: missions 1201, 1202, 1203; mission packs 5, 99; ", later = "events.later: missions 1301; mission packs none; hides 0 missions now, packs left out: none";
+        Assert.Equal([season + "hides 3 missions now, packs left out: 5", warning, later], state.EventMissionLines());
         At(During);
-        Assert.Equal(["events.season: hides 0 missions now, packs left out: none", warning, "events.later: hides 0 missions now, packs left out: none"], state.EventMissionLines());
+        Assert.Equal([season + "hides 0 missions now, packs left out: none", warning, later], state.EventMissionLines());
     }
 
     [Fact]
