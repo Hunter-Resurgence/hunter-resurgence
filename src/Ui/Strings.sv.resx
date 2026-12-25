@@ -1236,6 +1236,7 @@
   <data name="Prof.DownloadGallery" xml:space="preserve"><value>Ladda ner galleriet</value></data>
   <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Galleriet förbereds för nedladdning</value></data>
   <data name="Prof.GalleryReady" xml:space="preserve"><value>Ditt galleri är klart för nedladdning!</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Ditt galleri förbereds fortfarande för nedladdning, eller så är servern upptagen. Försök igen om en minut.</value></data>
   <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Stäng inte fönstret</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Är du säker på att du vill ta bort den här bilden? Det går inte att ångra!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Fälld av {0}</value></data>

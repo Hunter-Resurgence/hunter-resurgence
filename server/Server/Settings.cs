@@ -188,6 +188,8 @@ public sealed class Settings
         cfg["avatar_uploads"] = AvatarUploads(root);  // where a player's uploaded avatar is fetched from by user id (State.AvatarFetchUrl); unset: the avatar list's own base
         // the players' pictures in a private R2 bucket (R2PhotoStore.cs): endpoint, bucket and the bucket's access key; the secret is the operator's, never committed. Read at the start only: a change needs a restart. Unset: the pictures stay on the local disk
         cfg["photo_store"] = R2Config.Parse(root["photo_store"]) is { } photoStore ? JsonValue.Create(photoStore) : null;  // as a value that writes no key: a dump of the cfg never holds the secret
+        _ = PhotoReadLimits.Parse(root["photo_reads"]);  // the limits of the bucket reads a player waits for (docs/server.md#picture-read-limits), read at the start only
+        cfg["photo_reads"] = root["photo_reads"]?.DeepClone();
         // the database backups in a private R2 bucket of their own (BackupStore.cs): the four keys of photo_store and keep_local; the job is a new process at every run, so it is read when the process starts. Unset: the backups stay on the local disk
         cfg["backup_store"] = BackupStoreConfig.Parse(root["backup_store"]) is { } backupStore ? JsonValue.Create(backupStore) : null;  // redacted as photo_store is
 

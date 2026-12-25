@@ -1236,6 +1236,7 @@
   <data name="Prof.DownloadGallery" xml:space="preserve"><value>Lataa galleria</value></data>
   <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Luodaan galleriaa ladattavaksi</value></data>
   <data name="Prof.GalleryReady" xml:space="preserve"><value>Galleriasi on valmis ladattavaksi!</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Galleriasi latausta valmistellaan vielä, tai palvelin on kiireinen. Yritä uudelleen minuutin kuluttua.</value></data>
   <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Älä sulje ikkunaa</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Haluatko varmasti poistaa tämän kuvan? Toimintoa ei voi kumota!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Kaatoi {0}</value></data>

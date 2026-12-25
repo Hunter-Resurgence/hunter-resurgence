@@ -1236,6 +1236,7 @@
   <data name="Prof.DownloadGallery" xml:space="preserve"><value>Pobierz galerię</value></data>
   <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Przygotowywanie galerii do pobrania</value></data>
   <data name="Prof.GalleryReady" xml:space="preserve"><value>Twoja galeria jest gotowa do pobrania!</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Twoja galeria jest jeszcze przygotowywana do pobrania lub serwer jest zajęty. Spróbuj ponownie za minutę.</value></data>
   <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Nie zamykaj tego okna</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Czy na pewno chcesz usunąć to zdjęcie? Tej czynności nie można cofnąć!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Upolowane przez {0}</value></data>

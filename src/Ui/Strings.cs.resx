@@ -1236,6 +1236,7 @@
   <data name="Prof.DownloadGallery" xml:space="preserve"><value>Stáhnout galerii</value></data>
   <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Připravuje se galerie ke stažení</value></data>
   <data name="Prof.GalleryReady" xml:space="preserve"><value>Vaše galerie je připravena ke stažení!</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Vaše galerie se ještě připravuje ke stažení, nebo je server zaneprázdněn. Zkuste to znovu za minutu.</value></data>
   <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Nezavírejte prosím okno</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Opravdu chcete tento obrázek smazat? Tuto akci nelze vrátit zpět!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Úlovek hráče {0}</value></data>

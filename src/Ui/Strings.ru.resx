@@ -1236,6 +1236,7 @@
   <data name="Prof.DownloadGallery" xml:space="preserve"><value>Скачать галерею</value></data>
   <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Готовим галерею к загрузке</value></data>
   <data name="Prof.GalleryReady" xml:space="preserve"><value>Галерея готова к скачиванию!</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Ваша галерея ещё готовится к скачиванию, или сервер занят. Повторите попытку через минуту.</value></data>
   <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Пожалуйста, не закрывайте окно</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Удалить это изображение? Это действие необратимо!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Добыча охотника {0}</value></data>

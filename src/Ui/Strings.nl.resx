@@ -1236,6 +1236,7 @@
   <data name="Prof.DownloadGallery" xml:space="preserve"><value>Galerij downloaden</value></data>
   <data name="Prof.GalleryGenerating" xml:space="preserve"><value>Galerij wordt gemaakt om te downloaden</value></data>
   <data name="Prof.GalleryReady" xml:space="preserve"><value>Je galerij staat klaar om te downloaden!</value></data>
+  <data name="Prof.GalleryBusy" xml:space="preserve"><value>Je galerijdownload wordt nog gemaakt, of de server is bezet. Probeer het over een minuut opnieuw.</value></data>
   <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Sluit het venster niet</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Weet je zeker dat je deze afbeelding wilt verwijderen? Dit kan niet ongedaan worden gemaakt!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Geschoten door {0}</value></data>

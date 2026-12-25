@@ -224,7 +224,7 @@ public static class HuntersApi
                 {
                     (status, bytes, isPublic) = await state.WebPhotoAsync(name, SignedIn(ctx));
                 }
-                catch (Exception e) when (e is not BadHttpRequestException)
+                catch (Exception e) when (e is not BadHttpRequestException and not PictureReadRefused)  // a refused read: ServerApp's answer, as in GameApi
                 {
                     await GameApi.SendFailedReadAsync(ctx.Response);
                     throw;
