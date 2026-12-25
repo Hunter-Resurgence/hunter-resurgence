@@ -640,7 +640,9 @@ test('the messages of a way back name what comes back', () => {
   assert.match(again.out, /::error::c opens the database: starting it again/);
   assert.doesNotMatch(again.out, /back to the previous images/);
   assert.match(rollout(states.proven(), ['rollback'], { PS: restarting }).out, /back to the images of c/);
-  assert.match(rollout(states.proven(), ['rollback'], { PS: restarting, PROBE: 'refuse' }).out, /and the images of c were not put back/);
+  const refusedProbe = rollout(states.proven(), ['rollback'], { PS: restarting, PROBE: 'refuse' }).out;
+  assert.match(refusedProbe, /the server of b migrated the database and the server of c refuses it/);
+  assert.match(refusedProbe, /and the images of c were not put back/);
 });
 
 test('an unfinished rollback finished by hand is finished', () => {
