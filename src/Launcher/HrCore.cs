@@ -395,6 +395,7 @@ public static class HrCore
         ["shot_scale"] = ("The game's screenshot size patch is applied", "The game's screenshot size patch is not applied, the game starts without it: {Why}"),
         ["animation_list"] = ("The game's animation list patch is applied", "The game's animation list patch is not fully applied: {Why}"),
         ["track_fade"] = ("The game's track fade patch is applied", "The game's track fade patch is not applied, the game starts without it: {Why}"),
+        ["keep_tracks"] = ("The game's kept tracks patch is applied", "The game's kept tracks patch is not applied, the game starts without it: {Why}"),
         ["trophy_drag"] = ("The game's trophy drag guard is applied", "The game's trophy drag guard is not applied, the game starts without it: {Why}"),
         ["arrow_bone"] = ("The game's arrow bone guard is applied", "The game's arrow bone guard is not applied, the game starts without it: {Why}"),
         ["mission_call"] = ("The game's mission call guard is applied", "The game's mission call guard is not fully applied: {Why}"),
