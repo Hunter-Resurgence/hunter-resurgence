@@ -48,7 +48,7 @@
     .qn { display: none; }
     .logo { width: 130px; height: 33px; margin: 10px 0 0 8px; }
     .logo ::deep .asset-slot { width: 100% !important; height: 100% !important; }
-    .left { order: 1; flex: 0 0 100%; flex-wrap: wrap; margin: 0; padding: 0 4px; overflow: visible; }
+    .left, .web .left { order: 1; flex: 0 0 100%; flex-wrap: wrap; box-sizing: border-box; margin: 0; padding: 0 4px; overflow: visible; }
     .section { min-width: 40px; text-align: center; }
     .settings .gear { display: inline; font-size: 18px; }
     .settings .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
