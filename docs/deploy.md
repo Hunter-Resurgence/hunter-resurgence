@@ -533,12 +533,12 @@ PY
 
 ### Changing a price or what the store sells
 
-The `store_items` block of `settings.json` ([server.md](server.md#store-items)) applies without a restart:
+The `store_items` block of `settings.json` ([server.md](server.md#store-items)), no restart needed:
 
-1. Copy the server's `settings.json` and edit the copy's `store_items` block.
-2. Put the copy where the server can read it and check it: `docker compose exec server dotnet server.dll admin store-items --check <path of the copy>`. It prints each item with its old and new values; with a wrong entry it prints the key and the reason and exits 1.
-3. Install the copy as `settings.json`. The server reads it within a few seconds and logs one `store_items:` line per changed item.
-4. Look at the store on the website: the new price, and an item taken out is gone. `docker compose exec server dotnet server.dll admin store-items` lists what is in force.
+1. Edit the block in a copy of `settings.json`.
+2. Check the copy: `docker compose exec server dotnet server.dll admin store-items --check <path of the copy>` prints each item's old and new values, or the wrong key and exits 1.
+3. Install the copy as `settings.json`.
+4. It worked when the log shows a `store_items:` line per changed item and the website's store shows the new prices.
 
 ### Data files of the community server
 

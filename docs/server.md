@@ -1826,7 +1826,7 @@ After `until` a period stops by itself. Keep it in the list: a mission confirmed
 
 <a id="store-items"></a>
 
-The `store_items` block of `settings.json` sets an item's or a bundle's price and whether the store sells it, on top of `catalogue.json`, which is never written. It is read again while the server runs, like [`store_sales`](#store-sales). No block, or an empty one, is the catalogue as it is.
+The `store_items` block of `settings.json` sets an item's or a bundle's price and whether the store sells it. It is read again while the server runs, like [`store_sales`](#store-sales); `catalogue.json` is never written.
 
 ```json
 "store_items": {
@@ -1838,16 +1838,10 @@ The `store_items` block of `settings.json` sets an item's or a bundle's price an
 - The keys are ids. `buyable`, `em` and `gm` are each optional; what is left out stays as in the catalogue, and an entry taken out puts the original back. A bundle takes `buyable` and `em`: its gm$ price is 17 × its em$ price.
 - `buyable: true` also shows an item the catalogue hides or marks as not for sale. `buyable: false` takes it out of the store; copies players own stay as they are.
 - `em` without `gm`: the gm$ price is 17 × `em` only when the catalogue has no gm$ price either; otherwise the catalogue's stays.
-- A wrong entry refuses the whole file and what is in force stays: an unknown item or bundle, a negative or fractional price, a price of 0 for something for sale, no em$ price for something newly for sale, a service or another kind the store cannot deliver, a bundle with an item the catalogue lacks. At start such a file stops the server.
-- `admin store-items` prints the entries in force with name, old and new values; `admin store-items --check <file>` does the same for a candidate settings file and exits 1 on an error. Neither writes the file. The server log has one line per changed item when the block is applied.
-
-What the new price does:
-
-- The website, the launcher and the in-game store list it, and purchases charge it; a sale takes its percentage off the new price. The launcher can show the old price for up to 5 minutes.
-- `POST /account/buy` takes `price`, what the page showed for all of it: a purchase that costs more now is refused with 409 `{"status": "price_changed"}` and nothing is charged; one that costs less is charged the lower price. A request without `price` is charged the price in force. A feeder refill takes `max_price` the same way.
-- A running game shows the prices of its last start until it starts again, and the server charges the new ones. A purchase from the game is refused when the price rose since then; after a server restart the server no longer knows what the game shows and charges the price in force.
-- Selling back: a bought copy still pays its share of what was paid. A restored copy pays 40 % of the catalogue's gm$ price or of a lower one in force, never of a raised one, and no more than a copy costs in the store.
-- gm$ paid for something owned already (presents, referral, bounty and daily link rewards) follows the new price, and is never more than a copy costs in the store at that moment, a sale included.
+- Refused, and then the whole file is refused (what is in force stays; at start the server stops): an unknown item or bundle, a negative or fractional price, a price of 0 for something for sale, no em$ price for something newly for sale, a service or another kind the store cannot deliver, a bundle with an item the catalogue lacks.
+- `admin store-items [--check <file>]` prints the entries, in force or of a candidate settings file, with name, old and new values; exit 1 on an error.
+- A sale takes its percentage off the new price. A running game shows the old prices until it starts again; its purchase is refused when the price rose. `POST /account/buy` takes `price` (what the page showed; dearer now: 409 `price_changed`), a feeder refill `max_price`.
+- gm$ paid back for a restored copy or for something owned already (presents, rewards) is never more than a copy costs in the store.
 
 ## Store sales
 
