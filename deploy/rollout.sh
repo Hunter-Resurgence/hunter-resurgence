@@ -428,10 +428,11 @@ logs() { # what failed and the logs of the failed containers, before an up -d re
 	# shellcheck disable=SC2086 # a list of service names
 	docker compose logs --no-color --tail 30 ${failed:-web server caddy}
 }
-manual() {
+manual() { # $1: what to say about going back instead of the last line
 	echo "  docker compose ps && docker compose logs --tail 100 <service>   # why it fails"
 	echo "  docker compose up -d && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile   # the new images again once that is fixed"
-	echo "  the previous images only with the database copy from before the deploy when the new server migrated it: docs/deploy.md, \"Rollback\""
+	echo "  docker compose restart server   # a server that hangs: up -d leaves its running container alone"
+	echo "  ${1:-the previous images only with the database copy from before the deploy when the new server migrated it}: docs/deploy.md, \"Rollback\""
 }
 # what the operator does with a release that runs: when only slow pages are left, finishing needs no restart, while running the deploy job again can restart the server (it rebuilds the images)
 left() {
@@ -567,12 +568,12 @@ if server_healthy; then # the new server runs (its pages may be slow) and may ha
 fi
 if [ -n "$noback" ]; then
 	echo "::error::the server of $sha fails and nothing is put back, .env stays on it: $noback. On the VPS, in ~/web:"
-	manual
+	manual "do not start $r_from on this data, even when the schema number is the same: go back only with the database copy from before the deploy"
 	exit 1
 fi
 # how the messages call the two sides: in a rollback "previous" would mean the release being left
 older="the previous server" older_images="the previous images" newer="the new server"
-[ "$mode" != rollback ] || older="the server of $back_server" older_images="$back_server" newer="the server of $sha"
+[ "$mode" != rollback ] || older="the server of $back_server" older_images="the images of $back_server" newer="the server of $sha"
 # The server is what fails. The previous server image opens the database once, alone (the new server stopped, so it waits for no one), with its tag in the probe's environment only: .env keeps
 # the new tags until a rollback is certain. The command only reads (an image from before #2201 also runs its start-up passes, which change nothing its own next start would not). Exit 0: the
 # database is not migrated; "the database is from a newer server" (the schema check in Store, pinned by AdminMigrateTests): migrated; anything else (a timeout, a container that cannot start,
@@ -582,7 +583,8 @@ timeout 60 docker compose stop server
 probe=$(SERVER_TAG=$back_server timeout 120 docker compose run --rm --no-deps -T --name rollout-probe --entrypoint dotnet server-backup server.dll admin news list 2>&1); status=$?
 docker rm -f rollout-probe > /dev/null 2>&1 # timeout stops the compose client, not always its container
 if [ "$status" = 0 ]; then
-	echo "::error::$older opens the database: back to $older_images"
+	# a healthy version run again, or a rollback finished by hand: the way back is the release itself
+	if [ "$back_server" = "$sha" ]; then echo "::error::$sha opens the database: starting it again"; else echo "::error::$older opens the database: back to $older_images"; fi
 	printf '%s\n' "$back" | set_env "$back_level"
 	# shellcheck disable=SC2086 # KEY=value words without spaces
 	for line in $back; do
@@ -593,7 +595,7 @@ if [ "$status" = 0 ]; then
 	export $back
 	[ "$mode" != rollback ] || printf '%s\n' "$was" | note
 	up; stopped=
-	verdict='rolled back to the previous images'
+	[ "$back_server" = "$sha" ] || verdict='rolled back to the previous images'
 	exit 1
 fi
 if printf '%s\n' "$probe" | grep -q 'the database is from a newer server'; then
