@@ -41,6 +41,7 @@ pub mod host_answer;
 pub mod host_patch;
 pub mod item_position;
 pub mod joint_guard;
+pub mod keep_tracks;
 pub mod key_bindings;
 pub mod late_pong;
 pub mod left_player;
@@ -208,6 +209,7 @@ pub fn apply_all(
         animation_list::AnimationList::KNOWN.apply(game),
     );
     fix!("track_fade", track_fade::TrackFade::KNOWN.apply(game),);
+    fix!("keep_tracks", keep_tracks::KeepTracks::KNOWN.apply(game),);
     fix!("trophy_drag", trophy_drag::TrophyDrag::KNOWN.apply(game),);
     fix!("arrow_bone", arrow_bone::ArrowBone::KNOWN.apply(game),);
     fix!("mission_call", mission_call::MissionCall::KNOWN.apply(game),);
@@ -397,6 +399,7 @@ mod tests {
             host_answer::HostAnswer,
             item_position::ItemPosition,
             joint_guard::JointGuard,
+            keep_tracks::KeepTracks,
             late_pong::LatePong,
             left_player::LeftPlayer,
             lodge_far::LodgeFar,
@@ -456,7 +459,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 61);
+        assert_eq!(fixes.len(), 62);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
