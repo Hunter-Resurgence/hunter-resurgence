@@ -63,7 +63,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     public LauncherBridge(LauncherEnv env, ILogger<MockLauncherBridge> log, ILogger<LauncherBridge> bridgeLog, LauncherUpdater? updater = null, ServerCookie? cookie = null, RunningGame? running = null) : this(() => env.Install, new MockLauncherBridge(log),
         GameFiles.ClientRunning, info => GameProcess.Start(info, bridgeLog), SteamProbes.Real, env.Settings.SteamAppId, updater is null ? null : updater.ApplyAndRestart,
         history: new RunHistory(RunHistory.PathNextTo(env.PrefsPath), bridgeLog), reports: Reporter(env, cookie), openFolder: LauncherEnv.OpenFolder, showFile: LauncherEnv.ShowFile, appData: GameFiles.AppData,
-        pictures: Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), clearBrowser: MainWindow.ClearBrowserCache,
+        pictures: Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), clearBrowser: System.Windows.Application.Current is null ? null : MainWindow.ClearBrowserCache, // browser mode has no browser of its own
         gameInstall: () => env.GameInstallInfo, chooseFolder: () => env.ChooseGameFolder(env.PickFolder), useAutomatic: env.UseAutomaticGameFolder, checks: env.Checks, settings: env.Settings, log: bridgeLog, runInstaller: RunInstaller, clock: env.Clock,
         processes: GameFiles.ClientProcesses, bringToFront: GameProcess.BringToFront, stopClient: (game, grace) => GameFiles.StopGameAsync(game, grace, bridgeLog),
         display: new GameSettingsService(env.Settings, env.Prefs, GameFiles.AppData, env.Save, clientExe: () => env.Install?.ClientExe, compat: Microsoft.Win32.Registry.CurrentUser, machineCompat: Microsoft.Win32.Registry.LocalMachine, log: bridgeLog, dxvkOn: () => env.Dxvk.Last is { RunsOnDxvk: true }).PrepareStart, startWithSteam: () => env.Prefs.StartWithSteam, detectGame: env.Detect,
@@ -85,7 +85,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         return new(new Diagnostics(() => env.Install, settings, env.Version, history.Load, installChecks: () => env.Checks.RunAsync(false).GetAwaiter().GetResult(), launcherLog: LauncherLog.Default.FilePath,
             connection: () => env.Install is { } g ? env.Direct.Describe(g.ClientExe) : null, clockOffset: () => env.Clock.Offset,
             movedFiles: () => GameFolderMods.Newest(GameFolderMods.RootNextTo(env.PrefsPath), env.Install is { } g ? Path.GetDirectoryName(g.ClientExe) : null),
-            webView2: () => Microsoft.Web.WebView2.Core.CoreWebView2Environment.GetAvailableBrowserVersionString(), clientCopies: exe => ClientCopies.Read(exe, true), renderer: env.Dxvk.Describe, dxvkLogs: env.Dxvk.Logs, launcherSettings: () => Prefs.Read(env.PrefsPath) is null ? null : env.Prefs), env.Prefs, env.Save, http, cookie);
+            webView2: System.Windows.Application.Current is null ? null : () => Microsoft.Web.WebView2.Core.CoreWebView2Environment.GetAvailableBrowserVersionString(), clientCopies: exe => ClientCopies.Read(exe, true), renderer: env.Dxvk.Describe, dxvkLogs: env.Dxvk.Logs, launcherSettings: () => Prefs.Read(env.PrefsPath) is null ? null : env.Prefs), env.Prefs, env.Save, http, cookie);
     }
 
     /// <summary>The last game start this watcher saw; null before any.</summary>

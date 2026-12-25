@@ -1,0 +1,23 @@
+@* browser mode's host page (#2216): wwwroot/index.html of the window, served by Blazor Server. No prerendering: the window has none either *@
+<!DOCTYPE html>
+<html lang="@System.Globalization.CultureInfo.CurrentUICulture.Name">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hunter Resurgence</title>
+    <base href="/" />
+    <link rel="stylesheet" href="resurgence-launcher.styles.css" />
+    <link rel="stylesheet" href="_content/Resurgence.Ui/theme.css" />
+    <link rel="icon" href="favicon.ico" />
+    <HeadOutlet @rendermode="Interactive" />
+</head>
+<body>
+    <div id="app"><Routes @rendermode="Interactive" /></div>
+    <div id="blazor-error-ui" hidden></div>
+    <script src="_framework/blazor.web.js"></script>
+</body>
+</html>
+
+@code {
+    static readonly InteractiveServerRenderMode Interactive = new(prerender: false);
+}

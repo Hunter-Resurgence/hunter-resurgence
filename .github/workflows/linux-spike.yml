@@ -1,0 +1,333 @@
+name: linux-spike
+# The evidence of the spike "a browser mode under Proton" (issue #2216, tools/linux/): research, no release, no required check, no game files.
+# Everything it finds is in the artifact linux-spike (out/) and in the run's summary.
+on:
+  workflow_dispatch:
+  # this file is not on the default branch while the spike's pull request is open, so a manual run is not possible yet: a push to that branch runs it
+  push:
+    branches: [feat/2216-linux-browser-mode]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      RestoreLockedMode: "true"
+    outputs:
+      standin: ${{ steps.standin.outcome }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-sdk
+      - name: Install the Rust toolchain
+        working-directory: native
+        run: rustup toolchain install
+      # builds the launcher, hr_core.dll and hr_core_probe.exe too (the launcher's csproj runs cargo)
+      - run: dotnet build tests/Resurgence.Tests -c Release
+      # the Windows half of the stand-in start: a failure still lets the Proton job run, whose last step counts it
+      - name: Stand-in start on Windows
+        id: standin
+        continue-on-error: true
+        timeout-minutes: 10
+        shell: bash
+        # the tests' exe itself, with xunit's own switches, as under Proton
+        run: |
+          tests/Resurgence.Tests/bin/Release/net10.0-windows10.0.17763.0/win-x64/Resurgence.Tests.exe -method "Resurgence.Tests.LauncherApp.HrCoreTests.TheProbeRunsAfterHrCoreAndARefusedStartNeverRunsIt" \
+            -showLiveOutput -noColor | tee "$RUNNER_TEMP/standin.txt"
+          grep -q 'Total: 1, Errors: 0, Failed: 0' "$RUNNER_TEMP/standin.txt"
+      # the launcher as a player has it (self-contained, its static files next to it): the build output's static files are paths of this runner
+      - name: Publish the launcher
+        run: dotnet publish src/Launcher/Resurgence.Launcher.csproj -p:PublishProfile=win-x64
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-spike-build
+          if-no-files-found: error
+          retention-days: 3
+          path: |
+            tests/Resurgence.Tests/bin/Release/net10.0-windows10.0.17763.0/win-x64/
+            src/Launcher/bin/Release/net10.0-windows10.0.17763.0/win-x64/publish/
+            native/target/i686-pc-windows-msvc/release/hr_core.dll
+            native/target/i686-pc-windows-msvc/release/hr_core_probe.exe
+  proton:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 160
+    defaults:
+      run:
+        shell: bash
+    env:
+      UMU_VERSION: "1.4.4"
+      UMU_SHA256: eb590691841f7fad3fc3ad8fd5db4ccb87849fe7948e62b28ece7a4ee48cc851
+      GAMEID: umu-default
+      WINEDEBUG: fixme-all
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # this job runs downloaded programs with the checkout in reach
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-spike-build
+      - name: Tools (Xvfb, umu-launcher, .NET for Windows)
+        timeout-minutes: 15
+        run: |
+          mkdir -p out
+          # Proton's container (pressure-vessel) needs user namespaces, which Ubuntu 24.04 keeps from programs without an AppArmor profile
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb imagemagick mesa-vulkan-drivers libgl1-mesa-dri > /dev/null
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/umu.tar" "https://github.com/Open-Wine-Components/umu-launcher/releases/download/$UMU_VERSION/umu-launcher-$UMU_VERSION-zipapp.tar"
+          echo "$UMU_SHA256  $RUNNER_TEMP/umu.tar" | sha256sum -c -
+          tar -xf "$RUNNER_TEMP/umu.tar" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/umu" >> "$GITHUB_PATH"
+          # the SDK of global.json, as a Windows program unpacks it: it holds the .NET, ASP.NET Core and Windows Desktop runtimes the tests need
+          version=$(jq -r .sdk.version global.json)
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/dotnet.zip" "https://builds.dotnet.microsoft.com/dotnet/Sdk/$version/dotnet-sdk-$version-win-x64.zip"
+          unzip -q "$RUNNER_TEMP/dotnet.zip" -d "$RUNNER_TEMP/dotnet"
+          # Z: is the Linux root in a Proton prefix; $HOME (with the checkout and RUNNER_TEMP) is at the same paths inside Proton's container
+          win() { printf 'Z:%s' "$1" | tr / '\\'; }
+          Xvfb :99 -screen 0 1600x1000x24 > /dev/null 2>&1 &
+          {
+            echo "DISPLAY=:99"
+            echo "DOTNET_ROOT=$(win "$RUNNER_TEMP/dotnet")"
+            echo "OUT_WIN=$(win "$PWD/out")"
+            echo "WINEPREFIX=$RUNNER_TEMP/prefix"
+            echo "DATA_DIR=$RUNNER_TEMP/prefix/drive_c/users/steamuser/AppData/Roaming/hunter-resurgence"
+            echo "TESTS_EXE=$PWD/tests/Resurgence.Tests/bin/Release/net10.0-windows10.0.17763.0/win-x64/Resurgence.Tests.exe"
+            echo "LAUNCHER_EXE=$PWD/src/Launcher/bin/Release/net10.0-windows10.0.17763.0/win-x64/publish/resurgence-launcher.exe"
+          } >> "$GITHUB_ENV"
+      # The job's token is only in the environment of the steps that download with gh, never of one that runs anything under Proton (tools/linux/spike/umu.sh).
+      # GE-Proton (the newest) is fetched with it: umu's own request to the GitHub API has none and can get nothing
+      - name: Fetch GE-Proton
+        timeout-minutes: 20
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          download=$RUNNER_TEMP/ge-proton
+          for try in 1 2 3; do
+            rm -rf "$download"
+            if timeout 300 gh release download -R GloriousEggroll/proton-ge-custom --pattern '*-x86_64.tar.gz' --pattern '*-x86_64.sha512sum' -D "$download" &&
+              (cd "$download" && sha512sum -c ./*.sha512sum); then break; fi
+            if [ "$try" = 3 ]; then echo "GE-Proton could not be downloaded"; exit 1; fi
+            sleep 30
+          done
+          mkdir "$download/unpacked"
+          tar -xzf "$download"/*.tar.gz -C "$download/unpacked"
+          echo "PROTONPATH=$(find "$download/unpacked" -mindepth 1 -maxdepth 1 -type d)" >> "$GITHUB_ENV"
+      # the first start downloads the Steam runtime and makes the prefix; the later steps reuse exactly these
+      - name: First start of Proton (the prefix)
+        timeout-minutes: 35
+        run: |
+          for try in 1 2 3; do
+            timeout -k 30 600 sh tools/linux/spike/umu.sh wineboot -u 2>&1 | tee -a out/proton-first-start.log || true
+            if [ -f "$WINEPREFIX/system.reg" ]; then break; fi
+            sh tools/linux/spike/stop-wine.sh
+            if [ "$try" != 3 ]; then sleep 30; fi
+          done
+          test -f "$WINEPREFIX/system.reg"
+          { cut -d ' ' -f 2 "$PROTONPATH/version"; echo "umu-launcher $UMU_VERSION"; } | tee out/proton-version.txt
+          echo "UMU_RUNTIME_UPDATE=0" >> "$GITHUB_ENV"
+          sh tools/linux/spike/stop-wine.sh
+      # proof "the start without the game": the outcome and the test's output are read from the TRX report; the console is in out/standin-console.txt
+      - name: Stand-in start under Proton
+        id: standin
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          sh tools/linux/spike/run-tests.sh standin 600 -method "Resurgence.Tests.LauncherApp.HrCoreTests.TheProbeRunsAfterHrCoreAndARefusedStartNeverRunsIt" \
+            -showLiveOutput -noColor -result-trx "$OUT_WIN\\standin.trx" 2>&1 | tee out/standin-proton.txt || true
+          sh tools/linux/spike/stop-wine.sh
+          cat out/standin-console.txt
+          python3 tools/linux/spike/trx.py passed out/standin.trx out/standin-proton.txt
+      # proofs "pages" and "loopback protection"
+      - name: The pages in a Linux browser
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          rm -f "$DATA_DIR/browser-address.txt" "$DATA_DIR/launcher.log"
+          sh tools/linux/spike/umu.sh "$LAUNCHER_EXE" --browser > out/pages-umu.log 2>&1 &
+          run=$!
+          file=$DATA_DIR/browser-address.txt
+          for _ in $(seq 180); do
+            if [ -s "$file" ] || ! kill -0 "$run" 2> /dev/null; then break; fi
+            sleep 1
+          done
+          if [ -s "$file" ]; then
+            # the token works once and the launcher then writes a fresh address: the file is read again just before each use
+            address() { tr -d '\r\n' < "$file" 2> /dev/null; }
+            used=$(address)
+            echo "::add-mask::${used##*k=}"
+            base=${used%%/\?*}
+            echo "$base" > out/address-seen.txt
+            timeout -k 10 180 node --experimental-websocket tools/linux/spike/screenshot.mjs "$file" out/pages.png out/pages.html || echo "the screenshot failed"
+            # the address after the one the browser used; none when it did not use it
+            next=
+            for _ in $(seq 10); do
+              now=$(address || true)
+              if [ -n "$now" ] && [ "$now" != "$used" ]; then next=$now; break; fi
+              sleep 1
+            done
+            if [ -n "$next" ]; then echo "::add-mask::${next##*k=}"; fi
+            jar=$RUNNER_TEMP/cookies
+            code() { curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$@" || true; }
+            {
+              # first: it follows the 302 with the cookie, which the refused requests below then carry
+              echo "cookie $(code -c "$jar" -b "$jar" -L "$next")"
+              echo "no-token $(code "$base/")"
+              echo "used-address $(code "$used")"
+              echo "cookie-and-other-host $(code -b "$jar" -H 'Host: evil.example' "$base/")"
+              echo "localhost-host $(code -b "$jar" -H "Host: localhost:${base##*:}" "$base/")"
+            } | tee out/loopback.txt
+          else
+            echo "no browser-address.txt"
+          fi
+          # what a window or an error box would show
+          import -window root out/pages-xvfb.png || true
+          sh tools/linux/spike/stop-wine.sh
+          if [ -f "$DATA_DIR/launcher.log" ]; then sed '/[?&]k=/d' "$DATA_DIR/launcher.log" > out/launcher-browser.log; fi
+          if [ ! -s out/address-seen.txt ]; then tail -n 40 out/launcher-browser.log || echo "no launcher.log"; fi
+      # the class that left the run below hanging, alone and first: its result is evidence, never a job failure
+      - name: The content list's signature check under Proton
+        continue-on-error: true
+        timeout-minutes: 8
+        run: |
+          sh tools/linux/spike/run-tests.sh content-key 300 -class "Resurgence.Tests.LauncherApp.ContentKeyTests" -longRunning 60 -diagnostics -noColor \
+            -result-trx "$OUT_WIN\\content-key.trx" > out/content-key-umu.log 2>&1 || true
+          sh tools/linux/spike/stop-wine.sh
+          cat out/content-key-console.txt
+          if [ -f out/content-key.trx ]; then
+            python3 tools/linux/spike/trx.py passed out/content-key.trx out/content-key.txt
+          else
+            echo "no report: the run was stopped after 300 s (see content-key-console.txt)" | tee out/content-key.txt
+          fi
+      # proof "what breaks under Wine": the list is the result, a failing test does not fail the step
+      - name: The launcher's tests under Proton
+        continue-on-error: true
+        timeout-minutes: 25
+        run: |
+          sh tools/linux/spike/run-tests.sh wine-tests 1200 -namespace "Resurgence.Tests.LauncherApp" -class- "Resurgence.Tests.LauncherApp.ContentKeyTests" \
+            -longRunning 60 -diagnostics -noColor -result-trx "$OUT_WIN\\wine-tests.trx" > out/wine-tests.log 2>&1 || true
+          sh tools/linux/spike/stop-wine.sh
+          tail -n 60 out/wine-tests-console.txt
+          python3 tools/linux/spike/trx.py out/wine-tests.trx out/wine-tests.md out/wine-tests-console.txt
+      # proof "the rejected path": the newest released launcher, which draws its pages with WebView2; its failure is the expected evidence
+      - name: Fetch the released launcher
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release list -R "$GITHUB_REPOSITORY" -L 50 --exclude-drafts --exclude-pre-releases --json tagName --jq 'map(.tagName | select(startswith("v")))[0]')
+          echo "$tag" | tee out/released-version.txt
+          gh release download "$tag" -R "$GITHUB_REPOSITORY" --pattern 'HunterResurgence-*-full.nupkg' -D "$RUNNER_TEMP/released"
+          unzip -q "$RUNNER_TEMP"/released/*-full.nupkg 'lib/app/*' -d "$RUNNER_TEMP/released"
+      - name: The released launcher under Proton
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          rm -f "$DATA_DIR/launcher.log"
+          sh tools/linux/spike/umu.sh "$RUNNER_TEMP/released/lib/app/resurgence-launcher.exe" > out/released-umu.log 2>&1 &
+          sleep 90
+          import -window root out/released.png || true
+          sh tools/linux/spike/stop-wine.sh
+          cp "$DATA_DIR/launcher.log" out/released-launcher.log
+      # the same with Microsoft's Evergreen WebView2 Runtime (standalone x64 installer, silent) in the prefix: the failure the issue describes is WebView2's own
+      - name: The released launcher under Proton, with the WebView2 Runtime
+        continue-on-error: true
+        timeout-minutes: 22
+        run: |
+          curl -fsSL --retry 3 --max-time 300 -o "$RUNNER_TEMP/webview2.exe" 'https://go.microsoft.com/fwlink/p/?LinkId=2124701'
+          temp="Z:$(printf '%s' "$RUNNER_TEMP" | tr / '\\')"
+          # a batch file keeps the installer's own exit code, which Proton is not relied on to hand on
+          printf '"%s\\webview2.exe" /silent /install\r\n> "%s\\webview2.exit" echo %%errorlevel%%\r\n' "$temp" "$temp" > "$RUNNER_TEMP/webview2.bat"
+          timeout -k 30 600 sh tools/linux/spike/umu.sh cmd /c "$temp\\webview2.bat" > out/released-webview2-install.log 2>&1 || true
+          # ends what the installer leaves running; wineserver then writes the registry out
+          sh tools/linux/spike/stop-wine.sh
+          version=$(grep -h -i -F -A6 'EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}]' "$WINEPREFIX/system.reg" "$WINEPREFIX/user.reg" | grep -m 1 '^"pv"=' | cut -d '"' -f 4 || true)
+          {
+            echo "installer exit code: $(tr -d '\r' < "$RUNNER_TEMP/webview2.exit" || echo 'none, it did not end')"
+            echo "installed version: ${version:-not installed}"
+          } | tee out/released-webview2.txt
+          rm -f "$DATA_DIR/launcher.log"
+          sh tools/linux/spike/umu.sh "$RUNNER_TEMP/released/lib/app/resurgence-launcher.exe" > out/released-webview2-umu.log 2>&1 &
+          sleep 90
+          import -window root out/released-webview2.png || true
+          {
+            echo "WebView2 processes at the end of the run (name, command line):"
+            ps -ww -eo comm=,args= | grep -i '[m]sedgewebview2' || echo none
+          } >> out/released-webview2.txt
+          sh tools/linux/spike/stop-wine.sh
+          cp "$DATA_DIR/launcher.log" out/released-webview2-launcher.log
+      # proof "the wrapper script": this one must pass
+      - name: The wrapper script
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        run: |
+          shellcheck tools/linux/hr-launch.sh
+          sh tools/linux/hr-launch.test.sh
+      - name: Summary
+        if: always()
+        env:
+          WINDOWS: ${{ needs.build.outputs.standin }}
+          PROTON: ${{ steps.standin.outcome }}
+        run: |
+          first() { head -n 1 "$1" 2> /dev/null || echo "$2"; }
+          size=$(stat -c %s out/pages.png 2> /dev/null || echo 0)
+          lines=$(wc -l 2> /dev/null < out/released-launcher.log || echo 0)
+          codes=$(paste -s -d ',' out/loopback.txt 2> /dev/null || echo 'not run')
+          {
+            echo "| Evidence | Result |"
+            echo "|---|---|"
+            echo "| Proton | $(first out/proton-version.txt 'not installed') |"
+            echo "| Stand-in start | Windows: $WINDOWS, Proton: $PROTON |"
+            echo "| Pages | address file: $([ -s out/address-seen.txt ] && echo yes || echo no), screenshot: $size bytes |"
+            echo "| Loopback | $codes |"
+            echo "| Content list signature check | $(first out/content-key.txt 'not run') |"
+            echo "| LauncherApp tests | $(first out/wine-tests.md 'not run') |"
+            echo "| Released launcher $(first out/released-version.txt '') | launcher.log: $lines lines |"
+            echo "| Released launcher with the WebView2 Runtime | $(grep -m 1 '^installed version' out/released-webview2.txt 2> /dev/null || echo 'not run'), launcher.log: $(wc -l 2> /dev/null < out/released-webview2-launcher.log || echo 0) lines |"
+          } >> "$GITHUB_STEP_SUMMARY"
+      # the logs of umu, Proton and the launcher may hold an address the launcher asked the system to open, or an environment:
+      # address tokens, GitHub tokens and the values of secret-named variables are replaced, and nothing is uploaded when one is still there
+      - name: Take the tokens out of the evidence
+        id: clean
+        if: always()
+        run: |
+          mkdir -p out
+          address='([?&]k=)'
+          github='\b(gh[a-z]_|github_pat_)[A-Za-z0-9_.-]+'
+          named='((^|[[:space:]])[A-Z0-9_]*(TOKEN|SECRET|PASSWORD|KEY)[A-Z0-9_]*=)'
+          find out -type f ! -name '*.png' -exec sed -i -E -e "s/$address[^[:space:]\"<>&]+/\\1***/g" -e "s/$github/***/g" -e "s/$named.*/\\1***/" {} +
+          if grep -rlaE --exclude='*.png' -e "$address[^*[:space:]\"<>&]" -e "$github" -e "$named([^*]|\$)" out; then
+            echo "::error::a token is still in the files above: nothing is uploaded"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() && steps.clean.outcome == 'success' }}
+        with:
+          name: linux-spike
+          path: out/
+      - name: Are the proofs as expected
+        if: ${{ !cancelled() }}
+        env:
+          WINDOWS: ${{ needs.build.outputs.standin }}
+          PROTON: ${{ steps.standin.outcome }}
+        run: |
+          failed=0
+          wrong() { echo "::error::$1"; failed=1; }
+          [ "$WINDOWS" = success ] || wrong "the stand-in start on Windows"
+          [ "$PROTON" = success ] || wrong "the stand-in start under Proton"
+          [ -s out/address-seen.txt ] || wrong "no browser-address.txt"
+          [ "$(stat -c %s out/pages.png 2> /dev/null || echo 0)" -ge 10240 ] || wrong "no screenshot of the pages, or one under 10 KB"
+          # an error page is a screenshot too: the pages are there only when Blazor Server answered over its websocket
+          grep -qE '^websocket frames received: [1-9]' out/pages.png.txt || wrong "the pages did not connect over their websocket"
+          grep -qx 'no-token 401' out/loopback.txt || wrong "a request without the token is not answered 401"
+          grep -qx 'cookie 200' out/loopback.txt || wrong "a fresh address and its cookie do not get the page"
+          grep -qx 'used-address 401' out/loopback.txt || wrong "an address used before is not answered 401"
+          grep -qx 'cookie-and-other-host 403' out/loopback.txt || wrong "a request with another Host is not answered 403"
+          grep -qx 'localhost-host 403' out/loopback.txt || wrong "a request with the Host localhost is not answered 403"
+          exit "$failed"

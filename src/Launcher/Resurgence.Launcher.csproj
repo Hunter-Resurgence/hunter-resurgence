@@ -25,6 +25,13 @@
     <ProjectReference Include="..\Restore\Resurgence.Restore.csproj" />
   </ItemGroup>
 
+  <!-- browser mode (BrowserMode, #2216): Kestrel and Blazor Server. The SDK adds Blazor's script to web projects only, so it is taken from its package (the version of the .NET 10 runtime) and embedded -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.AspNetCore.App.Internal.Assets" Version="10.0.16" GeneratePathProperty="true" />
+    <EmbeddedResource Include="$(PkgMicrosoft_AspNetCore_App_Internal_Assets)\_framework\blazor.web.js" LogicalName="blazor.web.js" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Wpf" Version="10.0.130" />
     <PackageReference Include="System.Management" Version="11.0.1" />
