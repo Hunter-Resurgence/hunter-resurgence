@@ -18,7 +18,7 @@ public sealed class ServerMissionsService(HttpClient http, ServerCookie cookie, 
             {
                 var done = m.State == "completed" || m.ObjectivesDone is { } d && i < d.Length && d[i];
                 return new MissionObjective(o, done, m.ObjectiveWeapons is { } w && i < w.Length ? w[i] : null, done ? null : m.ObjectiveCounts?.ElementAtOrDefault(i));
-            })], m.Reward, m.Reserve, m.Species, m.Weapon, m.Needs, m.Placed));
+            })], m.Reward, m.Reserve, m.Species, m.Weapon, m.Needs, m.Placed, m.Solo));
         var packs = s.Groups.Select(g =>
         {
             var list = g.Missions.Where(all.ContainsKey).Select(i => all[i]).ToList();

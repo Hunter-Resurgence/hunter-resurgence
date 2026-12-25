@@ -100,6 +100,10 @@ public interface ILauncherBridge
     string SaveReport(ProblemReport report);
     /// <summary>"unset" (never asked), "auto" (send after a failed start), "ask" (offer only). Stored in the launcher's prefs.</summary>
     string ReportConsent { get; set; }
+    /// <summary>"auto" was chosen before the consent text named the dump of a hung game: the player is told before an automatic report takes one.</summary>
+    bool ReportNoticeDue { get; }
+    /// <summary>The player's answer to that notice.</summary>
+    void AnswerReportNotice(string consent, bool withDump);
     /// <summary>Runs every install check (#631) and returns one result per check, in the order of the Id list; never throws.</summary>
     Task<IReadOnlyList<InstallCheck>> CheckInstallAsync();
     /// <summary>The fix of the <c>display</c> check (<c>fix-display</c>): writes the display's current mode into the graphics file that is full screen at a mode the display does not offer. A failure is a <see cref="Result"/> whose Error is a text key (<c>GameSettings.*</c>).</summary>

@@ -779,11 +779,11 @@ public sealed partial class State
     }
 
     /// <summary>With the account (<see cref="Uploads.Delete"/>, before its rows go): the kept files only it had are deleted. A file that cannot be deleted throws and the account stays, with its records, so the erasure can be tried again:
-    /// a private picture is not left behind with nothing naming it: each file goes in one transaction with the account's `review` rows that name it.</summary>
+    /// a private picture is not left behind with nothing naming it: each file goes in one transaction with the account's `review` rows that name it. The files of its decided shots go too (one whose removal failed is still there).</summary>
     internal void DropShotFiles(long account)
     {
         using var con = Store.Open();
-        var mine = con.Rows("SELECT sha256 FROM local_shots WHERE account_id = ? AND state = 'review'", account).Select(r => (string)r[0]).ToList();
+        var mine = con.Rows("SELECT DISTINCT sha256 FROM local_shots WHERE account_id = ?", account).Select(r => (string)r[0]).ToList();
         foreach (var sha in mine)
         {
             con.Begin();  // check and delete under the write lock, as in DropShotFile

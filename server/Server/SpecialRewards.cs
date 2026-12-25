@@ -7,7 +7,7 @@ namespace Resurgence.Server;
 
 public sealed partial class State
 {
-    /// <summary>The wallet rows of the special rewards: the em$, and 0 gm$ listing a given item, which is the record a restore keeps the copy by (<see cref="RewardCopies"/>).</summary>
+    /// <summary>The wallet rows of the special rewards: the em$, and 0 gm$ listing a given item, which is the record a restore keeps the copy by (<see cref="GiftSummaries"/>).</summary>
     public const string SpecialRewardSummary = "Daily mission special reward";
 
     /// <summary>Once per database (`schema_marks` 1518, the issue number; the server's start, before it answers): the Hard days completed before the special rewards are paid by the operator, so every account that has some and no

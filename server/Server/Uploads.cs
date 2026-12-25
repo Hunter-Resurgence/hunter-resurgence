@@ -3,6 +3,7 @@
 // A Steam id match is shown to the operator as information, not proof of ownership.
 using System.Collections.Concurrent;
 using System.IO.Compression;
+using System.Runtime.ExceptionServices;
 using System.Text.RegularExpressions;
 using Microsoft.Data.Sqlite;
 using Resurgence.Restore;
@@ -702,22 +703,31 @@ public sealed class Uploads(State state, string dataDir)
         catch (Exception e) when (e is IOException or InvalidDataException) { return "other"; }
     }
 
-    /// <summary>The one evidence decision of a delete: <see cref="Kind"/> is "held" or "banned" when an archive was kept, null when the account needed none. <see cref="Pictures"/>: what the archive holds of the picture store.</summary>
-    public readonly record struct EvidenceKept(string? Kind, IReadOnlySet<PhotoInfo>? Pictures = null);
+    /// <summary>The one evidence decision of a delete: <see cref="Kind"/> is "held" or "banned" when an archive was kept, null when the account needed none.
+    /// <see cref="Pictures"/>: what the archive holds of the picture store; <see cref="Seen"/>: the trophy shots that waited then (by SHA-256) and the files of the account's folders (by entry name).</summary>
+    public readonly record struct EvidenceKept(string? Kind, IReadOnlySet<PhotoInfo>? Pictures = null, IReadOnlySet<string>? Seen = null);
 
-    /// <summary>A held or banned account's evidence archive (<see cref="Evidence"/>), written before anything of it goes. A failed write is logged and throws <see cref="EvidenceException"/>: the delete must not run.</summary>
+    /// <summary>A held or banned account's evidence archive (<see cref="Evidence"/>), written before anything of it goes. A failed write is logged, alerted and throws <see cref="EvidenceException"/>: the delete must not run.
+    /// Waiting shots with a missing or damaged file do not stop it; the operator is told how many.</summary>
     public EvidenceKept KeepEvidence(long account)
     {
         if (Evidence.Kind(Store, account) is not { } kind) return new(null);
-        return new(kind, Archive(account, kind));
+        var seen = new HashSet<string>();
+        return new(kind, Archive(account, kind, seen), seen);
     }
 
-    // writes the archive and returns the pictures it holds
-    HashSet<PhotoInfo> Archive(long account, string kind)
+    // writes the archive and returns the pictures it holds; `seen` gets what else may come later (EvidenceKept.Seen)
+    HashSet<PhotoInfo> Archive(long account, string kind, ICollection<string>? seen = null)
     {
         var pictures = new HashSet<PhotoInfo>();
+        var lost = new Dictionary<long, string>();
         KeepingEvidence(account, () =>
-            Log($"evidence kept: account {account} deleted while {kind}: {Evidence.Write(Store, state.Photos, dataDir, account, DateTimeOffset.FromUnixTimeSeconds((long)state.Clock()), pictures)}"));
+            Log($"evidence kept: account {account} deleted while {kind}: {Evidence.Write(Store, state.Photos, dataDir, account, DateTimeOffset.FromUnixTimeSeconds((long)state.Clock()), pictures, seen, lost)}"));
+        if (lost.Count > 0)
+        {
+            Log($"evidence archive of account {account}: files of trophy shots {string.Join(", ", lost.Select(s => $"{s.Key} {s.Value}"))}");
+            if (state.AlertDue(account, "evidence lost")) Alert(Alerts.Text("\u26A0\uFE0F", "Evidence archive incomplete", null, ("account", account), ("files", lost.Count)));
+        }
         return pictures;
     }
 
@@ -731,6 +741,7 @@ public sealed class Uploads(State state, string dataDir)
         catch (Exception e)
         {
             Log($"evidence archive of account {account} not written, delete refused: {e.GetType().Name}: {e.Message}");
+            if (state.AlertDue(account, "evidence refused")) Alert(Alerts.Text("\u26A0\uFE0F", "Evidence archive not written", null, ("account", account)));
             throw new EvidenceException($"the evidence archive of account {account} could not be written, so the account is not deleted: {e.Message}", e);
         }
     }
@@ -740,7 +751,7 @@ public sealed class Uploads(State state, string dataDir)
     /// The pictures go first, before anything else of the account (the kept shot files included, which go within microseconds of its rows as before): one that cannot be deleted (an object store that is down) throws
     /// <see cref="DeleteRefusedException"/> (logged) and the account stays whole, rows, review shots and all, so the erasure can be tried again; what was deleted before the failure stays deleted.
     /// All of it happens under the account's picture lock (<see cref="State.PhotoLock"/>), from the archive to the last picture pass (#1863): a writer of this process gets in before, and its picture is archived and deleted,
-    /// or after, and sees no account. An archive <paramref name="decided"/> earlier is written once more when a picture came since. Other accounts' pictures are not held up: `decide`, which their uploads and deletes need,
+    /// or after, and sees no account. An archive <paramref name="decided"/> earlier is written once more when a picture, a trophy shot or a file of the account's folders (a backup zip) came since. Other accounts' pictures are not held up: `decide`, which their uploads and deletes need,
     /// is held only around the rows, never over a call of the picture store. A restore of the account at work (<see cref="State.RestoreLock"/>) ends first.
     /// The pictures go once more after the rows, for a writer of another process (one that did not run through the server). A failure of that last delete is logged and alerted, not thrown:
     /// the account is gone (the caller answers "deleted") and its pictures are not, which the operator must remove. Returns false then, true when no picture is left. The account's local folders go after that last delete,
@@ -748,49 +759,89 @@ public sealed class Uploads(State state, string dataDir)
     public bool Delete(long account, EvidenceKept? decided = null, bool request = false)
     {
         var gone = true;
-        // the player's own request never waits for a restore, and is not answered "deleted" for an id that a restore has just moved the account from
-        using var one = request ? state.RestoreLock(account).TryEnter() ?? throw new AccountBusyException() : state.RestoreLock(account).Enter();
-        if (request && !Store.AccountExists(account)) throw new AccountBusyException();
-        lock (state.PhotoLock(account))
+        var rowsGone = false;
+        ExceptionDispatchInfo? left = null;
+        try
         {
-            if (decided is { Kind: { } earlier, Pictures: { } archived })
+            // the player's own request never waits for a restore, and is not answered "deleted" for an id that a restore has just moved the account from
+            using var one = request ? state.RestoreLock(account).TryEnter() ?? throw new AccountBusyException() : state.RestoreLock(account).Enter();
+            if (request && !Store.AccountExists(account)) throw new AccountBusyException();
+            lock (state.PhotoLock(account))
             {
-                var newer = false;
-                KeepingEvidence(account, () => newer = state.Photos.List(account).Any(p => !archived.Contains(p)));
-                if (newer) Archive(account, earlier);
+                if (decided is { Kind: { } earlier, Pictures: { } archived, Seen: { } seen })
+                {
+                    var newer = false;
+                    KeepingEvidence(account, () => newer = state.Photos.List(account).Any(p => !archived.Contains(p))
+                                                           || Evidence.ShotRecords(Store, account).Any(s => s.Waits && !seen.Contains(s.Sha))
+                                                       || Evidence.FolderFiles(dataDir, account).Any(f => !seen.Contains(f.Entry)));
+                    if (newer) Archive(account, earlier);
+                }
+                decided ??= KeepEvidence(account);
+                DeleteRefusedException Kept(Exception e)
+                {
+                    Log($"pictures of account {account} not deleted, delete refused: {e.GetType().Name}: {e.Message}");
+                    return new DeleteRefusedException($"the pictures of account {account} could not be deleted, so the account is not deleted: {e.Message}", e);
+                }
+                try
+                {
+                    state.DeleteAllPictures(account);
+                }
+                catch (Exception e)
+                {
+                    throw Kept(e);
+                }
+                lock (decide)
+                {
+                    try
+                    {
+                        state.DropShotFiles(account);
+                    }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                    {
+                        throw Kept(e);
+                    }
+                    Store.DeleteAccount(account, (long)state.Clock());
+                    rowsGone = true;
+                }
+                try
+                {
+                    state.DeleteAllPictures(account);
+                }
+                catch (Exception e)
+                {
+                    gone = false;
+                    Log($"account {account} deleted but its pictures remain: {e.GetType().Name}: {e.Message}");
+                    Alert($"\u26A0 Account {account} was deleted but its pictures could not be: remove its objects under photos/{account}/ and photos/-{account}/ once the store is back");
+                }
+                foreach (var dir in new[] { "restores", "refused", "reports" })
+                {
+                    var path = Path.Combine(dataDir, dir, account.ToString());
+                    try
+                    {
+                        if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
+                    }
+                    catch (Exception e)
+                    {
+                        Log($"account {account} deleted but the folder {dir}/{account} remains: {e.GetType().Name}: {e.Message}");
+                        left ??= ExceptionDispatchInfo.Capture(e);  // the other folders still go
+                    }
+                }
             }
-            decided ??= KeepEvidence(account);
-            try
-            {
-                state.DeleteAllPictures(account);
-            }
-            catch (Exception e)
-            {
-                Log($"pictures of account {account} not deleted, delete refused: {e.GetType().Name}: {e.Message}");
-                throw new DeleteRefusedException($"the pictures of account {account} could not be deleted, so the account is not deleted: {e.Message}", e);
-            }
-            lock (decide)
-            {
-                state.DropShotFiles(account);
-                Store.DeleteAccount(account, (long)state.Clock());
-            }
-            try
-            {
-                state.DeleteAllPictures(account);
-            }
-            catch (Exception e)
-            {
-                gone = false;
-                Log($"account {account} deleted but its pictures remain: {e.GetType().Name}: {e.Message}");
-                Alert($"\u26A0 Account {account} was deleted but its pictures could not be: remove its objects under photos/{account}/ and photos/-{account}/ once the store is back");
-            }
-            foreach (var dir in new[] { "restores", "refused", "reports" })
-            {
-                var path = Path.Combine(dataDir, dir, account.ToString());
-                if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
-            }
+            if (decided.Value.Kind is { } kept) Alert($"\U0001F5C2 Evidence kept: account {account} deleted while {kept}");
+            left?.Throw();
+            return gone;
         }
-        if (decided.Value.Kind is { } kept) Alert($"\U0001F5C2 Evidence kept: account {account} deleted while {kept}");
-        return gone;
+        catch when (!rowsGone)
+        {
+            TellNotDeleted(account, decided);
+            throw;
+        }
+    }
+
+    /// <summary>An archive is written and the account stays: the operator is told, as the delete may never be tried again.</summary>
+    public void TellNotDeleted(long account, EvidenceKept? decided)
+    {
+        if (decided is { Kind: not null } && Store.AccountExists(account) && state.AlertDue(account, "evidence not deleted"))  // another delete may have got in first
+            Alert(Alerts.Text("\u26A0\uFE0F", "Evidence kept but the account not deleted", null, ("account", account)));
     }
 }

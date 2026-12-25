@@ -229,7 +229,10 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
 
     // problem reports: nothing is collected here; a start that "ran" five seconds counts as a short one
     public GameRun? LastRun { get; private set; }
-    public string ReportConsent { get; set; } = "unset";
+    public string ReportConsent { get; set; } = mock == "report:notice" ? "auto" : "unset";
+    bool noticed;
+    public bool ReportNoticeDue => mock == "report:notice" && !noticed;
+    public void AnswerReportNotice(string consent, bool withDump) => (noticed, ReportConsent) = (true, consent);
     public Task<ProblemReport> BuildReportAsync(string trigger) =>
         Task.FromResult(new ProblemReport(Path.Combine(Path.GetTempPath(), "problem-report.zip"), ["debug.log", "settings.json", "events.txt", "starts.json", "system.txt"], ["cef.log"], 48_213, trigger));
     public Task<ReportSent> SendReportAsync(ProblemReport report) { log.LogInformation("send report {Trigger}", report.Trigger); return Task.FromResult(new ReportSent("p1-0a1b2c3d", null)); }

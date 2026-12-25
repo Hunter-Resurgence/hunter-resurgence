@@ -483,15 +483,17 @@ public static class Restorer
         // a fill (an archive claim over a restore of the account's own backup) replaces nothing: only a table with no row of the account is written, and an extra only under a path it lacks
         var empty = new[] { "profile", "wallet", "items", "skills", "statistics", "achievements", "trophies", "lodges", "loadouts" }
             .Where(t => filled is null || con.Scalar($"SELECT 1 FROM {t} WHERE account_id = $a") is null).ToHashSet();
-        // the account's wallet, and what it bought here (for an archive claim what it won or was given here too), are read before the rows are replaced: a restore without a wallet leaves the wallet, and those copies are put back (#1473)
+        // the account's wallet, what it bought or got here, the trophies it won here and its skills are read before the rows are replaced: a restore without a wallet leaves the wallet, those copies and trophies are put back and no skill is lowered (#1473, #1924)
         double? Own(string currency) => con.Scalar("SELECT amount FROM wallet WHERE account_id = $a AND currency = ?", currency) is { } v ? Convert.ToDouble(v, System.Globalization.CultureInfo.InvariantCulture) : null;
         var (ownEm, ownGm) = (Own("em"), Own("gm"));
         var archived = sha.StartsWith("archive:", StringComparison.Ordinal);
         var claim = archived && filled is null;  // a plain archive claim keeps the account's missions (#2199), and the items and trophies won or given here (#2206)
-        var bought = filled is null ? state.BoughtBefore(con, rewards: claim) : null;
-        var wonTrophies = claim ? state.WonTrophies(con) : [];
+        var bought = filled is null ? state.BoughtBefore(con) : null;
+        var wonTrophies = filled is null ? state.WonTrophies(con) : [];
+        var ownSkills = filled is null ? State.SkillRows(con) : [];
         State.KeptLodges? keptLodges = null;
-        if (filled is null) PlayerRows.ClearModel(con, keepPrizes: archived || m.Wallet is null, claim: claim);  // a claim, or a backup without a wallet, keeps the account's wallet, so what paid into it stays recorded
+        var onlyReserve = filled is null && State.OnlyReserveTicked(con);  // the missions page's box (#2221): no backup holds it, so it stays the account's own
+        if (filled is null) PlayerRows.ClearModel(con, keepPrizes: archived || m.Wallet is null, claim: claim, restore: true);  // a claim, or a backup without a wallet, keeps the account's wallet, so what paid into it stays recorded
         var lines = new List<string>();
         var dropped = new List<string>();
         var personal = 0;
@@ -546,13 +548,19 @@ public static class Restorer
                 PlayerRows.MarkRestored(con, i.Guid, i.ItemId);
             }
 
-            // the copies of items the account bought here (for an archive claim won or was given here too) come back next to the restored ones (State.KeepBought); the restored loadouts and equipped slots win
+            // the copies of items the account bought or got here come back next to the restored ones (State.KeepBought); the restored loadouts and equipped slots win
             // a refund of a dropped copy only when the restore keeps the account's wallet: a zip's wallet replaces it, money and all
-            if (bought is not null) keptLodges = state.KeepBought(con, bought, m.Lodges.Select(l => State.LodgeTypeOf(l.Node)), refund: m.Wallet is null, lines);
+            if (bought is not null) keptLodges = state.KeepBought(con, bought, m.Lodges.GroupBy(l => l.Id).Select(g => g.Select(l => State.LodgeTypeOf(l.Node)).FirstOrDefault(t => t is not null)), refund: m.Wallet is null, lines);
+            if (filled is null) lines.Add(State.GotHerePutBack + (keptLodges?.GotHere ?? 0));  // also 0: `admin restore-repair` takes a restore with this line to have dropped nothing got here
 
             // every restore leaves at least the starting kit: each start item id the account lacks is added as a new account gets it (its slot unless taken, else the backpack)
-            var added = PlayerRows.AddMissingStart(con, kit, con.Rows("SELECT item_id, slot FROM items WHERE account_id = $a").Select(r => ((long)r[0], (long)r[1])), (long)con.Scalar("SELECT COALESCE(MAX(guid), 0) FROM items WHERE account_id = $a")!);
+            var last = (long)con.Scalar("SELECT COALESCE(MAX(guid), 0) FROM items WHERE account_id = $a")!;
+            var added = PlayerRows.AddMissingStart(con, kit, con.Rows("SELECT item_id, slot FROM items WHERE account_id = $a").Select(r => ((long)r[0], (long)r[1])), last);
             if (added > 0) lines.Add($"start items added: {added}");
+            // the kit a restore adds is marked as brought by it: the next restore replaces it and does not take it for a copy got here (State.KitCopies)
+            if (added > 0 && filled is null)
+                foreach (var r in con.Rows("SELECT guid, item_id FROM items WHERE account_id = $a AND guid > ?", last))
+                    PlayerRows.MarkRestored(con, (long)r[0], (long)r[1]);
 
             // one weapon to a weapon slot and one fitting ammunition to its ammunition slot (the zip's two inventory replies can each hold one): the others go to the lodge (#1009)
             var lodged = state.SettleEquipped(con);
@@ -566,7 +574,7 @@ public static class Restorer
             PlayerRows.SetSkill(con, kind, key, xp);
             skills++;
         }
-        void Skill(string kind, long key, double number) => SkillXp(kind, key, Skills.Xp(number));
+        void Skill(string kind, long key, double number) => SkillXp(kind, key, Skills.Xp(Math.Min(number, Skills.MAX_LEVEL)));  // a backup's value is at most the top level
         if (m.Skills is { } s)
         {
             // one weapon skill per weapon type: the variants a zip holds at different levels end with the highest, under the family's representative
@@ -590,6 +598,9 @@ public static class Restorer
         }
         if (empty.Contains("skills"))
             state.AddAddonSkills(con);  // a Skill/list of an older game ends before the add-ons
+
+        if (filled is null && state.KeepSkills(con, ownSkills) is > 0 and var higher)
+            lines.Add($"{State.SkillsKept}{higher} higher rows of the account");
 
         if (m.Stats is { } st && empty.Contains("statistics"))
             PlayerRows.SetStatistics(con, st.UserStats, st.Distance, st.Duration, st.BustThroughScore, st.LaneBanditScore);
@@ -615,6 +626,7 @@ public static class Restorer
             else if (PlayerRows.AddExtra(con, path, body)) filled.Add(path);
         }
         State.EnsureMissions(con);  // the saved mission states become the account's rows (the account's own, when it has them)
+        if (onlyReserve) State.TickOnlyReserve(con);
         con.Exec(Store.RestoredChallenges);  // the saved completed challenges too (a challenge the account has stays)
         var loadouts = filled is null || (filled.Contains("game_user_loadout.json") && empty.Contains("loadouts")) ? con.Exec(Store.RestoredLoadouts) : 0;  // the saved loadouts, now under this server's ids
         var loadoutsAdded = State.AddMissingLoadouts(con);  // a zip with fewer loadouts than units of the loadout item, a public restore or an archive claim (no loadouts at all) still gets one empty loadout per unit

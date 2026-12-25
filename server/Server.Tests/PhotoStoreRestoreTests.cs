@@ -255,6 +255,9 @@ public class PhotoStoreRestoreTests : StateTestBase
     {
         const string Steam = "76561190000000304";
         var id = Account(Steam, ("a.jpg", "picture"u8.ToArray()), ("b-thumb.jpg", [9, 8, 7]));
+        Assert.Equal("review", state.AddLocalShot(id, "2026-01-02 1200 - Whitehart Island - Red Deer (123.4).jpg", LocalShotTests.Jpeg()).Kind);
+        var shot = state.ShotPath(state.ListShots(null).Single().Id)!;  // on the local disk whatever the photo store
+        var shotBytes = File.ReadAllBytes(shot);
         if (held) state.Store.HoldAccount(Steam, "watched");
         else Assert.Equal(200, AdminApi.Ban(state, Steam, "cheating").Status);
         new Uploads(state, tmp) { Alert = _ => { } }.Delete(id);
@@ -268,6 +271,8 @@ public class PhotoStoreRestoreTests : StateTestBase
             return ms.ToArray();
         }
         Assert.Equal("picture"u8.ToArray(), Entry("photos/a.jpg"));
+        Assert.Equal(shotBytes, Entry("shots/" + Path.GetFileName(shot)));
+        Assert.False(File.Exists(shot));
         Assert.Equal([9, 8, 7], Entry("photos/b-thumb.jpg"));
         Assert.Single(JsonNode.Parse(Entry("db.json"))!["tables"]!["events"]!["rows"]!.AsArray());
         Assert.Empty(photos.List(id));
@@ -288,6 +293,23 @@ public class PhotoStoreRestoreTests : StateTestBase
         Assert.Equal(["a.jpg", "b.jpg"], Names(id));
         Assert.Equal(0, photos.Calls("DeleteAccount"));
         Assert.Empty(Directory.GetFiles(EvidenceDir));  // no archive and no `.part` left
+    }
+
+    [Fact]
+    public void APictureStoreThatCannotDeleteAfterTheArchiveAlertsOnce()
+    {
+        const string Steam = "76561190000000306";
+        var hooked = new Hooked(photos) { BeforeDeleteAccount = (_, _) => throw new IOException("the store is down") };
+        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false) { Photos = hooked };
+        var id = Account(Steam, ("a.jpg", "picture"u8.ToArray()));
+        state.Store.HoldAccount(Steam, null);
+        var now = 1_000_000.0;
+        state.Clock = () => now;
+        var alerts = new List<string>();
+        for (var i = 0; i < 2; i++, now++)
+            Assert.Throws<DeleteRefusedException>(() => new Uploads(state, tmp) { Alert = alerts.Add, Log = _ => { } }.Delete(id));
+        Assert.True(state.Store.AccountExists(id));
+        Assert.Equal([$"\u26A0\uFE0F **Evidence kept but the account not deleted**\naccount: {id}"], alerts);
     }
 
     /// <summary>The memory store with hooks: code that runs before or after a call of `DeleteAccount` (the call's number from 1), and a `Read` that can answer for itself.</summary>

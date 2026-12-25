@@ -175,12 +175,12 @@ else { <div class="skeleton skeleton-page"></div> }
         Apply();
     }
 
-    // the game's mission row: a caret and the title; only a locked one (greyed) has an icon, the small closed padlock
+    // the game's mission row: a caret and the title; a locked one (greyed) has the small closed padlock, an active or available single-player one the one-person mark
     RenderFragment Rows(IReadOnlyList<Mission> list, string scope) => @<ul class="rows">
         @foreach (var m in list)
         {
             <li class="@(open.Contains(m.Name) ? "open" : "") @(m.State == "locked" ? "locked" : "")">
-                <button type="button" class="row hover-tint" aria-expanded="@(open.Contains(m.Name) ? "true" : "false")" @onclick="() => Toggle(m.Name)"><span class="tri"></span>@m.Name@if (m.State == "locked") { <Icon Name="lock" /> }</button>
+                <button type="button" class="row hover-tint" aria-expanded="@(open.Contains(m.Name) ? "true" : "false")" @onclick="() => Toggle(m.Name)"><span class="tri"></span>@m.Name@if (m.State == "locked") { <Icon Name="lock" /> } else if (m.Solo && m.State != "completed") { <span class="solo-mark" title="@L["Mis.Solo"]"><Icon Name="user" /><span class="sr">@($" {L["Mis.Solo"]}")</span></span> }</button>
                 @if (open.Contains(m.Name))
                 {
                     <div class="more">
@@ -193,6 +193,7 @@ else { <div class="skeleton skeleton-page"></div> }
                             <h5>@L["Mis.Description"]</h5><p>@m.Description</p>
                             <h5>@L["Mis.Objectives"]</h5><ol class="goals">@foreach (var (o, n) in m.Objectives.Select((o, n) => (o, n))) { <li>@if (o.Done) { <span class="done" aria-hidden="true">✔</span> } else { <span class="done empty" aria-hidden="true"></span> } @o.Title<ObjectiveProgress Value="o.Progress" />@if (o.Weapons is { Count: > 0 }) { var key = $"weapons:{m.Name}:{n}"; var listId = $"weapons-{scope}-{m.Id}-{n}"; <div class="weapons"><button type="button" class="disclose" aria-expanded="@(open.Contains(key) ? "true" : "false")" aria-controls="@(open.Contains(key) ? listId : null)" @onclick="() => Toggle(key)"><span class="tri"></span>@L["Mis.WeaponsCount"]</button>@if (open.Contains(key)) { <ul id="@listId">@foreach (var w in o.Weapons.Alphabetical(x => x)) { <li>@w</li> }</ul> }</div> }</li> }</ol>
                             @if (m.Placed is { Count: > 0 }) { <p class="placed">@L["Mis.Placed", string.Join(", ", m.Placed)]</p> }
+                            @if (m.Solo) { <p class="solo">@L["Mis.Solo"]</p> }
                             @if (m.Reward.Length > 0) { <h5>@L["Mis.Rewards"]</h5><ul class="reward"><li><Icon Name="circle" /> @m.Reward</li></ul> }
                         }
                         @if (m.State == "available") { <button type="button" class="btn btn-primary" @onclick="() => Activate(m.Id)">@L["Mis.Activate"]</button> }

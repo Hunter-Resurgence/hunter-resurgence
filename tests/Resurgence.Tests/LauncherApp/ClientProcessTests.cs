@@ -268,6 +268,17 @@ public sealed class ClientProcessTests : IDisposable
         Assert.True(game.Gone);
     }
 
+    // #1836: a start that fails leaves no dump of an earlier hung game for its report
+    [Fact]
+    public void AStartThatFailsAlsoDeletesTheRecordOfAnEarlierHungGame()
+    {
+        var folder = Directory.CreateDirectory(LauncherProfile.Current.DataDir).FullName;
+        var dump = Path.Combine(folder, "hang-999999999.dmp");
+        File.WriteAllText(dump, "MDMP");
+        Assert.Null(GameProcess.Start(new ProcessStartInfo(Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".exe")), null));
+        Assert.False(File.Exists(dump));
+    }
+
     [Fact]
     public void AnExeThatCannotStartGivesNoProcessAndTheWindowsError()
     {
