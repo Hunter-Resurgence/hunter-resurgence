@@ -36,7 +36,8 @@ case "$*" in
     exec "$PYTHON" -c "$code" "$mode" state.db "$@";;
   "compose up -d") [ -z "\${UPFAIL:-}" ] || exit 1;;
   "compose ps -a"*)
-    [ -z "\${LOADING:-}" ] || [ "$(cat now)" -ge "$LOADING" ] || { echo 'server running starting'; exit; } printf '%b' "\${PS:-web running healthy\\\\nserver running healthy\\\\ncaddy running\\\\n}";;
+    [ -z "\${LOADING:-}" ] || [ "$(cat now)" -ge "$LOADING" ] || { echo 'server running starting'; exit; }
+    printf '%b' "\${PS:-web running healthy\\\\nserver running healthy\\\\ncaddy running\\\\n}";;
   "ps -aq") [ -z "\${PSFAIL:-}" ] || exit 1; awk '{print $1}' containers;;
   "inspect "*) awk '{print $2, $3}' containers;;
   "images "*) for a; do last=$a; done; cat "images-\${last##*-}";;
