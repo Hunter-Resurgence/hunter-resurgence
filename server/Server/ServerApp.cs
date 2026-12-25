@@ -412,7 +412,7 @@ public static class ServerApp
                 }
                 catch (OperationCanceledException) { }
             }));
-        if (app.Services.GetService<AccountDeletes>() is { } deletes)  // the orders left by a stop are taken up at the start
+        if (app.Services.GetService<AccountDeletes>() is { } deletes)  // the orders left by a stop are taken up too
             app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(() => deletes.RunAsync(app.Lifetime.ApplicationStopping)));
         if (app.Services.GetService<LinkedRoles>() is { } linked)
             app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>

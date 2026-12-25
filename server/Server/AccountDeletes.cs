@@ -38,15 +38,13 @@ public sealed class AccountDeletes(State state, Uploads uploads, LinkedRoles? di
         using var tick = new PeriodicTimer(Every);
         try
         {
-            do
-            {
+            while (await tick.WaitForNextTickAsync(stop))  // the orders a stop left are taken up at the first tick
                 try { await RunDueAsync(stop); }
                 catch (Exception e) when (e is not OperationCanceledException)  // the next tick
                 {
                     uploads.Log($"account deletes: {e.GetType().Name}: {e.Message}");
                     ErrorReports.Capture(e, "account deletes");
                 }
-            } while (await tick.WaitForNextTickAsync(stop));
         }
         catch (OperationCanceledException) { }
     }
