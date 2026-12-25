@@ -98,6 +98,11 @@ public sealed class Facts
             ContentEvents.Add((string)d["event"]!);
             foreach (var coat in coats)
                 ContentCoats[(species, Py.L(coat))] = ((string)d["base_texture"]!, (string?)d["base_texture_female"]);
+            if (d["min_content_version"] is not { } needed)
+                continue;
+            foreach (var (coat, version) in needed as JsonObject ?? throw new InvalidDataException($"{at}.min_content_version: an object of {{coat id: version}} (optional)"))
+                CoatVersions[long.TryParse(coat, NumberStyles.None, CultureInfo.InvariantCulture, out var id) && coats.Any(c => Py.L(c) == id) && MinContentVersion(version) is { } from ? (species, id)
+                    : throw new InvalidDataException($"{at}.min_content_version.{coat}: a coat of `coats` with a whole number from 1")] = (from, (string)d["event"]!);
         }
         foreach (var (sp, list) in Obj("rare_coats"))
             RareCoats[long.TryParse(sp, NumberStyles.None, CultureInfo.InvariantCulture, out var rareSpecies) ? rareSpecies : throw new InvalidDataException($"facts: rare_coats.{sp}: a species id")] =
@@ -119,14 +124,16 @@ public sealed class Facts
                     if (reserves.Count(x => x == r) > 1 || Arr("reserves").FirstOrDefault(x => Py.L(x!["id"]) == r + 1L)?["populations"] is not JsonArray pops || !pops.Any(p => animal is not null && Py.Str(p?["animal"]) == animal))
                         throw new InvalidDataException($"{at}.reserves: {r} is listed twice or is no reserve where the base species lives");
             }
-            ClientSpecies[species] = new(species, Py.L(d["base"]), Py.Str(d["type"]), Py.Str(d["event"]), reserves);
+            var from = d["min_content_version"] is not { } version ? 0
+                : MinContentVersion(version) ?? throw new InvalidDataException($"{at}.min_content_version: a whole number from 1 (optional)");
+            ClientSpecies[species] = new(species, Py.L(d["base"]), Py.Str(d["type"]), Py.Str(d["event"]), reserves, from);
             ContentEvents.Add(Py.Str(d["event"]));
         }
         var addons = new Dictionary<string, Addon>(StringComparer.Ordinal);
         foreach (var (id, def) in Obj("addons"))
         {
             var at = $"facts: addons.{id}";
-            if (def is not JsonObject d || !WholeId(d["species"]) || !WholeId(d["min_content_version"]) || Py.L(d["min_content_version"]) is < 1 or > int.MaxValue)
+            if (def is not JsonObject d || !WholeId(d["species"]) || MinContentVersion(d["min_content_version"]) is not { } from)
                 throw new InvalidDataException($"{at}: {{species: a species of `animals`, min_content_version: a whole number from 1}}");
             var species = Py.L(d["species"]);
             if (species >= Animals.Length || addons.Values.Any(a => a.Species == species))
@@ -134,7 +141,7 @@ public sealed class Facts
             int[] rows = [.. Arr("reserves").SelectMany(r => r!["populations"] as JsonArray ?? []).Where(p => Py.Str(p?["animal"]) == Animals[species]).Select(p => (int)Py.L(p!["index"]))];
             if (rows.Length == 0) throw new InvalidDataException($"{at}: no population row names {Animals[species]}");
             int[] on = [.. Arr("reserves").Where(r => (r!["populations"] as JsonArray ?? []).Any(p => Py.Str(p?["animal"]) == Animals[species])).Select(r => (int)Py.L(r!["id"]) - 1)];
-            addons[id] = new(id, (int)species, (int)Py.L(d["min_content_version"]), rows, on);
+            addons[id] = new(id, (int)species, from, rows, on);
         }
         Addons = addons;
     }
@@ -155,8 +162,9 @@ public sealed class Facts
     }
 
     /// <summary>A species only a patched client knows: <paramref name="Id"/> is recorded as its base species <paramref name="Base"/> (<see cref="Facts.Folded"/>), its animal_types name is <paramref name="Type"/> (the population rows of the base species
-    /// swap to it) and the connect sends its per-species data (a copy of the base's) only while the event <paramref name="Event"/> runs, on the game's reserve numbers <paramref name="Reserves"/> (null: the event's own).</summary>
-    public sealed record Variant(long Id, long Base, string Type, string Event, int[]? Reserves = null);
+    /// swap to it) and the connect sends its per-species data (a copy of the base's) only while the event <paramref name="Event"/> runs, on the game's reserve numbers <paramref name="Reserves"/> (null: the event's own), to a game whose
+    /// content version reaches <paramref name="MinContentVersion"/> (0: every game with the event's content).</summary>
+    public sealed record Variant(long Id, long Base, string Type, string Event, int[]? Reserves = null, int MinContentVersion = 0);
 
     /// <summary>`client_species`: the species ids a patched client uses for variants of a base species. Nothing the server stores or judges carries one: <see cref="Folded"/> turns it into its base at every client request.</summary>
     public readonly Dictionary<long, Variant> ClientSpecies = [];
@@ -257,8 +265,30 @@ public sealed class Facts
     /// <summary>`coat_mounts`: a coat can have its own mount model. The species id the lodge replies send for a trophy of (species, coat) instead of its own, so the game picks that species' mount entity.</summary>
     readonly Dictionary<(long Species, long Coat), long> CoatMounts = [];
 
-    /// <summary>`content_coats`: the coats a game has only with the event's content, per species: `{species id: {"event": the event's name, "base_texture": the plain coat's texture name, "base_texture_female": the female's, when it differs, "coats": [coat id, ...]}}`.</summary>
+    /// <summary>`content_coats`: the coats a game has only with the event's content, per species: `{species id: {"event": the event's name, "base_texture": the plain coat's texture name, "base_texture_female": the female's, when it differs, "coats": [coat id, ...], "min_content_version": {coat id: version}}}` (the last optional, for the coats a later content package added).</summary>
     readonly Dictionary<(long Species, long Coat), (string Plain, string? Female)> ContentCoats = [];
+
+    /// <summary>The coats of `content_coats` that need a newer content than the first (`min_content_version`), with their event.</summary>
+    readonly Dictionary<(long Species, long Coat), (int Version, string Event)> CoatVersions = [];
+
+    /// <summary>The lowest content version of a game that shows this species (a client-side species' own `min_content_version`) in this coat; 0 for what no later content package added. A coat of `content_coats` needs its own number
+    /// and that of the client-side species of its base, which draw it (the lowest of them).</summary>
+    public int NeededVersion(long species, long? coat = null)
+    {
+        var own = ClientSpecies.GetValueOrDefault(species % 100)?.MinContentVersion ?? 0;
+        if (coat is not { } c)
+            return own;
+        var key = (Species: Folded(species) % 100, c);
+        var drawn = ContentCoats.ContainsKey(key) ? ClientSpecies.Values.Where(v => v.Base == key.Species).Select(v => v.MinContentVersion).DefaultIfEmpty().Min() : 0;
+        return Math.Max(Math.Max(own, drawn), CoatVersions.GetValueOrDefault(key).Version);
+    }
+
+    /// <summary>The newest content version among the coats of the event <paramref name="name"/> that a game of content version <paramref name="version"/> has; 0 for none.</summary>
+    public int CoatsVersion(string name, int version) => CoatVersions.Values.Where(c => c.Event == name && c.Version <= version).Select(c => c.Version).DefaultIfEmpty().Max();
+
+    /// <summary><see cref="NeededVersion"/> of a trophy's mount as <see cref="ForViewer"/> sends it: its coat's, and that of the species it is built from (the coat's mount model, else <paramref name="kin"/>).</summary>
+    public int MountVersion(long species, long? coat, long? kin) => Math.Max(NeededVersion(species, coat),
+        (coat is { } c && CoatMounts.TryGetValue((species, c), out var model) ? model : kin) is { } shown ? NeededVersion(shown) : 0);
 
     /// <summary>`rare_coats`: the coats of each species the trophy feed posts for (#2053): albino, melanistic, piebald, leucistic and dilute coats, the species' event coats (the Yule Cat's 14 too) and the coats of `content_coats` but the commonest ones (the reindeer's Midnight 83 and Nordic 84).</summary>
     readonly Dictionary<long, HashSet<long>> RareCoats = [];
@@ -388,6 +418,7 @@ public sealed class Facts
     /// <summary>A table of the numbers the server scores with: absent is empty, but present it must be an object (an array or text is refused, not read as empty).</summary>
     JsonObject Section(string key) => root[key] is null ? [] : root[key] as JsonObject ?? throw new InvalidDataException($"facts: `{key}` is not an object");
     static bool WholeId(JsonNode? n) => Py.IsNum(n) && Py.D(n) is var d && d == Math.Floor(d) && d >= 0 && d < 9007199254740992;
+    static int? MinContentVersion(JsonNode? n) => WholeId(n) && Py.L(n) is >= 1 and <= int.MaxValue ? (int)Py.L(n) : null;
     JsonArray Arr(string key) => root[key] as JsonArray ?? [];
 
     /// <summary>The animal ids in id order: the index is the catalogue id and the index of `spawn_licenses`.</summary>

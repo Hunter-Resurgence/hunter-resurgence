@@ -47,13 +47,13 @@ public sealed class Games
         public bool Content;  // whether the host's game got the content of a running event, decided once by the host's first connect (<see cref="Games.PinContent"/>): a joiner whose game has not got it is refused (<see cref="State.JoinGame"/>); kept with the session, so a restart does not forget it
         public bool ContentPinned;  // <see cref="Content"/> was decided: no later connect of the host changes it
         public string[] Addons = [];  // the add-ons of the host's hunt, pinned with <see cref="Content"/>: a guest's hunt records them (Addons.cs)
-        public int AddonVersion;  // the content version a game needs to load them, 0 for none: a joiner with older content is refused
+        public int NeededVersion;  // the content version a game needs to load them and the hunt's event content, 0 for none: a joiner with older content is refused
         public bool JoinsFail;  // the host has had <see cref="Games.JoinFailures"/> failed joins of different players and no successful one (set by <see cref="Games.Open"/> on its copy)
         public bool Ready => Members[0].Port > 0 && Members[0].Guid != "";  // the host's event 29 came
         public Game Copy() => new()
         {
             Id = Id, Host = Host, Reserve = Reserve, Name = Name, Description = Description, Password = Password, Time = Time, Language = Language, Public = Public, Free = Free,
-            HsMin = HsMin, HsMax = HsMax, Max = Max, Start = Start, Content = Content, ContentPinned = ContentPinned, Addons = Addons, AddonVersion = AddonVersion, Members = [.. Members.Select(m => m.Copy())]
+            HsMin = HsMin, HsMax = HsMax, Max = Max, Start = Start, Content = Content, ContentPinned = ContentPinned, Addons = Addons, NeededVersion = NeededVersion, Members = [.. Members.Select(m => m.Copy())]
         };
     }
 
@@ -216,7 +216,7 @@ public sealed class Games
     {
         ["id"] = g.Id, ["host"] = g.Host, ["reserve"] = g.Reserve, ["name"] = g.Name, ["description"] = g.Description, ["password"] = g.Password, ["time"] = g.Time, ["language"] = g.Language,
         ["public"] = g.Public, ["free"] = g.Free, ["hs_min"] = g.HsMin, ["hs_max"] = g.HsMax, ["max"] = g.Max, ["start"] = g.Start, ["content"] = g.Content, ["content_pinned"] = g.ContentPinned,
-        ["addons"] = new JsonArray([.. g.Addons.Select(a => (JsonNode?)a)]), ["addon_version"] = g.AddonVersion,
+        ["addons"] = new JsonArray([.. g.Addons.Select(a => (JsonNode?)a)]), ["addon_version"] = g.NeededVersion,
         ["members"] = new JsonArray([.. g.Members.Select(m => (JsonNode?)new JsonObject
         {
             ["account"] = m.Account, ["session"] = m.Session, ["joined"] = m.Joined, ["ip"] = m.Ip, ["port"] = m.Port, ["guid"] = m.Guid, ["color"] = m.Color, ["host_tent"] = m.HostTent, ["lodge_join"] = m.LodgeJoin, ["declared"] = m.ContentDeclared,
@@ -229,7 +229,8 @@ public sealed class Games
         Id = (long)j["id"]!, Host = (long)j["host"]!, Reserve = (long)j["reserve"]!, Name = (string)j["name"]!, Description = (string)j["description"]!, Password = (string)j["password"]!,
         Time = (string)j["time"]!, Language = (string)j["language"]!, Public = (bool)j["public"]!, Free = (bool)j["free"]!, HsMin = (long?)j["hs_min"], HsMax = (long?)j["hs_max"],
         Max = (int)j["max"]!, Start = (double)j["start"]!, Content = (bool?)j["content"] ?? false, ContentPinned = (bool?)j["content_pinned"] ?? false,
-        Addons = [.. (j["addons"] as JsonArray ?? []).Select(a => (string)a!)], AddonVersion = (int?)j["addon_version"] ?? 0,
+        Addons = [.. (j["addons"] as JsonArray ?? []).Select(a => (string)a!)], // content and no number: saved by a server without event content numbers, so the host's game counts as an unreported one does
+        NeededVersion = (int?)j["addon_version"] is > 0 and { } needed ? needed : (bool?)j["content"] == true ? State.UnreportedContentVersion : 0,
         Members = [.. j["members"]!.AsArray().Select(m => new Member((long)m!["account"]!, (string)m["session"]!, (double)m["joined"]!)
             { Seen = now, Ip = (string?)m["ip"], Port = (int)m["port"]!, Guid = (string)m["guid"]!, Color = (string)m["color"]!, HostTent = (long?)m["host_tent"], LodgeJoin = (bool?)m["lodge_join"] ?? false, ContentDeclared = (bool?)m["declared"] ?? false })],
     };
@@ -396,7 +397,7 @@ public sealed class Games
     /// (`startOk` is false: the start tent is not the host's, checked by the caller before the lock and only reported here, once the rule lets the player in). `hostTent` is the host's tent the player starts at, kept with the player for its connect (the lodge flag starts false: <see cref="SetLodgeJoin"/>).
     /// `session` makes the player's session token once it is let in; null (the credential it is made under ended, <see cref="State.SignedOut"/>): the player is not added. It is a database write, so it runs with the lock free
     /// (a heartbeat holding the write lock asks for this lock: a join waiting for the write lock under it stalled both until its command timed out, #1785); the rule is checked again after it, and the token of a join refused then goes to `drop`.
-    /// `content_missing`: a game whose host's game got an event's content and a player who has not `declared` it, or one whose add-ons need a newer content than his `contentVersion` (<see cref="Game.AddonVersion"/>).</summary>
+    /// `content_missing`: a game whose host's game got an event's content and a player who has not `declared` it, or one whose add-ons or event content need a newer version than his `contentVersion` (<see cref="Game.NeededVersion"/>).</summary>
     public (Game? Game, string? Error, string? Session) Join(double now, long id, long account, string password, long score, Func<long, bool> friendOf, Func<long, bool> bannedBy, Func<string?> session,
                                                              Action<string> drop, long? hostTent = null, bool startOk = true, bool declared = false, int contentVersion = 0)
     {
@@ -407,7 +408,7 @@ public sealed class Games
             if (Why(g, account, score, friendOf, bannedBy, password, Unpunched(g), Solo) is { } why)
                 return why switch { "own" => "own_game", "friends" or "hunterscore" => "not_allowed", "starting" or "punch" => "host_not_ready", "network" => "host_network", _ => why };
             if (!startOk) return "bad_start";  // the start first: its reason keeps its priority over the content's
-            return g.Content && !declared || g.AddonVersion > contentVersion ? "content_missing" : null;  // a joiner without the content of a host that has it
+            return g.Content && !declared || g.NeededVersion > contentVersion ? "content_missing" : null;  // a joiner without the content of a host that has it
         }
         string? error;
         lock (gate) error = Refused(out _);
@@ -427,8 +428,8 @@ public sealed class Games
     }
 
     /// <summary>A member of exactly this account and session token who is not the game's host: whether he declared at join that his game has the host's event content (<see cref="Member.ContentDeclared"/>) and the content version the
-    /// game's add-ons need (<see cref="Game.AddonVersion"/>); null for any other.</summary>
-    public (bool Declared, int AddonVersion)? Joiner(double now, long account, string session)
+    /// game needs (<see cref="Game.NeededVersion"/>); null for any other.</summary>
+    public (bool Declared, int NeededVersion)? Joiner(double now, long account, string session)
     {
         lock (gate)
         {
@@ -436,7 +437,7 @@ public sealed class Games
             var hash = Store.Hash(session);
             foreach (var g in games.Values)
                 if (g.Members.Find(m => m.Session == hash && m.Account == account && m.Account != g.Host) is { } me)
-                    return (me.ContentDeclared, g.AddonVersion);
+                    return (me.ContentDeclared, g.NeededVersion);
             return null;
         }
     }
@@ -470,10 +471,10 @@ public sealed class Games
         }
     }
 
-    /// <summary>The first connect of the host with this session token decides whether its game has the content of a running event (<paramref name="content"/>) and which add-ons it has, with the content version they need, and the game keeps
+    /// <summary>The first connect of the host with this session token decides whether its game has the content of a running event (<paramref name="content"/>) and which add-ons it has, with the content version a guest needs for them and the event content, and the game keeps
     /// that for good (<see cref="Game.Content"/>, <see cref="Game.Addons"/>): its joiners need the content too, and a later connect of the host (after a report came or went, or the event ended) is served the same, so no guest admitted
     /// under one mode meets the other. The pinned mode and add-ons; the ones given for a session that is no game's host.</summary>
-    public (bool Content, string[] Addons) Pin(long host, string session, bool content, string[] addons, int addonVersion)
+    public (bool Content, string[] Addons) Pin(long host, string session, bool content, string[] addons, int neededVersion)
     {
         lock (gate)
         {
@@ -481,7 +482,12 @@ public sealed class Games
             if (games.Values.FirstOrDefault(g => g.Host == host && g.Members[0].Session == hash) is not { } g) return (content, addons);
             if (!g.ContentPinned)
             {
-                (g.Content, g.Addons, g.AddonVersion, g.ContentPinned) = (content, addons, addonVersion, true);
+                (g.Content, g.Addons, g.NeededVersion, g.ContentPinned) = (content, addons, neededVersion, true);
+                Save();
+            }
+            else if (neededVersion > g.NeededVersion)  // a later connect places more (a named animal of a mission started since): joiners from now need it
+            {
+                g.NeededVersion = neededVersion;
                 Save();
             }
             return (g.Content, g.Addons);
@@ -596,7 +602,8 @@ public sealed partial class State
             startOk = TentAt(con, guid, peek.Reserve);
         }
         // the joiner's content version: what his launcher declares before his game runs (`content_version`), else what the launch of the request reported (a join from a running game)
-        var version = Num(Form1(form, "content_version")) is { } declaredVersion ? (int)Math.Clamp(declaredVersion, 0, int.MaxValue) : LaunchReport(account, Store.LaunchOf(under)).Version;
+        var version = Num(Form1(form, "content_version")) is { } declaredVersion ? (int)Math.Clamp(declaredVersion, 0, int.MaxValue)
+            : Form1(form, "species_content") == "1" ? UnreportedContentVersion : ContentVersionOf(account, Store.LaunchOf(under));
         var (joined, error, session) = games.Join(Clock(), id, account, Form1(form, "password"), score,
             friends.Contains, bannedBy.Contains, () => Store.CreateTokenUnder(under, account, Lifetimes.Session), Store.DeleteToken, hostTent, startOk, Form1(form, "species_content") == "1", version);  // a joiner whose launcher does not declare the content (`species_content` 1) is refused by a host whose game has it
         if (joined is null) return (error, null);
@@ -659,8 +666,8 @@ public sealed partial class State
         d.Sent == "" ? null : d.Block ?? (Seasonal is { } e && e.Name == d.Sent ? e : null);
 
     /// <summary>The event a decision shows for a game on the game's reserve number <paramref name="reserve"/> (the games list's `event`): the event the game sends (`Sent`, with or without content there) when the event lists that reserve, or when one of its
-    /// client-side species is drawn there (<see cref="EventReserve"/>) and the game has the event's content (<paramref name="hasContent"/>: without it none is drawn); else '' (none).</summary>
-    string ListedEvent(EventDecision d, int reserve, bool hasContent) => EventOf(d) is { } e && (e.Covers(reserve) || hasContent && EventReserve(e, reserve)) ? d.Sent : "";
+    /// client-side species is drawn there (<see cref="EventReserve"/>) and the game has the event's content (<paramref name="hasContent"/>: without it none is drawn) of the version it needs (<paramref name="version"/>); else '' (none).</summary>
+    string ListedEvent(EventDecision d, int reserve, bool hasContent, int version) => EventOf(d) is { } e && (e.Covers(reserve) || hasContent && EventReserve(e, reserve, version)) ? d.Sent : "";
 
     /// <summary>The decision of a multiplayer game (#996): the one its host's open hunt recorded at its first connect, and while the host has not connected, the one the server would make for him
     /// (<see cref="Decide"/> at <paramref name="now"/>). A game has one decision whoever joins it: the host's.</summary>
@@ -725,6 +732,7 @@ public sealed partial class State
         var listed = Seasonal;
         var callerPlays = website && caller is { } viewer && PlaysEvent(listed, viewer);  // read once for the list, not once per game
         var callerContent = website && caller is { } reader && AccountHasSpeciesContent(reader);  // the same
+        var callerVersion = website && caller is { } versioned ? NewestContentVersion(versioned) : 0;  // the same
         var bannedBy = caller is { } me2 ? Store.BannedBy(me2) : [];
         var starts = new Lazy<Dictionary<long, List<JsonObject>>>(StartLocations);
         // a game whose host is banned or locked since is gone for everyone, and such a member is left out (<see cref="Games.Retire"/>)
@@ -763,9 +771,9 @@ public sealed partial class State
             if (website)
             {
                 var gameReserve = (int)g.Reserve - 1;  // the game's own reserve number, as the lodge's / 100
-                var gameEvent = ListedEvent(HostDecision(g.Host, gameReserve, Clock()), gameReserve, g.ContentPinned ? g.Content : AccountHasSpeciesContent(g.Host));  // the host's game as its first connect pinned it
+                var gameEvent = ListedEvent(HostDecision(g.Host, gameReserve, Clock()), gameReserve, g.ContentPinned ? g.Content : AccountHasSpeciesContent(g.Host), g.ContentPinned ? g.NeededVersion : NewestContentVersion(g.Host));  // the host's game as its first connect pinned it
                 list["event"] = gameEvent == "" ? null : gameEvent;
-                list["event_differs"] = caller is not null && ListedEvent(Decide(listed, callerPlays, callerContent, gameReserve, Clock()), gameReserve, callerContent) != gameEvent;
+                list["event_differs"] = caller is not null && ListedEvent(Decide(listed, callerPlays, callerContent, gameReserve, Clock()), gameReserve, callerContent, callerVersion) != gameEvent;
                 list["joins_fail"] = g.JoinsFail;
                 if (addons.Length > 0) list["addons"] = new JsonArray([.. addons.Select(a => (JsonNode?)a)]);
                 list["distance"] = caller is null || g.Host == caller || Places is null ? null : HostDistance.Bucket(viewerPlace.Value, Places.Locate(g.Members[0].Ip));
