@@ -326,6 +326,34 @@ public class MissionItemsTests : MissionTestBase
         Assert.Equal(["Hirsch=1"], Named(german, 6));
         Assert.Equal("Erlege einen Sika Hirsch am ".Length, (int)german["missions"]![5]!["objectives"]![0]!["animals"]![0]!["at"]!);  // the card is on the one that stands alone
         Assert.Equal("Hirsch", (string)german["species"]!.AsArray().Single(s => (long)s!["id"]! == 1)!["name"]!);
+        // an asked animal the title's names do not show gets its card after the title, from the rule; a named one, any animal and a place do not
+        static string Unnamed(JsonNode page, int mission) => page["missions"]!.AsArray().Single(m => (long)m!["id"]! == mission)!["objectives"]![0]!["unnamed"]?.ToJsonString() ?? "";
+        Assert.Equal(["", "", "", "[5]", "", "", "", ""], Enumerable.Range(1, titles.Length).Select(m => Unnamed(page, m)));
+    }
+
+    /// <summary>A name whose ending the language changed, or that lies in another animal's name, is not marked (no word stems): the card comes from the rule's own animal, after the title.</summary>
+    [Theory]
+    [InlineData("de", "Rothirsch", "Erlege die Spur eines Rothirsches")]
+    [InlineData("fi", "Kettu", "Kaada kaksi kettua")]
+    [InlineData("hu", "Róka", "Ejts el egy rókát")]
+    [InlineData("pl", "Lis", "Upoluj lisa lub zobacz listek")]
+    [InlineData("cs", "Liška", "Ulovte lišku")]
+    [InlineData("ru", "Лисица", "Добудьте лисицу")]
+    [InlineData("tr", "Tilki", "Bir tilkiyi avlayın")]
+    [InlineData("de", "Hirsch", "Erlege einen Sika-Hirsch beim Hirschrudel")]
+    [InlineData("ru", "Олень", "Добудьте северного оленя")]
+    public void TestAnInflectedNameStaysTextAndTheRulesAnimalGetsTheCard(string lang, string name, string title)
+    {
+        static Dictionary<string, Dictionary<string, string>> Of(string lang, string key, string text) => new() { [lang] = new() { [key] = text } };
+        state = New("inflected.db", Catalogue(["Harvest a Test Deer"]), facts: Facts.Parse("""{"format": 1, "variants": {"1": {"min_score": 10, "max_score": 110, "css_multiplier": 1}}}"""),
+            texts: new MissionTexts(Of(lang, "m1.o0", title), []), itemTexts: new ItemTexts(new MissionTexts(Of(lang, "s1.name", name), [])));
+
+        var page = state.WebMissionItems(lang)!;
+        var objective = page["missions"]![0]!["objectives"]![0]!;
+        Assert.Equal(title, (string)objective["title"]!);
+        Assert.Null(objective["animals"]);
+        Assert.Equal("[1]", objective["unnamed"]!.ToJsonString());
+        Assert.Equal(name, (string)page["species"]![0]!["name"]!);
     }
 
     /// <summary>A mission of an event on an animal the event possesses is judged with the event's list: the silver slug stays and the normal one goes; a regular mission the other way round (#2095).</summary>

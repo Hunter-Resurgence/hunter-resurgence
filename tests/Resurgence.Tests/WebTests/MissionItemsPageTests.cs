@@ -61,6 +61,25 @@ public sealed class MissionItemsPageTests : UiContext
     }
 
     [Fact]
+    public void AnAnimalTheTitleDoesNotShowIsNamedAfterItWithTheSameCard()
+    {
+        // an inflected name: the server marks nothing in the title and lists the rule's animal
+        var mission = new NeedMission(1082, "Test Duck 02", 200, 0, [], [new(0, "Ejts el egy rókát", [new("weapon", [1])], Unnamed: [1])]);
+        Services.AddSingleton<IMissionsService>(new MockMissionsService("missionitems:many"));
+        Services.AddSingleton<IMissionItemsService>(new Fixed(new MissionNeeds([new(4, "Test Duck", [1082])], [mission], [new(1, "Test Rifle", "Blue", "weapon", 1200, 20400, true, false)], [new(1, "Róka", 4, 34, 31)])));
+        var cut = Render<MissionItems>();
+
+        Box(cut, "Test Duck 02").Click();
+
+        var chip = cut.Find(".mtip li .animal");
+        Assert.Equal("0", chip.GetAttribute("tabindex"));
+        var card = chip.QuerySelector("[role=tooltip]")!;
+        Assert.Equal(card.Id, chip.GetAttribute("aria-describedby"));
+        Assert.Contains("Score: 4 to 34", card.TextContent);
+        Assert.StartsWith("Ejts el egy rókát Róka", cut.Find(".mtip li").TextContent.Trim());  // the text whole, the name after it
+    }
+
+    [Fact]
     public void HoveringAnItemMakesTheMissionsThatUseItFlash()
     {
         var cut = Render<MissionItems>();
