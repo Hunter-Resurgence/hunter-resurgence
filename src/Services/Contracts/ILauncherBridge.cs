@@ -83,8 +83,10 @@ public interface ILauncherBridge
     event Action? StartStateChanged;
     /// <summary>The text key of what the launcher is closing now: <c>Launch.ClosingPrevious</c> while a start waits for a game without a window to exit, <c>Launch.Closing</c> while <see cref="CloseGameAsync"/> works; null otherwise. Raises <see cref="StartStateChanged"/>.</summary>
     string? ClosingGame => null;
-    /// <summary>How far the content download of the start that runs now is (bytes done of bytes to download, <c>Launch.ContentDownload</c>); null when none runs. Raises <see cref="StartStateChanged"/> when it changes.</summary>
+    /// <summary>How far the content download of the start that runs now is (bytes done of bytes to download, <c>Launch.ContentDownload</c>); null when none runs; 0 of 0 while the content step takes a while and has nothing to count yet (<c>Launch.ContentCheck</c>). Raises <see cref="StartStateChanged"/> when it changes.</summary>
     ContentDownload? ContentDownload => null;
+    /// <summary>Ends that download: the start goes on with the content that is there, and what was loaded stays for the next time.</summary>
+    void SkipContentDownload() { }
     /// <summary>"steam" or "nosteam" for the last start, null before any. A start that quit with 16010 (Steam missing) and was tried again reads "nosteam".</summary>
     string? LastStartMode { get; }
     /// <summary>Builds the problem report zip (never throws; a missing file is listed as missing).</summary>

@@ -1642,10 +1642,18 @@ openssl ec -in content-key.pem -pubout -out content-key.pub          # for the c
 openssl dgst -sha256 -sign content-key.pem -out list.sig list.json
 ```
 
-`size` is the file's length in bytes and `sha256` the hash of its exact bytes (`sha256sum`). At most 32 packages; a package that is not in the list is gone from every launcher after its next start (with anything else in its content folder, subfolders included: the launcher swaps in a complete new folder), an old version of a package too, so list only the version that is wanted. Every launcher hashes the listed files in full at every start and keeps names exactly as listed (lower case). The list must have exactly the members shown (a member twice, in another case or unknown, or one missing, makes every launcher refuse the list). Then copy the files into the volume, the archives first and the list last. The command stops at the first failed copy (`set -e`) so the list is only copied when every archive was, and it allows an empty glob (a list with no package has no archive):
+Then write the block lists, so that a launcher downloads only what changed ([launcher.md](launcher.md#content-packages)): beside each `<name>.arc` a `<name>.blocks` with the first 8 bytes of the SHA-256 of every 2,048 bytes of the archive. They are not part of the list and are not signed (a launcher checks the finished file against the list). Without one, or with one of another file, launchers download the whole archive; one can be added for a published file at any time.
 
 ```
-docker run --rm --user 1654 -v web_serverdata:/data -v ~/content:/in:ro alpine sh -c 'set -e; mkdir -p /data/content; for f in /in/*.arc /in/*.tab; do [ -e "$f" ] || continue; cp "$f" /data/content/; done; cp /in/list.json /data/content/list.json; cp /in/list.sig /data/content/list.sig'
+for f in *.arc; do python3 -c 'import hashlib, sys; d = open(sys.argv[1], "rb").read(); open(sys.argv[1][:-4] + ".blocks", "wb").write(b"".join(hashlib.sha256(d[i:i+2048]).digest()[:8] for i in range(0, len(d), 2048)))' "$f"; done
+```
+
+A launcher reuses the bytes that stayed the same, at whole multiples of 2,048: keep the bytes of an archive's unchanged entries as they were (compressed entries with the same compression level).
+
+`size` is the file's length in bytes and `sha256` the hash of its exact bytes (`sha256sum`). A file may be up to 4 GiB, but launchers released before the block lists refuse the **whole list** when it names a file above 512 MiB: keep every file below that while such launchers are around. At most 32 packages; a package that is not in the list is gone from every launcher after its next start (with anything else in its content folder, subfolders included: the launcher swaps in a complete new folder), an old version of a package too, so list only the version that is wanted. Every launcher hashes the listed files in full at every start and keeps names exactly as listed (lower case). The list must have exactly the members shown (a member twice, in another case or unknown, or one missing, makes every launcher refuse the list). Then copy the files into the volume, the archives first and the list last. The command stops at the first failed copy (`set -e`) so the list is only copied when every archive was, and it allows an empty glob (a list with no package has no archive):
+
+```
+docker run --rm --user 1654 -v web_serverdata:/data -v ~/content:/in:ro alpine sh -c 'set -e; mkdir -p /data/content; for f in /in/*.arc /in/*.tab /in/*.blocks; do [ -e "$f" ] || continue; cp "$f" /data/content/; done; cp /in/list.json /data/content/list.json; cp /in/list.sig /data/content/list.sig'
 ```
 
 The copy runs as the server's user (uid 1654), so that user owns what it writes and the [staging reset](#reset-the-data) can remove it. The source folder and its files must be readable by that user: `chmod -R u=rwX,go=rX ~/content` first. A missing `/data/content` is created. On staging, write `staging_serverdata` instead of `web_serverdata` in the copy command (else the test publishes to production) and in the command below. If the copy stops with `can't create '/data/content/…'` (`Permission denied` or `File exists`), root owns the target (an earlier form of this command ran as root): hand the folder over once, then copy again. `can't open '/in/…': Permission denied` or `can't stat '/in/…'` means the source is not readable: run the `chmod`.
@@ -1657,7 +1665,7 @@ docker run --rm --user 0 -v web_serverdata:/data alpine chown -R 1654:1654 /data
 The server folder keeps what was copied: the old versions stay there, unused (only listed files are asked for) until the operator removes them, once no launcher can still want them (a launcher fetches the list at each start, so after the new list has been out for a while):
 
 ```
-docker run --rm -v web_serverdata:/data alpine rm /data/content/pack_v1.arc /data/content/pack_v1.tab
+docker run --rm -v web_serverdata:/data alpine rm /data/content/pack_v1.arc /data/content/pack_v1.tab /data/content/pack_v1.blocks
 ```
 
 A **staging** server serves `/content/*` only when its Caddy site has the path: after this change copy the example again as step 7 of [the staging setup](#staging) says (`scp` of `staging.caddy` and the reload), because no deploy writes that file.

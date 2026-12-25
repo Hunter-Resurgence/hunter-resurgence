@@ -87,11 +87,12 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
         if (url.StartsWith("steam://")) check = null; // the player fixes it in Steam
         if (url.StartsWith("steam://install/") && mock == "licence:owned") installed = true; // Steam installs the game; the next look for it finds it
     }
+    public bool HasContentFolder { get; set; }
     /// <summary>The content packages step of a start, before the launch (as the launcher's): "content:download" shows the download notice for <see cref="Pause"/>.</summary>
     public MountedContent? PrepareStart(IReadOnlyList<string> addons)
     {
-        if (mock != "content:download") return null;
-        ContentDownload = new(12 << 20, 85 << 20);
+        if (mock is not ("content:download" or "content:check")) return null;
+        ContentDownload = mock == "content:check" ? new(0, 0) : new(12 << 20, 85 << 20);
         StartStateChanged?.Invoke();
         downloadDone.Wait(Pause); // ends early with FinishDownload
         ContentDownload = null;
@@ -152,6 +153,7 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
     public void StartWithoutSteam() => skipWait.Set();
     /// <summary>Ends the content download of <see cref="PrepareStart"/> now (a test looks at the notice for as long as it needs).</summary>
     public void FinishDownload() => downloadDone.Set();
+    public void SkipContentDownload() => downloadDone.Set();
     /// <summary>The closing game is gone now (a test looks at the text for as long as it needs).</summary>
     public void FinishClosing() => closingDone.TrySetResult();
     public event Action? StartStateChanged;

@@ -275,6 +275,10 @@
   <data name="Launch.Closing" xml:space="preserve"><value>Chiusura del gioco…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Chiusura del gioco precedente…</value></data>
   <data name="Launch.ContentDownload" xml:space="preserve"><value>Download dei contenuti di gioco… ({0} / {1} MB)</value></data>
+  <data name="Launch.ContentFirst" xml:space="preserve"><value>I contenuti della community non sono ancora stati scaricati. Senza, giocherai senza gli animali degli eventi e le altre aggiunte e non potrai unirti alle cacce che li usano.</value></data>
+  <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Gioca senza</value></data>
+  <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Gioca ora, scarica dopo</value></data>
+  <data name="Launch.ContentCheck" xml:space="preserve"><value>Controllo dei contenuti di gioco…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Gioco non trovato. Controlla la sua cartella nelle impostazioni.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Impossibile avviare il gioco.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Impossibile avviare il gioco: Windows richiede i diritti di amministratore per il gioco. Apri le Proprietà del file del programma del gioco, scheda Compatibilità, deseleziona "Esegui questo programma come amministratore" (anche in "Modifica impostazioni per tutti gli utenti") e riavvia.</value></data>
