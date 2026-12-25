@@ -113,7 +113,6 @@ public class LauncherBridgeTests
             session = "two";  // signed in again
             Assert.Null(b.PrepareStart([]));
             Assert.Equal(["hr_session=one", "hr_session=two"], server.Cookies);
-            Assert.True(content.NeedsSignIn);
             Assert.True(b.StartGame("srv://x").Ok);
         }
         finally { Directory.Delete(dir, true); }

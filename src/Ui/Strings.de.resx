@@ -1967,7 +1967,7 @@ Aus: der Launcher startet es direkt.</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Noch nicht erreichbar</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Sie dürfen diesem Spiel nicht beitreten: Die Verbindung des Gastgebers wird nicht unterstützt (das Spiel kann sich nicht über IPv6 verbinden). Bitten Sie den Gastgeber, den Launcher zu aktualisieren und das Spiel neu zu starten.</value></data>
   <data name="Join.ContentMissing" xml:space="preserve"><value>Diese Jagd verwendet Inhalte, die Ihr Launcher noch nicht heruntergeladen hat. Starten Sie den Launcher neu, um sie zu erhalten.</value></data>
-  <data name="Launch.SignedOut" xml:space="preserve"><value>Deine Anmeldung ist abgelaufen. Melde dich erneut an.</value></data>
+  <data name="Launch.SignedOut" xml:space="preserve"><value>Ihre Anmeldung ist abgelaufen. Melden Sie sich erneut an.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>Die Karte und die Ausrüstung des Gastgebers sehen nur Spieler, die diesem Spiel beitreten dürfen.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ zum normalen Satz, Boni nicht eingerechnet.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Bonus-Ereignisse in diesem Zeitraum:</value></data>
