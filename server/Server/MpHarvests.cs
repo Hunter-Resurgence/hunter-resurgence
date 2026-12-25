@@ -9,8 +9,8 @@ public sealed partial class State
     /// <summary>The hits of another account that can be a harvest's last hit: the ones of the ten minutes before the harvest.</summary>
     const double MpHitWindow = 600;
 
-    /// <summary>The fields of the spawn event (7) every player's game sends alike for one animal (its position and population key are the player's own): two records of one animal agree on the ones both carry.</summary>
-    static readonly string[] SameAnimal = ["species", "gender", "texture", "weight_grams", "population", "special", "feature"];
+    /// <summary>The fields of the spawn event (7) every player's game sends alike for one animal (its position and population key are the player's own, and so is its coat): two records of one animal agree on the ones both carry.</summary>
+    static readonly string[] SameAnimal = ["species", "gender", "weight_grams", "population", "special", "feature"];
 
     sealed record MpHarvest(long Account, long Kill, long? Species, double Individual, string Event3, JsonObject Spawn, long EventId, double Ts, long OwnLast, long Reserve, long Hunt, double Start, double End);
 
@@ -21,12 +21,8 @@ public sealed partial class State
 
     static double? Dbl(object o) => o is long l ? (double?)l : o is double d ? d : null;
 
-    /// <summary>Whether two spawn records are of one animal: both exist and every field of <see cref="SameAnimal"/> they both carry is equal. The coat is left out when one of the two is a coat of event content:
-    /// a game that lacks it draws another.</summary>
-    bool SameSpawn(JsonObject a, JsonObject b) => a.Count > 0 && b.Count > 0
-        && SameAnimal.All(k => !(a.ContainsKey(k) && b.ContainsKey(k)) || Py.Eq(a[k], b[k]) || k == "texture" && (IsContentCoat(a) || IsContentCoat(b)));
-
-    bool IsContentCoat(JsonObject spawn) => Py.IsInt(spawn["species"]) && Py.IsInt(spawn["texture"]) && facts.IsContentCoat(Py.L(spawn["species"]), Py.L(spawn["texture"]));
+    /// <summary>Whether two spawn records are of one animal: both exist and every field of <see cref="SameAnimal"/> they both carry is equal. The coat is none of them: two games can draw different coats for one animal.</summary>
+    static bool SameSpawn(JsonObject a, JsonObject b) => a.Count > 0 && b.Count > 0 && SameAnimal.All(k => !(a.ContainsKey(k) && b.ContainsKey(k)) || Py.Eq(a[k], b[k]));
 
     /// <summary>Admin: move the stored harvests of multiplayer games to the player who shot the animal last. A harvest of an account is moved when another account's event 1 on the same `individual`
     /// (a hit names its animal's species as the catalogue's number plus one; a variant, 100 and up, counts as its typical species) came in the ten minutes before it, in a hunt of the same reserve that overlapped

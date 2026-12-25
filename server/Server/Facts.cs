@@ -283,9 +283,6 @@ public sealed class Facts
         return Math.Max(Math.Max(own, drawn), CoatVersions.GetValueOrDefault(key).Version);
     }
 
-    /// <summary>Whether `content_coats` lists the coat for the species.</summary>
-    public bool IsContentCoat(long species, long coat) => ContentCoats.ContainsKey((Folded(species) % 100, coat));
-
     /// <summary><see cref="NeededVersion"/> of a trophy's mount as <see cref="ForViewer"/> sends it: its coat's, and that of the species it is built from (the coat's mount model, else <paramref name="kin"/>).</summary>
     public int MountVersion(long species, long? coat, long? kin) => Math.Max(NeededVersion(species, coat),
         (coat is { } c && CoatMounts.TryGetValue((species, c), out var model) ? model : kin) is { } shown ? NeededVersion(shown) : 0);
