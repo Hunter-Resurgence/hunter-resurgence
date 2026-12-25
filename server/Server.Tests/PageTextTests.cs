@@ -37,10 +37,10 @@ public class PageTextTests : IDisposable
     {
         var dir = Built();
         var english = MissionTexts.ReadFile(Path.Combine(dir, "en.json"));
-        Assert.Equal(["hun_web_gui_hide", "hr_players_lodges", "hun_webgui_trophy_lodge_selector_no_lodges_other", "hr_shot_by", "hr_harvest_bonus", "hr_harvest_bonus_named", "hun_web_gui_show", "filter", "done", "ok", "link", "num", "avail", "kit"], english.Keys);  // the served English script: the labels the server adds come first
+        Assert.Equal(["hun_web_gui_hide", "hr_players_lodges", "hun_webgui_trophy_lodge_selector_no_lodges_other", "hr_shot_by", "hr_harvest_bonus", "hr_harvest_bonus_named", "hr_ui_only_this_reserve", "hun_web_gui_show", "filter", "done", "ok", "link", "num", "avail", "kit"], english.Keys);  // the served English script: the labels the server adds come first
         Assert.Equal("Hide", english["hun_web_gui_hide"]);
         Assert.Equal("Show", english["hun_web_gui_show"]);  // the original's "Hide/Show Lodge in Multiplayer" is replaced (#1554)
-        Assert.Equal(["hr_players_lodges", "done", "link", "kit"], MissionTexts.ReadFile(Path.Combine(dir, "fr.original.json")).Keys);  // the original's French differs here; the label is the server's own French
+        Assert.Equal(["hr_players_lodges", "hr_ui_only_this_reserve", "done", "link", "kit"], MissionTexts.ReadFile(Path.Combine(dir, "fr.original.json")).Keys);  // the original's French differs here; the labels are the server's own French
         Assert.Equal(["hun_web_gui_hide", "hun_webgui_trophy_lodge_selector_no_lodges_other", "hr_shot_by", "hr_harvest_bonus", "hr_harvest_bonus_named", "hun_web_gui_show", "filter", "ok", "avail"], MissionTexts.ReadFile(Path.Combine(dir, "todo", "fr.json")).Keys);  // "12" has no letter
         Assert.Equal([("Test Deer", "Cerf test"), ("Test Pose", "Pose test"), ("Test Rifle", "Test Rifle")], MissionTexts.ReadFile(Path.Combine(dir, "names", "fr.json")).OrderBy(n => n.Key, StringComparer.Ordinal).Select(n => (n.Key, n.Value)));  // not Test Mount (an item that is no weapon, left English by the game) and not Dog (the companion)
         Assert.Equal("{}\n", File.ReadAllText(Path.Combine(dir, "fr.mt.json")));

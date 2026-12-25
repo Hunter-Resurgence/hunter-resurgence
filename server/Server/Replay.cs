@@ -68,6 +68,7 @@ public static class Replay
     public const string MISSION_ONLY_FAVOURITE = "/v1/Mission/update_activate_only_favourite";
     public const string MISSION_HIDE_COMPLETED = "/v1/Mission/update_hide_completed_favourite";
     public const string MISSION_FAVOURITE = "/v1/Mission/update_favourite";
+    public const string MISSION_ONLY_RESERVE = "/v1/Mission/" + ReserveBox.Call;
     public const string DAILY_CALENDAR = "/v1/Daily_Mission/get_daily_missions_calendar";
     public const string DAILY_ACTIVATE = "/v1/Daily_Mission/activate_user_progress";
     // the current build's paths, lower case as it sends them (the old ones above are canonical in their own case; NewBuild.Canonical maps any case to them)
@@ -499,7 +500,7 @@ public static class Replay
         /// The game's second push (see <see cref="TaxidermyClick"/>) would send that text, and the page would show it as a score with a reward. The page's `setConfirmKillScore` therefore ignores a push whose score is exactly that text, which keeps its spinner and, in 3.0.81, its 45 s timer as before. An ordinary harvest with no score (a doe: the text "No score. CSS: 0.0") is a different text and is shown as before.
         /// Matched by pattern; not found exactly once: skipped, one warning.</summary>
         static readonly Regex ScoreFromGame = new(@"([\w$]+\.setConfirmKillScore=function\((\w)\)\{\2=JSON\.parse\(\2\);)", RegexOptions.ECMAScript);
-        static int warnedRows, warnedTrackers, warned, warnedApp, warnedFrame, warnedPage, warnedTaxidermy, warnedClick, warnedScore, warnedAvatars, warnedLodgeTabs;
+        static int warnedRows, warnedTrackers, warned, warnedApp, warnedFrame, warnedPage, warnedTaxidermy, warnedClick, warnedScore, warnedAvatars, warnedLodgeTabs, warnedReserveBox;
         /// <summary>A click on a tab of the in-game tab bar (`#client-tabs`: Main, Inventory, Missions, Map, Options...; the page's `.tab-row`) saved the item slots to the server and, when the server had answered, to the game (`hunter.updateInventory`), but the bar's own delegated click handler (`history.stop()`, `location.hash = <tab>`, `location.reload()`) ran at the same time and reloaded the page before the answer came: the server kept the new slots, the game kept its old copy, and the next opening of the inventory showed the old gear and sent it back on its close (#1678). The first version cancelled the link and navigated by `href` itself, which the bar's reload still beat (the real-game test failed).
         /// The link's handler now stops the click before it reaches the bar's handler, keeps the tab's name, and does the bar's own navigation (`Backbone.history.stop()`, the hash, a reload) when the sync is done, also when it fails (the error is still reported as before), or after 5 s, so a stuck request cannot trap the player in the inventory. Clicks made while a sync is pending share it and its one navigation (a later click only changes the tab). The bar marks no tab as active (the page's `active` class and its cancelling handler belong to an older tab row that this page does not have), so a click on the tab of the page already shown saves and reloads it, as it did before. Exact text, found exactly once, else skipped with one warning; the close, Esc and save button paths are not touched.</summary>
         public static readonly (string From, string To)[] InventoryTabs =
@@ -687,6 +688,7 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
             var rows = ReplaceOnce(t, Rows, ref warnedRows, "the in-game missions panel's pack and mission rows") ?? t;
             rows = ReplaceOnce(rows, LodgeTabs, ref warnedLodgeTabs, "the lodge door page's tabs") ?? rows;
             rows = ReplaceOnce(rows, InventoryTabs, ref warnedInventoryTabs, "the inventory page's tab links") ?? rows;
+            rows = ReplaceOnce(rows, ReserveBox.Edits, ref warnedReserveBox, "the missions page's reserve filter") ?? rows;
             var script = MissionWrite.Replace(ReplaceOnce(rows, Reads, ref warned, "the in-game page's round timer read") ?? rows, "r.v1(\"POST\",\"/v1/mission/$1\",$2,{authMode:\"required\"})");
             script = LoadoutSave.Replace(script, "$1.v1(\"PUT\",\"/game/user/loadout/\"+$2,$3,{authMode:\"required\"})");
             if (AskAboutScreen(script, ProtocolLiterals.PageBridge) is { } asking) script = asking;
@@ -751,6 +753,7 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
             if (!text.Contains(NoLodgesKey, StringComparison.Ordinal)) add.Append(NoLodgesKey).Append(": \"{name} doesn't own any lodges yet.\",");
             foreach (var (key, english) in ConfirmKillNotes)
                 if (!text.Contains(key, StringComparison.Ordinal)) add.Append(key).Append(": \"").Append(english).Append("\",");
+            ReserveBox.Label(code, text, add);
             return add.Length == 0 ? text : Opening + "\n" + add + text[Opening.Length..];
         }
 

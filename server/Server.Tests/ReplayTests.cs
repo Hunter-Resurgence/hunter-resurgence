@@ -905,10 +905,10 @@ public class ReplayTests : IAsyncLifetime
         Put("fr_fr.js", "hunterSetLocale({\n\"hun_web_gui_hide\": \"X\",\n\"hr_players_lodges\": \"Y\"\n});\n");
         Put("xx_xx.js", "hunterSetLocale({\n\"a\": \"A\"\n});\n");
         Put("yy_yy.js", "something else");
-        Assert.Equal(("patch", "hunterSetLocale({\n\"hun_web_gui_hide\": \"Hide\",\"hr_players_lodges\": \"Players Lodges\",\"hun_webgui_trophy_lodge_selector_no_lodges_other\": \"{name} doesn't own any lodges yet.\",\"hr_shot_by\": \"Shot by {name}: the reward goes to him.\",\"hr_harvest_bonus\": \"Harvest bonus x{multiplier}\",\"hr_harvest_bonus_named\": \"Harvest bonus x{multiplier}: {name}\",\n\"a\": \"A\"\n});\n"), await Get("en_us"));
-        Assert.Equal(("patch", "hunterSetLocale({\n\"hr_players_lodges\": \"\\u0417\\u0430\\u043b\\u044b \\u0438\\u0433\\u0440\\u043e\\u043a\\u043e\\u0432\",\"hun_webgui_trophy_lodge_selector_no_lodges_other\": \"{name} doesn't own any lodges yet.\",\"hr_shot_by\": \"Shot by {name}: the reward goes to him.\",\"hr_harvest_bonus\": \"Harvest bonus x{multiplier}\",\"hr_harvest_bonus_named\": \"Harvest bonus x{multiplier}: {name}\",\n\"hun_web_gui_hide\": \"X\",\n\"a\": \"A\"\n});\n"), await Get("ru_ru"));  // the language's own words, as escapes
-        Assert.Equal(("patch", "hunterSetLocale({\n\"hun_web_gui_hide\": \"Hide\",\"hun_webgui_trophy_lodge_selector_no_lodges_other\": \"{name} doesn't own any lodges yet.\",\"hr_shot_by\": \"Shot by {name}: the reward goes to him.\",\"hr_harvest_bonus\": \"Harvest bonus x{multiplier}\",\"hr_harvest_bonus_named\": \"Harvest bonus x{multiplier}: {name}\",\n\"hr_players_lodges\": \"Y\",\n\"a\": \"A\"\n});\n"), await Get("de_de"));  // an existing label stays
-        Assert.Equal(("patch", "hunterSetLocale({\n\"hun_webgui_trophy_lodge_selector_no_lodges_other\": \"{name} doesn't own any lodges yet.\",\"hr_shot_by\": \"Shot by {name}: the reward goes to him.\",\"hr_harvest_bonus\": \"Harvest bonus x{multiplier}\",\"hr_harvest_bonus_named\": \"Harvest bonus x{multiplier}: {name}\",\n\"hun_web_gui_hide\": \"X\",\n\"hr_players_lodges\": \"Y\"\n});\n"), await Get("fr_fr"));  // only the label it lacks is added
+        Assert.Equal(("patch", "hunterSetLocale({\n\"hun_web_gui_hide\": \"Hide\",\"hr_players_lodges\": \"Players Lodges\",\"hun_webgui_trophy_lodge_selector_no_lodges_other\": \"{name} doesn't own any lodges yet.\",\"hr_shot_by\": \"Shot by {name}: the reward goes to him.\",\"hr_harvest_bonus\": \"Harvest bonus x{multiplier}\",\"hr_harvest_bonus_named\": \"Harvest bonus x{multiplier}: {name}\",\"hr_ui_only_this_reserve\": \"Only this reserve\",\n\"a\": \"A\"\n});\n"), await Get("en_us"));
+        Assert.Equal(("patch", "hunterSetLocale({\n\"hr_players_lodges\": \"\\u0417\\u0430\\u043b\\u044b \\u0438\\u0433\\u0440\\u043e\\u043a\\u043e\\u0432\",\"hun_webgui_trophy_lodge_selector_no_lodges_other\": \"{name} doesn't own any lodges yet.\",\"hr_shot_by\": \"Shot by {name}: the reward goes to him.\",\"hr_harvest_bonus\": \"Harvest bonus x{multiplier}\",\"hr_harvest_bonus_named\": \"Harvest bonus x{multiplier}: {name}\",\"hr_ui_only_this_reserve\": \"\\u0422\\u043e\\u043b\\u044c\\u043a\\u043e \\u044d\\u0442\\u043e \\u043e\\u0445\\u043e\\u0442\\u0443\\u0433\\u043e\\u0434\\u044c\\u0435\",\n\"hun_web_gui_hide\": \"X\",\n\"a\": \"A\"\n});\n"), await Get("ru_ru"));  // the language's own words, as escapes
+        Assert.Equal(("patch", "hunterSetLocale({\n\"hun_web_gui_hide\": \"Hide\",\"hun_webgui_trophy_lodge_selector_no_lodges_other\": \"{name} doesn't own any lodges yet.\",\"hr_shot_by\": \"Shot by {name}: the reward goes to him.\",\"hr_harvest_bonus\": \"Harvest bonus x{multiplier}\",\"hr_harvest_bonus_named\": \"Harvest bonus x{multiplier}: {name}\",\"hr_ui_only_this_reserve\": \"Nur dieses Revier\",\n\"hr_players_lodges\": \"Y\",\n\"a\": \"A\"\n});\n"), await Get("de_de"));  // an existing label stays
+        Assert.Equal(("patch", "hunterSetLocale({\n\"hun_webgui_trophy_lodge_selector_no_lodges_other\": \"{name} doesn't own any lodges yet.\",\"hr_shot_by\": \"Shot by {name}: the reward goes to him.\",\"hr_harvest_bonus\": \"Harvest bonus x{multiplier}\",\"hr_harvest_bonus_named\": \"Harvest bonus x{multiplier}: {name}\",\"hr_ui_only_this_reserve\": \"Seulement cette r\\u00e9serve\",\n\"hun_web_gui_hide\": \"X\",\n\"hr_players_lodges\": \"Y\"\n});\n"), await Get("fr_fr"));  // only the label it lacks is added
         Assert.Contains("\"hr_players_lodges\": \"Players Lodges\"", (await Get("xx_xx")).Text);  // an unknown language: English
         Assert.Equal("mirror", (await Get("yy_yy")).Source);
         // every page language has its own text
@@ -947,7 +947,7 @@ public class ReplayTests : IAsyncLifetime
             Directory.CreateDirectory(Path.GetDirectoryName(f)!);
             File.WriteAllText(f, text);
         }
-        const string French = "hunterSetLocale({\n\"filter\": \"Filter\",\n\"done\": \"Cach\\u00e9s\",\n\"hun_web_gui_hide\": \"X\",\n\"hr_players_lodges\": \"Y\",\n\"hun_webgui_trophy_lodge_selector_no_lodges_other\": \"Z\",\n\"hr_shot_by\": \"S\",\n\"hr_harvest_bonus\": \"B\",\n\"hr_harvest_bonus_named\": \"N\"\n});\n";
+        const string French = "hunterSetLocale({\n\"filter\": \"Filter\",\n\"done\": \"Cach\\u00e9s\",\n\"hun_web_gui_hide\": \"X\",\n\"hr_players_lodges\": \"Y\",\n\"hun_webgui_trophy_lodge_selector_no_lodges_other\": \"Z\",\n\"hr_shot_by\": \"S\",\n\"hr_harvest_bonus\": \"B\",\n\"hr_harvest_bonus_named\": \"N\",\n\"hr_ui_only_this_reserve\": \"R\"\n});\n";
         Put("fr_fr.js", French);
         Put("cs_cz.js", French.Replace("Cach\\u00e9s", "Done"));
         var folder = Path.Combine(tmp, "page-texts");
@@ -965,9 +965,9 @@ public class ReplayTests : IAsyncLifetime
         File.WriteAllText(Path.Combine(folder, "fr.mt.json"), "{\"filter\": \"Filtre \u00e9\", \"done\": \"Fait\"}");
         await using var own = await Loopback.StartAsync(new Game(Cfg, null, mirror) { PageTexts = PageTexts.Load(folder) });
         var fr = Encoding.Latin1.GetString(await Body(own, "fr_fr"));
-        Assert.Equal("hunterSetLocale({\n\"filter\": \"Filtre \\u00e9\",\n\"done\": \"Cach\\u00e9s\",\n\"hun_web_gui_hide\": \"X\",\n\"hr_players_lodges\": \"Y\",\n\"hun_webgui_trophy_lodge_selector_no_lodges_other\": \"Z\",\n\"hr_shot_by\": \"S\",\n\"hr_harvest_bonus\": \"B\",\n\"hr_harvest_bonus_named\": \"N\"\n});\n", fr);  // the English one is ours, the original's text stays
+        Assert.Equal("hunterSetLocale({\n\"filter\": \"Filtre \\u00e9\",\n\"done\": \"Cach\\u00e9s\",\n\"hun_web_gui_hide\": \"X\",\n\"hr_players_lodges\": \"Y\",\n\"hun_webgui_trophy_lodge_selector_no_lodges_other\": \"Z\",\n\"hr_shot_by\": \"S\",\n\"hr_harvest_bonus\": \"B\",\n\"hr_harvest_bonus_named\": \"N\",\n\"hr_ui_only_this_reserve\": \"R\"\n});\n", fr);  // the English one is ours, the original's text stays
         var parsed = PageTexts.ReadScript(fr);
-        Assert.Equal(["filter", "done", "hun_web_gui_hide", "hr_players_lodges", "hun_webgui_trophy_lodge_selector_no_lodges_other", "hr_shot_by", "hr_harvest_bonus", "hr_harvest_bonus_named"], parsed.Keys);
+        Assert.Equal(["filter", "done", "hun_web_gui_hide", "hr_players_lodges", "hun_webgui_trophy_lodge_selector_no_lodges_other", "hr_shot_by", "hr_harvest_bonus", "hr_harvest_bonus_named", "hr_ui_only_this_reserve"], parsed.Keys);
         Assert.Equal("Hotovo", PageTexts.ReadScript(Encoding.Latin1.GetString(await Body(own, "cs_cz")))["done"]);  // Czech is served the same way
         Assert.Equal(await Body(plain, "cs_cz"), await Body(without, "cs_cz"));
     }
@@ -981,7 +981,7 @@ public class ReplayTests : IAsyncLifetime
             Directory.CreateDirectory(Path.GetDirectoryName(f)!);
             File.WriteAllText(f, text);
         }
-        string Script(string show) => $"hunterSetLocale({{\n\"hun_web_gui_show\": \"{show}\",\n\"hr_players_lodges\": \"Y\",\n\"hun_webgui_trophy_lodge_selector_no_lodges_other\": \"Z\",\n\"hr_shot_by\": \"S\",\n\"hr_harvest_bonus\": \"B\",\n\"hr_harvest_bonus_named\": \"N\"\n}});\n";
+        string Script(string show) => $"hunterSetLocale({{\n\"hun_web_gui_show\": \"{show}\",\n\"hr_players_lodges\": \"Y\",\n\"hun_webgui_trophy_lodge_selector_no_lodges_other\": \"Z\",\n\"hr_shot_by\": \"S\",\n\"hr_harvest_bonus\": \"B\",\n\"hr_harvest_bonus_named\": \"N\",\n\"hr_ui_only_this_reserve\": \"R\"\n}});\n";
         Put("en_us.js", Script("Hide/Show Lodge in Multiplayer"));
         Put("fr_fr.js", Script("Masquer/Afficher le Lodge en multijoueur"));
         Put("de_de.js", Script("Lodge im Mehrspielermodus ein-/ausblenden"));

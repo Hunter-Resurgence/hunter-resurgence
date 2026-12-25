@@ -497,12 +497,14 @@ public sealed partial class State
         foreach (var key in Switches)
             reply[key] = prefs[key]!.DeepClone();
         reply["favourites"] = prefs["favourites"]!.DeepClone();
+        reply[ReserveBox.Pref] = Py.Truthy(prefs[ReserveBox.Pref]);  // the box "Only this reserve" (ReserveBox.cs) and the hunt it filters by
+        reply["hunt_reserve"] = HuntReserve(con);
         return Py.DumpBytes(reply);
     }
 
     /// <summary>One of the page's writes (`activate`, `activate_all_available`, `update_automatic_activation`, `update_activate_only_favourite`,
-    /// `update_hide_completed_favourite`, `update_favourite`): true when it was done, false for a mission that is not available or a group id that is
-    /// no number; null when the catalogue has no missions.</summary>
+    /// `update_hide_completed_favourite`, `update_favourite`, `update_only_this_reserve`): true when it was done, false for a mission that is not available,
+    /// a group id that is no number or a box value that is not `true` or `false`; null when the catalogue has no missions.</summary>
     public bool? MissionCall(long account, string call, byte[] formBody)
     {
         if (missions.Count == 0)
@@ -532,6 +534,12 @@ public sealed partial class State
                     var favourites = Ids(PrefsOf(con)["favourites"]).Where(g => g != group);
                     SetPref(con, "favourites", List(Yes(Form1(form, "is_favourite")) ? favourites.Append(group) : favourites));
                 }
+                break;
+            case ReserveBox.Call:
+                var only = Form1(form, ReserveBox.Pref);
+                ok = only is "true" or "false";
+                if (ok)
+                    SetPref(con, ReserveBox.Pref, only == "true" ? 1 : 0);
                 break;
             default:
                 var key = call["update_".Length..] switch { "automatic_activation" => Switches[0], var other => other };

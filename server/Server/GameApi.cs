@@ -444,6 +444,7 @@ public static class GameApi
                 (MISSION_ONLY_FAVOURITE, "MissionOnlyFavourite", "Limit the automatic activation to favourite mission packs", "Form `activate_only_favourite` (`true`/`false`): `true`."),
                 (MISSION_HIDE_COMPLETED, "MissionHideCompleted", "Hide the completed missions of favourite mission packs", "Form `hide_completed_favourite` (`true`/`false`): `true`."),
                 (MISSION_FAVOURITE, "MissionFavourite", "Add or remove a favourite mission pack", "Form `group_id`, `is_favourite` (`true`/`false`): `true`, `false` for a group id that is not a number."),
+                (MISSION_ONLY_RESERVE, "MissionOnlyReserve", "Switch the missions page's box \"Only this reserve\"", "Form `only_this_reserve` (`true`/`false`): `true`, `false` for any other value."),
             })
                 api.MapExactPost(game, path, r => !s.Online ? null : Own(game, r, a => WriteLimited(s, a, State.Write.Mission) is { } limited ? limited : s.MissionCall(a, path[(path.LastIndexOf('/') + 1)..], r.Body) is { } ok
                         ? new(200, JsonAnyOrigin(), ok ? "true"u8.ToArray() : "false"u8.ToArray(), "state") : null))
