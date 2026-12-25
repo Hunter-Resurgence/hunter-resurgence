@@ -10,7 +10,7 @@ public class NoHeartbeatCloseTests : StateTestBase
 {
     const long B = 8;
 
-    static readonly Facts Ranks = Facts.Parse("""
+    static readonly Facts Ranks = Fixtures.FactsNotJudgingAmmo("""
         {"format": 1, "ranks": {"cap": 1000, "rows": [{"id": 1, "title": "One", "category": "animal", "species": 1}]}}
         """);
 

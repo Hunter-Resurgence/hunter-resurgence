@@ -525,6 +525,9 @@ void Admin(string[] a)
         }
         var apply = opts.ContainsKey("--apply");
         var judged = loaded.JudgeKills(only, !apply);
+        if (!apply)  // a recount can have no kill line: the operator checks it by these
+            foreach (var h in loaded.RecountedHunts)
+                Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new { account = h.Account, hunt = h.Hunt, change = "huntStatistics", kills = h.Kills, ethicalKills = h.Ethical, newKills = h.NewKills, newEthicalKills = h.NewEthical }));
         foreach (var j in judged)
             Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new
             {

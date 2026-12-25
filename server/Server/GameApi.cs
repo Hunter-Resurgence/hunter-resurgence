@@ -89,7 +89,7 @@ public static class GameApi
               .WithName("Connect").WithSummary("Start a hunt session")
               .WithDescription("The connect template (the install's sample) with the saved inventory, wallet, skills and the open expedition "
                                + "(opened here after a direct launch); `populations` and `species_ammo` of the last launched "
-                               + "reserve (from the `ethical` list), and `ingame_event` null, except for a player who plays the seasonal event "
+                               + "reserve (from the `ethical` list, which is the facts file's permitted ammunition, `species_rules`), and `ingame_event` null, except for a player who plays the seasonal event "
                                + "that runs now (settings `event`), whose reply carries it with its content on its reserves; the `ethical` of a hunt whose first connect had that content "
                                + "carries the event's permitted ammunition (facts `events.<name>.ethical`) to the hunt's end, also after the event ends, and its kills are judged by it. "
                                + "A player who joined a multiplayer game gets the event of the game's host instead (his own setting does not count): the event content of his reply and his hunt's event follow the host's hunt. Queues the server notice toast. "

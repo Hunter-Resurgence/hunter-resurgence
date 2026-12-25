@@ -376,7 +376,7 @@ public partial class MpHarvestTests : StateTestBase
     /// <summary>A database as the live server had it: two players in one reserve, each in a hunt of his own (no game kept), the host skinning what the guest shot.</summary>
     (State State, Func<long, long> Hs) Past(bool campaign = false)
     {
-        var facts = Facts.Parse("""
+        var facts = Fixtures.FactsNotJudgingAmmo("""
             {"format": 1, "ranks": {"cap": 1000, "rows": [{"id": 1, "title": "One", "category": "animal", "species": 1}, {"id": 3, "title": "Five", "category": "weapon", "items": [5]}]}}
             """);
         var past = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false, facts: campaign ? CampaignFacts : facts,
@@ -390,7 +390,7 @@ public partial class MpHarvestTests : StateTestBase
     }
 
     /// <summary>The mule deer (species 1) with the coat 1 is the possessed animal of an event whose campaign counts it, the hits of ammunition 10 and 962 are permitted on it.</summary>
-    static readonly Facts CampaignFacts = Facts.Parse("""
+    static readonly Facts CampaignFacts = Fixtures.FactsNotJudgingAmmo("""
         {"format": 1, "ranks": {"cap": 1000, "rows": [{"id": 1, "title": "One", "category": "animal", "species": 1}, {"id": 3, "title": "Five", "category": "weapon", "items": [5]}]},
          "events": {"season": {"title": "Season", "missions": [], "items": [], "community": [], "ethical": {"ammo": [10, 962], "species": [1]}, "coats": {"1": {"possessed": [1, 77], "normal": []}},
            "campaign": {"species": 1, "qualify": 1, "tiers": [{"level": 1, "min": 20, "em": 1, "trophy_id": null, "name": "Season Campaign Turquoise", "image": "season_campaign_turquoise"}]}}}}
