@@ -574,7 +574,8 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
                 Kill(ACC, ++id, species, coat);
             using (var con = state.Store.Open(ACC))
                 PlayerRows.AddLodge(con, "/game/user/lodges", "7", O($$"""{"id": 7, "name": "seven", "animal_slots": [{{string.Join(",", Enumerable.Range(1, id).Select(k => $$"""{"slot_id": {{k}}, "trophy_id": {{k}}, "pose_id": 1}"""))}}], "weapon_slots": []}"""));
-            replies.Add(Encoding.UTF8.GetString(state.LodgesReply(ACC, content: true, contentVersion: state.ContentVersionOf(ACC, L1))));
+            // a harvest is stamped with the wall clock, not the state's, and the two builds may fall in two seconds
+            replies.Add(System.Text.RegularExpressions.Regex.Replace(Encoding.UTF8.GetString(state.LodgesReply(ACC, content: true, contentVersion: state.ContentVersionOf(ACC, L1))), "\"timestamp\": ?\"[^\"]*\"", ""));
             state.HostGame(ACC, session, Encoding.UTF8.GetBytes($"{Camp}&name=Camp&max_players=3"));
             state.ConnectReply(ACC, session, "203.0.113.1");
             state.HeartbeatReply(ACC, Events(O("""{"event": 29, "port": 32303, "guid": "9007199254740993", "color": "c73378"}""")));
