@@ -283,6 +283,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Vadászházak:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Sátrak:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Nincs sátrad ezen a vadászterületen. A vadászterületen felállított sátrak hordozható kezdőpontként és készlethozzáférési pontként szolgálnak. Sátrakat az {0}áruházban{1} szerezhetsz.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Állatok:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Nagyítás</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Kicsinyítés</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Térkép: húzással mozgathatod, az egérgörgővel vagy a + / − gombokkal nagyíthatsz, a nyílbillentyűk mozgatják</value></data>
@@ -1001,6 +1002,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>Letiltottad ezt a játékost: a tőle érkező üzenetek nem jutnak el hozzád.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Jelentés</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Jelentve. A szerver üzemeltetője el fogja olvasni az üzenetet.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Jelented ezt az üzenetet?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Indok (nem kötelező)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Nincs megadva</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Kéretlen üzenet vagy reklám</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Sértegetés vagy zaklatás</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Fenyegetés</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Egyéb</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>A szerver értesítéseire itt nem lehet válaszolni.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Fiókbeállítások</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Avatar</value></data>

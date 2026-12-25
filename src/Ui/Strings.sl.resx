@@ -283,6 +283,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Koče:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Šotori:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>V tem rezervatu nimaš šotorov. Šotori, ki jih postaviš v rezervatu, služijo kot prenosne začetne točke in dostop do inventarja. Šotore dobiš v {0}trgovini{1}.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Živali:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Približaj</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Oddalji</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Zemljevid: povleci za premik, kolesce miške ali + / − za povečavo, puščice premikajo zemljevid</value></data>
@@ -1001,6 +1002,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>Tega igralca si blokiral: sporočila, ki ti jih pošlje, se ne dostavijo.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Prijavi</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Prijavljeno. Upravljavec tega strežnika bo sporočilo prebral.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Želiš prijaviti to sporočilo?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Razlog (neobvezno)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Ni navedeno</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Neželena sporočila ali oglaševanje</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Žalitve ali nadlegovanje</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Grožnje</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Drugo</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Na obvestila strežnika tukaj ni mogoče odgovoriti.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Nastavitve računa</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Avatar</value></data>

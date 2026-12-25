@@ -32,18 +32,50 @@ public abstract class UiContext : BunitContext
     protected static void Change<T>(IRenderedComponent<T> cut, string selector, object value) where T : Microsoft.AspNetCore.Components.IComponent =>
         cut.InvokeAsync(() => cut.Find(selector).Change(value)).GetAwaiter().GetResult();
 
-    /// <summary>Runs <paramref name="run"/>, which blocks, on a thread of its own: the thread pool's may all be held by the parallel tests, and a queued one then starts seconds late.</summary>
-    protected static Task<T> OwnThread<T>(Func<T> run) => Task.Factory.StartNew(run, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+    /// <summary>How long a test waits for what must come: only one whose state never comes gets that far.</summary>
+    protected static readonly TimeSpan Guard = TimeSpan.FromMinutes(1);
 
     /// <summary>
-    /// Waits for a state by its event, however late a loaded PC gets there: <paramref name="reached"/> is asked at every call of the handler that <paramref name="subscribe"/> adds. Call it before what brings the state about.
-    /// What a component asked its renderer for at the same event is then drawn or queued, so an assertion in <c>cut.InvokeAsync</c> comes after it. A state that never comes fails the test after a minute, with its name.
+    /// Does <paramref name="act"/> and waits for the state it brings about by that state's event, however late a loaded PC gets there: <paramref name="reached"/> is asked at every call of the handler given to <paramref name="add"/>.
+    /// What a component asked its renderer for at the same event is then drawn or queued, so an assertion in <c>cut.InvokeAsync</c> comes after it. A state that never comes fails the test after <see cref="Guard"/>, with its name;
+    /// where <paramref name="act"/> returns a task (else null), its end before the state fails the test at once, with the task's own exception if it has one.
     /// </summary>
-    protected static async Task Until(Func<bool> reached, Action<Action> subscribe, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(reached))] string? state = null)
+    protected static async Task Until(Func<Task?> act, Func<bool> reached, Action<Action> add, Action<Action> remove, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(reached))] string? state = null)
     {
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        subscribe(() => { if (reached()) done.TrySetResult(); });
-        try { await done.Task.WaitAsync(TimeSpan.FromMinutes(1), Xunit.TestContext.Current.CancellationToken); }
-        catch (TimeoutException) { Assert.Fail($"the state never came: {state}"); }
+        void Look() { if (reached()) done.TrySetResult(); }
+        add(Look);
+        try
+        {
+            var running = act() ?? done.Task;
+            await Task.WhenAny(done.Task, running, Task.Delay(Guard, Xunit.TestContext.Current.CancellationToken));
+            if (done.Task.IsCompleted) return;
+            if (running.IsCompleted) await running;
+            Assert.Fail(running.IsCompleted ? $"it ended before the state came: {state}" : $"the state never came: {state}");
+        }
+        finally { remove(Look); }
+    }
+
+    /// <summary><see cref="Until"/> for a call that blocks while the state lasts, such as a start: it runs on a thread of its own, because the thread pool's may all be held by the parallel tests and a queued call then begins seconds late.
+    /// Returns the call, still running.</summary>
+    protected static async Task<Task<T>> RunUntil<T>(Func<T> run, Func<bool> reached, Action<Action> add, Action<Action> remove, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(reached))] string? state = null)
+    {
+        Task<T> ran = null!;
+        await Until(() => ran = Task.Factory.StartNew(run, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default), reached, add, remove, state);
+        return ran;
+    }
+
+    /// <summary>
+    /// Does <paramref name="act"/> and waits until the work it handed to the thread pool has run, for a test that then asserts that nothing happened. That work carries this method's execution context, and .NET reports the context's
+    /// change when a pool thread is done with it: no pause has to be long enough. The first such work ends the wait, so <paramref name="act"/> may start only the one.
+    /// </summary>
+    protected static async Task Ran(Action act)
+    {
+        var over = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var mine = new AsyncLocal<bool>(change => { if (change is { ThreadContextChanged: true, PreviousValue: true, CurrentValue: false } && Thread.CurrentThread.IsThreadPoolThread) over.TrySetResult(); });
+        mine.Value = true;
+        try { act(); }
+        finally { mine.Value = false; }
+        if (await Task.WhenAny(over.Task, Task.Delay(Guard, Xunit.TestContext.Current.CancellationToken)) != over.Task) Assert.Fail("the work never ran");
     }
 }

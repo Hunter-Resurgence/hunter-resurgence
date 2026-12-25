@@ -16,26 +16,25 @@ public sealed class SteamStartTests : UiContext
         return bridge;
     }
 
-    /// <summary>The bridge's start state <paramref name="reached"/>, heard after the page heard the same change (the page is rendered first).</summary>
-    static Task Until(MockLauncherBridge bridge, Func<bool> reached, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(reached))] string? state = null) => Until(reached, h => bridge.StartStateChanged += h, state);
+    /// <summary>Makes a start and waits for its state <paramref name="reached"/>, heard after the page heard the same change (the page is rendered first).</summary>
+    static Task<Task<T>> RunUntil<T>(MockLauncherBridge bridge, Func<T> run, Func<bool> reached, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(reached))] string? state = null) =>
+        RunUntil(run, reached, h => bridge.StartStateChanged += h, h => bridge.StartStateChanged -= h, state);
 
     [Fact]
     public async Task WhileWaitingForSteamTheButtonEndsTheWaitAndTheStartGoesOnWithoutSteam()
     {
         var bridge = Use("steam:wait");
-        bridge.Pause = Timeout.InfiniteTimeSpan;
+        bridge.SteamWait = Timeout.InfiniteTimeSpan; // only the button ends it
         var cut = Render<SteamStart>();
         Assert.Empty(cut.FindAll(".steam-start"));
 
-        var waiting = Until(bridge, () => bridge.WaitingForSteam);
-        var start = OwnThread(() => bridge.StartGame("x"));
-        await waiting;
+        var start = await RunUntil(bridge, () => bridge.StartGame("x"), () => bridge.WaitingForSteam);
         await cut.InvokeAsync(() => Assert.Equal("Starting Steam…", cut.Find(".steam-start .text").TextContent));
         Assert.Equal("Start without Steam", cut.Find("#start-without-steam").TextContent);
         Assert.Empty(cut.FindAll("#no-steam-note")); // not yet: the start has not finished
 
         Click(cut, "#start-without-steam");
-        Assert.True((await start).Ok);
+        Assert.True((await start.WaitAsync(Guard, Xunit.TestContext.Current.CancellationToken)).Ok);
         await cut.InvokeAsync(() => Assert.Equal("Started without Steam: Steam achievements are off for this session.", cut.Find("#no-steam-note .text").TextContent));
         Assert.Empty(cut.FindAll("#start-without-steam"));
         Assert.Equal("nosteam", bridge.LastStartMode);
@@ -48,9 +47,7 @@ public sealed class SteamStartTests : UiContext
         var bridge = Use("content:download");
         bridge.Pause = Timeout.InfiniteTimeSpan;
         var cut = Render<SteamStart>();
-        var downloading = Until(bridge, () => bridge.ContentDownload is not null);
-        var start = OwnThread(() => { bridge.PrepareStart([]); return true; });  // the content step of a start, before the launch
-        await downloading;
+        var start = await RunUntil(bridge, () => { bridge.PrepareStart([]); return true; }, () => bridge.ContentDownload is not null);  // the content step of a start, before the launch
         await cut.InvokeAsync(() => Assert.Equal("Downloading game content… (12 / 85 MB)", cut.Find("#content-download .text").TextContent));
         bridge.FinishDownload(); // the notice stays until now, however late the page renders on a loaded runner
         await start;
@@ -65,9 +62,7 @@ public sealed class SteamStartTests : UiContext
         var bridge = Use("leftover:wait");
         bridge.Pause = Timeout.InfiniteTimeSpan;
         var cut = Render<SteamStart>();
-        var closing = Until(bridge, () => bridge.ClosingGame is not null);
-        var start = OwnThread(() => bridge.StartGame("x"));
-        await closing;
+        var start = await RunUntil(bridge, () => bridge.StartGame("x"), () => bridge.ClosingGame is not null);
         await cut.InvokeAsync(() => Assert.Equal("Closing the previous game…", cut.Find("#closing-game .text").TextContent));
         bridge.FinishClosing();
         Assert.True((await start).Ok);
@@ -107,9 +102,8 @@ public sealed class SteamStartTests : UiContext
         var before = new ModalService(game);
         Assert.True(bridge.StartGame("x").Ok);
         before.GameStarted(first.Task);
-        var ended = Until(() => !game.Running, h => game.Changed += h);
-        first.SetResult(new Resurgence.Services.GameExit(0, 1800, "steam", false, null)); // the hunt ended: its panel is gone
-        await ended;
+        // the hunt ended: its panel is gone
+        await Until(() => { first.SetResult(new Resurgence.Services.GameExit(0, 1800, "steam", false, null)); return null; }, () => !game.Running, h => game.Changed += h, h => game.Changed -= h);
         Assert.True(before.NoteGone("steam"));
 
         // between the old page and the new one nothing listens: the next start is made and recorded
@@ -144,14 +138,14 @@ public sealed class SteamStartTests : UiContext
     }
 
     [Fact]
-    public void ALateExitOfAnOlderPagesWatchDoesNotHideTheNextHuntsHint()
+    public async Task ALateExitOfAnOlderPagesWatchDoesNotHideTheNextHuntsHint()
     {
         var bridge = Use(null);
         var game = Services.GetRequiredService<RunningGame>();
         var a = new ModalService(game);
         var exitA = new TaskCompletionSource<Resurgence.Services.GameExit?>();
         Assert.True(bridge.StartGame("x").Ok);
-        a.GameStarted(exitA.Task);
+        var watched = Ran(() => a.GameStarted(exitA.Task));
 
         var b = new ModalService(game); // the rebuilt page starts the next hunt before A's watch completes
         Assert.True(bridge.StartGame("x").Ok);
@@ -160,7 +154,7 @@ public sealed class SteamStartTests : UiContext
         Assert.NotEmpty(page.FindAll("#router-hint"));
 
         exitA.SetResult(new Resurgence.Services.GameExit(0, 1800, "steam", false, null));
-        Thread.Sleep(300); // A's watch has completed: nothing is observable but its absence
+        await watched; // A's watch has run: nothing is observable but its absence
         Assert.Null(a.Type); // an older run's exit never opens its dialog over the newer run, nor is it kept for a page built again
         Assert.Null(game.PendingExit);
         Assert.False(b.NoteGone("steam"));
@@ -247,16 +241,14 @@ public sealed class SteamStartTests : UiContext
     public async Task TheNoteGoesAtAClickAndComesBackAtTheNextStartAndAClickDuringTheWaitLeavesTheWaitAlone()
     {
         var bridge = Use("steam:wait");
-        bridge.Pause = Timeout.InfiniteTimeSpan;
+        bridge.SteamWait = Timeout.InfiniteTimeSpan;
         var cut = Render<SteamStart>();
-        var waiting = Until(bridge, () => bridge.WaitingForSteam);
-        var start = OwnThread(() => bridge.StartGame("x"));
-        await waiting;
+        var start = await RunUntil(bridge, () => bridge.StartGame("x"), () => bridge.WaitingForSteam);
         await cut.InvokeAsync(() => Assert.NotEmpty(cut.FindAll("#start-without-steam")));
         await cut.InvokeAsync(() => cut.Instance.Dismiss()); // a click elsewhere while it waits: nothing waits to go
         Assert.NotEmpty(cut.FindAll("#start-without-steam"));
         bridge.StartWithoutSteam();
-        await start;
+        Assert.True((await start.WaitAsync(Guard, Xunit.TestContext.Current.CancellationToken)).Ok);
         var modal = Services.GetRequiredService<ModalService>();
         modal.GameStarted(Never); // as the page that started it
         await cut.InvokeAsync(() => Assert.NotEmpty(cut.FindAll("#no-steam-note"))); // the note is still shown after the wait
@@ -264,12 +256,10 @@ public sealed class SteamStartTests : UiContext
         await cut.InvokeAsync(() => cut.Instance.Dismiss());
         await cut.InvokeAsync(() => Assert.Empty(cut.FindAll("#no-steam-note")));
 
-        waiting = Until(bridge, () => bridge.WaitingForSteam);
-        var next = OwnThread(() => { var r = bridge.StartGame("x"); modal.GameStarted(Never); return r; }); // the next start: its wait, then its note
-        await waiting;
+        var next = await RunUntil(bridge, () => { var r = bridge.StartGame("x"); modal.GameStarted(Never); return r; }, () => bridge.WaitingForSteam); // the next start: its wait, then its note
         await cut.InvokeAsync(() => Assert.NotEmpty(cut.FindAll("#start-without-steam")));
         bridge.StartWithoutSteam();
-        Assert.True((await next).Ok);
+        Assert.True((await next.WaitAsync(Guard, Xunit.TestContext.Current.CancellationToken)).Ok);
         await cut.InvokeAsync(() => Assert.NotEmpty(cut.FindAll("#no-steam-note")));
     }
 

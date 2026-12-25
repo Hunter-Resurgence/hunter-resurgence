@@ -283,6 +283,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Kulübeler:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Çadırlar:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>Bu rezervde hiç çadırınız yok. Bir rezerve kurduğunuz çadırlar taşınabilir doğuş noktası ve envanter erişim noktası görevi görür. Çadırlarınızı {0}mağazadan{1} edinin.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Hayvanlar:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Yakınlaştır</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Uzaklaştır</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Harita: taşımak için sürükleyin, yakınlaştırmak için fare tekerleği veya + / − kullanın, ok tuşları haritayı kaydırır</value></data>
@@ -1001,6 +1002,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>Bu oyuncuyu engellediniz: size gönderdiği mesajlar iletilmez.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Bildir</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Bildirildi. Bu sunucunun operatörü mesajı okuyacak.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Bu mesaj bildirilsin mi?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Neden (isteğe bağlı)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Belirtilmedi</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Spam veya reklam</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Hakaret veya taciz</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Tehdit</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Diğer</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Sunucudan gelen bildirimlere buradan yanıt verilemez.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Hesap ayarları</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Avatar</value></data>
