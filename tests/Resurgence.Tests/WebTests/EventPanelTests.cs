@@ -61,7 +61,14 @@ public sealed class EventPanelTests : UiContext
             return Task.FromResult(seasonal ?? new SeasonalEvents(play, "halloween_2026", []));
         }
 
-        public Task<Result> SetAsync(bool play) => Task.FromResult(Result.Success);
+        /// <summary>When set, saving the setting answers only once it is completed.</summary>
+        public TaskCompletionSource? Saving { get; init; }
+
+        public async Task<Result> SetAsync(bool play)
+        {
+            if (Saving is { } saving) await saving.Task;
+            return Result.Success;
+        }
     }
 
     static async Task<MockSeasonalEventsService> Service(string? mock, bool play)
@@ -976,6 +983,25 @@ public sealed class EventPanelTests : UiContext
 
         cut.WaitForAssertion(() => Assert.Equal(before + 2, JSInterop.Invocations["Blazor._internal.domWrapper.focus"].Count));
         Assert.Equal(Referenced<ElementReference>(cut, "box").Id, Focused());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AWindowClosedWhileTheSettingIsSavedTakesNoFocus(bool on)
+    {
+        var saving = new TaskCompletionSource();
+        Services.AddSingleton<ISeasonalEventsService>(new Fake(on ? await Data() : null, on) { Saving = saving });
+        var cut = Render<EventModal>();
+        if (on) cut.WaitForElement(".settings > button").Click();
+        cut.WaitForElement(on ? ".setup input" : ".offcard input").Change(!on);
+        var before = JSInterop.Invocations["Blazor._internal.domWrapper.focus"].Count;
+
+        await DisposeComponentsAsync();
+        await Renderer.Dispatcher.InvokeAsync(saving.SetResult);
+        await Renderer.Dispatcher.InvokeAsync(() => { });
+
+        Assert.Equal(before, JSInterop.Invocations["Blazor._internal.domWrapper.focus"].Count);  // the element is gone: a focus call would throw
     }
 
     [Fact]

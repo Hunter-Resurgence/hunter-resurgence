@@ -899,6 +899,7 @@
     // the player turned the setting on: the window shows the panel now
     async Task Switched(SeasonalEvents changed)
     {
+        if (disposed) return;  // closed while the setting was being saved
         (status, off) = (changed, null);
         await box.FocusAsync();  // the checkbox goes with the view it was in: with the focus gone, Escape would not reach the window
         await Show(Events.PanelAsync(fresh: true));
@@ -907,6 +908,7 @@
     // the player turned the setting off in the window: it says so and offers the way back
     async Task Changed(SeasonalEvents changed)
     {
+        if (disposed) return;
         (status, settings) = (changed, false);
         if (!changed.Play) off = changed;
         await box.FocusAsync();
@@ -928,9 +930,9 @@
 
     async Task Activate(int id)
     {
+        await box.FocusAsync();  // the button goes with the answer; before the calls, so the focus is not taken from where the player went meanwhile
         await Missions.ActivateAsync(id);
         await Show(Events.PanelAsync(fresh: true));
-        if (!disposed) await box.FocusAsync();  // the button is gone
     }
 
     /// <summary>The answer of a read fills the window. An older read answering after a newer one is ignored. No answer means the event ended or the player opted out (the server's panel is for players who play events
