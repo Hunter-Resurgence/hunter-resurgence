@@ -2214,7 +2214,7 @@ The operator publishes archive pairs (`<name>.arc` and `<name>.tab`) that the la
 |---|---|
 | `GET /content/list` | `list.json` as it lies in the folder: `{"packages": [{"name", "version", "files": [{"name", "size", "sha256"}]}]}`, at most 32 packages, `sha256` the 64 hex digits over the exact file bytes |
 | `GET /content/list.sig` | `list.sig`: the ECDSA P-256 signature (DER) of the exact bytes of `list.json`, SHA-256 |
-| `GET /content/files/<name>` | a file of the folder, with range requests; a name is letters, digits, `_` and `-` and then `.arc`, `.tab` or `.blocks` (the operator's block list of an archive, [launcher.md](launcher.md#content-packages)), anything else (the two list files included) is 404 |
+| `GET /content/files/<name>` | a file of the folder, with range requests; a name is letters, digits, `_` and `-` and then `.arc` or `.tab`, anything else (the two list files included) is 404 |
 
 A missing file is 404: a server with no `content/` folder publishes nothing, and the launcher leaves its folder alone. Every answer carries `Cache-Control: no-cache`, so a replaced file shows at once. Changing the folder needs no restart.
 

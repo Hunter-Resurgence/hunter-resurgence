@@ -18,12 +18,19 @@ namespace Resurgence.Launcher;
 /// resumed with a Range request; of an archive with a block list only the blocks this PC lacks are downloaded, <c>ContentBlocks.cs</c>), checks every file's size and SHA-256, and only then swaps the folders with renames (<c>content</c> to a retired name of its own, <c>content.new</c> to <c>content</c>), so the folder is always the old set or the new one, never a mix. Any failure leaves the old folder as it was, is logged, and the game starts anyway.
 /// The package <see cref="FlocksPackage"/> belongs to an add-on the player can switch off: it is brought to the list the same way in <c>content.flocks</c> beside the content folder, where the game does not look, and moved into the content folder, as a folder of its own, only for a start with the add-on on.
 /// </summary>
-public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient http, ILogger? log = null, TimeSpan? within = null)
+public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient http, ILogger? log = null, TimeSpan? stall = null)
 {
     /// <summary>Most packages a list may name (the game orders more of them unstably), and most files in all.</summary>
     public const int MaxPackages = 32, MaxFiles = 64;
     /// <summary>The longest list, signature and file the launcher takes.</summary>
-    const long MaxList = 64 * 1024, MaxSignature = 256, MaxFile = 512L * 1024 * 1024;
+    const long MaxList = 64 * 1024, MaxSignature = 256;
+    /// <summary>The largest file a list may name: the offsets in an archive's table are 32 bit. A bound against a broken list; the disk is checked for room before a download.</summary>
+    const long MaxFile = 4L << 30;
+    /// <summary>A download is given up after this many broken connections in a row that did not get at least <see cref="Headway"/> further.</summary>
+    const int Attempts = 4;
+    const long Headway = 1 << 20;
+    /// <summary>A request that has brought nothing for this long is broken off: connecting, waiting for the answer, or between two reads. Nothing bounds the time of a whole download.</summary>
+    readonly TimeSpan stall = stall ?? TimeSpan.FromSeconds(30);
     const string P256 = "1.2.840.10045.3.1.7";
     /// <summary>The permanent package, whose version the server is told, and the package of the add-on <see cref="FlocksAddon"/>, which the game mounts only while that add-on is on: both are recognised by these names in the list.</summary>
     public const string CommunityPackage = "community", FlocksPackage = "mandarin_flocks", FlocksAddon = "mandarin_duck";
@@ -91,7 +98,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
     CancellationTokenSource? running;
     /// <summary>The SHA-256 of each file this sync has looked at, by its path.</summary>
     readonly Dictionary<string, string> seen = new(StringComparer.OrdinalIgnoreCase);
-    /// <summary>Tests only: called at "hash" (before each file is hashed), at "remove" (before each entry of a cleanup is looked at), at "swap" (right before the last look at the time limit) and at "release" (the checked folders are let go, the renames follow) with the source of the one token that bounds the whole sync.</summary>
+    /// <summary>Tests only: called at "hash" (before each file is hashed), at "remove" (before each entry of a cleanup is looked at), at "swap" (right before the last look for a cancel) and at "release" (the checked folders are let go, the renames follow) with the source of the sync's token, which a cancel ends.</summary>
     internal Action<string, CancellationTokenSource>? Reached { get; set; }
 
     /// <summary>The free bytes of the drive a path is on (a test replaces it).</summary>
@@ -105,15 +112,15 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
     public (int Version, bool Flocks) Mounted { get; private set; }
 
     /// <summary>Brings the folder to the signed list. Null: it is in step (or the server publishes no list: the folder is left alone); else why it was left as it was. <paramref name="progress"/> gets the bytes done and the bytes to download when a download starts and then about once per MiB.
-    /// <paramref name="gameRunning"/> is asked at the start and again at the commit boundary, after the last hash. With <paramref name="flocks"/> the add-on <see cref="FlocksAddon"/> is on for the start that follows, so the game is to mount <see cref="FlocksPackage"/> too; else that package is moved out of the folder; when it cannot be (a file of it is held open) it stays mounted and a warning is logged.</summary>
-    public async Task<string?> SyncAsync(Func<bool> gameRunning, Action<long, long>? progress = null, bool flocks = false)
+    /// <paramref name="gameRunning"/> is asked at the start and again at the commit boundary, after the last hash. <paramref name="cancel"/> ends the download: the folder stays as it was, what was loaded stays for the next sync. Nothing else limits how long a sync may take. With <paramref name="flocks"/> the add-on <see cref="FlocksAddon"/> is on for the start that follows, so the game is to mount <see cref="FlocksPackage"/> too; else that package is moved out of the folder; when it cannot be (a file of it is held open) it stays mounted and a warning is logged.</summary>
+    public async Task<string?> SyncAsync(Func<bool> gameRunning, Action<long, long>? progress = null, bool flocks = false, CancellationToken cancel = default)
     {
         Mounted = default;
         seen.Clear();
         // the game keeps its archives open for the whole session
         if (gameRunning()) { log?.LogInformation("The content packages are not checked: a game runs"); return "a game runs"; }
         if (!Path.IsPathFullyQualified(live)) { log?.LogWarning("The content packages are not checked: {Folder} is not an absolute path", folder); return "the content folder is not an absolute path"; }
-        using var limit = new CancellationTokenSource(within ?? TimeSpan.FromMinutes(5));
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         running = limit;
         HeldFolder? parentDir = null;
         try
@@ -157,9 +164,9 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
         catch (Exception e) when (e is HttpRequestException or IOException or UnauthorizedAccessException or CryptographicException or JsonException or InvalidDataException or OperationCanceledException)
         {
             // what was built in a staging folder stays (a part that was cut short is resumed at the next start); a failure before the swap leaves the folder as it was, one during it says in its message what it left
-            var why = e is OperationCanceledException ? "it took too long" : e.Message;
+            var why = e is OperationCanceledException ? "it was cancelled" : e.Message;
             log?.LogWarning("The content packages were not updated and the game starts: {Why}", why);
-            await UseInstalled(flocks, gameRunning, limit.Token);
+            await UseInstalled(flocks, gameRunning, CancellationToken.None);  // also after a cancel: the game starts with what is there
             return why;
         }
         finally
@@ -208,7 +215,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
         return usable;
     }
 
-    /// <summary>For a start that did not bring the folder to the server's list (none published, or a failure): the folder by the last list it was brought to. <see cref="Mounted"/> gets that list's version only when the permanent package's files are there, and the add-on's package is mounted only together with them. The files are looked at under the sync's time limit (<paramref name="ct"/>; a hash this start already made is not made again): when it runs out, the version is not known.</summary>
+    /// <summary>For a start that did not bring the folder to the server's list (none published, or a failure): the folder by the last list it was brought to. <see cref="Mounted"/> gets that list's version only when the permanent package's files are there, and the add-on's package is mounted only together with them. The files are looked at under <paramref name="ct"/> (a hash this start already made is not made again).</summary>
     async Task UseInstalled(bool flocks, Func<bool> gameRunning, CancellationToken ct)
     {
         try
@@ -305,7 +312,8 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
             }
             for (var n = 0; n < download.Count; n++)
             {
-                await Download(download[n], staging, recipes.GetValueOrDefault(download[n].Name!), estimates[n], ct, Count);
+                var had = estimates[n];  // the bytes of this file the progress counts
+                await Retrying(() => Download(download[n], staging, recipes, had, ct, (more, longer) => { had += more; Count(more, longer); }), () => had, ct);
                 File.Move(Path.Combine(staging, download[n].Name + ".part"), Path.Combine(staging, download[n].Name!));
             }
             DropSpare();
@@ -326,7 +334,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
             liveDir = Directory.Exists(target) ? OpenDirectory(target, shared: 3) : null;
             if (liveDir?.Id != liveId) throw new InvalidDataException("the content folder was replaced");
             Reached?.Invoke("swap", running!);
-            ct.ThrowIfCancellationRequested();  // the last place the time limit stops the sync: from here the swap is finished or undone
+            ct.ThrowIfCancellationRequested();  // the last place a cancel stops the sync: from here the swap is finished or undone
             foreach (var h in held) h.Dispose();
             held.Clear();
             stagingDir.Dispose();
@@ -401,7 +409,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
 
     /// <summary>
     /// Deletes a file or a folder with everything in it; true when it is gone. A link is only ever deleted as a link, and nothing below it is looked at. An attribute is never changed on a file that has another name too (a hard link): clearing the read-only flag there would clear it on the other file as well,
-    /// so such a file stays when it cannot be deleted. What cannot be removed is logged and left. The time limit is looked at between entries: <paramref name="defer"/> (after a committed swap, or on the no-change path) leaves the rest for the next start, else the sync stops.
+    /// so such a file stays when it cannot be deleted. What cannot be removed is logged and left. A cancel is looked at between entries: <paramref name="defer"/> (after a committed swap, or on the no-change path) leaves the rest for the next start, else the sync stops.
     /// </summary>
     bool Remove(FileSystemInfo entry, CancellationToken ct, bool defer)
     {
@@ -452,17 +460,65 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
     /// <summary>The bytes of a part the progress counts at first: those of a part that is shorter than its file (a whole or longer one is checked or emptied first, and counted when it is known to be right).</summary>
     static long PartLength(string part, long size) => File.Exists(part) && !IsLink(part) && new FileInfo(part).Length is var n && n < size ? n : 0;
 
+    /// <summary>A request that brought nothing for the stall limit, or whose connection failed or ended early. What was loaded stays, and another attempt may go on from there.</summary>
+    sealed class Broken(string message, Exception? inner = null) : IOException(message, inner);
+
+    /// <summary>The answer to <paramref name="request"/> as soon as its headers are there, within the stall limit. <paramref name="quiet"/> is the request's own token, linked to <paramref name="ct"/> and armed anew before every read (<see cref="Read"/>).</summary>
+    async Task<HttpResponseMessage> Send(HttpRequestMessage request, CancellationTokenSource quiet, CancellationToken ct)
+    {
+        var path = request.RequestUri!.OriginalString;
+        quiet.CancelAfter(stall);
+        HttpResponseMessage answer;
+        try { answer = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, quiet.Token); }
+        catch (Exception e) when (e is HttpRequestException or IOException || (e is OperationCanceledException && !ct.IsCancellationRequested)) { throw Break(path, e); }
+        if (answer.StatusCode is not (HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests) && (int)answer.StatusCode < 500) return answer;
+        using (answer) throw new Broken($"{path}: the server answered {(int)answer.StatusCode}");
+    }
+
+    /// <summary>One read of an answer's body, within the stall limit.</summary>
+    async Task<int> Read(string path, Stream body, byte[] buffer, CancellationTokenSource quiet, CancellationToken ct)
+    {
+        quiet.CancelAfter(stall);
+        try { return await body.ReadAsync(buffer, quiet.Token); }
+        catch (Exception e) when (e is HttpRequestException or IOException || (e is OperationCanceledException && !ct.IsCancellationRequested)) { throw Break(path, e); }
+    }
+
+    Broken Break(string path, Exception e) => new($"{path}: {(e is OperationCanceledException ? $"no data for {stall.TotalSeconds:0.#} s" : e.Message)}", e);
+
+    /// <summary>Runs <paramref name="attempt"/> again after a broken connection, a little later each time; it goes on from where the last one stopped. <paramref name="done"/> says how far it is.</summary>
+    async Task Retrying(Func<Task> attempt, Func<long> done, CancellationToken ct)
+    {
+        for (var failed = 0; ;)
+        {
+            var before = done();
+            try
+            {
+                await attempt();
+                return;
+            }
+            catch (Broken e)
+            {
+                failed = done() - before >= Headway ? 1 : failed + 1;
+                if (failed >= Attempts) throw;
+                log?.LogInformation("The download broke off and is tried again: {Why}", e.Message);
+                await Task.Delay(stall / 30 * failed, ct);
+            }
+        }
+    }
+
     /// <summary>The body of <paramref name="path"/>, null for a 404, never longer than <paramref name="max"/> (also when the answer has no length).</summary>
     async Task<byte[]?> Get(string path, long max, CancellationToken ct)
     {
-        using var answer = await http.GetAsync(path, HttpCompletionOption.ResponseHeadersRead, ct);
+        using var quiet = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        using var answer = await Send(request, quiet, ct);
         if (answer.StatusCode == HttpStatusCode.NotFound) return null;
         answer.EnsureSuccessStatusCode();
         if (answer.Content.Headers.ContentLength > max) throw new InvalidDataException(path + " is too long");
         await using var body = await answer.Content.ReadAsStreamAsync(ct);
         using var all = new MemoryStream();
         var buffer = new byte[8192];
-        for (int n; (n = await body.ReadAsync(buffer, ct)) > 0;)
+        for (int n; (n = await Read(path, body, buffer, quiet, ct)) > 0;)
         {
             if (all.Length + n > max) throw new InvalidDataException(path + " is too long");
             all.Write(buffer, 0, n);
@@ -470,7 +526,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
         return all.ToArray();
     }
 
-    /// <summary>The SHA-256 of what is left of a stream (from its position), read in blocks that each look at the time limit.</summary>
+    /// <summary>The SHA-256 of what is left of a stream (from its position), read in blocks that each look for a cancel.</summary>
     async Task<string> Hash(Stream s, CancellationToken ct)
     {
         Reached?.Invoke("hash", running!);
@@ -583,11 +639,12 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
 
     /// <summary>
     /// Downloads <paramref name="f"/> into its part file in the staging folder <paramref name="staging"/>, continuing the bytes of it that are there (<paramref name="estimate"/> is what the progress counted; a Range request, a server that answers the whole file starts it over). The part is held open from the check to the end:
-    /// nothing can put a link in its place meanwhile, and a part that is wrong is emptied and deleted. With a <paramref name="recipe"/> the file is built from what is on this PC and the ranges it lacks (<see cref="Assemble"/>); when that does not give the listed file, the whole file is downloaded.
+    /// nothing can put a link in its place meanwhile, and a part that is wrong is emptied and deleted. With a recipe for it in <paramref name="recipes"/> the file is built from what is on this PC and the ranges it lacks (<see cref="Assemble"/>); when that does not give the listed file, the recipe is dropped and the whole file is downloaded.
     /// <paramref name="count"/> gets the change of the bytes done and of the bytes to download.
     /// </summary>
-    async Task Download(ListedFile f, string staging, Recipe? recipe, long estimate, CancellationToken ct, Action<long, long> count)
+    async Task Download(ListedFile f, string staging, Dictionary<string, Recipe> recipes, long estimate, CancellationToken ct, Action<long, long> count)
     {
+        var recipe = recipes.GetValueOrDefault(f.Name!);
         var part = Path.Combine(staging, f.Name + ".part");
         var fs = OpenPart(part);
         var bad = false;
@@ -639,6 +696,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
                 log?.LogInformation("{File} could not be built from what is on this PC, the whole file is downloaded", f.Name);
                 Empty();
                 count(0, f.Size - planned);
+                recipes.Remove(f.Name!);  // a later attempt goes on with the whole file
                 recipe = null;
             }
 
@@ -646,7 +704,8 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
             {
                 using var request = new HttpRequestMessage(HttpMethod.Get, "/content/files/" + f.Name);
                 if (have > 0) request.Headers.Range = new RangeHeaderValue(have, null);
-                using var answer = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+                using var quiet = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                using var answer = await Send(request, quiet, ct);
                 // 416: the part is not a start of this file any more
                 if (answer.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable && have > 0) { Empty(); continue; }
                 answer.EnsureSuccessStatusCode();
@@ -655,7 +714,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
                 var total = have;
                 fs.Position = have;
                 await using var body = await answer.Content.ReadAsStreamAsync(ct);
-                for (int n; (n = await body.ReadAsync(buffer, ct)) > 0;)
+                for (int n; (n = await Read(f.Name!, body, buffer, quiet, ct)) > 0;)
                 {
                     total += n;
                     if (total > f.Size) throw new InvalidDataException($"{f.Name} is longer than the list says");

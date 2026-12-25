@@ -152,6 +152,7 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
     public void StartWithoutSteam() => skipWait.Set();
     /// <summary>Ends the content download of <see cref="PrepareStart"/> now (a test looks at the notice for as long as it needs).</summary>
     public void FinishDownload() => downloadDone.Set();
+    public void SkipContentDownload() => downloadDone.Set();
     /// <summary>The closing game is gone now (a test looks at the text for as long as it needs).</summary>
     public void FinishClosing() => closingDone.TrySetResult();
     public event Action? StartStateChanged;

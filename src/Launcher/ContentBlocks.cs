@@ -123,7 +123,7 @@ public sealed partial class ContentPackages
             for (var i = 0; i < count; i++) list[i] = BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(i * BlockHash));
             return list;
         }
-        catch (Exception e) when (e is HttpRequestException or IOException or InvalidDataException || (e is OperationCanceledException && !ct.IsCancellationRequested))
+        catch (Exception e) when (e is HttpRequestException or IOException or InvalidDataException)
         {
             log?.LogInformation("{File} is downloaded whole, its block list cannot be used: {Why}", f.Name, e.Message);
             return null;
@@ -172,7 +172,8 @@ public sealed partial class ContentPackages
             using var request = new HttpRequestMessage(HttpMethod.Get, "/content/files/" + f.Name);
             request.Headers.Range = new RangeHeaderValue(at, end - 1);
             request.Headers.IfRange = unchanged;
-            using var answer = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+            using var quiet = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            using var answer = await Send(request, quiet, ct);
             if (answer.StatusCode is HttpStatusCode.OK or HttpStatusCode.RequestedRangeNotSatisfiable) return false;
             answer.EnsureSuccessStatusCode();
             var range = answer.Content.Headers.ContentRange;
@@ -180,7 +181,7 @@ public sealed partial class ContentPackages
             unchanged ??= answer.Headers.ETag is { IsWeak: false } tag ? new RangeConditionHeaderValue(tag)
                 : answer.Content.Headers.LastModified is { } date ? new RangeConditionHeaderValue(date) : null;
             await using var body = await answer.Content.ReadAsStreamAsync(ct);
-            for (int n; (n = await body.ReadAsync(buffer, ct)) > 0;)
+            for (int n; (n = await Read(f.Name!, body, buffer, quiet, ct)) > 0;)
             {
                 if (n > end - at) return false;
                 hash.AppendData(buffer, 0, n);
@@ -188,7 +189,7 @@ public sealed partial class ContentPackages
                 at += n;
                 fetched(downloaded += n);
             }
-            if (at != end) throw new IOException($"{f.Name}: the answer ended early");  // a cut connection: the part stays
+            if (at != end) throw new Broken($"{f.Name}: the answer ended early");  // the part stays
         }
         if (!Convert.ToHexString(hash.GetHashAndReset()).Equals(f.Sha256, StringComparison.OrdinalIgnoreCase)) return false;
         log?.LogInformation("{File}: copied {Copied:F1} MB from this PC, downloaded {Downloaded:F1} MB", f.Name, copied / 1e6, downloaded / 1e6);

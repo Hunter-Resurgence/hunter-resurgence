@@ -49,7 +49,7 @@ public sealed class SteamStartTests : UiContext
         var cut = Render<SteamStart>();
         var start = await RunUntil(bridge, () => { bridge.PrepareStart([]); return true; }, () => bridge.ContentDownload is not null);  // the content step of a start, before the launch
         await cut.InvokeAsync(() => Assert.Equal("Downloading game content… (12 / 85 MB)", cut.Find("#content-download .text").TextContent));
-        bridge.FinishDownload(); // the notice stays until now, however late the page renders on a loaded runner
+        await cut.InvokeAsync(() => cut.Find("#skip-content-download").Click()); // the notice stays until now, however late the page renders on a loaded runner
         await start;
         Assert.True(bridge.StartGame("x").Ok);
         await cut.InvokeAsync(() => Assert.Empty(cut.FindAll("#content-download")));

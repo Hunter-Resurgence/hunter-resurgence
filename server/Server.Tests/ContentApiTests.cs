@@ -38,14 +38,12 @@ public class ContentApiTests : IAsyncLifetime
         File.WriteAllBytes(Path.Combine(Folder, ContentApi.SignatureFile), signature);
         File.WriteAllBytes(Path.Combine(Folder, "pack_v1.arc"), archive);
         File.WriteAllText(Path.Combine(tmp, "secret.arc"), "outside the folder");
-        File.WriteAllBytes(Path.Combine(Folder, "pack_v1.blocks"), signature);
 
         using var l = await Get("/content/list");
         Assert.Equal(list, await l.Content.ReadAsByteArrayAsync());
         Assert.Equal("no-cache", l.Headers.CacheControl?.ToString());
         Assert.Equal(signature, await (await Get("/content/list.sig")).Content.ReadAsByteArrayAsync());
         Assert.Equal(archive, await (await Get("/content/files/pack_v1.arc")).Content.ReadAsByteArrayAsync());
-        Assert.Equal(signature, await (await Get("/content/files/pack_v1.blocks")).Content.ReadAsByteArrayAsync());
 
         foreach (var path in new[] { "/content/files/list.json", "/content/files/list.sig", "/content/files/missing.arc", "/content/files/..%2Fsecret.arc", "/content/files/pack_v1.exe", "/content/files/pack_v1.arc%0A", "/content/files/pack_v1.ARC" })
             Assert.Equal(HttpStatusCode.NotFound, (await Get(path)).StatusCode);

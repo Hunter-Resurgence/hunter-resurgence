@@ -166,9 +166,9 @@ public sealed partial class ContentPackagesTests
         var old = Data(Enumerable.Range(0, 100));
         var next = Data(Enumerable.Range(0, 100).Select(i => i is >= 40 and < 50 or 90 ? 1000 + i : i));
         Delta(old, next);
-        server.StallAfter[Arc] = 3 * Block + 100;
+        server.StallAfter[Arc] = 43 * Block + 100;
 
-        Assert.Equal("it took too long", await Packages(TimeSpan.FromSeconds(2)).SyncAsync(() => false));
+        Assert.Contains("no data for", await Packages(TimeSpan.FromMilliseconds(500)).SyncAsync(() => false));
         Assert.Equal(["pack_v1.arc"], Names());  // the old file stays
         Assert.Equal(next[..(43 * Block + 100)], File.ReadAllBytes(Path.Combine(Staging, "pack_v2.arc.part")));
 
