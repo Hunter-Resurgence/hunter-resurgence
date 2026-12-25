@@ -288,7 +288,7 @@ Tag an older commit of `main` with the next version and push it: `git tag -a ser
 
 **Rolling back to a commit from before the `deploy` environment (#2243):** a tag push runs the tagged commit's own `deploy.yml`, and an older one does not name the environment. Once the repository-level `DEPLOY_*` secrets are deleted, such a run reads none, ends green with the "not set" notice and deploys nothing, and the next deploy's range of changes starts at that tag, which shipped nothing. Roll back to such a commit by hand, with the command at the end of this section. That needs the commit's images to still exist (the newest 20 pushes are kept); when they are gone, put the three repository-level secrets back for that one tag run and delete them again afterwards.
 
-**Rolling back to an image from before the check-ins (#2398)**: mute the four [monitors](#monitoring) before the deploy. The older image sends none for the backup and does not know `check-in`, which the audit script sends through it, so all four would report a missed run. Unmute them after the roll-forward.
+**Rolling back to an image from before the check-ins (#2398)**: mute the four [monitors](#monitoring) before the deploy. The older image sends none for the backup and does not know `check-in`, which the audit script sends through it, so all four would report a missed run. Unmute them after the roll-forward. When a failed deploy [rolls itself back](#deploys) to such an image, mute them then.
 
 **Rolling back to an image from before the bug bounty (#1560)** once the webhook is in use: the older server does not know `POST /hooks/github`, so it answers 404 (the Caddyfile is separate and still sends the path to it) and GitHub does not send a failed delivery again by itself. Every issue closed while the older image runs is unpaid until someone resends its delivery by hand from the webhook's "Recent Deliveries" (kept 3 days) after the roll-forward, or pays it with `admin bounty pay`. Payments already made stay (wallets, items), and the ledger (`bug_bounty`) and the record of paid issues (`bug_bounty_paid`) stay in the database for the roll-forward; the older server ignores both tables, and since `bug_bounty` has no foreign key a restore that changes an account's id still works on it. To avoid losing track, disable the webhook in the repository's settings before the rollback and note the issues closed meanwhile.
 
@@ -964,11 +964,13 @@ The loop is `while true; do dotnet server.dll backup /backups 7 --offsite; case 
 
 ```
 backup: /backups/state-<yyyymmdd>.db
+check-in backup ok: sent
 backup upload: backups/state-<yyyymmdd>-<HHmmss>.db <bytes> bytes md5 ok
+check-in backup-offsite ok: sent
 backup prune: removed state-<yyyymmdd>.db
 ```
 
-`backup prune: removed` appears once for each older copy that left the volume, and `backup prune: kept <file name>: not verified in the bucket` once for each older copy that stayed (so while a copy is unverified it is repeated in every run). The failure lines, on stderr:
+The `check-in` lines, only with `sentry_dsn`, say that the run told the error tracking service how it went ([Monitoring](#monitoring)). `backup prune: removed` appears once for each older copy that left the volume, and `backup prune: kept <file name>: not verified in the bucket` once for each older copy that stayed (so while a copy is unverified it is repeated in every run). The failure lines, on stderr:
 
 | Line | Meaning |
 |---|---|
@@ -976,10 +978,9 @@ backup prune: removed state-<yyyymmdd>.db
 | `backup upload skipped: <file name>: <bytes> bytes is over the single-PUT limit (<limit> bytes)` | a copy over 5 GiB: not sent, kept |
 | `backup alert not sent: <why>` | the alert could not be posted (`review_webhook: not set`, not an `https` URL, a failed post) |
 | `backup failed` | the loop's own line: the run exited with 2, 3 or another code (a refused command line, exit 1, is not that: it makes the plain copy, below) |
-| `check-in <monitor> <status>: sent` | the run told the error tracking service how it went ([Monitoring](#monitoring)) |
 | `check-in <monitor> <status> not sent: <why>` | 3 tries failed; `<why>` is the HTTP status or the exception type, never the address. The exit code is as it would be without it |
 
-The command's exit codes: 0 done; 1 a wrong command line, or settings.json unreadable **without** `--offsite` (an image from before `--offsite` also answers 1, so the loop then makes the plain copy: the fallback of [Rollback](#rollback)); **2 the local copy exists but an upload failed**; **3 settings.json cannot be read with `--offsite`, nothing was done** (so the loop never takes it for the older image); any other code is a runtime error, such as a failed local copy. Only 0 and 1 leave the loop quiet. With `sentry_dsn` the run also checks in with the error tracking service ([Monitoring](#monitoring)): a check-in never changes the exit code. A key that is already in the bucket (an upload that landed and was not noted, a run cut off between the PUT and the note, or a copy of the same second; with the lock on, R2 answers such a write `409 ObjectLockedByBucketPolicy`) is not an error: the job looks at the object (size and MD5) and notes the copy, and a different object under that key is a failure (`the key exists with other bytes`). A copy replaced the same day (a second run, a deploy) loses its `.offsite` note first, so the old proof never covers the new bytes; the new copy goes up under its own key.
+The command's exit codes: 0 done; 1 a wrong command line, or settings.json unreadable **without** `--offsite` (an image from before `--offsite` also answers 1, so the loop then makes the plain copy: the fallback of [Rollback](#rollback)); **2 the local copy exists but an upload failed**; **3 settings.json cannot be read with `--offsite`, nothing was done** (so the loop never takes it for the older image); any other code is a runtime error, such as a failed local copy. Only 0 and 1 leave the loop quiet. With `sentry_dsn` the run also checks in with the error tracking service ([Monitoring](#monitoring)): a check-in never changes the exit code. A `backup` check-in `error` can also mean that the copy was made and the rotation of the older ones failed (only without `backup_store`): the log then has `backup: <copy>` above the exception. A key that is already in the bucket (an upload that landed and was not noted, a run cut off between the PUT and the note, or a copy of the same second; with the lock on, R2 answers such a write `409 ObjectLockedByBucketPolicy`) is not an error: the job looks at the object (size and MD5) and notes the copy, and a different object under that key is a failure (`the key exists with other bytes`). A copy replaced the same day (a second run, a deploy) loses its `.offsite` note first, so the old proof never covers the new bytes; the new copy goes up under its own key.
 
 **The alert**: one message per run, to `review_webhook`, one block per problem, in the layout of [Discord alerts](server.md#discord-alerts), at most about 1,900 characters (the rest is `and <n> more in the log`):
 
@@ -1146,12 +1147,14 @@ The daily jobs can stop without a word, so each tells the server's error trackin
 
 | Monitor | Schedule | Grace | `ok` | `error` |
 |---|---|---|---|---|
-| `backup` | once a day | 180 minutes | at least one copy written | the copy failed, or there was no database |
-| `backup-offsite` (only with `backup_store`) | once a day | 180 minutes | this run made its copy and every upload is done | an upload failed or was too big, or `backup` is `error` |
+| `backup` | interval: every 1 day | 180 minutes | at least one copy written | the copy failed, there was no database, or (without `backup_store`) the [rotation](#the-daily-backup-run-log-lines-and-alerts) failed after the copy: the log then has `backup: <copy>` |
+| `backup-offsite` (only with `backup_store`) | interval: every 1 day | 180 minutes | this run made its copy and every upload is done | an upload failed or was too big, or `backup` is `error` |
 | `missions-audit` | `0 6 * * *`, the host's time zone | 60 minutes | both [audit](#missions-audit) commands ended with 0 | one did not, or ran over 24 minutes |
 | `disk` | `0 6 * * *`, the host's time zone | 60 minutes | `/` at most 85% full | above 85% |
 
-A run that cannot report sends nothing and shows as missed: the backup exiting 3 (unreadable `settings.json`), a killed or stopped container, a dead cron or host, an image from before the check-ins. A backup refused because another run holds the folder's lock sends nothing either: the running one reports.
+The schedule of `backup` and `backup-offsite` is an interval, not a crontab: the loop runs every 24 hours from the container's start, so every deploy moves the hour. `missions-audit` and `disk` run from cron and take a crontab schedule.
+
+A run that cannot report sends nothing and shows as missed: the backup exiting 3 (unreadable `settings.json`), a killed or stopped container, a dead cron or host, an image from before the check-ins. A backup refused because another run holds the folder's lock sends nothing either: the running one reports if it was started with `--offsite`, else the day shows as missed.
 
 - **The monitors must exist before the deploy that sends to them**: the service answers 202 to a check-in for an unknown monitor and drops it.
 - Pause the monitors for a planned stop of the server or the host, and mute them before [a rollback](#rollback) to an image without check-ins.

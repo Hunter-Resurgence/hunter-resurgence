@@ -109,6 +109,28 @@ public class CheckInTests : IDisposable
     }
 
     [Fact]
+    public void AFailedRotationIsAnErrorAndTheCopysLineIsInTheLog()
+    {
+        cfg.Remove("backup_store");
+        var old = Path.Combine(bak, "state-20200101.db");
+        File.WriteAllText(old, "old");
+        Directory.CreateDirectory(old + ".offsite");  // a note that cannot be deleted
+        Assert.ThrowsAny<Exception>(() => Backup(bak, "1", "--offsite"));
+        Assert.Equal(["backup error"], service.Sent);
+        Assert.Contains($"backup: {Path.Combine(bak, $"state-{Today}.db")}", Lines(output));
+    }
+
+    [Fact]
+    public void ACopyTheRotationTookAwayIsNotOk()
+    {
+        cfg.Remove("backup_store");
+        File.WriteAllText(Path.Combine(bak, "state-99990101.db"), "from a clock that ran ahead");
+        Assert.Equal(0, Backup(bak, "1", "--offsite"));
+        Assert.False(File.Exists(Path.Combine(bak, $"state-{Today}.db")));
+        Assert.Equal(["backup error"], service.Sent);
+    }
+
+    [Fact]
     public void ARunThatFindsNoDatabaseIsAnErrorOfBothAndStillExits0()
     {
         var empty = Directory.CreateDirectory(Path.Combine(tmp, "empty")).FullName;

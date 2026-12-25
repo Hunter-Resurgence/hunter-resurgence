@@ -73,10 +73,10 @@ public static class DbBackup
                     foreach (var left in Directory.GetFiles(folder, Path.GetFileName(part) + "*")) File.Delete(left);  // a full disk: not left until the next run
                     throw;
                 }
+                output.WriteLine($"backup: {copy}");  // before the rotation: a failed one leaves the line beside its error
                 if (store is null)
                     foreach (var old in Dailies(folder, name).Skip(keep)) Remove(old);
-                output.WriteLine($"backup: {copy}");
-                copies++;
+                if (File.Exists(copy)) copies++;  // the rotation takes the new one too when `keep` later-dated files exist
             }
         }
         catch
@@ -113,7 +113,7 @@ public static class DbBackup
         }
         catch (Exception e)
         {
-            if (e is not IOException || e.HResult != SharingViolation) copied(false);  // another run holds it: that one reports
+            if (e is not IOException || e.HResult != SharingViolation) copied(false);  // another run holds it: that one reports if it has --offsite, else the day shows as missed
             throw;
         }
     }
