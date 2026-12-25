@@ -37,3 +37,10 @@
 .notice { margin: 8px 0; padding: 10px; background: #d9edf7; color: #3a87ad; text-align: center; border-radius: var(--radius); }
 .failed { flex: none; margin: 8px 10px 0; }
 .sr { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* phones and small tablets on the website (#1794): 44 px touch targets, and three requests of that height still show whole */
+@media (max-width: 899px) {
+    .web .btn { min-height: 44px; }
+    .web .act { width: 44px; height: 44px; }
+    .web .menu a, .web .menu button { padding-block: 12px; }
+    .web .requests ul { max-height: 171px; }
+}
