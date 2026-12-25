@@ -454,6 +454,9 @@ public class MissionTextTests : StateTestBase, IAsyncLifetime
         File.WriteAllText(Path.Combine(dir, "de.mt.json"), """{"m1.title": "Unser Testhirsch bei Nirgendwo-Teich", "m2.title": "Zweite"}""");
         var texts = MissionTexts.Load(dir);
         Assert.Equal(("Erlege einen Testhirsch bei Nirgendwo-Teich", "Zweite"), (texts.Text("de_DE", "m1.title", "x"), texts.Text("de", "m2.title", "x")));
+        // #2286: a text of the fix file, the listed half-translated originals, wins over the original's
+        File.WriteAllText(Path.Combine(dir, "de.fix.json"), """{"m1.title": "Ganz übersetzt"}""");
+        Assert.Equal("Ganz übersetzt", MissionTexts.Load(dir).Text("de", "m1.title", "x"));
         var output = new StringWriter();
         Assert.Equal(0, MissionTextsTool.Run([dir, "todo"], output, output));
         Assert.DoesNotContain("m2.title", MissionTexts.ReadFile(Path.Combine(dir, "todo", "de.json")).Keys);

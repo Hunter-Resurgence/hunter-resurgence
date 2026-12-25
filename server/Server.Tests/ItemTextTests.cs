@@ -197,15 +197,15 @@ public class ItemTextTests : StateTestBase
         Assert.Equal("Testbüchse", (string)(await Ask(server, "POST", "game_web.test", "/v1/application/client_application", "de_DE"))["items"]![0]!["name"]!);  // the current build: the player state's own reply
     }
 
-    // #1926: the species', reserves' and places' names of the catalogue, in the language; ids, every other field and the English reply stay
+    // #1926, #2286: the species', reserves' and places' names and the places' descriptions of the catalogue, in the language; ids, every other field and the English reply stay
     [Fact]
     public void TestTheCatalogueNamesItsSpeciesReservesAndPlacesInTheLanguage()
     {
         const string Named = """
             {"species": [{"id": 1, "name": "Test Deer (Typical)", "define": "TEST_DEER"}, {"id": 2, "name": "Test Fox", "define": "TEST_FOX"}],
-             "reserves": [{"id": 1, "name": "Test Valley"}], "locations": [{"id": 101, "name": "Old Mill", "reserve": 1}], "items": []}
+             "reserves": [{"id": 1, "name": "Test Valley"}], "locations": [{"id": 101, "name": "Old Mill", "reserve": 1, "description": "A lodge.<br/><b>Common Prey</b>"}], "items": []}
             """;
-        var texts = new ItemTexts(new(new() { ["de"] = new() { ["s1.name"] = "Testhirsch (Typical)", ["r1.name"] = "Testtal", ["l101.name"] = "Alte Mühle" } }, []));
+        var texts = new ItemTexts(new(new() { ["de"] = new() { ["s1.name"] = "Testhirsch (Typical)", ["r1.name"] = "Testtal", ["l101.name"] = "Alte Mühle", ["l101.desc"] = "Eine Hütte.<br/><b>Häufige Beute</b>" } }, []));
         state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false) { ItemTexts = texts };
         var recorded = Encoding.UTF8.GetBytes(Named);
 
@@ -215,6 +215,7 @@ public class ItemTextTests : StateTestBase
         expected["species"]![0]!["name"] = "Testhirsch (Typical)";  // the fox has no text: English
         expected["reserves"]![0]!["name"] = "Testtal";
         expected["locations"]![0]!["name"] = "Alte Mühle";
+        expected["locations"]![0]!["description"] = "Eine Hütte.<br/><b>Häufige Beute</b>";
         Assert.True(JsonNode.DeepEquals(expected, german), german.ToJsonString());
         Assert.Same(recorded, state.Localized(recorded, "en_US"));
         Assert.Same(recorded, state.Localized(recorded, "fr_FR"));  // a language without texts

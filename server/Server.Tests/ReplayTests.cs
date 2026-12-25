@@ -160,6 +160,25 @@ public class ReplayTests : IAsyncLifetime
         Assert.Contains("data-hr-src=\"/static/app/9.9.9/client.js", page);
     }
 
+    // #2286: the page's script is asked for with the stored language unless it is English or unknown, so English is served as before
+    [Theory]
+    [InlineData("""{"locale":"fr_FR"}""", "/static/app/9.9.9/client.js?t=page13&lang=fr_FR")]
+    [InlineData("""{"locale":"en_US"}""", "/static/app/9.9.9/client.js?t=page13")]
+    [InlineData(null, "/static/app/9.9.9/client.js?t=page13")]
+    public async Task TestTheInGamePageAsksForItsScriptInTheStoredLanguage(string? stored, string asked)
+    {
+        if (!HasNode()) return;
+        var page = await ServedInGamePage();
+        var from = page.IndexOf("<script>(function(){function put()", StringComparison.Ordinal) + "<script>".Length;
+        var loader = page[from..page.IndexOf("</script>", from, StringComparison.Ordinal)];
+        var src = System.Text.RegularExpressions.Regex.Match(page, "data-hr-src=\"(/static/app/9\\.9\\.9/client\\.js[^\"]*)\"").Groups[1].Value;
+        var lines = await Node("var store={jStorage:" + System.Text.Json.JsonSerializer.Serialize(stored) + "};var localStorage={getItem:function(k){return store[k]===undefined?null:store[k]}};"
+            + "var made=[];var location={hash:'#inventory'};var el={tagName:'SCRIPT',getAttribute:function(){return " + System.Text.Json.JsonSerializer.Serialize(src) + "},parentNode:{replaceChild:function(){}}};"
+            + "var document={querySelectorAll:function(){return [el]},createElement:function(){var n={};made.push(n);return n},addEventListener:function(e,f){f()}};"
+            + loader + ";console.log(made[0].src)");
+        Assert.Equal(asked, lines[0]);
+    }
+
     async Task<string> ServedInGamePage(Loopback? from = null)
     {
         var f = Path.Combine(mirror, "game_web.test", "client/index.html");
@@ -866,7 +885,7 @@ public class ReplayTests : IAsyncLifetime
         var frame = await own.SendAsync("GET", "game_web.test", "/static/app/9.9.9/webgui/index.html");
         var page = Encoding.UTF8.GetString(frame.Body);
         Assert.StartsWith("<style>._2nkM,._2m_7,._1bAk,.XHcy,._3Y-A,._35mG{zoom:1}html,body{min-height:100%}body{background:#050505 linear-gradient(rgba(40,41,43,.65),rgba(7,5,12,.3))}body .OjlL,body ._15Yq{background:none;box-sizing:border-box;padding:2vmin}body .TfqS.fit,body ._1P0L.fit{box-sizing:border-box;width:100%;max-width:80rem;max-height:100%;overflow:auto}", page);  // the editor's panel is the window's size, not a fixed box; the other pages' panels are not touched
-        Assert.Contains("</style><script>(function(){var n=window.hunter,f=window.fetch,g=0,u,z=function(x){u=x;};window.setURL=z;", page);  // before the script runs: requests that carry no token get the player's, and the game's functions that answer with a promise are made to answer at once
+        Assert.Contains("</style><script>(function(){var n=window.hunter,f=window.fetch,g=0,L=\"\",u,z=function(x){u=x;};window.setURL=z;", page);  // before the script runs: requests that carry no token get the player's, and the game's functions that answer with a promise are made to answer at once
         Assert.DoesNotContain("px", page[..page.IndexOf("</style>", StringComparison.Ordinal)]);  // no fixed size in the style
         Assert.Contains("body .TfqS ._2nkM,body ._1P0L .XHcy{height:auto}", page);  // both scripts' names
         Assert.Contains("body ._2JVh ._2Ubp,body ._2JVh .w3T7,body ._3eN0 ._30FN,body ._3eN0 ._1UXP{zoom:calc(1/var(--z,1))}", page);  // the tooltips stay where the icon's measured position puts them inside the zoomed map
