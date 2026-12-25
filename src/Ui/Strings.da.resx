@@ -319,7 +319,9 @@
   <data name="Launch.Closing" xml:space="preserve"><value>Lukker spillet…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Lukker det forrige spil…</value></data>
   <data name="Launch.ContentDownload" xml:space="preserve"><value>Henter spilindhold… ({0} / {1} MB)</value></data>
-  <data name="Launch.ContentSkip" xml:space="preserve"><value>Start uden at hente</value></data>
+  <data name="Launch.ContentFirst" xml:space="preserve"><value>Fællesskabets indhold er ikke hentet endnu. Uden det spiller du uden begivenhedsdyr og andre tilføjelser, og du kan ikke deltage i jagter, der bruger dem.</value></data>
+  <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Spil uden det</value></data>
+  <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Spil nu, hent senere</value></data>
   <data name="Launch.ContentCheck" xml:space="preserve"><value>Tjekker spilindholdet…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Spillet blev ikke fundet. Tjek dets mappe i indstillingerne.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Spillet kunne ikke startes.</value></data>

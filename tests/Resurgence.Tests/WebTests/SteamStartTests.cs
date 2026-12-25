@@ -58,6 +58,35 @@ public sealed class SteamStartTests : UiContext
         Assert.Null(bridge.ContentDownload);
     }
 
+    [Theory]
+    [InlineData(false, "Play without it")]
+    [InlineData(true, "Play now, download later")]
+    public async Task TheDownloadsButtonSaysWhatThePlayerGetsAndOnlyAPlayerWithoutTheContentGetsTheExplanation(bool finished, string button)
+    {
+        var bridge = Use("content:download");
+        bridge.HasContentFolder = finished;
+        bridge.Pause = Timeout.InfiniteTimeSpan;
+        var cut = Render<SteamStart>();
+        var start = await RunUntil(bridge, () => { bridge.PrepareStart([]); return true; }, () => bridge.ContentDownload is not null);
+        await cut.InvokeAsync(() => Assert.Equal(button, cut.Find("#skip-content-download").TextContent));
+        var skip = cut.Find("#skip-content-download");
+        if (finished)
+        {
+            Assert.Empty(cut.FindAll("#content-first"));
+            Assert.False(skip.HasAttribute("aria-describedby"));
+        }
+        else
+        {
+            Assert.Equal("The community content isn't downloaded yet. Without it, you'll play without event animals and other additions, and can't join hunts that use them.", cut.Find("#content-first").TextContent);
+            Assert.Equal("content-first", skip.GetAttribute("aria-describedby"));
+        }
+        // the Enter that started the hunt may still be held: nothing moves the focus here, and a repeated key presses nothing
+        Assert.False(skip.HasAttribute("autofocus"));
+        Assert.Equal("if (event.repeat) event.preventDefault()", skip.GetAttribute("onkeydown"));
+        bridge.FinishDownload();
+        await start;
+    }
+
     [Fact]
     public async Task WhileAStartWaitsForTheLastGameToCloseTheLauncherSaysSoAndThenTheStartGoesOn()
     {

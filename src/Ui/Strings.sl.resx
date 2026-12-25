@@ -319,7 +319,9 @@
   <data name="Launch.Closing" xml:space="preserve"><value>Zapiranje igre …</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Zapiranje prejšnje igre …</value></data>
   <data name="Launch.ContentDownload" xml:space="preserve"><value>Prenašanje vsebine igre… ({0} / {1} MB)</value></data>
-  <data name="Launch.ContentSkip" xml:space="preserve"><value>Zaženi brez prenosa</value></data>
+  <data name="Launch.ContentFirst" xml:space="preserve"><value>Vsebina skupnosti še ni prenesena. Brez nje boš igral brez živali iz dogodkov in drugih dodatkov ter se ne boš mogel pridružiti lovom, ki jih uporabljajo.</value></data>
+  <data name="Launch.ContentPlayWithout" xml:space="preserve"><value>Igraj brez nje</value></data>
+  <data name="Launch.ContentPlayNow" xml:space="preserve"><value>Igraj zdaj, prenesi pozneje</value></data>
   <data name="Launch.ContentCheck" xml:space="preserve"><value>Preverjanje vsebine igre…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Igre ni bilo mogoče najti. Preveri njeno mapo v nastavitvah.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Igre ni bilo mogoče zagnati.</value></data>

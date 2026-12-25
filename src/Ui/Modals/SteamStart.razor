@@ -14,9 +14,12 @@
     }
     else if (Bridge.ContentDownload is { } download)
     {
+        var ready = hasContent ??= Bridge.HasContentFolder;
         <div class="steam-start" id="content-download" role="status">
             <span class="text">@(download.Total == 0 ? L["Launch.ContentCheck"] : L["Launch.ContentDownload", download.Done >> 20, (download.Total + (1 << 20) - 1) >> 20])</span>
-            <button type="button" class="btn btn-inverse" id="skip-content-download" @onclick="Bridge.SkipContentDownload">@L["Launch.ContentSkip"]</button>
+            @if (!ready) { <span class="text" id="content-first">@L["Launch.ContentFirst"]</span> }
+            @* never focused by the launcher; an Enter still held from the button that started the hunt does not press it *@
+            <button type="button" class="btn btn-inverse" id="skip-content-download" aria-describedby="@(ready ? null : "content-first")" onkeydown="if (event.repeat) event.preventDefault()" @onclick="Bridge.SkipContentDownload">@L[ready ? "Launch.ContentPlayNow" : "Launch.ContentPlayWithout"]</button>
         </div>
     }
     else if (Bridge.WaitingForSteam)
@@ -47,6 +50,7 @@
     string? armedKey;
     bool wasClosing;      // a game was closing at the last change: its end is no new start, the note of the last one must not come back
     CancellationTokenSource? timer;
+    bool? hasContent;     // ILauncherBridge.HasContentFolder, read once for the download shown now: it looks through the folder
     IJSObjectReference? module;
     DotNetObjectReference<SteamStart>? self;
 
@@ -64,6 +68,7 @@
         // a new start state (the next start, or the direct connection's note after the Steam one): the note shown then gets its own click listener and timer
         started = () =>
         {
+            if (Bridge.ContentDownload is null) hasContent = null;
             var closing = Bridge.ClosingGame is not null;
             var closingChanged = closing || wasClosing;
             wasClosing = closing;
