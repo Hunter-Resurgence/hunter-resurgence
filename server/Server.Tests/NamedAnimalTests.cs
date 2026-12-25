@@ -460,8 +460,101 @@ public class NamedAnimalTests : MissionTestBase
         Assert.Equal("1", Completed(of: later));
     }
 
+    /// <summary>A server whose Christmas event, on the reserve of `Hunt` (the game's number 1), draws the Test Deer as a client-side species (62), with two objectives: a `spawn` group's and a named animal's.</summary>
+    State MakeChristmas(string file, int[] covers, int minVersion = 0, int[]? own = null, DateTimeOffset? now = null)
+    {
+        var facts = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json")))!;
+        facts["client_species"] = new JsonObject
+        {
+            ["62"] = O($$"""{"base": 1, "type": "community_62", "event": "christmas"{{(minVersion == 0 ? "" : $", \"min_content_version\": {minVersion}")}}{{(own is null ? "" : $", \"reserves\": [{string.Join(",", own)}]")}}}"""),
+        };
+        var s = Make(file, Catalogue(["Harvest a Test Deer from the tower", Lake], OnTest), rules: Rules(("1/0", "harvest; species: Test Deer; reserve: Test Reserve; spawn 6 Test Deer near (100, 200) m")),
+                     connectOf: c => c["spawn_licenses"] = new JsonArray(0, 1), facts: Facts.Parse(facts.ToJsonString()));
+        var opens = new DateTimeOffset(2031, 12, 19, 0, 0, 0, TimeSpan.Zero);
+        s.Clock = () => (now ?? opens.AddDays(1)).ToUnixTimeSeconds();
+        s.SetSeasonal(new("christmas", "CHRISTMAS", covers, opens, opens.AddDays(14)));
+        return s;
+    }
+
+    /// <summary>A new hunt's connect of a game started with a launcher that reported the event's content (`content`), or one that reported nothing.</summary>
+    JsonNode ChristmasConnect(State s, bool content = true)
+    {
+        var session = s.Store.CreateToken(ME, launch: content ? "with" : "without");
+        if (content)
+            s.SetSpeciesContent(ME, session, true);
+        s.MissionCall(ME, "activate", "mission_id=1"u8.ToArray());
+        Hunt(s);
+        return Reply(s.ConnectReply(ME, session, "203.0.113.1"));
+    }
+
+    [Fact]
+    public void TestASpawnGroupIsTheEventsKindWhereTheEventDrawsItAndItsHarvestStillCounts()
+    {
+        state = MakeChristmas("christmas.db", [1]);
+        var plain = ChristmasConnect(state, content: false)["spawn"]!.AsArray();
+        Assert.Equal([1L, 1L], plain.Select(e => (long)e!["species"]!));  // the group and the named animal
+        var reply = ChristmasConnect(state);
+        var spawn = reply["spawn"]!.AsArray();
+        var group = plain[0]!.DeepClone();
+        group["species"] = 62;
+        Eq(group.ToJsonString(), spawn[0]);  // only its species: the same population, animals, place, map and free coat
+        Eq(plain[1]!.ToJsonString(), spawn[1]);  // the named animal
+        Assert.Equal(1, (long)reply["spawn_licenses"]![62]!);
+
+        state.LoadCompetitions(JsonNode.Parse("""[{"id": 1000001, "name": "Test Cup", "from": "2031-12-19T00:00:00Z", "until": "2031-12-30T00:00:00Z", "rule": {"species": 1, "client_species": 62, "metric": "weight"}, "prizes": []}]"""));
+        var events = KillOf(1, population: (long)group["population_id"]!, x: 100, z: 200);
+        events[0]["species"] = 62;
+        events[1]["species"] = 63;  // a shot carries the catalogue id + 1
+        events[^1]["extended_species"] = 62;
+        Hb(events);
+        Assert.Equal("0", string.Join(",", Reply(state.MissionsReply(ME)!)["states"]!["1"]!["objectives"]!.AsArray().Select(i => (long)i!)));  // the group's objective; the named animal's stays open
+        Assert.Equal(1L, (long)Reply(state.HarvestReply(ME, 1)!)["species"]!);
+        Assert.Equal(90000, (double)state.CompetitionsList(ME)["competitions"]![0]!["own"]!["value"]!);
+    }
+
+    [Theory]
+    [InlineData("the event covers another reserve", new[] { 5 }, 0, null, false)]
+    [InlineData("the kind has its own reserves", new[] { 1 }, 0, new[] { 5 }, false)]
+    [InlineData("the game's content is older", new[] { 1 }, 1000, null, false)]
+    [InlineData("the event is over", new[] { 1 }, 0, null, true)]
+    public void TestASpawnGroupStaysAsItIsWhereTheEventsKindIsNotDrawn(string why, int[] covers, int minVersion, int[]? own, bool over)
+    {
+        state = MakeChristmas("plain.db", covers, minVersion, own, over ? new DateTimeOffset(2032, 2, 1, 0, 0, 0, TimeSpan.Zero) : null);
+        var spawn = ChristmasConnect(state)["spawn"]!.AsArray();
+        Assert.True(spawn.All(e => (long)e!["species"]! == 1), why);
+    }
+
     const string Pond = "Look for the tracks near the pond";
     const string Tracks = "track; clues: footprints x1; footprints of each of Test Deer, Test Wolf within 300 m of (1000, 2000); spawn 6 Test Deer near (1050, 2050) m";
+
+    [Fact]
+    public void TestASpawnsWeightsGoIntoTheGroupAndNotIntoItsPopulation()
+    {
+        State Weighed(string words) => Make("weights.db", Catalogue([Pond], OnTest), rules: Rules(("1/0", Tracks + words)));
+        JsonNode Entry(State s)
+        {
+            s.MissionCall(ME, "activate", "mission_id=1"u8.ToArray());
+            Hunt(s);
+            return Assert.Single(Spawn(s.ConnectReply(ME)))!;
+        }
+        var free = Entry(Weighed(""));
+        Assert.Equal((0L, 0L), ((long)free["group"]![1]!["min_weight"]!, (long)free["group"]![1]!["max_weight"]!));
+        state = Weighed(", 95 to 119 kg");  // the same data folder: its `named_animals.json` keeps the id
+        var weighed = Entry(state);
+        var expected = free.DeepClone();
+        expected["group"]![1]!["min_weight"] = 95;
+        expected["group"]![1]!["max_weight"] = 119;
+        Eq(expected.ToJsonString(), weighed);
+        Assert.Contains("near (1050, 2050) m, 95 to 119 kg", state.RuleLines().Single());
+    }
+
+    [Fact]
+    public void TestOneGroupWithTwoWeightRangesStopsTheStart()
+    {
+        var e = Assert.Throws<InvalidDataException>(() => Make("two-weights.db", Catalogue([Pond, "Look for the tracks near the pond again"], OnTest),
+            rules: Rules(("1/0", Tracks), ("1/1", Tracks + ", 95 to 119 kg"))));
+        Assert.Contains("\"1/1\"", e.Message);
+    }
 
     /// <summary>A footprint of the animal `individual` of `species` found at (x, z).</summary>
     static JsonNode[] Print(int individual, int species, int x, int z) =>
@@ -491,6 +584,8 @@ public class NamedAnimalTests : MissionTestBase
     [InlineData("track; clues: footprints x1; spawn 6 any species except Test Deer near (1050, 2050) m", "not one species")]
     [InlineData("track; clues: footprints x1; spawn 6 Test Deer near (1050, 2050) m; spawn 2 Test Wolf near (1, 1) m", "one \"spawn\"")]
     [InlineData("harvest; species: Test Deer; named animal near (10, 20) m; spawn 2 Test Wolf near (1, 1) m", "one \"spawn\"")]
+    [InlineData("track; clues: footprints x1; spawn 6 Test Deer near (1050, 2050) m, 0 to 5 kg", "a weight in kg")]
+    [InlineData("track; clues: footprints x1; spawn 6 Test Deer near (1050, 2050) m, 119 to 95 kg", "above the second")]
     public void TestABadSpawnStopsTheStartWithTheEntrysKey(string rule, string fragment)
     {
         var e = Assert.Throws<InvalidDataException>(() => Make("spawn-bad.db", Catalogue([Pond], OnTest), rules: Rules(("1/0", rule))));
