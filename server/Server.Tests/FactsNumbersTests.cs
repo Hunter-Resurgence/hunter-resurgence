@@ -59,6 +59,44 @@ public class FactsNumbersTests : StateTestBase
     }
 
     [Fact]
+    public void CheckFactsNamesTheAmmunitionThatDiffersFromTheSample()
+    {
+        var facts = Facts.Parse("""
+            {"format": 1, "species_rules": {"0": {"ammo": [1, 2]}, "1": {"ammo": [3]}, "2": {"no_rule": "dog"}, "4": {"ammo": [9]}},
+             "events": {"ev": {"ethical": {"ammo": [9], "species": [4]}, "creatures": [4]}}}
+            """);
+        // species 0 in another order, 1 changed, 2 with no rule, 3 unknown, 4 an event creature the sample lists nothing for
+        Assert.Equal(["ammunition of species 1: only the facts file [3], only the install [5]", "ammunition of species 3: not in the facts file"],
+                     FactsCheck.AmmoDifferences(facts, Install("[[2, 1], [5], [], [7], []]")));
+    }
+
+    [Fact]
+    public void CheckFactsSkipsAnAddonsAnimalOnlyWhereTheSampleListsNothingForIt()
+    {
+        var table = Facts.Default.AmmoTable();
+        (table[59], table[60]) = (new JsonArray(), new JsonArray(999999));
+        Assert.StartsWith("ammunition of species 60: ", Assert.Single(FactsCheck.AmmoDifferences(Facts.Default, table)));
+    }
+
+    // a command that compared only a part must not say all is well
+    [Theory]
+    [InlineData("{}", "no connect sample with an `ethical` table")]
+    [InlineData("""{"ethical": []}""", "the install has no item.json and no collectable.json")]
+    public void CheckFactsFailsWhenItCouldNotCompare(string sample, string error)
+    {
+        var install = Directory.CreateTempSubdirectory("check-facts").FullName;
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(install, "game"));
+            File.WriteAllText(Path.Combine(install, "game", Resurgence.Server.Install.ConnectSample), sample);
+            var output = new StringWriter();
+            Assert.Equal(1, FactsCheck.Run(install, output));
+            Assert.Contains(error, output.ToString());
+        }
+        finally { Directory.Delete(install, recursive: true); }
+    }
+
+    [Fact]
     public void ADefinitionWithAnotherIdentityThanTheOneKeyedByIdIsNotTakenForIt()
     {
         var other = Install("""[{"id": 8, "define": "TEST_SOMETHING_ELSE", "cat": "OTHER", "group": "G", "type": "TEST", "price": 4, "name": "x"}]""");

@@ -705,6 +705,7 @@ public sealed class Store
     {
         if (!on && !Filtering) return;
         using var con = Open();
+        if (on != Filtering) ReadAhead.Database(path);  // the change refills the aggregates, under the write lock
         con.Begin();
         con.Script(on ? "CREATE TABLE IF NOT EXISTS boards_mark (enforce INTEGER PRIMARY KEY); INSERT OR IGNORE INTO boards_mark VALUES (1)" : "DELETE FROM boards_mark");
         Filtering = con.Filtering = on;
@@ -904,6 +905,10 @@ public sealed class Store
     {
         using var con = Open();
         con.Script("PRAGMA journal_mode = WAL");  // persistent: set once, with the schema
+        con.Filtering = Decisions.Marked(con);
+        // a schema step or a rebuild of an aggregate is due: before the write lock is taken (the checks in it are made again)
+        if ((long)con.Scalar("PRAGMA user_version")! is > 0 and < Version || Aggregates.Due(con))
+            ReadAhead.Database(path);
         con.Begin();
         var version = (long)con.Scalar("PRAGMA user_version")!;
         if (version > Version)
@@ -1195,6 +1200,9 @@ public sealed class Store
         con.Script(EventPrizes);  // #962, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         con.Script(CompetitionTables);  // #1976, the same
         con.Script(HarvestFlagTables);  // #1975, the same; before the aggregates, whose rows leave a flagged harvest out
+        // #2386, the same: a hunt's start (State.HuntStart, part of every sighting lookup) walks the account's hunts from the newest and stops at the first that began before the row, in the index alone. Without it each lookup
+        // read and sorted all of the account's hunts. Before the aggregates, whose `bests` rebuild looks up every kill, and before Decisions' index of the shadowed hunts: of two indexes that fit, SQLite takes the one made later
+        con.Script("CREATE INDEX IF NOT EXISTS expeditions_account_id ON expeditions (account_id, id, first_event)");
         Decisions.Migrate(con);  // #2253, every start and guarded by its own IF NOT EXISTS and column checks (not by the version): the anti-cheat service's decisions
         con.Filtering = Filtering = Decisions.Marked(con);  // before the aggregates, whose rows depend on it
         con.Script(MissionRewards);  // #1356, the same
@@ -1214,6 +1222,9 @@ public sealed class Store
         con.Script("CREATE INDEX IF NOT EXISTS events_ts ON events (account_id, event, ts)");
         Aggregates.Migrate(con);  // schema 54 (#747), every start and guarded by its tables (not by the version), like the steps above: the per-player aggregates (`bests`, ...) are made and filled once
         con.Script(PrivateMessageTables);  // schema 55 (#1545), every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
+        // additive column (#1677), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: the reason code the player picked with a report (NULL: none, and every report before this column)
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('message_reports') WHERE name = 'reason'")! == 0)
+            con.Script("ALTER TABLE message_reports ADD COLUMN reason TEXT");
         Holds.Migrate(con);  // #1760, every start and guarded by its own IF NOT EXISTS and by the placeholder rows themselves (not by the version): the operator's holds, and the hand-written `held` claim rows turned into profile holds
         Locks.Migrate(con);  // the same, guarded by its own IF NOT EXISTS: the operator's account locks
         // #1402, once (the mark in `schema_marks` is keyed by the issue number, not a schema number; every start, guarded by it and not by the version): the loadout rows of the accounts that own more units of the loadout item
@@ -1243,6 +1254,11 @@ public sealed class Store
             con.Script("ALTER TABLE kills ADD COLUMN context TEXT");
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'client_version'")! == 0)
             con.Script("ALTER TABLE expeditions ADD COLUMN client_version TEXT");
+        // additive column (#1411), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: how far the open counted objectives of an active mission are
+        // (JSON; State.Tally, NULL: none counted). Made from the stored events, which the start passes count again (State.ConfirmMissions)
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('missions') WHERE name = 'counts'")! == 0)
+            con.Script("ALTER TABLE missions ADD COLUMN counts TEXT");
+
         // #2284, the add-ons (docs/server.md#add-on-animals), every start and guarded by its own IF NOT EXISTS and column checks (not by the version, so an older server still opens the database): a launch's report (AddonReports),
         // the add-ons a player switched off (`accounts.addons_off`, ids with commas) and those a hunt's first connect decided (`expeditions.addons`, ids with commas; NULL: none, the hunts before it too)
         con.Script(AddonReports);

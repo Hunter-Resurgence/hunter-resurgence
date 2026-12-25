@@ -11,7 +11,7 @@ public class NamedAnimalTests : MissionTestBase
     const string OnTest = ", \"species\": [1], \"reserves\": [2]";  // the mission's own species and reserve
 
     /// <summary>A server on `file` whose catalogue is these missions (the JSON of `missions`), whose reserve 2 has a deer population and whose reserve 3 a lodge; `on`: the setting.</summary>
-    State Make(string file, string missions, bool on = true, JsonObject? rules = null, Action<JsonObject>? connectOf = null, bool write = true)
+    State Make(string file, string missions, bool on = true, JsonObject? rules = null, Action<JsonObject>? connectOf = null, bool write = true, Facts? facts = null)
     {
         var app = APP;
         app["missions"] = JsonNode.Parse(missions)!["missions"]!.DeepClone();
@@ -20,7 +20,7 @@ public class NamedAnimalTests : MissionTestBase
         connect["populations"] = JsonNode.Parse("""[{"index": 101, "animal": "mule_deer", "density_map": "mule_deer", "endangered": false, "spawn_license": 1, "reserve": 2, "groups": [], "random_groups": null}]""");
         connect["spawn"] = new JsonArray();
         connectOf?.Invoke(connect);
-        return new State(Path.Combine(tmp, file), Py.DumpBytes(connect), BASE, ICON, app, LOCALE, TEXTURES, offline: false, missionRules: rules, spawnNamedAnimals: on, writeNamedAnimals: write);
+        return new State(Path.Combine(tmp, file), Py.DumpBytes(connect), BASE, ICON, app, LOCALE, TEXTURES, offline: false, missionRules: rules, spawnNamedAnimals: on, writeNamedAnimals: write, facts: facts);
     }
 
     static JsonArray Spawn(byte[] connect) => Reply(connect)["spawn"]!.AsArray();
@@ -63,6 +63,23 @@ public class NamedAnimalTests : MissionTestBase
     }
 
     [Fact]
+    public void TestAHiddenEventMissionPlacesNoNamedAnimal()
+    {
+        var start = new DateTimeOffset(2030, 10, 1, 0, 0, 0, TimeSpan.Zero);
+        var facts = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json")))!;
+        facts["events"]!["season"] = O("""{"title": "Season", "missions": [1], "items": [], "community": []}""");
+        state = Make("event.db", Catalogue([Lake], OnTest), facts: Facts.Parse(facts.ToJsonString()));
+        state.SetSeasonal(new("season", "SEASON", [], start, start.AddDays(10)));
+        state.Clock = () => start.ToUnixTimeSeconds();
+        Assert.True(state.MissionCall(ME, "activate", "mission_id=1"u8.ToArray()));
+        Hunt(state);
+        Assert.Single(Spawn(state.ConnectReply(ME)));
+        state.Clock = () => start.AddDays(10).ToUnixTimeSeconds();
+        Hunt(state);
+        Assert.Empty(Spawn(state.ConnectReply(ME)));
+    }
+
+    [Fact]
     public void TestAHuntWithNoNamedAnimalGetsTheReplyItGotBeforeAndSoDoesOneWithTheSettingOff()
     {
         var missions = Catalogue([Lake, "Harvest a Test Deer"], OnTest);
@@ -91,6 +108,18 @@ public class NamedAnimalTests : MissionTestBase
         Assert.Equal("", Completed());
         Hb(KillOf(4, population: 160, x: 0, z: 0));  // the spawned animal, 3.6 km away
         Assert.Equal("1", Completed());
+    }
+
+    /// <summary>The missions that place an animal are single-player ones, so a multiplayer hunt cannot finish them, whatever it places (#2000, #2402).</summary>
+    [Fact]
+    public void TestAPlacedAnimalsSinglePlayerMissionStaysOpenWhenItsAnimalIsHarvestedInAMultiplayerHunt()
+    {
+        state = Make("solo-mp.db", Catalogue([Lake], OnTest + ", \"singleplayer\": true"));
+        state.MissionCall(ME, "activate", "mission_id=1"u8.ToArray());
+        state.HostGame(ME, "host-session", "start=101&loctype=LODGE&reserve=2&time=540&loadout_id=0&name=Camp"u8.ToArray());
+        state.ConnectReply(ME, "host-session", "203.0.113.1");
+        Hb(KillOf(1, population: 160));
+        Assert.Equal("", Completed());
     }
 
     [Fact]

@@ -464,22 +464,27 @@ public class RestoreKeepTests : StateTestBase
     }
 
     [Fact]
-    public void TestAKeptLodgeIsEmptiedOfWhatTheAccountNoLongerHoldsAndItsRackFollowsTheNewGuids()
+    public void TestAKeptLodgeIsEmptiedOfWhatTheAccountNoLongerHoldsAndItsRackKeepsTheWeaponTypes()
     {
         Buy(6101);
-        var oldBow = Owned(6101).Single();
+        const long oldBow = 6101;  // the copy's guid happens to equal its type's id, which is what the rack names
+        using (var con = state.Store.Open(ME))
+        {
+            con.Exec("UPDATE purchases SET guid = ? WHERE account_id = $a AND guid = ?", oldBow, Owned(6101).Single());
+            con.Exec("UPDATE items SET guid = ? WHERE account_id = $a AND item_id = 6101", oldBow);
+        }
         Buy(780);
         using (var con = state.Store.Open(ME))
             con.Exec("INSERT INTO harvests (account_id, kill_id, body) VALUES ($a, 30, ?)", """{"species": 2, "score": 5, "taxidermized": true}""");
         Assert.Equal(200, state.SaveLodge(ME, 10000001 - 1, System.Text.Encoding.UTF8.GetBytes(
-            $$"""{"animal_slots": [{"slot_id": 1, "trophy_id": 30, "pose_id": 0}, {"slot_id": 2, "trophy_id": 77, "pose_id": 0}], "weapon_slots": [{"slot_id": 500, "weapon_id": {{oldBow}}, "rotation": 0}, {"slot_id": 501, "weapon_id": 4242, "rotation": 0}]}""")));
+            $$"""{"animal_slots": [{"slot_id": 1, "trophy_id": 30, "pose_id": 0}, {"slot_id": 2, "trophy_id": 77, "pose_id": 0}], "weapon_slots": [{"slot_id": 500, "weapon_id": 6101, "rotation": 0}, {"slot_id": 501, "weapon_id": 4242, "rotation": 0}, {"slot_id": 502, "weapon_id": 4242.5, "rotation": 0}]}""")));
         // the restore brings another copy under the old bow's guid (a restored copy sharing it) and one item the rack could name by its id
         Restorer.Import(state, Zip(Copy(6106, oldBow), wallet: false), ME, tmp);
         var node = JsonNode.Parse(Node("10000000"))!;
-        var newBow = Owned(6101).Single();
-        Assert.NotEqual(oldBow, newBow);
-        Assert.Equal(newBow, node["weapon_slots"]![0]!["weapon_id"]!.GetValue<long>());  // the kept bow's new guid, not the restored copy that has the old one
+        Assert.NotEqual(oldBow, Owned(6101).Single());  // the kept bow has a new guid
+        Assert.Equal(6101L, node["weapon_slots"]![0]!["weapon_id"]!.GetValue<long>());  // still the type, not renamed to that guid
         Assert.Null(node["weapon_slots"]![1]!["weapon_id"]);  // names nothing the account owns
+        Assert.Null(node["weapon_slots"]![2]!["weapon_id"]);  // read as the reply reads it (4242): nothing the account owns either
         Assert.Equal(30L, node["animal_slots"]![0]!["trophy_id"]!.GetValue<long>());  // a harvest made here stays mounted
         Assert.Null(node["animal_slots"]![1]!["trophy_id"]);  // a trophy of an earlier restore that this one lacks
     }
