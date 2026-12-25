@@ -133,10 +133,7 @@ jobs:
       DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
       DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          sparse-checkout: deploy
-          persist-credentials: false
+      # before the checkout, which it does not need and which would clean the workspace
       - name: Write the roll-out's record into the run summary
         run: |
           install -m 700 -d ~/.ssh
@@ -144,12 +141,18 @@ jobs:
           (umask 077; printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy)
           ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2> /dev/null
           # rollout.sh waits 27 min at most; cut off before the job is, so the alert still says that there is no record
-          timeout 1700 ssh -i ~/.ssh/deploy -o ServerAliveInterval=30 "$DEPLOY_USER@$DEPLOY_HOST" "cd web && sh rollout.sh wait $ROLLOUT_ID" > record.md ||
-            echo "No roll-out record: the VPS did not give it." > record.md
-          cat record.md >> "$GITHUB_STEP_SUMMARY"
+          timeout 1700 ssh -i ~/.ssh/deploy -o ServerAliveInterval=30 "$DEPLOY_USER@$DEPLOY_HOST" "cd web && sh rollout.sh wait $ROLLOUT_ID" > "$RUNNER_TEMP/record.md" ||
+            echo "No roll-out record: the VPS did not give it." > "$RUNNER_TEMP/record.md"
+          cat "$RUNNER_TEMP/record.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
+        if: ${{ !cancelled() }}
+        with:
+          sparse-checkout: deploy
+          persist-credentials: false
       # one Discord message when a limit is crossed or the record could not be measured; the run stays successful
       - name: Alert the staff when the record is over a limit
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         env:
           DEPLOY_ALERT_WEBHOOK: ${{ secrets.DEPLOY_ALERT_WEBHOOK }}
           DEPLOY_ALERT_SECONDS: ${{ vars.DEPLOY_ALERT_SECONDS }}
@@ -158,4 +161,7 @@ jobs:
           TAG: ${{ github.ref_name }}
           SHA: ${{ github.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: sh deploy/rollout.sh alert record.md
+        run: sh deploy/rollout.sh alert "$RUNNER_TEMP/record.md"
+      # the run stays successful (continue-on-error), so say on it that nobody judged the record
+      - if: failure()
+        run: echo "::error::the roll-out's record was not judged and no alert was sent; see the record job"

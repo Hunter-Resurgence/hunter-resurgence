@@ -143,6 +143,8 @@ if [ "${1:-}" = measure ]; then
 		now=$(date +%s)
 		probe=$(curl -ks -o /dev/null -w '%{http_code} %{time_total}' --max-time 5 --resolve "$domain:443:127.0.0.1" "https://$domain/stats/online")
 		echo "$now $probe" >> "$record/probes"
+		# a request the server always logs, for the gap: a good /stats/online of the website's host writes no line (#2316)
+		curl -ks -o /dev/null --max-time 2 --resolve "$domain:443:127.0.0.1" "https://$domain/stats/game" > /dev/null
 		case $probe in '200 0.'*) fast=${fast:-$now};; *) fast=;; esac
 		if [ -e "$record/done" ]; then ended=${ended:-$now}; else fast=; fi
 		[ ! -e "$record/stop" ] || break # a rollback by hand is about to change the server
@@ -160,7 +162,10 @@ if [ "${1:-}" = measure ]; then
 	if [ -n "$new" ] && [ "$new" = "$old" ]; then : > "$record/same"; fi
 	# shellcheck disable=SC2016 # awk's fields
 	timeout -k 5 60 docker logs -t --since "$start" "$new" 2> /dev/null | awk -v first="$record/new.start" -v errors="$record/errors.log" \
-		'NR == 1 {print $1 > first} $3 ~ /^[1-5][0-9][0-9]$/ && $4 ~ /^[A-Z]+$/ {if ($3 < 500) print $1; else print $1 > errors}' > "$record/new.log"
+		'NR == 1 {print $1 > first}
+		# a handler that throws writes no request line, only the line of Kestrel; a failed connect writes both ("0 bytes, no reply"), counted once
+		$2 == "fail:" && $3 == "Microsoft.AspNetCore.Server.Kestrel[13]" {print $1 > errors; next}
+		$3 ~ /^[1-5][0-9][0-9]$/ && $4 ~ /^[A-Z]+$/ {if ($3 < 500) print $1; else if ($0 !~ / 0 bytes, no reply, /) print $1 > errors}' > "$record/new.log"
 	chmod -R a+rX "$record" # the container's user reads it
 	timeout -k 5 300 docker run --rm --init --network none --user 1654 -v web_serverdata:/data -v "$PWD/$record:/rec:ro" "$py_image" python -c "$record_py" report /data/state.db /rec > "$record/summary.tmp" ||
 		echo "No roll-out record: the report failed (~/web/$record/measure.log)." > "$record/summary.tmp"
@@ -183,6 +188,9 @@ if [ "${1:-}" = alert ]; then
 - $1"
 	}
 	gap=$(row Gap)
+	verdict=$(sed -n '1s/^### Roll-out record of [^:]*: //p' "$file" 2> /dev/null | tr -d '\r')
+	# a roll-out that did not end healthy, whatever the numbers say
+	case $verdict in ''|healthy) ;; *) why "roll-out $verdict";; esac
 	case $gap in
 		'') why "there is no roll-out record";;
 		none:*) ;; # the server was not replaced: nothing to judge
@@ -212,16 +220,19 @@ if [ "${1:-}" = alert ]; then
 		exit 0
 	}
 	[ -n "${DEPLOY_ALERT_WEBHOOK:-}" ] || lost "the alert was not sent: the DEPLOY_ALERT_WEBHOOK secret is not set"
-	verdict=$(sed -n '1s/^### Roll-out record of [^:]*: //p' "$file" 2> /dev/null | tr -d '\r')
 	short=$(printf %.12s "${SHA:-}")
 	message="Deploy alert: ${TAG:-?} ($short)${verdict:+, roll-out $verdict}$reasons
 Run: ${RUN_URL:-?}"
-	[ "$verdict" = 'rolled back to the previous images' ] || message="$message
+	# without a record nothing may have been rolled out, and a rolled-back one needs no command
+	[ -z "$gap" ] || [ "$verdict" = 'rolled back to the previous images' ] || message="$message
 To go back to the version before, on the VPS: \`cd ~/web && sh rollout.sh rollback $short\`"
 	[ -z "${DEPLOY_ALERT_TEST:-}" ] || message="TEST, nothing happened. $message"
-	# stderr dropped: curl's errors may name the URL, which is the secret
-	printf %s "$message" | jq -Rs '{content: ., allowed_mentions: {parse: []}}' |
-		curl -fsS --max-time 20 -o /dev/null -H 'Content-Type: application/json' --data-binary @- "$DEPLOY_ALERT_WEBHOOK" 2> /dev/null || lost "the alert was not sent: Discord did not take it"
+	body=$(mktemp) || lost "the alert was not sent: its text could not be written"
+	printf %s "$message" | jq -Rs '{content: ., allowed_mentions: {parse: []}}' > "$body"
+	# the URL is the secret: given in a config on stdin, not on the command line, and stderr is dropped, since curl's errors may name it. Only Discord's 204 counts as sent.
+	code=$(printf 'url = "%s"\n' "$DEPLOY_ALERT_WEBHOOK" | curl -K - -sS --retry 2 --max-time 20 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' --data-binary "@$body" 2> /dev/null)
+	rm -f "$body"
+	[ "$code" = 204 ] || lost "the alert was not sent: Discord did not take it (status ${code:-000})"
 	echo "alert sent"
 	exit 0
 fi

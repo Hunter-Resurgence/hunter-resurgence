@@ -54,7 +54,7 @@ case "$*" in
     exit $s;;
 esac`,
   // plan: "<from epoch second> <status> <seconds taken>" a line, the last one that has begun answers
-  curl: `case "$*" in *--data-binary*) cat > sent; [ -z "\${CURLFAIL:-}" ] || { echo "curl: (22) $*" >&2; exit 22; }; exit;; esac
+  curl: `case "$*" in *--data-binary*) echo "$*" > curlargs; cat > curlconfig; for a; do case $a in @*) cp "\${a#@}" sent;; esac; done; printf '%s' "\${CURLCODE:-204}"; exit;; esac
 [ ! -f plan ] || { awk -v now="$(cat now)" '$1 <= now {r = $2 " " $3} END {print r}' plan; exit; }
 case "$*" in *time_total*) ;; *) echo 200; exit;; esac
 for url; do :; done
@@ -476,6 +476,8 @@ test('while another roll-out runs, neither a deploy nor a rollback touches anyth
 const at = seconds => new Date((T + seconds) * 1000).toISOString().replace('Z', '000000Z');
 const request = (seconds, status = 200) => `${at(seconds)} state  ${status} POST play.site.test/heartbeat [account 7, DE]\n`;
 
+const thrown = seconds => `${at(seconds)} fail: Microsoft.AspNetCore.Server.Kestrel[13] Connection id "0HN", Request id "0HN:1": An unhandled exception was thrown by the application. System.InvalidOperationException: boom\n`;
+
 /** state.db with these expeditions: [id, end_ts, last_seen], times in seconds from T (null: NULL). */
 function database(dir, hunts) {
   const code = 'import json, sqlite3, sys\ncon = sqlite3.connect(sys.argv[1])\ncon.execute("CREATE TABLE expeditions (id INTEGER PRIMARY KEY, end_ts REAL, last_seen REAL)")\n'
@@ -591,10 +593,11 @@ test('a killed measurement leaves no line of the server log with an account on t
 test('the record counts the 5xx answers of the new server\'s first 5 minutes', () => {
   const { summary, dir, folder } = measure({ sha: 'abc\n', done: 'healthy\n' }, {
     'old.log': request(5) + request(6, 500),
-    'new.log': request(50) + request(60, 502) + request(349, 500) + request(351, 503),
+    // real shapes: a request line, a handler that threw (Kestrel's line alone), a failed connect (both lines, one failure), and one after the 5 minutes
+    'new.log': request(50) + request(60, 502) + thrown(70) + thrown(349) + `${at(349)} error  500 POST play.site.test/Connect 0 bytes, no reply, 5 ms, InvalidOperationException: boom\n` + request(351, 503),
     plan: `0 000 5.000\n${T + 200} 200 0.050\n`,
   });
-  assert.match(summary, /\| 5xx answers in the new server's first 5 minutes \| 2 \|/);
+  assert.match(summary, /\| 5xx answers in the new server's first 5 minutes \| 3 \|/);
   for (const name of ['errors.log', 'new.start']) assert.ok(!existsSync(join(dir, folder, name)), name);
 });
 
@@ -639,6 +642,19 @@ test('what was not measured alerts too', () => {
   for (const text of [null, 'No roll-out record: the report failed (~/web/rollout-record/1-1/measure.log).\n']) assert.match(alert(text).sent.content, /there is no roll-out record/);
 });
 
+test('a roll-out that did not end healthy alerts with good numbers, also when the server was not replaced', () => {
+  for (const verdict of ['failed (see the log of the deploy job)', 'in place after a second start']) {
+    for (const gap of ['40 s', 'none: the server container was not replaced']) assert.ok(alert(record({ verdict, gap })).sent.content.includes(`- roll-out ${verdict}`), `${verdict}, ${gap}`);
+  }
+});
+
+test('the webhook is not on the command line of curl', () => {
+  const dir = host({ files: { 'record.md': record({ errors: '99' }) } });
+  assert.equal(rollout(dir, ['alert', 'record.md'], { DEPLOY_ALERT_WEBHOOK: 'https://discord.test/secret-hook' }).status, 0);
+  assert.ok(!read(dir, 'curlargs').includes('secret-hook'), read(dir, 'curlargs'));
+  assert.equal(read(dir, 'curlconfig'), 'url = "https://discord.test/secret-hook"\n');
+});
+
 test('a roll-out that was rolled back gets no rollback command', () => {
   const r = alert(record({ verdict: 'rolled back to the previous images', errors: '99' }));
   assert.ok(!r.sent.content.includes('rollout.sh'), r.sent.content);
@@ -646,7 +662,7 @@ test('a roll-out that was rolled back gets no rollback command', () => {
 
 test('a message that was not sent is a warning without the webhook, and fails only a test', () => {
   const over = record({ errors: '99' });
-  for (const env of [{ CURLFAIL: '1' }, { DEPLOY_ALERT_WEBHOOK: '' }]) {
+  for (const env of [{ CURLCODE: '000' }, { CURLCODE: '200' }, { CURLCODE: '301' }, { DEPLOY_ALERT_WEBHOOK: '' }]) {
     const r = alert(over, env);
     assert.equal(r.status, 0, r.out);
     assert.match(r.out, /::warning::the alert was not sent/);
