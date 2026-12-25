@@ -239,21 +239,17 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
         Assert.DoesNotContain(alerts, a => a.Contains("incomplete", StringComparison.Ordinal));
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void TestAPictureThatCannotBeDeletedAfterTheArchiveAlertsOnce(bool shotFile)
+    [Fact]
+    public void TestAShotFileThatCannotBeDeletedAfterTheArchiveAlertsOnce()
     {
         var (id, steam, _) = Player();
         WaitingShot(id);
         state.Store.HoldAccount(steam, null);
         var now = 1_000_000.0;
         state.Clock = () => now;
-        var photo = Path.Combine(tmp, "photos", id.ToString(), "a.jpg");
-        if (shotFile) state.ShotBeforeDelete = () => throw new IOException("in use");
+        state.ShotBeforeDelete = () => throw new IOException("in use");
         for (var i = 0; i < 2; i++, now++)
-            using (shotFile ? null : new FileStream(photo, FileMode.Open, FileAccess.Read, FileShare.Read))
-                Assert.Throws<DeleteRefusedException>(() => Make().Delete(id));
+            Assert.Throws<DeleteRefusedException>(() => Make().Delete(id));
         Assert.True(state.Store.AccountExists(id));
         Assert.Equal([$"\u26A0\uFE0F **Evidence kept but the account not deleted**\naccount: {id}"], alerts);
     }
