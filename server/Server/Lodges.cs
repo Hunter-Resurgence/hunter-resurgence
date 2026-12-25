@@ -816,7 +816,7 @@ public sealed partial class State
         {
             if (TrophyId(old["trophy_id"]) is not { } id
                 || saved.OfType<JsonObject>().Any(s => TrophyId(s["trophy_id"]) is { } other && (SameId(other, id) || SameId(s["slot_id"], old["slot_id"])))
-                || WireId((old["trophy_details"] ?? rows().GetValueOrDefault(Py.Str(id)))?["species"], "species") != species)
+                || WireId((old["trophy_details"] as JsonObject ?? rows().GetValueOrDefault(Py.Str(id)))?["species"], "species") != species)
                 continue;
             saved.RemoveAll(s => SameId(s?["slot_id"], old["slot_id"]));
             saved.Add(old.DeepClone());

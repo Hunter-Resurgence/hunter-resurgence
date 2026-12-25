@@ -371,6 +371,23 @@ public class AddonTests : StateTestBase
         Assert.Equal(stored, Slots(state.LodgesReply(Host, contentVersion: 15)));
     }
 
+    [Theory]
+    [InlineData("5")]
+    [InlineData("\"x\"")]
+    [InlineData("[]")]
+    public void ASaveKeepsAMountWhoseStoredDetailsAreNoObject(string details)
+    {
+        using (var con = state.Store.Open(Host))
+        {
+            PlayerRows.AddLodge(con, "/game/user/lodges", "7", O($$"""
+                {"id": 7, "name": "seven", "weapon_slots": [], "animal_slots": [{"slot_id": 1, "trophy_id": 1, "pose_id": 1, "trophy_details": {{details}}}]}
+                """));
+            PlayerRows.AddTrophy(con, "/game/user/trophies", "1", O("""{"id": 1, "species": 59}"""));
+        }
+        Assert.Equal(200, state.SaveLodge(Host, 7, """{"animal_slots": [{"slot_id": 2}]}"""u8.ToArray(), 14));
+        Assert.Equal("1:1", Slots(state.LodgesReply(Host, contentVersion: 15)));
+    }
+
     [Fact]
     public void ASaveWithNoRoomForTheKeptMountIsRefusedAndChangesNothing()
     {
