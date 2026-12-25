@@ -1440,7 +1440,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>Community-servern drivs av frivilliga. Det finns ingen officiell support och inget ärendesystem: spelare och de som driver servern svarar när de kan.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Var du får hjälp</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: fråga i #🆘-help, eller rapportera ett fel med ett inlägg i forumet #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>Öppna {0} i startprogrammet och sedan {1}. Det skapar en zip med spelets loggar och inställningar och några uppgifter om din dator. Lösenord och token tas bort ur loggarna; en kraschdump, om Windows gjorde en, läggs till som den är. Zip-filen skickas direkt till community-servern, som ger dig en referens att uppge; du kan också spara en kopia i Hämtade filer.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>Öppna {0} i startprogrammet och sedan {1}. Det skapar en zip med spelets loggar och inställningar och några uppgifter om din dator. Lösenord och token tas bort ur loggarna; en kraschdump, om Windows gjorde en, läggs till som den är. Om spelet frös läggs även en liten kopia av dess minne till. Zip-filen skickas direkt till community-servern, som ger dig en referens att uppge; du kan också spara en kopia i Hämtade filer.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: du kan också anmäla ett fel eller en idé i projektets ärendehanterare. Det är ingen supportdisk.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Frågor om din säkerhetskopia eller ditt konto? Fråga på Discord</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1659,6 +1659,7 @@
   <data name="Data.Intro" xml:space="preserve"><value>Vad den här servern sparar om dig och hur du blir av med det.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Vad som lagras</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Ditt konto och dina speldata (jakter, poäng, meddelanden), dina bilder (och kopior av dem med ditt fällningskort för delningslänkar, raderade från vår lagring tillsammans med bilden; förhandsvisningar som andra webbplatser har cachat går ut där av sig själva), de backup-zip och problemrapporter du skickar, ditt Discord-id om du länkar det och anslutningsdata. Andra jägare ser ditt handle, dina jakter, poäng och bilder.</value></data>
+  <data name="Data.Stored.Hang" xml:space="preserve"><value>Om spelet fryser kan en problemrapport också innehålla en liten teknisk registrering: programfilerna som var inlästa i spelet (namn, version, storlek, kontrollsumma, datumstämpel, plats i minnet och namn och id på deras symbolfil), spelets trådar och var i programmet var och en befann sig, din processor och Windows-version samt några tal ur spelets minne. Den är gjord för att utelämna dina texter, namn och lösenord. Problemrapporter raderas efter 30 dagar; så länge ett konto är avstängt eller under övervakning (hold) sparas dess rapporter längre.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Radera dina uppgifter</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Logga in, öppna Återställ din säkerhetskopia och använd Radera mina uppgifter. Det raderar ditt konto, dina speldata, bilder och zip, och loggar ut dig. Några få poster finns kvar en kort tid eller av säkerhetsskäl (till exempel en avstängning), och dina uppgifter försvinner ur våra säkerhetskopior när gamla raderas.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Användarvillkor</value></data>
@@ -1785,7 +1786,8 @@
   <data name="WebView.NotLoaded" xml:space="preserve"><value>Launcherns fönster har inte visats efter 20 sekunder. Vill du starta om launchern utan hårdvaruacceleration? Launchern kommer ihåg ditt val. Ja startar om den, Nej fortsätter vänta.</value></data>
   <data name="WebView.Last" xml:space="preserve"><value>Launcherns fönster visades inte heller utan hårdvaruacceleration. Uppdatera grafikdrivrutinen och Microsoft Edge WebView2 och starta launchern igen. Det som hände står i launcher.log i mappen %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Rapportera ett problem</value></data>
-  <data name="Report.Info" xml:space="preserve"><value>Skickar loggar och kraschhändelser för spelet och launchern (inklusive WebView2) till gemenskapsservern så att vi kan hjälpa till. Sparas i 30 dagar.</value></data>
+  <data name="Report.Info" xml:space="preserve"><value>Skickar loggar och kraschhändelser för spelet och launchern (inklusive WebView2) till gemenskapsservern så att vi kan hjälpa till. Om spelet frös skickas även en liten kopia av dess minne med. Sparas i 30 dagar; längre så länge ett konto är avstängt eller under övervakning (hold).</value></data>
+  <data name="Report.HangAsk" xml:space="preserve"><value>Ska även registreringen av hängningen skickas? Om du väljer Nej skickas rapporten utan den.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Samlar in filerna…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>Rapporten innehåller dessa filer:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Dessa kunde inte läsas och är utelämnade:</value></data>
@@ -1801,10 +1803,15 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Problemrapporten kunde inte skickas: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Gick något fel? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Skicka problemrapporter?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Om spelet inte startar kan launchern skicka oss sin egen logg, spelets loggar, Windows kraschhändelser för spelet, launchern och WebView2 och spelets senaste kraschdump så att vi kan åtgärda det.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Om spelet inte startar kan launchern skicka oss sin egen logg, spelets loggar, Windows kraschhändelser för spelet, launchern och WebView2 och spelets senaste kraschdump så att vi kan åtgärda det. Om spelet frös kan den också skicka en liten kopia av spelets minne.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Visa filer</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Skicka automatiskt</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Fråga mig varje gång</value></data>
+  <data name="Report.NoticeTitle" xml:space="preserve"><value>Nytt i automatiska problemrapporter</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Du låter launchern skicka problemrapporter av sig själv. Nytt: om spelet frös innehåller en sådan rapport nu också en liten minnesdump av spelet. Den visar bland annat vilka delar av spelet som kördes och namnen på programfilerna som var inlästa. Den är gjord för att utelämna dina texter, namn och lösenord. Sidan ”{0}” anger allt den innehåller och hur länge den sparas.</value></data>
+  <data name="Report.NoticeWith" xml:space="preserve"><value>Skicka den också</value></data>
+  <data name="Report.NoticeWithout" xml:space="preserve"><value>Skicka rapporter utan den</value></data>
+  <data name="Report.NoticeOff" xml:space="preserve"><value>Stoppa automatiska rapporter</value></data>
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Du är inte inloggad. Logga in igen och försök på nytt.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Gemenskapsservern accepterade inte rapporten.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Rapporten är för stor för att skickas. Spara den i stället.</value></data>

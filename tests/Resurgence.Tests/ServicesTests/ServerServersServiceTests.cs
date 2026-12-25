@@ -68,6 +68,8 @@ public class ServerServersServiceTests
         public Task<ReportSent> SendReportAsync(ProblemReport report) => Task.FromResult(new ReportSent(null, null));
         public string SaveReport(ProblemReport report) => "";
         public string ReportConsent { get; set; } = "unset";
+        public bool ReportNoticeDue => false;
+        public void AnswerReportNotice(string consent, bool withDump) { }
     }
 
     // fictional values only

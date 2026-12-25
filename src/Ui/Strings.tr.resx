@@ -1440,7 +1440,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>Topluluk sunucusunu gönüllüler işletiyor. Resmî destek ve bilet sistemi yok: oyuncular ve sunucuyu işletenler, imkânları olduğunda yanıt verir.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Nereden yardım alabilirsiniz</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: #🆘-help kanalında sorun veya #bug-reports forumunda bir gönderiyle hatayı bildirin.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>Başlatıcıda {0} bölümünü, ardından {1} seçeneğini açın. Oyunun günlüklerinden ve ayarlarından, ayrıca bilgisayarınız hakkındaki birkaç bilgiden bir zip oluşturur. Günlüklerden parolalar ve belirteçler çıkarılır; Windows bir çökme dökümü oluşturduysa olduğu gibi eklenir. Zip hemen topluluk sunucusuna gönderilir ve size alıntılayabileceğiniz bir referans verilir; bir kopyasını İndirilenler'e de kaydedebilirsiniz.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>Başlatıcıda {0} bölümünü, ardından {1} seçeneğini açın. Oyunun günlüklerinden ve ayarlarından, ayrıca bilgisayarınız hakkındaki birkaç bilgiden bir zip oluşturur. Günlüklerden parolalar ve belirteçler çıkarılır; Windows bir çökme dökümü oluşturduysa olduğu gibi eklenir. Oyun donduysa, belleğinin küçük bir kaydı da eklenir. Zip hemen topluluk sunucusuna gönderilir ve size alıntılayabileceğiniz bir referans verilir; bir kopyasını İndirilenler'e de kaydedebilirsiniz.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: bir hatayı veya fikri projenin issue takipçisinde de bildirebilirsiniz. Bir destek masası değildir.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Yedeğiniz veya hesabınız hakkında sorunuz mu var? Discord'da sorun</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1659,6 +1659,7 @@
   <data name="Data.Intro" xml:space="preserve"><value>Bu sunucunun sizin hakkınızda neleri sakladığı ve bunlardan nasıl kurtulacağınız.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Neler saklanır</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Hesabınız ve oyun verileriniz (avlar, puanlar, mesajlar), görselleriniz (ve paylaşım bağlantıları için av kartınızla yapılan kopyaları, görselle birlikte depolamamızdan silinir; diğer sitelerin önbelleğe aldığı önizlemeler orada kendiliğinden sona erer), gönderdiğiniz yedek zip’leri ve sorun raporları, bağlarsanız Discord kimliğiniz ve bağlantı verileri. Diğer avcılar takma adınızı, avlarınızı, puanlarınızı ve görsellerinizi görebilir.</value></data>
+  <data name="Data.Stored.Hang" xml:space="preserve"><value>Oyun donarsa bir sorun raporu küçük bir teknik kayıt da içerebilir: oyuna yüklenen program dosyaları (ad, sürüm, boyut, sağlama toplamı, tarih damgası, bellekteki yeri ve sembol dosyasının adı ile kimliği), oyunun iş parçacıkları ve her birinin programın neresinde olduğu, işlemciniz ve Windows sürümünüz ile oyunun belleğinden bazı sayılar. Metinlerinizi, adlarınızı ve parolalarınızı dışarıda bırakacak şekilde yapılmıştır. Sorun raporları 30 gün sonra silinir; bir hesap yasaklı veya izlemede (hold) iken raporları daha uzun saklanır.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Verilerinizi silme</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Oturum açın, “Yedeği geri yükle” sayfasını açın ve “Verilerimi sil” düğmesini kullanın. Bu, hesabınızı, oyun verilerinizi, görsellerinizi ve zip’lerinizi siler ve oturumunuzu kapatır. Birkaç kayıt kısa süre veya güvenlik için (örneğin bir yasak) kalır; verileriniz eski yedekler silindikçe yedeklerimizden çıkar.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Kullanım Koşulları</value></data>
@@ -1785,7 +1786,8 @@
   <data name="WebView.NotLoaded" xml:space="preserve"><value>Launcher'ın penceresi 20 saniye sonra da görünmedi. Launcher'ı donanım hızlandırması olmadan yeniden başlatmak istiyor musunuz? Launcher bu seçimi hatırlar. Evet, yeniden başlatır; Hayır, beklemeye devam eder.</value></data>
   <data name="WebView.Last" xml:space="preserve"><value>Launcher'ın penceresi donanım hızlandırması olmadan da görünmedi. Ekran kartı sürücüsünü ve Microsoft Edge WebView2'yi güncelleyin, sonra launcher'ı yeniden başlatın. Olanlar %APPDATA%\hunter-resurgence klasöründeki launcher.log dosyasında yazılıdır.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Sorun bildir</value></data>
-  <data name="Report.Info" xml:space="preserve"><value>Oyunun ve başlatıcının günlüklerini ve çökme olaylarını (WebView2 dahil) yardım edebilmemiz için topluluk sunucusuna gönderir. 30 gün saklanır.</value></data>
+  <data name="Report.Info" xml:space="preserve"><value>Oyunun ve başlatıcının günlüklerini ve çökme olaylarını (WebView2 dahil) yardım edebilmemiz için topluluk sunucusuna gönderir. Oyun donduysa, belleğinin küçük bir kaydı da gönderilir. 30 gün saklanır; bir hesap yasaklı veya izlemede (hold) iken daha uzun.</value></data>
+  <data name="Report.HangAsk" xml:space="preserve"><value>Donma kaydı da gönderilsin mi? Hayır'ı seçerseniz rapor onsuz gönderilir.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Dosyalar toplanıyor…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>Rapor şu dosyaları içerir:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Bunlar okunamadı ve dışarıda bırakıldı:</value></data>
@@ -1801,10 +1803,15 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Sorun raporu gönderilemedi: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Bir şeyler mi ters gitti? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Sorun raporları gönderilsin mi?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Oyun başlamazsa başlatıcı, sorunu çözebilmemiz için kendi günlüğünü, oyunun günlüklerini, oyun, başlatıcı ve WebView2 için Windows çökme olaylarını ve oyunun son çökme dökümünü bize gönderebilir.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Oyun başlamazsa başlatıcı, sorunu çözebilmemiz için kendi günlüğünü, oyunun günlüklerini, oyun, başlatıcı ve WebView2 için Windows çökme olaylarını ve oyunun son çökme dökümünü bize gönderebilir. Oyun donduysa, oyunun belleğinin küçük bir kaydını da gönderebilir.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Dosyaları göster</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Otomatik gönder</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Her seferinde sor</value></data>
+  <data name="Report.NoticeTitle" xml:space="preserve"><value>Otomatik sorun raporlarında yenilik</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Başlatıcının sorun raporlarını kendiliğinden göndermesine izin veriyorsunuz. Yeni: oyun donduysa böyle bir rapor artık oyunun küçük bir bellek dökümünü de içeriyor. Başka şeylerin yanında oyunun hangi bölümlerinin çalıştığını ve içine yüklenen program dosyalarının adlarını gösterir. Metinlerinizi, adlarınızı ve parolalarınızı dışarıda bırakacak şekilde yapılmıştır. İçerdiği her şey ve ne kadar saklandığı “{0}” sayfasında yazar.</value></data>
+  <data name="Report.NoticeWith" xml:space="preserve"><value>Onu da gönder</value></data>
+  <data name="Report.NoticeWithout" xml:space="preserve"><value>Raporları onsuz gönder</value></data>
+  <data name="Report.NoticeOff" xml:space="preserve"><value>Otomatik raporları durdur</value></data>
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Oturum açmadınız. Yeniden oturum açıp bir kez daha deneyin.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Topluluk sunucusu raporu kabul etmedi.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Rapor göndermek için çok büyük. Bunun yerine kaydedin.</value></data>

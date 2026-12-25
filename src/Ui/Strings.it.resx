@@ -1440,7 +1440,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>Il server della community è gestito da volontari. Non c'è un supporto ufficiale né un sistema di ticket: i giocatori e chi gestisce il server rispondono quando possono.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Dove trovare aiuto</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: chiedi in #🆘-help, oppure segnala un bug con un post nel forum #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>Nel launcher apri {0}, poi {1}. Crea uno zip con i log e le impostazioni del gioco e alcuni dati sul tuo PC. Dai log vengono tolti password e token; il dump di arresto anomalo, se Windows ne ha creato uno, viene aggiunto così com'è. Lo zip viene inviato subito al server della community, che ti dà un riferimento da citare; puoi anche salvarne una copia in Download.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>Nel launcher apri {0}, poi {1}. Crea uno zip con i log e le impostazioni del gioco e alcuni dati sul tuo PC. Dai log vengono tolti password e token; il dump di arresto anomalo, se Windows ne ha creato uno, viene aggiunto così com'è. Se il gioco si è bloccato, viene aggiunta anche una piccola copia della sua memoria. Lo zip viene inviato subito al server della community, che ti dà un riferimento da citare; puoi anche salvarne una copia in Download.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: puoi anche segnalare un bug o un'idea nel tracker delle issue del progetto. Non è uno sportello di supporto.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Domande sul tuo backup o sul tuo account? Chiedi su Discord</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1659,6 +1659,7 @@
   <data name="Data.Intro" xml:space="preserve"><value>Cosa conserva questo server su di te e come eliminarlo.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Cosa viene memorizzato</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Il tuo account e i dati di gioco (cacce, punteggi, messaggi), le tue immagini (e le copie con la tua scheda di abbattimento per i link di condivisione, eliminate dal nostro archivio insieme all’immagine; le anteprime memorizzate in cache da altri siti scadono lì da sole), gli zip di backup e le segnalazioni di problemi che invii, il tuo id Discord se lo colleghi e i dati di connessione. Gli altri cacciatori vedono il tuo nome, le tue cacce, i punteggi e le immagini.</value></data>
+  <data name="Data.Stored.Hang" xml:space="preserve"><value>Se il gioco si blocca, una segnalazione di problema può contenere anche una piccola registrazione tecnica: i file di programma caricati nel gioco (nome, versione, dimensione, checksum, marca temporale, posizione in memoria, e nome e ID del loro file di simboli), i thread del gioco e in quale punto del programma si trovava ciascuno, il tuo processore e la tua versione di Windows, e alcuni numeri dalla memoria del gioco. È fatta per lasciare fuori i tuoi testi, nomi e password. Le segnalazioni di problemi vengono eliminate dopo 30 giorni; finché un account è bannato o sotto sorveglianza (hold), le sue segnalazioni sono conservate più a lungo.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Eliminare i tuoi dati</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Accedi, apri Ripristina il tuo backup e usa Elimina i miei dati. Elimina il tuo account, i dati di gioco, le immagini e gli zip, e ti disconnette. Alcuni record restano per poco tempo o per sicurezza (per esempio un ban), e i tuoi dati escono dai nostri backup quando quelli vecchi vengono eliminati.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Termini di utilizzo</value></data>
@@ -1785,7 +1786,8 @@
   <data name="WebView.NotLoaded" xml:space="preserve"><value>La finestra del launcher non è comparsa dopo 20 secondi. Riavviare il launcher senza accelerazione hardware? Il launcher ricorda questa scelta. Sì lo riavvia, No continua ad attendere.</value></data>
   <data name="WebView.Last" xml:space="preserve"><value>La finestra del launcher non è comparsa nemmeno senza accelerazione hardware. Aggiorna il driver della scheda grafica e Microsoft Edge WebView2, poi riavvia il launcher. Quello che è successo è scritto in launcher.log, nella cartella %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Segnala un problema</value></data>
-  <data name="Report.Info" xml:space="preserve"><value>Invia i log e gli eventi di arresto anomalo del gioco e del launcher (WebView2 incluso) al server della community così possiamo aiutarti. Conservati 30 giorni.</value></data>
+  <data name="Report.Info" xml:space="preserve"><value>Invia i log e gli eventi di arresto anomalo del gioco e del launcher (WebView2 incluso) al server della community così possiamo aiutarti. Se il gioco si è bloccato, viene inviata anche una piccola copia della sua memoria. Conservati 30 giorni; più a lungo finché un account è bannato o sotto sorveglianza (hold).</value></data>
+  <data name="Report.HangAsk" xml:space="preserve"><value>Inviare anche la registrazione del blocco? Se scegli No, la segnalazione viene inviata senza.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Raccolta dei file…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>Il rapporto contiene questi file:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Questi non sono stati letti e sono stati esclusi:</value></data>
@@ -1801,10 +1803,15 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Non è stato possibile inviare il rapporto sul problema: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Qualcosa è andato storto? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Inviare i rapporti sui problemi?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Se il gioco non si avvia, il launcher può inviarci il proprio log, i log del gioco, gli eventi di arresto anomalo di Windows del gioco, del launcher e di WebView2 e l'ultimo dump di arresto anomalo del gioco così possiamo risolvere.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Se il gioco non si avvia, il launcher può inviarci il proprio log, i log del gioco, gli eventi di arresto anomalo di Windows del gioco, del launcher e di WebView2 e l'ultimo dump di arresto anomalo del gioco così possiamo risolvere. Se il gioco si è bloccato, può inviare anche una piccola copia della memoria del gioco.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Mostra i file</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Invia automaticamente</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Chiedimelo ogni volta</value></data>
+  <data name="Report.NoticeTitle" xml:space="preserve"><value>Novità nelle segnalazioni automatiche</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Hai lasciato che il launcher invii da sé le segnalazioni di problemi. Novità: se il gioco si è bloccato, la segnalazione ora contiene anche un piccolo dump della memoria del gioco. Mostra tra l’altro quali parti del gioco erano in esecuzione e i nomi dei file di programma caricati. È fatto per lasciare fuori i tuoi testi, nomi e password. La pagina «{0}» dice tutto ciò che contiene e per quanto tempo viene conservato.</value></data>
+  <data name="Report.NoticeWith" xml:space="preserve"><value>Invia anche quello</value></data>
+  <data name="Report.NoticeWithout" xml:space="preserve"><value>Invia segnalazioni senza</value></data>
+  <data name="Report.NoticeOff" xml:space="preserve"><value>Ferma le segnalazioni automatiche</value></data>
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Non hai effettuato l'accesso. Accedi di nuovo e riprova.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Il server della community non ha accettato il rapporto.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Il rapporto è troppo grande per essere inviato. Salvalo invece.</value></data>

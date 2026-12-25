@@ -20,9 +20,21 @@ public sealed class ProblemReporter(Diagnostics diagnostics, Prefs prefs, Action
         set
         {
             if (value is not ("unset" or "auto" or "ask")) return;
+            // set only by the dialogs that show the current texts
             prefs.ReportConsent = value;
+            prefs.ReportText = Prefs.ReportTextVersion;
             savePrefs();
         }
+    }
+
+    /// <summary>Automatic reports were allowed under an older text, and the player has not answered the new one.</summary>
+    public bool NoticeDue => Consent == "auto" && prefs.ReportText < Prefs.ReportTextVersion;
+
+    /// <summary>The answer to the notice: <paramref name="consent"/> as <see cref="Consent"/>, and whether automatic reports take the dump of a hung game.</summary>
+    public void AnswerNotice(string consent, bool withDump)
+    {
+        prefs.ReportWithoutDump = !withDump;
+        Consent = consent;
     }
 
     public Task<ProblemReport> BuildAsync(string trigger) => Task.Run(() => diagnostics.Build(trigger));

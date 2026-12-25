@@ -1440,7 +1440,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>Сервером сообщества занимаются добровольцы. Официальной поддержки и системы тикетов нет: игроки и те, кто ведёт сервер, отвечают, когда могут.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Где получить помощь</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: спросите в #🆘-help или сообщите об ошибке записью на форуме #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>В лаунчере откройте {0}, затем {1}. Будет создан zip с журналами и настройками игры и несколькими сведениями о вашем ПК. Из журналов удаляются пароли и токены; дамп сбоя, если Windows его создала, добавляется как есть. Zip сразу отправляется серверу сообщества, который даёт вам номер, чтобы на него сослаться; копию можно также сохранить в «Загрузки».</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>В лаунчере откройте {0}, затем {1}. Будет создан zip с журналами и настройками игры и несколькими сведениями о вашем ПК. Из журналов удаляются пароли и токены; дамп сбоя, если Windows его создала, добавляется как есть. Если игра зависла, добавляется и небольшой снимок её памяти. Zip сразу отправляется серверу сообщества, который даёт вам номер, чтобы на него сослаться; копию можно также сохранить в «Загрузки».</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: об ошибке или идее можно сообщить и в трекере задач проекта. Это не служба поддержки.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Вопросы о резервной копии или аккаунте? Спросите в Discord</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Вики</value></data>
@@ -1659,6 +1659,7 @@
   <data name="Data.Intro" xml:space="preserve"><value>Что этот сервер хранит о вас и как это удалить.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Что хранится</value></data>
   <data name="Data.Stored.Text" xml:space="preserve"><value>Ваш аккаунт и игровые данные (охоты, очки, сообщения), ваши изображения (и их копии с вашей карточкой добычи для ссылок для обмена, которые удаляются из нашего хранилища вместе с изображением; превью, сохранённые в кэше других сайтов, истекают там сами), zip-архивы резервных копий и отчёты о проблемах, которые вы отправляете, ваш Discord id, если вы его привяжете, и данные о подключении. Другие охотники видят ваше имя, охоты, очки и изображения.</value></data>
+  <data name="Data.Stored.Hang" xml:space="preserve"><value>Если игра зависает, отчёт о проблеме может содержать и небольшую техническую запись: загруженные в игру программные файлы (название, версия, размер, контрольная сумма, отметка даты, место в памяти, а также имя и идентификатор их файла символов), потоки игры и место программы, где был каждый из них, ваш процессор и версию Windows, а также некоторые числа из памяти игры. Она сделана так, чтобы ваши тексты, имена и пароли в неё не попадали. Отчёты о проблемах удаляются через 30 дней; пока аккаунт заблокирован или находится под наблюдением (hold), его отчёты хранятся дольше.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Удаление ваших данных</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Войдите, откройте «Восстановить резервную копию» и нажмите «Удалить мои данные». Это удалит ваш аккаунт, игровые данные, изображения и zip-архивы, и вы выйдете из аккаунта. Несколько записей остаются на короткое время или в целях безопасности (например, бан), а ваши данные исчезают из наших резервных копий, когда старые копии удаляются.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Условия использования</value></data>
@@ -1785,7 +1786,8 @@
   <data name="WebView.NotLoaded" xml:space="preserve"><value>Окно лаунчера не появилось за 20 секунд. Перезапустить лаунчер без аппаратного ускорения? Лаунчер запомнит этот выбор. «Да» перезапустит его, «Нет» продолжит ожидание.</value></data>
   <data name="WebView.Last" xml:space="preserve"><value>Окно лаунчера не появилось даже без аппаратного ускорения. Обновите драйвер видеокарты и Microsoft Edge WebView2 и снова запустите лаунчер. Что произошло, записано в файле launcher.log в папке %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Сообщить о проблеме</value></data>
-  <data name="Report.Info" xml:space="preserve"><value>Отправляет журналы и события сбоев игры и лаунчера (включая WebView2) на сервер сообщества, чтобы мы могли помочь. Хранятся 30 дней.</value></data>
+  <data name="Report.Info" xml:space="preserve"><value>Отправляет журналы и события сбоев игры и лаунчера (включая WebView2) на сервер сообщества, чтобы мы могли помочь. Если игра зависла, вместе с ними отправляется небольшой снимок её памяти. Хранятся 30 дней; дольше, пока аккаунт заблокирован или находится под наблюдением (hold).</value></data>
+  <data name="Report.HangAsk" xml:space="preserve"><value>Отправить также запись о зависании? Если вы выберете «Нет», отчёт будет отправлен без неё.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>Сбор файлов…</value></data>
   <data name="Report.Holds" xml:space="preserve"><value>В отчёте эти файлы:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Эти файлы не удалось прочитать, они не включены:</value></data>
@@ -1801,10 +1803,15 @@
   <data name="Report.AutoFailed" xml:space="preserve"><value>Не удалось отправить отчёт о проблеме: {0}</value></data>
   <data name="Report.Offer" xml:space="preserve"><value>Что-то пошло не так? {0}</value></data>
   <data name="Report.ConsentTitle" xml:space="preserve"><value>Отправлять отчёты о проблемах?</value></data>
-  <data name="Report.ConsentIntro" xml:space="preserve"><value>Если игра не запускается, лаунчер может отправить нам свой журнал, журналы игры, события сбоев Windows для игры, лаунчера и WebView2 и последний дамп сбоя игры, чтобы мы это исправили.</value></data>
+  <data name="Report.ConsentIntro" xml:space="preserve"><value>Если игра не запускается, лаунчер может отправить нам свой журнал, журналы игры, события сбоев Windows для игры, лаунчера и WebView2 и последний дамп сбоя игры, чтобы мы это исправили. Если игра зависла, он может отправить и небольшой снимок памяти игры.</value></data>
   <data name="Report.Files" xml:space="preserve"><value>Показать файлы</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Отправлять автоматически</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Спрашивать каждый раз</value></data>
+  <data name="Report.NoticeTitle" xml:space="preserve"><value>Новое в автоматических отчётах</value></data>
+  <data name="Report.NoticeText" xml:space="preserve"><value>Вы разрешили лаунчеру самому отправлять отчёты о проблемах. Новое: если игра зависла, такой отчёт теперь содержит и небольшой дамп памяти игры. По нему видно, в частности, какие части игры работали и названия загруженных в неё программных файлов. Он сделан так, чтобы ваши тексты, имена и пароли в него не попадали. Всё, что он содержит и как долго хранится, описано на странице «{0}».</value></data>
+  <data name="Report.NoticeWith" xml:space="preserve"><value>Отправлять и его</value></data>
+  <data name="Report.NoticeWithout" xml:space="preserve"><value>Отправлять отчёты без него</value></data>
+  <data name="Report.NoticeOff" xml:space="preserve"><value>Отключить автоматические отчёты</value></data>
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Вы не вошли в систему. Войдите снова и повторите попытку.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Сервер сообщества не принял отчёт.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Отчёт слишком велик для отправки. Сохраните его вместо этого.</value></data>
