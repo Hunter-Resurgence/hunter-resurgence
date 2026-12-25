@@ -364,11 +364,23 @@ public sealed class ReferralTests : UiContext
         Shell();
         var cut = Render<ReferralProgress>();
 
-        // 3 qualified, but the weekly cap counts 1: the page names that one number everywhere
-        Assert.Equal("1", cut.Find(".counts b").TextContent);
-        Assert.Equal(T("Referral.OfRecruits", 1, 3), cut.Find(".so-far > span").TextContent);
+        // 3 qualified, but the weekly cap counts 1: the page says both, and the levels follow the counted one
+        Assert.Equal([T("Referral.SummaryNone", 3), T("Referral.LevelsCount", 1)], cut.FindAll(".counts > span").Take(2).Select(s => s.TextContent));
+        Assert.Equal(T("Referral.LevelsCount", "1 / 3"), cut.Find(".so-far > span").TextContent);
         Assert.Equal("33", cut.Find("section.recruit [role=progressbar]").GetAttribute("aria-valuenow"));
         Assert.Equal(T("Referral.ToGo", 2), cut.Find(".levels tr.next .state").TextContent);
+    }
+
+    [Fact]
+    public void WithEveryQualifiedRecruitCountedThePageNamesOneNumber()
+    {
+        Services.AddSingleton<IReferralService>(new Fixed(new MockReferralService().GetAsync().Result! with { QualifiedCount = 3, CountedCount = 3 }));
+        Shell();
+
+        var counts = Render<ReferralProgress>().FindAll(".counts > span").Select(s => s.TextContent).ToArray();
+
+        Assert.Contains(T("Referral.SummaryNone", 3), counts);
+        Assert.DoesNotContain(T("Referral.LevelsCount", 3), counts);
     }
 
     [Fact]

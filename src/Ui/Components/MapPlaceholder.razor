@@ -10,7 +10,7 @@
             {
                 var pickable = !m.Only && m.Kind is MarkerKind.Lodge or MarkerKind.Tent;
                 var slot = SlotOf(m, m.Id == Selected || m.Id == Hover);
-                <button type="button" class="marker k-@Name(m.Kind) @(slot is null ? "" : "pic") @(m.Id == Selected ? "selected" : "") @(m.Id == Hover ? "hover" : "")" style="left:@Pc(m.X)%;top:@Pc(m.Y)%" data-tip="@(HasTip(m) ? null : m.Name)" disabled="@(!pickable)" aria-label="@m.Name" @onmouseenter="() => over = m.Id" @onmouseleave="() => over = null" @onclick="() => OnPick.InvokeAsync(m)">
+                <button type="button" class="marker k-@Name(m.Kind) @(slot is null ? "" : "pic") @(m.Id == Selected ? "selected" : "") @(m.Id == Hover ? "hover" : "")" style="left:@Pc(m.X)%;top:@Pc(m.Y)%" disabled="@(!pickable)" aria-label="@m.Name" @onmouseenter="() => over = m.Id" @onmouseleave="() => over = null" @onclick="() => OnPick.InvokeAsync(m)">
                     @if (slot is not null) { <AssetSlot Name="@slot" Width="@MarkerSize" Height="@MarkerSize" /> }
                     else { <Icon Name="@IconOf(m.Kind)" /> }
                 </button>
@@ -22,10 +22,6 @@
                 {
                     <span class="hunter-label c@(i % 2)" style="left:@Pc(p.X!.Value)%;top:@Pc(p.Y!.Value)%"><AssetSlot Name="@p.Avatar" Width="24" Height="24" /> @p.Handle</span>
                 }
-            }
-            @if (Markers.FirstOrDefault(m => m.Id == Hover) is { } at && at != HoverTip)
-            {
-                <span class="popup" style="left:@Pc(at.X)%;top:@Pc(at.Y)%">@at.Name</span>
             }
             @ChildContent
         </div>
@@ -50,13 +46,26 @@
     @if (HoverTip is { } lodge)
     {
         @* over the map, not on the plane: the text keeps its size when the map is zoomed; the wrapper and its spacer give the box the room of the side it opens toward, see the css *@
-        var (sx, sy) = Plane(lodge.X, lodge.Y);
-        (sx, sy) = (Math.Clamp(50 + scale * (sx - 50 + panX), 0, 100), Math.Clamp(50 + scale * (sy - 50 + panY), 0, 100));
+        var (sx, sy) = Screen(lodge);
         <div class="tipwrap @(sy < 50 ? "below" : "")" style="@(sy < 50 ? $"top:0;bottom:0;--room:calc({Pc(sy)}% + 18px)" : $"top:0;height:calc({Pc(sy)}% - 18px)")">
             <div class="tip" role="tooltip" style="margin-left:clamp(0px, calc(@(Pc(sx))% - var(--half)), calc(100% - 2 * var(--half)))">
                 <b class="head">@lodge.Name</b>
                 <p>@LocHtml.LineBreaksAndBold(L.Term("lodge", lodge.Id, lodge.Description!))</p>
             </div>
+        </div>
+    }
+    @* a marker's name, over the map and not on the zoomed plane, which the map would cut off at its edges: the flex spacers give way when the label would stick out, see the css *@
+    @if (Markers.FirstOrDefault(m => m.Id == Hover) is { } at && at != HoverTip)
+    {
+        var (sx, sy) = Screen(at);
+        <div class="popwrap" style="@(sy < 10 ? $"top:calc({Pc(sy)}% + {Fmt.Num(HalfMarker + 2, "0.##")}px)" : $"height:calc({Pc(sy)}% - {Fmt.Num(HalfMarker, "0.##")}px)")"><span class="gap" style="flex-basis:calc(@(Pc(sx))% - 30px)"></span><span class="popup">@at.Name</span></div>
+    }
+    @if (Markers.FirstOrDefault(m => m.Id == over && !HasTip(m)) is { } pointed)
+    {
+        var (sx, sy) = Screen(pointed);
+        <div class="namewrap">
+            <span class="gap" style="flex-basis:calc(@(Pc(sy))% + @(Fmt.Num(HalfMarker + 8, "0.##"))px)"></span>
+            <div class="row @(sx > 50 ? "right" : "")" style="margin-left:@Pc(Math.Max(0, 2 * sx - 100))%;width:@Pc(2 * Math.Min(sx, 100 - sx))%"><span class="nametip" role="tooltip">@pointed.Name</span></div>
         </div>
     }
     @if (BgKey is not null && Bg is null) { <span class="slot">@BgKey</span> }
@@ -117,6 +126,16 @@
     double Max => Rest * MaxScale;
     /// <summary>The pan that puts the middle of the reserve's picture in the middle of the map.</summary>
     (double X, double Y) Home => Fit is { } b ? (50 - (b.X + b.Width / 2), 50 - (b.Y + b.Height / 2)) : (0, 0);
+    /// <summary>Half a marker's height on the screen in px, what a label keeps from the marker's place: a marker grows with the zoom beyond the reserve's scale (--k in the css).</summary>
+    double HalfMarker => MarkerSize / 2 * scale / Math.Min(scale, Rest);
+
+    /// <summary>Where a marker is on the map as zoomed and panned, in percent of the map's box; one outside the view is at its edge.</summary>
+    (double X, double Y) Screen(MapMarker m)
+    {
+        var (x, y) = Plane(m.X, m.Y);
+        return (Math.Clamp(50 + scale * (x - 50 + panX), 0, 100), Math.Clamp(50 + scale * (y - 50 + panY) / (Wide ? WideRatio : 1), 0, 100));  // a wide map's plane is taller than its box
+    }
+
     /// <summary>A place given in percent of the reserve's picture, in percent of the plane.</summary>
     (double X, double Y) Plane(double x, double y) => Fit is { } b ? (b.X + x / 100 * b.Width, b.Y + y / 100 * b.Height) : (x, y);
 
@@ -261,9 +280,39 @@
         MarkerKind.Bait => "bucket",
         MarkerKind.Feeder => "bucket",
         MarkerKind.GroundBlind => "bullseye",
+        MarkerKind.Decoy => "dove",
         _ => "location-dot",
     };
 
     /// <summary>The icon of a marker kind, for the lists beside the map.</summary>
     public static string IconFor(MarkerKind kind) => IconOf(kind);
+
+    const double SpreadMetres = 10;
+
+    /// <summary>The markers of a reserve with its decoys as one marker a spread (a spread is 6 to 14 decoys on a few metres, one marker each would bury the map): the decoys, whatever their names,
+    /// each within <see cref="SpreadMetres"/> of another of the group, become one at their average place, named with every name and its count (markers of one spot would hide each other).
+    /// Metres come from the reserve's picture (<see cref="WorldMap.Boxes"/>); a reserve without one keeps every decoy.</summary>
+    public static IReadOnlyList<MapMarker> Spreads(int reserve, IReadOnlyList<MapMarker> markers)
+    {
+        if (!WorldMap.Boxes.TryGetValue(reserve, out var box)) return markers;
+        List<MapMarker> shown = [.. markers.Where(m => m.Kind != MarkerKind.Decoy)];
+        var rest = markers.Where(m => m.Kind == MarkerKind.Decoy).ToList();
+        while (rest.Count > 0)
+        {
+            List<MapMarker> spread = [rest[0]];
+            rest.RemoveAt(0);
+            // the group grows while a decoy left is near one of it
+            for (var i = 0; i < spread.Count; i++)
+                for (var j = rest.Count - 1; j >= 0; j--)
+                    if (double.Hypot((spread[i].X - rest[j].X) / 100 * (box.Right - box.Left), (spread[i].Y - rest[j].Y) / 100 * (box.Bottom - box.Top)) <= SpreadMetres)
+                    {
+                        spread.Add(rest[j]);
+                        rest.RemoveAt(j);
+                    }
+            if (spread.Count == 1) { shown.Add(spread[0]); continue; }
+            var names = spread.GroupBy(m => m.Name).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key} x{g.Count()}");
+            shown.Add(spread[0] with { Name = string.Join(", ", names), X = spread.Average(m => m.X), Y = spread.Average(m => m.Y) });
+        }
+        return shown;
+    }
 }

@@ -77,6 +77,9 @@ public sealed record Req(string Method, string Host, string Path, string Query, 
 /// mirror, weak, sink, denied, miss, direct: the direct host's own) for the log, and a `Note` the log line ends with (null: none). 204 and 304 have no Content-Length; HEAD gets the headers only.</summary>
 public sealed record Reply(int Status, List<(string Name, string Value)> Headers, byte[] Body, string Source, string? Note = null) : IResult
 {
+    /// <summary>The account whose photo upload this `429` refuses, when the route may hold the request instead.</summary>
+    public long? HeldFor { get; init; }
+
     public async Task ExecuteAsync(HttpContext ctx)
     {
         var req = await Req.ReadAsync(ctx);
@@ -201,7 +204,7 @@ public sealed class RequestLog(bool console, string? missesPath, string? telemet
         if (!console)
             return;
         lock (gate)
-            Console.WriteLine($"error  500 {r.Method} {r.Host}{r.Path} 0 bytes, no reply, {elapsed?.TotalMilliseconds:0} ms" + (r.DirectHost is { } direct ? " via " + direct : "") + $", {e.GetType().Name}: {e.Message}");
+            Console.WriteLine($"error  500 {r.Method} {r.Host}{r.Path} 0 bytes, no reply, {elapsed?.TotalMilliseconds:0} ms" + (r.DirectHost is { } direct ? " via " + direct : "") + $", {e.GetType().Name}: {State.Printable(e.Message, int.MaxValue, '?')}");
     }
 
     /// <summary>The longest a console line is (#1613): what is over is cut from the middle of the line, never the account and country that end it.</summary>

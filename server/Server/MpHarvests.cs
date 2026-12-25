@@ -202,6 +202,8 @@ public sealed partial class State
         ChallengeEvent(theirs, e3);
         if (missions.Count > 0)
             ConfirmAccount(theirs);
+        Recount(theirs);  // also the daily missions, which a server without a mission catalogue has too
+        Recount(con);
         HunterscoreIn(con, h.Account, true);
         HunterscoreIn(theirs, to, true);
         var record = new JsonObject { ["mpHarvest"] = new JsonObject { ["kill"] = h.Kill, ["species"] = h.Species, ["from"] = h.Account, ["to"] = to, ["newKill"] = kill, ["gms"] = gms } };

@@ -101,7 +101,6 @@
   <data name="Settings.SeasonalEvents" xml:space="preserve"><value>Sezónní události</value></data>
   <data name="Events.Info" xml:space="preserve"><value>Dokud probíhá sezónní událost, komunitní server přidává do hry její zvířata a launcher zobrazuje její obrázky. Vypněte to, pokud chcete hrát bez události. Změna se projeví při dalším spuštění hry.</value></data>
   <data name="Events.Play" xml:space="preserve"><value>Hrát sezónní události</value></data>
-  <data name="Events.Off" xml:space="preserve"><value>Událost je pro vás vypnutá: vaše lovy nemají nic z jejího obsahu. Zapněte „Hrát sezónní události“ a připojíte se od příštího lovu.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Nastavení se nepodařilo uložit. Zkuste to znovu.</value></data>
   <data name="Addons.Title" xml:space="preserve"><value>Doplňky</value></data>
   <data name="Addons.NextStart" xml:space="preserve"><value>Změna se projeví od příštího spuštění hry.</value></data>
@@ -113,47 +112,13 @@
   <data name="Events.Locked" xml:space="preserve"><value>Tuto událost nelze vypnout.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Otevřít událost {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Otevřít</value></data>
-  <data name="Events.Until" xml:space="preserve"><value>do {0}</value></data>
-  <data name="Events.halloween.Rule" xml:space="preserve"><value>Lovte Halloween Feral Hogs na kterékoli rezervaci, sami nebo s přáteli: každé prase se počítá celé komunitě. Kdo uloví {0} prasat, získá nárok na komunitní ceny, které se udělují na konci události.</value></data>
-  <data name="Events.CommunityTitle" xml:space="preserve"><value>Cíl komunity</value></data>
-  <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Komunita: {0} prasat · {1} do další úrovně</value></data>
-  <data name="Events.AllReached" xml:space="preserve"><value>Všechny ceny jsou splněny! Udělují se na konci události.</value></data>
-  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Odměna úrovně {0}: {1} prasat, {2} em$, lucerna</value></data>
-  <data name="Events.TierReached" xml:space="preserve"><value>dosaženo</value></data>
-  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Vaše skóre: {0} prasat · {1} do kvalifikace</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Máte nárok na komunitní ceny!</value></data>
-  <data name="Events.Board" xml:space="preserve"><value>Žebříček</value></data>
-  <data name="Events.YourRank" xml:space="preserve"><value>Vaše pořadí: {0}</value></data>
-  <data name="Events.NoRank" xml:space="preserve"><value>Zatím nejste v žebříčku.</value></data>
   <data name="Events.Competitions" xml:space="preserve"><value>Soutěže</value></data>
   <data name="Events.CompEnds" xml:space="preserve"><value>Končí {0}</value></data>
-  <data name="Events.CompStarts" xml:space="preserve"><value>Začíná {0}</value></data>
-  <data name="Events.CompOwn" xml:space="preserve"><value>Vaše umístění: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Mise</value></data>
-  <data name="Events.halloween.Count" xml:space="preserve"><value>{0} prasat</value></data>
   <data name="Events.halloween.Ammo" xml:space="preserve"><value>V revírech události jediný zásah jinou než stříbrnou municí udělá z úlovku neetický (diskvalifikovaný), i u drobné zvěře a i když ho stříbro dorazí. Všechna posedlá zvířata, i kojot a jelenec černoocasý, zemřou jen po stříbrné ráně do srdce nebo hlavy, případně do obou plic. Po jiném zásahu mohou dlouho žít zraněná a těžce zasažené zůstane stát: dorazte ho ranou do srdce nebo hlavy.</value></data>
-  <data name="Events.Rule" xml:space="preserve"><value>Lovte zvířata události na kterékoli její rezervaci, sami nebo s přáteli: každý úlovek se počítá celé komunitě. Kdo nasbírá {0} úlovků, získá nárok na komunitní ceny, které se udělují na konci události.</value></data>
-  <data name="Events.CommunityLine" xml:space="preserve"><value>Komunita: {0} úlovků · {1} do další úrovně</value></data>
-  <data name="Events.OwnScore" xml:space="preserve"><value>Vaše skóre: {0} úlovků · {1} do kvalifikace</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Odměna úrovně {0}: {1} úlovků, {2} em$, trofej</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>odměna se neuděluje: byla dosažena vyšší úroveň</value></data>
-  <data name="Events.Count" xml:space="preserve"><value>{0} úlovků</value></data>
-  <data name="Events.PresentsTitle" xml:space="preserve"><value>Najděte dárky!</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>Na každé mapě leží dárky. Seberte jeden a hned vyplatí podle barvy.</value></data>
-  <data name="Events.PresentsLine" xml:space="preserve"><value>Komunita: nalezeno {0} dárků · do dalšího dárku zbývá {1}</value></data>
-  <data name="Events.PresentsAll" xml:space="preserve"><value>Všechny dárky jsou odemčeny!</value></data>
-  <data name="Events.PresentsOwn" xml:space="preserve"><value>Vaše dárky: {0} z {1} · ještě {2}, abyste získali podíl na dárcích</value></data>
-  <data name="Events.PresentsQualified" xml:space="preserve"><value>Vaše dárky: {0} · máte podíl na každém dárku, který komunita odemkne!</value></data>
-  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Odemčené dárky se vám přidají do inventáře, když lovíte; hra vám zobrazí zprávu, až jeden dorazí.</value></data>
-  <data name="Events.GiftLocked" xml:space="preserve"><value>Zamčeno</value></data>
-  <data name="Events.GiftNext" xml:space="preserve"><value>Další</value></data>
-  <data name="Events.GiftUnlocked" xml:space="preserve"><value>Odemčeno</value></data>
   <data name="Events.GiftReceived" xml:space="preserve"><value>Obdrženo</value></data>
-  <data name="Events.PresentsGifts" xml:space="preserve"><value>Každý lovec s {0} vlastními dárky dostane každý dárek, který komunita odemkne.</value></data>
   <data name="Events.Left" xml:space="preserve"><value>Zbývá {0}</value></data>
-  <data name="Events.LastDay" xml:space="preserve"><value>Poslední den: končí {0}</value></data>
-  <data name="Events.Where" xml:space="preserve"><value>Kde: {0}</value></data>
-  <data name="Events.AnimalsTitle" xml:space="preserve"><value>Vánoční zvířata</value></data>
   <data name="Events.Animal.reindeer" xml:space="preserve"><value>Vánoční sob</value></data>
   <data name="Events.Animal.clarice" xml:space="preserve"><value>Clarice</value></data>
   <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Vánoční liška: Krb</value></data>
@@ -164,13 +129,11 @@
   <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Vánoční los: Jinovatka</value></data>
   <data name="Events.Animal.roe" xml:space="preserve"><value>Vánoční srnec</value></data>
   <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Vánoční srnec: Zasněžený smrk</value></data>
-  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Zhruba {0} % samic soba</value></data>
-  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Zhruba {0} % lišek obecných</value></data>
-  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Zhruba {0} % rysů</value></data>
-  <data name="Events.Rarity.moose" xml:space="preserve"><value>Zhruba {0} % losů</value></data>
-  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Zhruba {0} % srnců</value></data>
-  <data name="Events.When" xml:space="preserve"><value>Lov může začít mezi {0} a {1}.</value></data>
-  <data name="Events.WhenAt" xml:space="preserve"><value>Lovy začínají v {0}.</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>{0} % samic soba</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>{0} % lišek obecných</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>{0} % rysů</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>{0} % losů</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>{0} % srnců</value></data>
   <data name="Events.christmas.Dailies" xml:space="preserve"><value>Každý den nová denní mise. Dokud trvají Vánoce, je každá denní mise vánoční, v lokalitách Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Splňte denní misi v 10 dnech během události a získejte trofej „Christmas 2026 Daily“.</value></data>
   <data name="Events.Colour.Red" xml:space="preserve"><value>Červený</value></data>
   <data name="Events.Colour.Green" xml:space="preserve"><value>Zelený</value></data>
@@ -178,13 +141,6 @@
   <data name="Events.Colour.Silver" xml:space="preserve"><value>Stříbrný</value></data>
   <data name="Events.Colour.Purple" xml:space="preserve"><value>Fialový</value></data>
   <data name="Events.Colour.Golden" xml:space="preserve"><value>Zlatý</value></data>
-  <data name="Events.christmas.Rule" xml:space="preserve"><value>Lovte Christmas Reindeer na rezervaci Hemmeldal, sami nebo s přáteli: každý sob se počítá celé komunitě. Kdo uloví {0} sobů, získá nárok na komunitní ceny, které se udělují na konci události.</value></data>
-  <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Komunita: {0} sobů · {1} do další úrovně</value></data>
-  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Vaše skóre: {0} sobů · {1} do kvalifikace</value></data>
-  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Odměna úrovně {0}: {1} sobů, {2} em$, trofej</value></data>
-  <data name="Events.christmas.Count" xml:space="preserve"><value>{0} sobů</value></data>
-  <data name="Events.Items" xml:space="preserve"><value>Předměty události v obchodě</value></data>
-  <data name="Events.AmmoOff" xml:space="preserve"><value>Chcete-li lovit běžná zvířata, vypněte „Hrát sezónní události“; platí to od vašeho příštího lovu. Ve hře pro více hráčů platí nastavení hostitele.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Probíhá událost: {0}, na: {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>všechny revíry</value></data>
   <data name="Event.Mark" xml:space="preserve"><value>Sezónní událost</value></data>
@@ -283,6 +239,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Myslivny:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Stany:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>V této oboře nemáte žádné stany. Stany, které v oboře postavíte, slouží jako přenosná startovní místa (spawn pointy) s přístupem k inventáři. Stany pořídíte v {0}obchodě{1}.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Zvířata:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Přiblížit</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Oddálit</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Mapa: tažením ji posunete, kolečkem myši nebo + / − přibližujete, šipkami posouváte</value></data>
@@ -404,6 +361,7 @@
   <data name="GameSettings.Windowed" xml:space="preserve"><value>V okně</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Vertikální synchronizace</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Rozlišení obrazovky</value></data>
+  <data name="GameSettings.PageSize" xml:space="preserve"><value>Velikost stránek ve hře</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
   <data name="GameSettings.Scene" xml:space="preserve"><value>Složitost scény</value></data>
   <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Určuje, jak daleko dohlédnete (nízká 220 m, střední 270 m, vysoká a velmi vysoká 320 m) a jak husté je rostlinstvo.</value></data>
@@ -700,6 +658,7 @@
   <data name="Mis.Objectives" xml:space="preserve"><value>Cíle</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Zbraně, které se počítají:</value></data>
   <data name="Mis.Placed" xml:space="preserve"><value>Zvíře pro tuto misi je v oboře {0}. Objeví se, když tam začne lov, zatímco je mise aktivní.</value></data>
+  <data name="Mis.Solo" xml:space="preserve"><value>Tato mise se počítá jen v lovech pro jednoho hráče.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>Pro odemčení mise {0} musíte dokončit tyto mise:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Obory</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Odměny</value></data>
@@ -1001,6 +960,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>Tohoto hráče jste zablokovali: zprávy, které vám pošle, se nedoručí.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Nahlásit</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Nahlášeno. Provozovatel tohoto serveru zprávu přečte.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Nahlásit tuto zprávu?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Důvod (nepovinný)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Neuvedeno</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Spam nebo reklama</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Urážky nebo obtěžování</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Vyhrožování</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Jiný</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Na oznámení od serveru nelze odpovídat.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Nastavení účtu</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Avatar</value></data>
@@ -1713,7 +1679,7 @@
   <data name="Data.Helpers.Text" xml:space="preserve"><value>Naši poskytovatelé hostingu, sítě, úložiště a sledování chyb. Data zpracovávají jen pro nás.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Jak dlouho se uchovávají</value></data>
   <data name="Data.Keep.Text" xml:space="preserve"><value>Dokud je nesmažete. Údaje o připojení, zabezpečení a chybách se automaticky mažou po několika týdnech, nejpozději po třech měsících, pokud se neuchovávají z bezpečnostních důvodů (například zákaz).</value></data>
-  <data name="Data.Keep.Holds" xml:space="preserve"><value>Provozovatel může vést bezpečnostní záznam o Steam ID: zablokování, nebo sledování (hold), kterým hlídá účet kvůli zneužití, aniž by ho zablokoval. Záznam o sledování tvoří Steam ID, čas a důvod provozovatele; zůstane, dokud ho provozovatel nezruší, a zůstane i po smazání účtu. U sledovaného účtu dostává soukromý kanál upozornění provozovatele řádek za každé přihlášení, spuštění hry a vyhledání profilu s účtem, časem a IP adresou; tyto zprávy se nemažou po 14 ani 30 dnech, zůstanou, dokud je provozovatel nesmaže.</value></data>
+  <data name="Data.Keep.Holds" xml:space="preserve"><value>Provozovatel může vést bezpečnostní záznam o Steam ID: zablokování, nebo sledování (hold), kterým hlídá účet kvůli zneužití, aniž by ho zablokoval. Záznam o sledování tvoří Steam ID, čas, důvod provozovatele a jeho datované poznámky; zůstane, dokud ho provozovatel nezruší, a zůstane i po smazání účtu. U sledovaného účtu dostává soukromý kanál upozornění provozovatele řádek s účtem a jeho jménem za každé přihlášení, spuštění hry a vyhledání profilu (s časem a IP adresou), za každou žádost o přejmenování (s novým jménem), za žádost o archivovaný profil, která čeká na provozovatele (se jménem, ID a skóre toho profilu, odkazem na profil na Steamu, údajem, zda byla obnovena záloha, a daty dřívějšího zablokování, které bylo zrušeno), a po každém lovu, a znovu, pokud ten lov po svém řádku pokračuje (s oborou, číslem lovu, časem jeho konce a dobou trvání, usmrcenými a ulovenými zvířaty, vyplacenými gm$, nejlepší trofejí a náznaky neobvyklých hodnot, které vznikají porovnáním lovu s lovy ostatních hráčů a z toho, odkud a kdy se střílelo). Pokud je smazán sledovaný nebo zablokovaný účet, nebo se jeho smazání nezdaří, soukromý kanál upozornění provozovatele dostane řádek s číslem účtu. Žádná z těchto zpráv se nemaže po 14 ani 30 dnech: zůstanou, dokud je provozovatel nesmaže. Na rozdíl od toho, co je uvedeno výše, si provozovatel ponechá archiv údajů takového účtu, včetně jeho obrázků, zipů záloh a propojeného Discord ID, jako důkaz, dokud ho provozovatel nesmaže, a to i po zrušení sledování.</value></data>
   <data name="Data.Keep.Bounty" xml:space="preserve"><value>Pokud bylo některé vaše hlášení chyby odměněno, uchováme si jeho zakódovanou značku, aby se nemohlo odměnit dvakrát. Značka neobsahuje účet, jméno ani částku a bez tajného klíče serveru se nedá převést zpět na hlášení.</value></data>
   <data name="Data.Keep.Terms" xml:space="preserve"><value>Údaje potřebné k řešení porušení Podmínek použití mohou být po smazání uchovány, a to výhradně pro provozovatele.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Prohlížeč se otevřel. Přihlaste se tam přes Steam.</value></data>
@@ -1964,6 +1930,7 @@ Používá víc grafické paměti než běžný renderer. Vypněte, pokud obraz 
 Celá obrazovka: hra má obrazovku jen pro sebe. Přepnutí jinam trvá déle.
 V okně: hra běží v běžném okně.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Kolik pixelů hra kreslí a kolikrát za sekundu se obrazovka obnoví. Nižší rozlišení běží rychleji, ale obraz je méně ostrý.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Zvětší vlastní stránky hry: inventář, mise, mapu, možnosti, trofejní myslivnu, hodnocení úlovků a načítací obrazovku. Pohled při lovu a zobrazení na obrazovce se nemění. V malém okně hry se stránky zvětší jen tak, aby zůstaly celé. Platí od příštího spuštění hry.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Nastaví najednou složitost scény, kvalitu textur a kvalitu stínů. Nižší běží rychleji, vyšší vypadá lépe.
 Vlastní: všechny tři jsou nastavené zvlášť v pokročilých nastaveních.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Vzdálenosti a váhy ve hře, launcheru a na webu: metry a kilogramy, nebo yardy a libry.</value></data>
@@ -2055,6 +2022,7 @@ Vypnuto: launcher ji spustí přímo.</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Kvalifikovaní rekruti: {0} · další úroveň odměny: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Kvalifikovaní rekruti: {0} · všechny úrovně odměn dosaženy</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Kvalifikovaní rekruti: {0}</value></data>
+  <data name="Referral.LevelsCount" xml:space="preserve"><value>Započítáno do úrovní: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Máte kód od přítele?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Kód pozvánky</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Zadat kód</value></data>
@@ -2499,51 +2467,218 @@ Vypnuto: launcher ji spustí přímo.</value></data>
   <data name="Card.Shadow" xml:space="preserve"><value>Stín textu</value></data>
   <data name="Card.Drag" xml:space="preserve"><value>Přetáhněte kartu po obrázku nebo ji posouvejte šipkami.</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>Kartu se nepodařilo uložit nebo stáhnout. Zkuste to prosím znovu.</value></data>
-  <data name="Events.AllChances" xml:space="preserve"><value>Všechny šance</value></data>
-  <data name="Events.AllComps" xml:space="preserve"><value>Všech {0} soutěží</value></data>
   <data name="Events.AllMaps" xml:space="preserve"><value>Všechny mapy</value></data>
-  <data name="Events.AllObjectives" xml:space="preserve"><value>Všech {0} úkolů</value></data>
-  <data name="Events.AnimalsLede" xml:space="preserve"><value>Zvláštní zvířata žijí na mapách události. Šance se počítá z jedinců daného druhu.</value></data>
-  <data name="Events.CompWhole" xml:space="preserve"><value>Celá událost</value></data>
-  <data name="Events.GiftAt" xml:space="preserve"><value>Také dar pro komunitu při {0} dárcích</value></data>
-  <data name="Events.GiftsTitle" xml:space="preserve"><value>Dary komunity</value></data>
-  <data name="Events.HideDone" xml:space="preserve"><value>{0} splněných úkolů · skrýt</value></data>
-  <data name="Events.ShowDone" xml:space="preserve"><value>{0} splněných úkolů · zobrazit</value></data>
-  <data name="Events.HighestOnly" xml:space="preserve"><value>Vyplácí se jen nejvyšší dosažený stupeň, ne součet stupňů.</value></data>
-  <data name="Events.LiveComps" xml:space="preserve"><value>Probíhající soutěže</value></data>
-  <data name="Events.MissionNo" xml:space="preserve"><value>Mise {0}</value></data>
-  <data name="Events.MyCampaign" xml:space="preserve"><value>Kampaň</value></data>
-  <data name="Events.MyEvent" xml:space="preserve"><value>Moje událost</value></data>
-  <data name="Events.MyNone" xml:space="preserve"><value>zatím nic</value></data>
-  <data name="Events.christmas.MyCount" xml:space="preserve"><value>Soby</value></data>
-  <data name="Events.halloween.MyCount" xml:space="preserve"><value>Prasata</value></data>
-  <data name="Events.MyCount" xml:space="preserve"><value>Úlovky</value></data>
   <data name="Events.DailyDays" xml:space="preserve"><value>{0} z {1} dnů</value></data>
-  <data name="Events.MyQualified" xml:space="preserve"><value>kvalifikován</value></data>
   <data name="Events.CompEndsIn" xml:space="preserve"><value>Končí za {0}</value></data>
-  <data name="Events.CoatChance" xml:space="preserve"><value>Nejvzácnější – {0}: {1} %</value></data>
-  <data name="Events.TopThree" xml:space="preserve"><value>Nejlepší tři</value></data>
-  <data name="Events.MyPresents" xml:space="preserve"><value>Dárky</value></data>
-  <data name="Events.MyReward" xml:space="preserve"><value>Odměna nyní</value></data>
+  <data name="Events.NavPresents" xml:space="preserve"><value>Dárky</value></data>
   <data name="Events.Of" xml:space="preserve"><value>{0} z {1}</value></data>
+  <data name="Events.HuntNow" xml:space="preserve"><value>Lovit teď</value></data>
+  <data name="Events.NavCampaign" xml:space="preserve"><value>Kampaň</value></data>
+  <data name="Events.BestPlace" xml:space="preserve"><value>nejlepší místo: {0}</value></data>
+  <data name="Events.StartHours" xml:space="preserve"><value>Začněte lov mezi {0} a {1} herního času</value></data>
+  <data name="Events.StartAt" xml:space="preserve"><value>Začněte lov v {0} herního času</value></data>
+  <data name="Events.Settings" xml:space="preserve"><value>Nastavení události</value></data>
+  <data name="Events.OffHint" xml:space="preserve"><value>Vypněte, chcete-li od příštího lovu lovit běžná zvířata. Ve hře více hráčů platí nastavení hostitele.</value></data>
+  <data name="Events.OffShort" xml:space="preserve"><value>Událost máte vypnutou.</value></data>
+  <data name="Events.CampaignLede" xml:space="preserve"><value>Sami nebo s přáteli.</value></data>
+  <data name="Events.YourHunt" xml:space="preserve"><value>Váš lov</value></data>
+  <data name="Events.Won" xml:space="preserve"><value>Vyhráli jste {0}</value></data>
+  <data name="Events.Win" xml:space="preserve"><value>Získáte {0}</value></data>
+  <data name="Events.PaidAtEnd" xml:space="preserve"><value>Vyplácí se po skončení události</value></data>
+  <data name="Events.TopHunters" xml:space="preserve"><value>Nejlepší lovci</value></data>
+  <data name="Events.AllTiers" xml:space="preserve"><value>Všechny stupně dosaženy</value></data>
+  <data name="Events.SoFar" xml:space="preserve"><value>zatím {0}</value></data>
+  <data name="Events.Reached" xml:space="preserve"><value>Dosaženo</value></data>
+  <data name="Events.PickUp" xml:space="preserve"><value>Sbírejte dárkové krabice na libovolné mapě</value></data>
+  <data name="Events.PickUpOn" xml:space="preserve"><value>Sbírejte dárkové krabice v {0}</value></data>
+  <data name="Events.PaysAtOnce" xml:space="preserve"><value>Každá vyplácí hned.</value></data>
+  <data name="Events.YourPresents" xml:space="preserve"><value>Vaše dárky</value></data>
+  <data name="Events.ColourPays" xml:space="preserve"><value>Kolik vyplácí každá barva</value></data>
+  <data name="Events.CommunityPresents" xml:space="preserve"><value>Komunitní dárky</value></data>
+  <data name="Events.GetEvery" xml:space="preserve"><value>Dostanete všechny komunitní dárky</value></data>
+  <data name="Events.GotEvery" xml:space="preserve"><value>Dostali jste všechny komunitní dárky</value></data>
+  <data name="Events.GiftsArrive" xml:space="preserve"><value>Dárky přicházejí do inventáře během lovu.</value></data>
+  <data name="Events.MissionsTitle" xml:space="preserve"><value>Splňte mise</value></data>
+  <data name="Events.MissionsDone" xml:space="preserve"><value>Splnili jste mise</value></data>
+  <data name="Events.Next" xml:space="preserve"><value>Další</value></data>
+  <data name="Events.AlsoGet" xml:space="preserve"><value>Dostanete také</value></data>
+  <data name="Events.AlsoGot" xml:space="preserve"><value>Dostali jste také</value></data>
+  <data name="Events.MissionTrophy" xml:space="preserve"><value>Trofej za mise</value></data>
+  <data name="Events.DaysLabel" xml:space="preserve"><value>Dny s denní misí</value></data>
+  <data name="Events.Today" xml:space="preserve"><value>Dnes: {0} v {1}, {2}</value></data>
+  <data name="Events.RewardPerDay" xml:space="preserve"><value>Odměna za den v gm$</value></data>
+  <data name="Events.OpenDaily" xml:space="preserve"><value>Otevřít denní mise</value></data>
+  <data name="Events.CompTitle" xml:space="preserve"><value>Překonejte třetí místo a vyhrajte cenu</value></data>
+  <data name="Events.CompLede" xml:space="preserve"><value>Počítá se každý úlovek, který vyhovuje.</value></data>
+  <data name="Events.CompRunning" xml:space="preserve"><value>Právě probíhají</value></data>
+  <data name="Events.CompLater" xml:space="preserve"><value>Nadcházející a ukončené</value></data>
+  <data name="Events.ColCompetition" xml:space="preserve"><value>Soutěž</value></data>
+  <data name="Events.ColThird" xml:space="preserve"><value>Třetí místo</value></data>
+  <data name="Events.ColPrizeEm" xml:space="preserve"><value>Cena za 1 / 2 / 3, v em$</value></data>
+  <data name="Events.ColPrize" xml:space="preserve"><value>Cena za 1 / 2 / 3</value></data>
+  <data name="Events.ColEnds" xml:space="preserve"><value>Končí za</value></data>
+  <data name="Events.ColWhat" xml:space="preserve"><value>Co se počítá</value></data>
+  <data name="Events.ColDate" xml:space="preserve"><value>Datum</value></data>
+  <data name="Events.ColResult" xml:space="preserve"><value>Cena nebo výsledek</value></data>
+  <data name="Events.EndsInAfter" xml:space="preserve"><value>končí za {0}</value></data>
+  <data name="Events.StartsOn" xml:space="preserve"><value>začíná {0}</value></data>
+  <data name="Events.EndedOn" xml:space="preserve"><value>skončila {0}</value></data>
+  <data name="Events.Pair" xml:space="preserve"><value>{0}, {1}</value></data>
+  <data name="Events.PlaceValue" xml:space="preserve"><value>{0} místo, {1}</value></data>
+  <data name="Events.YouCame" xml:space="preserve"><value>Obsadili jste {0} místo: {1}</value></data>
+  <data name="Events.YouCameOnly" xml:space="preserve"><value>Obsadili jste {0} místo</value></data>
+  <data name="Events.PickMap" xml:space="preserve"><value>Vyberte mapu a uvidíte její zvířata</value></data>
+  <data name="Events.MapsLabel" xml:space="preserve"><value>Mapa</value></data>
+  <data name="Events.Chances" xml:space="preserve"><value>Šance</value></data>
+  <data name="Events.ChanceNote" xml:space="preserve"><value>Šance je podíl daného zvířete na jeho mapách.</value></data>
+  <data name="Events.Classic" xml:space="preserve"><value>Klasické</value></data>
+  <data name="Events.Every.moose" xml:space="preserve"><value>každý los</value></data>
+  <data name="Events.Every.roe" xml:space="preserve"><value>veškerá srnčí zvěř</value></data>
+  <data name="Events.StoreNote" xml:space="preserve"><value>V prodeji po dobu trvání události.</value></data>
+  <data name="Events.AlsoMission" xml:space="preserve"><value>Také odměna za misi</value></data>
+  <data name="Events.AndGift" xml:space="preserve"><value>a komunitní dárek</value></data>
+  <data name="Events.AlsoGift" xml:space="preserve"><value>Také komunitní dárek</value></data>
+  <data name="Events.Ordinal.One" xml:space="preserve"><value>{0}.</value></data>
+  <data name="Events.Ordinal.Two" xml:space="preserve"><value>{0}.</value></data>
+  <data name="Events.Ordinal.Few" xml:space="preserve"><value>{0}.</value></data>
+  <data name="Events.Ordinal.Other" xml:space="preserve"><value>{0}.</value></data>
+  <data name="Events.CampaignTitle" xml:space="preserve"><value>Lovte zvířata události v {0}</value></data>
+  <data name="Events.CampaignTitleAnywhere" xml:space="preserve"><value>Lovte zvířata události</value></data>
+  <data name="Events.christmas.CampaignTitle" xml:space="preserve"><value>Lovte vánoční soby v {0}</value></data>
+  <data name="Events.christmas.CampaignTitleAnywhere" xml:space="preserve"><value>Lovte vánoční soby</value></data>
+  <data name="Events.halloween.CampaignTitle" xml:space="preserve"><value>Lovte halloweenská zdivočelá prasata v {0}</value></data>
+  <data name="Events.halloween.CampaignTitleAnywhere" xml:space="preserve"><value>Lovte halloweenská zdivočelá prasata</value></data>
+  <data name="Events.CommunityLabel" xml:space="preserve"><value>Zvířata komunity</value></data>
+  <data name="Events.christmas.CommunityLabel" xml:space="preserve"><value>Sobi komunity</value></data>
+  <data name="Events.YourLabel" xml:space="preserve"><value>Vaše zvířata</value></data>
+  <data name="Events.christmas.YourLabel" xml:space="preserve"><value>Vaši sobi</value></data>
+  <data name="Events.StoreTitle" xml:space="preserve"><value>Kupte si předměty události</value></data>
+  <data name="Events.christmas.StoreTitle" xml:space="preserve"><value>Kupte si vánoční předměty</value></data>
+  <data name="Events.halloween.StoreTitle" xml:space="preserve"><value>Kupte si halloweenské předměty</value></data>
+  <data name="Events.TrophyWon" xml:space="preserve"><value>Vyhráli jste trofej</value></data>
+  <data name="Events.christmas.TrophyWon" xml:space="preserve"><value>Vyhráli jste liščí trofej</value></data>
+  <data name="Events.Animals.One" xml:space="preserve"><value>{0} zvíře</value></data>
+  <data name="Events.Animals.Two" xml:space="preserve"><value>{0} zvířat</value></data>
+  <data name="Events.Animals.Few" xml:space="preserve"><value>{0} zvířata</value></data>
+  <data name="Events.Animals.Many" xml:space="preserve"><value>{0} zvířat</value></data>
+  <data name="Events.Animals.Other" xml:space="preserve"><value>{0} zvířat</value></data>
+  <data name="Events.christmas.Animals.One" xml:space="preserve"><value>{0} sob</value></data>
+  <data name="Events.christmas.Animals.Two" xml:space="preserve"><value>{0} sobů</value></data>
+  <data name="Events.christmas.Animals.Few" xml:space="preserve"><value>{0} sobi</value></data>
+  <data name="Events.christmas.Animals.Many" xml:space="preserve"><value>{0} sobů</value></data>
+  <data name="Events.christmas.Animals.Other" xml:space="preserve"><value>{0} sobů</value></data>
+  <data name="Events.ToWin.One" xml:space="preserve"><value>Ještě {0} zvíře a vyhrajete {1}</value></data>
+  <data name="Events.ToWin.Two" xml:space="preserve"><value>Ještě {0} zvířat a vyhrajete {1}</value></data>
+  <data name="Events.ToWin.Few" xml:space="preserve"><value>Ještě {0} zvířata a vyhrajete {1}</value></data>
+  <data name="Events.ToWin.Many" xml:space="preserve"><value>Ještě {0} zvířat a vyhrajete {1}</value></data>
+  <data name="Events.ToWin.Other" xml:space="preserve"><value>Ještě {0} zvířat a vyhrajete {1}</value></data>
+  <data name="Events.christmas.ToWin.One" xml:space="preserve"><value>Ještě {0} sob a vyhrajete {1}</value></data>
+  <data name="Events.christmas.ToWin.Two" xml:space="preserve"><value>Ještě {0} sobů a vyhrajete {1}</value></data>
+  <data name="Events.christmas.ToWin.Few" xml:space="preserve"><value>Ještě {0} sobi a vyhrajete {1}</value></data>
+  <data name="Events.christmas.ToWin.Many" xml:space="preserve"><value>Ještě {0} sobů a vyhrajete {1}</value></data>
+  <data name="Events.christmas.ToWin.Other" xml:space="preserve"><value>Ještě {0} sobů a vyhrajete {1}</value></data>
+  <data name="Events.ToQualify.One" xml:space="preserve"><value>Ještě {0} zvíře ke kvalifikaci</value></data>
+  <data name="Events.ToQualify.Two" xml:space="preserve"><value>Ještě {0} zvířat ke kvalifikaci</value></data>
+  <data name="Events.ToQualify.Few" xml:space="preserve"><value>Ještě {0} zvířata ke kvalifikaci</value></data>
+  <data name="Events.ToQualify.Many" xml:space="preserve"><value>Ještě {0} zvířat ke kvalifikaci</value></data>
+  <data name="Events.ToQualify.Other" xml:space="preserve"><value>Ještě {0} zvířat ke kvalifikaci</value></data>
+  <data name="Events.christmas.ToQualify.One" xml:space="preserve"><value>Ještě {0} sob ke kvalifikaci</value></data>
+  <data name="Events.christmas.ToQualify.Two" xml:space="preserve"><value>Ještě {0} sobů ke kvalifikaci</value></data>
+  <data name="Events.christmas.ToQualify.Few" xml:space="preserve"><value>Ještě {0} sobi ke kvalifikaci</value></data>
+  <data name="Events.christmas.ToQualify.Many" xml:space="preserve"><value>Ještě {0} sobů ke kvalifikaci</value></data>
+  <data name="Events.christmas.ToQualify.Other" xml:space="preserve"><value>Ještě {0} sobů ke kvalifikaci</value></data>
+  <data name="Events.Raise.One" xml:space="preserve"><value>Ještě {0} zvíře a cena stoupne na {1}</value></data>
+  <data name="Events.Raise.Two" xml:space="preserve"><value>Ještě {0} zvířat a cena stoupne na {1}</value></data>
+  <data name="Events.Raise.Few" xml:space="preserve"><value>Ještě {0} zvířata a cena stoupne na {1}</value></data>
+  <data name="Events.Raise.Many" xml:space="preserve"><value>Ještě {0} zvířat a cena stoupne na {1}</value></data>
+  <data name="Events.Raise.Other" xml:space="preserve"><value>Ještě {0} zvířat a cena stoupne na {1}</value></data>
+  <data name="Events.christmas.Raise.One" xml:space="preserve"><value>Ještě {0} sob a cena stoupne na {1}</value></data>
+  <data name="Events.christmas.Raise.Two" xml:space="preserve"><value>Ještě {0} sobů a cena stoupne na {1}</value></data>
+  <data name="Events.christmas.Raise.Few" xml:space="preserve"><value>Ještě {0} sobi a cena stoupne na {1}</value></data>
+  <data name="Events.christmas.Raise.Many" xml:space="preserve"><value>Ještě {0} sobů a cena stoupne na {1}</value></data>
+  <data name="Events.christmas.Raise.Other" xml:space="preserve"><value>Ještě {0} sobů a cena stoupne na {1}</value></data>
+  <data name="Events.OfCount.One" xml:space="preserve"><value>{0} z {1} zvířete</value></data>
+  <data name="Events.OfCount.Two" xml:space="preserve"><value>{0} z {1} zvířat</value></data>
+  <data name="Events.OfCount.Few" xml:space="preserve"><value>{0} z {1} zvířat</value></data>
+  <data name="Events.OfCount.Many" xml:space="preserve"><value>{0} z {1} zvířat</value></data>
+  <data name="Events.OfCount.Other" xml:space="preserve"><value>{0} z {1} zvířat</value></data>
+  <data name="Events.christmas.OfCount.One" xml:space="preserve"><value>{0} z {1} soba</value></data>
+  <data name="Events.christmas.OfCount.Two" xml:space="preserve"><value>{0} z {1} sobů</value></data>
+  <data name="Events.christmas.OfCount.Few" xml:space="preserve"><value>{0} z {1} sobů</value></data>
+  <data name="Events.christmas.OfCount.Many" xml:space="preserve"><value>{0} z {1} sobů</value></data>
+  <data name="Events.christmas.OfCount.Other" xml:space="preserve"><value>{0} z {1} sobů</value></data>
+  <data name="Events.Needed.One" xml:space="preserve"><value>{0}, potřeba: {1}</value></data>
+  <data name="Events.Needed.Two" xml:space="preserve"><value>{0}, potřeba: {1}</value></data>
+  <data name="Events.Needed.Few" xml:space="preserve"><value>{0}, potřeba: {1}</value></data>
+  <data name="Events.Needed.Many" xml:space="preserve"><value>{0}, potřeba: {1}</value></data>
+  <data name="Events.Needed.Other" xml:space="preserve"><value>{0}, potřeba: {1}</value></data>
+  <data name="Events.PresentsCount.One" xml:space="preserve"><value>{0} dárek</value></data>
+  <data name="Events.PresentsCount.Two" xml:space="preserve"><value>{0} dárků</value></data>
+  <data name="Events.PresentsCount.Few" xml:space="preserve"><value>{0} dárky</value></data>
+  <data name="Events.PresentsCount.Many" xml:space="preserve"><value>{0} dárků</value></data>
+  <data name="Events.PresentsCount.Other" xml:space="preserve"><value>{0} dárků</value></data>
+  <data name="Events.PresentsOf.One" xml:space="preserve"><value>{0} z {1} dárku</value></data>
+  <data name="Events.PresentsOf.Two" xml:space="preserve"><value>{0} z {1} dárků</value></data>
+  <data name="Events.PresentsOf.Few" xml:space="preserve"><value>{0} z {1} dárků</value></data>
+  <data name="Events.PresentsOf.Many" xml:space="preserve"><value>{0} z {1} dárků</value></data>
+  <data name="Events.PresentsOf.Other" xml:space="preserve"><value>{0} z {1} dárků</value></data>
+  <data name="Events.PresentsToGet.One" xml:space="preserve"><value>Ještě {0} dárek a máte všechny komunitní dárky</value></data>
+  <data name="Events.PresentsToGet.Two" xml:space="preserve"><value>Ještě {0} dárků a máte všechny komunitní dárky</value></data>
+  <data name="Events.PresentsToGet.Few" xml:space="preserve"><value>Ještě {0} dárky a máte všechny komunitní dárky</value></data>
+  <data name="Events.PresentsToGet.Many" xml:space="preserve"><value>Ještě {0} dárků a máte všechny komunitní dárky</value></data>
+  <data name="Events.PresentsToGet.Other" xml:space="preserve"><value>Ještě {0} dárků a máte všechny komunitní dárky</value></data>
+  <data name="Events.PresentsUnlock.One" xml:space="preserve"><value>Ještě {0} dárek a odemkne se: {1}</value></data>
+  <data name="Events.PresentsUnlock.Two" xml:space="preserve"><value>Ještě {0} dárků a odemkne se: {1}</value></data>
+  <data name="Events.PresentsUnlock.Few" xml:space="preserve"><value>Ještě {0} dárky a odemkne se: {1}</value></data>
+  <data name="Events.PresentsUnlock.Many" xml:space="preserve"><value>Ještě {0} dárků a odemkne se: {1}</value></data>
+  <data name="Events.PresentsUnlock.Other" xml:space="preserve"><value>Ještě {0} dárků a odemkne se: {1}</value></data>
+  <data name="Events.ObjectivesToWin.One" xml:space="preserve"><value>Ještě {0} cíl a vyhrajete {1}</value></data>
+  <data name="Events.ObjectivesToWin.Two" xml:space="preserve"><value>Ještě {0} cílů a vyhrajete {1}</value></data>
+  <data name="Events.ObjectivesToWin.Few" xml:space="preserve"><value>Ještě {0} cíle a vyhrajete {1}</value></data>
+  <data name="Events.ObjectivesToWin.Many" xml:space="preserve"><value>Ještě {0} cílů a vyhrajete {1}</value></data>
+  <data name="Events.ObjectivesToWin.Other" xml:space="preserve"><value>Ještě {0} cílů a vyhrajete {1}</value></data>
+  <data name="Events.ObjectivesToFinish.One" xml:space="preserve"><value>Ještě {0} cíl do splnění mise</value></data>
+  <data name="Events.ObjectivesToFinish.Two" xml:space="preserve"><value>Ještě {0} cílů do splnění mise</value></data>
+  <data name="Events.ObjectivesToFinish.Few" xml:space="preserve"><value>Ještě {0} cíle do splnění mise</value></data>
+  <data name="Events.ObjectivesToFinish.Many" xml:space="preserve"><value>Ještě {0} cílů do splnění mise</value></data>
+  <data name="Events.ObjectivesToFinish.Other" xml:space="preserve"><value>Ještě {0} cílů do splnění mise</value></data>
+  <data name="Events.ObjectivesOf.One" xml:space="preserve"><value>{0} z {1} cíle</value></data>
+  <data name="Events.ObjectivesOf.Two" xml:space="preserve"><value>{0} z {1} cílů</value></data>
+  <data name="Events.ObjectivesOf.Few" xml:space="preserve"><value>{0} z {1} cílů</value></data>
+  <data name="Events.ObjectivesOf.Many" xml:space="preserve"><value>{0} z {1} cílů</value></data>
+  <data name="Events.ObjectivesOf.Other" xml:space="preserve"><value>{0} z {1} cílů</value></data>
+  <data name="Events.AnimalsIn.One" xml:space="preserve"><value>{0} zvíře v {1}</value></data>
+  <data name="Events.AnimalsIn.Two" xml:space="preserve"><value>{0} zvířat v {1}</value></data>
+  <data name="Events.AnimalsIn.Few" xml:space="preserve"><value>{0} zvířata v {1}</value></data>
+  <data name="Events.AnimalsIn.Many" xml:space="preserve"><value>{0} zvířat v {1}</value></data>
+  <data name="Events.AnimalsIn.Other" xml:space="preserve"><value>{0} zvířat v {1}</value></data>
+  <data name="Events.DaysToTrophy.One" xml:space="preserve"><value>Ještě {0} den do trofeje</value></data>
+  <data name="Events.DaysToTrophy.Two" xml:space="preserve"><value>Ještě {0} dní do trofeje</value></data>
+  <data name="Events.DaysToTrophy.Few" xml:space="preserve"><value>Ještě {0} dny do trofeje</value></data>
+  <data name="Events.DaysToTrophy.Many" xml:space="preserve"><value>Ještě {0} dní do trofeje</value></data>
+  <data name="Events.DaysToTrophy.Other" xml:space="preserve"><value>Ještě {0} dní do trofeje</value></data>
+  <data name="Events.christmas.DaysToTrophy.One" xml:space="preserve"><value>Ještě {0} den do liščí trofeje</value></data>
+  <data name="Events.christmas.DaysToTrophy.Two" xml:space="preserve"><value>Ještě {0} dní do liščí trofeje</value></data>
+  <data name="Events.christmas.DaysToTrophy.Few" xml:space="preserve"><value>Ještě {0} dny do liščí trofeje</value></data>
+  <data name="Events.christmas.DaysToTrophy.Many" xml:space="preserve"><value>Ještě {0} dní do liščí trofeje</value></data>
+  <data name="Events.christmas.DaysToTrophy.Other" xml:space="preserve"><value>Ještě {0} dní do liščí trofeje</value></data>
+  <data name="Events.TrophyNeeds.One" xml:space="preserve"><value>Trofej vyžaduje {0} den</value></data>
+  <data name="Events.TrophyNeeds.Two" xml:space="preserve"><value>Trofej vyžaduje {0} dní</value></data>
+  <data name="Events.TrophyNeeds.Few" xml:space="preserve"><value>Trofej vyžaduje {0} dny</value></data>
+  <data name="Events.TrophyNeeds.Many" xml:space="preserve"><value>Trofej vyžaduje {0} dní</value></data>
+  <data name="Events.TrophyNeeds.Other" xml:space="preserve"><value>Trofej vyžaduje {0} dní</value></data>
+  <data name="Events.christmas.TrophyNeeds.One" xml:space="preserve"><value>Liščí trofej vyžaduje {0} den</value></data>
+  <data name="Events.christmas.TrophyNeeds.Two" xml:space="preserve"><value>Liščí trofej vyžaduje {0} dní</value></data>
+  <data name="Events.christmas.TrophyNeeds.Few" xml:space="preserve"><value>Liščí trofej vyžaduje {0} dny</value></data>
+  <data name="Events.christmas.TrophyNeeds.Many" xml:space="preserve"><value>Liščí trofej vyžaduje {0} dní</value></data>
+  <data name="Events.christmas.TrophyNeeds.Other" xml:space="preserve"><value>Liščí trofej vyžaduje {0} dní</value></data>
   <data name="Events.OpenStore" xml:space="preserve"><value>Otevřít v obchodě</value></data>
-  <data name="Events.RewardItems" xml:space="preserve"><value>předměty</value></data>
-  <data name="Events.RewardNow" xml:space="preserve"><value>Odměna nyní: {0} em$ · jen nejvyšší stupeň</value></data>
-  <data name="Events.RewardNowShort" xml:space="preserve"><value>Odměna nyní: {0} em$</value></data>
-  <data name="Events.Setting" xml:space="preserve"><value>Nastavení</value></data>
-  <data name="Events.StoreLede" xml:space="preserve"><value>Předměty události, dokud trvá.</value></data>
   <data name="Events.TabAnimals" xml:space="preserve"><value>Zvířata</value></data>
-  <data name="Events.TabCampaign" xml:space="preserve"><value>Kampaň a dárky</value></data>
-  <data name="Events.TabOverview" xml:space="preserve"><value>Přehled</value></data>
   <data name="Events.TabStore" xml:space="preserve"><value>Obchod</value></data>
-  <data name="Events.ToNext" xml:space="preserve"><value>{0} do dalšího stupně</value></data>
-  <data name="Events.WhereTitle" xml:space="preserve"><value>Kde lovit</value></data>
   <data name="Events.Coat.midnight" xml:space="preserve"><value>Půlnoční</value></data>
   <data name="Events.Coat.nordic" xml:space="preserve"><value>Severský</value></data>
   <data name="Events.Coat.frost" xml:space="preserve"><value>Mráz</value></data>
   <data name="Events.Coat.royal" xml:space="preserve"><value>Královský</value></data>
   <data name="Events.Coat.common" xml:space="preserve"><value>Běžný</value></data>
   <data name="Events.Coat.clarice" xml:space="preserve"><value>Srst Clarice</value></data>
-  <data name="Events.Replaces.moose" xml:space="preserve"><value>Nahrazuje všechny losy na svých mapách</value></data>
-  <data name="Events.Replaces.roe" xml:space="preserve"><value>Nahrazuje všechny srnce na svých mapách</value></data>
 </root>

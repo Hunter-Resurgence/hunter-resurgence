@@ -21,7 +21,7 @@ public class MissionTextTests : StateTestBase, IAsyncLifetime
          "mission_groups": [{"id": 10, "title": "Deer Pack", "desc": "All the deer.", "missions": [12]}]}
         """;
 
-    static readonly Facts EventFacts = Facts.Parse("""
+    static readonly Facts EventFacts = Fixtures.FactsNotJudgingAmmo("""
         {"format": 1,
          "events": {"season": {"title": "Season", "missions": [11], "items": [], "community": [{"id": 1, "title": "Spot a Test Deer", "target": 40, "gm": 7, "em": 0}]}}}
         """);
@@ -49,14 +49,14 @@ public class MissionTextTests : StateTestBase, IAsyncLifetime
 
     protected override ValueTask StopServersAsync() => server.DisposeAsync();
 
-    State New(string db, MissionTexts texts, Facts? facts = null, bool season = false, byte[]? file = null)
+    State New(string db, MissionTexts texts, Facts? facts = null, byte[]? file = null)
     {
         var app = APP;
         foreach (var (key, value) in O(Definitions))
             app[key] = value!.DeepClone();
         app["locations"]![0]!["name"] = "Test Lodge";
         var s = new State(Path.Combine(tmp, db), Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: facts ?? EventFacts,
-                          seasonal: season ? new("season", "SEASON", [], Start, Start.AddDays(10)) : null)
+                          seasonal: new("season", "SEASON", [], Start, Start.AddDays(10)))  // the event mission 11 is there only while its event runs
         { Texts = texts, CatalogueFile = file };
         s.Clock = () => Start.ToUnixTimeSeconds() + 3600;
         return s;
@@ -132,7 +132,7 @@ public class MissionTextTests : StateTestBase, IAsyncLifetime
     [Fact]
     public void TestTheEventPanelShowsTheEventMissionsAndTheCommunityMissionsInTheLanguage()
     {
-        state = New("event.db", German, season: true);
+        state = New("event.db", German);
         var german = state.EventPanel(ME, "de_DE")!;
         var english = state.EventPanel(ME)!;
         Assert.Equal(("Erlege einen Testhirsch", "Erlege einen Testhirsch", "Entdecke einen Testhirsch"),
@@ -280,6 +280,7 @@ public class MissionTextTests : StateTestBase, IAsyncLifetime
             {
                 MissionTexts.Notice(language).Welcome, Skills.LevelUpText("tracking", "Deer", 2, language), Skills.LevelUpText("spotting", "Deer", 2, language),
                 MissionTexts.MissionDone(language, "T"), MissionTexts.ObjectiveDone(language, "T", "O"), MissionTexts.CommunityDone(language, "T"), MissionTexts.DailyDone(language, "T"),
+                MissionTexts.SpecialReward(language, "T"),
                 Maintenance.ToastText(language, 600, 0),  // the planned-downtime notice
             })
                 Assert.True(MissionTexts.ToastCanDraw(MissionTexts.ToastLetters(text)), $"{language}: {text}");
@@ -454,6 +455,17 @@ public class MissionTextTests : StateTestBase, IAsyncLifetime
         File.WriteAllText(Path.Combine(dir, "de.mt.json"), """{"m1.title": "Unser Testhirsch bei Nirgendwo-Teich", "m2.title": "Zweite"}""");
         var texts = MissionTexts.Load(dir);
         Assert.Equal(("Erlege einen Testhirsch bei Nirgendwo-Teich", "Zweite"), (texts.Text("de_DE", "m1.title", "x"), texts.Text("de", "m2.title", "x")));
+        // #2286: a text of the fix file, the listed half-translated originals, wins over the original's
+        File.WriteAllText(Path.Combine(dir, "de.fix.json"), """{"m1.title": "Ganz übersetzt"}""");
+        Assert.Equal("Ganz übersetzt", MissionTexts.Load(dir).Text("de", "m1.title", "x"));
+        // an empty text of the fix file, or a broken file, leaves the original's text
+        File.WriteAllText(Path.Combine(dir, "de.fix.json"), """{"m1.title": ""}""");
+        Assert.Equal("Erlege einen Testhirsch bei Nirgendwo-Teich", MissionTexts.Load(dir).Text("de", "m1.title", "x"));
+        File.WriteAllText(Path.Combine(dir, "de.fix.json"), "{ not json");
+        var said = new StringWriter();
+        Assert.Equal("Erlege einen Testhirsch bei Nirgendwo-Teich", MissionTexts.Load(dir, said).Text("de", "m1.title", "x"));
+        Assert.Contains("the original's texts stay", said.ToString());
+        File.WriteAllText(Path.Combine(dir, "de.fix.json"), """{"m1.title": "Ganz übersetzt"}""");
         var output = new StringWriter();
         Assert.Equal(0, MissionTextsTool.Run([dir, "todo"], output, output));
         Assert.DoesNotContain("m2.title", MissionTexts.ReadFile(Path.Combine(dir, "todo", "de.json")).Keys);

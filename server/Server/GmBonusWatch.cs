@@ -18,7 +18,7 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
         "discord_veteran_at", "steam_web_api_key", "steam_app_id", "cloudflare_api_token", "cloudflare_zone_id", "attestation", "attestation_service", "attestation_service_secret_file"];
 
     /// <summary>The keys read at each use from the settings in force (the state's, <see cref="Replay.Configure"/>, or <see cref="Replay.Game.Cfg"/>) that log no line of their own: a change is logged by name only (some hold a secret).</summary>
-    static readonly string[] Reread = ["addons", "event", "event_community_divisor", "all_licenses", "unlimited_ammo", "unlimited_fuel", "default_inventory_capacity", "playtime_since", "avatar_uploads", "avatar_uploads_dir", "images_dir",
+    static readonly string[] Reread = ["addons", "content_sign_in", "event", "event_community_divisor", "all_licenses", "unlimited_ammo", "unlimited_fuel", "default_inventory_capacity", "playtime_since", "avatar_uploads", "avatar_uploads_dir", "images_dir",
         "game_build", "link_discord", "review_webhook", "signup_webhook", "trophy_feed", "news_webhook", "upload_account_files", "upload_account_bytes", "upload_total_bytes", "upload_min_free_bytes", "picture_link_hosts",
         "geoip_file", "natpt_clients_file", "mission_texts_dir", "item_texts_dir", "page_texts_dir", "backup_store"];
 
@@ -76,6 +76,7 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
                 appliedEvent = "failed";  // stays when the refill throws: the next look sets the file's event again, also when the edit is taken back
                 state.SetSeasonal(SeasonalEvent.Parse(cfg["event"]));  // before the sales, which name it; new hunts only; refills event_counts when the campaign's rule changed
                 appliedEvent = eventText;
+                foreach (var line in state.EventMissionLines()) Log(line);
             }
             Apply("harvest_gm_bonus", "bonuses", cfg, state.LoadHarvestGmBonuses, ref applied);
             Apply("mission_reward_bonus", "mission bonuses", cfg, state.LoadMissionBonuses, ref appliedMissions);
