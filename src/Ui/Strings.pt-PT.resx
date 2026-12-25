@@ -405,6 +405,7 @@
   <data name="GameSettings.Windowed" xml:space="preserve"><value>Janela</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Sincronização vertical</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Resolução do ecrã</value></data>
+  <data name="GameSettings.PageSize" xml:space="preserve"><value>Tamanho das páginas no jogo</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
   <data name="GameSettings.Scene" xml:space="preserve"><value>Complexidade do cenário</value></data>
   <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Define a distância de visão (Baixo 220 m, Médio 270 m, Alto e Muito alto 320 m) e a densidade da vegetação.</value></data>
@@ -1972,6 +1973,7 @@ Utiliza mais memória de vídeo do que o renderizador normal. Desligue se a imag
 Ecrã inteiro: o jogo fica com o ecrã só para si. Mudar para outra janela demora mais.
 Janela: o jogo corre numa janela normal.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Quantos píxeis o jogo desenha e quantas vezes por segundo o ecrã atualiza. Uma resolução mais baixa corre mais depressa, mas é menos nítida.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Mostra maiores as páginas do próprio jogo: inventário, missões, mapa, opções, cabana de troféus, fichas de pontuação e a página de carregamento. A vista de caça e a informação no ecrã não mudam. Com um tamanho maior, as páginas longas deslizam. Numa janela de jogo pequena, as páginas só aumentam enquanto continuarem inteiras. Aplica-se a partir do próximo arranque do jogo.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Define em conjunto a complexidade do cenário, a qualidade das texturas e a das sombras. Mais baixo corre mais depressa, mais alto tem melhor aspeto.
 Personalizada: as três são definidas uma a uma nas definições avançadas.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Distâncias e pesos no jogo, no launcher e no site: metros e quilogramas, ou jardas e libras.</value></data>

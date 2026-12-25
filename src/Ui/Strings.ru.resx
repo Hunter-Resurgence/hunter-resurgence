@@ -405,6 +405,7 @@
   <data name="GameSettings.Windowed" xml:space="preserve"><value>В окне</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>V-Sync</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Разрешение экрана</value></data>
+  <data name="GameSettings.PageSize" xml:space="preserve"><value>Размер страниц в игре</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Гц)</value></data>
   <data name="GameSettings.Scene" xml:space="preserve"><value>Сложность ландшафта</value></data>
   <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Определяет, как далеко видно (низкая — 220 м, средняя — 270 м, высокая и очень высокая — 320 м), и насколько густая растительность.</value></data>
@@ -1972,6 +1973,7 @@
 Полный экран: экран занят только игрой. Переключение из неё занимает больше времени.
 В окне: игра идёт в обычном окне.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Сколько пикселей рисует игра и сколько раз в секунду обновляется экран. С низким разрешением игра идёт быстрее, но картинка менее чёткая.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Увеличивает страницы самой игры: инвентарь, задания, карту, настройки, зал трофеев, листы результатов и экран загрузки. Вид на охоте и информация на экране не меняются. При большем размере длинные страницы прокручиваются. В маленьком окне игры страницы увеличиваются лишь настолько, чтобы помещаться целиком. Действует со следующего запуска игры.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Задаёт вместе сложность ландшафта, качество текстур и качество теней. Ниже: игра идёт быстрее, выше: выглядит лучше.
 Своё: все три заданы по отдельности в дополнительных настройках.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Расстояния и вес в игре, лаунчере и на сайте: метры и килограммы или ярды и фунты.</value></data>

@@ -405,6 +405,7 @@
   <data name="GameSettings.Windowed" xml:space="preserve"><value>Pencereli</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Dikey Senkronizasyon</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Ekran Çözünürlüğü</value></data>
+  <data name="GameSettings.PageSize" xml:space="preserve"><value>Oyun içi sayfa boyutu</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
   <data name="GameSettings.Scene" xml:space="preserve"><value>Çevre Karmaşıklığı</value></data>
   <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Ne kadar uzağı görebileceğinizi (Düşük 220 m, Orta 270 m, Yüksek ve Çok Yüksek 320 m) ve bitki örtüsünün ne kadar sık olduğunu belirler.</value></data>
@@ -1972,6 +1973,7 @@ Normal işleyiciden daha fazla video belleği kullanır. Görüntü bozuksa veya
 Tam Ekran: ekran yalnızca oyuna aittir. Başka pencereye geçmek daha uzun sürer.
 Pencereli: oyun normal bir pencerede çalışır.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Oyunun kaç piksel çizdiği ve ekranın saniyede kaç kez yenilendiği. Düşük çözünürlük daha hızlı çalışır ama daha az net görünür.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Oyunun kendi sayfalarını büyütür: envanter, görevler, harita, seçenekler, trofe kulübesi, skor kartları ve yükleme ekranı. Av görüntüsü ve ekrandaki göstergeler değişmez. Daha büyük boyutta uzun sayfalar kaydırılır. Küçük bir oyun penceresinde sayfalar ancak tamamı sığacak kadar büyür. Oyunun bir sonraki açılışından itibaren geçerlidir.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Çevre karmaşıklığını, doku kalitesini ve gölge kalitesini birlikte ayarlar. Düşük daha hızlı çalışır, yüksek daha iyi görünür.
 Özel: üçü gelişmiş ayarlarda tek tek ayarlanmıştır.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Oyundaki, başlatıcıdaki ve sitedeki mesafe ve ağırlıklar: metre ve kilogram ya da yarda ve libre.</value></data>
