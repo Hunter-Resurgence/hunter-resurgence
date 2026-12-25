@@ -365,6 +365,8 @@ public sealed partial class State
         ["text"] = MissionTexts.ToastLetters(text), ["colour"] = COLOUR, ["destination"] = iconUrl, ["update"] = 3, ["timer"] = -1, ["type"] = 100,
     };
 
+    bool entriesStale;
+
     /// <summary>Sets the competitions from settings.json `competitions` (Settings.cs checked their shape): a species that is not in the catalogue, a client-side species that is not one of the rule's species (facts `client_species`), a coat
     /// or reserve the server does not know, an item id that is no weapon or a category no weapon of the catalogue is in is refused (InvalidDataException, naming the competition) and what is in force stays. Then, with
     /// <paramref name="fill"/>, `competition_entries` is filled again from every account's harvests when the definitions changed what counts (<see cref="FillCompetitions"/>), so a kill made before a definition counts.</summary>
@@ -375,10 +377,18 @@ public sealed partial class State
         try
         {
             if (fill) FillCompetitions(false);  // fills under the new list (the hook points read it from this state)
+            entriesStale = false;
         }
         catch
         {
-            competitions = previous;  // the fill was rolled back and its mark cleared, so the next read of the definitions fills the table again; the table and the list in force stay the previous ones, as the watcher's log says
+            competitions = previous;  // the list in force stays the previous one, as the watcher's log says
+            entriesStale = true;  // a harvest stored while the refill ran was counted by the other list: the next read of the definitions fills again, even when the mark is still there
+            try  // and so does the next start, when the database lets the mark go
+            {
+                using var con = Store.Open();
+                con.Exec("DELETE FROM aggregate_marks WHERE name = ?", CompetitionEntriesTable.Instance.Table);
+            }
+            catch (Microsoft.Data.Sqlite.SqliteException) { }
             throw;
         }
         CompetitionsJson = cfg?.ToJsonString();
@@ -425,16 +435,18 @@ public sealed partial class State
         };
 
     /// <summary>`competition_entries` filled again from every account's harvests under the definitions in force, outside the write lock and swapped in by one short transaction (<see cref="Aggregates.FillSwapped"/>), when its fingerprint differs from the one it was filled
-    /// under, or always with <paramref name="force"/>. Returns the milliseconds it took, null when nothing changed or another refill took over; logs it.</summary>
+    /// under, after a refill that failed, or always with <paramref name="force"/>. Returns the milliseconds it took, null when nothing changed or another refill of the same definitions took over; logs it. Throws InvalidOperationException
+    /// when another refill took over and the table is not marked with these definitions.</summary>
     public long? FillCompetitions(bool force)
     {
         using var con = Store.Open();
         var fingerprint = CompetitionEntriesTable.Instance.Fingerprint(con)!;
-        if (!force && con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = ?", CompetitionEntriesTable.Instance.Table) is string mark && mark == fingerprint)
+        bool Marked() => con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = ?", CompetitionEntriesTable.Instance.Table) is string mark && mark == fingerprint;
+        if (!force && !entriesStale && Marked())
             return null;
         var timer = Stopwatch.StartNew();
         if (Aggregates.FillSwapped(Store, CompetitionEntriesTable.Instance, fingerprint, log: Competitions.Count > 0) is null)  // emptying the table of a server without competitions is not worth a line
-            return null;  // another refill took over
+            return Marked() ? null : throw new InvalidOperationException("competition_entries: another refill took over");  // taken over by a fill of the same definitions: the table is what this one would have written
         if (Competitions.Count > 0)  // emptying the table of a server without competitions is not worth a line
             Console.WriteLine($"competition_entries: filled from every account's harvests in {timer.ElapsedMilliseconds} ms ({Competitions.Count} competitions)");
         return timer.ElapsedMilliseconds;
