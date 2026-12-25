@@ -32,7 +32,8 @@ The [website](website.md) (`src/Web/`) and the community server ([server.md](ser
 | `.github/workflows/virustotal.yml`, `.github/scripts/virustotal-notes.mjs` | after a release is published, scans the Setup and the update stub and launcher exe on VirusTotal and appends the result to the release notes ([VirusTotal scan](#virustotal-scan)) |
 | `.github/workflows/discord-release-threads.yml`, `.github/scripts/discord-release-threads.mjs` | after a launcher release is published or a server deploy succeeds, tells the Discord forum threads linked in the pull requests it ships, and the issues they close, that the fix is out, and resolves them ([Discord threads at release](#discord-threads-at-release)) |
 | `.github/workflows/ghcr-retention.yml` | every Monday (and by hand, a dry run unless told otherwise), deletes the old versions of the three image packages: it keeps the newest 20 tagged versions of each, `latest`, `staging` (the image [Staging](#staging) runs; it is not a deploy and takes no slot) and `buildcache`, and removes the rest and the untagged ones older than a week ([Rollback](#rollback)) |
-| `.github/workflows/codeql-caches.yml` | every 6 hours (and by hand), deletes the Actions caches `codeql-overlay-base-database-*` that CodeQL's default setup saves for every push to `main` (about 1 GB a day), except the newest per language, the only one CodeQL reads |
+| `.github/workflows/codeql.yml` | CodeQL's code scanning on every push to `main` (a newer push cancels the older scan), weekly, and by hand for one commit of `main`; not on pull requests. GitHub's default setup (Settings → Advanced Security → CodeQL analysis) must stay off: while it is on, GitHub refuses this workflow's results |
+| `.github/workflows/codeql-caches.yml` | every 6 hours (and by hand), deletes the Actions caches `codeql-overlay-base-database-*` that CodeQL saves for every push to `main` (about 1 GB a day), except the newest per language |
 | `.github/actions/setup-sdk/action.yml` | installs exactly the SDK of `global.json` for `ci`, `release` and `dependabot-locks`: it reads `sdk.version`, turns `rollForward` off in the runner's copy of `global.json` (never committed), runs `setup-dotnet` with that version and the NuGet package cache (keyed by every `packages.lock.json`) and prints `dotnet --version` |
 | `.github/actions/build-image/action.yml` | `docker buildx build` for the `docker*` jobs of `ci`, with the layer cache in the `buildcache` tag of the image's GHCR package (`ghcr.io/<owner>/<repo>-web:buildcache`, `-server`, `-natpt`): read by every run, written (all stages, `mode=max`) by a push to `main` only; a cache that cannot be read or written never fails the build. Every Docker Hub image the workflows use (BuildKit, the Dockerfiles' base images, the `docker run` images of `ci`) is pulled through `mirror.gcr.io`, because anonymous Docker Hub pulls are rate-limited per runner IP and hosted runners share IPs; the VPS pulls from Docker Hub itself |
 
@@ -218,6 +219,18 @@ git tag -a server-1.1.0 -m "What changed, one line per change"
 git push origin server-1.1.0
 ```
 
+<a id="code-scan-before-a-tag"></a>**No deploy and no launcher release without a successful code scan of exactly the tagged commit.** A newer push to `main` cancels the older scan, so the commit may have none. Before pushing a `server-*` or `v*` tag:
+
+```
+sha=$(git rev-parse server-1.1.0^{commit})
+gh api --paginate "repos/{owner}/{repo}/code-scanning/analyses?ref=refs/heads/main&tool_name=CodeQL&per_page=100" \
+  --jq ".[] | select(.commit_sha == \"$sha\" and .error == \"\") | \"\(.category) \(.results_count)\"" | sort -u
+```
+
+It must print six lines, each with the number of findings in that commit: `/language:actions`, `/language:c-cpp`, `/language:csharp`, `/language:javascript-typescript`, `/language:python` and `/language:rust`. When a number is not 0, look at the findings before tagging: the repository's Security page shows the state of `main`, where a later commit may have fixed them already.
+
+When a line is missing, scan that commit by hand, and ask again when the run is green: `gh workflow run codeql.yml --ref main -f sha=$sha`. The results of an older commit then count as the newest of `main` and can reopen or close alerts there, so scan the newest commit afterwards: `gh workflow run codeql.yml --ref main`.
+
 `git log server-1.0.0..main --oneline` lists what the next deploy takes. The run first checks, and fails without rolling anything out, that the tag has that form, that its commit is on `main` (a commit of an unmerged branch is refused), and that the `ci` run of that commit's push to `main` succeeded; a tag pushed while that `ci` still runs waits for it, up to 30 minutes. Deploys run one at a time, in the order the tags were pushed: push one tag at a time. Forks get no secrets. Then the deploy:
 
 1. builds the website and server images from that commit and pushes `ghcr.io/<owner>/<repo>-web:<sha>` and `-server:<sha>`, each also as `:latest`; the layers come from the `buildcache` tag that the `ci` run of the same commit on `main` wrote, so the log shows them `CACHED` and nothing is compiled again. The punch-through image is `-natpt:<natpt sha>`, where `<natpt sha>` is the last commit up to the tag that changed `server/natpt` (its whole build context): when GHCR has that tag already, nothing is built or pushed for it, so the image the host runs is the same image id and `docker compose up -d` leaves the `natpt` container running ([Punch-through server](#punch-through-server));
@@ -299,7 +312,7 @@ An image that any container uses stays, the [staging](#staging) stack's too (an 
 
 ## Rollback
 
-Tag an older commit of `main` with the next version and push it: `git tag -a server-1.1.1 <older sha> -m "Roll back to server-1.0.0"`. The deploy rolls that commit out like any other (its image is rebuilt from the commit). A tag is never moved or reused.
+Check the older commit's [code scan](#code-scan-before-a-tag), then tag it (a commit of `main`) with the next version and push it: `git tag -a server-1.1.1 <older sha> -m "Roll back to server-1.0.0"`. The deploy rolls that commit out like any other (its image is rebuilt from the commit). A tag is never moved or reused.
 
 **Rolling back to a commit from before the `deploy` environment (#2243):** a tag push runs the tagged commit's own `deploy.yml`, and an older one does not name the environment. Once the repository-level `DEPLOY_*` secrets are deleted, such a run reads none, ends green with the "not set" notice and deploys nothing, and the next deploy's range of changes starts at that tag, which shipped nothing. Roll back to such a commit by hand, with the command at the end of this section. That needs the commit's images to still exist (the newest 20 pushes are kept); when they are gone, put the three repository-level secrets back for that one tag run and delete them again afterwards.
 
