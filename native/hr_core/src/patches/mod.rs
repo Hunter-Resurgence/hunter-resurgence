@@ -16,6 +16,7 @@ pub mod confirm_score;
 pub mod content_folder;
 pub mod crash_redirect;
 pub mod day_end;
+pub mod dead_birds;
 pub mod decompression;
 pub mod device_lost;
 pub mod dog_answer;
@@ -232,6 +233,11 @@ pub fn apply_all(
         "mission_call",
         mission_call::MissionCall::KNOWN.apply(game),
     );
+    tell(
+        report,
+        "dead_birds",
+        dead_birds::DeadBirds::KNOWN.apply(game),
+    );
     if start.frameless {
         tell(
             report,
@@ -378,6 +384,7 @@ mod tests {
             coat_table::CoatTable,
             confirm_score::ConfirmScore,
             day_end::DayEnd,
+            dead_birds::DeadBirds,
             device_lost::DeviceLost,
             dog_answer::DogAnswer,
             empty_fetch::EmptyFetch,
@@ -427,7 +434,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 38);
+        assert_eq!(fixes.len(), 39);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
