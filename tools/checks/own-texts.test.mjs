@@ -58,7 +58,7 @@ test("the characters the game draws are the server's list for the notices", () =
   const letters = source.slice(source.indexOf('string ToastLetters('), source.indexOf('default: sb.Append(c)'));
   const theirs = new Map();
   for (const [, cases, body] of letters.matchAll(/^\s*case (.*?):(.*)break;\s*$/gm)) {
-    const other = body.match(/Append\((?:'((?:\\u[0-9A-Fa-f]{4}|\\.|[^'])+)'|"([^"]*)")\)/);
+    const other = body.match(/Append\((?:'(\\u[0-9A-Fa-f]{4}|\\.|[^'\\])'|"([^"]*)")\)/);
     const text = !other ? '' : other[1] === undefined ? other[2] : char(other[1]);
     for (const [, from, a, b, one] of cases.matchAll(new RegExp(`(>= ${literal} and <= ${literal})|${literal}`, 'g'))) {
       const [low, high] = from ? [char(a), char(b)] : [char(one), char(one)];
