@@ -283,6 +283,7 @@
   <data name="Launch.Lodges" xml:space="preserve"><value>Охотничьи домики:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Палатки:</value></data>
   <data name="Launch.NoTents" xml:space="preserve"><value>У вас нет палаток на этом охотугодье. Палатки, которые вы ставите на охотугодье, служат переносными точками возрождения и доступа к инвентарю. Палатки можно приобрести в {0}магазине{1}.</value></data>
+  <data name="Launch.Animals" xml:space="preserve"><value>Животные:</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Приблизить</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Отдалить</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Карта: перетаскивайте, чтобы сдвинуть; колесо мыши или + / − меняют масштаб; стрелки сдвигают карту</value></data>
@@ -1001,6 +1002,13 @@
   <data name="Msg.Blocked" xml:space="preserve"><value>Вы заблокировали этого игрока: его сообщения вам не доставляются.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Пожаловаться</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Жалоба отправлена. Оператор этого сервера прочитает сообщение.</value></data>
+  <data name="Msg.ReportTitle" xml:space="preserve"><value>Пожаловаться на это сообщение?</value></data>
+  <data name="Msg.ReportReason" xml:space="preserve"><value>Причина (необязательно)</value></data>
+  <data name="Msg.ReportNone" xml:space="preserve"><value>Не указана</value></data>
+  <data name="Msg.ReportSpam" xml:space="preserve"><value>Спам или реклама</value></data>
+  <data name="Msg.ReportAbuse" xml:space="preserve"><value>Оскорбления или травля</value></data>
+  <data name="Msg.ReportThreat" xml:space="preserve"><value>Угрозы</value></data>
+  <data name="Msg.ReportOther" xml:space="preserve"><value>Другое</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>На уведомления сервера здесь нельзя отвечать.</value></data>
   <data name="Set.Title" xml:space="preserve"><value>Настройки аккаунта</value></data>
   <data name="Set.TabAvatar" xml:space="preserve"><value>Аватар</value></data>

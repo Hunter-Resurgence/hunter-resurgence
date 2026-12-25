@@ -1217,6 +1217,9 @@ public sealed class Store
         con.Script("CREATE INDEX IF NOT EXISTS events_ts ON events (account_id, event, ts)");
         Aggregates.Migrate(con);  // schema 54 (#747), every start and guarded by its tables (not by the version), like the steps above: the per-player aggregates (`bests`, ...) are made and filled once
         con.Script(PrivateMessageTables);  // schema 55 (#1545), every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
+        // additive column (#1677), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: the reason code the player picked with a report (NULL: none, and every report before this column)
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('message_reports') WHERE name = 'reason'")! == 0)
+            con.Script("ALTER TABLE message_reports ADD COLUMN reason TEXT");
         Holds.Migrate(con);  // #1760, every start and guarded by its own IF NOT EXISTS and by the placeholder rows themselves (not by the version): the operator's holds, and the hand-written `held` claim rows turned into profile holds
         Locks.Migrate(con);  // the same, guarded by its own IF NOT EXISTS: the operator's account locks
         // #1402, once (the mark in `schema_marks` is keyed by the issue number, not a schema number; every start, guarded by it and not by the version): the loadout rows of the accounts that own more units of the loadout item

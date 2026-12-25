@@ -370,6 +370,18 @@ public sealed class MultiplayerPagesTests : UiContext
         Assert.Equal(["Lodge 1", "Lodge 2", "Host tent", "Host stand"], cut.FindAll("aside.preview .preview-map button.marker").Select(b => b.GetAttribute("aria-label")));
     }
 
+    // #1925: the host's decoys of one spot are one marker on both maps of a game
+    [Fact]
+    public void TheHostsDecoySpreadIsOneMarkerOnThePreviewMapAndOnTheJoinMap()
+    {
+        Services.AddSingleton<IServersService>(new Fake { Games = [Open with { Roster = [new("HostOne", 1500, 25.5, 75)] }], Answer = _ => new([new(-1, MarkerKind.Decoy, "Test Decoy", 50, 50, Only: true), new(-2, MarkerKind.Decoy, "Test Decoy", 50.05, 50, Only: true)]) });
+        var preview = Render<Servers>();
+        preview.WaitForAssertion(() => Assert.Equal(["Test Decoy x2"], preview.FindAll("aside.preview .preview-map button.marker").Select(b => b.GetAttribute("aria-label"))));
+
+        var join = Render<JoinMapModal>(p => p.Add(m => m.Server, Open));
+        join.WaitForAssertion(() => Assert.Equal(["Test Decoy x2"], join.FindAll("button.marker").Select(b => b.GetAttribute("aria-label"))));
+    }
+
     [Fact]
     public void AGameWhoseMapTheServerDoesNotGiveStillShowsItsPlayersAloneOnThePreviewMap()
     {

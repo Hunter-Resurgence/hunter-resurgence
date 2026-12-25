@@ -3042,7 +3042,7 @@ public sealed partial class State
     [
         ("tent", "Tent", TentDefine), ("caller", "Caller", new("ELECTRONIC_CALLER")), ("waterfowlblind", "Blind", new("WATERFOWL_BLIND")), ("groundblind", "Blind", new("GROUND_BLIND")),
         ("treestand", "Stand", new("TREE_STAND")), ("tripod", "Tripod", new("TRIPOD_STAND")), ("deployabletower", "Tower", new("DEPLOYABLE_HUNTING_TOWER")),
-        ("climbing", "Rope", new("CLIMBING_GEAR")),
+        ("climbing", "Rope", new("CLIMBING_GEAR")), ("decoy", "Decoy", new("_DECOY")),
     ];
 
     /// <summary>The map kind of a catalogue item (or an install definition), or null for an item the map does not show.</summary>
@@ -3058,7 +3058,7 @@ public sealed partial class State
         return null;
     }
 
-    /// <summary>`GET /account/placed`: the player's own placed tents, callers, blinds, stands, tripods, towers, climbing ropes and bait sites (barrels and feeders) that have a position and a reserve, `{items: [{id, reserve, kind, name, x, y}]}`: `id` the
+    /// <summary>`GET /account/placed`: the player's own placed tents, callers, blinds, stands, tripods, towers, climbing ropes, bait sites (barrels and feeders) and decoys that have a position and a reserve, `{items: [{id, reserve, kind, name, x, y}]}`: `id` the
     /// item's guid, `reserve` the web's number, `kind` one of <see cref="PlacedKinds"/>, `bait` (a bait barrel) or `feeder` (another bait site), `name` the catalogue's (else the kind's word), `x` and `y` percent of the reserve's
     /// map picture as in <see cref="LaunchCatalogue"/>. With `onlyReserve` (the web's number) the items of that reserve only.</summary>
     public JsonObject PlacedItems(long account, long? onlyReserve = null)
@@ -3592,7 +3592,7 @@ public sealed partial class State
     JsonObject HarvestPageOf(JsonObject e3, JsonObject spawn, JsonNode? expeditionId, JsonNode? reserveId, JsonNode? score, string? scoreType) => new()
     {
         // ponytail: source of `holed` unknown
-        ["antlers_score_percentage"] = C(e3["antlers_score_percentage"]), ["antlers_seed"] = C(e3["antlers_seed"]),
+        ["antlers_score_percentage"] = C(e3["antlers_score_percentage"]), ["antlers_seed"] = UsableAntlerSeed(e3["antlers_seed"]) ? C(e3["antlers_seed"]) : FallbackAntlerSeed,  // the kill and its event keep what the client sent
         ["base_texture"] = C(e3["base_texture"]), ["expedition_id"] = C(expeditionId),
         ["expedition_is_closed"] = false, ["fur_texture"] = C(e3["fur_texture"]), ["gender"] = C(spawn["gender"]),
         ["holed"] = 0, ["is_skull"] = false, ["reserve_id"] = C(reserveId), ["scale"] = C(e3["scale"]),
@@ -3624,9 +3624,15 @@ public sealed partial class State
         using var con = Con(account);
         var row = con.Rows("SELECT body FROM harvests WHERE account_id = $a AND kill_id = ?", killId).FirstOrDefault();
         if (row is null)
-            return Online ? RowReply(account, "trophies", "/game/user/harvest", killId.ToString()) : null;
+        {
+            // a restored harvest record is the player's file, sent as it is but for the seed (#1946)
+            if (!Online || Restored(account, "trophies", "/game/user/harvest", killId.ToString()).FirstOrDefault() is not { } saved) return null;
+            if (saved is JsonObject restored) FixAntlerSeed(restored);
+            return Py.DumpBytes(saved);
+        }
         var page = Parse(row[0]);
         page.Remove(ContentKey);  // the operator's record, not the game's page
+        FixAntlerSeed(page);
         return Py.DumpBytes(AsTypical(page));
     }
 
