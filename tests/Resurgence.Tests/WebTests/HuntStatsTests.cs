@@ -29,7 +29,7 @@ public sealed class HuntStatsTests : UiContext
     {
         var hunt = Hunt() with { CollectableTypes = [new("Chanterelle", 2, 25.4, 14.2, "mushroom"), new("Gold Egg", 1, 3, 3, "easter_egg"), new("Fat Skull", 1, 20, 20, "skull"), new("Old Coin", 1, 1, 1, "artifact"), new("Shell", 4, 7.4, 3, ""), new("Empty Egg", 1, 0, 0, "easter_egg")] };
         var rows = Show(hunt).FindAll("table.tbl-c tbody tr").Select(r => r.QuerySelectorAll("td").Skip(1).Select(c => c.TextContent).ToArray()).ToArray();
-        Assert.Equal([["Chanterelle", "2", "25g / 0.90oz", "14g / 0.50oz"], ["Empty Egg", "1", "0 points", "--"], ["Fat Skull", "1", "20 points (Rare)", "20"], ["Gold Egg", "1", "3 points", "--"], ["Old Coin", "1", "--", "1y"], ["Shell", "4", "7", "3"]], rows);
+        Assert.Equal([["Chanterelle", "2", "25g / 0.90oz", "14g / 0.50oz"], ["Gold Egg", "1", "3 points", "--"], ["Fat Skull", "1", "20 points (Rare)", "20"], ["Old Coin", "1", "--", "1y"], ["Shell", "4", "7", "3"], ["Empty Egg", "1", "0 points", "--"]], rows);
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public sealed class HuntStatsTests : UiContext
     {
         var carcass = new Kill(5, "Elk", "Rifle A", "Ammo Type 1", 0, 0, 250, Start.AddMinutes(20), Carcass: true);
         var page = Show(Hunt(kills: carcass));
-        Assert.Contains("Carcass left by wolves: does not count as a harvest.", Assert.Single(page.FindAll("section.kill")).TextContent);
+        Assert.Contains("Found carcass: does not count as a harvest.", Assert.Single(page.FindAll("section.kill")).TextContent);
         Assert.Contains("No confirmed kills during this expedition.", page.Markup);
     }
 

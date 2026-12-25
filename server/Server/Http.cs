@@ -116,7 +116,7 @@ public sealed record Reply(int Status, List<(string Name, string Value)> Headers
 /// (keys only, never values). Telemetry (the "sink" replies of the telemetry host) is kept whole, bodies cut at 64 KB, in
 /// telemetry.jsonl: trackPlayerDeath's death_type and trackShoot's organ data are only there. crashHost: the one sink whose requests
 /// are not kept there (they are the crash reports, kept per account by <see cref="CrashReports"/>); null: it is kept like the others.</summary>
-public sealed class RequestLog(bool console, string? missesPath, string? telemetryPath = null, string? crashHost = null, Store? store = null)
+public sealed class RequestLog(bool console, string? missesPath, string? telemetryPath = null, string? crashHost = null, Store? store = null, string? webHost = null)
 {
     readonly Lock gate = new();
     readonly PageBursts bursts = new();
@@ -128,7 +128,8 @@ public sealed class RequestLog(bool console, string? missesPath, string? telemet
     {
         Replied?.Invoke(r, reply);
         // a pending sign-in poll comes about once a second: no console line (the poll that completes, and errors, still get one)
-        var show = console && !(r.Path.StartsWith("/auth/link/", StringComparison.Ordinal) && reply.Status == 200 && Encoding.UTF8.GetString(reply.Body).Contains("pending"));
+        // successful polls of the launcher and the website were most of the journal (#1895): no line for those either
+        var show = console && !IsQuietPoll(r, reply.Status) && !(r.Path.StartsWith("/auth/link/", StringComparison.Ordinal) && reply.Status == 200 && Encoding.UTF8.GetString(reply.Body).Contains("pending"));
         JsonObject? line = null;
         if (reply.Source == "miss" && missesPath != null && !ServerApp.IsLocalOrigin(r.Header("Origin")))  // Swagger UI is not the client
             line = new JsonObject
@@ -174,6 +175,9 @@ public sealed class RequestLog(bool console, string? missesPath, string? telemet
                 File.AppendAllText(telemetryPath!, Py.Dumps(tele) + Environment.NewLine, new UTF8Encoding(false));
         }
     }
+
+    bool IsQuietPoll(Req r, int status) => status is 200 or 304 && r.Method is "GET" or "HEAD" && r.Host == webHost
+        && r.Path is "/auth/me" or "/account/friends" or "/account/messages" or "/account/events" or "/account/donate" or "/stats/online";
 
     /// <summary>The one console line of a connect (#1052: the game that cannot read its reply says only "parse failed" and not what it got): the status, the size, the content type, the content encoding and transfer
     /// as the response actually carries them (the reverse proxy in front is not seen here), the time since the request was read (the wait for the database included), the direct host (`via` and its name) when the game used it,

@@ -88,14 +88,15 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
         if (url.StartsWith("steam://install/") && mock == "licence:owned") installed = true; // Steam installs the game; the next look for it finds it
     }
     /// <summary>The content packages step of a start, before the launch (as the launcher's): "content:download" shows the download notice for <see cref="Pause"/>.</summary>
-    public void PrepareStart()
+    public MountedContent? PrepareStart(IReadOnlyList<string> addons)
     {
-        if (mock != "content:download") return;
+        if (mock != "content:download") return null;
         ContentDownload = new(12 << 20, 85 << 20);
         StartStateChanged?.Invoke();
         downloadDone.Wait(Pause); // ends early with FinishDownload
         ContentDownload = null;
         StartStateChanged?.Invoke();
+        return null;
     }
     public Result StartGame(GameLaunch launch)
     {
@@ -115,7 +116,7 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
             skipWait.Reset();
             WaitingForSteam = true;
             StartStateChanged?.Invoke();
-            skipWait.Wait(TimeSpan.FromSeconds(20)); // the launcher's longest wait
+            skipWait.Wait(SteamWait);
             WaitingForSteam = false;
         }
         LastStartMode = check is "steam" or "steam-none" ? "nosteam" : "steam";
@@ -145,6 +146,8 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
     }
     /// <summary>How long the closing states last: long enough to look at the progress text.</summary>
     public TimeSpan Pause { get; set; } = TimeSpan.FromSeconds(10);
+    /// <summary>How long "steam:wait" waits for Steam unless the button ends it: the launcher's longest wait.</summary>
+    public TimeSpan SteamWait { get; set; } = TimeSpan.FromSeconds(20);
     public bool WaitingForSteam { get; private set; }
     public void StartWithoutSteam() => skipWait.Set();
     /// <summary>Ends the content download of <see cref="PrepareStart"/> now (a test looks at the notice for as long as it needs).</summary>

@@ -25,16 +25,13 @@ public class WebViewRecoveryTests
     public void APageStartsOnlyInAWindowThatIsShown(System.Windows.WindowState window, bool started, System.Windows.Visibility expected) =>
         Assert.Equal(expected, MainWindow.PageVisibility(window, started));
 
+    // #2172: a failed graphics process needs a new page control (a reload leaves a control black whose drawing went with the driver)
     [Theory]
-    [InlineData(CoreWebView2ProcessFailedKind.RenderProcessExited, "reload")]
-    [InlineData(CoreWebView2ProcessFailedKind.RenderProcessUnresponsive, "reload")]
-    [InlineData(CoreWebView2ProcessFailedKind.GpuProcessExited, "reload")]
-    [InlineData(CoreWebView2ProcessFailedKind.BrowserProcessExited, "recreate")]
-    [InlineData(CoreWebView2ProcessFailedKind.UtilityProcessExited, "")]
-    public void AFailedProcessAsksForTheMatchingRecovery(CoreWebView2ProcessFailedKind kind, string expected)
-    {
-        var asked = "";
-        MainWindow.Handle(kind, () => asked += "reload", () => asked += "recreate");
-        Assert.Equal(expected, asked);
-    }
+    [InlineData(CoreWebView2ProcessFailedKind.RenderProcessExited, MainWindow.Recovery.Reload)]
+    [InlineData(CoreWebView2ProcessFailedKind.RenderProcessUnresponsive, MainWindow.Recovery.Reload)]
+    [InlineData(CoreWebView2ProcessFailedKind.GpuProcessExited, MainWindow.Recovery.Redraw)]
+    [InlineData(CoreWebView2ProcessFailedKind.BrowserProcessExited, MainWindow.Recovery.Recreate)]
+    [InlineData(CoreWebView2ProcessFailedKind.UtilityProcessExited, MainWindow.Recovery.None)]
+    public void AFailedProcessAsksForTheMatchingRecovery(CoreWebView2ProcessFailedKind kind, MainWindow.Recovery expected) =>
+        Assert.Equal(expected, MainWindow.Recover(kind));
 }

@@ -44,6 +44,8 @@ td.where { padding-left: 14px; }
 .event span { color: var(--accent); }
 .refusal { margin: 0 0 10px; font-size: 13px; color: var(--fg-muted); }
 .preview .btn { margin-bottom: 20px; }
+/* a game the player may not join: grey with its reason, readable (no dimming) and without the hover of an open one */
+.preview .btn.refused { background-color: var(--surface-6); color: var(--fg-muted); opacity: 1; }
 h5 { margin: 0 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line-2); font-size: 14px; font-weight: 400; color: var(--fg-heading); }
 .line { margin: 0; line-height: 20px; color: #fff; font-weight: 500; }
 .line.gap { margin-top: 10px; }

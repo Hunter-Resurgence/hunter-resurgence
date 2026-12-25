@@ -24,7 +24,13 @@ public static class AccountApi
     static Reply? WriteLimited(State state, long account, State.Write route)
     {
         if (state.WriteRetryAfter(account, route) is not (var wait and > 0)) return null;
-        var r = Refuse(429, "rate_limited", wait > 60 ? "Too many requests today: wait until 00:00 UTC." : "Too many requests: wait a minute.");
+        return TooMany(wait > 60 ? "Too many requests today: wait until 00:00 UTC." : "Too many requests: wait a minute.", wait);
+    }
+
+    /// <summary>The 429 `rate_limited` with its `Retry-After`.</summary>
+    static Reply TooMany(string message, int wait)
+    {
+        var r = Refuse(429, "rate_limited", message);
         r.Headers.Add(("Retry-After", wait.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         return r;
     }
@@ -429,7 +435,7 @@ public static class AccountApi
                 ? Json(200, state.WebInventory(account, Lang(ctx)))
                 : Refuse(401, "signed_out", "Sign in first."))
             .WithName("AccountInventory").WithSummary("The player's own items")
-            .WithDescription("`{hunting, items: [{guid, id, name, variant, category, categoryName, units, slot, equipped, expires, sell}]}`, one row per owned copy, oldest first: name, variant and the store's sub-category are the catalogue's, `units` is null for an item that is not counted, `equipped` is a slot above 0, `expires` is the end of a license or timed item in unix seconds (0 for an unlimited one), null for an item with none; `sell` is `{currency, refund}` when the copy sells now, else null; `hunting` is true while a hunt is open and alive, when no copy sells (docs/server.md#selling-back). Optional query `lang` (`fr`, `pt-BR`): name and variant in that language, English where it has none (docs/server.md#item-texts).")
+            .WithDescription("`{hunting, items: [{guid, id, name, variant, category, categoryName, units, slot, equipped, expires, sell}]}`, one row per owned copy, oldest first: name, variant and the store's sub-category are the catalogue's, `units` is null for an item that is not counted, `equipped` is a slot above 0, `expires` is the end of a license or timed item in unix seconds (0 for an unlimited one), null for an item with none; `sell` is `{currency, refund}` when the copy sells now, else null; an event item of a known kind (a rifle of an event, say) also has `kindCategory` and `kindCategoryName`, the store's sub-category of its kind, both left out otherwise; `hunting` is true while a hunt is open and alive, when no copy sells (docs/server.md#selling-back). Optional query `lang` (`fr`, `pt-BR`): name and variant in that language, English where it has none (docs/server.md#item-texts).")
             .Produces(200, contentType: "application/json");
 
         group.MapGet("/bundles", (HttpContext ctx) => Account(ctx) is { } account
@@ -564,6 +570,27 @@ public static class AccountApi
             .WithDescription("Stored for the account; the game's next connect carries no event for a player who turned it off (a running hunt keeps the event it started with). Answers like `GET /account/events`. 409 `locked`, nothing stored, while the event's `opt_out` is false.")
             .Produces(200, contentType: "application/json");
 
+        group.MapGet("/addons", (HttpContext ctx) => Account(ctx) is { } account
+                ? Json(200, state.AddonStatus(account))
+                : Refuse(401, "signed_out", "Sign in first."))
+            .WithName("AccountAddons").WithSummary("The add-on animals on offer and the player's switches")
+            .WithDescription("`{addons: [{id, on}]}`: the add-ons of settings.json `addons` in the facts file's order (none on offer: an empty list) and the player's switch of each, on until he turns it off (docs/server.md#add-on-animals).")
+            .Produces(200, contentType: "application/json");
+
+        group.MapPost("/addons", async (HttpContext ctx) =>
+            {
+                if (!OwnPost(ctx)) return Refuse(400, "invalid", "This request is not from a page of this server.");
+                if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
+                var form = Py.ParseQs(await new StreamReader(ctx.Request.Body, Encoding.UTF8).ReadToEndAsync());
+                if (!form.TryGetValue("id", out var id) || !state.OfferedAddons.Contains(id[0]) || !form.TryGetValue("on", out var on) || on[0] is not ("1" or "0"))
+                    return Refuse(400, "invalid", "This needs id=<an add-on on offer> and on=1 or on=0.");
+                state.Store.SetAddonOn(account, id[0], on[0] == "1");
+                return Json(200, state.AddonStatus(account));
+            })
+            .WithName("AccountAddonsSet").WithSummary("Switch an add-on animal on or off (form `id=<add-on>` and `on=1` or `on=0`)")
+            .WithDescription("Stored for the account; it counts from the next start of the game, and in multiplayer the host's choice counts. Answers like `GET /account/addons`. 400 `invalid`, nothing stored, for an id that is unknown or not on offer.")
+            .Produces(200, contentType: "application/json");
+
         group.MapGet("/trophy-feed", (HttpContext ctx) => Account(ctx) is { } account
                 ? Json(200, new JsonObject { ["post"] = state.Store.TrophyFeedOn(account) })
                 : Refuse(401, "signed_out", "Sign in first."))
@@ -693,8 +720,8 @@ public static class AccountApi
             .WithDescription("`code` (8 characters of A-Z and 2-9, stable) and `link` (`/join/<code>` on the website); `canEnter` and `enterUntil` (unix seconds; null when `canEnter` is false): whether a code may still be entered, once, "
                              + "at sign-up or within `enter_hours` (72) of the account's making, and for an account made before the feature, `existing_days` (31) after its release; `enteredCode` and `recruiter` (his handle) once entered, else null; "
                              + "`qualification` `{hours, score}`: the hours played here and hunterscore gained since the code was entered that make a recruit count; `recruits` `[{handle, hours, score, qualified, qualifiedAt, discordLinked, paid}]` "
-                             + "(`hours` and `score` since his entry; not qualified first, the closest to qualifying first, then the qualified, the latest first; `paid`: counted for the tiers, a recruit over the weekly cap stays qualified and unpaid until he fits); "
-                             + "`qualifiedCount` and `countedCount` (the qualified recruits, and those counted under the weekly cap: the tiers follow the latter); `tiers` `[{recruits, reward, reached}]` (reached by the counted recruits); `discord` `{linkedCount, milestones: [{recruits, reward, reached}]}` (counted recruits who linked Discord); `recruitReward`: what a recruit gets when he enters a code. "
+                             + "(`hours` and `score` since his entry; not qualified first, the closest to qualifying first, then the qualified, the latest first; `paid`: counted for the tiers, a recruit over the weekly cap, or held, stays qualified and unpaid until a later check counts him; one on the recruiter's device when he qualified is never counted); "
+                             + "`qualifiedCount` and `countedCount` (the qualified recruits, and those counted: under the weekly cap, not on the same device or held; the tiers follow the latter); `tiers` `[{recruits, reward, reached}]` (reached by the counted recruits); `discord` `{linkedCount, milestones: [{recruits, reward, reached}]}` (counted recruits who linked Discord); `recruitReward`: what a recruit gets when he enters a code. "
                              + "A reward is `{gm, em, items: [{id, name, count}]}`, null while the operator has not set one (to be announced). The recruits are brought up to date first. 401 `signed_out`.")
             .Produces(200, contentType: "application/json");
 
@@ -707,14 +734,17 @@ public static class AccountApi
                 catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException) { code = null; }
                 if (code is null) return Refuse(400, "invalid", "This needs a JSON body {\"code\": \"ABCD2345\"}.");
                 if (WriteLimited(state, account, State.Write.Reward) is { } limited) return limited;
-                var (status, recruiter, reward) = state.EnterReferralCode(account, code, Lang(ctx));
+                var address = ctx.Items[Req.IpKey] as string;
+                var (status, recruiter, reward) = state.EnterReferralCode(account, code, Lang(ctx), address);
+                if (status == "wait") return TooMany("Too many requests: wait a minute.", state.ReferralCodeRetryAfter(account, address));
                 return status == "ok"
                     ? Json(200, new JsonObject { ["status"] = "ok", ["recruiter"] = recruiter, ["reward"] = state.RewardJson(reward) })
                     : Json(409, new JsonObject { ["status"] = status });
             })
             .WithName("AccountReferralCode").WithSummary("Enter a referral code (JSON `{code}`)")
             .WithDescription("Once per account, never changed. The code is read without case, spaces and dashes. Answers `{status: ok, recruiter, reward}` (the recruiter's handle; `reward` the recruit reward paid at once, null when none is set; its `gm` includes the price of items paid in gm$ instead, listed in `instead`; the game gets it with its next heartbeat or connect), "
-                             + "or 409 `{status}` with `unknown` (no such code), `own` (his own), `already` (he entered one), `expired` (the window closed) or `banned` (the code's owner is banned); 400 `invalid` for another body; 401 `signed_out`.")
+                             + "or 409 `{status}` with `unknown` (no such code), `own` (his own), `already` (he entered one), `expired` (the window closed) or `banned` (the code's owner is banned); 400 `invalid` for another body; 401 `signed_out`; "
+                             + "429 `rate_limited` with `Retry-After` after 5 refused codes in an hour of the account or 20 of its address.")
             .Produces(200, contentType: "application/json");
 
         group.MapGet("/daily-links", (HttpContext ctx) =>
