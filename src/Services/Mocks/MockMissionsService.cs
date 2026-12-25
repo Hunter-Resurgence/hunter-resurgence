@@ -25,12 +25,13 @@ public sealed class MockMissionsService(string? mock = null) : IMissionsService
     static Mission Active(int id, string name, int i, string? species, bool firstDone)
     {
         var m = Make(id, name, "active", i, species);
-        return m with { Objectives = [new(m.Objectives[0].Title, firstDone), new($"Harvest a second {species ?? "animal"}", false)] };
+        return m with { Objectives = [new(m.Objectives[0].Title, firstDone), new($"Harvest 5 different {species ?? "animal"}", false)] };
     }
 
     readonly List<Mission> missions =
     [
-        Make(1, "Active Mission 01", "active", 0) with { Placed = [Reserves[0]], Objectives = [new("Harvest a Test Deer", true), new("Harvest a second Test Deer", true), new("Harvest a third Test Deer", false),
+        Make(1, "Active Mission 01", "active", 0) with { Placed = [Reserves[0]], Objectives = [new("Harvest 3 different Test Deer", true), new("Spot a Test Deer", true),
+            new("Harvest 5 different Test Deer", false), new("Harvest two Test Deer within 5 minutes of one another", false),
             new("Harvest a Test Deer with the Compound Bow \"Test Falcon\"", false, ["Compound Bow \"Test Ember\"", "Compound Bow \"Test Falcon\"", "Test Orion Rifle (Camo, Engraved, Wood)", "Test Vega Carbine", "Test Hollow Pistol (Plain, Dusk)", "Test Pump Shotgun (Carbon, Snow, Wood)", "Test Elk Rifle", "Test Elk Rifle II (Camo, Wood)", "Test Duck Gun (Plain, Royal)", "Test Recurve Bow"])] },
         .. Enumerable.Range(1, 19).Select(n => Make(10 + n, $"Available Mission {n:00}", "available", n)),
     ];
@@ -46,7 +47,8 @@ public sealed class MockMissionsService(string? mock = null) : IMissionsService
     public Task<IReadOnlyList<Mission>> ActiveAsync() => Task.FromResult<IReadOnlyList<Mission>>(missions.Where(m => m.State == "active").ToList());
 
     // only today's mission is opened (the server gives no other day's): the other days have none
-    static readonly DailyMission Today = new("Spot a male Rusa Deer", "Hello, I need a hand with a small job. Help me and you will be rewarded.", ["Spot a male Rusa Deer"], "Hirschfelden", ["100 gm$"], false, Species: "RUSA_DEER", Giver: "vera_herzschlag");
+    static readonly DailyMission Today = new("Spot a male Rusa Deer", "Hello, I need a hand with a small job. Help me and you will be rewarded.",
+        ["Spot a male Rusa Deer", "Harvest 3 different Rusa Deer", "Harvest a male Rusa Deer"], "Hirschfelden", ["100 gm$"], false, Species: "RUSA_DEER", Giver: "vera_herzschlag");
     static readonly DailyMission None = new("", "", [], "", [], false);
 
     public Task<DailyCalendar> DailyAsync()
