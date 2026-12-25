@@ -159,7 +159,7 @@ export function dialog(el, want, modal, ref, closeOnBackdrop) {
 
 // Without CSS anchor positioning (Chromium before 125, an old WebView2) the browser centres a popover: one marked data-at-button
 // opens under its button's right edge instead, or above it when there is no room below.
-if (!CSS.supports('top: anchor(bottom)')) {
+if (globalThis.CSS?.supports('top: anchor(bottom)') === false) {  // the tests import this file without a browser
     document.addEventListener('toggle', (e) => {
         const list = e.target;
         if (e.newState !== 'open' || !list.matches('[data-at-button]')) return;
