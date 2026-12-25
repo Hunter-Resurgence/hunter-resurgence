@@ -44,7 +44,7 @@ public static class FirstLoad
     // and its root does not scroll, so the size is at most the window's width over 1024 and its height over PageHeight (never under 100 %). Any other number, or a probe that fails, leaves the page at 100 %. It must stay the first thing in the head: before any style sheet or script, so before the first paint.
     const string PageHeight = "710";  // in the page's own pixels: the lowest control of the tallest page (the missions list) ends at about 694, and the root does not scroll
     const string SizeScript = "<script>(function(){try{var d=document,e=d.documentElement,p=e.appendChild(d.createElement(\"i\"));p.style.font=\"medium monospace\";"
-        + "try{var k={\"14px\":1.25,\"15px\":1.5}[getComputedStyle(p).fontSize]}finally{e.removeChild(p)}if(k){k=Math.max(1,Math.min(k,innerWidth/1024));var m=d.createElement(\"meta\");m.name=\"viewport\";"
+        + "try{var k={\"14px\":1.25,\"15px\":1.5}[getComputedStyle(p).fontSize]}finally{e.removeChild(p)}if(k){k=Math.max(1,Math.min(k,innerWidth/1024,innerHeight/" + PageHeight + "));var m=d.createElement(\"meta\");m.name=\"viewport\";"
         + "m.content=\"initial-scale=\"+k+\",minimum-scale=\"+k+\",maximum-scale=\"+k+\",user-scalable=no\";d.head.appendChild(m)}}catch(x){}})()</script>";
     static readonly Regex Head = new(@"<head\b[^>]*>", RegexOptions.ECMAScript | RegexOptions.IgnoreCase);
 
