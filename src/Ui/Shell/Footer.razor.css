@@ -12,3 +12,10 @@ h4 { margin: 0 0 10px; font-size: 17.5px; line-height: 20px; text-transform: upp
 /* under the third column; a narrower footer keeps room for the links instead of pushing them out of the window */
 .legal { margin-top: 27px; padding: 15px 0 0 min(777px, 100% - 240px); border-top: 1px solid var(--line); }
 .legal a { display: block; line-height: 30px; }
+/* phones (#1794): the columns stand below each other */
+@media (max-width: 899px) {
+    .columns { flex-direction: column; gap: 24px; }
+    section { width: auto; }
+    .legal { padding-left: 0; }
+    .legal a { line-height: 40px; }
+}

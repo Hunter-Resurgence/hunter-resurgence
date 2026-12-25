@@ -32,6 +32,17 @@ p { margin: 0 0 10px; font-size: 13px; line-height: 20px; color: var(--text-2); 
 .kill .organs img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .kill .organs img[hidden] { display: none; }
 @media (max-width: 700px) { .kill .body:has(> .organs) { padding-inline-end: 0; } .kill .organs { display: none; } }
+/* phones (#1794): a kill's and an antler's picture stands above its rows, the achievements' pictures shrink */
+@media (max-width: 899px) {
+    .head { flex-direction: column; font-size: 18px; line-height: 26px; }
+    .kill header { flex-wrap: wrap; }
+    .kill .body, .antler { flex-direction: column; }
+    .kill dl, .antler dl { align-self: stretch; }
+    .kill dt, .antler dt { flex-basis: 8em; }
+    .achievements .icon { width: 56px; }
+    .achievements .icon ::deep .asset-slot { width: 48px !important; height: 48px !important; }
+    .achievements .date, .achievements .val { width: auto; }
+}
 .antler { margin: 0 0 14px; }
 .kill dl, .antler dl { flex: 1; min-width: 0; margin: 0 0 6px; font-size: var(--fs-btn); color: var(--text-2); }
 .kill dl > div, .antler dl > div { display: flex; gap: 12px; padding: 5px 0; }
