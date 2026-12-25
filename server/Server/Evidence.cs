@@ -42,14 +42,17 @@ public static class Evidence
         table == "accounts" ? ["id"] : [.. columns.Where(c => AccountColumns.Contains(c) && !(table == "messages" && c == "sender"))];
 
     /// <summary>Write <c>evidence/&lt;account&gt;-&lt;UTC time&gt;.zip</c> under <paramref name="dataDir"/> (whole or not at all) and return its file name.
-    /// It holds the rows, the pictures, the folders and the trophy shots that wait for review. A picture that cannot be read (or is listed but gone), or a waiting shot
-    /// whose file is there and cannot be read, fails the whole archive: the caller refuses the delete. A waiting shot with no file, or with one of another size than its
-    /// row's (archived as it is), does not: the entry `shot_problems.json` and <paramref name="lost"/> name its id as "missing" or "damaged".</summary>
-    public static string Write(Store store, IPhotoStore photos, string dataDir, long account, DateTimeOffset now, Dictionary<long, string>? lost = null)
+    /// It holds the rows, the pictures, the folders and the files of its trophy shots: those that wait for review, and a decided one's whose removal failed. A picture that cannot be read (or is listed but gone),
+    /// or a shot file that is there and cannot be read, fails the whole archive: the caller refuses the delete. A waiting shot with no file, or a shot with a file of another size than its row's (archived as it is),
+    /// does not: the entry `shot_problems.json` and <paramref name="lost"/> name its id as "missing" or "damaged". <paramref name="archived"/> gets the pictures it holds,
+    /// <paramref name="waiting"/> the shots that wait. A second archive of the account within one second gets `-2`, `-3`, …</summary>
+    public static string Write(Store store, IPhotoStore photos, string dataDir, long account, DateTimeOffset now, ICollection<PhotoInfo>? archived = null, ICollection<string>? waiting = null, Dictionary<long, string>? lost = null)
     {
         var dir = Path.Combine(dataDir, Folder);
         Directory.CreateDirectory(dir);
-        var name = $"{account}-{now.UtcDateTime.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture)}.zip";
+        var stamp = $"{account}-{now.UtcDateTime.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture)}";
+        var name = $"{stamp}.zip";
+        for (var n = 2; File.Exists(Path.Combine(dir, name)); n++) name = $"{stamp}-{n}.zip";
         var part = Path.Combine(dir, name + ".part");
         try
         {
@@ -58,7 +61,10 @@ public static class Evidence
                 using (var entry = zip.CreateEntry("db.json", CompressionLevel.Optimal).Open())
                 using (var json = new Utf8JsonWriter(entry, new JsonWriterOptions { Indented = true }))
                     WriteDb(store, account, json);
-                var gone = AddShots(zip, store, dataDir, account, WaitingShots(store, account));  // before the pictures: a shot approved meanwhile is in one of the two
+                var records = ShotRecords(store, account);
+                foreach (var (_, sha, _, waits) in records)
+                    if (waits) waiting?.Add(sha);
+                var gone = AddShots(zip, store, dataDir, account, records);  // before the pictures: a shot approved meanwhile is in one of the two
                 if (gone.Count > 0)
                 {
                     using var list = zip.CreateEntry("shot_problems.json").Open();
@@ -70,6 +76,7 @@ public static class Evidence
                     var bytes = photos.Read(account, picture.Name) ?? throw new IOException($"picture {picture.Name} of account {account} is listed but cannot be read");
                     using var file = zip.CreateEntry($"photos/{picture.Name}", CompressionLevel.Fastest).Open();
                     file.Write(bytes);
+                    archived?.Add(picture);
                 }
                 foreach (var folder in Folders)
                 {
@@ -89,23 +96,24 @@ public static class Evidence
         return name;
     }
 
-    // the files the delete would remove with the account (State.DropShotFiles)
-    internal static List<(long Id, string Sha, long Size)> WaitingShots(Store store, long account)
+    // the files the delete would remove with the account (State.DropShotFiles): of every record, as the file of a decided shot stays when its removal failed
+    internal static List<(long Id, string Sha, long Size, bool Waits)> ShotRecords(Store store, long account)
     {
         using var con = store.Open();
-        return [.. con.Rows("SELECT min(id), sha256, size FROM local_shots WHERE account_id = ? AND state = 'review' GROUP BY sha256", account).Select(r => ((long)r[0], (string)r[1], (long)r[2]))];
+        return [.. con.Rows("SELECT min(id), sha256, size, max(state = 'review') FROM local_shots WHERE account_id = ? GROUP BY sha256", account).Select(r => ((long)r[0], (string)r[1], (long)r[2], (long)r[3] != 0))];
     }
 
-    // adds each file of `waiting`; returns the shots that still wait with no file ("missing") or one of another size ("damaged"). A file that is there and cannot be read throws.
-    internal static Dictionary<long, string> AddShots(ZipArchive zip, Store store, string dataDir, long account, IReadOnlyList<(long Id, string Sha, long Size)> waiting)
+    // adds each file of `records` that is there; returns the shots that still wait with no file ("missing") and those with a file of another size ("damaged"). A file that is there and cannot be read throws.
+    internal static Dictionary<long, string> AddShots(ZipArchive zip, Store store, string dataDir, long account, IReadOnlyList<(long Id, string Sha, long Size, bool Waits)> records)
     {
         var lost = new Dictionary<long, string>();
-        foreach (var (id, sha, size) in waiting)
+        foreach (var (id, sha, size, waits) in records)
         {
             FileStream from;
             try { from = File.OpenRead(Path.Combine(dataDir, "shots", sha + ".jpg")); }  // not File.Exists: it says false for a file it cannot reach too
             catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
             {
+                if (!waits) continue;  // a decided shot's file is gone as it should be
                 using var con = store.Open();  // approved or rejected since the list was read: its file went with the decision, nothing is lost
                 if (con.Scalar("SELECT 1 FROM local_shots WHERE account_id = ? AND sha256 = ? AND state = 'review'", account, sha) is not null) lost.Add(id, "missing");
                 continue;

@@ -200,6 +200,65 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public void TestAShotSentBetweenTheArchiveAndTheDeleteIsKeptInASecondArchive()
+    {
+        var (id, steam, _) = Player();
+        state.Store.HoldAccount(steam, null);
+        var up = Make();
+        var decided = up.KeepEvidence(id);  // before the Discord unlink
+        var sent = WaitingShot(id);
+        up.Delete(id, decided);
+        var files = Directory.GetFiles(EvidenceDir, "*.zip");
+        Assert.Equal(2, files.Length);
+        Assert.Single(files, f => ZipFile.OpenRead(f) is var zip && Holds(zip, "shots/" + Path.GetFileName(sent)));
+        Assert.False(File.Exists(sent));
+    }
+
+    static bool Holds(ZipArchive zip, string entry)
+    {
+        using (zip) return zip.GetEntry(entry) is not null;
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TestTheFileADecisionCouldNotRemoveIsArchivedAndDeletedWithTheAccount(bool held)
+    {
+        var (id, steam, _) = Player();
+        var file = WaitingShot(id);
+        var shot = state.ListShots(null).Last().Id;
+        state.ShotBeforeDelete = () => throw new IOException("in use");
+        Assert.Null(state.RemoveShot(shot));
+        state.ShotBeforeDelete = null;
+        Assert.True(File.Exists(file));  // no record waits for it
+        if (held) state.Store.HoldAccount(steam, null);
+        Make().Delete(id);
+        Assert.False(File.Exists(file));
+        if (held) Assert.Contains("shots/" + Path.GetFileName(file), Open(Only()).Entries);
+        else Assert.False(Directory.Exists(EvidenceDir));
+        Assert.DoesNotContain(alerts, a => a.Contains("incomplete", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TestAPictureThatCannotBeDeletedAfterTheArchiveAlertsOnce(bool shotFile)
+    {
+        var (id, steam, _) = Player();
+        WaitingShot(id);
+        state.Store.HoldAccount(steam, null);
+        var now = 1_000_000.0;
+        state.Clock = () => now;
+        var photo = Path.Combine(tmp, "photos", id.ToString(), "a.jpg");
+        if (shotFile) state.ShotBeforeDelete = () => throw new IOException("in use");
+        for (var i = 0; i < 2; i++, now++)
+            using (shotFile ? null : new FileStream(photo, FileMode.Open, FileAccess.Read, FileShare.Read))
+                Assert.Throws<DeleteRefusedException>(() => Make().Delete(id));
+        Assert.True(state.Store.AccountExists(id));
+        Assert.Equal([$"\u26A0\uFE0F **Evidence kept but the account not deleted**\naccount: {id}"], alerts);
+    }
+
+    [Fact]
     public void TestAShotFileDatedBefore1980IsKept()
     {
         var (id, steam, _) = Player();
@@ -218,13 +277,48 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
     {
         var (id, _, _) = Player();
         var file = WaitingShot(id);
-        var waiting = Evidence.WaitingShots(state.Store, id);
+        var waiting = Evidence.ShotRecords(state.Store, id);
         var shot = Assert.Single(waiting).Id;
         if (approved) Assert.Null(state.AttachShot(shot, null, true));
         else Assert.Null(state.RemoveShot(shot));
         Assert.False(File.Exists(file));
         using var zip = new ZipArchive(new MemoryStream(), ZipArchiveMode.Create);
         Assert.Empty(Evidence.AddShots(zip, state.Store, tmp, id, waiting));
+    }
+
+    [Fact]
+    public void TestAPictureThatCameAfterTheArchiveGetsIntoASecondOne()
+    {
+        var (id, steam, _) = Player();
+        state.Store.HoldAccount(steam, "watched");
+        var uploads = Make();
+        var kept = uploads.KeepEvidence(id);  // as the web delete does before Discord's unlink
+        File.WriteAllText(Path.Combine(tmp, "photos", id.ToString(), "late.jpg"), "late");
+        uploads.Delete(id, kept);
+        var archives = Directory.GetFiles(EvidenceDir).Select(f => Open(Path.GetFileName(f)).Entries).ToList();
+        Assert.Equal(2, archives.Count);
+        Assert.Single(archives, entries => entries.Contains("photos/late.jpg"));
+    }
+
+    [Fact]
+    public void TestAPictureWriterWaitsForTheWholeDelete()
+    {
+        var (id, steam, _) = Player();
+        state.Store.HoldAccount(steam, "watched");
+        var writer = new Thread(() =>
+        {
+            lock (state.PhotoLock(id))  // as every writer of a picture
+                if (state.Store.AccountExists(id)) state.Photos.Write(id, "late.jpg", [1]);
+        });
+        void OnLine(string line)
+        {
+            if (!line.StartsWith("evidence kept", StringComparison.Ordinal)) return;
+            writer.Start();  // the archive is written, the delete not done yet
+            Assert.False(writer.Join(TimeSpan.FromMilliseconds(300)));
+        }
+        new Uploads(state, tmp) { Alert = alerts.Add, Log = OnLine }.Delete(id);
+        Assert.True(writer.Join(TimeSpan.FromSeconds(30)));
+        Assert.Empty(state.Photos.List(id));
     }
 
     [Fact]
@@ -368,6 +462,7 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
         var reply = await server.SendAsync("POST", "web.test", "/account/delete",
             [("Content-Type", "application/x-www-form-urlencoded"), ("X-Requested-With", "x"), ("Cookie", "hr_session=" + cookie)], "confirm=delete"u8.ToArray());
         Assert.Equal(200, reply.Status);
+        Assert.Equal("Your account was deleted. The privacy page says what the operator keeps.", (string)JsonNode.Parse(reply.Body)!["message"]!);
         Assert.Equal(2, Open(Only()).Db["tables"]!["events"]!["rows"]!.AsArray().Count);
         Assert.False(state.Store.AccountExists(id));
     }
@@ -428,5 +523,25 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
                 if (table != "tokens" && !read.Contains(key)) unreadKeys.Add($"{table}.{key}");
         }
         Assert.Empty(unreadKeys);
+    }
+
+    [Fact]
+    public async Task TestDeletesOfAHeldAccountAtTheSameTimeWriteOneArchive()
+    {
+        var (id, steam, cookie) = Player();
+        state.Store.HoldAccount(steam, null);
+        async Task<int> Delete()
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "http://web.test/account/delete") { Content = new FormUrlEncodedContent([new("confirm", "delete")]) };
+            request.Headers.Add("X-Requested-With", "x");
+            request.Headers.Add("Cookie", "hr_session=" + cookie);
+            using var response = await server.Http.SendAsync(request, TestContext.Current.CancellationToken);
+            return (int)response.StatusCode;
+        }
+        var statuses = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => Delete()));
+        Assert.Single(statuses, s => s == 200);
+        Assert.All(statuses, s => Assert.Contains(s, (int[])[200, 401, 429]));  // one too late finds itself signed out
+        Only();
+        Assert.False(state.Store.AccountExists(id));
     }
 }

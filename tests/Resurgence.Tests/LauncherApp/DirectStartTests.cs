@@ -214,23 +214,26 @@ public class DirectStartTests
     [InlineData(3221225775, null, "runtime", null)]
     [InlineData(3236495362, "steam_api.dll", "blocked", "steam_api.dll")] // app control with a changed game DLL: its verify comes first
     [InlineData(3221225477, null, null, null)]              // any other code: the refusal's own text
+    [InlineData(3221225781, "-minimal.dll", "runtime", null)] // #2266: an absent DLL the game does not use is not blamed
     public async Task ARefusalWhoseGameEndedNamesItsCause(long code, string? changed, string? cause, string? file)
     {
         const string why = "the game ended while hr_core ran";
         var (exit, ran) = (unchecked((int)code), TimeSpan.FromSeconds(2));
         using var pc = new Pc { Direct = () => new(null, why, ExitCode: exit, Ran: ran) };
         InstallChecksTests.Exe(new(pc.Folder, pc.Exe), CleanDlls.ExeStamp);
-        // the folder's clean set is one DLL: present, replaced, or (a leading "-") removed
+        // the folder's clean set is one DLL: present, replaced, or (a leading "-") removed; "-name" of another one adds it to the set, absent
         var dll = Path.Combine(pc.Folder, "steam_api.dll");
         File.WriteAllText(dll, "clean");
-        pc.CleanFiles = new Dictionary<string, (long, string)> { ["steam_api.dll"] = (5, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(dll)))) };
-        if (changed?.StartsWith('-') == true) File.Delete(dll);
+        var clean = (5L, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(dll))));
+        pc.CleanFiles = new Dictionary<string, (long, string)> { ["steam_api.dll"] = clean };
+        if (changed == "-minimal.dll") pc.CleanFiles = new Dictionary<string, (long, string)> { ["steam_api.dll"] = clean, ["minimal.dll"] = clean };
+        else if (changed?.StartsWith('-') == true) File.Delete(dll);
         else if (changed is not null) File.WriteAllText(dll, "not the game's");
 
         var result = pc.Bridge(pc.Reports()).StartGame("srv://x");
 
         Assert.Equal("Launch.Unsupported", result.Error);
-        Assert.Equal(cause is null ? null : new GameExit(exit, 2, "nosteam", true, cause, File: file, Refused: true, FileKind: changed?.StartsWith('-') == true ? RefusedFileKind.Missing : default), result.Exit);
+        Assert.Equal(cause is null ? null : new GameExit(exit, 2, "nosteam", true, cause, File: file, Refused: true, FileKind: changed == "-steam_api.dll" ? RefusedFileKind.Missing : default), result.Exit);
         var run = Assert.Single(pc.History.Load());
         Assert.Equal((exit, ran, "refused: " + why), (run.ExitCode, run.Ran, run.HostPatch));
         Assert.Contains("\"trigger\": \"patch\"", await pc.SentReport());

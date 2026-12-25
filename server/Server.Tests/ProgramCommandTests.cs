@@ -41,7 +41,7 @@ public class ProgramCommandTests : IDisposable
     }
 
     static List<string> Lines(string text) =>
-        [.. text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r')).Where(l => !l.StartsWith("bests: ") && !l.StartsWith("event_counts: ") && !l.StartsWith("daily missions: "))];
+        [.. text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r')).Where(l => !l.StartsWith("read ahead: ") && !l.StartsWith("bests: ") && !l.StartsWith("event_counts: ") && !l.StartsWith("daily missions: "))];
 
     /// <summary>The wallet of an account as stored (a connect would start a hunt, which a revoke counts as play).</summary>
     JsonNode Wallet(long account)
@@ -247,7 +247,7 @@ public class ProgramCommandTests : IDisposable
     [Fact]
     public void AnUnknownCommandAndMissingWordsStopWithExit1AndTheirUsage()
     {
-        Assert.Equal("unknown command bogus: serve | admin | import | review | claim | coverage | backup | check-hosts | check-facts | mission-texts", Fails("bogus"));
+        Assert.Equal("unknown command bogus: serve | admin | import | review | claim | coverage | backup | check-hosts | check-facts | check-in | mission-texts", Fails("bogus"));
         Assert.Equal("usage: backup <folder> [keep, default 7] [--offsite]", Fails("backup"));
         Assert.Equal("usage: check-hosts [--allow <host name or source>]...", Fails("check-hosts", "--bogus"));
         Assert.StartsWith("Server-side admin: give the player items or currency", Fails("admin", "nonsense"));
@@ -653,6 +653,14 @@ public class ProgramCommandTests : IDisposable
         File.WriteAllText(notZip, "not a zip");
         Assert.StartsWith("refused: ", Fails("import", "backup", notZip, "--account", Alice.ToString()));
         Assert.StartsWith("refused: ", Fails("import", "pictures", notZip, "--account", Alice.ToString()));
+
+        // a zip whose directory is damaged is told apart from one that is none, and is no crash either
+        var damaged = TestZip.Own().Write(host.Root, "damaged.zip");
+        var bytes = File.ReadAllBytes(damaged);
+        bytes[bytes.AsSpan().LastIndexOf("PK\u0001\u0002"u8)] = 0;
+        File.WriteAllBytes(damaged, bytes);
+        Assert.StartsWith("cannot read: ", Fails("import", "backup", damaged, "--account", Alice.ToString()));
+        Assert.StartsWith("cannot read: ", Fails("import", "pictures", damaged, "--account", Alice.ToString()));
     }
 
     [Fact]

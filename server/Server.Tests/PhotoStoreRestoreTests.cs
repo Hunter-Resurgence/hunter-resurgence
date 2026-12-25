@@ -296,7 +296,7 @@ public class PhotoStoreRestoreTests : StateTestBase
     }
 
     /// <summary>The memory store with hooks: code that runs before or after a call of `DeleteAccount` (the call's number from 1), and a `Read` that can answer for itself.</summary>
-    sealed class Hooked(MemoryPhotoStore inner) : IPhotoStore
+    internal sealed class Hooked(MemoryPhotoStore inner) : IPhotoStore
     {
         int deletes;
         public Action<int, long>? BeforeDeleteAccount { get; set; }
@@ -305,7 +305,12 @@ public class PhotoStoreRestoreTests : StateTestBase
         public Action<long>? BeforeList { get; set; }
         public PhotoInfo? Stat(long account, string name) => inner.Stat(account, name);
         public byte[]? Read(long account, string name) => ReadAs is null ? inner.Read(account, name) : ReadAs(account, name);
-        public bool Write(long account, string name, byte[] bytes, bool overwrite = true) => inner.Write(account, name, bytes, overwrite);
+        public Action<string>? BeforeWrite { get; set; }
+        public bool Write(long account, string name, byte[] bytes, bool overwrite = true)
+        {
+            BeforeWrite?.Invoke(name);
+            return inner.Write(account, name, bytes, overwrite);
+        }
         public bool Delete(long account, string name) => inner.Delete(account, name);
         public IReadOnlyList<PhotoInfo> List(long account, string prefix = "")
         {
@@ -543,7 +548,7 @@ public class PhotoStoreRestoreTests : StateTestBase
         state.CreateAccount(old, "mover");
         var path = Zip(TestZip.Own().Pictures());
         photos.Fail("List", new IOException("bucket down"));
-        Assert.Throws<IOException>(() => Restorer.Apply(state, path, Restorer.Sha256(path), Importer.Read(path, state.Catalogue), old, 1001, "mover", exists: true, backupDatabase: false, tmp, null));
+        Assert.ThrowsAny<IOException>(() => Restorer.Apply(state, path, Restorer.Sha256(path), Importer.Read(path, state.Catalogue), old, 1001, "mover", exists: true, backupDatabase: false, tmp, null));
         Assert.False(Directory.Exists(Path.Combine(tmp, "restores", "1001")));  // nothing stranded under an id the account does not have
         Assert.True(state.Store.AccountExists(old));
         Assert.False(state.Store.AccountExists(1001));
@@ -564,10 +569,12 @@ public class PhotoStoreRestoreTests : StateTestBase
             if (account == old && ++lists == 2) throw new IOException("bucket down");  // the first is the restore's own listing; the second is the move's
         };
         var path = Zip(TestZip.Own().Pictures());
-        var error = Assert.Throws<IOException>(() => Restorer.Apply(state, path, Restorer.Sha256(path), Importer.Read(path, state.Catalogue), old, 1001, "mover", exists: true, backupDatabase: false, tmp, null));
+        var error = Assert.ThrowsAny<IOException>(() => Restorer.Apply(state, path, Restorer.Sha256(path), Importer.Read(path, state.Catalogue), old, 1001, "mover", exists: true, backupDatabase: false, tmp, null));
         Assert.Contains($"account {old}", error.Message);
         Assert.Contains("1001", error.Message);
         Assert.Contains("bucket down", error.Message);
+        Assert.Contains("is restored", error.Message);  // what the operator reads: the next step
+        Assert.Contains("import pictures", error.Message);
         Assert.True(File.Exists(Path.Combine(tmp, "reports", "1001", "p1001-1.zip")));
         Assert.False(Directory.Exists(reports));
     }
