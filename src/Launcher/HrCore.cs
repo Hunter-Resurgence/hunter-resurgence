@@ -368,6 +368,7 @@ public static class HrCore
         ["lodge_join"] = ("The game's lodge join patch is applied", "The game's lodge join patch is not applied, the game starts without it: {Why}"),
         ["lodge_flag"] = ("The game's lodge mark patch is applied", "The game's lodge mark patch is not applied, the game starts without it: {Why}"),
         ["lodge_far"] = ("The game's far lodge patch is applied", "The game's far lodge patch is not applied: {Why}"),
+        ["lodge_floor"] = ("The game's lodge floor patch is applied", "The game's lodge floor patch is not applied: {Why}"),
         ["lodge_visibility"] = ("The game's lodge visibility patch is applied", "The game's lodge visibility patch is not applied: {Why}"),
         ["lodge_recount"] = ("The game's lodge recount patch is applied", "The game's lodge recount patch is not applied, the game starts without it: {Why}"),
         ["remote_kill"] = ("The game's remote kill patch is applied", "The game's remote kill patch is not applied, the game starts without it: {Why}"),

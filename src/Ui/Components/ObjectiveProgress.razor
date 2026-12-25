@@ -1,0 +1,9 @@
+@* How far an open counted objective is (#1411), "3 of 5" after its text, the same on every page that lists objectives. A screen reader gets "Progress: 3 of 5". *@
+@if (Value is { } far)
+{
+    @(" ")<span class="progress"><span class="sr">@($"{L["Mis.Progress"]} ")</span>@L["Events.Of", far.Count.ToString("N0"), far.Target.ToString("N0")]</span>
+}
+
+@code {
+    [Parameter] public ObjectiveCount? Value { get; set; }
+}

@@ -122,9 +122,9 @@ public sealed partial class State
             ? new() { ["days"] = con.Scalar("SELECT COALESCE(json_extract(body, '$.events.' || json_quote(?)), 0) FROM daily_missions WHERE account_id = $a", e.Name) is long d ? d : 0, ["goal"] = dt.Count, ["name"] = Texts.Text(lang, $"t.{dt.Name}", dt.Name), ["trophy"] = $"trophy-{dt.Image.Replace('_', '-')}" } : null;
         con.Commit();
         lap?.Invoke("missions");
-        var available = Available(rows).Select(m => m.Id).ToHashSet();
+        var available = Available(rows, HiddenMissions()).Select(m => m.Id).ToHashSet();
         var defs = Arr(G(application, "missions", null)).OfType<JsonObject>().Where(d => TryKey(d["id"], out _)).ToDictionary(d => Py.L(d["id"]));
-        var personal = Ids(content?["missions"]).Where(missions.ContainsKey).Select(id =>
+        var personal = MissionsOfEvent(e.Name).Where(missions.ContainsKey).Select(id =>
         {
             var done = rows.TryGetValue(id, out var r) ? r : (State: 0L, Done: []);
             return new JsonObject

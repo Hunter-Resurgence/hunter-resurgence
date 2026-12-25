@@ -151,7 +151,7 @@ export function dialog(el, want, modal, ref, closeOnBackdrop) {
     if (!want) { delete el.dataset.want; if (el.open) el.close(); return; }
     el.dataset.want = '1';
     if (!el.open) show();
-    if (!el.contains(document.activeElement) || document.activeElement === el) el.querySelector('[autofocus]')?.focus({ focusVisible: false });
+    if (!el.contains(document.activeElement) || document.activeElement === el) el.querySelector('[autofocus]:not([popover] *)')?.focus({ focusVisible: false });  // a closed list's chosen entry can't take it
 }
 
 // Scrolls the pack of the missions page (data-pack) into view, once it is open.
