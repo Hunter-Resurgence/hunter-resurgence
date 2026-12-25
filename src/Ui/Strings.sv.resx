@@ -405,6 +405,7 @@
   <data name="GameSettings.Windowed" xml:space="preserve"><value>I fönster</value></data>
   <data name="GameSettings.Vsync" xml:space="preserve"><value>Vertikal synkronisering</value></data>
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Skärmupplösning</value></data>
+  <data name="GameSettings.PageSize" xml:space="preserve"><value>Sidstorlek i spelet</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
   <data name="GameSettings.Scene" xml:space="preserve"><value>Scenkomplexitet</value></data>
   <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Styr hur långt du ser (Låg 220 m, Medel 270 m, Hög och Mycket hög 320 m) och hur tät vegetationen är.</value></data>
@@ -1972,6 +1973,7 @@ Använder mer grafikminne än den vanliga renderaren. Stäng av om bilden ser fe
 Helskärm: spelet har skärmen för sig själv. Att växla bort tar längre tid.
 I fönster: spelet körs i ett vanligt fönster.</value></data>
   <data name="GameSettings.AboutResolution" xml:space="preserve"><value>Hur många pixlar spelet ritar och hur ofta per sekund skärmen uppdateras. En lägre upplösning går snabbare men är mindre skarp.</value></data>
+  <data name="GameSettings.AboutPageSize" xml:space="preserve"><value>Gör spelets egna sidor större: inventarie, uppdrag, karta, alternativ, Trophy Lodge, poängblad och laddningssidan. Jaktvyn och skärmvisningen ändras inte. I ett litet spelfönster förstoras sidorna bara så mycket att de förblir hela. Gäller från nästa gång spelet startas.</value></data>
   <data name="GameSettings.AboutQuality" xml:space="preserve"><value>Ställer in scenkomplexitet, texturkvalitet och skuggkvalitet tillsammans. Lägre går snabbare, högre ser bättre ut.
 Anpassad: de tre är inställda var för sig i de avancerade inställningarna.</value></data>
   <data name="GameSettings.AboutUnits" xml:space="preserve"><value>Avstånd och vikter i spelet, startprogrammet och på webbplatsen: meter och kilogram, eller yard och pund.</value></data>
