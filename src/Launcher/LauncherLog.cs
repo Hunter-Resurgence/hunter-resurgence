@@ -130,7 +130,7 @@ public sealed class LauncherLog(string path) : ILoggerProvider
 
     /// <summary>
     /// A method of the control's rebuild after a display change: <c>RecoverAfterDisplayChange</c>, or a callback made in <c>OnDisplaySettingsChanged</c> (the dispatcher's, and its retry timer's, which is in a nested closure class).
-    /// Not the first alone: its frame can be gone (#2311, likely inlined by the runtime once it is hot), while a callback runs through a delegate and keeps its own.
+    /// Not the first alone: its frame can be gone (#2311, likely inlined by the runtime once it is hot), while both callbacks contain a try/catch, which keeps the runtime from inlining them.
     /// </summary>
     internal static bool IsDisplayChangeRebuild(MethodBase method) =>
         (method.DeclaringType?.DeclaringType ?? method.DeclaringType)?.FullName == "Microsoft.Web.WebView2.Wpf.GraphicsItemD3DImage"
