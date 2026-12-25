@@ -347,9 +347,10 @@ a { transition: color var(--t-fast) var(--ease); }
 /* the operator's picture in its slot (docs/images.md): contain never crops a picture of another shape */
 .asset-slot.has-image { border: 0; background: none; object-fit: contain; }
 
-/* scroll lock while a modal is open (old: html.openModal); the gutter keeps the room of the page's scrollbar, so the page behind does not widen and shift (#1661); the signup pages never have one */
+/* scroll lock while a modal is open (old: html.openModal); the gutter keeps the room of the page's scrollbar, so the page behind does not widen and shift (#1661); the signup pages never have one,
+   and the event window covers the whole width */
 html:has(dialog.modal[open]) { overflow: hidden; }
-html:has(dialog.modal[open]):not(:has(.su)) { scrollbar-gutter: stable; }
+html:has(dialog.modal[open]):not(:has(.su, .event.dialog-card)) { scrollbar-gutter: stable; }
 
 /* tooltip below the element: <a data-tip="text"> */
 [data-tip] { position: relative; }
