@@ -326,6 +326,22 @@ public class NamedAnimalTests : MissionTestBase
     }
 
     [Fact]
+    public void ANamedAnimalInACoatOfALaterContentPackageIsPlacedOnlyForAGameThatHasIt()
+    {
+        var facts = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json")))!;
+        facts["content_coats"]!["1"] = O("""{"event": "christmas", "base_texture": "plain.dds", "coats": [6], "min_content_version": {"6": 17}}""");
+        state = Make("coat.db", Catalogue(["Harvest the angry blonde Test Deer near the lake"], ", \"reserves\": [2, 3]"),
+            rules: new() { ["1/0"] = "harvest; species: Test Deer; female; coat: blonde; reserve: Test Reserve; named animal near (500, -700) m" }, facts: Facts.Parse(facts.ToJsonString()));
+        state.MissionCall(ME, "activate", "mission_id=1"u8.ToArray());
+        Hunt(state);
+        Assert.Empty(Spawn(state.ConnectReply(ME)));
+        var session = state.Store.CreateToken(ME, launch: "later");
+        state.SetSpeciesContent(ME, session, true, new(17, ""));
+        Hunt(state);
+        Assert.Single(Spawn(state.ConnectReply(ME, session)));
+    }
+
+    [Fact]
     public void TestAnIdNeverMovesWhenAnEarlierMissionBecomesPlaceableLater()
     {
         var missions = Catalogue(["Harvest Old Mossback the Test Deer", Lake], OnTest);  // 1: a name with no quotes, not read yet; 2: the lake's animal

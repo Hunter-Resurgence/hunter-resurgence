@@ -546,10 +546,9 @@ public sealed partial class State
     public byte[] TrophiesReply(long account, bool content = false, int contentVersion = 0)
     {
         var rows = TrophyRows(account);
-        if (UnbuildableMount(contentVersion) is { } unbuildable)  // the editor could place it, and the next lodge reply would leave the slot out (<see cref="LodgesReply"/>)
-            for (var i = rows.Count - 1; i >= 0; i--)
-                if (rows[i] is JsonObject trophy && WireId(trophy["species"], "species") == unbuildable)
-                    rows.RemoveAt(i);
+        for (var i = rows.Count - 1; i >= 0; i--)  // the editor could place it, and the next lodge reply would leave the slot out (<see cref="LodgesReply"/>)
+            if (rows[i] is JsonObject trophy && Unshowable(trophy, Kin(trophy), contentVersion))
+                rows.RemoveAt(i);
         foreach (var row in rows.OfType<JsonObject>())
         {
             row.Remove(Facts.RawSpeciesKey);  // the placing list shows the species itself

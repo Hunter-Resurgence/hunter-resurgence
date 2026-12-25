@@ -29,7 +29,7 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     string bearer = "";
 
     /// <summary>The shipped facts with a population of the event's own on its reserve (an animal only the event's content draws), and, with <paramref name="species"/> false, no client-side species: an event of coats alone.</summary>
-    static Facts EventFacts(bool species = true, Action<JsonObject>? edit = null)
+    static Facts EventFacts(bool species = true, Action<JsonObject>? edit = null, Action<JsonObject>? coats = null)
     {
         var root = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json")))!.AsObject();
         // a permitted list that names its species, so a reply shows whose list a slot carries
@@ -37,6 +37,7 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         root["events"]!["christmas"] = O("""{"reserves": {"5": {"ammo": [], "populations": [{"index": 599, "animal": "event_animal", "endangered": false, "license": 1, "groups": [{"x": 0, "z": 0, "radius": 0, "males": 3, "females": 3}]}]}}}""");
         if (!species) root["client_species"] = new JsonObject();
         edit?.Invoke(root["client_species"]!.AsObject());
+        coats?.Invoke(root["content_coats"]!.AsObject());
         return Facts.Parse(root.ToJsonString());
     }
 
@@ -377,10 +378,10 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     long hostNetwork;  // the network id of the last host
 
     /// <summary>ACC hosts a game at <paramref name="start"/> (its game reported when <paramref name="reported"/>); the network id.</summary>
-    long Host(string start, bool reported, string? launch = null)
+    long Host(string start, bool reported, string? launch = null, int version = 0)
     {
         var session = hostSession = Session(launch ?? L1);
-        if (reported) state.SetSpeciesContent(ACC, session, true);
+        if (reported) state.SetSpeciesContent(ACC, session, true, new(version, ""));
         state.HostGame(ACC, session, Encoding.UTF8.GetBytes($"{start}&name=Camp&max_players=3"));
         state.ConnectReply(ACC, session, "203.0.113.1");  // the host's game connects: the hosted session records whether it got the event's content
         state.HeartbeatReply(ACC, Events(O("""{"event": 29, "port": 32303, "guid": "9007199254740993", "color": "c73378"}""")));
@@ -456,6 +457,92 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.Equal(event_, Coats(Reply(state.LodgesReply(ACC, content: true))[0]!));  // a game with it: the coat
         Assert.Equal(event_, Coats(Reply(state.LodgeReply(ACC, 7, false, out _, content: true)!)));
     }
+
+    // a later content package, version 17: a new moose variant (63) and a new reindeer coat (84). 62, 64 and the other coats are in the content of today, which needs no version
+    static void Later(JsonObject coats) => coats["18"]!["min_content_version"] = O("""{"84": 17}""");
+
+    static Facts LaterPackage() => EventFacts(edit: s => s["63"]!["min_content_version"] = 17, coats: Later);
+
+    [Theory]
+    [InlineData(true, 16, "community_62 mule_deer moose community_64 event_animal", "65 65 65 61")]  // old
+    [InlineData(true, 17, "community_62 mule_deer community_63 community_64 event_animal", "65 65 65 62")]  // current
+    [InlineData(false, 0, "reindeer mule_deer moose roe_deer", "59 59 59 59")]  // missing
+    [InlineData(true, 0, "community_62 mule_deer moose community_64 event_animal", "65 65 65 61")]  // no version reported (no launcher up to 0.82 reports one)
+    public void AHuntIsNotSentASpeciesOfAContentItsGameDoesNotHave(bool content, int version, string animals, string lists)
+    {
+        state = Build(LaterPackage(), Db, fresh: false);
+        var session = Session(L1);
+        state.SetSpeciesContent(ACC, session, content, new(version, ""));
+        var reply = Connect(session);
+        Assert.Equal((animals, lists), (Animals(reply), Lists(reply)));
+    }
+
+    [Theory]
+    [InlineData("&species_content=1&content_version=16", "content_missing")]
+    [InlineData("&species_content=1&content_version=17", null)]
+    [InlineData("&species_content=0", "content_missing")]
+    [InlineData("&species_content=1", "content_missing")]  // no version reported
+    public void AHostWhoseHuntHasContentOfALaterPackageRefusesAGuestWithoutIt(string guest, string? refused)
+    {
+        state = Build(LaterPackage(), Db, fresh: false);
+        Assert.Equal(refused, Join(Host(Camp, reported: true, version: 17), Camp, guest));
+    }
+
+    [Theory]
+    [InlineData(16)]
+    [InlineData(0)]  // no version reported
+    public void AHostWithoutTheLaterPackageTakesAnyGuestWithContentAndSendsHimNoMoreThanItHas(int version)
+    {
+        state = Build(LaterPackage(), Db, fresh: false);
+        var game = Host(Camp, reported: true, version: version);
+        var (error, session) = state.JoinGame(MATE, Encoding.UTF8.GetBytes($"{Camp}&network_id={game}&loadout_id=0&species_content=1"));
+        Assert.Null(error);
+        state.Store.SetLaunch(session!, L2);  // the guest's own game has the later package
+        state.SetSpeciesContent(MATE, session!, true, new(17, ""));
+        Assert.Equal("community_62 mule_deer moose community_64 event_animal", Animals(Reply(state.ConnectReply(MATE, session, "203.0.113.2"))));
+    }
+
+    [Fact]
+    public void ACoatOfALaterPackageAloneRefusesAGuestWhoseVersionIsOlder()
+    {
+        state = Build(EventFacts(species: false, coats: Later), Db, fresh: false);
+        var game = Host(Camp, reported: true, version: 17);
+        Assert.Equal("content_missing", Join(game, Camp, "&species_content=1&content_version=16"));
+        Assert.Null(Join(game, Camp, "&species_content=1&content_version=17"));
+    }
+
+    [Theory]
+    [InlineData(true, 16, "3:62 4:62", "3 4")]  // old
+    [InlineData(true, 17, "1:63 2:62 3:62 4:62", "1 2 3 4")]  // current
+    [InlineData(false, 0, "3:18 4:18", "3 4")]  // missing
+    [InlineData(true, 0, "3:62 4:62", "3 4")]  // no version reported
+    public void AMountOfALaterPackageIsLeftOutOfTheLodgeAndStaysStored(bool content, int version, string shown, string placeable)
+    {
+        state = Build(LaterPackage(), Db, fresh: false);
+        Kill(ACC, 1, 63, 0);
+        Kill(ACC, 2, 18, 84);
+        Kill(ACC, 3, 18, 83);
+        Kill(ACC, 4, 62, 0);
+        using (var con = state.Store.Open(ACC))
+            con.Exec("UPDATE harvests SET body = json_set(body, '$.taxidermized', json('true')) WHERE account_id = $a");  // in the editor's placing list
+        Assert.Equal(placeable, string.Join(" ", Reply(state.TrophiesReply(ACC, content, version)).AsArray().Select(t => Py.L(t!["id"])).Order()));  // before they are mounted
+        var slots = string.Join(",", Enumerable.Range(1, 4).Select(k => $$"""{"slot_id": {{k}}, "trophy_id": {{k}}, "pose_id": 1}"""));
+        using (var con = state.Store.Open(ACC))
+            PlayerRows.AddLodge(con, "/game/user/lodges", "7", O($$"""{"id": 7, "name": "seven", "animal_slots": [{{slots}}], "weapon_slots": []}"""));
+        JsonArray Sent() => Reply(state.LodgesReply(ACC, content: content, contentVersion: version))[0]!["animal_slots"]!.AsArray();
+        Assert.Equal(shown, string.Join(" ", Sent().Select(s => $"{s!["slot_id"]}:{s["trophy_details"]!["species"]}")));
+        var back = Encoding.UTF8.GetBytes($$"""{"animal_slots": {{Sent().ToJsonString()}}}""");
+        foreach (var save in new[] { state.SaveLodgeOfGame(ACC, 7, back, version), state.SaveLodge(ACC, 7, back, version) })
+            Assert.Equal(200, save);
+        Assert.Equal([1L, 2, 3, 4], Reply(state.LodgesReply(ACC, content: true, contentVersion: 17))[0]!["animal_slots"]!.AsArray().Select(s => Py.L(s!["trophy_id"])).Order());
+    }
+
+    [Theory]
+    [InlineData("""{"85x": 17}""")]
+    [InlineData("""{"1": 17}""")]  // not a coat of the entry
+    [InlineData("""{"84": 0}""")]
+    public void TheFactsRefuseAContentVersionOfNoCoatOrNoVersion(string needed) =>
+        Assert.Contains("content_coats.18.min_content_version", Assert.Throws<InvalidDataException>(() => EventFacts(coats: c => c["18"]!["min_content_version"] = JsonNode.Parse(needed))).Message);
 
     [Fact]
     public void TheKillScreenPictureOfAClientSideSpeciesIsTheOneOfItsBase()

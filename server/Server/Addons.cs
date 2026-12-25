@@ -55,6 +55,9 @@ public sealed partial class State
             ? new((int)(long)r[0]!, (string)r[1]!) : null;
     }
 
+    /// <summary>The content version the account's newest launch reported; 0 when it reported none.</summary>
+    int NewestContentVersion(long account) => NewestLaunchReport(account)?.Version ?? 0;
+
     bool CanLoad(string addon, int version) => facts.Addons.TryGetValue(addon, out var a) && version >= a.MinContentVersion;
 
     /// <summary>The lowest content version that loads every add-on of the set; 0 for an empty one.</summary>

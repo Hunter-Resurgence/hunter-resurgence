@@ -707,11 +707,10 @@ public sealed partial class State
     /// <summary>Fill each mounted slot's `trophy_details` from the account's trophy row of that id (a hidden one too: the owner mounted it),
     /// unless the slot came with an object of them; then every lodge goes through <see cref="Sendable(long, JsonObject, int, long?)"/> (`requested`: the id of a single-lodge reply), and an
     /// animal slot without a `trophy_details` object is left out of the reply, as is an `animal_slots` that is not an array (#1946). `content`: the viewer's launcher reported the content of the event (<see cref="Facts.ForViewer"/>).
-    /// `contentVersion`: the content version it mounted; the slot of a mount that needs a newer one is left out of the reply, whoever owns the lodge (<see cref="UnbuildableMount"/>; the stored slot and trophy stay).</summary>
+    /// `contentVersion`: the content version it mounted; the slot of a mount that needs a newer one is left out of the reply, whoever owns the lodge (<see cref="Unshowable"/>; the stored slot and trophy stay).</summary>
     List<JsonNode?> WithTrophies(long account, List<JsonNode?> lodges, long? requested = null, bool content = false, int contentVersion = 0)
     {
         Dictionary<string, JsonNode?>? trophies = null;
-        var unbuildable = UnbuildableMount(contentVersion);
         List<JsonObject> unbuilt = [];
         foreach (var slot in lodges.SelectMany(l => l?["animal_slots"] as JsonArray ?? []).OfType<JsonObject>())
         {
@@ -727,14 +726,14 @@ public sealed partial class State
                 slot["trophy_details"] = trophies.GetValueOrDefault(Py.Str(id))?.DeepClone();
                 if (slot["trophy_details"] is JsonObject filled)
                 {
-                    kin = Py.IsNum(filled[Facts.RawSpeciesKey]) ? Py.L(filled[Facts.RawSpeciesKey]) : null;
+                    kin = Kin(filled);
                     filled.Remove(Facts.RawSpeciesKey);
                 }
             }
             // the reply only (the stored row keeps its species, so scores, pages and boards are unchanged), for details the slot came with as for those filled in: the game builds a mount from this reply alone
             if (slot["trophy_details"] is JsonObject d)
             {
-                if (unbuildable is { } needed && WireId(d["species"], "species") == needed) unbuilt.Add(slot);
+                if (Unshowable(d, kin, contentVersion)) unbuilt.Add(slot);
                 else facts.ForViewer(d, content, kin: kin, skull: Py.Truthy(slot["is_skull"]) || Py.Truthy(d["is_skull"]));
             }
         }
@@ -818,15 +817,25 @@ public sealed partial class State
     /// <summary>`PUT lodges/<id>/settings`: name, `locked` (hides the lodge from other players, in the game) and `style_id`. Statuses as <see cref="SaveLodge"/>.</summary>
     public int SaveLodgeSettings(long account, long id, byte[] body) => EditLodge(account, id, body, SettingFields);
 
-    /// <summary>Put back into <paramref name="saved"/> the stored mounts of <paramref name="species"/>, which the saving game was not sent (<see cref="UnbuildableMount"/>): each keeps its slot unless the save puts a trophy into that
+    /// <summary>The client-side species a harvest's row names (<see cref="TrophyRows"/>); null for any other.</summary>
+    static long? Kin(JsonObject row) => Py.IsNum(row[Facts.RawSpeciesKey]) ? Py.L(row[Facts.RawSpeciesKey]) : null;
+
+    /// <summary>Whether a game of content version <paramref name="contentVersion"/> cannot show the mount of these `trophy_details`: an add-on's it cannot build (<see cref="UnbuildableMount"/>), or an event animal or coat of a newer content
+    /// (<see cref="Facts.MountVersion"/>; <paramref name="kin"/>: the client-side species of its harvest).</summary>
+    bool Unshowable(JsonObject details, long? kin, int contentVersion) => WireId(details["species"], "species") is { } species
+        && (species == UnbuildableMount(contentVersion) || facts.MountVersion(species, WireId(details["texture_id"], "texture_id"), kin) > contentVersion);
+
+    /// <summary>Put back into <paramref name="saved"/> the stored mounts the saving game, of content version <paramref name="contentVersion"/>, was not sent (<see cref="Unshowable"/>): each keeps its slot unless the save puts a trophy into that
     /// slot, or that trophy into another. <paramref name="rows"/>: the account's trophies by id, asked only about a slot the save changes.</summary>
-    static void KeepUnbuilt(JsonArray saved, JsonArray stored, long species, Func<Dictionary<string, JsonNode?>> rows)
+    void KeepUnbuilt(JsonArray saved, JsonArray stored, int contentVersion, Func<Dictionary<string, JsonNode?>> rows)
     {
         foreach (var old in stored.OfType<JsonObject>())
         {
             if (TrophyId(old["trophy_id"]) is not { } id
-                || saved.OfType<JsonObject>().Any(s => TrophyId(s["trophy_id"]) is { } other && (SameId(other, id) || SameId(s["slot_id"], old["slot_id"])))
-                || WireId((old["trophy_details"] as JsonObject ?? rows().GetValueOrDefault(Py.Str(id)))?["species"], "species") != species)
+                || saved.OfType<JsonObject>().Any(s => TrophyId(s["trophy_id"]) is { } other && (SameId(other, id) || SameId(s["slot_id"], old["slot_id"]))))
+                continue;
+            var own = old["trophy_details"] as JsonObject;  // details stored with the slot name no client species, as in the reply
+            if ((own ?? rows().GetValueOrDefault(Py.Str(id)) as JsonObject) is not { } details || !Unshowable(details, own is null ? Kin(details) : null, contentVersion))
                 continue;
             saved.RemoveAll(s => SameId(s?["slot_id"], old["slot_id"]));
             saved.Add(old.DeepClone());
@@ -860,7 +869,6 @@ public sealed partial class State
             return 200;  // the game does not read the answer; the transaction is dropped, nothing is stored
         }
         var engine = rows.Select(r => r.Node?["lodge_engine_id"]).FirstOrDefault(Py.IsNum);  // either row names the layout for the stored slot fields
-        var unbuildable = UnbuildableMount(contentVersion);
         Dictionary<string, JsonNode?>? trophies = null;
         Dictionary<string, JsonNode?> Trophies() => trophies ??= TrophyRows(account, all: true).GroupBy(r => Py.Str(r?["id"])).ToDictionary(g => g.Key, g => g.First());
         if (RackOwned(con, Layout(rows.Select(r => (r.Source, r.Node?["lodge_engine_id"])))) == false) edits.RemoveAll(e => e.Key == "weapon_slots");  // the game was told to hide them, so its list says nothing about them: the stored ones stay (#2189)
@@ -874,9 +882,9 @@ public sealed partial class State
                     {
                         Carry(slots, stored);
                         if (keep && (fresh = Merge(slots, stored)) is JsonArray { Count: > MaxSlots }) return 400;  // the merged list is capped like a saved one; the transaction is dropped, nothing is stored
-                        if (key == "animal_slots" && unbuildable is { } unsent)
+                        if (key == "animal_slots")
                         {
-                            KeepUnbuilt((JsonArray)fresh, stored, unsent, Trophies);
+                            KeepUnbuilt((JsonArray)fresh, stored, contentVersion, Trophies);
                             if (fresh is JsonArray { Count: > MaxSlots }) return 400;  // the kept mounts count too, and none is dropped for the cap; nothing is stored
                         }
                     }

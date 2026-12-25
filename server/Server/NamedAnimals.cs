@@ -99,7 +99,7 @@ public sealed partial class State
     /// (<see cref="OpenNamedAnimals"/>). The entry is a new population of the reserve (its id is the objective's, <see cref="PlaceNamedAnimals"/>) of one
     /// animal after the client's dummy record 0 (it never applies that one); its species must live on the reserve (its population row names the density map the client loads), and
     /// not be unlicensed (2). Nothing is added, and the reply stays as it was, when there is none.</summary>
-    void AddNamedAnimals(long account, long reserve, JsonObject reply)
+    void AddNamedAnimals(long account, long reserve, JsonObject reply, int version)
     {
         if (namedPopulations.Count == 0 || reply["populations"] is not JsonArray rows)
             return;
@@ -114,6 +114,8 @@ public sealed partial class State
         List<JsonObject> entries = [];
         foreach (var (animal, population) in namedPopulations.Where(p => wanted.Contains(p.Value) && p.Key.Reserve == reserve).OrderBy(p => p.Value))
         {
+            if (facts.NeededVersion(animal.Species, animal.Coat) > version)
+                continue;  // an animal or a coat of a newer content than this game has
             var name = facts.Animals[animal.Species];
             var home = rows.OfType<JsonObject>().FirstOrDefault(p => Py.L(p["index"]) / 100 == reserve - 1 && Py.Str(p["animal"]) == name);
             var map = home is null ? -1 : Array.IndexOf(facts.Animals, Py.Str(home["density_map"]));
