@@ -121,7 +121,7 @@ public sealed class Spawner(string path)
     }
 
     // exact keys of the client's group rows; no health / sense scales / texture_id (a present null reads as 0)
-    static JsonObject Group(int x, int z, int radius, int males, int females, int lo, int hi, bool wounded, bool enabled)
+    internal static JsonObject Group(int x, int z, int radius, int males, int females, int lo, int hi, bool wounded, bool enabled)
     {
         var g = new JsonObject
         {

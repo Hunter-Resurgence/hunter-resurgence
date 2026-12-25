@@ -79,6 +79,60 @@ public class NamedAnimalTests : MissionTestBase
         Assert.Single(Spawn(on.ConnectReply(ME)));
     }
 
+    const long Guest = 8;
+
+    /// <summary>The account hosts a game on reserve 2 and its game connects: that connect's reply.</summary>
+    static JsonObject HostConnect(State s) => Reply(s.ConnectReply(ME, HostSession(s), "203.0.113.1")).AsObject();
+
+    static string HostSession(State s)
+    {
+        s.HostGame(ME, "host-session", "start=101&loctype=LODGE&reserve=2&time=540&loadout_id=0&name=Camp"u8.ToArray());
+        return "host-session";
+    }
+
+    static JsonNode[] Rows(JsonObject reply) => [.. reply["populations"]!.AsArray().Where(p => Py.L(p!["index"]) == 160).Select(p => p!)];
+
+    [Fact]
+    public void TestAMultiplayerHostGetsTheAnimalAsAPopulationRowAndAGuestAndAHostWithoutTheMissionGetNone()
+    {
+        state = Make("mp.db", Catalogue([Lake], OnTest));
+        state.CreateAccount(Guest, "second");
+        var plain = HostConnect(state);
+        Assert.Empty(Rows(plain));  // the host has no such mission
+        Assert.Empty(plain["spawn"]!.AsArray());
+        state.MissionCall(ME, "activate", "mission_id=1"u8.ToArray());
+        state.MissionCall(Guest, "activate", "mission_id=1"u8.ToArray());
+        Hunt(state);
+        var reply = HostConnect(state);
+        Assert.Empty(reply["spawn"]!.AsArray());  // the game ignores it in multiplayer
+        var row = Assert.Single(Rows(reply));
+        Assert.Equal("mule_deer", (string)row["density_map"]!);
+        var (dummy, animal) = (row["groups"]![0]!, row["groups"]![1]!);
+        Assert.Equal((0L, 0L), ((long)dummy["males"]!, (long)dummy["females"]!));
+        Eq("""[1, 0, -1200, 3400, 0, 1]""", new JsonArray(animal["males"]!.DeepClone(), animal["females"]!.DeepClone(), animal["pos_x"]!.DeepClone(), animal["pos_z"]!.DeepClone(),
+            animal["radius"]!.DeepClone(), animal["enabled"]!.DeepClone()));
+        state.HeartbeatReply(ME, Events(O("""{"event": 29, "port": 32303, "guid": "9007199254740993", "color": "c73378"}""")));
+        var network = (long)Reply(state.NetworkListReply())[0]!["id"]!;
+        var (error, session) = state.JoinGame(Guest, System.Text.Encoding.ASCII.GetBytes($"start=101&loctype=LODGE&network_id={network}&loadout_id=0"));
+        Assert.Null(error);
+        var guest = Reply(state.ConnectReply(Guest, session, "203.0.113.2")).AsObject();
+        Assert.Empty(Rows(guest));  // the host's game places the animals
+        Assert.Empty(guest["spawn"]!.AsArray());
+        Hb(KillOf(1, population: 160, x: 0, z: 0));
+        Assert.Equal("1", Completed());
+    }
+
+    [Fact]
+    public void TestAMultiplayerHuntLeavesOutACoatAnimalAsARowCannotSetItsCoat()
+    {
+        var rule = O("""{"1/0": "harvest; species: Test Deer; reserve: Test Reserve; coat: coat 32; named animal near (-1200, 3400) m"}""");
+        state = Make("mp-coat.db", Catalogue(["Harvest a Test Deer from the herd by the lake"], OnTest), rules: rule);
+        state.MissionCall(ME, "activate", "mission_id=1"u8.ToArray());
+        Hunt(state);
+        Assert.Equal(32, (long)Assert.Single(Spawn(state.ConnectReply(ME)))!["group"]![1]!["texture_id"]!);  // solo: placed in its coat
+        Assert.Empty(Rows(HostConnect(state)));
+    }
+
     [Fact]
     public void TestOnlyAnAnimalOfTheSpawnMeetsTheObjectiveAtAnyDistanceAndAnotherOfTheSpeciesAtTheSamePlaceDoesNot()
     {

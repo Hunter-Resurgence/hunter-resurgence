@@ -2274,8 +2274,8 @@ public sealed partial class State
             for (var i = 0; i < licensed.Count; i++)
                 if (Py.L(licensed[i]) != 2)
                     licensed[i] = 1;
-        if (tutorial is null)
-            AddNamedAnimals(account, clientReserve + 1L, reply);
+        if (tutorial is null && (mpSession is not { } named || named.Game.Host == account))  // only the host's game sets up a multiplayer hunt's animals
+            AddNamedAnimals(account, clientReserve + 1L, reply, multiplayerHost: mpSession is not null);
         Spawns.Apply(account, reply, TryKey(reserve, out var launched) && reserve is not null ? launched : null,
                      animal => facts.Addons.Values.All(a => facts.Animals[a.Species] != animal || addons.Contains(a.Id)));
         if (sent is not null && hasContent)  // only a game whose launcher reported the content (the connect of any other is the one without it)

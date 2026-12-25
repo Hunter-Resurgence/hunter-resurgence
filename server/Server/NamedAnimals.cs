@@ -1,5 +1,6 @@
-// Named mission animals: the animal a title names is no animal the game marks, so the server places it. When a hunt starts, the reply's `spawn` gets one entry (one animal of the
-// objective's species, gender and coat, at its coordinates) for each open named-animal objective of the account's active missions in that reserve; the harvest or the spot of an animal
+// Named mission animals: the animal a title names is no animal the game marks, so the server places it. When a hunt starts, the reply gets one new population (one animal of the
+// objective's species, gender and coat, at its coordinates) for each open named-animal objective of the account's active missions in that reserve: in a solo hunt as a `spawn` entry,
+// for the host of a multiplayer hunt as a `populations` row (the game ignores `spawn` there); the harvest or the spot of an animal
 // of that population meets the objective, whatever its distance (docs/server.md, "Named animals"). An operator's `spawn <n> <species> near (<x>, <z>) m` places a group the same way
 // for a rule of any kind and judges nothing. Only with the setting `spawn_named_animals`.
 using System.Text.Json;
@@ -95,11 +96,12 @@ public sealed partial class State
                 yield return (animal, population);
     }
 
-    /// <summary>Add to the reply of a hunt in `reserve` (the catalogue's number) a `spawn` entry for each named animal of an open objective of the account's active missions there
-    /// (<see cref="OpenNamedAnimals"/>). The entry is a new population of the reserve (its id is the objective's, <see cref="PlaceNamedAnimals"/>) of one
-    /// animal after the client's dummy record 0 (it never applies that one); its species must live on the reserve (its population row names the density map the client loads), and
-    /// not be unlicensed (2). Nothing is added, and the reply stays as it was, when there is none.</summary>
-    void AddNamedAnimals(long account, long reserve, JsonObject reply)
+    /// <summary>Add to the reply of a hunt in `reserve` (the catalogue's number) a new population for each named animal of an open objective of the account's active missions there
+    /// (<see cref="OpenNamedAnimals"/>). Its id is the objective's (<see cref="PlaceNamedAnimals"/>) and its one group comes after the client's dummy record 0 (it never applies that
+    /// one); its species must live on the reserve (its population row names the density map the client loads), and not be unlicensed (2). Nothing is added, and the reply stays as it
+    /// was, when there is none. A solo hunt gets a `spawn` entry. `multiplayerHost`: the game ignores `spawn`, so it gets a `populations` row instead, which has no coat (the animal
+    /// of a coat objective is left out) and no interest point.</summary>
+    void AddNamedAnimals(long account, long reserve, JsonObject reply, bool multiplayerHost)
     {
         if (namedPopulations.Count == 0 || reply["populations"] is not JsonArray rows)
             return;
@@ -111,7 +113,7 @@ public sealed partial class State
             if (state == 2 && missions.TryGetValue(id, out var m))
                 wanted.UnionWith(OpenNamedAnimals(m, done).Select(a => a.Population));
         List<JsonObject> entries = [];
-        foreach (var (animal, population) in namedPopulations.Where(p => wanted.Contains(p.Value) && p.Key.Reserve == reserve).OrderBy(p => p.Value))
+        foreach (var (animal, population) in namedPopulations.Where(p => wanted.Contains(p.Value) && p.Key.Reserve == reserve && !(multiplayerHost && p.Key.Coat is not null)).OrderBy(p => p.Value))
         {
             var name = facts.Animals[animal.Species];
             var home = rows.OfType<JsonObject>().FirstOrDefault(p => Py.L(p["index"]) / 100 == reserve - 1 && Py.Str(p["animal"]) == name);
@@ -119,17 +121,27 @@ public sealed partial class State
             if (map < 0 || rows.OfType<JsonObject>().Any(p => Py.L(p["index"]) == population)  // a row of that id would be replaced by the entry
                 || reply["spawn_licenses"] is JsonArray licenses && (animal.Species >= licenses.Count || Py.L(licenses[(int)animal.Species]) == 2))
                 continue;
-            entries.Add(new JsonObject
-            {
-                ["population_id"] = population, ["species"] = animal.Species, ["spawn_map_id"] = map,
-                ["group"] = new JsonArray(NamedGroup(0, 0, 0, 0, -1), NamedGroup(animal.Gender == 0 ? animal.Count : 0, animal.Gender == 1 ? animal.Count : 0, animal.X, animal.Z, animal.Coat ?? -1)),
-            });
+            var (males, females) = (animal.Gender == 0 ? animal.Count : 0, animal.Gender == 1 ? animal.Count : 0);
+            entries.Add(multiplayerHost
+                ? new JsonObject
+                {
+                    ["key"] = $"named-{population}", ["index"] = population, ["animal"] = name, ["density_map"] = home!["density_map"]!.DeepClone(),
+                    ["endangered"] = false, ["spawn_license"] = 1, ["active_start"] = null, ["active_end"] = null, ["reserve"] = home["reserve"]?.DeepClone(), ["random_groups"] = null,
+                    ["groups"] = new JsonArray(Spawner.Group(0, 0, 0, 0, 0, 0, 0, false, true),
+                        Spawner.Group((int)animal.X, (int)animal.Z, males + females > 1 ? GroupRadius : 0, (int)males, (int)females, 0, 0, false, true)),
+                }
+                : new JsonObject
+                {
+                    ["population_id"] = population, ["species"] = animal.Species, ["spawn_map_id"] = map,
+                    ["group"] = new JsonArray(NamedGroup(0, 0, 0, 0, -1), NamedGroup(males, females, animal.X, animal.Z, animal.Coat ?? -1)),
+                });
         }
         if (entries.Count == 0)
             return;
-        if (reply["spawn"] is not JsonArray spawn)
-            reply["spawn"] = spawn = [];
+        if (!multiplayerHost && reply["spawn"] is not JsonArray)
+            reply["spawn"] = new JsonArray();
+        var target = multiplayerHost ? rows : (JsonArray)reply["spawn"]!;
         foreach (var entry in entries)
-            spawn.Add(entry);
+            target.Add(entry);
     }
 }
