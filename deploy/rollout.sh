@@ -161,6 +161,8 @@ else
 	case $sha in '') usage;; esac
 	case $sha$natpt in *[!0-9a-f]*) usage;; esac
 fi
+# typed into a terminal on the VPS, `docker compose exec -T` and `run -T` under `timeout` would read the terminal and be stopped
+exec < /dev/null
 domain=$(sed -n 's/^SITE_DOMAIN=//p' .env)
 [ -n "$domain" ] || { echo "SITE_DOMAIN is not set in .env" >&2; exit 2; }
 # one roll-out at a time (#2110): a rollback by hand and a deploy, or two of either, would write .env and recreate containers under each other
@@ -232,8 +234,11 @@ ready() {
 	done
 }
 # The server first, alone (#2101): one `up -d` stops the old server, recreates every other changed container and only then starts the new one. The second command decides (it waits for the
-# server's health check), so a failed first one changes nothing.
-up() { timeout 90 docker compose up -d --no-deps server; timeout $((bound + 60)) docker compose up -d; }
+# server's health check), so a failed first one does not, but the server may stay stopped until the second one starts it. -k: the server is down here, a client that ignores SIGTERM must not hold it.
+up() {
+	timeout -k 5 90 docker compose up -d --no-deps server || echo "::warning::recreating the server alone failed or took over 90 s (exit $?): the up -d of the whole stack decides"
+	timeout -k 5 $((bound + 60)) docker compose up -d
+}
 # the new tags: up -d, the Caddy reload even when up -d failed (new images that answer late run with the new Caddyfile), then the checks every 5 s until $bound s after the start
 start() {
 	end=$(($(date +%s) + bound))
@@ -241,7 +246,11 @@ start() {
 	up; ok=$?
 	stopped=
 	timeout 60 docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile || ok=1
-	[ "$ok" = 0 ] || return 1
+	if [ "$ok" != 0 ]; then
+		# a server that is still loading is not judged yet: it may be in its schema step, and only its health says whether it is what fails
+		while docker compose ps -a --format '{{.Service}} {{.State}} {{.Health}}' | grep -qx 'server running starting' && [ "$(date +%s)" -lt "$end" ]; do sleep 5; done
+		return 1
+	fi
 	until healthy; do [ "$(date +%s)" -lt "$end" ] || return 1; sleep 5; done
 	ready
 }
@@ -258,6 +267,12 @@ manual() {
 	echo "  docker compose ps && docker compose logs --tail 100 <service>   # why it fails"
 	echo "  docker compose up -d && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile   # the new images again once that is fixed"
 	echo "  the previous images only with the database copy from before the deploy when the new server migrated it: docs/deploy.md, \"Rollback\""
+}
+# what the operator does with a release that runs: when only slow pages are left, finishing needs no restart, while running the deploy job again can restart the server (it rebuilds the images)
+left() {
+	if [ -z "$slow" ] || [ "$what" != "$slow" ]; then manual; return; fi
+	echo "  do NOT re-run the deploy job: it can restart the server. Once the pages are fast, finish without a restart, then run the discord-release-threads workflow with the tag:"
+	echo "  cd ~/web && sh rollout.sh $sha $natpt"
 }
 
 # Of each of the three repositories, the images of the running version and of the two that ran before it stay; its other tags go. Only after a healthy roll-out, and nothing here fails it.
@@ -339,9 +354,9 @@ if start; then
 	exit 0
 fi
 logs
-if server_healthy; then # the new server runs and may have migrated the database: it stays, and so do the images that fail beside it
+if server_healthy; then # the new server runs (its pages may be slow) and may have migrated the database: it stays, and so do the images that fail beside it
 	echo "::error::nothing rolled back: the server of $sha runs and is healthy (it may have migrated the database), what fails is $what. On the VPS, in ~/web:"
-	manual
+	left
 	exit 1
 fi
 # The server is what fails. The previous server image opens the database once, alone (the new server stopped, so it waits for no one), with its tag in the probe's environment only: .env keeps
@@ -377,5 +392,5 @@ if server_healthy; then
 else
 	echo "::error::the release $sha is NOT in place and the previous images were not put back: $what still fails $bound s after the second start. On the VPS, in ~/web:"
 fi
-manual
+if server_healthy; then left; else manual; fi
 exit 1

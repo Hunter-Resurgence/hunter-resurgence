@@ -37,7 +37,9 @@ case "$*" in
     code=$2; mode=$3; shift 4
     [ "$mode" != report ] || set -- "$folder"
     exec "$PYTHON" -c "$code" "$mode" state.db "$@";;
+  "compose up -d") [ -z "\${UPFAIL:-}" ] || exit 1;;
   "compose ps -a"*)
+    [ -z "\${LOADING:-}" ] || [ "$(cat now)" -ge "$LOADING" ] || { echo 'server running starting'; exit; }
     [ -z "\${AGAIN:-}" ] || [ "$(grep -c 'compose up -d \\[' log)" -lt 2 ] || PS=$AGAIN
     printf '%b' "\${PS:-web running healthy\\\\nserver running healthy\\\\ncaddy running\\\\n}";;
   "ps -aq") [ -z "\${PSFAIL:-}" ] || exit 1; awk '{print $1}' containers;;
@@ -58,7 +60,9 @@ for url; do :; done
 echo "curl $url" >> log
 f=answers-\${url##*/}
 [ -f $f ] || { echo '200 0.010'; exit; }
-head -n 1 $f
+# as curl: an answer slower than --max-time is cut off there, status 000
+max=$(printf '%s\\n' "$*" | sed -n 's/.*--max-time \\([0-9]*\\).*/\\1/p')
+head -n 1 $f | awk -v max="$max" 'max != "" && $2 + 0 > max + 0 {printf "000 %.3f\\n", max + 0.001; next} {print}'
 [ "$(wc -l < $f)" -le 1 ] || sed -i 1d $f`,
   date: 'cat now',
   // LOCKED: another roll-out holds rollout.lock
@@ -192,6 +196,15 @@ test('a rollback to the previous images recreates the server first too', () => {
   assert.deepEqual(ups(dir), ['server e', 'all e', 'server c', 'all c']);
 });
 
+test('a failed up -d does not judge a server that is still loading', () => {
+  const dir = host({ files: images(['e', 'c']) });
+  const r = rollout(dir, ['e'], { UPFAIL: '1', LOADING: String(T + 30) });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /nothing rolled back/);
+  assert.ok(!read(dir, 'log').includes('compose stop'), read(dir, 'log'));
+  assert.match(read(dir, '.env'), /^SERVER_TAG=e$/m);
+});
+
 test('a failed server-only step changes nothing: the full up decides', () => {
   const dir = host({ files: images(['e', 'c']) });
   const r = rollout(dir, ['e'], { FIRSTFAIL: '1' });
@@ -255,8 +268,8 @@ test('one good answer between slow ones does not pass', () => {
 });
 
 test('a request that hangs is given up after 5 s and does not pass', () => {
-  // what curl writes when --max-time ends a request
-  const r = ready({ 'answers-news': '000 5.001\n' });
+  // the stub cuts it off at --max-time, as curl does; without the option the request would take 600 s
+  const r = ready({ 'answers-news': '200 600.000\n' });
   assertNotReady(r, '/news');
   assert.match(r.out, /not ready yet: https:\/\/site\.test\/news \(status 000 after 5\.001 s\)/);
 });
@@ -282,6 +295,8 @@ test('a slow server after the second start is reported as running, not as missin
   assert.equal(r.status, 1, r.out);
   assert.match(r.out, /::error::the release e runs, and the previous images were not put back, but https:\/\/site\.test\/news \(status 200 after 1\.400 s\) still fails/);
   assert.match(read(dir, '.env'), /^SERVER_TAG=e$/m);
+  // only a slow page is left: finish by hand, which restarts nothing
+  assert.match(r.out, /do NOT re-run the deploy job[\s\S]*sh rollout\.sh e e/);
 });
 
 // ---- the rollback level and `rollout.sh rollback` ----
