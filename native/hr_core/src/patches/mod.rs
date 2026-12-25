@@ -11,6 +11,7 @@ pub mod antler_location;
 pub mod arrow_bone;
 pub mod body_remove;
 pub mod box_announce;
+pub mod built_in_sight;
 pub mod caller_sender;
 pub mod carcass_feeding;
 pub mod coat_table;
@@ -135,6 +136,11 @@ pub fn apply_all(
         report,
         "cupid_arrow",
         cupid_arrow::CupidArrow::KNOWN.apply(game),
+    );
+    tell(
+        report,
+        "built_in_sight",
+        built_in_sight::BuiltInSight::KNOWN.apply(game),
     );
     tell(
         report,
@@ -439,6 +445,7 @@ mod tests {
             arrow_bone::ArrowBone,
             body_remove::BodyRemove,
             box_announce::BoxAnnounce,
+            built_in_sight::BuiltInSight,
             caller_sender::CallerSender,
             carcass_feeding::CarcassFeeding,
             coat_table::CoatTable,
@@ -503,7 +510,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 50);
+        assert_eq!(fixes.len(), 51);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
