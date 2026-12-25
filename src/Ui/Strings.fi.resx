@@ -2022,6 +2022,7 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Hyväksytyt kaverit: {0} · seuraava palkintotaso: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Hyväksytyt kaverit: {0} · kaikki palkintotasot saavutettu</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Hyväksytyt kaverit: {0}</value></data>
+  <data name="Referral.LevelsCount" xml:space="preserve"><value>Laskettu mukaan tasoihin: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Onko sinulla kaverin koodi?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Kutsukoodi</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Syötä koodi</value></data>

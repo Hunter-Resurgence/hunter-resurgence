@@ -2022,6 +2022,7 @@ Av: starteren starter det direkte.</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Kvalifiserte rekrutter: {0} · neste belønningsnivå: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Kvalifiserte rekrutter: {0} · alle belønningsnivåer er nådd</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Kvalifiserte rekrutter: {0}</value></data>
+  <data name="Referral.LevelsCount" xml:space="preserve"><value>Talt med til nivåene: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Har du en venns kode?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Henvisningskode</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Skriv inn kode</value></data>

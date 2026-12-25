@@ -2022,6 +2022,7 @@ Désactivé : le launcher le démarre directement.</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Recrues qualifiées : {0} · prochain palier de récompense : {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Recrues qualifiées : {0} · tous les paliers de récompense atteints</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Recrues qualifiées : {0}</value></data>
+  <data name="Referral.LevelsCount" xml:space="preserve"><value>Comptées pour les paliers : {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Vous avez le code d'un ami ?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Code de parrainage</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Saisir le code</value></data>

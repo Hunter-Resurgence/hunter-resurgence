@@ -2022,6 +2022,7 @@
   <data name="Referral.Summary" xml:space="preserve"><value>Приглашённых, выполнивших условия: {0} · следующий уровень награды: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Приглашённых, выполнивших условия: {0} · все уровни наград достигнуты</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Приглашённых, выполнивших условия: {0}</value></data>
+  <data name="Referral.LevelsCount" xml:space="preserve"><value>Засчитано для уровней: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Есть код друга?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Реферальный код</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Ввести код</value></data>

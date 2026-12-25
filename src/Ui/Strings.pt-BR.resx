@@ -2022,6 +2022,7 @@ Desligado: o launcher inicia o jogo diretamente.</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Convidados qualificados: {0} · próximo nível de recompensa: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Convidados qualificados: {0} · todos os níveis de recompensa alcançados</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Convidados qualificados: {0}</value></data>
+  <data name="Referral.LevelsCount" xml:space="preserve"><value>Contados para os níveis: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Tem o código de um amigo?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Código de indicação</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Digitar código</value></data>

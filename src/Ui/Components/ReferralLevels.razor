@@ -3,7 +3,12 @@
     <div class="top">
         <h3 id="levels-title">@L["Referral.Rewards"]</h3>
         <p class="counts">
-            @if (Data.Tiers.Length > 0) { <span><Phrase Text="@L["Referral.SummaryNone"].Value"><b>@Data.CountedCount</b></Phrase></span> }
+            @if (Data.Tiers.Length > 0)
+            {
+                <span><Phrase Text="@L["Referral.SummaryNone"].Value"><b>@Data.QualifiedCount</b></Phrase></span>
+                @* the weekly cap holds some back: they count for the levels later *@
+                @if (Data.CountedCount < Data.QualifiedCount) { <span><Phrase Text="@L["Referral.LevelsCount"].Value"><b>@Data.CountedCount</b></Phrase></span> }
+            }
             @if (Milestones.Length > 0) { <span><Phrase Text="@L["Referral.DiscordCount"].Value"><b>@Data.Discord.LinkedCount</b></Phrase></span> }
         </p>
     </div>

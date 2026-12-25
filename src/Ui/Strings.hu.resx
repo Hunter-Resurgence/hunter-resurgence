@@ -2022,6 +2022,7 @@ Ki: az indító közvetlenül indítja.</value></data>
   <data name="Referral.Summary" xml:space="preserve"><value>Teljesítő meghívottak: {0} · következő jutalomszint: {1}</value></data>
   <data name="Referral.SummaryAll" xml:space="preserve"><value>Teljesítő meghívottak: {0} · minden jutalomszint elérve</value></data>
   <data name="Referral.SummaryNone" xml:space="preserve"><value>Teljesítő meghívottak: {0}</value></data>
+  <data name="Referral.LevelsCount" xml:space="preserve"><value>A szintekhez beszámítva: {0}</value></data>
   <data name="Referral.EnterTitle" xml:space="preserve"><value>Van egy barátod kódja?</value></data>
   <data name="Referral.EnterLabel" xml:space="preserve"><value>Meghívókód</value></data>
   <data name="Referral.Enter" xml:space="preserve"><value>Kód beírása</value></data>
