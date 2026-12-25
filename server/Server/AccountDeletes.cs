@@ -29,7 +29,7 @@ public sealed class AccountDeletes(State state, Uploads uploads, LinkedRoles? di
     /// <summary>At every start: the table, and every account with an order closed, whatever an older server's `admin unban` did after a rollback.</summary>
     public static void Migrate(Db con) => con.Script($"""
         CREATE TABLE IF NOT EXISTS account_deletions (account_id INTEGER PRIMARY KEY, ts INTEGER NOT NULL, next_ts INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0, evidence TEXT, born INTEGER NOT NULL);
-        UPDATE accounts SET banned = {Flag} WHERE banned = 0 AND id IN (SELECT account_id FROM account_deletions);
+        UPDATE accounts SET banned = {Flag} WHERE banned IN (0, {Locks.Flag}) AND id IN (SELECT account_id FROM account_deletions);
         """);
 
     /// <summary>The server's loop, until it stops.</summary>
