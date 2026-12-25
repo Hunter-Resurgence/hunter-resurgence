@@ -42,8 +42,10 @@ public static class Evidence
         table == "accounts" ? ["id"] : [.. columns.Where(c => AccountColumns.Contains(c) && !(table == "messages" && c == "sender"))];
 
     /// <summary>Write <c>evidence/&lt;account&gt;-&lt;UTC time&gt;.zip</c> under <paramref name="dataDir"/> (whole or not at all) and return its file name.
-    /// A picture that cannot be read (or is listed but gone) fails the whole archive: the caller refuses the delete.</summary>
-    public static string Write(Store store, IPhotoStore photos, string dataDir, long account, DateTimeOffset now)
+    /// It holds the rows, the pictures, the folders and the trophy shots that wait for review. A picture that cannot be read (or is listed but gone), or a waiting shot
+    /// whose file is there and cannot be read, fails the whole archive: the caller refuses the delete. A waiting shot with no file is lost already, so it does not: its id
+    /// goes into the entry `missing_shots.json` and into <paramref name="lost"/>.</summary>
+    public static string Write(Store store, IPhotoStore photos, string dataDir, long account, DateTimeOffset now, List<long>? lost = null)
     {
         var dir = Path.Combine(dataDir, Folder);
         Directory.CreateDirectory(dir);
@@ -56,7 +58,13 @@ public static class Evidence
                 using (var entry = zip.CreateEntry("db.json", CompressionLevel.Optimal).Open())
                 using (var json = new Utf8JsonWriter(entry, new JsonWriterOptions { Indented = true }))
                     WriteDb(store, account, json);
-                AddShots(zip, store, dataDir, account);  // before the pictures: a shot approved meanwhile is in one of the two
+                var gone = AddShots(zip, store, dataDir, account, WaitingShots(store, account));  // before the pictures: a shot approved meanwhile is in one of the two
+                if (gone.Count > 0)
+                {
+                    using var list = zip.CreateEntry("missing_shots.json").Open();
+                    JsonSerializer.Serialize(list, gone);
+                    lost?.AddRange(gone);
+                }
                 foreach (var picture in photos.List(account))  // one at a time in memory
                 {
                     var bytes = photos.Read(account, picture.Name) ?? throw new IOException($"picture {picture.Name} of account {account} is listed but cannot be read");
@@ -81,18 +89,36 @@ public static class Evidence
         return name;
     }
 
-    // the files the delete would remove with the account (State.DropShotFiles); one that cannot be read fails the archive, as a picture does
-    static void AddShots(ZipArchive zip, Store store, string dataDir, long account)
+    // the files the delete would remove with the account (State.DropShotFiles)
+    internal static List<(long Id, string Sha)> WaitingShots(Store store, long account)
     {
-        List<(long Id, string Sha)> waiting;
-        using (var con = store.Open())
-            waiting = [.. con.Rows("SELECT min(id), sha256 FROM local_shots WHERE account_id = ? AND state = 'review' GROUP BY sha256", account).Select(r => ((long)r[0], (string)r[1]))];
+        using var con = store.Open();
+        return [.. con.Rows("SELECT min(id), sha256 FROM local_shots WHERE account_id = ? AND state = 'review' GROUP BY sha256", account).Select(r => ((long)r[0], (string)r[1]))];
+    }
+
+    // adds each file of `waiting`; returns the ids of the shots that still wait and have no file. A file that is there and cannot be read throws.
+    internal static List<long> AddShots(ZipArchive zip, Store store, string dataDir, long account, IReadOnlyList<(long Id, string Sha)> waiting)
+    {
+        var lost = new List<long>();
         foreach (var (id, sha) in waiting)
         {
-            var file = Path.Combine(dataDir, "shots", sha + ".jpg");
-            if (!File.Exists(file)) throw new IOException($"the file of waiting shot {id} is gone (`review shots {id} reject` clears it): {file}");
-            zip.CreateEntryFromFile(file, $"shots/{sha}.jpg", CompressionLevel.Fastest);
+            FileStream from;
+            try { from = File.OpenRead(Path.Combine(dataDir, "shots", sha + ".jpg")); }  // not File.Exists: it says false for a file it cannot reach too
+            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+            {
+                using var con = store.Open();  // approved or rejected since the list was read: its file went with the decision, nothing is lost
+                if (con.Scalar("SELECT 1 FROM local_shots WHERE account_id = ? AND sha256 = ? AND state = 'review'", account, sha) is not null) lost.Add(id);
+                continue;
+            }
+            using (from)
+            {
+                var entry = zip.CreateEntry($"shots/{sha}.jpg", CompressionLevel.NoCompression);  // a JPEG does not shrink
+                entry.LastWriteTime = File.GetLastWriteTime(from.SafeFileHandle);
+                using var to = entry.Open();
+                from.CopyTo(to);
+            }
         }
+        return lost;
     }
 
     // every row, of every table but tokens, that names the account (or, by steam_id64, its Steam id), with the column names, from one snapshot

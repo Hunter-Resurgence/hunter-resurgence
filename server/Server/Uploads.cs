@@ -646,17 +646,25 @@ public sealed class Uploads(State state, string dataDir)
     /// <summary>The one evidence decision of a delete: <see cref="Kind"/> is "held" or "banned" when an archive was kept, null when the account needed none.</summary>
     public readonly record struct EvidenceKept(string? Kind);
 
-    /// <summary>A held or banned account's evidence archive (<see cref="Evidence"/>), written before anything of it goes. A failed write is logged and throws <see cref="EvidenceException"/>: the delete must not run.</summary>
+    /// <summary>A held or banned account's evidence archive (<see cref="Evidence"/>), written before anything of it goes. A failed write is logged, alerted and throws <see cref="EvidenceException"/>: the delete must not run.
+    /// Waiting shots with no file do not stop it; the operator is told how many.</summary>
     public EvidenceKept KeepEvidence(long account)
     {
         if (Evidence.Kind(Store, account) is not { } kind) return new(null);
+        var lost = new List<long>();
         try
         {
-            Log($"evidence kept: account {account} deleted while {kind}: {Evidence.Write(Store, state.Photos, dataDir, account, DateTimeOffset.FromUnixTimeSeconds((long)state.Clock()))}");
+            Log($"evidence kept: account {account} deleted while {kind}: {Evidence.Write(Store, state.Photos, dataDir, account, DateTimeOffset.FromUnixTimeSeconds((long)state.Clock()), lost)}");
+            if (lost.Count > 0)
+            {
+                Log($"evidence archive of account {account}: no file for the waiting shots {string.Join(", ", lost)}");
+                Alert($"\u26A0 Evidence of account {account}: waiting shots with no file: {lost.Count}");
+            }
         }
         catch (Exception e)
         {
             Log($"evidence archive of account {account} not written, delete refused: {e.GetType().Name}: {e.Message}");
+            Alert($"\u26A0 Evidence of account {account} not written, the account is not deleted");
             throw new EvidenceException($"the evidence archive of account {account} could not be written, so the account is not deleted: {e.Message}", e);
         }
         return new(kind);

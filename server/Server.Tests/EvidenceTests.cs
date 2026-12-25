@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Text;
 using System.Text.Json.Nodes;
 using Resurgence.Server;
 using static Resurgence.Server.Tests.Fixtures;
@@ -110,29 +111,54 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
         Assert.True(File.Exists(shared));  // the other account's shot still waits
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void TestAWaitingShotThatCannotBeReadRefusesTheDelete(bool gone)
+    [Fact]
+    public void TestAWaitingShotThatCannotBeReadRefusesTheDeleteAndAlerts()
     {
         var (id, steam, _) = Player();
         var readable = WaitingShot(id);
-        var broken = WaitingShot(id, fill: 2);
-        var shot = state.ListShots(null).Last().Id;
+        var locked = WaitingShot(id, fill: 2);
         state.Store.HoldAccount(steam, null);
-        if (gone) File.Delete(broken);
-        using (var locked = gone ? null : new FileStream(broken, FileMode.Open, FileAccess.Read, FileShare.None))
+        using (new FileStream(locked, FileMode.Open, FileAccess.Read, FileShare.None))
             Assert.Throws<EvidenceException>(() => Make().Delete(id));
         Assert.True(state.Store.AccountExists(id));
         Assert.True(File.Exists(readable));
-        Assert.Equal(!gone, File.Exists(broken));
+        Assert.True(File.Exists(locked));
         Assert.True(File.Exists(Path.Combine(tmp, "photos", id.ToString(), "a.jpg")));
         Assert.Empty(Directory.GetFiles(EvidenceDir));  // no archive and no `.part` left
+        Assert.Equal([$"\u26A0 Evidence of account {id} not written, the account is not deleted"], alerts);
+    }
 
-        if (!gone) return;
-        Assert.Null(state.RemoveShot(shot));  // the operator's way out for a lost file
+    [Fact]
+    public void TestAWaitingShotWithNoFileIsListedAndAlertedAndTheDeleteGoesOn()
+    {
+        var (id, steam, _) = Player();
+        var readable = WaitingShot(id);
+        var gone = WaitingShot(id, fill: 2);
+        var lost = state.ListShots(null).Last().Id;
+        state.Store.HoldAccount(steam, null);
+        File.Delete(gone);
         Make().Delete(id);
         Assert.False(state.Store.AccountExists(id));
+        var zip = Path.Combine(EvidenceDir, Only());
+        Assert.Equal($"[{lost}]", Encoding.UTF8.GetString(Bytes(zip, "missing_shots.json")));
+        Assert.Contains("shots/" + Path.GetFileName(readable), Open(Only()).Entries);
+        Assert.Equal([$"\u26A0 Evidence of account {id}: waiting shots with no file: 1", $"\U0001F5C2 Evidence kept: account {id} deleted while held"], alerts);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TestAShotDecidedWhileTheArchiveIsWrittenIsNotCountedAsLost(bool approved)
+    {
+        var (id, _, _) = Player();
+        var file = WaitingShot(id);
+        var waiting = Evidence.WaitingShots(state.Store, id);
+        var shot = Assert.Single(waiting).Id;
+        if (approved) Assert.Null(state.AttachShot(shot, null, true));
+        else Assert.Null(state.RemoveShot(shot));
+        Assert.False(File.Exists(file));
+        using var zip = new ZipArchive(new MemoryStream(), ZipArchiveMode.Create);
+        Assert.Empty(Evidence.AddShots(zip, state.Store, tmp, id, waiting));
     }
 
     [Fact]
