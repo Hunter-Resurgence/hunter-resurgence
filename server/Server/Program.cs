@@ -51,8 +51,8 @@ const string AdminUsage = """
     admin used-up-stacks [--apply] [--account <id or handle>] lists the stacks of consumables (not ammunition, not the free items) that have 0 units left, in the lodge, a backpack or an equipped slot (one line per stack: account, slot, item, stack) and a total line; with --apply it deletes them (the game never loads such a row, and it reports each with quantity 0 at every connect).
     admin empty-ammo [--account <id or handle>] [--apply --undo <new file>] | admin empty-ammo --restore <undo file> [--apply] (#1746; once, with the server stopped) deletes the ammunition boxes with 0 rounds, except the last one of a kind (the proof that the account owns it, a bought one if there is one); skips accounts that played in the last hour, have an open hunt, or a hunt closed for silence that was heard in the last 7 days
     admin empty-hunts [--account <id or handle>] [--apply --undo <new file>] | admin empty-hunts --restore <undo file> [--apply] (#1861) makes every closed hunt that never had a heartbeat (no `last_seen`) count 0 s: it ends at its start, with distance 0, and the `duration` and `distance` of its stored statistics are 0; nothing else is written (no hunterscore, wallet or referral row). One JSON line per hunt as it was ({account, hunt, start, oldEnd, oldDistance, oldStatsDuration, oldStatsDistance}, times as stored) and a total line {hunts, accounts, hoursRemoved, applied} on stdout; --apply needs --undo <file> (a file that does not exist yet, in a folder you keep, e.g. /data in the container): each account's lines are written and flushed there before its rows change, so a run that stops half way leaves the record of what it did. Without --apply it opens an existing database of this schema, takes no write lock and writes nothing. --restore gives the hunts of an undo file back, only those still as the step left them. A second run lists none. Run it once after the deploy that closes such hunts by itself, with the server stopped (docs/server.md#hunt-without-a-heartbeat).
-    admin restore-repair [--apply] [--account <id or handle>] gives back the items an account bought in the store here before a restore that replaced its profile and lost them (#1473; read from the wallet history; one line per account and item, then totals by kind of restore, and a total line). It refunds nothing and takes nothing back: a copy over the item's limit, a lodge of a type the account has, a consumable, a paid service or a bundle is left and counted. Without --apply it only lists.
-    A second run lists nothing; without --apply nothing is written. Run it once, with the server stopped, after `backup`.
+    admin restore-repair [--account <id or handle>] [--apply --undo <new file>] | admin restore-repair --restore <undo file> [--apply] gives back what past restores that replaced a profile dropped: the items bought in the store here (#1473; read from the wallet history) and the items got here (#1924; read from the reward records and the wallet history, lines with "from": "got here"); one line per account and item, then totals by kind of restore, and a total line. It refunds nothing and takes nothing back: a copy over the item's limit, a lodge of a type the account has, a consumable, a paid service or a bundle is left and counted. Skills and trophies are not given back. Without --apply it only lists. --apply needs --undo: what each account was given is written there before its commit, and --restore takes it back.
+    A second run gives nothing (it still lists an account with only undecided copies; what stays undecided of an account it gave to is in the undo file); without --apply nothing is written. Run it once, with the server stopped, after `backup`.
     admin backfill-bundle-shares [--apply] [--account <id or handle> --force-run --payment <wallet id>] [--exclude <id or handle>]... (#1729) lets the copies of a bundle bought before each copy had a price be sold back (docs/server.md#selling-back): from the wallet history it finds each bundle payment and the account's copies of its items that have no purchase row, and writes their rows at their share of the price paid. One JSON line per payment (account, payment, currency, paid, the copies with their guid, item and share) and a total line; it ties a payment only when its items are one catalogue bundle's whole list, no other wallet row delivers one of them and exactly one run of copies without a purchase row holds them (every other payment is left with a `skipped` line giving the reason), and records the payment so a second run lists nothing. --exclude leaves an account out (repeatable); --force-run (with --account and --payment only) judges that one payment alone and drops the neighbour and window tests for it, for an account whose history the operator has read. An empty value is refused. It opens an existing database of this schema and never creates or migrates one; without --apply nothing is written and no write lock is taken. Run it once, after `backup` and one start of this version.
     admin mark-restored --account <id or handle> --from <guid> --to <guid> [--apply] (#1450) lets items put into an account by hand be sold back (docs/server.md#selling-back): each copy of the account with a guid from --from to --to (inclusive) that has no purchase row gets the restored mark a restored copy has. It prints one line per copy and a total line; a copy bought here keeps its price, a second run marks nothing, other accounts are untouched, and the sale rules (start kit, equipped, ammunition...) still decide each copy. Without --apply nothing is written.
     admin weapon-skills [--apply] [--account <id or handle>] gives each weapon type one shooting skill: every account's weapon skill rows of one weapon family become one row under the family's representative, with the highest XP any of them holds (no skill is lowered).
@@ -1038,12 +1038,30 @@ void Admin(string[] a)
     {
         var apply = a.Contains("--apply");
         var rest = a[1..].Where(x => x != "--apply").ToArray();
-        if (rest is not ([] or ["--account", _])) Die(AdminUsage);
+        string? undoFile = null, restoreFile = null, accountWord = null;
+        for (var i = 0; i < rest.Length; i += 2)
+        {
+            if (i + 1 >= rest.Length) { Die(AdminUsage); return; }
+            if (rest[i] == "--undo" && undoFile is null) undoFile = rest[i + 1];
+            else if (rest[i] == "--restore" && restoreFile is null) restoreFile = rest[i + 1];
+            else if (rest[i] == "--account" && accountWord is null) accountWord = rest[i + 1];
+            else { Die(AdminUsage); return; }
+        }
+        if ((restoreFile is not null && (undoFile is not null || accountWord is not null)) || (apply && restoreFile is null && undoFile is null) || (!apply && undoFile is not null)) { Die(AdminUsage); return; }
+        if (undoFile is not null && File.Exists(undoFile)) { Die($"{undoFile} exists: an undo record is never overwritten"); return; }
+        Directory.CreateDirectory(settings.DataDir);
         var loaded = CommandState(migrate: apply);
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
+        if (restoreFile is not null)
+        {
+            foreach (var line in loaded.UndoRepair(File.ReadLines(restoreFile), apply))
+                Console.WriteLine(line);
+            return;
+        }
         long? only = null;
-        if (rest.Length == 2 && (only = AdminApi.ResolveAccount(loaded, rest[1])) is null) Die($"no account {rest[1]}");
-        foreach (var line in loaded.RepairRestores(apply, only)) Console.WriteLine(line);
+        if (accountWord is not null && (only = AdminApi.ResolveAccount(loaded, accountWord)) is null) Die($"no account {accountWord}");
+        using var undo = undoFile is null ? null : new StreamWriter(new FileStream(undoFile, FileMode.CreateNew, FileAccess.Write, FileShare.Read));
+        foreach (var line in loaded.RepairRestores(apply, only, undo)) Console.WriteLine(line);
         return;
     }
     if (a.Length > 0 && a[0] == "weapon-skills")

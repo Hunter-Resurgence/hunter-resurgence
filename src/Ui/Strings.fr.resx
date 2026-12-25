@@ -702,6 +702,7 @@
   <data name="Mis.Objectives" xml:space="preserve"><value>Objectifs</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Armes qui comptent :</value></data>
   <data name="Mis.Placed" xml:space="preserve"><value>L’animal de cette mission se trouve dans la réserve {0}. Il apparaît au début d’une chasse dans cette réserve si la mission est déjà active.</value></data>
+  <data name="Mis.Solo" xml:space="preserve"><value>Cette mission ne compte que dans les chasses en simple joueur.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>Vous devez terminer les missions suivantes pour débloquer {0} :</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Réserves</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Récompenses</value></data>

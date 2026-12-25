@@ -702,6 +702,7 @@
   <data name="Mis.Objectives" xml:space="preserve"><value>Cele</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Bronie, które się liczą:</value></data>
   <data name="Mis.Placed" xml:space="preserve"><value>Zwierzę do tej misji jest w rezerwacie {0}. Pojawia się, gdy polowanie zaczyna się tam przy aktywnej misji.</value></data>
+  <data name="Mis.Solo" xml:space="preserve"><value>Ta misja liczy się tylko w polowaniach jednoosobowych.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>Aby odblokować misję {0}, musisz ukończyć następujące misje:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Rezerwaty</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Nagrody</value></data>

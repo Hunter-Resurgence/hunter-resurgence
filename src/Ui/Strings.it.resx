@@ -702,6 +702,7 @@
   <data name="Mis.Objectives" xml:space="preserve"><value>Obiettivi</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Armi valide:</value></data>
   <data name="Mis.Placed" xml:space="preserve"><value>L’animale di questa missione si trova nella riserva {0}. Appare quando lì inizia una caccia mentre la missione è attiva.</value></data>
+  <data name="Mis.Solo" xml:space="preserve"><value>Questa missione conta solo nelle cacce single player.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>Devi completare le seguenti missioni per sbloccare {0}:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Riserve</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Ricompense</value></data>
