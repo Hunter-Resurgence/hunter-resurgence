@@ -76,6 +76,7 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
                 appliedEvent = "failed";  // stays when the refill throws: the next look sets the file's event again, also when the edit is taken back
                 state.SetSeasonal(SeasonalEvent.Parse(cfg["event"]));  // before the sales, which name it; new hunts only; refills event_counts when the campaign's rule changed
                 appliedEvent = eventText;
+                foreach (var line in state.EventMissionLines()) Log(line);
             }
             Apply("harvest_gm_bonus", "bonuses", cfg, state.LoadHarvestGmBonuses, ref applied);
             Apply("mission_reward_bonus", "mission bonuses", cfg, state.LoadMissionBonuses, ref appliedMissions);
