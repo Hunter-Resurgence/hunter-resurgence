@@ -37,7 +37,7 @@ case "$*" in
     code=$2; mode=$3; shift 4
     [ "$mode" != report ] || set -- "$folder"
     exec "$PYTHON" -c "$code" "$mode" state.db "$@";;
-  "compose up -d") echo "\${SERVER_TAG:-}" >> upenv; [ -z "\${UPFAIL:-}" ] || exit 1;;
+  "compose up -d") echo "\${SERVER_TAG:-$(sed -n 's/^SERVER_TAG=//p' .env)}" >> upenv; [ -z "\${UPFAIL:-}" ] || exit 1;;
   "compose ps -a"*)
     [ -z "\${LOADING:-}" ] || [ "$(cat now)" -ge "$LOADING" ] || { echo 'server running starting'; exit; }
     [ -z "\${AGAIN:-}" ] || [ "$(grep -c 'compose up -d \\[' log)" -lt 2 ] || PS=$AGAIN
@@ -92,7 +92,7 @@ function host({ running = 'c', natpt = running, level, files = {} } = {}) {
   }
   const env = ['SITE_DOMAIN=site.test', ...parts.flatMap(p => [`${p.toUpperCase()}_IMAGE=${repo(p)}`, `${p.toUpperCase()}_TAG=${p === 'natpt' ? natpt : running}`])];
   if (level) env.push(`SERVER_LEVEL=${level}`);
-  for (const [name, content] of Object.entries({ '.env': env.join('\n') + '\n', containers: '', now: `${T}\n`, log: '', ...files })) writeFileSync(join(dir, name), content);
+  for (const [name, content] of Object.entries({ '.env': env.join('\n') + '\n', containers: '', now: `${T}\n`, log: '', upenv: '', ...files })) writeFileSync(join(dir, name), content);
   return dir;
 }
 
@@ -528,6 +528,73 @@ test('while another roll-out runs, neither a deploy nor a rollback touches anyth
   assert.equal(r.status, 1, r.out);
   assert.equal(read(dir, '.env'), before);
   assert.doesNotMatch(read(dir, 'log'), /compose (pull|up|stop)/);
+});
+
+// Every state a roll-out can start from, and where it can break. `b` and `c` are healthy versions at level 1. 'proven': `c` runs. 'd1', 'd2': `d`, at level 1 or 2, was deployed after `c`
+// and stayed in place without passing its checks (only slow, or failing: nothing on the host tells the two apart). 'left': a rollback from `c` to `b` was left unfinished.
+const note = (...words) => words.join(' ') + '\n';
+const states = {
+  proven: () => released('c', 1, [['b', 1], ['c', 1]]),
+  d1: () => released('d', 1, [['b', 1], ['c', 1]]),
+  d2: () => released('d', 2, [['b', 1], ['c', 1]], { replaced: note('d c c 1') }),
+  left: () => released('b', 1, [['b', 1], ['c', 1]], { replaced: note('b c c 1 rollback') }),
+  cut: () => released('c', 1, [['b', 1], ['c', 1]], { replaced: note('c') }), // an incomplete note
+};
+const breaks = {
+  'pull fails': { PULLFAIL: '1', GONE: '1' },
+  'pull cut off': { CUT: '1', GONE: '1' },
+  'disk full': { FULL: 'always' },
+  'server fails': { PS: restarting },
+  'pages slow': {},
+};
+// state, the command, where it breaks; then what must hold: the version .env names with its level (also the one compose last got), and what a bare `rollback` picks next ('-': refused)
+const table = [
+  ['proven', ['e'], 'pull fails', 'c 1', 'b'],
+  ['proven', ['e'], 'pull cut off', 'c 1', 'b'],
+  ['proven', ['e'], 'disk full', 'c 1', 'b'],
+  ['proven', ['e'], 'server fails', 'c 1', '-'],
+  ['proven', ['e'], 'pages slow', 'e', '-'], // no level by hand, so no rollback
+  ['proven', ['c'], 'pull fails', 'c 1', 'b'],
+  ['proven', ['c'], 'server fails', 'c 1', 'b'],
+  ['proven', ['rollback'], 'pull fails', 'c 1', 'b'],
+  ['proven', ['rollback'], 'pull cut off', 'c 1', 'b'],
+  ['proven', ['rollback'], 'disk full', 'c 1', 'b'],
+  ['proven', ['rollback'], 'server fails', 'c 1', 'b'],
+  ['proven', ['rollback'], 'pages slow', 'b 1', 'b'], // goes on with the unfinished rollback
+  ['d1', ['d'], 'pull fails', 'd 1', 'c'],
+  ['d1', ['d'], 'pull cut off', 'd 1', 'c'],
+  ['d1', ['d'], 'server fails', 'c 1', '-'],
+  ['d1', ['d'], 'pages slow', 'd 1', 'c'],
+  ['d1', ['e'], 'pull fails', 'd 1', 'c'],
+  ['d1', ['e'], 'server fails', 'd 1', '-'],
+  ['d2', ['d'], 'pull fails', 'd 2', '-'],
+  ['d2', ['d'], 'pull cut off', 'd 2', '-'],
+  ['d2', ['d'], 'server fails', 'd 2', '-'], // c must not run on what d wrote
+  ['d2', ['d'], 'pages slow', 'd 2', '-'],
+  ['d2', ['e'], 'pull fails', 'd 2', '-'],
+  ['left', ['rollback'], 'pull fails', 'b 1', 'b'],
+  ['left', ['rollback'], 'pull cut off', 'b 1', 'b'],
+  ['cut', ['c'], 'server fails', 'c 1', '-'],
+];
+test('each state a roll-out starts from, broken at each point, leaves .env on what runs and a way back that is right', () => {
+  const wrong = [];
+  for (const [state, args, where, want, pick] of table) {
+    const row = `${state}, ${args[0]}, ${where}`;
+    const dir = states[state]();
+    if (where === 'pages slow') writeFileSync(join(dir, 'answers-news'), slow);
+    const r = rollout(dir, args, { PACE: '10', ...breaks[where] });
+    const env = read(dir, '.env');
+    const named = ['SERVER_TAG', 'SERVER_LEVEL'].map(k => env.match(new RegExp(`^${k}=(.*)$`, 'm'))?.[1]).filter(Boolean).join(' ');
+    const last = read(dir, 'upenv').trim().split('\n').at(-1) || ups(dir).at(-1)?.split(' ')[1];
+    if (r.status === 0) wrong.push(`${row}: exit 0`);
+    if (named !== want) wrong.push(`${row}: .env names ${named}, want ${want}`);
+    if (last && last !== want.split(' ')[0]) wrong.push(`${row}: compose last started ${last}`);
+    rmSync(join(dir, 'answers-news'), { force: true });
+    const back = rollout(dir, ['rollback']);
+    const picked = back.status === 0 ? read(dir, '.env').match(/^SERVER_TAG=(.*)$/m)[1] : '-';
+    if (picked !== pick) wrong.push(`${row}: then rollback picks ${picked}, want ${pick}\n${back.out}`);
+  }
+  assert.deepEqual(wrong, []);
 });
 
 // ---- the roll-out's record ----
