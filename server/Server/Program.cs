@@ -239,6 +239,9 @@ switch (cmd)
 }
 return 0;
 
+// text that comes from a player, his backup zip or an archive, as one console line shows it
+static string Shown(string? text) => State.Printable(text, int.MaxValue, '?');
+
 static void Die(string message)
 {
     Console.Error.WriteLine(message);
@@ -599,7 +602,7 @@ void Admin(string[] a)
         long? only = null;
         if (a.Length == 3 && (only = AdminApi.ResolveAccount(loaded, a[2])) is null) Die($"no account {a[2]}");
         try { foreach (var line in loaded.SweepGalleryDetails(settings.DataDir, only)) Console.WriteLine(line); }
-        catch (RestoreException e) { Die($"refused: {e.Message}"); }
+        catch (RestoreException e) { Die($"refused: {Shown(e.Message)}"); }
         return;
     }
     if (a.Length > 0 && a[0] == "avatars" && a.Contains("--from-game"))
@@ -1229,7 +1232,7 @@ void Admin(string[] a)
         {
             var replies = AdminMessages.Replies(loaded.Store, only);
             foreach (var r in replies)
-                Console.WriteLine($"{DateTimeOffset.FromUnixTimeSeconds(r.Ts):u}\taccount {r.Account} {r.Handle}\t{Flat(r.Text)}");
+                Console.WriteLine($"{DateTimeOffset.FromUnixTimeSeconds(r.Ts):u}\taccount {r.Account} {r.Handle}\t{State.Printable(Flat(r.Text), int.MaxValue, '?')}");
             if (replies.Count == 0) Console.WriteLine("no reply");
         }
         return;
@@ -1255,7 +1258,7 @@ void Admin(string[] a)
         if (AdminApi.ResolveAccount(loaded, target) is not { } id) { Die($"no account {target}"); return; }
         var done = OpenClaims(loaded).Revoke(id, delete, force, apply, reason, new Uploads(loaded, settings.DataDir));
         foreach (var (kind, n) in done.Counts) Console.WriteLine($"{kind}: {n}");
-        if (done.Status != 200) Die($"refused: {done.Message}");
+        if (done.Status != 200) Die($"refused: {Shown(done.Message)}");
         Console.WriteLine(done.Message);
         return;
     }
@@ -1274,7 +1277,7 @@ void Admin(string[] a)
         var loaded = CommandState();
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
         if (OpenClaims(loaded).HoldProfile(holdProfile, string.Join(' ', holdProfileWhy)) is not { } held) { Die($"no archived player {holdProfile}"); return; }
-        Console.WriteLine($"held the archived profile {held.Handle} (user id {held.Uid}): every claim of it waits for the operator");
+        Console.WriteLine($"held the archived profile {Shown(held.Handle)} (user id {held.Uid}): every claim of it waits for the operator");
         return;
     }
     if (a is ["unhold-profile", var unholdProfile])
@@ -1509,8 +1512,8 @@ void Import(string[] a)
             Console.WriteLine(report);
             Console.WriteLine($"avatar: {avatar}");
         }
-        catch (RestoreException e) { Die($"refused: {e.Message}"); }
-        catch (IOException e) { Die($"cannot read: {e.Message}"); }
+        catch (RestoreException e) { Die($"refused: {Shown(e.Message)}"); }
+        catch (Exception e) when (e is IOException or InvalidDataException) { Die($"cannot read: {Shown(e.Message)}"); }
         return;
     }
     if (a.Length is not (2 or 4) || a[0] != "backup" || (a.Length == 4 && (a[2] != "--account" || !long.TryParse(a[3], out var id) || id < 1)))
@@ -1525,8 +1528,8 @@ void Import(string[] a)
     {
         Console.Write(Restorer.Import(state, a[1], account, settings.DataDir, PictureLinks.FromCfg(settings.Cfg)).Report);
     }
-    catch (RestoreException e) { Die($"refused: {e.Message}"); }
-    catch (IOException e) { Die($"cannot read: {e.Message}"); }
+    catch (RestoreException e) { Die($"refused: {Shown(e.Message)}"); }
+    catch (Exception e) when (e is IOException or InvalidDataException) { Die($"cannot read: {Shown(e.Message)}"); }
 }
 
 void Review(string[] a)
@@ -1583,13 +1586,13 @@ void Review(string[] a)
         case "list":
             var kept = uploads.List();
             foreach (var p in kept)
-                Console.WriteLine($"{p.Id}\taccount {p.Account}\tuser id {p.UserId}\thandle {p.Handle ?? "(unreadable)"}\t{DateTimeOffset.FromUnixTimeSeconds(p.Ts):u}\t{(p.SteamMatch ? "steam id matches" : "steam id does not match")}\t{p.Note}");
+                Console.WriteLine($"{p.Id}\taccount {p.Account}\tuser id {p.UserId}\thandle {Shown(p.Handle ?? "(unreadable)")}\t{DateTimeOffset.FromUnixTimeSeconds(p.Ts):u}\t{(p.SteamMatch ? "steam id matches" : "steam id does not match")}\t{Shown(p.Note)}");
             var waiting = claims.Waiting();
             var refusedZips = uploads.ListRefused();
             foreach (var z in refusedZips)
-                Console.WriteLine($"{z.Id}\trefused\taccount {z.Account}\thandle {z.Handle ?? "(deleted)"}\t{DateTimeOffset.FromUnixTimeSeconds(z.Ts):u}\t{z.Size} bytes\t{z.Reason}");
+                Console.WriteLine($"{z.Id}\trefused\taccount {z.Account}\thandle {Shown(z.Handle ?? "(deleted)")}\t{DateTimeOffset.FromUnixTimeSeconds(z.Ts):u}\t{z.Size} bytes\t{Shown(z.Reason)}");
             foreach (var c in waiting)
-                Console.WriteLine($"c{c.Id}\tclaim\taccount {c.Account}\tarchived {c.Uid}\thandle {c.Handle}\thunterscore {c.Hunterscore}\t{DateTimeOffset.FromUnixTimeSeconds(c.Ts):u}\t{(c.BackupRestored ? "backup restored\t" : "")}{c.Note}"
+                Console.WriteLine($"c{c.Id}\tclaim\taccount {c.Account}\tarchived {c.Uid}\thandle {Shown(c.Handle)}\thunterscore {c.Hunterscore}\t{DateTimeOffset.FromUnixTimeSeconds(c.Ts):u}\t{(c.BackupRestored ? "backup restored\t" : "")}{c.Note}"
                                   + (c.EarlierBan is { } earlier ? $"\tsteam id banned before: {earlier}" : ""));
             var banTries = state.Store.BanAttempts();
             foreach (var (steam, attempts, last) in banTries)
@@ -1617,12 +1620,12 @@ void Review(string[] a)
             if (isClaim)
             {
                 var claimed = claims.Approve(id, keep);
-                if (claimed.Kind != "restored") Die($"refused: {claimed.Message}");
+                if (claimed.Kind != "restored") Die($"refused: {Shown(claimed.Message)}");
                 Console.WriteLine(claimed.Message);
                 break;
             }
             var done = uploads.Approve(id, keepHandle: keep);
-            if (done.Kind != "restored") Die($"refused: {done.Message}");
+            if (done.Kind != "restored") Die($"refused: {Shown(done.Message)}");
             Console.WriteLine($"approved {id}, account {zipAccount}");
             Console.WriteLine(done.Message);
             Console.Write(done.Report);
@@ -1663,7 +1666,7 @@ void ClaimCommand(string[] a)
     var account = AdminApi.ResolveAccount(state, a[0]);
     if (account is null) Die($"no account {a[0]}");
     var done = OpenClaims(state).Claim(account!.Value, a[1], useOldName: !keep, confirmOverwrite: true, byOperator: true);
-    if (done.Kind != "restored") Die($"refused: {done.Message}");
+    if (done.Kind != "restored") Die($"refused: {Shown(done.Message)}");
     Console.WriteLine(done.Message);
 }
 
@@ -1846,7 +1849,7 @@ void ReviewShots(string[] a)
             return;
         }
         foreach (var r in rows)
-            Console.WriteLine($"{r.Id}\taccount {r.Account}\thandle {r.Handle}\t{Time(r.Ts)}\t{r.State}{(r.Imported ? " imported" : "")}\t{r.Size} bytes\t{r.Name}\t{r.Path ?? "-"}\t"
+            Console.WriteLine($"{r.Id}\taccount {r.Account}\thandle {r.Handle}\t{Time(r.Ts)}\t{r.State}{(r.Imported ? " imported" : "")}\t{r.Size} bytes\t{Shown(r.Name)}\t{r.Path ?? "-"}\t"
                               + (r.Proposed is { } p ? $"proposed kill {p.Kill}: {p.Animal}, {p.Reserve}, {Time(p.Time)}, score {p.Score}{(p.HasPicture ? ", has a picture" : "")}" : "no proposed kill")
                               + (r.Candidates.Count > 0 ? "\tfits: " + string.Join("; ", r.Candidates.Select(c => $"kill {c.Kill} ({c.Animal}, {c.Reserve}, {Time(c.Time)}{(c.HasPicture ? ", has a picture" : "")})")) : ""));
         if (rows.Count == 0) Console.WriteLine("no trophy shots wait for review");
