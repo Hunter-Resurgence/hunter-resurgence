@@ -6,6 +6,7 @@ settings.json
 backup-*/
 game-backup/
 # deploy/: real values and other projects' files live on the VPS only
+# the edited sites/staging.caddy holds the operator's own addresses, and only this exact place is ignored
 deploy/.env
 deploy/certs/
 deploy/compose.override.yml

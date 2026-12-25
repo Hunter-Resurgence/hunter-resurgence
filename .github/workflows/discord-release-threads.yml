@@ -2,12 +2,14 @@ name: discord-release-threads
 # After the release workflow (vX.Y.Z, its last step publishes the release) or the deploy workflow (server-X.Y.Z) succeeds, tells the Discord forum threads linked in the merged pull requests of the range, and in the issues they close, that their launcher or server side is out (docs/deploy.md, "Discord threads at release").
 # A release published with the workflow's GITHUB_TOKEN does not fire `release: published`, so this follows the run (workflow_run). By hand: Actions, discord-release-threads, Run workflow, with the tag.
 # The tag comes from the run, never from a shell line. Without the secrets DISCORD_BOT_TOKEN and DISCORD_GUILD_ID (a fork) the script ends with a notice.
+# Closing or reopening an issue tells nothing, on purpose: a fix is not with players until it is released or deployed.
 on:
   workflow_run:
     workflows: [release, deploy]
     types: [completed]
   workflow_dispatch:
     inputs:
+      # the script reads only the newest 100 messages of a thread: in a longer one a re-run can post its reply again
       tag:
         description: "The launcher release tag vMAJOR.MINOR.PATCH or the server tag server-MAJOR.MINOR.PATCH (a reply already posted is not posted again, so a re-run posts nothing twice)"
         required: true

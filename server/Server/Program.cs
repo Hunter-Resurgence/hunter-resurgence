@@ -1569,6 +1569,7 @@ void Coverage(bool rules)
 async Task Serve()
 {
     if (Staging.Enabled)
+        // at the start only: a running server serves past the stamp until deploy/staging-wipe.sh (cron) stops it
         try { Staging.CheckNotExpired(settings.DataDir, DateTimeOffset.UtcNow); }
         catch (InvalidDataException e) { Die(e.Message); }
     foreach (var l in settings.Listeners)

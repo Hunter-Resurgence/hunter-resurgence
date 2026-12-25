@@ -359,7 +359,8 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
 
     /// <summary>Makes Cloudflare match the ban rows of <paramref name="only"/>, or those that wait (`synced` below `rev`), or with <paramref name="full"/> every row and, after them, every rule of ours that no row names. Run by the loop only. One list of the zone's rules of ours (by their notes, by
     /// <see cref="CloudflareRules.ListAsync"/>) is read first and nothing is deleted on an incomplete read; each row is then decided by what the database says and what Cloudflare has, by range, never by a stored id: an active ban gets its rule (one found is the ban's, a second is deleted, a missing one is
-    /// made, after the stored id is cleared), a lifted ban's rules are deleted and its row with them. A row written meanwhile (`rev` changed) stays waiting. A failure is logged, kept on the row (`last_error`) and counted.</summary>
+    /// made, after the stored id is cleared), a lifted ban's rules are deleted and its row with them. A row written meanwhile (`rev` changed) stays waiting. A failure is logged, kept on the row (`last_error`) and counted.
+    /// So on a restored database the first full pass makes Cloudflare match the old bans both ways (newer bans' rules go, a ban lifted since gets its rule again): check the bans before a server starts on a copy.</summary>
     async Task<(int Created, int Removed, int Failed)> SettleAsync(string? only, bool full)
     {
         using var con = store.Open();

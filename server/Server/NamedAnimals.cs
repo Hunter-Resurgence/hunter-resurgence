@@ -45,7 +45,8 @@ public sealed partial class State
     /// <summary>Give every objective that names an animal the server can place its population: the rule's named condition then holds for an animal of that population only. Called at the start,
     /// after the operator's rules are in. An animal takes the next free place of its reserve the first time it is placed and keeps it in `file` (`named_animals.json` in the data folder), so
     /// an id never moves when a rule or the catalogue changes: harvests already stored stay judged by it, and an animal that is no longer named still holds its place. A reserve has
-    /// <see cref="NamedSlots"/> places; an objective past them keeps the guess.</summary>
+    /// <see cref="NamedSlots"/> places; an objective past them keeps the guess.
+    /// A lost or older file gives ids again, and a stored harvest can count for another animal: restore it with the database it belongs to.</summary>
     void PlaceNamedAnimals(string file, bool write = true)
     {
         var given = File.Exists(file) ? JsonSerializer.Deserialize<Dictionary<string, long>>(File.ReadAllText(file)) ?? [] : [];

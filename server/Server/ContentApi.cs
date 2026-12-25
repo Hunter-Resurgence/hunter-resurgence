@@ -1,6 +1,6 @@
 // The content packages on the website's host (docs/server.md#content-packages): the signed list the operator made offline and the package files it names, served as they lie in
-// `<data_dir>/content/`. The launcher on a player's PC reads them, so the reverse proxy routes /content here (docs/deploy.md). The server never signs and never reads the list:
-// the launcher checks the signature and every file's SHA-256. With `content_sign_in` only a signed-in player gets them. Every read is counted (ContentCounts.cs). Online only.
+// `<data_dir>/content/`. The launcher on a player's PC reads them, so the reverse proxy routes /content here (docs/deploy.md). The server never signs or checks the list (at a harvest of an event species it only records its hash,
+// package names and versions, ClientSpecies.cs): the launcher checks the signature and every file's SHA-256. With `content_sign_in` only a signed-in player gets them. Every read is counted (ContentCounts.cs). Online only.
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using static Resurgence.Server.Replay;

@@ -18,7 +18,7 @@ public sealed class Store
          "profile", "statistics", "achievements", "trophies", "lodges", "extras", "loadouts", "restore_audit", "uploads", "upload_results", "wallet_log",
          "missions", "mission_prefs", "mission_rollbacks", "challenges", "daily_missions", "own_limit_removals", "unethical_kills", "harvest_links", "purchases"];
 
-    /// <summary>PRAGMA user_version of the schema below. A change adds a step to Migrate and raises this.</summary>
+    /// <summary>PRAGMA user_version of the schema below. A change adds a step to Migrate and raises this. A new table or column with personal data also goes into the scrub lists of deploy/staging-reset.sh, which checks only the names listed there.</summary>
     public const int Version = 55;
 
     const string A = "account_id INTEGER NOT NULL REFERENCES accounts (id) ON DELETE CASCADE";
@@ -513,6 +513,7 @@ public sealed class Store
 
     // the harvest checks' flags (#1975, HarvestChecks.cs): one row per flagged harvest (kill_id) or pickup (kill_id NULL), by its event row; `checks` the reasons, `state` flagged, refused, cleared or voided, or carcass (no check's finding, #2175)
     // (`decided` when the operator set the last two); shared, not in PlayerTables
+    // Its foreign key binds older servers too: one that does not know the table cannot give an account another user id while it has a row here.
     const string HarvestFlagTables = $"""
         CREATE TABLE IF NOT EXISTS harvest_flags (
             {A}, event_id INTEGER NOT NULL, kill_id INTEGER, checks TEXT NOT NULL, state TEXT NOT NULL, ts INTEGER NOT NULL, decided INTEGER,
@@ -2231,7 +2232,8 @@ public sealed class Store
     }
 
     /// <summary>The HMAC key of the JWTs (HS256): 32 random bytes in a file beside the database, made on first use. The
-    /// client never checks a signature; the server does when a refresh token comes back.</summary>
+    /// client never checks a signature; the server does when a refresh token comes back.
+    /// The file is not in the backup, and a start without it silently makes a new one: everyone signs in again, Discord is linked again (its reward can be paid twice), stored picture links and anti-cheat decisions no longer match. Copy it off the host.</summary>
     public byte[] JwtKey
     {
         get
@@ -2499,7 +2501,8 @@ public sealed class Store
         PurgeDeletions(now);
     }
 
-    /// <summary>Days an address is kept: a hunt's (`expeditions.ip`; its country and network stay with the hunt) and an account's (`account_ips`), except for an account whose ban lasts or that is held.</summary>
+    /// <summary>Days an address is kept: a hunt's (`expeditions.ip`; its country and network stay with the hunt) and an account's (`account_ips`), except for an account whose ban lasts or that is held.
+    /// A backup copy adds its own age: it holds addresses and deleted accounts until it is removed itself.</summary>
     public const int IpDays = 14;
 
     /// <summary>Clears the address of every hunt that started, and deletes every account address last seen, more than <c>IpDays - 1</c> days before <paramref name="now"/> (at startup and in the daily purge), so that with a purge a day apart no address is older than <see cref="IpDays"/> days;

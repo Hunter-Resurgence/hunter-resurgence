@@ -1,4 +1,5 @@
 # `/` and `/maintenance` must stay allowed, or the uptime checks stop.
+# No `Sitemap:` line, as it needs the domain: submit https://<domain>/sitemap.xml to the search engines once.
 # SEO backlink crawlers: no visitors, all server-rendered load
 User-agent: MJ12bot
 Disallow: /

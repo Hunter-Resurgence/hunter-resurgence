@@ -1,4 +1,5 @@
 # Local test (compose.dev.yml): Caddy's own CA, which browsers and curl do not trust (curl -k).
+# Do not make a browser trust it: the website's HSTS then holds for `localhost` for a year and `dotnet run` on http://localhost:5080 stops loading there.
 localhost {
 	tls internal
 	reverse_proxy web:8080 {

@@ -5,7 +5,7 @@
 # First setup, on the VPS, once, in this order:
 #   1. the external network staging-edge, as deploy/compose.staging.yml says (its subnet is there);
 #   2. ~/staging/ with a copy of deploy/compose.staging.yml as compose.yml, these two scripts, and .env holding SERVER_DIR=<production's server folder, the one its own .env names> (the reset reads
-#      its settings.json for upload_min_free_bytes) and the first WEB_IMAGE and SERVER_IMAGE lines;
+#      its settings.json for upload_min_free_bytes);
 #   3. ~/staging/config/settings.json;
 #   4. sh ~/staging/staging-reset.sh (it creates the data volume staging_serverdata when it is missing: labelled for the compose project staging, owned by the server's user);
 #   5. then run deploy-staging. It starts the services; after a wipe (staging-wipe.sh) run the reset again before the next roll-out. To rehearse a migration on merged main, reset right before
@@ -22,6 +22,8 @@
 #   5. copies the data files the backup does not hold (listed below). Never copied: games.json (multiplayer passwords in clear), telemetry.jsonl, misses.jsonl, photos/, reports/, restores/,
 #      evidence/ and the key file (the server makes a new one);
 #   6. writes /data/expires-at (the BACKUP's UTC date + 7 days - 1 hour, never the time of the reset) and deletes the scratch folder.
+#      That limit is our own rule for how long a deleted player's data lives on here; the privacy page does not name this copy, so a longer one would have to be added there.
+# No deploy copies this script or staging-wipe.sh: after every change on main copy them by hand before the next reset, or an old one publishes the newer tables unscrubbed.
 # Any failure: the scratch folder is deleted, the staging volume is left empty and both services stopped (fail closed). Success leaves both services stopped too: only deploy-staging starts them.
 set -u
 dir=${STAGING_DIR:-$HOME/staging}
@@ -192,6 +194,7 @@ main() {
 	ok=
 	volume || exit 1
 	# the scratch folder goes and the volume stays empty on any failure or signal (also a stop that fails); python removes nothing itself, so a killed container is cleaned too
+	# that includes a refused old backup: the earlier copy is gone, although the message says `nothing was reset`
 	trap '[ -n "$ok" ] || { sweep; rm -rf "$sroot"; }' EXIT
 	trap 'exit 1' HUP INT TERM
 	stop || exit 1

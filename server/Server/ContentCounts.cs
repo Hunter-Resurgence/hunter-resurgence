@@ -13,7 +13,8 @@ public sealed class ContentCounts(State state)
 {
     public enum Read { List, File }
 
-    /// <summary>Who asked: a valid session, a session cookie that is none (unknown, expired, of a banned or locked account), or no session cookie.</summary>
+    /// <summary>Who asked: a valid session, a session cookie that is none (unknown, expired, of a banned or locked account), or no session cookie.
+    /// A hint, not a number of players: requests are counted, refused and repeated ones too, and a signed-out player of a new launcher is None like an old launcher.</summary>
     public enum Session { SignedIn, Stale, None }
 
     public const int KeepDays = 90;

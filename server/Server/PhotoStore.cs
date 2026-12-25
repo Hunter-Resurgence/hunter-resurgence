@@ -43,7 +43,9 @@ public static class PhotoStores
 {
     /// <summary>The store the settings ask for: the local `photos` folder of the data folder, or, with a `photo_store` block, the bucket with that folder behind it as the fallback while the pictures move (<see cref="FallbackPhotoStore"/>).
     /// The one place it is made, so `serve` and every admin command share it (<see cref="Replay.LoadState"/>). Only the settings' own data folder gets the bucket: a command that works on a scratch copy of the
-    /// database (`boards-check`, `campaign-check`) gets a folder beside the copy, so a copy of the database never writes or deletes the real pictures.</summary>
+    /// database (`boards-check`, `campaign-check`) gets a folder beside the copy, so a copy of the database never writes or deletes the real pictures.
+    /// The bucket stays private (no r2.dev address, custom domain or signed link): the server reads and answers every picture, so bans and deletions hold at each request. It exists because pictures outgrow the server's disk
+    /// (2026-12: 17 of 96 GB, about 20 GB a month).</summary>
     public static IPhotoStore Open(JsonObject cfg, string dataDir)
     {
         var disk = new DiskPhotoStore(Path.Combine(dataDir, "photos"));
@@ -61,6 +63,7 @@ public static class PhotoStores
 
     /// <summary>The one choke point for file names: empty, `.`, `..`, a name with `/`, `\` or `:` (drive-relative on Windows), or `%` (a percent-encoded `..` reaches the store as written on the game's host, whose path is not decoded; every name the server stores is made of
     /// digits, letters, `.`, `_`, `=` and `-`: `State.PhotoName`, the avatar names and `Importer.CleanName`), one over 255 UTF-8 bytes (a file name's limit on disk, and an object key part the bucket would refuse), or one ending in `.tmp` or `.part` (a store's own temporary files, which <see cref="DiskPhotoStore"/> never lists: a picture named so could be served and never removed or moved) is refused.</summary>
+    // a file on disk with `%` or `:` in its name was not written by the server (a restore or a hand): ask before deleting or renaming it
     public static bool ValidName(string name) =>
         name.Length is > 0 and <= 255 && name is not ("." or "..") && name.IndexOfAny(['/', '\\', ':', '%']) < 0 && !name.EndsWith(".tmp", StringComparison.Ordinal) && !name.EndsWith(".part", StringComparison.Ordinal) && System.Text.Encoding.UTF8.GetByteCount(name) <= 255;
 

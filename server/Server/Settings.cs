@@ -25,7 +25,7 @@ public sealed class Settings
     public required IReadOnlyList<Listener> Listeners { get; init; }
     /// <summary>The address and port of every listener that serves the admin API.</summary>
     public IReadOnlyList<(IPAddress Address, int Port)> AdminListeners => [.. Listeners.Where(l => l.Admin).Select(l => (l.Address, l.Port))];
-    /// <summary>Peers whose HostHeader is believed: the proxies of this server.</summary>
+    /// <summary>Peers whose HostHeader is believed: the proxies of this server. Never the proxy network's gateway or subnet: anyone reaching the host directly could then name his own address.</summary>
     public IReadOnlyList<IPNetwork> TrustedProxies { get; init; } = [];
     /// <summary>The website's own addresses (`website_peers`): the peers a website session may be shown from on the data routes (<see cref="SessionGuard"/>); none: that rule is off.</summary>
     public IReadOnlyList<IPNetwork> WebsitePeers { get; init; } = [];
@@ -274,7 +274,8 @@ public sealed class Settings
     }
 
     /// <summary>`game_direct_min_launcher` and `min_launcher`: a launcher version of three numbers (`0.48.1`), the oldest launcher `GET /stats/game` names the direct host to, and the oldest allowed to start a hunt; absent: null, no minimum.
-    /// Read at the start and again by <see cref="GmBonusWatch"/>; InvalidDataException says what is wrong.</summary>
+    /// Read at the start and again by <see cref="GmBonusWatch"/>; InvalidDataException says what is wrong. Keep the pinned Setup (SETUP_RELEASE) at or above both, as a new player presses Play before the first update:
+    /// move the pin and deploy first (a minimum works within 5 s, the pin only at a deploy). With a direct-host minimum, a build without a version (0.0.0-dev) is told no direct host.</summary>
     public static Version? ParseLauncherVersion(JsonObject root, string key) => root[key] switch
     {
         null => null,

@@ -34,7 +34,8 @@ public static class BackupStores
     /// <summary>The most one PUT carries on R2 (5 GiB); multipart upload is not built. A field so a test can lower it.</summary>
     internal static long MaxSinglePut = 5L << 30;
 
-    /// <summary>A file of this size or more gets an alert before it no longer fits (4 GiB). A field so a test can lower it.</summary>
+    /// <summary>A file of this size or more gets an alert before it no longer fits (4 GiB). A field so a test can lower it.
+    /// Build multipart then: a copy over the limit is never uploaded or pruned, so the disk fills and the bucket's newest copy ages out.</summary>
     internal static long WarnSize = 4L << 30;
 
     const string Root = "backups/";

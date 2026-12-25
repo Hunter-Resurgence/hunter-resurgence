@@ -18,7 +18,7 @@ services:
       SENTRY_RELEASE: ${WEB_TAG:-} # the deployed commit, the release its error reports are filed under
     volumes: ["dataprotection:/home/app/.aspnet/DataProtection-Keys", "${SERVER_DIR}/images:/images:ro"] # cookie-signing keys, kept across deploys; SERVER_DIR/images: the slot pictures
     networks:
-      internal: { ipv4_address: 172.30.10.3 } # fixed too: a container that starts before Caddy would otherwise take Caddy's .2 and Caddy could not start; the server's trusted_proxies lists it (the website passes its visitor's address on)
+      internal: { ipv4_address: 172.30.10.3 } # fixed too: a container that starts before Caddy would otherwise take Caddy's .2 and Caddy could not start; `trusted_proxies` (the website passes its visitor's address on) and `website_peers` of settings.json list it, never FORWARDED_TRUSTED: change all places together
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     healthcheck:
@@ -45,7 +45,8 @@ services:
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"] # the image has no curl
       interval: 30s
       start_period: 300s # it loads the data files and the state first (the recount and the missions check run after it listens): about 10 s on the live data, more after a schema change; rollout.sh waits as long
-      start_interval: 5s # the checks during start_period: a fast start is healthy within 5 s
+      start_interval: 5s # the checks during start_period: a fast start is healthy within 5 s; needs Docker Engine 25+
+  # a container of the server's image, not a cron line on the host: nothing needed there, deployed and rolled back with the server, and the same SQLite build that wrote the file makes the copy
   server-backup: # a consistent copy of every database once a day, seven kept, sent to the backup bucket when settings.json has backup_store (docs/deploy.md, "Backups")
     logging: *logging
     image: ${SERVER_IMAGE}:${SERVER_TAG:-latest}
@@ -53,7 +54,9 @@ services:
     init: true # PID 1 is then docker's init, which passes SIGTERM on: the shell loop alone ignores it as PID 1 and the stop waited 10 s (#1308). A backup in progress is cut off; DbBackup writes a .part file and renames it, so no half copy stays
     # exit 1 is only a refused command line: an image from before --offsite (#1871, the deploy's automatic rollback keeps this file) then makes the plain copy;
     # exit 2 (the copy is made, an upload failed), 3 (settings.json unreadable) and any other failure only say so, never a second copy
-    # prune (#2134): only after a run that made its copy (0, 2, the plain fallback), all but the 3 newest (by mtime) pre-* and post-* folders are deleted, an empty one (a failed copy) first
+    # prune (#2134): only after a run that made its copy (0, 2, the plain fallback), all but the 3 newest (by mtime) pre-* and post-* folders are deleted, an empty one (a failed copy) first; a half copy is not empty and takes one of the 3 places
+    # a deploy recreates this container, so it copies at once under the day's name: a hand-made pre-deploy copy goes into its own /backups/pre-<sha>/, never into /backups itself
+    # nothing here removes hand-kept copies (pre-*, post-*, renamed, pulled) by age: the operator drops those older than 45 days every four weeks (an address is up to 14 days old when copied, and is promised gone within three months)
     entrypoint: ["sh", "-c", "prune() { for p in pre post; do rmdir /backups/$$p-*/ 2>/dev/null; ls -dt /backups/$$p-*/ 2>/dev/null | tail -n +4 | xargs -r rm -rf; done; }; while true; do dotnet server.dll backup /backups 7 --offsite; case $$? in 0) prune ;; 1) if dotnet server.dll backup /backups 7; then prune; else echo backup failed; fi ;; 2) prune; echo backup failed ;; *) echo backup failed ;; esac; sleep 86400; done"]
     volumes:
       - serverdata:/data # read-write only because a database in WAL mode is opened through its -shm file
@@ -64,6 +67,8 @@ services:
     security_opt: [no-new-privileges:true]
     depends_on:
       server: { condition: service_healthy }
+  # anything else that reads gigabytes on the host (a copy of /data, a first upload) pushes the database out: writes then wait for the disk while they hold the write lock (#1785); do it at a quiet hour and watch for `write lock held`
+  # no mem_limit below the database's size: the page cache counts against this container, so `docker stats` shows about that size
   server-warm: # reads state.db once a minute, so the host keeps it in memory (docs/deploy.md, "The database in memory")
     logging: *logging
     image: ${SERVER_IMAGE}:${SERVER_TAG:-latest}
@@ -89,17 +94,18 @@ services:
     logging: *logging
     image: caddy:2.11
     restart: unless-stopped
+    # no AAAA record for the origin: for IPv6 on an IPv4-only bridge, Docker's proxy can show the bridge's gateway as the sender, and the server records no private address
     ports: ["80:80", "443:443"]
     environment:
       SITE_DOMAIN: ${SITE_DOMAIN}
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro # a single-file mount: replace the file with `cp`, never `mv`, or the container keeps the old one and a reload takes it without an error
       - ./certs:/certs:ro # Cloudflare origin certificates, never committed
       - ./sites:/etc/caddy/sites:ro # site files of other projects
       - caddy_data:/data
       - caddy_config:/config
     networks:
-      internal: { ipv4_address: 172.30.10.2 } # fixed: trusted_proxies of the server and FORWARDED_TRUSTED of the website name it
+      internal: { ipv4_address: 172.30.10.2 } # fixed: trusted_proxies of the server and FORWARDED_TRUSTED of the website name it; change all places together
       edge: {}
     depends_on:
       web: { condition: service_healthy }
