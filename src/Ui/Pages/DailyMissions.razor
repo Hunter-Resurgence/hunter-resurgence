@@ -90,6 +90,7 @@ else { <div class="skeleton skeleton-page"></div> }
 
     protected override async Task OnInitializedAsync()
     {
+        Modal.GameChanged += GameChanged;  // before the read: a page left while it loads takes it off again
         tabs = MissionTabs.Of(L);
         await Read();
     }
@@ -113,7 +114,24 @@ else { <div class="skeleton skeleton-page"></div> }
         }
     }
 
-    public void Dispose() => timer?.Dispose();
+    // #1411: a game the launcher started ended: today's ticks and counts may have changed; a server that does not answer (no days) changes nothing
+    void GameChanged()
+    {
+        if (Modal.GameRunning) return;
+        _ = InvokeAsync(async () =>
+        {
+            var next = await Service.DailyAsync();
+            if (next.Days.Count == 0) return;
+            (d, left) = (next, next.EndsIn);
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose()
+    {
+        timer?.Dispose();
+        Modal.GameChanged -= GameChanged;
+    }
 
     string Label(int day) => L["Mis.Day", day] + (day == d!.Today ? $" ({L["Mis.Today"]})" : day == d.Today + 1 ? $" ({L["Mis.Tomorrow"]})" : "");
 

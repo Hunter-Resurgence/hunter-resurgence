@@ -40,8 +40,15 @@ public sealed class MissionsPageTests : UiContext
 
     sealed class Answer(string body) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") });
+        public string Body = body;
+        public HttpStatusCode Status = HttpStatusCode.OK;
+        public int Reads;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Reads++;
+            return Task.FromResult(new HttpResponseMessage(Status) { Content = new StringContent(Body, System.Text.Encoding.UTF8, "application/json") });
+        }
     }
 
     // made-up: the active mission names a reserve and a species and no weapon, the available one a weapon only
@@ -106,6 +113,36 @@ public sealed class MissionsPageTests : UiContext
         cut.Find("section.box > ul.rows button.row").Click();
 
         Assert.Equal([first, second, ""], cut.FindAll("ol.goals > li").Select(l => l.QuerySelector(".progress")?.TextContent ?? ""));
+    }
+
+    [Fact]
+    public async Task AGamesEndReadsTheMissionsAgainAndKeepsWhatIsOpen()
+    {
+        static string Body(int count) => Server.Replace("""{"id": 1, "title": "Test One", "desc": "", "state": "active", "objectives": []""",
+            """{"id": 1, "title": "Test One", "desc": "", "state": "active", "objectives": ["A"], "objective_counts": [{"count": COUNT, "target": 5}]""".Replace("COUNT", $"{count}"));
+        var server = new Answer(Body(3));
+        Services.AddSingleton(new HostMode { Live = true });
+        Services.AddSingleton<IMissionsService>(new ServerMissionsService(new HttpClient(server) { BaseAddress = new Uri("http://server.test") },
+            new ServerCookie { Value = "abc" }, NullLogger<ServerMissionsService>.Instance));
+        var cut = Render<Missions>();
+        cut.Find("section.box > ul.rows button.row").Click();
+        var game = Services.GetRequiredService<RunningGame>();
+
+        server.Body = Body(4);
+        var run = game.Started();
+        Assert.Equal(1, server.Reads);  // nothing to read at a start
+        game.Ended(run);
+        cut.WaitForAssertion(() => Assert.Equal("Progress: 4 of 5", cut.Find("ol.goals .progress").TextContent));
+        Assert.Equal(2, server.Reads);
+
+        server.Status = HttpStatusCode.ServiceUnavailable;
+        game.Ended(game.Started());
+        cut.WaitForAssertion(() => Assert.Equal(3, server.Reads));
+        Assert.Equal("Progress: 4 of 5", cut.Find("ol.goals .progress").TextContent);  // no answer: the page keeps what it has
+
+        await DisposeComponentsAsync();
+        game.Ended(game.Started());
+        Assert.Equal(3, server.Reads);
     }
 
     [Fact]
@@ -193,8 +230,15 @@ public sealed class DailyMissionsPageTests : UiContext
 {
     sealed class Answer(string body) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") });
+        public string Body = body;
+        public HttpStatusCode Status = HttpStatusCode.OK;
+        public int Reads;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Reads++;
+            return Task.FromResult(new HttpResponseMessage(Status) { Content = new StringContent(Body, System.Text.Encoding.UTF8, "application/json") });
+        }
     }
 
     // made-up: day 1 is today and frozen with the only mission; the other days have none
@@ -209,10 +253,12 @@ public sealed class DailyMissionsPageTests : UiContext
 
     IRenderedComponent<DailyMissions> Open(bool live, bool broken, int gender = 1, int? cards = null, int first = 1) => OpenJson(live, Server(broken, gender, cards, first));
 
-    IRenderedComponent<DailyMissions> OpenJson(bool live, string json)
+    IRenderedComponent<DailyMissions> OpenJson(bool live, string json) => OpenOn(live, new Answer(json));
+
+    IRenderedComponent<DailyMissions> OpenOn(bool live, Answer server)
     {
         Services.AddSingleton(new HostMode { Live = live });
-        Services.AddSingleton<IMissionsService>(new ServerMissionsService(new HttpClient(new Answer(json)) { BaseAddress = new Uri("http://server.test") },
+        Services.AddSingleton<IMissionsService>(new ServerMissionsService(new HttpClient(server) { BaseAddress = new Uri("http://server.test") },
             new ServerCookie { Value = "abc" }, NullLogger<ServerMissionsService>.Instance));
         return Render<DailyMissions>();
     }
@@ -342,6 +388,32 @@ public sealed class DailyMissionsPageTests : UiContext
         Assert.StartsWith("Completed", cut.Find(".detail li .sr").TextContent);  // read out for a screen reader
         Assert.Contains("✔", cut.FindAll(".calendar button.card h6")[1].TextContent);  // today's card
         Assert.DoesNotContain("✔", cut.FindAll(".calendar button.card h6")[0].TextContent);
+    }
+
+    [Fact]
+    public async Task AGamesEndReadsTodaysMissionAgain()
+    {
+        static string Body(int count) => Active("null").Replace("""["Spot a Test Deer"]""",
+            """["A"], "objective_counts": [{"count": COUNT, "target": 3}]""".Replace("COUNT", $"{count}"));
+        var server = new Answer(Body(1));
+        var cut = OpenOn(live: true, server);
+        var game = Services.GetRequiredService<RunningGame>();
+
+        server.Body = Body(2);
+        var run = game.Started();
+        Assert.Equal(1, server.Reads);  // nothing to read at a start
+        game.Ended(run);
+        cut.WaitForAssertion(() => Assert.Equal("Progress: 2 of 3", cut.Find(".detail .progress").TextContent));
+        Assert.Equal(2, server.Reads);
+
+        server.Status = HttpStatusCode.ServiceUnavailable;
+        game.Ended(game.Started());
+        cut.WaitForAssertion(() => Assert.Equal(3, server.Reads));
+        Assert.Equal("Progress: 2 of 3", cut.Find(".detail .progress").TextContent);  // no answer: the page keeps what it has
+
+        await DisposeComponentsAsync();
+        game.Ended(game.Started());
+        Assert.Equal(3, server.Reads);
     }
 
     [Fact]
