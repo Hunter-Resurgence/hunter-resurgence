@@ -28,6 +28,7 @@ pub mod help_hint;
 pub mod host_patch;
 pub mod joint_guard;
 pub mod key_bindings;
+pub mod left_player;
 pub mod lodge_far;
 pub mod lodge_flag;
 pub mod lodge_join;
@@ -232,6 +233,11 @@ pub fn apply_all(
         "mission_call",
         mission_call::MissionCall::KNOWN.apply(game),
     );
+    tell(
+        report,
+        "left_player",
+        left_player::LeftPlayer::KNOWN.apply(game),
+    );
     if start.frameless {
         tell(
             report,
@@ -386,6 +392,7 @@ mod tests {
             guest_clock::GuestClock,
             help_hint::HelpHint,
             joint_guard::JointGuard,
+            left_player::LeftPlayer,
             lodge_far::LodgeFar,
             lodge_flag::LodgeFlag,
             lodge_join::LodgeJoin,
@@ -427,7 +434,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 38);
+        assert_eq!(fixes.len(), 39);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
