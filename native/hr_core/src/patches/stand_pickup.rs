@@ -48,20 +48,27 @@ impl StandPickup {
 
     /// The routine for an image loaded at `image`, written at `page`. In the game's function `esi` is the item of the current slot and `edi` the picked-up object.
     pub fn code(&self, image: u32, page: u32) -> Vec<u8> {
-        let to = |at: u32, len: u32, target: u32| rel(page.wrapping_add(at), len, image.wrapping_add(target));
+        let to = |at: u32, len: u32, target: u32| {
+            rel(page.wrapping_add(at), len, image.wrapping_add(target))
+        };
         [
             // test esi, esi; je out
             &h("85F6 742E")[..],
             // cmp byte [esi+198], 0 (not in the hand: as before); je orig
             &h("80BEC600000000 741E"),
             // push edi; edi = the object's item's owner; ecx = 1 (upper body); push the event
-            &h("57 8B477C 8BB890000000 B901000000 68"), &d(image.wrapping_add(self.event)),
+            &h("57 8B477C 8BB890000000 B901000000 68"),
+            &d(image.wrapping_add(self.event)),
             // call the test (it removes its argument); pop edi; test al, al; je out
-            &h("E8"), &to(33, 5, self.test), &h("5F 84C0 7407"),
+            &h("E8"),
+            &to(33, 5, self.test),
+            &h("5F 84C0 7407"),
             // orig: mov edx, [esi]; jmp back behind the replaced bytes
-            &h("8B16 E9"), &to(45, 5, self.site.wrapping_add(6)),
+            &h("8B16 E9"),
+            &to(45, 5, self.site.wrapping_add(6)),
             // out: jmp past putting the item away
-            &h("E9"), &to(50, 5, self.skip),
+            &h("E9"),
+            &to(50, 5, self.skip),
         ]
         .concat()
     }
