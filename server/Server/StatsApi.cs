@@ -1,5 +1,6 @@
 // How many hunters are online and how many multiplayer games are open, on the website's host: public, no cookie, counts only; and the server-wide hunting statistics, for a signed-in player only (the session cookie).
 // The launcher calls them on the public domain and the website's server over SERVER_URL, so the reverse proxy routes /stats/ here. Online only.
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using static Resurgence.Server.Replay;
@@ -65,6 +66,32 @@ public static class StatsApi
                              + $"Server-wide figures only, never a player's name, handle or rank: a row built from fewer than {State.HuntingMinPlayers} players is left out, and `bestReserve` (null when no reserve has that many players) counts only reserves of that many. `hours` is the playtime on this server since `since` (the setting `playtime_since`); "
                              + "a species' `hours` is the playtime on the reserves where its players harvested it. gm$ are the harvest rewards as paid (a time-limited bonus included); the mission, daily and dog rewards are not counted. "
                              + $"Computed on demand and kept {(int)State.HuntingTtl.TotalMinutes} minutes.")
+            .Produces(200, contentType: "application/json").Produces(401, contentType: "application/json");
+
+        Reply Json(int status, byte[] body) => new(status, [("Content-Type", "application/json"), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff")], body, "stats");
+        Reply Problem(int status, string code, string message) => Json(status, Py.DumpBytes(new JsonObject { ["status"] = code, ["message"] = message }));
+        // the views over time are for a signed-in player, as `/stats/hunting`
+        Reply SignedIn(HttpContext ctx, Func<Reply> answer) =>
+            SignIn.Session(state.Store, ctx.Request.Headers.Cookie.ToString()) is null ? Problem(401, "signed_out", "Sign in first.") : answer();
+        Reply Ok<T>(T body) => Json(200, JsonSerializer.SerializeToUtf8Bytes(body, JsonSerializerOptions.Web));
+
+        stats.MapGet("/hunting/daily", (HttpContext ctx) => SignedIn(ctx, () =>
+            {
+                var q = ctx.Request.Query;
+                return StatsQuery.Parse(q["from"], q["to"], q["reserve"], q["species"], out var problem) is { } query ? Ok(state.HuntingDays(query)) : Problem(400, "bad_request", problem);
+            }))
+            .WithName("HuntingDailyStats").WithSummary("Hunting statistics per UTC day, with the markers of the changes to the rewards")
+            .WithDescription("`?from=&to=` (yyyy-MM-dd), `&reserve=&species=` (ids), all optional: `{from, to, since, days: [{day, hidden, partial, hours, hunters, hunts, harvests, basePerHour, paidPerHour, basePerHarvest, paidPerHarvest, "
+                             + "medianBasePerHour, medianPaidPerHour, harvestsPerHour, base, paid}], markers: [{at, end, kind, title, multiplier, species, reserve, issue}]}`. One entry per day from `from` (default 29 days before `to`; never before `since`, the setting `playtime_since`) to `to` (default and at most today, `partial`). "
+                             + $"A day with fewer than {State.HuntingMinPlayers} hunters (under the reserve and species asked for) is `hidden`, its figures null. `base` gm$ are without any bonus, `paid` as paid. 401 `signed_out` without the session cookie, 400 `bad_request` for a value that cannot be read.")
+            .Produces(200, contentType: "application/json").Produces(400, contentType: "application/json").Produces(401, contentType: "application/json");
+        stats.MapGet("/hunting/now", (HttpContext ctx) => SignedIn(ctx, () => Ok(state.HuntingLastWeek())))
+            .WithName("HuntingNowStats").WithSummary("The last 7 full days against the 7 before, per reserve and species")
+            .WithDescription($"`{{from, to, server, reserves: [{{id, name, hidden, basePerHour, before, line}}], species: [...], pairs: [{{species, reserve, basePerHour}}]}}`: base gm$ per hour, `line` the last 30 full days; a figure with fewer than {State.HuntingMinPlayers} hunters is null. 401 `signed_out` without the session cookie.")
+            .Produces(200, contentType: "application/json").Produces(401, contentType: "application/json");
+        stats.MapGet("/hunting/more", (HttpContext ctx) => SignedIn(ctx, () => Ok(state.HuntingMoreViews())))
+            .WithName("HuntingMoreStats").WithSummary("Hunting by hour of the week, species shares, rare trophies, new and returning hunters")
+            .WithDescription($"`{{hoursByWeekHour, hiddenWeekHours, shares: [{{species, share}}], rare: [{{monday, species, furs, trophies, partial}}], hunters: [{{day, new, returning, partial}}]}}` over the last 30 days with today. Every figure needs {State.HuntingMinPlayers} hunters. 401 `signed_out` without the session cookie.")
             .Produces(200, contentType: "application/json").Produces(401, contentType: "application/json");
     }
 }

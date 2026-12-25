@@ -1314,6 +1314,26 @@ The hunterscore and the achievements keep using the statistics' `duration`, not 
 - Both are computed on demand and kept for an hour (`State.HuntingTtl`), so a new figure shows within the hour. The recorded player's account and banned accounts are left out. Each account is read on its own connection, like the [minigames' boards](#the-hunterscore).
 - **Comparable figures and events.** Next to the paid `gmPerHour` and `gmPerHarvest` (harvest gm$ as paid, a bonus included), each row has `comparableGmPerHour` and `comparableGmPerHarvest` built from each payment's base (the amount without any bonus, [Reward bases and events](#reward-bases-and-events)), and the page has `events`: the events (name, kind, start, end, multiplier) that overlap the period since `playtime_since`. While `events` is not empty the paid figures include their bonuses and are not comparable with a period that had none; the comparable ones are. `GET /admin/hunting` has `events` too, and `baseGm` next to `gm` of every reserve and species row.
 
+### Statistics over time
+
+Signed-in players also see the figures per UTC day, the last week against the week before, and a few more views (playtime by hour of the week, species shares, rare trophies, new and returning hunters). The routes are in [HuntingSeries.cs](../server/Server/HuntingSeries.cs).
+
+- **A hunt across midnight** has its hours split between the two days. A harvest counts on the day of its kill.
+- **Privacy.** A figure built from fewer than 5 different hunters (under the reserve and species asked for) is not sent: the day shows as hidden.
+- **A species' hours** of a day are those of the hunters who harvested it that day, on the reserves where they did; its gm$ per hour is over those hours.
+- **Cache.** A day that is over is computed once and kept in memory; today is computed again at most once an hour. A ban or a removed account counts everything again. gm$ paid later for an old harvest (`admin rescore`) shows after the server restarts.
+- **The operator** reads the daily figures without the floor at `GET /admin/hunting/daily`, or writes them to a file for a spreadsheet: `admin hunting daily --csv <file>` (`--help` lists the filters).
+
+**Markers** are the changes drawn on the timeline so that their effect can be judged. Every bonus period, event and [store sale](#store-sales) of the settings appears by itself. Add one for a change that nothing records, such as a species' payout or behaviour that ships with a deploy:
+
+```
+admin stats-marker add <YYYY-MM-DD[THH:MM]> <kind> "<title>" [--species <id>] [--reserve <id>] [--issue <number>]
+admin stats-marker list
+admin stats-marker remove <id>
+```
+
+The kind is `payout`, `behaviour`, `missions`, `store` or `other`, the time is UTC, and players read the title as written (English). A marker for one species or reserve is left out when a player looks at another one. A running server shows a change at once.
+
 ## Achievements
 
 On a community server the server awards the achievements an account's [statistics](#the-statistics) reach; the game works out an unlock itself and never tells the server. Whenever the hunterscore is recomputed (a hunt's close, a restore, a server start; the recorded player's account is left out, as there), every definition of the connect reply's `achievements` is checked: its `value` path names a counter of the statistics, and each of its `triggers` thresholds at most that counter which has no earn time yet gets an earn time: the close time (Unix seconds) of the hunt that has just closed (the latest one when several closed together, as a server start or a timer can close more than one), else the current time. A hunt's page lists the thresholds whose earn time is its close ([Public reads](#public-reads)). The account's row keeps the counter, in whole numbers, as its `value` (a larger stored one, a backup's, stays); a row is made once the counter is above 0. Earn times already stored, a restored backup's too, are never changed, so the game does not announce an achievement again. A restore replaces the rows with the backup's, and the check right after it awards again what the server hunts reach. `Achievement/stats` (the user id of the player or of a player he may see, [Public reads](#public-reads)) and the connect reply's `user_stats.achievement_stats` carry the rows, and the profile page header (`earned_achievements`) counts the thresholds with an earn time (the achievements tab's `unlocked` counts those of the connect reply's definitions).
@@ -2599,6 +2619,7 @@ The routes (Swagger UI describes each; `account` is a user id or handle, left ou
 | `GET /admin/reports`, `GET /admin/reports/<reference>` | The problem reports ([Problem reports](#problem-reports)), newest first; the zip of one by its reference (404 for a reference that is none) |
 | `GET /admin/diagnostics?account=` | The account's last 30 days: crash reports, hunts that ended without a disconnect, hunts under 60 s (each with the launcher version that started it, when known, and its connection: JSON `launcher`, `connection` and `why`, null when unknown: [the connection of a hunt](#connection-of-a-hunt)), the event 30 count ([Problem reports](#problem-reports)) |
 | `GET /admin/hunting` | Every player's server playtime and hunting figures with their handles, most playtime first (`{since, events, players: [{account, handle, huntSecondsHere, reserves, species, otherGm}]}`; `events` as in `GET /stats/hunting`; a reserve row has `gm`, `baseGm` (the gm$ without any bonus) and the paid and `comparable` rates, a species row `harvests`, `gm` and `baseGm`), without the 5-player floor; kept an hour ([Server playtime and hunting statistics](#server-playtime-and-hunting-statistics)) |
+| `GET /admin/hunting/daily?from=&to=&reserve=&species=` | The hunting figures per UTC day without the 5-player floor, with the timeline's markers ([Statistics over time](#statistics-over-time)) |
 | `GET /admin/taxidermies?account=` | The account's taxidermized harvests, newest first: `{kill, species, harvested, done, currency, paid, ts}` ([Taxidermy](#taxidermy)); `currency`, `paid` and `ts` are null for one marked before the price existed |
 | `POST /admin/taxidermies/<kill>/undo?account=&refund=` | Takes a taxidermy back: the harvest is a plain one again, and `refund` (default true) gives the price back with a wallet row (`{kill, currency, refunded}`); 404 for a harvest that is not taxidermized |
 | `POST /admin/season/start` | Ends the current leaderboard season one second before now and starts the next number now: `{no, start, end}` of the new one; 409 when the current season started this second or later ([Leaderboards and seasons](#leaderboards-and-seasons)) |

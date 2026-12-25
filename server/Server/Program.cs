@@ -23,6 +23,8 @@ const string AdminUsage = """
     admin traffic [--country <XX>] [--since <ISO time>] [--gap <seconds>] prints, per country of the hunts since then (default 7 days; `-`: no country recorded), the hunts, the ones that never connected, the ones whose connect got no heartbeat, the ones under 60 s, the ones that ended by silence, the ones with a silence between two heartbeats over --gap seconds (default 60) and the failed % (docs/server.md#network-logs); --country shows one.
     admin faces [--apply] makes every account's face a 3D face of its body's gender (dry run without --apply: prints the counts).
     admin body-fix [--apply] gives the archive-restored accounts that have the restore's old female body (gender 0 or none, the female default head, no listed avatar chosen since) the male body (dry run without --apply: prints the count). Run it once, with the server stopped, after `backup`; a second run changes nothing.
+    admin stats-marker add <YYYY-MM-DD[THH:MM]> <kind> "<title>" [--species <id>] [--reserve <id>] [--issue <number>] | admin stats-marker list | admin stats-marker remove <id> (#1779) writes the markers of the hunting statistics' timeline (docs/server.md#server-playtime-and-hunting-statistics): kinds payout, behaviour, missions, store, other; times are UTC; the title is shown to players. A running server shows a change at once.
+    admin hunting daily --csv <file, or - for the output> [--from <date>] [--to <date>] [--reserve <id>] [--species <id>] (#1779) writes the hunting figures per UTC day, without the 5-player floor, since the server's first day.
     admin event list | admin event add <name> <start> <end> [--kind seasonal] writes the events log (the periods that changed what a hunt paid or how it was played): a gm$ or mission bonus is written by the server when its setting starts, add a period without a money bonus (a seasonal event) with add;
     <start> and <end> are ISO times, no zone means UTC; list prints one line per event.
     admin event-prizes [--apply] after the end of the event of settings.json that has a campaign (docs/server.md#seasonal-events): every account that plays events and made at least the campaign's `qualify` of its animals gets the em$ of every tier the community reached and the lantern trophy of the highest one, once. It refuses before the end; without --apply it only lists the accounts, the em$ and the trophy.
@@ -324,7 +326,7 @@ void Admin(string[] a)
 {
     if (a.Contains("--help"))  // before anything is opened, as a usage error is
     {
-        Die(a[0] switch { "news" => NewsCommand.Usage, "maintenance" => Maintenance.Usage, "traffic" => Traffic.Usage, "evidence" => Evidence.Usage, _ => AdminUsage });
+        Die(a[0] switch { "news" => NewsCommand.Usage, "maintenance" => Maintenance.Usage, "stats-marker" => StatsMarkers.Usage, "traffic" => Traffic.Usage, "evidence" => Evidence.Usage, _ => AdminUsage });
         return;
     }
     if (a is ["migrate"])  // the schema step alone, for a database no server may start on yet (a restored copy before its IP bans are checked)
@@ -430,6 +432,27 @@ void Admin(string[] a)
         if (!File.Exists(path)) Die($"no database at {path}: the server has not run here yet");
         var code = Maintenance.Run(a[1..], () => CommandStore(), DateTimeOffset.UtcNow.ToUnixTimeSeconds(), Console.Out, Console.Error);
         if (code != 0) CliHooks.Exit(code);
+        return;
+    }
+    if (a.Length > 0 && a[0] == "stats-marker")
+    {
+        var path = Path.Combine(settings.DataDir, "state.db");
+        if (!File.Exists(path)) Die($"no database at {path}: the server has not run here yet");
+        var code = StatsMarkers.Run(a[1..], () => CommandStore(), Console.Out, Console.Error);
+        if (code != 0) CliHooks.Exit(code);
+        return;
+    }
+    if (a.Length > 0 && a[0] == "hunting")
+    {
+        if (a is not ["hunting", "daily", .. var options]) { Die(HuntingExport.Usage); return; }
+        if (HuntingExport.Parse(options, out var problem) is not { } export) { Die(problem); return; }
+        State? loaded;
+        var output = Console.Out;
+        Console.SetOut(Console.Error);  // the start-up's diagnostics go to stderr: with `--csv -` stdout is the file
+        try { loaded = CommandState(readOnly: true, olderCopy: true); }  // nothing is created, migrated or written
+        finally { Console.SetOut(output); }
+        if (loaded == null) { Die("no connect sample in the install: nothing to seed the player state from"); return; }
+        if (export.Write(loaded, output, Console.Error) != 0) CliHooks.Exit(1);
         return;
     }
     if (a.Length > 0 && a[0] == "evidence")
