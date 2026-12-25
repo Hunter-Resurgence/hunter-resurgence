@@ -418,6 +418,8 @@ public partial class MpHarvestTests : StateTestBase
     public void TestAMovedHarvestTakesTheDailyMissionsCountWithItOnAServerWithNoMissionCatalogue()
     {
         var (past, _) = Past(missions: "[]", daily: true);
+        var at = past.Clock();
+        past.Clock = () => at;  // one instant for the day's mission and its harvest: a run across UTC midnight cannot part them
         foreach (var who in new[] { HOST, GUEST })
             past.DailyActivate(who);
         long Far(long who)
