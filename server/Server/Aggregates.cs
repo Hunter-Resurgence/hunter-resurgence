@@ -67,6 +67,12 @@ public static class Aggregates
 {
     public static readonly IReadOnlyList<IAggregate> All = [BestsTable.Instance, EventCountsTable.Instance, CompetitionEntriesTable.Instance];
 
+    /// <summary>Will <see cref="Migrate"/> fill a table: an aggregate whose mark is missing or differs from its fingerprint. Only reads; false for a database without the marks (a new one, or one older than them,
+    /// which a schema step is due for anyway).</summary>
+    public static bool Due(Db con) =>
+        con.Scalar("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'aggregate_marks'") is not null
+        && All.Any(a => a.Fingerprint(con) is { } fingerprint && con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = ?", a.Table) as string != fingerprint);
+
     /// <summary>A harvest was stored: <see cref="State.StoreHarvest"/>, for the account that holds it (a harvest credited to the member who shot the animal is stored for him). A banned account has no rows
     /// (a member banned during a session is still credited): nothing is updated for it, as <see cref="Rebuild"/> would leave it none.</summary>
     public static void OnHarvest(Db con, long kill)

@@ -17,9 +17,9 @@ public class SightingQueryTests : MissionTestBase
         using var con = state.Store.Open(ME);
         var harvests = Generate(con, new Random(2386));
 
-        var now = harvests.Select(h => Read(con, h, State.KillEventRows(con, h.Individual, h.Body))).ToList();
+        var now = harvests.Select(h => Read(con, h, State.SightingId("?1", "?2"), State.KillEventRows(con, h.Individual, h.Body))).ToList();
         con.Script("DROP INDEX expeditions_account_id");
-        var before = harvests.Select(h => Read(con, h, Before(con, h.Individual, h.Body))).ToList();
+        var before = harvests.Select(h => Read(con, h, SightingBefore("?1", "?2"), Before(con, h.Individual, h.Body))).ToList();
 
         Assert.Equal(before, now);
         // the generated data reaches every branch
@@ -27,6 +27,19 @@ public class SightingQueryTests : MissionTestBase
         Assert.Contains(before, r => !r.PickUp && r.E7 != 0 && r.E22 != 0 && r.Hits != "");
         Assert.Contains(before, r => !r.PickUp && r.E7 == 0);
         Assert.Contains(before, r => !r.PickUp && r.E7 != 0 && r.E22 == 0);
+    }
+
+    [Fact]
+    public void TheHarvestIsFoundOnceAndTheAnimalsRowsReadBetweenTheTwo()
+    {
+        state = New("sighting.db", Catalogue(["Harvest an animal"]));
+        using var con = state.Store.Open(ME);
+
+        var plan = con.Rows("EXPLAIN QUERY PLAN " + State.KillRowSql(" AND events.id > ?4", "events.id DESC"), 1, "{}", 22, 0).Select(r => (string)r[3]).ToList();
+
+        var rows = plan.FindIndex(line => line.Contains("events_individual"));
+        Assert.Contains("id>? AND id<?", plan[rows]);
+        Assert.InRange(plan.FindIndex(line => line == "SCAN k"), 0, rows - 1);  // the harvest is the outer side of the join
     }
 
     [Fact]
@@ -50,8 +63,8 @@ public class SightingQueryTests : MissionTestBase
 
     sealed record Found(bool PickUp, long? Sighting, long E7, long E22, string Hits);
 
-    static Found Read(Db con, Harvest h, ((long Id, JsonObject Body) E7, (long Id, JsonObject Body) E22) rows) =>
-        new(h.Body.Contains(Carcass), con.Scalar($"SELECT {State.SightingId("?1", "?2")}", h.Individual, long.MaxValue) as long?, rows.E7.Id, rows.E22.Id,
+    static Found Read(Db con, Harvest h, string sighting, ((long Id, JsonObject Body) E7, (long Id, JsonObject Body) E22) rows) =>
+        new(h.Body.Contains(Carcass), con.Scalar($"SELECT {sighting}", h.Individual, long.MaxValue) as long?, rows.E7.Id, rows.E22.Id,
             string.Join(',', State.KillHitRows(con, h.Individual, h.Body).Select(x => x.Id)));
 
     // hunts that reuse four animal numbers: sightings (of the living and of carcasses) and hits that may come in one hunt and their harvest in a later one, hunts whose start is unknown (NULL, 0)
@@ -84,17 +97,29 @@ public class SightingQueryTests : MissionTestBase
         return harvests;
     }
 
-    // State.KillEventRows as it was before #2386
+    // State.SightingId and State.KillEventRows as they were before #2386, written out: a change of today's must not change what they are compared with
+    const string AnimalBefore =
+        "NOT (json_extract(body, '$.gender') IS 1 AND json_extract(body, '$.texture') IS 6 AND json_extract(body, '$.population') IS 0"
+        + " AND IFNULL(json_type(body, '$.weight_grams') IN ('integer', 'real'), 0) AND json_extract(body, '$.weight_grams') >= 150000)"
+        + " AND NOT (json_extract(body, '$.gender') IS 1 AND json_extract(body, '$.texture') IS 112)";
+
+    static string SightingBefore(string individual, string before)
+    {
+        var sighted = $"(SELECT MAX(id) FROM events WHERE account_id = $a AND event = 7 AND individual = {individual} AND id < {before}";
+        var start = $"COALESCE((SELECT first_event FROM expeditions WHERE account_id = $a AND COALESCE(first_event, 0) < {before} ORDER BY id DESC LIMIT 1), 0)";
+        return $"COALESCE({sighted} AND {AnimalBefore} AND id > {start}), {sighted}))";
+    }
+
     static ((long Id, JsonObject Body) E7, (long Id, JsonObject Body) E22) Before(Db con, JsonNode individual, string harvest)
     {
         var pickUp = harvest.Contains(Carcass);
-        var sighting = State.SightingId("?1", "k.id");
+        var sighting = SightingBefore("?1", "k.id");
         (long, JsonObject) Latest(long ev)
         {
             var row = con.Rows(
                 "WITH k AS (SELECT MAX(id) AS id FROM events WHERE account_id = $a AND event = 3 AND body = ?2)"
                 + " SELECT events.id, body FROM events, k WHERE account_id = $a AND event = ?3 AND individual = ?1 AND events.id < k.id"
-                + (pickUp ? $" ORDER BY ({Facts.AnimalSighting}), +events.id DESC LIMIT 1"
+                + (pickUp ? $" ORDER BY ({AnimalBefore}), +events.id DESC LIMIT 1"
                     : $" AND (?3 = 7 AND events.id = {sighting} OR ?3 <> 7 AND events.id > COALESCE({sighting}, 0)) ORDER BY events.id DESC LIMIT 1"),
                 individual, harvest, ev).FirstOrDefault();
             return row is null ? (0, new JsonObject()) : ((long)row[0], (JsonObject)JsonNode.Parse((string)row[1])!);

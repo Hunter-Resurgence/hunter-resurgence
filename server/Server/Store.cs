@@ -705,6 +705,7 @@ public sealed class Store
     {
         if (!on && !Filtering) return;
         using var con = Open();
+        if (on != Filtering) ReadAhead.Database(path);  // the change refills the aggregates, under the write lock
         con.Begin();
         con.Script(on ? "CREATE TABLE IF NOT EXISTS boards_mark (enforce INTEGER PRIMARY KEY); INSERT OR IGNORE INTO boards_mark VALUES (1)" : "DELETE FROM boards_mark");
         Filtering = con.Filtering = on;
@@ -904,6 +905,10 @@ public sealed class Store
     {
         using var con = Open();
         con.Script("PRAGMA journal_mode = WAL");  // persistent: set once, with the schema
+        con.Filtering = Decisions.Marked(con);
+        // a schema step or a rebuild of an aggregate is due: before the write lock is taken (the checks in it are made again)
+        if ((long)con.Scalar("PRAGMA user_version")! is > 0 and < Version || Aggregates.Due(con))
+            ReadAhead.Database(path);
         con.Begin();
         var version = (long)con.Scalar("PRAGMA user_version")!;
         if (version > Version)

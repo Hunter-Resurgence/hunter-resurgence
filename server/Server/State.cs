@@ -618,16 +618,20 @@ public sealed partial class State
     }
 
     /// <summary><see cref="KillEvents"/> with each event's row id (0 when the event is missing).</summary>
+    /// <summary>SQL of one of the individual `?1`'s rows of kind `?3` before its harvest (the event 3 whose body is `?2`), picked by <paramref name="filter"/> and <paramref name="order"/>. CROSS JOIN fixes the join
+    /// order: the harvest is found once and the rows are read before it. Turned round (the planner does, for a filter on the row id), the harvest is searched again for every later row of the animal number.</summary>
+    internal static string KillRowSql(string filter, string order) =>
+        "WITH k AS (SELECT MAX(id) AS id FROM events WHERE account_id = $a AND event = 3 AND body = ?2)"
+        + " SELECT events.id, body FROM k CROSS JOIN events WHERE account_id = $a AND event = ?3 AND individual = ?1 AND events.id < k.id"
+        + filter + $" ORDER BY {order} LIMIT 1";
+
     public static ((long Id, JsonObject Body) E7, (long Id, JsonObject Body) E22) KillEventRows(Db con, JsonNode? individual, string harvest)
     {
         var pickUp = con.Scalar($"SELECT NOT ({Facts.NotCarcass("?1")})", harvest) is 1L;
         // `filter` and `order` pick the row among the individual's before the harvest; `after` is the `?4` of a filter that has one
         (long, JsonObject) Latest(long ev, string filter, string order = "events.id DESC", long? after = null)
         {
-            var row = con.Rows(
-                "WITH k AS (SELECT MAX(id) AS id FROM events WHERE account_id = $a AND event = 3 AND body = ?2)"
-                + " SELECT events.id, body FROM events, k WHERE account_id = $a AND event = ?3 AND individual = ?1 AND events.id < k.id"
-                + filter + $" ORDER BY {order} LIMIT 1", after is null ? [individual, harvest, ev] : [individual, harvest, ev, after]).FirstOrDefault();
+            var row = con.Rows(KillRowSql(filter, order), after is null ? [individual, harvest, ev] : [individual, harvest, ev, after]).FirstOrDefault();
             return row is null ? (0, new JsonObject()) : ((long)row[0], Parse(row[1]));
         }
         // a carcass's sighting before a living animal's (`+`: after a comma, a bare `events.id` reads as a table to Db's account check)
