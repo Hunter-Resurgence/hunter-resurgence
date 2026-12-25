@@ -179,13 +179,18 @@ public class ProgramServeTests : IDisposable
         older.HeartbeatReply(id, ProgramHost.Events(ProgramHost.RabbitKill(82, ammo: 86)));
         var refused = JsonNode.Parse(older.HeartbeatReply(id, ProgramHost.Events()))!["updates"]!.AsArray().Select(u => u!).ToList();
         Eq("""["Disqualified ", -1]""", T(Update(refused, 6)["score_text"], Update(refused, 6)["score"]));
+        older.Disconnect(id, "{}"u8.ToArray());  // a closed hunt: its stored statistics count the refusal
 
         // the shipped facts permit it: the operator's tool lists the kill and, with --apply, scores and pays it
         var (code, dry, _) = host.Run(["admin", "ethics"]);
         Assert.Equal(0, code);
         Assert.Contains($"\"account\":{id},\"kill\":2,\"species\":17,\"change\":\"requalify\"", dry);
         Assert.Contains("\"gmsPaid\":24", dry);
-        Assert.Equal(0, host.Run(["admin", "ethics", "--apply"]).Code);
+        // the dry run says which closed hunt it would count again, with what it holds and what it would hold
+        Assert.Matches($$"""\{"account":{{id}},"hunt":\d+,"change":"huntStatistics","kills":1,"ethicalKills":0,"newKills":1,"newEthicalKills":1\}""", dry);
+        var (applied, written, _) = host.Run(["admin", "ethics", "--apply"]);
+        Assert.Equal(0, applied);
+        Assert.DoesNotContain("huntStatistics", written);
 
         await using var second = await host.ServeAsync();
         Eq("15048.0", (await Api(second, Replay.ME, token))["gms"]);  // 15000 and the two kills' 24 each
