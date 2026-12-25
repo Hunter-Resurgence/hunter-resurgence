@@ -32,6 +32,8 @@ gh attestation verify backup-win-x64.zip --owner yinyin99 --signer-repo yinyin99
 
 The command names the old owner on purpose: those zips were built before the repository moved to its organization (2026-12-22), and their attestations stayed under `yinyin99`. With the new owner's name the check of a genuine zip fails.
 
+The `settings.json` in an older release's zip holds the official servers' host names and the website's consumer key in plain text. That was intended: the tool could not reach those servers without them, and the key is the website's public key, not a secret.
+
 ## Build and run
 
 ```
@@ -115,7 +117,7 @@ The tool's "What isn't saved?" dialog shows the short version of this list: what
 
 - The session token: see [How the token is found](#how-the-token-is-found).
 - In My account mode the manifest has `steam_id64`: the Steam account signed in on this PC. The tool reads that one value from the registry, read-only; nothing else from Steam, no Steam API, no network. It stays in your backup folder and zip, and leaves the PC only inside the zip if you press "Send to the community server". If nobody is signed in it is left out, and Public profile mode never writes it. A community server can use it as a hint that the backup is yours, not as proof.
-- "Send to the community server" is the only time anything leaves your PC for a server other than the official ones: the whole zip (the profile, the Steam id and `claim.key`), to the server named in `settings.json` and nowhere else, once per press. Before that the tool talks to the same server to sign you in. The server keeps the zip until its operator restores or rejects it, and you can delete it with "Delete my data" on the website.
+- "Send to the community server" is the only time anything leaves your PC for a server other than the official ones: the whole zip (the profile, the Steam id and `claim.key`), to the server named in `settings.json` and nowhere else, once per press. Before that the tool talks to the same server to sign you in; that session stays in memory and is not saved. A rejected zip is deleted. A restored one is kept with your account's data, so that a disputed restore can be done again. "Delete my data" on the website deletes it, except that data needed to handle a breach of the Terms of use may be kept, for the operator only.
 - Keep the zip private: it holds the profile, the Steam id and `claim.key`.
 
 ## How the token is found

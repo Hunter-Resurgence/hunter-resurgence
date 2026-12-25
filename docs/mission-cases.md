@@ -91,7 +91,7 @@ A harvest's keys, and what they are when left out:
 | `value` | 100 | harvest value in % |
 | `weight` | 90 | kilograms; with a `score` only for a species scored by its antlers, horns, tail or skull (a species scored by its weight gets the weight of its score) |
 | `score` | | the trophy score, as the server's own scoring scores the kill, for any species that has one (below) |
-| `points` | | typical points of both antlers together, main beams included (the left antler has the odd one). Without a `score`, every point is 500 mm long and nothing else is measured, so the score follows from the points (39.37 per matching left and right pair; an odd point adds nothing); write a `score` instead to set it |
+| `points` | | typical points of both antlers together, main beams included (the left antler has the odd one). Without a `score`, every point is 500 mm long and nothing else is measured, so the score follows from the points (for a species with a Boone and Crockett score, 39.37 per matching left and right pair, and an odd point adds nothing; moose and red deer are scored by other rules); write a `score` instead to set it |
 | `abnormal` | 0 | non-typical (abnormal) points, besides `points` (8 when not given); they never count as typical points |
 | `nonTypical` | | `true`: a non-typical rack (the species' variant 100 up, e.g. 101 for species 1): the server never counts its typical points |
 | `beard`, `spurs`, `tusks` | | millimetres; `spurs` and `tusks` are both sides, or `[left, right]` for two lengths (`"tusks": [102, 95]`: the shorter is 95) |

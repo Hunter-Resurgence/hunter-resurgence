@@ -50,14 +50,14 @@ A restore **replaces** the account's profile with the zip's; it does not merge. 
 It **keeps**:
 
 - the hunts played on this server, which add to the restored statistics;
-- the items bought or got here, and every skill that is higher than the zip's ([what a restore keeps](server/restore.md#what-a-restore-keeps));
+- the items bought or got here, the trophies won here, and every skill that is higher than the zip's ([what a restore keeps](server/restore.md#what-a-restore-keeps));
 - the wallet, when the zip holds none (a public save, an archive claim). The other money rules, the start items and the start wallet are under [Wallet and start kit](server/restore.md#import-a-backup-zip).
 
-A zip without skills but with statistics gets tracking and spotting estimated from them (formulas and accuracy: [Skills.cs](../server/Server/Skills.cs)); weapon skills stay a new player's. Without a statistics reply of its own, the public profile's totals are used. The avatar is the one of the server's avatar list (`avatars.json`) that matches the profile's picture, or the player's own uploaded one ([Pictures](#pictures)), else the default.
+A zip without skills but with statistics gets tracking and spotting estimated from them (formulas and accuracy: [Skills.cs](../server/Server/Skills.cs)): right on average, but too high or too low for a single player. Weapon skills stay a new player's. Without a statistics reply of its own, the public profile's totals are used. The avatar is the one of the server's avatar list (`avatars.json`) that matches the profile's picture, or the player's own uploaded one ([Pictures](#pictures)), else the default.
 
-It **drops** the e-mail, Facebook id and other login-only fields, and any name, address or phone number found in a saved reply. The zip's Steam id and claim hash are not stored: the operator sees a matching Steam id as information, not as proof of ownership.
+It **drops** the e-mail, Facebook id and other login-only fields, and any real name, address or phone number found in a saved reply. The zip's Steam id and claim hash are not stored: the operator sees a matching Steam id as information, not as proof of ownership.
 
-The account is the zip's user id, created when it does not exist; `--account <id>` names an existing one instead, and a local server (`offline_mode` true) restores into the local account. Which name it takes, and what a player gets on approval, is in [Import a backup zip](server/restore.md#import-a-backup-zip) and [Upload a backup zip](server/restore.md#upload-a-backup-zip). A player can also [claim a public profile](server.md#archive-claims) from the operator's archive; the claim writes the same data but never changes the account's user id.
+The account is the zip's user id, created when it does not exist; `--account <id>` names an existing one instead, and a local server (`offline_mode` true) restores into the local account. Which name it takes, and what a player gets on approval, is in [Import a backup zip](server/restore.md#import-a-backup-zip) and [Upload a backup zip](server/restore.md#upload-a-backup-zip). A player can also [claim a public profile](server.md#archive-claims) from the operator's archive. The claim never changes the account's user id, keeps the missions done here, and on an account that restored its own backup only fills what that backup left empty.
 
 A restored account is answered from its own data. The hunts in the backup are shown in the hunt history, and are not counted again: the restored statistics already hold them.
 
