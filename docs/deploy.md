@@ -1136,11 +1136,11 @@ A start (or `admin migrate`) that has to fill a table from every account's data 
 
 ## Missions audit
 
-Once a day a cron line of the `deploy` user writes the server's `admin missions-audit` and `admin missions-stuck` ([server.md](server.md#missions)) to files on the VPS: `~/web/reports/missions-audit-<date>.txt` (the mission completions of the last 24 hours that look suspicious, with the count of each flag) and `~/web/reports/missions-stuck-<date>.txt` (the objectives players attempt and nobody completes), the date in UTC, kept 30 days. They are read on demand: when a player says a mission does not complete, grep the newest stuck file for its mission id to see which condition refused the attempts and the values it saw; compare the two newest files to see what is new. The script, `~/web/missions-audit.sh`:
+Once a day a cron line of the `deploy` user writes the server's `admin missions-stuck` ([server.md](server.md#missions)) to a file on the VPS: `~/web/reports/missions-stuck-<date>.txt` (the objectives players attempt and nobody completes), the date in UTC, kept 30 days. `admin missions-audit` is run by hand. The daily files are read on demand: when a player says a mission does not complete, grep the newest stuck file for its mission id to see which condition refused the attempts and the values it saw; compare the two newest files to see what is new. The script, `~/web/missions-audit.sh`:
 
 ```
 #!/bin/sh
-# Daily: the disk, then the mission reports as ~/web/reports/missions-{audit,stuck}-<UTC date>.txt (kept 30 days). Each tells its monitor (docs/deploy.md#monitoring).
+# Daily: the disk, then the stuck report as ~/web/reports/missions-stuck-<UTC date>.txt (kept 30 days). Each tells its monitor (docs/deploy.md#monitoring).
 cd ~/web || exit 1
 check_in() {
   docker compose exec -T server-backup dotnet server.dll check-in "$1" "$2" </dev/null ||
@@ -1150,10 +1150,8 @@ used=$(df -P / | awk 'NR == 2 { print $5 + 0 }')
 if [ "${used:-100}" -le 85 ]; then check_in disk ok; else check_in disk error; fi
 mkdir -p reports && d=$(date -u +%F) || exit 1
 status=ok
-for audit in missions-audit missions-stuck; do
-  timeout 25m docker compose exec -T server timeout -k 30 24m dotnet server.dll admin $audit </dev/null > reports/$audit-$d.txt 2>&1 || status=error
-done
-check_in missions-audit $status
+timeout 52m docker compose exec -T server timeout -k 30 50m dotnet server.dll admin missions-stuck </dev/null > reports/missions-stuck-$d.txt 2>&1 || status=error
+check_in missions-stuck $status
 find reports -name 'missions-*.txt' -mtime +30 -delete
 ```
 
@@ -1163,9 +1161,9 @@ The crontab line (`crontab -e` as `deploy`):
 0 6 * * * sh ~/web/missions-audit.sh >> ~/web/missions-audit.log 2>&1
 ```
 
-The script checks in for two [monitors](#monitoring): `disk`, `ok` while `/` is at most 85% full, sent first so that nothing later can hold it back; and `missions-audit`, `ok` when both commands ended with 0 within 24 minutes (the inner `timeout` ends the command in the container, the outer one a Docker client that hangs). It sends from `server-backup`, the container with a way out; when `exec` fails (the container is down), from a one-off container of that service.
+The script checks in for two [monitors](#monitoring): `disk`, `ok` while `/` is at most 85% full, sent first so that nothing later can hold it back; and `missions-stuck`, `ok` when the command ended with 0 within 50 minutes (the inner `timeout` ends the command in the container, the outer one a Docker client that hangs). It sends from `server-backup`, the container with a way out; when `exec` fails (the container is down), from a one-off container of that service.
 
-`sh ~/web/missions-audit.sh` by hand writes today's files and checks in at once (about 9 minutes for both on 2026-12-09). Both reports only read the database, so they run in the live container. The stuck file uses the command's defaults (5 candidates), so it lists every objective worth looking up; the daily Discord post this replaced asked for 50 and was read by nobody.
+`sh ~/web/missions-audit.sh` by hand writes today's file and checks in at once (26 minutes on 2026-12-25; the time grows until [#2425](https://github.com/Hunter-Resurgence/hunter-resurgence/issues/2425) is done). The report only reads the database, so it runs in the live container. The stuck file uses the command's defaults (5 candidates), so it lists every objective worth looking up; the daily Discord post this replaced asked for 50 and was read by nobody.
 
 ## Logs
 
@@ -1200,16 +1198,16 @@ The daily jobs can stop without a word, so each tells the server's error trackin
 |---|---|---|---|---|
 | `backup` | interval: every 1 day | 180 minutes | at least one copy written | the copy failed, there was no database, or (without `backup_store`) the [rotation](#the-daily-backup-run-log-lines-and-alerts) failed after the copy: the log then has `backup: <copy>` |
 | `backup-offsite` (only with `backup_store`) | interval: every 1 day | 180 minutes | this run made its copy and every upload is done | an upload failed or was too big, or `backup` is `error` |
-| `missions-audit` | `0 6 * * *`, the host's time zone | 60 minutes | both [audit](#missions-audit) commands ended with 0 | one did not, or ran over 24 minutes |
+| `missions-stuck` | `0 6 * * *`, the host's time zone | 60 minutes | the [stuck report](#missions-audit) ended with 0 | it did not, or ran over 50 minutes |
 | `disk` | `0 6 * * *`, the host's time zone | 60 minutes | `/` at most 85% full | above 85% |
 
-The schedule of `backup` and `backup-offsite` is an interval, not a crontab: the loop runs every 24 hours from the container's start, so every deploy moves the hour. `missions-audit` and `disk` run from cron and take a crontab schedule.
+The schedule of `backup` and `backup-offsite` is an interval, not a crontab: the loop runs every 24 hours from the container's start, so every deploy moves the hour. `missions-stuck` and `disk` run from cron and take a crontab schedule.
 
 A run that cannot report sends nothing and shows as missed: the backup exiting 3 (unreadable `settings.json`), a killed or stopped container, a dead cron or host, an image from before the check-ins. A backup refused because another run holds the folder's lock sends nothing either: the running one reports if it was started with `--offsite`, else the day shows as missed.
 
 - **The monitors must exist before the deploy that sends to them**: the service answers 202 to a check-in for an unknown monitor and drops it.
 - Pause the monitors for a planned stop of the server or the host, and mute them before [a rollback](#rollback) to an image without check-ins.
-- Do not deploy between 06:00 and 06:15: a deploy recreates the containers and ends a running audit. After one that did, run `sh ~/web/missions-audit.sh` again.
+- Do not deploy between 06:00 and 07:00: a deploy recreates the containers and ends a running stuck report. After one that did, run `sh ~/web/missions-audit.sh` again.
 - A `backup --offsite` run by hand checks in like the daily one.
 - The service mutes a monitor that stayed broken for 28 days: unmute it after the fix.
 
