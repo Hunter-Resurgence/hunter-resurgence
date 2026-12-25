@@ -1,9 +1,22 @@
+using System.Text.Json.Nodes;
 using Resurgence.Server;
 
 namespace Resurgence.Server.Tests;
 
 public class FactsTests
 {
+    [Fact]
+    public void AHirschfeldenConnectSendsTheDoubledLoneCanadaGeese()
+    {
+        var facts = Facts.Load(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json"));
+        var reply = JsonNode.Parse(facts.ReserveConnect(5, facts.AmmoTable())!)!;
+        var goose = Assert.Single(reply["populations"]!.AsArray(), p => (string?)p!["animal"] == "canada_goose")!;
+        var lone = Assert.Single(goose["groups"]!.AsArray())!;
+        var ground = goose["random_groups"]!;
+        long[] sent = [Py.L(lone["males"]), Py.L(lone["females"]), Py.L(ground["males"]), Py.L(ground["females"]), Py.L(ground["min_group_size"]), Py.L(ground["max_group_size"])];
+        Assert.Equal([68L, 102, 6, 9, 2, 7], sent);
+    }
+
     [Fact]
     public void TheReservesAreListedInIdOrderWithTheirSpecies() =>
         Assert.Equal(["2 B 3,1", "5 A "], Facts.Parse("""{"format": 1, "reserves": [{"id": 5, "name": "A", "species": []}, {"id": 2, "name": "B", "species": [3, 1]}]}""").ReserveSpecies.Select(r => $"{r.Id} {r.Name} {string.Join(",", r.Species)}"));
@@ -17,8 +30,17 @@ public class FactsTests
     public void AFileOfTheWrongShapeIsRefusedWithItsMessage(string json) =>
         Assert.Throws<InvalidDataException>(() => Facts.Parse(json));
 
+    [Theory]
+    [InlineData("""{"0": {"ammo": [9]}}""", "species_rules: no row for species 1 (b)")]
+    [InlineData("""{"0": {"ammo": [9]}, "1": {"ammo": []}}""", "species_rules.1: ")]  // an empty list is no rule: only `no_rule` says that
+    [InlineData("""{"0": {"ammo": [9]}, "1": {}}""", "species_rules.1: ")]
+    [InlineData("""{"0": {"ammo": [9]}, "1": {"ammo": [9], "no_rule": "dog"}}""", "species_rules.1: ")]
+    public void ASpeciesWithoutAPermittedAmmunitionRowIsRefusedAtLoad(string rows, string message) =>
+        Assert.Contains(message, Assert.Throws<InvalidDataException>(() => Facts.Parse($$"""{"format": 1, "animals": ["a", "b"], "species_rules": {{rows}}}""")).Message);
+
     const string Rule = """
         {"format": 1, "animals": ["a", "b", "c", "d"],
+         "species_rules": {"3": {"no_rule": "n"}, "2": {"no_rule": "n"}, "1": {"no_rule": "n"}, "0": {"no_rule": "n"}},
          "events": {"ev": {"ethical": {"ammo": [9], "species": [0, 1, 2]}, "creatures": [2], "coats": {"0": {"possessed": [5], "normal": [1]}, "1": {"normal": [3]}}}}}
         """;
 

@@ -113,6 +113,13 @@ public sealed class Settings
         if ((string)cfg[SeamSettings.Mode]! == SeamSettings.Enforce && cfg["write_limits"]!["heartbeat"]!["minute"]!.GetValue<int>() == 0)
             throw new InvalidDataException("attestation: enforce needs write_limits.heartbeat.minute above 0");
         cfg["addons"] = ParseAddons(root["addons"]);  // the add-on animals on offer (docs/server.md#add-on-animals), read at each use
+        // true: the content packages are for signed-in players only (docs/server.md#content-packages), read at each request
+        cfg["content_sign_in"] = root["content_sign_in"] switch
+        {
+            null => false,
+            JsonValue flag when flag.TryGetValue<bool>(out var required) => required,
+            _ => throw new InvalidDataException("content_sign_in: true or false"),
+        };
         // a seasonal event (docs/server.md#seasonal-events): checked here, read again from cfg by Replay.LoadState
         cfg["event"] = SeasonalEvent.Parse(root["event"]) is null ? null : root["event"]!.DeepClone();
         cfg["event_community_divisor"] = root["event_community_divisor"] switch

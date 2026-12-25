@@ -432,6 +432,29 @@ public class ErrorTrackingTests : StateTestBase
     }
 
     [Fact]
+    public async Task APictureReadThatFailsIsSentNotToBeStoredAndStillReported()
+    {
+        var cfg = (JsonObject)Cfg.DeepClone();
+        cfg["sentry_dsn"] = Dsn;
+        var store = new PhotoServingTests.CountingStore { Fail = true };
+        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false) { Photos = store };
+        state.CreateAccount(8, "owner");
+        var sent = new Captured();
+        static bool Failure(JsonObject e) => e["exception"] is not null && ((string?)e["request"]?["url"])?.EndsWith("/photos/8/avatar.jpg") == true;
+        try
+        {
+            await using var server = await Loopback.StartAsync(new Replay.Game(cfg, state, tmp), tmp, sentryTransport: sent);
+            using var reply = await server.Http.GetAsync("http://web.test/photos/8/avatar.jpg", TestContext.Current.CancellationToken);
+            Assert.Equal((HttpStatusCode.InternalServerError, true), (reply.StatusCode, reply.Headers.CacheControl?.NoStore));
+            await sent.WaitAsync(events => events.Any(Failure));
+        }
+        finally
+        {
+            SentrySdk.Close();
+        }
+    }
+
+    [Fact]
     public async Task WithADsnAFailureAndAnAlertAreReportedCleanedAndTheGamesCrashReportIsNot()
     {
         var cfg = (JsonObject)Cfg.DeepClone();
@@ -495,13 +518,15 @@ public class ErrorTrackingTests : StateTestBase
         state.CreateAccount(player, "player", null);
         var cookie = state.Store.CreateWebSession(player, TimeSpan.FromDays(1));
         var sent = new Captured();
+        // the SDK is process-wide: a failed task nobody looked at, of any test before this one, is an event too, whenever the garbage collector finds it
+        static bool Stray(JsonObject e) => e["exception"]?["values"]?.AsArray().Any(x => (string?)x!["mechanism"]?["type"] == "UnobservedTaskException") == true;
         try
         {
             await using var server = await Loopback.StartAsync(new Replay.Game(cfg, state, tmp), tmp, sentryTransport: sent);
             List<(string, string)> headers = [("Content-Type", "application/zip"), ("X-Report-Trigger", "short"), ("X-Requested-With", "launcher"), ("Cookie", "hr_session=" + cookie), .. Incoming[..4]];  // not the browser: a new browser on a session is the session guard's alert
             var reply = await server.SendAsync("POST", "web.test", "/account/report", headers, Zip());  // raises the Problem report alert inside the request
             Assert.Equal(200, reply.Status);
-            await sent.WaitAsync(1);
+            await sent.WaitAsync(events => events.Any(e => !Stray(e)));
             await SentrySdk.FlushAsync(TimeSpan.FromSeconds(1));
         }
         finally
@@ -509,7 +534,7 @@ public class ErrorTrackingTests : StateTestBase
             SentrySdk.Close();
         }
 
-        var alert = Assert.Single(sent.Events);
+        var alert = Assert.Single(sent.Events, e => !Stray(e));
         Assert.Equal(("warning", "Problem report", player.ToString()), ((string?)alert["level"], (string?)alert["tags"]!["alert"], (string?)alert["user"]!["id"]));
         Assert.Null(alert["request"]);
         Assert.Null(alert["transaction"]);

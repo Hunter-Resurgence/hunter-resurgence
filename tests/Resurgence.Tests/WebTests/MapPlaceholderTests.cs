@@ -32,12 +32,49 @@ public sealed class MapPlaceholderTests : UiContext
     [Fact]
     public void EveryPlacedKindDrawsItsOwnSlot()
     {
-        var kinds = new[] { MarkerKind.Tent, MarkerKind.TreeStand, MarkerKind.Tripod, MarkerKind.DeployableTower, MarkerKind.GroundBlind, MarkerKind.WaterfowlBlind, MarkerKind.Climbing, MarkerKind.Caller, MarkerKind.Bait, MarkerKind.Feeder };
+        var kinds = new[] { MarkerKind.Tent, MarkerKind.TreeStand, MarkerKind.Tripod, MarkerKind.DeployableTower, MarkerKind.GroundBlind, MarkerKind.WaterfowlBlind, MarkerKind.Climbing, MarkerKind.Caller, MarkerKind.Bait, MarkerKind.Feeder, MarkerKind.Decoy };
         Services.AddSingleton(new AssetImages(kinds.ToDictionary(k => $"marker-{k.ToString().ToLowerInvariant()}.png", _ => "1")));
         var cut = Render<MapPlaceholder>(p => p.Add(m => m.Markers, kinds.Select((k, i) => new MapMarker(-i, k, k.ToString(), 10 + i, 10)).ToArray()).Add(m => m.Reserve, 5));
 
-        Assert.Equal(["marker-tent", "marker-treestand", "marker-tripod", "marker-deployabletower", "marker-groundblind", "marker-waterfowlblind", "marker-climbing", "marker-caller", "marker-bait", "marker-feeder"],
+        Assert.Equal(["marker-tent", "marker-treestand", "marker-tripod", "marker-deployabletower", "marker-groundblind", "marker-waterfowlblind", "marker-climbing", "marker-caller", "marker-bait", "marker-feeder", "marker-decoy"],
             cut.FindAll("button.marker img").Select(i => i.GetAttribute("alt")));
+    }
+
+    [Fact]
+    public void ADecoyWithoutAPictureIsItsIconAndTheSlotIsListedAsMissing()
+    {
+        var images = new AssetImages(new Dictionary<string, string>());
+        Services.AddSingleton(images);
+        var cut = Render<MapPlaceholder>(p => p.Add(m => m.Markers, [new MapMarker(-1, MarkerKind.Decoy, "Test Decoy", 10, 10)]).Add(m => m.Reserve, 5));
+
+        Assert.Contains("#dove", cut.Find("button.k-decoy use").GetAttribute("href"));
+        Assert.Contains("marker-decoy", images.Missing.Keys);
+    }
+
+    // #1925: a spread of decoys is one marker. Reserve 2's picture is 5076 m a side, so a metre is 100/5076 percent of it
+    static MapMarker Decoy(int id, double metresEast, string name = "Test Decoy") => new(id, MarkerKind.Decoy, name, 50 + metresEast / 5076 * 100, 50);
+
+    static IEnumerable<string> Spread(params MapMarker[] markers) =>
+        MapPlaceholder.Spreads(2, markers).Select(m => FormattableString.Invariant($"{m.Name} {(m.X - 50) * 50.76:0.#}"));  // name and metres east of the middle
+
+    [Fact]
+    public void DecoysAFewMetresApartAreOneMarkerAtTheirAveragePlaceNamedWithTheirCount() =>
+        Assert.Equal(["Test Decoy x2 2.5"], Spread(Decoy(-1, 0), Decoy(-2, 5)));
+
+    [Fact]
+    public void DecoysThirtyMetresApartStayTwoMarkers() =>
+        Assert.Equal(["Test Decoy 0", "Test Decoy 30"], Spread(Decoy(-1, 0), Decoy(-2, 30)));
+
+    // each near the next, the ends 24 m apart: one spread, in whatever order the items come
+    [Fact]
+    public void AChainOfDecoysEachNearTheNextIsOneSpread() =>
+        Assert.Equal(["Test Decoy x4 12"], Spread(Decoy(-1, 0), Decoy(-2, 24), Decoy(-3, 8), Decoy(-4, 16)));
+
+    [Fact]
+    public void DecoysOfSeveralNamesAtOneSpotAreOneMarkerListingEveryNameInNameOrderAndOtherKindsKeepTheirOwn()
+    {
+        var blind = new MapMarker(-9, MarkerKind.WaterfowlBlind, "Test Blind", 50, 50);
+        Assert.Equal(["Test Blind 0", "Other Decoy x1, Test Decoy x2 0"], Spread(Decoy(-1, 0), blind, Decoy(-2, 0, "Other Decoy"), Decoy(-3, 0)));
     }
 
     // a decimal percent is written with a point in a culture that writes a comma
@@ -298,6 +335,36 @@ public sealed class MapPlaceholderTests : UiContext
 
     // a lodge with a text shows it above its marker while it is hovered; the text is drawn by hand: its line breaks and bold stay, any other markup is shown as text
     [Fact]
+    public void APointedMarkersNameIsDrawnOverTheMapWhereTheZoomedPlaneCannotCutIt()
+    {
+        var cut = Render<MapPlaceholder>(p => p.Add(m => m.Markers, [new MapMarker(-1, MarkerKind.Decoy, "Test Decoy x2", 98, 2)]).Add(m => m.Reserve, 5));
+
+        cut.Find("button.k-decoy").MouseEnter();
+
+        Assert.Equal("Test Decoy x2", cut.Find(".namewrap [role=tooltip]").TextContent);
+        Assert.Empty(cut.FindAll(".plane [role=tooltip]"));
+        cut.Find("button.k-decoy").MouseLeave();
+        Assert.Empty(cut.FindAll("[role=tooltip]"));
+    }
+
+    // the preview's wide map shows the middle of a picture taller than itself; a label keeps clear of its marker, which grows with the zoom, and a picked marker near the top has it below
+    [Fact]
+    public void ALabelIsPlacedByWhereItsMarkerIsOnTheScreen()
+    {
+        var wide = Render<MapPlaceholder>(p => p.Add(m => m.Markers, [new MapMarker(-1, MarkerKind.Decoy, "Test Decoy", 50, 59)]).Add(m => m.Reserve, 5).Add(m => m.Wide, true));
+        wide.Find("button.k-decoy").MouseEnter();
+        Assert.Equal("flex-basis:calc(66% + 20px)", wide.Find(".namewrap .gap").GetAttribute("style"));  // 50 + 9 * 16 / 9
+
+        var cut = Render<MapPlaceholder>(p => p.Add(m => m.Markers, [new MapMarker(-1, MarkerKind.Decoy, "Test Decoy", 50, 5), new MapMarker(-2, MarkerKind.Decoy, "Other Decoy", 50, 50)])
+            .Add(m => m.Reserve, 5).Add(m => m.Zoom, true).Add(m => m.Hover, -1));
+        Assert.Equal("top:calc(5% + 14px)", cut.Find(".popwrap").GetAttribute("style"));
+        cut.Render(p => p.Add(m => m.Hover, -2));
+        Assert.Equal("height:calc(50% - 12px)", cut.Find(".popwrap").GetAttribute("style"));
+        cut.Find(".zoom button").Click();  // to 1.5: the marker is half as large again
+        Assert.Equal("height:calc(50% - 18px)", cut.Find(".popwrap").GetAttribute("style"));
+    }
+
+    [Fact]
     public void AHoveredLodgeShowsItsNameAndItsTextWithOnlyLineBreaksAndBold()
     {
         MapMarker[] markers =
@@ -340,8 +407,7 @@ public sealed class MapPlaceholderTests : UiContext
 
         cut.FindAll("button.k-lodge")[1].MouseEnter();  // no text: the name as before
         Assert.Empty(cut.FindAll(".tip"));
-        Assert.Equal("Lodge 2", cut.FindAll("button.k-lodge")[1].GetAttribute("data-tip"));
-        Assert.Null(cut.FindAll("button.k-lodge")[0].GetAttribute("data-tip"));  // the tooltip has the name
+        Assert.Equal("Lodge 2", cut.Find("[role=tooltip]").TextContent);
     }
 
     // the text of a lodge the catalogue knows is the launcher's own in its language (Term.lodge.<id>); the server's text stays for a lodge without one

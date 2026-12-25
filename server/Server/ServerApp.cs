@@ -26,7 +26,7 @@ public sealed record ServerOptions(Replay.Game Game, string? WorkDir, bool Conso
     IReadOnlyList<(IPAddress Address, int Port)>? AdminListeners = null,
     HttpClient? SteamHttp = null, HttpClient? DiscordHttp = null, HttpClient? LicenceHttp = null, HttpClient? CloudflareHttp = null,
     IReadOnlyList<IPNetwork>? WebsitePeers = null, Sentry.Extensibility.ITransport? SentryTransport = null,
-    HttpClient? SeamHttp = null, Action<string>? SeamLog = null);
+    HttpClient? SeamHttp = null, Action<string>? SeamLog = null, StartLog? Start = null);
 
 public static class ServerApp
 {
@@ -120,7 +120,9 @@ public static class ServerApp
         if (o.Game.State is { Online: true } && SteamLicence.FromCfg(o.Game.Cfg, o.LicenceHttp ?? new HttpClient { Timeout = TimeSpan.FromSeconds(5), MaxResponseContentBufferSize = 1 << 20 }) is { } licence)
             builder.Services.AddSingleton(licence);  // docs/server.md#steam-licence
         // the anti-cheat service (docs/server.md#anti-cheat-service): its status line in every mode; calls, the sync loop and the last sync at a stop only when the settings turn it on
+        o.Start?.Step("server services");
         var seam = o.Game.State is { } asked ? new Seam(asked, o.Game.Cfg, o.SeamHttp, o.WorkDir is null ? null : Path.Combine(o.WorkDir, "seam"), o.SeamLog) : null;
+        o.Start?.Step("anti-cheat decisions");  // Store.Filter: account-wide database work in `enforce`, and a refill when the mode was switched
         if (seam is not null)
         {
             o.Game.State!.Seam = seam.On ? seam : null;
@@ -145,12 +147,17 @@ public static class ServerApp
         {
             var content = new ContentFolder(Path.Combine(o.WorkDir, "content"));
             builder.Services.AddSingleton(content);  // the content packages the launcher downloads (docs/server.md#content-packages)
-            if (o.Game.State is { } recording) recording.Content = content;  // a harvest of a client-side species records the list it was made under
+            if (o.Game.State is { } recording)
+            {
+                recording.Content = content;  // a harvest of a client-side species records the list it was made under
+                builder.Services.AddSingleton(new ContentCounts(recording));  // how the packages are read, per day
+            }
         }
         // the account's own pages (/account/) keep and delete files in the work folder; offline or without one they are off
         if (o.Game.State is { Online: true } state && o.WorkDir is not null)
         {
             state.TrophyAlert = text => Alerts.Review(o.Game.Cfg, text);
+            state.HuntPost = text => Alerts.ReviewAccepted(o.Game.Cfg, text);
             state.ListStrayTrophyPosts();  // the settings were applied before the alert existed: the posts of an older webhook that wait for a hand delete are alerted at the start
             state.ReadAlert = (account, limit) => state.Guard.Raise(account, "\U0001F6A8", "Read limit hit", fields: [("limit", limit)]);
             state.WriteAlert = (account, limit) => Alerts.Review(o.Game.Cfg, Alerts.Text("\U0001F6A6", "Write limit hit", $"review diagnostics {account}",
@@ -328,7 +335,7 @@ public static class ServerApp
                       || headers["Sec-Fetch-Mode"].Count == 0 && headers.Accept.ToString().Contains("text/html", StringComparison.OrdinalIgnoreCase) : false;
                 var outcome = signedIn.Ips.WebRequest(cookie, ip) ? SessionGuard.Outcome.Revoked
                     : signedIn.Guard.Before(new(cookie, ctx.Request.Method, ctx.Request.Path.Value ?? "", ctx.Connection.RemoteIpAddress, ctx.Request.Headers.UserAgent.ToString(), WebClient.From(ctx.Request.Headers), ip, from, network, dataEndpoint, navigation,
-                        SignIn.CookieOf(ctx.Request.Headers.Cookie.ToString(), DeviceKeys.Cookie), Data: serviceData));
+                        SignIn.CookieOf(ctx.Request.Headers.Cookie.ToString(), DeviceKeys.Cookie), Data: serviceData || ContentApi.SessionGuarded(o.Game, ctx.Request)));
                 if (outcome is SessionGuard.Outcome.Refused or SessionGuard.Outcome.Rejected)
                 {
                     // the website-session rule: the guard answers itself, the route never runs (a route that serves without a session, like the catalogue, would otherwise answer a copied cookie)
@@ -391,6 +398,22 @@ public static class ServerApp
                             ErrorReports.Capture(e, "stale hunts");
                         }
                         finally { try { hunts.Places?.Expire(); } catch (Exception e) { ErrorReports.Capture(e, "places"); } }  // an idle server forgets the places too; a failure here never stops the sweep
+                }
+                catch (OperationCanceledException) { }
+            }));
+        if (o.Game.State is { } reporter)  // the hunt lines of held accounts (docs/server.md#operator-holds): a loop of their own, so a slow channel or a big database never holds up the stale closes
+            app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
+            {
+                using var tick = new PeriodicTimer(StaleSweep);
+                try
+                {
+                    while (await tick.WaitForNextTickAsync(app.Lifetime.ApplicationStopping))
+                        try { await reporter.ReportHeldHunts(); }
+                        catch (Exception e) when (e is not OperationCanceledException)  // logged, and tried again at the next tick
+                        {
+                            Console.Error.WriteLine("held hunts: " + e.Message);
+                            ErrorReports.Capture(e, "held hunts");
+                        }
                 }
                 catch (OperationCanceledException) { }
             }));
@@ -469,8 +492,10 @@ public static class ServerApp
                     ErrorReports.Capture(e, "session purge");
                 }
             }
+            o.Start?.Step("server routes");
             Purge();
             PurgeSessions();
+            o.Start?.Step("purges");
             app.Lifetime.ApplicationStopping.Register(kept.FlushReadDays);  // a restart loses at most what the day counted since the last purge if the process is killed
             app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
             {

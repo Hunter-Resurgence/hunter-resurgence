@@ -122,24 +122,29 @@ public sealed class ModalService(RunningGame? game = null, ILegacyCleanupService
     }
 
     /// <summary>After a sign-in: the one-time Discord invitation (the "Join the Discord" dialog) the first time the account is asked, never over another dialog (the launcher's first-start dialogs come first).</summary>
+    // Another dialog opening while the server answers drops the invitation for good, the server having stored that the account was invited: accepted.
+    // With a dialog already open the server is not asked, and the invitation comes at the next page load.
     public async Task OfferDiscordAsync(IDiscordInviteService invite)
     {
         if (Type is null && await invite.FirstAsync() && Type is null) Show<DiscordInviteModal>();
     }
 
     /// <summary>After the Discord invitation is closed, or at once when there is none: the one-time "Do you have a backup of your profile?" dialog, never over another dialog.</summary>
+    // the restore offer is probably dropped the same way when a dialog opens while the server answers
     public async Task OfferRestoreAsync(IRestoreOfferService offer)
     {
         if (Type == typeof(DiscordInviteModal)) await WhenClosedAsync(() => Type != typeof(DiscordInviteModal));
         if (Type is null && await offer.FirstAsync() && Type is null) Show<RestoreOfferModal>();
     }
 
-    /// <summary>After the other first-sign-in dialogs: the one-time "Send problem reports?" dialog (launcher only) while the player has not chosen yet. It waits for the dialog that is open, and never replaces one.</summary>
+    /// <summary>After the other first-sign-in dialogs: the one-time "Send problem reports?" dialog (launcher only) while the player has not chosen yet, or its notice for a player who allowed automatic reports under an older text. It waits for the open dialog and for the game to close, and never replaces one.</summary>
     public async Task OfferReportConsentAsync(ILauncherBridge bridge)
     {
-        if (bridge.ReportConsent != "unset") return;
-        while (Type is not null) await WhenClosedAsync(() => Type is null);
-        Show<ReportConsentModal>();
+        bool Due() => bridge.ReportConsent == "unset" || bridge.ReportNoticeDue;
+        if (!Due()) return;
+        // never over another dialog or a running hunt
+        while (Type is not null || GameRunning) await WhenClosedAsync(() => Type is null && !GameRunning);
+        if (Due()) Show<ReportConsentModal>(); // he may have answered meanwhile, with "Report a problem"'s box
     }
 
     Task WhenClosedAsync(Func<bool> closed)
@@ -304,12 +309,12 @@ public sealed class ModalService(RunningGame? game = null, ILegacyCleanupService
         return true;
     }
 
-    /// <summary>Yes/No dialog; true for Yes. With <paramref name="wait"/> seconds, Yes stays disabled with the seconds left on it until they have passed (the focus is on No); <paramref name="yes"/> and <paramref name="no"/> replace the buttons' texts.</summary>
-    public Task<bool> Confirm(string text, int wait = 0, string? yes = null, string? no = null)
+    /// <summary>Yes/No dialog; true for Yes. With <paramref name="wait"/> seconds, Yes stays disabled with the seconds left on it until they have passed (the focus is on No); <paramref name="yes"/> and <paramref name="no"/> replace the buttons' texts. <paramref name="safe"/> is for a question whose Yes takes something away: the focus is on No and Escape answers No.</summary>
+    public Task<bool> Confirm(string text, int wait = 0, string? yes = null, string? no = null, bool safe = false)
     {
         // never inline: the dialog closes itself after SetResult, which would close the next question the waiting code opens (#1748)
         var answer = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        Show<AlertDialog>(new Dictionary<string, object?> { ["Text"] = text, ["Answer"] = answer, [nameof(AlertDialog.Wait)] = wait, [nameof(AlertDialog.YesLabel)] = yes, [nameof(AlertDialog.NoLabel)] = no }, "alert");
+        Show<AlertDialog>(new Dictionary<string, object?> { ["Text"] = text, ["Answer"] = answer, [nameof(AlertDialog.Wait)] = wait, [nameof(AlertDialog.YesLabel)] = yes, [nameof(AlertDialog.NoLabel)] = no, [nameof(AlertDialog.Safe)] = safe }, "alert");
         return answer.Task;
     }
 }
