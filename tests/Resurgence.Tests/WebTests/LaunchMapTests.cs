@@ -131,6 +131,44 @@ public sealed class LaunchMapTests : UiContext
         Assert.Equal("07:00", cut.Find("#start-time .text").TextContent);
     }
 
+    // the event window's Hunt now opens the page on the event's main map; a reserve the server does not list leaves the last start's
+    [Theory]
+    [InlineData("?map=4", 4)]
+    [InlineData("?map=9", 2)]
+    [InlineData("", 2)]
+    public async Task ALinkOpensThePageOnItsMap(string query, int shown)
+    {
+        Services.AddSingleton<IServersService>(TwoReserves());
+        await Services.GetRequiredService<IGameSettingsService>().SetLastStartAsync(new(2, 101, 7));
+        Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().NavigateTo($"/launch-map/1{query}");
+        var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1));
+
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find($"button[data-reserve='{shown}']").GetAttribute("aria-pressed")));
+        Assert.Equal("07:00", cut.Find("#start-time .text").TextContent);
+    }
+
+    // the window can be opened over the page itself: the same page then only gets another map
+    [Fact]
+    public async Task TheMapOfALinkIsTakenWhileThePageIsOpen()
+    {
+        Services.AddSingleton<IServersService>(TwoReserves());
+        await Services.GetRequiredService<IGameSettingsService>().SetLastStartAsync(new(2, 101, 7));
+        var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1));
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("button[data-reserve='2']").GetAttribute("aria-pressed")));
+
+        await cut.InvokeAsync(() => Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().NavigateTo("/launch-map/1?map=4"));
+
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("button[data-reserve='4']").GetAttribute("aria-pressed")));
+        Assert.Contains("Far lodge 1", cut.Find(".start-label").TextContent);
+    }
+
+    [Theory]
+    [InlineData("christmas", new[] { 5 }, 6)]
+    [InlineData("halloween_2026", new[] { 0, 1 }, null)]
+    [InlineData("everywhere", new int[0], null)]
+    [InlineData(null, new[] { 5 }, null)]
+    public void TheMainMapIsTheOneReserveTheEventCovers(string? name, int[] reserves, int? map) => Assert.Equal(map, new SeasonalEvents(true, name, reserves).MainMap);
+
     // a tent is a start too
     [Fact]
     public async Task ALastStartAtATentIsKept()

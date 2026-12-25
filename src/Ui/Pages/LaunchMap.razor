@@ -163,6 +163,9 @@ else
 
     [Parameter] public int Kind { get; set; }
 
+    /// <summary>The reserve a link opens the page on (the event window's Hunt now); null, or one the server does not list: the last start's.</summary>
+    [SupplyParameterFromQuery(Name = "map")] public int? Map { get; set; }
+
     bool single => Kind == 1;
     static int Number(object? value) => int.TryParse(value?.ToString(), out var n) ? n : 0;
     string Hour => $"{hour:00}:00";
@@ -176,7 +179,7 @@ else
         reserves = await Service.ReservesAsync();
         world = await WorldAsync();
         await RestoreLastStart();
-        shownKind = Kind;
+        shown = (Kind, Map);
         loadouts = await Service.LoadoutsAsync();
         seasonal = await Events.GetAsync();
         language = Languages.ForHosting(await GameSettings.HostLanguageAsync()).Code;
@@ -186,20 +189,20 @@ else
     /// <summary>The Hunt now menu links between the two pages: the same component then gets another <see cref="Kind"/> without a new start, so the last start comes back too and unsaved choices of the other page do not carry over.</summary>
     protected override async Task OnParametersSetAsync()
     {
-        if (shownKind is { } was && was != Kind)
+        if (shown is { } was && was != (Kind, Map))
         {
-            shownKind = Kind;
+            shown = (Kind, Map);
             await RestoreLastStart();
         }
     }
 
-    int? shownKind;
+    (int Kind, int? Map)? shown;
 
     /// <summary>Reserve, start and hour: those of the last successful start (#1658), each only while the server still lists it and the time list still has it, else its default.</summary>
     async Task RestoreLastStart()
     {
         var last = await GameSettings.LastStartAsync();
-        (reserve, hour) = (last is not null && reserves.Any(r => r.Id == last.Reserve) ? last.Reserve : 2, last is not null && hours.Contains($"{last.Hour:00}:00") ? last.Hour : 9);
+        (reserve, hour) = (reserves.Any(r => r.Id == Map) ? Map!.Value : last is not null && reserves.Any(r => r.Id == last.Reserve) ? last.Reserve : 2, last is not null && hours.Contains($"{last.Hour:00}:00") ? last.Hour : 9);
         hover = null;
         markers = MapPlaceholder.Spreads(reserve, await Service.MarkersAsync(reserve));
         // the start ids are the server's: begin at the first lodge of the reserve, not at a number of the mock
