@@ -14,7 +14,7 @@ using Resurgence.Services;
 namespace Resurgence.Launcher;
 
 /// <summary>
-/// The content packages (docs/launcher.md#content-packages): archive pairs of content the community made, published by the community server in a list its operator signed offline (never the publisher's game files). Before a start, while no game runs, the launcher reads <c>/content/list</c> and
+/// The content packages (docs/launcher.md#content-packages): archive pairs published by the community server in a list its operator signed offline. Before a start, while no game runs, the launcher reads <c>/content/list</c> and
 /// <c>/content/list.sig</c>, checks the signature against <c>content_key</c> of settings.json (ECDSA P-256, SHA-256, DER), builds the complete new set in <c>content.new</c> next to the content folder (a file that already matches is copied, any other is downloaded to a <c>.part</c>, a part left by an interrupted download is
 /// resumed with a Range request; of an archive with a block list only the blocks this PC lacks are downloaded, <c>ContentBlocks.cs</c>), checks every file's size and SHA-256, and only then swaps the folders with renames (<c>content</c> to a retired name of its own, <c>content.new</c> to <c>content</c>), so the folder is always the old set or the new one, never a mix. Any failure leaves the old folder as it was, is logged, and the game starts anyway.
 /// The package <see cref="FlocksPackage"/> belongs to an add-on the player can switch off: it is brought to the list the same way in <c>content.flocks</c> beside the content folder, where the game does not look, and moved into the content folder, as a folder of its own, only for a start with the add-on on.
