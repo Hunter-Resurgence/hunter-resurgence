@@ -89,8 +89,7 @@ public sealed partial class State
     }
 
     /// <summary>The client's group record of an animal: `x` and `z` 0 mean no position, a `texture_id` of -1 and features of -1 a random one (a missing key reads as 0). A group of several
-    /// animals spreads up to <see cref="GroupRadius"/> m from the point (the client puts the first on it, each other at a random distance up to `radius`; with 0 they would share the point). A real group is drawn to its own point for <see cref="InterestSeconds"/>.
-    /// Placing single animals was tested in the game; a group of several (an operator's `spawn` rule) has not been seen in the game yet.</summary>
+    /// animals spreads up to <see cref="GroupRadius"/> m from the point (the client puts the first on it, each other at a random distance up to `radius`; with 0 they would share the point). A real group is drawn to its own point for <see cref="InterestSeconds"/>.</summary>
     static JsonObject NamedGroup(long males, long females, double x, double z, long coat, (long Min, long Max) kg = default) => new()
     {
         ["radius"] = males + females > 1 ? GroupRadius : 0, ["male_count"] = males, ["female_count"] = females, ["min_weight"] = kg.Min, ["max_weight"] = kg.Max, ["min_feature"] = -1, ["max_feature"] = -1,
