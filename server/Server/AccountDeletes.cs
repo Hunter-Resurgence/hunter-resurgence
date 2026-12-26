@@ -133,7 +133,7 @@ public sealed class AccountDeletes(State state, Uploads uploads, LinkedRoles? di
 
     void Broke(Exception e)
     {
-        uploads.Log($"account deletes: {e.GetType().Name}: {e.Message}");
+        Console.Error.WriteLine($"account deletes: {e.GetType().Name}: {e.Message}");  // as the server's other loops: apart from the operator's lines
         ErrorReports.Capture(e, "account deletes");
     }
 
