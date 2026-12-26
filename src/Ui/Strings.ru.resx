@@ -28,7 +28,9 @@
   <data name="Menu.GetEms" xml:space="preserve"><value>ПОЛУЧИТЬ EM$</value></data>
   <data name="Menu.News" xml:space="preserve"><value>НОВОСТИ</value></data>
   <data name="Menu.Competitions" xml:space="preserve"><value>СОРЕВНОВАНИЯ</value></data>
+  <data name="Menu.Rankings" xml:space="preserve"><value>РЕЙТИНГИ</value></data>
   <data name="Menu.Leaderboards" xml:space="preserve"><value>СПИСКИ ЛИДЕРОВ</value></data>
+  <data name="Menu.Statistics" xml:space="preserve"><value>СТАТИСТИКА</value></data>
   <data name="Menu.Missions" xml:space="preserve"><value>МИССИИ</value></data>
   <data name="Feed.LatestNews" xml:space="preserve"><value>ПОСЛЕДНИЕ НОВОСТИ</value></data>
   <data name="Feed.News" xml:space="preserve"><value>НОВОСТИ</value></data>
@@ -2697,4 +2699,123 @@
   <data name="Events.Coat.royal" xml:space="preserve"><value>Королевский</value></data>
   <data name="Events.Coat.common" xml:space="preserve"><value>Обычный</value></data>
   <data name="Events.Coat.clarice" xml:space="preserve"><value>Окрас Кларис</value></data>
+  <data name="Hs.LatestUp" xml:space="preserve"><value>Последний результат: {0}. gm$ в час выросли на {1}%</value></data>
+  <data name="Hs.LatestDown" xml:space="preserve"><value>Последний результат: {0}. gm$ в час упали на {1}%</value></data>
+  <data name="Hs.LatestSteady" xml:space="preserve"><value>Последний результат: {0}. gm$ в час без изменений</value></data>
+  <data name="Hs.Ask" xml:space="preserve"><value>Где сейчас выгодно охотиться?</value></data>
+  <data name="Hs.ListOf" xml:space="preserve"><value>Список</value></data>
+  <data name="Hs.Ranking" xml:space="preserve"><value>Рейтинг</value></data>
+  <data name="Hs.Unit" xml:space="preserve"><value>gm$ в час, последние 7 полных дней, без бонуса</value></data>
+  <data name="Hs.Whole" xml:space="preserve"><value>Весь сервер</value></data>
+  <data name="Hs.Find" xml:space="preserve"><value>Найти вид</value></data>
+  <data name="Hs.ShowAll" xml:space="preserve"><value>Показать все ({0})</value></data>
+  <data name="Hs.NoSpecies" xml:space="preserve"><value>Нет вида с таким названием.</value></data>
+  <data name="Hs.ShowAllSpecies" xml:space="preserve"><value>Показать все виды</value></data>
+  <data name="Hs.Steady" xml:space="preserve"><value>без изменений</value></data>
+  <data name="Hs.Up" xml:space="preserve"><value>рост на {0}%</value></data>
+  <data name="Hs.Down" xml:space="preserve"><value>спад на {0}%</value></data>
+  <data name="Hs.UpBy" xml:space="preserve"><value>+{0}</value></data>
+  <data name="Hs.DownBy" xml:space="preserve"><value>−{0}</value></data>
+  <data name="Hs.TooFew" xml:space="preserve"><value>мало охотников</value></data>
+  <data name="Hs.BackList" xml:space="preserve"><value>Назад к списку</value></data>
+  <data name="Hs.BackTimeline" xml:space="preserve"><value>Назад к хронологии</value></data>
+  <data name="Hs.AllSpecies" xml:space="preserve"><value>Все виды</value></data>
+  <data name="Hs.AllReserves" xml:space="preserve"><value>Все охотугодья</value></data>
+  <data name="Hs.Figure" xml:space="preserve"><value>Показатель</value></data>
+  <data name="Hs.FigPaid" xml:space="preserve"><value>gm$ в час, с бонусом</value></data>
+  <data name="Hs.Days" xml:space="preserve"><value>Дни</value></data>
+  <data name="Hs.NDays" xml:space="preserve"><value>{0} дней</value></data>
+  <data name="Hs.SinceOpening" xml:space="preserve"><value>С открытия</value></data>
+  <data name="Hs.FromDate" xml:space="preserve"><value>с {0}</value></data>
+  <data name="Hs.PerDay" xml:space="preserve"><value>{0} в день</value></data>
+  <data name="Hs.WeekNone" xml:space="preserve"><value>За последние 7 полных дней слишком мало охотников для цифры.</value></data>
+  <data name="Hs.WeekNoBefore" xml:space="preserve"><value>Сейчас {0}. Неделей ранее слишком мало охотников для сравнения.</value></data>
+  <data name="Hs.WeekSteady" xml:space="preserve"><value>Сейчас {0}, {1}, неделей ранее {2}</value></data>
+  <data name="Hs.WeekMoved" xml:space="preserve"><value>Сейчас {0}, {1}; неделей ранее было {2}</value></data>
+  <data name="Hs.Bonus" xml:space="preserve"><value>Бонус</value></data>
+  <data name="Hs.Sale" xml:space="preserve"><value>Распродажа</value></data>
+  <data name="Hs.Weekend" xml:space="preserve"><value>Выходные</value></data>
+  <data name="Hs.TodaySoFar" xml:space="preserve"><value>Сегодня пока</value></data>
+  <data name="Hs.Fewer5" xml:space="preserve"><value>меньше 5 охотников</value></data>
+  <data name="Hs.Average" xml:space="preserve"><value>Среднее</value></data>
+  <data name="Hs.MedianLine" xml:space="preserve"><value>Медиана: половина охотников зарабатывает меньше</value></data>
+  <data name="Hs.WithBonus" xml:space="preserve"><value>С бонусом</value></data>
+  <data name="Hs.WithoutBonus" xml:space="preserve"><value>Без бонуса</value></data>
+  <data name="Hs.Median" xml:space="preserve"><value>Медиана</value></data>
+  <data name="Hs.NoneHere" xml:space="preserve"><value>Здесь слишком мало охотников.</value></data>
+  <data name="Hs.TryAllReserves" xml:space="preserve"><value>Посмотреть все охотугодья.</value></data>
+  <data name="Hs.Before" xml:space="preserve"><value>7 дней до</value></data>
+  <data name="Hs.After" xml:space="preserve"><value>7 дней после</value></data>
+  <data name="Hs.OnlyDay" xml:space="preserve"><value>только 1 день</value></data>
+  <data name="Hs.OnlyDays" xml:space="preserve"><value>всего дней: {0}</value></data>
+  <data name="Hs.DaysFew" xml:space="preserve"><value>дни, когда охотников меньше 5</value></data>
+  <data name="Hs.NotKnown" xml:space="preserve"><value>неизвестно</value></data>
+  <data name="Hs.Early1" xml:space="preserve"><value>рано судить: нужен ещё 1 день</value></data>
+  <data name="Hs.Early" xml:space="preserve"><value>рано судить: нужно ещё дней: {0}</value></data>
+  <data name="Hs.OnlyBefore1" xml:space="preserve"><value>перед ним только 1 день</value></data>
+  <data name="Hs.OnlyBefore" xml:space="preserve"><value>дней перед ним: только {0}</value></data>
+  <data name="Hs.NotKnownDays" xml:space="preserve"><value>неизвестно: есть дни, когда охотников меньше 5</value></data>
+  <data name="Hs.ReadDay" xml:space="preserve"><value>Читайте дни клавишами со стрелками</value></data>
+  <data name="Hs.NotOver" xml:space="preserve"><value>Ещё не закончился</value></data>
+  <data name="Hs.HiddenDay" xml:space="preserve"><value>Скрыто: меньше 5 охотников</value></data>
+  <data name="Hs.ChartLabel" xml:space="preserve"><value>График, одна точка на день</value></data>
+  <data name="Hs.Sum" xml:space="preserve"><value>Линейный график: {0}, {1}, одна точка на день с {2} по {3}.</value></data>
+  <data name="Hs.SumRange" xml:space="preserve"><value>Минимум: {0}, {1}. Максимум: {2}, {3}.</value></data>
+  <data name="Hs.SumNone" xml:space="preserve"><value>Ни в один день не было 5 или более охотников.</value></data>
+  <data name="Hs.SumHidden" xml:space="preserve"><value>Дни, когда охотников меньше 5, скрыты.</value></data>
+  <data name="Hs.SumChanges" xml:space="preserve"><value>Отмеченных изменений: {0}.</value></data>
+  <data name="Hs.SpeciesAt" xml:space="preserve"><value>{0}, {1}</value></data>
+  <data name="Hs.Compare" xml:space="preserve"><value>Сравнить 7 дней до и после изменения {0}. {1}: {2}, {3}</value></data>
+  <data name="Hs.Cluster" xml:space="preserve"><value>Изменения {0}: открыть список</value></data>
+  <data name="Hs.Changed" xml:space="preserve"><value>Что изменилось</value></data>
+  <data name="Hs.Caveat" xml:space="preserve"><value>Разница не доказывает, что её вызвало это изменение.</value></data>
+  <data name="Hs.Change" xml:space="preserve"><value>Изменение</value></data>
+  <data name="Hs.Difference" xml:space="preserve"><value>Разница</value></data>
+  <data name="Hs.OnlyWhere" xml:space="preserve"><value>только {0}</value></data>
+  <data name="Hs.Kind.payout" xml:space="preserve"><value>Выплаты</value></data>
+  <data name="Hs.Kind.behaviour" xml:space="preserve"><value>Животные</value></data>
+  <data name="Hs.Kind.missions" xml:space="preserve"><value>Миссии</value></data>
+  <data name="Hs.Kind.store" xml:space="preserve"><value>Магазин</value></data>
+  <data name="Hs.Kind.other" xml:space="preserve"><value>Прочее</value></data>
+  <data name="Hs.PayBest" xml:space="preserve"><value>Виды, за которые здесь платят больше</value></data>
+  <data name="Hs.AllDays" xml:space="preserve"><value>Все дни в таблице</value></data>
+  <data name="Hs.Day" xml:space="preserve"><value>День</value></data>
+  <data name="Hs.NoBonus" xml:space="preserve"><value>Нет</value></data>
+  <data name="Hs.PrevNext" xml:space="preserve"><value>Предыдущий и следующий</value></data>
+  <data name="Hs.When" xml:space="preserve"><value>Когда охотятся</value></data>
+  <data name="Hs.Busiest" xml:space="preserve"><value>Самое людное время: {0}</value></data>
+  <data name="Hs.HeatSlot" xml:space="preserve"><value>{0}, с {1} до {2}</value></data>
+  <data name="Hs.HeatRead" xml:space="preserve"><value>{0}: часов охоты — {1}</value></data>
+  <data name="Hs.HeatHidden" xml:space="preserve"><value>{0}: меньше 5 охотников</value></data>
+  <data name="Hs.Few" xml:space="preserve"><value>Мало часов охоты</value></data>
+  <data name="Hs.Many" xml:space="preserve"><value>Много</value></data>
+  <data name="Hs.Zone" xml:space="preserve"><value>Часы в вашем часовом поясе ({0})</value></data>
+  <data name="Hs.HeatLabel" xml:space="preserve"><value>Часы охоты по дням недели и времени суток. {0}. Читайте часы клавишами со стрелками.</value></data>
+  <data name="Hs.AllFigures" xml:space="preserve"><value>Все цифры с открытия</value></data>
+  <data name="Hs.TableOf" xml:space="preserve"><value>Таблица</value></data>
+  <data name="Hs.SortBy" xml:space="preserve"><value>Сортировать по</value></data>
+  <data name="Hs.Shares" xml:space="preserve"><value>Какие виды добывают чаще всего</value></data>
+  <data name="Hs.ShareJust" xml:space="preserve"><value>Сейчас чаще всего добывают: {0}, чуть опережая: {1}.</value></data>
+  <data name="Hs.ShareAhead" xml:space="preserve"><value>Сейчас чаще всего добывают: {0}, впереди: {1}.</value></data>
+  <data name="Hs.AllSteady" xml:space="preserve"><value>Все шесть без изменений.</value></data>
+  <data name="Hs.Moved" xml:space="preserve"><value>Самое большое изменение: {0}, {1}; неделей ранее было {2}%.</value></data>
+  <data name="Hs.ShareRead" xml:space="preserve"><value>Доля всей добычи, {0}. Остальные виды ({1}) вместе: {2}%.</value></data>
+  <data name="Hs.LastWeek" xml:space="preserve"><value>последние 7 полных дней</value></data>
+  <data name="Hs.ShareChart" xml:space="preserve"><value>Доля всей добычи по дням</value></data>
+  <data name="Hs.Today" xml:space="preserve"><value>Сегодня</value></data>
+  <data name="Hs.Rare" xml:space="preserve"><value>Редкие окрасы и лучшие трофеи по неделям</value></data>
+  <data name="Hs.RareFind" xml:space="preserve"><value>{0}: больше всего редких окрасов за полные недели ({1}). Лучшая неделя всех видов ({2}) вместе началась {3}, всего {4}.</value></data>
+  <data name="Hs.TopFind" xml:space="preserve"><value>{0}: больше всего лучших трофеев за полные недели ({1}). Лучшая неделя всех видов ({2}) вместе началась {3}, всего {4}.</value></data>
+  <data name="Hs.Show" xml:space="preserve"><value>Показать</value></data>
+  <data name="Hs.RareMode" xml:space="preserve"><value>Редкие варианты окраса</value></data>
+  <data name="Hs.TopMode" xml:space="preserve"><value>Трофеи с высшим баллом</value></data>
+  <data name="Hs.SumCol" xml:space="preserve"><value>Сумма</value></data>
+  <data name="Hs.RareNote" xml:space="preserve"><value>Недели по первому дню. Пунктир: ещё не закончилась, в сумму не входит.</value></data>
+  <data name="Hs.Newcomers" xml:space="preserve"><value>Новые и вернувшиеся охотники по дням</value></data>
+  <data name="Hs.NewFind" xml:space="preserve"><value>Сейчас новичков {0} из 100 охотников за день. В начале этих 30 дней их было {1} из 100.</value></data>
+  <data name="Hs.NewRead" xml:space="preserve"><value>Последние 7 полных дней: в день новых — {0}, вернувшихся — {1}.</value></data>
+  <data name="Hs.New" xml:space="preserve"><value>Новые</value></data>
+  <data name="Hs.Returning" xml:space="preserve"><value>Вернувшиеся</value></data>
+  <data name="Hs.NewDay" xml:space="preserve"><value>{0}: новых — {1}, вернувшихся — {2}</value></data>
+  <data name="Hs.NewChart" xml:space="preserve"><value>Новые и вернувшиеся охотники по дням</value></data>
 </root>

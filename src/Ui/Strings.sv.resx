@@ -28,7 +28,9 @@
   <data name="Menu.GetEms" xml:space="preserve"><value>SKAFFA EM$</value></data>
   <data name="Menu.News" xml:space="preserve"><value>NYHETER</value></data>
   <data name="Menu.Competitions" xml:space="preserve"><value>TÄVLINGAR</value></data>
+  <data name="Menu.Rankings" xml:space="preserve"><value>RANKNINGAR</value></data>
   <data name="Menu.Leaderboards" xml:space="preserve"><value>TOPPLISTOR</value></data>
+  <data name="Menu.Statistics" xml:space="preserve"><value>STATISTIK</value></data>
   <data name="Menu.Missions" xml:space="preserve"><value>UPPDRAG</value></data>
   <data name="Feed.LatestNews" xml:space="preserve"><value>SENASTE NYTT</value></data>
   <data name="Feed.News" xml:space="preserve"><value>NYHETER</value></data>
@@ -2697,4 +2699,123 @@ Av: startprogrammet startar det direkt.</value></data>
   <data name="Events.Coat.royal" xml:space="preserve"><value>Kunglig</value></data>
   <data name="Events.Coat.common" xml:space="preserve"><value>Vanlig</value></data>
   <data name="Events.Coat.clarice" xml:space="preserve"><value>Clarice-päls</value></data>
+  <data name="Hs.LatestUp" xml:space="preserve"><value>Senaste resultatet: {0}. gm$ per timme upp {1} %</value></data>
+  <data name="Hs.LatestDown" xml:space="preserve"><value>Senaste resultatet: {0}. gm$ per timme ner {1} %</value></data>
+  <data name="Hs.LatestSteady" xml:space="preserve"><value>Senaste resultatet: {0}. gm$ per timme oförändrat</value></data>
+  <data name="Hs.Ask" xml:space="preserve"><value>Var lönar det sig att jaga just nu?</value></data>
+  <data name="Hs.ListOf" xml:space="preserve"><value>Lista över</value></data>
+  <data name="Hs.Ranking" xml:space="preserve"><value>Rankning</value></data>
+  <data name="Hs.Unit" xml:space="preserve"><value>gm$ per timme, senaste 7 hela dagarna, utan bonus</value></data>
+  <data name="Hs.Whole" xml:space="preserve"><value>Hela servern</value></data>
+  <data name="Hs.Find" xml:space="preserve"><value>Hitta en art</value></data>
+  <data name="Hs.ShowAll" xml:space="preserve"><value>Visa alla {0}</value></data>
+  <data name="Hs.NoSpecies" xml:space="preserve"><value>Ingen art med det namnet.</value></data>
+  <data name="Hs.ShowAllSpecies" xml:space="preserve"><value>Visa alla arter</value></data>
+  <data name="Hs.Steady" xml:space="preserve"><value>oförändrat</value></data>
+  <data name="Hs.Up" xml:space="preserve"><value>upp {0} %</value></data>
+  <data name="Hs.Down" xml:space="preserve"><value>ner {0} %</value></data>
+  <data name="Hs.UpBy" xml:space="preserve"><value>upp {0}</value></data>
+  <data name="Hs.DownBy" xml:space="preserve"><value>ner {0}</value></data>
+  <data name="Hs.TooFew" xml:space="preserve"><value>för få jägare</value></data>
+  <data name="Hs.BackList" xml:space="preserve"><value>Tillbaka till listan</value></data>
+  <data name="Hs.BackTimeline" xml:space="preserve"><value>Tillbaka till tidslinjen</value></data>
+  <data name="Hs.AllSpecies" xml:space="preserve"><value>Alla arter</value></data>
+  <data name="Hs.AllReserves" xml:space="preserve"><value>Alla jaktområden</value></data>
+  <data name="Hs.Figure" xml:space="preserve"><value>Siffra</value></data>
+  <data name="Hs.FigPaid" xml:space="preserve"><value>gm$ per timme, med bonus</value></data>
+  <data name="Hs.Days" xml:space="preserve"><value>Dagar</value></data>
+  <data name="Hs.NDays" xml:space="preserve"><value>{0} dagar</value></data>
+  <data name="Hs.SinceOpening" xml:space="preserve"><value>Sedan öppningen</value></data>
+  <data name="Hs.FromDate" xml:space="preserve"><value>från {0}</value></data>
+  <data name="Hs.PerDay" xml:space="preserve"><value>{0} om dagen</value></data>
+  <data name="Hs.WeekNone" xml:space="preserve"><value>För få jägare de senaste 7 hela dagarna för att visa en siffra.</value></data>
+  <data name="Hs.WeekNoBefore" xml:space="preserve"><value>Nu {0}. För få jägare veckan innan för att jämföra.</value></data>
+  <data name="Hs.WeekSteady" xml:space="preserve"><value>Nu {0}, {1}, {2} veckan innan</value></data>
+  <data name="Hs.WeekMoved" xml:space="preserve"><value>Nu {0}, {1} från {2} veckan innan</value></data>
+  <data name="Hs.Bonus" xml:space="preserve"><value>Bonus</value></data>
+  <data name="Hs.Sale" xml:space="preserve"><value>Rea</value></data>
+  <data name="Hs.Weekend" xml:space="preserve"><value>Helg</value></data>
+  <data name="Hs.TodaySoFar" xml:space="preserve"><value>I dag hittills</value></data>
+  <data name="Hs.Fewer5" xml:space="preserve"><value>färre än 5 jägare</value></data>
+  <data name="Hs.Average" xml:space="preserve"><value>Medelvärde</value></data>
+  <data name="Hs.MedianLine" xml:space="preserve"><value>Median: hälften av jägarna tjänar mindre</value></data>
+  <data name="Hs.WithBonus" xml:space="preserve"><value>Med bonus</value></data>
+  <data name="Hs.WithoutBonus" xml:space="preserve"><value>Utan bonus</value></data>
+  <data name="Hs.Median" xml:space="preserve"><value>Median</value></data>
+  <data name="Hs.NoneHere" xml:space="preserve"><value>För få jägare här.</value></data>
+  <data name="Hs.TryAllReserves" xml:space="preserve"><value>Prova alla jaktområden.</value></data>
+  <data name="Hs.Before" xml:space="preserve"><value>7 dagar före</value></data>
+  <data name="Hs.After" xml:space="preserve"><value>7 dagar efter</value></data>
+  <data name="Hs.OnlyDay" xml:space="preserve"><value>bara 1 dag</value></data>
+  <data name="Hs.OnlyDays" xml:space="preserve"><value>bara {0} dagar</value></data>
+  <data name="Hs.DaysFew" xml:space="preserve"><value>dagar med färre än 5 jägare</value></data>
+  <data name="Hs.NotKnown" xml:space="preserve"><value>okänt</value></data>
+  <data name="Hs.Early1" xml:space="preserve"><value>för tidigt att säga: 1 dag till</value></data>
+  <data name="Hs.Early" xml:space="preserve"><value>för tidigt att säga: {0} dagar till</value></data>
+  <data name="Hs.OnlyBefore1" xml:space="preserve"><value>bara 1 dag före</value></data>
+  <data name="Hs.OnlyBefore" xml:space="preserve"><value>bara {0} dagar före</value></data>
+  <data name="Hs.NotKnownDays" xml:space="preserve"><value>okänt: dagar med färre än 5 jägare</value></data>
+  <data name="Hs.ReadDay" xml:space="preserve"><value>Använd piltangenterna för att läsa en dag</value></data>
+  <data name="Hs.NotOver" xml:space="preserve"><value>Inte slut ännu</value></data>
+  <data name="Hs.HiddenDay" xml:space="preserve"><value>Dold: färre än 5 jägare</value></data>
+  <data name="Hs.ChartLabel" xml:space="preserve"><value>Diagram, en punkt per dag</value></data>
+  <data name="Hs.Sum" xml:space="preserve"><value>Linjediagram: {0}, {1}, en punkt per dag från {2} till {3}.</value></data>
+  <data name="Hs.SumRange" xml:space="preserve"><value>Lägst: {0} den {1}. Högst: {2} den {3}.</value></data>
+  <data name="Hs.SumNone" xml:space="preserve"><value>Ingen dag har 5 jägare eller fler.</value></data>
+  <data name="Hs.SumHidden" xml:space="preserve"><value>Dagar med färre än 5 jägare är dolda.</value></data>
+  <data name="Hs.SumChanges" xml:space="preserve"><value>Markerade ändringar: {0}.</value></data>
+  <data name="Hs.SpeciesAt" xml:space="preserve"><value>{0} i {1}</value></data>
+  <data name="Hs.Compare" xml:space="preserve"><value>Jämför 7 dagar före och efter ändring {0}. {1}: {2}, {3}</value></data>
+  <data name="Hs.Cluster" xml:space="preserve"><value>Ändringarna {0}: öppna listan</value></data>
+  <data name="Hs.Changed" xml:space="preserve"><value>Vad har ändrats</value></data>
+  <data name="Hs.Caveat" xml:space="preserve"><value>En skillnad bevisar inte att ändringen orsakade den.</value></data>
+  <data name="Hs.Change" xml:space="preserve"><value>Ändring</value></data>
+  <data name="Hs.Difference" xml:space="preserve"><value>Skillnad</value></data>
+  <data name="Hs.OnlyWhere" xml:space="preserve"><value>bara {0}</value></data>
+  <data name="Hs.Kind.payout" xml:space="preserve"><value>Utbetalning</value></data>
+  <data name="Hs.Kind.behaviour" xml:space="preserve"><value>Djur</value></data>
+  <data name="Hs.Kind.missions" xml:space="preserve"><value>Uppdrag</value></data>
+  <data name="Hs.Kind.store" xml:space="preserve"><value>Butik</value></data>
+  <data name="Hs.Kind.other" xml:space="preserve"><value>Övrigt</value></data>
+  <data name="Hs.PayBest" xml:space="preserve"><value>Arter som betalar bäst här</value></data>
+  <data name="Hs.AllDays" xml:space="preserve"><value>Alla dagar som tabell</value></data>
+  <data name="Hs.Day" xml:space="preserve"><value>Dag</value></data>
+  <data name="Hs.NoBonus" xml:space="preserve"><value>Ingen</value></data>
+  <data name="Hs.PrevNext" xml:space="preserve"><value>Föregående och nästa</value></data>
+  <data name="Hs.When" xml:space="preserve"><value>När folk jagar</value></data>
+  <data name="Hs.Busiest" xml:space="preserve"><value>Mest aktivt: {0}</value></data>
+  <data name="Hs.HeatSlot" xml:space="preserve"><value>{0}, {1} till {2}</value></data>
+  <data name="Hs.HeatRead" xml:space="preserve"><value>{0}: {1} jakttimmar</value></data>
+  <data name="Hs.HeatHidden" xml:space="preserve"><value>{0}: färre än 5 jägare</value></data>
+  <data name="Hs.Few" xml:space="preserve"><value>Få jakttimmar</value></data>
+  <data name="Hs.Many" xml:space="preserve"><value>Många</value></data>
+  <data name="Hs.Zone" xml:space="preserve"><value>Timmar i din tidszon ({0})</value></data>
+  <data name="Hs.HeatLabel" xml:space="preserve"><value>Jakttimmar efter veckodag och klockslag. {0}. Använd piltangenterna för att läsa en timme.</value></data>
+  <data name="Hs.AllFigures" xml:space="preserve"><value>Alla siffror sedan öppningen</value></data>
+  <data name="Hs.TableOf" xml:space="preserve"><value>Tabell över</value></data>
+  <data name="Hs.SortBy" xml:space="preserve"><value>Sortera efter</value></data>
+  <data name="Hs.Shares" xml:space="preserve"><value>Vilka arter fälls mest</value></data>
+  <data name="Hs.ShareJust" xml:space="preserve"><value>{0} fälls mest just nu, strax före {1}.</value></data>
+  <data name="Hs.ShareAhead" xml:space="preserve"><value>{0} fälls mest just nu, före {1}.</value></data>
+  <data name="Hs.AllSteady" xml:space="preserve"><value>Alla sex är oförändrade.</value></data>
+  <data name="Hs.Moved" xml:space="preserve"><value>Största rörelsen: {0}, {1} från {2} % veckan innan.</value></data>
+  <data name="Hs.ShareRead" xml:space="preserve"><value>Andel av alla fällda djur, {0}. De övriga {1} arterna tillsammans: {2} %.</value></data>
+  <data name="Hs.LastWeek" xml:space="preserve"><value>senaste 7 hela dagarna</value></data>
+  <data name="Hs.ShareChart" xml:space="preserve"><value>Andel av alla fällda djur per dag</value></data>
+  <data name="Hs.Today" xml:space="preserve"><value>I dag</value></data>
+  <data name="Hs.Rare" xml:space="preserve"><value>Sällsynta pälsar och topptroféer, vecka för vecka</value></data>
+  <data name="Hs.RareFind" xml:space="preserve"><value>{0} gav flest sällsynta pälsar under {1} hela veckor. Den bästa veckan för alla {2} arter tillsammans började {3}, med {4}.</value></data>
+  <data name="Hs.TopFind" xml:space="preserve"><value>{0} gav flest topptroféer under {1} hela veckor. Den bästa veckan för alla {2} arter tillsammans började {3}, med {4}.</value></data>
+  <data name="Hs.Show" xml:space="preserve"><value>Visa</value></data>
+  <data name="Hs.RareMode" xml:space="preserve"><value>Sällsynta pälsvarianter</value></data>
+  <data name="Hs.TopMode" xml:space="preserve"><value>Topptroféer</value></data>
+  <data name="Hs.SumCol" xml:space="preserve"><value>Summa</value></data>
+  <data name="Hs.RareNote" xml:space="preserve"><value>Veckor efter första dagen. Streckad: inte slut ännu, ingår inte i summan.</value></data>
+  <data name="Hs.Newcomers" xml:space="preserve"><value>Nya och återvändande jägare, dag för dag</value></data>
+  <data name="Hs.NewFind" xml:space="preserve"><value>Nu är {0} av 100 jägare en dag nya. I början av de här 30 dagarna var det {1} av 100.</value></data>
+  <data name="Hs.NewRead" xml:space="preserve"><value>Senaste 7 hela dagarna: {0} nya och {1} återvändande om dagen.</value></data>
+  <data name="Hs.New" xml:space="preserve"><value>Nya</value></data>
+  <data name="Hs.Returning" xml:space="preserve"><value>Återvändande</value></data>
+  <data name="Hs.NewDay" xml:space="preserve"><value>{0}: {1} nya, {2} återvändande</value></data>
+  <data name="Hs.NewChart" xml:space="preserve"><value>Nya och återvändande jägare per dag</value></data>
 </root>
