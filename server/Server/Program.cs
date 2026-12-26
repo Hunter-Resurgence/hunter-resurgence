@@ -1648,11 +1648,17 @@ async Task Serve()
         Console.WriteLine($"missions: {areas} shapes from {State.MissionAreasFile}");
     if (state?.FinishAllMissions is { Length: > 0 } finishAll)
         Console.WriteLine($"missions: finish_all on {string.Join(", ", finishAll)}");
+    var lodgesAfterListening = false;
     if (state is not null && (bool?)settings.Cfg["offline_mode"] == false)  // a community server
     {
         start.Step("places, NAT clients, games");
-        state.BackfillLodges();  // the lodges its accounts' lodge items lack
-        start.Step("lodge backfill");
+        // the lodges its accounts' lodge items lack are added after the ports open (StartPasses.AfterListening); before them only for the start that still has the ownership limits pass to run, which came after them
+        lodgesAfterListening = state.OwnLimitsEnforced();
+        if (!lodgesAfterListening)
+        {
+            state.BackfillLodges();
+            start.Step("lodge backfill");
+        }
         foreach (var line in state.EnforceOwnLimits())  // once: the copies over an item's limit. The server makes no backup at start and the deploy takes none: the operator copies the database before (docs/deploy.md)
             Console.WriteLine(line);
         start.Step("ownership limits");
@@ -1695,18 +1701,8 @@ async Task Serve()
         await app.StartAsync();
         start.Step("ports opened");
         start.Listening();
-        if (state is not null)  // the server answers while the stamp is decided and the passes run: each account in transactions of its own (docs/server.md, "The start passes")
-            _ = Task.Run(() =>
-            {
-                try { StartPasses.RunIfChanged(state, settings.DataDir, settings.Cfg); }
-                catch (Exception e)
-                {
-                    // the deploy's health check only sees the port open: a pass that fails at every start stays green, and this log line is the only sign
-                    Console.WriteLine($"start passes: stopped, they run again at the next start: {e}");  // the log review looks for this line
-                    Resurgence.ErrorReports.Capture(e, "start passes");
-                }
-                finally { state.LiveReferrals = true; }  // the passes never pay a referral reward themselves (Referrals.cs); a recruit's change meanwhile settles at his next one
-            });
+        if (state is not null)  // the server answers while the lodges are backfilled, the stamp is decided and the passes run: each account in transactions of its own (docs/server.md, "The start passes")
+            _ = Task.Run(() => StartPasses.AfterListening(state, settings.DataDir, settings.Cfg, lodgesAfterListening, start));
         try
         {
             await app.WaitForShutdownAsync(CliHooks.Stop);

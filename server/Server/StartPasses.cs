@@ -52,6 +52,35 @@ public static class StartPasses
         return true;
     }
 
+    /// <summary>The work of a start that runs after the server listens: the lodge backfill (`lodges`: a community server whose one-time ownership limits pass has run; before it, the start backfills before the
+    /// ports open, in the old order) and then the passes. Each is reported on its own and never stops the server; what one did not finish the next start does.</summary>
+    public static void AfterListening(State state, string dataDir, JsonObject cfg, bool lodges, StartLog? log = null)
+    {
+        try
+        {
+            if (lodges)
+                try
+                {
+                    var since = System.Diagnostics.Stopwatch.GetTimestamp();
+                    state.BackfillLodges();
+                    log?.After("lodge backfill", since);
+                }
+                catch (Exception e)
+                {
+                    Console.WriteLine($"start passes: stopped, the lodge backfill runs again at the next start: {e}");  // the log review looks for this line
+                    Resurgence.ErrorReports.Capture(e, "lodge backfill");
+                }
+            RunIfChanged(state, dataDir, cfg);
+        }
+        catch (Exception e)
+        {
+            // the deploy's health check only sees the port open: a pass that fails at every start stays green, and this log line is the only sign
+            Console.WriteLine($"start passes: stopped, they run again at the next start: {e}");  // the log review looks for this line
+            Resurgence.ErrorReports.Capture(e, "start passes");
+        }
+        finally { state.LiveReferrals = true; }  // the passes never pay a referral reward themselves (Referrals.cs); a recruit's change meanwhile settles at his next one
+    }
+
     /// <summary>Runs one account's step again when another writer held the lock past the busy timeout (`database is locked`, #2055), so a pass does not stop for good on it; what the step committed before stays.</summary>
     public static void Retry(Action step)
     {

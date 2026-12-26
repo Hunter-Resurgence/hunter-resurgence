@@ -354,8 +354,9 @@ public sealed partial class State
     /// gets that picture as its imported avatar. Its other values stay, so the game and the website show the picture as after a restore.</summary>
     public void MigrateAvatars()
     {
+        var list = new ItemCatalogue(items, avatars);
         foreach (var (account, url) in Store.AvatarUrls())
-            if (!IsListedAvatar(url) && OwnPictureName(account, url) is null && ImportedAvatarEnd(url) is { } end  // this server's own pictures are no original-site links: no store call for them
+            if (OwnPictureName(account, url) is null && list.AvatarId(url) is null && ImportedAvatarEnd(url) is { } end  // this server's own pictures are no original-site links: no store call for them
                 && Photos.List(account, "images_").FirstOrDefault(p => p.Name.EndsWith(Importer.CleanName(end), StringComparison.Ordinal)) is { } file
                 && Photos.Read(account, file.Name) is { } bytes)
                 lock (PhotoLock(account))
@@ -369,8 +370,9 @@ public sealed partial class State
     /// (<see cref="ListedAvatarUrl"/>) in its `avatar_url` and its restored profile's `avatar`. Its other values stay. Idempotent: a second run finds none.</summary>
     public void MigrateListedAvatarUrls()
     {
+        var list = new ItemCatalogue(items, avatars);
         foreach (var (account, url) in Store.AvatarUrls())
-            if (new ItemCatalogue(items, avatars).AvatarId(url) is { } id && ListedAvatarUrl(id) is var ours && url != ours)
+            if (list.AvatarId(url) is { } id && ListedAvatarUrl(id) is var ours && url != ours)
                 Store.SetAvatar(account, ours, null);
     }
 
@@ -378,8 +380,9 @@ public sealed partial class State
     // Restored accounts are left out: `admin faces` is what brings them in step.
     public void MigrateAvatarGenders()
     {
-        foreach (var (account, url) in Store.AvatarUrls())
-            if (new ItemCatalogue(items, avatars).AvatarId(url) is { } id && AvatarGender(id) is { } gender)
+        var list = new ItemCatalogue(items, avatars);
+        foreach (var (account, url, _, now) in Store.FacesAndGenders())
+            if (list.AvatarId(url) is { } id && AvatarGender(id) is { } gender && gender != now)  // an account that agrees costs no query of its own
                 Store.FixGenderUnlessRestored(account, gender);
     }
 
