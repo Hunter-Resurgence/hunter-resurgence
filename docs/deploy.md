@@ -49,14 +49,15 @@ In this order: prepare the VPS, set up [Cloudflare](#cloudflare) and the [Firewa
 2. A user `deploy`, never root, in the `docker` group. Make the deploy key on your PC (`ssh-keygen -t ed25519 -N '' -f deploy_key`; the private file goes into [GitHub](#github)) and give the VPS the public half:
 
 ```
-sudo adduser --disabled-password deploy
+sudo adduser --disabled-password --comment '' deploy
 sudo usermod -aG docker deploy
 sudo install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
 echo '<contents of deploy_key.pub>' | sudo tee -a /home/deploy/.ssh/authorized_keys
+echo '<your own public key>' | sudo tee -a /home/deploy/.ssh/authorized_keys
 sudo chown deploy: /home/deploy/.ssh/authorized_keys && sudo chmod 600 /home/deploy/.ssh/authorized_keys
 ```
 
-It worked when `ssh -i deploy_key deploy@<vps> docker ps` runs from your PC without `sudo`.
+Your own key lets the later `ssh` and `scp` commands to `deploy` work without `-i`. It worked when `ssh -i deploy_key deploy@<vps> docker ps` and `ssh deploy@<vps> docker ps` run from your PC, both without `sudo`.
 3. Let that user read the [Logs](#logs): `sudo usermod -aG systemd-journal deploy` (from its next login).
 4. The network shared with other sites, once: `docker network create edge`. Without it `docker compose up -d` stops.
 5. Limit the journal to 30 days and 5 GB (its lines hold players' addresses and names; the size limit normally ends a line first, after about two weeks). As root, once:
@@ -306,7 +307,7 @@ docker compose run --rm --no-deps --entrypoint sh server-backup -c 'mkdir /backu
 
 5. Do [Restore for real](#restore-for-real) from its step 2 with `/backups/pre-<sha>/state-<yyyymmdd>.db` as the copy, the [check of the IP bans](#restore-ip-bans) included. Its `docker compose up -d` starts the old server on the old database.
 
-**Forward again to the data of `post-<new sha>`:** put the new tags into `.env` (step 2), stop the two services, keep the present database in a folder of its own (step 4, another name), then put back the database **with its `-wal` file** when there is one (it holds the last changes):
+**Forward again to the data of `post-<new sha>`.** **The players are cut off until the end, and everything played since the rollback is lost** (it stays in the folder you make now): put the new tags into `.env` (step 2), stop the two services, keep the present database in a folder of its own (step 4, another name), then put back the database **with its `-wal` file** when there is one (it holds the last changes):
 
 ```
 docker compose run --rm --no-deps --entrypoint sh server-backup -c 'rm -f /data/state.db-wal /data/passes.stamp && cp /backups/post-<new sha>/state.db* /data/ && rm -f /data/state.db-shm' &&
@@ -315,7 +316,7 @@ docker compose run --rm --no-deps server admin ban-ip --list &&
 docker compose run --rm --no-deps server admin card-copies
 ```
 
-Then the [check of the IP bans](#restore-ip-bans) and `docker compose up -d`.
+Then, with the picture bucket, [raise the counters](#picture-numbers) from the folder you just made (accounts made since the rollback have pictures under those numbers), do the [check of the IP bans](#restore-ip-bans) and `docker compose up -d`.
 
 
 ## The community server
@@ -576,13 +577,21 @@ The "addresses of the account" must hold **both**, each with a `last` time after
 
 ## Firewall
 
-`ufw` default deny incoming, SSH from your own range only (check a second session before closing the first). The `deploy` workflow also signs in over SSH, from a GitHub-hosted runner that is not in your range: with these rules alone its copy step times out, so port 22 must be open to it too (the runners' addresses change; `sudo ufw allow 22/tcp` with key sign-in only):
+Port 22 must be open to everyone: the deploys sign in over SSH from GitHub-hosted runners, whose addresses change. So sign-in is by key only. **Before you turn passwords off**, keep your present session open and prove in a **second terminal** that your administrator user signs in with a key: `ssh -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no <admin user>@<vps> true` must succeed. Then:
 
 ```
-sudo ufw default deny incoming
-sudo ufw allow from <your-range> to any port 22 proto tcp
-sudo ufw enable
+printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\n' | sudo tee /etc/ssh/sshd_config.d/00-keys-only.conf &&
+sudo sshd -t && sudo systemctl reload-or-restart ssh &&
+sudo sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication) '
 ```
+
+Both lines must say `no` (`sshd` keeps the first value it reads, hence `00-`). Sign in once more from a new terminal before you close the first. Then the firewall:
+
+```
+sudo ufw default deny incoming && sudo ufw allow 22/tcp && sudo ufw enable
+```
+
+When port 22 is closed to the runners, the deploy fails at `Roll out` with only `exit code 1`.
 
 **`ufw` does not protect ports 80 and 443**: Docker publishes past it. [`deploy/firewall.sh`](../deploy/firewall.sh) limits them to Cloudflare's ranges. A deploy does not copy it: copy it by hand, now and after every change of it, then install it (find the public interface with `ip -br addr`; a wrong name protects nothing and gives no error):
 
@@ -873,16 +882,27 @@ docker compose run --rm --no-deps server admin ban-ip --list &&
 docker compose run --rm --no-deps server admin card-copies
 ```
 
-`admin migrate` says `migrated to this server's schema`. An image from before that command needs none: leave the line out. `card-copies` draws the share cards again, because the picture bucket is not rolled back with the database. A copy from the bucket is restored the same way, with its name (`state-<yyyymmdd>-<HHmmss>.db`) in the `cp`; `the database is from a newer server`: the tags in `.env` are older than the copy; write the version that made it into `.env` ([By hand](#by-hand), without `up -d`).
+`admin migrate` says `migrated to this server's schema`. An image from before that command needs none: leave the line out. `card-copies` draws the share cards again, because the picture bucket is not rolled back with the database. A copy from the bucket is restored the same way, with its name (`state-<yyyymmdd>-<HHmmss>.db`) in the `cp`; `the database is from a newer server`: the tags in `.env` are older than the copy. Write the commit of the last server tag deployed before the copy was made (`git rev-parse server-X.Y.Z^{commit}`) into `.env` ([By hand](#by-hand), without `up -d`), then run all of step 2 again.
 
-**With the picture bucket, before the start:** the accounts' id counter went back with the database, so a new player would get the number, and the pictures, of an account made after the copy. List what the bucket and the database hold:
+<a id="picture-numbers"></a>**With the picture bucket, before the start:** the account and picture numbers went back with the database, the bucket did not. A new player would get the number, and the pictures, of an account made after the copy, and a new picture whose name is taken is refused. Raise both counters to those of the database you kept (`<folder>`: the `post-...` folder of step 1 or of the rollback):
 
 ```
-docker compose run --rm --no-deps server admin photos-move
+docker run --rm --user 1654 -v web_serverdata:/data -v web_serverbackups:/backups:ro python:3.12-alpine python -c "import glob, shutil, sqlite3, tempfile; d = tempfile.mkdtemp(); [shutil.copy(f, d) for f in glob.glob('/backups/<folder>/state.db*')]; old = sqlite3.connect(d + '/state.db'); new = sqlite3.connect('/data/state.db'); [new.execute(f'UPDATE {t} SET last = max(last, ?)', old.execute(f'SELECT last FROM {t}').fetchone()) for t in ('id_counter', 'photo_counter')]; new.commit(); print(*[new.execute(f'SELECT last FROM {t}').fetchone()[0] for t in ('id_counter', 'photo_counter')])"
+```
+
+It prints the highest account number and picture number now in force. When the kept database cannot be read, or there is none (a new VPS), only the account counter can be raised: `docker compose run --rm --no-deps server admin photos-move` lists every account of the bucket, and `<highest id>` is the largest of them:
+
+```
+docker run --rm --user 1654 -v web_serverdata:/data python:3.12-alpine python -c "import sqlite3; c = sqlite3.connect('/data/state.db'); c.execute('UPDATE id_counter SET last = max(last, <highest id>)'); c.commit(); c.close()"
+```
+
+Nothing lists the highest picture number of the bucket, so then a new picture of an older account can still get the name of one made after the copy and be refused.
+
+**Deleting the pictures of accounts made after the copy is final.** Do it only when you will never go back to the kept database (no [Forward again](#going-back-over-a-schema-change), no repair of the damaged one); they are personal data, so decide within days. Their ids are those that `admin photos-move` lists and this query does not; delete `photos/<id>/` and `photos/-<id>/` of each in Cloudflare's dashboard:
+
+```
 docker run --rm --user 1654 -v web_serverdata:/data python:3.12-alpine python -c "import sqlite3; print(*sorted(r[0] for r in sqlite3.connect('file:/data/state.db?mode=ro', uri=True).execute('SELECT id FROM accounts')))"
 ```
-
-For every id that the first lists and the second does not, delete `photos/<id>/` and `photos/-<id>/` in Cloudflare's dashboard. A new picture can also get the name of one made after the copy and be refused.
 
 3. [Check the IP bans](#restore-ip-bans), then **start**: `docker compose up -d`. Sign in, open a profile and a picture. The backup job then writes today's `state-<today>.db` anew: if the copy restored was today's, that file is replaced.
 
@@ -996,7 +1016,7 @@ docker compose run --rm --no-deps --entrypoint dotnet server-backup server.dll a
 ```
 
 4. Test it when there is time ([restore drill](#restore-drill), with `/backups/state-<yyyymmdd>-<HHmmss>.db`).
-5. Put it in place as in [Restore for real](#restore-for-real), step 2, with that file (nothing runs yet, so step 1 does not apply).
+5. Put it in place as in [Restore for real](#restore-for-real), step 2, with that file (nothing runs yet, so step 1 does not apply), and [the picture numbers](#picture-numbers) (no database is kept here).
 6. [Check the IP bans](#restore-ip-bans).
 7. `docker compose up -d`, then `docker compose ps` and `docker compose logs --tail 100 server` (a `WARNING not found in data_dir` names a data file still missing) and `server-backup`'s log (`backup upload:`).
 8. Put back the other files. Check `curl -s https://<domain>/stats/game`, or on the VPS `curl -ks -w '%{http_code}\n' --resolve <domain>:443:127.0.0.1 https://<domain>/stats/game` (`-k`: Caddy's certificate is Cloudflare's origin one). **404 means `settings.json` (`offline_mode` not `false`) or `install/` is not yours**: the deploy's check does not catch this. Sign in, open a profile and a picture.
