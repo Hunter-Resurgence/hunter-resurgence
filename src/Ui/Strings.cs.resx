@@ -28,7 +28,9 @@
   <data name="Menu.GetEms" xml:space="preserve"><value>ZÍSKAT EM$</value></data>
   <data name="Menu.News" xml:space="preserve"><value>NOVINKY</value></data>
   <data name="Menu.Competitions" xml:space="preserve"><value>SOUTĚŽE</value></data>
-  <data name="Menu.Leaderboards" xml:space="preserve"><value>ŽEBŘÍČKY</value></data>
+  <data name="Menu.Rankings" xml:space="preserve"><value>ŽEBŘÍČKY</value></data>
+  <data name="Menu.Leaderboards" xml:space="preserve"><value>VŠECHNY ŽEBŘÍČKY</value></data>
+  <data name="Menu.Statistics" xml:space="preserve"><value>STATISTIKY</value></data>
   <data name="Menu.Missions" xml:space="preserve"><value>MISE</value></data>
   <data name="Feed.LatestNews" xml:space="preserve"><value>NEJNOVĚJŠÍ NOVINKY</value></data>
   <data name="Feed.News" xml:space="preserve"><value>NOVINKY</value></data>
@@ -2697,4 +2699,123 @@ Vypnuto: launcher ji spustí přímo.</value></data>
   <data name="Events.Coat.royal" xml:space="preserve"><value>Královský</value></data>
   <data name="Events.Coat.common" xml:space="preserve"><value>Běžný</value></data>
   <data name="Events.Coat.clarice" xml:space="preserve"><value>Srst Clarice</value></data>
+  <data name="Hs.LatestUp" xml:space="preserve"><value>Poslední výsledek: {0}. gm$ za hodinu nahoru o {1} %</value></data>
+  <data name="Hs.LatestDown" xml:space="preserve"><value>Poslední výsledek: {0}. gm$ za hodinu dolů o {1} %</value></data>
+  <data name="Hs.LatestSteady" xml:space="preserve"><value>Poslední výsledek: {0}. gm$ za hodinu beze změny</value></data>
+  <data name="Hs.Ask" xml:space="preserve"><value>Kde se teď vyplatí lovit?</value></data>
+  <data name="Hs.ListOf" xml:space="preserve"><value>Seznam</value></data>
+  <data name="Hs.Ranking" xml:space="preserve"><value>Pořadí</value></data>
+  <data name="Hs.Unit" xml:space="preserve"><value>gm$ za hodinu, posledních 7 celých dnů, bez bonusu</value></data>
+  <data name="Hs.Whole" xml:space="preserve"><value>Celý server</value></data>
+  <data name="Hs.Find" xml:space="preserve"><value>Najít druh</value></data>
+  <data name="Hs.ShowAll" xml:space="preserve"><value>Zobrazit vše ({0})</value></data>
+  <data name="Hs.NoSpecies" xml:space="preserve"><value>Žádný druh s tímto názvem.</value></data>
+  <data name="Hs.ShowAllSpecies" xml:space="preserve"><value>Zobrazit všechny druhy</value></data>
+  <data name="Hs.Steady" xml:space="preserve"><value>beze změny</value></data>
+  <data name="Hs.Up" xml:space="preserve"><value>nahoru o {0} %</value></data>
+  <data name="Hs.Down" xml:space="preserve"><value>dolů o {0} %</value></data>
+  <data name="Hs.UpBy" xml:space="preserve"><value>nahoru o {0}</value></data>
+  <data name="Hs.DownBy" xml:space="preserve"><value>dolů o {0}</value></data>
+  <data name="Hs.TooFew" xml:space="preserve"><value>příliš málo lovců</value></data>
+  <data name="Hs.BackList" xml:space="preserve"><value>Zpět na seznam</value></data>
+  <data name="Hs.BackTimeline" xml:space="preserve"><value>Zpět na časovou osu</value></data>
+  <data name="Hs.AllSpecies" xml:space="preserve"><value>Všechny druhy</value></data>
+  <data name="Hs.AllReserves" xml:space="preserve"><value>Všechny obory</value></data>
+  <data name="Hs.Figure" xml:space="preserve"><value>Údaj</value></data>
+  <data name="Hs.FigPaid" xml:space="preserve"><value>gm$ za hodinu, s bonusem</value></data>
+  <data name="Hs.Days" xml:space="preserve"><value>Dny</value></data>
+  <data name="Hs.NDays" xml:space="preserve"><value>{0} dnů</value></data>
+  <data name="Hs.SinceOpening" xml:space="preserve"><value>Od otevření</value></data>
+  <data name="Hs.FromDate" xml:space="preserve"><value>od {0}</value></data>
+  <data name="Hs.PerDay" xml:space="preserve"><value>{0} za den</value></data>
+  <data name="Hs.WeekNone" xml:space="preserve"><value>Za posledních 7 celých dnů je na číslo příliš málo lovců.</value></data>
+  <data name="Hs.WeekNoBefore" xml:space="preserve"><value>Teď {0}. Pro srovnání bylo o týden dříve příliš málo lovců.</value></data>
+  <data name="Hs.WeekSteady" xml:space="preserve"><value>Teď {0}, {1}, o týden dříve {2}</value></data>
+  <data name="Hs.WeekMoved" xml:space="preserve"><value>Teď {0}, {1} oproti {2} o týden dříve</value></data>
+  <data name="Hs.Bonus" xml:space="preserve"><value>Bonus</value></data>
+  <data name="Hs.Sale" xml:space="preserve"><value>Výprodej</value></data>
+  <data name="Hs.Weekend" xml:space="preserve"><value>Víkend</value></data>
+  <data name="Hs.TodaySoFar" xml:space="preserve"><value>Dnes zatím</value></data>
+  <data name="Hs.Fewer5" xml:space="preserve"><value>méně než 5 lovců</value></data>
+  <data name="Hs.Average" xml:space="preserve"><value>Průměr</value></data>
+  <data name="Hs.MedianLine" xml:space="preserve"><value>Medián: polovina lovců vydělá méně</value></data>
+  <data name="Hs.WithBonus" xml:space="preserve"><value>S bonusem</value></data>
+  <data name="Hs.WithoutBonus" xml:space="preserve"><value>Bez bonusu</value></data>
+  <data name="Hs.Median" xml:space="preserve"><value>Medián</value></data>
+  <data name="Hs.NoneHere" xml:space="preserve"><value>Tady je příliš málo lovců.</value></data>
+  <data name="Hs.TryAllReserves" xml:space="preserve"><value>Zkusit všechny obory.</value></data>
+  <data name="Hs.Before" xml:space="preserve"><value>7 dnů před</value></data>
+  <data name="Hs.After" xml:space="preserve"><value>7 dnů po</value></data>
+  <data name="Hs.OnlyDay" xml:space="preserve"><value>jen 1 den</value></data>
+  <data name="Hs.OnlyDays" xml:space="preserve"><value>jen {0} dnů</value></data>
+  <data name="Hs.DaysFew" xml:space="preserve"><value>dny s méně než 5 lovci</value></data>
+  <data name="Hs.NotKnown" xml:space="preserve"><value>neznámé</value></data>
+  <data name="Hs.Early1" xml:space="preserve"><value>příliš brzy na závěr: ještě 1 den</value></data>
+  <data name="Hs.Early" xml:space="preserve"><value>příliš brzy na závěr: ještě {0} dnů</value></data>
+  <data name="Hs.OnlyBefore1" xml:space="preserve"><value>před tím jen 1 den</value></data>
+  <data name="Hs.OnlyBefore" xml:space="preserve"><value>před tím jen {0} dnů</value></data>
+  <data name="Hs.NotKnownDays" xml:space="preserve"><value>neznámé: dny s méně než 5 lovci</value></data>
+  <data name="Hs.ReadDay" xml:space="preserve"><value>Den si přečtete šipkami</value></data>
+  <data name="Hs.NotOver" xml:space="preserve"><value>Ještě neskončil</value></data>
+  <data name="Hs.HiddenDay" xml:space="preserve"><value>Skryto: méně než 5 lovců</value></data>
+  <data name="Hs.ChartLabel" xml:space="preserve"><value>Graf, jeden bod za den</value></data>
+  <data name="Hs.Sum" xml:space="preserve"><value>Čárový graf: {0}, {1}, jeden bod za den od {2} do {3}.</value></data>
+  <data name="Hs.SumRange" xml:space="preserve"><value>Nejméně: {0} dne {1}. Nejvíce: {2} dne {3}.</value></data>
+  <data name="Hs.SumNone" xml:space="preserve"><value>Žádný den nemá 5 nebo více lovců.</value></data>
+  <data name="Hs.SumHidden" xml:space="preserve"><value>Dny s méně než 5 lovci jsou skryté.</value></data>
+  <data name="Hs.SumChanges" xml:space="preserve"><value>Vyznačené změny: {0}.</value></data>
+  <data name="Hs.SpeciesAt" xml:space="preserve"><value>{0}, {1}</value></data>
+  <data name="Hs.Compare" xml:space="preserve"><value>Porovnat 7 dnů před a po změně {0}. {1}: {2}, {3}</value></data>
+  <data name="Hs.Cluster" xml:space="preserve"><value>Změny {0}: otevřít seznam</value></data>
+  <data name="Hs.Changed" xml:space="preserve"><value>Co se změnilo</value></data>
+  <data name="Hs.Caveat" xml:space="preserve"><value>Rozdíl ještě nedokazuje, že ho změna způsobila.</value></data>
+  <data name="Hs.Change" xml:space="preserve"><value>Změna</value></data>
+  <data name="Hs.Difference" xml:space="preserve"><value>Rozdíl</value></data>
+  <data name="Hs.OnlyWhere" xml:space="preserve"><value>jen {0}</value></data>
+  <data name="Hs.Kind.payout" xml:space="preserve"><value>Odměny</value></data>
+  <data name="Hs.Kind.behaviour" xml:space="preserve"><value>Zvířata</value></data>
+  <data name="Hs.Kind.missions" xml:space="preserve"><value>Mise</value></data>
+  <data name="Hs.Kind.store" xml:space="preserve"><value>Obchod</value></data>
+  <data name="Hs.Kind.other" xml:space="preserve"><value>Jiné</value></data>
+  <data name="Hs.PayBest" xml:space="preserve"><value>Druhy, které se tu vyplácejí nejlépe</value></data>
+  <data name="Hs.AllDays" xml:space="preserve"><value>Všechny dny v tabulce</value></data>
+  <data name="Hs.Day" xml:space="preserve"><value>Den</value></data>
+  <data name="Hs.NoBonus" xml:space="preserve"><value>Žádný</value></data>
+  <data name="Hs.PrevNext" xml:space="preserve"><value>Předchozí a další</value></data>
+  <data name="Hs.When" xml:space="preserve"><value>Kdy se loví</value></data>
+  <data name="Hs.Busiest" xml:space="preserve"><value>Nejrušněji: {0}</value></data>
+  <data name="Hs.HeatSlot" xml:space="preserve"><value>{0}, {1} až {2}</value></data>
+  <data name="Hs.HeatRead" xml:space="preserve"><value>{0}: {1} hodin lovu</value></data>
+  <data name="Hs.HeatHidden" xml:space="preserve"><value>{0}: méně než 5 lovců</value></data>
+  <data name="Hs.Few" xml:space="preserve"><value>Málo hodin lovu</value></data>
+  <data name="Hs.Many" xml:space="preserve"><value>Hodně</value></data>
+  <data name="Hs.Zone" xml:space="preserve"><value>Hodiny ve vašem časovém pásmu ({0})</value></data>
+  <data name="Hs.HeatLabel" xml:space="preserve"><value>Hodiny lovu podle dne v týdnu a hodiny. {0}. Hodinu si přečtete šipkami.</value></data>
+  <data name="Hs.AllFigures" xml:space="preserve"><value>Všechny údaje od otevření</value></data>
+  <data name="Hs.TableOf" xml:space="preserve"><value>Tabulka</value></data>
+  <data name="Hs.SortBy" xml:space="preserve"><value>Seřadit podle</value></data>
+  <data name="Hs.Shares" xml:space="preserve"><value>Které druhy se loví nejvíce</value></data>
+  <data name="Hs.ShareJust" xml:space="preserve"><value>{0} se teď loví nejvíce, těsně před druhem {1}.</value></data>
+  <data name="Hs.ShareAhead" xml:space="preserve"><value>{0} se teď loví nejvíce, před druhem {1}.</value></data>
+  <data name="Hs.AllSteady" xml:space="preserve"><value>Všech šest je beze změny.</value></data>
+  <data name="Hs.Moved" xml:space="preserve"><value>Největší posun: {0}, {1} oproti {2} % o týden dříve.</value></data>
+  <data name="Hs.ShareRead" xml:space="preserve"><value>Podíl na všech úlovcích, {0}. Ostatní druhy ({1}) dohromady: {2} %.</value></data>
+  <data name="Hs.LastWeek" xml:space="preserve"><value>posledních 7 celých dnů</value></data>
+  <data name="Hs.ShareChart" xml:space="preserve"><value>Podíl na všech úlovcích po dnech</value></data>
+  <data name="Hs.Today" xml:space="preserve"><value>Dnes</value></data>
+  <data name="Hs.Rare" xml:space="preserve"><value>Vzácná zbarvení a špičkové trofeje po týdnech</value></data>
+  <data name="Hs.RareFind" xml:space="preserve"><value>{0}: nejvíce vzácných zbarvení za {1} celé týdny. Nejlepší týden všech {2} druhů dohromady začal {3}, s počtem {4}.</value></data>
+  <data name="Hs.TopFind" xml:space="preserve"><value>{0}: nejvíce špičkových trofejí za {1} celé týdny. Nejlepší týden všech {2} druhů dohromady začal {3}, s počtem {4}.</value></data>
+  <data name="Hs.Show" xml:space="preserve"><value>Zobrazit</value></data>
+  <data name="Hs.RareMode" xml:space="preserve"><value>Vzácná zbarvení</value></data>
+  <data name="Hs.TopMode" xml:space="preserve"><value>Špičkové trofeje</value></data>
+  <data name="Hs.SumCol" xml:space="preserve"><value>Součet</value></data>
+  <data name="Hs.RareNote" xml:space="preserve"><value>Týdny podle prvního dne. Čárkovaně: ještě neskončil, v součtu není.</value></data>
+  <data name="Hs.Newcomers" xml:space="preserve"><value>Noví a vracející se lovci po dnech</value></data>
+  <data name="Hs.NewFind" xml:space="preserve"><value>Teď je ze 100 lovců za den {0} nových. Na začátku těchto 30 dnů to bylo {1} ze 100.</value></data>
+  <data name="Hs.NewRead" xml:space="preserve"><value>Posledních 7 celých dnů: za den {0} nových a {1} vracejících se.</value></data>
+  <data name="Hs.New" xml:space="preserve"><value>Noví</value></data>
+  <data name="Hs.Returning" xml:space="preserve"><value>Vracející se</value></data>
+  <data name="Hs.NewDay" xml:space="preserve"><value>{0}: {1} nových, {2} vracejících se</value></data>
+  <data name="Hs.NewChart" xml:space="preserve"><value>Noví a vracející se lovci po dnech</value></data>
 </root>
