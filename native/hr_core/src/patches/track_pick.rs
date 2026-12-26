@@ -254,7 +254,8 @@ mod tests {
     }
 
     #[test]
-    fn on_the_expected_bytes_the_page_the_two_jumps_and_the_huntermates_question_are_written_in_that_order() {
+    fn on_the_expected_bytes_the_page_the_two_jumps_and_the_huntermates_question_are_written_in_that_order()
+     {
         let mut game = game();
         assert_eq!(Ok(()), KNOWN.apply(&mut game));
         assert_eq!(TrackPick::SIZE, game.allocated);
@@ -592,11 +593,27 @@ mod tests {
                     tracks.push((place, at, drawn, owner, collected));
                 }
                 let list: Vec<u32> = records.iter().map(|r| address(r)).collect();
-                let old = if count > 3 && dice.below(2) == 0 {
-                    list[3]
-                } else {
-                    0
-                };
+                // one of the first few, so that in a small view it often is one of the few in reach
+                let old_at = (count > 0 && dice.below(2) == 0)
+                    .then(|| dice.below(count.min(4) as u32) as usize);
+                let old = old_at.map_or(0, |i| list[i]);
+                // part of the views look just beside a track, at the amounts where the rule turns
+                let mut forward = forward;
+                let aimed = old_at.unwrap_or(0);
+                if let Some(point) = tracks.get(aimed).and_then(|t| t.1.first())
+                    && dice.below(2) == 0
+                {
+                    let to = [point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]];
+                    let up = to[1].atan2(to[0].hypot(to[2]));
+                    let off =
+                        [2.0, 10.0, 15.0, 17.0][dice.below(4) as usize] + dice.between(-0.7, 0.7);
+                    let side = if dice.below(2) == 0 { 1.0 } else { -1.0 };
+                    let turn = to[0].atan2(to[2]) + side * off.to_radians() / up.cos().max(0.2);
+                    forward = [turn.sin() * up.cos(), up.sin(), turn.cos() * up.cos()];
+                    for i in 0..3 {
+                        camera[0x248 / 4 + i] = (-forward[i]).to_bits();
+                    }
+                }
                 manager[0x108 / 4] = address(&list);
                 manager[0x10C / 4] = address(&list) + 4 * count as u32;
                 manager[0x120 / 4] = old;
@@ -625,7 +642,7 @@ mod tests {
                 }
                 ranks.sort_by(|a, b| a.0.total_cmp(&b.0));
 
-                let flags = records.get(3).map_or(0, |r| r[2]);
+                let flags = old_at.map_or(0, |i| records[i][2]);
                 let mut out = [0u32; 3];
                 call(address(&manager), old, out.as_mut_ptr());
                 let got = manager[0x120 / 4];
@@ -639,7 +656,7 @@ mod tests {
                 assert_eq!([old, address(&manager), 1.0f32.to_bits()], out);
                 // the old choice's blink mark goes on a change only
                 if old != 0 {
-                    let left = records[3][2];
+                    let left = old_at.map_or(0, |i| records[i][2]);
                     assert_eq!(if got == old { flags } else { flags & !0x1000 }, left);
                     cleared += u32::from(got != old);
                 }
