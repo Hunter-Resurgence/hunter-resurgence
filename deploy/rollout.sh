@@ -371,7 +371,7 @@ if [ "$mode" = rollback ]; then
 	[ -n "$natpt" ] || refuse "$sha ran directly before $back_server but never passed its checks. ${choose:-}"
 	running_level=$(level_of "$back_server")
 	running_level=${running_level:-$back_level}
-	case $level in ''|*[!0-9]*) refuse "the rollback level of $sha is not recorded, so nobody knows whether it may run on today's data (docs/deploy.md, \"Rollback\")";; esac
+	case $level in ''|*[!0-9]*) refuse "the rollback level of $sha is not recorded: docs/deploy.md, \"Rollback\", says whether it can still go back on today's data";; esac
 	case $running_level in ''|*[!0-9]*) refuse "the rollback level of the running $back_server is not recorded (docs/deploy.md, \"Rollback\")";; esac
 	[ "$level" -ge "$running_level" ] || refuse "$sha (rollback level $level) must not run on the data of $back_server (level $running_level): see the notes of the releases in between and docs/deploy.md, \"Rollback\""
 	# after the levels, whose refusal says more; "down rollback" is about the version being left
