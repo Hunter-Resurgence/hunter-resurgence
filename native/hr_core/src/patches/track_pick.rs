@@ -2,20 +2,20 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 
 /// The HunterMate takes the track the clue update chose, and the game chose it by `cos(angle) / distance` on the ground: a track at the feet, often out of the picture, won over the one the player looked at, and the click then
 /// took another track or nothing (#2401). The HunterMate also refused a choice outside the picture, so a near track the player did not look at did nothing.
-/// This fix replaces the game's loop over the drawn tracks by a routine with another rule, and lets the HunterMate take the choice wherever it lies (the maintainer's rule: any near track that is drawn triggers it). A candidate is a drawn track within 3 m of the camera on the ground (the reach of the HunterMate)
+/// This fix replaces the game's loop over the drawn tracks by a routine with another rule, and lets the HunterMate take the choice wherever it lies, as long as it is still spawned (the maintainer's rule: any near track that is drawn triggers it). A candidate is a drawn track within 3 m of the camera on the ground (the reach of the HunterMate)
 /// that is drawn: what the game's view test asks without the camera (spawned; for a model also not still spawning and with its parts; for marks at least one with a decal), so a bed with nothing to see never wins. In the picture or not, the lowest number wins: the angle from the middle of the picture to the nearest of its marks (none: where the game shows the clue, the water's surface for one in water, the clue's own height for a raised one, else the ground), 10 degrees off for a track of the
 /// animal the player follows or of a wounded one as long as it is not collected since it was last drawn, 2 degrees off for the choice of the frame before (so that two equal tracks do not take turns). While a heard animal call waits in the player's HunterMate, only tracks within 15 degrees of the middle are candidates, so that a click elsewhere answers the call. The 2 degrees of the last choice count here too, so it leaves only past 17 degrees and the choice does not blink at the limit. No candidate: no choice.
 /// Angles are compared as chords of the unit circle, which the routine has without a trigonometric function. Their order holds up to 180 degrees (behind the player); the fixed amounts taken off are worth more degrees the farther from the middle a track lies (10 degrees are about 15 at a right angle), which only matters between tracks nobody looks at. A second write lets a track without a red hint go on to the game's outline and blink, which it left out before; and
 /// the old choice's blink mark is cleared on a change, or the game would leave that track outlined.
 /// The routine runs in the clue update only (one thread), writes the manager's choice and that mark, keeps its values on the stack and in a page it only reads.
-/// Every value is checked before anything is written. The order of the writes keeps every first part harmless: the page, then the outline's jump, then the jump to the routine, then the HunterMate's jump: the game's own choice can be a clue with nothing drawn, which that jump alone keeps from the HunterMate.
+/// Every value is checked before anything is written. The order of the writes keeps every first part harmless: the page, then the outline's jump, then the jump to the routine, then the HunterMate's question: the game's own choice can be a clue with nothing drawn, which its view test alone keeps from the HunterMate.
 #[derive(Debug, Clone, Copy)]
 pub struct TrackPick {
     /// Offset of the 6 bytes that leave the choice with no drawn track; they become a jump to the routine and filler.
     pub site: u32,
     /// Offset of the 4-byte distance of the jump a track without a red hint takes, and its new value.
     pub outline: (u32, u32),
-    /// Offset of the 2 bytes of the HunterMate's jump that refused a choice outside the picture.
+    /// Offset of the 9 bytes with which the HunterMate asked the view test about the choice; they become the question whether the clue is still drawn.
     pub mate: u32,
     pub checks: &'static [(u32, &'static str)],
 }
@@ -27,7 +27,7 @@ impl TrackPick {
     pub const KNOWN: Self = Self {
         site: 2679317,
         outline: (2679865, 263),
-        mate: 758754,
+        mate: 758745,
         checks: &[
             // the choice: its registers, the drawn list (offsets 264 and 268), the old choice (288) and the jump with no drawn track
             (
@@ -98,7 +98,7 @@ impl TrackPick {
                 "8B 4E 3C 83 B9 4C 01 00 00 07 F3 0F 11 44 24 10 F3 0F 10 43 08 F3 0F 11 44 24 14 75 0A F3 0F 10 05 @10676172 EB 11 80 BE 84 00 00 00 00 74 0E F3 0F 10 86 88 00 00 00",
             ),
             (10676172, "00 00 48 43"),
-            // the HunterMate takes the choice only if the view test passes (the jump this fix removes), then stores it (offset 1652) and sets its blink flag
+            // the HunterMate takes the choice only if the view test passes (the question this fix replaces), then stores it (offset 1652) and sets its blink flag
             (
                 758745,
                 "8B C7 E8 00 C5 1A 00 84 C0 74 0D 89 BE 74 06 00 00 81 4F 08 00 10 00 00",
@@ -186,7 +186,7 @@ impl TrackPick {
         .concat()
     }
 
-    /// Checks every place, then writes the page, the outline's jump, the jump to the routine and the HunterMate's jump; nothing is written unless every check passed.
+    /// Checks every place, then writes the page, the outline's jump, the jump to the routine and the HunterMate's question; nothing is written unless every check passed.
     pub fn apply(&self, game: &mut impl Game) -> Outcome {
         let image = game.image();
         if image == 0 {
@@ -217,13 +217,17 @@ impl TrackPick {
                     .into(),
             );
         }
-        // last: the game's own choice can be a clue with nothing drawn, which only this jump kept from the HunterMate; the routine never takes one.
-        // The view test still runs and its answer is dropped: it only reads, and nothing after it uses the answer or what it spoiled.
-        if game.write(image.wrapping_add(self.mate), &h("90 90")) {
+        // last: the game's own choice can be a clue with nothing drawn, which the view test kept from the HunterMate; the routine never takes one.
+        // `test byte [edi + 8], 4` and no operations: the choice must still be spawned (a clue can go between the choice and this look at it), and the game's own jump refuses it otherwise.
+        // Nothing jumps into these bytes, and nothing after them reads what the dropped call left in eax, ecx or edx.
+        if game.write(
+            image.wrapping_add(self.mate),
+            &h("F6 47 08 04 90 90 90 90 90"),
+        ) {
             Ok(())
         } else {
             Err(
-                "the HunterMate's jump could not be written; the writes before it are harmless"
+                "the HunterMate's question could not be written; the writes before it are harmless"
                     .into(),
             )
         }
@@ -267,7 +271,7 @@ mod tests {
                 (PAGE, KNOWN.page(IMAGE, PAGE)),
                 (IMAGE + 2679865, vec![0x07, 0x01, 0, 0]),
                 (IMAGE + KNOWN.site, jump),
-                (IMAGE + 758754, vec![0x90, 0x90]),
+                (IMAGE + 758745, h("F6 47 08 04 90 90 90 90 90")),
             ],
             game.writes
         );
