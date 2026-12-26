@@ -1016,7 +1016,7 @@ journalctl CONTAINER_NAME=web-server-1 -g 'upload of account'    # how players' 
 journalctl CONTAINER_NAME=web-web-1 | grep 'reported a failed render'
 ```
 
-The lines hold client addresses and handles: the journal is capped at **30 days and 5 GB** (the drop-in of [VPS prerequisites](#vps-prerequisites)), which holds about two weeks. Check with `journalctl --disk-usage` and `journalctl | head -1`; more than that means the drop-in is missing. Nothing printed at all: your user is not in `systemd-journal`. Caddy writes no access log, the website logs warnings and errors only.
+The lines hold client addresses and handles: the journal is capped at **30 days and 5 GB** (the drop-in of [VPS prerequisites](#vps-prerequisites)), which holds about two weeks. Never raise the 30 days: the privacy page promises them to players. Check with `journalctl --disk-usage` and `journalctl | head -1`; more than that means the drop-in is missing. Nothing printed at all: your user is not in `systemd-journal`. Caddy writes no access log, the website logs warnings and errors only.
 
 ## Error tracking
 
