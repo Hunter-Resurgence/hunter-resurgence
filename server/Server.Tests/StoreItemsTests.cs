@@ -182,7 +182,7 @@ public class StoreItemsTests : StateTestBase
     public void ASaleBackIsPaidOnlyAtTheAmountThePageShowed()
     {
         Assert.NotNull(state.WebBuy(ME, 9001, false, 1));
-        var guid = (long)Items().Single(i => (long)i.Value!["item_id"]! == 9001).Value!["guid"]!;
+        var guid = long.Parse(Items().Single(i => (long)i.Value!["item_id"]! == 9001).Value!["guid"]!.ToString());
         var em = Wallet("em");
 
         Assert.Equal("price_changed", state.WebSell(ME, guid, 39).Why);

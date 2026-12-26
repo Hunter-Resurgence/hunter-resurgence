@@ -94,7 +94,7 @@ public class CatalogTests : StateTestBase
         await using var server = await Start(Store);
         async Task<long> BundlePrice()
         {
-            var reply = await server.SendAsync("GET", "web.test", "/catalog/store", [], []);
+            var reply = await server.SendAsync("GET", "web.test", "/catalog/store", [("Cookie", $"{SignIn.SessionCookie}={state.Store.CreateWebSession(ME, TimeSpan.FromHours(1))}")]);
             return (long)JsonNode.Parse(reply.Body)!["bundles"]!.AsArray().Single(b => (long)b!["id"]! == 9)!["price"]!.AsValue().GetValue<double>();
         }
         var (clock, reload) = (state.Clock, true);
