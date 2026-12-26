@@ -1,5 +1,6 @@
 // The server's web host: the game hosts (GameApi, replay fallback) and, on localhost only, the admin API, the
 // OpenAPI documents (/openapi/game.json, /openapi/admin.json) and Swagger UI (/swagger).
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using System.Net;
@@ -598,7 +599,11 @@ public static class ServerApp
 public sealed class Loopback : IAsyncDisposable
 {
     readonly WebApplication app;
-    Reply? last;
+    readonly ConcurrentDictionary<string, Reply> replies = new();  // by the id SendAsync sent
+    long sent;
+
+    /// <summary>The header that names a request of <see cref="SendAsync"/>: with several at once, each caller gets the reply to its own.</summary>
+    const string IdHeader = "X-Loopback-Request";
 
     public HttpClient Http { get; }
 
@@ -636,7 +641,10 @@ public sealed class Loopback : IAsyncDisposable
             },
         });
         var loopback = new Loopback(app, http);
-        app.Services.GetRequiredService<RequestLog>().Replied += (_, reply) => loopback.last = reply;
+        app.Services.GetRequiredService<RequestLog>().Replied += (request, reply) =>
+        {
+            if (request.Header(IdHeader) is { } id) loopback.replies[id] = reply;
+        };
         return loopback;
     }
 
@@ -644,15 +652,16 @@ public sealed class Loopback : IAsyncDisposable
     /// replies keep their body here).</summary>
     public async Task<Reply> SendAsync(string method, string host, string pathAndQuery, IEnumerable<(string Name, string Value)>? headers = null, byte[]? body = null)
     {
-        last = null;
+        var id = Interlocked.Increment(ref sent).ToString(CultureInfo.InvariantCulture);
         var url = new Uri($"http://{host}{pathAndQuery}", new UriCreationOptions { DangerousDisablePathAndQueryCanonicalization = true });
         using var request = new HttpRequestMessage(new HttpMethod(method), url) { Content = new ByteArrayContent(body ?? []) };
+        request.Headers.Add(IdHeader, id);
         foreach (var (name, value) in headers ?? [])
             if (!request.Headers.TryAddWithoutValidation(name, value))
                 request.Content.Headers.TryAddWithoutValidation(name, value);
         using var response = await Http.SendAsync(request);
         await response.Content.ReadAsByteArrayAsync();
-        return last ?? throw new InvalidOperationException($"{method} {host}{pathAndQuery}: no game reply (HTTP {(int)response.StatusCode})");
+        return replies.TryRemove(id, out var reply) ? reply : throw new InvalidOperationException($"{method} {host}{pathAndQuery}: no game reply (HTTP {(int)response.StatusCode})");
     }
 
     /// <summary>A service of the running server (tests).</summary>
