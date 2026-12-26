@@ -1,0 +1,480 @@
+@* Under the ranking: when people hunt (hours by weekday and hour in the player's zone), all totals since the server opened as a sortable table, which species are harvested most, rare fur
+   coats and top trophies per week, and new against returning hunters. Everything under the floor of 5 hunters is left out by the server and shown as missing. *@
+@using System.Globalization
+@using Microsoft.AspNetCore.Components.Web
+@using Resurgence.Services
+
+<div class="more">
+    @if (More is not null)
+    {
+        <section aria-labelledby="hs-when">
+            <div class="hh"><h3 id="hs-when">@L["Hs.When"]</h3><p role="status">@HeatRead()</p></div>
+            <div class="heatw">
+                <div class="heat" tabindex="0" role="application" data-arrows="all" aria-label="@L["Hs.HeatLabel", HeatRead()]" @onkeydown="HeatKey" @onblur="() => cell = null" @onpointerleave="HeatLeft">
+                    <span></span>
+                    @for (var h = 0; h < 24; h++)
+                    {
+                        <span class="h @(h % 4 > 0 ? "odd" : "")">@h</span>
+                    }
+                    @for (var d = 0; d < 7; d++)
+                    {
+                        var weekday = DayName(d);
+                        <span class="d"><span class="lg">@weekday</span><span class="sh">@weekday[..Math.Min(2, weekday.Length)]</span></span>
+                        @for (var h = 0; h < 24; h++)
+                        {
+                            var k = d * 24 + h;
+                            var shade = Shade(k);
+                            <span class="c @(cell == k ? "on" : "") @(shade is null ? "gap" : shade > .47 ? "light" : "")" style="@(shade is { } t ? Mix(t) : null)" @onpointerenter="() => cell = k" @onpointerdown="() => cell = k">
+                                @if (shade is not null) { <span>@Fmt.Num(hours[k], "0")</span> }
+                            </span>
+                        }
+                    }
+                </div>
+            </div>
+            <div class="key">
+                <span>@L["Hs.Few"]</span>
+                <span class="ramp" aria-hidden="true">@foreach (var t in (double[])[0, .25, .5, .75, 1]) { <i style="@Mix(t)"></i> }</span>
+                <span>@L["Hs.Many"]</span>
+                <span>@L["Hs.Zone", ZoneText]</span>
+            </div>
+        </section>
+    }
+
+    <details>
+        <summary><h3>@L["Hs.AllFigures"]</h3></summary>
+        <div class="in">
+            <div class="tools">
+                <div class="seg" role="group" aria-label="@L["Hs.TableOf"]">
+                    <button type="button" aria-pressed="@(species ? "false" : "true")" @onclick="() => Table(false)">@L["Mis.Reserves"]</button>
+                    <button type="button" aria-pressed="@(species ? "true" : "false")" @onclick="() => Table(true)">@L["Mis.Species"]</button>
+                </div>
+                <div class="sorts">
+                    <label for="hs-sort">@L["Hs.SortBy"]</label>
+                    <select id="hs-sort" @onchange="e => Sort(int.Parse((string)e.Value!))">
+                        @foreach (var c in Columns) { <option value="@c.Index" selected="@(c.Index == by)">@c.Head</option> }
+                    </select>
+                </div>
+            </div>
+            <table class="all">
+                <thead>
+                    <tr>
+                        @foreach (var c in Columns)
+                        {
+                            <th scope="col" class="@(c.Format is null ? "" : "n")" aria-sort="@(c.Index == by ? (up ? "ascending" : "descending") : null)">
+                                <button type="button" @onclick="() => SortBy(c.Index)">@c.Head@(c.Index == by ? (up ? " ↑" : " ↓") : "")</button>
+                            </th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Sorted().Take(allRows ? int.MaxValue : 12))
+                    {
+                        <tr>
+                            <th scope="row">@if (Href(species, r.Name) is { } href) { <a href="@href">@Label(r.Name)</a> } else { @Label(r.Name) }</th>
+                            @foreach (var c in Columns.Skip(1))
+                            {
+                                <td class="@(c.Format is null ? "" : "n")">@(c.Format is null ? r.Best : Fmt.Num(r.Value(c.Index), c.Format))</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <ol class="rows">
+                @{
+                    var measure = by is > 0 and < 6 ? by : 1;
+                    var sorted = Sorted().ToList();
+                    var best = sorted.Count == 0 ? 0 : sorted.Max(r => r.Value(measure));
+                    var place = 0;
+                }
+                @foreach (var r in sorted.Take(allRows ? int.MaxValue : 12))
+                {
+                    place++;
+                    <li><HuntingRow Href="@(Href(species, r.Name) ?? "statistics")" Place="@place.ToString()" Name="@Label(r.Name)" Value="@Fmt.Num(r.Value(measure), Columns[measure].Format!)"
+                                    Share="best > 0 ? 100 * r.Value(measure) / best : 0" /></li>
+                }
+            </ol>
+            @if (!allRows && Count > 12)
+            {
+                <button type="button" class="btn-more" @onclick="() => allRows = true">@L["Hs.ShowAll", Count]</button>
+            }
+        </div>
+    </details>
+
+    @if (shares.Any(s => Last(s) is not null))
+    {
+        <details>
+            <summary><h3>@L["Hs.Shares"]</h3></summary>
+            <div class="in">
+                <p>@ShareFind()</p>
+                <p class="small" role="status">@ShareRead()</p>
+                <div class="multi" tabindex="0" role="slider" data-arrows="all" aria-label="@L["Hs.ShareChart"]" aria-valuemin="0" aria-valuemax="29" aria-valuenow="@(shareDay ?? 29)" aria-valuetext="@ShareText()"
+                     @onkeydown="e => shareDay = Arrow(e, shareDay, 30)" @onblur="() => shareDay = null" @onpointerleave='e => shareDay = e.PointerType == "mouse" ? null : shareDay'>
+                    @foreach (var s in shares)
+                    {
+                        <figure>
+                            <figcaption><span>@SpeciesName(s.Species)</span><span class="num">@Percent(shareDay is { } i ? At(s, i) : Last(s))</span></figcaption>
+                            <div class="plot">
+                                <span class="y top">@shareMax%</span><span class="y zero">0%</span>
+                                <div class="area">
+                                    <svg viewBox="0 0 29 62" preserveAspectRatio="none" aria-hidden="true">
+                                        <path class="grid" d="M0 4H29M0 58H29" />
+                                        @if (shareDay is { } at) { <path class="cross" d="@($"M{at} 4V58")" /> }
+                                        @Trend(i => At(s, i), 30, 29, v => 58 - 54 * v / shareMax, "line")
+                                    </svg>
+                                    <div class="cols">@for (var c = 0; c < 30; c++) { var col = c; <span @onpointerenter="() => shareDay = col" @onpointerdown="() => shareDay = col"></span> }</div>
+                                </div>
+                                <span class="x from">@HuntingText.ShortDay(Today.AddDays(-29))</span><span class="x to">@L["Hs.Today"]</span>
+                            </div>
+                        </figure>
+                    }
+                </div>
+            </div>
+        </details>
+    }
+
+    @if (mondays.Count > 0)
+    {
+        var ranked = Ranked().ToList();
+        <details>
+            <summary><h3>@L["Hs.Rare"]</h3></summary>
+            <div class="in">
+                <p>@RareFind(ranked)</p>
+                <div class="seg" role="group" aria-label="@L["Hs.Show"]">
+                    <button type="button" aria-pressed="@(trophies ? "false" : "true")" @onclick="() => trophies = false">@L["Hs.RareMode"]</button>
+                    <button type="button" aria-pressed="@(trophies ? "true" : "false")" @onclick="() => trophies = true">@L["Hs.TopMode"]</button>
+                </div>
+                <table class="rare">
+                    <thead><tr><th scope="col">@L["Stat.Species"]</th>@foreach (var m in mondays) { <th scope="col" class="n">@HuntingText.ShortDay(m.Monday)</th> }<th scope="col" class="n">@L["Hs.SumCol"]</th></tr></thead>
+                    <tbody>
+                        @{ var most = Math.Max(1, More!.Rare.Max(Pick)); }
+                        @foreach (var r in ranked)
+                        {
+                            <tr>
+                                <th scope="row">@SpeciesName(r.Species)</th>
+                                @foreach (var (monday, partial) in mondays)
+                                {
+                                    var n = Week(r.Species, monday);
+                                    <td class="n @(partial ? "part" : "")">@n<i style="height:@(HuntingFigures.Xy(Math.Max(2, 30d * n / most)))px"></i></td>
+                                }
+                                <td class="n">@r.Sum</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <p class="small note">@L["Hs.RareNote"]</p>
+            </div>
+        </details>
+    }
+
+    @if (More is { Hunters.Count: > 0 })
+    {
+        <details>
+            <summary><h3>@L["Hs.Newcomers"]</h3></summary>
+            <div class="in">
+                <p>@NewFind()</p>
+                <p class="small" role="status">@NewRead()</p>
+                <div class="newc" tabindex="0" role="slider" data-arrows="all" aria-label="@L["Hs.NewChart"]" aria-valuemin="0" aria-valuemax="@(people.Count - 1)" aria-valuenow="@(newDay ?? people.Count - 1)"
+                     aria-valuetext="@NewRead()" @onkeydown="e => newDay = Arrow(e, newDay, people.Count)" @onblur="() => newDay = null" @onpointerleave='e => newDay = e.PointerType == "mouse" ? null : newDay'>
+                    <div class="plot">
+                        @for (var v = 0.0; v <= newTop; v += newStep)
+                        {
+                            <span class="y" style="top:@(HuntingFigures.Xy(Y(v)))px">@Fmt.Num(v, "N0")</span>
+                        }
+                        <div class="area">
+                            <svg viewBox="@($"0 0 {Math.Max(1, people.Count - 1)} 206")" preserveAspectRatio="none" aria-hidden="true">
+                                @for (var v = 0.0; v <= newTop; v += newStep)
+                                {
+                                    <path class="@(v > 0 ? "grid" : "axis")" d="@($"M0 {HuntingFigures.Xy(Y(v))}H{Math.Max(1, people.Count - 1)}")" />
+                                }
+                                @if (newDay is { } at) { <path class="cross" d="@($"M{at} 12V206")" /> }
+                                @Trend(i => people[i].Returning, people.Count, Math.Max(1, people.Count - 1), Y, "line")
+                                @Trend(i => people[i].New, people.Count, Math.Max(1, people.Count - 1), Y, "second")
+                            </svg>
+                            <div class="cols">@for (var c = 0; c < people.Count; c++) { var col = c; <span @onpointerenter="() => newDay = col" @onpointerdown="() => newDay = col"></span> }</div>
+                            @if (LastFull(p => p.Returning) is { } back) { <span class="end" style="bottom:@(HuntingFigures.Xy(212 - Y(back)))px">@L["Hs.Returning"]</span> }
+                            @if (LastFull(p => p.New) is { } first) { <span class="end" style="bottom:@(HuntingFigures.Xy(212 - Y(first)))px">@L["Hs.New"]</span> }
+                        </div>
+                        <div class="days" aria-hidden="true">
+                            @for (var i = people.Count - 1; i >= 0; i -= 5)
+                            {
+                                <span style="left:@(HuntingFigures.Xy(100d * i / Math.Max(1, people.Count - 1)))%">@(people[i].Partial ? L["Hs.Today"] : HuntingText.ShortDay(people[i].Day))</span>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </details>
+    }
+</div>
+
+@code {
+    record Total(string Name, double GmHour, double GmHarvest, double PerHour, double Hours, int Hunters, string Best)
+    {
+        public double Value(int column) => column switch { 1 => GmHour, 2 => GmHarvest, 3 => PerHour, 4 => Hours, _ => Hunters };
+    }
+
+    [Parameter] public HuntingMore? More { get; set; }
+    [Parameter, EditorRequired] public HuntingStats Totals { get; set; } = default!;
+    /// <summary>The last day of the series, the one that is not over.</summary>
+    [Parameter] public DateOnly Today { get; set; }
+    /// <summary>The ranking's species rows.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<HuntingNowRow> Species { get; set; } = [];
+    /// <summary>A species id's translated name.</summary>
+    [Parameter, EditorRequired] public Func<int, string> SpeciesName { get; set; } = default!;
+    /// <summary>The link to the entry of a reserve or (true) a species of this English name; null: it has none.</summary>
+    [Parameter, EditorRequired] public Func<bool, string, string?> Href { get; set; } = default!;
+    [CascadingParameter(Name = "Zone")] TimeZoneInfo? Zone { get; set; }
+
+    int? cell, shareDay, newDay;
+    bool species, up, allRows, trophies;
+    int by = 1;
+
+    // worked out once per data
+    double[] hours = new double[168];
+    HashSet<int> hidden = [];
+    double least, most24;
+    int busiest;
+    List<SpeciesShare> shares = [];
+    double shareMax = 5;
+    List<(DateOnly Monday, bool Partial)> mondays = [];
+    IReadOnlyList<HunterDay> people = [];
+    double newTop = 1, newStep = 1;
+
+    protected override void OnParametersSet()
+    {
+        if (More is null) return;
+        // the server's cells are UTC, Monday 00:00 first: shifted to the player's whole hours
+        var offset = (int)Math.Round((Zone?.GetUtcOffset(DateTime.UtcNow) ?? TimeSpan.Zero).TotalHours);
+        hidden = [.. More.HiddenWeekHours.Select(k => ((k + offset) % 168 + 168) % 168)];
+        for (var k = 0; k < 168 && k < More.HoursByWeekHour.Count; k++) hours[((k + offset) % 168 + 168) % 168] = More.HoursByWeekHour[k];
+        var shown = Enumerable.Range(0, 168).Where(k => !hidden.Contains(k)).ToList();
+        (least, most24) = shown.Count == 0 ? (0, 0) : (shown.Min(k => hours[k]), shown.Max(k => hours[k]));
+        busiest = shown.Count == 0 ? -1 : shown.MaxBy(k => hours[k]);
+
+        shares = [.. More.Shares.OrderByDescending(s => Last(s) ?? 0)];
+        shareMax = Math.Max(5, Math.Ceiling(shares.SelectMany(s => s.Share).DefaultIfEmpty(0).Max(v => v ?? 0) / 5) * 5);
+        // the server leaves a week's row out when it has nothing, so a whole week may be missing
+        mondays = [];
+        if (More.Rare.Count > 0)
+            for (var monday = More.Rare.Min(r => r.Monday); monday <= More.Rare.Max(r => r.Monday); monday = monday.AddDays(7))
+                mondays.Add((monday, More.Rare.Any(r => r.Monday == monday && r.Partial)));
+        if (mondays.Count > 5) mondays.RemoveRange(0, mondays.Count - 5);
+        people = More.Hunters;
+        var most = Math.Max(1, people.Count == 0 ? 1 : people.Max(p => Math.Max(p.New ?? 0, p.Returning ?? 0))) * 1.04;
+        newStep = Math.Max(1, HuntingFigures.Step(most));
+        newTop = newStep * Math.Ceiling(most / newStep);
+    }
+
+    string Label(string name) => species ? L.Term(name) : name;
+
+    // ---- when people hunt
+
+    static string DayName(int monday) => CultureInfo.CurrentUICulture.DateTimeFormat.DayNames[(monday + 1) % 7];
+    string ZoneText => Zone?.Id ?? "UTC";
+    double? Shade(int k) => hidden.Contains(k) ? null : most24 > least ? (hours[k] - least) / (most24 - least) : 0;
+    static string Mix(double t) => $"background:color-mix(in srgb, var(--chart-line) {HuntingFigures.Xy(t * 100)}%, var(--chart-cold))";
+    string Slot(int k) => L["Hs.HeatSlot", DayName(k / 24), $"{k % 24:00}:00", $"{(k % 24 + 1) % 24:00}:00"];
+
+    string HeatRead() => cell is { } k
+        ? hidden.Contains(k) ? L["Hs.HeatHidden", Slot(k)] : L["Hs.HeatRead", Slot(k), Fmt.Num(hours[k], "0")]
+        : busiest < 0 ? "" : L["Hs.Busiest", Slot(busiest)];
+
+    void HeatKey(KeyboardEventArgs e)
+    {
+        var move = e.Key switch { "ArrowLeft" => -1, "ArrowRight" => 1, "ArrowUp" => -24, "ArrowDown" => 24, _ => 0 };
+        if (move != 0)
+        {
+            var k = cell is { } c ? c + move : Math.Max(0, busiest);
+            if (k is >= 0 and < 168) cell = k;
+        }
+        else if (e.Key == "Escape") cell = null;
+    }
+
+    void HeatLeft(PointerEventArgs e)
+    {
+        if (e.PointerType == "mouse") cell = null;
+    }
+
+    // ---- all figures
+
+    int Count => species ? Species.Count(x => x.Since is not null) : Totals.Reserves.Count;
+
+    (int Index, string Head, string? Format)[] Columns =>
+    [
+        (0, L[species ? "Stat.Species" : "Stat.Reserve"], null),
+        (1, L["Board.HuntingGmHour"], "N0"),
+        (2, L["Board.HuntingGmHarvest"], "N0"),
+        (3, L["Board.HuntingHarvestsHour"], "N1"),
+        (4, L["Board.HuntingHours"], "N0"),
+        (5, L["Board.HuntingPlayers"], "N0"),
+        .. species ? [(6, (string)L["Board.HuntingBest"], (string?)null)] : Array.Empty<(int, string, string?)>(),
+    ];
+
+    IEnumerable<Total> Sorted()
+    {
+        // a species' figures count the hours as the ranking and its timeline do; only its best reserve comes from the totals
+        var rows = species
+            ? Species.Where(s => s.Since is not null).Select(s => new Total(s.Name, s.Since!.BasePerHour ?? 0, s.Since.BasePerHarvest ?? 0, s.Since.HarvestsPerHour ?? 0, s.Since.Hours, s.Since.Hunters,
+                Totals.Species.FirstOrDefault(t => t.Species == s.Name)?.BestReserve ?? ""))
+            : Totals.Reserves.Select(r => new Total(r.Reserve, r.ComparableGmPerHour, r.ComparableGmPerHarvest, r.HarvestsPerHour, r.Hours, r.Players, ""));
+        Func<Total, string>? text = by == 0 ? r => Label(r.Name) : by == 6 ? r => r.Best : null;
+        if (text is not null) return up ? rows.OrderBy(text, StringComparer.CurrentCulture) : rows.OrderByDescending(text, StringComparer.CurrentCulture);
+        return up ? rows.OrderBy(r => r.Value(by)) : rows.OrderByDescending(r => r.Value(by));
+    }
+
+    void Table(bool ofSpecies)
+    {
+        (species, allRows) = (ofSpecies, false);
+        if (by == 6) (by, up) = (1, false);
+    }
+
+    void Sort(int column) => (by, up) = (column, column is 0 or 6);
+
+    void SortBy(int column) => (by, up) = (column, column == by ? !up : column is 0 or 6);
+
+    // ---- species shares
+
+    static double? At(SpeciesShare s, int i) => i < s.Share.Count ? s.Share[i] : null;
+
+    /// <summary>The mean of the last 7 full days (today, the last value, left out), <paramref name="back"/> weeks earlier.</summary>
+    static double? Last(SpeciesShare s, int back = 0)
+    {
+        double sum = 0;
+        var n = 0;
+        for (var i = 22 - 7 * back; i < 29 - 7 * back; i++)
+            if (At(s, i) is { } v) (sum, n) = (sum + v, n + 1);
+        return n == 0 ? null : sum / n;
+    }
+
+    static string Percent(double? v) => v is { } x ? Fmt.Num(x, "0.0") + "%" : "–";
+
+    RenderFragment ShareFind() => b =>
+    {
+        var first = shares[0];
+        var said = shares.Count < 2 ? "" : L[Last(first) / Last(shares[1]) < 1.1 ? "Hs.ShareJust" : "Hs.ShareAhead", SpeciesName(first.Species), SpeciesName(shares[1].Species)].Value;
+        var moved = shares.Where(s => Last(s) is not null && Last(s, 1) is > 0).OrderByDescending(s => Math.Abs(Last(s)!.Value / Last(s, 1)!.Value - 1)).FirstOrDefault();
+        b.AddContent(0, said + " ");
+        if (moved is null) return;
+        var p = HuntingFigures.Percent(Last(moved), Last(moved, 1))!.Value;
+        if (HuntingFigures.Direction(p) == 0) b.AddContent(1, L["Hs.AllSteady"].Value);
+        else
+        {
+            RenderFragment move = m =>
+            {
+                m.OpenComponent<HuntingMove>(0);
+                m.AddComponentParameter(1, nameof(HuntingMove.Percent), p);
+                m.CloseComponent();
+            };
+            b.AddContent(2, L.Frag("Hs.Moved", SpeciesName(moved.Species), move, Fmt.Num(Last(moved, 1)!.Value, "0.0")));
+        }
+    };
+
+    /// <summary>The share of all the other species on the day read (or in the last week).</summary>
+    string ShareRead()
+    {
+        var values = shares.Select(s => shareDay is { } i ? At(s, i) : Last(s)).ToList();
+        var rest = values.All(v => v is not null) ? Percent(Math.Max(0, 100 - values.Sum(v => v!.Value))) : "–";
+        var when = shareDay is { } d ? HuntingText.LongDay(Today.AddDays(d - 29)) + (d == 29 ? HuntingText.After(L["Hs.NotOver"]) : "") : (string)L["Hs.LastWeek"];
+        return L["Hs.ShareRead", when, Math.Max(0, Species.Count - shares.Count), rest.TrimEnd('%')];
+    }
+
+    string ShareText() => ShareRead() + " " + string.Join(", ", shares.Select(s => SpeciesName(s.Species) + " " + Percent(shareDay is { } i ? At(s, i) : Last(s))));
+
+    // ---- rare furs and top trophies
+
+    int Pick(RareWeek r) => trophies ? r.Trophies : r.Furs;
+
+    int Week(int of, DateOnly monday)
+    {
+        foreach (var r in More!.Rare)
+            if (r.Species == of && r.Monday == monday) return Pick(r);
+        return 0;
+    }
+
+    /// <summary>The eight species with the most in the full weeks.</summary>
+    IEnumerable<(int Species, int Sum)> Ranked() => More!.Rare.Select(r => r.Species).Distinct()
+        .Select(s => (Species: s, Sum: mondays.Where(m => !m.Partial).Sum(m => Week(s, m.Monday))))
+        .OrderByDescending(r => r.Sum).ThenBy(r => SpeciesName(r.Species), StringComparer.CurrentCulture).Take(8);
+
+    string RareFind(List<(int Species, int Sum)> ranked)
+    {
+        var full = mondays.Where(m => !m.Partial).Select(m => (m.Monday, Sum: More!.Rare.Where(r => r.Monday == m.Monday).Sum(Pick))).ToList();
+        if (ranked.Count == 0 || full.Count == 0) return "";
+        var best = full.MaxBy(w => w.Sum);
+        return L[trophies ? "Hs.TopFind" : "Hs.RareFind", SpeciesName(ranked[0].Species), full.Count, More!.Rare.Select(r => r.Species).Distinct().Count(), HuntingText.ShortDay(best.Monday), best.Sum];
+    }
+
+    // ---- new and returning hunters
+
+    double Y(double v) => 206 - 194 * v / newTop;
+
+    double? LastFull(Func<HunterDay, int?> of) => people.LastOrDefault(p => !p.Partial && of(p) is not null) is { } p ? of(p) : null;
+
+    string NewFind()
+    {
+        static int? Part(IEnumerable<HunterDay> days)
+        {
+            int first = 0, all = 0;
+            foreach (var d in days)
+                if (d is { New: { } n, Returning: { } r }) (first, all) = (first + n, all + n + r);
+            return all == 0 ? null : (int)Math.Round(100d * first / all);
+        }
+        var full = people.Where(p => !p.Partial).ToList();
+        return Part(full.TakeLast(7)) is { } now && Part(full.Where(p => p.New is not null).Take(7)) is { } then ? L["Hs.NewFind", now, then] : "";
+    }
+
+    string NewRead()
+    {
+        if (newDay is { } i && i < people.Count)
+        {
+            var d = people[i];
+            var day = HuntingText.LongDay(d.Day) + (d.Partial ? HuntingText.After(L["Hs.NotOver"]) : "");
+            return d is { New: { } n, Returning: { } r } ? L["Hs.NewDay", day, n, r] : day + ". " + L["Hs.HiddenDay"];
+        }
+        var week = people.Where(p => !p.Partial).TakeLast(7).Where(p => p is { New: not null, Returning: not null }).ToList();
+        return week.Count == 0 ? "" : L["Hs.NewRead", Fmt.Num(week.Average(p => p.New!.Value), "N0"), Fmt.Num(week.Average(p => p.Returning!.Value), "N0")];
+    }
+
+    // ---- shared
+
+    /// <summary>The arrow keys move from day to day; Escape ends the reading.</summary>
+    static int? Arrow(KeyboardEventArgs e, int? day, int count)
+    {
+        var i = day ?? count;
+        int? to = e.Key switch
+        {
+            "ArrowLeft" or "ArrowDown" => i - 1,
+            "ArrowRight" or "ArrowUp" => day is null ? 0 : i + 1,
+            "Home" => 0,
+            "End" => count - 1,
+            "PageUp" => i - 7,
+            "PageDown" => i + 7,
+            "Escape" => null,
+            _ => day,
+        };
+        return to is { } t ? Math.Clamp(t, 0, count - 1) : null;
+    }
+
+    /// <summary>A line of one value per day in a box <paramref name="width"/> days wide: cut at the hidden days, today (the last value) dashed with a hollow dot.</summary>
+    static RenderFragment Trend(Func<int, int?> value, int count, int width, Func<double, double> y, string kind) => Trend(i => (double?)value(i), count, width, y, kind);
+
+    static RenderFragment Trend(Func<int, double?> value, int count, int width, Func<double, double> y, string kind) => b =>
+    {
+        var full = count - 1;
+        Stroke(b, 0, kind, HuntingFigures.Path(count, i => i < full ? value(i) : null, i => i, y));
+        if (count < 1 || value(full) is not { } today) return;
+        var at = $"{width} {HuntingFigures.Xy(y(today))}";
+        if (full > 0 && value(full - 1) is { } before) Stroke(b, 10, kind + " today", $"M{full - 1} {HuntingFigures.Xy(y(before))}L{at}");
+        Stroke(b, 20, kind + " ring", "M" + at + "h0");
+        Stroke(b, 30, "hole", "M" + at + "h0");
+    };
+
+    static void Stroke(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder b, int sequence, string kind, string d)
+    {
+        if (d.Length == 0) return;
+        b.OpenElement(sequence, "path");
+        b.AddAttribute(sequence + 1, "class", kind);
+        b.AddAttribute(sequence + 2, "d", d);
+        b.CloseElement();
+    }
+}
