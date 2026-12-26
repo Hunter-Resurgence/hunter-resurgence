@@ -330,13 +330,13 @@ An image that any container uses stays, the [staging](#staging) stack's too (an 
 cd ~/web && sh rollout.sh rollback <sha of the bad release>
 ```
 
-The database stays. It worked when it ends with `rolled back from <bad> to <older>`. After a dropped connection or a cut-off, run the same command again. When it says `no rollback, nothing changed`, it also says why: deploy a version by tag (below) instead. Before the next `server-*` tag or a "Re-run" of the bad release's job, revert or fix it on `main`. Check the "Rolling back to ..." notes below for a step the older version needs.
+The database stays. It worked when it ends with `rolled back from <bad> to <older>`. After a dropped connection or a cut-off, run the same command again. When it says `no rollback, nothing changed`, it also says why. When it names a lower or an unrecorded rollback level, go back only with the database copy (below, "A failed roll-out after a schema change"); otherwise deploy a version by tag. Before the next `server-*` tag or a "Re-run" of the bad release's job, revert or fix it on `main`. Check the "Rolling back to ..." notes below for a step the older version needs.
 
 **The rollback level.** A pull request raises `deploy/rollback-level` (to one more than `main` has when it merges) when an older server must not run on the data the new one writes, and always with `Store.Version`. Change stored data in two releases: add in one, remove or reuse only after the release that stopped reading it runs on the live server.
 
 A tag of a commit from before the command records no level and takes no lock: do not run `rollback` beside its deploy.
 
-**By tag, to any older commit.** Check the older commit's [code scan](#code-scan-before-a-tag), then tag it (a commit of `main`) with the next version and push it: `git tag -a server-1.1.1 <older sha> -m "Roll back to server-1.0.0"`. The deploy rolls that commit out like any other (its image is rebuilt from the commit). A tag is never moved or reused.
+**By tag, to any older commit.** Check the older commit's [code scan](#code-scan-before-a-tag), then tag it (a commit of `main`) with the next version and push it: `git tag -a server-1.1.1 <older sha> -m "Roll back to server-1.0.0"`. The deploy rolls that commit out like any other (its image is rebuilt from the commit). It checks no rollback level. A tag is never moved or reused.
 
 **Rolling back to a commit from before the `deploy` environment (#2243):** a tag push runs the tagged commit's own `deploy.yml`, and an older one does not name the environment. Once the repository-level `DEPLOY_*` secrets are deleted, such a run reads none, ends green with the "not set" notice and deploys nothing, and the next deploy's range of changes starts at that tag, which shipped nothing. Roll back to such a commit by hand, with the command at the end of this section. That needs the commit's images to still exist (the newest 20 pushes are kept); when they are gone, put the three repository-level secrets back for that one tag run and delete them again afterwards.
 

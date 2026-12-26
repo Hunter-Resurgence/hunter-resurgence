@@ -401,10 +401,9 @@ jobs:
           tag=$(sed -n 's/^SERVER_TAG=//p' .env)
           echo "docker $* [$tag]" >> "$LOG"
           case "$*" in
+            "inspect -f {{.State"*) echo "running healthy repo:$tag";; # the look before anything changes
             "compose ps"*)
-              # before the first up -d the server that ran is healthy
-              if ! grep -q '^docker compose up -d' "$LOG"; then echo 'server running healthy'
-              elif [ "$(cat "$NOW")" -lt "$START" ]; then echo 'server running starting'
+              if [ "$(cat "$NOW")" -lt "$START" ]; then echo 'server running starting'
               elif [ -n "$AGAIN" ] && [ "$(grep -c 'compose up -d \[' "$LOG")" -ge 2 ]; then printf '%b' "$AGAIN"
               else printf '%b' "$PS"; fi;;
             "compose run"*)

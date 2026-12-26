@@ -37,14 +37,17 @@ case "$*" in
     code=$2; mode=$3; shift 4
     [ "$mode" != report ] || set -- "$folder"
     exec "$PYTHON" -c "$code" "$mode" state.db "$@";;
-  "compose up -d") : > upped; echo "\${SERVER_TAG:-$(sed -n 's/^SERVER_TAG=//p' .env)}" >> upenv; [ -z "\${UPFAIL:-}" ] || exit 1;;
+  "compose up -d") echo "\${SERVER_TAG:-$(sed -n 's/^SERVER_TAG=//p' .env)}" >> upenv; [ -z "\${UPFAIL:-}" ] || exit 1;;
   "compose ps -a"*)
-    # BEFORE: the server as a roll-out finds it, until its first up -d
-    [ -f upped ] || { printf '%b' "\${BEFORE:-server running healthy\\\\n}"; exit; }
     [ -z "\${LOADING:-}" ] || [ "$(cat now)" -ge "$LOADING" ] || { echo 'server running starting'; exit; }
     [ -z "\${AGAIN:-}" ] || [ "$(grep -c 'compose up -d \\[' log)" -lt 2 ] || PS=$AGAIN
     printf '%b' "\${PS:-web running healthy\\\\nserver running healthy\\\\ncaddy running\\\\n}";;
   "ps -aq") [ -z "\${PSFAIL:-}" ] || exit 1; awk '{print $1}' containers;;
+  # the look before anything changes: file \`look\` ("<state> <health> <version of the image>" a line, one a look, the last one repeats), else the version of .env, healthy unless DOWN
+  "inspect -f {{.State"*)
+    if [ -f look ]; then read -r state health version < look; [ "$(wc -l < look)" -le 1 ] || sed -i 1d look
+    else state=running health=healthy version=$(sed -n 's/^SERVER_TAG=//p' .env); [ -z "\${DOWN:-}" ] || { state=restarting health=unhealthy; }; fi
+    echo "$state $health $(sed -n 's/^SERVER_IMAGE=//p' .env):$version";;
   "inspect "*) awk '{print $2, $3}' containers;;
   "images "*) for a; do last=$a; done; cat "images-\${last##*-}";;
   "rmi "*)
@@ -102,7 +105,6 @@ const read = (dir, name) => readFileSync(join(dir, name), 'utf8');
 
 /** `sh deploy/rollout.sh <args>` in `dir`, the stubs first in PATH (set inside sh: a Windows sh puts its own folders in front of an inherited PATH). */
 function rollout(dir, args, env = {}) {
-  rmSync(join(dir, 'upped'), { force: true });
   const result = spawnSync('sh', ['-c', 'PATH="$PWD/bin:$PATH" exec sh "$0" "$@"', script, ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, PYTHON, ...env }, timeout: 120_000 });
   return { status: result.status, out: result.stdout + result.stderr };
 }
@@ -189,7 +191,7 @@ test('a failed roll-out removes no image and records no version', () => {
 const ups = dir => [...read(dir, 'log').matchAll(/^docker compose up -d( --no-deps server)? \[(\w*)\]$/gm)].map(m => `${m[1] ? 'server' : 'all'} ${m[2]}`);
 const restarting = 'web running healthy\\nserver restarting \\ncaddy running\\n';
 // a roll-out that finds the server of .env not running (by default it finds it healthy)
-const down = { BEFORE: restarting };
+const down = { DOWN: '1' };
 
 test('the server is recreated first, then the rest of the stack', () => {
   const dir = host({ files: images(['e', 'c']) });
@@ -469,6 +471,40 @@ test('an unlisted version takes its level from .env only when the note is about 
   const slowOne = released('e', 2, [['c', 1]], { replaced: 'e c c 1\n' });
   assert.match(job(slowOne, 'd', 2, restarting), /back to the previous images/);
   runs(slowOne, 'e', 2);
+});
+
+test('the version that runs counts, not the one .env names', () => {
+  // up -d failed, or the power went during the pull: .env names e, the container is still the one of c
+  const stale = () => released('e', 1, [['c', 1]], { replaced: 'e c c 1\n', look: 'running healthy c\n' });
+  assert.match(job(stale(), 'e', 1, restarting), /back to the previous images/);
+  const next = stale();
+  assert.match(job(next, 'd', 1, restarting), /nothing is put back[^\n]*e ran before it, but its server was not healthy[\s\S]*docker compose restart server/);
+  assert.equal(tag(next), 'd');
+});
+
+test('a server that is just starting is waited for, a minute at most', () => {
+  const look = lines => released('c', 1, [['b', 1], ['c', 1]], { look: lines });
+  const soon = look('running starting c\nrunning starting c\nrunning healthy c\n');
+  assert.match(job(soon, 'e', 1, restarting), /back to the previous images/);
+  runs(soon, 'c', 1);
+  const stuck = look('running starting c\n');
+  assert.match(job(stuck, 'e', 1, restarting), /nothing is put back/);
+  assert.equal((read(stuck, 'log').split('docker compose up -d')[0].match(/^docker inspect -f \{\{\.State/gm) ?? []).length, 13);
+});
+
+// as the live host is before the first roll-out with levels: two healthy lines of three fields, the punch-through image of an older commit, no `replaced` and no level
+test('the first roll-out over the live state goes back to the running version with its punch-through image', () => {
+  const live = () => host({ natpt: 'f', files: { ...images(['e', 'c', 'b']), versions: 'b b f\nc c f\n', 'rollback-level': '1\n' } });
+  const run = (dir, ps) => rollout(dir, ['e', 'f'], { ROLLOUT_ID: '12-1', PACE: '10', ...(ps && { PS: ps }) });
+  const healthy = live();
+  assert.equal(run(healthy).status, 0);
+  assert.match(read(healthy, '.env'), /^SERVER_LEVEL=1$/m);
+  assert.equal(read(healthy, 'versions'), 'b b f\nc c f\ne e f 1\n');
+  assert.equal(read(healthy, 'replaced'), 'e c f -\n');
+  const failing = live();
+  assert.match(run(failing, restarting).out, /back to the previous images/);
+  assert.equal(tag(failing), 'c');
+  assert.match(read(failing, '.env'), /^NATPT_TAG=f$/m);
 });
 
 test('a rollback from a release that is down does not put it back when the target fails', () => {

@@ -197,10 +197,15 @@ else
 	fi
 fi
 # The server of the version in .env as it is now, before anything changes: only a healthy one is a way back by itself. A note on an earlier roll-out could not say it: a run may have been cut off,
-# a slow server gets healthy later, an operator starts one by hand.
-server_healthy() { docker compose ps -a --format '{{.Service}} {{.State}} {{.Health}}' | grep -qx 'server running healthy'; }
+# a slow server gets healthy later, an operator starts one by hand. The container's image says which version runs: .env may name one that never started (a failed `up -d`, a power loss during the
+# pull). One that is just starting (restarted by hand, after a reboot) gets up to 60 s.
 up_now=
-if server_healthy; then up_now=1; fi
+n=0
+while :; do
+	seen=$(timeout -k 5 10 docker inspect -f '{{.State.Status}} {{with .State.Health}}{{.Status}}{{end}} {{.Config.Image}}' "$(timeout -k 5 10 docker compose ps -q server)" 2> /dev/null)
+	case $seen in "running starting "*) [ "$n" -lt 12 ] || break; n=$((n + 1)); sleep 5;; *) break;; esac
+done
+case $seen in "running healthy "*":$start_server") up_now=1;; esac
 back=$start_tags back_server=$start_server back_level=$known_level noback=
 # what the lines for the operator say about going back
 advice="the previous images only with the database copy from before the deploy when the new server migrated it"
@@ -310,6 +315,7 @@ trap 'exit 1' HUP INT TERM PIPE
 
 # the services that are not running (restarting, exited) or whose own health check says so
 bad() { docker compose ps -a --format '{{.Service}} {{.State}} {{.Health}}' | awk '$2 != "running" || $3 == "starting" || $3 == "unhealthy" {print $1}'; }
+server_healthy() { docker compose ps -a --format '{{.Service}} {{.State}} {{.Health}}' | grep -qx 'server running healthy'; }
 # Caddy answers on this host with the site's Host header and its origin certificate (not trusted here): anything but a failed dial or Caddy's 502/503/504 counts
 answers() { # host path
 	code=$(curl -ks -o /dev/null -w '%{http_code}' --max-time 5 --resolve "$1:443:127.0.0.1" "https://$1$2") || return 1
