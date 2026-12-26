@@ -152,7 +152,7 @@ public class GameSettingsServiceTests
         Assert.False(asked);
     }
 
-    // #1637: the Vulkan renderer's box is checked by default and survives a reload; checking it again after the launcher turned it off by itself clears the reason
+    // #1637: the Vulkan renderer's box is off by default and, once checked, survives a reload; checking it again after the launcher turned it off by itself clears the reason
     [Fact]
     public async Task TheVulkanRendererBoxIsOnByDefaultAndCheckingItAgainClearsTheFallbackReason()
     {

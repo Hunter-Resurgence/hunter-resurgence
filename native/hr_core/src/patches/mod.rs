@@ -284,6 +284,7 @@ pub fn apply_all(
             fix!("species_slots", slots);
             fix!("species_kin", kin);
             fix!("antler_location", location);
+            // the species fixes that did apply stay even when the content folder ends up not mounted: each is safe for the game's own species
             let mounted = skipped("content_folder").unwrap_or_else(|| match missing {
                 None => content_folder::ContentFolder::KNOWN.apply(game, folder),
                 Some(why) => Err(format!("the species fixes are not all applied: {why}")),

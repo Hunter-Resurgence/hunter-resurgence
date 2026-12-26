@@ -33,7 +33,7 @@ public readonly record struct GameMemory(long Virtual, long Private, long PeakVi
 
     [DllImport("ntdll.dll")] static extern int NtQueryInformationProcess(nint process, int kind, out Counters value, int size, nint returned);
 
-    /// <summary>The game's own start code quits (exit code 0, after a box) when this PC has less physical memory available than this (512 MB), whatever its own use; the launcher refuses such a start (<c>Launch.LowMemory</c>, #1247).</summary>
+    /// <summary>The game's own start code quits (exit code 0, after a box) when this PC has less physical memory available than this (512 MB), whatever its own use; the launcher refuses such a start (<c>Launch.LowMemory</c>, #1247). In a report: exit code 0, no game log, no Windows error event, peak private memory about 13 MB.</summary>
     public const long StartNeeds = 512L << 20;
 
     /// <summary>The physical memory Windows has available now, in bytes, as <c>GlobalMemoryStatusEx</c> says (the figure the game checks); null when Windows does not tell.</summary>

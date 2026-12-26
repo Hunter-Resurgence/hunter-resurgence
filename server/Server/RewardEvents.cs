@@ -1,6 +1,8 @@
 // The events log (`events_log`) and the one-time backfill of the base of the rewards paid before it existed (docs/server.md#reward-bases-and-events).
 // A payment's `wallet_log` row keeps its base (without any bonus) and the event that changed it; the event is a row here: a gm$ or mission bonus the operator
 // turned on, or a period without a money bonus (a seasonal event) the operator added with `admin event add`.
+// `wallet_log.base` and `bonus_event` let the income of a period with an event be compared with one without, so every multiplied payment passes both.
+// A harvest whose gm$ rounds to 0 has no payment row (unless a harvest check refused it), so a period counts fewer payments than harvests; the totals are over the payments.
 using System.Globalization;
 using System.Text.Json.Nodes;
 
