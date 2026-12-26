@@ -18,6 +18,17 @@
 .items li { margin-right: 10px; }
 .items a, .items ::deep a, .items ::deep span { color: #fff; letter-spacing: var(--ls-menu); text-transform: uppercase; text-shadow: 0 1px 2px #666; transition: color var(--t-fast) var(--ease); }
 .items a:hover, .items ::deep a:hover, .items a.active { color: var(--accent); }
+.items .sub { position: relative; }
+.items .sub button { padding: 0; border: 0; background: none; color: #fff; font: inherit; letter-spacing: var(--ls-menu); text-transform: uppercase; text-shadow: 0 1px 2px #666; white-space: nowrap; cursor: default; transition: color var(--t-fast) var(--ease); }
+.items .sub button.active, .items .sub:hover button { color: var(--accent); }
+.items .sub button ::deep .icon { color: inherit; font-size: 13px; letter-spacing: 0; vertical-align: -1px; }
+.items .sub ul { visibility: hidden; opacity: 0; transform: translateY(-4px); position: absolute; top: 100%; inset-inline-start: -14px; z-index: 200; min-width: 200px; margin: 0; padding: 5px 0; list-style: none; background: var(--surface-4); border-radius: var(--r-2); box-shadow: 0 5px 14px rgba(0, 0, 0, .6); line-height: 40px; transition: opacity var(--t-base) var(--ease), transform var(--t-base) var(--ease), visibility var(--t-base); }
+/* not :focus-within: a link clicked with the mouse keeps the focus, and the list would stay over the next page */
+.items .sub:hover ul, .items .sub button:focus + ul { visibility: visible; opacity: 1; transform: none; }
+.items .sub:has(:focus-visible) ul { visibility: visible; opacity: 1; transform: none; }
+.items .sub ul li { margin: 0; }
+.items .sub ul a { display: block; padding: 0 14px; }
+.items .sub ul a:focus-visible { outline-offset: -2px; }
 .hunt .icon, .hunt-now .icon, .hunt ::deep .icon { font-size: 17px; vertical-align: -3px; }
 .in-bar { min-height: 55px; margin-top: 0; border-radius: 0; background: #000; font-size: 18px; }
 .in-bar .hunt-now { margin-left: 10px; }
@@ -58,5 +69,9 @@
     .web .menu .items li { margin: 0; }
     .web .items a, .web .items ::deep a, .web .items .item { display: block; padding: 0 16px; }
     .web .items a:focus-visible { outline-offset: -2px; }
+    .web .items .sub button { padding: 0 16px; line-height: 44px; }
+    .web .items .sub button ::deep .icon { display: none; }
+    .web .items .sub ul { visibility: visible; opacity: 1; transform: none; position: static; padding: 0; background: none; box-shadow: none; line-height: 44px; }
+    .web .items .sub ul a { padding-inline-start: 32px; }
     .web .items .locked .tip { top: 0; inset-inline-end: 8px; max-width: 60%; white-space: normal; }
 }

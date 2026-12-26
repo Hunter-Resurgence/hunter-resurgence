@@ -30,18 +30,19 @@ public sealed partial class State
     static readonly (string Kind, string Summary)[] OtherRewards =
         [("mission", "gm$ reward"), ("community", "gm$ community reward"), ("daily", "Reward for Daily Mission"), ("dog", "Dog level reward.")];
 
-    sealed record ServerHunt(long Id, long? Reserve, double Seconds, bool NoHeartbeat);
+    sealed record ServerHunt(long Id, long? Reserve, double Start, double Seconds, bool NoHeartbeat);
 
     /// <summary>The account's hunts made here since <see cref="PlaytimeSince"/>. A hunt's seconds: a closed one from its start to its end, an open one from its start to its last heartbeat (so far: the stale close
-    /// ends a hunt that stopped beating, and one that never got a heartbeat is closed at its start after <see cref="State.NoHeartbeatTimeout"/>, so "until now" would grow until then); a hunt with no heartbeat after its start counts 0 rather than a guess.</summary>
-    List<ServerHunt> ServerHunts(Db con, bool others = false) =>
-        [.. con.Rows("SELECT id, reserve, start_ts, end_ts, last_seen FROM expeditions WHERE account_id = $a AND start_ts >= ?" + (others && con.Filtering ? " AND shadowed IS NOT 1" : ""), PlaytimeSince).Select(r =>
+    /// ends a hunt that stopped beating, and one that never got a heartbeat is closed at its start after <see cref="State.NoHeartbeatTimeout"/>, so "until now" would grow until then); a hunt with no heartbeat after its start counts 0 rather than a guess.
+    /// <paramref name="endingFrom"/>: only the hunts still open or closed at or after that time.</summary>
+    List<ServerHunt> ServerHunts(Db con, bool others = false, double endingFrom = 0) =>
+        [.. con.Rows("SELECT id, reserve, start_ts, end_ts, last_seen FROM expeditions WHERE account_id = $a AND start_ts >= ? AND (end_ts IS NULL OR end_ts >= ?)" + (others && con.Filtering ? " AND shadowed IS NOT 1" : ""), PlaytimeSince, endingFrom).Select(r =>
         {
             var start = Convert.ToDouble(r[2]);
             var open = r[3] is DBNull;
             var seen = r[4] is not DBNull;
             var seconds = open ? seen ? Convert.ToDouble(r[4]) - start : 0 : seen ? Convert.ToDouble(r[3]) - start : 0;
-            return new ServerHunt((long)r[0], r[1] is long reserve ? reserve : null, Math.Max(0, seconds), !open && !seen);
+            return new ServerHunt((long)r[0], r[1] is long reserve ? reserve : null, start, Math.Max(0, seconds), !open && !seen);
         })];
 
     /// <summary>The seconds the account hunted on this server since <see cref="PlaytimeSince"/> (`huntSecondsHere`); the open hunt up to its last heartbeat.</summary>
