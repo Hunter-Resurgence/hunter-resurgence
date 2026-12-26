@@ -158,14 +158,14 @@ public sealed class SessionGuard(Store store, Func<long> now)
         bool DataEndpoint = true, bool Navigation = false, string? Bound = null, bool Data = false);
 
     /// <summary>The paths of the data routes (what a browser never asks the server for; its own routes are exempt): `/hunters/*` but the organ pictures, `/leaderboards/*`, `/account/*`, `/catalog/*`,
-    /// `/stats/hunting`, `/auth/me`, `/auth/launch`, `/auth/lodge_join` and `/auth/species_content`. The three content routes are data routes too while `content_sign_in` is on (<see cref="ContentApi.SessionGuarded"/>).</summary>
+    /// `/stats/hunting/*`, `/auth/me`, `/auth/launch`, `/auth/lodge_join` and `/auth/species_content`. The three content routes are data routes too while `content_sign_in` is on (<see cref="ContentApi.SessionGuarded"/>).</summary>
     public static bool IsDataRoute(string path)
     {
         path = path.TrimEnd('/');  // routing takes `/auth/me/` for `/auth/me`
         static bool Under(string path, string root) => path.StartsWith(root, StringComparison.OrdinalIgnoreCase) && (path.Length == root.Length || path[root.Length] == '/');
         return Under(path, "/hunters") ? !path.StartsWith("/hunters/_organs/", StringComparison.OrdinalIgnoreCase)
             : Under(path, "/leaderboards") || Under(path, "/account") || Under(path, "/catalog")
-              || path.Equals("/stats/hunting", StringComparison.OrdinalIgnoreCase) || path.Equals("/auth/me", StringComparison.OrdinalIgnoreCase)
+              || Under(path, "/stats/hunting") || path.Equals("/auth/me", StringComparison.OrdinalIgnoreCase)
               || path.Equals("/auth/launch", StringComparison.OrdinalIgnoreCase) || path.Equals("/auth/lodge_join", StringComparison.OrdinalIgnoreCase) || path.Equals("/auth/species_content", StringComparison.OrdinalIgnoreCase);
     }
 
