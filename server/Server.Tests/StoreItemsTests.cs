@@ -181,6 +181,8 @@ public class StoreItemsTests : StateTestBase
     [Fact]
     public void ASaleBackIsPaidOnlyAtTheAmountThePageShowed()
     {
+        using (var con = state.Store.Open(ME))
+            con.Exec("UPDATE expeditions SET end_ts = start_ts WHERE account_id = $a");
         Assert.NotNull(state.WebBuy(ME, 9001, false, 1));
         var guid = long.Parse(Items().Single(i => (long)i.Value!["item_id"]! == 9001).Value!["guid"]!.ToString());
         var em = Wallet("em");
