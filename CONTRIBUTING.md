@@ -22,7 +22,7 @@ These rules are for the pages of `docs/`, except the decision records (`docs/adr
 - A choice between real alternatives gets a decision record in `docs/adr/`. A later change of mind gets a new record, and the old one only gains a note that names it.
 - A pull request changes a page only when a person must do or know something different. When a change makes a sentence there wrong and nobody needs it, delete the sentence.
 
-The large component pages (`docs/server.md` and others) are older than these rules and are being cut down to them. Before deleting text there, move a reason found nowhere else into a comment beside the code.
+Before deleting text from a page, move a reason found nowhere else into a comment beside the code.
 
 ## Settings files
 

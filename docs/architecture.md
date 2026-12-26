@@ -54,7 +54,7 @@ flowchart LR
 
 - **The files of the game's install are never changed**: fixes are applied in memory, so Steam's file check stays clean. What the launcher does add or move in the game folder is listed in [what it promises](launcher.md#what-it-promises).
 - **No game files or game data in the repository**, and the game is named only where the [rules](../CONTRIBUTING.md#rules) allow it.
-- **The website, the launcher and the anti-cheat service never open the database**: they go through the server, the one place that decides what a player may see or change.
+- **The website, the launcher and the anti-cheat service never open the database.** The website and the launcher ask the server, which decides what a player may see or change; the service gets only what the server sends it.
 - **The server is complete without the anti-cheat service.** The calls go only from the server to the service, and an unreachable service never stops a player's start or heartbeat ([why](adr/0013-a-closed-anti-cheat-service-beside-the-server.md)).
 - **Content packages and payloads are used only when signed**: the launcher takes a content package only with the operator's signature, made offline, and the native DLL runs a payload only with a signature that matches the key built into the release.
 
