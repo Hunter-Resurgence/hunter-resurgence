@@ -109,7 +109,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     public const string NoCrashReports = "-nosentry";
 
     /// <summary>Chromium switches for the game's embedded browser: four that ask it not to run its background services and <c>--no-pings</c> (issue #1132; whether its requests to Google stop was not shown), and <c>--disable-quic</c> (issue #1324):
-    /// the in-game pages come through the server's CDN, which offers HTTP/3 (QUIC, over UDP); with it a path that drops or delays UDP is suspected of holding a page's load for seconds (the black screen) and ending it as failed (the game's "Error!" page). Not proven; without QUIC the browser uses TCP.</summary>
+    /// the in-game pages come through the server's CDN, which offers HTTP/3 (QUIC, over UDP); with it a path that drops or delays UDP is suspected of holding a page's load for seconds (the black screen) and ending it as failed (the game's "Error!" page). Not proven; without QUIC the browser uses TCP. <c>--disable-features=DnsOverHttps</c> is not among them: the game's browser drops it.</summary>
     public const string BrowserSwitches = "--disable-background-networking --disable-component-update --disable-sync --disable-client-side-phishing-detection --no-pings --disable-quic";
 
     public bool JoinsLodges => lodges;
@@ -346,6 +346,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     /// What Steam's first-time setup installs for the 32-bit game, from the first redist folder that has any (<c>_CommonRedist</c> or <c>redist</c> in the game folder, else Steam's shared <c>_CommonRedist</c> beside the
     /// game's library folder), in this order and only the ones present: Visual C++ 2010 and 2005 (<c>vcredist/&lt;year&gt;/vcredist_x86.exe</c>), then DirectX's <c>DirectX/*/DXSETUP.exe</c>. Never the x64, 2012 or 2022 ones
     /// (the game ships the 2015-2022 DLLs). <c>/passive</c> (progress, no questions) is the 2010 installer's documented switch, <c>/silent</c> DXSETUP's; the 2005 installer has no switch that keeps its progress.
+    /// Offered because the launcher starts the exe itself, so Steam's first-time setup never runs for a new install. The 32-bit exe imports Visual C++ 2010 and DirectX June 2010, the game's python DLL Visual C++ 2005.
     /// </summary>
     internal static IReadOnlyList<(string File, string Args)> Runtimes(string folder)
     {
@@ -850,7 +851,8 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
             if (dir is not null) _ = GameLog.TidyLater(dir, log);
             var ahead = early && code == 0 && !router ? clock?.Ahead : null;
             // a direct session that did not connect, early or not: the player is told whether the server answers the launcher or not. A hunt the network ended (#1662) is told as a connect that timed out,
-            // but only when the server answers the launcher: a server that hangs ends every hunt the same way
+            // but only when the server answers the launcher: a server that hangs ends every hunt the same way. It is asked only after the game exited, so a server that hung and answers again by then still gives the network advice.
+            // A connect time-out gets that advice without asking: the launcher goes through the same CDN, so a network that blocks it stops both, and a server that is down refuses or answers 5xx
             var directOutcome = verdict?.Lost == true ? await direct!.ReachAsync() ? "timeout" : "offline"
                 : verdict?.Connected != false ? null : verdict.Cut ? "cut" : verdict.TimedOut ? "timeout" : await direct!.ReachAsync() ? "online" : "offline";
             if (verdict?.Lost == true) log?.LogWarning("The hunt ended on the game's heartbeat failure ({Seconds} s): {Outcome}", (int)elapsed.TotalSeconds,
@@ -955,7 +957,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or ObjectDisposedException) { }
     }
 
-    /// <summary>The key of the text for a start that failed with this Windows error (0: none known): 740 (<c>ERROR_ELEVATION_REQUIRED</c>) is the exe's compatibility setting "Run this program as an administrator".</summary>
+    /// <summary>The key of the text for a start that failed with this Windows error (0: none known): 740 (<c>ERROR_ELEVATION_REQUIRED</c>) is the exe's compatibility setting "Run this program as an administrator". Only the launcher meets it: Steam starts the game through the Windows shell, which asks for the rights.</summary>
     internal static string StartFailure(int windowsError) => windowsError == ElevationRequired ? "Launch.StartElevation" : "Launch.StartFailed";
 
     internal const int ElevationRequired = 740;
@@ -980,7 +982,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     internal static bool StartUpFailure(bool windowless, bool early, string? cause, int? code, bool router, bool closedByLauncher) =>
         !closedByLauncher && !router && (windowless || early && cause is "crash" or "graphics" && code is not (1 or HungWindow or SteamMissing));
 
-    /// <summary>The cause of one of the game's own start-up exit codes (docs/launcher.md, "The game's own exit codes"), judged whatever the run time; null for any other code (16003 and 16010 included).</summary>
+    /// <summary>The cause of one of the game's own start-up exit codes (docs/launcher.md, "The game's own exit codes"), judged whatever the run time; null for any other code (16003 and 16010 included). 16001: a connect reply with an empty account handle. 16002: any other failed connect (HTTP status outside 200 to 399, a reply that is not JSON, a non-zero <c>err</c>). 16003: the game's Windows version check. 16004: started without launch arguments, or a <c>connect</c> URL whose host is not one of the game's own (started by hand, or the host patch not in place). 16009: no Direct3D 9 query; 16011: no Direct3D 9 device on the first adapter. The game never uses 16005, 16006, 16012 and above; a JSON value of the wrong type in a server reply has no code (an unhandled error, a crash).</summary>
     internal static string? OwnCause(int code) => code switch
     {
         16001 => "session",
@@ -1189,7 +1191,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         });
     }
 
-    /// <summary>Watches a client started with Steam for <c>quitWithin</c> (5 s) or until its window shows: its exit code when it quit, else null.</summary>
+    /// <summary>Watches a client started with Steam for <c>quitWithin</c> (5 s) or until its window shows: its exit code when it quit, else null. With <c>/steam</c> the client quits (16010) before it opens a window when Steam does not come up, so a window or the time passed proves it did not refuse.</summary>
     int? QuitEarly(GameProcess game)
     {
         var step = poll ?? TimeSpan.FromSeconds(1);

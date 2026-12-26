@@ -1,6 +1,7 @@
 // How the content packages are read (docs/server.md#content-packages): per UTC day, list reads and file downloads with a valid session, with a session cookie that is none and
 // without one. Numbers only: no account, no address, no file name. Counted in memory and added to `content_days` once a minute and at the stop, so no request writes the database.
 // `admin content-counts` reads them.
+// Reading the numbers (they decide `content_sign_in`): list reads are far more than hunt starts, since an open launcher reads the list about every 10 minutes (`ContentBackground`, `every`).
 namespace Resurgence.Server;
 
 /// <summary>The three numbers of one kind of read on one day.</summary>
@@ -14,6 +15,8 @@ public sealed class ContentCounts(State state)
     public enum Read { List, File }
 
     /// <summary>Who asked: a valid session, a session cookie that is none (unknown, expired, of a banned or locked account), or no session cookie.</summary>
+    // Not counted: a request the session guard answers itself. A session the guard refused but let through without its cookie counts as `none`; a partial download counts its `.blocks`
+    // file, not the later ranges. Refused requests are counted.
     public enum Session { SignedIn, Stale, None }
 
     public const int KeepDays = 90;

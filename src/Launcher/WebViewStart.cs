@@ -21,7 +21,7 @@ public static class WebViewStart
     /// <summary>The browser argument of the restart without hardware acceleration.</summary>
     public const string NoGpuArgument = "--disable-gpu";
 
-    /// <summary>How long the page has to load (its first successful navigation) before the launcher asks about the restart.</summary>
+    /// <summary>How long the page has to load (its first successful navigation) before the launcher asks about the restart. Only a navigation is seen: a page that loaded but is drawn black is not detected.</summary>
     public static readonly TimeSpan LoadTimeout = TimeSpan.FromSeconds(20);
 
     /// <summary><c>Busy</c>: the start failed with ERROR_INVALID_STATE, an older browser process still holds the user data folder with other arguments; it goes away by itself, so the control is built once more, never the download page.</summary>

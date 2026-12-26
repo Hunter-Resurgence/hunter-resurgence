@@ -1,6 +1,7 @@
 // The harvest checks (#1975, docs/server.md#harvest-checks): each harvest the heartbeat stores is checked against the catalogue's and the operator's bounds before it counts. A failed check flags the harvest
 // (`harvest_flags`): it stays the player's, paid and listed, but no board, competition, campaign or mission counts it until the operator clears it (`admin harvest-flags --clear`). Under `refuse`, an impossible value
 // (a negative weight, score or distance, a harvest outside any hunt, the same animal twice) is refused: no gm$ and nothing counts. A flagged pickup is listed for the operator only.
+// The hunterscore, the hunt statistics and the challenges still count a flagged harvest on purpose: they are the player's own record, with no prize.
 using System.Globalization;
 using System.Text.Json.Nodes;
 
@@ -18,6 +19,8 @@ public delegate bool HarvestCheck(Db con, JsonObject e3, long killId, JsonObject
 public sealed class HarvestRules(JsonObject json)
 {
     public static readonly string[] Checks = ["range", "distance", "hits", "timing", "duplicates", "pickups"];
+    // `hits` is off because it compares the shot with the items owned now: a dry run on live data flagged 1,043 harvests, 1,037 only for a weapon no longer owned, so it would flag honest players who sold one.
+    // `duplicates` refuses, unlike the others: a double harvest is usually the game sending the same one again, and under `flag` the copy is paid a second time.
     static readonly Dictionary<string, string> Defaults = new() { ["range"] = "flag", ["distance"] = "flag", ["hits"] = "off", ["timing"] = "flag", ["duplicates"] = "refuse", ["pickups"] = "flag" };
     static readonly string[] Ceilings = ["max_hits", "harvests_per_hunt", "harvests_per_hour"];
 
@@ -92,7 +95,9 @@ public sealed partial class State
 
     /// <summary>What the checks find wrong with a harvest: its event 3 (row `eventId`, received at `now`), its page (weight in grams, score, species, gender), the row of its own sighting (null: none) and its hits (rows).
     /// Only the checks `on` accepts are made. The hits' weapon and ammunition are compared with the account's items as they are now. `credited`: a harvest another member made of this account's animal
-    /// (<see cref="TryCredit"/>): it is judged against this account's hunt, which a stale close may have ended while the credit window was still open, so it is never late.</summary>
+    /// (<see cref="TryCredit"/>): it is judged against this account's hunt, which a stale close may have ended while the credit window was still open, so it is never late.
+    /// Two checks were tried on a copy of the live database and dropped as false alarms: the variants' minimum and maximum score (22 real scores just past a tier edge, most under 0.4 points, the largest 3.2 on a tier of 20 to 140)
+    /// and the animal's spawn against the hunt's start (9 animals seen before the hunt's first event).</summary>
     internal List<Finding> JudgeHarvest(Db con, HarvestRules rules, Func<string, bool> on, long eventId, double? now, JsonObject e3, JsonObject page, long? sighting, List<(long Id, JsonObject Body)> hits,
                                         bool credited = false)
     {
@@ -156,7 +161,8 @@ public sealed partial class State
     HashSet<long>? placed;
 
     /// <summary>What is wrong with a pickup of `type`: a type the connect reply does not place. Null when nothing is, or the connect lists no collectables. The connect reply's collectables are the
-    /// install's connect sample's (<see cref="ConnectReply"/> adds none), so the sample is every hunt's list. No count is checked: `count_per_area` is per area, and a hunt crosses many.</summary>
+    /// install's connect sample's (<see cref="ConnectReply"/> adds none), so the sample is every hunt's list. No count is checked: `count_per_area` is per area, and a hunt crosses many.
+    /// Body parts are not checked, nor a pickup's id (the connect's gamezones are not reserve ids). A package that places a new kind of collectable must add it to the install's connect sample, or every pickup of it is flagged.</summary>
     Finding? JudgePickup(long type)
     {
         placed ??= [.. (G(connect, "collectables", null) as JsonArray ?? []).OfType<JsonObject>().Where(c => Py.IsNum(c["id"])).Select(c => Py.L(c["id"]))];
@@ -210,7 +216,8 @@ public sealed partial class State
     }
 
     /// <summary>`admin harvest-flags --clear|--void <account> <kill>`: the operator's decision on a flagged kill. Cleared, it counts again (boards, competitions, campaign at once; the missions it meets are finished now,
-    /// the daily mission when the harvest is of today, the community missions of the running event); voided, it stays out for good. A refused harvest that is cleared counts the same, its gm$ stay unpaid. Returns the line to print, or the error.</summary>
+    /// the daily mission when the harvest is of today, the community missions of the running event); voided, it stays out for good. A refused harvest that is cleared counts the same, its gm$ stay unpaid. Returns the line to print, or the error.
+    /// Known limit: a member who picked up a harvest credited to another shooter gets no progress from a clear, as his harvest objectives count only live.</summary>
     public (bool Ok, string Line) HarvestFlagDecide(string who, long kill, bool clear)
     {
         if (AdminApi.ResolveAccount(this, who) is not { } account) return (false, $"no account {who}");

@@ -4,7 +4,7 @@ using System.Windows.Threading;
 
 namespace Resurgence.Launcher;
 
-/// <summary>"Are you sure you want to close the launcher and the game?": Yes stays disabled for <see cref="Delay"/> with its countdown in the label, No is the default, Escape and the × answer No. The clock is the seam: a test hands in its own.</summary>
+/// <summary>"Are you sure you want to close the launcher and the game?": Yes stays disabled for <see cref="Delay"/> with its countdown in the label, No is the default, Escape and the × answer No. The clock is the seam: a test hands in its own. A window of its own because a message box cannot disable a button; the delay keeps a double click, Enter or Space from closing the game by accident.</summary>
 public partial class CloseDialog : Window
 {
     public static readonly TimeSpan Delay = TimeSpan.FromSeconds(3);

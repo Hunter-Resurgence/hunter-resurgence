@@ -5,6 +5,7 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 /// The one call of the function that adds them is pointed at a routine in a page of the game's memory: it counts the own items, makes the call, and when items were appended and another player stays in the hunt, sends them with the message the game sends after a purchase (reliable and in order, so that a slot change cannot overtake it).
 /// The items are sent from the old count, so skipped (unknown) ids shift nothing and the order is that of the own list; when nothing was appended, nothing is sent.
 /// The receivers need no change. Every place is checked before anything is written; on any other exe or any other value nothing is written.
+/// Not covered: a purchase and a box announcement at once on a bad connection can arrive swapped, and a player joining at the moment of a box save misses it, as he does a purchase.
 #[derive(Debug, Clone, Copy)]
 pub struct BoxAnnounce {
     /// The call of the function that adds the items.

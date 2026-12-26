@@ -6,6 +6,10 @@ namespace Resurgence.Server;
 
 public static class NewsCommand
 {
+    // Make a picture 805x380: it is stored as given (nothing is resized), the carousel crops it to fill the slide, and the preview is the same picture at 175x95 (cropped to a shorter box with 5 or more posts).
+    // A file the command reads must be reachable by the process: inside the container that is /srv (the operator's folder, read-only), or pipe the body in:
+    // cd ~/web && docker compose exec -T server dotnet server.dll admin news add --title "..." --body-file - --pin < post.md
+    // With --discord use an https link: the Discord embed leaves a link:<key> out unless the server's settings have `link_<key>`.
     public const string Usage = """
         Usage: admin news add --title "…" --body-file post.md [--link URL --link-text "…"] [--picture file.jpg | --picture-slot name] [--at ISO] [--until ISO] [--pin] [--discord]
                admin news list

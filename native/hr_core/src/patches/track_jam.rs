@@ -9,6 +9,7 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 /// and with room for all they stay 25 and 30 m. Clues without ground marks (droppings) always keep 25 and 30 m. No track is removed here: what is not drawn is the game's own "too far away" case.
 /// The routine runs in the clue update only (one thread), touches its own page and reads the game's records; it changes no register the game uses but the one the replaced instruction loads.
 /// Every value is checked before anything is written. The order of the writes keeps every first part harmless: the page, then the drop distance's address (the page holds the game's 30 m until the routine runs), then the jump.
+/// On arriving in a crowd by vehicle or fast travel most tracks can blink for a few seconds (without `lost_track` many are deleted then). Above about 600 wanted marks the game's 64 red hints are all in use, so many drawn tracks have none.
 #[derive(Debug, Clone, Copy)]
 pub struct TrackJam {
     /// Offset of the 8 bytes that load the draw distance; they become a jump to the routine and filler.
@@ -23,6 +24,8 @@ pub struct TrackJam {
 }
 
 /// The places the routine hands out, of the pool's 600.
+/// Wounded and followed tracks keep the full 25 m only up to about a hundred such footprint tracks within 30 m; above that other animals' tracks are not drawn at all. Two exceptions to "with few tracks nothing changes" were accepted:
+/// with 516 to 576 marks wanted within 25 m the outermost tracks (22 to 25 m) are drawn a little less often, and a lone track can be gone with a second one for a frame or two as that appears.
 const BUDGET: u32 = 582;
 /// The page: the routine's numbers, then the routine at this offset.
 const CODE: u32 = 1024;
@@ -130,6 +133,7 @@ impl TrackJam {
             &at(16),
             &h("8B 56 38 85 D2 74 23"),
             // wounded (it bled), or the animal the player follows: the first count and its distances
+        // an animal is wounded only in the game of the player who hit it: a partner's tracks of it come first once he follows it
             &h("83 BA 34 12 00 00 00 75 10 52 8B 0D"),
             &at(36),
             &h("85 C9 5A 74 0E 39 CA 75 0A B8"),

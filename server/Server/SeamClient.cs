@@ -1,5 +1,6 @@
 // The calls to the anti-cheat service, a separate program the operator runs beside the server (docs/server.md#anti-cheat-service): every limit and time of the calls, the three settings, the signed
 // client, and the keyed values a call carries in place of a player, a launch or a hunt. The server passes bytes and a few facts and reads none of the bytes.
+// Contract with the service: bytes are base64, and reply fields this server does not know are ignored, so probably the service may add fields first.
 using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
@@ -53,7 +54,8 @@ public static class SeamLimits
     public const int SecretBytes = 32;
 }
 
-/// <summary>The settings `attestation`, `attestation_service`, `attestation_service_secret_file` and `attestation_keep_days`, read at the start only.</summary>
+/// <summary>The settings `attestation`, `attestation_service`, `attestation_service_secret_file` and `attestation_keep_days`: their values take effect at the start only. <see cref="Parse"/> still runs, secret file included, at every reload of
+/// the settings, so while `attestation` is on with an address a missing, unreadable or short secret file blocks every other settings edit too (the log names the key) and the next start fails.</summary>
 public static class SeamSettings
 {
     public const string Mode = "attestation", Service = "attestation_service", SecretFile = "attestation_service_secret_file";

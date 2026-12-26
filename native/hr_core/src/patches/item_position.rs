@@ -4,6 +4,7 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 /// placing the item in the world writes past the end and then reads address 0; the list of slot changes and the setting of one item's slot (an item moved, a feeder's state) write past the end; asking an item's id (a baited animal hit, the position out of the animal's state) reads past the end.
 /// Each is pointed at a routine in a page of the game's memory that leaves such a position out: the item is not placed, or that one slot is not set, or the id is empty, which its one caller finds no feeder for; positions inside the list go the game's way. (The weapon's name in the shot line is part of `shot_weapon_name`.)
 /// The routines keep the registers and the stack the game relies on; every place is checked before anything is written; on any other exe or any other value nothing is written.
+/// Only positions past the end are stopped: one inside a shifted list still names another item (a wrong item or name, missing clothes), which only `box_announce` in that player's game prevents.
 #[derive(Debug, Clone, Copy)]
 pub struct ItemPosition {
     pub place: u32,

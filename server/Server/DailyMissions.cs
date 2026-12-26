@@ -31,6 +31,7 @@ public sealed partial class State
 
     /// <summary>The facts file's templates as missions whose objectives are read by the same rules as the catalogue's (their ids are 1, 2, ... in order). A template
     /// with an objective that is no harvest, spot or clue, or that names no species of the catalogue, would never complete or accept any animal: it is left out and logged.</summary>
+    // Known limit: a daily mission is not reset by a new hunt, so an objective that says `in the same hunt` (template 381) counts in either order and from any hunt of the day, less strictly than its text says.
     void LoadDailyMissions(Func<string, Rule> ruleOf)
     {
         if (facts.DailyCycle.Length == 0)
@@ -64,6 +65,8 @@ public sealed partial class State
 
     /// <summary>The account's pool of a difficulty on `today`: while an event runs, its templates alone (#2027); else, or when it has none of that difficulty for the account, the year-round ones. A template that `needs_content` is in only for an
     /// account with a game that has the event's content and that plays events (without the switch the event's animals do not spawn, <see cref="PlaysEvent"/>). No template is in it whose coat the game's content version does not show (<see cref="Facts.NeededVersion"/>).</summary>
+    // The content is what the newest launch reported: an account that reads its daily before that launch has reported gets a template without event content, and the pick stays for the day
+    // (so two players can differ on an event day).
     List<Daily> DailyPool(Db con, DateOnly today, long difficulty)
     {
         var configured = Seasonal;
@@ -89,7 +92,7 @@ public sealed partial class State
 
     /// <summary>A new account's row, or a restored one's: `is_frozen` and `broken_streak_info` of the saved calendar (`extras`) as they were, and while frozen the
     /// date it showed (so the mission stays the one shown); a streak's length is not in a backup, so it starts at the first day, and without a saved calendar the
-    /// account is frozen until it activates. `days` are the days already counted here (a restore keeps them).</summary>
+    /// row is frozen, and <see cref="DailyState"/> starts it by itself at once, there being no broken streak to resume. `days` are the days already counted here (a restore keeps them).</summary>
     static JsonObject NewDaily(Db con, DateOnly today, JsonObject? kept)
     {
         var saved = con.Scalar("SELECT body FROM extras WHERE account_id = $a AND path = ?", DailyPath) is string text ? JsonNode.Parse(text) as JsonObject : null;
@@ -138,6 +141,8 @@ public sealed partial class State
     /// before it: it pays nothing and counts for nothing, and the streak goes on from the day after it. Else a day that ends without its mission completed, or a date skipped,
     /// breaks the streak (its length is kept) and freezes the account, which waits for the player; a streak that had no day done has nothing to keep and starts again by itself. A row without `frozen` (a restore keeps only `days` and `events`)
     /// is made again. `before`: the event being stored, which a start at it still counts. Call inside a transaction.</summary>
+    // A broken streak freezes the calendar, as on the original, so a player does not start a new streak by accident and lose the chance to resume the broken one (the original's page
+    // offered Resume Streak only while it was frozen).
     JsonObject DailyState(Db con, double? at = null, long? before = null)
     {
         var today = DayOf(at ?? Clock());
@@ -302,6 +307,7 @@ public sealed partial class State
     }
 
     /// <summary>`finished` objectives of the row's mission are stored; when they are all, the day is completed: its gm$ are paid (update 15 and a wallet row), the game is told (update 17) and the day is counted.</summary>
+    // Update 17 only makes the client count the day for its achievements; the original showed the player nothing for it, and no saved reply shows a completed daily mission.
     void DailyFinish(Db con, JsonObject s, Daily d, List<long> finished, Action<JsonObject> now, double? paidAt = null)
     {
         var day = Py.L(s["day"]);
@@ -461,6 +467,8 @@ public sealed partial class State
     /// <summary>Daily_Mission/get_daily_missions_calendar: `{is_frozen, mission_end, broken_streak_info, calendar}`. The calendar is the 7 days of the streak's block (the days 1 to 7, then 8 to 14
     /// and so on) with each day's difficulty and reward, `day_number` the streak day itself (a streak on its 9th day shows the days 8 to 14, today the 2nd of them); a new streak starts at day 1. `protected` is true for a day the
     /// streak's protection carried over (a missed day, unpaid). Only today's entry holds a mission. Null when the server has no daily missions (the empty reply of EmptyReplies stands).</summary>
+    // The current game build's Missions page has no Daily Missions tab: its script holds the views but never shows them (#1347). Players use the website's and launcher's page; the game's
+    // calendar and activate calls are still answered.
     public byte[]? DailyCalendarReply(long account, string? lang = null) => Calendar(account, lang, Clock()) is { } calendar ? Py.DumpBytes(calendar) : null;
 
     /// <param name="now">The second the reply is made at: the state, the end of the day and the countdown all read this one, so a read across midnight is one day's.</param>

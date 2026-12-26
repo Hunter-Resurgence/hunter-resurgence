@@ -22,7 +22,7 @@ These rules are for the pages of `docs/`, except the decision records (`docs/adr
 - A choice between real alternatives gets a decision record in `docs/adr/`. A later change of mind gets a new record, and the old one only gains a note that names it.
 - A pull request changes a page only when a person must do or know something different. When a change makes a sentence there wrong and nobody needs it, delete the sentence.
 
-The large component pages (`docs/server.md`, `docs/launcher.md` and others) are older than these rules and are being cut down to them. Before deleting text there, move a reason found nowhere else into a comment beside the code.
+The large component pages (`docs/server.md` and others) are older than these rules and are being cut down to them. Before deleting text there, move a reason found nowhere else into a comment beside the code.
 
 ## Settings files
 
@@ -44,7 +44,7 @@ The server's tests carry their level as the xUnit trait `Category` (`Integration
 
 `native/` is a Rust workspace: `hr_core` (`hr_core.dll`, 32-bit like the game: the game's fixes, which the game loads from the launcher's folder while it starts; the launcher's build puts it next to the exe), `hr_dump` (`hr_dump.exe`, 32-bit only: the dump of a hung game, [docs/launcher.md](docs/launcher.md#the-hang-record)) and `hr_core_probe`. Its tests run in `native/` on the PC's x64 with `cargo test --workspace`, and on the 32-bit target with `cargo test --workspace --target i686-pc-windows-msvc` (the tests built for 32-bit only, the dump writer's among them, run only there); CI also runs `cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings` there.
 
-The launcher, the website and the backup tool read a `settings.json` (next to the exe, or in `src/Web/`), with real values that are never committed. Start from `src/Launcher/settings.example.json` (the website reads the same keys for the links) or `tools/backup/settings.example.json`. The launcher's keys are explained in [docs/launcher.md](docs/launcher.md#settingsjson). See also [docs/website.md](docs/website.md) and [docs/restore.md](docs/restore.md). The website's container image and its deploy are in [docs/deploy.md](docs/deploy.md).
+The launcher, the website and the backup tool read a `settings.json` (next to the exe, or in `src/Web/`), with real values that are never committed. Start from `src/Launcher/settings.example.json` (the website reads the same keys for the links) or `tools/backup/settings.example.json`. The rules of the launcher's file are in [docs/launcher.md](docs/launcher.md#settingsjson). See also [docs/website.md](docs/website.md) and [docs/restore.md](docs/restore.md). The website's container image and its deploy are in [docs/deploy.md](docs/deploy.md).
 
 To build the backup tool's distributable exe, create a `settings.json` (start from `tools/backup/settings.example.json`) and run:
 

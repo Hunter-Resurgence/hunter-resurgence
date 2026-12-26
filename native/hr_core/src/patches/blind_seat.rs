@@ -5,6 +5,8 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 /// flip then goes the wrong way, and he sits in a blind that does not list him: his dog has no place for its owner and the bird it carries can be lost. The two places that copy a seat of a received list are each
 /// pointed at one routine in a page of the game's memory: it skips the write when the new value or the present value is the local player's id, so only his own enter and exit change his own seat.
 /// Every place is checked before anything is written; on any other exe or any other value nothing is written.
+/// It protects only this game's player. A received seat that concerns him is skipped whole, so when the two lists differ in order or the received one is old, another player can be missing or listed twice
+/// (in a two-seat blind that leaves no free seat, and his next enter is not recorded). Some rare orders were right before and are wrong now, and a patched game passes such a gap on with its own list.
 #[derive(Debug, Clone, Copy)]
 pub struct BlindSeat {
     /// The offsets of the two places that write a seat of a received list; each has 14 bytes of the three instructions the routine replaces.

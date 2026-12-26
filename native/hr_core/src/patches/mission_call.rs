@@ -3,6 +3,7 @@ use crate::game::{Game, Outcome, check_all, d, h};
 /// A mission can make its animal call and then wait for the call to end. While it waits it looks at its animal at every animal call, without testing that the animal still exists: with the animal removed first, the game closed with an access violation.
 /// The same code is in the handler for mission animals and in the one for mission waterfowl. The load of the animal's character at each is pointed at a routine that loads it as before and, when the animal is gone, leaves the handler by its own way out, so the call is ignored.
 /// Every place of both is checked before anything is written; on any other exe or any other value nothing is written.
+/// A mission that waited for a removed animal's call does not go on; the hunt does.
 #[derive(Debug, Clone, Copy)]
 pub struct MissionCall {
     pub animal: Place,

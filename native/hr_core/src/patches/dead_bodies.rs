@@ -8,15 +8,17 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 /// Why these numbers: ducks, geese and ptarmigan are shot in flocks, so their files need the most. A body adds no upload until a dead animal lies on it, but its memory is taken when the
 /// reserve loads (on the reserve with the most files about 75 to 79 MB more right after loading and 40 MB after 20 minutes, about 140 MB more in a tutorial, which makes every file).
 ///
-/// The add-on mandarin duck gets 24, not 48: its files are not in the list. In a shared hunt the game that runs a dead animal decides whether it has a body, usually the host's, so the host
-/// needs the patch.
+/// The add-on mandarin duck gets 24, not 48: its files are not in the list.
+/// The game that runs a dead animal, usually the host's, says where it is and sends no pose for one without a body: with an unpatched host dead animals stop in their stiff pose on a
+/// patched guest's screen too.
+/// While all usable bodies of a file (7 or 11 in the unpatched game, 23 or 47 with the fix) are held by animals still falling, the next one gets none.
 #[derive(Debug, Clone, Copy)]
 pub struct DeadBodies {
     /// Offset of the call that makes a file's bodies.
     pub site: u32,
     /// Offset of the function it calls, which takes the file's id and the number of bodies as its first two stack arguments.
     pub create: u32,
-    /// The ids of the files that get 48: ducks, Canada goose, the three sizes each of snow goose and magpie goose, ptarmigan.
+    /// The ids of the files that get 48: ducks, Canada goose, the three sizes each of snow goose and magpie goose (the rare largest sizes too: they have the same places), ptarmigan.
     pub many: [u32; 9],
     /// The id of the people's file, the only one that is no animal's.
     pub people: u32,
@@ -60,6 +62,8 @@ impl DeadBodies {
 
     /// The numbers the game ships, and what the routine asks for instead: `MANY` for the listed files (all ship 12), `OTHERS` for every other animal.
     pub const SHIPPED: [u8; 2] = [8, 12];
+    /// 48 and 24 were the maintainer's choice. The price is upload, to each player nearby for each lying animal: about 2.2 kB/s for a duck or Canada goose, about 5 kB/s for the biggest
+    /// animals (28 dead bison, one guest: the host sent 132 kB/s instead of 58).
     pub const MANY: u32 = 48;
     pub const OTHERS: u32 = 24;
     pub const SIZE: usize = 118;

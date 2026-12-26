@@ -125,13 +125,14 @@ public class MockLeaderboardsServiceTests
     }
 
     [Fact]
-    public async Task TheHuntingStatsListThreeReservesTheSpeciesAndTheBonusPeriods()
+    public async Task TheSampleHuntingStatsNameTheSameReservesAndSpeciesWithAndWithoutTheFiguresOverTime()
     {
         var stats = await Service.HuntingAsync();
+        var now = await Service.HuntingNowAsync();
 
-        Assert.Equal(["Reserve A", "Reserve B", "Reserve C"], stats.Reserves.Select(r => r.Reserve));
-        Assert.Equal(8, stats.Species.Count);
-        Assert.Equal(2, stats.Events.Count);
+        // the page finds an entry's totals by its name
+        Assert.Equal(stats.Reserves.Select(r => r.Reserve), now!.Reserves.Select(r => r.Name));
+        Assert.Equal(stats.Species.Select(s => s.Species), now.Species.Select(s => s.Name));
         Assert.All(stats.Events, b => Assert.True(b.End > b.Start));
     }
 }

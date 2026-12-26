@@ -146,7 +146,7 @@ pub struct Trust<'a> {
 }
 
 /// Verifies, maps and calls the payload in `blob`, telling `report` the outcome (no line when the game must not run). `exe_sha256` reads the exe's hash, only when `trust` has a key;
-/// `wipe` zeroes the blob's copy, whatever the outcome and before the payload runs. The status that ends the start (`status::TAMPERED`), or `None` when the game starts.
+/// `wipe` zeroes the page the launcher wrote the blob to, whatever the outcome and before the payload runs (`blob`, a copy of it, is not zeroed). The status that ends the start (`status::TAMPERED`), or `None` when the game starts.
 #[cfg(windows)]
 pub fn run(
     blob: &[u8],
@@ -167,7 +167,7 @@ pub fn run(
         Some(exe) => verify(blob, trust.key, trust.min_version, trust.now, &exe)
             .and_then(|p| map(&p).ok_or_else(|| "the payload could not be mapped".to_owned())),
     };
-    // the blob is not kept whatever the outcome: a mapped payload's code lives only in its own page
+    // the launcher's page is zeroed whatever the outcome; the caller's copy (`blob`) is freed later without zeroing
     wipe();
     match mapped {
         Err(why) => report(Line::NotApplied(&why)),

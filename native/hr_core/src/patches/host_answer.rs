@@ -4,6 +4,7 @@ use crate::game::{Game, Outcome, check_all, h, rel};
 /// action ran. An action that asks the host something new can make the list move; the removal then copied from the old place towards an end it never met, overwriting the memory in between until the game crashed.
 /// The same bytes are rewritten in place to remove the question first and run the action after, with the same two values (the question's number and the host's yes or no). The action is read from the question
 /// before the removal; nothing of the question is used after it. Both functions are checked before anything is written; on any other exe or any other value nothing is written.
+/// The list also holds a host's and a single player's own questions (before entering a stand or lodge, confirming a kill), so every kind of hunt could crash. Removing first is safe: no action reads the list.
 #[derive(Debug, Clone, Copy)]
 pub struct HostAnswer {
     /// The offset of the first instruction after the question was found; the rewritten bytes start here and keep the length.
