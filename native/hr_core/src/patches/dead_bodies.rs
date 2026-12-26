@@ -6,7 +6,10 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 /// A number other than 8 or 12 is left alone. Every value is checked before anything is written.
 ///
 /// Why these numbers: ducks, geese and ptarmigan are shot in flocks, so their files need the most. A body adds no upload until a dead animal lies on it, but its memory is taken when the
-/// reserve loads (about 40 MB more on the reserve with the most files, about 140 MB more in a tutorial, which makes every file).
+/// reserve loads (on the reserve with the most files about 75 to 79 MB more right after loading and 40 MB after 20 minutes, about 140 MB more in a tutorial, which makes every file).
+///
+/// The add-on mandarin duck gets 24, not 48: its files are not in the list. In a shared hunt the game that runs a dead animal decides whether it has a body, usually the host's, so the host
+/// needs the patch.
 #[derive(Debug, Clone, Copy)]
 pub struct DeadBodies {
     /// Offset of the call that makes a file's bodies.
