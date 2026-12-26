@@ -1,4 +1,5 @@
 // The evidence archive (#1792): what a held or banned account leaves for the operator when it is deleted, and `admin evidence`.
+using System.Buffers.Binary;
 using System.Globalization;
 using System.IO.Compression;
 using System.Text.Json;
@@ -61,6 +62,30 @@ public static class Evidence
 
     // the same file: its length, and its time as near as a zip keeps one
     static bool Same(ZipArchiveEntry entry, long length, DateTime time) => entry.Length == length && Math.Abs((entry.LastWriteTime.DateTime - time).TotalSeconds) < 2;
+
+    // what the entry holds, when it can be read and has its checksum (the zip reader does not check it); null otherwise
+    static byte[]? Intact(ZipArchiveEntry entry)
+    {
+        try
+        {
+            var bytes = new byte[entry.Length];
+            using var from = entry.Open();
+            from.ReadExactly(bytes);
+            return Crc32(bytes) == entry.Crc32 ? bytes : null;
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException)
+        {
+            return null;
+        }
+    }
+
+    // the CRC-32 a zip entry has: a gzip stream of the same bytes ends with it, before the length
+    static uint Crc32(byte[] bytes)
+    {
+        using var gzip = new MemoryStream(bytes.Length + 1024);
+        using (var to = new GZipStream(gzip, CompressionLevel.NoCompression, leaveOpen: true)) to.Write(bytes);
+        return BinaryPrimitives.ReadUInt32LittleEndian(gzip.GetBuffer().AsSpan((int)gzip.Length - 8));
+    }
 
     // what the archive being replaced holds and this one does not (deleted since): the archive only grows. Its first `db.json` is kept as `db-first.json`: rows may have gone since.
     static void CarryOver(ZipArchive zip, ZipArchive old, HashSet<string> written, Dictionary<string, (long Length, DateTime Time)> versions)
@@ -134,22 +159,14 @@ public static class Evidence
                 {
                     var path = $"photos/{picture.Name}";
                     var time = EntryTime(picture.ModifiedUtc);
-                    // an unchanged picture comes from the archive being replaced, not from the store again
-                    var held = old?.GetEntry(path) is { } e && Same(e, picture.Length, time.DateTime) ? e : null;
-                    var bytes = held is null ? photos.Read(account, picture.Name) ?? throw new IOException($"picture {picture.Name} of account {account} is listed but cannot be read") : null;
+                    // an unchanged picture comes from the archive being replaced, when what it holds is sound, not from the store again
+                    var bytes = (old?.GetEntry(path) is { } held && Same(held, picture.Length, time.DateTime) ? Intact(held) : null)
+                                ?? photos.Read(account, picture.Name) ?? throw new IOException($"picture {picture.Name} of account {account} is listed but cannot be read");
                     var entry = zip.CreateEntry(path, CompressionLevel.Fastest);
                     entry.LastWriteTime = time;
-                    using (var file = entry.Open())
-                    {
-                        if (bytes is not null) file.Write(bytes);
-                        else
-                        {
-                            using var from = held!.Open();
-                            from.CopyTo(file);
-                        }
-                    }
+                    using (var file = entry.Open()) file.Write(bytes);
                     written.Add(path);
-                    versions[path] = (bytes?.Length ?? held!.Length, time.DateTime);
+                    versions[path] = (bytes.Length, time.DateTime);
                 }
                 foreach (var (entry, file) in FolderFiles(dataDir, account))
                 {

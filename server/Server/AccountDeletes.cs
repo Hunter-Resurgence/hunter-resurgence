@@ -54,9 +54,9 @@ public sealed class AccountDeletes(State state, Uploads uploads, LinkedRoles? di
     {
         foreach (var account in state.Store.ClosedWithNoOrder())
         {
-            uploads.Log($"account {account} is closed with no delete order and stays closed; admin revoke {account} --delete deletes it (the player had asked for that), admin unlock-account {account} opens it");
+            uploads.Log($"account {account} is closed with no delete order and stays closed; admin revoke {account} --delete --apply deletes it (the player had asked for that; without --apply it only shows what would go), admin unlock-account {account} opens it");
             uploads.Alert(Alerts.Text("\u26A0\uFE0F", "Account closed with no delete order", $"admin revoke {account} --delete", ("account", account))
-                          + $"\nthe player had asked for the delete; to open the account instead: `admin unlock-account {account}`");
+                          + $"\nit needs `--apply` (without it only a dry run); the player had asked for the delete; to open the account instead: `admin unlock-account {account}`");
         }
     }
 

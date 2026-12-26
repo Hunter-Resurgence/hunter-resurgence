@@ -230,6 +230,30 @@ public class AccountDeleteTests : StateTestBase, IAsyncLifetime
         Assert.True(state.Store.AccountExists(player));
     }
 
+    [Fact]
+    public async Task APictureChangedInsideTheOldArchiveIsTakenFromTheStore()
+    {
+        state.Store.HoldAccount(Steam, null);
+        var picture = new byte[4096];
+        new Random(1).NextBytes(picture);
+        store.Write(player, "1-2.jpg", picture);
+        Order();
+        await Worker().RunDueAsync(TestContext.Current.CancellationToken);
+        var archive = Assert.Single(Archives());
+        var bytes = File.ReadAllBytes(archive);
+        var name = bytes.AsSpan().IndexOf("photos/1-2.jpg"u8);  // in the entry's local header, whose extra field's length is just before
+        var data = name + "photos/1-2.jpg".Length + BitConverter.ToUInt16(bytes, name - 2);
+        for (var i = 1000; i < 1004; i++) bytes[data + i] ^= 0x5A;
+        File.WriteAllBytes(archive, bytes);
+        store.Write(player, "8-2.jpg", [8]);  // so the archive is written again
+        now += AccountDeletes.Settle;
+        await Worker().RunDueAsync(TestContext.Current.CancellationToken);
+        using var zip = ZipFile.OpenRead(Assert.Single(Archives()));
+        using var kept = new MemoryStream();
+        using (var from = zip.GetEntry("photos/1-2.jpg")!.Open()) from.CopyTo(kept);
+        Assert.Equal(picture, kept.ToArray());
+    }
+
     // an older server moved a closed account to another id (an approved backup): the order is for an id that is no account's, or another's
     [Fact]
     public void AnAccountClosedWithNoOrderOfItsOwnStaysClosedUntilTheOperatorOpensIt()
