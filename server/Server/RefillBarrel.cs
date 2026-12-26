@@ -72,8 +72,11 @@ public sealed partial class State
                 return BUY_FAILED;
             var (wallet, key) = WALLETS[currency == "gold" ? "GOLD" : "SILVER"];
             // the game's request names no price: a service dearer than in the store it started with is refused, as for a purchase (BuyReply)
-            if (!Sellable(service, key) || !website && DearerThanShown(account, RefillService, key) || (price = Price(service, key)) > maxPrice
-                || AddCurrency(con, wallet, -price, PAYMENT, [RefillService]) is not { } charged)
+            if (!Sellable(service, key) || !website && DearerThanShown(account, RefillService, key))
+                return BUY_FAILED;
+            if ((price = Price(service, key)) > maxPrice)  // the website's page showed less
+                return REFILL_ROSE;
+            if (AddCurrency(con, wallet, -price, PAYMENT, [RefillService]) is not { } charged)
                 return BUY_FAILED;
             (paid, balance) = (wallet, charged);
         }
@@ -84,7 +87,9 @@ public sealed partial class State
                 return BUY_FAILED;
             var stacks = (int)((needed - owned + sale.Units - 1) / sale.Units);
             var id = Py.L(sale.Item["id"]);
-            if (maxBaitPrice < stacks * sale.Price || OverOwnLimit(con, id, stacks) || AddCurrency(con, wallet, -(baitPrice = stacks * sale.Price), PAYMENT, [.. Enumerable.Repeat(id, stacks)]) is not { } charged)
+            if (maxBaitPrice < stacks * sale.Price)
+                return REFILL_ROSE;
+            if (OverOwnLimit(con, id, stacks) || AddCurrency(con, wallet, -(baitPrice = stacks * sale.Price), PAYMENT, [.. Enumerable.Repeat(id, stacks)]) is not { } charged)
                 return BUY_FAILED;
             (paid, balance) = (wallet, charged);
             foreach (var guid in Give(con, Enumerable.Repeat(id, stacks)))  // a running hunt is told of the whole stack and can use all of it until its next connect
@@ -211,9 +216,15 @@ public sealed partial class State
         { ["barrel_id"] = guid, ["currency"] = currency == "em" ? "gold" : currency == "gm" ? "silver" : "pack", ["max_amount"] = amount }), buy, maxBait, website: true, maxPrice))!;
         using var after = Con(account);
         var md = PlacedFeeder(after, guid)!.Value.Md;
-        return (200, new JsonObject
+        var answer = new JsonObject
         {
             ["success"] = reply["success"]?.GetValue<bool>() == true, ["price"] = (long)Py.D(reply["price"] ?? 0), ["bait_price"] = (long)Py.D(reply["bait_price"] ?? 0), ["bait_amount"] = Feeders.Left(md, Clock()), ["empty_at"] = EmptyAt(md),
-        });
+        };
+        if (reply["status"] is { } why)
+            answer["status"] = why.DeepClone();
+        return (200, answer);
     }
+
+    /// <summary>The website's refusal of a refill, or of its bait, that costs more than its page showed.</summary>
+    static readonly byte[] REFILL_ROSE = Py.DumpBytes(new JsonObject { ["success"] = false, ["status"] = "price_changed" });
 }

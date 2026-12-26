@@ -867,6 +867,7 @@
   <data name="Store.Enjoy" xml:space="preserve"><value>¡Disfruta de {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>¡Vaya!</value></data>
   <data name="Store.PriceChanged" xml:space="preserve"><value>El precio ha cambiado. Comprueba el nuevo precio y vuelve a comprar.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Este artículo ya no está a la venta.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Cerrar</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Ahorras</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Mi cartera</value></data>
@@ -2100,6 +2101,7 @@ Desactivado: el launcher lo inicia directamente.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Rellenar por {0} em$ +{1} (comprar {2} {3} por {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Rellenar por {0} gm$ +{1} (comprar {2} {3} por {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>No se pudo rellenar el cebadero. Inténtalo de nuevo.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>El precio ha cambiado. Comprueba el nuevo precio y vuelve a rellenar.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Activo</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Inactivo</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Penalización</value></data>

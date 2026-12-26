@@ -867,6 +867,7 @@
   <data name="Store.Enjoy" xml:space="preserve"><value>Viel Spaß mit {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Hoppla.</value></data>
   <data name="Store.PriceChanged" xml:space="preserve"><value>Der Preis hat sich geändert. Prüfen Sie den neuen Preis und kaufen Sie erneut.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Dieser Artikel wird nicht mehr verkauft.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Schließen</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Sie sparen</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Mein Kontostand</value></data>
@@ -2100,6 +2101,7 @@ Aus: der Launcher startet es direkt.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Auffüllen für {0} em$ +{1} ({2} {3} kaufen für {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Auffüllen für {0} gm$ +{1} ({2} {3} kaufen für {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Die Futterstelle konnte nicht aufgefüllt werden. Versuchen Sie es erneut.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Der Preis hat sich geändert. Prüfen Sie den neuen Preis und füllen Sie erneut auf.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Aktiv</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Inaktiv</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Strafe</value></data>

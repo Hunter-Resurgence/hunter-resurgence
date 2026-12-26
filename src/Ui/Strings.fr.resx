@@ -867,6 +867,7 @@
   <data name="Store.Enjoy" xml:space="preserve"><value>Profitez de votre achat : {0} !</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Oups.</value></data>
   <data name="Store.PriceChanged" xml:space="preserve"><value>Le prix a changé. Vérifiez le nouveau prix et achetez à nouveau.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Cet article n'est plus en vente.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Fermer</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Vous économisez</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Porte-monnaie</value></data>
@@ -2100,6 +2101,7 @@ Désactivé : le launcher le démarre directement.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Remplir pour {0} em$ +{1} (acheter {2} {3} pour {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Remplir pour {0} gm$ +{1} (acheter {2} {3} pour {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>L'agrainoir n'a pas pu être rempli. Réessayez.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Le prix a changé. Vérifiez le nouveau prix et remplissez à nouveau.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Actif</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Inactif</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Pénalité</value></data>

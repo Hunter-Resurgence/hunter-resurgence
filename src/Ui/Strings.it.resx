@@ -867,6 +867,7 @@
   <data name="Store.Enjoy" xml:space="preserve"><value>Goditi {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Ops.</value></data>
   <data name="Store.PriceChanged" xml:space="preserve"><value>Il prezzo è cambiato. Controlla il nuovo prezzo e acquista di nuovo.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Questo articolo non è più in vendita.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Chiudi</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Risparmi</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Il mio portafoglio</value></data>
@@ -2100,6 +2101,7 @@ Disattivo: il launcher lo avvia direttamente.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Riempi per {0} em$ +{1} (compra {2} {3} per {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Riempi per {0} gm$ +{1} (compra {2} {3} per {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Impossibile riempire la mangiatoia. Riprova.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Il prezzo è cambiato. Controlla il nuovo prezzo e riempi di nuovo.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Attiva</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Inattiva</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Penalità</value></data>

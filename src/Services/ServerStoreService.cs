@@ -115,12 +115,13 @@ public sealed class ServerStoreService(HttpClient http, ServerCookie cookie, Ser
             using var response = await http.SendAsync(request);
             if (response.IsSuccessStatusCode) { RefreshOwned(); return Result.Success; }
             log.LogWarning("The server refused {Path} for {Id} ({Status})", ServerAccountApi.Buy, id, (int)response.StatusCode);
-            if (response.StatusCode == System.Net.HttpStatusCode.Conflict && (await response.Content.ReadFromJsonAsync<Refusal>())?.Status == "price_changed")
+            var refusal = response.StatusCode == System.Net.HttpStatusCode.Conflict ? (await response.Content.ReadFromJsonAsync<Refusal>())?.Status : null;
+            if (refusal is "price_changed" or "not_sold")
             {
                 // the store held here is older than the server's: read it at once, so the page shows the price asked now
                 RefreshOwned();
                 await ReadAsync(again: true);
-                return Result.Fail("Store.PriceChanged");
+                return Result.Fail(refusal == "price_changed" ? "Store.PriceChanged" : "Store.NotSold");
             }
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or JsonException)

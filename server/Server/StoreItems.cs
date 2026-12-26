@@ -102,6 +102,13 @@ public sealed partial class State
     bool StillExists(long id) =>
         items.TryGetValue(id, out var item) && (!Py.Truthy(G(item, "hidden", null)) || !Py.Truthy(G(catalogueShelf.Items[id], "hidden", null)));
 
+    /// <summary>Whether the store does not sell the item or bundle now: what a purchase from a page opened before it was taken out is told.</summary>
+    public bool NotSold(long id, bool bundle)
+    {
+        using var pin = PinNow();
+        return bundle ? Shop.Bundles.FirstOrDefault(x => Py.Eq(x["id"], id)) is { } b && BundleSale(b) is null : items.GetValueOrDefault(id) is { } item && !Buyable(item);
+    }
+
     /// <summary>The store `store_items` makes of the catalogue (the catalogue's own for no entry). InvalidDataException: the key that is wrong and why.</summary>
     Shelf Stock(JsonNode? setting)
     {

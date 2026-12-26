@@ -312,6 +312,7 @@ public class FeederTests : StateTestBase
         Eq("""{"success": false}""", Reply(Refill("silver")));  // the game still shows 85
         var page = state.AccountRefill(ME, Barrel, """{"currency": "gm", "max_amount": 50, "max_price": 85}"""u8.ToArray());  // the page showed 85
         Assert.False((bool)page.Body!["success"]!);
+        Assert.Equal("price_changed", (string)page.Body!["status"]!);
         Assert.Equal(before, Snapshot());
 
         state.LoadStoreItems(JsonNode.Parse("""{"items": {"791": {"gm": 60}}}"""));

@@ -307,12 +307,13 @@ public static class AccountApi
                 var (balance, rose) = state.WebBuy(account, id, One("bundle", "0") == "1", count, gms.Value, prices is null ? null : price);
                 return balance is not null ? Json(200, new JsonObject { ["status"] = "bought", [gms.Value ? "gms" : "ems"] = balance })
                     : rose ? Refuse(409, "price_changed", "The price is higher than the one that was shown: nothing was charged. Open the store again.")
+                    : state.NotSold(id, One("bundle", "0") == "1") ? Refuse(409, "not_sold", "The store does not sell this: nothing was charged.")
                     : Refuse(409, "refused", $"This is not for sale, you do not have enough {(gms.Value ? "gm$" : "em$")}, or you own as many as allowed.");
             })
             .WithName("AccountBuy").WithSummary("Buy from the store with em$ or gm$ (form `id`, `count`, `wallet`, `bundle=1` for a bundle, `price` shown)")
             .WithDescription("The item or bundle of `GET /catalog/store` at its price (the sale price while a `store_sales` sale applies): `wallet` `GOLD` (the default) pays the em$ price, `SILVER` the gm$ price (an item or a bundle: docs/server.md#the-store-catalogue). "
                              + "Answers `{status: bought, ems}` or `{status: bought, gms}` (the new balance of the wallet paid), 400 `invalid` for another wallet, "
-                             + "or 409 `refused` for something not for sale, a balance too low or an own limit reached. With `price`, the price the page showed for all of it, a purchase that costs more now is refused with 409 `price_changed` and nothing is charged; one that costs less is charged at the lower price. The game gets the items with its next heartbeat or connect.")
+                             + "or 409 `not_sold` for something the store does not sell (any more), `refused` for a balance too low or an own limit reached. With `price`, the price the page showed for all of it, a purchase that costs more now is refused with 409 `price_changed` and nothing is charged; one that costs less is charged at the lower price. The game gets the items with its next heartbeat or connect.")
             .Produces(200, contentType: "application/json");
 
         group.MapPost("/hunt/end", async (HttpContext ctx) =>

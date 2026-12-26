@@ -867,6 +867,7 @@
   <data name="Store.Enjoy" xml:space="preserve"><value>Élvezd az új szerzeményt: {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Hoppá.</value></data>
   <data name="Store.PriceChanged" xml:space="preserve"><value>Az ár megváltozott. Ellenőrizd az új árat, és vásárolj újra.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Ez a tárgy már nem kapható.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Bezár</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Megtakarítás</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Pénztárcám</value></data>
@@ -2100,6 +2101,7 @@ Ki: az indító közvetlenül indítja.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Feltöltés {0} em$-ért +{1} ({2} {3} vásárlása {4} em$-ért)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Feltöltés {0} gm$-ért +{1} ({2} {3} vásárlása {4} gm$-ért)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Az etetőt nem sikerült feltölteni. Próbáld újra.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Az ár megváltozott. Ellenőrizd az új árat, és töltsd fel újra.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Aktív</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Inaktív</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Büntetés</value></data>

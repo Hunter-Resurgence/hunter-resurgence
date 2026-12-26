@@ -22,8 +22,11 @@ public sealed class ServerGameManagementService(HttpClient http, ServerCookie co
         try
         {
             if (await SendAsync(HttpMethod.Post, $"{ServerAccountApi.Feeders}/{Uri.EscapeDataString(id)}/refill", new { currency, max_amount = maxAmount, buy_bait = baitCost is not null, max_bait_price = baitCost, max_price = price }) is { } json
-                && System.Text.Json.JsonSerializer.Deserialize<RefillReply>(json, Web) is { Success: true } reply)
-                return Result<RefillReply>.Success(reply);
+                && System.Text.Json.JsonSerializer.Deserialize<RefillReply>(json, Web) is { } reply)
+            {
+                if (reply.Success) return Result<RefillReply>.Success(reply);
+                if (reply.Status == "price_changed") return Result<RefillReply>.Fail("GM.PriceChanged");
+            }
         }
         catch (System.Text.Json.JsonException e)
         {

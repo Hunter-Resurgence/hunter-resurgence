@@ -124,8 +124,8 @@
         if (pending || wait > 0) return;
         pending = true;
         var result = await Store.BuyAsync(Id, Bundle, gms, count, (gms ? Gms : Ems) * count);
-        var (ok, changed) = (result.Ok, result.Error == "Store.PriceChanged");
-        if (changed) error = "Store.PriceChanged";
+        var (ok, changed) = (result.Ok, result.Error is "Store.PriceChanged" or "Store.NotSold");
+        if (changed) error = result.Error!;
         (state, pending) = (ok ? 1 : 2, false);
         if (ok || changed) await Bought.InvokeAsync();  // the page reads its amounts, or its new price, again
         StateHasChanged();

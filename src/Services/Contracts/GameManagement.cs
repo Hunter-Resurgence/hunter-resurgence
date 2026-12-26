@@ -15,7 +15,7 @@ public sealed record FeederRow(
     [property: JsonPropertyName("penalty_until")] long? PenaltyUntil = null);
 public sealed record RefillPrice(int Em, int Gm);
 public sealed record FeederList(FeederRow[] Feeders, int Packs, [property: JsonPropertyName("refill_price")] RefillPrice RefillPrice);
-public sealed record RefillReply(bool Success, int Price, [property: JsonPropertyName("bait_price")] int BaitPrice, [property: JsonPropertyName("bait_amount")] int BaitAmount, [property: JsonPropertyName("empty_at")] long? EmptyAt);
+public sealed record RefillReply(bool Success, int Price, [property: JsonPropertyName("bait_price")] int BaitPrice, [property: JsonPropertyName("bait_amount")] int BaitAmount, [property: JsonPropertyName("empty_at")] long? EmptyAt, string? Status = null);
 
 public interface IGameManagementService
 {

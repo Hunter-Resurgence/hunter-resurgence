@@ -867,6 +867,7 @@
   <data name="Store.Enjoy" xml:space="preserve"><value>Наслаждайтесь покупкой: {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Ой.</value></data>
   <data name="Store.PriceChanged" xml:space="preserve"><value>Цена изменилась. Проверьте новую цену и купите снова.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Этот предмет больше не продаётся.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Закрыть</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Вы экономите</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Мой кошелёк</value></data>
@@ -2100,6 +2101,7 @@
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Пополнить за {0} em$ +{1} (купить {2} {3} за {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Пополнить за {0} gm$ +{1} (купить {2} {3} за {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Не удалось пополнить кормушку. Попробуйте ещё раз.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Цена изменилась. Проверьте новую цену и пополните снова.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Активна</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Неактивна</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Штраф</value></data>

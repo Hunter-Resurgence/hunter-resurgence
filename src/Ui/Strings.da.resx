@@ -867,6 +867,7 @@
   <data name="Store.Enjoy" xml:space="preserve"><value>God fornøjelse med {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Hovsa.</value></data>
   <data name="Store.PriceChanged" xml:space="preserve"><value>Prisen er ændret. Tjek den nye pris, og køb igen.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Denne genstand sælges ikke længere.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Luk</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Du sparer</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Min tegnebog</value></data>
@@ -2100,6 +2101,7 @@ Fra: launcheren starter det direkte.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Fyld op for {0} em$ +{1} (køb {2} {3} for {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Fyld op for {0} gm$ +{1} (køb {2} {3} for {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Foderautomaten kunne ikke fyldes op. Prøv igen.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Prisen er ændret. Tjek den nye pris, og fyld op igen.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Aktiv</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Inaktiv</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Straf</value></data>

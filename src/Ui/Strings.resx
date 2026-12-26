@@ -867,6 +867,7 @@
   <data name="Store.Enjoy" xml:space="preserve"><value>Enjoy your {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Oops.</value></data>
   <data name="Store.PriceChanged" xml:space="preserve"><value>The price has changed. Check the new price and buy again.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>This item is no longer sold.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Close</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>You save</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>My Wallet</value></data>
@@ -2100,6 +2101,7 @@ Off: the launcher starts it directly.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Refill for {0} em$ +{1} (buy {2} {3} for {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Refill for {0} gm$ +{1} (buy {2} {3} for {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>The feeder could not be refilled. Try again.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>The price has changed. Check the new price and refill again.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Active</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Inactive</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Penalty</value></data>

@@ -117,6 +117,10 @@ public class ServerGameManagementServiceTests
         Assert.Equal(Result<RefillReply>.Fail("GM.RefillFailed"), await Make(new Canned(status, body).Client()).RefillAsync("f1", "gm", 50));
 
     [Fact]
+    public async Task ARefillRefusedForAChangedPriceSaysSo() =>
+        Assert.Equal(Result<RefillReply>.Fail("GM.PriceChanged"), await Make(new Canned(HttpStatusCode.OK, """{"success": false, "status": "price_changed"}""").Client()).RefillAsync("f1", "gm", 50));
+
+    [Fact]
     public async Task ARefillWithNoAnswerFails() =>
         Assert.Equal(Result<RefillReply>.Fail("GM.RefillFailed"), await Make(new Down().Client()).RefillAsync("f1", "pack", 50));
 
