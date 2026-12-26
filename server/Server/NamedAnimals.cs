@@ -21,6 +21,8 @@ public sealed partial class State
 
     readonly bool placesNamedAnimals;  // the setting `spawn_named_animals`
     readonly Dictionary<NamedAnimal, long> namedPopulations = [];  // each named animal's population id; objectives that name the same animal share it
+    // the populations only `spawn` rules ask for, with their rule's weights: a group takes them, and an event may draw it as its kind (<see cref="AddClientSpecies"/>)
+    readonly Dictionary<long, (long Min, long Max)> spawnGroups = [];
 
     /// <summary>The named animal an objective's rule asks for, or null when the server cannot place it and the 1000 m guess stays: not a harvest or a spot, no title place, no single species,
     /// a coat that is refused or that several coats could be, no single reserve (the rule's: the title's, else the mission's, <see cref="InReserves"/>), or a place the client reads as none or outside its map.
@@ -50,6 +52,7 @@ public sealed partial class State
     {
         var given = File.Exists(file) ? JsonSerializer.Deserialize<Dictionary<string, long>>(File.ReadAllText(file)) ?? [] : [];
         var changed = false;
+        HashSet<long> named = [];  // the populations a `named animal` rule asks for
         foreach (var m in missions.Values.OrderBy(m => m.Id))
             for (var i = 0; i < m.Objectives.Length; i++)
             {
@@ -69,8 +72,14 @@ public sealed partial class State
                     }
                     namedPopulations[animal] = population;
                 }
+                if (o.Rule.Tests!.FirstOrDefault(t => t.Check == Check.Spawn) is not { } spawn)
+                    named.Add(population);
+                else if (!spawnGroups.TryAdd(population, spawn.Kg) && spawnGroups[population] != spawn.Kg)
+                    throw new InvalidDataException($"mission_rules.json \"{m.Id}/{o.Id}\": the same group as an earlier entry's with other weights");
                 m.Objectives[i] = o with { Rule = o.Rule with { Tests = [.. o.Rule.Tests!.Select(t => t.Check == Check.Named ? t with { Ids = [population] } : t)] } };
             }
+        foreach (var population in named)
+            spawnGroups.Remove(population);
         if (changed && write)  // a dry run (`admin missions-recheck`) gives the same ids in memory and keeps the file as it is
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(file))!);
@@ -80,9 +89,9 @@ public sealed partial class State
 
     /// <summary>The client's group record of an animal: `x` and `z` 0 mean no position, a `texture_id` of -1 and features of -1 a random one (a missing key reads as 0). A group of several
     /// animals spreads up to <see cref="GroupRadius"/> m from the point (the client puts the first on it, each other at a random distance up to `radius`; with 0 they would share the point). A real group is drawn to its own point for <see cref="InterestSeconds"/>.</summary>
-    static JsonObject NamedGroup(long males, long females, double x, double z, long coat) => new()
+    static JsonObject NamedGroup(long males, long females, double x, double z, long coat, (long Min, long Max) kg = default) => new()
     {
-        ["radius"] = males + females > 1 ? GroupRadius : 0, ["male_count"] = males, ["female_count"] = females, ["min_weight"] = 0, ["max_weight"] = 0, ["min_feature"] = -1, ["max_feature"] = -1,
+        ["radius"] = males + females > 1 ? GroupRadius : 0, ["male_count"] = males, ["female_count"] = females, ["min_weight"] = kg.Min, ["max_weight"] = kg.Max, ["min_feature"] = -1, ["max_feature"] = -1,
         ["x"] = (long)x, ["z"] = (long)z, ["interest_x"] = (long)x, ["interest_z"] = (long)z, ["interest_time"] = males + females > 0 ? InterestSeconds : 0, ["wounded_state"] = 0, ["texture_id"] = coat, ["active"] = 1,
     };
 
@@ -131,7 +140,8 @@ public sealed partial class State
             entries.Add(new JsonObject
             {
                 ["population_id"] = population, ["species"] = animal.Species, ["spawn_map_id"] = map,
-                ["group"] = new JsonArray(NamedGroup(0, 0, 0, 0, -1), NamedGroup(animal.Gender == 0 ? animal.Count : 0, animal.Gender == 1 ? animal.Count : 0, animal.X, animal.Z, animal.Coat ?? -1)),
+                ["group"] = new JsonArray(NamedGroup(0, 0, 0, 0, -1),
+                    NamedGroup(animal.Gender == 0 ? animal.Count : 0, animal.Gender == 1 ? animal.Count : 0, animal.X, animal.Z, animal.Coat ?? -1, spawnGroups.GetValueOrDefault(population))),
             });
         }
         if (entries.Count == 0)

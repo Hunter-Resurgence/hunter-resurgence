@@ -61,6 +61,12 @@ Profiles, hunt pages, score sheets, leaderboards and the hunting statistics show
 
 <a id="harvest-card"></a>**Harvest card.** The viewer of a trophy shot can draw a card with the kill's facts over the picture; the stored file never changes. A player sets up their card once and it follows the account. They can also turn off posting their shots to Discord ([server.md](server.md#trophy-feed)).
 
+## Hunting statistics
+
+The page `/statistics` shows a signed-in player where hunting pays and what changed it: the reserves and species by gm$ per hour over the last 7 full days, each one's figures over time, the marked changes with the 7 days before and after them (the day of a change made during a day counts on neither side), and when people hunt (the last 28 full days). It is in the menu as "Statistics"; Competitions and Leaderboards share the menu's "Rankings" list. The old address `/leaderboards/hunting` forwards to it.
+
+The figures are the server's ([server.md](server.md#statistics-over-time)). A figure from fewer than 5 hunters is not shown and leaves a gap in the line. The titles of the changes are the operator's, in English. With a server too old for daily figures, the page shows the totals since it opened.
+
 ## Missions
 
 The missions are the player's own from the server ([server.md](server.md#missions)), with a daily streak ([streak](server.md#the-streak)). Single-player missions count in solo hunts only.

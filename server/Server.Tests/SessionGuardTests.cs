@@ -95,6 +95,7 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
     [InlineData("/account/devices")]
     [InlineData("/catalog/store")]
     [InlineData("/stats/hunting")]
+    [InlineData("/stats/hunting/daily")]
     [InlineData("/auth/me")]
     [InlineData("/auth/launch")]
     [InlineData("/auth/lodge_join")]

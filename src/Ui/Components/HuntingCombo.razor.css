@@ -1,0 +1,11 @@
+.combo { position: relative; flex: 0 1 230px; min-width: 0; }
+.combo input { width: 100%; box-sizing: border-box; min-height: var(--hs-touch); padding: 4px 12px; font: inherit; color: var(--fg-heading); background: var(--surface-4); border: 1px solid var(--field-bd); border-radius: 4px; }
+.combo input::placeholder { color: var(--fg-body); opacity: 1; }
+.combo ul { position: absolute; z-index: 6; inset-inline: 0; top: 100%; margin: 4px 0 0; padding: 4px; list-style: none; background: var(--surface-4); border: 1px solid var(--field-bd); border-radius: 4px; max-height: 264px; overflow: auto; }
+.combo li { padding: 6px 8px; min-height: var(--hs-touch); box-sizing: border-box; display: flex; align-items: center; border-radius: 4px; color: var(--fg-heading); cursor: pointer; }
+.combo li:hover, .combo li[aria-selected="true"] { background: var(--surface-6); }
+.combo li[aria-selected="true"] { outline: 1px solid var(--fg-body); outline-offset: -1px; }
+
+@media (max-width: 699px) {
+    .combo { flex: 1 1 100%; }
+}

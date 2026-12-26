@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Json;
 using Microsoft.Extensions.Logging;
 
@@ -9,8 +10,8 @@ namespace Resurgence.Services;
 public sealed class ServerLeaderboardsService(HttpClient http, ServerCookie cookie, ILogger<ServerLeaderboardsService> log) : ILeaderboardsService
 {
     const string Hunterscore = "hunterscore";
-    /// <summary>The boards the server has, in the order of the tabs; the live site offers these only. <c>hunting</c> is the hunting statistics, a page of the boards' strip.</summary>
-    public static readonly string[] Kinds = ["score", "range", Hunterscore, "halloffame", "lanebandit", "bustthrough", "hunting"];
+    /// <summary>The boards the server has, in the order of the tabs; the live site offers these only.</summary>
+    public static readonly string[] Kinds = ["score", "range", Hunterscore, "halloffame", "lanebandit", "bustthrough"];
 
     static bool Species(string kind) => kind is "score" or "range";
 
@@ -33,6 +34,21 @@ public sealed class ServerLeaderboardsService(HttpClient http, ServerCookie cook
 
     public async Task<HuntingStats> HuntingAsync() =>
         await GetAsync<HuntingStats>(ServerSessionApi.HuntingStatistics) is { Reserves: not null, Species: not null } h ? h with { Events = h.Events ?? [] } : new([], [], []);
+
+    public async Task<HuntingDaily?> HuntingDailyAsync(DateOnly? from = null, DateOnly? to = null, int? reserve = null, int? species = null)
+    {
+        var query = string.Join('&', new[] { ("from", Date(from)), ("to", Date(to)), ("reserve", reserve?.ToString(CultureInfo.InvariantCulture)), ("species", species?.ToString(CultureInfo.InvariantCulture)) }
+            .Where(p => p.Item2 is not null).Select(p => $"{p.Item1}={p.Item2}"));
+        return await GetAsync<HuntingDaily>(query.Length > 0 ? $"{ServerSessionApi.HuntingDays}?{query}" : ServerSessionApi.HuntingDays) is { Days: not null, Markers: not null } d ? d : null;
+
+        static string? Date(DateOnly? day) => day?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    }
+
+    public async Task<HuntingNow?> HuntingNowAsync() =>
+        await GetAsync<HuntingNow>(ServerSessionApi.HuntingLastWeek) is { Server: not null, Reserves: not null, Species: not null, Pairs: not null } n ? n : null;
+
+    public async Task<HuntingMore?> HuntingMoreAsync() =>
+        await GetAsync<HuntingMore>(ServerSessionApi.HuntingMoreViews) is { HoursByWeekHour: not null, HiddenWeekHours: not null, Shares: not null, Rare: not null, Hunters: not null } m ? m : null;
 
     public async Task<Page<Ranked>> RowsAsync(string kind, int id, int page, int season)
     {

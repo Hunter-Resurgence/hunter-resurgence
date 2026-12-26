@@ -1,0 +1,68 @@
+/* four text sizes: the page heading, 20 headings, 16 text, 13 small text and chart labels */
+.stats { --hs-small: 13px; --hs-touch: 36px; font-size: 16px; line-height: 1.45; min-width: 0; }
+@media (pointer: coarse) {
+    .stats { --hs-touch: 44px; }
+    .stats ::deep a, .stats ::deep button { min-width: 44px; }
+}
+.stats ::deep .vh { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.stats ::deep .up { color: var(--success); }
+.stats ::deep .down { color: var(--fg-heading); }
+.stats ::deep .up, .stats ::deep .down { font-weight: 500; }
+.stats ::deep .flat { color: var(--dim); }
+.stats ::deep .dir { white-space: nowrap; }
+.stats ::deep a { color: var(--accent-text); }
+.stats ::deep a.row { color: var(--fg-body); }
+.stats ::deep :focus-visible { outline: 2px solid var(--link-blue); outline-offset: 2px; border-radius: 4px; }
+.page-title { margin-bottom: 8px; }
+.latest { margin: 0 0 18px; max-width: 72ch; overflow-wrap: anywhere; }
+.latest ::deep a { text-decoration: underline; }
+.wait { height: 600px; }
+
+h3 { margin: 0; font-size: 20px; line-height: 1.2; font-weight: 400; color: var(--fg-heading); overflow-wrap: anywhere; }
+p { margin: 0; }
+button, input { font: inherit; color: var(--fg-heading); background: var(--surface-4); border: 1px solid var(--field-bd); border-radius: 4px; min-height: var(--hs-touch); padding: 4px 12px; cursor: pointer; }
+button:hover { background: var(--surface-6); }
+.ask { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; justify-content: space-between; margin: 0 0 6px; }
+.seg { display: flex; flex-wrap: wrap; gap: 4px; }
+.seg button { background: none; border-color: var(--surface-6); color: var(--fg-body); }
+.seg button:hover { background: var(--surface-4); }
+.seg button[aria-pressed="true"] { background: var(--surface-6); border-color: var(--fg-body); color: #fff; }
+
+.two { display: block; }
+.list { container: list / inline-size; display: flex; flex-direction: column; min-width: 0; }
+.unit { font-size: var(--hs-small); margin-bottom: 8px; }
+.wholerow { margin-bottom: 14px; }
+.find { width: 100%; box-sizing: border-box; min-height: 44px; margin: 0 0 6px; cursor: text; }
+.find::placeholder { color: var(--fg-body); opacity: 1; }
+.rows { list-style: none; margin: 0; padding: 0; }
+.rows li + li { border-top: 1px solid var(--surface-4); }
+.morebtn { margin-top: 12px; align-self: start; }
+.none p { margin: 8px 0 10px; }
+.pn { display: none; }
+
+@media (min-width: 1000px) {
+    .two { display: grid; grid-template-columns: minmax(0, 37fr) minmax(0, 63fr); gap: 20px; align-items: stretch; }
+    .list { min-height: 700px; }
+    .scroller { display: flex; flex-direction: column; flex: 1 1 auto; }
+    .list.long .scroller { display: block; flex: 1 1 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; padding-inline-end: 4px; }
+    .scroller .rows { flex: 1; display: flex; flex-direction: column; }
+    .list:not(.long) .rows li { flex: 1 1 auto; display: flex; }
+    .morebtn { display: none; }
+}
+
+@media (max-width: 999px) {
+    .rows:not(.all) li:nth-child(n + 13) { display: none; }
+    /* the list and the open entry replace each other; the list shows the changes under it */
+    .stats[data-view="list"] .two ::deep .detail > :not(.slot) { display: none; }
+    .stats[data-view="detail"] :is(.site, .ask, .list) { display: none; }
+    .stats[data-view="detail"] ::deep .more { display: none; }
+    .stats[data-view="detail"] .pn { display: flex; }
+    .pn { justify-content: space-between; gap: 12px; margin-top: 24px; }
+    .pn a { display: block; max-width: 48%; padding: 8px 14px; min-height: 44px; border: 1px solid var(--field-bd); border-radius: 4px; background: var(--surface-4); color: var(--fg-heading); overflow-wrap: anywhere; }
+    .pn a.after { margin-inline-start: auto; text-align: end; }
+    .pn small { display: block; color: var(--fg-body); font-size: var(--hs-small); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .stats ::deep * { transition: none !important; scroll-behavior: auto !important; }
+}

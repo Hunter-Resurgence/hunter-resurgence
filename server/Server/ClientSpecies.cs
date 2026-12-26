@@ -157,7 +157,8 @@ public sealed partial class State
         facts.ClientSpecies.Values.Where(v => v.Event == e.Name && v.MinContentVersion <= version && (v.Reserves is { } own ? own.Contains(reserve) : e.Covers(reserve)));
 
     /// <summary>What the connect of a game that has the species of the event <paramref name="sent"/> (the event the hunt sent, `EventDecision.Sent`) on the game's reserve number <paramref name="reserve"/> adds: per species of
-    /// <see cref="Facts.ClientSpecies"/> of that event drawn on that reserve that its content version <paramref name="version"/> shows (<see cref="Drawn"/>), the entries of its base species in every per-species list (licences, senses, skills, permitted ammunition, the species row), and the base species' populations as its own type's.
+    /// <see cref="Facts.ClientSpecies"/> of that event drawn on that reserve that its content version <paramref name="version"/> shows (<see cref="Drawn"/>), the entries of its base species in every per-species list (licences, senses, skills, permitted ammunition, the species row), the base species' populations as its own type's,
+    /// and the base species' groups of a `spawn` rule (<see cref="AddNamedAnimals"/>) as its own species.
     /// The lists up to its id are filled with the base's entry (the ids between are species the game does not spawn).</summary>
     void AddClientSpecies(JsonObject reply, SeasonalEvent sent, int reserve, int version)
     {
@@ -182,6 +183,9 @@ public sealed partial class State
             if (reply["populations"] is JsonArray populations && facts.Animals.ElementAtOrDefault(source) is { } baseType)
                 foreach (var row in populations.OfType<JsonObject>().Where(p => Py.Str(p["animal"]) == baseType))
                     row["animal"] = v.Type;
+            if (reply["spawn"] is JsonArray spawn)
+                foreach (var entry in spawn.OfType<JsonObject>().Where(e => spawnGroups.ContainsKey(Py.L(e["population_id"])) && Py.L(e["species"]) == source))
+                    entry["species"] = slot;
         }
     }
 
