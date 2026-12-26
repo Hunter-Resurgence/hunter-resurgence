@@ -675,15 +675,13 @@
   <data name="Mis.LockedBy" xml:space="preserve"><value>Pro odemčení mise {0} musíte dokončit tyto mise:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Obory</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Odměny</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Neaktivní</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Splněno</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Aktivní</value></data>
-  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Naváže na vaši poslední přerušenou sérii.</value></data>
+  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Naváže na vaši přerušenou sérii.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Vlastníte: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Není co obnovit</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>AKTIVOVAT</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Vaše série je přerušena. Stiskněte AKTIVOVAT a začněte novou, nebo KOUPIT/POUŽÍT Obnovení série a pokračujte v poslední sérii.</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* Denní mise zůstanou neaktivní, dokud se nerozhodnete sérii aktivovat nebo obnovit.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>Vaše série byla přerušena a běží nová. Tu starou můžete obnovit do konce dne {0} (UTC).</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Aktivace dokončena!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Lovu zdar!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Aktivovat všechny</value></data>
@@ -1484,7 +1482,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>Každý den dostane každý hráč novou denní misi (dále jen DM) ke splnění. Různí hráči dostávají různé DM.</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Splněním DM se vaše série DM zvýší o 1. {0}Série{1} je řada po sobě splněných DM.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Přeskočení nebo nesplnění DM „přeruší vaši sérii“ a vrátí vás zpět na den jedna.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>Pokud sérii přerušíte, denní mise se deaktivují, dokud je neaktivujete a nezačnete tak novou sérii, nebo dokud neobnovíte tu poslední. Přerušenou sérii lze zachránit službou {0}Obnovení série{1} z obchodu a pokračovat od poslední splněné denní mise.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>Pokud sérii přerušíte, nová začne sama. Přerušenou můžete ještě 14 dní zachránit službou {0}Obnovení série{1} z obchodu: pokračuje od poslední splněné denní mise a dny nové série se k ní přičtou.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Ochrana série</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>Jednou za 14 dní jeden zmeškaný DM vaši sérii nepřeruší: ten den se počítá jako chráněný, nevyplácí žádnou odměnu a nepočítá se jako splněný a vaše série pokračuje dalším dnem. Dva zmeškané dny po sobě, nebo druhý zmeškaný den do 14 dnů od chráněného, sérii přeruší, jak je popsáno výše. Stránka Denní mise ukazuje, zda je vaše ochrana připravena, a pokud ne, od kterého data.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Úrovně obtížnosti</value></data>
@@ -1537,9 +1535,9 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Unikátní trofej ({0} těžkých DM)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Unikátní trofej (1 rok)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>Jak název napovídá, tato služba vám umožňuje obnovit sérii DM. Pokud jste například měli dlouhou sérii splněných DM a pak jste nějakou zmeškali nebo nesplnili, můžete tuto službu použít k obnovení série a pokračovat od poslední splněné DM.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Výhodou je, že nezáleží na tom, kolik času uplynulo od přerušení série. Obnovit ji můžete vždy, i kdybyste ji přerušili třeba před rokem.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Máte na to 14 dní ode dne, kdy začne nová série (tento den se počítá); potom je přerušená série pryč. Pokud se v té době přeruší i nová série, obnovit můžete tu delší z obou přerušených.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>Tuto službu si můžete koupit předem a aktivovat ji, až bude potřeba. Počet karet, které můžete koupit nebo vlastnit, není nijak omezen.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Službu můžete koupit přímo na stránce DM: jakmile sérii přerušíte, vlevo od vaší DM „Den 1“ se objeví tlačítko, které vás vyzve k jejímu nákupu (nebo použití, pokud už alespoň jednu vlastníte).</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Službu můžete koupit přímo na stránce DM: tlačítko vlevo od první DM v řadě vás vyzve k jejímu nákupu (nebo použití, pokud už alespoň jednu vlastníte).</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>Případně ji můžete koupit v {0}obchodě{1}.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Po zakoupení budete moci službu použít přímo na stránce DM:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Jak hrát na Hunter Resurgence</value></data>

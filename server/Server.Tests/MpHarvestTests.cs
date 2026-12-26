@@ -801,15 +801,16 @@ public class MpHarvesterObjectiveTests : MissionTestBase
             state.MissionCall(id, "activate_all_available", []);
         foreach (var id in new[] { HOST, THIRD })
             state.DailyActivate(id);
-        WaitsAfterABreak(GUEST);  // the guest's daily stays frozen: his gm$ are the kill's and the missions'
+        DailyDoneToday(GUEST);  // the guest's daily is done: his gm$ are the kill's and the missions'
     }
 
-    /// <summary>The account's daily streak waits frozen after a broken one: its events count for nothing (a streak that was not broken starts by itself).</summary>
-    void WaitsAfterABreak(long account)
+    /// <summary>The account's daily mission of today is done already: its events count for no daily mission.</summary>
+    void DailyDoneToday(long account)
     {
         using var con = state.Store.Open(account);
         con.Exec("INSERT INTO daily_missions (account_id, body) VALUES ($a, ?1) ON CONFLICT (account_id) DO UPDATE SET body = ?1",
-                 """{"frozen": true, "day": 0, "date": "2031-01-01", "done": false, "objectives": [], "has_broken": true, "larger": 3, "days": {}}""");
+                 """{"frozen": false, "day": 0, "date": "DATE", "done": true, "objectives": [], "has_broken": false, "larger": 0, "days": {}}"""
+                     .Replace("DATE", DateTime.UnixEpoch.AddSeconds(state.Clock()).ToString("yyyy-MM-dd")));
     }
 
     JsonArray Beat(long who, params JsonNode[] events) => Reply(state.HeartbeatReply(who, Events(events)))["updates"]!.AsArray();
@@ -834,7 +835,7 @@ public class MpHarvesterObjectiveTests : MissionTestBase
         using var con = state.Store.Open(GUEST);
         var kill = State.StoredKillContext(con, 1)!;
         static long[] Missions(JsonNode? entries) => [.. entries!.AsArray().Select(c => c!["mission"]).Where(m => m is not null).Select(m => (long)m!).Order()];
-        Assert.Null(kill["counted"]);  // the shooter's: no mission (his daily mission is frozen)
+        Assert.Null(kill["counted"]);  // the shooter's: no mission (his daily mission is done)
         Assert.Equal([1, 2, 3, 4, 5, 6], Missions(kill["counted_harvester"]));  // the harvester's: every mission but the sequence; mission and objective ids only, nothing that names him
         Assert.All(kill["counted_harvester"]!.AsArray(), c => Assert.DoesNotContain("account", c!.AsObject().Select(p => p.Key)));
     }
@@ -1063,6 +1064,8 @@ public class MpHarvesterObjectiveTests : MissionTestBase
     [Fact]
     public void TestTheShootersDailyMissionStillCountsAPickedHarvest()
     {
+        using (var con = state.Store.Open(GUEST))
+            con.Exec("DELETE FROM daily_missions WHERE account_id = $a");  // his daily is open
         state.DailyActivate(GUEST);
         Beat(GUEST, Shot(1)[..2]);
         Beat(HOST, Shot(1, hits: 0));
@@ -1152,7 +1155,7 @@ public class MpHarvesterObjectiveTests : MissionTestBase
         {
             con.Exec("UPDATE missions SET state = 3, objectives = '[]' WHERE account_id = $a AND mission_id <> 1");
         }
-        WaitsAfterABreak(HOST);
+        DailyDoneToday(HOST);
         Beat(GUEST, Shot(1)[..2]);
         using (var shared = state.Store.Open())  // the harvester's carbine mission is paid, then its toast fails
             shared.Exec($"CREATE TRIGGER boom BEFORE INSERT ON pending WHEN NEW.account_id = {HOST} AND NEW.body LIKE '%Carbine%' BEGIN SELECT RAISE(ABORT, 'boom'); END");

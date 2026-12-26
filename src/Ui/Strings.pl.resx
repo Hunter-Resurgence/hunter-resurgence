@@ -675,15 +675,13 @@
   <data name="Mis.LockedBy" xml:space="preserve"><value>Aby odblokować misję {0}, musisz ukończyć następujące misje:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Rezerwaty</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Nagrody</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Nieaktywne</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Ukończone</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Aktywna</value></data>
-  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Kontynuuje ostatnią przerwaną serię.</value></data>
+  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Kontynuuje przerwaną serię.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Posiadasz: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Nie ma czego wznowić</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>AKTYWUJ</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Twoja seria została przerwana. Naciśnij AKTYWUJ, aby zacząć nową, lub KUP/UŻYJ „Wznów serię”, aby kontynuować ostatnią serię.</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* Misje dzienne pozostaną nieaktywne, dopóki nie zdecydujesz się aktywować ich lub wznowić serii.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>Twoja seria została przerwana i trwa nowa. Starą możesz wznowić do końca dnia {0} (UTC).</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Aktywacja zakończona!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Miłego korzystania z usługi!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Aktywuj wszystkie</value></data>
@@ -1484,7 +1482,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>Każdego dnia każdy gracz otrzymuje nową Misję dzienną do wykonania. Różni gracze otrzymują różne Misje dzienne (dalej: MD).</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Ukończenie MD zwiększa Twoją serię MD o 1. {0}Seria{1} to ciąg ukończonych kolejno po sobie MD.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Pominięcie MD lub niewykonanie jej „przerywa serię” i cofa Cię do pierwszego dnia.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>Jeśli przerwiesz serię, Misje dzienne staną się nieaktywne, dopóki ich nie aktywujesz, aby zacząć nową serię, albo nie wznowisz ostatniej serii. Przerwaną serię można odzyskać za pomocą usługi {0}Wznów serię{1} ze Sklepu, aby kontynuować od ostatniej ukończonej Misji dziennej.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>Jeśli przerwiesz serię, nowa zacznie się sama. Przez 14 dni możesz jeszcze odzyskać przerwaną za pomocą usługi {0}Wznów serię{1} ze Sklepu: będzie kontynuowana od ostatniej ukończonej Misji dziennej, a dni nowej serii zostaną do niej dodane.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Ochrona serii</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>Raz na 14 dni jedna pominięta MD nie przerywa Twojej serii: ten dzień liczy się jako chroniony, nie daje nagrody i nie jest zaliczany jako ukończony, a Twoja seria trwa dalej od następnego dnia. Dwa pominięte dni z rzędu lub drugi pominięty dzień w ciągu 14 dni od chronionego przerywają serię, jak opisano wyżej. Strona Misje dzienne pokazuje, czy Twoja ochrona jest gotowa, a jeśli nie – od jakiej daty.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Poziomy trudności</value></data>
@@ -1537,9 +1535,9 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Unikalne trofeum ({0} trudnych MD)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Unikalne trofeum (1 rok)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>Jak sama nazwa wskazuje, ta usługa pozwala wznowić serię MD. Na przykład jeśli masz długą serię ukończonych MD, a potem pominiesz lub nie wykonasz jednej MD, możesz użyć tej usługi, aby wznowić serię i kontynuować od ostatniej ukończonej MD.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Najlepsze jest to, że nie ma znaczenia, ile czasu minęło od przerwania serii – zawsze możesz ją wznowić – nawet jeśli seria została przerwana, powiedzmy, rok wcześniej.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Masz na to 14 dni, licząc od dnia, w którym zaczyna się nowa seria, wliczając ten dzień; potem przerwana seria przepada. Jeśli w tym czasie przerwie się także nowa seria, możesz wznowić dłuższą z dwóch przerwanych.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>Tę usługę można kupić z wyprzedzeniem i aktywować, gdy będzie potrzebna. Nie ma limitu liczby takich kart, które możesz kupić lub posiadać.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Usługę możesz kupić bezpośrednio na stronie MD: gdy tylko przerwiesz serię, po lewej stronie Twojej MD „Dzień 1” pojawi się przycisk z propozycją jej zakupu (lub użycia, jeśli masz już co najmniej jedną).</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Usługę możesz kupić bezpośrednio na stronie MD: przycisk po lewej stronie pierwszej MD w rzędzie proponuje jej zakup (lub użycie, jeśli masz już co najmniej jedną).</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>Możesz ją też kupić w {0}Sklepie{1}.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Po zakupie usługę możesz wykorzystać bezpośrednio na stronie MD:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Jak grać na Hunter Resurgence</value></data>

@@ -675,15 +675,13 @@
   <data name="Mis.LockedBy" xml:space="preserve"><value>Devi completare le seguenti missioni per sbloccare {0}:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Riserve</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Ricompense</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Inattiva</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Completata</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Attiva</value></data>
-  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Continua l’ultima serie interrotta.</value></data>
+  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Continua la serie interrotta.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Ne possiedi: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Niente da riprendere</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>ATTIVA</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>La tua serie è interrotta. Premi ATTIVA per iniziarne una nuova oppure ACQUISTA/USA Riprendi serie per continuare l’ultima serie.</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* Le missioni giornaliere resteranno inattive finché non sceglierai di attivare o riprendere una serie.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>La tua serie si è interrotta e ne è in corso una nuova. Puoi riprendere quella vecchia fino alla fine del {0} (UTC).</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Attivazione completata!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Buona caccia!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Attiva tutte</value></data>
@@ -1484,7 +1482,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>Ogni giorno ogni giocatore riceve una nuova Missione giornaliera da completare. Giocatori diversi riceveranno Missioni giornaliere diverse (d’ora in poi MG).</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Completare una MG aumenta di 1 la tua serie di MG. Una {0}serie{1} è una sequenza di MG consecutive completate.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Saltare o non completare una MG «interrompe la tua serie» e ti riporta al giorno uno.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>Se interrompi la tua serie, le Missioni giornaliere diventeranno inattive finché non le attiverai per iniziare una nuova serie o non riprenderai l’ultima. Una serie interrotta può essere recuperata con il servizio {0}Riprendi serie{1} del Negozio, per continuare dall’ultima Missione giornaliera completata.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>Se interrompi la tua serie, ne inizia da sola una nuova. Per 14 giorni puoi ancora recuperare quella interrotta con il servizio {0}Riprendi serie{1} del Negozio: continua dall’ultima Missione giornaliera completata e vi si aggiungono i giorni della nuova serie.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Protezione della serie</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>Una volta ogni 14 giorni, una MG saltata non interrompe la tua serie: quel giorno conta come protetto, non dà ricompensa e non viene contato come completato, e la tua serie prosegue con il giorno successivo. Due giorni persi di fila, o un secondo giorno perso entro 14 giorni da uno protetto, interrompono la tua serie come descritto sopra. La pagina Missioni giornaliere mostra se la tua protezione è pronta e, in caso contrario, da quale data.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Livelli di difficoltà</value></data>
@@ -1537,9 +1535,9 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Trofeo unico ({0} MG difficili)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Trofeo unico (1 anno)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>Come suggerisce il nome, questo servizio ti permette di riprendere la serie di una MG. Ad esempio, se hai una lunga serie di MG completate e poi ne salti o ne fallisci una, puoi usare questo servizio per riprendere la tua serie e continuare dall’ultima MG completata.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Il bello è che non importa quanto tempo sia passato da quando hai interrotto la serie: potrai sempre riprenderla, anche se l’hai interrotta, diciamo, un anno prima.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Hai 14 giorni dal giorno in cui inizia la nuova serie, quel giorno compreso; dopo, la serie interrotta è persa. Se entro quel termine si interrompe anche la nuova serie, puoi riprendere la più lunga delle due serie interrotte.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>Questo servizio può essere acquistato in anticipo e attivato quando serve. Non c’è limite al numero di queste carte che puoi acquistare o possedere.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Puoi acquistare questo servizio direttamente nella pagina delle MG: non appena interrompi la tua serie, a sinistra della tua MG «Giorno 1» comparirà un pulsante che ti invita ad acquistarlo (o a usarlo, se ne possiedi già almeno uno).</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Puoi acquistare questo servizio direttamente nella pagina delle MG: il pulsante a sinistra della prima MG della fila ti invita ad acquistarlo (o a usarlo, se ne possiedi già almeno uno).</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>In alternativa, puoi acquistarlo dal {0}Negozio{1}.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Una volta acquistato, potrai usare questo servizio direttamente nella pagina delle MG:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Come giocare su Hunter Resurgence</value></data>

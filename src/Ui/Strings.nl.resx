@@ -675,15 +675,13 @@
   <data name="Mis.LockedBy" xml:space="preserve"><value>Je moet de volgende missies voltooien om {0} te ontgrendelen:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Reservaten</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Beloningen</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Inactief</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Voltooid</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Actief</value></data>
-  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Zet je laatst verbroken reeks voort.</value></data>
+  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Zet je verbroken reeks voort.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Je hebt: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Niets om te hervatten</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>ACTIVEREN</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Je reeks is verbroken. Druk op ACTIVEREN om een nieuwe te starten of op KOPEN/GEBRUIKEN (Reeks hervatten) om je laatste reeks voort te zetten.</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* Dagelijkse missies blijven inactief totdat je ervoor kiest een reeks te activeren of te hervatten.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>Je reeks is verbroken en er loopt een nieuwe. Je kunt de oude hervatten tot en met {0} (UTC).</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Activering voltooid!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Veel plezier ermee!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Alles activeren</value></data>
@@ -1484,7 +1482,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>Elke dag krijgt elke speler een nieuwe dagelijkse missie om te voltooien. Verschillende spelers krijgen verschillende dagelijkse missies (hierna DM).</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Het voltooien van een DM verhoogt je DM-reeks met 1. Een {0}reeks{1} is een aaneengesloten reeks voltooide DM's.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Een DM overslaan of niet voltooien "verbreekt je reeks" en brengt je terug naar dag één.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>Als je je reeks verbreekt, worden dagelijkse missies inactief totdat je ze activeert om een nieuwe reeks te starten of je laatste reeks hervat. Een verbroken reeks kun je herstellen met de dienst {0}Reeks hervatten{1} uit de winkel, zodat je verdergaat vanaf je laatst voltooide dagelijkse missie.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>Als je je reeks verbreekt, begint er vanzelf een nieuwe. Je kunt de verbroken reeks nog 14 dagen terughalen met de dienst {0}Reeks hervatten{1} uit de winkel: die gaat verder vanaf je laatst voltooide dagelijkse missie, en de dagen van de nieuwe reeks worden erbij opgeteld.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Reeksbescherming</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>Eén keer per 14 dagen verbreekt één gemiste DM je reeks niet: die dag telt als beschermd, levert geen beloning op en telt niet als voltooid, en je reeks gaat verder met de volgende dag. Twee gemiste dagen na elkaar, of een tweede gemiste dag binnen 14 dagen na een beschermde, verbreken je reeks zoals hierboven beschreven. De pagina Dagelijkse missies laat zien of je bescherming klaar is en zo niet, vanaf welke datum.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Moeilijkheidsgraden</value></data>
@@ -1537,9 +1535,9 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Unieke trofee ({0} moeilijke DM's)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Unieke trofee (1 jaar)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>Zoals de naam al zegt, kun je met deze dienst de reeks van een DM hervatten. Als je bijvoorbeeld een lange reeks voltooide DM's hebt en dan een DM mist of niet haalt, kun je deze dienst gebruiken om je reeks te hervatten en verder te gaan vanaf je laatst voltooide DM.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Het mooie is dat het niet uitmaakt hoeveel tijd er is verstreken sinds je je reeks verbrak: je kunt hem altijd hervatten, ook als je hem bijvoorbeeld een jaar geleden hebt verbroken.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Je hebt 14 dagen, gerekend vanaf de dag waarop de nieuwe reeks begint, die dag meegeteld; daarna is de verbroken reeks weg. Wordt in die tijd ook de nieuwe reeks verbroken, dan kun je de langste van de twee verbroken reeksen hervatten.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>Deze dienst kun je vooraf kopen en activeren wanneer nodig. Er is geen limiet aan het aantal kaarten dat je kunt kopen of bezitten.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Je kunt deze dienst rechtstreeks op de DM-pagina kopen: zodra je je reeks verbreekt, verschijnt links van je DM van "Dag 1" een knop waarmee je de dienst kunt kopen (of gebruiken, als je er al minstens één bezit).</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Je kunt deze dienst rechtstreeks op de DM-pagina kopen: met de knop links van de eerste DM in de rij kun je de dienst kopen (of gebruiken, als je er al minstens één bezit).</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>Je kunt hem ook kopen in de {0}winkel{1}.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Eenmaal gekocht kun je deze dienst rechtstreeks op de DM-pagina gebruiken:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Zo speel je op Hunter Resurgence</value></data>

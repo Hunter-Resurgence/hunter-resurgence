@@ -675,15 +675,13 @@
   <data name="Mis.LockedBy" xml:space="preserve"><value>You need to complete the following missions to unlock {0}:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Reserves</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Rewards</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Inactive</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Completed</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Active</value></data>
-  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Continues your last broken streak.</value></data>
+  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Continues your broken streak.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>You own: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Nothing to resume</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>ACTIVATE</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Your streak is broken. Press ACTIVATE to start a new one or BUY/USE Resume Streak to continue your last streak.</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* Daily Missions will remain inactive until you choose to activate or resume a streak.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>Your streak was broken and a new one is running. You can resume the old one until the end of {0} (UTC).</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Activation complete!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Enjoy your service!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Activate All</value></data>
@@ -1484,7 +1482,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>Each day every player receives a new Daily Mission to complete. Different players will receive different Daily Missions (DM from now on).</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Completing a DM increases your DM streak by 1. A {0}streak{1} is defined as a series of completed consecutive DMs.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Skipping or failing to complete a DM will "break your streak" and will bring you back to day one.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>If you break your streak, Daily Missions will become inactive until you either Activate them to start a new streak or resume your last streak. A broken streak can be recovered using a {0}Resume Streak{1} service from the Store to continue from your last completed Daily Mission.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>If you break your streak, a new one starts by itself. For 14 days you can still bring back the broken one with a {0}Resume Streak{1} service from the Store: it continues from your last completed Daily Mission, and the days of the new streak are added to it.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Streak protection</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>Once every 14 days, one missed DM does not break your streak: that day counts as protected, pays no reward and is not counted as completed, and your streak goes on with the next day. Two missed days in a row, or a second missed day within 14 days of a protected one, break your streak as described above. The Daily Missions page shows whether your protection is ready and, if not, from which date.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Difficulty Levels</value></data>
@@ -1537,9 +1535,9 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Unique trophy ({0} Hard DMs)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Unique trophy (1 year)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>As the name suggests, this service allows you to resume a DM's streak. For example, if you have a long streak of completed DMs and then missed or failed a DM, you can use this service to resume your streak and continue from your last completed DM.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>The good thing is, it doesn't matter how much time has passed since you broke your streak, you will always be able to resume it - even if you broke it, say, a year before.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>You have 14 days, counted from the day the new streak starts, that day included; after that the broken streak is gone. If the new streak breaks too within that time, the longer of the two broken streaks is the one you can resume.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>This service can be purchased in advance and activated when needed. There is no limit to how many of these cards you can purchase or own.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>You can purchase this service directly on the DM page: as soon as you break your streak a button will appear to the left of your "Day 1" DM, prompting you to buy it (or use it, if you already own at least one).</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>You can purchase this service directly on the DM page: the button to the left of your first DM of the row prompts you to buy it (or use it, if you already own at least one).</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>Alternatively, you can purchase it from the {0}Store{1}.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Once purchased you will be able to use this service directly on the DM page:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>How to play on Hunter Resurgence</value></data>

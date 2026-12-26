@@ -1049,25 +1049,17 @@ public static class AccountApi
                 ? Refuse(401, "signed_out", "Sign in first.")
                 : state.WebDaily(account, Lang(ctx)) is { } daily ? Json(200, daily) : Refuse(404, "invalid", "This server has no daily missions."))
             .WithName("AccountDailyMissions").WithSummary("The player's own daily missions page")
-            .WithDescription("`{today, ends_in, frozen, broken, days: [{number, stars, gms}], missions: [{title, desc, objectives, objectives_done, reserve, rewards, done}]}`: the 7 days of the streak's block and the mission of each (empty for a day "
-                             + "without one), today's with `objective_counts` (per objective `{count, target}` or null) while a counted objective is open; 404 `invalid` when the server has no daily missions. Optional query `lang`: the texts in that language (`fr`, `pt-BR`), English where it has none.")
-            .Produces(200, contentType: "application/json");
-
-        group.MapPost("/missions/daily/activate", (HttpContext ctx) => !OwnPost(ctx) ? Refuse(400, "invalid", "This request is not from a page of this server.")
-                : Account(ctx) is not { } account ? Refuse(401, "signed_out", "Sign in first.")
-                : WriteLimited(state, account, State.Write.Mission) is { } limited ? limited
-                : state.DailyActivate(account) is true ? Json(200, new JsonObject { ["status"] = "ok" }) : Refuse(404, "invalid", "This server has no daily missions."))
-            .WithName("AccountDailyActivate").WithSummary("Start the daily mission streak, as Daily_Mission/activate_user_progress")
-            .WithDescription("`{status: ok}`: a streak frozen after a break becomes active at day 1 today (any other streak starts by itself); 404 `invalid` when the server has no daily missions.")
+            .WithDescription("`{today, ends_in, resume_until, days: [{number, stars, gms}], missions: [{title, desc, objectives, objectives_done, reserve, rewards, done}]}`: the 7 days of the streak's block and the mission of each (empty for a day "
+                             + "without one), today's with `objective_counts` (per objective `{count, target}` or null) while a counted objective is open; `resume_until` is the last date (`yyyy-MM-dd`, UTC) a Resume Streak card brings a broken streak back, null without one; 404 `invalid` when the server has no daily missions. Optional query `lang`: the texts in that language (`fr`, `pt-BR`), English where it has none.")
             .Produces(200, contentType: "application/json");
 
         group.MapPost("/missions/daily/resume", (HttpContext ctx) => !OwnPost(ctx) ? Refuse(400, "invalid", "This request is not from a page of this server.")
                 : Account(ctx) is not { } account ? Refuse(401, "signed_out", "Sign in first.")
                 : WriteLimited(state, account, State.Write.Mission) is { } limited ? limited
                 : state.DailyResume(account) is not { } resumed ? Refuse(404, "invalid", "This server has no daily missions.")
-                : resumed ? Json(200, new JsonObject { ["status"] = "ok" }) : Refuse(409, "refused", "The streak is not broken, or you own no Resume Streak card."))
+                : resumed ? Json(200, new JsonObject { ["status"] = "ok" }) : Refuse(409, "refused", "No broken streak can be resumed, or you own no Resume Streak card."))
             .WithName("AccountDailyResume").WithSummary("Resume the broken daily mission streak with a Resume Streak card (the game's Inventory/activate of item 1051)")
-            .WithDescription("`{status: ok}`: one card is used up and the streak goes on at the day after the last one it reached, today; 409 `refused` (nothing used) when the streak is not broken or no card is owned; 404 `invalid` when the server has no daily missions.")
+            .WithDescription("`{status: ok}`: one card is used up and the broken streak goes on with the days of the new one added; 409 `refused` (nothing used) when no broken streak can be resumed (14 days) or no card is owned; 404 `invalid` when the server has no daily missions.")
             .Produces(200, contentType: "application/json");
     }
 

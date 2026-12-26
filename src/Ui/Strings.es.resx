@@ -675,15 +675,13 @@
   <data name="Mis.LockedBy" xml:space="preserve"><value>Debes completar las siguientes misiones para desbloquear {0}:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Reservas</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Recompensas</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Inactivo</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Completado</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Activa</value></data>
-  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Continúa tu última racha rota.</value></data>
+  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Continúa tu racha rota.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Tienes: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Nada que reanudar</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>ACTIVAR</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Tu racha se ha roto. Pulsa ACTIVAR para empezar una nueva o COMPRAR/USAR Reanudar racha para continuar con tu última racha.</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* Las misiones diarias permanecerán inactivas hasta que decidas activar o reanudar una racha.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>Tu racha se rompió y ya corre una nueva. Puedes reanudar la anterior hasta el final del {0} (UTC).</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>¡Activación completada!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>¡Disfruta del servicio!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Activar todas</value></data>
@@ -1484,7 +1482,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>Cada día, cada jugador recibe una nueva misión diaria para completar. Los distintos jugadores reciben misiones diarias distintas (en adelante, MD).</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Completar una MD aumenta en 1 tu racha de MD. Una {0}racha{1} es una serie de MD consecutivas completadas.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Saltarte una MD o no completarla «romperá tu racha» y te devolverá al día uno.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>Si rompes tu racha, las misiones diarias quedarán inactivas hasta que las actives para empezar una nueva racha o reanudes tu última racha. Una racha rota se puede recuperar con el servicio {0}Reanudar racha{1} de la tienda para continuar desde tu última misión diaria completada.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>Si rompes tu racha, empieza una nueva sola. Durante 14 días aún puedes recuperar la rota con el servicio {0}Reanudar racha{1} de la tienda: continúa desde tu última misión diaria completada y se le suman los días de la nueva racha.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Protección de racha</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>Una vez cada 14 días, una MD no completada no rompe tu racha: ese día cuenta como protegido, no da recompensa ni se cuenta como completado, y tu racha continúa con el día siguiente. Dos días perdidos seguidos, o un segundo día perdido en los 14 días siguientes a uno protegido, rompen tu racha como se describe arriba. La página de Misiones diarias muestra si tu protección está lista y, si no, desde qué fecha.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Niveles de dificultad</value></data>
@@ -1537,9 +1535,9 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Trofeo único ({0} MD difíciles)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Trofeo único (1 año)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>Como indica su nombre, este servicio te permite reanudar la racha de MD. Por ejemplo, si tienes una larga racha de MD completadas y después te saltas o fallas una, puedes usar este servicio para reanudar tu racha y continuar desde tu última MD completada.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Lo bueno es que no importa cuánto tiempo haya pasado desde que rompiste tu racha: siempre podrás reanudarla, incluso si la rompiste, digamos, hace un año.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Tienes 14 días desde el día en que empieza la nueva racha, ese día incluido; después, la racha rota se pierde. Si la nueva racha también se rompe en ese plazo, podrás reanudar la más larga de las dos rachas rotas.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>Este servicio se puede comprar por adelantado y activar cuando haga falta. No hay límite en el número de estas tarjetas que puedes comprar o tener.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Puedes comprar este servicio directamente en la página de MD: en cuanto rompas tu racha, aparecerá a la izquierda de tu MD del «Día 1» un botón que te invitará a comprarlo (o a usarlo, si ya tienes al menos uno).</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Puedes comprar este servicio directamente en la página de MD: el botón a la izquierda de la primera MD de la fila te invita a comprarlo (o a usarlo, si ya tienes al menos uno).</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>También puedes comprarlo en la {0}tienda{1}.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Una vez comprado, podrás usar este servicio directamente en la página de MD:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Cómo jugar en Hunter Resurgence</value></data>

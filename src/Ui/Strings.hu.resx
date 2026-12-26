@@ -675,15 +675,13 @@
   <data name="Mis.LockedBy" xml:space="preserve"><value>A(z) {0} feloldásához teljesítened kell a következő küldetéseket:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Vadászterületek</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Jutalmak</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Inaktív</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Teljesítve</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Aktív</value></data>
-  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Folytatja a legutóbb megszakadt sorozatodat.</value></data>
+  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Folytatja a megszakadt sorozatodat.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Birtokodban: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Nincs mit folytatni</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>AKTIVÁLÁS</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>A sorozatod megszakadt. Nyomd meg az AKTIVÁLÁS gombot új sorozat kezdéséhez, vagy a VÁSÁRLÁS/FELHASZNÁLÁS gombot (Sorozat helyreállító) a legutóbbi sorozatod folytatásához.</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* A Napi küldetések inaktívak maradnak, amíg nem választasz az aktiválás vagy a sorozat folytatása közül.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>A sorozatod megszakadt, és már fut egy új. A régit a következő nap végéig folytathatod: {0} (UTC).</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Az aktiválás kész!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Jó szórakozást!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Összes aktiválása</value></data>
@@ -1484,7 +1482,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>Minden nap minden játékos kap egy új napi küldetést, amelyet teljesítenie kell. Különböző játékosok különböző napi küldetéseket kapnak (a továbbiakban: NK).</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Egy NK teljesítése eggyel növeli az NK-sorozatodat. A {0}sorozat{1} egymást követő teljesített NK-k sora.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Ha kihagysz vagy nem teljesítesz egy NK-t, „megszakad a sorozatod”, és visszakerülsz az első napra.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>Ha megszakad a sorozatod, a napi küldetések inaktívvá válnak, amíg vagy aktiválod őket egy új sorozat kezdéséhez, vagy folytatod az utolsó sorozatodat. A megszakadt sorozat az Áruházban kapható {0}Sorozat helyreállító{1} szolgáltatással állítható helyre, hogy az utolsó teljesített napi küldetésedtől folytathasd.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>Ha megszakad a sorozatod, egy új magától elindul. A megszakadtat még 14 napig visszahozhatod az Áruházban kapható {0}Sorozat helyreállító{1} szolgáltatással: az utolsó teljesített napi küldetésedtől folytatódik, és az új sorozat napjai hozzáadódnak.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Sorozatvédelem</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>14 naponta egyszer egy kihagyott NK nem szakítja meg a sorozatodat: az a nap védettnek számít, nem jár érte jutalom, és nem számít teljesítettnek, a sorozatod pedig a következő nappal folytatódik. Két egymást követő kihagyott nap, vagy egy védett napot követő 14 napon belüli második kihagyott nap a fentiek szerint megszakítja a sorozatodat. A Napi küldetések oldal mutatja, hogy a védelmed kész-e, és ha nem, mikortól.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Nehézségi szintek</value></data>
@@ -1537,9 +1535,9 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Egyedi trófea ({0} nehéz NK)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Egyedi trófea (1 év)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>Ahogy a neve is mutatja, ez a szolgáltatás lehetővé teszi egy NK-sorozat folytatását. Ha például hosszú teljesített NK-sorozatod van, majd kihagysz vagy nem teljesítesz egy NK-t, ezzel a szolgáltatással folytathatod a sorozatodat az utolsó teljesített NK-tól.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>A jó hír az, hogy nem számít, mennyi idő telt el a sorozat megszakadása óta: mindig folytathatod – akár egy évvel korábban szakadt meg.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Erre 14 napod van az új sorozat kezdőnapjától számítva, azt a napot is beleértve; utána a megszakadt sorozat elvész. Ha ezalatt az új sorozat is megszakad, a két megszakadt sorozat közül a hosszabbat folytathatod.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>Ez a szolgáltatás előre megvásárolható, és szükség esetén aktiválható. Nincs korlátja annak, hány ilyen kártyát vásárolhatsz vagy birtokolhatsz.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Ezt a szolgáltatást közvetlenül az NK oldalon vásárolhatod meg: amint megszakad a sorozatod, az „1. nap” NK-d bal oldalán megjelenik egy gomb, amely felszólít a megvásárlására (vagy a használatára, ha már van legalább egy).</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Ezt a szolgáltatást közvetlenül az NK oldalon vásárolhatod meg: a sor első NK-jától balra lévő gomb felszólít a megvásárlására (vagy a használatára, ha már van legalább egy).</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>Megvásárolhatod az {0}Áruházból{1} is.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>A megvásárlás után a szolgáltatást közvetlenül az NK oldalon használhatod:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Így játszhatsz a Hunter Resurgence-en</value></data>

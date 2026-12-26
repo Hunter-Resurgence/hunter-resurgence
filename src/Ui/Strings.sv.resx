@@ -675,15 +675,13 @@
   <data name="Mis.LockedBy" xml:space="preserve"><value>Du måste slutföra följande uppdrag för att låsa upp {0}:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Jaktområden</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Belöningar</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Inaktivt</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Avklarat</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Aktiv</value></data>
-  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Fortsätter din senast brutna svit.</value></data>
+  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Fortsätter din brutna svit.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Du har: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Inget att återuppta</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>AKTIVERA</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Din svit är bruten. Tryck på AKTIVERA för att starta en ny eller KÖP/ANVÄND Återuppta svit för att fortsätta din senaste svit.</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* Dagliga uppdrag förblir inaktiva tills du väljer att aktivera eller återuppta en svit.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>Din svit bröts och en ny pågår. Du kan återuppta den gamla till och med {0} (UTC).</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Aktiveringen är klar!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Njut av din tjänst!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Aktivera alla</value></data>
@@ -1484,7 +1482,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>Varje dag får varje spelare ett nytt dagligt uppdrag att klara. Olika spelare får olika dagliga uppdrag.</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Varje avklarat dagligt uppdrag ökar din svit med 1. En {0}svit{1} är en serie avklarade dagliga uppdrag i följd.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Om du hoppar över ett dagligt uppdrag eller misslyckas med det ”bryts din svit” och du är tillbaka på dag ett.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>Om du bryter din svit blir de dagliga uppdragen inaktiva tills du antingen aktiverar dem för att starta en ny svit eller återupptar din senaste svit. En bruten svit kan räddas med tjänsten {0}Återuppta svit{1} i butiken, så att du fortsätter från ditt senast avklarade dagliga uppdrag.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>Om du bryter din svit startar en ny av sig själv. I 14 dagar kan du fortfarande få tillbaka den brutna med tjänsten {0}Återuppta svit{1} i butiken: den fortsätter från ditt senast avklarade dagliga uppdrag, och den nya svitens dagar läggs till.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Svitskydd</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>Var 14:e dag bryter ett missat dagligt uppdrag inte din svit: dagen räknas som skyddad, ger ingen belöning och räknas inte som slutförd, och din svit fortsätter med nästa dag. Två missade dagar i rad, eller en andra missad dag inom 14 dagar efter en skyddad, bryter sviten som beskrivits ovan. Sidan Dagliga uppdrag visar om ditt skydd är redo och, om inte, från vilket datum.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Svårighetsgrader</value></data>
@@ -1537,9 +1535,9 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Unik trofé ({0} svåra dagliga uppdrag)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Unik trofé (1 år)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>Som namnet antyder låter den här tjänsten dig återuppta en svit. Om du till exempel har en lång svit av avklarade dagliga uppdrag och sedan missar eller misslyckas med ett, kan du använda tjänsten för att återuppta din svit och fortsätta från ditt senast avklarade dagliga uppdrag.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Det fina är att det inte spelar någon roll hur lång tid som har gått sedan du bröt din svit, du kan alltid återuppta den – även om du bröt den för, säg, ett år sedan.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Du har 14 dagar räknat från den dag då den nya sviten börjar, den dagen inräknad; därefter är den brutna sviten borta. Om även den nya sviten bryts inom den tiden är det den längre av de två brutna sviterna som du kan återuppta.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>Tjänsten kan köpas i förväg och aktiveras när det behövs. Det finns ingen gräns för hur många av de här korten du kan köpa eller äga.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Du kan köpa tjänsten direkt på sidan för dagliga uppdrag: så fort du bryter din svit visas en knapp till vänster om ditt dagliga uppdrag ”Dag 1” som uppmanar dig att köpa den (eller använda den, om du redan äger minst en).</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Du kan köpa tjänsten direkt på sidan för dagliga uppdrag: knappen till vänster om radens första dagliga uppdrag uppmanar dig att köpa den (eller använda den, om du redan äger minst en).</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>Du kan också köpa den i {0}butiken{1}.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>När du har köpt den kan du använda tjänsten direkt på sidan för dagliga uppdrag:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Så spelar du på Hunter Resurgence</value></data>

@@ -675,15 +675,13 @@
   <data name="Mis.LockedBy" xml:space="preserve"><value>Você precisa concluir as seguintes missões para desbloquear {0}:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Reservas</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Recompensas</value></data>
-  <data name="Mis.Inactive" xml:space="preserve"><value>Inativa</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Concluída</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Ativa</value></data>
-  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Continua sua última sequência quebrada.</value></data>
+  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Continua sua sequência quebrada.</value></data>
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Você tem: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Nada para retomar</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>ATIVAR</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Sua sequência está quebrada. Pressione ATIVAR para iniciar uma nova ou COMPRAR/USAR Retomar Sequência para continuar sua última sequência.</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* As Missões Diárias ficarão inativas até que você escolha ativar ou retomar uma sequência.</value></data>
+  <data name="Mis.StreakBroken" xml:space="preserve"><value>Sua sequência foi quebrada e uma nova está em andamento. Você pode retomar a antiga até o fim de {0} (UTC).</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Ativação concluída!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Aproveite seu serviço!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Ativar todas</value></data>
@@ -1484,7 +1482,7 @@
   <data name="DayHelp.How.1" xml:space="preserve"><value>Todo dia, cada jogador recebe uma nova Missão Diária para concluir. Jogadores diferentes recebem Missões Diárias diferentes (MD, daqui em diante).</value></data>
   <data name="DayHelp.How.2" xml:space="preserve"><value>Concluir uma MD aumenta sua sequência de MDs em 1. Uma {0}sequência{1} é uma série de MDs concluídas em dias consecutivos.</value></data>
   <data name="DayHelp.How.3" xml:space="preserve"><value>Pular ou deixar de concluir uma MD “quebra sua sequência” e faz você voltar ao primeiro dia.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>Se você quebrar sua sequência, as Missões Diárias ficarão inativas até que você as ative para começar uma nova sequência ou retome a última. Uma sequência quebrada pode ser recuperada com o serviço {0}Retomar Sequência{1} da Loja, para continuar a partir da sua última Missão Diária concluída.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>Se você quebrar sua sequência, uma nova começa sozinha. Por 14 dias você ainda pode recuperar a quebrada com o serviço {0}Retomar Sequência{1} da Loja: ela continua a partir da sua última Missão Diária concluída, e os dias da nova sequência são somados a ela.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Proteção de Sequência</value></data>
   <data name="DayHelp.Protect.1" xml:space="preserve"><value>Uma vez a cada 14 dias, uma MD não concluída não quebra sua sequência: esse dia conta como protegido, não dá recompensa nem é contado como concluído, e sua sequência continua no dia seguinte. Dois dias perdidos seguidos, ou um segundo dia perdido dentro de 14 dias após um protegido, quebram sua sequência como descrito acima. A página de Missões Diárias mostra se sua proteção está pronta e, se não estiver, a partir de qual data.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Níveis de dificuldade</value></data>
@@ -1537,9 +1535,9 @@
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Troféu exclusivo ({0} MDs Difíceis)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Troféu exclusivo (1 ano)</value></data>
   <data name="DayHelp.Resume.1" xml:space="preserve"><value>Como o nome indica, este serviço permite retomar a sequência de MDs. Por exemplo, se você tem uma longa sequência de MDs concluídas e depois perde ou falha em uma MD, pode usar este serviço para retomar sua sequência e continuar a partir da última MD concluída.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>O bom é que não importa quanto tempo se passou desde que você quebrou a sequência: você sempre poderá retomá-la, mesmo que a tenha quebrado, digamos, um ano antes.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>Você tem 14 dias, contados a partir do dia em que a nova sequência começa, incluindo esse dia; depois disso, a sequência quebrada é perdida. Se a nova sequência também for quebrada nesse prazo, você pode retomar a mais longa das duas sequências quebradas.</value></data>
   <data name="DayHelp.Resume.3" xml:space="preserve"><value>Este serviço pode ser comprado com antecedência e ativado quando necessário. Não há limite para a quantidade desses cartões que você pode comprar ou possuir.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Você pode comprar este serviço diretamente na página de MDs: assim que você quebrar sua sequência, um botão aparecerá à esquerda da sua MD do “Dia 1”, convidando você a comprá-lo (ou usá-lo, se você já tiver pelo menos um).</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Você pode comprar este serviço diretamente na página de MDs: o botão à esquerda da primeira MD da fileira convida você a comprá-lo (ou usá-lo, se você já tiver pelo menos um).</value></data>
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>Como alternativa, você pode comprá-lo na {0}Loja{1}.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Depois de comprado, você poderá usar este serviço diretamente na página de MDs:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Como jogar no Hunter Resurgence</value></data>
