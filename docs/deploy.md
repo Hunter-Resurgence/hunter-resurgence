@@ -255,7 +255,7 @@ After a healthy roll-out the VPS keeps, for each image, the running version and 
 
 | Going back to before | Do |
 |---|---|
-| server-1.109.0 | Mute the four [monitors](#monitoring) before, unmute after the roll-forward. While it runs: never `admin referral pay-qualified --apply` (held and same-device recruiters are paid too, and keep it); content packages are public, also with `content_sign_in` `true`; with anti-cheat `enforce`, everything left out is on the boards again; a mounted wolverine is served to every game. After the roll-forward: `admin hold --report <account>` for hunts of held accounts, which posted no line; pay [Hard days](#hard-days-backpay) still due (after the next deploy and again 16 days later) |
+| server-1.109.0 | Mute the four [monitors](#monitoring) before, unmute after the roll-forward. While it runs: never `admin referral pay-qualified --apply` (held and same-device recruiters are paid too, and keep it); content packages are public, also with `content_sign_in` `true`; with anti-cheat `enforce`, everything left out is on the boards again; a mounted wolverine is served to every game. After the roll-forward: `admin hold --report <account>` for hunts of held accounts, which posted no line; pay [Hard days](https://github.com/hunter-resurgence/hunter-resurgence/blob/server-1.110.0/docs/deploy.md#hard-days-backpay) still due (after the next deploy and again 16 days later) |
 | server-1.108.0 | Nothing. An account deleted meanwhile, whose player signs in again within an hour of the roll-forward, keeps its anti-cheat hashes as long as the new account |
 | server-1.107.0 | A tag deploys nothing: go back [by hand](#by-hand) |
 | server-1.106.0 | Never `admin harvest-flags --clear` or `--void` on rows of state `carcass`. Running games get the plain looks until restarted. After **every** roll-forward: `admin carcasses`, then `admin carcasses --apply` |
@@ -490,39 +490,6 @@ docker compose exec -T server sh -c 'for p in /proc/[0-9]*; do tr "\0" " " < "$p
 ```
 
 `docker compose restart server` ends it too but drops every player. A copy that the one-time ownership-limit pass removed by mistake is put back by hand from its row in `own_limit_removals`: no command does it, and nothing was refunded.
-
-### Hard days from before the special rewards
-
-<a id="hard-days-backpay"></a>The server's first start with them sets `hard_paid` to the Hard days an account had completed and pays none of those; the operator pays them, after that deploy, with the server running. Nothing has to be saved before it: what is due is the em$ of the steps up to `hard_paid` (the item and trophy steps left out) less the `Daily mission special reward` payments and the operator's `admin em` payments made since that first start, so a second reading lists only what is still unpaid. Any other `admin em` payment to a listed account counts as this payment from the newer server's first start on, not from your first reading: so pay the list soon after the deploy, and give those accounts no other em$ adjustment before that. Before your first payment the line `counted as already paid by hand:` must say `nothing`. If it names accounts then, that em$ was for something else: copy that `{…}` into `other_em` in the script, look again, and pay the list. Take it from that first look only (later the line counts your own payments too), and keep it in the script for every later look. Steps a server passed over after a rollback are listed once it has paid a step above them. In a private folder, save the script below as `due.py`, define `P() { docker run --rm -i --user 1654 -v web_serverdata:/data python:3.12-alpine python "$@"; }`, look with `P - < due.py` (it only reads; `account em$` per line) and pay (safe to repeat, also after it broke off):
-
-```sh
-P - < due.py | while read -r id em; do
-  (cd ~/web && docker compose exec -T server dotnet server.dll admin em "$em" --account "$id" </dev/null)
-done
-```
-
-```python
-import sqlite3, sys
-c = sqlite3.connect('file:/data/state.db?mode=ro', uri=True)
-mark = c.execute('SELECT ts FROM schema_marks WHERE version = 1518').fetchone()
-if mark is None:
-    sys.exit('the server with the special rewards has not started on this database')
-other = (5, 6, 10, 11, 12, 15, 20, 21, 23, 29, 30)  # the item and trophy steps
-other_em = {}  # em$ given by hand for something else since that start: the named line of the first look
-rows = c.execute("""SELECT d.account_id, json_extract(d.body, '$.hard_paid'),
-    (SELECT COALESCE(SUM(w.amount), 0) FROM wallet_log w WHERE w.account_id = d.account_id AND w.currency = 'em' AND (w.summary = 'Daily mission special reward'
-        OR (w.summary = 'Adjustment by the operator.' AND w.amount > 0 AND w.ts >= ?)))
-    FROM daily_missions d WHERE json_extract(d.body, '$.hard_paid') > 0 ORDER BY d.account_id""", mark)
-due = [(account, 50 * sum(n not in other for n in range(1, min(step, 30) + 1)) - int(paid - other_em.get(account, 0))) for account, step, paid in rows]
-due = [(account, em) for account, em in due if em > 0]
-for account, em in due:
-    print(account, em)
-print(f'{len(due)} accounts, {sum(em for _, em in due)} em$ still due', file=sys.stderr)
-hand = c.execute("""SELECT w.account_id, SUM(w.amount) FROM wallet_log w JOIN daily_missions d ON d.account_id = w.account_id WHERE json_extract(d.body, '$.hard_paid') > 0
-    AND w.currency = 'em' AND w.summary = 'Adjustment by the operator.' AND w.amount > 0 AND w.ts >= ? GROUP BY w.account_id""", mark).fetchall()
-print('counted as already paid by hand:', dict(hand) or 'nothing', file=sys.stderr)
-```
-
 
 ## Cloudflare
 
@@ -1083,24 +1050,7 @@ The daily jobs can stop without a word, so each reports to the server's error tr
 
 Once a day a cron line of `deploy` writes the `admin missions-stuck` report (objectives that players try and nobody completes) to `~/web/reports/missions-stuck-<UTC date>.txt`, kept 30 days. **A player says a mission does not complete:** `grep -n '<mission id>' ~/web/reports/missions-stuck-<date>.txt` shows which condition refused the attempts and the values it saw; `diff` two days to see what is new. No file for today: look in `~/web/missions-audit.log`. `admin missions-audit` ([server.md](server.md#missions)) is run by hand.
 
-Install it once: save the script as `~/web/missions-audit.sh` (this page holds its only copy), add the crontab line (`crontab -e` as `deploy`), and run it once by hand. It takes about half an hour (more with time, #2425); it also feeds the monitors `disk` and `missions-stuck`.
-
-```
-#!/bin/sh
-# Daily: the disk, then the stuck report as ~/web/reports/missions-stuck-<UTC date>.txt (kept 30 days). Each tells its monitor (docs/deploy.md#monitoring).
-cd ~/web || exit 1
-check_in() {
-  docker compose exec -T server-backup dotnet server.dll check-in "$1" "$2" </dev/null ||
-    docker compose run --rm --no-deps -T --entrypoint dotnet server-backup server.dll check-in "$1" "$2" </dev/null
-}
-used=$(df -P / | awk 'NR == 2 { print $5 + 0 }')
-if [ "${used:-100}" -le 85 ]; then check_in disk ok; else check_in disk error; fi
-mkdir -p reports && d=$(date -u +%F) || exit 1
-status=ok
-timeout 52m docker compose exec -T server timeout -k 30 50m dotnet server.dll admin missions-stuck </dev/null > reports/missions-stuck-$d.txt 2>&1 || status=error
-check_in missions-stuck $status
-find reports -name 'missions-*.txt' -mtime +30 -delete
-```
+The script is [`deploy/missions-audit.sh`](../deploy/missions-audit.sh). A deploy does not copy it: copy it by hand, now and after every change of it (`scp deploy/missions-audit.sh deploy@<vps>:web/`, from your PC). Then, once, add the crontab line below (`crontab -e` as `deploy`) and run it by hand. It takes about half an hour (more with time, #2425); it also feeds the monitors `disk` and `missions-stuck`.
 
 ```
 0 6 * * * sh ~/web/missions-audit.sh >> ~/web/missions-audit.log 2>&1

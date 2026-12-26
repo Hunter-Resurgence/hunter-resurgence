@@ -354,7 +354,7 @@ jobs:
           ' > /dev/null
       - name: Check the shell scripts
         run: |
-          shellcheck deploy/firewall.sh deploy/rollout.sh tools/hooks/*
+          shellcheck deploy/firewall.sh deploy/missions-audit.sh deploy/rollout.sh tools/hooks/*
           # the staging scripts check themselves on a synthetic database, no docker (the guard can go once they are on main)
           for f in deploy/staging-reset.sh deploy/staging-wipe.sh; do
             if [ -f "$f" ]; then shellcheck "$f"; sh "$f" --selftest; fi
