@@ -239,6 +239,7 @@ public sealed class ServerSessionService(HttpClient http, ServerCookie cookie, I
         e is HttpRequestException { HttpRequestError: HttpRequestError.SecureConnectionError or HttpRequestError.ResponseEnded }
         || e.GetBaseException() is SocketException { SocketErrorCode: SocketError.ConnectionReset };
 
+    // With the server unreachable only this tab is signed out; probably the session lives on there and the browser keeps its cookie, so a reload is signed in again.
     public async Task SignOutAsync()
     {
         if (cookie.Value is not null)

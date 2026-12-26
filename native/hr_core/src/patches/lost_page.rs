@@ -16,6 +16,9 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 ///
 /// Four places are pointed at routines in one page of their own; the page is written first, then the places in an order in which a part applied closes nothing. Every value is checked before anything is
 /// written; on any other value nothing is written.
+///
+/// The guest needs a host with the late answer patch (`late_pong`): an older one may have removed him while somebody else was loading, and he then resumes a hunt that no longer has him, plays on unseen, and a caller he switches
+/// closes the games of players without `caller_sender`. Host and guest each count their own 20 s, so after a break of about that length this can happen with both patched (not seen so far).
 #[derive(Debug, Clone, Copy)]
 pub struct LostPage {
     /// The offset of the set-state call's jump to the lost connection state's enter step.

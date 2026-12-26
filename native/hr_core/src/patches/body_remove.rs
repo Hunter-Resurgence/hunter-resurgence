@@ -4,6 +4,7 @@ use crate::game::{Game, Outcome, check_all, d, h};
 /// The "remove it now" branch of the game's function that takes a body out of the world is pointed at a routine in a page of the game's memory: for a body that is not in this world it leaves through the function's exit for a queued remove (the answer false), without queueing one;
 /// otherwise it runs the three replaced instructions and jumps back. The game's own queue of removes makes the same test before it calls the function, so only calls that close the game change.
 /// Every place is checked before anything is written; on any other value nothing is written.
+/// The world removes every body that crosses its border, without the dog noticing. Seen with a fast travel of about 5 km while the dog carries a bird, and after a wrong seat list of a blind (see `blind_seat`), when the dog can be put outside the world.
 #[derive(Debug, Clone, Copy)]
 pub struct BodyRemove {
     /// Offset from the image base of the start of the "remove it now" branch: its 6 bytes (three instructions) are replaced by a jump to the routine and a filler byte.

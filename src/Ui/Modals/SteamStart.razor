@@ -55,6 +55,7 @@
     DotNetObjectReference<SteamStart>? self;
 
     // every started game has a mode, so every start shows the router hint
+    // Launch.RouterWait is there because players closed the game: its window does not respond during the router (UPnP) search and the wait for the punch-through server (#1217)
     bool NoteShown => Bridge.LastStartMode is not null && !Modal.NoteGone(NoteKey);
 
     /// <summary>What the panel says: a new text in the same run is a new panel.</summary>

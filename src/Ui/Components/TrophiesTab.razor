@@ -8,7 +8,7 @@
         @foreach (var t in page.Rows)
         {
             <li>
-                @* the live site has no competition pages *@
+                @* no link with a community server: a restored trophy's competition id is probably the original site's *@
                 @if (t.CompetitionId is { } id && !Mode.Live) { <a href="/competitions/details/@id"><h4>@t.Competition</h4></a> }
                 else { <h4>@t.Competition</h4> }
                 <AssetSlot Name="@(t.Image is { } image ? $"trophy-{image}" : $"trophy-{t.Name}")" Width="147" Height="147" />

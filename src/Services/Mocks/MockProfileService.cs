@@ -83,13 +83,13 @@ public sealed class MockProfileService(string? mock = null, IFriendsService? fri
     public Task<Result> DeleteGalleryImageAsync(long id) => Task.FromResult(own.RemoveAll(p => p.Id == id) > 0 ? Result.Success : Result.Fail("Mis.Failed"));
 
     // a small real zip of the pictures' names, so the browser has a file to save
-    public Task<byte[]> GalleryZipAsync(string handle)
+    public Task<Result<byte[]>> GalleryZipAsync(string handle)
     {
         using var ms = new MemoryStream();
         using (var zip = new System.IO.Compression.ZipArchive(ms, System.IO.Compression.ZipArchiveMode.Create, true))
         using (var w = new StreamWriter(zip.CreateEntry("gallery.txt").Open()))
             foreach (var p in handle == Own ? own : Photos()) w.WriteLine($"{p.Id} {p.Animal} {p.Score}");
-        return Task.FromResult(ms.ToArray());
+        return Task.FromResult(Result<byte[]>.Success(ms.ToArray()));
     }
 
     public Task<Page<Trophy>> TrophiesAsync(string handle, int page) => Task.FromResult(Slice<Trophy>(

@@ -25,6 +25,8 @@ public sealed partial class State
     /// not of one hunt: an animal's number is reused by the next hunt, so the same number in two hunts is two animals. `Place` is met when the player was in the place the game names `Place`.</summary>
     sealed record Test(Check Check, double Min = double.NegativeInfinity, double Max = double.PositiveInfinity, HashSet<long>? Ids = null, string? Place = null, bool Across = false, string? Basis = null, Dictionary<long, HashSet<long>>? When = null, long Count = 1)
     {
+        /// <summary>`Spawn`: the whole kilograms the game draws each animal's weight from; (0, 0): the game's free roll.</summary>
+        public (long Min, long Max) Kg { get; init; }
         // `Named`, `EachSpecies` and `Spawn` carry a point in `Min` and `Max` and a number in `Count`: these name them (`Min` is infinite for a named animal with no place)
         public double X => Min;
         public double Z => Max;
@@ -84,6 +86,7 @@ public sealed partial class State
     /// <summary>The number a threshold test compares with its bounds: the harvest value, the distance of the killing shot in metres, the weight in kilograms, the score, the typical
     /// points (a female has none), and from the trophy event a turkey's beard and the shorter of its spurs (thousandths of a millimetre as sent: millimetres) and a boar's shorter tusk
     /// (the length of the first point of each side, in millimetres); null for another test, or when the kill does not have it.</summary>
+    // A turkey hen sends no trophy event (none of 221 seen), so an objective for a hen with a beard cannot be judged.
     static double? Measured(Test t, Kill k) => t.Check switch
     {
         Check.Value => NumOf(k.E3, "harvest_value"),
@@ -128,6 +131,7 @@ public sealed partial class State
             Check.State => Has(NumOf(last, "animal_state")),
             Check.NotState => NumOf(last, "animal_state") is { } state && !t.Ids!.Contains((long)state),
             Check.FirstState => Has(NumOf(first, "animal_state")),
+            // prone (2) is confirmed by stored events; which of 0 and 1 is standing and which crouching they don't tell
             Check.Pose => NumOf(last, "pose") is { } pose && t.Ids!.Contains((long)pose & 15),  // the low nibble: 0 stand, 1 crouch, 2 prone
             Check.Stand => Has(NumOf(last, "location")),
             Check.Scope => NumOf(last, "scope_id") is { } scope && scope != -1 && (t.Ids is null || t.Ids.Contains((long)scope)),
@@ -135,6 +139,7 @@ public sealed partial class State
             Check.Reserve => k.Reserve is { } r && t.Ids!.Contains(r),
             Check.Place => k.In(t.Place!),
             // an animal the server placed (<see cref="PlaceNamedAnimals"/>) is met by an animal of its population; else the player's place when the test has one (the operator's `otherwise place`), a title with a place is met by its species (and gender) there, one without a place by an animal that carries `special`
+            // `special` was 0 for every stored animal, so what another value means is unknown. 500 m here is half the usual radius; why is not recorded.
             Check.Named => t.Ids is not null ? NumOf(k.E7, "population") is { } population && t.Ids.Contains((long)population) : t.Place is not null ? k.In(t.Place) || Near(k, t.X, t.Z, 500) : double.IsInfinity(t.X) ? NumOf(k.E7, "special") is { } special && special != 0 : Near(k, t.X, t.Z),
             Check.Species => AnimalOf(k.E7, Py.IsNum(k.E3["extended_species"]) ? k.E3["extended_species"] : k.E7["species"]).Species is { } species && t.Ids!.Contains(species),
             Check.Clue => ClueIs(t, k.E12, k.E7) && (t.Min <= 1 || CluesOf(t, k, after) >= t.Min),
@@ -238,6 +243,7 @@ public sealed partial class State
         && (rule.Species is null || rule.Species == species) && (rule.Gender is null || rule.Gender == gender) && (rule.Tests ?? []).All(t => IsSequence(t.Check) || Meets(t, k, after));
 
     /// <summary>The reserve of the hunt an event happened in: the latest hunt that started before it.</summary>
+    // A hunt opened by a connect with no launch before it (rare) records no reserve: its harvests, spots and clues then meet no objective of a mission that lists reserves.
     static long? ReserveAt(Db con, long eventId) =>
         con.Scalar("SELECT reserve FROM expeditions WHERE account_id = $a AND COALESCE(first_event, 0) < ? ORDER BY id DESC LIMIT 1", eventId) as long?;
 
@@ -260,6 +266,8 @@ public sealed partial class State
     /// in the hunt before the event, the player's position at the event (a harvest: at its killing hit) decides, when the operator's `mission_areas.json` has the place's shape. An enter that comes
     /// later is not looked at, so a stored event is judged the same at the heartbeat and at every later check. `noShapeIsIn`: where a shape would decide and the file has none of the place, the player
     /// was in it (the rollback asks what a missing shape may have confirmed).</summary>
+    // Sizes, for judging a complaint: a hunting tower's place is entered within about 30 m of it. The areas of mission titles (`north of ...`, `east of ...`) are in no catalogue; the one named
+    // north of a lodge is entered at the line of the tower north of it, so it is the band between the two, not everything north.
     bool InPlace(Db con, string name, JsonNode? individual, long eventId, bool shot, bool noShapeIsIn = false)
     {
         var at = shot ? con.Scalar("SELECT MAX(id) FROM events WHERE account_id = $a AND event = 1 AND individual = ?1 AND id < ?2 AND id > " + AnimalFrom, individual, eventId) as long? : null;
@@ -291,6 +299,7 @@ public sealed partial class State
 
     /// <summary>The typical points of both antlers added (the `points` of the trophy event's `left_antler` and `right_antler`: the main beam and the tines, not the `abnormals`); null for a
     /// kill with no trophy event, a trophy that lacks the list of a side (the total is not known) and a non-typical rack (`extended_species` 100 and up).</summary>
+    // Not proven right: no stored event holds a score sheet to compare with (636 of 732 whitetail bucks gave 6, 8, 10 or 12).
     static double? TypicalPoints(JsonObject e3, JsonObject e22)
     {
         var sides = new[] { "left_antler", "right_antler" }.Select(side => e22[side] is JsonObject antler ? antler["points"] as JsonArray : null).ToList();
@@ -335,8 +344,10 @@ public sealed partial class State
     // The `track_type` of an event 12 by the kind of clue it is. 0 (blood trail), 9 (a heard call) and 12 (bedding) are one id each. The other ids come in pairs of one species' clues: its
     // droppings, then its footprints (a trotting or a fleeing animal leaves the footprints' id too): 1 and 2 for a whitetail, 3 and 4 for a mule deer, 16 and 17 for a moose, 5 and 6 for a
     // turkey, and so on up to 102 and 103 for a wood grouse. 38, 39 and 93 (the European rabbit's droppings and footprints, the wendigo's droppings) are unverified entries that no stored
-    // clue carries (the European rabbit left 32 and 33, the wendigo 92 and 69: docs/server.md, "What the stored events show"); every other id is verified. 20 (rooting) and 31 (water
+    // clue carries (the European rabbit left 32 and 33, the wendigo 92 and 69); 88 and 89 were never sent either. The other ids are taken as verified. 20 (rooting) and 31 (water
     // bubbles, the id of nearly every species' bubbles) are `Other`: only a trail's count takes them.
+    // Some species leave another species' ids (blacktail and Sitka deer a mule deer's, red deer an elk's): the animal's species tells them apart, never the id.
+    // A heard call is recorded far from the player (median 182 m), every other clue at his feet, so no distance check fits calls; snow geese left no call.
     static readonly Dictionary<long, ClueKind> ClueKinds = ClueTable(
         (ClueKind.Blood, [0]), (ClueKind.Call, [9]), (ClueKind.Bedding, [12]), (ClueKind.Other, [20, 31]),
         (ClueKind.Droppings, [1, 3, 5, 7, 10, 14, 16, 18, 23, 25, 32, 34, 36, 38, 40, 44, 56, 58, 60, 62, 64, 66, 68, 70, 78, 80, 82, 84, 88, 92, 93, 94, 96, 98, 100, 102, 104, 106]),
@@ -396,6 +407,7 @@ public sealed partial class State
             Distance = Quantity(Metres), Kg = Quantity(Kilos), Lb = Quantity(Pounds), BetweenMetres = Between(Metres), BetweenKg = Between(Kilos),
             DistanceWords = new(@"\b(?:(?:from|at)\s+)?(?:a\s+)?distance(?:\s+of)?\b", Rx),
             WeightWords = new(@"\b(?:weighing|weighin|weigh|weights?|a weight(?: of)?)\b", Rx),
+            // a weight without a unit is kilograms: bounds such as `below 270` and `below 380` then split the species' animals (122 of 350 cows, 52 of 193 bulls pass); pounds would pass none
             WeightPlain = new(@"\bweight\s+(?:of\s+)?(?:(?<gt>" + Gt + ")|(?<ge>" + Ge + ")|(?<lt>" + Lt + ")|(?<le>" + Le + @"))\s+" + Number + @"\b", Rx),
             ScoreAfter = new(@"(?:(?:with|having|bringing in|and|of)\s+)?(?:an?\s+)?(?:(?:trophy|total)\s+)?scor(?:e|ing|in)\s+(?:of\s+)?(?:(?:(?<gt>" + Gt + ")|(?<ge>" + Ge + ")|(?<lt>" + Lt + ")|(?<le>" + Le
                 + @"))\s+(?:a\s+|an\s+|the\s+)*)?" + Number + @"(?:\s+(?:or|and)\s+(?:(?<more>" + MoreWords + ")|(?<less>" + LessWords + @")))?(?:\s*points?)?\b", Rx),
@@ -472,7 +484,7 @@ public sealed partial class State
             ClueWord = new(@"\bclues?\b", Rx), Tracks = new(@"\btracks?\b", Rx),
             Trail = new(@"\A\s*(?:locate|find)\b|\bsame\s+animal\b|\bone\s+and\s+the\s+same\b", Rx);
 
-        // several events of one hunt (docs/server.md, "Several events of one hunt"): how many (`two Grey Wolves`, `a fifth Elk`, `three different Elk`) and in what time (`within 5 minutes`,
+        // several events of one hunt: how many (`two Grey Wolves`, `a fifth Elk`, `three different Elk`) and in what time (`within 5 minutes`,
         // `with 5 minutes of the first harvest`, `within 10 minutes of each harvest`, `in 5 minutes`, `within a span of 5 min`, `5 minutes after another`)
         static readonly string Amount = @"\d+|" + string.Join('|', NumberWords[2..11]);
         static readonly string[] OrdinalWords = "zeroth first second third fourth fifth sixth seventh eighth ninth tenth".Split(' ');
@@ -495,7 +507,12 @@ public sealed partial class State
 
         // An animal state word, the `animal_state`s of a hit it stands for, and whether the animal's first hit (not its last) is the one that tells. A bird in the air has two states:
         // 6, flying, and 11, flying and not spooked (the game's own names of them, as its challenge conditions spell them: `Challenges`). The stored hits agree: 6 follows the player's
-        // earlier shot within seconds, 11 is the first shot at birds nobody shot at (docs/server.md, "What the stored events show").
+        // earlier shot within seconds, 11 is the first shot at birds nobody shot at. Ducks and geese hit within 10 s of an earlier shot read 6 in 2,685 of 2,745 cases, and 11 in 960 of
+        // 1,069 with no shot in the 20 s before; birds that fly only once flushed (pheasants, grouse, ptarmigans, turkeys) read 6 in 335 of 343. An earlier rule had the two swapped.
+        // `spooked`/`unspooked` on the ground are approximations (nothing else in a hit tells it): the first hit finds the animal fleeing in 183 of 3,623 cases with no shot in the 60 s
+        // before, and in only 267 of 820 within 10 s of another shot. `idle`/`still` come from the speeds in stored hits (medians 0 to 0.4 m/s); 14 was never sent, 7 only by ducks and
+        // geese, 12 only by hares and rabbits, 13 and 15 only by the burrowing rabbit. These approximations were checked on the live events of 2026-11-23 (13,592 hits, 9,123 harvests,
+        // 11,250 spots, 27,614 clues, 22,078 animals).
         public static readonly (string Label, Regex Word, long[] States, bool First)[] States = [.. new (string, string, long[], bool)[]
         {
             ("airborne", "airborne", [6, 11], false), ("standing", "standing", [3], false), ("walking", "walking", [4], false), ("running", "running", [5], false), ("moving", "moving", [4, 5, 10], false),
@@ -507,6 +524,7 @@ public sealed partial class State
 
         // the `location` of a hit: 1 hunting tower, 2 tree stand, 3 ground blind, 4 tripod, 5 waterfowl blind, 6 tripod rifle rest; a bare "blind" is any blind (ground or waterfowl),
         // a bare "stand" any raised one but the ground blind, a "platform" a raised stand only (tower, tree stand, tripod stand: a blind and the tripod rest are no platform)
+        // All six ids are confirmed by the stored events; a spot carries the same value.
         static IEnumerable<long> StandIds(string words)
         {
             bool Has(string pattern) => Regex.IsMatch(words, pattern, Rx);
@@ -720,11 +738,13 @@ public sealed partial class State
             return m.Success;
         }
 
+        // A number written with a point means thousands (6.273 is 6273): 6 of 13 such titles fit so, 1 the other way; the rest name places of animals, which no event marks.
         static double Coordinate(string n) => Parse(n) is var v && (n.Contains('.') || n.Contains(',')) && Math.Abs(v) < 100 ? v * 1000 : v;
 
         static readonly Regex ArrivePoint = new(@"(?:\bx\s*:?\s*|\(\s*)(?<x>-?\d+(?:[.,]\d+)?)\s*,?\s*y\s*:?\s*(?<y>-?\d+(?:[.,]\d+)?)", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
         /// <summary>The point a title gives, `(x -4633, y -11152)`, with or without colons, brackets or the first `x`: the map's x and z in metres.</summary>
+        // x, z and not swapped or negated: 71 of 119 title points lie within 150 m of where a place is entered, against 2 swapped and 5 with z negated.
         public static (double X, double Z)? PointOf(string title) =>
             ArrivePoint.Match(title) is { Success: true } m ? (Coordinate(m.Groups["x"].Value), Coordinate(m.Groups["y"].Value)) : null;
 
@@ -898,6 +918,7 @@ public sealed partial class State
             if (quotes.Any(q => q.Weapons.Length == 0))
                 tests.Add(place.Success ? new(Check.Named, Coordinate(place.Groups["x"].Value), Coordinate(place.Groups["y"].Value)) : new(Check.Named));
             s = SameHunt.Replace(Coordinates.Replace(Conversion.Replace(s, " "), " "), " ");
+            // `harvest_value` tops at 100000, which is 100 %
             if (Take(ref s, Hundred, out _)) tests.Add(new(Check.Value, 100000));
             s = NumberWord.Replace(s, m => Array.IndexOf(NumberWords, m.Groups["w"].Value).ToString(CultureInfo.InvariantCulture));  // `ten typical points`
             if (Take(ref s, TypicalPoints, out var points))
@@ -1152,6 +1173,8 @@ public sealed partial class State
         static HashSet<long> AvoidedStates(string words) =>
             [.. (words.Contains("charging") ? new long[] { 9 } : []).Concat(words.Contains("running") || words.Contains("fleeing") ? RunningAway : [])];
 
+        // Known limit, kept on purpose (#1481): a shotgun shot has one hit event, sent for the first pellet that hits, so organs crossed by later pellets never reach the server and an
+        // organ objective may stay open after a shot that did cross the organ.
         // the bits of a hit's `organ2` (bit n is 1 << n): heart 0, right lung 1, left lung 2, liver 3, brain 4, intestines 5, the spine 10, 21 and 22, the shoulder blade 23, the neck
         // bones 24 to 26, the skull 28, the hip bone 29
         public static long Bits(params int[] bits) => bits.Aggregate(0L, (m, b) => m | 1L << b);

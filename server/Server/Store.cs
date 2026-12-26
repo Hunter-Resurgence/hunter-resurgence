@@ -178,8 +178,8 @@ public sealed class Store
             PRIMARY KEY (account_id, kill_id));
         """;
 
-    // #1965, every start and guarded by its own IF NOT EXISTS (not by the version): what the server knew and decided at each hit (event 1) and miss (event 21) when it stored it (State.RecordHit, docs/server.md,
-    // "What a kill and its hits recorded"), keyed by the event's row id (`events.id`); `body` is the JSON, `pop_key` a number made of the hit's `population_key` (NULL: a miss, or none) to find the earlier hits of the same population. Recording only: nothing reads it to judge or pay. Not in PlayerTables (the account's own `Db` binds `$a` all the same); it goes with its account (`DeleteAccount`) and moves with it (`Restorer.Adopt`). It has NO foreign key, like `local_shots` and `handle_history`: a server of the version before, after a rollback, does not know the table, and a restore that gives an account another user id would fail at its commit on rows that stay with the old id.
+    // #1965, every start and guarded by its own IF NOT EXISTS (not by the version): what the server knew and decided at each hit (event 1) and miss (event 21) when it stored it (State.RecordHit),
+    // keyed by the event's row id (`events.id`); `body` is the JSON, `pop_key` a number made of the hit's `population_key` (NULL: a miss, or none) to find the earlier hits of the same population. Recording only: nothing reads it to judge or pay. Not in PlayerTables (the account's own `Db` binds `$a` all the same); it goes with its account (`DeleteAccount`) and moves with it (`Restorer.Adopt`). It has NO foreign key, like `local_shots` and `handle_history`: a server of the version before, after a rollback, does not know the table, and a restore that gives an account another user id would fail at its commit on rows that stay with the old id.
     const string HitContextTable = $"""
         CREATE TABLE IF NOT EXISTS hit_context (
             account_id INTEGER NOT NULL, event_id INTEGER NOT NULL, pop_key INTEGER, body TEXT NOT NULL,
@@ -215,6 +215,7 @@ public sealed class Store
 
     // once, when the table is made: the copies an account that restored a backup or claimed an archive holds then are marked restored, except those of an item the account also bought here before the table
     // existed (its wallet_log lists the item id): which copy is which cannot be told, so none of them is. Copies given after the table exists (purchases, grants) are not marked
+    // Neither the restore audit nor the rows list which copies a restore brought, so this also marks an item the operator granted earlier and a purchase from before the wallet history: they sell as restored (40 % of the catalogue's gm$ price).
     internal const string RestoredBackfill = """
         INSERT OR IGNORE INTO purchases (account_id, guid, item_id, currency, paid, ts, restored)
             SELECT i.account_id, i.guid, i.item_id, 'gm', 0, CAST(strftime('%s', 'now') AS INTEGER), 1 FROM items i
@@ -317,6 +318,7 @@ public sealed class Store
     // every rename (#1268): the account, the handle it left and the one it took, when, and by whom (`self` the player, `admin` the operator). The handle left is reserved for that account for `rename_cooldown_days` (Reserved),
     // so nobody else takes it at once. Like friends, no foreign keys (an older server that does not know the table can still delete or re-id the account): DeleteAccount drops the rows, Restorer.Adopt moves them. Not in
     // PlayerTables: the reservation is looked up across accounts.
+    // While an older server runs on the database after a rollback, reservations are not enforced, and an account it moves to another user id loses its history.
     const string HandleHistoryTable = """
         CREATE TABLE IF NOT EXISTS handle_history (
             id INTEGER PRIMARY KEY, account_id INTEGER NOT NULL, old_handle TEXT NOT NULL COLLATE NOCASE, new_handle TEXT NOT NULL, ts INTEGER NOT NULL, kind TEXT NOT NULL);
@@ -328,6 +330,7 @@ public sealed class Store
     // refuses what `blocked` sends (the sender is not told); message_reports: the text of a message the recipient reported, kept for `review messages` (its own copy; DeleteAccount drops the reports that name the
     // account). Like friends, no foreign keys (an older server that does not know the tables can still delete or re-id an account): DeleteAccount drops the rows, Restorer.Adopt moves them. Not in PlayerTables:
     // both ends are accounts. The notice sender's messages stay in `messages`.
+    // None of the three is part of a backup zip: a player who deletes the account and restores a zip loses the conversations.
     const string PrivateMessageTables = """
         CREATE TABLE IF NOT EXISTS private_messages (
             id INTEGER PRIMARY KEY, sender INTEGER NOT NULL, recipient INTEGER NOT NULL, content TEXT NOT NULL, ts INTEGER NOT NULL, read INTEGER NOT NULL DEFAULT 0);
@@ -344,6 +347,7 @@ public sealed class Store
     // derived from the secret key file; both null once Discord refused the refresh token), when the access token ends, and the hunterscore last pushed (null: none yet). It goes with its account (and moves
     // with it: Restorer.Adopt). discord_rewards: the reward ledger, one row per Discord id ever paid: `hash` is its keyed hash (never the id), `account_id` the account that was paid (UNIQUE: one reward per
     // account too). The row stays when the account is deleted, with the account cleared, so a recreated account, or another one with that Discord id, is not paid again.
+    // Never purge discord_rewards: one hash per paid Discord id, no handle and no time, is the least that stops a second payment. Keyed (HMAC), because a Discord id is guessable and a plain hash could be turned back.
     // Neither is in PlayerTables: a Discord id is looked up across accounts.
     const string DiscordTables = """
         CREATE TABLE IF NOT EXISTS discord_links (
@@ -385,6 +389,7 @@ public sealed class Store
     // the bug bounty's ledger (#1560, BugBounty.cs, docs/server.md#bug-bounty): one row per issue paid. `issue` (the key) and `thread` (the Discord forum post; null for a payment by command without one) are each unique, so an issue and a thread are paid once whatever
     // the order or the number of the requests; `item_ids` is a JSON array of the items given. It names an account: it goes with it (`DeleteAccount`) and moves with it (`Restorer.Adopt`). It has NO foreign key, like `local_shots` and `handle_history`: a server of an older version, after a rollback, does not know the table, and its `Adopt` (a restore that gives the account another user id) would fail at commit on a row it never moved. Not in PlayerTables: `admin bounty list` reads every account's rows.
     // `bug_bounty_paid`: a keyed hash (HMAC with a key derived from the secret key file, never the number or id) of every issue and thread paid, no account: it outlives the account, like `discord_rewards`, so deleting the account and linking the same Discord to a new one never pays the same issue or thread again.
+    // A database restored without its key file (`<db>.jwtkey`) hashes differently: issues and posts paid to an account deleted since no longer count as paid and could be paid again.
     const string BugBountyTable = """
         CREATE TABLE IF NOT EXISTS bug_bounty (
             issue INTEGER PRIMARY KEY, thread TEXT UNIQUE, account_id INTEGER NOT NULL,
@@ -404,6 +409,7 @@ public sealed class Store
 
     // when the taxidermy went live and when the window of the harvests made before it ends (TaxidermyGrace); one row, shared by all players, so not in PlayerTables.
     // A new database has no older harvest: start 0.
+    // Why a window: a harvest made before the taxidermy had a price was already in the lodge editor, so its 72 hours run from the first start with the feature, not from the harvest.
     const string TaxidermyGraceTable = "CREATE TABLE IF NOT EXISTS taxidermy_grace (start INTEGER NOT NULL, grace_end INTEGER NOT NULL);";
 
     // the leaderboard seasons (docs/server.md#leaderboards-and-seasons), shared by all players: `start` and `end` are Unix seconds, both inclusive; the current season has no end.
@@ -426,7 +432,7 @@ public sealed class Store
             PRIMARY KEY (news_id, lang)) WITHOUT ROWID;
         """;
 
-    // the news tables, and the three posts the feed had compiled in while the table has no row. Run at every start and guarded by its own checks only, so it is right whatever other schema steps ran before it, or came later
+    // the news tables, and the posts the feed had compiled in while the table has no row. Run at every start and guarded by its own checks only, so it is right whatever other schema steps ran before it, or came later
     static void CreateNews(Db con)
     {
         con.Script(NewsTables);
@@ -440,7 +446,7 @@ public sealed class Store
             PRIMARY KEY (event, mission_id, account_id)) WITHOUT ROWID;
         """;
 
-    // what `admin event-prizes --apply` gave an account for the campaign of an event (the highest tier's `level` and the summed `em`, at `ts`): one row each, so a second run gives nothing; shared, not in PlayerTables
+    // what `admin event-prizes --apply` gave an account for the campaign of an event (the highest tier's `level` and `em`, at `ts`; rows from before #2026 hold the summed `em`): one row each, so a second run gives nothing; shared, not in PlayerTables
     const string EventPrizes = $"""
         CREATE TABLE IF NOT EXISTS event_prizes (
             event TEXT NOT NULL, {A}, level INTEGER NOT NULL, em INTEGER NOT NULL, ts INTEGER NOT NULL,
@@ -556,6 +562,8 @@ public sealed class Store
     // #1473: `restore_keep` is one row: `lodge_last`, the highest lodge id the server ever granted or retired (the lodge of an item a restore refunded: State.NextLodgeId goes above it, so an id whose lodge is gone is never given again), and `since`, when this
     // server first started with the rule that a restore keeps what was bought here (a restore after it lost nothing: State.RepairRestores looks only at the ones before). Shared, not in PlayerTables. `restore_repairs` is one row per payment
     // (`wallet_log.n`) the repair of past restores (State.RepairRestores) handled, with the copies it gave back and the price it refunded, so a second run lists nothing; shared like `mission_rewards`
+    // The "lost nothing" above fails for a restore made by an older server after `since` (beside a new image, or after a rollback): it lost items and is never repaired. So run the repair's dry run only after
+    // `serve` of the new version has started, never from a new image beside an old server that still serves.
     const string RestoreKeeps = $"""
         CREATE TABLE IF NOT EXISTS restore_keep (lodge_last INTEGER NOT NULL, since INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS restore_repairs (
@@ -1036,6 +1044,7 @@ public sealed class Store
                             AND EXISTS (SELECT 1 FROM json_each(e.body, '$.active') a WHERE a.value = missions.mission_id)), '[]') WHERE kept = '[]';
                         """);
             }
+            // A hunt closed before schema 31 keeps the distance it had: no positions were stored for it, so nothing can be measured afterwards (no backfill is possible).
             if (version < 31 && (long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'walked'")! == 0)
                 con.Script("ALTER TABLE expeditions ADD COLUMN last_x REAL; ALTER TABLE expeditions ADD COLUMN last_z REAL; ALTER TABLE expeditions ADD COLUMN walked REAL");
             if (version < 32) con.Script(SteamTables);
@@ -1155,11 +1164,16 @@ public sealed class Store
             con.Script("ALTER TABLE expeditions ADD COLUMN hand INTEGER");
         // additive column (#1447), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: the launcher version (numeric core, `0.50.1`) of the User-Agent of the
         // `POST /auth/launch` that opened the hunt (NULL: a start the game made itself, a browser's or no User-Agent, and every hunt before this column)
+        // A start that failed at load is a closed hunt without a heartbeat (`end_ts` set, `last_seen` NULL; an open one may only await its first). Per day and launcher version, to see a release that breaks starts:
+        //   SELECT date(start_ts, 'unixepoch') AS day, COALESCE(launcher, 'none') AS launcher, COUNT(*) AS starts, SUM(end_ts IS NOT NULL AND last_seen IS NULL) AS failed_at_load FROM expeditions GROUP BY day, launcher ORDER BY day DESC, launcher;
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'launcher'")! == 0)
             con.Script("ALTER TABLE expeditions ADD COLUMN launcher TEXT");
         // additive columns (#1489), guarded by the column and not by the version (every start); an older server ignores them, so `Version` stays: `connection` is how the hunt's game reached the server, `direct` (the direct host) or
         // `kit` (the old connection setup), set by the connect (NULL: a hunt that never connected, and every hunt before this column); `connection_why` is the reason the launcher gave at the launch for that connection
         // (NULL: a start the game made itself, an older launcher's)
+        // Both exist to see who still uses the old connection setup and why, which decides when it can go (#654). The reasons are those of launchers 0.56.0 and 0.57.0; a launcher that only starts directly sends none.
+        // `kit` with the reason `the server announces it` is a direct start that fell back: the launcher states the expected reason when it asks for the launch, before it tests the direct host. Count per day:
+        //   SELECT date(start_ts, 'unixepoch') AS day, COALESCE(connection, 'none') AS connection, COALESCE(connection_why, 'none') AS why, COUNT(*) AS hunts FROM expeditions GROUP BY day, connection, why ORDER BY day DESC, connection, why;
         foreach (var column in new[] { "connection", "connection_why" })
             if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = ?", column)! == 0)
                 con.Script($"ALTER TABLE expeditions ADD COLUMN {column} TEXT");
@@ -1195,6 +1209,8 @@ public sealed class Store
         con.Script(ReferralTables);
         con.Exec("INSERT INTO referral_release (ts) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM referral_release)", Now());
         // additive column (#1558), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: when the recruit's welcome reward was paid (NULL: not paid, `admin referral pay-welcome` pays it)
+        // Every entry that exists when the column is made counts as unpaid: deploy a server with it before `recruit_reward` is first set, or `pay-welcome` pays again what an older server paid at entry.
+        // Once the reward is set, never roll back to a server from before it (that one pays at entry and leaves it NULL): the steps if unavoidable are in docs/deploy.md#rollback.
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('referrals') WHERE name = 'welcome_ts'")! == 0)
             con.Script("ALTER TABLE referrals ADD COLUMN welcome_ts INTEGER");
         // additive column (#1954), as `welcome_ts`: whether the recruit shared a device with the recruiter when he qualified (1: he never counts; 0: not; NULL: not judged yet)
@@ -1239,6 +1255,7 @@ public sealed class Store
         Holds.Migrate(con);  // #1760, every start and guarded by its own IF NOT EXISTS and by the placeholder rows themselves (not by the version): the operator's holds, and the hand-written `held` claim rows turned into profile holds
         Locks.Migrate(con);  // the same, guarded by its own IF NOT EXISTS: the operator's account locks
         ContentCounts.Migrate(con);  // #2442, the same, guarded by its own IF NOT EXISTS: the reads of the content packages per day
+        StatsMarkers.Migrate(con);  // #1779, the same, guarded by its own IF NOT EXISTS: the operator's markers of the hunting statistics
         // #1402, once (the mark in `schema_marks` is keyed by the issue number, not a schema number; every start, guarded by it and not by the version): the loadout rows of the accounts that own more units of the loadout item
         // than they have loadouts (a profile restored from public data brought the item and no loadout), State.AddMissingLoadouts. No other table is written; an older server ignores the mark.
         con.Script("CREATE TABLE IF NOT EXISTS schema_marks (version INTEGER PRIMARY KEY, ts INTEGER NOT NULL, last_event INTEGER NOT NULL)");
@@ -1369,6 +1386,7 @@ public sealed class Store
         return con.Scalar("SELECT handle FROM accounts WHERE id = ?", id) as string;
     }
 
+    /// <remarks>`claims.handle` and `upload_results.handle` keep the old name on purpose: they record what the archive and the restore said. The first own rename skips the cooldown to repair a typo made at sign-up or a restored profile that came back under an old name.</remarks>
     /// <summary>The rename of an existing account (the caller has checked the handle's form), by the player (<paramref name="self"/>) or the operator: `accounts.handle` and the handle in the two stored copies the reads use, the connect `account`
     /// object and the restored profile (<see cref="Retitle"/>), and a `handle_history` row, in one transaction. Refusal, with nothing written: `taken` (another account has the handle, any case), `reserved` (another account left it
     /// less than <paramref name="days"/> days ago) or, for a player's own rename only, `cooldown` (his last own rename was less than <paramref name="days"/> days ago; Until is when the next is possible; the first is free, and the operator's
@@ -1400,7 +1418,8 @@ public sealed class Store
     static bool Reserved(Db con, string handle, long? except, long now, int days) =>
         con.Scalar("SELECT 1 FROM handle_history WHERE old_handle = ? AND account_id IS NOT ? AND ts + ? > ?", handle, except, days * 86400L, now) is not null;
 
-    /// <summary>Is the handle reserved: an account other than <paramref name="except"/> left it less than <paramref name="days"/> days ago (a sign-up cannot take it, <see cref="Rename"/> refuses it).</summary>
+    /// <summary>Is the handle reserved: an account other than <paramref name="except"/> left it less than <paramref name="days"/> days ago (a sign-up cannot take it, <see cref="Rename"/> refuses it).
+    /// A reserved handle is no redirect: `/hunters/&lt;old handle&gt;` answers 404, so links a player shared stop working after a rename.</summary>
     public bool Reserved(string handle, long? except, long now, int days)
     {
         using var con = Open();
@@ -1659,8 +1678,12 @@ public sealed class Store
     }
 
     /// <summary>Delete an account and, by the foreign keys, everything of it: every per-player row, its tokens, its cookie
-    /// sessions, its Steam id and handle, its Discord link and tokens; its friend edges both ways; and its private messages (sent and received), blocks and reports. Files are the caller's. Its Steam id and the time `at` (default now)
-    /// stay in `steam_deletions` for the claim cooldown; and its keyed Discord hash stays in the reward ledger (`discord_rewards`), the account cleared. Nothing else of the account does.</summary>
+    /// sessions, its Steam id and handle, its Discord link and tokens; its friend edges both ways; and its private messages (sent and received), blocks and reports. Files are the caller's.
+    /// What outlives the delete (a promise to players): `steam_deletions` (Steam id and time `at`, default now, for the claim cooldown); `banned_steam` (a delete does not undo a ban; a lifted row stays too);
+    /// `held_accounts`, `held_notes`, `held_profiles` and `locked_accounts` (until the operator lifts them); `discord_rewards` and `bug_bounty_paid` (keyed hashes, the account cleared, so nothing is paid twice);
+    /// `referral_steam` (Steam id and time, so no second entry); `competition_prizes` and `photo_versions` (no Steam id or name); a banned account's `account_ips` rows (under the negative id, until the ban ends);
+    /// the anti-cheat decisions' keyed values (`attestation_keep_days`); a trophy shot taken of another member's kill (that member's photo, only `taker` is cleared).
+    /// The delete dialog's texts (`Restore.Delete.*`, `Data.Keep.*`) tell the player: a new record that survives needs its sentence there, in every language.</summary>
     public void DeleteAccount(long id, long? at = null)
     {
         using var con = Open();
@@ -1844,14 +1867,17 @@ public sealed class Store
 
     /// <summary>The account that now holds the profile of the old user id `uid` (inside the caller's transaction): the account with that id (it kept its own, or took the
     /// zip's), else the account a zip of that user id was restored onto (`restored_ids`; it proves more than the archive), else the account of the first restored claim
-    /// of that archived user id. Null while none does. `State.HoldersOf` (the inbox) repeats this order in one SQL query for a whole list: change both together.</summary>
+    /// of that archived user id. Null while none does. `State.HoldersOf` (the inbox) repeats this order in one SQL query for a whole list: change both together.
+    /// `import backup --account` onto an account with another user id writes no `restored_ids` row, so friends naming the old id are not connected until that profile has an account of its own.
+    /// A zip approved for another account after someone claimed the profile makes the zip's account the holder for edges made from then on; friends the claimant has stay with the claimant (nothing moves back).</summary>
     public static long? Holder(Db con, long uid) =>
         (con.Scalar("SELECT id FROM accounts WHERE id = ?", uid) as long?)
         ?? (con.Scalar("SELECT account_id FROM restored_ids WHERE user_id = ?", uid) as long?)
         ?? (con.Scalar("SELECT account_id FROM claims WHERE archived_uid = ? AND state = 'restored' ORDER BY id LIMIT 1", uid) as long?);
 
     /// <summary>A restore's edge (inside its transaction), each end as the account that holds that user id now (<see cref="Holder"/>; an id nobody holds yet stays as it is, and
-    /// <see cref="ReconnectFriends"/> moves it later): a `friend` edge replaces a request of the same direction; any other edge the pair has already stays.</summary>
+    /// <see cref="ReconnectFriends"/> moves it later): a `friend` edge replaces a request of the same direction; any other edge the pair has already stays.
+    /// Known: a friendship removed here comes back with the next restore of a backup whose friend list holds it.</summary>
     public static void RestoreFriendEdge(Db con, long id, long other, string state)
     {
         (id, other) = (Holder(con, id) ?? id, Holder(con, other) ?? other);
@@ -2231,7 +2257,9 @@ public sealed class Store
     }
 
     /// <summary>The HMAC key of the JWTs (HS256): 32 random bytes in a file beside the database, made on first use. The
-    /// client never checks a signature; the server does when a refresh token comes back.</summary>
+    /// client never checks a signature; the server does when a refresh token comes back.
+    /// Keep `&lt;db&gt;.jwtkey` with the database: it also keys every stored photo's file name, the stored Discord tokens (sealed) and the paid-reward ledgers. A missing file is made again silently; then photo
+    /// addresses are lost, Discord tokens unreadable (players link again) and rewards of deleted accounts could be paid twice. `backup` does not copy it, so that a copy of the database holds no readable token.</summary>
     public byte[] JwtKey
     {
         get
@@ -2499,11 +2527,13 @@ public sealed class Store
         PurgeDeletions(now);
     }
 
-    /// <summary>Days an address is kept: a hunt's (`expeditions.ip`; its country and network stay with the hunt) and an account's (`account_ips`), except for an account whose ban lasts or that is held.</summary>
+    /// <summary>Days an address is kept: a hunt's (`expeditions.ip`; its country and network stay with the hunt) and an account's (`account_ips`), except for an account that is banned (a ban that lasts), locked or held.
+    /// A public promise depends on it: the privacy text (`Data.Keep.Text`) says connection data is gone after at most three months, and an address stays up to about 22 days with working backups (14 in the database
+    /// and 8 in the bucket; about 21 without the bucket, with seven daily copies). Before raising this or the days a backup stays, check that sum and the text.</summary>
     public const int IpDays = 14;
 
     /// <summary>Clears the address of every hunt that started, and deletes every account address last seen, more than <c>IpDays - 1</c> days before <paramref name="now"/> (at startup and in the daily purge), so that with a purge a day apart no address is older than <see cref="IpDays"/> days;
-    /// the addresses of an account that is banned or held now stay (the next purge after its unban or unhold clears them). The number of hunts cleared.</summary>
+    /// the addresses of an account that is banned, locked or held now stay (the next purge after its unban, unlock or unhold clears them). The number of hunts cleared.</summary>
     public int ClearOldIps(long now)
     {
         using var con = Open();

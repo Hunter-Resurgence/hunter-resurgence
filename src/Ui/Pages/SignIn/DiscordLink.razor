@@ -22,6 +22,9 @@
     }
 }
 @* the menu item in the Discord client's own words for the language, with the English in brackets (docs/website.md#discord-linked-roles); "Linked" is the role's name *@
+@* DiscordLink.LinkedRoles: English alone where Discord has no such language (Slovenian); European Portuguese uses the Brazilian Portuguese wording.
+   The box with the player's hunter score on his Discord profile is under "Apps" of the full profile, and appears only after he has claimed the linked role once
+   in Discord (server menu, Linked Roles). *@
 @if (Good) { <p class="claim">@Frame("DiscordLink.Claim", $"<b>{WebUtility.HtmlEncode(L["DiscordLink.LinkedRoles"].Value)}</b>", $"<b>{LinkedRole}</b>")</p> }
 @* a friend's code while the server still takes one (docs/website.md#discord-linked-roles): one link to the Rewards page, which has the form; a closed window, a code entered before or a read that failed leave the page as it is *@
 @if (offerCode) { <p class="code"><a href="/rewards?enter">@L["Referral.EnterTitle"]</a></p> }

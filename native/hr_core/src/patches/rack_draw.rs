@@ -4,6 +4,7 @@ use crate::game::{Game, Outcome, check_all, d, h};
 /// and the game never drops it on reseeding: every second build got the previous animal's value, so the same trophy could show different racks on the wall mount, the full-body mount and in the hunt.
 /// The instructions that load that generator are pointed at a small routine in a page of the game's memory that drops the kept value, runs the two replaced instructions and goes on,
 /// so every build draws the first value of its own seed. The routine's jump is relative; every place is checked before anything is written.
+/// That value sets the rotations of tines and horns, and so the three spreads; points, lengths, circumferences, volume and weight never depended on it, and the moose's rack does not use it.
 pub struct RackDraw {
     /// Offset from the image base of the nine bytes replaced by a jump to the routine and filler.
     pub site: u32,

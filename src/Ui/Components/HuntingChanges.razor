@@ -1,0 +1,47 @@
+@* "What changed": each marked change with the figure over the 7 days before and after it. A difference shows only when all 14 days passed the floor; else why not. *@
+<section class="changes" aria-labelledby="hs-changed">
+    <h3 id="hs-changed">@L["Hs.Changed"]</h3>
+    <p class="caveat">@L["Hs.Caveat"]</p>
+    <table>
+        <thead><tr><th scope="col">@L["Hs.Change"]</th><th scope="col" class="n">@L["Hs.Before"]</th><th scope="col" class="n">@L["Hs.After"]</th><th scope="col" class="n last">@L["Hs.Difference"]</th></tr></thead>
+        <tbody>
+            @foreach (var m in Measures.Reverse())
+            {
+                var c = m.Change;
+                var on = c.Number == Selected;
+                <tr class="@(on ? "on" : "")">
+                    <td>
+                        <button type="button" class="cbtn" aria-current="@(on ? "true" : null)" @onclick="() => OnChange.InvokeAsync(c.Number)">
+                            <span class="cn">@c.Number</span>
+                            <span><span class="t">@c.Marker.Title</span>
+                                <small>@L["Hs.Kind." + Kind(c.Marker.Kind)], @HuntingText.ShortDay(c.Day)@(Only(m) is { } only ? ", " + only : "")</small>
+                            </span>
+                        </button>
+                    </td>
+                    <td class="n" data-l="@L["Hs.Before"]">@Value(m.Before)</td>
+                    <td class="n" data-l="@L["Hs.After"]">@Value(m.After)</td>
+                    <td class="n" data-l="@L["Hs.Difference"]">
+                        @if (m.Before is not null && m.After is not null) { <HuntingMove Percent="m.Percent ?? 0" By="@By(m)" /> }
+                        else { <span class="wait">@HuntingText.Why(L, m)</span> }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</section>
+
+@code {
+    /// <summary>Oldest first; the table lists the newest first.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<HuntingMeasure> Measures { get; set; } = [];
+    [Parameter] public int? Selected { get; set; }
+    [Parameter] public int Decimals { get; set; }
+    /// <summary>The reserve or species a change was measured on alone, when that is narrower than what is shown; null otherwise.</summary>
+    [Parameter] public Func<HuntingMeasure, string?> Only { get; set; } = _ => null;
+    [Parameter] public EventCallback<int> OnChange { get; set; }
+
+    static string Kind(string kind) => kind is "payout" or "behaviour" or "missions" or "store" ? kind : "other";
+
+    string Value(double? v) => v is { } x ? Fmt.Num(x, "N" + Decimals) : "–";
+
+    string By(HuntingMeasure m) => Fmt.Num(Math.Abs(Math.Round(m.After!.Value, Decimals) - Math.Round(m.Before!.Value, Decimals)), "N" + Decimals);
+}

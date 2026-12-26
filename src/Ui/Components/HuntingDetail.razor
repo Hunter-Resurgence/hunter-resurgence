@@ -1,0 +1,266 @@
+@* The open entry of the hunting statistics (the whole server, a reserve or a species): its figure over time with the marked changes, their before and after, the totals since the server opened and
+   every day as a table. With a change chosen it shows that comparison instead of the timeline. *@
+@using Microsoft.AspNetCore.Components.Web
+@using Resurgence.Services
+
+<section class="detail" aria-labelledby="hs-name">
+    @if (Compare is null)
+    {
+        <button type="button" class="back" @onclick="OnBack">‹ @L["Hs.BackList"]</button>
+        <div class="dh">
+            <h3 id="hs-name" tabindex="-1">@Name</h3>
+            @if (ReserveFilter is not null)
+            {
+                <div class="filter">
+                    <label class="vh" for="hs-res">@L["Stat.Reserve"]</label>
+                    <select id="hs-res" @onchange="PickReserve">
+                        <option value="" selected="@(With is null)">@L["Hs.AllReserves"]</option>
+                        @foreach (var (id, name) in ReserveFilter)
+                        {
+                            <option value="@id" selected="@(With == id)">@name</option>
+                        }
+                    </select>
+                </div>
+            }
+            else if (SpeciesFilter is not null)
+            {
+                <HuntingCombo Options="SpeciesFilter" Selected="With" OnPick="OnFilter" />
+            }
+        </div>
+    }
+    else
+    {
+        var m = measures.First(x => x.Change.Number == Compare);
+        var c = m.Change;
+        <div class="cmp">
+            <button type="button" class="out" @onclick="OnLeave">‹ @L["Hs.BackTimeline"]</button>
+            <h3 id="hs-name" tabindex="-1"><span class="cn">@c.Number</span><span>@c.Marker.Title</span></h3>
+            <p>
+                @if (Query.IsWhole && !m.Query.IsWhole) { <a href="@Narrowed(m.Query)">@Where(m.Query)</a> }
+                else { @Where(m.Query) }<small>. @L["Hs.Kind." + Kind(c.Marker.Kind)], @HuntingText.ShortDay(c.Day)</small>
+                @if (IssueLink(c.Marker) is { } issue) { <a class="issue" href="@issue" target="_blank" rel="noopener"><small>@L["Store.Details"]</small></a> }
+            </p>
+            <span class="vh" role="status">@Said(m)</span>
+        </div>
+    }
+    <div class="ctl">
+        <div>
+            <label class="vh" for="hs-fig">@L["Hs.Figure"]</label>
+            <select id="hs-fig" @onchange="PickFigure">
+                @foreach (var f in Enum.GetValues<HuntingFigure>())
+                {
+                    <option value="@f" selected="@(figure == f)">@FigureName(f)</option>
+                }
+            </select>
+        </div>
+        @if (Compare is null)
+        {
+            <div class="seg range" role="group" aria-label="@L["Hs.Days"]">
+                @foreach (var days in (int[])[7, 30, 90, 0])
+                {
+                    var wait = days == 90 && Days.Count < 90;
+                    <button type="button" aria-pressed="@(range == days ? "true" : "false")" aria-disabled="@(wait ? "true" : null)" @onclick="() => { if (!wait) range = days; }">
+                        @if (days == 0) { @L["Hs.SinceOpening"] } else { @L["Hs.NDays", days] }
+                        @if (wait) { <small> @L["Hs.FromDate", HuntingText.ShortDay(Since.AddDays(89))]</small> }
+                    </button>
+                }
+            </div>
+        }
+    </div>
+    @if (Compare is null)
+    {
+        <p class="week">@Week()</p>
+    }
+    @{ var measured = Measured(); }
+    <HuntingChart Days="@(measured is null ? Days : Series(measured.Query))" Range="range" Figure="figure" Changes="concerned" Markers="Markers" Compare="measured" Where="@Where(measured?.Query ?? Query)"
+                  FigureName="@FigureName(figure)" TryHref="@TryHref" OnChange="OnChange" />
+    <div class="slot">
+        @if (concerned.Count > 0)
+        {
+            <HuntingChanges Measures="measures" Selected="Compare" Decimals="Decimals" Only="Only" OnChange="OnChange" />
+        }
+    </div>
+    <div class="part">
+        <h4>@L["Hs.SinceOpening"]</h4>
+        <dl class="facts">
+            @foreach (var (label, value) in Totals())
+            {
+                <div><dt>@label</dt><dd>@value</dd></div>
+            }
+        </dl>
+    </div>
+    @if (Best.Count > 0)
+    {
+        <div class="part bestl">
+            <h4>@BestHeading</h4>
+            <div class="links">
+                @foreach (var (name, href) in Best)
+                {
+                    <a href="@href">@name</a>
+                }
+            </div>
+        </div>
+    }
+    <details class="part" @ontoggle="() => allDays = !allDays">
+        <summary>@L["Hs.AllDays"]</summary>
+        @if (allDays)
+        {
+            <div class="wide">
+                <table class="cards">
+                    <thead><tr><th scope="col">@L["Hs.Day"]</th>@foreach (var h in DayColumns) { <th scope="col" class="n">@h.Head</th> }</tr></thead>
+                    <tbody>
+                        @foreach (var d in Window().Reverse())
+                        {
+                            <tr>
+                                <th scope="row">@HuntingText.ShortDay(d.Day)@(d.Partial ? HuntingText.After(L["Hs.NotOver"]) : "")</th>
+                                @if (d.Hidden)
+                                {
+                                    <td class="full" colspan="@DayColumns.Length">@L["Hs.HiddenDay"]</td>
+                                }
+                                else
+                                {
+                                    @foreach (var h in DayColumns)
+                                    {
+                                        <td class="n" data-l="@h.Head">@h.Cell(d)</td>
+                                    }
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </details>
+</section>
+
+@code {
+    public sealed record Figures(double? Average, double? PerHarvest, double? PerHour, double? Hours, int? Hunters);
+
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public HuntingQuery Query { get; set; }
+    /// <summary>The query's days since the server opened, oldest first.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<HuntingDay> Days { get; set; } = [];
+    [Parameter] public DateOnly Since { get; set; }
+    /// <summary>The days of another query (a change of one species or reserve, seen from the whole server).</summary>
+    [Parameter, EditorRequired] public Func<HuntingQuery, IReadOnlyList<HuntingDay>> Series { get; set; } = default!;
+    [Parameter] public IReadOnlyList<HuntingChange> Changes { get; set; } = [];
+    /// <summary>All markers, for the bonus and sale bands.</summary>
+    [Parameter] public IReadOnlyList<HuntingMarker> Markers { get; set; } = [];
+    /// <summary>The number of the change compared, one of <see cref="Changes"/> that concerns the query; null: the timeline.</summary>
+    [Parameter] public int? Compare { get; set; }
+    [Parameter, EditorRequired] public Func<HuntingQuery, string> Where { get; set; } = default!;
+    /// <summary>The link to the entry of a query's species or reserve.</summary>
+    [Parameter, EditorRequired] public Func<HuntingQuery, string> Narrowed { get; set; } = default!;
+    [Parameter] public Figures Since0 { get; set; } = new(null, null, null, null, null);
+    [Parameter] public string BestHeading { get; set; } = "";
+    [Parameter] public IReadOnlyList<(string Name, string Href)> Best { get; set; } = [];
+    /// <summary>The reserves a species can be narrowed to; null: no such filter.</summary>
+    [Parameter] public IReadOnlyList<(int Id, string Name)>? ReserveFilter { get; set; }
+    /// <summary>The species a reserve can be narrowed to; null: no such filter.</summary>
+    [Parameter] public IReadOnlyList<(int Id, string Name)>? SpeciesFilter { get; set; }
+    [Parameter] public int? With { get; set; }
+    [Parameter] public string? TryHref { get; set; }
+    /// <summary>The repository of the project, for a change's issue; null: no link.</summary>
+    [Parameter] public string? Source { get; set; }
+    [Parameter] public EventCallback<int?> OnFilter { get; set; }
+    [Parameter] public EventCallback<int> OnChange { get; set; }
+    [Parameter] public EventCallback OnLeave { get; set; }
+    [Parameter] public EventCallback OnBack { get; set; }
+
+    HuntingFigure figure;
+    int range = 30;
+    bool allDays;
+    IReadOnlyList<HuntingChange> concerned = [];
+    IReadOnlyList<HuntingMeasure> measures = [];
+
+    int Decimals => figure == HuntingFigure.HarvestsHour ? 1 : 0;
+
+    protected override void OnParametersSet() => Measure();
+
+    /// <summary>A change for one species or reserve is measured on its own days when the whole server is shown.</summary>
+    void Measure()
+    {
+        concerned = [.. Changes.Where(c => Query.Concerns(c.Marker))];
+        measures = [.. concerned.Select(c =>
+        {
+            var own = Query.IsWhole && (c.Marker.Species is not null || c.Marker.Reserve is not null) ? new HuntingQuery(c.Marker.Reserve, c.Marker.Species) : Query;
+            return HuntingFigures.Measure(c, own, Series(own), figure);
+        })];
+    }
+
+    /// <summary>The measure of the chosen change; its chart draws the days of its own query.</summary>
+    HuntingMeasure? Measured() => Compare is { } n ? measures.FirstOrDefault(m => m.Change.Number == n) : null;
+
+    string FigureName(HuntingFigure f) => L[f switch
+    {
+        HuntingFigure.GmHour => "Board.HuntingGmHour",
+        HuntingFigure.GmHourPaid => "Hs.FigPaid",
+        HuntingFigure.HarvestsHour => "Board.HuntingHarvestsHour",
+        HuntingFigure.Hours => "Board.HuntingHours",
+        _ => "Board.HuntingPlayers",
+    }];
+
+    static string Kind(string kind) => kind is "payout" or "behaviour" or "missions" or "store" ? kind : "other";
+
+    string? IssueLink(HuntingMarker m) => Source is { } s && m.Issue is { } i ? $"{s.TrimEnd('/')}/issues/{i}" : null;
+
+    string? Only(HuntingMeasure m) => m.Query != Query && !m.Change.Marker.Title.Contains(Where(m.Query)) ? L["Hs.OnlyWhere", Where(m.Query)] : null;
+
+    void PickFigure(ChangeEventArgs e)
+    {
+        figure = Enum.Parse<HuntingFigure>((string)e.Value!);
+        Measure();
+    }
+
+    Task PickReserve(ChangeEventArgs e) => OnFilter.InvokeAsync(int.TryParse((string?)e.Value, out var id) ? id : null);
+
+    /// <summary>The days of the range: the last full ones and today.</summary>
+    IEnumerable<HuntingDay> Window() => range == 0 ? Days : Days.TakeLast(range + 1);
+
+    RenderFragment Week()
+    {
+        var (now, before) = HuntingFigures.Weeks(Days, figure);
+        var format = "N" + Decimals;
+        if (now is not { } a) return b => b.AddContent(0, L["Hs.WeekNone"].Value);
+        var said = figure is HuntingFigure.Hours or HuntingFigure.Hunters ? L["Hs.PerDay", Fmt.Num(a, format)].Value : Fmt.Num(a, format);
+        if (before is not { } x || HuntingFigures.Percent(a, x) is not { } p) return b => b.AddContent(0, L["Hs.WeekNoBefore", said].Value);
+        RenderFragment move = b =>
+        {
+            b.OpenComponent<HuntingMove>(0);
+            b.AddComponentParameter(1, nameof(HuntingMove.Percent), p);
+            b.CloseComponent();
+        };
+        return L.Frag(HuntingFigures.Direction(p) == 0 ? "Hs.WeekSteady" : "Hs.WeekMoved", said, move, Fmt.Num(x, format));
+    }
+
+    IEnumerable<(string, string)> Totals()
+    {
+        if (figure == HuntingFigure.GmHour && Since0.Average is { } a) yield return (L["Hs.Average"], Fmt.Num(a, "N0"));
+        if (Since0.PerHarvest is { } g) yield return (L["Board.HuntingGmHarvest"], Fmt.Num(g, "N0"));
+        if (Since0.PerHour is { } h) yield return (L["Board.HuntingHarvestsHour"], Fmt.Num(h, "N1"));
+        if (Since0.Hours is { } t) yield return (L["Board.HuntingHours"], Fmt.Num(t, "N0"));
+        if (Since0.Hunters is { } n) yield return (L["Board.HuntingPlayers"], Fmt.Num(n, "N0"));
+    }
+
+    (string Head, Func<HuntingDay, string> Cell)[] DayColumns =>
+    [
+        (L["Board.HuntingGmHour"], d => Cell(d.BasePerHour, "N0")),
+        (L["Hs.WithBonus"], d => Cell(d.PaidPerHour, "N0")),
+        (L["Hs.Median"], d => Cell(d.MedianBasePerHour, "N0")),
+        (L["Board.HuntingHarvestsHour"], d => Cell(d.HarvestsPerHour, "N1")),
+        (L["Board.HuntingHours"], d => Cell(d.Hours, "N0")),
+        (L["Board.HuntingPlayers"], d => Cell(d.Hunters, "N0")),
+        (L["Hs.Bonus"], d => HuntingFigures.Band(Markers, "bonus", d.Day) is > 1 and var b ? "×" + b.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : L["Hs.NoBonus"]),
+    ];
+
+    static string Cell(double? v, string format) => v is { } x ? Fmt.Num(x, format) : "–";
+
+    string Said(HuntingMeasure m)
+    {
+        string Figure(double? v) => v is { } x ? Fmt.Num(x, "N" + Decimals) : L["Hs.NotKnown"];
+        var said = $"{L["Hs.Before"]}: {Figure(m.Before)}. {L["Hs.After"]}: {Figure(m.After)}. ";
+        if (m.Percent is not { } p) return said + HuntingText.Why(L, m);
+        var way = HuntingFigures.Direction(p);
+        return said + (way == 0 ? L["Hs.Steady"] : L[way > 0 ? "Hs.Up" : "Hs.Down", Fmt.Num(Math.Abs(p), "0")]);
+    }
+}

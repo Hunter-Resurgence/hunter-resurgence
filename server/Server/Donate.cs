@@ -43,7 +43,8 @@ public static class Donate
     /// <summary>The page can show: the threshold is on (above 0) and at least one way is set. Without it the reply skips the player's statistics (a cache miss rebuilds them), as the page and its menu entry are off.</summary>
     public static bool Offered(JsonObject cfg) => MinHoursOf(cfg) > 0 && Ways.Any(way => cfg["donate_" + way] is not null);
 
-    /// <summary>`GET /account/donate`: <c>{minHours, seconds, btc, eth, sol, ltc, kofi}</c>, the threshold, the time the player has played (as the profile's statistics show it) and each way's setting, null when unset.</summary>
+    /// <summary>`GET /account/donate`: <c>{minHours, seconds, btc, eth, sol, ltc, kofi}</c>, the threshold, the playtime on this server only (restored statistics do not count) and each way's setting, null when unset.</summary>
+    // A `donate_*` change shows within about a minute (the launcher keeps the answer per player); a Donate page already open shows it when opened again.
     public static JsonObject Reply(JsonObject cfg, long seconds)
     {
         var reply = new JsonObject { ["minHours"] = MinHoursOf(cfg), ["seconds"] = seconds };

@@ -5,6 +5,8 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 /// (the in-game browser's picture, the clouds). The main loop's test for a failed restore is pointed at a routine in a page of the game's memory which sends a multiplayer game down the single player's wait
 /// as well, but only while the resources are released: a device that is merely lost (a full-screen game in the background) has released nothing, and the multiplayer update runs on as before, so a
 /// host goes on serving its guests until the first refused reset of that loss; from then on it waits until the device is back. Every place is checked before anything is written, the code the routine relies on included; on any other exe or any other value nothing is written.
+/// While a host waits, its world stands still for the guests and the server gets no heartbeat; guests see their connection page after a few seconds, and after 20 s host and guest may not see each other again in that session.
+/// A device Windows never gives back leaves the last picture until the player closes the window.
 #[derive(Debug, Clone, Copy)]
 pub struct DeviceLost {
     /// The offset of the main loop's test of the multiplayer flag after a failed restore: the six bytes replaced.

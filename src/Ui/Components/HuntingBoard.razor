@@ -56,6 +56,7 @@
     [Parameter, EditorRequired] public HuntingStats Stats { get; set; } = default!;
 
     /// <summary>The events that are bonuses (they have a multiplier): a seasonal event changes no gm$ figure, so it is not listed.</summary>
+    // the name an operator gave the event is not shown, though the server sends it (probably because that text has no translations)
     IReadOnlyList<HuntingEvent> bonuses => [.. Stats.Events.Where(e => e.Multiplier is not null)];
 
     static string Share(double value, double best) => (best > 0 ? Math.Max(0, 100 * value / best) : 0).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "%";

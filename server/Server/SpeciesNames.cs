@@ -1,3 +1,4 @@
+// `hun_reserve_<n>` is the server's reserve id minus 1 (0 is Whitehart Island): checked by hand against all 12 reserves; an off-by-one here gives every shot name in another language the wrong reserve.
 // The species' and reserves' names in every language the game ships (#1564): the locale scripts the server serves carry `hun_species_<define>` and `animal_name_<define>` for each species and `hun_reserve_<n>` for each reserve (n is the server's reserve id minus one), so a trophy shot's
 // file, named in the player's own language, can be matched to a kill by the species and the reserve and not by their English names. The scripts are the mirror's (`mirror_dir`, game text: not in the repository); no mirror, or no script, means no names: only English files match then.
 namespace Resurgence.Server;

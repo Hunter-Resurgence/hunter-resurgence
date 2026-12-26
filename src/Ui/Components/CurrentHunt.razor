@@ -2,7 +2,7 @@
 @inject ISessionService Sessions
 @inject IProfileService Profiles
 
-@* the hunt the signed-in player has open while the game runs: its reserve, time and counts so far, read again about every heartbeat; no hunt in progress, no panel *@
+@* the hunt the signed-in player has open while the game runs: its reserve, time and counts so far, read again about every heartbeat; no distance, which stays 0 on the server until the hunt closes; no hunt in progress, no panel *@
 @if (hunt is not null && handle is not null)
 {
     <section class="current" aria-labelledby="current-title">

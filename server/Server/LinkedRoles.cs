@@ -2,6 +2,8 @@
 // hunterscore as role data (docs/server.md#discord-linked-roles). Discord's documented flow: GET /discord/link is the application's Linked Roles Verification URL,
 // Discord's consent page follows, GET /discord/callback receives the code; the browser then lands on a page of the website that tells the result.
 // With the role bot set, the server also gives the linked players the Discord server's Verified hunter and Veteran roles itself (docs/server.md#discord-linked-roles, "The roles").
+// Discord offers the Verification URL on its Linked Roles page only because a role of the Discord server ("Linked") requires the application's connection. The player claims it once, then the profile box shows.
+// Without that role or its requirement the box disappears, although pushes still succeed. The player has no unlink: only Delete my data removes the link, so a hunter linked to the wrong Discord account stays linked.
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -43,6 +45,8 @@ public sealed class LinkedRoles(State state, HttpClient http, string clientId, s
 
     /// <summary>The role bot: a second Discord application's bot (Manage Roles for the roles, the forum permissions for the bug bounty), whose token (sent as `Authorization: Bot`) the server's settings alone hold. It gives every linked player
     /// the Discord server's <paramref name="Verified"/> role, and <paramref name="Veteran"/> while their HunterScore is at least <paramref name="VeteranAt"/>; both are normal roles of <paramref name="Guild"/>.</summary>
+    // Discord's own Linked Roles are managed: only the member can claim one and a bot's grant gets 403, hence normal roles and this bot. It needs no gateway intents and is the only bot whose token the
+    // server holds, so it also reads the bug forum and posts the reward messages. The sweep compares real roles: a Verified hunter removed by hand comes back within 10 minutes.
     public sealed record RoleBot(string Token, string Guild, string Verified, string Veteran, long VeteranAt)
     {
         public const long DefaultVeteranAt = 20000;
@@ -91,6 +95,7 @@ public sealed class LinkedRoles(State state, HttpClient http, string clientId, s
         && CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(StateFor(session, end)), Encoding.ASCII.GetBytes(given));
 
     /// <summary>A token sealed with AES-256-GCM; the Discord id is the associated data, so it is not valid on another row. Base64 of nonce, tag and ciphertext.</summary>
+    // Sealed, not hashed: a refresh token must be read back to be used, while a cookie or game token is only compared.
     string Seal(string token, string discordId)
     {
         var nonce = RandomNumberGenerator.GetBytes(12);
@@ -327,6 +332,8 @@ public sealed class LinkedRoles(State state, HttpClient http, string clientId, s
             con.Exec("UPDATE discord_links SET access_token = ?1, refresh_token = ?2, expires_ts = ?3 WHERE account_id = ?4 AND refresh_token = ?5",
                      Seal(fresh.Access, discordId), Seal(fresh.Refresh, discordId), Store.Now() + fresh.Life, account, (string)row[2]!);
         }
+        // The application's role-connection metadata is registered once, outside server and repository: one record, key "hunterscore", type 2 (integer >=). The pushed key must be that one.
+        // The server never uses that application's bot token; do not put it in the settings.
         var put = new JsonObject { ["platform_name"] = PlatformName, ["platform_username"] = Username(handle), ["metadata"] = new JsonObject { ["hunterscore"] = score } };
         var (code, _) = await Send(HttpMethod.Put, $"/users/@me/applications/{clientId}/role-connection", new StringContent(put.ToJsonString(), Encoding.UTF8, "application/json"), access);
         using var after = store.Open();

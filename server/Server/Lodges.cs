@@ -221,7 +221,7 @@ public sealed partial class State
 
     /// <summary>
     /// The account owns a lodge with <see cref="BigLodge"/> mounted trophies or more: one inbox message from the notice sender, naming its largest such lodge (the lowest id on a tie). The game keeps a lodge's trophies in memory after the player
-    /// leaves it, and with about 100 or more a hunt can run out of the 32-bit game's memory (<see cref="BigLodge"/>). Once per account, ever: the message is its own marker (a restore keeps messages), so a later start, restore or save finds it and sends none.
+    /// leaves it, until another lodge is chosen, and with about 100 or more a hunt can run out of the 32-bit game's memory (<see cref="BigLodge"/>). Once per account, ever: the message is its own marker (a restore keeps messages), so a later start, restore or save finds it and sends none.
     /// A mounted trophy is an animal slot with a `trophy_id`, counted once per id over the lodge's two rows. Nothing is limited or hidden, and a lodge is never shortened for its size: the editor's `PUT` replaces the slot list, so a trophy left out of the reply would be taken down by its next save (only a mount the game cannot build is left out, and <see cref="KeepUnbuilt"/> keeps that one). Inside the caller's transaction (start, restore, a lodge save).
     /// </summary>
     static void NoticeBigLodge(Db con)

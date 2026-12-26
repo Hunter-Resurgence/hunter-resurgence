@@ -111,7 +111,7 @@ if [ "${1:-}" = measure ]; then
 	record=$2 old=$3
 	domain=$(sed -n 's/^SITE_DOMAIN=//p' .env)
 	start=$(date +%s)
-	# Of `docker logs -t`, only the time of each request line the server answered is kept (`<time> <source> <status> <method> ...`, docs/server.md; a 5xx is no answer): the copies never
+	# Of `docker logs -t`, only the time of each request line the server answered is kept (`<time> <source> <status> <method> ...`; a 5xx is no answer): the copies never
 	# hold an account, a path or an address, also when the measurement is killed. They are removed when it ends.
 	# shellcheck disable=SC2016 # awk's fields
 	requests='$3 ~ /^[1-4][0-9][0-9]$/ && $4 ~ /^[A-Z]+$/ {print $1}'

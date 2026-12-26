@@ -19,6 +19,37 @@ export function onceVisible(ref) {
     h();
 }
 
+// /statistics: the chart is drawn for its own width; a coarse pointer spaces its marks wider
+export function watchWidth(el, ref) {
+    let last = 0;
+    new ResizeObserver(() => {
+        const width = Math.round(el.clientWidth);
+        if (width && width !== last) ref.invokeMethodAsync('Sized', last = width, matchMedia('(pointer:coarse)').matches).catch(() => {});
+    }).observe(el);
+}
+
+// /statistics on a narrow screen: the list and the entry replace each other, so the list's scroll place is taken before a row is opened.
+// The arrow keys read a chart's days ([data-arrows]) instead of scrolling; a combobox ("updown") keeps the others for its cursor.
+let listTop = 0;
+const narrow = () => matchMedia('(max-width:999px)').matches;
+export function statsInit(root) {
+    root.addEventListener('click', (e) => { if (narrow() && e.target.closest('.row')) listTop = scrollY; });
+    root.addEventListener('keydown', (e) => {
+        const arrows = e.target.closest('[data-arrows]')?.dataset.arrows;
+        if (arrows && (arrows === 'all' ? /^(Arrow|Home|End|Page)/ : /^Arrow(Up|Down)$/).test(e.key)) e.preventDefault();
+    });
+}
+
+// after another entry or comparison: the result is brought into view (a narrow screen starts it at the top and gives the list its place back), then focused
+export function statsMoved(root, fromDetail, detail, focus) {
+    if (narrow()) window.scrollTo(0, fromDetail && !detail ? listTop : 0);
+    else {
+        const panel = root.querySelector('.detail')?.getBoundingClientRect();
+        if (panel && (panel.top < 0 || panel.top > innerHeight / 2)) root.querySelector('.detail').scrollIntoView({ block: 'start' });
+    }
+    root.querySelector(focus)?.focus({ preventScroll: true });
+}
+
 // #1171: true while a game the launcher started runs (Routes.razor); theme.css then stops every CSS animation of the page.
 export function gameRunning(on) {
     document.documentElement.classList.toggle('game-running', on);
@@ -86,6 +117,8 @@ export function unwatchScroll() {
 // A page can't ask whether the link is registered, so if neither the window blurred nor the page hid within 2 s (the browser's prompt or the
 // launcher's window took the focus), the launcher is not installed and the page goes to the href. Elsewhere, and with a modified click, the href works as usual.
 // Capture phase: Blazor's own link handling must see a click that was already handled.
+// Known limit: with 'always open' ticked in the browser, a launcher whose window needs more than 2 s to appear starts, yet the page goes to the download page too:
+// it cannot tell that apart from a missing launcher.
 function launch(e) {
     const a = e.target.closest?.('a[data-launch]');
     if (!a || e.button || e.ctrlKey || e.shiftKey || e.altKey || e.metaKey || !/Windows NT/.test(navigator.userAgent)) return;

@@ -421,7 +421,7 @@ public class R2BackupStoreTests : IDisposable
         var store = new R2BackupStore(FakeR2.Config, new HttpClient(handler)) { Backoff = TimeSpan.Zero, BodyLimit = TimeSpan.FromMilliseconds(300) };
         var started = DateTime.UtcNow;
         var error = Assert.Throws<R2Exception>(() => store.Get(Key, To()));
-        Assert.StartsWith("R2 GetObject: no answer (", error.Message);
+        Assert.StartsWith("R2 GetObject: the answer did not arrive in time (", error.Message);
         Assert.Equal(3, handler.Requests.Count);
         Assert.InRange(DateTime.UtcNow - started, TimeSpan.FromMilliseconds(800), TimeSpan.FromSeconds(30));
         Assert.False(File.Exists(To()));

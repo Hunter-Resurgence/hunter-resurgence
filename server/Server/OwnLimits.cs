@@ -1,6 +1,8 @@
 // How many copies of an item a player owns (docs/server.md#ownership-limits): the facts file's `own_limits` table, one function that applies it (<see cref="OwnLimit(long)"/>) to every path that
 // puts an item into an inventory (the store, Inventory/buy, bundles, restores and claims, the start kit, admin grants), the offer of a bundle to a player who owns some of its items, and the pass at start
 // that brings the inventories made before the rule down to it.
+// The rule behind the limits: a player owns as many copies as he can use at once: one of each weapon, piece of clothing, upgrade or pose; several of what he can use side by side (a scope for
+// each weapon, stands and blinds, consumables).
 using System.Text.Json.Nodes;
 
 namespace Resurgence.Server;
@@ -25,6 +27,9 @@ public sealed partial class State
     /// The game adds up a car's fuel from the fuel rows it holds (at most 100) and, with the service, keeps only the LODGE rows full: a car is refilled at a lodge from a lodge row alone, and the store no longer sells one (#1259);
     /// a car starts a hunt with the lodge's units, at most 100 (#1657), so an old 25 or 50 unit row alone would start it part full. A lodge row stays as it is, whatever its units; one elsewhere (backpack, vehicle slot) is not
     /// refilled, so it does not count. A pack whose definition has no units is never added (its row would count 0 and be added again at every connect). The pack is added once: with it the lodge holds 100 or more. Returns the rows to send.</summary>
+    // What the game does with `UNLIMITED_FUEL`: the gauge still falls (1 per 150 m driven) and is read from the fuel rows again each time the player is back inside a lodge or tent zone, which
+    // is the refill; the game never sends a use to the server, so no fuel row loses units here (checked in the game on a local server, #1259). It never sends a car's fuel level either, so no
+    // "last fuel level" can be saved; only the player's own cars start full, with the spawn fuel patch.
     JsonArray EnsureFuel(Db con, JsonArray rows)
     {
         if (!UnlimitedFuel || Box(FuelItems[^1]) is null || !rows.Any(r => IsVehicle(Py.L(r!["item_id"]))))
@@ -38,6 +43,7 @@ public sealed partial class State
 
     /// <summary>The most copies of the item a player owns, null for no limit: what the facts file's `own_limits` says of the item or of its `client_type` (a number, 0 for no limit, or the catalogue's own), then the catalogue's
     /// own `ownLimit` as a cap. The catalogue's own is its `ownMultiple` false, which is 1: an item with `units` (a one-use order or refill) is exempt from it, as the original store never showed one as owned.</summary>
+    // The refusal the game's store page shows for a limit is the original store's own state, `STORE_ITEM_STATE_OWNLIMIT_REACHED`.
     long? LimitOf(JsonObject? item)
     {
         if (item is null)
@@ -162,7 +168,7 @@ public sealed partial class State
         return ids.Any(IsUnlimitedFuel) || UnlimitedAmmo && ids.Length > 0 && ids.All(i => items.GetValueOrDefault(i) is { } item && IsUnlimitedAmmo(item));
     }
 
-    /// <summary>`GET /account/bundles`: what each bundle <see cref="StoreCatalogue"/> lists costs this account now, `{bundles: [{id, price, owned, of, buyable}]}`: `price` is the server's own (<see cref="Offer"/>), `owned` of `of` items are
+    /// <summary>`GET /account/bundles`: what each bundle <see cref="StoreCatalogue"/> lists costs this account now, `{bundles: [{id, price, gms, owned, of, buyable}]}`: `price` (em$) and `gms` (gm$) are the server's own (<see cref="Offer"/>), `owned` of `of` items are
     /// not given again, `buyable` is false when the store does not sell it or it would give nothing.</summary>
     public JsonObject BundleOffers(long account)
     {

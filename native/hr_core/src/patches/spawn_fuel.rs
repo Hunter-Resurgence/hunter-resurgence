@@ -4,6 +4,7 @@ use crate::game::{Game, Outcome, check_all, d, h};
 /// The 12 bytes of the car's start that copy the item's byte are pointed at a routine: for a car of the local player it takes the game's own total of fuel units for the car's item (the function the lodge refill uses, at most 100),
 /// so such a car starts with what the lodge would give it; every other car, and a game with no network object or manager, runs the replaced copy as before.
 /// Every value is checked before anything is written, then the routine is written and the site is pointed at it in one write.
+/// The server cannot fill the tank by the order of its rows: the game loads a hunt's items sorted by kind, so the vehicle item is always created first.
 #[derive(Debug, Clone, Copy)]
 pub struct SpawnFuel {
     /// Offset of the 12 bytes that copy the item's fuel byte into the car; they are replaced by a jump to the routine and filler.
@@ -78,6 +79,7 @@ impl SpawnFuel {
             // the pick-up writes the car's field back to the item's byte (left as it is)
             (453823, "8A 85 50 12 00 00 88 81 6C 01 00 00"),
             // the game's own test of a car's owner in the car's update: the network object (its pointer is read first), the network manager (offset 32), its local player id (offset 416) against the car's owner id (offset 5180)
+            // other players' cars are left out because the fuel list held for a remote owner is not numbered like this game's items. The test holds in single player too: a hunt starts with no car, and one comes only from a placement, when manager and id are set
             (
                 461300,
                 "A1 @16310268 3B C7 75 0D 68 @10762532 E8 99 F1 41 00 83 C4 04 8B 50 20 8B 82 A0 01 00 00 39 83 3C 14 00 00 75 21",

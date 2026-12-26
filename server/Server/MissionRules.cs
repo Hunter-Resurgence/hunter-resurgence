@@ -112,7 +112,7 @@ public sealed partial class State
         Check.Stand => "stand: " + Names(t.Ids!.Select(i => i is >= 0 and < 7 ? StandNames[i] : "stand " + i)),
         Check.Reserve => "reserve: " + Names(t.Ids!.Select(i => reserves.GetValueOrDefault(i) ?? "reserve " + i)),
         Check.Named => double.IsInfinity(t.X) ? "named animal, no place" : $"named animal near ({Num(t.X)}, {Num(t.Z)}) m" + (t.Herd > 1 ? $", {t.Herd} animals" : "") + (t.Place is not null ? ", otherwise place " + t.Place : ""),
-        Check.Spawn => $"spawn {t.Herd} {SpeciesNames(t.Ids!)} near ({Num(t.X)}, {Num(t.Z)}) m",
+        Check.Spawn => $"spawn {t.Herd} {SpeciesNames(t.Ids!)} near ({Num(t.X)}, {Num(t.Z)}) m" + (t.Kg.Min > 0 ? $", {t.Kg.Min} to {t.Kg.Max} kg" : ""),
         Check.EachSpecies => $"footprints of each of {SpeciesNames(t.Ids!)} within {t.Radius} m of ({Num(t.X)}, {Num(t.Z)})",
         Check.Species => "species: " + SpeciesNames(t.Ids!),
         Check.Pickup => DescribePresents(t),
@@ -145,7 +145,7 @@ public sealed partial class State
         static string Ids(IEnumerable<long>? ids) => ids is null ? "-" : string.Join(',', ids.Order());
         static string Num(double d) => d.ToString("R", CultureInfo.InvariantCulture);
         static string Of(Test t) => string.Join(':', t.Check, Num(t.Min), Num(t.Max), t.Check == Check.OrganOnly ? Ids([t.Ids!.Aggregate(0L, (a, m) => a | m)]) : Ids(t.Ids), t.Place ?? "-", t.Across, t.Count,  // organs only: the masks are one together
-            t.When is null ? "-" : string.Join(';', t.When.OrderBy(w => w.Key).Select(w => $"{w.Key}={Ids(w.Value)}")));
+            t.When is null ? "-" : string.Join(';', t.When.OrderBy(w => w.Key).Select(w => $"{w.Key}={Ids(w.Value)}")), t.Kg);
         var species = r.Species ?? (r.Tests ?? []).Where(t => t.Check == Check.Species && t.Ids is { Count: 1 }).Select(t => (long?)t.Ids!.Single()).FirstOrDefault();  // one species is the rule's whatever way it was made
         var tests = (r.Tests ?? []).Where(t => !(t.Check == Check.Species && t.Ids is { Count: 1 } && species is not null)).ToArray();
         var zone = r.Zone is { } z ? $"{(z.Point is { } p ? $"{Num(Math.Round(p.X, 3))},{Num(Math.Round(p.Z, 3))}" : "-")}/{Ids(z.Reserves)}/{string.Join(',', z.Places.Order(StringComparer.Ordinal))}" : "-";  // a point from a title in thousands of metres carries float noise below a millimetre: printed rounded
@@ -178,7 +178,8 @@ public sealed partial class State
 
     /// <summary>Warnings, one line each, where a rule disagrees with the data its mission carries beside the titles; a lead to look at, not an error. In order: `weapons` (the mission's `weapons`
     /// list has a weapon of the family of one the objectives accept, which none accepts), `description` (the `desc` names a weapon or an ammunition no objective accepts while the
-    /// objectives name others), `species` (a rule accepts no species of the mission's `species` list), `never met` (a condition no event can meet) and, with `spawn_named_animals`, `spawn` (a `spawn` clause that places nothing); each by mission, then objective.</summary>
+    /// objectives name others), `species` (a rule accepts no species of the mission's `species` list), `never met` (a condition no event can meet) and, with `spawn_named_animals`, `spawn` (a `spawn` clause that places nothing); each by mission, then objective.
+    /// A `weapons` warning must not be fixed blindly: a mission's `weapons` is the missions page's filter and is wider than the titles for some missions.</summary>
     public IEnumerable<string> RuleWarnings()
     {
         var found = new List<(long Mission, long Objective, int Kind, string Text)>();

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Reflection;
 using Bunit;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Resurgence.Services;
@@ -10,7 +11,7 @@ using Resurgence.Ui.Pages;
 
 namespace Resurgence.Tests.WebTests;
 
-/// <summary>The playtime and the distance of the Statistics tab (the total and the part on this server), and the server-wide "Hunting statistics" board.</summary>
+/// <summary>The playtime and the distance of the Statistics tab (the total and the part on this server), and the server-wide hunting statistics of a server without the figures over time.</summary>
 public sealed class HuntingStatisticsTests : UiContext
 {
     /// <summary>An IProfileService that answers only TotalsAsync, with what the test sets.</summary>
@@ -21,14 +22,17 @@ public sealed class HuntingStatisticsTests : UiContext
             m!.Name != nameof(IProfileService.TotalsAsync) ? throw new NotSupportedException(m.Name) : Task.FromResult(Answer);
     }
 
+    /// <summary>An older server: it answers <c>/stats/hunting</c> alone, the figures over time are 404.</summary>
     sealed class Server(HttpStatusCode code, string body) : HttpMessageHandler
     {
-        public string? Path { get; private set; }
+        public List<string> Paths { get; } = [];
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
-            Path = request.RequestUri!.AbsolutePath;
-            return Task.FromResult(new HttpResponseMessage(code) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") });
+            var path = request.RequestUri!.AbsolutePath;
+            Paths.Add(path);
+            var status = code == HttpStatusCode.OK && path != "/stats/hunting" ? HttpStatusCode.NotFound : code;
+            return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") });
         }
     }
 
@@ -107,11 +111,11 @@ public sealed class HuntingStatisticsTests : UiContext
          "events":[{"name":"weekend","kind":"gm_bonus","start":"2026-11-21T00:00:00Z","end":"2026-11-24T00:00:00Z","multiplier":2},{"name":"evening","kind":"gm_bonus","start":"2026-11-24T00:00:00Z","end":"2026-11-28T00:00:00Z","multiplier":1.25}]}
         """;
 
-    IRenderedComponent<Leaderboards> Board(HttpStatusCode code, string body, out Server server)
+    IRenderedComponent<Statistics> Board(HttpStatusCode code, string body, out Server server)
     {
         server = new Server(code, body);
         Services.AddSingleton<ILeaderboardsService>(new ServerLeaderboardsService(new HttpClient(server) { BaseAddress = new Uri("http://server.test") }, new ServerCookie(), NullLogger<ServerLeaderboardsService>.Instance));
-        return Render<Leaderboards>(p => p.Add(l => l.Path, "hunting"));
+        return Render<Statistics>();
     }
 
     static string[] Row(AngleSharp.Dom.IElement tr) => [.. tr.Children.Select(c => c.TextContent)];
@@ -122,7 +126,7 @@ public sealed class HuntingStatisticsTests : UiContext
         var cut = Board(HttpStatusCode.OK, Fixture, out var server);
 
         cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll(".hunting table").Count));
-        Assert.Equal("/stats/hunting", server.Path);
+        Assert.Contains("/stats/hunting", server.Paths);
         Assert.Equal(["Per reserve", "Per species"], cut.FindAll(".hunting h4").Select(h => h.TextContent));
         var tables = cut.FindAll(".hunting table");
         Assert.Equal(["Reserve", "gm$ per hour", "gm$ per harvest", "Harvests per hour", "Hours hunted", "Hunters"], tables[0].QuerySelectorAll("thead th").Select(h => h.TextContent));
@@ -203,11 +207,16 @@ public sealed class HuntingStatisticsTests : UiContext
     }
 
     [Fact]
-    public void TheHuntingStatisticsAreATabOfTheBoards()
+    public void TheBoardsStillLinkToTheHuntingStatisticsAndTheOldAddressForwardsThere()
     {
+        var nav = Services.GetRequiredService<NavigationManager>();
         var cut = Render<Leaderboards>(p => p.Add(l => l.Path, "score"));
+        Assert.Contains("/statistics", cut.FindAll(".tabs a").Select(a => a.GetAttribute("href")));
 
-        Assert.Contains("/leaderboards/hunting", cut.FindAll(".tabs a").Select(a => a.GetAttribute("href")));
+        nav.NavigateTo("/leaderboards/hunting");
+        Render<Leaderboards>(p => p.Add(l => l.Path, "hunting"));
+
+        Assert.Equal("statistics", nav.ToBaseRelativePath(nav.Uri));
     }
 
     [Fact]
@@ -219,7 +228,7 @@ public sealed class HuntingStatisticsTests : UiContext
         var cut = Board(HttpStatusCode.OK, Fixture, out var server);
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("a.btn-primary")));
-        Assert.Null(server.Path);
+        Assert.Empty(server.Paths);
         Assert.Empty(cut.FindAll("table.stats"));
     }
 }

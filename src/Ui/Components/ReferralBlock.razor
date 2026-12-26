@@ -10,6 +10,7 @@
         <div class="group">
             <ReferralCopy Id="referral-code" Label="@L["Referral.Code"].Value" Value="@data.Code" />
             <ReferralCopy Value="@data.Link" Text="@L["Referral.CopyLink"].Value" />
+            @* asks to share the code with friends, not in other players' games: a text only, no server rule enforces it *@
             <p class="note">@L["Referral.FriendsOnly"]</p>
         </div>
         <div class="group">

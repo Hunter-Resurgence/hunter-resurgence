@@ -71,6 +71,39 @@ public partial class MpHarvestTests : StateTestBase
         return spawn ? [Spawn(individual, weight), trophy, harvest] : [trophy, harvest];
     }
 
+    [Theory]
+    [InlineData(14, 0, 104, 98120, 1)]  // the guest's game lacks the host's event coat
+    [InlineData(14, 104, 0, 98120, 1)]
+    [InlineData(14, 104, 104, 98120, 1)]
+    [InlineData(14, 0, 12, 98120, 1)]  // two ordinary coats: the games' content versions share them out differently
+    [InlineData(49, 1, 0, 98120, 1)]  // lynx
+    [InlineData(8, 0, 1, 98120, 1)]  // moose
+    [InlineData(14, 0, 104, 7000, 2)]  // another weight: two animals, whatever the coats
+    public void OneAnimalStaysOneHarvestWhenTheTwoGamesDrawDifferentCoats(int species, int guestCoat, int hostCoat, int hostWeight, long harvests)
+    {
+        Game(GUEST);
+        Beat(GUEST, Hit(460, species: species + 1));
+        Beat(GUEST, Sighted(species, guestCoat, 98120, 1));
+        Beat(HOST, Sighted(species, hostCoat, hostWeight, 2));
+        Assert.Equal(harvests, Count(GUEST, "harvests") + Count(HOST, "harvests"));
+    }
+
+    [Fact]
+    public void AThirdPlayersCoatIsNotComparedWithTheShootersEither()
+    {
+        Game(GUEST, THIRD);
+        Beat(GUEST, Hit(460, species: 15));
+        Beat(GUEST, Sighted(14, 12, 98120, 1)[0]);
+        Beat(THIRD, Sighted(14, 104, 98120, 2));  // the shooter's harvest
+        Beat(HOST, Sighted(14, 0, 98120, 3));
+        Assert.Equal((1L, 0L, 0L), (Count(GUEST, "harvests"), Count(THIRD, "harvests"), Count(HOST, "harvests")));
+    }
+
+    /// <summary>The spawn record and the harvest of one player's game.</summary>
+    static JsonNode[] Sighted(int species, int coat, int weight, int seed) =>
+        [O($$"""{"event": 7, "individual": 460, "species": {{species}}, "gender": 0, "weight_grams": {{weight}}, "texture": {{coat}}}"""),
+         O($$"""{"event": 3, "individual": 460, "extended_species": {{species}}, "trophy_integrity": 100000, "antlers_seed": {{seed}}}""")];
+
     long Count(long account, string table, string where = "1")
     {
         using var con = state.Store.Open(account);

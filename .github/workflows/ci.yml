@@ -95,7 +95,12 @@ jobs:
       - name: Rust tests
         if: ${{ !cancelled() }}
         working-directory: native
-        run: cargo test --workspace --locked && cargo test -p hr_dump --target i686-pc-windows-msvc --locked # the dump writer is 32-bit only
+        run: cargo test --workspace --locked
+      # the client and hr_core.dll are 32-bit: a test built for that target only (a patch's routine, the dump writer) runs here and nowhere else
+      - name: Rust tests (32-bit)
+        if: ${{ !cancelled() }}
+        working-directory: native
+        run: cargo test --workspace --target i686-pc-windows-msvc --locked
   # the tests of tests/Resurgence.Tests (launcher, restore, backup, services, website), split over two runners by the test class's name (.github/scripts/test-shards.mjs).
   # Shard 1 builds the whole solution, shard 2 only the test project; the server's tests run in server-tests, because the server ships on Linux
   launcher-tests:

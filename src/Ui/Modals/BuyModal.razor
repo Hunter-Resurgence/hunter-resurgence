@@ -82,6 +82,7 @@
     [Parameter] public EventCallback Bought { get; set; }
 
     /// <summary>The store item "Reset All Missions": it resets every regular mission at once, so its buy buttons stay off for <see cref="ResetSeconds"/> while the notice is read.</summary>
+    // the reset takes effect at the purchase and this dialog is the website's and the launcher's only confirmation of it: keep the wait
     const int ResetItem = 221, ResetSeconds = 15;
 
     int wait;

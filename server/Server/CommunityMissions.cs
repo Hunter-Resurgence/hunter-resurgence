@@ -1,6 +1,7 @@
 // The running seasonal event's community missions (facts `events.<name>.community`): objectives that every player who plays events counts
 // toward together. A target is the facts' number divided by the `event_community_divisor` setting, rounded up; each contributor is paid once.
 // Also the launcher's and the website's event panel (GET /account/events/panel). docs/server.md, "Seasonal events".
+// The shipped Halloween event's list is empty because the original's numbers are not known.
 using System.Text.Json.Nodes;
 
 namespace Resurgence.Server;
@@ -16,6 +17,7 @@ public sealed partial class State
     volatile EventInForce eventInForce = new(null, []);
 
     /// <summary>settings.json `event_community_divisor` (at least 1): a community mission needs ceil(target / divisor).</summary>
+    // The default is 20 because this community is far smaller than the original's.
     public int CommunityDivisor { get; set; } = 20;
 
     long Needed(CommunityDef c) => (c.Target + CommunityDivisor - 1) / CommunityDivisor;
@@ -61,6 +63,7 @@ public sealed partial class State
 
     /// <summary>The player's reward of each done community mission they counted for and were not paid yet (a heartbeat, after its events): gm$ and em$ through
     /// <see cref="AddCurrency"/>, update 15 into `updates`, a toast. A hunt changes only its own player's wallet, so every contributor is paid at their own next heartbeat.</summary>
+    // Whoever sends no heartbeat before the operator removes the event is not paid: leave it set for a while after a mission is reached.
     void CommunityPay(Db con, JsonArray updates)
     {
         var (e, community) = eventInForce;  // read before the wait for the write lock: progress of one event is never paid by another's missions

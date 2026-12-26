@@ -5,13 +5,15 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 /// The dead Canada geese share one file too; a dead snow or magpie goose keeps its own size and uses the file of that size, three of each. The call that makes a file's bodies is pointed
 /// at a routine which turns 12 into 48 for these eight files, then makes them as before.
 /// Every other file, and any other number, is left alone. Every value is checked before anything is written.
+/// The game that runs a bird, usually the host's, says where it is and sends no pose for a bird without a body: with an unpatched host dead ducks hang in the air on a patched guest's screen too.
+/// While all usable bodies of a set (11 in the unpatched game, 47 with the fix) are held by birds still falling, the next bird gets none.
 #[derive(Debug, Clone, Copy)]
 pub struct DeadBirds {
     /// Offset of the call that makes a file's bodies.
     pub site: u32,
     /// Offset of the function it calls, which takes the file's id and the number of bodies as its first two stack arguments.
     pub create: u32,
-    /// The ids of the files: ducks, Canada goose, the three sizes each of snow goose and magpie goose.
+    /// The ids of the files: ducks, Canada goose, the three sizes each of snow goose and magpie goose (the rare largest sizes too: they have the same 12 places).
     pub files: [u32; 8],
     pub checks: &'static [(u32, &'static str)],
 }
@@ -51,6 +53,8 @@ impl DeadBirds {
 
     /// The bodies the game makes for a file of these birds, and what the routine asks for instead.
     pub const SHIPPED: u8 = 12;
+    /// 48 was the maintainer's choice. A reserve has one of the four bird groups, so at most 36 more bodies for ducks or Canada geese and 108 for snow or magpie geese (a scenario makes all eight sets, up to 288 more).
+    /// The price is upload: about 2.2 kB/s to each player nearby for each lying duck or Canada goose, about 100 kB/s with 47 lying; a snow goose is nearly half as much again (calculated).
     pub const RAISED: u32 = 48;
     pub const SIZE: usize = 100;
 

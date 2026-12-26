@@ -101,6 +101,7 @@ else
             @if (k.SpeciesId is { } species && (species > 0 || k.Define != "") && k.Gender != "")  @* the X-ray of the original: the species' outline and one red picture per organ a hit crossed, stacked. A picture the server has not (an organ of no archive, a species without outline) is hidden, never shown broken. Species 0 is one like any other; an older server also answers 0 for no species, a kill that has no Define *@
             {
                 var organs = $"{Images.Origin}/hunters/_organs/{species}";
+                @* no legend and no hover text on purpose: the score sheet lists the hit organs in words *@
                 <div class="organs" aria-hidden="true">
                     <img class="outline" src="@($"{organs}/{k.Gender}.png")" alt="" loading="lazy" decoding="async" onerror="this.parentNode.hidden=true" />
                     @foreach (var organ in (k.Organs ?? []).Distinct())

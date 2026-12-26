@@ -9,6 +9,7 @@ public sealed record Mission(int Id, string Name, string State, string Descripti
 public sealed record MissionObjective(string Title, bool Done, IReadOnlyList<string>? Weapons = null, ObjectiveCount? Progress = null);
 
 /// <summary>How far an open objective that is counted is: <c>Count</c> of <c>Target</c> ("3 of 5"), 0 up to one short of the target (the server's <c>objective_counts</c>).</summary>
+// A count of 0 is shown (0 of 5): the player sees that the objective is counted, and that the count starts over after a new hunt or a time limit.
 public sealed record ObjectiveCount(int Count, int Target);
 
 /// <param name="Missions">The missions of the pack, shown when its row is opened.</param>

@@ -33,6 +33,7 @@ pub mod empty_fetch;
 pub mod flock_landing;
 pub mod frameless_start;
 pub mod goose_call;
+pub mod goose_flocks;
 pub mod guest_calls;
 pub mod guest_clock;
 pub mod help_hint;
@@ -281,6 +282,7 @@ pub fn apply_all(
             fix!("species_slots", slots);
             fix!("species_kin", kin);
             fix!("antler_location", location);
+            // the species fixes that did apply stay even when the content folder ends up not mounted: each is safe for the game's own species
             let mounted = skipped("content_folder").unwrap_or_else(|| match missing {
                 None => content_folder::ContentFolder::KNOWN.apply(game, folder),
                 Some(why) => Err(format!("the species fixes are not all applied: {why}")),
@@ -323,6 +325,7 @@ pub fn apply_all(
         "flock_landing",
         flock_landing::FlockLanding::KNOWN.apply(game),
     );
+    fix!("goose_flocks", goose_flocks::GooseFlocks::KNOWN.apply(game),);
     fix!("empty_ammo", empty_ammo::EmptyAmmo::KNOWN.apply(game),);
     fix!("screen_ratio", screen_ratio::ScreenRatio::KNOWN.apply(game),);
     fix!("blind_seat", blind_seat::BlindSeat::KNOWN.apply(game),);
@@ -394,6 +397,7 @@ mod tests {
             empty_fetch::EmptyFetch,
             flock_landing::FlockLanding,
             frameless_start::FramelessStart,
+            goose_flocks::GooseFlocks,
             guest_calls::GuestCalls,
             guest_clock::GuestClock,
             help_hint::HelpHint,
@@ -462,7 +466,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 63);
+        assert_eq!(fixes.len(), 64);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes

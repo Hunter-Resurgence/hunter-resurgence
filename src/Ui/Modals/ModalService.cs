@@ -122,12 +122,15 @@ public sealed class ModalService(RunningGame? game = null, ILegacyCleanupService
     }
 
     /// <summary>After a sign-in: the one-time Discord invitation (the "Join the Discord" dialog) the first time the account is asked, never over another dialog (the launcher's first-start dialogs come first).</summary>
+    // Another dialog opening while the server answers drops the invitation for good, the server having stored that the account was invited: accepted.
+    // With a dialog already open the server is not asked, and the invitation comes at the next page load.
     public async Task OfferDiscordAsync(IDiscordInviteService invite)
     {
         if (Type is null && await invite.FirstAsync() && Type is null) Show<DiscordInviteModal>();
     }
 
     /// <summary>After the Discord invitation is closed, or at once when there is none: the one-time "Do you have a backup of your profile?" dialog, never over another dialog.</summary>
+    // the restore offer is probably dropped the same way when a dialog opens while the server answers
     public async Task OfferRestoreAsync(IRestoreOfferService offer)
     {
         if (Type == typeof(DiscordInviteModal)) await WhenClosedAsync(() => Type != typeof(DiscordInviteModal));

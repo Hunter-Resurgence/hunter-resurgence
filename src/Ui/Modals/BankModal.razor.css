@@ -1,3 +1,4 @@
+/* no narrow layout: the website with a community server does not show the bank, so this matters only if the bank opens there */
 .bank { position: absolute; top: 80px; left: calc(50% - 490px); box-sizing: border-box; width: 980px; min-height: 680px; background: #fdfdfd; font-family: Roboto, Arial, sans-serif; color: #777; }
 header { position: relative; display: flex; height: 52px; background: #eee; border-bottom: 1px solid #ddd; }
 header a { padding: 0 15px; font-size: 14px; line-height: 50px; color: #777; }

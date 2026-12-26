@@ -256,6 +256,8 @@
     static string Or(string value, string none) => value.Length > 0 ? value : none;
 
     /// <summary>The text of a sheet label's key (<c>Sheet.&lt;key&gt;</c>; <c>key:n</c> puts n in its text), null without a key or when this build has no text for it (the English the server sent stays).</summary>
+    // The Sheet.* texts are the original game's own locale texts; a language it has no text for shows English on purpose. Only a few keys are ours: trophy_score,
+    // trophy_shot, hunter_at_shot, animal_at_shot, tine, burr, beam_circumference, inside_span.
     string? Text(string? key)
     {
         if (key is null) return null;

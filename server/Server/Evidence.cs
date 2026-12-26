@@ -1,4 +1,6 @@
 // The evidence archive (#1792): what a held or banned account leaves for the operator when it is deleted, and `admin evidence`.
+// It exists so that a delete cannot destroy what the operator held or banned the account for. The daily `backup` copies only state.db, not `evidence/`: the volume's folder is the only copy
+// of an archive (losing the volume loses it), and nothing but the operator deletes one (`admin evidence list`, `admin evidence delete <file>`): old archives are personal data.
 using System.Globalization;
 using System.IO.Compression;
 using System.Text.Json;
@@ -29,6 +31,7 @@ public static class Evidence
     static readonly HashSet<string> SecretColumns = ["web_sessions.hash", "discord_links.access_token", "discord_links.refresh_token"];
 
     /// <summary>"banned" (the flag, or an active ban of the Steam id), else "held" (a hold on the Steam id), else null: the account leaves no archive.</summary>
+    // A lock alone (`banned = 2`) keeps none: hold an account before it can delete itself, if its data must be kept.
     public static string? Kind(Store store, long account)
     {
         using var con = store.Open();
@@ -46,6 +49,7 @@ public static class Evidence
     /// or a shot file that is there and cannot be read, fails the whole archive: the caller refuses the delete. A waiting shot with no file, or a shot with a file of another size than its row's (archived as it is),
     /// does not: the entry `shot_problems.json` and <paramref name="lost"/> name its id as "missing" or "damaged". <paramref name="archived"/> gets the pictures it holds,
     /// <paramref name="seen"/> the shots that wait and the entry names of the folders' files. A `.part` left by a process that ended is removed. A second archive of the account within one second gets `-2`, `-3`, …</summary>
+    // A shot approved or rejected while the archive is written may still say `review` in `db.json` with no file and no problem entry (an approved one is then among `photos/`): not a lost file.
     public static string Write(Store store, IPhotoStore photos, string dataDir, long account, DateTimeOffset now, ICollection<PhotoInfo>? archived = null, ICollection<string>? seen = null, Dictionary<long, string>? lost = null)
     {
         var dir = Path.Combine(dataDir, Folder);
@@ -150,6 +154,7 @@ public static class Evidence
     }
 
     // every row, of every table but tokens, that names the account (or, by steam_id64, its Steam id), with the column names, from one snapshot
+    // So rows of other members in `harvest_links` and `photos` that name the account are in `db.json` (their picture files are not in the archive): mind their data before handing it on.
     static void WriteDb(Store store, long account, Utf8JsonWriter w)
     {
         using var con = store.Open();

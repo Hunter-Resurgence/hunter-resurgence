@@ -7,6 +7,7 @@ public static class Seo
 {
     /// <summary>The page's URL in a language: the path (no trailing slash) with only the queries that change what it shows, <c>page</c> (above 1) and <c>lang</c>
     /// (not for English, the bare URL). Any other query (<c>?ref=</c>, <c>?next=</c>) is the same page, and <c>/feed</c> is <c>/</c>.</summary>
+    // Crawlers send no language: the bare address they fetch is the English page, and only the hreflang links lead them to the other languages.
     public static string Url(Uri page, string lang)
     {
         var path = page.AbsolutePath.TrimEnd('/') is "/feed" or "" ? "/" : page.AbsolutePath.TrimEnd('/');

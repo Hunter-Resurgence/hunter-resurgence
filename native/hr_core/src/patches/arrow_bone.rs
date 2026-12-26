@@ -3,6 +3,7 @@ use crate::game::{Game, Outcome, check_all, d, h};
 /// An arrow that hits an animal is stuck into the bone of the body part it hit. For a body that is not one of the animal's, the lookup answers "no bone" (-1); the bullet's code tests for that, the arrow's did not, and the game closed with an access violation.
 /// The call that takes the answer is pointed at a routine that, on "no bone", drops the call, empties the animal the arrow has already stored and leaves the "stick the arrow into the animal" step by the step's own way out; any other answer goes on to the game's function. The hit and its damage are handled after this step. The arrow stays where it hit and is not carried by the animal (left in the arrow, the animal would give it an invalid place at every update, as its bones were never filled in).
 /// Every place is checked before anything is written; on any other exe or any other value nothing is written.
+/// The arrow still counts as a hit and fades about a minute after the shot.
 #[derive(Debug, Clone, Copy)]
 pub struct ArrowBone {
     pub site: u32,

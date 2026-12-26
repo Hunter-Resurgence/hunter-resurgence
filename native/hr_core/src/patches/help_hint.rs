@@ -25,6 +25,7 @@ impl HelpHint {
     };
 
     /// The replacement texts, UTF-8: the first for the languages that read as English, then German, Polish, Portuguese of Brazil and Russian (the first byte of the loaded text tells which).
+    /// The game shows its key token as in every prompt: for mouse buttons 4 and 5 with the brackets (`[MOUSE4]`).
     pub const TEXTS: &'static [&'static str] = &[
         "Toggle {[SETTING_MAKE_SOUND]} for help",
         "Drücken Sie {[SETTING_MAKE_SOUND]}, um Hilfe zu erhalten",

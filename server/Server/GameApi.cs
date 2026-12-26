@@ -112,11 +112,23 @@ public static class GameApi
                 && s.PhotoBytes(r.Path, knownOnly: true) is { } bytes
                     ? new(200, [("Content-Type", "image/jpeg"), ("X-Content-Type-Options", "nosniff"), ("Content-Security-Policy", "sandbox")], bytes, "state")  // a restored file is whatever its zip held: never run as a page
                     : null);
-            gs.MapGet(State.PHOTO_PREFIX + "{**name}", photo)
+            Func<HttpContext, Task<Reply>> read = async ctx =>
+            {
+                try
+                {
+                    return await photo(ctx);
+                }
+                catch (Exception e) when (e is not BadHttpRequestException and not PictureReadRefused)  // the client's fault keeps its 4xx; a refused read is answered, unreported, in ServerApp, which a sent response would skip
+                {
+                    await SendFailedReadAsync(ctx.Response);
+                    throw;
+                }
+            };
+            gs.MapGet(State.PHOTO_PREFIX + "{**name}", read)
               .WithName("Photo").WithSummary("A stored photo")
               .WithDescription("Photos uploaded through UploadPhoto, by account id and file name. Public: the link is the access, and the file name holds a token nobody can guess.")
               .PathParams(("name", "`<account id>/<photo id>-<photo_type>-<token>[-thumb].jpg`")).Produces(200, contentType: "image/jpeg");
-            gs.MapMethods(State.PHOTO_PREFIX + "{**name}", ["HEAD"], photo).ExcludeFromDescription();
+            gs.MapMethods(State.PHOTO_PREFIX + "{**name}", ["HEAD"], read).ExcludeFromDescription();
         }
 
         var api = Group(app, game.Api, "Web API (api_host, /v1)");
@@ -738,6 +750,16 @@ public static class GameApi
 
     const string Form = "application/x-www-form-urlencoded";
 
+    /// <summary>Sends the 500 of a picture read that threw with `no-store`: a CDN may give an error on a `.jpg` path its own browser cache time (docs/deploy.md, Cloudflare). Rethrow after it, so the failure is logged and
+    /// reported as any other. It is sent here because Kestrel drops the headers of a response that has not started when an exception leaves.</summary>
+    internal static Task SendFailedReadAsync(HttpResponse response)
+    {
+        response.StatusCode = StatusCodes.Status500InternalServerError;
+        response.Headers.CacheControl = "no-store";
+        response.ContentLength = 0;
+        return response.CompleteAsync();
+    }
+
     static RouteGroupBuilder Group(WebApplication app, string host, string tag) =>
         app.MapGroup("/").RequireHost(host).WithGroupName("game").WithTags(tag);
 
@@ -878,6 +900,7 @@ public static class GameApi
     }
 
     /// <summary>The game's answer to a taxidermy: 200 with no body, else the status and `{error}`.</summary>
+    // the game logs only a status outside 200 to 399 for this call, so a 200 without a body is its answer to a success
     static Reply TaxidermyReply(Req r, (int Status, string? Error) outcome) =>
         outcome.Status == 200 ? new(200, [("Content-Type", "text/plain"), .. Cors(r.Header)], [], "state")
         : new(outcome.Status, [("Content-Type", "application/json"), .. Cors(r.Header)], Py.DumpBytes(new JsonObject { ["error"] = outcome.Error }), "state");
@@ -909,7 +932,8 @@ public static class GameApi
 
     /// <summary>The reply for a request without a valid token, in the shape of its host: the web API's error code 5
     /// (token expired, HTTP 200: the web client renews its token and retries), a 401 on the game API v2 and on the game
-    /// server. ponytail: the game server's and the game client's own reply to an expired session is not known; err 1 is a guess.</summary>
+    /// server. ponytail: the game server's and the game client's own reply to an expired session is not known; err 1 is a guess.
+    /// A banned or locked account gets this same reply on purpose: no other refusal the game understands is known.</summary>
     static Reply Denied(Game game, Req r) =>
         r.Host == game.Api ? new(200, JsonAnyOrigin(), "{\"errorCode\": 5, \"message\": \"token expired\"}"u8.ToArray(), "denied")
         : r.Host == game.Apiv2 ? new(401, [("Content-Type", "application/vnd.goa.error"), .. Cors(r.Header)],

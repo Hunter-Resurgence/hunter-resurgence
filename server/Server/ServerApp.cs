@@ -38,6 +38,8 @@ public static class ServerApp
     /// is Chromium's, which writes the version as `Chrome/&lt;major&gt;.0.0.0` (`Chrome/144.0.0.0`, the old launcher `Chrome/25.0.1364.152`), never `Chrome/120`. A request with it to a `/v1/` path is refused.</summary>
     internal const string BackupToolAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36";
 
+    // Only the tool's `/v1/` reads get this, and only when the official host names reach this server: its `/auth/app/*` sign-in and `/account/*` Send are not refused.
+    // So a run by numeric id still writes a zip (the manifest and the files of an earlier run) and offers Send: near-empty zips in the review list come from that.
     static readonly Reply BackupToolRefused = new(403, [("Content-Type", "text/plain; charset=utf-8"), ("Cache-Control", "no-store")],
         "The backup tool does not work with this server: it saved a profile from the official servers, which closed on 2026-11-11.\n"u8.ToArray(), "denied", "backup tool");
 
@@ -290,6 +292,28 @@ public static class ServerApp
             await next();
         });
         app.UseRouting();  // after the middleware above: routing matches the host it may have rewritten
+        if (o.Game.Cfg["photo_store"] is not null)  // with the pictures in a bucket (PictureReads.cs, docs/server.md#picture-read-limits)
+            PictureReads.RaiseThreadMinimum(PhotoReadLimits.Parse(o.Game.Cfg["photo_reads"]).AtOnce);
+        // a request a player waits for that only shows pictures reads the bucket with the limits of `photo_reads`; an upload, a delete and the admin listener keep the store's own
+        var refusals = new RefusalLog(Console.WriteLine);
+        app.Lifetime.ApplicationStopping.Register(refusals.End);
+        app.Use(async (ctx, next) =>
+        {
+            // the two POSTs of the game that only read: the gallery's list, and a saved hunt's, which lists the account's pictures
+            PictureReads.PlayerWaits.Value = !IsLocal(ctx) && (HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsHead(ctx.Request.Method) || ctx.Request.Path.Value is Replay.GALLERY_LIST or Replay.PUBLIC_EXPEDITION);
+            try
+            {
+                await next(ctx);
+            }
+            catch (PictureReadRefused refused) when (!ctx.Response.HasStarted)
+            {
+                // a failing store's answer, without its error report and stack trace: a refusal costs no time, so an outage would send one for every picture of every page
+                ctx.Response.Clear();
+                ctx.Response.StatusCode = StatusCodes.Status500InternalServerError;
+                ctx.Response.Headers.CacheControl = "no-store";
+                refusals.Add(refused.Message);
+            }
+        });
         // the session guard: after routing, which says whether the request is for a real data endpoint
         app.Use(async (ctx, next) =>
         {

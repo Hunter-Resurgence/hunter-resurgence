@@ -97,8 +97,8 @@ else if (photos is not null)
     async Task Save()
     {
         var zip = await Service.GalleryZipAsync(Handle);
-        if (zip.Length == 0) { Modal.Alert(L["Mis.Failed"]); return; }
-        using var file = new MemoryStream(zip);
+        if (!zip.Ok) { Modal.Alert(L[zip.Error!]); return; }
+        using var file = new MemoryStream(zip.Value!);
         using var stream = new DotNetStreamReference(file);
         await JS.ShellAsync(shell => shell.InvokeVoidAsync("save", $"{Handle}-gallery.zip", stream));
     }

@@ -8,7 +8,7 @@ using Resurgence.Ui.Modals;
 
 namespace Resurgence.Tests.WebTests;
 
-/// <summary>The window after the started game closed: "Done hunting for now?" only for a real hunt, "The game closed right away" with one action per cause for an early exit (docs/website.md, "The game closed right away").</summary>
+/// <summary>The window after the started game closed: "Done hunting for now?" only for a real hunt, "The game closed right away" with one action per cause for an early exit.</summary>
 public sealed class GameExitTests : UiContext
 {
     sealed class Lines : ILogger<MockLauncherBridge>

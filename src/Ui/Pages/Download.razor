@@ -5,6 +5,7 @@
 
 <div class="page-min">
     <h2 class="page-title">@L["Download.Title"].Value.ToUpper(System.Globalization.CultureInfo.CurrentCulture)</h2>
+    @* Download.Installed ("Already installed? Start it from the Start menu") is for the players the launcher detection misses *@
     <section class="box panel"><h3>@L["Download.Need.Title"]</h3><p class="plain">@L["Download.Need.Text"]</p><p class="plain">@L["Download.Installed"]</p></section>
     <section class="box panel"><h3>@L["Download.Restore.Title"]</h3><p class="plain">@L.Html("Download.Restore.Text", "<a href=\"/restore\">", "</a>")</p><p class="plain">@L["Restore.Hint"]</p></section>
     <section class="box panel">

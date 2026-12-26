@@ -1,6 +1,8 @@
 // Item names, variants and descriptions, the names of the species, reserves and places, and the places' descriptions, in the player's language (docs/server.md, "Item texts"): display only, the rules and the
 // purchases always read the English ones. The folder is laid out like the missions' (MissionTexts): per language the original's texts, then ours, else English; the keys are `i<item id>.name|variant|desc`,
 // `b<bundle id>.name|desc`, `s|r|l<species|reserve|location id>.name` and `l<location id>.desc`.
+// Not translated yet, English for now (known): category and sub-category titles, the unit word of an item sold by the pack (`contents.name`), the species names of `/catalog/permitted-ammo`, boards, trophies,
+// profiles and statistics, the item names on the launch map's placed items, feeders and lodges (`lodge_type`), the referral page's rewards, the public profile and the score sheet.
 using System.Text.Json.Nodes;
 
 namespace Resurgence.Server;

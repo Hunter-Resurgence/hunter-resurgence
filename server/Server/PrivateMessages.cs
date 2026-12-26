@@ -1,4 +1,5 @@
 // Private messages between friends (#1545) and the inbox they share with the restored conversations (#1555): docs/server.md#messages.
+// The game cannot send one (its `Chat/message` is answered with an error): messages are written on the website and in the launcher only, and the game's inbox shows them.
 using System.Text;
 using System.Text.Json.Nodes;
 
@@ -155,6 +156,8 @@ public sealed partial class State
                 twin.Archived.Add(uids[i]);
                 if (Time(game["ts"]) > Time(twin.Game["ts"])) foreach (var key in new[] { "ts", "preview", "read" }) twin.Game[key] = game[key]?.DeepClone();
             }
+            // a restored conversation saved unread is listed as read on purpose: restored ones stay as saved, so nothing could mark it read and its orange dot would never go.
+            // Only the notice thread and conversations with messages sent here can be unread.
             else order.Add(others[partner] = new(partner, game, false, [uids[i]]));
         }
         foreach (var (partner, handle, ts, preview, unreadFrom) in Online ? MessagePartners(account) : [])

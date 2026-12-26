@@ -251,15 +251,17 @@ public sealed class GalleryTabTests : UiPageContext
         Assert.Contains("GalleryZipAsync(Hunter01)", spy!.Calls);
     }
 
-    [Fact]
-    public void AnEmptyZipOpensAnAlertAndSavesNothing()
+    [Theory]
+    [InlineData("Mis.Failed")]
+    [InlineData("Prof.GalleryBusy")]
+    public void AZipThatFailsOpensItsAlertAndSavesNothing(string error)
     {
         Profile();
-        spy!.Replace[nameof(IProfileService.GalleryZipAsync)] = _ => Task.FromResult(Array.Empty<byte>());
+        spy!.Replace[nameof(IProfileService.GalleryZipAsync)] = _ => Task.FromResult(Result<byte[]>.Fail(error));
         var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true).Add(g => g.Sub, "download"));
         cut.WaitForElement("div.empty button", Wait);
         Click(cut, "div.empty button");
-        cut.WaitForAssertion(() => Assert.Equal(T("Mis.Failed"), AlertText), Wait);
+        cut.WaitForAssertion(() => Assert.Equal(T(error), AlertText), Wait);
     }
 
     [Fact]

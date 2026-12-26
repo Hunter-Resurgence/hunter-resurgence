@@ -5,6 +5,8 @@
 @inject IProfileService Profile
 @inject IAccountService Account
 @inject ISessionService Sessions
+@* The Info switch and Download with info show on other players' pictures on purpose: a display link is public (#1573) and the card only adds the score sheet the viewer
+   may already open. Only the card's editor depends on the viewer's own session. *@
 @inject IJSRuntime JS
 
 @if (lines is not null)

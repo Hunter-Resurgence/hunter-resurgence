@@ -12,7 +12,7 @@ using Resurgence.Services;
 
 namespace Resurgence.Launcher;
 
-/// <summary>The launcher's session at the community server: signed in through the player's own browser by the native-app flow (RFC 8252 loopback redirect, RFC 7636 PKCE; docs/server.md, "The loopback sign-in"):
+/// <summary>The launcher's session at the community server: signed in through the player's own browser by the native-app flow (RFC 8252 loopback redirect, RFC 7636 PKCE; docs/server/sign-in.md):
 /// the launcher listens once on 127.0.0.1, opens the server's sign-in with the SHA-256 <c>challenge</c> of a random verifier, the port and a random <c>state</c>, and the browser comes back to 127.0.0.1 with a one-time code
 /// that only this launcher (it alone knows the verifier) can trade (<c>POST /auth/app/exchange</c>) for the session cookie. The cookie is kept in <paramref name="file"/>
 /// protected by DPAPI for this Windows user and read again at start; <see cref="ServerCookie"/> carries it to the other <c>Server*</c> services. Who is signed in, and signing out, are <see cref="ServerSessionService"/>'s.

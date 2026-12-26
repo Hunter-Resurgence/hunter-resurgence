@@ -5,6 +5,9 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 /// The routine asks the game whether the item in the hand can be put away at that moment. If it can't, it stays in the hand, and the game's own switch,
 /// which is noted either way, puts it away as soon as the character is free. In every other case the game does what it did before.
 /// Nothing is written unless every checked place holds the known values.
+/// A guest gets there with one ordinary click while he holds a call: the pick-up waits for the host's answer, and the same click still sounds the call.
+/// Binoculars and a camera are raised and lowered by a press each, so they stay up until the player presses once more. Not covered: placing an object while another item is in use; if the inventory is refreshed meanwhile,
+/// the game forgets the noted switch and the object waits in its slot until its key is pressed. Every placed object is picked up through this one place; a tower takes nothing out of the hand.
 pub struct StandPickup {
     /// Offset from the image base of the 6 bytes replaced by a jump to the routine: the test for an empty slot and the load of the item's methods.
     pub site: u32,

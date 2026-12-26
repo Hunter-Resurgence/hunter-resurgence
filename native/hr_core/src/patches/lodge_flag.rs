@@ -3,6 +3,7 @@ use crate::game::{Game, Outcome, check_all, h};
 /// The host's answer to a trophy lodge door's action set the player's "in a lodge" mark to the opposite of his current mark instead of the action's direction (enter or leave).
 /// A second player let into the same lodge lands at its door with the mark already set, and his door action toggles it off while he stands inside, so each of the two players' games hides the other's body.
 /// 13 bytes of that code are overwritten in place so the new value is the action's direction: set for enter, clear for leave. Every value is checked before anything is written.
+/// Without the fix the toggling player's mark stays inverted after he leaves the lodge, until his game restarts.
 pub struct LodgeFlag {
     /// Offset from the image base of the first of the 13 bytes.
     pub site: u32,

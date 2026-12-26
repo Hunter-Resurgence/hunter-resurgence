@@ -4,6 +4,7 @@
 
 <PageTitle>@L["Donate.Title"]</PageTitle>
 
+@* The page shows no costs of the project: a decision (its reason isn't recorded). *@
 @* for a signed-in player while the page is on (Donation.Offered; the menu entry has the same rule): the page once the threshold is played (Donation.Open), else the hours left; anyone else is sent to the feed *@
 @if (donation is { Open: false })
 {
@@ -31,6 +32,8 @@ else if (donation is not null)
                     <span class="name">@L["Donate.Crypto"]</span><span class="hint">@L["Donate.CryptoHint"]</span>
                 </button>
                 <button type="button" class="way" aria-pressed="@(way == "kofi" ? "true" : "false")" @onclick='() => selectedWay = "kofi"'>
+                    @* Donate.KofiPay is fixed text naming the payment methods the operator's Ko-fi account accepts (brand names untranslated, no logo files); when those change,
+                       the text has to be changed by hand in every language *@
                     <span class="name">Ko-fi</span><span class="pay">@L["Donate.KofiPay"]</span><span class="hint">@L["Donate.KofiHint"]</span>
                 </button>
             </div>
@@ -53,6 +56,7 @@ else if (donation is not null)
                             <p class="network">@L["Donate.Network"]: @shown.Coin.Network</p>
                         </header>
                         <div class="body">
+                            @* the QR code holds the bare address, without a coin URI scheme *@
                             <div class="qr" role="img" aria-label="@L["Donate.Qr", shown.Coin.Name]">@((MarkupString)Qr.Svg(shown.Way.Address))</div>
                             <div class="details">
                                 <div class="addr">

@@ -534,7 +534,7 @@ public sealed class LiveSiteTests : UiContext
         var cut = Render<Leaderboards>(p => p.Add(l => l.Path, path));
 
         Assert.Equal(landed, "/" + nav.ToBaseRelativePath(nav.Uri));
-        Assert.Equal(["/leaderboards/score", "/leaderboards/range", "/leaderboards/hunterscore", "/leaderboards/halloffame", "/leaderboards/lanebandit", "/leaderboards/bustthrough", "/leaderboards/hunting"], cut.FindAll(".tabs a").Select(a => a.GetAttribute("href")));
+        Assert.Equal(["/leaderboards/score", "/leaderboards/range", "/leaderboards/hunterscore", "/leaderboards/halloffame", "/leaderboards/lanebandit", "/leaderboards/bustthrough", "/statistics"], cut.FindAll(".tabs a").Select(a => a.GetAttribute("href")));
     }
 
     // the live help keeps its support tab and the daily missions': the other tabs are the mock's, and their addresses go to /help

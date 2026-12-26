@@ -1,5 +1,6 @@
 // The one-time special rewards of the Hard daily missions done in one streak (#1518, docs/server.md, "Daily missions"): the facts file's `daily_missions.special_rewards`.
 // The row of `daily_missions` holds the streak's count (`hard`) and the highest step ever rewarded (`hard_paid`), written by the transaction that completes the day.
+// The items 1100 to 1104 exist only as special rewards: the catalogue (operator's data) has them with price 0 and `notbuyable`, so no store call or sale sells them. Keep it so, or a reward goes up for sale.
 using System.Globalization;
 using System.Text.Json.Nodes;
 
