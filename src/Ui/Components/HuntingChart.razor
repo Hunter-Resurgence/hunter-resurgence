@@ -1,5 +1,5 @@
 @* The hunting statistics' chart, drawn by hand in SVG for the width the script reports: one point per day, a gap for a day under the floor, the bonus and sale periods as bands, the changes as
-   numbered marks. A comparison shows 7 days before and 7 from the change with both averages. The pointer and the arrow keys read a day; the text summary is for screen readers. *@
+   numbered marks. A comparison shows 7 days before and 7 after the change with both averages. The pointer and the arrow keys read a day; the text summary is for screen readers. *@
 @using System.Globalization
 @using System.Net
 @using System.Text
@@ -149,11 +149,11 @@
     {
         var m = Compare;
         var start = m is not null ? Math.Max(0, m.Index - 10) : Range > 0 ? Math.Max(0, Days.Count - Range - 1) : 0;
-        var end = m is not null ? Math.Min(Days.Count, m.Index + 11) : Days.Count;
+        var end = m is not null ? Math.Min(Days.Count, m.First + 11) : Days.Count;
         var list = Days.Skip(start).Take(Math.Max(0, end - start)).ToList();
         full = list.Count;
         if (m is not null && list.Count > 0)
-            while (list.Count < m.Index - start + HuntingFigures.Week) list.Add(new(list[^1].Day.AddDays(1), true, false));
+            while (list.Count < m.First - start + HuntingFigures.Week) list.Add(new(list[^1].Day.AddDays(1), true, false));
         rows = list;
         weekends = Figure is HuntingFigure.Hours or HuntingFigure.Hunters;
         sales = rows.Any(r => HuntingFigures.Band(Markers, "sale", r.Day) > 0);
@@ -241,7 +241,7 @@
         {
             var at = c.Index - (start - (Days.Count == 0 ? 0 : Days[0].Day.DayNumber));
             s.Append($"<rect class=\"before\" x=\"{N(Edge(at - c.Had))}\" y=\"{N(Top - 14)}\" width=\"{N(c.Had * dx)}\" height=\"{N(basis - Top + 14)}\"/>");
-            s.Append($"<rect class=\"after\" x=\"{N(Edge(at))}\" y=\"{N(Top - 14)}\" width=\"{N(7 * dx)}\" height=\"{N(basis - Top + 14)}\"/>");
+            s.Append($"<rect class=\"after\" x=\"{N(Edge(at + c.First - c.Index))}\" y=\"{N(Top - 14)}\" width=\"{N(7 * dx)}\" height=\"{N(basis - Top + 14)}\"/>");
         }
         if (any)
             for (var v = 0.0; v <= top + 1e-9; v += step)
@@ -272,10 +272,11 @@
         if (Compare is { } m2)
         {
             var at = m2.Index - (start - (Days.Count == 0 ? 0 : Days[0].Day.DayNumber));
-            double a = Edge(at - m2.Had), z = Edge(at + HuntingFigures.Week);
-            s.Append($"<clipPath id=\"{id}-win\"><rect x=\"{N(a)}\" y=\"0\" width=\"{N(Math.Max(0, z - a))}\" height=\"{N(H)}\"/></clipPath><g opacity=\".3\">{line}</g><g clip-path=\"url(#{id}-win)\">{line}</g>");
+            var next = at + m2.First - m2.Index;
+            s.Append($"<clipPath id=\"{id}-win\"><rect x=\"{N(Edge(at - m2.Had))}\" y=\"0\" width=\"{N(m2.Had * dx)}\" height=\"{N(H)}\"/><rect x=\"{N(Edge(next))}\" y=\"0\" width=\"{N(HuntingFigures.Week * dx)}\" height=\"{N(H)}\"/></clipPath>"
+                     + $"<g opacity=\".3\">{line}</g><g clip-path=\"url(#{id}-win)\">{line}</g>");
             if (m2.Before is { } b) s.Append($"<path class=\"level before\" d=\"M{N(Edge(at - m2.Had))} {N(Y(b))}h{N(m2.Had * dx)}\"/>");
-            if (m2.After is { } f) s.Append($"<path class=\"level after\" d=\"M{N(Edge(at))} {N(Y(f))}h{N(7 * dx)}\"/>");
+            if (m2.After is { } f) s.Append($"<path class=\"level after\" d=\"M{N(Edge(next))} {N(Y(f))}h{N(7 * dx)}\"/>");
         }
         else s.Append(line);
         s.Append(lane);
@@ -329,7 +330,7 @@
         var at = m.Index - (rows[0].Day.DayNumber - (Days.Count == 0 ? 0 : Days[0].Day.DayNumber));
         for (var side = 0; side < 2; side++)
         {
-            var (from, len, value) = side == 0 ? (at - m.Had, m.Had, m.Before) : (at, HuntingFigures.Week, m.After);
+            var (from, len, value) = side == 0 ? (at - m.Had, m.Had, m.Before) : (at + m.First - m.Index, HuntingFigures.Week, m.After);
             if (len < 1) continue;
             double low = double.MinValue, high = double.MaxValue;
             for (var i = Math.Max(0, from); i < Math.Min(from + len, full); i++)

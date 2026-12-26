@@ -63,7 +63,7 @@ Profiles, hunt pages, score sheets, leaderboards and the hunting statistics show
 
 ## Hunting statistics
 
-The page `/statistics` shows a signed-in player where hunting pays and what changed it: the reserves and species by gm$ per hour over the last 7 full days, each one's figures over time, the marked changes with the 7 days before and after them, and when people hunt. It is in the menu as "Statistics"; Competitions and Leaderboards share the menu's "Rankings" list. The old address `/leaderboards/hunting` forwards to it.
+The page `/statistics` shows a signed-in player where hunting pays and what changed it: the reserves and species by gm$ per hour over the last 7 full days, each one's figures over time, the marked changes with the 7 days before and after them (the day of a change made during a day counts on neither side), and when people hunt (the last 28 full days). It is in the menu as "Statistics"; Competitions and Leaderboards share the menu's "Rankings" list. The old address `/leaderboards/hunting` forwards to it.
 
 The figures are the server's ([server.md](server.md#statistics-over-time)). A figure from fewer than 5 hunters is not shown and leaves a gap in the line. The titles of the changes are the operator's, in English. With a server too old for daily figures, the page shows the totals since it opened.
 

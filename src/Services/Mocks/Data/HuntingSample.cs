@@ -126,19 +126,19 @@ sealed class HuntingSample(string? mock)
 
     IReadOnlyList<HuntingMarker> Markers()
     {
-        HuntingMarker Change(int month, int day, string kind, string title, int? species = null, int? reserve = null, int? issue = null) =>
-            new(Midnight(Day(month, day)), null, kind, title, Species: species, Reserve: reserve, Issue: issue);
+        HuntingMarker Change(long id, int month, int day, string kind, string title, int? species = null, int? reserve = null, int? issue = null) =>
+            new(Midnight(Day(month, day)), null, kind, title, Species: species, Reserve: reserve, Issue: issue, Id: id);
 
         HuntingMarker[] all =
         [
             .. Bonuses.Select(b => new HuntingMarker(Midnight(b.From), Midnight(b.To.AddDays(1)), "bonus", "bonus", b.Times)),
             new(Midnight(Day(12, 5)), Midnight(Day(12, 8)), "sale", "sale"),
-            Change(11, 28, "store", "Every store item can be bought with gm$", issue: 1070),
-            Change(12, 5, "missions", "Double rewards for missions, for a limited time", issue: 1392),
-            Change(12, 9, "behaviour", "Mission animals appear in groups", issue: 1588),
-            Change(12, 13, "payout", "Magpie Goose pays less per harvest", species: Magpie),
-            Change(12, 16, "behaviour", "More moose at Whiterime Ridge", reserve: Whiterime),
-            Change(12, 24, "payout", "Birds shot on the ground pay nothing", issue: 2272),
+            Change(11, 11, 28, "store", "Every store item can be bought with gm$", issue: 1070),
+            Change(12, 12, 5, "missions", "Double rewards for missions, for a limited time", issue: 1392),
+            Change(13, 12, 9, "behaviour", "Mission animals appear in groups", issue: 1588),
+            Change(15, 12, 13, "payout", "Magpie Goose pays less per harvest", species: Magpie),
+            Change(16, 12, 16, "behaviour", "More moose at Whiterime Ridge", reserve: Whiterime),
+            Change(19, 12, 24, "payout", "Birds shot on the ground pay nothing", issue: 2272),
         ];
         return [.. all.Where(m => DateOnly.FromDateTime(m.At.UtcDateTime) >= since || m.End > Midnight(since)).OrderBy(m => m.At)];
     }
@@ -178,7 +178,7 @@ sealed class HuntingSample(string? mock)
             }
         return new(Today.AddDays(-7), Today.AddDays(-1), NowRow(0, "", null, null),
             [.. Reserves.Select((r, i) => NowRow(i + 1, r.Name, i + 1, null))],
-            [.. Species.Select(s => NowRow(SpeciesId(s.Name), s.Name, null, SpeciesId(s.Name)))],
+            [.. Species.Select(s => NowRow(SpeciesId(s.Name), s.Name, null, SpeciesId(s.Name)) with { Since = new(s.Rate, s.PerHarvest, s.PerHour, s.Hours, s.Hunters) })],
             pairs);
     }
 

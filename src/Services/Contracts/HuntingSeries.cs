@@ -10,15 +10,18 @@ public sealed record HuntingDay(DateOnly Day, bool Hidden, bool Partial, double?
     double? MedianBasePerHour = null, double? MedianPaidPerHour = null, double? HarvestsPerHour = null, double? Base = null, double? Paid = null);
 
 /// <summary>Something that changed what a hunt pays. <paramref name="Kind"/>: `payout`, `behaviour`, `missions`, `store` or `other` (the operator's, <paramref name="Title"/> is his English text), or `bonus` and `sale`
-/// (from the server's settings), which run from <paramref name="At"/> to <paramref name="End"/>.</summary>
-public sealed record HuntingMarker(DateTimeOffset At, DateTimeOffset? End, string Kind, string Title, double? Multiplier = null, int? Species = null, int? Reserve = null, int? Issue = null);
+/// (from the server's settings), which run from <paramref name="At"/> to <paramref name="End"/>. <paramref name="Id"/> stays the same when other markers are added; null for a bonus period or a sale.</summary>
+public sealed record HuntingMarker(DateTimeOffset At, DateTimeOffset? End, string Kind, string Title, double? Multiplier = null, int? Species = null, int? Reserve = null, int? Issue = null, long? Id = null);
 
 /// <summary>One entry per date of <paramref name="From"/> to <paramref name="To"/>, oldest first; <paramref name="Since"/> is the first day that counts.</summary>
 public sealed record HuntingDaily(DateOnly From, DateOnly To, DateOnly Since, IReadOnlyList<HuntingDay> Days, IReadOnlyList<HuntingMarker> Markers);
 
 /// <summary>A reserve, a species or the whole server (<paramref name="Id"/> 0, no name): base gm$ per hour over the last 7 full days, <paramref name="Before"/> the 7 days before those, and <paramref name="Line"/> one value per day of
-/// the last 30 full days (null: a hidden day). <paramref name="Hidden"/>: the last 7 days have fewer than 5 hunters.</summary>
-public sealed record HuntingNowRow(int Id, string Name, bool Hidden, double? BasePerHour, double? Before, IReadOnlyList<double?> Line);
+/// the last 30 full days (null: a hidden day). <paramref name="Hidden"/>: the last 7 days have fewer than 5 hunters. <paramref name="Since"/>: a species' figures since the server opened; null on other rows and under the floor.</summary>
+public sealed record HuntingNowRow(int Id, string Name, bool Hidden, double? BasePerHour, double? Before, IReadOnlyList<double?> Line, HuntingTotal? Since = null);
+
+/// <summary>A species since the server opened, over the same hours as its days (those of the days a hunter harvested it): base gm$ per hour and per harvest, harvests per hour, hours and hunters.</summary>
+public sealed record HuntingTotal(double? BasePerHour, double? BasePerHarvest, double? HarvestsPerHour, double Hours, int Hunters);
 
 /// <summary>A species in a reserve over the last 7 full days.</summary>
 public sealed record HuntingPair(int Species, int Reserve, double BasePerHour);
@@ -35,5 +38,5 @@ public sealed record RareWeek(DateOnly Monday, int Species, int Furs, int Trophi
 /// <summary>The hunters of a day who hunted here for the first time and those who had hunted before; both null on a day with fewer than 5 hunters.</summary>
 public sealed record HunterDay(DateOnly Day, int? New, int? Returning, bool Partial);
 
-/// <summary><paramref name="HoursByWeekHour"/>: 168 hour-of-week cells of hours hunted (UTC, Monday 00:00 first) over the last 30 days; a cell with fewer than 5 hunters is 0 and listed in <paramref name="HiddenWeekHours"/>.</summary>
+/// <summary><paramref name="HoursByWeekHour"/>: 168 hour-of-week cells of hours hunted (UTC, Monday 00:00 first) over the last 28 full days; a cell with fewer than 5 hunters is 0 and listed in <paramref name="HiddenWeekHours"/>.</summary>
 public sealed record HuntingMore(IReadOnlyList<double> HoursByWeekHour, IReadOnlyList<int> HiddenWeekHours, IReadOnlyList<SpeciesShare> Shares, IReadOnlyList<RareWeek> Rare, IReadOnlyList<HunterDay> Hunters);

@@ -20,13 +20,17 @@ public readonly record struct HuntingQuery(int? Reserve = null, int? Species = n
 public sealed record HuntingChange(int Number, HuntingMarker Marker)
 {
     public DateOnly Day => DateOnly.FromDateTime(Marker.At.UtcDateTime);
+    /// <summary>A change made in the course of its day (not at 00:00 UTC): that day is neither before it nor after it.</summary>
+    public bool DuringDay => Marker.At.UtcDateTime.TimeOfDay != TimeSpan.Zero;
 }
 
-/// <summary>A change measured: the figure over the 7 days before against the 7 from its day on, each null unless all 7 passed the floor.
-/// <paramref name="Had"/> days are there before it, <paramref name="Left"/> days after it are still to come.</summary>
+/// <summary>A change measured: the figure over the 7 days before its day against the 7 after it (from its day on, unless it was made <see cref="HuntingChange.DuringDay"/>), each null unless all 7 passed the floor.
+/// <paramref name="Index"/> is its day's place in the series, <paramref name="Had"/> days are there before it, <paramref name="Left"/> days after it are still to come.</summary>
 public sealed record HuntingMeasure(HuntingChange Change, HuntingQuery Query, int Index, double? Before, double? After, int Had, int Left)
 {
     public double? Percent => HuntingFigures.Percent(After, Before);
+    /// <summary>The place in the series of the first of the 7 days after.</summary>
+    public int First => Index + (Change.DuringDay ? 1 : 0);
 }
 
 /// <summary>The arithmetic of the hunting statistics (docs/website.md#hunting-statistics).</summary>
@@ -99,10 +103,11 @@ public static class HuntingFigures
     {
         var i = days.Count == 0 ? 0 : change.Day.DayNumber - days[0].Day.DayNumber;
         var had = Math.Clamp(i, 0, Week);
-        var after = Slice(days, i, Week);
+        var first = i + (change.DuringDay ? 1 : 0);
+        var after = Slice(days, first, Week);
         var over = 0;
         foreach (var d in after) if (!d.Partial) over++;
-        return new(change, query, i, i >= Week && i <= days.Count ? Average(Slice(days, i - Week, Week), f) : null, i >= 0 ? Average(after, f) : null, had, Week - over);
+        return new(change, query, i, i >= Week && i <= days.Count ? Average(Slice(days, i - Week, Week), f) : null, first >= 0 ? Average(after, f) : null, had, Week - over);
     }
 
     public static double? Percent(double? now, double? before) => now is { } n && before is > 0 ? (n / before.Value - 1) * 100 : null;

@@ -217,8 +217,8 @@
     [Parameter, EditorRequired] public HuntingStats Totals { get; set; } = default!;
     /// <summary>The last day of the series, the one that is not over.</summary>
     [Parameter] public DateOnly Today { get; set; }
-    /// <summary>How many species the server has hunts of.</summary>
-    [Parameter] public int SpeciesCount { get; set; }
+    /// <summary>The ranking's species rows.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<HuntingNowRow> Species { get; set; } = [];
     /// <summary>A species id's translated name.</summary>
     [Parameter, EditorRequired] public Func<int, string> SpeciesName { get; set; } = default!;
     /// <summary>The link to the entry of a reserve or (true) a species of this English name; null: it has none.</summary>
@@ -297,7 +297,7 @@
 
     // ---- all figures
 
-    int Count => species ? Totals.Species.Count : Totals.Reserves.Count;
+    int Count => species ? Species.Count(x => x.Since is not null) : Totals.Reserves.Count;
 
     (int Index, string Head, string? Format)[] Columns =>
     [
@@ -312,8 +312,10 @@
 
     IEnumerable<Total> Sorted()
     {
+        // a species' figures count the hours as the ranking and its timeline do; only its best reserve comes from the totals
         var rows = species
-            ? Totals.Species.Select(s => new Total(s.Species, s.ComparableGmPerHour, s.ComparableGmPerHarvest, s.HarvestsPerHour, s.Hours, s.Players, s.BestReserve))
+            ? Species.Where(s => s.Since is not null).Select(s => new Total(s.Name, s.Since!.BasePerHour ?? 0, s.Since.BasePerHarvest ?? 0, s.Since.HarvestsPerHour ?? 0, s.Since.Hours, s.Since.Hunters,
+                Totals.Species.FirstOrDefault(t => t.Species == s.Name)?.BestReserve ?? ""))
             : Totals.Reserves.Select(r => new Total(r.Reserve, r.ComparableGmPerHour, r.ComparableGmPerHarvest, r.HarvestsPerHour, r.Hours, r.Players, ""));
         Func<Total, string>? text = by == 0 ? r => Label(r.Name) : by == 6 ? r => r.Best : null;
         if (text is not null) return up ? rows.OrderBy(text, StringComparer.CurrentCulture) : rows.OrderByDescending(text, StringComparer.CurrentCulture);
@@ -373,7 +375,7 @@
         var values = shares.Select(s => shareDay is { } i ? At(s, i) : Last(s)).ToList();
         var rest = values.All(v => v is not null) ? Percent(Math.Max(0, 100 - values.Sum(v => v!.Value))) : "–";
         var when = shareDay is { } d ? HuntingText.LongDay(Today.AddDays(d - 29)) + (d == 29 ? HuntingText.After(L["Hs.NotOver"]) : "") : (string)L["Hs.LastWeek"];
-        return L["Hs.ShareRead", when, Math.Max(0, SpeciesCount - shares.Count), rest.TrimEnd('%')];
+        return L["Hs.ShareRead", when, Math.Max(0, Species.Count - shares.Count), rest.TrimEnd('%')];
     }
 
     string ShareText() => ShareRead() + " " + string.Join(", ", shares.Select(s => SpeciesName(s.Species) + " " + Percent(shareDay is { } i ? At(s, i) : Last(s))));

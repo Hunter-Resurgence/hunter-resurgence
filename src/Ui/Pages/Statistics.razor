@@ -1,6 +1,6 @@
 @page "/statistics"
 @* The hunting statistics (docs/website.md#hunting-statistics): where it is worth hunting now (reserves or species by gm$ per hour), the chosen one over time with the changes marked, and more views.
-   The address keeps what is open (?at=all|r<id>|s<id>, &with=<the other's id>, &change=<number>), so the back button leaves it. A server without the daily figures gets the old tables. *@
+   The address keeps what is open (?at=all|r<id>|s<id>, &with=<the other's id>, &change=<the marker's id>), so the back button leaves it. A server without the daily figures gets the old tables. *@
 @using Resurgence.Services
 @inject ILeaderboardsService Service
 @inject ISessionService Sessions
@@ -54,7 +54,7 @@
             <h2 class="page-title">@L["Board.Hunting"]</h2>
             @if (latest is { } l)
             {
-                <p class="latest">@L.Frag(l.Key, Link("/statistics?at=all&change=" + l.Change.Number, l.Change.Marker.Title), l.Percent)</p>
+                <p class="latest">@L.Frag(l.Key, Link("/statistics?at=all&change=" + l.Change.Marker.Id, l.Change.Marker.Title), l.Percent)</p>
             }
         </header>
         <div class="ask">
@@ -118,7 +118,7 @@
                 <a class="after" href="@n.Href" @onclick:preventDefault @onclick="() => Nav.NavigateTo(n.Href, replace: true)"><small>@L["Stat.Next"] ›</small>@n.Name</a>
             }
         </nav>
-        <HuntingExtras More="more" Totals="totals" Today="whole.To" SpeciesCount="now.Species.Count" SpeciesName="SpeciesName" Href="EntryHref" />
+        <HuntingExtras More="more" Totals="totals" Today="whole.To" Species="now.Species" SpeciesName="SpeciesName" Href="EntryHref" />
     }
 </div>
 
@@ -128,7 +128,8 @@
 
     [SupplyParameterFromQuery(Name = "at")] public string? At { get; set; }
     [SupplyParameterFromQuery(Name = "with")] public int? With { get; set; }
-    [SupplyParameterFromQuery(Name = "change")] public int? Change { get; set; }
+    /// <summary>The marker's id, not its number on the page: older markers added later renumber the changes.</summary>
+    [SupplyParameterFromQuery(Name = "change")] public long? Change { get; set; }
 
     ElementReference root;
     HuntingStats? totals;
@@ -238,7 +239,7 @@
 
     void Show(string? at, int? other, HuntingQuery entry)
     {
-        var change = Change is { } n && changes.Any(c => c.Number == n && entry.Concerns(c.Marker)) ? Change : null;
+        var change = Change is { } id ? changes.FirstOrDefault(c => c.Marker.Id == id && entry.Concerns(c.Marker))?.Number : null;
         var detail = At is not null || change is not null;
         var was = shown;
         shown = (detail, at, change);
@@ -287,7 +288,8 @@
             var row = now!.Species.First(x => x.Id == Id(at));
             entryName = L.Term(row.Name);
             var t = totals!.Species.FirstOrDefault(x => x.Species == row.Name);
-            facts = t is null ? new(null, null, null, null, null) : new(t.ComparableGmPerHour, t.ComparableGmPerHarvest, t.HarvestsPerHour, t.Hours, t.Players);
+            // not the totals' figures: those count all of a hunter's hours on a reserve, the ranking and the timeline only the days he harvested the species
+            facts = row.Since is { } opened ? new(opened.BasePerHour, opened.BasePerHarvest, opened.HarvestsPerHour, opened.Hours, opened.Hunters) : new(null, null, null, null, null);
             reserveFilter = [.. now.Reserves.Select(x => (x.Id, x.Name)).OrderBy(x => x.Name, StringComparer.CurrentCulture)];
             if (t is { BestReserve.Length: > 0 })
             {
@@ -368,7 +370,7 @@
         : q.Reserve is { } only ? $"/statistics?at=r{only}" : "/statistics?at=all";
 
     string Address(int? other, int? change) =>
-        $"/statistics?at={key.At ?? "all"}" + (other is { } w ? $"&with={w}" : "") + (change is { } n ? $"&change={n}" : "");
+        $"/statistics?at={key.At ?? "all"}" + (other is { } w ? $"&with={w}" : "") + (change is { } n ? $"&change={changes[n - 1].Marker.Id}" : "");
 
     void Filter(int? other) => Nav.NavigateTo(Address(other, null), replace: true);
 
