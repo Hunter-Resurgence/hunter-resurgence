@@ -61,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Verkopen</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>{0} terugverkopen aan de winkel voor {1} {2}? Het voorwerp wordt uit je inventaris verwijderd. Dit kan niet ongedaan worden gemaakt.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Het voorwerp kon niet worden terugverkocht. Probeer het opnieuw.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>De prijs is gewijzigd. Controleer het nieuwe bedrag en verkoop opnieuw.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Je bent op jacht: er kan niets worden terugverkocht tot je de jacht verlaat, omdat het spel je inventaris vasthoudt. Verlaat de jacht en laad de pagina opnieuw.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Uitloggen</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>Jouw HunterScore</value></data>
@@ -865,6 +866,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Aankoop voltooid!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Veel plezier met {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Oeps.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>De prijs is gewijzigd. Controleer de nieuwe prijs en koop opnieuw.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Dit item wordt niet meer verkocht.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Sluiten</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Je bespaart</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Mijn portemonnee</value></data>
@@ -2102,6 +2105,7 @@ Uit: de launcher start het rechtstreeks.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Vullen voor {0} em$ +{1} (koop {2} {3} voor {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Vullen voor {0} gm$ +{1} (koop {2} {3} voor {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>De voerbak kon niet worden gevuld. Probeer het opnieuw.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>De prijs is gewijzigd. Controleer de nieuwe prijs en vul opnieuw bij.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Actief</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Inactief</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Straf</value></data>

@@ -61,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Sælg</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Sælg {0} tilbage til butikken for {1} {2}? Genstanden fjernes fra dit inventar. Det kan ikke fortrydes.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Genstanden kunne ikke sælges tilbage. Prøv igen.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Prisen er ændret. Tjek det nye beløb, og sælg igen.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Du er på jagt: intet kan sælges tilbage, før du forlader jagten, fordi spillet holder dit inventar. Forlad jagten og genindlæs siden.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Log ud</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>Din HunterScore</value></data>
@@ -865,6 +866,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Købet er gennemført!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>God fornøjelse med {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Hovsa.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Prisen er ændret. Tjek den nye pris, og køb igen.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Denne genstand sælges ikke længere.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Luk</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Du sparer</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Min tegnebog</value></data>
@@ -2102,6 +2105,7 @@ Fra: launcheren starter det direkte.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Fyld op for {0} em$ +{1} (køb {2} {3} for {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Fyld op for {0} gm$ +{1} (køb {2} {3} for {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Foderautomaten kunne ikke fyldes op. Prøv igen.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Prisen er ændret. Tjek den nye pris, og fyld op igen.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Aktiv</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Inaktiv</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Straf</value></data>

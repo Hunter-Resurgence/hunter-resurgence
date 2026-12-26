@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using Microsoft.Extensions.Logging;
 
@@ -32,16 +33,17 @@ public sealed class ServerInventoryService(HttpClient http, ServerCookie cookie,
         return [];
     }
 
-    public async Task<Result> SellAsync(long guid)
+    public async Task<Result> SellAsync(long guid, long refund)
     {
         if (cookie.Value is null) return Result.Fail("Inv.SellFailed");
         try
         {
             using var request = cookie.Request(HttpMethod.Post, ServerAccountApi.Sell);
             request.Headers.Add("X-Requested-With", "XMLHttpRequest");
-            request.Content = new FormUrlEncodedContent([KeyValuePair.Create("guid", $"{guid}")]);
+            request.Content = new FormUrlEncodedContent([KeyValuePair.Create("guid", $"{guid}"), KeyValuePair.Create("refund", $"{refund}")]);
             using var response = await http.SendAsync(request);
             if (response.IsSuccessStatusCode) return Result.Success;
+            if (response.StatusCode == HttpStatusCode.Conflict && (await response.Content.ReadAsStringAsync()).Contains("\"price_changed\"", StringComparison.Ordinal)) return Result.Fail("Inv.PriceChanged");
             log.LogWarning("The server refused {Path} for a copy ({Status})", ServerAccountApi.Sell, (int)response.StatusCode);
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException)

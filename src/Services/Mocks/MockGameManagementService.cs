@@ -22,7 +22,7 @@ public sealed class MockGameManagementService : IGameManagementService
 
     public Task<FeederList> FeedersAsync() => Task.FromResult(new FeederList([.. feeders], packs, new(5, 500)));
 
-    public Task<Result<RefillReply>> RefillAsync(string id, string currency, int maxAmount, int? baitCost = null)
+    public Task<Result<RefillReply>> RefillAsync(string id, string currency, int maxAmount, int? baitCost = null, int? price = null)
     {
         var i = feeders.FindIndex(f => f.Id == id);
         if (i < 0 || feeders[i].BaitOwned == 0 && baitCost is null || feeders[i].BaitAmount >= maxAmount || currency == "pack" && packs == 0) return Task.FromResult(Result<RefillReply>.Fail("GM.RefillFailed"));

@@ -61,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Sälj</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Sälja {0} tillbaka till butiken för {1} {2}? Föremålet tas bort från ditt förråd. Det går inte att ångra.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Föremålet kunde inte säljas tillbaka. Försök igen.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Priset har ändrats. Kontrollera det nya beloppet och sälj igen.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Du är på jakt: inget kan säljas tillbaka förrän du lämnar jakten, eftersom spelet håller ditt lager. Lämna jakten och ladda om sidan.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Logga ut</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>Din HunterScore</value></data>
@@ -865,6 +866,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Köpet är klart!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Njut av {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Hoppsan.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Priset har ändrats. Kontrollera det nya priset och köp igen.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Det här föremålet säljs inte längre.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Stäng</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Du sparar</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Min plånbok</value></data>
@@ -2102,6 +2105,7 @@ Av: startprogrammet startar det direkt.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Fyll på för {0} em$ +{1} (köp {2} {3} för {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Fyll på för {0} gm$ +{1} (köp {2} {3} för {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Foderautomaten kunde inte fyllas på. Försök igen.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Priset har ändrats. Kontrollera det nya priset och fyll på igen.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Aktiv</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Inaktiv</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Straff</value></data>

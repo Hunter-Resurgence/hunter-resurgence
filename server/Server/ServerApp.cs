@@ -301,6 +301,7 @@ public static class ServerApp
         app.Lifetime.ApplicationStopping.Register(refusals.End);
         app.Use(async (ctx, next) =>
         {
+            o.Game.State?.PinStore();  // one set of store items for the whole request, whatever the settings watcher loads meanwhile (`store_items`)
             // the two POSTs of the game that only read: the gallery's list, and a saved hunt's, which lists the account's pictures
             PictureReads.PlayerWaits.Value = !IsLocal(ctx) && (HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsHead(ctx.Request.Method) || ctx.Request.Path.Value is Replay.GALLERY_LIST or Replay.PUBLIC_EXPEDITION);
             try

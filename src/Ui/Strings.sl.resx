@@ -61,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Prodaj</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Prodaš {0} nazaj trgovini za {1} {2}? Predmet bo odstranjen iz tvojega inventarja. Tega ni mogoče razveljaviti.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Predmeta ni bilo mogoče prodati. Poskusi znova.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Cena se je spremenila. Preveri novi znesek in prodaj znova.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Si na lovu: nič ni mogoče prodati, dokler ga ne zapustiš, ker igra drži tvoj inventar. Zapusti lov in znova naloži stran.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Odjava</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>Tvoj HunterScore</value></data>
@@ -865,6 +866,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Nakup je opravljen!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Uživaj v svojem nakupu: {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Ups.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Cena se je spremenila. Preveri novo ceno in kupi znova.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Ta predmet ni več naprodaj.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Zapri</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Prihraniš</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Moja denarnica</value></data>
@@ -2102,6 +2105,7 @@ Izklopljeno: zaganjalnik jo zažene neposredno.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Napolni za {0} em$ +{1} (kupi {2} {3} za {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Napolni za {0} gm$ +{1} (kupi {2} {3} za {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Krmilnice ni bilo mogoče napolniti. Poskusi znova.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Cena se je spremenila. Preveri novo ceno in napolni znova.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Aktivna</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Neaktivna</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Kazen</value></data>

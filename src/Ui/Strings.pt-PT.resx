@@ -61,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Vender</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Vender {0} de volta à loja por {1} {2}? O item é removido do seu inventário. Isto não pode ser anulado.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Não foi possível vender o item. Tente novamente.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>O preço mudou. Verifique o novo valor e venda novamente.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Está numa caçada: nada pode ser vendido até sair dela, porque o jogo guarda o seu inventário. Saia da caçada e recarregue a página.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Terminar sessão</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>O seu HunterScore</value></data>
@@ -865,6 +866,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Compra concluída!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Aproveite: {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Ups.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>O preço mudou. Verifique o novo preço e volte a comprar.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Este artigo já não está à venda.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Fechar</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Poupa</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>A minha carteira</value></data>
@@ -2102,6 +2105,7 @@ Desligado: o launcher inicia-o diretamente.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Reabastecer por {0} em$ +{1} (comprar {2} {3} por {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Reabastecer por {0} gm$ +{1} (comprar {2} {3} por {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Não foi possível reabastecer o comedouro. Tente novamente.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>O preço mudou. Verifique o novo preço e volte a reabastecer.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Ativo</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Inativo</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Penalização</value></data>

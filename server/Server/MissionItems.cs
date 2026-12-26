@@ -23,13 +23,13 @@ public sealed partial class State
             lists = [.. animals.Select(s => JsonValue.Create(s)).Select(s => Allowed(s, KindOf(s, null, new HuntRule(eventName)).Event)).OfType<JsonArray>()];
         }
         IEnumerable<long> Judged(IEnumerable<long> ammunition) => lists.Length == 0 ? ammunition : ammunition.Where(a => lists.Any(l => Permits(l, JsonValue.Create(a))));
-        long[] Shown(IEnumerable<long> ids) => [.. ids.Where(i => items.TryGetValue(i, out var item) && !Py.Truthy(G(item, "hidden", null))).Distinct().Order()];
+        long[] Listable(IEnumerable<long> ids) => [.. ids.Where(StillExists).Distinct().Order()];
         var w = WeaponsOf(r);
-        var named = w is { } && Shown(w.Value.Ids) is var shown && (w.Value.Basis is WeaponBasis.Name or WeaponBasis.NameAndClass or WeaponBasis.Finish || w.Value.Basis == WeaponBasis.Class && OneCalibreOrModel(shown));
+        var named = w is { } && Listable(w.Value.Ids) is var shown && (w.Value.Basis is WeaponBasis.Name or WeaponBasis.NameAndClass or WeaponBasis.Finish || w.Value.Basis == WeaponBasis.Class && OneCalibreOrModel(shown));
         var needed = new HashSet<long>();  // the weapons of the objective's weapon needs
         if (named)
         {
-            if (Shown(w!.Value.Ids) is { Length: > 0 } weapons)
+            if (Listable(w!.Value.Ids) is { Length: > 0 } weapons)
             {
                 needed.UnionWith(weapons);
                 yield return ("weapon", weapons);
@@ -37,7 +37,7 @@ public sealed partial class State
         }
         else
             foreach (var t in (r.Tests ?? []).Where(t => t.Check == Check.Ammo))
-                if (Shown(Judged(t.Ids!).SelectMany(FiringWeapons).Where(i => w is null || w.Value.Ids.Contains(i))) is { Length: > 0 } firing && OneCalibreOrModel(firing))
+                if (Listable(Judged(t.Ids!).SelectMany(FiringWeapons).Where(i => w is null || w.Value.Ids.Contains(i))) is { Length: > 0 } firing && OneCalibreOrModel(firing))
                 {
                     needed.UnionWith(firing);
                     yield return ("weapon", firing);
@@ -45,10 +45,10 @@ public sealed partial class State
         foreach (var t in r.Tests ?? [])
             if (t.Check == Check.Ammo)
             {
-                if (Shown(Judged(t.Ids!)).Where(a => needed.Count == 0 || FiringWeapons(a).Any(needed.Contains)).ToArray() is { Length: > 0 } ammo)
+                if (Listable(Judged(t.Ids!)).Where(a => needed.Count == 0 || FiringWeapons(a).Any(needed.Contains)).ToArray() is { Length: > 0 } ammo)
                     yield return ("ammo", ammo);
             }
-            else if (t.Check == Check.Scope && t.Ids is not null && Shown(t.Ids) is { Length: > 0 } sights)
+            else if (t.Check == Check.Scope && t.Ids is not null && Listable(t.Ids) is { Length: > 0 } sights)
                 yield return ("sight", sights);
     }
 
@@ -264,7 +264,7 @@ public sealed partial class State
     public JsonObject PermittedAmmo(string? lang = null)
     {
         lang = MissionTexts.Code(lang);
-        var ammo = items.Values.Where(i => Is(G(i, "cat", null), AmmoCategory) && !Py.Truthy(G(i, "hidden", null))).OrderBy(i => Py.L(i["id"])).ToList();
+        var ammo = items.Values.Where(i => Is(G(i, "cat", null), AmmoCategory) && StillExists(Py.L(i["id"]))).OrderBy(i => Py.L(i["id"])).ToList();
         JsonArray Rows(string? eventName) => new([.. Allowances(eventName).Select(a => (JsonNode?)new JsonObject
         {
             ["id"] = C(a.Species["id"]), ["name"] = C(a.Species["name"]), ["ammo"] = new JsonArray([.. ammo.Where(x => Permits(a.Allowed, x["id"])).Select(x => (JsonNode?)C(x["id"]))]),

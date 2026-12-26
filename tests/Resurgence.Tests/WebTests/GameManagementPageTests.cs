@@ -17,7 +17,7 @@ public sealed class GameManagementPageTests : UiContext
         public FeederList Sent = feeders;  // what the next read answers
         public int Reads;
         public Task<FeederList> FeedersAsync() { Reads++; return Task.FromResult(Sent); }
-        public Task<Result<RefillReply>> RefillAsync(string id, string currency, int maxAmount, int? baitCost = null) { Refills.Add((id, currency, maxAmount, baitCost)); return Task.FromResult(refuse ? Result<RefillReply>.Fail("GM.RefillFailed") : Result<RefillReply>.Success(new(true, 0, 0, maxAmount, null))); }
+        public Task<Result<RefillReply>> RefillAsync(string id, string currency, int maxAmount, int? baitCost = null, int? price = null) { Refills.Add((id, currency, maxAmount, baitCost)); return Task.FromResult(refuse ? Result<RefillReply>.Fail("GM.RefillFailed") : Result<RefillReply>.Success(new(true, 0, 0, maxAmount, null))); }
     }
 
     static FeederRow Feeder(string id, int amount, int owned) => new(id, 1, "Made-up Feeder " + id, 1, "Made-up Reserve", 1.5, 2, amount, 50, "active", null, null, owned, "Made-up Bait", 50, new(30, 510));
@@ -93,7 +93,7 @@ public sealed class GameManagementPageTests : UiContext
         public Task<IReadOnlyList<LodgeRow>> LodgesAsync() => Task.FromResult<IReadOnlyList<LodgeRow>>([]);
         public Task<Result> SaveLodgeAsync(LodgeRow lodge, string name, bool locked) => Task.FromResult(Result.Success);
         public Task<FeederList> FeedersAsync() => Task.FromResult(feeders);
-        public Task<Result<RefillReply>> RefillAsync(string id, string currency, int maxAmount, int? baitCost = null) { seen.Add(id); return reply; }
+        public Task<Result<RefillReply>> RefillAsync(string id, string currency, int maxAmount, int? baitCost = null, int? price = null) { seen.Add(id); return reply; }
     }
 
     [Fact]

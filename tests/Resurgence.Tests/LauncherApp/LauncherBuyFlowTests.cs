@@ -16,6 +16,7 @@ public sealed class LauncherBuyFlowTests : UiContext
     sealed class Server(int ems = 100, int gms = 472, bool meFails = false) : HttpMessageHandler
     {
         public readonly List<string> Seen = [], Forms = [];
+        public bool Dearer;
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
@@ -30,7 +31,8 @@ public sealed class LauncherBuyFlowTests : UiContext
                 "/account/buy" => """{"status": "bought", "ems": 70}""",
                 _ => "{}",
             };
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") });
+            var (status, sent) = Dearer && path == "/account/buy" ? (HttpStatusCode.Conflict, """{"status": "price_changed"}""") : (HttpStatusCode.OK, body);
+            return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(sent, System.Text.Encoding.UTF8, "application/json") });
         }
     }
 
@@ -48,6 +50,21 @@ public sealed class LauncherBuyFlowTests : UiContext
     }
 
     string Text(string key, params object[] args) => Services.GetRequiredService<Microsoft.Extensions.Localization.IStringLocalizer<Strings>>()[key, args].Value;
+
+    [Fact]
+    public void APurchaseRefusedForAChangedPriceSaysSoAndTheStoreIsReadAgain()
+    {
+        var server = Launcher(ems: 100);
+        server.Dearer = true;
+
+        var host = Render<ModalHost>();
+        var store = Render<Store>(p => p.Add(s => s.Key, "0"));
+        store.FindAll(".card").First(c => c.TextContent.Contains("Hat")).QuerySelector("button.btn-primary")!.Click();
+        host.WaitForAssertion(() => host.Find(".buy .buttons button:not([disabled])").Click());
+
+        host.WaitForAssertion(() => Assert.Equal(Text("Store.PriceChanged"), host.Find(".buy p.line").TextContent));
+        host.WaitForAssertion(() => Assert.Equal(2, server.Seen.Count(s => s == "GET /catalog/store")));
+    }
 
     [Fact]
     public void TheBuyButtonOpensTheDialogAndTheEmsButtonSendsThePurchase()
@@ -94,7 +111,7 @@ public sealed class LauncherBuyFlowTests : UiContext
         button.Click();
 
         host.WaitForAssertion(() => Assert.Contains("POST /account/buy", server.Seen));
-        Assert.Equal("id=8&count=1&bundle=0&wallet=SILVER", Assert.Single(server.Forms));
+        Assert.Equal("id=8&count=1&bundle=0&wallet=SILVER&price=50", Assert.Single(server.Forms));  // with the price the dialog showed (#2510)
     }
 
     // too few gm$: the button stays off and the dialog says what the player has and what it costs; the em$ button of the same item is still on
@@ -112,7 +129,7 @@ public sealed class LauncherBuyFlowTests : UiContext
         Assert.Equal([false, true], buttons.Select(b => b.HasAttribute("disabled")));
         Assert.DoesNotContain("POST /account/buy", server.Seen);
         buttons[0].Click();
-        host.WaitForAssertion(() => Assert.Equal("id=9&count=1&bundle=0&wallet=GOLD", Assert.Single(server.Forms)));
+        host.WaitForAssertion(() => Assert.Equal("id=9&count=1&bundle=0&wallet=GOLD&price=30", Assert.Single(server.Forms)));
     }
 
     // the balances could not be read: no "not enough" line and no false 0, the buttons stay on and the server checks the price

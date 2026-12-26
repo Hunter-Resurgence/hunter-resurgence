@@ -256,14 +256,19 @@ public static class AccountApi
                     return Refuse(400, "invalid", "Buying needs a number id and count.");
                 var gms = One("wallet", "GOLD") switch { "GOLD" => false, "SILVER" => true, _ => (bool?)null };
                 if (gms is null) return Refuse(400, "invalid", "The wallet is GOLD (em$) or SILVER (gm$).");
-                return state.WebBuy(account, id, One("bundle", "0") == "1", count, gms.Value) is { } balance
-                    ? Json(200, new JsonObject { ["status"] = "bought", [gms.Value ? "gms" : "ems"] = balance })
+                long price = 0;
+                if (form.TryGetValue("price", out var prices) && !long.TryParse(prices[0], NumberStyles.None, CultureInfo.InvariantCulture, out price))
+                    return Refuse(400, "invalid", "The price is a whole number.");
+                var (balance, rose) = state.WebBuy(account, id, One("bundle", "0") == "1", count, gms.Value, prices is null ? null : price);
+                return balance is not null ? Json(200, new JsonObject { ["status"] = "bought", [gms.Value ? "gms" : "ems"] = balance })
+                    : rose ? Refuse(409, "price_changed", "The price is higher than the one that was shown: nothing was charged. Open the store again.")
+                    : state.NotSold(id, One("bundle", "0") == "1") ? Refuse(409, "not_sold", "The store does not sell this: nothing was charged.")
                     : Refuse(409, "refused", $"This is not for sale, you do not have enough {(gms.Value ? "gm$" : "em$")}, or you own as many as allowed.");
             })
-            .WithName("AccountBuy").WithSummary("Buy from the store with em$ or gm$ (form `id`, `count`, `wallet`, `bundle=1` for a bundle)")
+            .WithName("AccountBuy").WithSummary("Buy from the store with em$ or gm$ (form `id`, `count`, `wallet`, `bundle=1` for a bundle, `price` shown)")
             .WithDescription("The item or bundle of `GET /catalog/store` at its price (the sale price while a `store_sales` sale applies): `wallet` `GOLD` (the default) pays the em$ price, `SILVER` the gm$ price (an item or a bundle: docs/server.md#the-store-catalogue). "
                              + "Answers `{status: bought, ems}` or `{status: bought, gms}` (the new balance of the wallet paid), 400 `invalid` for another wallet, "
-                             + "or 409 `refused` for something not for sale, a balance too low or an own limit reached. The game gets the items with its next heartbeat or connect.")
+                             + "or 409 `not_sold` for something the store does not sell (any more), `refused` for a balance too low or an own limit reached. With `price`, the price the page showed for all of it, a purchase that costs more now is refused with 409 `price_changed` and nothing is charged; one that costs less is charged at the lower price. The game gets the items with its next heartbeat or connect.")
             .Produces(200, contentType: "application/json");
 
         group.MapPost("/hunt/end", async (HttpContext ctx) =>
@@ -286,15 +291,18 @@ public static class AccountApi
                 if (WriteLimited(state, account, State.Write.Store) is { } limited) return limited;
                 if (!form.TryGetValue("guid", out var guids) || !long.TryParse(guids[0], NumberStyles.None, CultureInfo.InvariantCulture, out var guid))
                     return Refuse(400, "invalid", "Selling needs the number guid of a copy.");
-                var (offer, balance, why) = state.WebSell(account, guid);
+                long refund = 0;
+                if (form.TryGetValue("refund", out var refunds) && !long.TryParse(refunds[0], NumberStyles.None, CultureInfo.InvariantCulture, out refund))
+                    return Refuse(400, "invalid", "The refund is a whole number.");
+                var (offer, balance, why) = state.WebSell(account, guid, refunds is null ? null : refund);
                 return offer is null
-                    ? Refuse(409, why, "This copy cannot be sold back.")
+                    ? Refuse(409, why, why == "price_changed" ? "The amount offered has changed: nothing was sold. Open the inventory again." : "This copy cannot be sold back.")
                     : Json(200, new JsonObject { ["status"] = "sold", ["currency"] = offer.Currency, ["refund"] = offer.Refund, ["balance"] = balance });
             })
-            .WithName("AccountSell").WithSummary("Sell an unused item back to the store (form `guid`)")
+            .WithName("AccountSell").WithSummary("Sell an unused item back to the store (form `guid`, `refund`)")
             .WithDescription("The copy `guid` of `GET /account/inventory`, in the lodge and bought here or restored (docs/server.md#selling-back): it is removed and 40 % of the price paid (rounded down) is paid in the currency paid, "
-                             + "with the wallet row `Sold: <item>`. Answers `{status: sold, currency: em|gm, refund, balance}`, 409 with `status` the reason (`unknown`, `hunting`, `equipped`, `placed`, `ammunition`, `consumable`, `license`, "
-                             + "`lodge`, `service`, `start_kit`, `not_sold`, `no_proof`, `no_wallet`, `too_cheap`; nothing changes), 401 `signed_out`, or 400 `invalid`. The game gets the balance with its next heartbeat and the inventory at its next connect.")
+                             + "with the wallet row `Sold: <item>`. With `refund`, the amount the page showed, a sale that would pay another one is refused (`price_changed`). Answers `{status: sold, currency: em|gm, refund, balance}`, 409 with `status` the reason (`unknown`, `hunting`, `equipped`, `placed`, `ammunition`, `consumable`, `license`, "
+                             + "`lodge`, `service`, `start_kit`, `not_sold`, `no_proof`, `no_wallet`, `too_cheap`, `price_changed`; nothing changes), 401 `signed_out`, or 400 `invalid`. The game gets the balance with its next heartbeat and the inventory at its next connect.")
             .Produces(200, contentType: "application/json");
 
         group.MapPost("/harvests/{kill}/taxidermize", async (HttpContext ctx, string kill) =>
@@ -500,8 +508,8 @@ public static class AccountApi
                 var (status, reply) = long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var guid) ? state.AccountRefill(account, guid, body.ToArray()) : (404, null);
                 return reply is not null ? Json(200, reply) : Refuse(status, status == 404 ? "unknown" : "invalid", status == 404 ? "No such feeder." : "The currency or amount is not valid.");
             })
-            .WithName("AccountFeederRefill").WithSummary("Refill one of the player's placed feeders (JSON `{currency: pack|em|gm, max_amount, buy_bait?, max_bait_price?}`)")
-            .WithDescription("What `POST /game/Inventory/refillBarrel` does, with the website's `X-Requested-With` header: `200` `{success, price, bait_price, bait_amount, empty_at}` (`success` false when there is no bait (and `buy_bait` is not true), room, pack or money), `400` for a currency, amount (0 to 50), `buy_bait` or `max_bait_price` that is not valid, `404` for a feeder the player does not have.")
+            .WithName("AccountFeederRefill").WithSummary("Refill one of the player's placed feeders (JSON `{currency: pack|em|gm, max_amount, buy_bait?, max_bait_price?, max_price?}`)")
+            .WithDescription("What `POST /game/Inventory/refillBarrel` does, with the website's `X-Requested-With` header: `200` `{success, price, bait_price, bait_amount, empty_at}` (`success` false when there is no bait (and `buy_bait` is not true), room, pack or money, or the service costs more than `max_price`), `400` for a currency, amount (0 to 50), `buy_bait`, `max_bait_price` or `max_price` that is not valid, `404` for a feeder the player does not have.")
             .Produces(200, contentType: "application/json");
 
         group.MapGet("/events", (HttpContext ctx) => Account(ctx) is { } account

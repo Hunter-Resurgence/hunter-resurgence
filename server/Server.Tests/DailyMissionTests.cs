@@ -1281,6 +1281,8 @@ public class DailyMissionTests : StateTestBase
         Assert.Equal(400, (await server.SendAsync("POST", "web.test", "/account/missions/daily/resume", [cookie])).Status);
         async Task<JsonNode> Page() => JsonNode.Parse((await server.SendAsync("GET", "web.test", "/account/missions/daily", [cookie])).Body)!;
         Eq("""[true, true, {"id": 1051, "name": "Test Resume", "owned": 0}]""", T((await Page())["frozen"], (await Page())["broken"], (await Page())["resume"]));
+        state.LoadStoreItems(JsonNode.Parse("""{"items": {"1051": {"buyable": false}}}"""));  // the card is taken out of the store
+        Assert.Null((await Page())["resume"]);  // none owned: nothing to buy
         Assert.Equal(409, (await server.SendAsync("POST", "web.test", "/account/missions/daily/resume", ours)).Status);  // no card
         state.GrantItems(ME, 1051, 2);
         Assert.Equal(2, (long)(await Page())["resume"]!["owned"]!);

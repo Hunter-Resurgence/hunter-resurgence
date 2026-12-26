@@ -61,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Prodat</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Prodat {0} zpět obchodu za {1} {2}? Předmět bude odebrán z vašeho inventáře. Nelze to vrátit zpět.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Předmět se nepodařilo prodat zpět. Zkuste to znovu.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Cena se změnila. Zkontrolujte novou částku a prodejte znovu.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Jste v honu: nic nelze prodat zpět, dokud ho neopustíte, protože hra drží váš inventář. Opusťte hon a načtěte stránku znovu.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Odhlásit</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>Vaše HunterScore</value></data>
@@ -865,6 +866,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Nákup dokončen!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Užijte si svůj nákup: {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Jejda.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Cena se změnila. Zkontrolujte novou cenu a kupte znovu.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Tento předmět se už neprodává.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Zavřít</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Ušetříte</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Moje peněženka</value></data>
@@ -2102,6 +2105,7 @@ Vypnuto: launcher ji spustí přímo.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Doplnit za {0} em$ +{1} (koupit {2} {3} za {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Doplnit za {0} gm$ +{1} (koupit {2} {3} za {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Krmítko se nepodařilo doplnit. Zkuste to znovu.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Cena se změnila. Zkontrolujte novou cenu a doplňte znovu.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Aktivní</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Neaktivní</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Penalizace</value></data>

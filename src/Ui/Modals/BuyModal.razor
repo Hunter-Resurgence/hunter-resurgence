@@ -52,7 +52,7 @@
         }
     }
     else if (state == 1) { <h2>@L["Store.Complete"]</h2><p class="line">@L["Store.Enjoy", Name]</p> }
-    else { <h2>@L["Store.Oops"]</h2><p class="line">@L["Mis.Failed"]</p><div class="buttons"><button class="btn btn-primary" @onclick="Modal.Close">@L["Alert.Ok"]</button></div> }
+    else { <h2>@L["Store.Oops"]</h2><p class="line">@L[error]</p><div class="buttons"><button class="btn btn-primary" @onclick="Modal.Close">@L["Alert.Ok"]</button></div> }
 </div>
 
 @code {
@@ -60,6 +60,7 @@
     Balances? balances;
     int state, count = 1;
     bool pending, read;
+    string error = "Mis.Failed";
 
     bool EnoughEms => balances is null || balances.Ems >= Ems * count;
     bool EnoughGms => balances is null || balances.Gms >= Gms * count;
@@ -78,7 +79,7 @@
     [Parameter] public bool Multi { get; set; }
     /// <summary>The lines of a bundle, listed as what it includes.</summary>
     [Parameter] public IReadOnlyList<BundleLine>? Lines { get; set; }
-    /// <summary>Raised after a purchase went through, so the page can show the new amounts.</summary>
+    /// <summary>Raised after a purchase went through, or was refused because the price changed, so the page can show the new amounts and prices.</summary>
     [Parameter] public EventCallback Bought { get; set; }
 
     /// <summary>The store item "Reset All Missions": it resets every regular mission at once, so its buy buttons stay off for <see cref="ResetSeconds"/> while the notice is read.</summary>
@@ -122,9 +123,11 @@
     {
         if (pending || wait > 0) return;
         pending = true;
-        var ok = (await Store.BuyAsync(Id, Bundle, gms, count)).Ok;
+        var result = await Store.BuyAsync(Id, Bundle, gms, count, (gms ? Gms : Ems) * count);
+        var (ok, changed) = (result.Ok, result.Error is "Store.PriceChanged" or "Store.NotSold");
+        if (changed) error = result.Error!;
         (state, pending) = (ok ? 1 : 2, false);
-        if (ok) await Bought.InvokeAsync();
+        if (ok || changed) await Bought.InvokeAsync();  // the page reads its amounts, or its new price, again
         StateHasChanged();
         try
         {

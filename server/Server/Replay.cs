@@ -398,6 +398,9 @@ public static class Replay
         if (state.SpeciesWithoutLocaleName() is { Count: > 0 } unnamed) log?.WriteLine($"species names: the locale scripts do not name {string.Join(", ", unnamed)}: a trophy shot names them in English only");
         state.LoadHarvestGmBonuses(cfg["harvest_gm_bonus"]);
         state.LoadMissionBonuses(cfg["mission_reward_bonus"]);
+        // a block the catalogue refuses (an unknown id, ...) is refused alone, whole: the catalogue's own prices apply; its shape was checked with the settings
+        try { foreach (var line in state.LoadStoreItems(cfg["store_items"])) log?.WriteLine(line); }
+        catch (InvalidDataException bad) { Console.WriteLine($"store_items: not applied, the catalogue's own prices are in force: {bad.Message}"); }
         foreach (var line in state.LoadStoreSales(cfg["store_sales"])) Console.WriteLine(line);
         // a block the catalogue refuses (an item or a bundle it lacks) is logged and nothing is paid; the refusal is kept on the state so that `admin referral` and `admin bounty` stop with it (they would otherwise say "nothing to pay" and hide the mistake)
         try { state.LoadReferral(cfg["referral"]); }

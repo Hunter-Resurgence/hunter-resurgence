@@ -61,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Vendi</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Rivendere {0} al negozio per {1} {2}? L'oggetto viene rimosso dal tuo inventario. L'azione non può essere annullata.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Non è stato possibile rivendere l'oggetto. Riprova.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Il prezzo è cambiato. Controlla il nuovo importo e vendi di nuovo.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Sei in una caccia: non si può rivendere nulla finché non esci, perché il gioco tiene il tuo inventario. Esci dalla caccia e ricarica la pagina.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Esci</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>Il tuo HunterScore</value></data>
@@ -865,6 +866,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Acquisto completato!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Goditi {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Ops.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Il prezzo è cambiato. Controlla il nuovo prezzo e acquista di nuovo.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Questo articolo non è più in vendita.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Chiudi</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Risparmi</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Il mio portafoglio</value></data>
@@ -2102,6 +2105,7 @@ Disattivo: il launcher lo avvia direttamente.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Riempi per {0} em$ +{1} (compra {2} {3} per {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Riempi per {0} gm$ +{1} (compra {2} {3} per {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Impossibile riempire la mangiatoia. Riprova.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Il prezzo è cambiato. Controlla il nuovo prezzo e riempi di nuovo.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Attiva</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Inattiva</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Penalità</value></data>

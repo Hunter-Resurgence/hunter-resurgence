@@ -14,7 +14,7 @@ public sealed class InventoryPageTests : UiContext
         public bool Hunting { get; set; }
         public readonly List<long> Sold = [];
         public Task<IReadOnlyList<InventoryItem>> ItemsAsync() => Task.FromResult<IReadOnlyList<InventoryItem>>([.. items.Where(i => !Sold.Contains(i.Guid))]);
-        public Task<Result> SellAsync(long guid) { Sold.Add(guid); return Task.FromResult(Result.Success); }
+        public Task<Result> SellAsync(long guid, long refund) { Sold.Add(guid); return Task.FromResult(Result.Success); }
     }
 
     [Fact]

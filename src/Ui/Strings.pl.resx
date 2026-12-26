@@ -61,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Sprzedaj</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Sprzedać {0} z powrotem sklepowi za {1} {2}? Przedmiot zostanie usunięty z ekwipunku. Tego nie można cofnąć.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Nie udało się sprzedać przedmiotu. Spróbuj ponownie.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Cena uległa zmianie. Sprawdź nową kwotę i sprzedaj ponownie.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Jesteś na polowaniu: nic nie można sprzedać, dopóki go nie opuścisz, bo gra przechowuje twój ekwipunek. Opuść polowanie i odśwież stronę.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Wyloguj się</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>Twój HunterScore</value></data>
@@ -865,6 +866,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Zakup zakończony!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Miłego korzystania: {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Ups.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Cena się zmieniła. Sprawdź nową cenę i kup ponownie.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Tego przedmiotu nie ma już w sprzedaży.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Zamknij</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Oszczędzasz</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Mój portfel</value></data>
@@ -2102,6 +2105,7 @@ Wyłączone: launcher uruchamia ją bezpośrednio.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Napełnij za {0} em$ +{1} (kup {2} {3} za {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Napełnij za {0} gm$ +{1} (kup {2} {3} za {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Nie udało się napełnić paśnika. Spróbuj ponownie.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Cena się zmieniła. Sprawdź nową cenę i napełnij ponownie.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Aktywny</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Nieaktywny</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Kara</value></data>

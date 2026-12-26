@@ -319,13 +319,17 @@ public sealed partial class State
     bool IsPaidService(long item) => item is MissionResetItem or ResumeItem or 744 or 1111 or 791 || ItemInfo(item) is { } i && Is(i["type"], SERVICE);
 
     /// <summary>The items some bundle holds, built once for a walk over payments.</summary>
-    HashSet<long> BundleItems() => [.. Arr(G(application, "bundles", null)).SelectMany(b => Arr(b!["items"])).Select(x => Py.L(x))];
+    HashSet<long> BundleItems() => [.. Shop.Bundles.SelectMany(b => Arr(b["items"])).Select(x => Py.L(x))];
 
     /// <summary>A payment of one item that the catalogue's bundles list too, paid something else than that item's list price times the count: a bundle that gave one item (the others were owned) or one item several times, not a purchase of the item alone.
-    /// So a purchase on sale of such an item is read as a bundle too: the repair leaves it, counted, and does not give it back.</summary>
-    bool LooksLikeBundle(HashSet<long> inBundles, long item, string currency, double paid, int count) =>
-        inBundles.Contains(item)
-        && items.GetValueOrDefault(item) is { } def && Math.Abs(paid - count * Listed(def, currency == "gm" ? "silver_price" : "price")) > 0.5;
+    /// So a purchase on sale of such an item is read as a bundle too: the repair leaves it, counted, and does not give it back.
+    /// The list price is the one in force or the catalogue's own (`store_items`: a payment made before a price changed is of the item alone too).</summary>
+    bool LooksLikeBundle(HashSet<long> inBundles, long item, string currency, double paid, int count)
+    {
+        var key = currency == "gm" ? "silver_price" : "price";
+        bool ListPrice(Dictionary<long, JsonObject> of) => of.TryGetValue(item, out var def) && Math.Abs(paid - count * Listed(def, key)) <= 0.5;
+        return inBundles.Contains(item) && items.ContainsKey(item) && !ListPrice(items) && !ListPrice(catalogueShelf.Items);
+    }
 
     /// <summary>Per item the copies without a row that no record explains, on an account a restore has kept what was got here for: each may stand for a payment (a backup's copy took its place), so the repair gives none again for it.
     /// After a new restore such a copy can hold back an owed payment of the same item with no line in the output: run the repair soon after the deploy that brings it.</summary>
