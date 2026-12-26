@@ -1,8 +1,10 @@
 namespace Resurgence.Services.Mocks;
 
 /// <summary>Boards computed from fixed formulas: the same names and values on every call. The player is ranked at the hunter score (far down), in the two games and on some boards.</summary>
-public sealed class MockLeaderboardsService : ILeaderboardsService
+public sealed class MockLeaderboardsService(string? mock = null) : ILeaderboardsService
 {
+    readonly HuntingSample sample = new(mock);
+
     static readonly string[] Antlers = ["Axis Deer Antler", "Blacktail Deer Antler", "Blacktail Deer Non-Typical Antler", "Fallow Deer Antler", "Moose Antler", "Mule Deer Antler", "Red Deer Antler", "Whitetail Deer Antler"];
 
     static readonly string[] Weapons = [".270 Winchester", ".300 Winchester Magnum", "Compound Bow", "12 Gauge Shotgun", ".243 Bolt Action", "7mm Remington Magnum", "Recurve Bow", ".30-06 Rifle"];
@@ -71,9 +73,13 @@ public sealed class MockLeaderboardsService : ILeaderboardsService
     public Task<IReadOnlyList<HallEntry>> HallAsync(int season) => Task.FromResult<IReadOnlyList<HallEntry>>(
         season != 1 ? [] : [.. Names.Species.OrderBy(s => s.Name).Select(s => new HallEntry(s.Name, Row("score", s.Id, 1, season), Row("range", s.Id, 1, season)))]);
 
-    // three reserves and eight species, each built from more than 5 hunters (the server leaves a smaller row out)
-    public Task<HuntingStats> HuntingAsync() => Task.FromResult(new HuntingStats(
-        [.. new[] { "Reserve A", "Reserve B", "Reserve C" }.Select((r, i) => new ReserveHunting(r, 2400.5 - i * 700, 5.8 - i * 0.7, 120 - i * 30, 1500 + i * 380.5, 260 + i * 34.25))],
-        [.. Names.Species.Take(8).Select((s, i) => new SpeciesHunting(s.Name, 150.25 + i * 20, 6.1 - i * 0.4, 20 + i * 9, 760 + i * 180.5, 128 + i * 30.25, "Reserve " + (char)('A' + i % 3)))],
-        [new("weekend", new(2026, 11, 21, 0, 0, 0, TimeSpan.Zero), new(2026, 11, 24, 0, 0, 0, TimeSpan.Zero), 2), new("bonus", new(2026, 11, 24, 0, 0, 0, TimeSpan.Zero), new(2026, 11, 28, 0, 0, 0, TimeSpan.Zero), 1.25)]));
+    // ?mock=stats:old is a server without the figures over time; the other states are HuntingSample's
+    public Task<HuntingDaily?> HuntingDailyAsync(DateOnly? from = null, DateOnly? to = null, int? reserve = null, int? species = null) =>
+        Task.FromResult(mock == "stats:old" ? null : sample.Daily(from, to, reserve, species));
+
+    public Task<HuntingNow?> HuntingNowAsync() => Task.FromResult(mock == "stats:old" ? null : sample.Now());
+
+    public Task<HuntingMore?> HuntingMoreAsync() => Task.FromResult(mock == "stats:old" ? null : sample.More());
+
+    public Task<HuntingStats> HuntingAsync() => Task.FromResult(sample.Totals());
 }
