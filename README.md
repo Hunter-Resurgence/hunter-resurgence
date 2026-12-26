@@ -93,7 +93,7 @@ When you start the game from the launcher, the launcher fixes these bugs of the 
 
 - **Crashes:** in hunts, most often with the inventory or the mission list open; when a dog carries a bird that has just been harvested; in multiplayer, when another player faints or dies on your screen, and when you leave a lodge you entered from a far door.
 - **Multiplayer:** an animal the host kills also dies for you and can be harvested; a guest's dog retrieves a bird at the first command; joining another player's lodge works, and the players in a lodge see each other.
-- **Animals:** the Snow Goose's call can be identified as a clue, so missions that ask for it can be finished; rabbits no longer honk all the time; only one in 7 Snow Goose flight honk requests reaches the game's sound code (every 7th, which keeps a flock of up to about 6 geese audible; larger flocks and a second flock in range still have some honks cut); snowshoe hares no longer get the albino or the Halloween coat at random (a hare taken for an event animal got silver-ammunition kills disqualified); the Halloween polar bear charges; a goat, wild sheep, ibex or wolf killed while it rests or lies down now dies instead of staying as it is; tracks and blood trails near you no longer vanish for good where many animals fled, and far more of their prints are drawn.
+- **Animals:** the Snow Goose's call can be identified as a clue, so missions that ask for it can be finished; rabbits no longer honk all the time, and a flying flock's honks cut each other off far less; snowshoe hares no longer get the albino or the Halloween coat at random (a hare taken for an event animal got silver-ammunition kills disqualified); the Halloween polar bear charges; a goat, wild sheep, ibex or wolf killed while it rests or lies down now dies instead of staying as it is; tracks and blood trails near you no longer vanish for good where many animals fled, and far more of their prints are drawn.
 - **Trophies:** each trophy keeps one rack (antlers, horns): a new kill looks the same in the hunt and on its wall and full-body mounts, and an older wall mount may change once, then stays. The Confirm kill outline of a shotgun kill colours every organ hit, and the Confirm kill page shows the score instead of waiting on "Calculating score".
 - **Hints and keys:** in trophy shot mode, the trophy lodge and the profile photo mode, the help hint names your **Make sound** key instead of H. With the direct connection, keys can be rebound in the game's options page.
 - **Slow internet:** with the direct connection, the game asks for compressed replies, so its first connection is much faster on a slow line.
@@ -173,6 +173,7 @@ Build, test, the repository's rules and releases: [CONTRIBUTING.md](CONTRIBUTING
 
 One document per part:
 
+- [docs/architecture.md](docs/architecture.md): the programs, how they work together and where to start reading.
 - [docs/guide.md](docs/guide.md): the player guide, from your old profile to playing on the community server.
 - [docs/backup.md](docs/backup.md): the backup tool.
 - [docs/launcher.md](docs/launcher.md): the launcher.

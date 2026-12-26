@@ -147,11 +147,11 @@ _Avoid_: remote play tool, helper
 The part of the player kit of older launchers that answered the game on the player's PC and relayed each request to the community server; the server still accepts its requests.
 
 **Direct connection**:
-How the launcher starts the game: it points the game, in memory while it starts, at the community server's public name, so the PC needs no setup; the server's switch turns it on or off for everyone, and while it is off the game does not start.
+How the launcher starts the game: it points the game, in memory while it starts, at the community server's public name, so the PC needs no setup.
 _Avoid_: new connection, kitless mode
 
 **Old connection setup**:
-The player kit as the launcher's texts name it to players: what older launchers left on a PC, which the launcher removes by itself, once, after a hunt that connected.
+The player kit as the launcher's texts name it to players: what older launchers left on a PC.
 _Avoid_: legacy setup, kit (in player-facing text)
 
 **hr_core**:
@@ -162,17 +162,17 @@ _Avoid_: patcher, core DLL
 What the launcher writes into the starting game for hr_core: what the start asks for (the fixes, the names of a direct start, the server's seed, launch id and payload) and where hr_core answers (its status and report).
 
 **Entry stub**:
-The few instructions the launcher writes into the starting game, in a page that cannot be written afterwards, and points the exe's entry at: they load hr_core through the game's own imports, call it with the launch block, then go on to the game's entry. When the load fails they wait up to 120 seconds for the launcher to end the game, then end it themselves.
+The few instructions the launcher writes into the starting game, which load hr_core before the game's own code runs.
 
 **Payload**:
-Optional code the server may name in a launch, which hr_core runs after the fixes only when it is signed with the key built into the release; a fork or a local build has no key and accepts none, and the launcher never fetches one for it.
+Optional code the server may name in a launch, which hr_core runs after the fixes only when it is signed with the key built into the release.
 _Avoid_: plugin, module
 
 **Heartbeat tag**:
 A few bytes a game's heartbeat may carry to show the server that it runs with the payload. Only a payload makes one: without a payload there is no tag.
 
 **Game check**:
-The launcher's read-only checks of the game's install (the code calls it the install check), shown on the Hunt now pages as one line with a button that fixes the first problem; a red one stops **Start Game**.
+The launcher's read-only checks of the game's install (the code calls it the install check), shown on the Hunt now pages.
 
 **Problem report**:
 The zip the launcher builds when the game fails: the game's logs (cleaned of passwords and tokens), its settings and a few facts about the PC. The player saves it or sends it to the community server, which gives a reference to quote; Settings also builds one at any time.
@@ -181,10 +181,10 @@ The zip the launcher builds when the game fails: the game's logs (cleaned of pas
 This project's website: profiles, trophies, leaderboards and account pages.
 
 **Mock**:
-A website or launcher run with no server address (`SERVER_URL`, `server_url`): the website's services return fixed, fictional data. The launcher keeps its real ones (the game, its settings and folders, the update, the cleanup, Steam's Play option, the player kit, the Discord news) and mocks the rest.
+A website or launcher run with no server address (`SERVER_URL`, `server_url`), where fixed, fictional data stands in for the server's.
 
 **Hunterscore**:
-A player's score over the rank rows of the facts file: per row its ethical kills or pickups, at most 1000, summed. Its display name, on the website, in the launcher and in player docs, is "HunterScore" (one word, capital H and capital S): a brand name like gm$ and em$, never translated. Code and internals docs write `hunterscore`.
+A player's score over the rank rows of the facts file: per row its ethical kills or pickups, at most 1000, summed. Its display name, on the website, in the launcher and in player docs, is "HunterScore" (one word, capital H and capital S), a brand name like gm$ and em$ that is never translated; code and internals docs write `hunterscore`.
 _Avoid_: Hunter Score, hunter score (in player-facing text), trophy score
 
 **Hunterscore board**:
@@ -195,13 +195,13 @@ _Avoid_: ladder, leaderboard (the website's boards of the other kinds)
 One line of a profile's ranks tab: a species, a weapon or a kind of collectable, with the player's ethical kills or pickups of it. Not the player's rank on the hunterscore board.
 
 **Linked Roles**:
-Discord's feature that lets a Discord server give roles from data an application holds about a member. Here a player links their Discord account to their account on the community server once, and the server tells Discord their hunterscore (the role data and the profile box); "Verified hunter" and "Veteran" are normal roles that the **role bot** gives, and "Linked" is the one Linked Role, which the player claims once so that Discord shows the profile box. The first link of an account and of a Discord account also pays 5000 gm$ and 250 em$, once ever. Not the Discord invite (`link_discord`), which only shows the community's Discord server.
+Discord's feature that lets a Discord server give roles from data an application holds about a member; here a player links their Discord account to their account on the community server once. "Verified hunter" and "Veteran" are normal roles that the **role bot** gives, and "Linked" is the one Linked Role, which the player claims so that Discord shows the profile box. Not the Discord invite (`link_discord`), which only shows the community's Discord server.
 
 **Reward ledger**:
-The server's record of the Discord accounts paid the Linked Roles reward: one keyed hash of the Discord id each, tied to no account once that is deleted. The one part of a Discord link that outlives a deleted account.
+The server's record of the Discord accounts paid the Linked Roles reward (given once, at the first link): one keyed hash of the Discord id each, tied to no account once that is deleted. The one part of a Discord link that outlives a deleted account.
 
 **Role bot**:
-A second Discord application's bot that the community server uses to give and take away the Discord server's normal roles "Verified hunter" (linked) and "Veteran" (hunterscore of `discord_veteran_at` or more, the server setting, default 20000) for linked players, and to post the [bug bounty](docs/server.md#bug-bounty) reward messages in the bug forum and set the Rewarded tag on the post (the forum permissions as well as Manage Roles). Discord's managed Linked Roles cannot be given by a bot. Not the project application's own bot.
+A second Discord application's bot that the community server uses to give and take away the roles "Verified hunter" (linked) and "Veteran" (hunterscore of the setting `discord_veteran_at` or more), and to post the [bug bounty](docs/server.md#bug-bounty) reward messages. Not the project application's own bot.
 
 ## Hunting
 
@@ -257,7 +257,7 @@ The photo a player takes of their harvest at its body.
 The card of facts about a kill (species, score, weapon, distance, organs hit, shooter, reserve, date, weight) that the picture viewer draws over a trophy shot on request, with the look the player chose; the stored picture is never changed.
 
 **Local trophy shot**:
-The picture of a trophy shot the game saved on the player's own PC; sent back from the restore page, it waits for an operator, who approves it as the picture of one of the player's own kills that has none, or puts it in the player's gallery with no kill and no score (an imported picture).
+The picture of a trophy shot the game saved on the player's own PC; sent back from the restore page, it waits for an operator before it shows on the profile.
 
 **Taxidermy**:
 Turning a harvest into a trophy, full body or skull, for em$ or gm$ during its offer window, normally 72 hours after the harvest.
@@ -294,7 +294,7 @@ What the player carries on a hunt; a saved loadout is a named set the player can
 The items the player owns that are neither carried nor placed on a reserve; in reach at a lodge or a tent.
 
 **Start kit**:
-What a new account starts with, the items and wallet of the facts file's `start`; at every hunt start the free ammunition and the free water bottle are refilled, and an older account is given any item the kit has added since. Not the **Player kit**.
+What a new account starts with, the items and wallet of the facts file's `start`. Not the **Player kit**.
 
 **Capacity**:
 How much a loadout can hold; a backpack (the Increased Capacity item) adds to it.
@@ -326,10 +326,10 @@ The small UDP server that introduces a joiner to a host behind a home router, so
 A multiplayer host's own ban of a player from the host's games (the Ban button of the in-game players page); never a ban from the server, and only that host lifts it.
 
 **Hold** (held profile, held account):
-The operator's reversible mark that delays and watches without banning. A held archived profile sends every claim of it to the operator; a held account (kept by Steam id, like a ban) has its claims and renames wait and posts an alert for each sign-in, start, claim lookup and hunt. The player sees nothing different. `admin hold-profile`, `hold-account`, `unhold-…`, `hold --list`, `hold-note`, `hold --report`; listed by `review list`.
+The operator's reversible mark that delays and watches without banning: claims of a held archived profile, and a held account's claims and renames, wait for the operator. The player sees nothing different.
 
 **Locked account** (lock):
-An account the operator froze, for a dispute, a legal request or a takeover: its owner cannot sign in, start the game or play (the website and the launcher say "This account is locked"), every other player finds it as a handle that does not exist, and none of its data changes; an unlock gives everything back (the player signs in again). Kept by Steam id, like a ban; not a ban, which ends the account's access for good (its reason is the operator's, never shown to the player). `admin lock-account`, `unlock-account`, `lock --list`; listed by `review list`.
+An account the operator froze, for a dispute, a legal request or a takeover: its owner cannot sign in or play, others find no such player, and its data is unchanged until an unlock. Not a ban, which ends the account's access for good.
 
 **Add-on**:
 An animal beyond the original game's that a player can switch off for his hunts; not tied to an event.
@@ -413,7 +413,7 @@ The rule of one objective that the operator states in `mission_rules.json`, in t
 A place the game names that a mission asks the player to be in ("east of the lodge"). The game tells when the player enters most of them; for the others the operator's `mission_areas.json` gives the shape, and the player's position at the killing hit decides.
 
 **Named animal**:
-An animal a mission objective names ("Old Mossback" at a place), which the game does not mark. With `spawn_named_animals` the community server places it with the hunt's start, in solo hunts only, and only that animal meets the objective; without the setting, any animal of its species near the place does.
+An animal a mission objective names ("Old Mossback" at a place), which the game does not mark; the community server can place it.
 
 **Clue**:
 What an animal leaves that the player identifies: footprints, droppings, a call, a blood trail, bedding, rooting or water bubbles. No title names the last two, so only an objective that follows one animal's trail counts them.
@@ -445,11 +445,11 @@ _Avoid_: daily bonus, login reward
 ## Referrals
 
 **Referral code**:
-The 8-character code (letters A-Z and digits 2-9, no look-alikes) every account has, with its `/join/<code>` invitation link. A player enters one friend's code once, at sign-up or within 72 hours after registering (31 days from the feature's release for an account made before it); never his own. Two players may recruit each other.
+The 8-character code (letters A-Z and digits 2-9, no look-alikes) every account has, with its `/join/<code>` invitation link, which another player may enter.
 _Avoid_: invite code, promo code
 
 **Recruit**:
-A player who entered another player's referral code. He gets the recruit reward at once; once he qualifies he is counted toward the recruiter's reward levels, unless the weekly cap or a hold keeps him uncounted for now, or he shared the recruiter's device when he qualified (then never).
+A player who entered another player's referral code; once he qualifies he can be counted toward the recruiter's reward levels (the weekly cap can delay it, and a shared device rules it out).
 _Avoid_: referral (for the player), invitee
 
 **Recruiter**:
@@ -457,11 +457,11 @@ The player whose referral code a recruit entered; rewarded step by step as his r
 _Avoid_: referrer, inviter
 
 **Qualification**:
-What a recruit has to do for the recruiter to count him: play at least 2 hours on this server and gain at least 10 hunterscore, both counted from the moment the code was entered (a restored profile's old hours and score do not count). Both numbers are server settings. A recruit whose account or Steam id is banned never qualifies.
+What a recruit has to do for the recruiter to count him: play a minimum time on this server and gain a minimum of hunterscore, both from the moment the code was entered (both are server settings).
 _Avoid_: validation, activation
 
 **Reward level**:
-A step of the recruiter's ladder: reaching its number of counted recruits (1, 3, 5, 10, 20 by default) pays its reward once. A reward is gm$, em$ and items, set by the operator; with none set the level is reached and the pages say the reward is to be announced. At most 5 recruits a week are counted (the weekly cap), and rewards are never taken back.
+A step of the recruiter's ladder: reaching its number of counted recruits pays its reward, set by the operator, once. Rewards are never taken back.
 _Avoid_: tier (in the pages), rank
 
 **Discord milestone**:
@@ -470,7 +470,7 @@ A reward level of the same system counted on the recruits that are counted and a
 ## Bug bounty
 
 **Bug bounty**:
-The reward the server pays by itself, once, to the player whose Discord bug report led to a GitHub issue, when that issue is closed as completed: gm$, em$ and items by the issue's priority label, all set by the operator. A report that comes after its issue, a thread already paid, a reporter without linked Discord and an issue closed as not planned are paid nothing; a private report of an exploit is paid by command only.
+The reward the server pays by itself, once, to the player whose Discord bug report led to a GitHub issue, when that issue is closed as completed; the operator sets it by the issue's priority label.
 _Avoid_: reward for bugs, bug payout
 
 **Report thread**:
