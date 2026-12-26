@@ -1,5 +1,7 @@
 // Whether a player's Steam account owns the game (docs/server.md#steam-licence): the launcher says it next to its "Install with Steam" button; and the Steam persona the name page suggests (PersonaAsync). Steam Web API IPlayerService/GetOwnedGames,
 // with the operator's key, at most once a day per account; only the yes/no is kept, in memory.
+// The game is no longer sold on Steam: only an account that already holds the licence can download it, hence the line beside the launcher's Install with Steam.
+// Steam answers an empty `response` when game details are private, so `unknown` is normal and probably must not read as "you do not own the game".
 using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.Json.Nodes;

@@ -4,6 +4,7 @@ use crate::game::{Game, Outcome, check_all, d, h};
 /// and the host counts one more player in that lodge. The jump that ends the handler's body is pointed at a 33-byte routine that queues the lodge load with the answer's owner, lodge, place and permission
 /// through the game's own queue routine, then jumps to where the handler ended; a refusal queues the load with "no", which the game answers with the page's "overcrowded" text.
 /// Every value is checked before anything is written; on any other value nothing is written.
+/// The host's game never runs this handling, so only the joining player needs the fix.
 #[derive(Debug, Clone, Copy)]
 pub struct LodgeJoin {
     /// Offset from the image base of the jump that ends the handler's body: only its 4-byte displacement is changed.

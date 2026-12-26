@@ -3,6 +3,8 @@ use crate::game::{Game, Outcome, check_all, d};
 /// Pictures the game takes of its screen during a hunt could come out black when the game's window was smaller than its resolution: the game copies the frame into a texture the size of the window
 /// and then into a surface of the graphics file's size, and Direct3D refuses that copy when the sizes differ. The one address the game loads the texture's size from is changed from the window's current size
 /// to the graphics file's width and height, so the texture has the size the surface was made at. Every value is checked before anything is written.
+/// Seen with a window the screen cannot fit (1920x1071 for a file of 1920x1080) or a maximised one, with DXVK too. The surface is made once at the start, so a resolution changed in the game still gives two sizes.
+/// Trophy shots come from the same texture, so in a window of another shape they are scaled to the file's size; a file larger than the window costs more graphics memory.
 #[derive(Debug, Clone, Copy)]
 pub struct ShotScale {
     /// Offset of the 4 bytes to change: the address of the window size, in the instruction that loads the texture's size.

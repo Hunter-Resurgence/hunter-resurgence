@@ -1,6 +1,6 @@
 namespace Resurgence.Services;
 
-/// <summary>How many hunters are in a hunt and how many multiplayer games are open right now: the community server's counts, no handles (docs/server.md).</summary>
+/// <summary>How many hunters are in a hunt and how many multiplayer games are open right now: the community server's counts, no handles.</summary>
 public sealed record OnlineCounts(int Players, int Games);
 
 /// <summary>The "online now" line of the main page (docs/website.md).</summary>

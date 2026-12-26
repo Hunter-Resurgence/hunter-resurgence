@@ -13,7 +13,7 @@ namespace Resurgence.Launcher;
 /// windows, disk, display, running, dlls, runtime, content. Nothing is ever written into the game folder (the one fix, <see cref="FixDisplay"/>, writes the graphics file in %APPDATA%). A check whose probe fails (no rights, a vanished file, no network) reports ok: a probe never blocks a start.
 /// The probes after <paramref name="isRunning"/> are what this PC says; a test passes fakes.
 /// </summary>
-/// <param name="install">The game in use (check 1); null or without its exe: none.</param>
+/// <param name="install">The game in use (the game check); null or without its exe: none.</param>
 /// <param name="appId">The Steam app id of the manifest (<c>appmanifest_&lt;id&gt;.acf</c>); null: no version check.</param>
 /// <param name="serverBuild">The build the community server supports (<c>GET /stats/game</c>, also where the server announces the direct connection: <see cref="FetchBuild"/>); null when unset or unreachable: the build is not compared.</param>
 /// <param name="steamSignedIn">Whether somebody is signed in to Steam (does not start Steam).</param>
@@ -25,15 +25,16 @@ namespace Resurgence.Launcher;
 /// <param name="temp">The temp folder.</param>
 /// <param name="blocks">The Windows events of the last 7 days that tell of a blocked file, each formatted.</param>
 /// <param name="steamInstalled">Whether Steam is installed for this user; null: not asked (a Steam that is not signed in is then the only reading).</param>
-/// <param name="cleanDlls">The DLLs of a clean install by name, with size and SHA-256 (check 10); default <see cref="CleanDlls.Files"/>.</param>
-/// <param name="screen">What this PC says of the screen (check 11); null: the check reports ok.</param>
-/// <param name="systemDrive">The system drive's root (Windows' temp folder and the game's caches live there; check 8); null: the drive Windows runs from.</param>
-/// <param name="startWithSteam">The Game settings' box "Start the game using Steam"; false: the start never uses Steam, so check 4 reports ok. Null: checked.</param>
-/// <param name="searched">Where Windows looks for a DLL of the game after the exe's folder, the 32-bit system folder first (check 13); null: <see cref="StartFiles.Searched"/>.</param>
+/// <param name="cleanDlls">The DLLs of a clean install by name, with size and SHA-256 (the dlls check); default <see cref="CleanDlls.Files"/>.</param>
+/// <param name="screen">What this PC says of the screen (the display check); null: the check reports ok.</param>
+/// <param name="systemDrive">The system drive's root (Windows' temp folder and the game's caches live there; the disk check); null: the drive Windows runs from.</param>
+/// <param name="startWithSteam">The Game settings' box "Start the game using Steam"; false: the start never uses Steam, so the steam check reports ok. Null: checked.</param>
+/// <param name="searched">Where Windows looks for a DLL of the game after the exe's folder, the 32-bit system folder first (the runtime check); null: <see cref="StartFiles.Searched"/>.</param>
 public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Func<Task<long?>> serverBuild, Func<bool> steamSignedIn, Func<string, bool> isRunning,
     Func<GameInstall, string?>? manifest = null, Func<string, bool>? isNetwork = null, Func<IEnumerable<string>>? oneDrive = null, Func<string, long?>? freeBytes = null, string? temp = null,
     Func<IEnumerable<string>>? blocks = null, Func<bool>? steamInstalled = null, IReadOnlyDictionary<string, (long Size, string Sha256)>? cleanDlls = null, ScreenProbes? screen = null, Func<bool>? startWithSteam = null, string? systemDrive = null, IReadOnlyList<string>? searched = null, Func<bool>? contentUnreadable = null)
 {
+    // two players' games crashed at their start with under 250 MB free on the system drive
     const long LowBytes = 1L << 30;
     const int LongPath = 200, Archives = 12, NamesShown = 5;
     static readonly TimeSpan BuildKept = TimeSpan.FromMinutes(5), BuildMissedKept = TimeSpan.FromMinutes(1);
@@ -53,7 +54,7 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
     }
 
     /// <summary>Runs the checks off the calling thread.</summary>
-    /// <param name="opening">The launcher has just opened: the game must not run yet (check 9); later it is the launcher's own start that runs it.</param>
+    /// <param name="opening">The launcher has just opened: the game must not run yet (the running check); later it is the launcher's own start that runs it.</param>
     /// <param name="blocksOnly">Only what can block a start is probed: path, Windows and disk report ok.</param>
     public Task<IReadOnlyList<InstallCheck>> RunAsync(bool opening, bool blocksOnly = false) => Task.Run(async () =>
     {
@@ -90,7 +91,7 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
             Run("running", x => opening && isRunning(x.ClientExe) ? new("running", "block", "Check.Running") : Ok("running")),
             Info("dlls", x => Dlls(x, version.Args?.GetValueOrDefault("build"))),
             Info("runtime", Runtime),
-            // 14: downloaded content the game cannot be told the folder of (hr_core's content folder patch stays off)
+            // content: downloaded content the game cannot be told the folder of (hr_core's content folder patch stays off)
             Info("content", _ => contentUnreadable?.Invoke() == true ? new("content", "warn", "Check.Content.UserName") : Ok("content")),
         ];
     });
@@ -102,7 +103,7 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
         catch (Exception e) when (e is not OutOfMemoryException) { return Ok(id); }
     }
 
-    // 2: Steam's manifest says which build is installed and whether Steam is still working on it (StateFlags 4: fully installed)
+    // version: Steam's manifest says which build is installed and whether Steam is still working on it (StateFlags 4: fully installed)
     async Task<InstallCheck> Version(GameInstall g)
     {
         var text = manifest is null ? ReadManifest(g.Folder, appId) : manifest(g);
@@ -161,7 +162,7 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or JsonException or InvalidOperationException) { return (false, null); }
     }
 
-    // 3: the archive set; a file Steam did not finish or lost is missing or empty
+    // files: the archive set; a file Steam did not finish or lost is missing or empty
     static InstallCheck Files(GameInstall g)
     {
         var dir = Path.Combine(g.Folder, "game", "archives");
@@ -175,7 +176,7 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
         return Ok("files", new() { ["archives"] = $"pc0..pc{Archives - 1} present" });
     }
 
-    // 12, listed after files: the exe is the game's own program of the supported build. A program of another make put in its place (the one a launcher fix or a mod leaves) has another PE time stamp; the file version is a resource anybody can set (the .NET program that
+    // exe, listed after files: it is the game's own program of the supported build. A program of another make put in its place (the one a launcher fix or a mod leaves) has another PE time stamp; the file version is a resource anybody can set (the .NET program that
     // replaced the exe in #1051 was 1.0.0.0, the game's own is 1.0.0.1), so the stamp is what is judged; the version and size go to the report. A file that is not a PE file tells nothing (a probe never blocks a start);
     // a game of another build, or of an unknown one (no Steam manifest: a folder chosen by hand), is not judged (the version check tells of another build; an unknown one has nothing to compare).
     InstallCheck Exe(GameInstall g, string? build)
@@ -201,7 +202,7 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
         return s.ReadAtLeast(pe, pe.Length, false) == pe.Length && pe[0] == 'P' && pe[1] == 'E' && pe[2] == 0 && pe[3] == 0 ? BitConverter.ToUInt32(pe[8..]) : null;
     }
 
-    // 4: a path the game or Steam handles badly; a warning only
+    // path: a path the game or Steam handles badly; a warning only
     InstallCheck PathCheck(GameInstall g)
     {
         var p = g.Folder;
@@ -227,7 +228,7 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
         catch (ArgumentException) { return false; }
     }
 
-    // 7: Code Integrity (Smart App Control) and Defender events that name a file under the game's folder; the file is shown relative to the folder
+    // windows: Code Integrity (Smart App Control) and Defender events that name a file under the game's folder; the file is shown relative to the folder
     InstallCheck Windows(GameInstall g)
     {
         // event texts name a file as \Device\HarddiskVolume3\dir\file or file:_C:\dir\file: the folder is looked for without its drive
@@ -288,7 +289,7 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
         catch (System.Xml.XmlException) { }
     }
 
-    // 8: the system drive (Windows' temp folder and the game's caches live there: under 1 GB the game is likely to crash at start, #1707), the game's drive, the temp folder (the launcher's downloads and the report go there)
+    // disk: the system drive (Windows' temp folder and the game's caches live there: under 1 GB the game is likely to crash at start, #1707), the game's drive, the temp folder (the launcher's downloads and the report go there)
     InstallCheck Disk(GameInstall g)
     {
         var facts = new Dictionary<string, string>();
@@ -309,9 +310,10 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
     /// <summary>The warning the Play dialog shows (#1707): the system drive is under 1 GB free; null when it is not or the free space is unknown.</summary>
     public InstallCheck? LowSystemDisk() => (freeBytes ?? Free)(SystemRoot) is { } free && free < LowBytes ? LowDisk("Check.Disk.System", SystemRoot, free) : null;
 
-    // 11, listed after disk: exclusive full screen at a mode the primary display does not offer (the game closes at start), and a primary display device that is no working screen. Probed on a start as well: it can end the start at once.
+    // display, listed after disk: exclusive full screen at a mode the primary display does not offer (the game closes at start), and a primary display device that is no working screen. Probed on a start as well: it can end the start at once.
     // The mode is judged only when the saved display mode is Fullscreen (exclusive): Borderless (also no saved mode) and Windowed starts never use the exclusive full screen, whatever the file says now.
     // An adapter's name never triggers the second warning: a working screen on an adapter named like a virtual one is fine.
+    // The game always draws on the primary adapter: without a working screen there it ends with 16011 even when another adapter has one (system.txt shows no screen size for it).
     InstallCheck Display(GameInstall g)
     {
         if (screen is null) return Ok("display");
@@ -363,7 +365,7 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
         ("msvcr100.dll", "Microsoft Visual C++ 2010 Redistributable (x86)"), ("msvcp100.dll", "Microsoft Visual C++ 2010 Redistributable (x86)"), ("d3dx9_43.dll", "DirectX End-User Runtime (June 2010)"),
     ];
 
-    // 13: looked for where the loader of the 32-bit game looks (the exe's folder, the system folders, PATH), never loaded, so a DLL of the wrong bitness is left to the game's exit code. No system folder to look into: ok
+    // runtime: looked for where the loader of the 32-bit game looks (the exe's folder, the system folders, PATH), never loaded, so a DLL of the wrong bitness is left to the game's exit code. No system folder to look into: ok
     InstallCheck Runtime(GameInstall g)
     {
         var after = searched ?? [.. StartFiles.Searched(Environment.GetEnvironmentVariable("PATH"))];
@@ -377,7 +379,7 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
         }, "install-runtimes");
     }
 
-    // 10: .dll files next to the exe that a clean install of the supported build does not have, or has in another size or content; a warning only, some players use wrappers on purpose.
+    // dlls: .dll files next to the exe that a clean install of the supported build does not have, or has in another size or content; a warning only, some players use wrappers on purpose.
     // A game of another build is not judged (the version check tells of an old or a new one): the table is of one build.
     InstallCheck Dlls(GameInstall g, string? build)
     {

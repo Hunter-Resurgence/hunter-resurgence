@@ -3,6 +3,7 @@ use crate::game::{Game, Outcome, check_all};
 /// When an animal group moves on, the game lists the places it may go to around its leader and takes one with `random % (number of places - 1)`: with exactly one place the divisor is 0 and the game closes (#1754).
 /// One write in place replaces the instructions that make the random number and divide it: the number is made by two shifts instead, which leaves room to skip the division when the divisor is 0, so that the only place is taken.
 /// With two or more places the pick is the same as before. The new bytes depend neither on the image base nor on a page.
+/// The game's pick never takes the last place, as it divides by the number of places less one; that is kept on purpose. Known from a ptarmigan group moving on: it closes the single player's game or the host's.
 pub struct MigrationSpot {
     /// The offset of the replaced instructions from the image base and their new bytes; they lie in a check.
     pub site: u32,

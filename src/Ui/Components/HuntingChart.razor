@@ -1,0 +1,476 @@
+@* The hunting statistics' chart, drawn by hand in SVG for the width the script reports: one point per day, a gap for a day under the floor, the bonus and sale periods as bands, the changes as
+   numbered marks. A comparison shows 7 days before and 7 after the change with both averages. The pointer and the arrow keys read a day; the text summary is for screen readers. *@
+@using System.Globalization
+@using System.Net
+@using System.Text
+@using Resurgence.Services
+@using Microsoft.JSInterop
+@implements IDisposable
+@inject IJSRuntime JS
+
+<p class="vh" id="@($"{id}-sum")">@Summary()</p>
+<div class="chart" @ref="box" @onkeydown="Escape">
+    <svg viewBox="0 0 @width @H" width="100%" height="@H" preserveAspectRatio="xMinYMin meet" aria-hidden="true">@((MarkupString)Draw())</svg>
+    @if (any)
+    {
+        <div class="pick" style="left:@Px(left);width:@Px(width - left - 6);height:@Px(H)" tabindex="0" role="slider" data-arrows="all" aria-label="@L["Hs.ChartLabel"]" aria-describedby="@($"{id}-sum")"
+             aria-valuemin="0" aria-valuemax="@(full - 1)" aria-valuenow="@(day ?? full - 1)" aria-valuetext="@ValueText()" @onkeydown="Key" @onblur="() => day = null" @onpointerleave="Left">
+            @for (var i = 0; i < full; i++)
+            {
+                var at = i;
+                <span style="width:@Px(dx)" @onpointerenter="() => Read(at)" @onpointerdown="() => Read(at)" @onpointermove="e => Drag(at, e)"></span>
+            }
+        </div>
+    }
+    <div class="over">
+        @foreach (var (x, label) in gaps)
+        {
+            <span class="gap" style="left:@Px(x);bottom:@Px(below + 6)">@label</span>
+        }
+        @foreach (var l in Levels())
+        {
+            <span class="lvl" style="left:@Px(l.X);width:@Px(l.Width);@l.Place">
+                @l.Name
+                @if (l.Value is not null) { <b>@l.Value</b> }
+                @if (l.Note is not null) { <span class="line2">@l.Note</span> }
+                else if (l.Percent is { } p) { <span class="line2"><HuntingMove Percent="p" By="@l.By" /></span> }
+            </span>
+        }
+        @foreach (var e in EndLabels())
+        {
+            <span class="end" style="@e.Style">@e.Text</span>
+        }
+        @if (!any)
+        {
+            <div class="none" style="top:@Px(Top + 40)">@L["Hs.NoneHere"] @if (TryHref is not null) {<a href="@TryHref">@L["Hs.TryAllReserves"]</a>}</div>
+        }
+    </div>
+    <div class="mks">
+        @foreach (var g in groups)
+        {
+            var many = g.Changes.Count > 1;
+            var on = Compare is not null && g.Changes.Any(c => c.Number == Compare.Change.Number);
+            var first = g.Changes[0];
+            var key = first.Number;
+            <button type="button" class="mk @(on ? "on" : Compare is not null ? "far" : "") @(!many && day is { } d && d < rows.Count && rows[d].Day == first.Day ? "day" : "")" style="left:@Px(Math.Clamp(g.X, 22, Math.Max(22, width - 22)))"
+                    aria-current="@(on ? "true" : null)" aria-expanded="@(many ? (open == key ? "true" : "false") : null)"
+                    aria-label="@(many ? L["Hs.Cluster", string.Join(", ", g.Changes.Select(c => c.Number))] : L["Hs.Compare", first.Number, Kind(first), first.Marker.Title, HuntingText.LongDay(first.Day)])"
+                    @onclick="() => Mark(g.Changes)" @onfocus="() => Over(first, many)" @onpointerenter="() => Over(first, many)" @onblur="() => day = null" @onpointerleave="Left">
+                <span class="@(many ? "many" : "")">@Numbers(g.Changes)</span>
+            </button>
+        }
+    </div>
+    @foreach (var list in groups.Where(g => g.Changes.Count > 1 && g.Changes[0].Number == open))
+    {
+        <ul class="mklist" style="left:@Px(Math.Clamp(list.X - 150, 0, Math.Max(0, width - 300)))">
+            @foreach (var c in list.Changes.Reverse())
+            {
+                <li><button type="button" @onclick="() => Choose(c.Number)"><span class="cn">@c.Number</span><span>@c.Marker.Title<br /><small>@Kind(c), @HuntingText.ShortDay(c.Day)</small></span></button></li>
+            }
+        </ul>
+    }
+    @if (day is { } read && read < full)
+    {
+        var r = rows[read];
+        <div class="tip" style="@(width < 480 ? $"left:0;width:100%;top:{Px(H)}" : $"top:{Px(H)};width:260px;left:{Px(Math.Clamp(X(read) - 130, 0, width - 260))}")">
+            <b>@HuntingText.LongDay(r.Day)</b>
+            @if (Note(r) is { } note) { <span class="line2">@note</span> }
+            @foreach (var (label, value) in Facts(r))
+            {
+                <div><span>@label</span><b class="num">@value</b></div>
+            }
+            @foreach (var c in On(r.Day))
+            {
+                <p>@c.Number. @c.Marker.Title</p>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    const double Top = 50, Char = 7.2;
+    static int next;
+
+    /// <summary>Every day of the series since the server opened, oldest first.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<HuntingDay> Days { get; set; } = [];
+    /// <summary>The last full days the timeline shows, today with them; 0: all.</summary>
+    [Parameter] public int Range { get; set; }
+    [Parameter] public HuntingFigure Figure { get; set; }
+    /// <summary>The changes of what is shown.</summary>
+    [Parameter] public IReadOnlyList<HuntingChange> Changes { get; set; } = [];
+    /// <summary>The markers the bonus and sale bands come from.</summary>
+    [Parameter] public IReadOnlyList<HuntingMarker> Markers { get; set; } = [];
+    [Parameter] public HuntingMeasure? Compare { get; set; }
+    /// <summary>The name of what is shown, for the summary.</summary>
+    [Parameter] public string Where { get; set; } = "";
+    [Parameter] public string FigureName { get; set; } = "";
+    /// <summary>Where "too few hunters" points to: the same species in all reserves; null: nowhere.</summary>
+    [Parameter] public string? TryHref { get; set; }
+    [Parameter] public EventCallback<int> OnChange { get; set; }
+
+    readonly string id = "hc" + Interlocked.Increment(ref next);
+    ElementReference box;
+    DotNetObjectReference<HuntingChart>? self;
+    int width = 700;
+    bool coarse;
+    /// <summary>The read day (an index of <see cref="rows"/>) and the open cluster's first number.</summary>
+    int? day, open;
+
+    // the geometry of the render (Layout)
+    IReadOnlyList<HuntingDay> rows = [];
+    /// <summary>The rows that are days of the series: those after them are still to come (a comparison's).</summary>
+    int full;
+    double left, dx, H, below, basis, top, step;
+    bool any, sales, weekends;
+    List<(double X, IReadOnlyList<HuntingChange> Changes)> groups = [];
+    List<(double X, string Label)> gaps = [];
+    (IReadOnlyList<HuntingDay>, int, HuntingFigure, HuntingMeasure?) shown;
+
+    string Money(double v) => Fmt.Num(v, Figure == HuntingFigure.HarvestsHour ? "N1" : "N0");
+    static string Px(double v) => HuntingFigures.Xy(v) + "px";
+    static string E(string s) => WebUtility.HtmlEncode(s);
+    static string N(double v) => HuntingFigures.Xy(v);
+    double X(int i) => left + (i + .5) * dx;
+    double Y(double v) => basis - (basis - Top) * v / top;
+    double Edge(int i) => left + i * dx;
+    double? At(int i) => i < full && !rows[i].Partial ? HuntingFigures.Value(rows[i], Figure) : null;
+    string Kind(HuntingChange c) => L["Hs.Kind." + (c.Marker.Kind is "payout" or "behaviour" or "missions" or "store" ? c.Marker.Kind : "other")];
+    IEnumerable<HuntingChange> On(DateOnly d) => Changes.Where(c => c.Day == d);
+
+    protected override void OnParametersSet()
+    {
+        var now = (Days, Range, Figure, Compare);
+        if (shown != now) (day, open) = (null, null);
+        shown = now;
+        Layout();
+    }
+
+    void Layout()
+    {
+        var m = Compare;
+        var start = m is not null ? Math.Max(0, m.Index - 10) : Range > 0 ? Math.Max(0, Days.Count - Range - 1) : 0;
+        var end = m is not null ? Math.Min(Days.Count, m.First + 11) : Days.Count;
+        var list = Days.Skip(start).Take(Math.Max(0, end - start)).ToList();
+        full = list.Count;
+        if (m is not null && list.Count > 0)
+            while (list.Count < m.First - start + HuntingFigures.Week) list.Add(new(list[^1].Day.AddDays(1), true, false));
+        rows = list;
+        weekends = Figure is HuntingFigure.Hours or HuntingFigure.Hunters;
+        sales = rows.Any(r => HuntingFigures.Band(Markers, "sale", r.Day) > 0);
+        H = width < 480 ? 290 : 330;
+        below = (weekends ? 74 : 56) + (sales ? 22 : 0);
+        H += sales ? 22 : 0;
+        basis = H - below;
+        double max = 0;
+        any = false;
+        for (var i = 0; i < full; i++)
+            if (HuntingFigures.Value(rows[i], Figure) is { } v)
+            {
+                any = true;
+                max = Math.Max(max, Math.Max(v, HuntingFigures.Second(rows[i], Figure) ?? 0));
+            }
+        max = Math.Max(1, max) * 1.04;
+        step = HuntingFigures.Step(max);
+        top = step * Math.Ceiling(max / step);
+        string[] side = [Money(top), L["Hs.Bonus"], sales ? L["Hs.Sale"] : "", weekends ? L["Hs.Weekend"] : ""];
+        left = Math.Max(side[0].Length * Char + 12, side.Skip(1).Max(s => s.Length) * Char + 8);
+        dx = rows.Count == 0 ? 0 : (width - left - 6) / rows.Count;
+
+        groups = [.. Changes.Select(c => (c, i: c.Day.DayNumber - (rows.Count == 0 ? 0 : rows[0].Day.DayNumber))).Where(p => p.i >= 0 && p.i < rows.Count).OrderBy(p => p.i)
+            .Select(p => (X(p.i), (IReadOnlyList<HuntingChange>)[p.c]))];
+        // neighbours too close to touch become one control with a short list
+        for (var near = coarse ? 44 : 25; ;)
+        {
+            var (k, d) = (-1, (double)near);
+            for (var i = 1; i < groups.Count; i++)
+                if (groups[i].X - groups[i - 1].X < d) (k, d) = (i, groups[i].X - groups[i - 1].X);
+            if (k < 0) break;
+            IReadOnlyList<HuntingChange> merged = [.. groups[k - 1].Changes, .. groups[k].Changes];
+            groups[k - 1] = ((X(merged[0].Day.DayNumber - rows[0].Day.DayNumber) + X(merged[^1].Day.DayNumber - rows[0].Day.DayNumber)) / 2, merged);
+            groups.RemoveAt(k);
+        }
+
+        // hidden days: the note sits on the gap itself
+        gaps = [];
+        var edge = -99.0;
+        for (var i = 0; any && i < full;)
+        {
+            if (!rows[i].Hidden) { i++; continue; }
+            var j = i;
+            while (j < full && rows[j].Hidden) j++;
+            var x = Math.Max(left, Math.Min(width - 92 - 6, (Edge(i) + Edge(j)) / 2 - 46));
+            if (x > edge + 6) { gaps.Add((x, L["Hs.Fewer5"])); edge = x + 92; }
+            i = j;
+        }
+    }
+
+    string Numbers(IReadOnlyList<HuntingChange> c) => c.Count == 1 ? c[0].Number.ToString() : c[^1].Number - c[0].Number == c.Count - 1 ? $"{c[0].Number}–{c[^1].Number}" : string.Join(", ", c.Select(x => x.Number));
+
+    string Draw()
+    {
+        var s = new StringBuilder($"<defs><pattern id=\"{id}-hat\" width=\"6\" height=\"6\" patternUnits=\"userSpaceOnUse\" patternTransform=\"rotate(45)\"><path class=\"hat\" d=\"M0 0V6\"/></pattern></defs>");
+        var lane = new StringBuilder();
+        var y = basis + 9;
+        foreach (var kind in sales ? (string[])["bonus", "sale"] : ["bonus"])
+        {
+            for (var i = 0; i < full;) // neighbouring days with the same multiplier are one band
+            {
+                var m = HuntingFigures.Band(Markers, kind, rows[i].Day);
+                var j = i;
+                while (j < full && HuntingFigures.Band(Markers, kind, rows[j].Day) == m) j++;
+                if (m > 0)
+                {
+                    var w = (j - i) * dx - 2;
+                    var number = m.ToString("0.##", CultureInfo.InvariantCulture);
+                    var text = kind != "bonus" ? "%" : w >= (number.Length + 1) * Char ? "×" + number : w >= number.Length * Char ? number : "";
+                    var strong = m >= 2 ? " strong" : "";
+                    if (kind == "bonus" && Figure == HuntingFigure.GmHourPaid && m >= 2 && Compare is null) // paid: the jump and its bonus in one column
+                        s.Append($"<rect class=\"paid\" x=\"{N(Edge(i))}\" y=\"{N(Top - 14)}\" width=\"{N(w + 2)}\" height=\"{N(basis - Top + 14)}\"/>");
+                    lane.Append($"<rect class=\"band{strong}\" x=\"{N(Edge(i) + 1)}\" y=\"{N(y)}\" width=\"{N(Math.Max(0, w))}\" height=\"18\" rx=\"3\"/>");
+                    if (text.Length > 0 && w >= Char * 2) lane.Append($"<text class=\"band{strong}\" x=\"{N(Edge(i) + 1 + w / 2)}\" y=\"{N(y + 13.5)}\" text-anchor=\"middle\">{text}</text>");
+                }
+                i = j;
+            }
+            lane.Append($"<text x=\"0\" y=\"{N(y + 13.5)}\">{E(L[kind == "bonus" ? "Hs.Bonus" : "Hs.Sale"])}</text>");
+            y += 22;
+        }
+        if (weekends) lane.Append($"<text x=\"0\" y=\"{N(y + 10)}\">{E(L["Hs.Weekend"])}</text>");
+
+        var start = rows.Count == 0 ? 0 : rows[0].Day.DayNumber;
+        if (Compare is { } c)
+        {
+            var at = c.Index - (start - (Days.Count == 0 ? 0 : Days[0].Day.DayNumber));
+            s.Append($"<rect class=\"before\" x=\"{N(Edge(at - c.Had))}\" y=\"{N(Top - 14)}\" width=\"{N(c.Had * dx)}\" height=\"{N(basis - Top + 14)}\"/>");
+            s.Append($"<rect class=\"after\" x=\"{N(Edge(at + c.First - c.Index))}\" y=\"{N(Top - 14)}\" width=\"{N(7 * dx)}\" height=\"{N(basis - Top + 14)}\"/>");
+        }
+        if (any)
+            for (var v = 0.0; v <= top + 1e-9; v += step)
+                s.Append($"<path class=\"{(v > 0 ? "grid" : "axis")}\" d=\"M{N(left)} {N(Y(v))}H{width - 6}\"/><text x=\"{N(left - 7)}\" y=\"{N(Y(v) + 4.5)}\" text-anchor=\"end\">{Money(v)}</text>");
+        if (weekends)
+            for (var i = 0; i < rows.Count; i++)
+                if (rows[i].Day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+                    s.Append($"<rect class=\"weekend\" x=\"{N(Edge(i))}\" y=\"{N(y - 1)}\" width=\"{N(dx)}\" height=\"7\"/>");
+
+        DateLabels(s);
+        if (any)
+            for (var i = 0; i < full;)
+            {
+                if (!rows[i].Hidden) { i++; continue; }
+                var j = i;
+                while (j < full && rows[j].Hidden) j++;
+                s.Append($"<rect class=\"gap\" x=\"{N(Edge(i))}\" y=\"{N(Top - 14)}\" width=\"{N((j - i) * dx)}\" height=\"{N(basis - Top + 14)}\" fill=\"url(#{id}-hat)\"/>");
+                i = j;
+            }
+        foreach (var (x, changes) in groups)
+            foreach (var change in changes)
+                if (Compare is null || change.Number == Compare.Change.Number)
+                    s.Append($"<path class=\"mark\" d=\"M{N(Math.Floor(X(change.Day.DayNumber - start)) + .5)} 36V{N(basis)}\"/>");
+
+        if (Figure is HuntingFigure.GmHour or HuntingFigure.GmHourPaid && Compare is null) Line(s, "second", i => i < full ? HuntingFigures.Second(rows[i], Figure) : null);
+        var line = new StringBuilder();
+        Line(line, "line", i => i < full ? HuntingFigures.Value(rows[i], Figure) : null);
+        if (Compare is { } m2)
+        {
+            var at = m2.Index - (start - (Days.Count == 0 ? 0 : Days[0].Day.DayNumber));
+            var next = at + m2.First - m2.Index;
+            s.Append($"<clipPath id=\"{id}-win\"><rect x=\"{N(Edge(at - m2.Had))}\" y=\"0\" width=\"{N(m2.Had * dx)}\" height=\"{N(H)}\"/><rect x=\"{N(Edge(next))}\" y=\"0\" width=\"{N(HuntingFigures.Week * dx)}\" height=\"{N(H)}\"/></clipPath>"
+                     + $"<g opacity=\".3\">{line}</g><g clip-path=\"url(#{id}-win)\">{line}</g>");
+            if (m2.Before is { } b) s.Append($"<path class=\"level before\" d=\"M{N(Edge(at - m2.Had))} {N(Y(b))}h{N(m2.Had * dx)}\"/>");
+            if (m2.After is { } f) s.Append($"<path class=\"level after\" d=\"M{N(Edge(next))} {N(Y(f))}h{N(7 * dx)}\"/>");
+        }
+        else s.Append(line);
+        s.Append(lane);
+        if (day is { } read && read < full)
+        {
+            s.Append($"<path class=\"cross\" d=\"M{N(X(read))} 36V{N(basis)}\"/>");
+            if (HuntingFigures.Value(rows[read], Figure) is { } v) s.Append($"<circle class=\"dot\" cx=\"{N(X(read))}\" cy=\"{N(Y(v))}\" r=\"5\"/>");
+        }
+        return s.ToString();
+    }
+
+    /// <summary>The line of the full days, then today's piece, dashed, to a hollow dot.</summary>
+    void Line(StringBuilder s, string kind, Func<int, double?> value)
+    {
+        var d = HuntingFigures.Path(rows.Count, i => i < full && rows[i].Partial ? null : value(i), X, Y);
+        if (d.Length > 0) s.Append($"<path class=\"{kind}\" d=\"{d}\"/>");
+        for (var i = 0; i < full; i++)
+        {
+            if (!rows[i].Partial || value(i) is not { } v) continue;
+            if (i > 0 && value(i - 1) is { } before) s.Append($"<path class=\"{kind} today\" d=\"M{N(X(i - 1))} {N(Y(before))}L{N(X(i))} {N(Y(v))}\"/>");
+            s.Append($"<circle class=\"{kind} now\" cx=\"{N(X(i))}\" cy=\"{N(Y(v))}\" r=\"{(kind == "line" ? "4" : "3.5")}\"/>");
+        }
+    }
+
+    void DateLabels(StringBuilder s)
+    {
+        if (rows.Count == 0) return;
+        var last = full - 1;
+        var today = rows[last].Partial;
+        var now = (string)L["Hs.TodaySoFar"];
+        var every = Math.Max(1, (int)Math.Ceiling(58 / dx));
+        var half = now.Length * Char / 2;
+        var nx = today && last == rows.Count - 1 ? width - half - 1 : X(last);
+        var y = N(H - 6);
+        void Label(double x, string text) => s.Append($"<text x=\"{N(x)}\" y=\"{y}\" text-anchor=\"middle\">{E(text)}</text>");
+        if (today) Label(nx, now);
+        for (var i = today ? last - every : rows.Count - 1; i >= 0; i -= every)
+        {
+            var x = Math.Min(X(i), width - 24);
+            if (x - 24 < left - 18) break;
+            if (!today || x + 30 < nx - half) Label(x, HuntingText.ShortDay(rows[i].Day));
+        }
+        for (var i = today ? full : rows.Count; i < rows.Count; i++)
+            if (X(i) - 30 > nx + half && X(i) < width - 22) { Label(X(i), HuntingText.ShortDay(rows[i].Day)); i += every - 1; }
+    }
+
+    /// <summary>A comparison's two averages, written on the chart over or under their days.</summary>
+    IEnumerable<(double X, double Width, string Place, string Name, string? Value, string? Note, double? Percent, string? By)> Levels()
+    {
+        if (Compare is not { } m || rows.Count == 0) yield break;
+        var at = m.Index - (rows[0].Day.DayNumber - (Days.Count == 0 ? 0 : Days[0].Day.DayNumber));
+        for (var side = 0; side < 2; side++)
+        {
+            var (from, len, value) = side == 0 ? (at - m.Had, m.Had, m.Before) : (at + m.First - m.Index, HuntingFigures.Week, m.After);
+            if (len < 1) continue;
+            double low = double.MinValue, high = double.MaxValue;
+            for (var i = Math.Max(0, from); i < Math.Min(from + len, full); i++)
+                if (HuntingFigures.Value(rows[i], Figure) is { } v) (low, high) = (Math.Max(low, Y(v)), Math.Min(high, Y(v)));
+            var place = low == double.MinValue ? $"top:{Px(Top + 60)}" : basis - low >= high - Top ? $"top:{Px(low + 10)}" : $"bottom:{Px(H - high + 10)}";
+            var note = side == 0
+                ? value is null ? m.Had < HuntingFigures.Week ? m.Had == 1 ? L["Hs.OnlyDay"] : L["Hs.OnlyDays", m.Had] : (string)L["Hs.DaysFew"] : null
+                : value is null ? HuntingText.Why(L, m) : null;
+            // the difference of the two numbers as written
+            var digits = Figure == HuntingFigure.HarvestsHour ? 1 : 0;
+            var by = side == 1 && value is not null && m.Before is not null ? Money(Math.Abs(Math.Round(m.After!.Value, digits) - Math.Round(m.Before.Value, digits))) : null;
+            yield return (Edge(from), len * dx, place, L[side == 0 ? "Hs.Before" : "Hs.After"], value is { } x ? Money(x) : null, note, by is null ? null : m.Percent, by);
+        }
+    }
+
+    /// <summary>The two lines are named at their ends, on the side without a gap.</summary>
+    IEnumerable<(string Text, string Style)> EndLabels()
+    {
+        if (!any || Compare is not null || Figure is not (HuntingFigure.GmHour or HuntingFigure.GmHourPaid)) yield break;
+        var leftSide = rows.Select((r, i) => r.Hidden && i > rows.Count * .4).Any(h => h);
+        (string, string) Name(string key, Func<HuntingDay, double?> value, bool up)
+        {
+            var text = (string)L[key];
+            var w = Math.Min(text.Length * Char + 8, (width - left) * (leftSide ? .58 : .72));
+            var ys = new List<double>();
+            for (var i = 0; i < full; i++)
+                if (!rows[i].Hidden && (leftSide ? Edge(i) < left + w : Edge(i + 1) > width - 6 - w) && value(rows[i]) is { } v) ys.Add(Y(v));
+            if (ys.Count == 0) ys.Add(Y(0));
+            var side = leftSide ? $"left:{Px(left + 2)};text-align:start" : "right:6px";
+            return (text, $"{side};max-width:{Px(w + 2)};{(up ? $"bottom:{Px(H - ys.Min() + 7)}" : $"top:{Px(ys.Max() + 7)}")}");
+        }
+        yield return Name(Figure == HuntingFigure.GmHour ? "Hs.Average" : "Hs.WithBonus", d => HuntingFigures.Value(d, Figure), true);
+        yield return Name(Figure == HuntingFigure.GmHour ? "Hs.MedianLine" : "Hs.WithoutBonus", d => HuntingFigures.Second(d, Figure), false);
+    }
+
+    string? Note(HuntingDay r) => r.Hidden ? L["Hs.HiddenDay"] : r.Partial ? L["Hs.NotOver"] : null;
+
+    IEnumerable<(string, string)> Facts(HuntingDay r)
+    {
+        if (HuntingFigures.Value(r, Figure) is { } v) yield return (FigureName, Money(v));
+        if (HuntingFigures.Second(r, Figure) is { } s) yield return (L[Figure == HuntingFigure.GmHour ? "Hs.Median" : "Hs.WithoutBonus"], Money(s));
+        if (HuntingFigures.Band(Markers, "bonus", r.Day) is > 1 and var b) yield return (L["Hs.Bonus"], "×" + b.ToString("0.##", CultureInfo.InvariantCulture));
+        foreach (var m in Markers)
+            if (m.Kind == "sale" && HuntingFigures.Band([m], "sale", r.Day) > 0) yield return (L["Hs.Sale"], m.Title);
+    }
+
+    string ValueText() => day is not { } i || i >= full ? L["Hs.ReadDay"] : string.Join(". ",
+        new[] { HuntingText.LongDay(rows[i].Day), Note(rows[i]) }.OfType<string>().Concat(Facts(rows[i]).Select(f => f.Item1 + " " + f.Item2)).Concat(On(rows[i].Day).Select(c => $"{Kind(c)}: {c.Marker.Title}")));
+
+    string Summary()
+    {
+        if (full == 0) return "";
+        var s = new List<string> { L["Hs.Sum", FigureName, Where, HuntingText.LongDay(rows[0].Day), HuntingText.LongDay(rows[full - 1].Day)] };
+        (double V, DateOnly D)? low = null, high = null;
+        for (var i = 0; i < full; i++)
+            if (At(i) is { } v)
+            {
+                if (low is null || v < low.Value.V) low = (v, rows[i].Day);
+                if (high is null || v > high.Value.V) high = (v, rows[i].Day);
+            }
+        s.Add(low is { } l ? L["Hs.SumRange", Money(l.V), HuntingText.LongDay(l.D), Money(high!.Value.V), HuntingText.LongDay(high.Value.D)] : L["Hs.SumNone"]);
+        if (rows.Take(full).Any(r => r.Hidden)) s.Add(L["Hs.SumHidden"]);
+        s.Add(L["Hs.SumChanges", groups.Sum(g => g.Changes.Count)]);
+        return string.Join(" ", s);
+    }
+
+    void Read(int i)
+    {
+        day = i;
+        open = null;
+    }
+
+    /// <summary>A finger that moves stays captured by the column it started on: its offset tells the day.</summary>
+    void Drag(int from, PointerEventArgs e)
+    {
+        if (e.PointerType == "touch" && dx > 0) day = Math.Clamp(from + (int)Math.Floor(e.OffsetX / dx), 0, full - 1);
+    }
+
+    void Left(PointerEventArgs e)
+    {
+        if (e.PointerType == "mouse") day = null;
+    }
+
+    void Over(HuntingChange c, bool many)
+    {
+        if (many || rows.Count == 0) return;
+        var i = c.Day.DayNumber - rows[0].Day.DayNumber;
+        if (i >= 0 && i < full) day = i;
+    }
+
+    void Key(KeyboardEventArgs e)
+    {
+        var i = day ?? full;
+        int? to = e.Key switch
+        {
+            "ArrowLeft" or "ArrowDown" => i - 1,
+            "ArrowRight" or "ArrowUp" => day is null ? 0 : i + 1,
+            "Home" => 0,
+            "End" => full - 1,
+            "PageUp" => i - 7,
+            "PageDown" => i + 7,
+            "Escape" => null,
+            _ => day,
+        };
+        day = to is { } t ? Math.Clamp(t, 0, full - 1) : null;
+    }
+
+    void Escape(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") (day, open) = (null, null);
+    }
+
+    async Task Mark(IReadOnlyList<HuntingChange> changes)
+    {
+        day = null;
+        if (changes.Count > 1) open = open == changes[0].Number ? null : changes[0].Number;
+        else await Choose(changes[0].Number);
+    }
+
+    Task Choose(int number)
+    {
+        open = null;
+        return OnChange.InvokeAsync(number);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        self = DotNetObjectReference.Create(this);
+        await JS.ShellAsync(shell => shell.InvokeVoidAsync("watchWidth", box, self));
+    }
+
+    [JSInvokable]
+    public void Sized(int w, bool touch)
+    {
+        if (w <= 0 || (w == width && touch == coarse)) return;
+        (width, coarse) = (w, touch);
+        Layout();
+        StateHasChanged();
+    }
+
+    public void Dispose() => self?.Dispose();
+}

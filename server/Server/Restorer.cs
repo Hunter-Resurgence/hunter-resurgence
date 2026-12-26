@@ -79,6 +79,7 @@ public static class Restorer
     /// only what the account lacks is added, because a zip that holds only links could otherwise wipe a gallery restored from files. The pictures of the gallery links the zip lacks come from the zip of
     /// fetched pictures kept with it (<see cref="PicturesZip"/>); with `links`, what that zip still lacks is fetched now. Returns the pictures report and the avatar link.</summary>
     /// <exception cref="RestoreException">The zip is refused or the account does not exist.</exception>
+    // It exists for an account restored before the server stored pictures that has played since: another full restore would replace its profile, this adds only the pictures.
     public static (string Report, string Avatar) ImportPictures(State state, string zipPath, long id, string dataDir, PictureLinks? links = null)
     {
         var read = Importer.Read(zipPath, state.Catalogue);

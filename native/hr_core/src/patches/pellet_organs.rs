@@ -2,7 +2,7 @@ use crate::game::{Game, Outcome, check_all, d, h};
 
 /// A shotgun round's later pellets that find the animal's hit record of the shot merge their organ names and damage into it, but never their organ ids, so the Confirm kill screen drew only the first pellet's organs while the Hits: line named them all.
 /// The instruction pair that stores the merged damage is pointed at a small routine in a page of the game's memory: it runs the two replaced instructions, then appends to the record's organ ids every organ id of the later pellet
-/// that the record does not hold yet, in the pellet's order, with the game's own vector append, and goes back. Only what the Confirm kill screen draws changes; the text, the damage and the hit event are the same.
+/// that the record does not hold yet, in the pellet's order, with the game's own vector append, and goes back. What changes is the Confirm kill screen and the organ list of a wounded animal that the other players receive; the text, the damage and the hit event are the same.
 /// The routine's jump and call are relative; every place is checked before anything is written.
 pub struct PelletOrgans {
     /// Offset from the image base of the eight bytes replaced by a jump to the routine and filler.

@@ -144,6 +144,7 @@ public static class AdminApi
                               + "`harvests` lists each changed harvest with its old and new score and the gm$ its kill was paid, and the stored `context` of the kill. A harvest with `huntStored` true (its hunt has no event decision, so it was judged by the hunt its context stored) is report-only: listed, also when only a payment is missing, never updated or paid, and in no count. dry_run (default true) reports without writing; a real run drops the kept boards. kill (with account) rescores that harvest alone.")
              .ProducesProblem(400).ProducesProblem(404).ProducesProblem(503);
 
+        // Nothing starts a season by itself: the operator calls this on the dates of the rhythm below, which the original has used since 2023.
         admin.MapPost("/season/start", Results<Ok<Store.Season>, ProblemHttpResult> () =>
                 state is null ? NoState()
                 : state.Store.StartSeason((long)state.Clock()) is { } season ? TypedResults.Ok(season)
@@ -254,6 +255,14 @@ public static class AdminApi
                               + "`baseGm` and the `comparable` rates are the gm$ without any bonus (`wallet_log.base`); `events` are the events overlapping the period, whose bonuses a paid figure includes. "
                               + "most playtime first: the hunts since `playtime_since`, the gm$ of the harvests (`CSS Reward` wallet rows) on the hunts' reserves and, apart, the mission, community, daily and dog rewards since then. No 5-player floor. "
                               + "Computed on demand and kept an hour, like `GET /stats/hunting`.").ProducesProblem(503);
+
+        admin.MapGet("/hunting/daily", Results<Ok<StatsDaily>, ProblemHttpResult> ([Description("First day, yyyy-MM-dd; default 29 days before `to`")] string? from, [Description("Last day, yyyy-MM-dd; default today (UTC)")] string? to,
+                                                                                   [Description("Reserve id")] string? reserve, [Description("Species id")] string? species) =>
+                state is null ? NoState()
+                : StatsQuery.Parse(from, to, reserve, species, out var problem) is { } query ? TypedResults.Ok(state.HuntingDays(query, operatorView: true))
+                : TypedResults.Problem(problem, statusCode: 400, title: "Bad request"))
+             .WithName("GetHuntingDays").WithSummary("The hunting statistics per UTC day, without the 5-player floor")
+             .WithDescription("The answer of `GET /stats/hunting/daily` with every day's figures, however few hunters it has.").ProducesProblem(400).ProducesProblem(503);
 
         admin.MapPost("/ban", async Task<Results<Ok<BanResult>, ProblemHttpResult>> ([Description("User id or handle of the account, or a Steam id (17 digits)")] string? who, [Description("Why; kept with the ban, at most 200 characters")] string? reason,
                                                                                     [Description("true: also ban every address the account used in the stored window (an IPv6 address as its /64), as `POST /admin/ban-ip` does")] bool? withIps) =>
