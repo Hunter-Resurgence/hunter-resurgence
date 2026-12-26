@@ -77,6 +77,9 @@ public sealed record Req(string Method, string Host, string Path, string Query, 
 /// mirror, weak, sink, denied, miss, direct: the direct host's own) for the log, and a `Note` the log line ends with (null: none). 204 and 304 have no Content-Length; HEAD gets the headers only.</summary>
 public sealed record Reply(int Status, List<(string Name, string Value)> Headers, byte[] Body, string Source, string? Note = null) : IResult
 {
+    /// <summary>The account whose photo upload this `429` refuses, when the route may hold the request instead.</summary>
+    public long? HeldFor { get; init; }
+
     public async Task ExecuteAsync(HttpContext ctx)
     {
         var req = await Req.ReadAsync(ctx);
@@ -127,7 +130,7 @@ public sealed class RequestLog(bool console, string? missesPath, string? telemet
     public void Write(Req r, Reply reply, TimeSpan? elapsed = null)
     {
         Replied?.Invoke(r, reply);
-        // a pending sign-in poll comes about once a second: no console line (the poll that completes, and errors, still get one)
+        // the start page polls a pending sign-in every 2 s: no console line (the poll that completes, and errors, still get one)
         // successful polls of the launcher and the website were most of the journal (#1895): no line for those either
         var show = console && !IsQuietPoll(r, reply.Status) && !(r.Path.StartsWith("/auth/link/", StringComparison.Ordinal) && reply.Status == 200 && Encoding.UTF8.GetString(reply.Body).Contains("pending"));
         JsonObject? line = null;
@@ -207,6 +210,7 @@ public sealed class RequestLog(bool console, string? missesPath, string? telemet
     /// <summary>The longest a console line is (#1613): what is over is cut from the middle of the line, never the account and country that end it.</summary>
     public const int MaxLine = 512;
 
+    /// <summary>A request's console line. The path, never the query or the form as they came: the sign-in's carry one-time codes and states.</summary>
     string Line(Req r, Reply reply, string tail = "", string after = "")
     {
         var text = $"{reply.Source,-6} {reply.Status} {r.Method} {r.Host}{r.Path}" + tail

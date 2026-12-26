@@ -63,7 +63,7 @@ public sealed class MissionsPageTests : UiContext
         """;
 
     [Fact]
-    public void OnlyALockedRowShowsAnIconTheClosedPadlock()
+    public void ALockedRowShowsTheClosedPadlockAndTheOthersNoIcon()
     {
         Services.AddSingleton(new HostMode { Live = true });
         Services.AddSingleton<IMissionsService>(new ServerMissionsService(new HttpClient(new Answer(Server)) { BaseAddress = new Uri("http://server.test") },
@@ -170,6 +170,49 @@ public sealed class MissionsPageTests : UiContext
         Assert.Equal(["Test Bow \"Falcon\"", "Test Rifle (Camo)"], goals[1].QuerySelectorAll(".weapons li").Select(l => l.TextContent));  // one line per weapon
         Assert.Equal("weapons-active-1-1", goals[1].QuerySelector(".weapons ul")!.Id);
         Assert.Equal("weapons-active-1-1", goals[1].QuerySelector(".weapons button.disclose")!.GetAttribute("aria-controls"));  // points at the list that exists now
+    }
+
+    const string Solo = "This mission counts in solo hunts only.";
+
+    [Theory]  // the row's mark: only before the mission is done; a locked row keeps its padlock alone
+    [InlineData("Test One", true)]  // active
+    [InlineData("Test Two", true)]  // available
+    [InlineData("Test Three", false)]  // locked, lists what to finish first
+    [InlineData("Test Four", false)]  // completed
+    public void ASinglePlayerMissionSaysItCountsInSoloHuntsOnly(string title, bool marked)
+    {
+        var body = Server.Replace($"\"title\": \"{title}\",", $"\"title\": \"{title}\", \"solo\": true,");
+        Services.AddSingleton(new HostMode { Live = true });
+        Services.AddSingleton<IMissionsService>(new ServerMissionsService(new HttpClient(new Answer(body)) { BaseAddress = new Uri("http://server.test") },
+            new ServerCookie { Value = "abc" }, NullLogger<ServerMissionsService>.Instance));
+        var cut = Render<Missions>();
+        cut.Find("button.row.pack").Click();
+        AngleSharp.Dom.IElement Row() => cut.FindAll("li[data-pack] ul.rows button.row").Single(b => b.TextContent.Contains(title));
+
+        Assert.Equal(marked, Row().QuerySelector(".solo-mark") is not null);
+        if (marked)
+        {
+            Assert.Equal(Solo, Row().QuerySelector(".solo-mark")!.GetAttribute("title"));
+            Assert.Equal(Solo, Row().QuerySelector(".solo-mark .sr")!.TextContent.Trim());
+        }
+        Row().Click();
+
+        Assert.Equal(title == "Test Three" ? [] : new[] { Solo }, cut.FindAll("li[data-pack] li.open .more p.solo").Select(p => p.TextContent));
+    }
+
+    [Fact]
+    public void ASoloMissionWithAPlacedAnimalSaysBothAndOthersSayNothing()
+    {
+        var body = Server.Replace("\"title\": \"Test One\",", "\"title\": \"Test One\", \"solo\": true, \"placed\": [\"Test Reserve\"],");
+        Services.AddSingleton(new HostMode { Live = true });
+        Services.AddSingleton<IMissionsService>(new ServerMissionsService(new HttpClient(new Answer(body)) { BaseAddress = new Uri("http://server.test") },
+            new ServerCookie { Value = "abc" }, NullLogger<ServerMissionsService>.Instance));
+        var cut = Render<Missions>();
+        cut.Find("section.box > ul.rows button.row").Click();
+
+        Assert.Equal(["The animal for this mission is in Test Reserve. It appears when a hunt starts there while the mission is active.", Solo],
+            cut.FindAll(".more p.placed, .more p.solo").Select(p => p.TextContent));
+        Assert.Single(cut.FindAll(".solo-mark"));  // no `solo` member on the others (as an earlier server): nothing said
     }
 
     [Theory]

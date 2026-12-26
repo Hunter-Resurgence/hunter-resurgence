@@ -32,11 +32,13 @@ public class RestoreTests : StateTestBase
         var created = Restorer.Import(state, Zip(TestZip.Own(handle: name)), null, tmp);
         Assert.Equal("user-1001", (string)state.Store.AccountJson(1001)["handle"]!);
         Assert.Contains($"name: the zip's name {name} is not allowed or is taken: the account is named user-1001", created.Report);
+        Assert.Equal(("user-1001", "user-1001"), OtherNames(1001));
 
         state.CreateAccount(4242, "mine");
         var into = Restorer.Import(state, Zip(TestZip.Own(handle: name), "into.zip"), 4242, tmp);
         Assert.Equal("mine", (string)state.Store.AccountJson(4242)["handle"]!);
         Assert.Contains("the account keeps the name mine", into.Report);
+        Assert.Equal(("mine", "mine"), OtherNames(4242));
     }
 
     [Fact]
@@ -310,11 +312,11 @@ public class RestoreTests : StateTestBase
     {
         Restorer.Import(state, Zip(TestZip.Own()), null, tmp);
         Restorer.Import(state, Zip(TestZip.Public(), "public.zip"), 1001, tmp);
-        // the public zip has no wallet: the account's own stays; no skills: new-player values, and nothing else of the first zip is left
+        // the public zip has no wallet and no skills: the account's own stay (#1924), and nothing else of the first zip is left
         Eq("""{"em": 12.5, "gm": 20000.25}""", state.Wallet(1001));
         using var con = state.Store.Open(1001);
         Assert.DoesNotContain(con.Rows("SELECT path FROM extras WHERE account_id = $a"), r => (string)r[0] is "loadout.json" or "Me_me.json");
-        Assert.Equal(122L, Count(1001, "skills"));
+        Assert.Equal(124L, Count(1001, "skills"));  // tracking and spotting of 59 species and the two add-ons, and the two weapon rows of the first zip
         Assert.Equal(2L, Count(1001, "restore_audit"));
     }
 

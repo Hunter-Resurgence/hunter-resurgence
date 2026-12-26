@@ -1,13 +1,15 @@
 namespace Resurgence.Services;
 
 /// <param name="State">active, available, completed or locked</param>
+/// <param name="Solo">The mission counts in solo hunts only.</param>
 /// <param name="Placed">The reserves where an animal of an open objective appears when a hunt starts; null or empty for a mission with none, or one that is not active.</param>
-public sealed record Mission(int Id, string Name, string State, string Description, IReadOnlyList<MissionObjective> Objectives, string Reward, string Reserve, string Species, string Weapon, IReadOnlyList<string>? Needs = null, IReadOnlyList<string>? Placed = null);
+public sealed record Mission(int Id, string Name, string State, string Description, IReadOnlyList<MissionObjective> Objectives, string Reward, string Reserve, string Species, string Weapon, IReadOnlyList<string>? Needs = null, IReadOnlyList<string>? Placed = null, bool Solo = false);
 
 /// <param name="Weapons">The weapons that count for an objective that names one, one name per weapon (finishes grouped under it); null or empty for an objective that names none.</param>
 public sealed record MissionObjective(string Title, bool Done, IReadOnlyList<string>? Weapons = null, ObjectiveCount? Progress = null);
 
 /// <summary>How far an open objective that is counted is: <c>Count</c> of <c>Target</c> ("3 of 5"), 0 up to one short of the target (the server's <c>objective_counts</c>).</summary>
+// A count of 0 is shown (0 of 5): the player sees that the objective is counted, and that the count starts over after a new hunt or a time limit.
 public sealed record ObjectiveCount(int Count, int Target);
 
 /// <param name="Missions">The missions of the pack, shown when its row is opened.</param>

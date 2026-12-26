@@ -7,6 +7,7 @@ using Resurgence.Services;
 namespace Resurgence.Ui;
 
 /// <summary>How the pages write dates and times: one date format and one time format the player chose (<see cref="DisplayFormats"/>; a null or unknown one is the default), the same in every language.</summary>
+// Pages write dates and times only through this class, so the player's formats and time zone apply everywhere. Log lines, file names and problem reports do not follow the player's formats: ISO, mostly UTC.
 public static class Fmt
 {
     static readonly CultureInfo English = CultureInfo.GetCultureInfo("en");
@@ -20,6 +21,7 @@ public static class Fmt
 
     static string Pattern(string? format) => format is not null && DisplayFormats.Dates.Contains(format) ? format : DisplayFormats.Dates[0];
 
+    // A day the server sends without a time of day is not converted to the player's zone; probably a conversion could move it to the day before or after.
     /// <summary>2026-07-09, 09/07/2026 or 07/09/2026: a day in the player's format.</summary>
     public static string Date(DateOnly d, string? format) => d.ToString(Pattern(format), English);
 

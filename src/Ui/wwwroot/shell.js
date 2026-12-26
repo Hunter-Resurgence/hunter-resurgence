@@ -86,6 +86,8 @@ export function unwatchScroll() {
 // A page can't ask whether the link is registered, so if neither the window blurred nor the page hid within 2 s (the browser's prompt or the
 // launcher's window took the focus), the launcher is not installed and the page goes to the href. Elsewhere, and with a modified click, the href works as usual.
 // Capture phase: Blazor's own link handling must see a click that was already handled.
+// Known limit: with 'always open' ticked in the browser, a launcher whose window needs more than 2 s to appear starts, yet the page goes to the download page too:
+// it cannot tell that apart from a missing launcher.
 function launch(e) {
     const a = e.target.closest?.('a[data-launch]');
     if (!a || e.button || e.ctrlKey || e.shiftKey || e.altKey || e.metaKey || !/Windows NT/.test(navigator.userAgent)) return;
@@ -151,7 +153,29 @@ export function dialog(el, want, modal, ref, closeOnBackdrop) {
     if (!want) { delete el.dataset.want; if (el.open) el.close(); return; }
     el.dataset.want = '1';
     if (!el.open) show();
-    if (!el.contains(document.activeElement) || document.activeElement === el) el.querySelector('[autofocus]:not([popover] *)')?.focus({ focusVisible: false });  // a closed list's chosen entry can't take it
+    if (!el.contains(document.activeElement) || document.activeElement === el) {  // a closed list's chosen entry can't take it
+        const to = el.querySelector('[autofocus]:not([popover] *)');
+        to?.focus(to.hasAttribute('data-ring') ? {} : { focusVisible: false });  // data-ring: the browser decides, a ring after keys
+    }
+}
+
+// Without CSS anchor positioning (Chromium before 125, an old WebView2) the browser centres a popover: one marked data-at-button
+// opens under its button's right edge instead, or above it when there is no room below. It does not follow its button, so scrolling or
+// resizing closes it: it must not stay beside another row.
+if (globalThis.CSS?.supports('top: anchor(bottom)') === false) {  // the tests import this file without a browser
+    document.addEventListener('toggle', (e) => {
+        const list = e.target;
+        if (e.newState !== 'open' || !list.matches('[data-at-button]')) return;
+        const at = document.querySelector(`[popovertarget="${list.id}"]`).getBoundingClientRect();
+        const height = list.offsetHeight;
+        const top = at.bottom + 4 + height > innerHeight ? at.top - 4 - height : at.bottom + 4;
+        Object.assign(list.style, { inset: 'auto', margin: '0', left: `${at.right - list.offsetWidth}px`, top: `${top}px` });
+    }, true);
+    const close = (e) => {
+        for (const list of document.querySelectorAll('[data-at-button]:popover-open')) if (e.target !== list) list.hidePopover();
+    };
+    document.addEventListener('scroll', close, true);
+    addEventListener('resize', close);
 }
 
 // Scrolls the pack of the missions page (data-pack) into view, once it is open.

@@ -587,7 +587,8 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         if (error is null)
             lock (create)
             {
-                // a typed archived name is taken only with the claim of that profile (`old`): else a stranger could take it (#1709)
+                // a typed archived name is taken only with the claim of that profile (`old`): else a stranger could take it (#1709). The answer is the one for a
+                // held name; that such a profile exists can still be inferred (no player page has it), which is accepted
                 if (Held(handle) || !takesOld && claims?.ArchivedNameOfAnother(0, handle) == true) error = "taken";
                 else
                     try
@@ -616,7 +617,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
             var o = claims!.Claim(account, old, useOldName: takesOld, confirmOverwrite: true, website: website);
             claimed = $"{Alerts.Handle(player.Handle)}, hunterscore {player.Hunterscore}";
             outcome = o.Kind == "restored" ? "claim restored" : o.Kind == "review" ? "claim waiting for review" : $"claim refused ({o.Kind})";
-            if (o.Kind == "refused")  // any refused claim (the cooldown after a delete, an empty archive, an unreadable profile): the player's inbox says why
+            if (o.Kind is "refused" or "busy")  // any refused claim (the cooldown after a delete, an empty archive, an unreadable profile): the player's inbox says why
             {
                 using var con = Store.Open(account);
                 Uploads.Notify(con, o.Inbox ?? (_ => o.Message), website);
@@ -651,7 +652,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     };
 
     /// <summary>GET and POST /auth/confirm: the player's browser says the launcher that shows the code, or the app on this PC, may be signed in. The app gets a one-time code at 127.0.0.1.
-    /// GET goes to the website's page.</summary>
+    /// GET goes to the website's page. The step is a security one: without it anyone could send a victim a link made from their own code and get the victim's session.</summary>
     public Reply Confirm(Req r)
     {
         if (Current(r) is not { Account: { } account } login || (login.Link is null && login.App is null)

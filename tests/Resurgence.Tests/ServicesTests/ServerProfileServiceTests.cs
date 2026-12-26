@@ -577,12 +577,15 @@ public class ServerProfileServiceTests
     }
 
     [Fact]
-    public async Task TheGalleryZipIsTheServersFileOfTheCookiesPlayerAndEmptyWhenItFails()
+    public async Task TheGalleryZipIsTheServersFileOfTheCookiesPlayerAndABusyServerIsSaid()
     {
         var fake = new Fake(_ => new(HttpStatusCode.OK) { Content = new ByteArrayContent([1, 2, 3]) });
-        Assert.Equal([1, 2, 3], await Make(fake).GalleryZipAsync("fox"));
+        Assert.Equal([1, 2, 3], (await Make(fake).GalleryZipAsync("fox")).Value!);
         Assert.Equal("/account/gallery/zip", Assert.Single(fake.Seen).RequestUri!.AbsolutePath);
-        Assert.Empty(await Make(new Fake(_ => Json(HttpStatusCode.Unauthorized, "{}"))).GalleryZipAsync("fox"));
+        Assert.Equal(Result<byte[]>.Fail("Mis.Failed"), await Make(new Fake(_ => Json(HttpStatusCode.Unauthorized, "{}"))).GalleryZipAsync("fox"));
+        var busy = Make(new Fake(_ => Json(HttpStatusCode.TooManyRequests, """{"status":"busy"}""")));
+        Assert.Equal(Result<byte[]>.Fail("Prof.GalleryBusy"), await busy.GalleryZipAsync("fox"));
+        Assert.False(busy.ReadsPaused);  // a busy zip is not the server's read limit
     }
 
     sealed class Friends(string[] friends, string[] pending) : IFriendsService

@@ -60,6 +60,59 @@ public sealed class MissionItemsPageTests : UiContext
         Assert.Contains($"Harvest a {name.TextContent} animal", cut.Find(".mtip li").TextContent);  // no space lost or added around the name
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]  // also an earlier server
+    public void ASinglePlayerMissionSaysInItsBoxAndInTheAgendaThatItCountsInSoloHuntsOnly(bool solo)
+    {
+        var mission = new NeedMission(1082, "Test Duck 02", 200, 0, [], [new(0, "Harvest a Duck animal", [new("weapon", [1])])], Solo: solo);
+        Services.AddSingleton<IMissionsService>(new MockMissionsService("missionitems:many"));
+        Services.AddSingleton<IMissionItemsService>(new Fixed(new MissionNeeds([new(4, "Test Duck", [1082])], [mission], [new(1, "Test Rifle", "Blue", "weapon", 1200, 20400, true, false)])));
+        var cut = Render<MissionItems>();
+        string[] said = solo ? ["This mission counts in solo hunts only."] : [];
+
+        Box(cut, "Test Duck 02").Click();
+        OpenAgenda(cut);
+
+        Assert.Equal(said, cut.FindAll(".mtip .solo").Select(e => e.TextContent));
+        Assert.Equal(said, cut.FindAll(".agenda article.open .solo").Select(e => e.TextContent));
+    }
+
+    [Fact]
+    public void AnAnimalTheTitleDoesNotShowIsNamedAfterItWithTheSameCard()
+    {
+        // an inflected name: the server marks nothing in the title and lists the rule's animal
+        var mission = new NeedMission(1082, "Test Duck 02", 200, 0, [], [new(0, "Ejts el egy rókát", [new("weapon", [1])], Unnamed: [1])]);
+        Services.AddSingleton<IMissionsService>(new MockMissionsService("missionitems:many"));
+        Services.AddSingleton<IMissionItemsService>(new Fixed(new MissionNeeds([new(4, "Test Duck", [1082])], [mission], [new(1, "Test Rifle", "Blue", "weapon", 1200, 20400, true, false)], [new(1, "Róka", 4, 34, 31)])));
+        var cut = Render<MissionItems>();
+
+        Box(cut, "Test Duck 02").Click();
+
+        var chip = cut.Find(".mtip li .animal");
+        Assert.Equal("0", chip.GetAttribute("tabindex"));
+        var card = chip.QuerySelector("[role=tooltip]")!;
+        Assert.Equal(card.Id, chip.GetAttribute("aria-describedby"));
+        Assert.Contains("Score: 4 to 34", card.TextContent);
+        Assert.StartsWith("Ejts el egy rókát Róka", cut.Find(".mtip li").TextContent.Trim());  // the text whole, the name after it
+    }
+
+    [Fact]
+    public void AMarkedNameAndALabelForAnotherAnimalShareAnObjective()
+    {
+        var mission = new NeedMission(1082, "Test Duck 02", 200, 0, [], [new(0, "Erlege einen Hirsch oder Füchse", [new("weapon", [1])], Animals: [new(13, 6, 1)], Unnamed: [5])]);
+        Services.AddSingleton<IMissionsService>(new MockMissionsService("missionitems:many"));
+        Services.AddSingleton<IMissionItemsService>(new Fixed(new MissionNeeds([new(4, "Test Duck", [1082])], [mission], [new(1, "Test Rifle", "Blue", "weapon", 1200, 20400, true, false)],
+            [new(1, "Hirsch", 4, 34, 31), new(5, "Fuchs", 12, 24, 22.8)])));
+        var cut = Render<MissionItems>();
+        Box(cut, "Test Duck 02").Click();
+
+        var names = cut.FindAll(".mtip li .animal");
+        Assert.Equal(["Hirsch", "Fuchs"], names.Select(n => n.QuerySelector("[role=tooltip] b")!.TextContent));
+        Assert.Equal([false, true], names.Select(n => n.ClassList.Contains("chip")));
+        Assert.StartsWith("Erlege einen Hirsch", cut.Find(".mtip li").TextContent.Trim());
+    }
+
     [Fact]
     public void HoveringAnItemMakesTheMissionsThatUseItFlash()
     {

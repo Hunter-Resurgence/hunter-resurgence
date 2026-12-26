@@ -4,8 +4,11 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 /// At the last free one another dead animal of that file loses its body and stays where it is in a stiff pose, in the air too. The call that makes a file's bodies is pointed at a
 /// routine which changes the number, then makes them as before: 48 for the files of dead ducks, geese and ptarmigan, 24 for every other animal, and the people's file as it is.
 /// A number other than 8 or 12 is left alone. Every value is checked before anything is written.
+///
+/// Why these numbers: ducks, geese and ptarmigan are shot in flocks, so their files need the most. A body adds no upload until a dead animal lies on it, but its memory is taken when the
+/// reserve loads (about 40 MB more on the reserve with the most files, about 140 MB more in a tutorial, which makes every file).
 #[derive(Debug, Clone, Copy)]
-pub struct DeadBirds {
+pub struct DeadBodies {
     /// Offset of the call that makes a file's bodies.
     pub site: u32,
     /// Offset of the function it calls, which takes the file's id and the number of bodies as its first two stack arguments.
@@ -17,7 +20,7 @@ pub struct DeadBirds {
     pub checks: &'static [(u32, &'static str)],
 }
 
-impl DeadBirds {
+impl DeadBodies {
     pub const KNOWN: Self = Self {
         site: 3356476,
         create: 4977936,
@@ -129,7 +132,7 @@ mod tests {
     use crate::game::expect;
     use crate::patches::log_lock::tests::decodes;
 
-    const KNOWN: DeadBirds = DeadBirds::KNOWN;
+    const KNOWN: DeadBodies = DeadBodies::KNOWN;
     const IMAGE_SIZE: usize = 4_978_200;
     const HIGH: u32 = 0x0800_0000;
 
@@ -261,8 +264,8 @@ mod tests {
                 *game.writes.iter().map(|w| w.0).collect::<Vec<_>>()
             );
             assert_eq!(KNOWN.code(image, page), game.writes[0].1);
-            assert_eq!(DeadBirds::SIZE, game.allocated);
-            assert_eq!(DeadBirds::SIZE, game.writes[0].1.len());
+            assert_eq!(DeadBodies::SIZE, game.allocated);
+            assert_eq!(DeadBodies::SIZE, game.writes[0].1.len());
             assert!(!game.last_writable);
             let call = game.writes[1].1.clone();
             assert_eq!((5, 0xE8), (call.len(), call[0]));

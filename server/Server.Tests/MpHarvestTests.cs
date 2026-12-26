@@ -71,6 +71,39 @@ public partial class MpHarvestTests : StateTestBase
         return spawn ? [Spawn(individual, weight), trophy, harvest] : [trophy, harvest];
     }
 
+    [Theory]
+    [InlineData(14, 0, 104, 98120, 1)]  // the guest's game lacks the host's event coat
+    [InlineData(14, 104, 0, 98120, 1)]
+    [InlineData(14, 104, 104, 98120, 1)]
+    [InlineData(14, 0, 12, 98120, 1)]  // two ordinary coats: the games' content versions share them out differently
+    [InlineData(49, 1, 0, 98120, 1)]  // lynx
+    [InlineData(8, 0, 1, 98120, 1)]  // moose
+    [InlineData(14, 0, 104, 7000, 2)]  // another weight: two animals, whatever the coats
+    public void OneAnimalStaysOneHarvestWhenTheTwoGamesDrawDifferentCoats(int species, int guestCoat, int hostCoat, int hostWeight, long harvests)
+    {
+        Game(GUEST);
+        Beat(GUEST, Hit(460, species: species + 1));
+        Beat(GUEST, Sighted(species, guestCoat, 98120, 1));
+        Beat(HOST, Sighted(species, hostCoat, hostWeight, 2));
+        Assert.Equal(harvests, Count(GUEST, "harvests") + Count(HOST, "harvests"));
+    }
+
+    [Fact]
+    public void AThirdPlayersCoatIsNotComparedWithTheShootersEither()
+    {
+        Game(GUEST, THIRD);
+        Beat(GUEST, Hit(460, species: 15));
+        Beat(GUEST, Sighted(14, 12, 98120, 1)[0]);
+        Beat(THIRD, Sighted(14, 104, 98120, 2));  // the shooter's harvest
+        Beat(HOST, Sighted(14, 0, 98120, 3));
+        Assert.Equal((1L, 0L, 0L), (Count(GUEST, "harvests"), Count(THIRD, "harvests"), Count(HOST, "harvests")));
+    }
+
+    /// <summary>The spawn record and the harvest of one player's game.</summary>
+    static JsonNode[] Sighted(int species, int coat, int weight, int seed) =>
+        [O($$"""{"event": 7, "individual": 460, "species": {{species}}, "gender": 0, "weight_grams": {{weight}}, "texture": {{coat}}}"""),
+         O($$"""{"event": 3, "individual": 460, "extended_species": {{species}}, "trophy_integrity": 100000, "antlers_seed": {{seed}}}""")];
+
     long Count(long account, string table, string where = "1")
     {
         using var con = state.Store.Open(account);
@@ -374,11 +407,19 @@ public partial class MpHarvestTests : StateTestBase
     // ---- the cleanup of the harvests stored before the rule
 
     /// <summary>A database as the live server had it: two players in one reserve, each in a hunt of his own (no game kept), the host skinning what the guest shot.</summary>
-    (State State, Func<long, long> Hs) Past(bool campaign = false, string? missions = null)
+    (State State, Func<long, long> Hs) Past(bool campaign = false, string? missions = null, bool daily = false)
     {
         var facts = Fixtures.FactsNotJudgingAmmo("""
             {"format": 1, "ranks": {"cap": 1000, "rows": [{"id": 1, "title": "One", "category": "animal", "species": 1}, {"id": 3, "title": "Five", "category": "weapon", "items": [5]}]}}
             """);
+        if (daily)
+            facts = Fixtures.FactsNotJudgingAmmo("""
+                {"format": 1, "reserves": [{"id": 2, "name": "Test Reserve", "species": [1]}],
+                 "daily_missions": {
+                  "cycle": [1],
+                  "difficulties": [{"id": 1, "title": "Easy", "alias": "EASY", "cooldown": 30, "color": "green", "reward_id": 130, "reward": 100}],
+                  "templates": [{"id": 21, "difficulty": 1, "title": "Harvest three Test Deer", "giver": {"id": 15, "alias": "TEST_GIVER"}, "objectives": ["Harvest three Test Deer within 30 minutes"]}]}}
+                """);
         var app = APP;
         if (missions is not null)
             app["missions"] = JsonNode.Parse(missions);
@@ -401,6 +442,27 @@ public partial class MpHarvestTests : StateTestBase
         long Far(long who) => (long)past.WebMissions(who)!["missions"]![0]!["objective_counts"]![0]!["count"]!;
         Beat(GUEST, Shot(460));
         Beat(HOST, Skinned(460));  // the host was paid for the guest's animal: it counts for him
+        Assert.Equal((1L, 0L), (Far(HOST), Far(GUEST)));
+        Assert.StartsWith("moved kill 1", past.MoveMpHarvests(apply: true).First());
+        Assert.Equal((0L, 1L), (Far(HOST), Far(GUEST)));
+    }
+
+    [Fact]
+    public void TestAMovedHarvestTakesTheDailyMissionsCountWithItOnAServerWithNoMissionCatalogue()
+    {
+        var (past, _) = Past(missions: "[]", daily: true);
+        var at = past.Clock();
+        past.Clock = () => at;  // one instant for the day's mission and its harvest: a run across UTC midnight cannot part them
+        foreach (var who in new[] { HOST, GUEST })
+            past.DailyActivate(who);
+        long Far(long who)
+        {
+            var reply = past.WebDaily(who)!;
+            var today = reply["days"]!.AsArray().Select((d, i) => (d, i)).Single(x => (long)x.d!["number"]! == (long)reply["today"]!).i;
+            return (long)reply["missions"]![today]!["objective_counts"]![0]!["count"]!;
+        }
+        Beat(GUEST, Shot(460));
+        Beat(HOST, Skinned(460));
         Assert.Equal((1L, 0L), (Far(HOST), Far(GUEST)));
         Assert.StartsWith("moved kill 1", past.MoveMpHarvests(apply: true).First());
         Assert.Equal((0L, 1L), (Far(HOST), Far(GUEST)));

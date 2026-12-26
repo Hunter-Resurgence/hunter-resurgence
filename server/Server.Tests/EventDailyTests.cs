@@ -12,8 +12,8 @@ public class EventDailyTests : StateTestBase
     static readonly DateOnly D0 = new(2031, 3, 10);
 
     // easy: 11 spots a male deer, 12 and the event's 15 track a wolf; medium: 13 and the event's 16 harvest a female deer; hard: 14. `easy` lists the easy templates, so a pool can hold the event's alone.
-    static Facts FactsOf(string cycle, string easy, string hard = Hard, string extra = "") => Facts.Parse($$"""
-        {"format": 1,
+    static Facts FactsOf(string cycle, string easy, string hard = Hard, string extra = "", string root = "") => Facts.Parse($$"""
+        {"format": 1,{{root}}
          "reserves": [{"id": 2, "name": "Test Reserve", "species": [1]}, {"id": 1, "name": "Alpha Reserve", "species": [1, 56]}],
          "daily_missions": {
           "cycle": {{cycle}},
@@ -245,6 +245,21 @@ public class EventDailyTests : StateTestBase
         Assert.Equal(18, (long)Today()["mission"]!["id"]!);
         At(new DateOnly(2031, 3, 17), 43200);
         Assert.Null(Today()["mission"]);  // from the next pick on, nothing that needs the content
+    }
+
+    [Theory]
+    [InlineData(16, null)]  // older
+    [InlineData(0, null)]  // none reported
+    [InlineData(17, 19L)]
+    public void ATemplateOfACoatOfALaterPackageIsOfferedOnlyToAGameThatHasIt(int version, long? mission)
+    {
+        const string coat = """{"id": 19, "difficulty": 1, "title": "Blonde Deer", "event": "xmas", "needs_content": true, "giver": {"id": 16, "alias": "OTHER_GIVER"}, "objectives": ["Spot a blonde Test Deer"]}""";
+        New(FactsOf("[1]", coat, root: """ "content_coats": {"1": {"event": "xmas", "base_texture": "plain.dds", "coats": [6], "min_content_version": {"6": 17}}},"""));
+        At(new DateOnly(2031, 3, 16), 43200);
+        state.SetSpeciesContent(ME, state.Store.CreateToken(ME, launch: Store.NewLaunch()), true, new(version, ""));
+        Assert.Equal(mission, (long?)Today()["mission"]?["id"]);
+        state.SetSpeciesContent(ME, state.Store.CreateToken(ME, launch: Store.NewLaunch()), true);  // a later start without the version: the day's mission stays
+        Assert.Equal(mission, (long?)Today()["mission"]?["id"]);
     }
 
     [Fact]

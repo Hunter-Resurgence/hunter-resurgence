@@ -6,8 +6,10 @@ This is a public repo. The rules in [CONTRIBUTING.md](CONTRIBUTING.md#rules) app
 
 - The project's words are defined in `GLOSSARY.md`. Use them in code, docs, issues and commits.
 - How to build, test and release, and what CI does: `CONTRIBUTING.md`.
-- One doc per component, in `docs/`: `backup.md`, `launcher.md` (also `src/Services`), `hr-core.md` (`native/`, `src/Launcher/HrCore.cs`), `website.md` (`src/Web`, `src/Ui`), `restore.md`, `server.md` with `server/*.md`, `mission-cases.md`, `deploy.md` (`deploy/`, `server/natpt`, the workflows), `images.md` (`AssetSlot`, `tools/images`), `guide.md`. Read the sections about the part you change: the docs are far too large to read whole.
-- A change in behaviour updates its doc in the same pull request.
+- Learn how something works from its code, comments and tests: `server/` (the community server), `src/Launcher`, `src/Web` (the website), `src/Ui` (the pages both share), `src/Services`, `src/Restore`, `native/` (the game fixes), `tools/`, `deploy/`.
+- The pages in `docs/` are for people and do not describe the code for you. Read one to run its steps (a deploy, a recovery), to change it, or where a comment or rule sends you to it. The decision records in `docs/adr/` and the working rules in `docs/agents/` are for you too.
+- The large pages are still being cut down, and some hold a reason the code lacks. Before you remove or change something that looks odd, search `docs/` for its name; if the reason is there, copy it into a comment beside the code and leave the page as it is.
+- Write docs by the rules in [CONTRIBUTING.md](CONTRIBUTING.md#docs). Most changes need none; put the reason for an odd choice in a comment.
 
 ## Working
 
@@ -19,7 +21,7 @@ This is a public repo. The rules in [CONTRIBUTING.md](CONTRIBUTING.md#rules) app
 
 ## Tasks
 
-- A task is a GitHub issue; its number `<n>` is the task id. Its body says what happens now and what is wanted, in the player's terms, and holds: Acceptance criteria (each with how it is proven: a test, a local server run, a real game run or a screenshot), Decisions (the ones taken; an open one comes with a default), what must not change, and pointers (the doc section, related issues). Issues and PRs are public: the rules above apply to their text too.
+- A task is a GitHub issue; its number `<n>` is the task id. Its body says what happens now and what is wanted, in the player's terms, and holds: Acceptance criteria (each with how it is proven: a test, a local server run, a real game run or a screenshot), Decisions (the ones taken; an open one comes with a default), what must not change, and pointers (the source files, related issues). Issues and PRs are public: the rules above apply to their text too.
 - The worktree's `<name>` (Working, above) is `<n>-<slug>`. Take the default of an open decision and list it in the PR body; do not stop to ask. If the wanted behaviour or an Acceptance criterion turns out wrong (for example, something it asks for already exists), correct it in the issue and note the change under Decisions.
 - The result comes back on the PR: what changed, the proof for each Acceptance criterion, the decisions taken.
 - A task is finished when the build and tests pass, every Acceptance criterion is met and ticked in the issue, a PR with `Closes #<n>` in its body and a Conventional Commits title (CONTRIBUTING.md, "Commits": it becomes the squash commit's subject) is open, and the `pr-reviewer` subagent says "ready to merge" (fix and run it again, at most 2 rounds). Then stop and wait: merge with `gh pr merge <n> --squash --delete-branch` ([ADR 0002](docs/adr/0002-squash-merge-pull-requests.md)) only when the maintainer says so.
@@ -28,8 +30,8 @@ This is a public repo. The rules in [CONTRIBUTING.md](CONTRIBUTING.md#rules) app
 
 ## Gotchas
 
-- Changing UI text means changing every translation. The backup tool has six in `tools/backup/Strings*.resx`; the launcher and website have 19 in `src/Ui/Strings*.resx`. `node tools/checks/translations.mjs` (CI's `checks` job) checks that every file has the same keys and `{0}` placeholders; `LauncherApp/TranslationsTests` (for `src/Ui`) also fails when a key keeps its English text in all 18 translations, so a new key must be translated, not copied.
-- The launcher starts the game directly only ([docs/launcher.md](docs/launcher.md#direct-connection)); what the player kit of older launchers left is removed by `LegacyCleanup`, whose texts are the `Legacy.*` keys in the 19 `src/Ui/Strings*.resx`, checked by `LauncherApp/TranslationsTests`. The launcher's `settings.example.json` lists `server_url` and `game_web_host`, the server's key of the same name (`server/Server/settings.example.json`): change them together. The server's `crash_host` is its own (older launchers' kit sent crash reports there); the launcher has none.
+- Changing UI text means changing every translation. The backup tool has six in `tools/backup/Strings*.resx`; the launcher and website have 19 in `src/Ui/Strings*.resx`. `node tools/checks/translations.mjs` (CI's `checks` job) checks that every file has the same keys and `{0}` placeholders; the launcher's translation tests (for `src/Ui`) also fail when a key keeps its English text in all 18 translations, so a new key must be translated, not copied.
+- `game_web_host` is in both the launcher's and the server's `settings.example.json` (`src/Launcher/`, `server/Server/`): change them together.
 - The backup tool's "What isn't saved?" dialog (resx keys `NotCovered_<n>`) mirrors the "What is not saved" section of `docs/backup.md`. Change both together.
 - The website's backup tool dialog (`src/Ui` resx keys `Backup.Step<n>` and `Backup.SmartScreen`; the dialog itself is offered only until the official servers closed) mirrors the backup tool's steps and quotes its `Public_Radio` and `Start` labels; `Backup.SmartScreen` is also the Download page's and the Help page's note for the launcher's Setup and matches README's "Windows protected your PC" step. `Restore.Rule1` quotes the backup tool's `Own_Radio` label ("My account", in English where the backup tool has no translation). Change them together.
 - The footer's credit "Hunter Resurgence © yinyin99" (`src/Ui/Shell/Footer.razor`) is the attribution README's AGPL-3.0 section 7(b) term requires. Never remove or reword it; a change to it changes README too.

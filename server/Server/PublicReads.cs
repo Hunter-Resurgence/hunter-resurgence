@@ -214,6 +214,7 @@ public sealed partial class State
 
     /// <summary>The signed-in website player's friends, `GET /account/friends`: `{friends: [{handle, online, avatar}], requests: [same], pending: [same]}`,
     /// each by handle (`requests` asked the account, `pending` were asked by it; only friends show `online`); `avatar` as <see cref="AvatarUrl"/>, on `site`.</summary>
+    // No time is stored for a friend request, so waiting requests cannot be listed oldest first.
     public JsonObject WebFriends(long account, string site)
     {
         var (friends, requests, pending) = Store.FriendsOf(account, LocalAccount);
@@ -546,10 +547,9 @@ public sealed partial class State
     public byte[] TrophiesReply(long account, bool content = false, int contentVersion = 0)
     {
         var rows = TrophyRows(account);
-        if (UnbuildableMount(contentVersion) is { } unbuildable)  // the editor could place it, and the next lodge reply would leave the slot out (<see cref="LodgesReply"/>)
-            for (var i = rows.Count - 1; i >= 0; i--)
-                if (rows[i] is JsonObject trophy && WireId(trophy["species"], "species") == unbuildable)
-                    rows.RemoveAt(i);
+        for (var i = rows.Count - 1; i >= 0; i--)  // the editor could place it, and the next lodge reply would leave the slot out (<see cref="LodgesReply"/>)
+            if (rows[i] is JsonObject trophy && Unshowable(trophy, Kin(trophy), contentVersion))
+                rows.RemoveAt(i);
         foreach (var row in rows.OfType<JsonObject>())
         {
             row.Remove(Facts.RawSpeciesKey);  // the placing list shows the species itself
@@ -624,7 +624,7 @@ public sealed partial class State
         var a = Account(account);
         return new JsonObject
         {
-            ["id"] = C(a["user_id"]), ["uuid"] = "", ["handle"] = C(a["handle"]), ["hostname"] = C(a["hostname"]) ?? Py.Str(a["handle"]).ToLowerInvariant(),
+            ["id"] = C(a["user_id"]), ["uuid"] = "", ["handle"] = C(a["handle"]), ["hostname"] = C(a["hostname"]),
             ["avatar"] = C(G(a, "avatar_url", "")), ["gender"] = C(G(a, "gender", 0)), ["locale"] = "", ["timezone"] = "",
             ["continent"] = "", ["country"] = "", ["hunterscore"] = C(G(a, "hunterscore", 0)),
             ["membershipType"] = "freeplay", ["membershipTitle"] = "Hunter", ["memberSince"] = 0,  // ponytail: no join date shown

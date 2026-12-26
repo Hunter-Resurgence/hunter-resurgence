@@ -388,7 +388,7 @@ public class CompetitionTests : StateTestBase
     {
         var context = new AssemblyLoadContext("another process", isCollectible: true);
         var server = context.LoadFromAssemblyPath(typeof(Store).Assembly.Location);
-        var store = Activator.CreateInstance(server.GetType(typeof(Store).FullName!)!, Db, null, false, false)!;
+        var store = Activator.CreateInstance(server.GetType(typeof(Store).FullName!)!, Db, null, false, false, null)!;
         var open = store.GetType().GetMethod("Open")!;
         using var con = (IDisposable)open.Invoke(store, [(long?)account])!;
         var db = con.GetType();

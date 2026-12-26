@@ -26,6 +26,7 @@
             @if (!bundle.Buyable && !Mode.Live) { <p class="own">@L["Store.MaxOwn"]</p> }
             @if (bundle.OwnedItems > 0 && bundle.OwnedItems == bundle.OfItems) { <p class="own">@L["Store.BundleAllOwned"]</p> }
             else if (bundle.OwnedItems > 0) { <p class="own">@(bundle.WasPrice > bundle.Price ? L["Store.BundleOwn", bundle.OwnedItems, bundle.OfItems, bundle.Price, bundle.WasPrice] : L["Store.BundleOwnCount", bundle.OwnedItems, bundle.OfItems])</p> }
+            <div class="tbl-scroll">
             <table class="tbl">
                 <thead><tr><th>@L["Store.Included"]</th>@if (!Mode.Live) { <th class="own">@L["Store.Own"]</th><th>@L["Store.OwnLimit"]</th> }<th>@L["Store.Value"]</th></tr></thead>
                 <tbody>
@@ -37,6 +38,7 @@
                     }
                 </tbody>
             </table>
+            </div>
             <p class="total">@L["Store.BundlePrice"] <b>@bundle.Price em$</b></p>
             @if (bundle.OwnedItems == 0) { <p class="total save">@L["Store.YouSave"] <b>@(bundle.Lines.Sum(l => l.Value) - bundle.Price) em$</b></p> }
         </article>

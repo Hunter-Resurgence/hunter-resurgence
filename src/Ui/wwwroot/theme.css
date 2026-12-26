@@ -198,6 +198,17 @@
 
 html { overflow-y: scroll; overflow-x: auto; }
 
+/* what a jump link, an address with #... and keyboard focus scroll to stays below the fixed bar (#2367). The height is the one after scrolling, also while the page is still at its top: the launcher's menu joins the bar then (two lines in a narrow window, in the longer languages) */
+html { scroll-padding-top: var(--h-covered, 0px); }
+html:has(header.bar.web, header.public) { --h-covered: var(--h-statusbar); }
+/* launcher: --h-scrolled is the bar with its menu, also for what sticks below it */
+html:has(header.bar:not(.web)) { --h-scrolled: calc(var(--h-statusbar) + 55px); --h-covered: var(--h-scrolled); }
+@media (max-width: 1099px) { html:has(header.bar:not(.web)) { --h-scrolled: calc(var(--h-statusbar) + 100px); } }
+/* website: DiscordPill hangs under the bar */
+@media (min-width: 900px) { html:has(header.bar.web):has(.discord-pill) { --h-covered: calc(var(--h-statusbar) + 19px); } }
+/* phones: the website's bar scrolls away with the page; only the signed-out visitor's stays */
+@media (max-width: 899px) { html:has(header.bar.web) { --h-covered: 0px; } }
+
 body {
     margin: 0;
     background: var(--bg-page);
@@ -254,7 +265,6 @@ a { transition: color var(--t-fast) var(--ease); }
 .hover-tint { position: relative; }
 .hover-tint::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: transparent; pointer-events: none; transition: background-color var(--t-fast) var(--ease); }
 .hover-tint:hover::after { background: var(--tint-2); }
-
 /* data table: one row line, a hover tint; cells are left aligned, .tbl-c centres every column but the first. Callers set widths and margins.
    :where keeps these rules weaker than any scoped override (theme.css loads after the scoped bundle, so equal specificity would win here). */
 .tbl { width: 100%; border-collapse: collapse; font-size: var(--fs-btn); color: var(--text-2); }
@@ -348,9 +358,10 @@ a { transition: color var(--t-fast) var(--ease); }
 /* the operator's picture in its slot (docs/images.md): contain never crops a picture of another shape */
 .asset-slot.has-image { border: 0; background: none; object-fit: contain; }
 
-/* scroll lock while a modal is open (old: html.openModal); the gutter keeps the room of the page's scrollbar, so the page behind does not widen and shift (#1661); the signup pages never have one */
+/* scroll lock while a modal is open (old: html.openModal); the gutter keeps the room of the page's scrollbar, so the page behind does not widen and shift (#1661); the signup pages never have one,
+   and the event window covers the whole width */
 html:has(dialog.modal[open]) { overflow: hidden; }
-html:has(dialog.modal[open]):not(:has(.su)) { scrollbar-gutter: stable; }
+html:has(dialog.modal[open]):not(:has(.su, .event.dialog-card)) { scrollbar-gutter: stable; }
 
 /* tooltip below the element: <a data-tip="text"> */
 [data-tip] { position: relative; }
@@ -476,3 +487,12 @@ html:has(.su) { overflow: hidden; }
 .su-dialog.tutorial select { justify-self: start; font-size: 12px; }
 .su-dialog.tutorial input[type=checkbox] { justify-self: start; margin: 0; }
 .su-dialog.tutorial .su-actions { margin-top: 14px; }
+
+/* a wide table on a phone (#1794): <div class="tbl-scroll"><table class="tbl">…</table></div>. The box scrolls sideways, the page never does, and each cell keeps one line, so the column cut at the edge shows there is more. From 900 px up the box does nothing. A table with fixed columns gives itself a min-width there */
+@media (max-width: 899px) {
+    .web .tbl-scroll { overflow-x: auto; }
+    /* :where: the website's class adds no weight, so a table's own style sheet can wrap its headers (the hunting board) */
+    :where(.web) .tbl-scroll th, :where(.web) .tbl-scroll td { white-space: nowrap; }
+    .web .tabs.main li { padding-block: 0; }
+    .web .tabs.main a { line-height: 44px; }
+}

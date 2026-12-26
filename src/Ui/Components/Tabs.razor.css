@@ -24,3 +24,9 @@
 .tabs.strip li.active a { padding: 9px 13px 9px; border: 1px solid #ccc; border-bottom: 0; background: #222; color: var(--text-1); }
 .tabs.main li { display: flex; align-items: center; }
 .tabs a.help { padding: 0 0 0 4px; color: var(--text-3); font-size: 18px; line-height: 28px; }
+
+/* phones (#1794): the small tabs, the pills and the help icon a thumb can hit (the main tabs: theme.css) */
+@media (max-width: 899px) {
+    .web .tabs.sub a, .web .tabs.pills a { line-height: 28px; }
+    .web .tabs a.help { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; }
+}
