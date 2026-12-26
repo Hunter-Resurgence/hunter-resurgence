@@ -173,14 +173,16 @@ public sealed partial class State
     }
 
     /// <summary>The item's name in the language for an inbox message.</summary>
-    string InboxItemName(string? lang, long id) => ItemInfo(id) is { } info ? Py.Str(ItemTexts.Name(lang, info)!) : $"item {id}";
+    // a definition of the install's (`item_id`, no `id`) has no text of any language here: only a correction of the English one applies to it
+    string InboxItemName(string? lang, long id) =>
+        ItemInfo(id) is { } info ? info["id"] is null ? ItemTexts.Shown("i", id, "name", Py.Str(info["name"])) : Py.Str(ItemTexts.Name(lang, info)!) : $"item {id}";
 
     /// <summary>The message the role bot posts in the paid forum post: it mentions the thread's owner and names the level and what was paid (the amounts of <see cref="BountyNotice"/>). Built from the level's name, numbers and catalogue names only, never from the issue's text;
     /// an `@` is dropped from the names, and the post's `allowed_mentions` lets only the owner be pinged anyway.</summary>
     internal string BountyThreadText(string owner, string level, Reward paid, IReadOnlyList<long> items)
     {
         static string Clean(string s) => s.Replace("@", "");
-        string Name(long id) => ItemInfo(id) is { } info ? Py.Str(info["name"]) : $"item {id}";
+        string Name(long id) => ItemInfo(id) is { } info ? ItemTexts.Shown("i", id, "name", Py.Str(info["name"])) : $"item {id}";
         var parts = new[] { paid.Gm > 0 ? $"{paid.Gm.ToString("N0", CultureInfo.InvariantCulture)} gm$" : null, paid.Em > 0 ? $"{paid.Em.ToString("N0", CultureInfo.InvariantCulture)} em$" : null }.OfType<string>()
             .Concat(items.GroupBy(i => i).Select(g => $"{g.Count()} x {Clean(Name(g.Key))}"));
         return $"<@{owner}> This report was rewarded: {string.Join(", ", parts)} ({Clean(level)}). Thank you!";

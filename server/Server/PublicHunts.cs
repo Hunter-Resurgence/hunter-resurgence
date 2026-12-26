@@ -33,7 +33,7 @@ public sealed partial class State
     string CollectableCategory(long type) =>
         Arr(G(application, "collectables", null)).OfType<JsonObject>().FirstOrDefault(c => TryKey(c["id"], out var k) && k == type)?["cat"] is { } n && Py.IsStr(n) ? ((string)n!).ToLowerInvariant() : "";
 
-    string ItemName(JsonNode? id) => Lookup(items, id)?["name"] is { } n && Py.IsStr(n) ? (string)n! : "";
+    string ItemName(JsonNode? id) => ItemTexts.ShownName(Lookup(items, id) as JsonObject) ?? "";
 
     Dictionary<long, string>? startNames;
 

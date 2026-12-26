@@ -133,7 +133,7 @@ public sealed partial class State
     public string BoardName(JsonNode? species) => Lookup(this.species, species)?["name"] is { } n && Py.IsStr(n) && (string)n! is { Length: > 0 } s ? s : "#" + Py.Str(species);
 
     /// <summary>The name of a weapon item ("" when unknown).</summary>
-    public string WeaponName(JsonNode? weapon) => Lookup(items, weapon)?["name"] is { } w && Py.IsStr(w) ? (string)w! : "";
+    public string WeaponName(JsonNode? weapon) => ItemTexts.ShownName(Lookup(items, weapon) as JsonObject) ?? "";
 
     // ---- the calls of the original's pages (Page_content/leaderboards_all, leaderboard_details, leaderboards_hall_of_fame, Leaderboard/current_personal), answered from the same boards
 

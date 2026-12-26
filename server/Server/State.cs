@@ -1872,7 +1872,7 @@ public sealed partial class State
                 var finishes = w.Finishes.Select(m => FinishText(item, Item(m), m));
                 return (JsonNode?)new JsonObject
                 {
-                    ["id"] = w.Item, ["name"] = C(item?["name"]) ?? "#" + w.Item, ["variation"] = C(item?["variationname"]), ["group"] = C(item?["subcat"]?["name"]),
+                    ["id"] = w.Item, ["name"] = (item is null ? null : ItemTexts.Name(null, item)) ?? "#" + w.Item, ["variation"] = item is null ? null : ItemTexts.Variant(null, item), ["group"] = C(item?["subcat"]?["name"]),
                     ["value"] = Skills.Value(w.Xp), ["finishes"] = new JsonArray([.. finishes.Select(f => (JsonNode?)f)]),
                 };
             })]),
@@ -1898,10 +1898,10 @@ public sealed partial class State
     }
 
     /// <summary>What the Skills tab lists under a weapon type for one of its other items: the finish alone when the item has the representative's name, else its name and its finish in parentheses.</summary>
-    static string FinishText(JsonObject? representative, JsonObject? item, long id)
+    string FinishText(JsonObject? representative, JsonObject? item, long id)
     {
-        var (name, finish) = (item?["name"] is { } n && Py.IsStr(n) ? (string)n! : "#" + id, item?["variationname"] is { } v && Py.IsStr(v) ? (string)v! : null);
-        var same = representative?["name"] is { } r && Py.IsStr(r) && NameWords((string)r!) == NameWords(name);
+        var (name, finish) = (ItemTexts.ShownName(item) ?? "#" + id, ItemTexts.ShownVariant(item));
+        var same = ItemTexts.ShownName(representative) is { } r && NameWords(r) == NameWords(name);
         return same ? finish ?? name : finish is null ? name : $"{name} ({finish})";
     }
 
@@ -1959,7 +1959,7 @@ public sealed partial class State
             var skills = new JsonArray([.. listed.Select(x => (JsonNode?)new JsonObject { ["skill"] = x.Skill, ["title"] = Words(x.Skill, ""), ["type"] = x.Type, ["level"] = x.Level })]);
             dogs.Add(new JsonObject
             {
-                ["id"] = Py.L(row["item_id"]), ["name"] = C(G(metadata, "dog_name", null)) ?? "", ["type"] = C(item["name"]), ["variation"] = C(G(item, "variationname", null)),
+                ["id"] = Py.L(row["item_id"]), ["name"] = C(G(metadata, "dog_name", null)) ?? "", ["type"] = ItemTexts.Name(null, item), ["variation"] = ItemTexts.Variant(null, item),
                 ["level"] = level, ["percent"] = percent, ["skills"] = skills, ["ribbons"] = ribbons,
             });
         }
@@ -3179,7 +3179,9 @@ public sealed partial class State
     Dictionary<long, string>? placeTexts;
 
     /// <summary>A start's own name: the catalogue's `name`, else the game's text for it (`locations_descr` of the connect, which the game's own screens read by location id); null with neither.</summary>
-    string? PlaceName(JsonObject l)
+    string? PlaceName(JsonObject l) => CataloguePlaceName(l) is { } name ? ItemTexts.Shown("l", Py.L(l["id"]), "name", name) : null;
+
+    string? CataloguePlaceName(JsonObject l)
     {
         if (Py.IsStr(l["name"]) && ((string)l["name"]!).Length > 0)
             return (string)l["name"]!;
@@ -3233,7 +3235,7 @@ public sealed partial class State
                     ["x"] = Percent(Py.D(l["pos"]!["x"]), left, right), ["y"] = Percent(Py.D(l["pos"]!["z"]), top, bottom),
                 };
                 if (kind == "lodge" && Py.IsStr(l["description"]) && ((string)l["description"]!).Length > 0)
-                    start["description"] = (string)l["description"]!;
+                    start["description"] = ItemTexts.Shown("l", Py.L(l["id"]), "desc", (string)l["description"]!);
                 return (JsonNode?)start;
             }).ToArray());
         }
@@ -3288,10 +3290,10 @@ public sealed partial class State
                 continue;
             if (!boxes.TryGetValue(reserve, out var box))
                 boxes[reserve] = box = MapBox(reserve, starts.GetValueOrDefault(reserve) ?? []);
-            var name = (items.GetValueOrDefault((long)r[1]) ?? installItems.GetValueOrDefault((long)r[1]))?["name"];
+            var name = ItemTexts.ShownName(items.GetValueOrDefault((long)r[1]) ?? installItems.GetValueOrDefault((long)r[1]));
             placed.Add(new JsonObject
             {
-                ["id"] = (long)r[0], ["reserve"] = reserve, ["kind"] = shown.Kind, ["name"] = Py.IsStr(name) && ((string)name!).Length > 0 ? (string)name! : shown.Word,
+                ["id"] = (long)r[0], ["reserve"] = reserve, ["kind"] = shown.Kind, ["name"] = name is { Length: > 0 } ? name : shown.Word,
                 ["x"] = Percent(Py.D(at["x"]) / 1000, box.Left, box.Right), ["y"] = Percent(Py.D(at["z"]) / 1000, box.Top, box.Bottom),  // millimetres stored
             });
         }
@@ -3440,6 +3442,8 @@ public sealed partial class State
             UpdateHunterscore(con, account);
         else if (events.OfType<JsonObject>().Any(e => HuntEvents.Any(k => Is(e["event"], k))))  // the open hunt's counts so far: the hunterscore and the profile's statistics follow each heartbeat
             UpdateHunterscore(con, account, closing: false);
+        foreach (var bought in updates.OfType<JsonObject>().Where(u => Is(u["update"], 10)))
+            ItemTexts.ApplyInfos(bought["items"]?["infos"], null);  // stored with the catalogue's texts, shown with the corrected English
         return Py.DumpBytes(new JsonObject { ["updates"] = updates, ["err"] = 0 }, utf8: true);  // the toasts' letters as they are: the game reads a \uXXXX escape as nothing (#1395)
     }
 
@@ -4027,7 +4031,7 @@ public sealed partial class State
         if (LoadKill(account, killId) is not { } k)
             return null;
         var sheet = k.Features is not null ? Scoring.SheetHtml((int)Py.L(k.Sp), k.Define, k.SpeciesName, k.Features, k.Weight, k.Gender) : null;
-        return Encoding.UTF8.GetBytes(ScorePage.Render(k.Kill, k.Handle, k.SpeciesName, k.Define.ToLowerInvariant(), k.ReserveName, items, locale, textures, sheet, k.Carcass));
+        return Encoding.UTF8.GetBytes(ScorePage.Render(k.Kill, k.Handle, k.SpeciesName, k.Define.ToLowerInvariant(), k.ReserveName, items, ItemTexts, locale, textures, sheet, k.Carcass));
     }
 
     /// <summary>What a kill's score sheet (the page and the website's JSON) is made of: the page's `killData`, the owner's handle, the species' name and define, the reserve's name (and its web number, null without one),

@@ -141,6 +141,16 @@ public static partial class ItemTextsTool
     {
         var english = MissionTexts.ReadFile(Path.Combine(dir, MissionTextsTool.English));
         List<string> problems = [];
+        try
+        {
+            foreach (var (key, text) in MissionTextsTool.ReadOrEmpty(Path.Combine(dir, "en.fix.json")))
+                if (!english.ContainsKey(key)) problems.Add($"en.fix {key}: no such text");
+                else if (MissionTextsTool.Blank(text)) problems.Add($"en.fix {key}: empty");
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            problems.Add($"en.fix: {e.Message}");  // the server would keep the catalogue's texts
+        }
         foreach (var lang in MissionTexts.Languages)
         {
             Dictionary<string, string> ours;
