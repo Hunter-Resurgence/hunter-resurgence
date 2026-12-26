@@ -64,7 +64,7 @@ Next time, press **Play** in Steam (or **Hunt now** on the website, or the Start
 - Player profiles with hunt history and score sheets, in the game and on the website (for signed-in players); avatars and profile header pictures you choose.
 - Friends and friend requests, messages (read only), wallet history.
 - News on the website and in the launcher, the number of hunters and games online, and a warning on every page and in the game before a planned downtime, so you can finish your hunt.
-- A Hunting statistics page with server-wide figures per reserve and species (gm$ per hour and per harvest; no player is named).
+- A Hunting statistics page: where hunting pays now per reserve and species, how it moved day by day and what each change did (no player is named).
 - Get your old profile back, change your name (with a cooldown), or delete your data.
 - Referral codes with rewards, and a one-time reward for linking your Discord account.
 - The launcher and the website in 19 languages. Game settings set the game's language, units and display mode, and how the pages show dates and times.

@@ -39,6 +39,27 @@ public sealed class MenuBarTests : UiContext
         Assert.Equal([l["Menu.Missions"].Value, l["Menu.Help"].Value], items);
     }
 
+    [Theory]
+    [InlineData("/competitions/170039", "Menu.Competitions")]
+    [InlineData("/leaderboards/score", "Menu.Leaderboards")]
+    public void TheRankingsListIsMarkedWithTheItemOfItsPage(string path, string item)
+    {
+        var l = Services.GetRequiredService<IStringLocalizer<Strings>>();
+        Assert.Equal([l[item].Value], ActiveItems(path, false));
+        var list = Render<MenuBar>(p => p.Add(m => m.SignedIn, true)).Find("ul.items .sub");
+        Assert.StartsWith(l["Menu.Rankings"].Value, list.QuerySelector("button.active")!.TextContent);
+        Assert.Equal(["/competitions", "/leaderboards"], list.QuerySelectorAll("a").Select(a => a.GetAttribute("href")));
+    }
+
+    [Theory]
+    [InlineData("/statistics?r=3", 1)]
+    [InlineData("/profile/Hunter01/statistics", 0)]  // a profile's tab, not the page
+    public void TheStatisticsItemIsMarkedOnItsOwnPageOnly(string path, int marked)
+    {
+        Assert.Equal(marked, ActiveItems(path, false).Count);
+        Assert.Empty(Render<MenuBar>(p => p.Add(m => m.SignedIn, true)).FindAll("ul.items .sub button.active"));
+    }
+
     [Fact]
     public void InTheLauncherTheRootMarksTheNewsItem()
     {
@@ -110,7 +131,7 @@ public sealed class MenuBarTests : UiContext
     {
         Services.GetRequiredService<HostMode>().Launcher = launcher;
         var cut = Render<MenuBar>();
-        Assert.Empty(cut.FindAll("a.store, a[href='/store'], a[href^='/missions'], a[href^='/leaderboards'], a[href^='/competitions']"));
+        Assert.Empty(cut.FindAll("a.store, a[href='/store'], a[href^='/missions'], a[href^='/leaderboards'], a[href^='/competitions'], a[href='/statistics'], .sub"));
         Assert.Empty(cut.FindAll(".hunt-now"));
         var hunt = Assert.Single(cut.FindAll("a.hunt"));
         Assert.Equal(("/download", "hunter-resurgence://open"), (hunt.GetAttribute("href"), hunt.GetAttribute("data-launch")));
