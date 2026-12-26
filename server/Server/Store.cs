@@ -823,10 +823,9 @@ public sealed class Store
     /// <summary>The data passes of every start, each in its own short transaction so that none holds the write lock a player's request waits for (#1199): the schema in <see cref="Migrate"/> is one short
     /// transaction, these are not part of it. Only the server's start runs them (`serve`: `upkeep`); an admin command opens the store without them.
     /// The edges that name the old user id of a restored zip or claim are moved to the account that holds it (a claim or restore made before the edges were resolved left them so); driven by those ids,
-    /// not by a scan of the friends table; idempotent. A feeder refilled before the refill rule existed gets its fields from its refill events (<see cref="Feeders.Backfill"/>); it only touches a feeder
-    /// whose last refill is newer than its start time.
-    /// Both run before the ports open, as a request before them would miss a friend or read a feeder's old fields. Nearly every start has nothing to move, so one query each says what there is
-    /// (a transaction for every restored id and every account was what these cost, #2102): an id no account has that an edge still names, and the accounts with a feeder a refill would change.</summary>
+    /// not by a scan of the friends table; idempotent.
+    /// It runs before the ports open, as a request before it would miss a friend. Nearly every start has nothing to move, so one query says what there is (a transaction for every restored id was what
+    /// it cost, #2102): the ids no account has that an edge still names.</summary>
     void Upkeep()
     {
         using var shared = Open();
@@ -839,18 +838,6 @@ public sealed class Store
             ReconnectFriends(con, (long)uid[0]);
             con.Commit();
         }
-        // The refills an earlier start has seen are not read again: found from all of them, account by account, this took most of a minute with a cold file cache (#2102). `schema_marks` 2102 keeps the last event row
-        // that was looked at. Every server new enough for this database applies the rule when it stores a refill, so none is left behind it after a rollback
-        var seen = (long)(shared.Scalar("SELECT last_event FROM schema_marks WHERE version = 2102") ?? 0L);
-        var last = (long)shared.UncheckedRows("SELECT COALESCE(MAX(id), 0) FROM events")[0][0];
-        foreach (var id in Feeders.Due(shared, seen))
-        {
-            using var con = Open(id);
-            con.Begin();
-            Feeders.Backfill(con);
-            con.Commit();
-        }
-        if (last != seen) shared.Exec("INSERT OR REPLACE INTO schema_marks VALUES (2102, ?, ?)", Now(), last);
     }
 
     /// <summary>A consistent copy of the whole database beside it (`VACUUM INTO`, file name `&lt;db&gt;.bak-&lt;UTC time&gt;`); returns its path.</summary>
@@ -1306,6 +1293,12 @@ public sealed class Store
             con.Script("ALTER TABLE accounts ADD COLUMN addons_off TEXT NOT NULL DEFAULT ''");
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'addons'")! == 0)
             con.Script("ALTER TABLE expeditions ADD COLUMN addons TEXT");
+        // #939, a finished migration: feeders refilled by event 23 before the refill rule kept their old fields, and get them from those events here, once, in the upgrade's own transaction. The rule shipped within
+        // schema 36 (server-1.42.2); every server from 37 on applies it in the transaction that stores the refill. Run at every start before (#2102); the one difference: a restore that puts back an older copy of a
+        // feeder is no longer brought up to date by the next start, only by its next refill
+        if (version is > 0 and < 37)
+            foreach (var r in con.Rows("SELECT id FROM accounts ORDER BY id"))
+                Feeders.Backfill(con.Sharing((long)r[0]));
         if (version < Version)
             con.Script($"PRAGMA user_version = {Version}");
         con.Commit();

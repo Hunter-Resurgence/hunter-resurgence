@@ -518,14 +518,17 @@ public static class ServerApp
                 if (o.Start is { } log) await log.Listened;  // the lines below follow the start's own in the log
                 using var hourly = new PeriodicTimer(o.PurgeEvery ?? TimeSpan.FromHours(1));
                 // one loop runs the start's purges and the timer's, so never two at once
-                foreach (var (name, purge) in new (string, Action)[] { ("old addresses", ClearAddresses), ("reports and deletion records", Purge), ("sessions, device keys, decisions", PurgeSessions) })
+                try
                 {
-                    if (stopping.IsCancellationRequested) return;
-                    var since = Stopwatch.GetTimestamp();
-                    purge();
-                    o.Start?.After(name, since);
+                    foreach (var (name, purge) in new (string, Action)[] { ("old addresses", ClearAddresses), ("reports and deletion records", Purge), ("sessions, device keys, decisions", PurgeSessions) })
+                    {
+                        if (stopping.IsCancellationRequested) return;
+                        var since = Stopwatch.GetTimestamp();
+                        purge();
+                        o.Start?.After(name, since);
+                    }
                 }
-                o.StartPurged?.Invoke();
+                finally { o.StartPurged?.Invoke(); }  // also when one threw: whoever waits for them goes on
                 try
                 {
                     for (var tick = 1; await hourly.WaitForNextTickAsync(stopping); tick++)

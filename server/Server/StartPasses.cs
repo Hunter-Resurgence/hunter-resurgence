@@ -74,6 +74,7 @@ public static class StartPasses
         }
         catch (Exception e)
         {
+            // the deploy's health check only sees the port open: a pass that fails at every start stays green, and this log line is the only sign
             Console.WriteLine($"start passes: stopped, they run again at the next start: {e}");  // the log review looks for this line
             Resurgence.ErrorReports.Capture(e, "start passes");
         }
