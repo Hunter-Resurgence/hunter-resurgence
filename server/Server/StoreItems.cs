@@ -321,13 +321,17 @@ public sealed partial class State
         !ReferenceEquals(Shop, catalogueShelf) && JsonNode.Parse(catalogue) is JsonObject parsed && Restock(parsed) ? Py.DumpBytes(parsed) : catalogue;
 
     // What each account's game was sent when it started. The game's own shop reads its prices in one place only, the connect reply's `ingame_store`, and a purchase from the game carries no price, so
-    // one that got dearer since is refused, not charged. A hunt or a tutorial started in a running game has a new session token of the same launch (Store.LaunchOf): the first connect of a launch counts;
-    // a game that sends no token is taken as started at each connect. The list is kept in `extras`, so it outlives a restart of the server.
+    // one that got dearer since is refused, not charged. A hunt or a tutorial started in a running game has a new session token of the same launch (Store.LaunchOf): the first connect of a launch counts.
+    // The lists of the last two launches are kept in `extras` (two games of one account can run), so they outlive a restart of the server; each purchase is judged by the list of its own launch.
+    // A session without a launch counts as its own launch (by the token's hash); a game without a token is taken as started at each connect and is not saved.
     sealed record Screen(string? Launch, Shelf? Shelf, Dictionary<long, (long Em, long Gm)> Rows);
 
-    readonly ConcurrentDictionary<long, Screen> onScreen = new();
+    readonly ConcurrentDictionary<long, Screen[]> onScreen = new();  // oldest first
 
-    const string ShownList = "ShownStore.json";
+    const int ScreensKept = 2;
+
+    /// <summary>The `extras` path of the saved lists. No part of a save: a backup zip cannot bring it in (Restorer).</summary>
+    internal const string ShownList = "ShownStore.json";
 
     /// <summary>The connect reply's `ingame_store`: the rows of the connect sample, and for an item `store_items` changed the price charged now (em$ and gm$, a sale taken off) or, when it is not for sale, no row
     /// (the game offers nothing without one). Without a change the sample's rows as they are. Notes what this account's game now shows.</summary>
@@ -358,29 +362,62 @@ public sealed partial class State
 
     void NoteShown(long account, string? session, Dictionary<long, (long Em, long Gm)> rows)
     {
-        var launch = session is null ? null : Store.LaunchOf(session) ?? session;
-        if (launch is not null && OnScreen(account)?.Launch == launch) return;
-        onScreen[account] = new(launch, Shop, rows);
-        var body = new JsonObject { ["launch"] = launch, ["rows"] = new JsonObject(rows.Select(r => KeyValuePair.Create(r.Key.ToString(CultureInfo.InvariantCulture), (JsonNode?)new JsonArray(r.Value.Em, r.Value.Gm)))) };
+        var launch = session is null ? null : Store.LaunchOf(session) ?? Store.Hash(session);  // never the token itself
+        var held = Screens(account);
+        if (launch is not null && held.Any(s => s.Launch == launch)) return;
+        Screen[] kept = [.. held.Where(s => s.Launch != launch).TakeLast(ScreensKept - 1), new(launch, Shop, rows)];
+        onScreen[account] = kept;
+        if (launch is null) return;
+        var body = new JsonObject
+        {
+            ["launches"] = new JsonArray([.. kept.Where(s => s.Launch is not null).Select(s => new JsonObject
+            {
+                ["launch"] = s.Launch,
+                ["rows"] = new JsonObject(s.Rows.Select(r => KeyValuePair.Create(r.Key.ToString(CultureInfo.InvariantCulture), (JsonNode?)new JsonArray(r.Value.Em, r.Value.Gm)))),
+            })]),
+        };
         using var con = Con(account);
         con.Exec("INSERT INTO extras (account_id, path, body) VALUES ($a, ?, ?) ON CONFLICT (account_id, path) DO UPDATE SET body = excluded.body", ShownList, body.ToJsonString());
     }
 
-    /// <summary>What the account's game was sent; after a restart of the server the saved list, without the store of that time.</summary>
-    Screen? OnScreen(long account)
+    /// <summary>What the account's games were sent; after a restart of the server the saved lists, without the stores of that time.</summary>
+    Screen[] Screens(long account)
     {
         if (onScreen.TryGetValue(account, out var held)) return held;
         using var con = Con(account);
-        if (con.Scalar("SELECT body FROM extras WHERE account_id = $a AND path = ?", ShownList) is not string body) return null;
-        var saved = JsonNode.Parse(body)!;
-        return onScreen.GetOrAdd(account, new Screen((string?)saved["launch"], null,
-            saved["rows"]!.AsObject().ToDictionary(r => long.Parse(r.Key, CultureInfo.InvariantCulture), r => (Py.L(r.Value![0]), Py.L(r.Value![1])))));
+        return onScreen.GetOrAdd(account, con.Scalar("SELECT body FROM extras WHERE account_id = $a AND path = ?", ShownList) is string body ? ReadScreens(body) : []);
     }
 
-    /// <summary>Whether the item costs more now than the account's game shows: by the list it was sent, else (not in the game's list) by the store it started with, today's sales on both.</summary>
-    bool DearerThanShown(long account, long itemId, string key)
+    /// <summary>The saved lists, or none when the text is not what <see cref="NoteShown"/> writes: the next connect writes it anew.</summary>
+    static Screen[] ReadScreens(string body)
     {
-        if (OnScreen(account) is not { } held || !items.TryGetValue(itemId, out var item)) return false;
+        try
+        {
+            if (JsonNode.Parse(body) is not JsonObject saved || saved["launches"] is not JsonArray launches) return [];
+            var screens = new List<Screen>();
+            foreach (var entry in launches)
+            {
+                if (entry is not JsonObject o || o["launch"] is not JsonValue l || !l.TryGetValue(out string? launch) || o["rows"] is not JsonObject rows) return [];
+                var read = new Dictionary<long, (long Em, long Gm)>();
+                foreach (var (key, value) in rows)
+                {
+                    if (!long.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var id) || value is not JsonArray { Count: 2 } pair
+                        || pair[0] is not JsonValue a || !a.TryGetValue(out long em) || pair[1] is not JsonValue b || !b.TryGetValue(out long gm)) return [];
+                    read[id] = (em, gm);
+                }
+                screens.Add(new(launch, null, read));
+            }
+            return [.. screens.TakeLast(ScreensKept)];
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or ArgumentException) { return []; }  // no JSON, or a key twice
+    }
+
+    /// <summary>Whether the item costs more now than the buying game shows: by the list its <paramref name="launch"/> was sent, else (not in the game's list) by the store it started with, today's sales on both.
+    /// A launch without a list of its own has seen none. A purchase that names no launch is judged by the latest list.</summary>
+    bool DearerThanShown(long account, string? launch, long itemId, string key)
+    {
+        var screens = Screens(account);
+        if ((launch is null ? screens.LastOrDefault() : screens.LastOrDefault(s => s.Launch == launch)) is not { } held || !items.TryGetValue(itemId, out var item)) return false;
         if (held.Rows.TryGetValue(itemId, out var row)) return Price(item, key) > (key == "price" ? row.Em : row.Gm);
         return held.Shelf is { } shelf && shelf != Shop && shelf.Items.TryGetValue(itemId, out var was) && Price(item, key) > Price(was, key);
     }

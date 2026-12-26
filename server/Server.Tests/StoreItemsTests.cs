@@ -263,6 +263,71 @@ public class StoreItemsTests : StateTestBase
         Assert.Equal(150, GameBuy(9001));
     }
 
+    string? SavedList()
+    {
+        using var con = state.Store.Open(ME);
+        return con.Scalar("SELECT body FROM extras WHERE account_id = $a AND path = 'ShownStore.json'") as string;
+    }
+
+    double? GameBuyFrom(string launch, int id) =>
+        Reply(state.BuyReply(ME, Encoding.ASCII.GetBytes($"item_id={id}&wallet=gold&add_to_backpack=false"), launch))["price"]?.GetValue<double>();
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("x")]
+    [InlineData("null")]
+    [InlineData("5")]
+    [InlineData("[]")]
+    [InlineData("{}")]
+    [InlineData("""{"launches": [""")]
+    [InlineData("""{"launches": {}}""")]
+    [InlineData("""{"launches": [5]}""")]
+    [InlineData("""{"launches": [{"rows": {}}]}""")]
+    [InlineData("""{"launches": [{"launch": 5, "rows": {}}]}""")]
+    [InlineData("""{"launches": [{"launch": "a"}]}""")]
+    [InlineData("""{"launches": [{"launch": "a", "rows": []}]}""")]
+    [InlineData("""{"launches": [{"launch": "a", "rows": {"x": [1, 1]}}]}""")]
+    [InlineData("""{"launches": [{"launch": "a", "rows": {"9001": 1}}]}""")]
+    [InlineData("""{"launches": [{"launch": "a", "rows": {"9001": [1]}}]}""")]
+    [InlineData("""{"launches": [{"launch": "a", "rows": {"9001": ["1", 1]}}]}""")]
+    [InlineData("""{"launches": [{"launch": "a", "rows": {"9001": [1, 1.5]}}]}""")]
+    [InlineData("""{"launches": [{"launch": "a", "rows": {"9001": [1, 1], "9001": [1, 1]}}]}""")]
+    public void ASavedListThatCannotBeReadCountsAsNoneAndTheNextConnectWritesItAnew(string saved)
+    {
+        WithGameShop();
+        using (var con = state.Store.Open(ME))
+            con.Exec("INSERT INTO extras (account_id, path, body) VALUES ($a, 'ShownStore.json', ?)", saved);
+        Assert.Equal(100, GameBuy(9001));
+        var launch = Store.NewLaunch();
+        GameShopSent(launch);
+        Assert.Contains($"\"launch\":\"{launch}\"", SavedList());
+    }
+
+    [Fact]
+    public void EachOfTwoRunningGamesIsJudgedByWhatItWasSent()
+    {
+        var (first, second) = (Store.NewLaunch(), Store.NewLaunch());
+        WithGameShop();
+        GameShopSent(first);
+        Set("""{"items": {"9001": {"em": 150}}}""");
+        GameShopSent(second);
+        Assert.Null(GameBuyFrom(first, 9001));
+        Assert.Equal(150, GameBuyFrom(second, 9001));
+        WithGameShop();  // the server started again
+        Set("""{"items": {"9001": {"em": 150}}}""");
+        Assert.Null(GameBuyFrom(first, 9001));
+        GameShopSent(Store.NewLaunch());  // the third: the first one's list is dropped, as if it had seen none
+        Assert.Equal(150, GameBuyFrom(first, 9001));
+    }
+
+    [Fact]
+    public void ASessionWithoutALaunchIsSavedByItsHashOnly()
+    {
+        WithGameShop();
+        state.ConnectReply(ME, "a-session-token");
+        Assert.DoesNotContain("a-session-token", SavedList());
+    }
+
     [Fact]
     public void TheReportSaysWhichBundlePriceStaysForAChangedItem() =>
         Assert.Contains("  in bundle 9 \"Test Pack\", whose price stays 400 em$", state.StoreItemsReport(Json("""{"items": {"9001": {"em": 90}}}""")));

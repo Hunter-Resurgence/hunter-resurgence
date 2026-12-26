@@ -138,7 +138,7 @@ public static class GameApi
                .WithName("MoveItems").WithSummary("Move inventory items between slots, clone ammunition stacks")
                .WithDescription("Reply `null`, or `{placeholder: new guid}` (a number) for the stacks cloned by this request: a full box of an owned ammunition per placeholder, with unlimited ammunition on. Plain HTTP in the client.")
                .Body<MoveMultiple2Form>(Form).Produces(200, contentType: "application/json");
-            api.MapExactPost(game, BUY, r => Own(game, r, a => WriteLimited(s, a, State.Write.Store) is { } limited ? limited : new(200, JsonAnyOrigin(), s.BuyReply(a, r.Body), "state")))
+            api.MapExactPost(game, BUY, r => Own(game, r, (a, under) => WriteLimited(s, a, State.Write.Store) is { } limited ? limited : new(200, JsonAnyOrigin(), s.BuyReply(a, r.Body, s.Store.LaunchOf(under)), "state")))
                .WithName("Buy").WithSummary("Buy a catalogue item")
                .WithDescription("Charges now (the store's price: the catalogue's or `store_items`', or the sale price while a `store_sales` sale of the operator applies, rounded half up, as the "
                                 + "store shows it); the items (`update: 10`) and the new balance (`update: 15`) come with the "
@@ -156,7 +156,7 @@ public static class GameApi
                .WithDescription("`[{item_id, percentage, start_ts, end_ts}]`: the items on sale in em$ now under the operator's `store_sales` (docs/server.md#store-sales), which the game's store takes off today's prices; `[]` without a sale. "
                                 + "A gm$ sale is not in it (the original's discounts are em$ only).")
                .Produces(200, contentType: "application/json");
-            api.MapExactPost(game, REFILL_BARREL, r => !s.Online ? null : Own(game, r, a => WriteLimited(s, a, State.Write.Store) is { } limited ? limited : new(200, JsonAnyOrigin(), s.RefillBarrelReply(a, r.Body), "state"), WithJsonToken(r)))
+            api.MapExactPost(game, REFILL_BARREL, r => !s.Online ? null : Own(game, r, (a, under) => WriteLimited(s, a, State.Write.Store) is { } limited ? limited : new(200, JsonAnyOrigin(), s.RefillBarrelReply(a, r.Body, launch: s.Store.LaunchOf(under)), "state"), WithJsonToken(r)))
                .WithName("RefillBarrel").WithSummary("Fill a placed feeder with the bait the account owns (the Bait Sites page's Refill)")
                .WithDescription("Moves bait of the feeder's kind into it up to `max_amount` (at most 50) and restarts its timers (docs/server.md, \"Bait feeders\"). Paid with a refill pack (`pack`, one use) or the refill service's em$ (`gold`) or gm$ (`silver`) price. "
                                 + "`{price, success: true, metadata}` with the feeder's new fields, or `{\"success\": false}`.")

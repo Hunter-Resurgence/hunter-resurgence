@@ -33,7 +33,7 @@ public sealed partial class State
     /// `{"success": false}` for that, for a request that is not valid, a feeder that is not the account's, no bait (and none bought) or room, no pack, an unknown service, a bait that is not sold in the currency, over the bait's own limit or too little currency: nothing changes.</summary>
     // A paid refill also using up the account's own bait is no double charge: the original's Refill was enabled only with bait in the inventory, and its recorded refill moved the held stock
     // into the barrel. `price` 0 for a pack is this server's choice: the original's reply for a pack is not known.
-    public byte[] RefillBarrelReply(long account, byte[] body, bool buyBait = false, long? maxBaitPrice = null, bool website = false, long? maxPrice = null)
+    public byte[] RefillBarrelReply(long account, byte[] body, bool buyBait = false, long? maxBaitPrice = null, bool website = false, long? maxPrice = null, string? launch = null)
     {
         using var pin = PinNow();
         JsonObject? request;
@@ -72,7 +72,7 @@ public sealed partial class State
                 return BUY_FAILED;
             var (wallet, key) = WALLETS[currency == "gold" ? "GOLD" : "SILVER"];
             // the game's request names no price: a service dearer than in the store it started with is refused, as for a purchase (BuyReply)
-            if (!Sellable(service, key) || !website && DearerThanShown(account, RefillService, key))
+            if (!Sellable(service, key) || !website && DearerThanShown(account, launch, RefillService, key))
                 return BUY_FAILED;
             if ((price = Price(service, key)) > maxPrice)  // the website's page showed less
                 return REFILL_ROSE;

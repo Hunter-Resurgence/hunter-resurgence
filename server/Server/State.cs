@@ -2909,7 +2909,7 @@ public sealed partial class State
     /// <summary>Inventory/buy item_id, wallet and amount: charge now, see <see cref="Charge"/>. The website sends `GOLD`/`SILVER` and an amount; the game sends `gold`/`silver`, no amount (one)
     /// and `add_to_backpack` flags, which are ignored. The request names no price: an item dearer than in the store the account's game started with is refused (<see cref="DearerThanShown"/>).</summary>
     // The game uses this for the salesman's pose packs and the contextual help's offers. Unlike POST /account/buy it also sells a hidden item.
-    public byte[] BuyReply(long account, byte[] formBody)
+    public byte[] BuyReply(long account, byte[] formBody, string? launch = null)
     {
         using var pin = PinNow();
         var form = Py.ParseQs(Encoding.UTF8.GetString(formBody), keepBlank: true);
@@ -2919,7 +2919,7 @@ public sealed partial class State
         // an item without a gm$ price is not given away: only an em$ price may be 0 (the free ammunition licence)
         if (!(Py.Truthy(item) && currency is not null && Sellable(item!, key) && (key == "price" || Listed(item!, key) > 0)
               && int.TryParse(amount, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n is >= 1 and <= MaxBuyAmount)
-            || DearerThanShown(account, Py.L(item!["id"]), key))
+            || DearerThanShown(account, launch, Py.L(item!["id"]), key))
             return BUY_FAILED;
         var price = Price(item!, key) * n;
         return Charge(account, currency, price, Enumerable.Repeat(Py.L(item!["id"]), n)).Balance is null

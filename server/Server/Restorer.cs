@@ -622,6 +622,7 @@ public static class Restorer
         if (keptLodges is not null) state.KeepLodges(con, keptLodges);  // after the restored lodges and trophies: a kept lodge never holds what the restore took
         foreach (var (path, body) in m.Extras)
         {
+            if (path == State.ShownList) continue;  // the server's own note of what a running game shows, no part of a save
             personal += Strip(body);
             if (filled is null) PlayerRows.SetExtra(con, path, body);
             else if (PlayerRows.AddExtra(con, path, body)) filled.Add(path);
