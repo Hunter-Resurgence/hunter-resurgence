@@ -23,7 +23,9 @@
 .items .sub button.active, .items .sub:hover button { color: var(--accent); }
 .items .sub button ::deep .icon { color: inherit; font-size: 13px; letter-spacing: 0; vertical-align: -1px; }
 .items .sub ul { visibility: hidden; opacity: 0; transform: translateY(-4px); position: absolute; top: 100%; inset-inline-start: -14px; z-index: 200; min-width: 200px; margin: 0; padding: 5px 0; list-style: none; background: var(--surface-4); border-radius: var(--r-2); box-shadow: 0 5px 14px rgba(0, 0, 0, .6); line-height: 40px; transition: opacity var(--t-base) var(--ease), transform var(--t-base) var(--ease), visibility var(--t-base); }
-.items .sub:hover ul, .items .sub:focus-within ul { visibility: visible; opacity: 1; transform: none; }
+/* not :focus-within: a link clicked with the mouse keeps the focus, and the list would stay over the next page */
+.items .sub:hover ul, .items .sub button:focus + ul { visibility: visible; opacity: 1; transform: none; }
+.items .sub:has(:focus-visible) ul { visibility: visible; opacity: 1; transform: none; }
 .items .sub ul li { margin: 0; }
 .items .sub ul a { display: block; padding: 0 14px; }
 .items .sub ul a:focus-visible { outline-offset: -2px; }

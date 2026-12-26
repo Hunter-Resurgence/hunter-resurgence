@@ -37,7 +37,7 @@
         }
         @if (SignedIn)
         {
-            @* the list opens on hover and while the focus is in it, like Hunt now's, so it needs no circuit; the narrow website always shows it *@
+            @* the list opens on hover, on the button's focus (a tap) and while the keyboard's focus is inside, so it needs no circuit; the narrow website always shows it *@
             <li class="sub">
                 <button type="button" class="@(Active("competitions") ?? Active("leaderboards"))">@L["Menu.Rankings"] <Icon Name="chevron-down" /></button>
                 <ul>
