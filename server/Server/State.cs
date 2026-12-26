@@ -1868,7 +1868,7 @@ public sealed partial class State
     List<(long Item, double Xp, List<long> Finishes)> ShownWeaponSkills(Db con)
     {
         var owned = con.Rows("SELECT DISTINCT item_id FROM items WHERE account_id = $a").Select(r => Convert.ToInt64(r[0])).ToHashSet();
-        bool StillExists(long id) => items.ContainsKey(id) || owned.Contains(id);
+        bool Shown(long id) => items.ContainsKey(id) || owned.Contains(id);
         var rows = con.Rows("SELECT key, xp FROM skills WHERE account_id = $a AND kind = 'weapon'").Select(r => (Item: Convert.ToInt64(r[0]), Xp: Convert.ToDouble(r[1])));
         var listed = new List<(long, double, List<long>)>();
         foreach (var (key, xp) in WeaponTypes(rows))
