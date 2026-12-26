@@ -1683,7 +1683,7 @@ public sealed class Store
     /// `held_accounts`, `held_notes`, `held_profiles` and `locked_accounts` (until the operator lifts them); `discord_rewards` and `bug_bounty_paid` (keyed hashes, the account cleared, so nothing is paid twice);
     /// `referral_steam` (Steam id and time, so no second entry); `competition_prizes` and `photo_versions` (no Steam id or name); a banned account's `account_ips` rows (under the negative id, until the ban ends);
     /// the anti-cheat decisions' keyed values (`attestation_keep_days`); a trophy shot taken of another member's kill (that member's photo, only `taker` is cleared).
-    /// The delete dialog's texts (`Restore.Delete.*`, `Data.Keep.*`) tell the player: a new record that survives needs its sentence there, in every language.</summary>
+    /// The restore page's delete box (`Restore.Delete.*` and `Data.Delete.Records`, which the privacy page shows too) tells the player: a new record that survives needs its words there, in every language.</summary>
     public void DeleteAccount(long id, long? at = null)
     {
         using var con = Open();
@@ -2528,7 +2528,7 @@ public sealed class Store
     }
 
     /// <summary>Days an address is kept: a hunt's (`expeditions.ip`; its country and network stay with the hunt) and an account's (`account_ips`), except for an account that is banned (a ban that lasts), locked or held.
-    /// A public promise depends on it: the privacy text (`Data.Keep.Text`) says connection data is gone after at most three months, and an address stays up to about 22 days with working backups (14 in the database
+    /// A public promise depends on it: the privacy text (`Data.Keep.Text`) says IP addresses are gone three months at most after their last use, and an address stays up to about 22 days with working backups (14 in the database
     /// and 8 in the bucket; about 21 without the bucket, with seven daily copies). Before raising this or the days a backup stays, check that sum and the text.</summary>
     public const int IpDays = 14;
 
