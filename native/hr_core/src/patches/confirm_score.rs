@@ -4,6 +4,7 @@ use crate::game::{Game, Outcome, check_all, h};
 /// Every page tells the game when it has finished loading, and the game queues that as a command no code handles. The one byte that names this command is changed to the number of the game's own command that arms the push of the confirm kill score,
 /// so every page's end of load arms the push and the loaded confirm kill page gets the score. The byte is not part of any relocated address.
 /// Every value is checked before anything is written; on any other exe or any other value nothing is written.
+/// Safe at the end of every page's load: only the score's push reads the flag, which stays set until the game next opens the confirm kill page or one of two others that clear it, and a page that has the score draws it the same way again.
 #[derive(Debug, Clone, Copy)]
 pub struct ConfirmScore {
     pub site: u32,

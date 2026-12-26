@@ -3,6 +3,7 @@ use crate::game::{Game, Outcome, check_all, d, h};
 /// In a multiplayer game a guest's retrieving dog read the answer of its previous retrieve, as nothing clears the dog's answer field between two retrieves.
 /// The one call where the game asks the host that question is pointed at a 15-byte routine that clears the field (the dog in `esi`) and jumps to the game's own function, which sees the registers and the stack a direct call would leave.
 /// Every value is checked before anything is written; on any other value nothing is written.
+/// Seen as: after a refused pick-up the next retrieve failed right at the bird; after a yes the dog could take a bird the host's dog already held. Only the dog owner's game needs the fix.
 #[derive(Debug, Clone, Copy)]
 pub struct DogAnswer {
     /// Offset from the image base of the call to the game's function that sends the question: only its 4-byte target is changed.
@@ -34,6 +35,8 @@ impl DogAnswer {
     pub const SIZE: usize = 15;
 
     /// mov dword ptr [esi+172], 0; jmp the function.
+    /// 0 is the game's "no answer yet", so the dog waits at the bird for the host's answer (one that leaves meanwhile leaves it waiting until its owner's next command).
+    /// Cleared before the question goes out, not after: the host's own dog is answered inside that call.
     pub fn code(&self, image: u32, page: u32) -> Vec<u8> {
         let mut c = h("C786AC000000 00000000 E9");
         c.extend(d(image

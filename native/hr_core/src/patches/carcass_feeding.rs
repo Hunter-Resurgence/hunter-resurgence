@@ -5,6 +5,7 @@ use crate::game::{Game, Outcome, check_all, d, h};
 /// The same six bytes at each place (load the species number, make it an id, compare it with the wolf's) are replaced by a call to one routine in a page of the game's memory, which does the same and also answers "equal"
 /// for the wolverine. For every other species the registers and flags stay as they were. The routine holds no address, so it is the same for any base.
 /// Every place is checked before anything is written; on any other exe or any other value nothing is written.
+/// Only carcasses the game placed itself are food for scavengers, not an animal a player killed.
 #[derive(Debug, Clone, Copy)]
 pub struct CarcassFeeding {
     pub sites: [u32; 4],

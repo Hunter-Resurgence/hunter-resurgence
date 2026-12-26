@@ -4,6 +4,7 @@ use crate::game::{Game, Outcome, check_all, d, h, rel};
 /// Points the call that gives the bow the ammunition's properties, and the call that makes the flying arrow's model, at two small functions in one page:
 /// with a Cupid arrow on the Modern or Carbon recurve bow they hand the game the normal recurve arrow's model. Every other bow and arrow passes through, and only the drawn model changes.
 /// Another player's flying arrow carries no bow, so it keeps the Cupid model. Nothing is written unless every check passed.
+/// A Cupid arrow is lighter than a normal one, so on these bows the same aim need not give the same hit. Another player's is drawn as the normal arrow while on the bow.
 pub struct CupidArrow {
     /// Offset from the image base of the call that reads the properties for the arrow on the bow.
     pub bow: u32,

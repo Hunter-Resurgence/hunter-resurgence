@@ -14,6 +14,7 @@ impl LodgeFar {
     pub const KNOWN: Self = Self {
         writes: &[
             // the way out: the short jump over the unloading (when not farther) is always taken
+            // the price: right after a far player leaves, the ground shows low detail until he moves a little
             (3428422, "EB 0D"),
             // the way in: the jump over the first move (when not farther) is always taken, and one nop
             (3429635, "E9 BE 00 00 00 90"),
