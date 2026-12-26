@@ -489,7 +489,7 @@ public class FeederTests : StateTestBase
         Place(O(Broken));
         Stock(units: 0, amount: 1000);
         var before = Snapshot();
-        Eq("""{"success": false}""", Reply(Refill("silver", max: 20, buy: true, cost: 509)));
+        Eq("""{"success": false, "status": "price_changed"}""", Reply(Refill("silver", max: 20, buy: true, cost: 509)));
         Assert.Equal(before, Snapshot());
         var reply = Reply(Refill("silver", max: 20, buy: true, cost: 510));  // the cost it showed is what it is now
         Eq("[85.0, 510.0, true]", T(reply["price"], reply["bait_price"], reply["success"]));
@@ -541,7 +541,7 @@ public class FeederTests : StateTestBase
         Place(O(Broken));
         Stock(units: 0, amount: 1000);
         var before = Snapshot();
-        Eq("""{"success": false}""", Reply(Refill("silver", max: 20, buy: true, cost: 254)));  // the sale is 255
+        Eq("""{"success": false, "status": "price_changed"}""", Reply(Refill("silver", max: 20, buy: true, cost: 254)));  // the sale is 255
         Assert.Equal(before, Snapshot());
         var reply = Reply(Refill("silver", max: 20, buy: true, cost: 255));
         Eq("[85.0, 255.0, true]", T(reply["price"], reply["bait_price"], reply["success"]));
