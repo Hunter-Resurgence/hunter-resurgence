@@ -352,8 +352,8 @@ public class ItemTextTests : StateTestBase
         {
             var catalogue = JsonNode.Parse(Catalogue)!.AsObject();
             catalogue["species"] = JsonNode.Parse("""[{"id": 1, "name": "Test Deer"}]""");
-            catalogue["reserves"] = JsonNode.Parse("""[{"id": 1, "name": "Test Valley"}]""");
-            catalogue["locations"] = JsonNode.Parse("""[{"id": 101, "name": "Old Mill", "description": "A lodge.", "type": "LODGE", "reserve": 1, "pos": {"x": 0, "y": 0, "z": 0}}]""");
+            catalogue["reserves"] = JsonNode.Parse("""[{"id": 2, "name": "Test Valley"}]""");
+            catalogue["locations"] = JsonNode.Parse("""[{"id": 101, "name": "Old Mill", "description": "A lodge.", "type": "LODGE", "reserve": 2, "pos": {"x": 0, "y": 0, "z": 0}}]""");
             catalogue["missions"] = JsonNode.Parse("""[{"id": 1, "title": "First", "objectives": [{"id": 1, "title": "Harvest a Test Deer with the Test Rifle"}]}]""");
             return catalogue.ToJsonString();
         }
@@ -423,14 +423,31 @@ public class ItemTextTests : StateTestBase
         var (plain, corrected) = (Corrected(ItemTexts.None), Corrected(Fixed));
         Assert.Equal(plain.MissionCoverage(rules: true), corrected.MissionCoverage(rules: true));  // the reading of the objective that names the rifle, and the coverage
         Assert.Equal(StartPasses.Stamp(plain, null, "s"), StartPasses.Stamp(corrected, null, "s"));
-        Assert.Equal(Py.Dumps(plain.WebBuy(ME, 9001, false, 1)), Py.Dumps(corrected.WebBuy(ME, 9001, false, 1)));  // the same price taken
-        string Stored(State of)
+        foreach (var of in new[] { plain, corrected })
         {
+            Assert.NotNull(of.WebBuy(ME, 9001, false, 1));
             using var con = of.Store.Open(ME);
-            return string.Join("\n", con.Rows("SELECT summary || ' ' || amount FROM wallet_log WHERE account_id = $a UNION ALL SELECT body FROM pending WHERE account_id = $a").Select(r => (string)r[0]))
-                .Split("\"guid\"")[0];
+            // what is stored keeps the catalogue's texts: the update queued for the running game, and the sale's wallet row
+            Assert.Contains("\"name\": \"Test Rifle\"", (string)con.Scalar("SELECT body FROM pending WHERE account_id = $a AND json_extract(body, '$.update') = 10")!);
+            Assert.Equal("", of.WebSell(ME, (long)con.Scalar("SELECT guid FROM items WHERE account_id = $a AND item_id = 9001")!).Why);
+            Assert.Equal("Sold: Test Rifle", (string)con.Scalar("SELECT summary FROM wallet_log WHERE account_id = $a ORDER BY rowid DESC LIMIT 1")!);
         }
-        Assert.Equal(Stored(plain), Stored(corrected));  // and what is stored keeps the catalogue's texts
+        Assert.Equal(Py.Dumps(plain.WebBuy(ME, 9002, false, 1)), Py.Dumps(corrected.WebBuy(ME, 9002, false, 1)));  // the same price taken
+    }
+
+    [Fact]
+    public void TestAHuntsLodgeAndAHarvestCardFollowTextsLoadedAgain()
+    {
+        state = Corrected(ItemTexts.None);
+        state.NoteLaunch(ME, "start=101&reserve=2"u8.ToArray());
+        string Lodge() => (string)state.PublicHunts(ME, 1)["rows"]![0]!["lodge"]!;
+        Assert.Equal("Old Mill", Lodge());
+        state.ItemTexts = Fixed;
+        Assert.Equal("Mended Mill", Lodge());
+        state.ItemTexts = ItemTexts.None;
+        Assert.Equal("Old Mill", Lodge());
+        Assert.Equal("", ItemTexts.None.CorrectionsStamp);
+        Assert.NotEqual("", Fixed.CorrectionsStamp);
     }
 
     [Theory]

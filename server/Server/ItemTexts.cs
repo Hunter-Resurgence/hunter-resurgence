@@ -11,8 +11,14 @@ namespace Resurgence.Server;
 
 public sealed class ItemTexts(MissionTexts texts, Dictionary<string, string>? english = null)
 {
-    // `en.fix.json` without its empty texts; null when it corrects nothing
-    readonly Dictionary<string, string>? corrections = english?.Where(t => t.Value.Length > 0).ToDictionary() is { Count: > 0 } kept ? kept : null;
+    // `en.fix.json` without its blank texts; null when it corrects nothing
+    readonly Dictionary<string, string>? corrections = english?.Where(t => !string.IsNullOrWhiteSpace(t.Value)).ToDictionary() is { Count: > 0 } kept ? kept : null;
+
+    string? stamp;
+
+    /// <summary>The same for equal corrections in every run of the server, "" without any: part of what a drawn picture that shows item names is made of.</summary>
+    public string CorrectionsStamp => stamp ??= corrections is null ? "" : Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(
+        System.Text.Encoding.UTF8.GetBytes(string.Concat(corrections.OrderBy(t => t.Key, StringComparer.Ordinal).Select(t => $"{t.Key}\0{t.Value}\0")))))[..16];
 
     /// <summary>Whether there is any correction of an English text.</summary>
     public bool Corrects => corrections is not null;
@@ -80,6 +86,9 @@ public sealed class ItemTexts(MissionTexts texts, Dictionary<string, string>? en
 
     /// <summary>A species' name in the language (key `s&lt;species id&gt;.name`), else <paramref name="english"/>.</summary>
     public string Species(string? lang, long id, string english) => Text(lang, $"s{id}.name", english);
+
+    /// <summary>An item's name in the language (key `i&lt;item id&gt;.name`), else <paramref name="english"/>: for a definition that has no `id` to read the key from.</summary>
+    public string ItemName(string? lang, long id, string english) => Text(lang, $"i{id}.name", english);
 
     /// <summary>A reserve's name in the language (key `r&lt;reserve id&gt;.name`), else <paramref name="english"/>.</summary>
     public string Reserve(string? lang, long id, string english) => Text(lang, $"r{id}.name", english);

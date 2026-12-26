@@ -173,9 +173,7 @@ public sealed partial class State
     }
 
     /// <summary>The item's name in the language for an inbox message.</summary>
-    // a definition of the install's (`item_id`, no `id`) has no text of any language here: only a correction of the English one applies to it
-    string InboxItemName(string? lang, long id) =>
-        ItemInfo(id) is { } info ? info["id"] is null ? ItemTexts.Shown("i", id, "name", Py.Str(info["name"])) : Py.Str(ItemTexts.Name(lang, info)!) : $"item {id}";
+    string InboxItemName(string? lang, long id) => ItemInfo(id) is { } info ? ItemTexts.ItemName(lang, id, Py.Str(info["name"])) : $"item {id}";
 
     /// <summary>The message the role bot posts in the paid forum post: it mentions the thread's owner and names the level and what was paid (the amounts of <see cref="BountyNotice"/>). Built from the level's name, numbers and catalogue names only, never from the issue's text;
     /// an `@` is dropped from the names, and the post's `allowed_mentions` lets only the owner be pinged anyway.</summary>

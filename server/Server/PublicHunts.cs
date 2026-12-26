@@ -35,16 +35,17 @@ public sealed partial class State
 
     string ItemName(JsonNode? id) => ItemTexts.ShownName(Lookup(items, id) as JsonObject) ?? "";
 
-    Dictionary<long, string>? startNames;
+    // per texts: a set loaded again (GmBonusWatch) names the lodges anew
+    readonly System.Runtime.CompilerServices.ConditionalWeakTable<ItemTexts, Dictionary<long, string>> startNames = [];
 
     /// <summary>Puts a hunt's start on <paramref name="o"/> as `lodge`, the name of the start as the launcher's map calls it (<see cref="LaunchCatalogue"/>); "" for no start and for a hunt started at a placed tent
     /// (<paramref name="tent"/>: it is recorded at the reserve's first lodge), and "" with `lodgeUnknown` true for a place the catalogue does not list (an older launcher shows the "" as before).</summary>
     void SetStart(JsonObject o, JsonNode? locationId, bool tent)
     {
-        startNames ??= new(LaunchCatalogue()["reserves"]!.AsArray().SelectMany(r => r!["starts"]!.AsArray())
-            .Select(s => KeyValuePair.Create((long)s!["id"]!, (string)s["name"]!)).DistinctBy(p => p.Key));
-        var listed = !tent && TryKey(locationId, out var id) && startNames.TryGetValue(id, out _);
-        o["lodge"] = listed ? startNames[Py.L(locationId)] : "";
+        var names = startNames.GetValue(ItemTexts, _ => new(LaunchCatalogue()["reserves"]!.AsArray().SelectMany(r => r!["starts"]!.AsArray())
+            .Select(s => KeyValuePair.Create((long)s!["id"]!, (string)s["name"]!)).DistinctBy(p => p.Key)));
+        var listed = !tent && TryKey(locationId, out var id) && names.TryGetValue(id, out _);
+        o["lodge"] = listed ? names[Py.L(locationId)] : "";
         if (!tent && !listed && TryKey(locationId, out _))
             o["lodgeUnknown"] = true;
     }
