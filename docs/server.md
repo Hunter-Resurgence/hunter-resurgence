@@ -92,6 +92,8 @@ A staging server runs a copy of the live data beside production ([setup, reset a
 
 `serve` logs `start: <step>: <ms> ms` for each step. A step that fails prints no line: it is the one after the last `start:` line. A long `server lock` or `database: opened, write lock taken` means it waited for another process.
 
+The deletion of what is past its keep time and, on a community server, the lodge backfill run after the ports open, each with a line `start: after listening: <step>: <ms> ms`.
+
 ## How a request is answered
 
 What is about a player is answered from the database, everything else from the install's archives, the data files or the mirror. A request nothing answers is a miss: the client never caches it, and the miss log keeps its keys only. The console log never names an address.
@@ -388,7 +390,7 @@ An entry replaces the title's conditions. Without a `reserve` it still counts on
 | `clues: <kinds or any> x<count>` | `blood`, `footprints`, `droppings`, `call`, `bedding`, `other` |
 | `presents: <colours or any> x<count>` | for `pickup` |
 | `in the hunt: <n>`, `... within <m> min`, `<n>, each within <m> min of the one before`, `<n> killed by one shot`, `<n> different animals`, `in the mission: <n> different animals` | several events (`n` from 2) |
-| `named animal near (x, z) m[, <n> animals][, otherwise place NAME]`, `named animal, no place` | animals the server places (with `spawn_named_animals`) |
+| `named animal near (x, z) m[, <n> animals[, <min> to <max> kg]][, otherwise place NAME]`, `named animal, no place` | animals the server places (with `spawn_named_animals`). A group of 2 or more may state a weight range in whole kilograms, as `spawn` does; entries naming one group must state the same range. An older server refuses the words: on a rollback put the old rules file back first |
 | `spawn <n> <species> near (x, z) m[, <min> to <max> kg]` | places a group (with `spawn_named_animals`; males unless the rule says `female`) and judges nothing by itself. With a range in whole kilograms, each animal gets a weight from it. In an event that draws the species as its own kind, the group is of that kind. A server from before the range refuses to start with these words: before a rollback, put the old rules file back |
 | `footprints of each of <species> within <r> m of (x, z)` | a clue of each species near the point |
 
@@ -724,9 +726,36 @@ Overlapping periods refuse the file. Write `from` for every period: one without 
 - The pages show completed missions and past days at the catalogue's amount, not what was paid; the wallet history has that.
 - Write `from`: a moved start also changes what a late confirmation pays.
 
+## Store items
+
+<a id="store-items"></a>
+
+The `store_items` block of `settings.json` sets an item's or a bundle's price and whether the store sells it. It is read again while the server runs, like [`store_sales`](#store-sales); `catalogue.json` is never written.
+
+```json
+"store_items": {
+  "items":   {"1234": {"buyable": true, "em": 90, "gm": 1530}, "1235": {"buyable": false}},
+  "bundles": {"56": {"em": 400}}
+}
+```
+
+- The keys are ids. `buyable`, `em` and `gm` are each optional; what is left out stays as in the catalogue, and an entry taken out puts the original back. A bundle takes `buyable` and `em`: its gm$ price is 17 × its em$ price.
+- `buyable: true` also shows an item the catalogue hides or marks as not for sale; it needs an em$ price of at least 1 (or, for an item without an em$ price, a gm$ one). `buyable: false` takes it out of the store; copies players own stay as they are and can be used (a Resume Streak card too), and the item stays on the permitted ammunition page and in mission needs.
+- The highest `em` is 1,000,000, the highest `gm` 17,000,000.
+- `em` without `gm`: the gm$ price is 17 × `em` only when the catalogue has no gm$ price either; otherwise the catalogue's stays.
+- A block of wrong form (not a JSON object, a negative or fractional price) refuses the whole file, as for other settings. The catalogue refuses the block alone: an unknown item or bundle, a price of 0 for something for sale, no em$ price for something newly for sale, a service or another kind the store cannot deliver, a bundle with an item the catalogue lacks. Then at start the catalogue's own prices apply, and at a reload the last good block stays; the log says the key and the reason.
+- `admin store-items [--check <file>]` prints the entries, in force or of a candidate settings file, with name, old and new values; exit 1 on an error. Under a changed item it also names each bundle holding it whose price the block leaves alone, and each reward or present gift of it with the gm$ it then pays.
+- The reduction of a bundle's price for items the player owns is worked out by the prices in force and by the catalogue's; the smaller one applies.
+- A sale takes its percentage off the new price.
+- **The game's own shop** has no store page and sells no bundles: it is the trophy shot pose dialog and the small offers (tent, scent eliminator, face paint and the like), the items of the connect reply's `ingame_store`. Its connect sends the price charged now for an item the block changed (a sale taken off) and leaves out one not for sale; an item that list does not hold gets no offer there, also when the block makes it buyable. A sale on an item the block does not change is not in the list: the shop shows the price without it and the lower one is charged.
+- A running game shows what it was sent when it started (one hunt per start); a purchase there is refused when the price rose since, also after a restart of the server. What was sent is kept with the account for its last two starts of the game (`extras`, `ShownStore.json`; no backup zip can bring it in), so each of two running games is judged by its own list; a third start drops the oldest, and that game, like one started under an older server version, is then charged the price in force. The refill of a feeder is not in the list: after a restart of the server a running game pays the refill's price in force.
+- `POST /account/buy` takes `price` (what the page showed; dearer now: 409 `price_changed`; no longer sold: 409 `not_sold`), a feeder refill `max_price` (dearer now: `status` `price_changed`); `POST /account/sell` takes `refund` (what the page offered; another amount now: 409 `price_changed`).
+- A restored copy sells by the catalogue's gm$ price or a lower one in the block, never a raised one. Presents and rewards for something owned already follow the item's new regular price, never a sale price.
+- A [random sale](#store-sales) picks from the catalogue as it is: its picks stay when a price changes. An item made buyable here is not picked, and one taken out may be picked and then shows no sale.
+
 ## Store sales
 
-`store_sales` is the only way to lower a price. A sale is fixed (`items`, `bundles`) or a random pick, optionally tied to a seasonal event or harvest bonus:
+`store_sales` puts things on sale ([`store_items`](#store-items) changes the regular price). A sale is fixed (`items`, `bundles`) or a random pick, optionally tied to a seasonal event or harvest bonus:
 
 ```json
 "store_sales": [
@@ -957,6 +986,8 @@ Flags on a held hunt are hints, not proof. *Harvests per hour* fires for a hunt 
 A lock freezes an account (dispute, legal request, takeover): no sign-in or play, others find no such player, nothing is deleted. It follows the Steam id.
 
 `admin lock-account <account | Steam id> [reason]`, `admin unlock-account <...>`, `admin lock --list`
+
+`unlock-account` also opens an account that a start reports as `⚠️ Account closed with no delete order` ([Delete my data](server/restore.md#what-a-delete-keeps)).
 
 After an unlock, what was skipped is not paid by itself: `admin referral pay-qualified` and `pay-welcome`, and `admin bounty pay` for bounties the log shows skipped. A locked contributor gets no event prize: unlock before `admin event-prizes`, but never just for the prize of a taken-over account.
 

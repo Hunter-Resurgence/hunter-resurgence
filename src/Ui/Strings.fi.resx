@@ -61,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Myy</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Myydäänkö {0} takaisin kauppaan hintaan {1} {2}? Esine poistetaan varastostasi. Tätä ei voi perua.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Esinettä ei voitu myydä takaisin. Yritä uudelleen.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Hinta on muuttunut. Tarkista uusi summa ja myy uudelleen.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Olet metsästyksessä: mitään ei voi myydä takaisin ennen kuin poistut siitä, koska peli pitää varastosi hallussaan. Poistu metsästyksestä ja lataa sivu uudelleen.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Kirjaudu ulos</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>HunterScoresi</value></data>
@@ -863,6 +864,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Osto suoritettu!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Nauti tuotteesta: {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Hupsista.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Hinta on muuttunut. Tarkista uusi hinta ja osta uudelleen.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Tätä esinettä ei enää myydä.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Sulje</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Säästät</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Lompakkoni</value></data>
@@ -1646,6 +1649,8 @@
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Ymmärrän, poista kaikki</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Poista tietoni</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Tietoja ei voitu poistaa. Yritä uudelleen.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>Tilisi on suljettu</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Tietojasi poistetaan. Kun se on valmis, voit rekisteröityä uudelleen.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>Tilisi ja kaikki, mitä olet tehnyt tällä palvelimella (metsästykset, trofeet, erämajat, rahat, kuvat), poistetaan pysyvästi.&#10;Sitä ei voi perua.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Lunasta vanha profiilisi</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Vanha metsästäjänimesi</value></data>
@@ -1779,11 +1784,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Tämä Steam-tili on estetty, eikä sillä voi kirjautua sisään.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Tämä lomake ei ole tältä palvelimelta.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Tämä kirjautuminen on jo vahvistettu.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Tiliäsi poistetaan. Kun se on valmis, voit rekisteröityä uudelleen. Yritä myöhemmin uudelleen.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Tämä tili on lukittu. Ota meihin yhteyttä Discordissa.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Yhdistetty</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Discord-tilisi on yhdistetty metsästäjääsi ja sait 5000 gm$ ja 250 em$. Roolisi Discord-palvelimella määräytyvät HunterScoren mukaan.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Discord-tilisi on yhdistetty metsästäjääsi. Olet jo saanut 5000 gm$ ja 250 em$ yhdistämisestä, joten uutta palkintoa ei tule. Roolisi Discord-palvelimella määräytyvät HunterScoren mukaan.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Tämä Discord-tili on yhdistetty toiseen metsästäjään. Discord-tilin voi yhdistää vain yhteen metsästäjään.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>Tämä Discord-tili on yhä yhdistetty tiliin, jota poistetaan. Yritä myöhemmin uudelleen.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>Metsästäjäsi on jo yhdistetty toiseen Discord-tiliin. Metsästäjän voi yhdistää vain yhteen Discord-tiliin.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>Yhdistäminen epäonnistui. Palaa Discordiin ja yritä uudelleen.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>Roolisi Discordissa: {0}</value></data>
@@ -2096,6 +2103,7 @@ Pois: käynnistin käynnistää sen suoraan.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Täytä hintaan {0} em$ +{1} (osta {2} {3} hintaan {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Täytä hintaan {0} gm$ +{1} (osta {2} {3} hintaan {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Ruokintalaitetta ei voitu täyttää. Yritä uudelleen.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Hinta on muuttunut. Tarkista uusi hinta ja täytä uudelleen.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Aktiivinen</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Ei aktiivinen</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Rangaistus</value></data>

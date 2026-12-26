@@ -61,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Sell</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Sell {0} back to the store for {1} {2}? The item is removed from your inventory. This cannot be undone.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>The item could not be sold back. Try again.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>The price has changed. Check the new amount and sell again.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>You are in a hunt: nothing can be sold back until you leave it, because the game holds your inventory. Leave the hunt and reload this page.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Sign Out</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>Your HunterScore</value></data>
@@ -863,6 +864,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Purchase complete!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Enjoy your {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Oops.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>The price has changed. Check the new price and buy again.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>This item is no longer sold.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Close</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>You save</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>My Wallet</value></data>
@@ -1646,6 +1649,8 @@
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>I understand, delete everything</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Delete my data</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>The data could not be deleted. Try again.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>Your account is closed</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Your data is being deleted. Once that is done you can sign up again.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>Your account and everything you did on this server (hunts, trophies, lodges, money, photos) are deleted for good.&#10;This cannot be undone.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Claim your old profile</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Your old hunter name</value></data>
@@ -1779,11 +1784,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>This Steam account is banned and cannot sign in.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>This form is not from this server.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>This sign-in was already confirmed.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Your account is being deleted. Once that is done you can sign up again. Try again later.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>This account is locked. Contact us on Discord.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Linked</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Your Discord account is linked to your hunter and you received 5000 gm$ and 250 em$. Your roles on the Discord server follow your HunterScore.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Your Discord account is linked to your hunter. You already received the 5000 gm$ and 250 em$ for linking, so there is no new reward. Your roles on the Discord server follow your HunterScore.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>This Discord account is linked to another hunter. A Discord account can be linked to one hunter only.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>This Discord account is still linked to an account that is being deleted. Try again later.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>Your hunter is already linked to another Discord account. A hunter can be linked to one Discord account only.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>Linking did not work. Go back to Discord and try again.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>Your role on Discord: {0}</value></data>
@@ -2097,6 +2104,7 @@ Off: the launcher starts it directly.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Refill for {0} em$ +{1} (buy {2} {3} for {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Refill for {0} gm$ +{1} (buy {2} {3} for {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>The feeder could not be refilled. Try again.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>The price has changed. Check the new price and refill again.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Active</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Inactive</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Penalty</value></data>

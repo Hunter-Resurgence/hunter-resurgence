@@ -42,6 +42,7 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
     (DateTime Time, long Length)? seen;  // none yet: the first look reads the file, so an edit made during the start is not missed
     Settings? start = loaded, inForce = loaded;  // the start's values of RestartKeys; the settings in force
     string? applied = loaded?.Cfg["harvest_gm_bonus"]?.ToJsonString(), appliedMissions = loaded?.Cfg["mission_reward_bonus"]?.ToJsonString(), appliedSales = loaded?.Cfg["store_sales"]?.ToJsonString(),
+        appliedStoreItems = loaded?.Cfg["store_items"]?.ToJsonString(),
         appliedReferral = loaded?.Cfg["referral"]?.ToJsonString(), appliedBounty = loaded?.Cfg["bug_bounty"]?.ToJsonString(), appliedDirect = state.GameDirect ? "true" : "false",
         appliedMinLauncher = state.GameDirectMinLauncher is { } min ? JsonValue.Create(min.ToString(3)).ToJsonString() : null,
         appliedMinHunt = state.MinLauncher is { } minHunt ? JsonValue.Create(minHunt.ToString(3)).ToJsonString() : null, appliedCompression = state.GameCompression ? "true" : "false", appliedDonation = state.Donation.ToJsonString(),
@@ -92,6 +93,9 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
             }
             Apply("harvest_gm_bonus", "bonuses", cfg, state.LoadHarvestGmBonuses, ref applied);
             Apply("mission_reward_bonus", "mission bonuses", cfg, state.LoadMissionBonuses, ref appliedMissions);
+            // before the sales and the rewards, which price what is in force
+            Apply("store_items", "store items", cfg, n => { foreach (var line in state.LoadStoreItems(n)) Log(line); }, ref appliedStoreItems,
+                n => $"store_items: {(n?["items"] as JsonObject)?.Count ?? 0} items and {(n?["bundles"] as JsonObject)?.Count ?? 0} bundles set, read from {file}");
             Apply("store_sales", "sales", cfg, n => { foreach (var line in state.LoadStoreSales(n)) Log(line); }, ref appliedSales);
             Apply("referral", "referral settings", cfg, state.LoadReferral, ref appliedReferral);
             Apply("bug_bounty", "bug bounty settings", cfg, state.LoadBugBounty, ref appliedBounty, n => $"bug_bounty: {(n is null ? "off" : "on")}, read from {file}");  // never the block: it holds the secret

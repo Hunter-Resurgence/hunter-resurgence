@@ -937,9 +937,6 @@ public sealed partial class State
     /// Only the operator's commands wait for it: a request of a player never does (<see cref="PlayerHold"/>).</summary>
     internal AccountGate RestoreLock(long account) => restoreLocks.GetOrAdd(account, _ => new());
 
-    /// <summary>Tests: runs in the website's delete before its Discord step.</summary>
-    internal Action? BeforeDiscordStep { get; set; }
-
     /// <summary>A restore, revoke or delete of the account is at work (on another thread).</summary>
     internal bool Restoring(long account) => RestoreLock(account).Held;
 
@@ -1148,7 +1145,7 @@ public sealed partial class State
     /// token resolves gets while offline.</summary>
     public readonly long LocalAccount;
     // installItems: the install's items the store catalogue does not list (a restored inventory may still hold one), for their definitions only
-    readonly Dictionary<long, JsonObject> species = new(), items = new(), installItems = new(), infos = new(), ballistics = new();
+    readonly Dictionary<long, JsonObject> species = new(), installItems = new(), infos = new(), ballistics = new();
     readonly Dictionary<long, long[]> installFit = new();  // weapon id -> the ids its install definition lists as attachments (the ammunition among them)
     readonly Dictionary<long, string?> reserves = new();
     readonly Dictionary<long, JsonNode?> locations = new();
@@ -1327,8 +1324,10 @@ public sealed partial class State
             if (Py.IsStr(s["define"]))
                 speciesIds[(string)s["define"]!] = Py.L(s["id"]);
         }
+        var read = new Dictionary<long, JsonObject>();
         foreach (var i in Arr(G(application, "items", null)))
-            items[Py.L(i!["id"])] = i.AsObject();
+            read[Py.L(i!["id"])] = i.AsObject();
+        catalogueShelf = inForce = CatalogueStore(read);
         foreach (var r in Arr(G(application, "reserves", null)))
             reserves[Py.L(r!["id"])] = (string?)r["name"];
         foreach (var loc in Arr(G(application, "locations", null)))
@@ -1414,9 +1413,8 @@ public sealed partial class State
         Store = new Store(dbPath, this, upkeep, migrate, startLog);  // the aggregates of its connections, and the fill of the schema step, judge the campaign's harvests by this state's ammunition rule (EventCountsTable)
         games.Hidden = Store.HiddenAmong;
         games.Solo = Solo;
-        if (upkeep)
+        if (upkeep)  // what has expired is deleted by the purges after the ports open (ServerApp.Build): every read tests expiry itself
         {
-            Store.PurgeExpired();
             if (Store.RetireLegacyRefresh() is var (gone, live) && gone > 0)  // #1764, once: an older server's 30-day refresh tokens
                 Console.WriteLine($"tokens: {gone} refresh tokens of older launches deleted, {live} live refresh tokens kept");
         }
@@ -1427,7 +1425,7 @@ public sealed partial class State
             Store.CreateAccount(LocalAccount, Py.Str(G(local, "handle", "")), (JsonObject)local.DeepClone(), seed: con => Seed(con, connect));
         // an account whose kit is older than the facts file's (0: from before the start kit, schema 22) gets the start items it lacks, once (not a banned one: it gets them at
         // its first start after the ban is lifted)
-        // `upkeep` false (an admin command, #1199): the passes of the server's start that write (this one, the expired rows above, the hunterscores below, the store's data passes) are left to `serve`, which
+        // `upkeep` false (an admin command, #1199): the passes of the server's start that write (this one, the old refresh tokens above, the hunterscores below, the store's data passes) are left to `serve`, which
         // holds the write lock a player's request waits for only in short transactions; the command opens the database and writes only what it was asked to
         var kit = this.facts.StartVersion();  // the field: the parameter may be null
         using (var all = Store.Open())
@@ -1523,17 +1521,23 @@ public sealed partial class State
 
         public bool HasUnits(int itemId) => items.TryGetValue(itemId, out var item) && item["units"] is JsonObject;
 
+        static string? PathOf(string? url) =>
+            Uri.TryCreate(url?.StartsWith("//") == true ? "https:" + url : url, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" ? u.AbsolutePath : null;
+
+        // the list's paths, read once per catalogue: a pass over every account's picture asks for them again and again
+        (string Path, JsonObject Avatar)[]? listed;
+
         /// <summary>The id of the listed avatar whose picture <paramref name="address"/> names: its path ends with the list's path (an account names it on the web host,
         /// under a longer path, `…/media/avatar/256/&lt;id&gt;.png`, where the list has `…/256/&lt;id&gt;.png`); null for none.</summary>
         public int? AvatarId(string? address)
         {
-            static string? PathOf(string? url) =>
-                Uri.TryCreate(url?.StartsWith("//") == true ? "https:" + url : url, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" ? u.AbsolutePath : null;
             var path = PathOf(address);
-            return path is null ? null
-                : avatars.OfType<JsonObject>().FirstOrDefault(a => a["url"] is JsonValue v && v.TryGetValue<string>(out var s) && PathOf(s) is { } listed
-                    && path.EndsWith(listed, StringComparison.Ordinal)) is { } hit
-                  && hit["id"] is JsonValue id && id.TryGetValue<int>(out var n) ? n : null;
+            if (path is null) return null;
+            listed ??= [.. avatars.OfType<JsonObject>().Select(a => (Path: a["url"] is JsonValue v && v.TryGetValue<string>(out var s) ? PathOf(s) : null, Avatar: a)).Where(a => a.Path is not null).Select(a => (a.Path!, a.Avatar))];
+            foreach (var (end, avatar) in listed)
+                if (path.EndsWith(end, StringComparison.Ordinal))
+                    return avatar["id"] is JsonValue id && id.TryGetValue<int>(out var n) ? n : null;
+            return null;
         }
     }
 
@@ -2192,6 +2196,7 @@ public sealed partial class State
     public byte[] ConnectReply(long account, string? session = null, string? ip = null, string? connection = null, string? country = null, string? asn = null, string? clientVersion = null)
     {
         if (connection is not null) Console.WriteLine($"connect account {account} via {connection}");
+        var shop = GameShop(account, session);
         var tutorial = session is not null && latestTutorial.TryGetValue(account, out var latest) && latest.Session == session ? Tutorial(latest.Id) : null;
         var inventory = connect["inventory"]!.AsObject();
         JsonArray rows;
@@ -2434,6 +2439,8 @@ public sealed partial class State
                      animal => facts.Addons.Values.All(a => facts.Animals[a.Species] != animal || addons.Contains(a.Id)));
         if (sent is not null && hasContent)  // only a game whose launcher reported the content (the connect of any other is the one without it)
             AddClientSpecies(reply, sent, clientReserve, version);
+        if (reply["ingame_store"] is JsonArray)
+            reply["ingame_store"] = shop;
         return Py.DumpBytes(reply, utf8: true);  // the game draws item, lodge and location names from it, and reads a \uXXXX escape as nothing (#1395); the original sent UTF-8
     }
 
@@ -2553,7 +2560,7 @@ public sealed partial class State
     /// only the taxidermy services (10 em$ = 2,000 gm$, 12 em$ = 2,200 gm$) differ, and they keep their own prices (they have a `silver_price`).</summary>
     public const long GmPerEm = 17;
 
-    /// <summary>The item's list price in a currency before any sale: the catalogue's `price` (em$); for gm$ the catalogue's `silver_price` when it is at least 1, else <see cref="GmPerEm"/> × the em$ price when that is at least 1 (not for a service or an item that is `notbuyable`), else 0 (not sold in gm$).</summary>
+    /// <summary>The item's list price in a currency before any sale (of the items in force, `store_items`' prices included): its `price` (em$); for gm$ its `silver_price` when it is at least 1, else <see cref="GmPerEm"/> × the em$ price when that is at least 1 (not for a service or an item that is `notbuyable`), else 0 (not sold in gm$).</summary>
     static long Listed(JsonObject item, string key)
     {
         var listed = Whole(G(item, key, null));
@@ -2578,7 +2585,7 @@ public sealed partial class State
         return body;
     }
 
-    /// <summary>What the store charges for the item in a currency (<c>price</c> em$, <c>silver_price</c> gm$): the catalogue's price, or the sale price while a sale of the operator
+    /// <summary>What the store charges for the item in a currency (<c>price</c> em$, <c>silver_price</c> gm$): its price in force (<see cref="Listed"/>), or the sale price while a sale of the operator
     /// (settings.json `store_sales`, StoreSales.cs) applies to that currency, the larger discount when two do (<see cref="Discounted"/>). The original's Application/discounts is not read.</summary>
     long Price(JsonObject item, string key)
     {
@@ -2589,7 +2596,7 @@ public sealed partial class State
     /// <summary>The store as the website shows it (GET /catalog/store): categories by their address key (a top-level one by its default
     /// sub-category, as the store's links; one without items, the store's link to its bundles, is left out), the items that are not hidden with
     /// today's prices (<see cref="Price"/>; <c>was</c> and <c>gwas</c> the prices before a sale, <c>sale</c> the one that applies) and the bundles. A catalogue from the
-    /// install has no categories or bundles: empty lists. No game data is made up: every name and price is the catalogue's; what belongs to one item
+    /// install has no categories or bundles: empty lists. No game data is made up: every name is the catalogue's and every price the catalogue's or the operator's (`store_items`); what belongs to one item
     /// (the inventory weight, what fits it) is <see cref="StoreItemPage"/>'s.</summary>
     // An item page's details are a call of their own (StoreItemPage): in this list they would make it ten times larger.
     public JsonObject StoreCatalogue(string? lang = null)
@@ -2598,11 +2605,15 @@ public sealed partial class State
         var items = new JsonArray();
         var keys = new HashSet<string>();
         var names = new Dictionary<long, JsonNode?>();
-        foreach (var i in Arr(G(application, "items", null)))
+        var takenOut = new Dictionary<long, JsonObject>();  // hidden by `store_items` alone: a bundle still says what one is worth
+        foreach (var item in Shop.Rows)
         {
-            var item = i!.AsObject();
             names[Py.L(item["id"])] = ItemTexts.Name(lang, item);  // a bundle may list an item the store does not show
-            if (Py.Truthy(G(item, "hidden", null))) continue;
+            if (Py.Truthy(G(item, "hidden", null)))
+            {
+                if (StillExists(Py.L(item["id"]))) takenOut[Py.L(item["id"])] = item;
+                continue;
+            }
             var (full, gfull, now) = (Whole(G(item, "price", null)), Listed(item, "silver_price"), Clock());
             SaleHit? emSale = SaleOn(item, "price", now), gmSale = SaleOn(item, "silver_price", now);
             long ems = emSale is null ? full : Discounted(full, emSale.Percent), gms = gmSale is null ? gfull : Discounted(gfull, gmSale.Percent);
@@ -2631,9 +2642,9 @@ public sealed partial class State
             categories.Add(new JsonObject { ["key"] = key, ["name"] = C(c["title"]), ["children"] = new JsonArray(children) });
         }
         var bundles = new JsonArray();
-        foreach (var b in Arr(G(application, "bundles", null)).Where(x => !LeftOut(x!)))
+        foreach (var b in Shop.Bundles.Where(x => !LeftOut(x)))
         {
-            var (list, price, glist, gprice) = (Whole(b!["price"]), BundlePrice(b), BundleGmList(b), BundlePrice(b, true));
+            var (list, price, glist, gprice) = (Whole(b["price"]), BundlePrice(b), BundleGmList(b), BundlePrice(b, true));
             SaleHit? emOn = price < list ? BundleSaleOn(b, Clock()) : null, gmOn = gprice < glist ? BundleSaleOn(b, Clock(), "silver_price") : null;
             var sale = emOn is not null && (gmOn is null || emOn.Percent >= gmOn.Percent) ? emOn : gmOn;  // the larger discount, as for an item
             bundles.Add(new JsonObject
@@ -2641,7 +2652,13 @@ public sealed partial class State
                 ["id"] = C(b["id"]), ["name"] = ItemTexts.BundleName(lang, b.AsObject()), ["description"] = ItemTexts.BundleDescription(lang, b.AsObject()) ?? "",
                 ["price"] = price, ["was"] = price < list ? list : null, ["gms"] = gprice, ["gwas"] = gprice < glist ? glist : null, ["buyable"] = BundleSale(b) is not null,
                 ["sale"] = sale is null ? null : new JsonObject { ["name"] = sale.Sale.Name, ["percent"] = (int)sale.Percent, ["until"] = RewardEvents.Iso(sale.Until) },
-                ["items"] = new JsonArray([.. Arr(b["items"]).Select(id => (JsonNode?)new JsonObject { ["id"] = C(id), ["name"] = names.TryGetValue(Py.L(id), out var n) ? C(n) : "" })]),
+                ["items"] = new JsonArray([.. Arr(b["items"]).Select(id =>
+                {
+                    var line = new JsonObject { ["id"] = C(id), ["name"] = names.TryGetValue(Py.L(id), out var n) ? C(n) : "" };
+                    if (takenOut.TryGetValue(Py.L(id), out var item))
+                        (line["ems"], line["variant"], line["limit"]) = (Whole(G(item, "price", null)), ItemTexts.Variant(lang, item) ?? "", LimitOf(item) ?? 0);
+                    return (JsonNode?)line;
+                })]),
             });
         }
         return new JsonObject { ["categories"] = categories, ["items"] = items, ["bundles"] = bundles };
@@ -2820,7 +2837,7 @@ public sealed partial class State
     long[]? BundleSale(JsonNode b)
     {
         long[] ids = [.. Arr(b["items"]).Select(x => Py.L(x))];
-        return Whole(b["price"]) > 0 && ids.Length > 0 && ids.All(items.ContainsKey) && !(AllLicenses && ids.Any(i => IsLicense(items[i]))) && !ids.Any(i => IsUnlimitedAmmo(items[i])) && !ids.Any(IsUnlimitedFuel) ? ids : null;
+        return Whole(b["price"]) > 0 && !Py.Truthy(b["hidden"]) && ids.Length > 0 && ids.All(items.ContainsKey) && !(AllLicenses && ids.Any(i => IsLicense(items[i]))) && !ids.Any(i => IsUnlimitedAmmo(items[i])) && !ids.Any(IsUnlimitedFuel) ? ids : null;
     }
 
     /// <summary>The catalogue's ammunition (category 3), the item type <see cref="UnlimitedAmmo"/> makes unlimited.</summary>
@@ -2843,8 +2860,9 @@ public sealed partial class State
     /// <summary>Takes price from the currency and delivers the items in one transaction: the items (update 10) and the new balance
     /// (update 15) come with the next heartbeat, also mid-hunt. The new balance, or null (nothing changed) when it would drop below 0
     /// or the player would own more of an item than its limit (<see cref="OverOwnLimit"/>). For a <paramref name="bundle"/> the price and the items are the server's own offer for this account
-    /// (<see cref="Offer"/>), inside the transaction: <paramref name="price"/> and <paramref name="itemIds"/> are not read.</summary>
-    JsonNode? Charge(long account, string currency, long price, IEnumerable<long> itemIds, JsonNode? bundle = null)
+    /// (<see cref="Offer"/>), inside the transaction: <paramref name="price"/> and <paramref name="itemIds"/> are not read. A price above <paramref name="shown"/> (what the page showed) is not
+    /// charged: null with <c>Rose</c>.</summary>
+    (JsonNode? Balance, bool Rose) Charge(long account, string currency, long price, IEnumerable<long> itemIds, JsonNode? bundle = null, long? shown = null)
     {
         long[] ids = [.. itemIds];
         using var con = Con(account);
@@ -2852,16 +2870,18 @@ public sealed partial class State
         if (bundle is not null)
         {
             if (Offer(con, bundle) is not { Give.Length: > 0 } offer)
-                return null;
+                return default;
             (price, ids) = (currency == "gm" ? offer.GmPrice : offer.Price, offer.Give);
         }
+        if (price > shown)
+            return (null, true);
         if (ids.Contains(MissionResetItem) && ids.Length != 1)  // one reset per purchase, never inside a bundle
-            return null;
+            return default;
         if (ids.GroupBy(i => i).Any(g => OverOwnLimit(con, g.Key, g.Count())))
-            return null;
+            return default;
         var balance = AddCurrency(con, currency, -price, PAYMENT, ids);
         if (balance is null)
-            return null;
+            return default;
         if (ids is [MissionResetItem])  // a service done at once: no copy is delivered (nothing to use, nothing to sell back)
             ResetMissions(con);
         else
@@ -2873,7 +2893,7 @@ public sealed partial class State
         }
         con.Exec("INSERT INTO pending (account_id, body) VALUES ($a, ?)", Py.Dumps(new JsonObject { ["amount"] = C(balance), ["type"] = currency, ["update"] = 15 }));
         con.Commit();
-        return balance;
+        return (balance, false);
     }
 
     /// <summary>Whether n more copies of the item put the player over its limit (<see cref="OwnLimit(long)"/>: the facts file's `own_limits`, the catalogue's `ownLimit` and `ownMultiple`):
@@ -2889,20 +2909,22 @@ public sealed partial class State
     }
 
     /// <summary>Inventory/buy item_id, wallet and amount: charge now, see <see cref="Charge"/>. The website sends `GOLD`/`SILVER` and an amount; the game sends `gold`/`silver`, no amount (one)
-    /// and `add_to_backpack` flags, which are ignored.</summary>
+    /// and `add_to_backpack` flags, which are ignored. The request names no price: an item dearer than in the store the account's game started with is refused (<see cref="DearerThanShown"/>).</summary>
     // The game uses this for the salesman's pose packs and the contextual help's offers. Unlike POST /account/buy it also sells a hidden item.
-    public byte[] BuyReply(long account, byte[] formBody)
+    public byte[] BuyReply(long account, byte[] formBody, string? launch = null)
     {
+        using var pin = PinNow();
         var form = Py.ParseQs(Encoding.UTF8.GetString(formBody), keepBlank: true);
         var (itemId, amount, wallet) = (Form1(form, "item_id"), form.ContainsKey("amount") ? Form1(form, "amount") : "1", Form1(form, "wallet"));
         var item = Py.IsDigit(itemId) ? items.GetValueOrDefault(long.Parse(itemId)) : null;
         var (currency, key) = WALLETS.TryGetValue(wallet, out var w) ? w : (null!, null!);
         // an item without a gm$ price is not given away: only an em$ price may be 0 (the free ammunition licence)
         if (!(Py.Truthy(item) && currency is not null && Sellable(item!, key) && (key == "price" || Listed(item!, key) > 0)
-              && int.TryParse(amount, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n is >= 1 and <= MaxBuyAmount))
+              && int.TryParse(amount, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n is >= 1 and <= MaxBuyAmount)
+            || DearerThanShown(account, launch, Py.L(item!["id"]), key))
             return BUY_FAILED;
         var price = Price(item!, key) * n;
-        return Charge(account, currency, price, Enumerable.Repeat(Py.L(item!["id"]), n)) is null
+        return Charge(account, currency, price, Enumerable.Repeat(Py.L(item!["id"]), n)).Balance is null
             ? BUY_FAILED
             : Py.DumpBytes(new JsonObject { ["price"] = (double)price, ["success"] = true });
     }
@@ -2910,16 +2932,20 @@ public sealed partial class State
     /// <summary>The website's store (POST /account/buy): count of an item the store sells (<see cref="StoreSells"/>) at today's em$ price, or
     /// at its gm$ price (<paramref name="gms"/>), or one bundle it sells (<see cref="BundleSale"/>) at the em$ or gm$ price <see cref="Offer"/> works out for this account, with the items it gives.
     /// The new balance of the currency paid, or null (nothing changed) for something not for sale, a balance too low or an own limit reached.</summary>
-    public JsonNode? WebBuy(long account, long id, bool bundle, int count, bool gms = false)
+    public JsonNode? WebBuy(long account, long id, bool bundle, int count, bool gms = false) => WebBuy(account, id, bundle, count, gms, null).Balance;
+
+    /// <summary><see cref="WebBuy(long, long, bool, int, bool)"/> for a page that says the price it showed, for all of it (<paramref name="shown"/>): one that costs more now is not charged (<c>Rose</c>), one that costs less is.</summary>
+    public (JsonNode? Balance, bool Rose) WebBuy(long account, long id, bool bundle, int count, bool gms, long? shown)
     {
+        using var pin = PinNow();
         var (currency, key) = WALLETS[gms ? "SILVER" : "GOLD"];
         if (bundle)
-            return count == 1 && Arr(G(application, "bundles", null)).FirstOrDefault(x => Py.Eq(x!["id"], id)) is { } b
-                ? Charge(account, currency, 0, [], b)
-                : null;
+            return count == 1 && Shop.Bundles.FirstOrDefault(x => Py.Eq(x["id"], id)) is { } b
+                ? Charge(account, currency, 0, [], b, shown)
+                : default;
         return items.GetValueOrDefault(id) is { } item && StoreSells(item, key) && count is >= 1 and <= MaxBuyAmount
-            ? Charge(account, currency, Price(item, key) * count, Enumerable.Repeat(id, count))
-            : null;
+            ? Charge(account, currency, Price(item, key) * count, Enumerable.Repeat(id, count), shown: shown)
+            : default;
     }
 
     /// <summary>The `wallet_log` reason of the items of an admin grant.</summary>

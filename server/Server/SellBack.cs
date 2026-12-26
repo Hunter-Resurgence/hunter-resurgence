@@ -16,7 +16,7 @@ public sealed partial class State
 
     /// <summary>The offer for one inventory copy, or null and why not (the reason key `POST /account/sell` answers: `unknown`, `hunting`, `equipped`, `placed`, `ammunition`, `consumable`,
     /// `license`, `lodge`, `service`, `start_kit`, `not_sold`, `no_proof`, `no_wallet`, `too_cheap`). Only a copy in the lodge (slot 0, not placed, on no weapon rack of a lodge that may show it) that a purchase of this server (its price paid, in its currency) or a restore
-    /// (the catalogue's gm$ price; a start item only beyond the kit's count, never an item the store does not sell for gm$) tied to it in `purchases` is sold; no time limit. Call inside the account's connection.</summary>
+    /// (the catalogue's gm$ price, or `store_items`' when that is lower; a start item only beyond the kit's count, never an item the catalogue's store does not sell for gm$) tied to it in `purchases` is sold; no time limit. Call inside the account's connection.</summary>
     (SellBackOffer? Offer, string Why) SellCheck(Db con, SellReads reads, long guid, long itemId, long slot, string metadata, object? units, bool hunting)
     {
         if (hunting) return (null, "hunting");
@@ -36,9 +36,10 @@ public sealed partial class State
             // a start item sells only beyond the copies the kit gives: the player keeps the kit's count
             if (StartItems().Count(k => Py.L(k!["item_id"]) == itemId) is var kit and > 0
                 && (long)con.Scalar("SELECT COUNT(*) FROM items WHERE account_id = $a AND item_id = ?", itemId)! <= kit) return (null, "start_kit");
-            // only a catalogue gm$ price counts: the 17 x em$ one (Listed) is derived, and a restored copy was never paid for here
-            if (Whole(G(item, "silver_price", null)) < 1 || !StoreSells(item, "silver_price")) return (null, "not_sold");
-            paid = Whole(item["silver_price"]);
+            // only a catalogue gm$ price counts: the 17 x em$ one (Listed) is derived, and a restored copy was never paid for here, so a price `store_items` raised does not count either
+            var was = catalogueShelf.Items[itemId];
+            if (Whole(G(was, "silver_price", null)) < 1 || !StoreSells(was, "silver_price")) return (null, "not_sold");
+            paid = Math.Min(Whole(was["silver_price"]), Whole(item["silver_price"]));
         }
         if (!reads.HasWallet(currency)) return (null, "no_wallet");
         var refund = paid * SellBackPercent / 100;
@@ -130,8 +131,9 @@ public sealed partial class State
 
     /// <summary>The website's and the launcher's sale (`POST /account/sell`): the copy <paramref name="guid"/> of the account's own inventory is removed and its refund paid, with the wallet row `Sold: <item>`, and taken off the racks that hide it (<see cref="TakeDown"/>);
     /// the running game gets the new balance with its next heartbeat and the inventory at its next connect. The offer and the new balance, or null and the reason key (<see cref="SellCheck"/>; `unknown` for a copy the account does not hold).</summary>
-    public (SellBackOffer? Offer, JsonNode? Balance, string Why) WebSell(long account, long guid)
+    public (SellBackOffer? Offer, JsonNode? Balance, string Why) WebSell(long account, long guid, long? shown = null)
     {
+        using var pin = PinNow();
         using var con = Con(account);
         con.Begin();
         if (con.Rows("SELECT item_id, slot, metadata, units FROM items WHERE account_id = $a AND guid = ?", guid).FirstOrDefault() is not { } r)
@@ -139,6 +141,8 @@ public sealed partial class State
         var (offer, why) = SellCheck(con, new SellReads(this, con, all: false), guid, (long)r[0], (long)r[1], (string)r[2], r[3], HuntAlive(con));
         if (offer is null)
             return (null, null, why);
+        if (shown is { } said && said != offer.Refund)
+            return (null, null, "price_changed");  // the page asked to confirm another amount
         con.Exec("DELETE FROM items WHERE account_id = $a AND guid = ?", guid);
         con.Exec("DELETE FROM purchases WHERE account_id = $a AND guid = ?", guid);
         TakeDown(con, (long)r[0]);

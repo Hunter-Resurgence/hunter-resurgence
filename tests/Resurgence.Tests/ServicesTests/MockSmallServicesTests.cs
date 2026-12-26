@@ -104,11 +104,11 @@ public class MockSmallServicesTests
         var before = await inventory.ItemsAsync();
         var sellable = before.Single(i => i.Sell is not null);
 
-        Assert.True((await inventory.SellAsync(sellable.Guid)).Ok);
+        Assert.True((await inventory.SellAsync(sellable.Guid, 0)).Ok);
 
         Assert.Equal(before.Count - 1, (await inventory.ItemsAsync()).Count);
-        Assert.Equal(Result.Fail("Inv.SellFailed"), await inventory.SellAsync(sellable.Guid));
-        Assert.Equal(Result.Fail("Inv.SellFailed"), await inventory.SellAsync(before.First(i => i.Sell is null).Guid));
+        Assert.Equal(Result.Fail("Inv.SellFailed"), await inventory.SellAsync(sellable.Guid, 0));
+        Assert.Equal(Result.Fail("Inv.SellFailed"), await inventory.SellAsync(before.First(i => i.Sell is null).Guid, 0));
         Assert.False(inventory.Hunting);
     }
 

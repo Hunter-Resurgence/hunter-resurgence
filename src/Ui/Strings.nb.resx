@@ -61,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Selg</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Selge {0} tilbake til butikken for {1} {2}? Gjenstanden fjernes fra inventaret ditt. Dette kan ikke angres.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Gjenstanden kunne ikke selges tilbake. Prøv igjen.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Prisen er endret. Sjekk det nye beløpet og selg på nytt.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Du er på jakt: ingenting kan selges tilbake før du forlater jakten, fordi spillet holder inventaret ditt. Forlat jakten og last siden på nytt.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Logg ut</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>Din HunterScore</value></data>
@@ -863,6 +864,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Kjøpet er fullført!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Nyt {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Uff da.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Prisen er endret. Sjekk den nye prisen og kjøp på nytt.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Denne gjenstanden selges ikke lenger.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Lukk</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Du sparer</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Min lommebok</value></data>
@@ -1646,6 +1649,8 @@
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Jeg forstår, slett alt</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Slett dataene mine</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Dataene kunne ikke slettes. Prøv igjen.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>Kontoen din er stengt</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Dataene dine blir slettet. Når det er gjort, kan du registrere deg på nytt.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>Kontoen din og alt du har gjort på denne serveren (jakter, trofeer, jakthytter, penger, bilder) slettes for godt.&#10;Det kan ikke angres.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Krev din gamle profil</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Ditt gamle jegernavn</value></data>
@@ -1779,11 +1784,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Denne Steam-kontoen er utestengt og kan ikke logge inn.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Dette skjemaet kommer ikke fra denne serveren.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Denne påloggingen er allerede bekreftet.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Kontoen din blir slettet. Når det er gjort, kan du registrere deg på nytt. Prøv igjen senere.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Denne kontoen er låst. Kontakt oss på Discord.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Koblet</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Discord-kontoen din er koblet til jegeren din, og du har fått 5000 gm$ og 250 em$. Rollene dine på Discord-serveren styres av HunterScore.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Discord-kontoen din er koblet til jegeren din. Du har allerede fått de 5000 gm$ og 250 em$ for å koble til, så det blir ingen ny belønning. Rollene dine på Discord-serveren styres av HunterScore.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Denne Discord-kontoen er koblet til en annen jeger. En Discord-konto kan bare kobles til én jeger.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>Denne Discord-kontoen er fortsatt koblet til en konto som blir slettet. Prøv igjen senere.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>Jegeren din er allerede koblet til en annen Discord-konto. En jeger kan bare kobles til én Discord-konto.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>Koblingen mislyktes. Gå tilbake til Discord og prøv igjen.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>Rollen din på Discord: {0}</value></data>
@@ -2096,6 +2103,7 @@ Av: starteren starter det direkte.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Fyll på for {0} em$ +{1} (kjøp {2} {3} for {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Fyll på for {0} gm$ +{1} (kjøp {2} {3} for {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Fôrautomaten kunne ikke fylles på. Prøv igjen.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Prisen er endret. Sjekk den nye prisen og fyll på nytt.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Aktiv</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Inaktiv</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Straff</value></data>

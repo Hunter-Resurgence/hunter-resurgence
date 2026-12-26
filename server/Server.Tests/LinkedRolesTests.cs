@@ -136,28 +136,6 @@ public class LinkedRolesTests : StateTestBase, IAsyncLifetime
 
     protected override ValueTask StopServersAsync() => server.DisposeAsync();
 
-    [Fact]
-    public async Task ARestoreThatStartsBeforeTheDiscordStepOfAHeldAccountsDeleteTellsTheOperator()
-    {
-        var steam = "76561190000000909";
-        state.CreateAccount(10, "held", steam);
-        state.Store.HoldAccount(steam, null);
-        using var release = new ManualResetEventSlim();
-        using var entered = new ManualResetEventSlim();
-        var restore = new Thread(() =>
-        {
-            using (state.RestoreLock(10).Enter()) { entered.Set(); release.Wait(); }
-        });
-        state.BeforeDiscordStep = () => { restore.Start(); entered.Wait(); };
-        var reply = await server.SendAsync("POST", "web.test", "/account/delete",
-            [("Content-Type", "application/x-www-form-urlencoded"), ("X-Requested-With", "x"), ("Cookie", "hr_session=" + SessionOf(10))], "confirm=delete"u8.ToArray());
-        release.Set();
-        restore.Join();
-        Assert.Equal(429, reply.Status);
-        Assert.True(state.Store.AccountExists(10));
-        Assert.False(state.AlertDue(10, "evidence not deleted"));  // the line went
-    }
-
     // ---- helpers
 
     string SessionOf(long account) => state.Store.CreateWebSession(account, TimeSpan.FromHours(1));
@@ -319,6 +297,16 @@ public class LinkedRolesTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public async Task TestTheDiscordAccountOfAHunterBeingDeletedIsRefusedAsSuch()
+    {
+        var (a, b) = (SessionOf(8), SessionOf(9));
+        Assert.Equal(Redirect + "linked", await Callback(a));
+        Assert.True(state.Store.OrderDelete(8, 1_800_000_000));
+        Assert.Equal(Redirect + "deleting", await Callback(b));
+        Assert.Equal(0L, Count("discord_links", "account_id = 9"));
+    }
+
+    [Fact]
     public async Task TestOneDiscordAccountPerHunterAndOneHunterPerDiscordAccount()
     {
         var (a, b) = (SessionOf(8), SessionOf(9));
@@ -402,8 +390,13 @@ public class LinkedRolesTests : StateTestBase, IAsyncLifetime
         Assert.Equal(1L, Count("discord_rewards"));
     }
 
-    Task<Reply> Delete(string cookie) => server.SendAsync("POST", "web.test", "/account/delete",
-        [("Content-Type", "application/x-www-form-urlencoded"), ("X-Requested-With", "x"), ("Cookie", "hr_session=" + cookie)], "confirm=delete"u8.ToArray());
+    async Task<Reply> Delete(string cookie)
+    {
+        var reply = await server.SendAsync("POST", "web.test", "/account/delete",
+            [("Content-Type", "application/x-www-form-urlencoded"), ("X-Requested-With", "x"), ("Cookie", "hr_session=" + cookie)], "confirm=delete"u8.ToArray());
+        await server.FinishDeletes(state);
+        return reply;
+    }
 
     [Fact]
     public async Task TestDeleteMyDataRefreshesAnEndedAccessTokenToRemoveTheRoleConnection()

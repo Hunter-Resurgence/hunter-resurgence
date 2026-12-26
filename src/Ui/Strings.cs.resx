@@ -61,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Prodat</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Prodat {0} zpět obchodu za {1} {2}? Předmět bude odebrán z vašeho inventáře. Nelze to vrátit zpět.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Předmět se nepodařilo prodat zpět. Zkuste to znovu.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Cena se změnila. Zkontrolujte novou částku a prodejte znovu.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Jste v honu: nic nelze prodat zpět, dokud ho neopustíte, protože hra drží váš inventář. Opusťte hon a načtěte stránku znovu.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Odhlásit</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>Vaše HunterScore</value></data>
@@ -863,6 +864,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Nákup dokončen!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Užijte si svůj nákup: {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Jejda.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Cena se změnila. Zkontrolujte novou cenu a kupte znovu.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Tento předmět se už neprodává.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Zavřít</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Ušetříte</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Moje peněženka</value></data>
@@ -1646,6 +1649,8 @@
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Rozumím, smazat vše</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Smazat mé údaje</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Údaje se nepodařilo smazat. Zkuste to znovu.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>Váš účet je uzavřen</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Vaše údaje se právě mažou. Až to bude hotové, můžete se zaregistrovat znovu.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>Váš účet a vše, co jste na tomto serveru dělali (lovy, trofeje, myslivny, peníze, fotky), se smaže navždy.&#10;Nelze to vzít zpět.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Získejte zpět starý profil</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Vaše staré jméno lovce</value></data>
@@ -1779,11 +1784,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Tento účet Steam je zablokován a nemůže se přihlásit.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Tento formulář nepochází z tohoto serveru.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Toto přihlášení už bylo potvrzeno.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Váš účet se právě maže. Až to bude hotové, můžete se zaregistrovat znovu. Zkuste to později.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Tento účet je uzamčen. Kontaktujte nás na Discordu.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Propojeno</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Váš účet Discord je propojen s vaším lovcem a získali jste 5000 gm$ a 250 em$. Vaše role na serveru Discord se řídí vaším HunterScore.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Váš účet Discord je propojen s vaším lovcem. Odměnu 5000 gm$ a 250 em$ za propojení jste již získali, takže další odměna nepřijde. Vaše role na serveru Discord se řídí vaším HunterScore.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Tento účet Discord je propojen s jiným lovcem. Účet Discord lze propojit pouze s jedním lovcem.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>Tento účet Discord je stále propojen s účtem, který se právě maže. Zkuste to později.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>Váš lovec je již propojen s jiným účtem Discord. Lovce lze propojit pouze s jedním účtem Discord.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>Propojení se nezdařilo. Vraťte se do Discordu a zkuste to znovu.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>Vaše role na Discordu: {0}</value></data>
@@ -2096,6 +2103,7 @@ Vypnuto: launcher ji spustí přímo.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Doplnit za {0} em$ +{1} (koupit {2} {3} za {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Doplnit za {0} gm$ +{1} (koupit {2} {3} za {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Krmítko se nepodařilo doplnit. Zkuste to znovu.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Cena se změnila. Zkontrolujte novou cenu a doplňte znovu.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Aktivní</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Neaktivní</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Penalizace</value></data>

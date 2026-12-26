@@ -18,6 +18,6 @@ public sealed class MockInventoryService(string? mock = null) : IInventoryServic
 
     public Task<IReadOnlyList<InventoryItem>> ItemsAsync() => Task.FromResult<IReadOnlyList<InventoryItem>>([.. items.Select(i => Hunting ? i with { Sell = null } : i)]);
 
-    public Task<Result> SellAsync(long guid) =>
+    public Task<Result> SellAsync(long guid, long refund) =>
         Task.FromResult(items.RemoveAll(i => i.Guid == guid && i.Sell is not null) > 0 ? Result.Success : Result.Fail("Inv.SellFailed"));
 }

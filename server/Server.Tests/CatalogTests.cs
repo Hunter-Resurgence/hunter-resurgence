@@ -78,6 +78,90 @@ public class CatalogTests : StateTestBase
         return (reply, [.. state.Inventory(ME).Skip(before).Select(i => (long)i!["item_id"]!)]);
     }
 
+    [Fact]
+    public async Task APurchaseThatCostsMoreThanThePageShowedIsRefusedAndNothingIsCharged()
+    {
+        var (reply, items) = await Buy("id=1&price=1");
+        Assert.Equal(409, reply.Status);
+        Assert.Equal("price_changed", (string)JsonNode.Parse(reply.Body)!["status"]!);
+        Assert.Empty(items);
+        Eq("182.0", state.Wallet(ME)["em"]);
+    }
+
+    [Fact]
+    public async Task APurchaseFromAPageOfSomethingTakenOutSinceSaysSo()
+    {
+        await using var server = await Start(Store);
+        state.LoadStoreItems(JsonNode.Parse("""{"items": {"1": {"buyable": false}}}"""));
+        var reply = await server.SendAsync("POST", "web.test", "/account/buy",
+            [("Content-Type", "application/x-www-form-urlencoded"), ("Cookie", $"{SignIn.SessionCookie}={state.Store.CreateWebSession(ME, TimeSpan.FromHours(1))}"), ("X-Requested-With", "XMLHttpRequest")], "id=1&price=50"u8.ToArray());
+        Assert.Equal((409, "not_sold"), (reply.Status, (string)JsonNode.Parse(reply.Body)!["status"]!));
+        Eq("182.0", state.Wallet(ME)["em"]);
+    }
+
+    /// <summary>A form whose second half is sent only after <paramref name="between"/> ran, well after the server began the request.</summary>
+    sealed class SlowForm(string form, Action between) : HttpContent
+    {
+        readonly byte[] bytes = System.Text.Encoding.ASCII.GetBytes(form);
+
+        protected override async Task SerializeToStreamAsync(Stream stream, System.Net.TransportContext? context)
+        {
+            await stream.WriteAsync(bytes.AsMemory(0, 3));
+            await stream.FlushAsync();
+            await Task.Delay(500);
+            between();
+            await stream.WriteAsync(bytes.AsMemory(3));
+        }
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = bytes.Length;
+            return true;
+        }
+    }
+
+    [Fact]
+    public async Task APurchaseTakesItsPriceOnceItsBodyIsRead()
+    {
+        await using var server = await Start(Store);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "http://web.test/account/buy")
+        {
+            Content = new SlowForm("id=1&price=50", () => state.LoadStoreItems(JsonNode.Parse("""{"items": {"1": {"em": 150}}}"""))),
+        };
+        request.Content.Headers.ContentType = new("application/x-www-form-urlencoded");
+        request.Headers.Add("Cookie", $"{SignIn.SessionCookie}={state.Store.CreateWebSession(ME, TimeSpan.FromHours(1))}");
+        request.Headers.Add("X-Requested-With", "XMLHttpRequest");
+
+        using var response = await server.Http.SendAsync(request);
+
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, response.StatusCode);  // the price of the request's start would have been charged
+        Eq("182.0", state.Wallet(ME)["em"]);
+    }
+
+    [Fact]
+    public async Task ARequestKeepsItsStoreWhenTheSettingsAreReadAgainDuringIt()
+    {
+        await using var server = await Start(Store);
+        async Task<long> BundlePrice()
+        {
+            var reply = await server.SendAsync("GET", "web.test", "/catalog/store", [("Cookie", $"{SignIn.SessionCookie}={state.Store.CreateWebSession(ME, TimeSpan.FromHours(1))}")]);
+            return (long)JsonNode.Parse(reply.Body)!["bundles"]!.AsArray().Single(b => (long)b!["id"]! == 9)!["price"]!.AsValue().GetValue<double>();
+        }
+        var (clock, reload) = (state.Clock, true);
+        state.Clock = () =>
+        {
+            if (reload)  // the first look at the time, while the request runs
+            {
+                reload = false;
+                state.LoadStoreItems(JsonNode.Parse("""{"bundles": {"9": {"em": 1}}}"""));
+            }
+            return clock();
+        };
+        Assert.NotEqual(1, await BundlePrice());
+        Assert.False(reload);
+        Assert.Equal(1, await BundlePrice());
+    }
+
     [Theory]
     [InlineData("id=1", 132L, new long[] { 1 })]              // today's price, half off
     [InlineData("id=1&count=3", 32L, new long[] { 1, 1, 1 })]

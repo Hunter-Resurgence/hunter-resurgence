@@ -179,6 +179,7 @@ public class ProblemReportTests : StateTestBase, IAsyncLifetime
         var reply = await server.SendAsync("POST", "web.test", "/account/delete",
             [("Content-Type", "application/x-www-form-urlencoded"), ("X-Requested-With", "x"), ("Cookie", "hr_session=" + cookie)], "confirm=delete"u8.ToArray());
         Assert.Equal(200, reply.Status);
+        await server.FinishDeletes(state);
         Assert.False(Directory.Exists(Dir(player)));
         Assert.Null(reports.PathOf(fresh));
     }

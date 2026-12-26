@@ -61,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Sat</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>{0} mağazaya {1} {2} karşılığında geri satılsın mı? Eşya envanterinizden kaldırılır. Bu geri alınamaz.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Eşya geri satılamadı. Tekrar deneyin.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Fiyat değişti. Yeni tutarı kontrol edip tekrar satın.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Bir avdasınız: oyun envanterinizi tuttuğu için avdan çıkana kadar hiçbir şey geri satılamaz. Avdan çıkın ve sayfayı yeniden yükleyin.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Oturumu Kapat</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>HunterScore'unuz</value></data>
@@ -863,6 +864,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Satın alma tamamlandı!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Keyfini çıkarın: {0}</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Eyvah.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Fiyat değişti. Yeni fiyatı kontrol edip tekrar satın alın.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Bu eşya artık satılmıyor.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Kapat</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Tasarrufunuz</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Cüzdanım</value></data>
@@ -1646,6 +1649,8 @@
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Anlıyorum, her şeyi sil</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Verilerimi sil</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Veriler silinemedi. Tekrar deneyin.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>Hesabınız kapatıldı</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Verileriniz siliniyor. Bu tamamlanınca yeniden kaydolabilirsiniz.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>Hesabınız ve bu sunucuda yaptığınız her şey (avlar, kupalar, kulübeler, para, fotoğraflar) sonsuza dek silinir.&#10;Bu geri alınamaz.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Eski profilinizi geri alın</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>Eski avcı adınız</value></data>
@@ -1779,11 +1784,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Bu Steam hesabı yasaklandı ve oturum açamaz.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Bu form bu sunucudan gelmiyor.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Bu oturum açma zaten onaylandı.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>Hesabınız siliniyor. Bu tamamlanınca yeniden kaydolabilirsiniz. Daha sonra tekrar deneyin.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Bu hesap kilitlendi. Bize Discord üzerinden ulaşın.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Bağlandı</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Discord hesabınız avcınıza bağlandı ve 5000 gm$ ve 250 em$ aldınız. Discord sunucusundaki rolleriniz HunterScore'unuza göre verilir.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Discord hesabınız avcınıza bağlandı. Bağlama için 5000 gm$ ve 250 em$ ödülünü zaten aldınız, bu yüzden yeni bir ödül yok. Discord sunucusundaki rolleriniz HunterScore'unuza göre verilir.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Bu Discord hesabı başka bir avcıya bağlı. Bir Discord hesabı yalnızca bir avcıya bağlanabilir.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>Bu Discord hesabı hâlâ silinmekte olan bir hesaba bağlı. Daha sonra tekrar deneyin.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>Avcınız zaten başka bir Discord hesabına bağlı. Bir avcı yalnızca bir Discord hesabına bağlanabilir.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>Bağlama işe yaramadı. Discord'a dönün ve tekrar deneyin.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>Discord'daki rolünüz: {0}</value></data>
@@ -2096,6 +2103,7 @@ Kapalı: başlatıcı oyunu doğrudan başlatır.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>{0} em$ karşılığında doldur +{1} (satın al: {2} {3}, {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>{0} gm$ karşılığında doldur +{1} (satın al: {2} {3}, {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Yemlik doldurulamadı. Tekrar deneyin.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Fiyat değişti. Yeni fiyatı kontrol edip tekrar doldurun.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Aktif</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Pasif</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Ceza</value></data>

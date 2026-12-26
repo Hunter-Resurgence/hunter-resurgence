@@ -61,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Eladás</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Visszaadod a(z) {0} tárgyat az üzletnek {1} {2} ellenében? A tárgy törlődik a készletedből. Ez nem vonható vissza.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>A tárgyat nem sikerült visszaadni. Próbáld újra.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Az ár megváltozott. Ellenőrizd az új összeget, és add el újra.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Vadászaton vagy: addig nem adhatsz vissza semmit, amíg ki nem lépsz, mert a játék tartja a készletedet. Lépj ki a vadászatból, és töltsd újra az oldalt.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Kijelentkezés</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>A te HunterScore-od</value></data>
@@ -863,6 +864,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>A vásárlás megtörtént!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Élvezd az új szerzeményt: {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Hoppá.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>Az ár megváltozott. Ellenőrizd az új árat, és vásárolj újra.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Ez a tárgy már nem kapható.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Bezár</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Megtakarítás</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>Pénztárcám</value></data>
@@ -1646,6 +1649,8 @@
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Megértettem, törölj mindent</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Adataim törlése</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Az adatok törlése nem sikerült. Próbáld újra.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>A fiókodat lezártuk</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Az adataid törlése folyamatban van. Ha elkészült, újra regisztrálhatsz.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>A fiókod és minden, amit ezen a szerveren tettél (vadászatok, trófeák, vadászházak, pénz, fotók), örökre törlődik.&#10;Ez nem vonható vissza.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Régi profilod igénylése</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>A régi vadászneved</value></data>
@@ -1779,11 +1784,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Ez a Steam-fiók ki van tiltva, és nem tud bejelentkezni.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Ez az űrlap nem erről a szerverről származik.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Ezt a bejelentkezést már megerősítették.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>A fiókod törlése folyamatban van. Ha elkészült, újra regisztrálhatsz. Próbáld meg később.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Ez a fiók zárolva van. Írj nekünk a Discordon.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Összekapcsolva</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>A Discord-fiókod össze van kapcsolva a vadászoddal, és megkaptál 5000 gm$-t és 250 em$-t. A szerepköreid a Discord-szerveren a HunterScore-odat követik.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>A Discord-fiókod össze van kapcsolva a vadászoddal. Az összekapcsolásért járó 5000 gm$-t és 250 em$-t már megkaptad, ezért nincs új jutalom. A szerepköreid a Discord-szerveren a HunterScore-odat követik.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Ez a Discord-fiók egy másik vadászhoz van kapcsolva. Egy Discord-fiók csak egy vadászhoz kapcsolható.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>Ez a Discord-fiók még egy törlés alatt álló fiókhoz van kapcsolva. Próbáld meg később.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>A vadászod már egy másik Discord-fiókhoz van kapcsolva. Egy vadász csak egy Discord-fiókhoz kapcsolható.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>Az összekapcsolás nem sikerült. Menj vissza a Discordra, és próbáld újra.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>A szerepköröd a Discordon: {0}</value></data>
@@ -2096,6 +2103,7 @@ Ki: az indító közvetlenül indítja.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Feltöltés {0} em$-ért +{1} ({2} {3} vásárlása {4} em$-ért)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Feltöltés {0} gm$-ért +{1} ({2} {3} vásárlása {4} gm$-ért)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Az etetőt nem sikerült feltölteni. Próbáld újra.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>Az ár megváltozott. Ellenőrizd az új árat, és töltsd fel újra.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Aktív</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Inaktív</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Büntetés</value></data>

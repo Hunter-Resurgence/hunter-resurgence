@@ -14,6 +14,7 @@ public sealed partial class State
 
     public static readonly string[] StandNames = ["no stand", "hunting tower", "tree stand", "ground blind", "tripod", "waterfowl blind", "tripod rifle rest"], PoseNames = ["standing", "crouching", "prone"];
 
+    static string Weights(Test t) => t.Kg.Min > 0 ? $", {t.Kg.Min} to {t.Kg.Max} kg" : "";
     static string Num(double d) => Math.Round(d, 9).ToString("0.#########", CultureInfo.InvariantCulture);
 
     /// <summary>A test's bounds as `>=100 <=200`; an exclusive bound (the next number up or down) is `>` or `<`.</summary>
@@ -111,8 +112,8 @@ public sealed partial class State
         Check.Pose => "pose: " + Names(t.Ids!.Select(i => i is >= 0 and < 3 ? PoseNames[i] : "pose " + i)),
         Check.Stand => "stand: " + Names(t.Ids!.Select(i => i is >= 0 and < 7 ? StandNames[i] : "stand " + i)),
         Check.Reserve => "reserve: " + Names(t.Ids!.Select(i => reserves.GetValueOrDefault(i) ?? "reserve " + i)),
-        Check.Named => double.IsInfinity(t.X) ? "named animal, no place" : $"named animal near ({Num(t.X)}, {Num(t.Z)}) m" + (t.Herd > 1 ? $", {t.Herd} animals" : "") + (t.Place is not null ? ", otherwise place " + t.Place : ""),
-        Check.Spawn => $"spawn {t.Herd} {SpeciesNames(t.Ids!)} near ({Num(t.X)}, {Num(t.Z)}) m" + (t.Kg.Min > 0 ? $", {t.Kg.Min} to {t.Kg.Max} kg" : ""),
+        Check.Named => double.IsInfinity(t.X) ? "named animal, no place" : $"named animal near ({Num(t.X)}, {Num(t.Z)}) m" + (t.Herd > 1 ? $", {t.Herd} animals" : "") + Weights(t) + (t.Place is not null ? ", otherwise place " + t.Place : ""),
+        Check.Spawn => $"spawn {t.Herd} {SpeciesNames(t.Ids!)} near ({Num(t.X)}, {Num(t.Z)}) m" + Weights(t),
         Check.EachSpecies => $"footprints of each of {SpeciesNames(t.Ids!)} within {t.Radius} m of ({Num(t.X)}, {Num(t.Z)})",
         Check.Species => "species: " + SpeciesNames(t.Ids!),
         Check.Pickup => DescribePresents(t),

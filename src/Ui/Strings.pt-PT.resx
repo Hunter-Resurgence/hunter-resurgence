@@ -61,6 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Vender</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Vender {0} de volta à loja por {1} {2}? O item é removido do seu inventário. Isto não pode ser anulado.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>Não foi possível vender o item. Tente novamente.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>O preço mudou. Verifique o novo valor e venda novamente.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Está numa caçada: nada pode ser vendido até sair dela, porque o jogo guarda o seu inventário. Saia da caçada e recarregue a página.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Terminar sessão</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>O seu HunterScore</value></data>
@@ -863,6 +864,8 @@
   <data name="Store.Complete" xml:space="preserve"><value>Compra concluída!</value></data>
   <data name="Store.Enjoy" xml:space="preserve"><value>Aproveite: {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Ups.</value></data>
+  <data name="Store.PriceChanged" xml:space="preserve"><value>O preço mudou. Verifique o novo preço e volte a comprar.</value></data>
+  <data name="Store.NotSold" xml:space="preserve"><value>Este artigo já não está à venda.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Fechar</value></data>
   <data name="Store.YouSave" xml:space="preserve"><value>Poupa</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>A minha carteira</value></data>
@@ -1646,6 +1649,8 @@
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Compreendo, eliminar tudo</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Eliminar os meus dados</value></data>
   <data name="Restore.Delete.Failed" xml:space="preserve"><value>Não foi possível eliminar os dados. Tente novamente.</value></data>
+  <data name="Restore.Deleted.Title" xml:space="preserve"><value>A sua conta está encerrada</value></data>
+  <data name="Restore.Deleted.Text" xml:space="preserve"><value>Os seus dados estão a ser eliminados. Quando terminar, pode registar-se de novo.</value></data>
   <data name="Restore.Delete.Warn" xml:space="preserve"><value>A sua conta e tudo o que fez neste servidor (caçadas, troféus, cabanas, dinheiro, fotos) são eliminados para sempre.&#10;Isto não pode ser desfeito.</value></data>
   <data name="Claim.Title" xml:space="preserve"><value>Reclame o seu perfil antigo</value></data>
   <data name="Claim.Name" xml:space="preserve"><value>O seu antigo nome de caçador</value></data>
@@ -1779,11 +1784,13 @@
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Esta conta Steam está banida e não pode iniciar sessão.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Este formulário não vem deste servidor.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Este início de sessão já foi confirmado.</value></data>
+  <data name="SignInPage.Problem.Deleting" xml:space="preserve"><value>A sua conta está a ser eliminada. Quando terminar, pode registar-se de novo. Tente mais tarde.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Esta conta está bloqueada. Contacte-nos no Discord.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Associado</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>A sua conta do Discord está associada ao seu caçador e recebeu 5000 gm$ e 250 em$. Os seus cargos no servidor do Discord seguem o seu HunterScore.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>A sua conta do Discord está associada ao seu caçador. Já recebeu os 5000 gm$ e 250 em$ pela associação, por isso não há nova recompensa. Os seus cargos no servidor do Discord seguem o seu HunterScore.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Esta conta do Discord está associada a outro caçador. Uma conta do Discord só pode ser associada a um caçador.</value></data>
+  <data name="DiscordLink.Deleting" xml:space="preserve"><value>Esta conta do Discord ainda está associada a uma conta que está a ser eliminada. Tente mais tarde.</value></data>
   <data name="DiscordLink.Other" xml:space="preserve"><value>O seu caçador já está associado a outra conta do Discord. Um caçador só pode ser associado a uma conta do Discord.</value></data>
   <data name="DiscordLink.Error" xml:space="preserve"><value>A associação não funcionou. Volte ao Discord e tente novamente.</value></data>
   <data name="DiscordLink.Role" xml:space="preserve"><value>O seu cargo no Discord: {0}</value></data>
@@ -2096,6 +2103,7 @@ Desligado: o launcher inicia-o diretamente.</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Reabastecer por {0} em$ +{1} (comprar {2} {3} por {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Reabastecer por {0} gm$ +{1} (comprar {2} {3} por {4} gm$)</value></data>
   <data name="GM.RefillFailed" xml:space="preserve"><value>Não foi possível reabastecer o comedouro. Tente novamente.</value></data>
+  <data name="GM.PriceChanged" xml:space="preserve"><value>O preço mudou. Verifique o novo preço e volte a reabastecer.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Ativo</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Inativo</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Penalização</value></data>

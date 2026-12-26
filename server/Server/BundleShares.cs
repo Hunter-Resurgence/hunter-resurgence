@@ -8,11 +8,12 @@ public sealed partial class State
 {
     /// <summary>What each of the delivered copies cost: <paramref name="price"/> split in proportion to the item's own list price in the currency (<see cref="Listed"/>: the catalogue's `silver_price` for gm$, `price` for em$,
     /// the derived 17 x em$ when an item has no gm$ price of its own), each share rounded down and the remainder paid to nobody. A price below 0 counts as none (an item with no weight has no share), so the shares add up to
-    /// at most the price paid. The same rule for one item bought n times (equal weights: price / n). Nothing to split by (no weight): 0 each.</summary>
-    long[] Shares(IReadOnlyList<long> ids, string currency, long price)
+    /// at most the price paid. The same rule for one item bought n times (equal weights: price / n). Nothing to split by (no weight): 0 each.
+    /// <paramref name="of"/>: the items whose prices split it, the ones in force unless the payment is older than `store_items`.</summary>
+    long[] Shares(IReadOnlyList<long> ids, string currency, long price, Dictionary<long, JsonObject>? of = null)
     {
         var key = currency == "gm" ? "silver_price" : "price";
-        long[] weight = [.. ids.Select(i => Math.Max(0, Listed(items[i], key)))];
+        long[] weight = [.. ids.Select(i => Math.Max(0, Listed((of ?? items)[i], key)))];
         var sum = weight.Sum();
         return [.. weight.Select(w => sum == 0 ? 0 : price * w / sum)];
     }
@@ -68,7 +69,7 @@ public sealed partial class State
                 else if (starts.Count > 1) why = "runs";
                 else if (forced is null && (held.ContainsKey(starts[0] - 1) || held.ContainsKey(starts[0] + k))) why = "neighbour";
                 else if (forced is null && !Between(anchors, p.Ts, starts[0], k)) why = "window";
-                else found.Add(new(p.N, p.Ts, p.Currency, paid, [.. Enumerable.Range(0, k).Select(j => starts[0] + j)], p.Ids, Shares(p.Ids, p.Currency, paid)));
+                else found.Add(new(p.N, p.Ts, p.Currency, paid, [.. Enumerable.Range(0, k).Select(j => starts[0] + j)], p.Ids, Shares(p.Ids, p.Currency, paid, catalogueShelf.Items)));
             }
             if (why is not null) left.Add(new(p.N, p.Currency, paid, why));
         }
@@ -84,9 +85,10 @@ public sealed partial class State
         return lo < hi && start > lo && start + k - 1 < hi;
     }
 
-    /// <summary>Whether <paramref name="ids"/> is the full item list of one catalogue bundle (the bundle's order: what <see cref="Offer"/> delivers when the player owns none of them) listed at a price in the currency of at least <paramref name="paid"/>.</summary>
+    /// <summary>Whether <paramref name="ids"/> is the full item list of one catalogue bundle (the bundle's order: what <see cref="Offer"/> delivers when the player owns none of them) listed at a price in the currency of at least <paramref name="paid"/>.
+    /// By the catalogue's own price, not `store_items`': the payments judged here are older than that.</summary>
     bool IsBundleItems(long[] ids, string currency, long paid) =>
-        Arr(G(application, "bundles", null)).Any(b => b is not null && Arr(b["items"]).Select(x => Py.L(x)).SequenceEqual(ids) && (currency == "gm" ? BundleGmList(b) : Whole(b["price"])) >= paid);
+        catalogueShelf.Bundles.Any(b => Arr(b["items"]).Select(x => Py.L(x)).SequenceEqual(ids) && (currency == "gm" ? BundleGmList(b) : Whole(b["price"])) >= paid);
 
     /// <summary>`admin backfill-bundle-shares` (#1729): the copies of a bundle bought before each copy had a price (a bundle's payment is in the wallet history, <see cref="BundleCopiesOf"/>) get their `purchases` row, at their share of the amount paid, so they sell back.
     /// One JSON line per payment {account, payment, ts, currency, paid, copies: [{guid, item, name, share}]} in account and guid order, then one line per payment it leaves {account, payment, currency, paid, skipped: the reason} (<see cref="Skipped"/>), then a total line {accounts, payments, copies, em, gm (the shares), done, doubtful (the payments left), applied}. With

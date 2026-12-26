@@ -425,6 +425,8 @@ print('counted as already paid by hand:', dict(hand) or 'nothing', file=sys.stde
 
 **Rolling back to an image from before the carcass rule (#2175):** the older server knows no carcass. A stored one stays out of its missions, boards and competitions, because its harvest, spot and clue events have a row in `harvest_flags` (state `carcass`), which every server since the harvest checks (#1975) obeys; its `admin harvest-flags` lists those rows: **don't `--clear` or `--void` them**. A carcass picked up, spotted or tracked *during* the rollback has no row, so the older server counts it as any animal: in the hunt statistics, the hunterscore and the achievements, and in a mission or daily mission it meets. After rolling forward again, run `admin carcasses` and then `admin carcasses --apply` ([A picked-up carcass](server.md#a-picked-up-carcass-2175)): it takes off the statistics, achievement counters and hunterscore what the new pick-ups added, and what the older server counted again of the stored carcasses in a hunt it closed. `admin carcasses` must run after **every** such roll forward: no start does it. An earned achievement time, a finished mission and a paid reward stay.
 
+**Rolling back to an image from before the background delete (#2502):** the older server deletes nothing still ordered; rolling forward goes on with it. Before the rollback, list the open orders: `SELECT account_id, datetime(ts, 'unixepoch') FROM account_deletions;`. Going back below this version: approve no waiting backup of an account that is being deleted. Do not `admin ban` and then `admin unban` one (it is open until the newer server starts), nor `admin revoke --delete` one (its addresses are kept, as for a ban).
+
 A deploy whose containers are not healthy rolls itself back, unless the new server already migrated the database (below; [Deploys](#deploys)). For a rollback that cannot wait for a run, the running versions are the `WEB_TAG`, `SERVER_TAG` and `NATPT_TAG` lines of `~/web/.env`, and the newest 20 pushed shas of each package stay in GHCR ([below](#rollback), `ghcr-retention`); find an older one in the list of `deploy` runs on GitHub, on the package page, or with `docker images` on the VPS. Then:
 
 ```
@@ -567,6 +569,15 @@ The copy runs as the server's user (uid 1654) and names the files: `spawn.json` 
 docker run --rm --user 0 -v web_serverdata:/data alpine sh -c 'chown 1654:1654 /data/*.json'
 ```
 
+### Changing a price or what the store sells
+
+The `store_items` block of `settings.json` ([server.md](server.md#store-items)), no restart needed:
+
+1. Edit the block in a copy of `settings.json`, kept beside it (the container sees that folder as `/srv`).
+2. Check the copy: `docker compose exec server dotnet server.dll admin store-items --check /srv/<name of the copy>` prints each item's old and new values, or the wrong key and exits 1.
+3. Install the copy as `settings.json`.
+4. It worked when the log shows a `store_items:` line per changed item and the website's store shows the new prices (the website keeps the store up to 5 minutes).
+
 ## The game's direct host
 
 The launcher can start the game pointed at `play.<domain>` instead of using the player kit (hosts file block, local certificate, forwarder): [server.md](server.md#the-game-without-the-player-kit) says what the server does with such requests. The `Caddyfile` site `play.{$SITE_DOMAIN}` serves it on HTTPS with the origin certificate and sends every request to the server, `X-Game-Host` removed (Caddy is a trusted proxy: a visitor must not name another host), with no `encode`. Nothing changes for the website's site or for the kit: the current launcher starts the game only through `play.<domain>`, but launchers older than it still use the kit, whose forwarder's requests carry `X-Game-Host`.
@@ -656,7 +667,7 @@ Optional, and `off` by default: the server is complete without it ([server/anti-
 **The key file.** The hashes by which the service knows players and hunts, and by which the decisions about players are stored, are made with `state.db.jwtkey`, next to the database; the daily backup does not hold it. **Keep it with the database: back it up with it, and never replace it while decisions are stored.** With another key, every hash is new:
 
 - solo-only limits stop applying from that start;
-- that same start, in every mode, before the server serves (and every hourly purge after it), takes every stored player who had an account for deleted: it drops the kept `brought` decisions, clears the hashes of the brought harvests that are neither marked nor left out once they are 7 days old, and after `attestation_keep_days` clears the rest and removes the ended solo-only limits;
+- that same start, in every mode, just after the server starts to listen (and every hourly purge after it), takes every stored player who had an account for deleted: it drops the kept `brought` decisions, clears the hashes of the brought harvests that are neither marked nor left out once they are 7 days old, and after `attestation_keep_days` clears the rest and removes the ended solo-only limits;
 - the marks on hunts stay, and so does the state of the brought harvests already marked or left out.
 
 **Outage.** While the service is down, a launch takes about 2 s longer and starts without its extra fields (after three failures in a row the call is skipped for 10 s), the service is not told of that launch later, heartbeats are unaffected, relayed requests answer 503, stored decisions stay and no new ones arrive, and a solo-only limit still ends on time. The queued heartbeat facts are sent once it is back, as far as the queue held them; a restart of the server drops the queue.
@@ -907,7 +918,7 @@ and without `--dry-run` when its list is right. `sync` follows deletions, so an 
 
 An account's deletion removes its pictures first and its rows after ([server.md](server/restore.md#what-a-delete-keeps)). Two failures are possible, and only the second needs the operator:
 
-- **The pictures cannot be deleted** (the bucket is down, the key is refused): the deletion fails, the account and its rows stay, the log says `pictures of account <id> not deleted, delete refused`, and the player (or `admin revoke --delete`) tries again later. Nothing to clean up.
+- **The pictures cannot be deleted** (the bucket is down, the key is refused): the deletion fails, the account and its rows stay, and the log says `pictures of account <id> not deleted, delete refused`. The server tries a player's deletion again by itself; run `admin revoke --delete` again yourself. Nothing to clean up.
 - **The rows are gone and a second delete of the pictures fails** (a picture written between the two deletes, then the bucket failing): the account no longer exists, and `admin revoke --delete` ends its output with `WARNING: its pictures could not all be removed from the store: delete the objects under photos/<id>/ by hand.`; the log and the review alert say `account <id> deleted but its pictures remain` and `Account <id> was deleted but its pictures could not be: remove its objects under photos/<id>/ once the store is back`. A deleted player's pictures are personal data, so remove them the same day. Find the lines and the id:
 
 ```
@@ -1811,7 +1822,7 @@ What the live site (the website with `SERVER_URL`) does not do yet, and why. [we
   - the community league and the antler boards: the server has neither; the season boards (species score and range, hall of fame) are the server's ([server.md](server.md#leaderboards-and-seasons));
   - help's guides, video tutorials and community sites tabs: their content is the mock's; help keeps its support tab and its daily missions tab ([#225](https://github.com/hunter-resurgence/hunter-resurgence/issues/225));
   - bank, invite friends and welcome: the website reads no such data from the server yet, and the bank would take real money. The settings page has the avatar, the name, the header picture and the multiplayer bans. The wallet shows the player's own history only (restored and made on the server), without a bank tab.
-- **The store** is the catalogue of the server's `catalogue.json`, frozen on the day it was made: a new price or item means a new file. A sale shows only while the operator's `store_sales` setting holds one ([server.md](server.md#store-sales); the sales the original recorded are no longer read). Without the file, the server falls back to the install's items, with no categories or bundles ([server.md](server.md#the-store-catalogue)).
+- **The store** is the catalogue of the server's `catalogue.json`, frozen on the day it was made: a new item means a new file (prices and what is sold can also be set by [`store_items`](server.md#store-items)). A sale shows only while the operator's `store_sales` setting holds one ([server.md](server.md#store-sales); the sales the original recorded are no longer read). Without the file, the server falls back to the install's items, with no categories or bundles ([server.md](server.md#the-store-catalogue)).
   - The pictures are the operator's files in `SERVER_DIR/images`, one per slot ([images.md](images.md)); a slot without a file is a labelled box.
   - The price a page shows can be up to 5 minutes old (the website's copy); the server charges today's.
 - **The news** is the server's ([server.md](server.md#news)): the mock website shows the project's three first posts in English; the live site shows what `admin news` published, the first three posts included (the server's migration inserts them with their translations). The three first posts keep the slide pictures they had (`competition-hero-170039`, `competition-hero-170031`, `competition-hero-170026`); a post without a picture shows `news-default`.

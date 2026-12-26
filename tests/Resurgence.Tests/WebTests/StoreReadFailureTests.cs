@@ -92,7 +92,7 @@ public sealed class StoreReadFailureTests : UiContext
         public Task<StoreItem?> ItemAsync(int id) => inner.ItemAsync(id);
         public Task<StoreBundle?> BundleAsync(int id) => inner.BundleAsync(id);
         public void RefreshOwned() { }
-        public Task<Result> BuyAsync(int id, bool bundle, bool gms, int count = 1) => inner.BuyAsync(id, bundle, gms, count);
+        public Task<Result> BuyAsync(int id, bool bundle, bool gms, int count = 1, int? price = null) => inner.BuyAsync(id, bundle, gms, count, price);
     }
 
     // a read of the page after the first (here the next category) that fails shows the error, not "No items in this category"

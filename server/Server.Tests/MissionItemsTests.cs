@@ -189,6 +189,8 @@ public class MissionItemsTests : MissionTestBase
         Assert.Equal("Test Carbine", (string)Page("english.db", texts: German)["items"]!.AsArray().Single(i => (long)i!["id"]! == 50)!["name"]!);  // no language: English
         Assert.Equal("Testpatrone", (string)state.PermittedAmmo("de")["ammo"]!.AsArray().Single(a => (long)a!["id"]! == 52)!["name"]!);
         Assert.Equal("Test Round", (string)state.PermittedAmmo()["ammo"]!.AsArray().Single(a => (long)a!["id"]! == 52)!["name"]!);
+        state.LoadStoreItems(JsonNode.Parse("""{"items": {"52": {"buyable": false}}}"""));  // taken out of the store, it still exists
+        Assert.Contains(state.PermittedAmmo()["ammo"]!.AsArray(), a => (long)a!["id"]! == 52);
     }
 
     static string[] Groups(JsonNode page) => [.. page["items"]!.AsArray().Select(i => $"{i!["id"]}:{i["group"]}")];

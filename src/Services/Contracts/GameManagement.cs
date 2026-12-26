@@ -15,7 +15,7 @@ public sealed record FeederRow(
     [property: JsonPropertyName("penalty_until")] long? PenaltyUntil = null);
 public sealed record RefillPrice(int Em, int Gm);
 public sealed record FeederList(FeederRow[] Feeders, int Packs, [property: JsonPropertyName("refill_price")] RefillPrice RefillPrice);
-public sealed record RefillReply(bool Success, int Price, [property: JsonPropertyName("bait_price")] int BaitPrice, [property: JsonPropertyName("bait_amount")] int BaitAmount, [property: JsonPropertyName("empty_at")] long? EmptyAt);
+public sealed record RefillReply(bool Success, int Price, [property: JsonPropertyName("bait_price")] int BaitPrice, [property: JsonPropertyName("bait_amount")] int BaitAmount, [property: JsonPropertyName("empty_at")] long? EmptyAt, string? Status = null);
 
 public interface IGameManagementService
 {
@@ -28,6 +28,6 @@ public interface IGameManagementService
     /// <summary>The player's placed feeders, the refills in the inventory and the price of a paid refill; never throws: signed out or no answer is none.</summary>
     Task<FeederList> FeedersAsync();
 
-    /// <summary>Refills a feeder up to <paramref name="maxAmount"/> paying with <paramref name="currency"/> (pack, em or gm), buying the bait that is missing when <paramref name="baitCost"/> (the gm$ or em$ the page showed for it) is set: the server refuses a bait that costs more now; <see cref="Result{T}.Error"/> is a localisation key.</summary>
-    Task<Result<RefillReply>> RefillAsync(string id, string currency, int maxAmount, int? baitCost = null);
+    /// <summary>Refills a feeder up to <paramref name="maxAmount"/> paying with <paramref name="currency"/> (pack, em or gm), buying the bait that is missing when <paramref name="baitCost"/> (the gm$ or em$ the page showed for it) is set. The server refuses a bait that costs more now, and a refill service dearer than <paramref name="price"/>, the one the page showed; <see cref="Result{T}.Error"/> is a localisation key.</summary>
+    Task<Result<RefillReply>> RefillAsync(string id, string currency, int maxAmount, int? baitCost = null, int? price = null);
 }

@@ -884,6 +884,7 @@ public class UploadTests : StateTestBase, IAsyncLifetime
         await body.Writer.CompleteAsync();
         using var done = await sending;
         Assert.Equal(200, (await server.SendAsync("POST", "web.test", "/account/delete", headers, "confirm=delete"u8.ToArray())).Status);
+        await server.FinishDeletes(state);
         Assert.False(state.Store.AccountExists(player));
     }
 
@@ -961,6 +962,7 @@ public class UploadTests : StateTestBase, IAsyncLifetime
             [("Content-Type", "application/x-www-form-urlencoded"), ("X-Requested-With", "x"), ("Cookie", "hr_session=" + cookie)], "confirm=delete"u8.ToArray());
         Assert.Equal(200, reply.Status);
         Assert.Contains(("Set-Cookie", "hr_session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax"), reply.Headers);
+        await server.FinishDeletes(state);
         Assert.False(state.Store.AccountExists(1001));
         Assert.Null(state.Store.AccountBySteam(Steam));
         Assert.Null(state.Store.AccountByHandle("sample"));
