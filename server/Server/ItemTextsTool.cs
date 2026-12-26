@@ -7,6 +7,8 @@ namespace Resurgence.Server;
 
 public static partial class ItemTextsTool
 {
+    // What a translator keeps as it is: brand and model names, calibres and bullet designations, numbers, units and the figures of the `Characteristics` lines; translate the generic words
+    // and the labels. The tool checks only part of this.
     public const string Usage = """
         Usage (repo root): dotnet run --project server/Server -- item-texts <folder> build <english catalogue.json> <folder of app-<locale>.json> [install folder]
                            dotnet run --project server/Server -- item-texts <folder> todo

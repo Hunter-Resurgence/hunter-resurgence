@@ -13,6 +13,7 @@ public sealed partial class State
     /// itself added off the hunt statistics, the achievement counters that came from them (never an earned time) and the hunterscore; nothing else is counted again. gm$, missions, boards and competitions never
     /// had one: a carcass has no score and no mission accepts it. One line per value that changes, account by account, each account's after its own transaction; without <paramref name="apply"/> the same lines,
     /// read in a deferred transaction (#1199). A second run changes nothing.</summary>
+    // Known limit, on purpose: skill points given for a carcass are not taken back; only statistics, achievement counters and the hunterscore are corrected.
     public IEnumerable<JsonObject> CorrectCarcasses(bool apply)
     {
         List<long> ids;

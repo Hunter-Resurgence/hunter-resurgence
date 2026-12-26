@@ -1,5 +1,7 @@
 // The operator's archive of public profiles (archive.db, made elsewhere and copied into the data folder; docs/server.md#archive-claims).
 // Read only: the server never writes it and no route serves it. A missing file means the feature is off.
+// Its format: `meta(key, value)` with `format` = `1`; `player(uid, handle, hostname, hunterscore)`, `hostname` the handle in lower case, unique, the lookup key; `reply(uid, path, endpoint, params, status, body)`,
+// the replies a public-mode backup zip of that player would hold, file by file.
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Resurgence.Restore;

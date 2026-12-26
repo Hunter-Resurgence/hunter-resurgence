@@ -54,7 +54,8 @@ public sealed partial class State
     }
 
     /// <summary>The event mission trophy's picture file, without extension: the event's `mission_trophy_image` (facts; an event key with no year, `christmas`, names one there so that a later year's trophy has a file of its own), else
-    /// `&lt;event&gt;_mission`. A trophy already given keeps the address its row was written with.</summary>
+    /// `&lt;event&gt;_mission`. A trophy already given keeps the address its row was written with, so the old picture (`christmas_mission.png`) must stay beside the newer one (`christmas_2026_mission.png`), in the static
+    /// host's trophies folder and as the `trophy-christmas-mission` picture slot; an event whose key has no year needs a new `mission_trophy_image` every year.</summary>
     string TrophyImage(string eventName) => (string?)facts.EventOf(eventName)?["mission_trophy_image"] ?? $"{eventName}_mission";
 
     /// <summary>The catalogue item of a reward text: the one the event's `mission_items` names (the variant the mission means, where several items share the name), else the first of that name in the catalogue; null for neither.</summary>

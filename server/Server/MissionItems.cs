@@ -243,6 +243,7 @@ public sealed partial class State
         {
             ["packs"] = packs,
             ["missions"] = list,
+            // Each event mission's own `until` too, so a page left open drops it at the event's end even when it cannot read the list again.
             ["until"] = until is { } end ? RewardEvents.Iso(end) : null,
             ["species"] = new JsonArray([.. mentioned.Select(id => (JsonNode?)AnimalCard(id, lang))]),
             ["items"] = new JsonArray([.. kinds.Select(k =>

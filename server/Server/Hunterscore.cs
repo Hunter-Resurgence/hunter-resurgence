@@ -10,6 +10,7 @@ namespace Resurgence.Server;
 public sealed partial class State
 {
     /// <summary>The hunterscore of these counts: per rank row, min(cap, value), summed (<see cref="RankValues"/>).</summary>
+    // A promise to players: only what docs/server.md's hunterscore section lists counts. Missions, competitions, challenges, achievements and trophy scores add nothing.
     public static long Score(Facts facts, JsonObject userStats, Dictionary<long, long>? archived = null) =>
         RankValues(facts, userStats, archived).Sum(v => Math.Min(facts.RankCap, v));
 
@@ -157,6 +158,7 @@ public sealed partial class State
     /// root `animal`, `weapon`, `collectable` or `daily_missions` is that object of `data`, `distance` the metres / 1000 (km) and
     /// `duration` the seconds / 3600 (hours); the segment after the root is a name (a species or item define, a daily mission kind) or an
     /// id; `*` sums every child, `[a,b]` the ones listed; the last segment is the counter. What is missing or no number counts 0.</summary>
+    // A species variant (id 100 and up) is an entry of its own here, while the hunterscore counts it for its base species. On purpose: making them alike would change earned achievements.
     double AchievementValue(JsonObject stats, string path)
     {
         var segments = path.Split('.');
@@ -212,6 +214,8 @@ public sealed partial class State
     /// that has no time yet, and that value, in the account's achievement row. Times already stored, a restore's too, are kept. Call it inside a transaction.
     /// ponytail: one query per definition (a few hundred) at every close and, for every account, at every start; read the
     /// account's rows once if that gets slow.</summary>
+    // The game works out an unlock by itself and never tells the server, so the server works out the same ones from the statistics.
+    // A stored earn time is never changed: the game would announce the achievement again.
     void AwardAchievements(Db con, JsonObject stats, long now)
     {
         foreach (var (id, category, group, value, triggers, _, _) in AchievementPlan(con, stats, now))
@@ -265,6 +269,7 @@ public sealed partial class State
     }
 
     /// <summary>The hunterscore in the account's connect `account` and, for a restored account, its Me/me profile.</summary>
+    // The game shows a new score only at its next connect: an old value in a running game is no lost score.
     static void StoreScore(Db con, long account, long score)
     {
         con.Exec("UPDATE accounts SET account = json_set(account, '$.hunterscore', ?) WHERE id = ?", score, account);

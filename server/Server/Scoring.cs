@@ -526,6 +526,7 @@ public static class Scoring
     /// an empty "antler" sheet with the real one in <c>worked</c> (<c>kind</c>, <c>facts</c>, <c>rows</c>, <c>abnormal</c>, <c>sums</c> and an elk's <c>crown</c>), which an older launcher does not read and so draws no worked sheet, as before,
     /// "antler" (a tines sheet: <c>rows</c> as left, right and points) or "antler" without rows (a species whose sheet is no table here). Numbers are inches, as the HTML sheet prints them.
     /// Each label has its English <c>label</c> and a <c>key</c> (the original's locale key, or one of ours; <c>key:arg</c> for a label with a number in it) the website translates; a row of a tines sheet has its number as <c>no</c> ("1.2").</summary>
+    // Known limit, not a fault: the kangaroo, the small game, the turkey, the pheasant and the CIC deer have no worked sheet yet, so theirs is an antler sheet without rows.
     public static JsonObject SheetData(int species, JsonNode? features, JsonNode? weightGrams = null)
     {
         static JsonObject Row(string label, string? key, double? a, double? b, double? c, string? no = null, double? location = null) =>
@@ -647,6 +648,7 @@ public static class Scoring
         {
             // the original draws the reindeer with the bison's function: its point counts add to the columns, and its difference column counts them too, which the score does not (a sheet adds up to the score), so the counts show no difference;
             // a row's difference is the difference of the two lengths in millimetres, as the score takes it (the original's is of the two rounded inches: up to 0.0001 apart per row)
+            // So the rows of point counts have no difference although the original's sheet showed it as subtracted: a deliberate deviation, not a missing number.
             data["kind"] = "reindeer";
             data["facts"] = new JsonArray(Fact("A. Tip to Tip Spread (not added to score)", "score_reindeer_a", Inch(Get(rf, "t"))), Fact("B. Greatest Spread (not added to score)", "score_reindeer_b", Inch(Get(rf, "g"))),
                 Fact("C. Inside Spread of Main Beams", "score_reindeer_c", Inch(Get(rf, "s"))));
