@@ -505,6 +505,27 @@ An account's statistics are the restored backup's totals, which play never chang
 
 **Server playtime** counts only this server's hunts since `playtime_since` (default 2026-11-12). Players see no per-player hunting statistics, on their own profile or another's, only the playtime. The operator sees every player's figures through the [Admin API](#admin-api). The public figures are server-wide only and hide a row built from fewer than 5 players. `comparable` figures leave bonuses out.
 
+### Statistics over time
+
+Signed-in players also see the figures per UTC day, the last week against the week before, and a few more views (playtime by hour of the week, species shares, rare trophies, new and returning hunters). The routes are in [HuntingSeries.cs](../server/Server/HuntingSeries.cs).
+
+- **A hunt across midnight** has its hours split between the two days. A harvest counts on the day of its kill.
+- **Privacy.** A figure built from fewer than 5 different hunters (under the reserve and species asked for) is not sent: the day shows as hidden. The floor counts the day's hunters, not those of each figure, so a day's harvest figures (harvests, their gm$, gm$ per harvest) can come from fewer of them.
+- **A species' hours** of a day are those of the hunters who harvested it that day, on the reserves where they did; its gm$ per hour is over those hours. The page's figures of a species since the server opened add up the same days, so they differ from `GET /stats/hunting`, which counts all of those hunters' hours on the reserves where they ever harvested it.
+- **Playtime by hour of the week** covers the last 28 full days, so every weekday counts four times.
+- **Cache.** A day that is over is computed once and kept in memory; today is computed again at most once an hour. A ban or a removed account counts everything again. gm$ paid later for an old harvest (`admin rescore`) shows after the server restarts.
+- **The operator** reads the daily figures without the floor at `GET /admin/hunting/daily`, or writes them to a file for a spreadsheet: `admin hunting daily --csv <file>` (`--help` lists the filters).
+
+**Markers** are the changes drawn on the timeline so that their effect can be judged. Every bonus period, event and [store sale](#store-sales) of the settings appears by itself. Add one for a change that nothing records, such as a species' payout or behaviour that ships with a deploy:
+
+```
+admin stats-marker add <YYYY-MM-DD[THH:MM]> <kind> "<title>" [--species <id>] [--reserve <id>] [--issue <number>]
+admin stats-marker list
+admin stats-marker remove <id>
+```
+
+The kind is `payout` (a species' reward, the base rewards, a new reward source), `behaviour`, `missions`, `store` or `other`, and players read the title as written (English). The time is UTC; with a time other than 00:00 the 7 days after the change start on the next day, and the day itself counts on neither side. `--species` and `--reserve` take ids of the server's catalogue. A marker for one species or reserve is left out when a player looks at another one. A running server shows a change at once.
+
 ## Achievements
 
 The server awards achievements from the statistics, because the game never reports an unlock. It checks them when the hunterscore is recomputed. A stored earn time never changes, so the game does not announce an achievement twice.
