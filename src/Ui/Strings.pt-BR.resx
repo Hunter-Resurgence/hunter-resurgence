@@ -1109,7 +1109,7 @@
   <data name="Stat.Ammo" xml:space="preserve"><value>Munição</value></data>
   <data name="Stat.Shots" xml:space="preserve"><value>Tiros</value></data>
   <data name="Stat.Accuracy" xml:space="preserve"><value>Precisão de acerto</value></data>
-  <data name="Stat.PerHit" xml:space="preserve"><value>Abates por tiro</value></data>
+  <data name="Stat.PerHit" xml:space="preserve"><value>Abates por acerto</value></data>
   <data name="Stat.Longest" xml:space="preserve"><value>Tiro mais distante</value></data>
   <data name="Stat.Species" xml:space="preserve"><value>Espécies</value></data>
   <data name="Stat.Spotted" xml:space="preserve"><value>Focalizados</value></data>

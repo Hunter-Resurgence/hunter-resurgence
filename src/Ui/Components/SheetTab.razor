@@ -21,7 +21,7 @@
             <div class="info">
                 <dl>
                     <div><dt>@L["Sheet.score_type"]</dt><dd>@L[sheet.Double ? "Board.Double" : "Board.Single"]</dd></div>
-                    <div><dt>@L["Sheet.score_harvest_time"]</dt><dd>@if (sheet.ExpeditionId > 0) { <a href="/profile/@Handle/expedition/@sheet.ExpeditionId">@picked</a> } else { @picked }</dd></div>
+                    <div><dt>@L["Wal.Date"]:</dt><dd>@if (sheet.ExpeditionId > 0) { <a href="/profile/@Handle/expedition/@sheet.ExpeditionId">@picked</a> } else { @picked }</dd></div>
                     <div><dt>@L["Sheet.score_hunter"]</dt><dd>@Handle</dd></div>
                 </dl>
                 <div class="aside">
