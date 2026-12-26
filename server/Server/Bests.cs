@@ -71,8 +71,8 @@ sealed class BestsTable : IAggregate
     }
 
     /// <summary>The accounts whose restored trophies or mounted animals (the two sources of a restored rack, <see cref="State.Candidates"/>) name one of <paramref name="species"/>: one pass over `trophies` and `lodges`,
-    /// no harvest is read. A wider set than need be (an account with saved bests ranks neither) costs only its recount. A row that is no JSON names nobody, as <see cref="State.Candidates"/> reads no rack from it
-    /// (an account it does not read it for, one with saved bests, may hold one).</summary>
+    /// no harvest is read. A wider set than need be (an account with saved bests ranks neither) costs only its recount. A row that is no JSON names nobody: an account with saved bests may hold one, which
+    /// <see cref="State.Candidates"/> does not read; for an account without them it throws on such a row, and a recount of that account fails as a full one does.</summary>
     static List<long> Holders(Db con, List<long> species)
     {
         var listed = string.Join(',', species);

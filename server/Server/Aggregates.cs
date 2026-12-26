@@ -71,14 +71,11 @@ public static class Aggregates
 {
     public static readonly IReadOnlyList<IAggregate> All = [BestsTable.Instance, EventCountsTable.Instance, CompetitionEntriesTable.Instance];
 
-    /// <summary>Is the database worth reading ahead for <see cref="Migrate"/> (<see cref="ReadAhead"/>): it will make an aggregate again for every account, or for more than <see cref="FewAccounts"/> of them,
-    /// which are looked up here, before the write lock. Only reads; false for a database without the marks (a new one, or one older than them, which a schema step is due for anyway).</summary>
+    /// <summary>Is the database worth reading ahead for <see cref="Migrate"/> (<see cref="ReadAhead"/>): it will make an aggregate again for every account, or for at least one, looked up here, before the write lock
+    /// (from a cold disk even a few accounts take longer than the whole database read ahead). Only reads; false for a database without the marks (a new one, or one older than them, which a schema step is due for anyway).</summary>
     public static bool Due(Db con) =>
         con.Scalar("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'aggregate_marks'") is not null
-        && All.Any(a => a.Fingerprint(con) is { } fingerprint && Stale(con, a, fingerprint, out var part) && (part is not { } some || some.Accounts?.Invoke().Count > FewAccounts));
-
-    // ponytail: a guess at where reading the accounts' pages one by one from disk costs more than the whole database read ahead; measure on a copy of the data to move it
-    const int FewAccounts = 50;
+        && All.Any(a => a.Fingerprint(con) is { } fingerprint && Stale(con, a, fingerprint, out var part) && (part is not { } some || some.Accounts?.Invoke().Count > 0));
 
     /// <summary>Does <see cref="Migrate"/> have to bring <paramref name="aggregate"/> to <paramref name="fingerprint"/>; <paramref name="part"/> is what <see cref="IAggregate.Since"/> can tell about it, null when every account's rows are made again.</summary>
     static bool Stale(Db con, IAggregate aggregate, string fingerprint, out (string Change, Func<List<long>>? Accounts)? part)

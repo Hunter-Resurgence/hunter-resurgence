@@ -138,7 +138,7 @@ public class BestsRangeTests : SeasonTestBase
         var old = Dump(state.Store, "bests");
         Scoring.Variants = after;
         using (var con = new Store(file, upkeep: false, migrate: false).Open())
-            Assert.False(Aggregates.Due(con));  // a few accounts are not worth the database read ahead
+            Assert.True(Aggregates.Due(con));
         var full = Full(file);
 
         var (store, log) = Start(file);
@@ -156,21 +156,6 @@ public class BestsRangeTests : SeasonTestBase
         var (again, silent) = Start(file);
         Assert.Empty(silent);
         Assert.Equal(Rackless, Marked(again));
-    }
-
-    [Fact]
-    public void TestManyAccountsToRecountAreWorthTheReadAhead()
-    {
-        Written(Table((101, null)));
-        for (var id = 100; id < 150; id++)
-        {
-            state.CreateAccount(id, "p" + id);
-            Rack(id, Deer, 300);
-        }
-        var file = state.Store.Backup();
-        Scoring.Variants = pinned;
-        using var con = new Store(file, upkeep: false, migrate: false).Open();
-        Assert.True(Aggregates.Due(con));
     }
 
     [Fact]
