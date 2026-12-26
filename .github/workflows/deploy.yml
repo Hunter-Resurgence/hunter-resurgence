@@ -81,7 +81,7 @@ jobs:
       - name: Roll out
         id: roll
         if: steps.secrets.outputs.ok
-        timeout-minutes: 25 # rollout.sh ends within about 18 min at worst (docs/deploy.md, "Deploys"), plus the pull
+        timeout-minutes: 30 # rollout.sh ends within about 22 min at worst (docs/deploy.md, "Deploys"), plus the pull
         env:
           LINK_DISCORD: ${{ secrets.LINK_DISCORD }}
           # the project's repository, for the feed's development note and the download page; a LINK_SOURCE secret wins
@@ -120,7 +120,7 @@ jobs:
     permissions: {} # no checkout and no token
     runs-on: ubuntu-latest
     environment: deploy
-    timeout-minutes: 25
+    timeout-minutes: 35 # rollout.sh wait gives up after 27
     env:
       ROLLOUT_ID: ${{ needs.deploy.outputs.record }}
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
