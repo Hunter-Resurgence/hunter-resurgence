@@ -210,6 +210,26 @@ public class StoreItemsTests : StateTestBase
     public void TheReportSaysWhichBundlePriceStaysForAChangedItem() =>
         Assert.Contains("  in bundle 9 \"Test Pack\", whose price stays 400 em$", state.StoreItemsReport(Json("""{"items": {"9001": {"em": 90}}}""")));
 
+    [Theory]
+    [InlineData("""{"items": {"9001": {"em": 5000}}}""")]  // the item raised
+    [InlineData("""{"items": {"9001": {"gm": 999}, "9002": {"em": 1}, "9003": {"em": 1}}}""")]  // the others lowered
+    public void ARewardOfABundlePaysTheSmallerShareAndTheReportNamesIt(string block)
+    {
+        state.LoadReferral(Json("""{"recruit_reward": {"items": [{"id": 9001, "count": 1}]}, "tiers": [{"recruits": 3, "reward": {"bundles": [9]}}]}"""));
+        var report = state.StoreItemsReport(Json(block));
+        Assert.Contains("  reward item (referral tiers, 3 recruits): 1134 gm$ a copy when it is not given", report);  // the catalogue's 100 of 600 em$
+        if (block.Contains("5000", StringComparison.Ordinal))
+        {
+            Assert.Contains("  reward item (referral recruit_reward): 1000 gm$ a copy when it is not given", report);
+        }
+        var bundle = state.StoreItemsReport(Json("""{"bundles": {"9": {"em": 500}}}"""));
+        Assert.Contains("  in reward (referral tiers, 3 recruits): item 9001 pays 1417 gm$ a copy when it is not given", bundle);
+    }
+
+    [Fact]
+    public void TheReportSaysThatABundlesReductionGoesByEm() =>
+        Assert.Contains("  in bundle 9 \"Test Pack\": the bundle's reduction goes by em$: change em too", state.StoreItemsReport(Json("""{"items": {"9001": {"gm": 1}}}""")));
+
     [Fact]
     public void ARunningRandomSaleKeepsItsItemsWhenPricesChange()
     {

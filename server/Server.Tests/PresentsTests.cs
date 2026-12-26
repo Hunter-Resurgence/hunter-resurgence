@@ -507,6 +507,8 @@ public class PresentsTests : StateTestBase
     public void TestAGiftOwnedAlreadyPaysBackByTheRegularPriceInForce(bool sale)
     {
         state = New();
+        Assert.Single(state.StoreItemsReport(JsonNode.Parse("""{"items": {"901": {"gm": 500}}}""")),
+            l => l.StartsWith("  present gift (", StringComparison.Ordinal) && l.EndsWith("): 200 gm$ when the player owns it already", StringComparison.Ordinal));
         state.ConnectReply(ME);
         Hb(ME, Pickup(1, 1032), Pickup(2, 1032), Pickup(3, 1034));  // the first tier: the beanie
         state.LoadStoreItems(JsonNode.Parse("""{"items": {"901": {"gm": 500}}}"""));

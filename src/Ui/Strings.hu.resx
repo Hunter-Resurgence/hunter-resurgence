@@ -61,7 +61,7 @@
   <data name="Inv.Sell" xml:space="preserve"><value>Eladás</value></data>
   <data name="Inv.SellConfirm" xml:space="preserve"><value>Visszaadod a(z) {0} tárgyat az üzletnek {1} {2} ellenében? A tárgy törlődik a készletedből. Ez nem vonható vissza.</value></data>
   <data name="Inv.SellFailed" xml:space="preserve"><value>A tárgyat nem sikerült visszaadni. Próbáld újra.</value></data>
-  <data name="Inv.PriceChanged" xml:space="preserve"><value>Az ár megváltozott. Ellenőrizze az új összeget, és adja el újra.</value></data>
+  <data name="Inv.PriceChanged" xml:space="preserve"><value>Az ár megváltozott. Ellenőrizd az új összeget, és add el újra.</value></data>
   <data name="Inv.Hunting" xml:space="preserve"><value>Vadászaton vagy: addig nem adhatsz vissza semmit, amíg ki nem lépsz, mert a játék tartja a készletedet. Lépj ki a vadászatból, és töltsd újra az oldalt.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Kijelentkezés</value></data>
   <data name="Tip.HunterScore" xml:space="preserve"><value>A te HunterScore-od</value></data>

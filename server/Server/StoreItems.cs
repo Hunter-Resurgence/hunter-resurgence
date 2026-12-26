@@ -222,28 +222,58 @@ public sealed partial class State
                 lines.AddRange(AlsoAt(shelf, id));
         }
         foreach (var id in shelf.BundleEntries.Keys.Order())
-            lines.Add($"bundle {id} \"{BundleLabel(id)}\": {Change(BundleValues(Bundle(catalogueShelf, id)), BundleValues(Bundle(shelf, id)))}");
+        {
+            var (old, values) = (BundleValues(Bundle(catalogueShelf, id)), BundleValues(Bundle(shelf, id)));
+            lines.Add($"bundle {id} \"{BundleLabel(id)}\": {Change(old, values)}");
+            if (old.Em != values.Em)
+                lines.AddRange(RewardsOfBundle(shelf, id));
+        }
         return lines;
     }
 
+    /// <summary>The rewards paid from the settings, each with its name, as <see cref="RewardValue"/> pays them.</summary>
+    IEnumerable<(string What, Reward Reward)> NamedRewards() =>
+        referral.Named().Select(x => ($"referral {x.Name}", x.Reward))
+            .Concat(dailyLinks.Select(l => ($"daily link {l.Key}", l.Reward)))
+            .Concat((bounty?.Levels ?? new Dictionary<string, Reward?>()).Where(l => l.Value is not null).Select(l => ($"bug bounty {l.Key}", l.Value!)));
+
     /// <summary>For `--check`: where else a changed item's price counts. A bundle whose price the setting leaves alone, and the rewards and gifts that pay it in gm$, with what they then pay.</summary>
     IEnumerable<string> AlsoAt(Shelf shelf, long id)
+    {
+        var lines = new List<string>();
+        var (was, now) = (StoreValues(catalogueShelf.Items[id]), StoreValues(shelf.Items[id]));
+        var before = pinned.Value;
+        pinned.Value = shelf;
+        try
+        {
+            foreach (var b in shelf.Bundles.Where(b => BundleSale(b) is { } ids && ids.Contains(id)))
+            {
+                var (bundle, label) = (Py.L(b["id"]), BundleLabel(Py.L(b["id"])));
+                if (!(shelf.BundleEntries.TryGetValue(bundle, out var entry) && entry.Em is not null))
+                    lines.Add($"  in bundle {bundle} \"{label}\", whose price stays {Whole(b["price"])} em$");
+                if (was.Em == now.Em && was.Gm != now.Gm)
+                    lines.Add($"  in bundle {bundle} \"{label}\": the bundle's reduction goes by em$: change em too");
+            }
+            foreach (var (what, reward) in NamedRewards().Where(x => x.Reward.Items.Any(i => i.Id == id)))
+                lines.Add($"  reward item ({what}): {RewardValue(reward, id)} gm$ a copy when it is not given");
+            foreach (var name in facts.EventNames.Where(n => facts.PresentsOf(n)?.Tiers.Any(t => t.Items.Contains(id)) == true))
+                lines.Add($"  present gift ({name}): {Listed(items[id], "silver_price") * SellBackPercent / 100} gm$ when the player owns it already");
+        }
+        finally { pinned.Value = before; }
+        return lines.Distinct();
+    }
+
+    /// <summary>For `--check`: the rewards a bundle whose price changed is part of, with what each of its items then pays.</summary>
+    IEnumerable<string> RewardsOfBundle(Shelf shelf, long bundle)
     {
         var lines = new List<string>();
         var before = pinned.Value;
         pinned.Value = shelf;
         try
         {
-            foreach (var b in shelf.Bundles.Where(b => BundleSale(b) is { } ids && ids.Contains(id)))
-                if (!(shelf.BundleEntries.TryGetValue(Py.L(b["id"]), out var entry) && entry.Em is not null))
-                    lines.Add($"  in bundle {Py.L(b["id"])} \"{BundleLabel(Py.L(b["id"]))}\", whose price stays {Whole(b["price"])} em$");
-            var rewards = referral.Rewards().Select(r => ("referral", r))
-                .Concat(dailyLinks.Select(l => ($"daily link {l.Key}", l.Reward)))
-                .Concat((bounty?.Levels ?? new Dictionary<string, Reward?>()).Where(l => l.Value is not null).Select(l => ($"bug bounty {l.Key}", l.Value!)));
-            foreach (var (what, reward) in rewards.Where(x => x.Item2.Items.Any(i => i.Id == id)))
-                lines.Add($"  reward item ({what}): {RewardValue(reward, id)} gm$ a copy when it is not given");
-            if (facts.EventNames.Select(facts.PresentsOf).Any(p => p?.Tiers.Any(t => t.Items.Contains(id)) == true))
-                lines.Add($"  present gift: {Listed(items[id], "silver_price") * SellBackPercent / 100} gm$ when the player owns it already");
+            foreach (var (what, reward) in NamedRewards())
+                foreach (var (item, _) in (reward.FromBundles ?? []).Where(x => x.Bundle == bundle))
+                    lines.Add($"  in reward ({what}): item {item} pays {RewardValue(reward, item)} gm$ a copy when it is not given");
         }
         finally { pinned.Value = before; }
         return lines.Distinct();

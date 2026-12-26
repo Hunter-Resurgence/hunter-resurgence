@@ -341,7 +341,7 @@ public static class AccountApi
                     return Refuse(400, "invalid", "The refund is a whole number.");
                 var (offer, balance, why) = state.WebSell(account, guid, refunds is null ? null : refund);
                 return offer is null
-                    ? Refuse(409, why, "This copy cannot be sold back.")
+                    ? Refuse(409, why, why == "price_changed" ? "The amount offered has changed: nothing was sold. Open the inventory again." : "This copy cannot be sold back.")
                     : Json(200, new JsonObject { ["status"] = "sold", ["currency"] = offer.Currency, ["refund"] = offer.Refund, ["balance"] = balance });
             })
             .WithName("AccountSell").WithSummary("Sell an unused item back to the store (form `guid`, `refund`)")

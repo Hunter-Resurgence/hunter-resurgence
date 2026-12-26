@@ -520,7 +520,9 @@ public class SellBackTests : StateTestBase
         var refused = await Post($"guid={equipped}");
         Assert.Equal((409, "equipped"), (refused.Status, (string)JsonNode.Parse(refused.Body)!["status"]!));
 
-        var sold = await Post($"guid={sellable}");
+        var stale = await Post($"guid={sellable}&refund=19");  // the page offered another amount
+        Assert.Equal((409, "price_changed"), (stale.Status, (string)JsonNode.Parse(stale.Body)!["status"]!));
+        var sold = await Post($"guid={sellable}&refund=20");
         var body = JsonNode.Parse(sold.Body)!;
         Assert.Equal((200, "sold", "em", 20L), (sold.Status, (string)body["status"]!, (string)body["currency"]!, (long)body["refund"]!));
         Assert.Equal(Balance("em"), body["balance"]!.GetValue<double>());

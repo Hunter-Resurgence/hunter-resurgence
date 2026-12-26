@@ -73,7 +73,14 @@ public sealed record ReferralConfig(double QualifyHours, long QualifyScore, long
         };
     }
 
-    public IEnumerable<Reward> Rewards() => new[] { RecruitReward, ExtraRecruitReward, ExtraDiscordReward }.Concat(Tiers.Select(t => t.Reward)).Concat(DiscordMilestones.Select(t => t.Reward)).OfType<Reward>();
+    public IEnumerable<Reward> Rewards() => Named().Select(x => x.Reward);
+
+    /// <summary>Each reward with where it is in the block.</summary>
+    public IEnumerable<(string Name, Reward Reward)> Named() =>
+        new[] { ("recruit_reward", RecruitReward), ("extra_recruit_reward", ExtraRecruitReward), ("extra_discord_reward", ExtraDiscordReward) }
+            .Concat(Tiers.Select(t => ($"tiers, {t.Recruits} recruits", t.Reward)))
+            .Concat(DiscordMilestones.Select(t => ($"discord_milestones, {t.Recruits} recruits", t.Reward)))
+            .Where(x => x.Item2 is not null).Select(x => (x.Item1, x.Item2!));
 
     /// <summary>The block as it is in the file; InvalidDataException says what is wrong. Item ids are checked against the catalogue by <see cref="State.LoadReferral"/>.</summary>
     // Unknown keys are refused, not ignored: a mistyped key would silently pay nothing.
@@ -176,12 +183,17 @@ public sealed partial class State
         return reward with { Items = [.. list], Bundles = null, FromBundles = [.. from] };
     }
 
-    /// <summary>The gm$ one copy of an item of a bundle stands for, by the prices in force: its share of the bundle's gm$ list price.</summary>
+    /// <summary>The gm$ one copy of an item of a bundle stands for: its share of the bundle's gm$ list price in force, by the prices in force and by the catalogue's, the smaller of the two.</summary>
     long BundleShare(long bundleId, long item)
     {
         var bundle = Bundle(Shop, bundleId);
-        var total = Arr(bundle["items"]).Sum(x => Whole(items[Py.L(x)]["price"]));  // every listed copy is in the total
-        return total > 0 ? (BundleGmList(bundle) * Whole(items[item]["price"]) + total - 1) / total : 0;
+        var (listed, gm) = (Arr(bundle["items"]).Select(x => Py.L(x)).ToArray(), BundleGmList(bundle));
+        long Share(Dictionary<long, JsonObject> of)
+        {
+            var total = listed.Sum(x => Whole(of[x]["price"]));  // every listed copy is in the total
+            return total > 0 ? (gm * Whole(of[item]["price"]) + total - 1) / total : 0;
+        }
+        return Math.Min(Share(items), Share(catalogueShelf.Items));
     }
 
     /// <summary>The gm$ one copy of a reward's item pays when it is not given, by the regular prices in force: its share of the bundle it came from (<see cref="BundleShare"/>), else its gm$ price (<see cref="ReferralPrice"/>).</summary>
