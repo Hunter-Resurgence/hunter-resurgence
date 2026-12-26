@@ -832,7 +832,7 @@ public sealed class Store
             con.Commit();
         }
         // The refills an earlier start has seen are not read again: found from all of them, account by account, this took most of a minute with a cold file cache (#2102). `schema_marks` 2102 keeps the last event row
-        // that was looked at; a server from before the refill rule, after a rollback, stores its refills past it
+        // that was looked at. Every server new enough for this database applies the rule when it stores a refill, so none is left behind it after a rollback
         var seen = (long)(shared.Scalar("SELECT last_event FROM schema_marks WHERE version = 2102") ?? 0L);
         var last = (long)shared.UncheckedRows("SELECT COALESCE(MAX(id), 0) FROM events")[0][0];
         foreach (var id in Feeders.Due(shared, seen))

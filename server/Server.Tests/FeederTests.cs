@@ -275,7 +275,7 @@ public class FeederTests : StateTestBase
             Eq($"[{Start}, {Start + 120}, 50, 100]", T(md["delay_start_ts"], md["start_bait_ts"], md["bait_amount_org"], md["bait_attractiveness_org"]));
             Assert.Empty(Due());
         }
-        using (var con = state.Store.Open(ME))  // a server from before the rule, after a rollback, stored a later refill: past what the last start looked at
+        using (var con = state.Store.Open(ME))  // a later refill the feeder does not have yet, past what the last start looked at
             con.Exec("INSERT INTO events (account_id, event, body, ts) VALUES ($a, 23, ?, ?)", """{"event": 23, "item": "300", "metadata": {"bait_amount": 50}}""", (double)(Start + 3 * Hour));
         var again = Items(Open(Start + 4 * Hour))["300"]!["metadata"]!;
         Eq($"[{Start + 3 * Hour}, 50]", T(again["start_bait_ts"], again["bait_amount_org"]));  // a unit was eaten by then
