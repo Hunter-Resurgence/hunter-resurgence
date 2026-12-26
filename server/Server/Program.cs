@@ -1400,6 +1400,7 @@ void Admin(string[] a)
         if (done is null) { Die(error!); return; }
         var owner = done.Account is { } id ? $" and its account {id}" : " (it has no account)";
         Console.WriteLine(locking ? $"locked Steam id {done.Steam}{owner}: its sessions and game tokens are ended and nobody else sees it" : $"lifted the lock of Steam id {done.Steam}{owner}: the player signs in again");
+        if (done.Opened) Console.WriteLine($"account {done.Account} was closed with no delete order: it is opened too (a ban of its Steam id stays)");
         if (!locking && done.Account is not null) Console.WriteLine("nothing skipped during the lock is paid by itself: run `admin referral pay-qualified` and `admin referral pay-welcome` (dry run, then --apply) for its referral steps and welcome reward, and `admin bounty pay` for a bug bounty (the log has `bug bounty: issue #<n>: account <id> is banned or locked`)");
         return;
     }

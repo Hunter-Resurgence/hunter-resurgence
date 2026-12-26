@@ -21,8 +21,8 @@ public sealed class AccountDeletes(State state, Uploads uploads, LinkedRoles? di
     /// <summary>The longest wait.</summary>
     public const long MaxWait = 7200;
 
-    /// <summary>The seconds after the order before anything goes: the wait grows with the gallery, 250 ms a file, from <see cref="Settle"/> to <see cref="MaxWait"/>.</summary>
-    public static long WaitFor(long files) => Math.Clamp((files + 3) / 4, Settle, MaxWait);
+    /// <summary>The seconds after the order before anything goes: the wait grows with the gallery, from <see cref="Settle"/> to <see cref="MaxWait"/>.</summary>
+    public static long WaitFor(long rows) => Math.Clamp((rows + 1) / 2, Settle, MaxWait);
 
     /// <summary>The seconds between two looks at a waiting order's evidence.</summary>
     const long Look = 60;
@@ -54,8 +54,9 @@ public sealed class AccountDeletes(State state, Uploads uploads, LinkedRoles? di
     {
         foreach (var account in state.Store.ClosedWithNoOrder())
         {
-            uploads.Log($"account {account} is closed with no delete order and stays closed; admin unlock-account {account} opens it");
-            uploads.Alert(Alerts.Text("\u26A0\uFE0F", "Account closed with no delete order", $"admin unlock-account {account}", ("account", account)));
+            uploads.Log($"account {account} is closed with no delete order and stays closed; admin revoke {account} --delete deletes it (the player had asked for that), admin unlock-account {account} opens it");
+            uploads.Alert(Alerts.Text("\u26A0\uFE0F", "Account closed with no delete order", $"admin revoke {account} --delete", ("account", account))
+                          + $"\nthe player had asked for the delete; to open the account instead: `admin unlock-account {account}`");
         }
     }
 
@@ -157,7 +158,7 @@ public sealed class AccountDeletes(State state, Uploads uploads, LinkedRoles? di
             var now = (long)state.Clock();
             if (now < looks.GetValueOrDefault(account)) return;
             looks[account] = now + Look;
-            try  // what came late is archived now, not when the delete runs
+            try  // a file that came since the last look is archived
             {
                 var found = Evidence(order);
                 if (order.Evidence is not null)
@@ -221,8 +222,8 @@ public static class DeleteOrders
             con.Rollback();
             return false;
         }
-        var files = (long)con.Scalar("SELECT 2 * (SELECT COUNT(*) FROM photos WHERE account_id = $a) + (SELECT COUNT(*) FROM local_shots WHERE account_id = $a AND state = 'review')")!;
-        con.Exec("INSERT OR IGNORE INTO account_deletions (account_id, ts, next_ts, born, wait) VALUES (?1, ?2, 0, ?3, ?4)", account, now, born, AccountDeletes.WaitFor(files));
+        var rows = (long)con.Scalar("SELECT (SELECT COUNT(*) FROM photos WHERE account_id = $a) + (SELECT COUNT(*) FROM local_shots WHERE account_id = $a AND state = 'review')")!;
+        con.Exec("INSERT OR IGNORE INTO account_deletions (account_id, ts, next_ts, born, wait) VALUES (?1, ?2, 0, ?3, ?4)", account, now, born, AccountDeletes.WaitFor(rows));
         con.Exec("UPDATE accounts SET banned = ? WHERE id = ? AND banned <> 1", AccountDeletes.Flag, account);
         Aggregates.Rebuild(con, account);
         con.Commit();

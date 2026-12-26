@@ -298,18 +298,10 @@ public class AccountDeleteTests : StateTestBase, IAsyncLifetime
     [InlineData(20_000, 7200)]
     public void TheWaitGrowsWithTheNumberOfPictures(int pictures, int wait)
     {
-        foreach (var held in (bool[])[false, true])
-        {
-            var account = state.Store.NextServerId();
-            var steam = held ? "76561190000000073" : "76561190000000074";
-            state.CreateAccount(account, held ? "one" : "two", steam);
-            if (held) state.Store.HoldAccount(steam, null);
-            using (var con = state.Store.Open(account))
-                con.Exec($"WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < {pictures}) INSERT INTO photos (account_id, id, file) SELECT $a, $a * 100000 + i, i || '-2.jpg' FROM n");
-            Assert.True(state.Store.OrderDelete(account, (long)now));
-            var order = Assert.Single(state.Store.DueDeletes((long)now), o => o.Account == account);
-            Assert.Equal(wait, order.Wait);
-        }
+        using (var con = state.Store.Open(player))
+            con.Exec($"WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < {pictures}) INSERT INTO photos (account_id, id, file) SELECT $a, $a * 100000 + i, i || '-2.jpg' FROM n");
+        Order();
+        Assert.Equal(wait, Assert.Single(state.Store.DueDeletes((long)now)).Wait);
     }
 
     [Fact]

@@ -63,9 +63,8 @@ public static class Evidence
     static bool Same(ZipArchiveEntry entry, long length, DateTime time) => entry.Length == length && Math.Abs((entry.LastWriteTime.DateTime - time).TotalSeconds) < 2;
 
     // what the archive being replaced holds and this one does not (deleted since): the archive only grows. Its first `db.json` is kept as `db-first.json`: rows may have gone since.
-    static void CarryOver(ZipArchive zip, string previous, HashSet<string> written, Dictionary<string, (long Length, DateTime Time)> versions)
+    static void CarryOver(ZipArchive zip, ZipArchive old, HashSet<string> written, Dictionary<string, (long Length, DateTime Time)> versions)
     {
-        using var old = ZipFile.OpenRead(previous);
         var first = old.GetEntry("db-first.json") is not null;
         foreach (var entry in old.Entries)
         {
@@ -119,6 +118,7 @@ public static class Evidence
                 using (var entry = zip.CreateEntry("db.json", CompressionLevel.Optimal).Open())
                 using (var json = new Utf8JsonWriter(entry, new JsonWriterOptions { Indented = true }))
                     WriteDb(store, account, json);
+                using var old = replace && File.Exists(Path.Combine(dir, name)) ? ZipFile.OpenRead(Path.Combine(dir, name)) : null;  // closed before the rename
                 var written = new HashSet<string> { "db.json" };
                 var versions = new Dictionary<string, (long Length, DateTime Time)>();  // of the pictures and folder files written, to tell a changed one
                 var records = ShotRecords(store, account);
@@ -132,13 +132,24 @@ public static class Evidence
                 }
                 foreach (var picture in photos.List(account))  // one at a time in memory
                 {
-                    var bytes = photos.Read(account, picture.Name) ?? throw new IOException($"picture {picture.Name} of account {account} is listed but cannot be read");
-                    var entry = zip.CreateEntry($"photos/{picture.Name}", CompressionLevel.Fastest);
-                    entry.LastWriteTime = EntryTime(picture.ModifiedUtc);
-                    using var file = entry.Open();
-                    file.Write(bytes);
-                    written.Add(entry.FullName);
-                    versions[entry.FullName] = (bytes.Length, entry.LastWriteTime.DateTime);
+                    var path = $"photos/{picture.Name}";
+                    var time = EntryTime(picture.ModifiedUtc);
+                    // an unchanged picture comes from the archive being replaced, not from the store again
+                    var held = old?.GetEntry(path) is { } e && Same(e, picture.Length, time.DateTime) ? e : null;
+                    var bytes = held is null ? photos.Read(account, picture.Name) ?? throw new IOException($"picture {picture.Name} of account {account} is listed but cannot be read") : null;
+                    var entry = zip.CreateEntry(path, CompressionLevel.Fastest);
+                    entry.LastWriteTime = time;
+                    using (var file = entry.Open())
+                    {
+                        if (bytes is not null) file.Write(bytes);
+                        else
+                        {
+                            using var from = held!.Open();
+                            from.CopyTo(file);
+                        }
+                    }
+                    written.Add(path);
+                    versions[path] = (bytes?.Length ?? held!.Length, time.DateTime);
                 }
                 foreach (var (entry, file) in FolderFiles(dataDir, account))
                 {
@@ -146,7 +157,7 @@ public static class Evidence
                     written.Add(entry);
                     versions[entry] = (new FileInfo(file).Length, File.GetLastWriteTime(file));
                 }
-                if (replace && File.Exists(Path.Combine(dir, name))) CarryOver(zip, Path.Combine(dir, name), written, versions);
+                if (old is not null) CarryOver(zip, old, written, versions);
             }
             File.Move(part, Path.Combine(dir, name), overwrite: replace);
         }
