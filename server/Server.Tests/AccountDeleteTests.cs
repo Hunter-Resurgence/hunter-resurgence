@@ -347,6 +347,7 @@ public class AccountDeleteTests : StateTestBase, IAsyncLifetime
     public async Task TwoDeletesOfOneAccountAtOnceMakeOneOrder()
     {
         var other = state.Store.CreateWebSession(player, TimeSpan.FromHours(1));
+        await Server();  // before the two: each would start one of its own
         var replies = await Task.WhenAll(Task.Run(() => Delete(cookie)), Task.Run(() => Delete(other)));
         Assert.Contains(replies, r => r.Status == 200);
         Assert.All(replies, r => Assert.Contains(r.Status, (int[])[200, 401, 429]));
