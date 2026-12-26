@@ -25,6 +25,8 @@ public sealed partial class State
     /// not of one hunt: an animal's number is reused by the next hunt, so the same number in two hunts is two animals. `Place` is met when the player was in the place the game names `Place`.</summary>
     sealed record Test(Check Check, double Min = double.NegativeInfinity, double Max = double.PositiveInfinity, HashSet<long>? Ids = null, string? Place = null, bool Across = false, string? Basis = null, Dictionary<long, HashSet<long>>? When = null, long Count = 1)
     {
+        /// <summary>`Spawn`: the whole kilograms the game draws each animal's weight from; (0, 0): the game's free roll.</summary>
+        public (long Min, long Max) Kg { get; init; }
         // `Named`, `EachSpecies` and `Spawn` carry a point in `Min` and `Max` and a number in `Count`: these name them (`Min` is infinite for a named animal with no place)
         public double X => Min;
         public double Z => Max;
