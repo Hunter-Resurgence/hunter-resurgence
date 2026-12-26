@@ -38,6 +38,8 @@ public sealed class Gamma(IDisplayRamp ramps, Prefs prefs, Func<bool> save, ILog
     const int RampBytes = 3 * 256 * 2;
     /// <summary>The wait between tries of a restore that did not take (a display that cannot be read, an HDR output, a refusal).</summary>
     static readonly TimeSpan RetryEvery = TimeSpan.FromSeconds(5);
+    /// <summary>How often a windowed game's window is looked at (#2245): the desktop shows around it, so the display's own ramp must be back as soon as the player leaves it.</summary>
+    static readonly TimeSpan LookEvery = TimeSpan.FromMilliseconds(100);
     /// <summary>How long after the game has ended a restore that did not take is tried again.</summary>
     static readonly TimeSpan AfterExit = TimeSpan.FromMinutes(2);
     /// <summary>How far an entry may be from a ramp the launcher set and still be a driver-rounded copy of it (<see cref="Classify"/>).</summary>
@@ -298,25 +300,31 @@ public sealed class Gamma(IDisplayRamp ramps, Prefs prefs, Func<bool> save, ILog
     }
 
     /// <summary>
-    /// Every <paramref name="step"/> while <paramref name="running"/>: looks after the game's ramp (<see cref="Tick"/>), re-reading <paramref name="value"/> each time so that a slider moved in game shows at once;
-    /// a value that cannot be read now is the last one read. Not <paramref name="windowed"/> (the game runs in its exclusive mode): nothing is looked at while it runs, but the end is handled the same way. The display's own ramp is back when the game has ended (the process is gone, a crash too); a restore that did not take is tried again every step
+    /// While <paramref name="running"/>: asks every <see cref="LookEvery"/> (every <paramref name="step"/> when that is shorter) which window is in front, and looks after the game's ramp (<see cref="Tick"/>) when that changed and once per <paramref name="step"/> (the game's window moved, another program set a ramp),
+    /// re-reading <paramref name="value"/> then, so that a slider moved in game shows; a step is counted in pauses, so a PC clock that is set back stops nothing; a value that cannot be read now is the last one read.
+    /// Not <paramref name="windowed"/> (the game runs in its exclusive mode): nothing is looked at while it runs, but the end is handled the same way. The display's own ramp is back when the game has ended (the process is gone, a crash too); a restore that did not take is tried again every step
     /// (at <see cref="RetryEvery"/>) for <paramref name="after"/> (<see cref="AfterExit"/>) once the game has ended, and later at the next game's ticks, the next start and close.
+    /// <paramref name="wait"/> is the pause between two looks (<see cref="Task.Delay(TimeSpan)"/>; a test's moves its clock).
     /// </summary>
-    public static async Task KeepAsync(IGameWindow windows, Gamma gamma, Func<int?> value, int pid, Func<bool> running, TimeSpan step, TimeSpan? after = null, int? run = null, bool windowed = true)
+    public static async Task KeepAsync(IGameWindow windows, Gamma gamma, Func<int?> value, int pid, Func<bool> running, TimeSpan step, TimeSpan? after = null, int? run = null, bool windowed = true, Func<TimeSpan, Task>? wait = null)
     {
         int? v = null;
         var mine = run ?? gamma.Begin();
+        var look = windowed && LookEvery < step ? LookEvery : step;
         try
         {
-            while (running())
+            nint window = 0, front = 0;
+            for (var since = step; running(); await (wait?.Invoke(look) ?? Task.Delay(look)))
             {
-                v = value() ?? v;
-                if (windowed)
-                {
-                    var w = windows.Find(pid);
-                    gamma.Tick(w, w != 0 && windows.Foreground(w, out _) == true, v);
-                }
-                await Task.Delay(step);
+                if (!windowed) continue;
+                var due = since >= step;
+                since = due ? look : since + look;
+                windows.Foreground(window, out var now); // next to nothing to ask: the window list and the ramp are only looked at again when the answer changed, or the step is over
+                if (!due && now == front) continue;
+                front = now;
+                if (due) v = value() ?? v;
+                window = windows.Find(pid);
+                gamma.Tick(window, window != 0 && windows.Foreground(window, out _) == true, v);
             }
         }
         finally { gamma.Restore(mine); }

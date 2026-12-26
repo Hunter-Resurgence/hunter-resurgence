@@ -521,6 +521,31 @@ public sealed class GammaTests : IDisposable
     }
 
     [Fact]
+    public async Task TheDesktopHasItsColoursBackWithinATenthOfASecondWhileTheOptionsFileIsReadOnceASecond()
+    {
+        var start = new DateTime(2030, 1, 1);
+        var now = start;
+        var g = new Gamma(display, prefs, () => true, clock: () => now);
+        var w = new FakeWindow();
+        var own = display.Ramps["D1"];
+        var reads = 0;
+        List<(double At, bool Tinted)> seen = []; // at every pause: what the display holds since the look before it
+        await Gamma.KeepAsync(w, g, () => { reads++; return 80; }, 42, () => now - start < TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(1), wait: pause =>
+        {
+            seen.Add(((now - start).TotalMilliseconds, !display.Ramps["D1"].SequenceEqual(own)));
+            now += pause;
+            var t = (now - start).TotalMilliseconds;
+            w.Front = t is < 1050 or >= 2050; // the player leaves the game just after a look and comes back
+            return Task.CompletedTask;
+        });
+        Assert.Equal(3, reads);
+        Assert.Equal(5, w.Finds); // 30 looks: the game's window is looked for once a second and at the two changes of the front window only
+        Assert.Equal(1100, seen.First(s => s.At > 1050 && !s.Tinted).At); // the display's own ramp is back at the next look
+        Assert.Equal(2100, seen.First(s => s.At > 2050 && s.Tinted).At); // and the game's at the next look after the return
+        Assert.Equal(own, display.Ramps["D1"]);
+    }
+
+    [Fact]
     public void ANewGameTakesOverFromThePreviousRunsRetriesAndEndOfRunRestore()
     {
         var a = gamma.Begin();
@@ -857,8 +882,10 @@ public sealed class GammaTests : IDisposable
     {
         public nint Window = 7;
         public bool? Front = true; // null: no foreground window
-        public nint Find(int pid) => pid == 42 ? Window : 0;
-        public bool? Foreground(nint window, out nint front) { front = 0; return Front; }
+        public int Finds;
+        public nint Find(int pid) { Finds++; return pid == 42 ? Window : 0; }
+        // the window in front: the game's, another, or none
+        public bool? Foreground(nint window, out nint front) { front = Front switch { true => Window, false => 99, _ => 0 }; return Front; }
         public bool Framed(nint window) => false;
         public bool Covers(nint window) => false;
         public void Unframe(nint window, bool resize) { }
